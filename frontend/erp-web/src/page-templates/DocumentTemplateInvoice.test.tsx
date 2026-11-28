@@ -95,7 +95,7 @@ const show = (props: Partial<Parameters<typeof DocumentTemplate>[0]> = {}) =>
 describe("Belge kalıbı · satış faturası", () => {
   it("kesilmiş faturayı salt okunur yükler: tür, depo, vergi profili, satırlar, toplamlar; yalnız İptal et vardır", async () => {
     show();
-    await screen.findByText("FTR-7", undefined, T);
+    await screen.findByText(/^FTR-7/, undefined, T);
     expect((screen.getByLabelText("Fatura tarihi") as HTMLInputElement).value).toBe("2026-11-26");
     expect((screen.getByLabelText("Fatura türü") as HTMLSelectElement).value).toBe("Retail");
     expect((screen.getByLabelText("Fatura türü") as HTMLSelectElement).disabled).toBe(true);
@@ -108,7 +108,7 @@ describe("Belge kalıbı · satış faturası", () => {
 
   it("İptal et gerekçe sorar ve faturanın void ucunu çağırır", async () => {
     show();
-    await screen.findByText("FTR-7", undefined, T);
+    await screen.findByText(/^FTR-7/, undefined, T);
     fireEvent.click(screen.getByRole("button", { name: "İptal et" }));
     await waitFor(() => expect(calls.some((c) => c.url === `/api/sales/invoices/${INVOICE}/void`)).toBe(true), T);
     expect(calls.find((c) => c.url.endsWith("/void"))!.body).toMatchObject({ reason: "yanlış fatura" });
@@ -129,7 +129,7 @@ describe("Belge kalıbı · satış faturası", () => {
 
   it("Studio örneği fatura örnek ucundan gelir ve kayıt gönderilmez", async () => {
     show({ orderId: null, isPreview: true, previewState: "Posted" });
-    await screen.findByText("FTR-7", undefined, T);
+    await screen.findByText(/^FTR-7/, undefined, T);
     expect(calls.some((c) => c.url === "/api/document-models/satis.fatura/sample?state=Posted")).toBe(true);
     expect(calls.some((c) => c.method !== "GET" && c.url.includes("/api/sales/invoices"))).toBe(false);
   });

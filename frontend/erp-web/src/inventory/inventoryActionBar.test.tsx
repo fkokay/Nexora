@@ -95,13 +95,13 @@ describe('Stok Kartları on the action bar', () => {
     expect(headerButtonTexts().filter((text) => COMMON.test(text))).toEqual([]);
     fireEvent.keyDown(window, { key: 'F2' });
     expect(onNavigate).toHaveBeenCalledWith('inventory-stock-create');
-    expect(openMenu()).toEqual(['Kategorileri yönet', 'CSV içe aktar', 'Özel alanlar', 'CSV olarak dışa aktar']);
+    expect(openMenu()).toEqual(['Kategorileri yönet', 'CSV içe aktar', 'CSV olarak dışa aktar']);
   });
 
   it('keeps admin-only header actions admin-only in the actions menu', async () => {
     renderScreen(<InventoryStockPage token="t" role="TenantUser" />);
     await settle();
-    expect(openMenu()).toEqual(['Özel alanlar', 'CSV olarak dışa aktar']);
+    expect(openMenu()).toEqual(['CSV olarak dışa aktar']);
   });
 
   it('Ctrl+S on the open create form saves the stock card', async () => {
@@ -133,7 +133,7 @@ describe('F2 with forms and dialogs', () => {
     await settle();
     fireEvent.click(command('more'));
     await act(async () => {
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Özel alanlar' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Kategorileri yönet' }));
     });
     await waitFor(() => expect(command('new')).toBeNull());
     fireEvent.keyDown(window, { key: 'F2' });
@@ -184,7 +184,7 @@ describe('other Stok screens on the action bar', () => {
     expect(screen.queryByRole('button', { name: /Depo ekle/ })).toBeNull();
     expect(headerButtonTexts()).toEqual([]);
     // "Depoları yönet" is gone: its edit, custom values and status change are the form and the selected row's menu.
-    expect(openMenu()).toEqual(['Depo alan tanımları', 'CSV olarak dışa aktar']);
+    expect(openMenu()).toEqual(['CSV olarak dışa aktar']);
     fireEvent.mouseDown(document.body);
     const opens = () => apiMock.mock.calls.filter(([url]) => url === '/api/warehouses/custom-fields').length;
     await act(async () => {

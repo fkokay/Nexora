@@ -115,6 +115,7 @@
 :is(.doc-surface, .doc-form) .doc-surface-sep { color: var(--doc-border); font-size: 18px; }
 :is(.doc-surface, .doc-form) .doc-surface-party { min-width: 0; color: var(--doc-ink); font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
 :is(.doc-surface, .doc-form) .doc-surface-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; color: var(--doc-muted); font-size: 12px; }
+.doc-surface .doc-tax-profile { flex: none; padding: 2px 7px; border: 1px solid var(--doc-border); border-radius: 999px; background: var(--doc-paper); color: var(--doc-muted); font-size: 10px; }
 
 /* Durum etiketi (başlıkta): StatusTag ile aynı tonlar. */
 .doc-surface .doc-surface-status,
