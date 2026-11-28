@@ -1,8 +1,8 @@
 {
-  "screenKey": "manufacturing-cost-variance", "title": "Üretim maliyet analizi",
+  "screenKey": "manufacturing-cost-variance", "title": "Maliyet analizi",
   "description": "Plan tarihi aralığındaki üretim emirlerinin planlanan ve fiilî malzeme, dönüşüm (işçilik, genel gider, enerji) maliyetleri ve farkları.",
   "module": "Üretim",
-  "version": 2, "stage": "preview",
+  "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:liste", "query:rapor"]},
     "component:parametreler": {"since": 1, "label": "Rapor parametreleri (plan tarihi aralığı)", "requires": ["component:baslangic", "component:bitis"]},

@@ -1,9 +1,9 @@
 {
   "screenKey": "purchase-invoice-document",
-  "title": "Sat\u0131nalma faturas\u0131 (belge)",
+  "title": "Yeni Satınalma faturası",
   "description": "Belge kal\u0131b\u0131yla sat\u0131nalma faturas\u0131 (belge): taslak, sat\u0131rlar, sunucu hesab\u0131 ve durum.",
   "module": "Sat?n Alma",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:baslik": {
