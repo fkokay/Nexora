@@ -69,12 +69,14 @@ describe('liste kalıbı', () => {
     expect(right.querySelector('button')!.className).toContain('page-shell-action--danger');
     // Düğmeler gövdede ikinci kez çizilmez.
     expect(container.querySelectorAll('.page-shell-body .tenant-page-button')).toHaveLength(0);
-    // Arama kabuğun ortasında; öteki süzgeçler göstergelerin altında kalır.
-    const search = container.querySelector('.page-shell-bar-search')!;
-    expect(within(search as HTMLElement).getByPlaceholderText('Kod ile ara')).toBeTruthy();
+    // Arama ve tüm alanlar aynı süzgeç satırındadır; arama ilk sırada gelir.
     const filters = container.querySelector('.list-template-filters')!;
-    expect(within(filters as HTMLElement).queryByPlaceholderText('Kod ile ara')).toBeNull();
+    expect(within(filters as HTMLElement).getByPlaceholderText('Kod ile ara')).toBeTruthy();
     expect(within(filters as HTMLElement).getByLabelText('Tür')).toBeTruthy();
+    expect(container.querySelector('.page-shell-bar-search')).toBeNull();
+    const filterChildren = [...filters.querySelector('.list-v2-toolbar')!.children];
+    expect(filterChildren[0].className).toContain('tenant-page-filter-search');
+    expect(filterChildren).toHaveLength(2);
     const body = container.querySelector('.page-shell-body')!;
     expect([...body.children].map((child) => child.className)).toEqual(['list-template-indicators', 'list-template-filters', 'list-template-main']);
     expect(container.querySelector('.list-template-list')!.classList.contains('is-striped')).toBe(true);
@@ -83,7 +85,7 @@ describe('liste kalıbı', () => {
     fireEvent.click(within(left as HTMLElement).getByRole('button', { name: 'Yenile' }));
     await waitFor(() => expect(runs('q_list')).toBeGreaterThan(before));
     // Arama kutusu tabloyu süzer.
-    fireEvent.change(within(search as HTMLElement).getByPlaceholderText('Kod ile ara'), { target: { value: 'X0' } });
+    fireEvent.change(within(filters as HTMLElement).getByPlaceholderText('Kod ile ara'), { target: { value: 'X0' } });
     await waitFor(() => expect(screen.queryByText('C001')).toBeNull());
     expect(screen.getByText('X003')).toBeTruthy();
   });
