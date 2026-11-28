@@ -7,7 +7,7 @@ import AdvancedDataGrid from "./AdvancedDataGrid";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import { financeGridDefaults } from "./financeCatalog";
-import { confirmDialog, promptDialog } from "./confirmDialog";
+import { confirmDialog } from "./confirmDialog";
 import { DocumentSurface } from "./document-page/DocumentSurface";
 import { PageCommandsSlot, documentOpenCommands } from "./commands/PageCommandsSlot";
 import type { CommandSpec, PageCommands } from "./commands/types";
@@ -22,7 +22,6 @@ import {
   DetailNotes,
   DetailSection,
   DetailTabs,
-  DetailTiles,
   formatAmount,
   formatDate,
   formatQuantity,
@@ -31,8 +30,6 @@ import { SALES_DETAIL_HINTS, SalesFooterStatus, SalesInvoiceFlow, SalesLinesMeta
 type BuiltInScreenLayoutField = AppTypes.BuiltInScreenLayoutField;
 type CustomerCollection = AppTypes.CustomerCollection;
 type FinancialAccount = AppTypes.FinancialAccount;
-type SalesInvoiceCustomFieldDefinition =
-  AppTypes.SalesInvoiceCustomFieldDefinition;
 type SalesInvoiceCustomFieldRevision = AppTypes.SalesInvoiceCustomFieldRevision;
 type SalesInvoiceCustomFieldValue = AppTypes.SalesInvoiceCustomFieldValue;
 type SalesInvoiceDetail = AppTypes.SalesInvoiceDetail;
@@ -52,7 +49,6 @@ function readInvoiceTaxBreakdown(value?: string): AccountingTaxBreakdownLine[] {
 export function SalesInvoiceModal({
   invoiceId,
   token,
-  role,
   warehouses,
   onClose,
   onSaved,
@@ -154,13 +150,6 @@ export function SalesInvoiceModal({
       Record<string, string>
     >({}),
     [customFieldBusy, setCustomFieldBusy] = useState(false),
-    [fieldFormOpen, setFieldFormOpen] = useState(false),
-    [fieldCode, setFieldCode] = useState(""),
-    [fieldLabel, setFieldLabel] = useState(""),
-    [fieldType, setFieldType] =
-      useState<SalesInvoiceCustomFieldDefinition["dataType"]>("Text"),
-    [fieldMaxLength, setFieldMaxLength] = useState("200"),
-    [fieldRequired, setFieldRequired] = useState(false),
     [valueHistory, setValueHistory] = useState<
       SalesInvoiceCustomFieldRevision[]
     >([]),
@@ -314,128 +303,6 @@ export function SalesInvoiceModal({
         current ? { ...current, customFields: values } : current,
       );
       setNotice("Satış faturası özel alanları kaydedildi.");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setCustomFieldBusy(false);
-    }
-  }
-  async function createInvoiceCustomField(e: React.FormEvent) {
-    e.preventDefault();
-    setCustomFieldBusy(true);
-    setError("");
-    try {
-      await api<SalesInvoiceCustomFieldDefinition>(
-        "/api/sales/invoices/custom-fields",
-        token,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            code: fieldCode,
-            label: fieldLabel,
-            dataType: fieldType,
-            maxLength: Number(fieldMaxLength),
-            isRequired: role === "TenantAdmin" && fieldRequired,
-          }),
-        },
-      );
-      setFieldCode("");
-      setFieldLabel("");
-      setFieldType("Text");
-      setFieldMaxLength("200");
-      setFieldRequired(false);
-      setFieldFormOpen(false);
-      setNotice("Fatura özel alanı tanımlandı.");
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setCustomFieldBusy(false);
-    }
-  }
-  async function editInvoiceCustomField(field: SalesInvoiceCustomFieldValue) {
-    const label = (
-      await promptDialog({
-        title: "Alan etiketi düzenlensin mi?",
-        label: "Alan etiketi",
-        defaultValue: field.label,
-        required: true,
-        tone: "default",
-        confirmLabel: "Devam",
-      })
-    )?.trim();
-    if (!label) return;
-    const maxLength =
-      field.dataType === "Text"
-        ? Number(
-            await promptDialog({
-              title: "En fazla karakter",
-              label: "En fazla karakter (1–500)",
-              defaultValue: String(field.maxLength),
-              tone: "default",
-              confirmLabel: "Devam",
-            }),
-          )
-        : 0;
-    if (
-      field.dataType === "Text" &&
-      (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > 500)
-    )
-      return;
-    const isRequired = role === "TenantAdmin"
-      ? await confirmDialog({
-          title: "Bu alan zorunlu olsun mu?",
-          message: `${label} alanı için seçim yapın.`,
-          tone: "default",
-          confirmLabel: "Zorunlu yap",
-          cancelLabel: "Zorunlu olmasın",
-        })
-      : undefined;
-    setCustomFieldBusy(true);
-    setError("");
-    try {
-      await api(
-        `/api/sales/invoices/custom-fields/${field.definitionId}`,
-        token,
-        {
-          method: "PUT",
-          body: JSON.stringify({
-            label,
-            maxLength,
-            ...(isRequired === undefined ? {} : { isRequired }),
-          }),
-        },
-      );
-      setNotice("Fatura alanı yeni sürüm olarak kaydedildi.");
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setCustomFieldBusy(false);
-    }
-  }
-  async function deactivateInvoiceCustomField(
-    field: SalesInvoiceCustomFieldValue,
-  ) {
-    if (
-      !(await confirmDialog({
-        title: "Alan devre dışı bırakılsın mı?",
-        message: `${field.label} alanı devre dışı bırakılacak. Geçmiş değerler saklanır.`,
-        tone: "warning",
-        confirmLabel: "Devre dışı bırak",
-      }))
-    )
-      return;
-    setCustomFieldBusy(true);
-    setError("");
-    try {
-      await api(
-        `/api/sales/invoices/custom-fields/${field.definitionId}`,
-        token,
-        { method: "DELETE" },
-      );
-      setNotice("Fatura alanı devre dışı bırakıldı.");
-      await load();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -709,6 +576,16 @@ export function SalesInvoiceModal({
         { taxable: invoice.subtotal - invoice.discountTotal, vat: invoice.taxTotal },
       )
     : null;
+  const profileTaxRows = invoice
+    ? readInvoiceTaxBreakdown(invoice.taxBreakdownJson)
+        .filter((tax) => tax.code !== "VAT" && tax.code !== "KDV")
+        .map((tax, index) => ({
+          key: `tax-${tax.code}-${index}`,
+          label: `${tax.name} %${tax.rate} · ${tax.treatment === "Withholding" ? "Tevkifat" : "Ek vergi"}`,
+          value: tax.treatment === "Withholding" ? `−${money(tax.amount)}` : money(tax.amount),
+          ...(tax.treatment === "Withholding" ? { emphasis: "negative" as const } : {}),
+        }))
+    : [];
   const eDocument =
     invoice &&
     (invoice.eDocumentScenario || invoice.eDocumentRecipientAlias || invoice.eCommercePurchaseUrl || invoice.deliveryCarrierName || invoice.eCommercePaymentMeans || invoice.eCommercePaymentType)
@@ -737,6 +614,7 @@ export function SalesInvoiceModal({
           <>
             <span>{formatDate(invoice.invoiceDate)}</span>
             {invoice.invoiceType && <span>{invoice.invoiceType === "Retail" ? "Perakende · KDV dâhil" : "Toptan · KDV hariç"}</span>}
+            {invoice.accountingProfileCode && <span className="doc-tax-profile">Mevzuat: {invoice.accountingProfileCode}</span>}
           </>
         )
       }
@@ -809,14 +687,6 @@ export function SalesInvoiceModal({
               ]}
             />
             {detailTab === "information" && <>
-            <DetailTiles
-              label="Fatura tutar özeti"
-              items={[
-                { label: "Fatura toplamı", value: money(invoice.grandTotal) },
-                { label: "Tahsil edilen", value: money(invoice.paidAmount) },
-                { label: "Açık bakiye", value: money(invoice.outstandingAmount) },
-              ]}
-            />
             <div className="dd-box">
               <DetailInfoGrid
                 label="Belge bilgileri"
@@ -880,54 +750,26 @@ export function SalesInvoiceModal({
               <DetailLinesFooter
                 label="Fatura toplamları"
                 aside={invoice.notes ? <DetailNotes items={[{ label: "Fatura notu", value: invoice.notes }]} /> : undefined}
-                totals={salesTotalRows(invoice, money, vat)}
+                totals={[
+                  ...salesTotalRows(invoice, money, vat).flatMap((row) => row.key === "grand" ? [...profileTaxRows, row] : [row]),
+                  { key: "paid", label: "Tahsil edilen", value: money(invoice.paidAmount), emphasis: "muted" },
+                  { key: "outstanding", label: "Açık bakiye", value: money(invoice.outstandingAmount), emphasis: "muted" },
+                ]}
               />
             </div>
-            {(invoice.accountingProfileCode || invoice.taxBreakdownJson) && (() => {
-              const taxes = readInvoiceTaxBreakdown(invoice.taxBreakdownJson);
-              return <section className="invoice-tax-breakdown" aria-label="Mevzuat profili ve vergi dökümü">
-                <div><b>Vergi mevzuatı</b><span>{invoice.accountingProfileCode || "Profil belirtilmemiş"}</span></div>
-                {taxes.length > 0 && <div className="invoice-tax-breakdown-list">{taxes.map((tax, index) => <span key={`${tax.code}-${index}`}><b>{tax.name}</b><small>{tax.code} · %{tax.rate} · {tax.treatment === "Withholding" ? "Tevkifat" : "Ek vergi"}</small><strong>{tax.amount.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} {invoice.currencyCode}</strong></span>)}</div>}
-              </section>;
-            })()}
-            {invoice &&
-              (invoice.customFields?.length > 0 || role === "TenantAdmin" || role === "TenantDeveloper") && (
+            {invoice?.customFields?.length > 0 && (
                 <section className="panel invoice-custom-fields">
                   <div className="panel-heading">
                     <div>
-                      <b>Fatura özel alanları</b>
-                      <small>
-                        Bu kayıt için tenant tarafından tanımlanan ek bilgiler ·
-                        v
-                        {Math.max(
-                          1,
-                          ...invoice.customFields.map(
-                            (field) => field.definitionVersion,
-                          ),
-                        )}
-                      </small>
+                      <b>Özel alanlar</b>
                     </div>
-                    {(role === "TenantAdmin" || role === "TenantDeveloper") && (
-                      <button
-                        type="button"
-                        className="secondary small-button"
-                        onClick={() => setFieldFormOpen((open) => !open)}
-                      >
-                        {fieldFormOpen ? "Formu kapat" : "Alan tanımla"}
-                      </button>
-                    )}
                   </div>
-                  {invoice.customFields.length > 0 ? (
                     <form onSubmit={saveInvoiceCustomFields}>
                       <div className="form-two">
                         {invoice.customFields.map((field) => (
                           <label key={field.definitionId}>
                             {field.label}
                             {field.isRequired ? " *" : ""}
-                            <small>
-                              {field.code} · {field.dataType} · v
-                              {field.definitionVersion}
-                            </small>
                             {invoice.status !== "Posted" ? (
                               <span>{field.value || "—"}</span>
                             ) : field.dataType === "Boolean" ? (
@@ -991,32 +833,6 @@ export function SalesInvoiceModal({
                               >
                                 Geçmiş
                               </button>
-                              {(role === "TenantAdmin" || role === "TenantDeveloper") && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="row-action"
-                                    disabled={customFieldBusy}
-                                    onClick={() =>
-                                      void editInvoiceCustomField(field)
-                                    }
-                                  >
-                                    Tanımı düzenle
-                                  </button>
-                                  {role === "TenantAdmin" && (
-                                    <button
-                                      type="button"
-                                      className="row-action danger-action"
-                                      disabled={customFieldBusy}
-                                      onClick={() =>
-                                        void deactivateInvoiceCustomField(field)
-                                      }
-                                    >
-                                      Devre dışı
-                                    </button>
-                                  )}
-                                </>
-                              )}
                             </span>
                           </label>
                         ))}
@@ -1036,94 +852,6 @@ export function SalesInvoiceModal({
                         </div>
                       )}
                     </form>
-                  ) : (
-                    <div className="empty-small">
-                      Henüz fatura alanı tanımlanmadı.
-                    </div>
-                  )}
-                  {(role === "TenantAdmin" || role === "TenantDeveloper") && fieldFormOpen && (
-                    <form
-                      className="invoice-field-create"
-                      onSubmit={createInvoiceCustomField}
-                    >
-                      <div className="form-two">
-                        <label>
-                          Alan kodu
-                          <input
-                            value={fieldCode}
-                            onChange={(e) =>
-                              setFieldCode(e.target.value.toUpperCase())
-                            }
-                            required
-                            maxLength={40}
-                            placeholder="TESLIM_NOTU"
-                          />
-                        </label>
-                        <label>
-                          Ekran etiketi
-                          <input
-                            value={fieldLabel}
-                            onChange={(e) => setFieldLabel(e.target.value)}
-                            required
-                            maxLength={120}
-                            placeholder="Teslim notu"
-                          />
-                        </label>
-                      </div>
-                      <div className="form-two">
-                        <label>
-                          Veri türü
-                          <select
-                            value={fieldType}
-                            onChange={(e) =>
-                              setFieldType(
-                                e.target
-                                  .value as SalesInvoiceCustomFieldDefinition["dataType"],
-                              )
-                            }
-                          >
-                            <option value="Text">Metin</option>
-                            <option value="Decimal">Ondalık sayı</option>
-                            <option value="Date">Tarih</option>
-                            <option value="Boolean">Evet/Hayır</option>
-                          </select>
-                        </label>
-                        {fieldType === "Text" && (
-                          <label>
-                            En fazla karakter
-                            <input
-                              type="number"
-                              min="1"
-                              max="500"
-                              value={fieldMaxLength}
-                              onChange={(e) =>
-                                setFieldMaxLength(e.target.value)
-                              }
-                              required
-                            />
-                          </label>
-                        )}
-                      </div>
-                      {role === "TenantAdmin" ? (
-                        <label className="check-row">
-                          <input
-                            type="checkbox"
-                            checked={fieldRequired}
-                            onChange={(e) => setFieldRequired(e.target.checked)}
-                          />{" "}
-                          Zorunlu alan
-                        </label>
-                      ) : (
-                        <p className="muted">Geliştirici alanları isteğe bağlıdır.</p>
-                      )}
-                      <div className="modal-foot">
-                        <span>Faturalar varsa yeni zorunlu alan açılamaz.</span>
-                        <button className="primary" disabled={customFieldBusy}>
-                          Alanı oluştur
-                        </button>
-                      </div>
-                    </form>
-                  )}
                 </section>
               )}
             {historyField && (
@@ -1148,8 +876,7 @@ export function SalesInvoiceModal({
                   <article className="request-row" key={revision.id}>
                     <div className="request-info">
                       <b>
-                        {revision.newValue ?? "Boş değer"} · v
-                        {revision.definitionVersion}
+                        {revision.newValue ?? "Boş değer"}
                       </b>
                       <small>
                         {new Date(revision.createdAt).toLocaleString("tr-TR")} ·

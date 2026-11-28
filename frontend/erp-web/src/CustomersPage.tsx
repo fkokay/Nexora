@@ -2127,6 +2127,7 @@ function CustomersPage({
             onLedger={() => void openLedger(customer)}
             onAddresses={() => void openEditCustomer(customer, true, "addresses")}
             onFields={() => void openEditCustomer(customer, true, "custom")}
+            showFields={customerFields.length > 0}
           />
         ))}
       </div>
@@ -2164,18 +2165,8 @@ function CustomersPage({
                   Firma tanımları müşteri ve tedarikçi cari kartlarında kullanılır.
                   Değerler veri türüne göre doğrulanır.
                 </small>
-                {canDesignCustomerFields && (
-                  <button
-                    type="button"
-                    className="secondary small-button"
-                    disabled={busy}
-                    onClick={() => setCustomerFieldDefinitionScreen("list")}
-                  >
-                    Alan tanımları
-                  </button>
-                )}
               </div>
-              <RecordFormGroup title="Özel Alanlar">
+              {customerFields.length > 0 && <RecordFormGroup title="Özel alanlar">
               <div className="requests-list customer-field-values-list">
                 {customerFields.map((field) => (
                   <article className="request-row expanded" key={field.id}>
@@ -2243,13 +2234,8 @@ function CustomersPage({
                     </div>
                   </article>
                 ))}
-                {customerFields.length === 0 && (
-                  <div className="empty-small">
-                    Bu firma için henüz cari özel alanı tanımlanmadı.
-                  </div>
-                )}
               </div>
-              </RecordFormGroup>
+              </RecordFormGroup>}
             </RecordFormPage>
             {customerFieldValueHistoryDefinition && (
               <section className="panel customer-field-history">

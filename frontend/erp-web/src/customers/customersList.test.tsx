@@ -196,7 +196,7 @@ describe('Cari Hesaplar list', () => {
     fireEvent.click(row('C-c1'));
     await waitFor(() => expect(row('C-c1').getAttribute('aria-current')).toBe('true'));
     expect(menuItems()).toEqual([
-      'Yeni sipariş', 'Yeni teklif', 'Yeni irsaliye', 'Yeni fatura', 'Cari mutabakatı', 'Adresler', 'Özel alanlar', 'Özel alan tanımları ve geçmiş',
+      'Yeni sipariş', 'Yeni teklif', 'Yeni irsaliye', 'Yeni fatura', 'Cari mutabakatı', 'Adresler', 'Özel alanlar',
       'Satış faturaları', 'Pasife al', 'Gruplar', 'CSV / Excel içe aktar', 'CSV olarak dışa aktar',
     ]);
     cleanup();
@@ -285,7 +285,7 @@ describe('English labels of the new Cari texts', () => {
       '↑↓ gez · Boşluk işaretle · Enter kartı aç · Çift tık aç · Ctrl+. detay paneli', 'Cari kayıtları',
       '— yeni sipariş, teklif, irsaliye, fatura ve pasife alma', 'Müşteri & Tedarikçi',
       'cari dövizi; farklı dövizli hareketler ayrıştırılmaz', 'e-Fatura alıcı etiketi', 'Harita konumu:',
-      'Yeni adres', 'adres', 'Adres kaydedildi.', 'Özel alan tanımları ve geçmiş',
+      'Yeni adres', 'adres', 'Adres kaydedildi.',
     ])
       expect(localizedUiText(text), text).not.toBe(text);
   });

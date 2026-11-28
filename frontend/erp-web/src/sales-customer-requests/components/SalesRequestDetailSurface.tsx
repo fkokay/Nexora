@@ -9,8 +9,6 @@ import {
   DetailLinesHead,
   DetailNotes,
   DetailSection,
-  DetailTiles,
-  daysFromToday,
 } from "../../document-detail/DocumentDetailLayout";
 import { SALES_DETAIL_HINTS, SalesFooterStatus, SalesLinesMeta, SalesRequestFlow } from "../../sales/salesDocumentDetail";
 import { formatRequestAmount, formatRequestDate, formatRequestQuantity, type SalesRequestDetail } from "../types";
@@ -26,14 +24,6 @@ type Props = {
   onOpenQuote: (quoteId: string) => void;
 };
 
-/** İhtiyaç tarihine kalan süre; açık olmayan talepte gösterilmez. */
-function neededByHint(detail: SalesRequestDetail) {
-  if (!detail.neededByDate || detail.status === "Cancelled" || detail.status === "Quoted") return undefined;
-  const days = daysFromToday(detail.neededByDate);
-  if (days < 0) return `${-days} gün geçti`;
-  return days === 0 ? "Bugün" : `${days} gün kaldı`;
-}
-
 /**
  * Kayıtlı bir satış talebinin tam sayfa detayı (taslak 02): durum akışı, üst bilgi kartları (talep no, tarih, cari,
  * ihtiyaç tarihi), bilgiler ve açıklama, satır bazında teklif kapsamı, bağlı teklifler ve bağlam panelinde belge zinciri.
@@ -42,7 +32,6 @@ function neededByHint(detail: SalesRequestDetail) {
 export function SalesRequestDetailSurface({ detail, error, notice, onDismissError, onDismissNotice, onClose, onOpenQuote }: Props) {
   const cancelled = detail.status === "Cancelled";
   const quoteIdByCode = new Map(detail.quotes.map((quote) => [quote.code, quote.id]));
-  const neededHint = neededByHint(detail);
   const quoteLink = (code: string) => {
     const id = quoteIdByCode.get(code);
     return id ? (
@@ -53,7 +42,6 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
       <span key={code} className="nx-code">{code}</span>
     );
   };
-  const customerContact = [detail.customerPhone, detail.customerEmail, detail.currencyCode].filter(Boolean).join(" · ");
   return (
     <DocumentSurface
       variant="detail"
@@ -96,35 +84,12 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
           <button type="button" aria-label="Kapat" onClick={onDismissNotice}><X size={15} /></button>
         </div>
       )}
-      <DetailTiles
-        label="Talep özeti"
-        items={[
-          { label: "Talep no", value: <span className="nx-code">{detail.code}</span> },
-          { label: "Talep tarihi", value: formatRequestDate(detail.requestDate) },
-          {
-            label: "Cari",
-            value: (
-              <span>
-                {detail.customerCode && <span className="nx-code">{detail.customerCode}</span>}
-                {detail.customerCode && " · "}
-                {detail.customerName}
-              </span>
-            ),
-            hint: customerContact || undefined,
-          },
-          {
-            label: "İhtiyaç tarihi",
-            value: formatRequestDate(detail.neededByDate),
-            tone: !detail.neededByDate ? "muted" : neededHint?.endsWith("geçti") ? "danger" : "default",
-            hint: neededHint,
-          },
-        ]}
-      />
       <div className="dd-box">
         <DetailInfoGrid
           label="Talep bilgileri"
           items={[
             { label: "Para birimi", value: detail.currencyCode },
+            { label: "İhtiyaç tarihi", value: formatRequestDate(detail.neededByDate) },
             { label: "Teklif", value: detail.quotes.length },
             { label: "Oluşturma", value: formatRequestDate(detail.createdAt.slice(0, 10)) },
             ...(cancelled ? [{ label: "İptal gerekçesi", value: detail.cancelReason || "—" }] : []),
