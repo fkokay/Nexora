@@ -120,6 +120,7 @@ const settle = (ms = 50) => new Promise((done) => setTimeout(done, ms));
 const pageToolbar = () => screen.getByRole('toolbar', { name: '\u0130\u015flemler' });
 const command = (id: string) => id === 'new'
   ? pageToolbar().querySelector<HTMLElement>(`[data-command="${id}"]`)!
+  : id === 'edit' ? screen.getByRole('button', { name: 'Düzenle' })
   : id === 'more' ? within(pageToolbar()).getByRole('button', { name: '\u0044i\u011fer i\u015flemler' }) : screen.getByRole('button', { name: ( ({ open: 'Ekstre', edit: 'D\u00fczenle', statusOff: 'Pasife al', statusOn: 'Etkinle\u015ftir', delete: 'Sil', manual: 'Manuel hareket', transfer: 'Transfer / d\u00f6viz' } as Record<string, string>)[id] ?? id) });
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
@@ -205,7 +206,7 @@ describe('Kasalar standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(command('new'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'finance-account-create', params: { accountType: 'Cash' } });
-    fireEvent.click(await menuItem(/^Düzenle/));
+    fireEvent.click(command('edit'));
     await waitFor(() => expect(navigations).toHaveLength(2), T);
     expect(navigations[1]).toMatchObject({ page: 'finance-account-create', params: { accountId: K1 } });
   });

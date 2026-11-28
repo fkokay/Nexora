@@ -1,5 +1,5 @@
 {
-  "screenKey": "crm-opportunity-create", "title": "Fırsat kartı", "description": "CRM fırsatı oluşturma ve düzenleme: fırsat, müşteri, tahmini tutar, kapanış ve sonraki takip.", "module": "Satış & cari", "version": 2, "stage": "preview",
+  "screenKey": "crm-opportunity-create", "title": "Yeni fırsat", "description": "CRM fırsatı oluşturma ve düzenleme: fırsat, müşteri, tahmini tutar, kapanış ve sonraki takip.", "module": "Satış & cari", "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["query:kart", "query:olustur", "query:guncelle"]},
     "component:kartOzeti": {"since": 1, "label": "Kayıt özeti (ad, kod, müşteri, tutar, olasılık)", "requires": ["query:kart"]},

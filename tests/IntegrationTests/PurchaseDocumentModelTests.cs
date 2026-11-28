@@ -37,7 +37,7 @@ public sealed class PurchaseDocumentModelTests
     public void Purchase_document_standard_matches_model(string key, string code)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal(1, standard.Version);
+        Assert.Equal(2, standard.Version);
         Assert.Equal("belge", System.Text.Json.JsonDocument.Parse(standard.DefinitionJson).RootElement
             .GetProperty("template").GetProperty("name").GetString());
         Assert.Equal(code, System.Text.Json.JsonDocument.Parse(standard.DefinitionJson).RootElement

@@ -3260,7 +3260,10 @@ export default function HumanResourcesPage({
     <div className="hr-page list-v2" aria-busy={loading || busy}>
       <PageCommandsSlot commands={hrCommands} />
       <ListPageHeader
-        title={tr("İnsan kaynakları", "Human resources")}
+        title={section === "attendance" ? tr("Puantaj", "Attendance")
+          : section === "leave" ? tr("İzin talepleri", "Leave requests")
+            : section === "report" ? tr("Dönem özeti", "Period summary")
+              : tr("Personel", "Employees")}
         description={sectionDescription}
         count={loading ? null : sectionCount}
       />

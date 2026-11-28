@@ -3,7 +3,7 @@
   "title": "Mal kabulleri",
   "description": "Tedarikçi siparişlerinden ve siparişsiz girişlerden depoya alınan mal kabul belgelerini inceleyin.",
   "module": "Satın Alma",
-  "version": 4,
+  "version": 5,
   "stage": "preview",
   "items": {
     "component:suzgec": {
@@ -746,7 +746,6 @@
             "quantity",
             "enteredQuantity",
             "isFreeOfCharge",
-            "unitPrice",
             "discountPercent",
             "vatPercent",
             "lineNetAmount",

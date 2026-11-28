@@ -3,7 +3,7 @@
   "title": "Mizan",
   "description": "Dönem, standart (TDHP/IFRS), hesap düzeyi ve kapsamla mizan; genel toplam ve denge durumu sunucudan, muavin TDHP alt hesapta.",
   "module": "Finans",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -169,6 +169,7 @@
           "hiddenCommands": [
             "new",
             "open",
+            "view",
             "save",
             "delete",
             "filter",

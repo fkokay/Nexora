@@ -39,7 +39,7 @@ public sealed class PurchasingDocumentSystemPagesTests
     /// <summary>Versions: receipts and returns are v3 Liste-template standards (Satın Alma 2. dalga).</summary>
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-purchase-receipts"] = 4, ["sales-purchase-invoices"] = 4, ["sales-purchase-returns"] = 3,
+        ["sales-purchase-receipts"] = 5, ["sales-purchase-invoices"] = 4, ["sales-purchase-returns"] = 3,
     };
 
     /// <summary>The page params each legacy purchasing screen reads (K7 readers); a legacy command sends only these.</summary>
