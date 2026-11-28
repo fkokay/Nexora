@@ -162,7 +162,7 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
 
   it("var olan siparişin satırlarını Taslak'ta düzenlenebilir yükler (G-S7)", async () => {
     show();
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     expect((screen.getByLabelText("Miktar (satır 1)") as HTMLInputElement).value).toBe("2");
     expect((screen.getByLabelText("Birim fiyat (satır 1)") as HTMLInputElement).value).toBe("100");
     expect((screen.getByLabelText("Miktar (satır 1)") as HTMLInputElement).disabled).toBe(false);
@@ -174,7 +174,7 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
 
   it("miktar değişince sunucunun tutarlarını ve KDV dökümünü gösterir (G-S8)", async () => {
     show();
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     expect(screen.getByTestId("belge-genel-toplam").textContent).toContain("330,00");
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "5" } });
     await waitFor(() => expect(screen.getByTestId("belge-genel-toplam").textContent).toContain("720,00"), T);
@@ -203,7 +203,7 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     const pending: ((value: unknown) => void)[] = [];
     previewReplies = (body) => new Promise((resolve) => pending.push(() => resolve(previewOf(body))));
     show();
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "5" } });
     await waitFor(() => expect(pending).toHaveLength(1), T);
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "7" } });
@@ -220,7 +220,7 @@ describe("Belge kalıbı durumlar", () => {
   it("Onaylı belge salt okunurdur, Sevk kolonu görünür, geçişler sunucudan gelir", async () => {
     current = document("Open", ["onayiGeriAl", "iptal"]);
     show();
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
     expect(screen.getByRole("button", { name: "Onayı geri al" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "İptal et" })).toBeTruthy();
@@ -267,7 +267,7 @@ describe("Belge kalıbı sayfada", () => {
   it("template: belge sayfası id parametresiyle belgeyi çizer; §2 ayarı yoktur", async () => {
     setPageParams("custom-page:siparis-belgesi", { id: ORDER });
     render(<TenantCustomPage code="siparis-belgesi" token="t" />, { wrapper: CommandProvider });
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     expect((screen.getByLabelText("Miktar (satır 2)") as HTMLInputElement).value).toBe("1");
     const definition = JSON.stringify(belgeComponents);
     for (const setting of ["fillQuery", "fillColumns", "lookupFills", "formulas", "editableGrid", "calc:"]) expect(definition).not.toContain(setting);
@@ -278,7 +278,7 @@ describe("Belge kalıbı son inceleme düzeltmeleri", () => {
   it("kaydedilmiş belgede satır tutarları kayıttan görünür", async () => {
     current = document("Open", ["onayiGeriAl", "iptal"]);
     show();
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     expect(within(grid()).getByText("240,00 ₺")).toBeTruthy();
     expect(within(grid()).getByText("110,00 ₺")).toBeTruthy();
   });
@@ -288,7 +288,7 @@ describe("Belge kalıbı son inceleme düzeltmeleri", () => {
     Object.assign(foreign.order.lines[0], { enteredCurrencyCode: "USD", exchangeRateToOrderCurrency: 35 });
     current = foreign;
     show();
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     fireEvent.change(screen.getByLabelText("Miktar (satır 2)"), { target: { value: "3" } });
     await waitFor(() => expect(calls.some((c) => c.url === "/api/sales/orders/preview")).toBe(true), T);
     const sent = calls.find((c) => c.url === "/api/sales/orders/preview")!.body as { lines: Record<string, unknown>[] };
@@ -302,7 +302,7 @@ describe("Belge kalıbı son inceleme düzeltmeleri", () => {
   it("özel alan tanımları okunamazsa kayıt engellenir; değerler silinmez", async () => {
     definitionsFail = true;
     show();
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     await screen.findByText(/Özel alanlar okunamadı/, undefined, T);
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
@@ -334,7 +334,7 @@ describe("Belge kalıbı son inceleme düzeltmeleri", () => {
   it("değişiklikten sonra hesap gelene kadar eski kayıtlı toplam gösterilmez", async () => {
     previewReplies = () => new Promise(() => {});
     show();
-    await screen.findByText("SO-7", undefined, T);
+    await screen.findByText(/SO-7/, undefined, T);
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "5" } });
     await waitFor(() => expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("—"), T);
   });

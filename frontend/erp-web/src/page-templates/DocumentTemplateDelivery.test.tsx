@@ -87,7 +87,7 @@ const show = (props: Partial<Parameters<typeof DocumentTemplate>[0]> = {}) =>
 describe("Belge kalıbı · satış irsaliyesi", () => {
   it("taslağı yükler: düzenlenebilir irsaliye no, fiyatsız satır boş, özel alan ve hesap uçları çağrılmaz", async () => {
     show();
-    await screen.findByText("IRS-7", undefined, T);
+    await screen.findByText(/^IRS-7/, undefined, T);
     expect((screen.getByLabelText("İrsaliye no *") as HTMLInputElement).value).toBe("IRS-7");
     expect((screen.getByLabelText("Birim fiyat (satır 2)") as HTMLInputElement).value).toBe("");
     expect(screen.getByTestId("belge-durum").textContent).toBe("Taslak");
@@ -97,7 +97,7 @@ describe("Belge kalıbı · satış irsaliyesi", () => {
 
   it("kayıt standalone ucuna PUT'tur ve bedelsiz işareti, izleme ve raf bilgisini geri gönderir", async () => {
     show();
-    await screen.findByText("IRS-7", undefined, T);
+    await screen.findByText(/^IRS-7/, undefined, T);
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true), T);
@@ -111,7 +111,7 @@ describe("Belge kalıbı · satış irsaliyesi", () => {
 
   it("Sevk et standalone post ucunu çağırır ve belge yenilenir", async () => {
     show();
-    await screen.findByText("IRS-7", undefined, T);
+    await screen.findByText(/^IRS-7/, undefined, T);
     fireEvent.click(screen.getByRole("button", { name: "Sevk et" }));
     await waitFor(() => expect(calls.some((c) => c.url === `/api/sales/standalone-deliveries/${DELIVERY}/post`)).toBe(true), T);
     await waitFor(() => expect(screen.getByTestId("belge-durum").textContent).toBe("Sevk edildi"), T);

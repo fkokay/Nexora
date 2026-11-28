@@ -30,7 +30,7 @@ const rows = () => [
   row(D3, 'SI-3', 'Standalone', 'Draft'),
 ];
 const view = (id: string, code: string, extra: Record<string, unknown> = {}) => ({
-  id, code, orderId: O1, orderCode: 'S-1', warehouseId: 'w1', warehouseName: 'Merkez', deliveryDate: '2026-11-03', status: 'Posted', createdAt: '2026-11-03T08:00:00Z',
+  id, code, orderId: O1, orderCode: 'S-1', customerId: C1, customerName: 'Acme', warehouseId: 'w1', warehouseName: 'Merkez', deliveryDate: '2026-11-03', status: 'Posted', createdAt: '2026-11-03T08:00:00Z',
   hasSalesInvoice: false, invoiceStatus: null, invoiceId: null,
   currencyCode: 'TRY', pricedNetTotal: 400, pricedVatTotal: 80, pricedGrandTotal: 480, freeLineCount: 1, unpricedLineCount: 0, pricingState: 'PartlyFree',
   lines: [
@@ -51,6 +51,7 @@ function respond(url: string, method: string): unknown {
     }
     if (path === `/api/sales/deliveries/${D1}`) return view(D1, 'IRS-1');
     if (path === `/api/sales/deliveries/${D2}`) return view(D2, 'IRS-2', { hasSalesInvoice: true, invoiceStatus: 'Voided', invoiceId: I1 });
+    if (path === `/api/sales/invoices/${I1}`) return { id: I1, code: 'F-1', invoiceDate: '2026-11-04', grandTotal: 1250, status: 'Voided', paidAmount: 300, outstandingAmount: 950, currencyCode: 'TRY' };
     if (path === '/api/sales/invoices/custom-fields') return [];
   } else if (method === 'POST' && path === `/api/sales/deliveries/${D1}/invoice`) {
     return { id: I1, code: 'F-9', status: 'Posted' };
@@ -72,8 +73,9 @@ const openDelivery = async (code: string) => {
 };
 
 describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v2 preview standard that uses only operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 2, stage: 'preview' });
+  it('is a v3 preview standard with the customer column and catalog-backed queries', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 3, stage: 'preview' });
+    expect(h.standard.definition.components.find((component) => component.id === 'liste')?.props?.columns).toContain('customerName');
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
