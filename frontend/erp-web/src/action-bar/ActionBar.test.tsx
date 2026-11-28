@@ -86,6 +86,28 @@ describe('ActionBar', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it('puts visible selected-row actions directly after Yeni', () => {
+    setup({
+      new: { run: vi.fn() },
+      open: { run: vi.fn() },
+      inlineMore: [{ id: 'release', label: 'Serbest bırak', run: vi.fn() }],
+      more: [{ id: 'csv', label: 'CSV', run: vi.fn() }],
+    });
+    expect(layout().slice(0, 3)).toEqual(['new', 'release', 'open']);
+    expect(bar().querySelector('[data-item="release"]')).toBeNull();
+  });
+
+  it('marks destructive bar and menu actions as danger and separates the menu group', () => {
+    setup({ delete: { run: vi.fn() }, more: [
+      { id: 'route', label: 'Rota', run: vi.fn() },
+      { id: 'cancel', label: 'İptal et', run: vi.fn(), danger: true },
+    ] });
+    fireEvent.click(button('more'));
+    const cancel = screen.getByRole('menuitem', { name: 'İptal et' });
+    expect(cancel.getAttribute('data-danger')).toBe('true');
+    expect(cancel.previousElementSibling?.getAttribute('role')).toBe('separator');
+  });
+
   it('drops a separator whose group has no button left', () => {
     setup({ new: { run: () => undefined }, print: { run: () => undefined } });
     expect(layout()).toEqual(['new', '|', 'print']);

@@ -9,6 +9,7 @@ import { ConfirmDialogHost } from '../confirmDialog';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import catalog from './inventoryTransfersOperations.fixture.json';
+import { shellCommand } from './shellCommand';
 
 // Depolar arası transferler standart tanımı (inventory-transfers.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // `inventoryTransfersOperations.fixture.json` ErpOperationCatalog'un bu sayfanın kullandığı işlemlerinin anlık görüntüsüdür.
@@ -178,8 +179,7 @@ describe('Depolar arası transferler standart tanımı', { timeout: 30000 }, () 
     // The row action selected TR-1 and the refreshed list keeps it selected: the Diğer menu command voids the same row.
     await settle(100);
     await waitFor(() => expect(document.querySelector('.tenant-page-data-grid tr.is-selected')?.textContent).toContain('TR-1'), T);
-    fireEvent.click(command('more'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Transferi iptal et/ }, T));
+    fireEvent.click(await shellCommand(/Transferi iptal et/, () => fireEvent.click(command('more')), T));
     prompt = await screen.findByRole('alertdialog', {}, T);
     expect(prompt.textContent).toContain('TR-1 · Kaynak ve hedef depodaki');
     fireEvent.change(within(prompt).getByRole('textbox'), { target: { value: 'Mükerrer kayıt' } });
