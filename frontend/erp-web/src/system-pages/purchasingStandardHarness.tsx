@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { api } from '../erpApi';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
+import { shellCommand } from './shellCommand';
 
 // Shared harness of the purchasing standard tests: the standard JSON is drawn by the real runtime and `api` (mocked by the
 // test file with `vi.mock('../erpApi', () => ({ api: vi.fn() }))`) answers from the test's responder.
@@ -76,8 +77,7 @@ export function createHarness(key: string, catalog: { operations: { name: string
   const row = async (text: string | RegExp) => (await cell(text)).closest('tr') as HTMLElement;
   const select = async (text: string | RegExp) => { fireEvent.click(await cell(text)); };
   const menuItem = async (name: RegExp) => {
-    fireEvent.click(toolbar().querySelector<HTMLElement>('[data-command="more"]') ?? within(toolbar()).getByRole('button', { name: 'Diğer işlemler' }));
-    return screen.findByRole('menuitem', { name }, T);
+    return shellCommand(name, () => fireEvent.click(toolbar().querySelector<HTMLElement>('[data-command="more"]') ?? within(toolbar()).getByRole('button', { name: 'Diğer işlemler' })), T);
   };
   const settle = (ms = 50) => act(() => new Promise((done) => setTimeout(done, ms)));
   /** Answers the prompt / confirm dialog: types `text` (if given) and presses the button named `confirm`. */
