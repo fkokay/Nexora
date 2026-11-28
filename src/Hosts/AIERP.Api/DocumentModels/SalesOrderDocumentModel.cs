@@ -14,7 +14,7 @@ internal static class SalesOrderDocumentModel
     internal static readonly DocumentModelView Model = new(Code, "Satış siparişi",
         [
             new("code", "Sipariş no", "text", false, null, ReadOnly: true),
-            new("customerId", "Müşteri", "lookup", true, "cari.listele"),
+            new("customerId", "Müşteri", "lookup", true, "cari.listele", LinkPage: "customer-create", LinkIdField: "customerId"),
             new("orderDate", "Sipariş tarihi", "date", true, null),
             new("requestedDeliveryDate", "İstenen teslim tarihi", "date", false, null),
             new("salespersonEmployeeId", "Plasiyer", "lookup", false, "ik.personel.listele")

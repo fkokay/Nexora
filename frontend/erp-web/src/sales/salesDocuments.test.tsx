@@ -205,7 +205,7 @@ const VAT_ROWS = [
 const expectNoHeaderActions = () =>
   expect(
     Array.from(surface().querySelectorAll<HTMLElement>('header.doc-surface-head button')).filter(
-      (button) => !button.matches('.doc-surface-back, .doc-surface-cancel') && !button.closest('.doc-surface-rnav'),
+      (button) => !button.matches('.doc-surface-back, .doc-surface-cancel, .dd-related-link') && !button.closest('.doc-surface-rnav'),
     ),
   ).toEqual([]);
 const footer = () => surface().querySelector<HTMLElement>('.doc-surface-foot')!;
@@ -364,15 +364,20 @@ describe('Satış faturası detayı', () => {
       ['Toplam KDV', '25,00 TRY', ''],
       ...VAT_ROWS,
       ['Genel toplam', '175,00 TRY', 'is-grand'],
+      ['Tahsil edilen', '75,00 TRY', 'is-muted'],
+      ['Açık bakiye', '100,00 TRY', 'is-muted'],
     ]);
     // The tenant "Fatura tarihi" field uses the same day format as the header meta.
     expect(surface().querySelector('.dd-info')!.textContent).toContain('01.11.2026');
     expect(surface().querySelector('.dd-info')!.textContent).not.toContain('2026-11-01');
-    // Paid / outstanding stay in the body (the panel is closed on narrow screens).
-    expect(surface().querySelector('.dd-tiles')!.textContent).toContain('Açık bakiye');
+    expect(surface().querySelector('.dd-tiles')).toBeNull();
+    expect(totals().slice(-2)).toEqual([
+      ['Tahsil edilen', '75,00 TRY', 'is-muted'],
+      ['Açık bakiye', '100,00 TRY', 'is-muted'],
+    ]);
     expect(chain()).toEqual([
-      { text: 'S-o1 Satış siparişi', current: false, opens: false, status: undefined },
-      { text: 'I-d3 Satış irsaliyesi', current: false, opens: false, status: undefined },
+      { text: 'S-o1 Satış siparişi', current: false, opens: true, status: undefined },
+      { text: 'I-d3 Satış irsaliyesi', current: false, opens: true, status: undefined },
       { text: 'F-i1 Bu fatura', current: true, opens: false, status: 'Kesildi' },
       { text: 'IADE-r9 Satış iadesi', current: false, opens: false, status: 'İptal' },
     ]);
@@ -420,7 +425,7 @@ describe('Satış irsaliyesi detayı', () => {
       ['Genel toplam · Ödenecek tutar', '175,00 TL', 'is-grand'],
     ]);
     expect(chain()).toEqual([
-      { text: 'S-o1 Satış siparişi', current: false, opens: false, status: undefined },
+      { text: 'S-o1 Satış siparişi', current: false, opens: true, status: undefined },
       { text: 'I-d3 Bu irsaliye', current: true, opens: false, status: 'Sevk edildi' },
       { text: 'F-i1 Satış faturası', current: false, opens: true, status: 'Kesildi' },
     ]);
@@ -602,7 +607,8 @@ describe('Satış talebi detayı', () => {
     ]);
     expectNoHeaderActions();
     expect(openMenu()).toEqual(['Düzenle', 'Teklif hazırla']);
-    expect(surface().querySelector('.dd-tiles')!.textContent).toContain('İhtiyaç tarihi');
+    expect(surface().querySelector('.dd-tiles')).toBeNull();
+    expect(surface().querySelector('.dd-info')!.textContent).toContain('İhtiyaç tarihi');
     expect(within(surface()).getByRole('table', { name: 'Talep satırları' }).className).toBe('dd-lines');
     expect(chain()).toEqual([
       { text: 'TLP-r1 Bu talep', current: true, opens: false, status: 'Teklif verildi' },

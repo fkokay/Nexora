@@ -22,6 +22,7 @@
 .list-template-indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; min-width: 0; }
 .list-template-main { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-width: 0; }
 .list-template-list { flex: 1 1 0; width: 100%; min-width: 0; container-type: inline-size; container-name: list-box; }
+.list-template-list.is-full-width { flex: 1 1 100%; }
 .list-template-detail { flex: 0 0 320px; min-width: 0; }
 /* Kalıbın kendi genişliği 720 px'in altındaysa (JS `is-stacked`, ölçü `.list-template-main` üzerinde) detay paneli listenin altına iner. */
 .list-template-main.is-stacked { flex-direction: column; align-items: stretch; }
@@ -158,3 +159,9 @@
 .belge-template-page.is-dense td { padding-top: 3px; padding-bottom: 3px; }
 .belge-template-page.is-comfy td { padding-top: 11px; padding-bottom: 11px; }
 .belge-approval { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--nx-primary-soft); color: var(--nx-primary-strong); font-size: 12.5px; }
+.belge-field-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.belge-field-control > :first-child { flex: 1; min-width: 0; }
+.belge-field-link { width: 100%; border: 0; padding: 8px 0; color: var(--nx-primary-strong); background: transparent; text-align: left; cursor: pointer; }
+.belge-field-link:hover, .belge-field-link:focus-visible { text-decoration: underline; }
+.belge-field-open { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--nx-muted); cursor: pointer; padding: 5px; }
+.belge-field-open:hover, .belge-field-open:focus-visible { color: var(--nx-primary-strong); }
