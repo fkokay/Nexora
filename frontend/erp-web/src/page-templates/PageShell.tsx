@@ -121,8 +121,8 @@ function RecordTitle({ title }: { title: string }) {
  * başlığıyla bu öğeleri gösterir; `moreMenuHidden` `Diğer` kısmını kaldırır, taşanlar kalır. `menu` verilmişken ve "⋯"
  * çiziliyken kabuk kendi görünümünün Alt+İ'sini üstlenir (`claimMoreMenu`); arka plandaki görünümün kabuğu yanıt vermez.
  */
-export function PageShell({ title, crumbs, count, actions, search, head, footer, children, variant = "list", menu, moreMenuHidden = false, barAnchor }: {
-  title: string; crumbs: string[]; count?: number | null; actions: ShellAction[]; search?: ReactNode; head?: ReactNode; footer?: ReactNode; children?: ReactNode;
+export function PageShell({ title, crumbs, count, titleAside, actions, search, head, footer, children, variant = "list", menu, moreMenuHidden = false, barAnchor }: {
+  title: string; crumbs: string[]; count?: number | null; titleAside?: ReactNode; actions: ShellAction[]; search?: ReactNode; head?: ReactNode; footer?: ReactNode; children?: ReactNode;
   variant?: "list" | "record"; menu?: ShellMenuItem[]; moreMenuHidden?: boolean;
   /** Çubuğun hemen önüne konan görünmez işaret (Studio tuvali: sayfanın komut çubuğu bileşeni; işaret sonraki öğeyi seçer). */
   barAnchor?: ReactNode;
@@ -194,7 +194,7 @@ export function PageShell({ title, crumbs, count, actions, search, head, footer,
 
   return <div className={`page-shell list-v2${variant === "record" ? " is-record" : ""}`}>
     {crumbs.length > 0 && <nav className="page-shell-crumbs" aria-label="Konum">{crumbs.map((crumb, index) => <span key={`${index}:${crumb}`}>{crumb}</span>)}</nav>}
-    {variant === "record" ? <RecordTitle title={title} /> : <ListPageHeader title={title} count={count} />}
+    {variant === "record" ? <RecordTitle title={title} /> : <ListPageHeader title={title} count={count} titleAside={titleAside} />}
     {head}
     {barAnchor}
     <div className="page-shell-bar" ref={barRef} role="toolbar" aria-label="İşlemler">

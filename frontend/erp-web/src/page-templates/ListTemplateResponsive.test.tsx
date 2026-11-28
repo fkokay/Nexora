@@ -316,13 +316,31 @@ describe('liste kalıbı tam genişlik', () => {
     expect(rule('.list-template-list')).toMatch(/min-width:\s*0/);
   });
 
-  it('kabukta arama varken ızgara araç çubuğu aramayı çizmez; diğer araçlar kalır', async () => {
+  it('süzgeç araması ızgara araç çubuğunda tekrarlanmaz; diğer araçlar kalır', async () => {
     page({}, [{ id: 'f1', type: 'filterBar', name: 'suzgec', props: { slot: 'filters', table: 't1', search: true, searchPlaceholder: 'Ara…', searchColumns: ['K1'] } }]);
     const { container } = render(<TenantCustomPage code="p" token="t" />);
     await screen.findByText('K1-1', undefined, T);
-    expect(container.querySelectorAll('.page-shell-bar-search input')).toHaveLength(1);
+    expect(container.querySelectorAll('.page-shell-bar-search input')).toHaveLength(0);
+    expect(container.querySelectorAll('.list-template-filters input[placeholder="Ara…"]')).toHaveLength(1);
     expect(screen.queryByPlaceholderText('Tüm sütunlarda ara')).toBeNull();
     expect(screen.queryByLabelText('Tüm sütunlarda ara')).toBeNull();
     expect(screen.getByText('Sütun filtreleri')).toBeTruthy();
+  });
+
+  it('bir, üç ve beş göstergeyi korur; kalıp daraldığında iki sütun kullanır', async () => {
+    for (const count of [1, 3, 5]) {
+      page({}, Array.from({ length: count }, (_, index) => ({ id: `m${index}`, type: 'metric', props: { slot: 'indicators', title: `Gösterge ${index}`, query: 'q_ozet' } })));
+      const { container } = render(<TenantCustomPage code="p" token="t" />);
+      await screen.findByText('K1-1', undefined, T);
+      expect(container.querySelectorAll('.list-template-indicators > *')).toHaveLength(count);
+      cleanup();
+      mockedApi.mockClear();
+    }
+    const css = readFileSync(resolve(__dirname, 'page-templates.css'), 'utf-8');
+    expect(css).toMatch(/\.list-template-indicators \{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(180px,\s*1fr\)\)/);
+    expect(css).toMatch(/@container list-template \(max-width:\s*719px\) \{\s*\.list-template-indicators \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    const filterCss = readFileSync(resolve(__dirname, '../tenant-custom-page.css'), 'utf-8');
+    expect(filterCss).toMatch(/\.tenant-page-filter-bar \.tenant-page-form-card-grid\.is-inline \{[^}]*flex-wrap:\s*wrap/);
+    expect(filterCss).toMatch(/\.tenant-page-filter-search \{[^}]*min-width:\s*min\(100%,\s*160px\)/);
   });
 });
