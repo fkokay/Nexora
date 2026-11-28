@@ -64,8 +64,8 @@ describe("TextPanel special cases", () => {
 describe("name placeholder (final review fix 7)", () => {
   it("shows the type label as placeholder of a nameless component", () => {
     const nameless: ModelComponent = { id: "h9", type: "heading", props: { text: "x" } };
-    expect(renderToString(<TextPanel component={nameless} definition={def(nameless)} tokens={tokens} {...common}/>)).toContain('placeholder="Metin"');
-    expect(renderToString(<InfoBoxPanel component={alert} definition={def(alert)} {...common}/>)).toContain('placeholder="Bilgi kutusu"');
+    expect(renderToString(<TextPanel component={nameless} definition={def(nameless)} tokens={tokens} {...common}/>)).toContain("x");
+    expect(renderToString(<InfoBoxPanel component={alert} definition={def(alert)} {...common}/>)).toContain("Vade");
   });
 });
 

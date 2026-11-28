@@ -55,7 +55,7 @@ describe("RecordPanel", () => {
     const html = render(built, { kind: "page" });
     inOrder(html, ["Hangi kayıt gösterilsin?", "Cari kartı", "Kaydet düğmesi", "Yeni kayıtta", "Var olan kayıtta",
       "Öne çıkan değerler", "Başlık", "Alt satır", "Değerler", "En çok 3 değer.", "Ek eylemler", "Görünüm", "Kartın üstüne / altına ek alan", "Yazılımcıdan iste →"]);
-    expect(html).toContain('aria-label="Ad"');
+    expect(html).toContain("Sayfa adı");
     expect(html).toContain("Yazılımcının hazırladığı · kayıt <b>cari kodu</b> ile okunur.");
     expect(html).not.toContain("tablist");
     expect(html).not.toContain("role=\"dialog\"");

@@ -8,7 +8,7 @@ import { DIALOG_SLOT, DIALOGS_SLOT, isGroup } from "./dialogsModel";
 import { DraftInput } from "./DraftInput";
 import { GroupPanel } from "./GroupPanel";
 import { ButtonsPanel } from "./ButtonsPanel";
-import { ComponentPanel } from "./ComponentPanel";
+import { ComponentPanel, componentDisplayName } from "./ComponentPanel";
 import { consultantKindOf } from "./consultantPalette";
 import { DeveloperComponentPanel } from "./DeveloperComponentPanel";
 import { FreePanel, freeSelectionOf, type FreePanelProps, type FreeSelection } from "./FreePanel";
@@ -145,7 +145,7 @@ function FreeInspector({ component, legacy, list, free, tokens, disabled }: {
       if (list) return <IndicatorPanel {...common} catalog={list.catalog} catalogStatus={list.catalogStatus} operationOf={list.operationOf} operationsStatus={list.operationsStatus} place={place}/>;
       break;
   }
-  return <ComponentPanel name={component.name ?? ""} onRename={() => {}} nameReadOnly what={place ?? <p className="cpanel-note">Yeri: —</p>} basicsTitle="Ayarlar" basics={legacy}
+  return <ComponentPanel name={component.name ?? ""} displayName={componentDisplayName(component.type, component.props)} onRename={() => {}} nameReadOnly what={place ?? <p className="cpanel-note">Yeri: —</p>} basicsTitle="Ayarlar" basics={legacy}
     actions={<p className="cpanel-note">Bu bileşenin eylemleri yukarıdaki ayarlardadır.</p>}
     appearance={<p className="cpanel-note">Bu bileşenin yeni paneli sonraki adımda gelir.</p>}/>;
 }
@@ -240,7 +240,7 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
   }
 
   const what = placeChoice ?? <p className="cpanel-note">{`Yeri: ${labels[slot] ?? "—"}`}</p>;
-  return <ComponentPanel name={component.name ?? ""} onRename={() => {}} nameReadOnly what={what} basicsTitle="Ayarlar" basics={legacy}
+  return <ComponentPanel name={component.name ?? ""} displayName={componentDisplayName(component.type, component.props)} onRename={() => {}} nameReadOnly what={what} basicsTitle="Ayarlar" basics={legacy}
     actions={<p className="cpanel-note">Bu bileşenin eylemleri yukarıdaki ayarlardadır.</p>}
     appearance={<p className="cpanel-note">Bu bileşenin yeni paneli sonraki adımda gelir.</p>}/>;
 }

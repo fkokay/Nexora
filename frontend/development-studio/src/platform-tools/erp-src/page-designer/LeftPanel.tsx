@@ -92,7 +92,7 @@ export default function LeftPanel(props: Props) {
           const Icon = item.icon;
           return <button type="button" key={item.type} className="pd-palette-item" draggable={props.canEdit && !item.disabled} disabled={!props.canEdit || item.disabled} title={item.title}
             onDragStart={(event) => props.onPaletteDragStart(item.type, event)} onDragEnd={props.onPaletteDragEnd}
-            onClick={() => props.onPaletteAdd(item.type)}><span className="pd-palette-icon"><Icon size={15}/></span><span>{item.label}</span></button>;
+            onClick={() => props.onPaletteAdd(item.type)}><span className="pd-palette-icon"><Icon size={15}/></span><span className="pd-palette-copy"><b>{item.label}</b>{item.disabled && item.title && <small>{item.title}</small>}</span></button>;
         })}</div>;
       })}
       {palette.length === 0 && <p className="pd-empty-note">“{search.trim()}” ile eşleşen bileşen yok.</p>}
@@ -111,7 +111,7 @@ export default function LeftPanel(props: Props) {
   };
 
   return <aside className="pd-left pd-left-stack" aria-label="Bileşenler, katmanlar ve sorgular">
-    <label className="pd-search pd-lp-search"><Search size={14}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Bileşen, katman veya sorgu ara" aria-label="Bileşen, katman veya sorgu ara"/></label>
+    <label className="pd-search pd-lp-search"><Search size={14}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ara…" aria-label="Bileşen, katman veya sorgu ara"/></label>
     {LEFT_PANEL_SECTIONS.map((section) => {
       const Icon = icons[section];
       const isOpen = state.open[section];

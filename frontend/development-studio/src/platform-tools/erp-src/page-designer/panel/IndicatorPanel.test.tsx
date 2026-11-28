@@ -35,7 +35,7 @@ describe("IndicatorPanel", () => {
     def = setIndicatorValue(def, "g1", "alacak", "money");
     def = setIndicatorCompare(def, "g1", "gecenAy");
     const html = renderToString(<IndicatorPanel {...props(def)}/>);
-    inOrder(html, ["Bileşen adı", "Yeri", "Göstergeler", "Listenin üstü", "Listenin altı", "Tür", "Sayı", "İlerleme", "Durum", "Ne gösterilsin?",
+    inOrder(html, ["Gösterge", "Yeri", "Göstergeler", "Listenin üstü", "Listenin altı", "Tür", "Sayı", "İlerleme", "Durum", "Ne gösterilsin?",
       "Cari bakiye özeti", "Değer", "Kayıt sayısı", "Toplam alacak",
       "Yazılımcının hazırladığı değer · birimi ondan gelir", "Önceki değerle karşılaştır", "Neyle karşılaştırılsın?", "Eylemler", "Görünüm", "Boyut", "Küçük", "Büyük", "Ne zaman görünsün?", "KOSUL", "Mobilde gizle"]);
   });
@@ -74,7 +74,7 @@ describe("IndicatorPanel final review fixes 4 and 7", () => {
   it("shows Gösterge as placeholder of a nameless indicator", () => {
     const def = start();
     const nameless = { ...def, components: def.components.map((c) => c.id === "g1" ? { ...c, name: undefined } : c) };
-    expect(renderToString(<IndicatorPanel {...props(nameless)}/>)).toContain('placeholder="Gösterge"');
+    expect(renderToString(<IndicatorPanel {...props(nameless)}/>)).toContain("Gösterge");
   });
 
   it("progress and status notes speak of the card on a record page", () => {

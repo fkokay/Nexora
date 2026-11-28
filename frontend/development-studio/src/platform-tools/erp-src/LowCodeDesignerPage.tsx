@@ -38,6 +38,7 @@ const kindFilters: { value: CatalogFilter; label: string }[] = [
 ];
 
 const EDITING_PAGE_KEY = "nexora.studio.editingPage";
+const RECENT_PAGE_KEY = "nexora.studio.recentPageId";
 function readEditingPage(): EditingCustomPage | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(EDITING_PAGE_KEY) ?? "null") as unknown;
@@ -58,6 +59,15 @@ export default function LowCodeDesignerPage({ token, role, initialSection, platf
     } catch { /* depolama kapalı olabilir */ }
   };
   const [editingScreenKey, setEditingScreenKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (active !== "pages" || editingCustomPage) return;
+    try {
+      const id = sessionStorage.getItem(RECENT_PAGE_KEY);
+      if (!id) return;
+      sessionStorage.removeItem(RECENT_PAGE_KEY);
+      setEditingCustomPage({ id, code: "", name: "", isPublished: false, revision: 0 });
+    } catch { /* depolama kapalı olabilir */ }
+  }, [active, editingCustomPage]);
   const [pageCatalog, setPageCatalog] = useState<PageCatalogItem[]>([]);
   const [customPageCatalog, setCustomPageCatalog] = useState<CustomPageCatalogItem[]>([]);
   const [systemPages, setSystemPages] = useState<SystemPageItem[]>([]);
@@ -219,14 +229,16 @@ export default function LowCodeDesignerPage({ token, role, initialSection, platf
       {open && menu && <div className="lcp-menu" role="menu" style={{ top: menu.top, right: menu.right }}>{actions.map((action) => <button type="button" role="menuitem" key={action.label} className={action.danger ? "danger" : ""} disabled={action.disabled} onClick={() => { setMenu(null); action.run(); }}>{action.danger ? <Trash2 size={13}/> : <History size={13}/>}{action.label}</button>)}</div>}
     </div>;
   };
+  const previewStages = new Set(systemPages.map((item) => item.stage));
+  const showPreviewBadge = previewStages.size > 1;
   const statusPills = (row: CatalogRow) => <span className="lcp-tags">
-    {row.statuses.map((status) => status.tone === "view" ? <span key={status.label} className="lcp-view-note">{status.label}</span> : <span key={status.label} className={`lcp-status ${status.tone}`}>{status.label}</span>)}
+    {row.statuses.filter((status) => status.tone !== "preview" || showPreviewBadge).map((status) => status.tone === "view" ? <span key={status.label} className="lcp-view-note">{status.label}</span> : <span key={status.label} className={`lcp-status ${status.tone}`}>{status.label}</span>)}
     {row.newItemCount > 0 && <span className="lcp-new-tag">{row.newItemCount} yeni</span>}
   </span>;
   const rowIcon = (row: CatalogRow) => <span className={`lcp-card-icon ${row.kind === "custom" ? "custom" : row.kind === "system" ? "system" : ""}`}>{row.kind === "custom" ? <PanelsTopLeft size={16}/> : <LayoutTemplate size={16}/>}</span>;
 
   const renderTable = () => <div className="lcp-table-wrap"><table className="lcp-table">
-    <thead><tr><th>Sayfa</th><th>Tür</th><th>Kalıp</th><th>Durum</th><th>Modül</th><th>Sürüm</th><th>Son değişiklik</th><th><span className="lcp-sr">Eylemler</span></th></tr></thead>
+    <thead><tr><th>Sayfa</th><th>Tür</th><th>Kalıp</th><th>Durum</th><th>Modül</th><th>Sürüm</th>{allRows.some((item) => item.updatedAt || item.publishedAt) && <th>Son değişiklik</th>}<th><span className="lcp-sr">Eylemler</span></th></tr></thead>
     <tbody>{paged.items.map((row) => {
       const primary = primaryAction(row);
       return <tr key={row.key} className={primary.disabled ? "is-locked" : ""} title={primary.title} onClick={() => { if (!primary.disabled) primary.run(); }}>
@@ -236,7 +248,7 @@ export default function LowCodeDesignerPage({ token, role, initialSection, platf
         <td>{statusPills(row)}</td>
         <td>{row.module ?? "—"}</td>
         <td title={row.versionIsStandard ? "Nexora standart ekran sürümü" : undefined}>{row.version != null ? `v${row.version}` : "—"}</td>
-        <td className="lcp-muted">{formatUpdatedAt(row.updatedAt)}</td>
+        {allRows.some((item) => item.updatedAt || item.publishedAt) && <td className="lcp-muted">{formatUpdatedAt(row.updatedAt || row.publishedAt || null)}</td>}
         <td><div className="lcp-row-actions" onClick={(event) => event.stopPropagation()}>
           <button type="button" className={`lcp-open ${row.kind === "builtIn" ? "is-secondary" : ""}`} disabled={primary.disabled} title={primary.title} onClick={primary.run}>{primary.label}</button>
           {renderMenu(row)}

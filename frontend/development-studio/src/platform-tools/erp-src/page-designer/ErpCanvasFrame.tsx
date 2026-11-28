@@ -11,6 +11,7 @@ type Props = {
   target: { previewId: string; systemScreenKey?: string };
   revision: number;
   device: "desktop" | "tablet" | "mobile";
+  desktopScale?: number;
   topLevelIds: string[];
   selectedId: string | null;
   interactive: boolean;
@@ -163,7 +164,7 @@ export default function ErpCanvasFrame(props: Props) {
 
   const localPoint = (event: MouseEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    return { x: (event.clientX - rect.left) / (props.device === "desktop" ? props.desktopScale ?? 1 : 1), y: event.clientY - rect.top };
   };
   // Sekme düğmesi kutuları ("<tabsId>#tab<i>") bileşen değildir: seçilmez, üstüne gelince çizilmez.
   const pickable = blocks.filter((b) => !tabBoxOf(b.id));
@@ -175,7 +176,7 @@ export default function ErpCanvasFrame(props: Props) {
 
   return (
     // Kaplama ERP sayfasının altına da denetim koyar ("+ Bölüm ekle"); kırpılmasın diye altta yer açılır.
-    <div className="pd-erp-canvas" style={{ width: DEVICE_WIDTH[device], paddingBottom: props.overlay && !interactive ? OVERLAY_BOTTOM_SPACE : undefined }} data-device={device}>
+    <div className="pd-erp-canvas" style={{ width: device === "desktop" ? "1150px" : DEVICE_WIDTH[device], maxWidth: device === "desktop" ? "none" : undefined, marginLeft: device === "desktop" ? 0 : undefined, transform: device === "desktop" ? `scaleX(${props.desktopScale ?? 1})` : undefined, transformOrigin: "top left", paddingBottom: props.overlay && !interactive ? OVERLAY_BOTTOM_SPACE : undefined }} data-device={device}>
       <iframe
         ref={iframeRef}
         className="pd-erp-canvas-frame"

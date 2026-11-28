@@ -1,10 +1,8 @@
 // Sayfa tasarımcısı giriş listesi: özel, sistem ve yerleşik sayfaları tek satır modeline çevirir,
 // arama / tür / durum / modül süzgeçlerini ve istemci tarafı sayfalamayı uygular. Saf işlevler (test edilebilir).
 
-import { templateCatalogText } from "./page-designer/pageTemplates";
-
 export type PageCatalogItem = { key: string; label: string; fields: { key: string; label: string; defaultVisible: boolean }[] };
-export type CustomPageCatalogItem = { id: string; code: string; name: string; description?: string | null; isPublished: boolean; revision: number; updatedAt?: string; screenKey?: string | null; template?: string | null; templateLevel?: number | null };
+export type CustomPageCatalogItem = { id: string; code: string; name: string; description?: string | null; isPublished: boolean; revision: number; updatedAt?: string; publishedAt?: string | null; screenKey?: string | null; template?: string | null; templateLevel?: number | null };
 export type SystemPageItem = { screenKey: string; title: string; description?: string | null; module: string; version: number; stage: "preview" | "ready"; screenViewKeys: string[]; draftId?: string | null; publishedId?: string | null; standardVersion?: number | null; newItemCount: number; canEdit: boolean; template?: string | null; templateLevel?: number | null };
 
 export type CatalogKind = "custom" | "system" | "builtIn";
@@ -24,6 +22,7 @@ export type CatalogRow = {
   /** Sürüm firma revizyonu değil, standart ekran tanımının sürümü. */
   versionIsStandard?: boolean;
   updatedAt: string | null;
+  publishedAt?: string | null;
   description: string | null;
   statuses: CatalogStatus[];
   /** Yerleşik ekranlarda düzenlenebilir alan sayısı. */
@@ -71,7 +70,7 @@ const systemRow = (system: SystemPageItem, name: string, key: string): CatalogRo
 /** Üç kaynağı tek listeye çevirir. Sistem sayfasıyla eşleşen yerleşik ekran sistem satırı olarak görünür. */
 export function buildCatalogRows(screens: PageCatalogItem[], customPages: CustomPageCatalogItem[], systemPages: SystemPageItem[]): CatalogRow[] {
   const custom = customPages.map((page): CatalogRow => ({
-    key: `custom-${page.id}`, kind: "custom", name: page.name, code: `/${page.code}`, module: null, version: page.revision, updatedAt: page.updatedAt ?? null,
+    key: `custom-${page.id}`, kind: "custom", name: page.name, code: `/${page.code}`, module: null, version: page.revision, updatedAt: page.updatedAt ?? null, publishedAt: page.publishedAt ?? null,
     description: page.description ?? null, statuses: [page.isPublished ? { label: "Yayında", tone: "published" } : { label: "Taslak", tone: "draft" }], fieldCount: null, newItemCount: 0, template: page.template ?? null, templateLevel: page.templateLevel ?? null, custom: page,
   }));
   const builtIn = screens.map((screen): CatalogRow => {
@@ -93,7 +92,7 @@ export const templateFilterOptions: { value: TemplateFilter; label: string }[] =
   { value: "all", label: "Tümü" }, { value: "list", label: "Liste" }, { value: "record", label: "Kayıt kartı" }, { value: "free", label: "Serbest" }, { value: "none", label: "Kalıpsız" },
 ];
 /** Satırın kalıp metni: yerleşik görünüm ayarı satırında kalıp kavramı yoktur. */
-export const rowTemplateText = (row: CatalogRow): string | null => row.kind === "builtIn" ? null : templateCatalogText(row.template, row.templateLevel);
+export const rowTemplateText = (row: CatalogRow): string | null => row.kind === "builtIn" ? null : row.template === "list" ? "Liste" : row.template === "record" ? "Kayıt kartı" : row.template === "free" ? "Serbest" : null;
 const templateMatches = (row: CatalogRow, template: TemplateFilter) => template === "all" || (template === "list" || template === "record" || template === "free" ? row.template === template : row.kind !== "builtIn" && row.template == null);
 
 export type CatalogQuery = { search: string; status: StatusFilter; module: string; template?: TemplateFilter };
