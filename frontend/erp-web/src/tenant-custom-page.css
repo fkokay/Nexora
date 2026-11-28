@@ -297,9 +297,9 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
   border-color: color-mix(in srgb, var(--nx-primary) 35%, var(--nx-surface)); color: var(--nx-primary-strong) !important;
 }
 /* Süzgeç alanı (filterBar, taslak 14): form kartının tek satır diziliminin üstüne "Daha fazla süzgeç" paneli, aralık kutuları ve çipler. */
-#root .app-shell .tenant-page-form-card.is-inline.tenant-page-filter-bar { flex-direction: column; align-items: stretch; gap: 10px; overflow: visible !important; }
-.tenant-page-filter-bar .tenant-page-form-card-grid.is-inline { flex-wrap: wrap; overflow: visible; }
-#root .app-shell .tenant-page-filter-bar .tenant-page-form-card-grid.is-inline > .tenant-page-filter-search { flex: 1 1 180px; min-width: 160px; max-width: 340px; }
+#root .app-shell .tenant-page-form-card.is-inline.tenant-page-filter-bar { flex-direction: column; align-items: stretch; gap: 10px; width: 100%; min-width: 0; overflow: visible !important; }
+.tenant-page-filter-bar .tenant-page-form-card-grid.is-inline { flex-wrap: wrap; min-width: 0; overflow: visible; }
+#root .app-shell .tenant-page-filter-bar .tenant-page-form-card-grid.is-inline > .tenant-page-filter-search { flex: 1 1 180px; min-width: min(100%, 160px); max-width: 340px; }
 #root .app-shell .tenant-page-filter-bar .tenant-page-filter-search label.list-v2-search { width: 100%; max-width: 340px; }
 .tenant-page-filter-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tenant-page-filter-chips { justify-content: flex-start; }

@@ -8,6 +8,8 @@ type Props = {
   description?: string;
   /** Record count shown next to the title; omit or pass null while unknown. */
   count?: number | null;
+  /** Small status badges shown alongside the title. */
+  titleAside?: ReactNode;
   countLabel?: string;
   className?: string;
   /** Page actions (buttons, export menus). The primary action goes last. */
@@ -19,6 +21,7 @@ export function ListPageHeader({
   title,
   description,
   count = null,
+  titleAside,
   countLabel = "kayıt",
   className,
   children,
@@ -35,6 +38,7 @@ export function ListPageHeader({
             <span>{count.toLocaleString("tr-TR")}</span> <span>{countLabel}</span>
           </span>
         )}
+        {titleAside}
       </div>
       <div className="heading-actions">
         {/* AdvancedDataGrid portals its XLSX/CSV buttons here when its tools live in this page's toolbar. */}

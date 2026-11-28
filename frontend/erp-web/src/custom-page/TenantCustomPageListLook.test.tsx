@@ -35,6 +35,14 @@ const state = (rows: Record<string, unknown>[], columns: { code: string; label: 
 const component = (id: string) => ({ id, type: 'input', name: id });
 
 describe('liste görünümü', () => {
+  it('şablonsuz eski sayfa liste kalıbı stillerini almaz', async () => {
+    const { container } = render(<TenantCustomPage code="p" token="t" />);
+    await screen.findByRole('heading', { name: 'Liste' });
+    expect(container.querySelector('.tenant-custom-page-content')).toBeTruthy();
+    expect(container.querySelector('.list-template')).toBeNull();
+    expect(container.querySelector('.list-template-indicators, .list-template-filters, .list-template-main')).toBeNull();
+  });
+
   it('widthWhen koşul tutunca sütun genişliğini değiştirir, tutmayınca width kalır', async () => {
     render(<TenantCustomPage code="p" token="t" />);
     const heading = await screen.findByRole('heading', { name: 'Liste' });
