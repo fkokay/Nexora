@@ -3,7 +3,7 @@
   "title": "Satınalma İrsaliyeleri",
   "description": "Tedarikçi belge numarası ve sipariş miktarlarını kaydedin; mal kabul öncesi veya sonrasında bağlantı kurun.",
   "module": "Satın Alma",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -542,7 +542,6 @@
             "orderLineNumber",
             "quantity",
             "isFreeOfCharge",
-            "unitPrice",
             "discountPercent",
             "vatPercent",
             "lineNetAmount"

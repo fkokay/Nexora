@@ -60,7 +60,7 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
     if (filter.kind === "select" && filter.searchable) {
       // Aranabilir seçim (`searchable` bayrağı): yazarak süzülen açılır liste; "Tümü" boş değerdir.
       return <div className="tenant-page-input tenant-page-input-lookup tenant-page-filter-searchable">
-        <SearchableSelect inputId={id} label={inPopover ? "" : filter.label} ariaLabel={filter.label} value={text} choices={filter.choices} emptyLabel="Tümü"
+        <SearchableSelect inputId={id} label={inPopover ? "" : filter.label} ariaLabel={filter.label} value={text} choices={filter.choices} emptyLabel={filter.key === "stockItemId" ? "Stok seçin" : "Tümü"}
           onChange={(next) => onChange(filter.key, next || undefined)} />
       </div>;
     }
@@ -69,7 +69,7 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
       return <div className="tenant-page-input tenant-page-input-select">
         <label htmlFor={id} className="list-v2-filter">{!inPopover && <span>{filter.label}</span>}
           <select id={id} aria-label={inPopover ? filter.label : undefined} value={text} onChange={(event) => onChange(filter.key, event.target.value || undefined)}>
-            <option value="">Tümü</option>
+            <option value="">{filter.key === "stockItemId" ? "Stok seçin" : "Tümü"}</option>
             {filter.choices.map((choice, index) => <option key={`${index}-${choice.value}`} value={choice.value}>{choice.label}</option>)}
             {orphan && <option value={text}>{text}</option>}
           </select>

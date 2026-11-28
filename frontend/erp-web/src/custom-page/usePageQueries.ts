@@ -45,6 +45,20 @@ export const QUERY_DEBOUNCE_MS = 300;
 export const MAP_SOURCE_FAILED = "Özel alan değerleri yüklenemedi; kayıt yapılmadı.";
 const emptyState = (loading: boolean): QueryState => ({ rows: [], rowCount: 0, columns: [], truncated: false, loading, error: "", ran: false });
 
+// Separate standard-page queries can target the same ERP read with identical parameters (and React StrictMode can
+// mount a page twice in development). Share only concurrent reads; a later refresh still reaches the server.
+const inFlightReads = new Map<string, Promise<unknown>>();
+function readOnce<T>(url: string, token: string, init: RequestInit): Promise<T> {
+  const key = `${token}\n${init.method ?? "GET"}\n${url}\n${String(init.body ?? "")}`;
+  const pending = inFlightReads.get(key);
+  if (pending) return pending as Promise<T>;
+  const request = api<T>(url, token, init).finally(() => {
+    if (inFlightReads.get(key) === request) inFlightReads.delete(key);
+  });
+  inFlightReads.set(key, request);
+  return request;
+}
+
 /** v2 sayfa tanımındaki `queries` dizisini savunmacı biçimde okur; okunamayan girdiler atlanır. */
 export function readPageQueries(definition: unknown): PageQueryDefinition[] {
   const raw = (definition as { queries?: unknown } | null)?.queries;
@@ -223,7 +237,7 @@ export function usePageQueries(options: {
         return idle;
       }
       const request = buildOperationRequest(op, values, source);
-      const json = await api<unknown>(request.url, token, operationInit(request));
+      const json = await readOnce<unknown>(request.url, token, operationInit(request));
       if (sequences.current.get(query.name) !== sequence || generation.current !== currentGeneration) return undefined;
       const mapped = mapOperationResult(op, json);
       const next: QueryState = { ...mapped, truncated: mapped.rows.length < mapped.rowCount, loading: false, error: "", ran: true, ranWith: values };
@@ -286,7 +300,7 @@ export function usePageQueries(options: {
     const currentGeneration = generation.current;
     setStates((current) => ({ ...current, [query.name]: { ...(current[query.name] ?? emptyState(true)), loading: true, error: "" } }));
     try {
-      const result = await api<RunResult>(endpointFor(query), token, {
+      const result = await readOnce<RunResult>(endpointFor(query), token, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ parameters: values }),
       });
       if (sequences.current.get(query.name) !== sequence || generation.current !== currentGeneration) return undefined;
@@ -365,10 +379,10 @@ export function usePageQueries(options: {
         if (op.kind !== "read") throw new Error(`ERP yazma işlemi okuma sorgusunda çalıştırılmaz: ${op.name}`);
         if (missingRequiredValue(op, values, null)) return emptyState(false);
         const request = buildOperationRequest(op, values, null);
-        const mapped = mapOperationResult(op, await api<unknown>(request.url, token, operationInit(request)));
+        const mapped = mapOperationResult(op, await readOnce<unknown>(request.url, token, operationInit(request)));
         return { ...mapped, truncated: mapped.rows.length < mapped.rowCount, loading: false, error: "", ran: true, ranWith: values };
       }
-      const result = await api<RunResult>(endpointFor(query), token, {
+      const result = await readOnce<RunResult>(endpointFor(query), token, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ parameters: values }),
       });
       const rows = Array.isArray(result.rows) ? result.rows : [];
