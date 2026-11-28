@@ -11,11 +11,11 @@ export function CustomFieldsBlock({ id, title, columns, specs, values, onChange,
   values: Record<string, string>; onChange: (code: string, value: string) => void; errors: Record<string, string>;
   disabled: boolean; loading: boolean; error?: string; style: CSSProperties;
 }) {
+  if (!loading && !error && specs.length === 0) return null;
   return <section className={`tenant-page-block tenant-page-form-card tenant-page-custom-fields${disabled ? " is-disabled" : ""}`} style={style}>
     {title && <h3>{title}</h3>}
     {loading ? <div className="tenant-report-state" role="status">Yükleniyor…</div>
       : error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{error}</span></div>
-      : specs.length === 0 ? <p className="tenant-report-state">Tanımlı özel alan yok.</p>
       : <div className={`tenant-page-form-card-grid is-cols-${columns}`}>
         {specs.map((spec) => {
           const inputId = `page-cf-${id}-${spec.code}`;

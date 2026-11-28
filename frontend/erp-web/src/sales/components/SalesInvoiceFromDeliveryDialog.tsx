@@ -224,7 +224,6 @@ export default function SalesInvoiceFromDeliveryDialog({
                 {field.label}
                 {field.isRequired ? " *" : ""}
                 <small>
-                  {field.code} · {field.dataType}
                 </small>
                 {field.dataType === "Boolean" ? (
                   <select
@@ -271,7 +270,7 @@ export default function SalesInvoiceFromDeliveryDialog({
     if (asGroup)
       return (
         <RecordFormGroup title="Fatura Özel Alanları">
-          <small>Fatura kaydı için tenant tarafından tanımlanan alanlar</small>
+          <small>Özel alanlar</small>
           {grid}
         </RecordFormGroup>
       );
@@ -279,10 +278,7 @@ export default function SalesInvoiceFromDeliveryDialog({
         <section className="panel">
           <div className="panel-heading">
             <div>
-              <b>Fatura özel alanları</b>
-              <small>
-                Fatura kaydı için tenant tarafından tanımlanan alanlar
-              </small>
+              <b>Özel alanlar</b>
             </div>
           </div>
           {grid}

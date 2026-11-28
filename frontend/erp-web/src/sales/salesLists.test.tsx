@@ -380,9 +380,9 @@ describe('Satış Teklifleri list', () => {
     expect(tagOf(row('T-q2'))?.className).toContain('is-warn');
     expect(cards()).toEqual(['Teklif tutarı 300,00 TRY bu sayfa · tüm durumlar', 'Yanıt bekleyen 1 bu sayfa Filtrele']);
     fireEvent.click(row('T-q1'));
-    await waitFor(() => expect(openMenu()).toEqual(['Düzenle', 'İletildi yap', 'Teklif alanları', 'CSV olarak dışa aktar']));
+    await waitFor(() => expect(openMenu()).toEqual(['Düzenle', 'İletildi yap', 'CSV olarak dışa aktar']));
     fireEvent.click(row('T-q2'));
-    await waitFor(() => expect(openMenu()).toEqual(['Kabul et', 'Reddet', 'Teklif alanları', 'CSV olarak dışa aktar']));
+    await waitFor(() => expect(openMenu()).toEqual(['Kabul et', 'Reddet', 'CSV olarak dışa aktar']));
   });
 
   it('Yanıt bekleyen filters by the existing İletildi status', async () => {

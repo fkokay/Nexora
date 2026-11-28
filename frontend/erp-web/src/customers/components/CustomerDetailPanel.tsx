@@ -37,6 +37,7 @@ type Props = {
   onLedger: () => void;
   onAddresses: () => void;
   onFields: () => void;
+  showFields?: boolean;
 };
 
 const fallbackSection = (key: string) =>
@@ -89,6 +90,7 @@ export function CustomerDetailPanel({
   onLedger,
   onAddresses,
   onFields,
+  showFields = true,
 }: Props) {
   const sections = [...new Set(fields.map((field) => field.section?.trim() || fallbackSection(field.key)))];
   const tabs = [
@@ -249,10 +251,10 @@ export function CustomerDetailPanel({
               <ChevronRight size={15} aria-hidden="true" />
             </button>
           )}
-          <button type="button" onClick={onFields}>
+          {showFields && <button type="button" onClick={onFields}>
             <span>Özel alanlar</span>
             <ChevronRight size={15} aria-hidden="true" />
-          </button>
+          </button>}
         </div>
       </SalesPanelSection>
       <p className="customer-ld-hint">
