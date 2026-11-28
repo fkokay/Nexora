@@ -196,6 +196,7 @@ export function DataTableGrid({ gridId, state, columns, title, description, styl
   const numericCodes = new Set(allVisible.filter((column) => isRightAligned(formats[column.code], column.dataType)).map((column) => column.code));
   const fields = cardFields(visible.map((column) => column.code), numericCodes);
   const byCode = (code: string | null) => visible.find((column) => column.code === code);
+  const openCodeColumn = visible.findIndex((column) => formats[column.code] === "code");
   // Kart kipi (dar kutu): satır bir kart; başlık, iki alt satır ve sağda tutar.
   // Karta tek dokunuş (ya da Enter) kaydı açar (açma eylemi varsa); yoksa seçer. Dokunmatik ve klavyede çift tıklama yoktur.
   const activate = (row: Record<string, unknown>) => {
@@ -257,7 +258,13 @@ export function DataTableGrid({ gridId, state, columns, title, description, styl
                         if (onOpenRow) { if (selected !== row) onSelect?.(row, { user: true }); onOpenRow(row); }
                         else toggle(row);
                       } : undefined}>
-                      {visible.map((column) => <td key={column.code} className={cellClass(column)}>{renderCell(column, row)}</td>)}
+                      {visible.map((column, columnIndex) => <td key={column.code} className={cellClass(column)}>{onOpenRow && columnIndex === openCodeColumn
+                        ? <button type="button" className="tenant-page-code-open" onClick={(event) => {
+                          event.stopPropagation();
+                          if (selected !== row) onSelect?.(row, { user: true });
+                          onOpenRow(row);
+                        }}>{renderCell(column, row)}</button>
+                        : renderCell(column, row)}</td>)}
                       {actionsShown && actionCell(row)}
                     </tr>)}
                 </tbody>

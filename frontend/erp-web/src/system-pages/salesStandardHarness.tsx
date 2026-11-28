@@ -93,7 +93,7 @@ export function salesHarness(key: string, api: Mock, catalog: Catalog, respond: 
     await screen.findByText(code, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
     await waitFor(() => {
       const row = cell().closest('tr');
-      if (!row?.classList.contains('is-selected')) fireEvent.click(cell());
+      if (!row?.classList.contains('is-selected')) fireEvent.click(row!);
       expect(cell().closest('tr')?.classList.contains('is-selected')).toBe(true);
     }, T);
   };

@@ -104,8 +104,9 @@ const gets = (path: string) => calls.filter((call) => call.method === 'GET' && c
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
 const input = (name: string) => document.getElementById(`page-input-${name}`) as HTMLInputElement;
-const cell = (text: string) => screen.findByText(text, { selector: '.tenant-page-data-grid td' }, T);
-const rowOf = (text: string) => screen.getAllByText(text, { selector: '.tenant-page-data-grid td' })[0].closest('tr')!;
+const cell = (text: string) => screen.findByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' }, T);
+const rowOf = (text: string) => screen.getAllByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' })[0].closest('tr')!;
+const pickRow = (row: HTMLElement) => fireEvent.click([...row.querySelectorAll<HTMLElement>('td:not(.advanced-grid-select-cell)')].find((td) => !td.querySelector('.tenant-page-code-open')) ?? row);
 const toolbar = () => screen.getByRole('toolbar', { name: /^İşlemler/ });
 const openMenu = () => fireEvent.click(toolbar().querySelector<HTMLElement>('[data-command="more"]') ?? within(toolbar()).getByRole('button', { name: 'Diğer işlemler' }));
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
@@ -114,7 +115,7 @@ const menuItem = async (name: RegExp) => {
 };
 /** Seçer ve seçili dosyanın kaydı (disTicaret.dosya.getir) gelene kadar bekler. */
 const select = async (code: string, n: number) => {
-  fireEvent.click(await cell(code));
+  await cell(code); pickRow(rowOf(code));
   await waitFor(() => expect(rowOf(code).getAttribute('aria-selected') === 'true' || rowOf(code).classList.contains('is-selected')
     || rowOf(code).getAttribute('aria-current') === 'true').toBe(true), T);
   await waitFor(() => expect(gets(`/api/foreign-trade/cases/${id(n)}`).length).toBeGreaterThan(0), T);
@@ -236,7 +237,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     fireEvent.click(command('open'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'foreign-trade-case', params: { id: id(1) } });
-    fireEvent.click(rowOf('IMP-003'));
+    pickRow(rowOf('IMP-003'));
     fireEvent.doubleClick(rowOf('IMP-003'));
     await waitFor(() => expect(navigations).toHaveLength(2), T);
     expect(navigations[1]).toMatchObject({ page: 'foreign-trade-case', params: { id: id(3) } });

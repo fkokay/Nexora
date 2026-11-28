@@ -47,7 +47,7 @@ public sealed class SalesDeliveryDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-deliveries"];
 
-        Assert.Equal(2, standard.Version);
+        Assert.Equal(3, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-deliveries.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)
@@ -62,5 +62,7 @@ public sealed class SalesDeliveryDocumentStandardTests
         Assert.Contains("faturaAlanlari", ids);
         Assert.Equal("dialog", (string)Props("sales-deliveries", "faturaAlanlari")["slot"]!);
         Assert.Contains("faturaAlanlari", (string)Props("sales-deliveries", "irsaliyeSekmeleri")["tabs"]!.AsArray()[1]!);
+        var listColumns = Props("sales-deliveries", "liste")["columns"]!.AsArray().Select(x => (string)x!).ToArray();
+        Assert.Contains("customerName", listColumns);
     }
 }
