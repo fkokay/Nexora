@@ -15,8 +15,8 @@ public sealed class SalesCariWave1StandardTests
         { "customers", "list", 4 },
         { "customer-ledger", "list", 3 },
         { "crm-opportunities", "list", 2 },
-        { "customer-create", "record", 3 },
-        { "crm-opportunity-create", "record", 2 },
+        { "customer-create", "record", 4 },
+        { "crm-opportunity-create", "record", 3 },
     };
 
     [Theory]
