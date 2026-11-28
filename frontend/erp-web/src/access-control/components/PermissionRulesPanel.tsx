@@ -48,12 +48,13 @@ export function PermissionRulesPanel({
             onClick={() => setSelectedRuleId(rule.id)}
           >
             <div className="request-info">
-              <b>{rule.permissionCode}</b>
+              <b>{definitions.find((definition) => definition.code === rule.permissionCode)?.description || "İzin"}</b>
+              <small className="security-technical-key">{rule.permissionCode}</small>
               <small>
                 {rule.subjectType === "Role"
-                  ? rule.subjectRole
+                  ? roleLabel(rule.subjectRole)
                   : `${rule.subjectDisplayName || rule.subjectUserId} · üye`}{" "}
-                · {rule.effect}
+                · {rule.effect === "Allow" ? "İzin ver" : "Reddet"}
                 {rule.attributeName
                   ? ` · ${rule.attributeName} ${rule.attributeOperator} ${rule.attributeValue}`
                   : ""}
@@ -77,7 +78,8 @@ export function PermissionRulesPanel({
           <div className="security-record-heading">
             <div>
               <span>İZİN POLİTİKASI</span>
-              <h3>{selectedRule.permissionCode}</h3>
+              <h3>{definitions.find((definition) => definition.code === selectedRule.permissionCode)?.description || "İzin"}</h3>
+              <small className="security-technical-key">{selectedRule.permissionCode}</small>
               <small>
                 {selectedRule.isActive ? "Etkin" : "Pasif"} ·{" "}
                 {selectedRule.effect === "Allow" ? "İzin ver" : "Reddet"}
@@ -99,13 +101,13 @@ export function PermissionRulesPanel({
               <dt>Hedef</dt>
               <dd>
                 {selectedRule.subjectType === "Role"
-                  ? selectedRule.subjectRole
+                  ? roleLabel(selectedRule.subjectRole)
                   : `${selectedRule.subjectDisplayName || selectedRule.subjectUserId} · üye`}
               </dd>
             </div>
             <div>
               <dt>İşlem</dt>
-              <dd>{selectedRule.action}</dd>
+              <dd>{actionLabel(selectedRule.action)} <small className="security-technical-key">{selectedRule.action}</small></dd>
             </div>
             <div>
               <dt>Kaynak türü</dt>
@@ -115,7 +117,7 @@ export function PermissionRulesPanel({
               <dt>ABAC koşulu</dt>
               <dd>
                 {selectedRule.attributeName
-                  ? `${selectedRule.attributeName} ${selectedRule.attributeOperator} ${selectedRule.attributeValue}`
+                  ? `${attributeLabel(selectedRule.attributeName)} ${operatorLabel(selectedRule.attributeOperator)} ${selectedRule.attributeValue}`
                   : "Koşul yok"}
               </dd>
             </div>
@@ -139,3 +141,8 @@ export function PermissionRulesPanel({
     </section>
   );
 }
+
+const actionLabel = (action: string) => action === "read" ? "Görüntüleme" : action === "write" ? "Değişiklik" : action === "delete" ? "Silme" : action;
+const roleLabel = (role: string | null) => role === "TenantAdmin" ? "Firma yöneticisi" : role === "TenantDeveloper" ? "Uyarlama geliştiricisi" : "Firma kullanıcısı";
+const operatorLabel = (operator: string | null) => operator === "Equals" ? "eşittir" : operator === "NotEquals" ? "eşit değildir" : operator === "In" ? "şunlardan biri" : operator || "";
+const attributeLabel = (attribute: string | null) => attribute ? ({ "resource.status": "Kayıt durumu", "resource.customerId": "Müşteri", "resource.supplierId": "Tedarikçi", "resource.ownerUserId": "Sorumlu kullanıcı" }[attribute] || attribute) : "";

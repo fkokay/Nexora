@@ -1,7 +1,7 @@
 {
   "screenKey": "foreign-trade", "title": "Dış Ticaret Dosyaları",
   "description": "Satın alma ve satış siparişlerine bağlı lojistik, gümrük referansı ve sevkiyat adımlarını izleyin.", "module": "Dış Ticaret",
-  "version": 2, "stage": "preview",
+  "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:suzgec", "component:liste", "component:ithalatDugmesi", "component:acDugmesi", "query:dosyalar"]},
     "component:toplamGostergesi": {"since": 1, "label": "Toplam dosya göstergesi", "requires": ["query:ozet"]},
@@ -54,7 +54,7 @@
   "definition": {
     "schemaVersion": 2,
     "components": [
-      {"id": "komutlar", "type": "actionBar", "name": "komutlar", "props": {"newButton": "ithalatDugmesi", "openButton": "acDugmesi", "moreButtons": ["ihracatDugmesi", "planlaDugmesi", "sevkDugmesi", "gumrukDugmesi", "varisDugmesi", "kapatDugmesi", "belgeBaglaDugmesi", "iptalDugmesi"], "focusInput": "suzgec", "exportTable": "liste", "titleCount": "{{dosyalar.meta.totalCount}}", "hiddenCommands": ["save", "print", "delete"], "slot": "commands"}},
+      {"id": "komutlar", "type": "actionBar", "name": "komutlar", "props": {"newButton": "ithalatDugmesi", "openButton": "acDugmesi", "moreButtons": ["ihracatDugmesi", "sevkDugmesi", "gumrukDugmesi", "varisDugmesi", "kapatDugmesi", "belgeBaglaDugmesi", "iptalDugmesi"], "focusInput": "suzgec", "exportTable": "liste", "titleCount": "{{dosyalar.meta.totalCount}}", "hiddenCommands": ["save", "print", "delete"], "slot": "commands"}},
       {"id": "toplamGostergesi", "type": "metric", "name": "toplamGostergesi", "props": {"title": "Toplam dosya", "value": "{{ozet.rows[0].totalCount}}", "format": "number", "icon": "globe", "variant": "info", "description": "tüm dosyalar", "slot": "indicators"}},
       {"id": "sevktekiGostergesi", "type": "metric", "name": "sevktekiGostergesi", "props": {"title": "Sevkte", "value": "{{ozet.rows[0].shippedCount}}", "format": "number", "icon": "truck", "variant": "warning", "description": "yolda", "slot": "indicators"}},
       {"id": "ulastiGostergesi", "type": "metric", "name": "ulastiGostergesi", "props": {"title": "Ulaştı (kapatılacak)", "value": "{{ozet.rows[0].arrivedCount}}", "format": "number", "icon": "package", "variant": "warning", "description": "kapatma bekliyor", "slot": "indicators"}},

@@ -3,7 +3,7 @@
   "title": "Üretim emirleri",
   "description": "Üretim emirlerini planlayın, kapasiteye çizelgeleyin, serbest bırakın; rota operasyonlarını yürütüp üretimi bildirin.",
   "module": "Üretim",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:yeniDugmesi": {
@@ -232,7 +232,10 @@
     "component:operator": {
       "since": 2,
       "label": "Alan: Operatör",
-      "requires": ["query:operatorler", "component:opTamamlaPenceresi"]
+      "requires": [
+        "query:operatorler",
+        "component:opTamamlaPenceresi"
+      ]
     },
     "component:tamamlaBilgisi": {
       "since": 1,
@@ -425,7 +428,11 @@
       "requires": [
         "component:liste"
       ]
-    }
+    },
+    "component:emirAcDugmesi": { "since": 3, "label": "Üretim emrini aç komutu", "requires": ["component:liste", "component:emirPenceresi", "query:emir"] },
+    "component:emirPenceresi": { "since": 3, "label": "Üretim emri ayrıntı penceresi", "requires": ["component:emirPencereOzeti", "component:emirPencereIslemleri", "query:emir"] },
+    "component:emirPencereOzeti": { "since": 3, "label": "Üretim emri özeti", "requires": ["component:emirPenceresi", "query:emir"] },
+    "component:emirPencereIslemleri": { "since": 3, "label": "Üretim emri ayrıntı eylemleri", "requires": ["component:emirPenceresi", "component:rotaPenceresi", "component:bilesenPenceresi"] }
   },
   "screenViews": [
     {
@@ -441,6 +448,19 @@
       }
     }
   ],
+  "updates": [
+    {
+      "id": "emiracma",
+      "label": "Üretim emri ayrıntı penceresi ve satırdan açma",
+      "below": 3,
+      "add": ["component:emirAcDugmesi", "component:emirPenceresi", "component:emirPencereOzeti", "component:emirPencereIslemleri"],
+      "set": [
+        { "component": "komutlar", "prop": "openButton", "from": [null] },
+        { "component": "liste", "prop": "rowOpenAction", "from": [null] },
+        { "component": "liste", "prop": "openParam", "from": [null] }
+      ]
+    }
+  ],
   "definition": {
     "schemaVersion": 2,
     "components": [
@@ -453,6 +473,19 @@
           "actionType": "page",
           "pageCode": "@manufacturing-order-create",
           "target": "newTab",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "emirAcDugmesi",
+        "type": "button",
+        "name": "emirAcDugmesi",
+        "props": {
+          "text": "Emri aç",
+          "icon": "open",
+          "actionType": "openDialog",
+          "dialogId": "emirPenceresi",
+          "visibleWhen": "liste.seciliSatir.id != null",
           "slot": "actions"
         }
       },
@@ -479,6 +512,74 @@
           "visibleWhen": "liste.seciliSatir.id != null",
           "slot": "actions"
         }
+      },
+      {
+        "id": "emirPenceresi",
+        "type": "dialog",
+        "name": "emirPenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "lg",
+          "title": "Üretim emri · {{emir.rows[0].code}}",
+          "contains": [
+            "emirPencereOzeti",
+            "emirPencereIslemleri"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "emirPencereOzeti",
+        "type": "recordHeader",
+        "name": "emirPencereOzeti",
+        "props": {
+          "icon": "factory",
+          "title": "{{emir.rows[0].code}} · {{emir.rows[0].productName}}",
+          "subtitle": "{{emir.rows[0].status}}",
+          "fields": [
+            "Reçete={{emir.rows[0].billOfMaterialName}}",
+            "Üretim deposu={{emir.rows[0].warehouseName}}",
+            "Plan tarihi={{emir.rows[0].plannedDate}}",
+            "Miktar={{emir.rows[0].plannedQuantity}}",
+            "Rota={{emir.rows[0].routeSummary}}",
+            "Planlanan maliyet={{emir.rows[0].plannedCostBase}}"
+          ],
+          "fieldFormats": ["Plan tarihi=date", "Miktar=number", "Planlanan maliyet=money"],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "emirPencereIslemleri",
+        "type": "section",
+        "name": "emirPencereIslemleri",
+        "props": {
+          "title": "Emir işlemleri",
+          "slot": "dialog"
+        },
+        "children": [
+          {
+            "id": "pencereRota",
+            "type": "button",
+            "name": "pencereRota",
+            "props": {
+              "text": "Rota operasyonları",
+              "actionType": "openDialog",
+              "dialogId": "rotaPenceresi",
+              "slot": "dialog"
+            }
+          },
+          {
+            "id": "pencereBilesen",
+            "type": "button",
+            "name": "pencereBilesen",
+            "props": {
+              "text": "Bileşenler",
+              "actionType": "openDialog",
+              "dialogId": "bilesenPenceresi",
+              "slot": "dialog"
+            }
+          }
+        ]
       },
       {
         "id": "rotaPenceresi",
@@ -531,7 +632,8 @@
             "save",
             "delete",
             "print"
-          ]
+          ],
+          "openButton": "emirAcDugmesi"
         }
       },
       {
@@ -664,7 +766,9 @@
             "Tamamlandı=success"
           ],
           "emptyText": "Henüz üretim emri yok ya da süzgeçle eşleşen emir yok. Bir reçete oluşturduktan sonra ilk emri planlayabilirsiniz.",
-          "slot": "list"
+          "slot": "list",
+          "rowOpenAction": "emirAcDugmesi",
+          "openParam": "id"
         }
       },
       {
