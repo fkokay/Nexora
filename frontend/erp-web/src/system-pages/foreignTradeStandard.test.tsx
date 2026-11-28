@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './foreignTradeOperations.fixture.json';
+import { shellCommand, barActionNames, findShellCommand } from './shellCommand';
 
 // "Dış Ticaret Dosyaları" standart tanımı (foreign-trade.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 
@@ -109,8 +110,7 @@ const toolbar = () => screen.getByRole('toolbar', { name: /^İşlemler/ });
 const openMenu = () => fireEvent.click(toolbar().querySelector<HTMLElement>('[data-command="more"]') ?? within(toolbar()).getByRole('button', { name: 'Diğer işlemler' }));
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 const menuItem = async (name: RegExp) => {
-  openMenu();
-  return screen.findByRole('menuitem', { name }, T);
+  return shellCommand(name, openMenu, T);
 };
 /** Seçer ve seçili dosyanın kaydı (disTicaret.dosya.getir) gelene kadar bekler. */
 const select = async (code: string, n: number) => {
@@ -135,7 +135,7 @@ const itemWhen = async (name: RegExp, enabled: boolean) => {
   await poll(() => {
     closeMenu();
     openMenu();
-    item = screen.queryByRole('menuitem', { name });
+    item = screen.queryAllByRole('menuitem', { name })[0] ?? findShellCommand(name);
     expect(item).toBeTruthy();
     expect(item!.hasAttribute('disabled') || item!.getAttribute('aria-disabled') === 'true').toBe(!enabled);
   });
@@ -147,7 +147,7 @@ const disabledItem = (name: RegExp) => itemWhen(name, false);
 const namesWhen = (check: (names: string[]) => void) => poll(() => {
   closeMenu();
   openMenu();
-  const names = screen.queryAllByRole('menuitem').map((item) => item.textContent?.trim() ?? '');
+  const names = [...screen.queryAllByRole('menuitem').map((item) => item.textContent?.trim() ?? ''), ...barActionNames()];
   closeMenu();
   check(names);
 });

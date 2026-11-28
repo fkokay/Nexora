@@ -128,7 +128,6 @@ function CommandButton({ id, spec, locale, hints = true }: { id: StandardCommand
         type="button"
         className="nx-action-bar__button"
         data-command={id}
-        data-danger={id === 'delete' ? 'true' : undefined}
         data-primary={spec?.primary ? 'true' : undefined}
         aria-label={label}
         aria-keyshortcuts={STANDARD_SHORTCUTS[id]}
@@ -332,13 +331,7 @@ export function ActionBar({ locale }: { locale: Locale }) {
         {visibleGroups(commands).map((group, index) => (
           <Fragment key={group[0]}>
             {index > 0 && <span className="nx-action-bar__sep" aria-hidden="true" />}
-            {group.filter((id) => id !== 'new').map((id, itemIndex) => (
-              <Fragment key={id}>
-                {id === 'delete' && (itemIndex > 0 || offersCommand(commands, 'new') || !!commands?.inlineMore?.length)
-                  && <span className="nx-action-bar__sep" aria-hidden="true" />}
-                <CommandButton id={id} spec={commands?.[id]} locale={locale} iconOnly={iconOnly} hints={hints} />
-              </Fragment>
-            ))}
+            {group.filter((id) => id !== 'new').map((id) => <CommandButton key={id} id={id} spec={commands?.[id]} locale={locale} iconOnly={iconOnly} hints={hints} />)}
             {/* Page buttons (Kaydet ve yeni) follow the record commands, before the first separator. */}
             {index === 0 && commands?.barItems?.map((item) => <BarItemButton key={item.id} item={item} locale={locale} hints={hints} />)}
           </Fragment>

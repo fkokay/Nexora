@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, RECORDS_DELETED_EVENT, setPageParams, type RecordsDeletedDetail, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './customersOperations.fixture.json';
+import { shellCommand } from './shellCommand';
 
 // "Cari Hesaplar" standart tanımı (customers.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 
@@ -102,8 +103,7 @@ const writes = () => calls.filter((call) => call.method !== 'GET');
 const gridRows = () => Array.from(document.querySelectorAll<HTMLElement>('.tenant-page-data-grid tbody tr'));
 const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
 const menuItem = async (name: RegExp) => {
-  fireEvent.click(command('more'));
-  return screen.findByRole('menuitem', { name });
+  return shellCommand(name, () => fireEvent.click(command('more')));
 };
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 const menuNames = async () => {

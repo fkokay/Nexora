@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './manufacturingRecipesOperations.fixture.json';
+import { shellCommand, barActionNames } from './shellCommand';
 
 // "Tanımlı reçeteler" standart tanımı: Yeni/Aç Belge ekranına gider; silme, etkinleştirme ve pasife alma listede kalır.
 
@@ -80,14 +81,13 @@ const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
 const cell = (text: string) => screen.findByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
 const rowOf = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }).closest('tr')!;
 const menuItem = async (name: RegExp) => {
-  fireEvent.click(command('more'));
-  return screen.findByRole('menuitem', { name }, T);
+  return shellCommand(name, () => fireEvent.click(command('more')), T);
 };
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 const menuNames = async () => {
   fireEvent.click(command('more'));
   await screen.findAllByRole('menuitem', {}, T);
-  const names = screen.queryAllByRole('menuitem').map((item) => item.textContent?.trim() ?? '');
+  const names = [...screen.queryAllByRole('menuitem').map((item) => item.textContent?.trim() ?? ''), ...barActionNames()];
   closeMenu();
   return names;
 };

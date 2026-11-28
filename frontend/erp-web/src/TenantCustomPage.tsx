@@ -1839,11 +1839,12 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       return state ? { loading: state.loading || neverRan(state), error: state.error || undefined, rowCount: state.rowCount } : undefined;
     },
     buttonLabel,
-    inlineButtonIds: new Set(flat.filter((component) => component.type === "button"
+    inlineButtonIds: !shell ? undefined : new Set(flat.filter((component) => component.type === "button"
       && Array.isArray(barProps.moreButtons) && (barProps.moreButtons as unknown[]).includes(component.id)
       && typeof component.props?.visibleWhen === "string" && /\b[A-Za-z_]\w*\.seciliSatir(?:\.|\b)/.test(component.props.visibleWhen))
       .map((component) => component.id)),
     buttonDanger: (id) => {
+      if (!shell) return false;
       const component = flat.find((item) => item.id === id && item.type === "button");
       if (!component) return false;
       const props = component.props ?? {};

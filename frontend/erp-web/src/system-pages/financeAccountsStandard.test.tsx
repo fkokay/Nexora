@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './financeAccountsOperations.fixture.json';
+import { shellCommand } from './shellCommand';
 
 // "Kasalar" (finance-accounts.json) ve "Bankalar" (finance-banks.json) standart tanımları gerçek çalışma zamanıyla çizilir; API
 // sahte yanıtlar döner. İki tanım aynı yapıdadır ve aynı işlemleri kullanır; yalnız gizli `hesapTuru` (Cash / Bank) değişir.
@@ -128,8 +129,7 @@ const menuItem = async (name: RegExp) => {
   const detail = document.querySelector('.list-template-detail');
   const direct = detail ? within(detail as HTMLElement).queryByRole('button', { name }) : null;
   if (direct) return direct;
-  fireEvent.click(within(pageToolbar()).getByRole('button', { name: '\u0044i\u011fer i\u015flemler' }));
-  return within(pageToolbar()).findByRole('menuitem', { name }, T);
+  return shellCommand(name, () => fireEvent.click(within(pageToolbar()).getByRole('button', { name: '\u0044i\u011fer i\u015flemler' })), T);
 };
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 const listRow = async (text: string) => {
