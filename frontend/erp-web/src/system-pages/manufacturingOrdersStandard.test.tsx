@@ -186,6 +186,16 @@ describe('Üretim emirleri standart tanımı', { timeout: 30000 }, () => {
     expect(rowOf('URE-002').textContent).toContain('Üretim Deposu');
   });
 
+  it('opens the selected manufacturing order in a detail dialog with route and component actions', async () => {
+    setup();
+    await select('URE-001');
+    fireEvent.click(command('open'));
+    const dialog = await screen.findByRole('dialog', { name: /Üretim emri · URE-001/ }, T);
+    expect(dialog.textContent).toContain('Salça reçetesi');
+    expect(within(dialog).getByRole('button', { name: 'Rota operasyonları' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Bileşenler' })).toBeTruthy();
+  });
+
   it('the Durum selection and the search reload the list with status and q', async () => {
     setup();
     await cell('URE-001');

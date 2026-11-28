@@ -13,6 +13,7 @@ vi.mock('../erpApi', () => ({ api }));
 const KEY = 'sales-orders';
 const O1 = 'dddddddd-0000-0000-0000-000000000001';
 const O2 = 'dddddddd-0000-0000-0000-000000000002';
+const O3 = 'dddddddd-0000-0000-0000-000000000003';
 const O9 = 'dddddddd-0000-0000-0000-000000000009';
 const Q1 = 'eeeeeeee-0000-0000-0000-000000000001';
 const W1 = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -35,11 +36,12 @@ function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/sales/orders') {
-      return page([order(O1, 'S-1', 'Open', { quoteId: Q1, quoteCode: 'T-1' }), order(O2, 'S-2', 'Draft')],
+      return page([order(O1, 'S-1', 'Open', { quoteId: Q1, quoteCode: 'T-1' }), order(O2, 'S-2', 'Draft'), order(O3, 'S-3', 'Cancelled')],
         { pageGrandTotal: 2400, pageCurrencyCode: 'TRY', pageMixedCurrencies: false });
     }
     if (path === `/api/sales/orders/${O1}`) return detail(O1, 'S-1', 'Open', { quoteId: Q1, quoteCode: 'T-1' });
     if (path === `/api/sales/orders/${O2}`) return detail(O2, 'S-2', 'Fulfilled');
+    if (path === `/api/sales/orders/${O3}`) return detail(O3, 'S-3', 'Cancelled');
     if (path === `/api/sales/orders/${O9}`) return detail(O9, 'S-9', 'Open');
     if (path === '/api/sales/deliveries') return { items: query(url).get('orderId') === O1 ? [delivery] : [], page: 1, pageSize: 100, totalCount: query(url).get('orderId') === O1 ? 1 : 0 };
     if (path === '/api/warehouses') return [{ id: W1, code: 'MRK', name: 'Merkez', isActive: true, rowVersion: 'rv' }];
@@ -63,8 +65,8 @@ const openOrder = async (code: string) => {
 };
 
 describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v7 preview standard that uses only operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 7, stage: 'preview' });
+  it('is a v8 preview standard that uses only operations from the catalog fixture', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 8, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
@@ -72,6 +74,7 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
   it('loads the first page of 25 with the page total and the open-order counter', async () => {
     h.setup();
     await screen.findByText('S-1', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
+    expect(screen.getAllByText('20.11.2026').length).toBeGreaterThan(0);
     const list = h.gets('/api/sales/orders')[0];
     expect(query(list.url).get('page')).toBe('1');
     expect(query(list.url).get('pageSize')).toBe('25');
@@ -92,6 +95,7 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
   it('detail: lines, delivery history with its invoice link, and the chain to the source quote', async () => {
     h.setup();
     const opened = await openOrder('S-1');
+    expect(opened.textContent).toContain('20.11.2026');
     await waitFor(() => expect(opened.textContent).toContain('STK-1'), T);
     expect(opened.textContent).toContain('Teklif T-1');
     await waitFor(() => expect(h.gets('/api/sales/deliveries').length).toBeGreaterThan(0), T);
@@ -105,7 +109,7 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
     expect(h.state.navigations.find((item) => item.page === 'sales-quotes')).toMatchObject({ params: { quoteId: Q1 } });
   });
 
-  it('İrsaliye oluştur opens the legacy order screen with orderId (approved); Düzenle opens the order card (draft)', async () => {
+  it('İrsaliye oluştur opens the legacy order screen; Görüntüle opens the order card', async () => {
     h.setup();
     await h.selectRow('S-1');
     fireEvent.click(await h.menuItem(/İrsaliye oluştur/));
@@ -113,10 +117,17 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
     expect(h.state.navigations[0]).toMatchObject({ page: KEY, params: { orderId: O1 }, legacy: true });
     await h.selectRow('S-2');
     expect((await h.menuAfter(`/api/sales/orders/${O2}`)).some((item) => /İrsaliye oluştur/.test(item))).toBe(false);
-    fireEvent.click(await h.menuItem(/Düzenle/));
+    fireEvent.click(await h.menuItem(/Görüntüle/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
     expect(h.state.navigations[1]).toMatchObject({ page: 'sales-order-document', params: { id: O2 }, replace: false });
     expect(h.state.navigations[1].legacy).toBeFalsy();
+  });
+
+  it('hides deletion for a cancelled order', async () => {
+    h.setup();
+    const opened = await openOrder('S-3');
+    expect(within(opened).queryByRole('button', { name: 'Sil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sil' })).toBeNull();
   });
 
   it('Teslim tarihini kaydet PUTs the date; a TenantUser sees no Sil or Rezervasyonu bırak', async () => {

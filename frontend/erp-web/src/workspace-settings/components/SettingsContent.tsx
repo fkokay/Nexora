@@ -301,7 +301,7 @@ export function SettingsContent({
     <div className="settings-card-grid">
       <SettingsCard
         icon={<Database size={20} />}
-        title={english ? "File and storage" : "Dosya ve Depolama"}
+        title={english ? "Backup" : "Yedekleme"}
       >
         <p className="settings-hint">
           {english

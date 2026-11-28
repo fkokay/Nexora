@@ -297,10 +297,10 @@ public sealed class ManufacturingSystemPagesTests
     {
         var standard = SystemPageStandards.All[key];
         // Üretim ekranları 2. sürümde Liste ve Kayıt kartı kalıplarına taşındı.
-        var version = key == "manufacturing-cost-variance" || key is "manufacturing-orders" or "manufacturing-order-create" ? 2 : key == "manufacturing-recipes" ? 3 : 1;
+        var version = key == "manufacturing-cost-variance" || key is "manufacturing-order-create" ? 2 : key == "manufacturing-orders" ? 3 : key == "manufacturing-recipes" ? 3 : 1;
         Assert.Equal((version, "preview", title, "Üretim"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 or 3 && x.Label.Length is > 0 and <= 80, x.Key));
         string[] pickers = ["depo.listele", "satis.siparis.listele", "satis.siparis.kalemleri"];
         Assert.All(Operations(key), name => Assert.True((IsNewOperation(name) || pickers.Contains(name))
             && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));

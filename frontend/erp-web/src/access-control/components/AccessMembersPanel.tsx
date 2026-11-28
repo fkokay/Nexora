@@ -1,12 +1,15 @@
 import { Plus, Search, Trash2, Users } from "lucide-react";
 import type { FormEvent } from "react";
 import type { PermissionMember } from "../../erp-types";
+
 import {
   RecordFormGroup,
   RecordFormPage,
   RequiredMark,
 } from "../../record-form/RecordForm";
 import "../../platform-record-forms.css";
+
+const roleLabel = (role: string) => role === "TenantAdmin" ? "Firma yönetici" : role === "TenantDeveloper" ? "Uyarlama geliştirici" : "Firma kullanıcısı";
 
 type Props = {
   members: PermissionMember[];
@@ -105,9 +108,9 @@ export function AccessMembersPanel(props: Props) {
               value={memberRole}
               onChange={(event) => setMemberRole(event.target.value)}
             >
-              <option value="TenantUser">TenantUser</option>
-              <option value="TenantDeveloper">TenantDeveloper</option>
-              <option value="TenantAdmin">TenantAdmin</option>
+              <option value="TenantUser">Firma kullanıcısı</option>
+              <option value="TenantDeveloper">Uyarlama geliştirici</option>
+              <option value="TenantAdmin">Firma yönetici</option>
             </select>
           </label>
           <button
@@ -195,9 +198,9 @@ export function AccessMembersPanel(props: Props) {
             value={memberRole}
             onChange={(event) => setMemberRole(event.target.value)}
           >
-            <option value="TenantUser">TenantUser</option>
-            <option value="TenantDeveloper">TenantDeveloper</option>
-            <option value="TenantAdmin">TenantAdmin</option>
+            <option value="TenantUser">Firma kullanıcısı</option>
+            <option value="TenantDeveloper">Uyarlama geliştirici</option>
+            <option value="TenantAdmin">Firma yönetici</option>
           </select>
         </label>
         </RecordFormGroup>
@@ -229,9 +232,9 @@ export function AccessMembersPanel(props: Props) {
                     void changeMemberRole(member, event.target.value)
                   }
                 >
-                  <option value="TenantUser">TenantUser</option>
-                  <option value="TenantDeveloper">TenantDeveloper</option>
-                  <option value="TenantAdmin">TenantAdmin</option>
+                  <option value="TenantUser">Firma kullanıcısı</option>
+                  <option value="TenantDeveloper">Uyarlama geliştirici</option>
+                  <option value="TenantAdmin">Firma yönetici</option>
                 </select>
               </label>
               <button
@@ -261,11 +264,11 @@ export function AccessMembersPanel(props: Props) {
             <dl>
               <div>
                 <dt>Firma rolü</dt>
-                <dd>{selectedMember.role}</dd>
+                <dd>{roleLabel(selectedMember.role)}</dd>
               </div>
               <div>
                 <dt>Platform kullanıcısı</dt>
-                <dd>{selectedMember.userId}</dd>
+                <dd><span>Platform hesap kaydı</span><small className="access-technical-id">Teknik kimlik: {selectedMember.userId}</small></dd>
               </div>
             </dl>
             <p>

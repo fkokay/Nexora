@@ -723,12 +723,14 @@ export default function HumanResourcesPage({
   locale = "tr",
   initialSection = "employees",
   recordParamPage,
+  onNavigate,
 }: {
   token: string;
   role: string;
   locale?: "tr" | "en";
   /** Opening tab; the hr-* system page keys open their own tab when they render this legacy screen. */
-  initialSection?: "employees" | "leave" | "attendance" | "report";
+  initialSection?: "employees" | "leave" | "attendance" | "report" | "rules";
+  onNavigate?: (page: string) => void;
   /** Sekme anahtarı (`hr-employee-create`): sistem personel listesinin `employeeId` sayfa parametresi o personeli açar. */
   recordParamPage?: string;
 }) {
@@ -2721,6 +2723,8 @@ export default function HumanResourcesPage({
     setHrCurrent(null);
     setHrCreating(false);
     setSection(next);
+    const page = ({ employees: "hr-employees", leave: "hr-leave-requests", attendance: "hr-attendance", report: "hr-period-summary", rules: "human-resources" } as Partial<Record<Section, string>>)[next];
+    if (page) onNavigate?.(page);
   };
   const focusCreateForm = (id: string) => {
     const host = document.getElementById(id);

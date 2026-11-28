@@ -327,7 +327,7 @@ function LegacyPageRouter({
     );
   if (page === "human-resources")
     return (
-      <HumanResourcesPage token={token} role={tenant.role} locale={locale} />
+      <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="rules" onNavigate={onNavigate} />
     );
   // The hr-* system page keys have no legacy screen of their own: they open the matching tab of the HR screen.
   if (page === "hr-employees" || page === "hr-employee-create")
@@ -337,15 +337,18 @@ function LegacyPageRouter({
         role={tenant.role}
         locale={locale}
         initialSection="employees"
+        onNavigate={onNavigate}
         recordParamPage={page === "hr-employee-create" ? page : undefined}
       />
     );
   if (page === "hr-leave-requests")
-    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="leave" />;
+    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="leave" onNavigate={onNavigate} />;
   if (page === "hr-attendance")
-    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="attendance" />;
+    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="attendance" onNavigate={onNavigate} />;
   if (page === "hr-period-summary")
-    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="report" />;
+    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="report" onNavigate={onNavigate} />;
+  if (page === "hr-payroll-rules")
+    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="rules" />;
   if (page === "manufacturing-cost-variance")
     return <ManufacturingCostVariancePage token={token} />;
   const manufacturingPageProps = { token, onNavigate };

@@ -3,6 +3,8 @@ import type { PermissionDefinition, PermissionMember } from "../../erp-types";
 import { RecordFormGroup, RecordFormPage } from "../../record-form/RecordForm";
 import "../../platform-record-forms.css";
 
+const attributeLabel = (value: string) => ({ "resource.status": "Kayıt durumu", "resource.customerId": "Müşteri", "resource.supplierId": "Tedarikçi", "resource.ownerUserId": "Sorumlu kullanıcı" }[value] || value);
+
 type Props = {
   attributes: string[];
   definitions: PermissionDefinition[];
@@ -102,7 +104,7 @@ export function PermissionRuleForm({
           </label>
           {subjectType === "Role" ? (
             <label>
-              Tenant rolü
+              Firma rolü
               <select
                 value={roles.includes(subjectRole) ? subjectRole : "TenantUser"}
                 onChange={(event) => setSubjectRole(event.target.value)}
@@ -117,7 +119,7 @@ export function PermissionRuleForm({
             </label>
           ) : (
             <label>
-              Tenant üyesi
+              Firma kullanıcısı
               <select
                 value={
                   selectableMembers.some(
@@ -177,15 +179,15 @@ export function PermissionRuleForm({
                 setEffect(event.target.value as "Allow" | "Deny")
               }
             >
-              <option value="Allow">Allow · izin ver</option>
-              <option value="Deny">Deny · reddet</option>
+              <option value="Allow">İzin ver</option>
+              <option value="Deny">Reddet</option>
             </select>
           </label>
       </RecordFormGroup>
       <RecordFormGroup title="Koşul (ABAC)" bodyClassName="rf-custom-grid">
           <label>
             <span>
-              ABAC attribute{" "}
+              Koşul alanı{" "}
               <span className="optional-label">İsteğe bağlı</span>
             </span>
             <select
@@ -195,7 +197,7 @@ export function PermissionRuleForm({
               <option value="">Koşul yok</option>
               {attributes.map((attribute) => (
                 <option key={attribute} value={attribute}>
-                  {attribute}
+                  {attributeLabel(attribute)}
                 </option>
               ))}
             </select>
@@ -228,9 +230,9 @@ export function PermissionRuleForm({
                     )
                   }
                 >
-                  <option value="Equals">Equals</option>
-                  <option value="NotEquals">NotEquals</option>
-                  <option value="In">In · virgülle ayır</option>
+                  <option value="Equals">eşittir</option>
+                  <option value="NotEquals">eşit değildir</option>
+                  <option value="In">şunlardan biri · virgülle ayır</option>
                 </select>
               </label>
               <label>
@@ -247,8 +249,7 @@ export function PermissionRuleForm({
           )}
       </RecordFormGroup>
       <p className="prf-note">
-        TenantAdmin yönetim yetkisi korunur. Eşleşen bir Deny, Allow sonucunu
-        geçersiz kılar.
+        Firma yöneticisinin yönetim yetkisi korunur. Reddet kuralı, izin ver kararına üstün gelir.
       </p>
     </RecordFormPage>
   );
