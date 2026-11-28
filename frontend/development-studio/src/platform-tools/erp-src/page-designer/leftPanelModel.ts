@@ -93,7 +93,7 @@ export const LEFT_PANEL_STORAGE_KEY = "nexora.studio.leftPanel";
 export const MIN_SECTION_PX = 64;
 export const defaultLeftPanelState = (): LeftPanelState => ({
   open: { components: true, layers: true, queries: false, variables: false },
-  weights: { components: 2, layers: 1, queries: 1, variables: 1 },
+  weights: { components: 1, layers: 2, queries: 1, variables: 1 },
 });
 
 /** Saklanan değeri doğrular; bozuk ya da eksik alanlar varsayılana döner. */

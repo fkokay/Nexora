@@ -3,10 +3,10 @@ import { degradedMenu, menuFor, menuRolesFromApi, resolveDegradedRoute, resolveR
 
 describe("menuFor", () => {
   it("lists the consultant menu", () => {
-    expect(menuFor("consultant").map((i) => i.label)).toEqual(["Ana sayfa", "Ekranlar", "Kurallar", "Menüler", "Taleplerim", "Yayınlar"]);
+    expect(menuFor("consultant").map((i) => i.label)).toEqual(["Ana sayfa", "Sayfa tasarımcısı", "Kurallar", "Menüler", "Taleplerim", "Yayınlar"]);
   });
   it("lists the developer menu", () => {
-    expect(menuFor("developer").map((i) => i.label)).toEqual(["Ana sayfa", "Gelen talepler", "Firma modülü", "Ekranlar", "Kurallar", "Yayınlar"]);
+    expect(menuFor("developer").map((i) => i.label)).toEqual(["Ana sayfa", "Gelen talepler", "Firma modülü", "Sayfa tasarımcısı", "Kurallar", "Yayınlar"]);
   });
   it("lists the admin menu", () => {
     expect(menuFor("admin").map((i) => i.label)).toEqual(["Ana sayfa", "Kişiler ve roller", "Modül pazaryeri", "Bağlantılar", "Yapay zekâ", "Yayınlar"]);
@@ -93,7 +93,7 @@ describe("resolveRoute", () => {
 
 describe("degraded menu", () => {
   it("keeps only the ERP-backed sections", () => {
-    expect(degradedMenu().map((i) => i.label)).toEqual(["Ana sayfa", "Ekranlar", "Kurallar", "Menüler"]);
+    expect(degradedMenu().map((i) => i.label)).toEqual(["Ana sayfa", "Sayfa tasarımcısı", "Kurallar", "Menüler"]);
   });
   it("resolves open sections and tabs", () => {
     expect(resolveDegradedRoute("#screens/forms")).toEqual({ role: "consultant", route: { section: "screens", tab: "forms" } });

@@ -6,7 +6,7 @@ export const refreshTokenKey='aierp.refreshToken'
 export const activeTenantKey='aierp.tenant'
 export const platformAdminAvailableKey='aierp.platformAdminAvailable'
 export const platformSessionKey='aierp.platformSession'
-const platformCustomizationPages=['modules','custom-forms','workflows','business-rules','reports','custom-lists','screen-views','custom-menus','settings']
+const platformCustomizationPages=['modules','custom-forms','workflows','business-rules','reports','custom-lists','screen-views','custom-menus','settings','ai-settings']
 export const workspaceStorageKey=(tenantId:string)=>`aierp.workspace.${tenantId}`
 const workspacePreferencesKey=()=>`aierp.workspace-preferences.${encodeURIComponent((localStorage.getItem('aierp.user')||'user').trim().toLocaleLowerCase('tr-TR'))}`
 export function readWorkspacePreferences(){try{return JSON.parse(localStorage.getItem(workspacePreferencesKey())||'{}') as {defaultPage?:string;rememberTabs?:boolean;restoreTabs?:boolean;confirmTabClose?:boolean}}catch{return {}}}

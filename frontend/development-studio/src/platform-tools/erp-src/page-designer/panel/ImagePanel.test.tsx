@@ -20,7 +20,7 @@ describe("ImagePanel final review fixes 4 and 7", () => {
     expect(html).not.toContain("Kayıttan gelen görsel");
   });
   it("shows Görsel as placeholder of a nameless image", () => {
-    expect(render({ id: "i1", type: "image", props: { value: "" } })).toContain('placeholder="Görsel"');
+    expect(render({ id: "i1", type: "image", props: { value: "" } })).toContain("Görsel");
   });
 });
 

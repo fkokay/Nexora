@@ -81,11 +81,11 @@ export function adminCards(input: {
   ];
 }
 
-export type RecentScreen = { name: string; updatedAt: string; badge: "Taslak" | "Yayında" };
+export type RecentScreen = { id: string; name: string; updatedAt: string; badge: "Taslak" | "Yayında" };
 
 /** Danışmanın "Son çalıştıklarım" listesi, en yeni önce. Aynı ekranın taslağı ve yayını varsa en yenisi kalır. */
 export function recentScreens(
-  pages: { code?: string; name: string; updatedAt: string; isPublished: boolean }[],
+  pages: { id: string; code?: string; name: string; updatedAt: string; isPublished: boolean }[],
   take = 5,
 ): RecentScreen[] {
   const seen = new Set<string>();
@@ -98,7 +98,7 @@ export function recentScreens(
       return true;
     })
     .slice(0, take)
-    .map((page) => ({ name: page.name, updatedAt: page.updatedAt, badge: page.isPublished ? "Yayında" : "Taslak" }));
+    .map((page) => ({ id: page.id, name: page.name, updatedAt: page.updatedAt, badge: page.isPublished ? "Yayında" : "Taslak" }));
 }
 
 /** Bu ayki yayın sayısı. Liste `take` sınırına ulaştı ve en eskisi hâlâ bu aydaysa sayı kesin değildir. */

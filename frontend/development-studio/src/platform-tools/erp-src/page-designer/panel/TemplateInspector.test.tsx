@@ -69,7 +69,8 @@ describe("TemplateInspector", () => {
     for (const component of cases) {
       const html = renderIn(component);
       expect(html, component.id).not.toContain("BUGUNKU");
-      expect(html, component.id).toMatch(/<input aria-label="Bileşen adı"[^>]*readOnly=""/);
+      expect(html, component.id).toMatch(/<div class="cpanel-title"[^>]*><b>/);
+      expect(html, component.id).not.toContain('<input aria-label="Bileşen adı"');
     }
   });
 

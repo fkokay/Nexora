@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { fromConsultantText, toConsultantText, type FieldToken } from "./consultantText";
-import { ComponentPanel, LegacySettings } from "./ComponentPanel";
+import { ComponentPanel, LegacySettings, componentDisplayName } from "./ComponentPanel";
 import { AppearanceSection } from "./AppearanceSection";
 import type { ModelComponent, ModelDefinition } from "./listPanelModel";
 import { MAX_INFO_ITEMS, cleanItems, infoBoxOf, setHideOnMobile, setInfoBox, type InfoTone } from "./textPanelModel";
@@ -45,7 +45,7 @@ export function InfoBoxPanel({ component, definition, disabled, tokens = [], onC
   </>;
   const appearance = <AppearanceSection extra={extra} visibility={visibility} disabled={disabled} hideOnMobile={component.props.hideOnMobile === true}
     onHideOnMobile={(hide) => onChange(setHideOnMobile(definition, component.id, hide))}/>;
-  return <ComponentPanel name={component.name ?? ""} namePlaceholder="Bilgi kutusu" nameReadOnly onRename={onRename} place={place} whatTitle="Tür" what={what} basicsTitle={null} basics={basics}
+  return <ComponentPanel name={component.name ?? ""} displayName={componentDisplayName(component.type, component.props)} namePlaceholder="Bilgi kutusu" nameReadOnly onRename={onRename} place={place} whatTitle="Tür" what={what} basicsTitle={null} basics={basics}
     actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}>
     <LegacySettings props={component.props} known={INFO_KNOWN}/>
   </ComponentPanel>;

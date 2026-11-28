@@ -14,7 +14,7 @@ import { useWorkspaceTabs } from "./useWorkspaceTabs";
 import { useWorkspaceGlobalCommands } from "./useWorkspaceGlobalCommands";
 import { useWorkspaceSearch } from "./useWorkspaceSearch";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./service-status.css";
 import "./erp-assistant.css";
 import "./erp-redesign.css";
@@ -177,6 +177,8 @@ function AppContent() {
   // Tasarımcı tuvali yalnız bu belgede Studio'dan geçerli NEXORA_STUDIO_AUTH geldikten sonra çizilir; localStorage'daki
   // (başka firmaya ait olabilecek) belirteçle sayfa yüklenmez.
   const [studioAuthReceived, setStudioAuthReceived] = useState(false);
+  const [canvasTenantError, setCanvasTenantError] = useState("");
+  const studioAuthResolving = useRef(false);
   // System page runtime map: fetched once per tenant selection; page keys stay unchanged.
   const systemPages = useSystemPageMap(token, tenant?.id ?? "");
   useEffect(() => {
@@ -202,6 +204,7 @@ function AppContent() {
         typeof message.tenant !== "object"
       )
         return;
+      if (studioAuthResolving.current) return;
       const nextTenant = message.tenant as Partial<Tenant>;
       if (
         typeof nextTenant.id !== "string" ||
@@ -210,18 +213,37 @@ function AppContent() {
         typeof nextTenant.role !== "string"
       )
         return;
-      setToken(message.token);
-      setTenant({
+      studioAuthResolving.current = true;
+      const studioTenant = {
         id: nextTenant.id,
         name: nextTenant.name,
         slug: nextTenant.slug,
         role: nextTenant.role,
-      });
-      setStudioAuthReceived(true);
+      };
+      void (async () => {
+        try {
+          let sessionToken = message.token as string;
+          let selectedTenant = studioTenant;
+          if (canvasParams?.studioTenantId && canvasParams.studioTenantId !== studioTenant.id) {
+            const selection = await api<{ accessToken: string; tenant: Tenant }>("/api/auth/select-tenant", sessionToken, {
+              method: "POST",
+              body: JSON.stringify({ tenantId: canvasParams.studioTenantId }),
+            });
+            sessionToken = selection.accessToken;
+            selectedTenant = selection.tenant;
+          }
+          setCanvasTenantError("");
+          setToken(sessionToken);
+          setTenant(selectedTenant);
+          setStudioAuthReceived(true);
+        } catch {
+          setCanvasTenantError("Tuval, ERP'de bu firmayı seçince açılır.");
+        }
+      })();
     };
     window.addEventListener("message", receiveStudioSession);
     return () => window.removeEventListener("message", receiveStudioSession);
-  }, [embeddedStudioTool, trustedStudioOrigin]);
+  }, [embeddedStudioTool, trustedStudioOrigin, canvasParams?.studioTenantId]);
   const [tenants, setTenants] = useState<Tenant[]>(() => {
     try {
       return JSON.parse(localStorage.getItem("aierp.tenants") || "[]");
@@ -899,6 +921,8 @@ function AppContent() {
         onSignOut={logout}
       />
     );
+  if (canvasParams && embeddedStudioTool && canvasTenantError)
+    return <main className="embedded-studio-wait"><p role="alert">{canvasTenantError}</p><button type="button" onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>ERP'de firmayı seç</button></main>;
   if (embeddedStudioTool && (!token || !tenant))
     return <EmbeddedStudioWaitingPage />;
   if (canvasParams && embeddedStudioTool && !studioAuthReceived)

@@ -35,7 +35,7 @@ const NEXT_VERSION = "Bu bileşen sonraki sürümde gelir.";
 export const DEVELOPER_NONE = "Henüz yayınlanmış bir yazılımcı bileşeni yok.";
 /** Liste kalıbı (5a). Kayıt kartı da bunu kullanır; yalnız kartın kendi parçaları başka gerekçe gösterir. */
 const LIST_UNAVAILABLE: Partial<Record<ConsultantKind, string>> = {
-  list: "Bu kalıpta tek liste vardır.",
+  list: "Bu kalıpta en fazla bir liste olabilir.",
   form: NEXT_VERSION, lineTable: NEXT_VERSION, recordSummary: NEXT_VERSION, sections: NEXT_VERSION,
   buttons: "Düğmeleri Liste panelindeki Eylemler bölümünden ekleyin.",
 };
