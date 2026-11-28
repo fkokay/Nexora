@@ -9,7 +9,7 @@ import { openWorkspacePage, requestClosePage, setPageParams } from './pageNaviga
 const DOCUMENT_KEYS: Record<string, { tr: string; en: string }> = {
   'sales-order-document': { tr: 'Sipariş Belgesi', en: 'Sales order document' },
   'sales-quote-document': { tr: 'Teklif Belgesi', en: 'Sales quote document' },
-  'purchase-order-document': { tr: 'Satınalma Siparişi Belgesi', en: 'Purchase order document' },
+  'purchase-order-document': { tr: 'Yeni Satınalma siparişi', en: 'New purchase order' },
   'inventory-transfer-document': { tr: 'Depo transferi belgesi', en: 'Warehouse transfer document' },
   'finance-journal-voucher-document': { tr: 'Yevmiye Fişi Belgesi', en: 'Journal voucher document' },
   'manufacturing-recipe-document': { tr: 'Üretim reçetesi', en: 'Production recipe' },

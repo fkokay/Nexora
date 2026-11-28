@@ -460,14 +460,14 @@ public sealed class FinanceSystemPagesTests
     [Theory]
     [InlineData("finance-accounts", "Kasalar", "Finans")]
     [InlineData("finance-banks", "Bankalar", "Finans")]
-    [InlineData("finance-account-create", "Kasa/Banka kartı", "Finans")]
+    [InlineData("finance-account-create", "Yeni Kasa", "Finans")]
     [InlineData("finance-trial-balance", "Mizan", "Finans")]
     [InlineData("finance-journal-ledger", "Yevmiye Defterleri", "Genel Muhasebe")]
     [InlineData("finance-journal-voucher-document", "Yevmiye fişi (belge)", "Genel Muhasebe")]
     public void Standard_is_preview_version_1_and_uses_finance_operations(string key, string title, string module)
     {
         var standard = SystemPageStandards.All[key];
-        var expectedVersion = key is "finance-accounts" or "finance-banks" or "finance-trial-balance" or "finance-account-create" ? 2 : key == "finance-journal-ledger" ? 3 : 1;
+        var expectedVersion = key is "finance-accounts" or "finance-banks" ? 2 : key is "finance-trial-balance" or "finance-account-create" ? 3 : key == "finance-journal-ledger" ? 3 : 1;
         Assert.Equal((expectedVersion, "preview", title, module), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));

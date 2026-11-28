@@ -26,6 +26,6 @@ export function SearchableSelect({ inputId, label, ariaLabel, value, choices, em
   const custom: LookupOption[] = allowCustom && typed && !all.some((option) => option.label.toLocaleLowerCase("tr-TR") === needle)
     ? [{ value: typed, label: typed, description: "Listede yok; yazıldığı gibi kullanılır", row: null }] : [];
   const options = [...custom, ...matches].slice(0, MAX_SEARCHABLE_OPTIONS);
-  return <LookupInput inputId={inputId} label={label} ariaLabel={ariaLabel} raw={value} placeholder="" allowClear={false} disabled={disabled}
+  return <LookupInput inputId={inputId} label={label} ariaLabel={ariaLabel} raw={value} placeholder={value === "" ? emptyLabel : ""} allowClear={false} disabled={disabled}
     options={options} loading={loading} onSearch={setSearch} onChange={(next) => onChange(next)} appearance="select" />;
 }

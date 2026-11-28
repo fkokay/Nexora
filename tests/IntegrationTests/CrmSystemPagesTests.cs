@@ -264,11 +264,11 @@ public sealed class CrmSystemPagesTests
     [Theory]
     // Satış & cari 1. dalga: crm-opportunities (Liste) ve crm-opportunity-create (Kayıt kartı) v2.
     [InlineData("crm-opportunities", "CRM Fırsatları", "list")]
-    [InlineData("crm-opportunity-create", "Fırsat kartı", "record")]
+    [InlineData("crm-opportunity-create", "Yeni fırsat", "record")]
     public void Standard_is_preview_version_2_and_uses_catalog_operations(string key, string title, string template)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((2, "preview", title, "Satış & cari"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((key == "crm-opportunity-create" ? 3 : 2, "preview", title, "Satış & cari"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.Equal(template, (string)Definition(key)["template"]!["name"]!);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since is >= 1 and <= 2 && x.Label.Length is > 0 and <= 80, x.Key));

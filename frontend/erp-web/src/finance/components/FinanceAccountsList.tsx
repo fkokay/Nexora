@@ -143,12 +143,6 @@ export function FinanceAccountsList({
   const selectReason = "Önce bir kayıt seçin";
   const more: MenuCommand[] = [
     {
-      id: "account-edit",
-      label: "Düzenle",
-      disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : undefined,
-      run: () => (current ? onEdit(current) : undefined),
-    },
-    {
       id: "account-movement",
       label: "Manuel hareket",
       disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : !current.isActive ? "Pasif hesaba hareket girilemez" : undefined,
@@ -192,6 +186,12 @@ export function FinanceAccountsList({
       run: () => (current ? onDelete(current) : undefined),
     },
     more,
+    barItems: [{
+      id: "account-edit",
+      label: "Düzenle",
+      disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : undefined,
+      run: () => (current ? onEdit(current) : undefined),
+    }],
   };
 
   const renderCell = (field: BuiltInScreenLayoutField, account: FinancialAccount) => {

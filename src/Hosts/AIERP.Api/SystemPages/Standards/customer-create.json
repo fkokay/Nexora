@@ -1,5 +1,5 @@
 {
-  "screenKey": "customer-create", "title": "Cari kart", "description": "Cari kart oluşturma ve düzenleme: kimlik, iletişim ve birincil adres, finans ve muhasebe, vergi ve e-Fatura, özel alanlar ve adresler.", "module": "Satış & cari", "version": 3, "stage": "preview",
+  "screenKey": "customer-create", "title": "Yeni Cari Kart", "description": "Cari kart oluşturma ve düzenleme: kimlik, iletişim ve birincil adres, finans ve muhasebe, vergi ve e-Fatura, özel alanlar ve adresler.", "module": "Satış & cari", "version": 4, "stage": "preview",
   "aliases": [{"key": "customer-edit", "param": "customerId"}],
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["query:kart", "query:olustur", "query:guncelle"]},

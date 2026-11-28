@@ -1,5 +1,5 @@
 {
-  "screenKey": "finance-account-create", "title": "Kasa/Banka kartı", "description": "Kasa ve banka hesap kartı oluşturma ve düzenleme: kod, ad, tür, döviz ve yalnız yeni kartta açılış bakiyesi.", "module": "Finans", "version": 2, "stage": "preview",
+  "screenKey": "finance-account-create", "title": "Yeni Kasa", "description": "Kasa ve banka hesap kartı oluşturma ve düzenleme: kod, ad, tür, döviz ve yalnız yeni kartta açılış bakiyesi.", "module": "Finans", "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:yeniKartDugmesi", "component:kartiAcDugmesi", "query:kart", "query:olustur", "query:guncelle", "component:ozet"]},
     "component:yeniKartDugmesi": {"since": 1, "label": "Yeni kart komutu", "requires": ["component:tur"]},
