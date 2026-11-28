@@ -10,6 +10,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, openWorkspacePage, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './inventoryStockOperations.fixture.json';
+import { shellCommand } from './shellCommand';
 
 // Stok Kartları standart tanımı (inventory-stock.json, sürüm 2, Liste kalıbı) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // `inventoryStockOperations.fixture.json`, ErpOperationCatalog'un bu sayfanın kullandığı işlemlerinin anlık görüntüsüdür
@@ -155,8 +156,7 @@ const listRow = (name: string) => screen.getByText(name, { selector: '.tenant-pa
 const detail = () => document.querySelector('.tenant-page-detail') as HTMLElement;
 /** Kabuğun "⋯" menüsündeki (Diğer) öğe. */
 const menuItem = async (name: RegExp) => {
-  fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' }));
-  return screen.findByRole('menuitem', { name });
+  return shellCommand(name, () => fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' })), { timeout: 1000 });
 };
 /** Pasif komutun nedeni: üzerine gelince görünen ipucu metni. */
 const commandReason = async (button: HTMLElement) => {
