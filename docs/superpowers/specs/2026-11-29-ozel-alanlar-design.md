@@ -48,3 +48,7 @@
 1. Seçenek listesi değişince eşleşmeyen eski değerler korunur; kayıtta ve ekranda uyarı gösterilir.
 2. "Kullanan sayfalar" yayınlanmamış taslakları "taslak" etiketiyle gösterir.
 3. Pasif alan ayrı "Etkinleştir" eylemiyle açılır (yeni revizyon yazar).
+
+## Yerleşim kararı (2026-11-29, güncelleme)
+
+Özel alanlar ekranı Studio **Danışman** menüsünde ayrı bir öğe ("Özel alanlar") olur; Yazılımcı › Firma modülü › Veri modelleri (custom-data mantıksal modeller) ayrı kavram olarak orada kalır. Taslaktaki diğer her şey aynen geçerlidir; "Alanları yönet" bağlantısı bu Danışman ekranını açar.
