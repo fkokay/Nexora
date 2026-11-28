@@ -59,7 +59,8 @@
 @media(max-width:760px){.low-code-designer{padding:10px;gap:10px}.low-code-designer-header{align-items:flex-start;padding:14px}.low-code-designer-state{display:none}.low-code-designer-tabs button{min-width:54px;justify-content:center}.low-code-designer-tabs button>span{display:none}.low-code-designer-content .custom-pages-layout{grid-template-columns:1fr}.low-code-pages-actions{align-items:flex-start;flex-direction:column}.low-code-pages-actions>button{width:100%}.low-code-page-catalog-heading{align-items:stretch;flex-direction:column}.low-code-page-catalog-heading>label{min-width:0}.low-code-page-catalog-list article{align-items:flex-start;flex-wrap:wrap}.low-code-page-catalog-list article>button{width:100%;margin:2px 0 0}.screen-view-page-builder{grid-template-columns:1fr}.screen-view-widget-palette{position:static;grid-template-columns:1fr}.screen-view-live-preview{grid-column:auto}.screen-view-page-fields{grid-template-columns:1fr}.screen-view-page-fields>label.wide{grid-column:auto}.screen-view-grid-widget-body{align-items:flex-start;flex-direction:column}.screen-view-grid-widget-body button{width:100%}.screen-view-grid-dialog-backdrop,.low-code-custom-pages-backdrop{padding:6px}.screen-view-grid-dialog{width:98vw;max-height:98vh;padding:8px}.low-code-custom-pages-backdrop>section{width:98vw;max-height:98vh;padding:9px}}
 
 /* Page catalog: filterable card grid; the designer itself takes over the whole tool area. */
-.low-code-designer.is-designing{gap:0;padding:clamp(8px,1vw,14px)}
+.low-code-designer.is-designing{gap:0;padding:0;height:100%;min-height:0;overflow:hidden}
+.low-code-designer.is-designing .low-code-designer-content,.low-code-designer.is-designing .low-code-pages-shell{height:100%;min-height:0;overflow:hidden}
 .lcp-catalog{display:grid;gap:14px;padding:18px;border:1px solid var(--lcd-line);border-radius:14px;background:#fff;box-shadow:0 4px 14px #18244706}
 .lcp-catalog-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .lcp-catalog-head h2{margin:0 0 4px;font-size:18px;letter-spacing:-.01em}
@@ -175,3 +176,4 @@
 .lcp-history li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #eef1f6;border-radius:8px;font-size:12.5px}
 .lcp-history li small{margin-left:auto;color:var(--lcd-muted)}
 .lcp-history-note{margin:0;color:var(--lcd-muted);font-size:11.5px}
+.lcp-table tbody tr:hover td{background:color-mix(in srgb,var(--lcd-ink) 5%,#fff)}

@@ -3,13 +3,19 @@ import { collectBlocks, parseStudioCanvasMessage, readCanvasParams } from './can
 
 describe('readCanvasParams', () => {
   it('reads the preview id', () => {
-    expect(readCanvasParams('?designerCanvas=1&embeddedStudio=1&preview=abc-1')).toEqual({ previewId: 'abc-1' });
+    expect(readCanvasParams('?designerCanvas=1&embeddedStudio=1&preview=abc-1')).toEqual({ previewId: 'abc-1', studioTenantId: undefined });
   });
   it('reads the optional system screen key', () => {
     expect(readCanvasParams('?designerCanvas=1&embeddedStudio=1&preview=abc&page=customers')).toEqual({
       previewId: 'abc',
       systemScreenKey: 'customers',
+      studioTenantId: undefined,
     });
+  });
+  it('accepts only well formed Studio tenant hints', () => {
+    expect(readCanvasParams('?designerCanvas=1&embeddedStudio=1&preview=abc&studioTenant=tenant-2'))
+      .toEqual({ previewId: 'abc', studioTenantId: 'tenant-2' });
+    expect(readCanvasParams('?designerCanvas=1&embeddedStudio=1&preview=abc&studioTenant=bad%2Ftenant')).toBeNull();
   });
   it.each([
     ['embeddedStudio missing', '?designerCanvas=1&preview=abc'],

@@ -77,6 +77,18 @@ describe("sayfa tasarımcısı girişi", { timeout: 30_000 }, () => {
 });
 
 describe("sayfa kataloğu kalıbı", () => {
+  it("Belge kalıbını süzer ve satın alma modül adını tekilleştirir", () => {
+    const documentPage: CustomPageCatalogItem = { id: "doc", code: "belge", name: "Belge", isPublished: false, revision: 1, template: "belge" };
+    const row = buildCatalogRows([], [documentPage], [])[0];
+    expect(rowTemplateText(row)).toBe("Belge");
+    expect(templateFilterOptions.some((option) => option.value === "belge" && option.label === "Belge")).toBe(true);
+    expect(filterCatalogRows([row], { search: "", status: "all", module: "all", template: "belge" })).toEqual([row]);
+    expect(moduleOptions([
+      { ...row, module: "Sat?n Alma" },
+      { ...row, key: "doc-2", module: "Satın Alma" },
+    ])).toEqual(["Satın Alma"]);
+  });
+
   const withTemplate: CustomPageCatalogItem[] = [
     { id: "t1", code: "liste-1", name: "Liste 1", isPublished: false, revision: 1, template: "list", templateLevel: 1 },
     { id: "t2", code: "liste-2", name: "Liste 2", isPublished: false, revision: 1, template: "list", templateLevel: 2 },
@@ -84,13 +96,20 @@ describe("sayfa kataloğu kalıbı", () => {
   ];
   const rows = buildCatalogRows(screens, withTemplate, system);
 
-  it("catalog row shows Liste · 1. basamak", () => {
-    expect(rowTemplateText(rows[0])).toBe("Liste · 1. basamak");
-    expect(rowTemplateText(rows[1])).toBe("Liste · 2. basamak");
+  it("catalog row shows only the template name", () => {
+    expect(rowTemplateText(rows[0])).toBe("Liste");
+    expect(rowTemplateText(rows[1])).toBe("Liste");
+  });
+
+  it("keeps a publication date available as the last-change fallback", () => {
+    const page: CustomPageCatalogItem = { id: "p1", code: "cari", name: "Cari", isPublished: true, revision: 2, publishedAt: "2026-11-20T12:00:00Z" };
+    const row = buildCatalogRows([], [page], [])[0];
+    expect(row.updatedAt).toBeNull();
+    expect(row.publishedAt).toBe("2026-11-20T12:00:00Z");
   });
 
   it("legacy row shows Kalıpsız", () => {
-    expect(rowTemplateText(rows[2])).toBe("Kalıpsız");
+    expect(rowTemplateText(rows[2])).toBeNull();
     expect(rowTemplateText(rows.find((row) => row.kind === "builtIn")!)).toBeNull();
   });
 
@@ -102,23 +121,23 @@ describe("sayfa kataloğu kalıbı", () => {
   });
 
   it("catalog filter has Kayıt kartı", () => {
-    expect(templateFilterOptions.map((option) => option.label)).toEqual(["Tümü", "Liste", "Kayıt kartı", "Serbest", "Kalıpsız"]);
+    expect(templateFilterOptions.map((option) => option.label)).toEqual(["Belge", "Tümü", "Liste", "Kayıt kartı", "Serbest", "Kalıpsız"]);
     const records: CustomPageCatalogItem[] = [{ id: "r1", code: "cari-karti", name: "Cari kartı", isPublished: false, revision: 1, template: "record", templateLevel: 2 }];
     const all = buildCatalogRows(screens, [...withTemplate, ...records], system);
     const query = { search: "", status: "all" as const, module: "all" };
     expect(filterCatalogRows(all, { ...query, template: "record" }).map((row) => row.name)).toEqual(["Cari kartı"]);
     expect(filterCatalogRows(all, { ...query, template: "list" }).map((row) => row.name)).not.toContain("Cari kartı");
     expect(filterCatalogRows(all, { ...query, template: "none" }).map((row) => row.name)).not.toContain("Cari kartı");
-    expect(rowTemplateText(all.find((row) => row.name === "Cari kartı")!)).toBe("Kayıt kartı · 2. basamak");
+    expect(rowTemplateText(all.find((row) => row.name === "Cari kartı")!)).toBe("Kayıt kartı");
   });
 
-  it("catalog row shows Serbest · 3. basamak", () => {
+  it("catalog row shows Serbest without its level", () => {
     const free: CustomPageCatalogItem[] = [{ id: "f1", code: "pano", name: "Satış panosu", isPublished: false, revision: 1, template: "free", templateLevel: 3 }];
     const all = buildCatalogRows(screens, [...withTemplate, ...free], system);
     const query = { search: "", status: "all" as const, module: "all" };
-    expect(rowTemplateText(all.find((row) => row.name === "Satış panosu")!)).toBe("Serbest · 3. basamak");
+    expect(rowTemplateText(all.find((row) => row.name === "Satış panosu")!)).toBe("Serbest");
     // Basamak sunucudan gelmese de serbest gövde her zaman 3. basamaktır.
-    expect(rowTemplateText({ ...all.find((row) => row.name === "Satış panosu")!, templateLevel: null })).toBe("Serbest · 3. basamak");
+    expect(rowTemplateText({ ...all.find((row) => row.name === "Satış panosu")!, templateLevel: null })).toBe("Serbest");
     expect(filterCatalogRows(all, { ...query, template: "free" }).map((row) => row.name)).toEqual(["Satış panosu"]);
     expect(filterCatalogRows(all, { ...query, template: "none" }).map((row) => row.name)).not.toContain("Satış panosu");
     expect(filterCatalogRows(all, { ...query, template: "list" }).map((row) => row.name)).not.toContain("Satış panosu");

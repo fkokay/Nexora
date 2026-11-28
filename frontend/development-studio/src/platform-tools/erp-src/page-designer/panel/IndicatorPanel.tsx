@@ -2,7 +2,7 @@ import { readPageTemplate } from "../pageTemplates";
 import type { ReactNode } from "react";
 import type { ActiveCatalog, CatalogDataSource } from "../catalogClient";
 import type { ErpOperation } from "../erpOperations";
-import { ComponentPanel, LegacySettings } from "./ComponentPanel";
+import { ComponentPanel, LegacySettings, componentDisplayName } from "./ComponentPanel";
 import { AppearanceSection } from "./AppearanceSection";
 import {
   chooseIndicatorSource, countColumnOf, indicatorOf, indicatorPlaces, indicatorSourceUsable, setIndicatorCompare, setIndicatorKind, setIndicatorPlace, setIndicatorSize,
@@ -74,7 +74,7 @@ export function IndicatorPanel({ component, definition, catalog, catalogStatus, 
     <div className="cpanel-q">Ne gösterilsin?</div>
     {catalogStatus === "loading" ? <p className="cpanel-note">Katalog yükleniyor…</p>
       : catalogStatus === "failed" ? <p className="cpanel-warn">Katalog okunamadı.</p>
-        : !catalog ? <p className="cpanel-note">Etkin katalog sürümü yok; gösterge için yazılımcıdan bir veri kaynağı isteyin.</p>
+        : !catalog && !state.source ? <p className="cpanel-note">Etkin katalog sürümü yok; gösterge için yazılımcıdan bir veri kaynağı isteyin.</p>
           : <ul className="cpanel-sources" aria-label="Veri kaynakları">{sources.map((item: CatalogDataSource) => {
             const usable = indicatorSourceUsable(item);
             const on = item.code === state.source;
@@ -126,7 +126,7 @@ export function IndicatorPanel({ component, definition, catalog, catalogStatus, 
     : undefined;
   const appearance = <AppearanceSection extra={extra} visibility={visibility} disabled={disabled} hideOnMobile={component.props.hideOnMobile === true}
     onHideOnMobile={(hide) => change(setHideOnMobile(definition, id, hide))}/>;
-  return <ComponentPanel name={component.name ?? ""} namePlaceholder="Gösterge" nameReadOnly onRename={onRename} place={place} whatTitle="Tür" what={what} basicsTitle={null} basics={basics}
+  return <ComponentPanel name={component.name ?? ""} displayName={componentDisplayName(component.type, component.props)} namePlaceholder="Gösterge" nameReadOnly onRename={onRename} place={place} whatTitle="Tür" what={what} basicsTitle={null} basics={basics}
     actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}>
     <LegacySettings props={component.props} known={knownOf(component.type, state.column === "count")}/>
   </ComponentPanel>;

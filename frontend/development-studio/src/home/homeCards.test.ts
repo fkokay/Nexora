@@ -83,15 +83,15 @@ describe("adminCards", () => {
 
 describe("recentScreens", () => {
   const pages = [
-    { name: "Eski", updatedAt: "2026-11-01T12:00:00Z", isPublished: true },
-    { name: "Yeni", updatedAt: "2026-11-24T12:00:00Z", isPublished: false },
-    { name: "Orta", updatedAt: "2026-11-10T12:00:00Z", isPublished: true },
+    { id: "old", name: "Eski", updatedAt: "2026-11-01T12:00:00Z", isPublished: true },
+    { id: "new", name: "Yeni", updatedAt: "2026-11-24T12:00:00Z", isPublished: false },
+    { id: "mid", name: "Orta", updatedAt: "2026-11-10T12:00:00Z", isPublished: true },
   ];
   it("lists newest first with a badge", () => {
     expect(recentScreens(pages)).toEqual([
-      { name: "Yeni", updatedAt: "2026-11-24T12:00:00Z", badge: "Taslak" },
-      { name: "Orta", updatedAt: "2026-11-10T12:00:00Z", badge: "Yayında" },
-      { name: "Eski", updatedAt: "2026-11-01T12:00:00Z", badge: "Yayında" },
+      { id: "new", name: "Yeni", updatedAt: "2026-11-24T12:00:00Z", badge: "Taslak" },
+      { id: "mid", name: "Orta", updatedAt: "2026-11-10T12:00:00Z", badge: "Yayında" },
+      { id: "old", name: "Eski", updatedAt: "2026-11-01T12:00:00Z", badge: "Yayında" },
     ]);
   });
   it("respects take", () => {
@@ -100,10 +100,10 @@ describe("recentScreens", () => {
   });
   it("keeps the newest row of a screen with both a draft and a published version", () => {
     const rows = recentScreens([
-      { code: "cari", name: "Cari", updatedAt: "2026-11-01T12:00:00Z", isPublished: true },
-      { code: "cari", name: "Cari", updatedAt: "2026-11-05T12:00:00Z", isPublished: false },
+      { id: "pub", code: "cari", name: "Cari", updatedAt: "2026-11-01T12:00:00Z", isPublished: true },
+      { id: "draft", code: "cari", name: "Cari", updatedAt: "2026-11-05T12:00:00Z", isPublished: false },
     ]);
-    expect(rows).toEqual([{ name: "Cari", updatedAt: "2026-11-05T12:00:00Z", badge: "Taslak" }]);
+    expect(rows).toEqual([{ id: "draft", name: "Cari", updatedAt: "2026-11-05T12:00:00Z", badge: "Taslak" }]);
   });
 });
 

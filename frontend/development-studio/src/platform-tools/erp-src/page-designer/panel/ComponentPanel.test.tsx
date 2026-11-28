@@ -34,8 +34,9 @@ describe("LegacySettings", () => {
 });
 
 describe("ComponentPanel namePlaceholder", () => {
-  it("passes the placeholder to the name box", () => {
+  it("shows a user-facing title for a read-only component name", () => {
     const out = renderToString(<ComponentPanel name="" namePlaceholder="Görsel" nameReadOnly onRename={() => {}} what={null} basics={null} actions={null} appearance={null} />);
-    expect(out).toContain('placeholder="Görsel"');
+    expect(out).toContain("Görsel");
+    expect(out).not.toContain("placeholder=");
   });
 });

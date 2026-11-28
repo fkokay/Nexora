@@ -161,15 +161,16 @@ describe("CustomPagesPage on a free page with the ERP canvas", { timeout: 30_000
 
   it("Yazılımcı bileşeni is pale without catalog components", async () => {
     const { host } = await open();
-    const item = button(host, ".pd-palette-item", "Yazılımcı bileşeni")!;
+    const item = [...host.querySelectorAll<HTMLButtonElement>(".pd-palette-item")].find((element) => element.querySelector("b")?.textContent === "Yazılımcı bileşeni")!;
     expect(item.disabled).toBe(true);
     expect(item.title).toBe(DEVELOPER_NONE);
+    expect(item.textContent).toContain(DEVELOPER_NONE);
   });
 
   it("Yazılımcı bileşeni adds a catalog code item to a block and saving keeps componentSettings", async () => {
     catalogState.components = [harita];
     const { host } = await open();
-    const item = button(host, ".pd-palette-item", "Yazılımcı bileşeni")!;
+    const item = [...host.querySelectorAll<HTMLButtonElement>(".pd-palette-item")].find((element) => element.querySelector("b")?.textContent === "Yazılımcı bileşeni")!;
     expect(item.disabled).toBe(false);
     await act(async () => item.click());
     await key({ key: "s", ctrlKey: true });
