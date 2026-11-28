@@ -594,10 +594,10 @@ describe('Depolar definition screen', () => {
     const onNavigate = vi.fn();
     renderScreen(<InventoryWarehousesPage token="t" role="TenantAdmin" onNavigate={onNavigate} />);
     await settle();
-    expect(openMenu()).toEqual(['Depo alan tanımları', 'CSV olarak dışa aktar']);
+    expect(openMenu()).toEqual(['CSV olarak dışa aktar']);
     fireEvent.mouseDown(document.body);
     await selectWarehouse('D1');
-    expect(openMenu()).toEqual(['Devre dışı bırak', 'Depo alan tanımları', 'CSV olarak dışa aktar']);
+    expect(openMenu()).toEqual(['Devre dışı bırak', 'CSV olarak dışa aktar']);
     fireEvent.mouseDown(document.body);
     fireEvent.click(within(pane()).getByRole('button', { name: /Lokasyon ekle/ }));
     expect(onNavigate).toHaveBeenCalledWith('inventory-locations');

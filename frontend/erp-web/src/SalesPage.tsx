@@ -89,7 +89,6 @@ import {
   DetailNotes,
   DetailSection,
   DetailTabs,
-  DetailTiles,
   daysFromToday,
   formatAmount,
   formatDate,
@@ -839,23 +838,6 @@ export function SalesPage({
       cancelled = true;
     };
   }, [token]);
-  async function openQuoteFieldCatalog() {
-    setQuoteFieldBusy(true);
-    setError("");
-    try {
-      setQuoteFieldDefinitions(
-        await api<SalesQuoteCustomFieldDefinition[]>(
-          "/api/sales/quotes/custom-fields",
-          token,
-        ),
-      );
-      setQuoteFieldCatalogOpen(true);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setQuoteFieldBusy(false);
-    }
-  }
   async function openQuoteCreatePage(navigateToPage = true) {
     setError("");
     setSourceSalesRequest(null);
@@ -1337,23 +1319,6 @@ export function SalesPage({
       setError((e as Error).message);
     } finally {
       setQuoteFieldBusy(false);
-    }
-  }
-  async function openOrderFieldCatalog() {
-    setOrderFieldBusy(true);
-    setError("");
-    try {
-      setOrderFieldDefinitions(
-        await api<SalesOrderCustomFieldDefinition[]>(
-          "/api/sales/orders/custom-fields",
-          token,
-        ),
-      );
-      setOrderFieldCatalogOpen(true);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setOrderFieldBusy(false);
     }
   }
   async function createOrderField(e: React.FormEvent) {
@@ -2168,12 +2133,6 @@ export function SalesPage({
     }
     if (selectedQuote?.status === "Accepted" && !selectedQuote.hasSalesOrder)
       more.push({ id: "quote-row-convert", label: "Sipariş oluştur", disabledReason: busyReason, run: () => convertQuote(selectedQuote) });
-    if (role === "TenantAdmin" || role === "TenantDeveloper")
-      more.push(
-        quoteListScreen
-          ? { id: "quote-fields", label: "Teklif alanları", run: () => openQuoteFieldCatalog() }
-          : { id: "order-fields", label: "Sipariş alanları", run: () => openOrderFieldCatalog() },
-      );
     more.push(csvExportCommand(salesGridExportRef));
     salesCommands.more = more;
   }
@@ -2451,6 +2410,7 @@ export function SalesPage({
             stockItems={stockItems}
             initialCreate={createDeliveryPage}
             initialCustomerId={actionCustomerId}
+            onNavigate={onNavigate}
           />
         ) : activeTab === "invoices" ? (
           <SalesInvoiceTable
@@ -3008,7 +2968,7 @@ export function SalesPage({
             </SalesFormLines>
               {orderFieldDefinitions.length > 0 && (
                 <RecordFormGroup title="Sipariş Özel Alanları">
-                  <small>Tenant alan tanımlarına göre doğrulanır.</small>
+                  <small>Özel alan değerleri türüne göre doğrulanır.</small>
                   <div className="rf-custom-grid">
                     {orderFieldDefinitions.map((field) => (
                       <label key={field.id}>
@@ -3389,7 +3349,7 @@ export function SalesPage({
             </SalesFormLines>
               {quoteFieldDefinitions.length > 0 && (
               <RecordFormGroup title="Teklif Özel Alanları">
-                <small>Tenant alan tanımlarına göre doğrulanır.</small>
+                <small>Özel alan değerleri türüne göre doğrulanır.</small>
                 <div className="rf-custom-grid">
                   {quoteFieldDefinitions.map((field) => (
                     <label key={field.id}>
@@ -3451,8 +3411,6 @@ export function SalesPage({
       )}
       {detail && (() => {
         const quoteMoney = (value: number) => formatAmount(value, detail.currencyCode);
-        const validDays = daysFromToday(detail.validUntil);
-        const expired = detail.status === "Expired" || (validDays < 0 && (detail.status === "Draft" || detail.status === "Sent"));
         const usesForeignCurrency = detail.lines.some(
           (line) => !!line.enteredCurrencyCode && line.enteredCurrencyCode !== detail.currencyCode,
         );
@@ -3520,44 +3478,6 @@ export function SalesPage({
                 </button>
               </div>
             )}
-            <DetailTiles
-              label="Teklif özeti"
-              items={[
-                { label: "Genel toplam", value: quoteMoney(detail.grandTotal) },
-                {
-                  label: "Geçerlilik",
-                  value: formatDate(detail.validUntil),
-                  tone: expired ? "danger" : "default",
-                  hint: expired
-                    ? "Süresi doldu"
-                    : detail.status === "Draft" || detail.status === "Sent"
-                      ? validDays === 0
-                        ? "Bugün sona eriyor"
-                        : `${validDays} gün kaldı`
-                      : undefined,
-                },
-                { label: "Satır", value: detail.lines.length },
-                {
-                  label: "Sipariş",
-                  tone: detail.salesOrderId && detail.salesOrderCode ? "default" : "muted",
-                  value:
-                    detail.salesOrderId && detail.salesOrderCode ? (
-                      <button
-                        type="button"
-                        className="dd-link"
-                        aria-label={`${detail.salesOrderCode} sipariş ayrıntılarını aç`}
-                        onClick={() => void openOrder(detail.salesOrderId!)}
-                      >
-                        {detail.salesOrderCode}
-                      </button>
-                    ) : detail.hasSalesOrder ? (
-                      "Oluşturuldu"
-                    ) : (
-                      "Henüz yok"
-                    ),
-                },
-              ]}
-            />
             <DetailTabs<"information" | "revisions">
               label="Teklif detay bölümleri"
               value={quoteDetailTab}
@@ -3675,16 +3595,13 @@ export function SalesPage({
                   />
                 </div>
                 {detail.status === "Draft" && detail.customFields.length > 0 && (
-                  <DetailSection title="Teklif özel alanları" description="Teklif iletildiğinde değerler kilitlenir.">
+                  <DetailSection title="Özel alanlar">
                     <form onSubmit={saveQuoteFieldValues}>
                       <div className="form-two">
                         {detail.customFields.map((field) => (
                           <label key={field.definitionId}>
                             {field.label}
                             {field.isRequired ? " *" : ""}
-                            <small>
-                              {field.code} · {field.dataType}
-                            </small>
                             {field.dataType === "Boolean" ? (
                               <select
                                 required={field.isRequired}
@@ -3849,6 +3766,7 @@ export function SalesPage({
             await openOrder(orderDetail.id);
           }}
           onInvoiceCreated={openInvoice}
+          onNavigate={onNavigate}
           newCommand={detailNewCommand}
           ownsActionBar={!invoiceId}
           onReload={() => openOrder(orderDetail.id)}
@@ -3865,6 +3783,7 @@ export function SalesPage({
           onClose={() => { setInvoiceId(null); setInvoiceInitialTab("information"); }}
           onSaved={load}
           newCommand={activeTab === "invoices" && !createInvoicePage ? { run: () => onNavigate("sales-invoice-document") } : detailNewCommand}
+          onNavigate={onNavigate}
         />
       )}
     </div>
@@ -7829,7 +7748,7 @@ function PurchasingPanel({
             <div className="modal-head">
               <div>
                 <h2 id="pr-fields-title">Alanlar</h2>
-                <p>Talep ve tedarikçi teklifi kayıtlarına eklenen tenant özel alanları.</p>
+                <p>Talep ve tedarikçi tekliflerinde kullanılan özel alanlar.</p>
               </div>
               <button
                 type="button"
@@ -7893,7 +7812,7 @@ function PurchasingPanel({
             <div className="modal-head">
               <div>
                 <h2 id="po-fields-title">Alanlar</h2>
-                <p>Teklif, sipariş ve mal kabul kayıtlarına eklenen tenant özel alanları.</p>
+                <p>Teklif, sipariş ve mal kabulda kullanılan özel alanlar.</p>
               </div>
               <button
                 type="button"
@@ -7949,10 +7868,6 @@ function PurchasingPanel({
         // Satınalma siparişi belgesi (taslak 02): durum akışı, özet kutucukları, başlık alanları, satırlar ve
         // toplamlar, özel alanlar, mal kabuller; Mal kabul ekle İşlemler'de de.
         const orderMoney = (value: number) => formatAmount(value, detail.currencyCode);
-        const postedReceipts = detail.receipts.filter((receipt) => receipt.status === "Posted");
-        const invoicedReceipts = postedReceipts.filter((receipt) => receipt.invoice).length;
-        const overdue = isPurchaseOrderOverdue(detail, today);
-        const overdueDays = overdue && detail.expectedReceiptDate ? -daysFromToday(detail.expectedReceiptDate) : 0;
         const targetWarehouse = warehouses.find((x) => x.id === detail.targetWarehouseId);
         return (
           <DocumentSurface
@@ -8012,20 +7927,6 @@ function PurchasingPanel({
                 </button>
               </div>
             )}
-            <DetailTiles
-              label="Sipariş özeti"
-              items={[
-                { label: "Genel toplam", value: orderMoney(detail.grandTotal) },
-                { label: "Mal kabul", value: postedReceipts.length },
-                { label: "Faturalanan", value: `${invoicedReceipts} / ${postedReceipts.length}` },
-                {
-                  label: "Beklenen teslim",
-                  value: formatDate(detail.expectedReceiptDate),
-                  tone: overdue ? "danger" : "default",
-                  hint: overdue ? `${overdueDays} gün geçti` : undefined,
-                },
-              ]}
-            />
             <div className="dd-box">
               <DetailInfoGrid
                 label="Sipariş üst bilgileri"
@@ -8085,13 +7986,7 @@ function PurchasingPanel({
             </div>
             {detail.customFields.length > 0 && (
               <DetailSection
-                title="Sipariş özel alanları"
-                description={
-                  detail.status === "Open" ||
-                  detail.status === "PartiallyReceived"
-                    ? "Açık siparişte düzenlenebilir."
-                    : "Sipariş kapalı."
-                }
+                title="Özel alanlar"
               >
               <form onSubmit={saveOrderCustomFields} className="pr-detail-form">
                 <div className="form-two">
@@ -9548,7 +9443,7 @@ function PurchasingPanel({
             {requestDetail.customFields &&
               requestDetail.customFields.length > 0 && (
                 <DetailSection
-                  title="Talep özel alanları"
+                  title="Özel alanlar"
                   description="Bu değerler satın alma talebiyle saklanır."
                 >
                   {requestDetail.status === "Submitted" ? (
@@ -9805,6 +9700,7 @@ function SalesOrderModal({
   onClose,
   onSaved,
   onInvoiceCreated,
+  onNavigate,
   newCommand,
   ownsActionBar = true,
   onReload,
@@ -9816,6 +9712,7 @@ function SalesOrderModal({
   onClose: () => void;
   onSaved: () => Promise<void>;
   onInvoiceCreated: (id: string) => void;
+  onNavigate: (page: AppTypes.SalesPageKey, label?: string) => void;
   /** The owning screen's Yeni while this detail holds the action bar. */
   newCommand?: CommandSpec;
   /** Reloads this order (the bar's Yenile while it is open). */
@@ -10321,7 +10218,7 @@ function SalesOrderModal({
       variant="detail"
       title="Satış siparişi"
       code={order.code}
-      subtitle={order.customerName}
+      subtitle={<button type="button" className="dd-related-link" onClick={() => { setPageParams("customer-create", { customerId: order.customerId }); onNavigate("customer-create" as AppTypes.SalesPageKey); }}>{order.customerName}</button>}
       status={salesOrderStatus(order.status)}
       meta={<span>{formatDate(order.orderDate)}{orderApproval ? ` · Onay bekliyor · karar: ${orderApproval.approvers.join(" veya ") || "—"}` : ""}</span>}
       statusFlow={<SalesOrderFlow status={order.status} />}
@@ -10330,7 +10227,7 @@ function SalesOrderModal({
         <DetailContext title="Belge zinciri">
           <DetailChain
             items={[
-              ...(order.quoteCode ? [{ key: "quote", code: order.quoteCode, label: "Satış teklifi" }] : []),
+              ...(order.quoteCode ? [{ key: "quote", code: order.quoteCode, label: "Satış teklifi", onOpen: () => { if (!order.quoteId) return; setPageParams("sales-quote-document", { id: order.quoteId }); onNavigate("sales-quote-document"); } }] : []),
               { key: "self", code: order.code, label: "Bu sipariş", kind: "Satış siparişi", current: true, status: salesOrderStatus(order.status) },
               ...deliveries.map((item) => ({
                 key: `delivery-${item.id}`,
@@ -10338,6 +10235,7 @@ function SalesOrderModal({
                 label: "Satış irsaliyesi",
                 meta: formatDate(item.deliveryDate),
                 status: salesDeliveryStatus(item.status),
+                onOpen: () => { setPageParams("sales-delivery-document", { id: item.id }); onNavigate("sales-delivery-document"); },
               })),
               // A delivery gives its invoice's status and id, not its number.
               ...deliveries
@@ -10429,7 +10327,7 @@ function SalesOrderModal({
           >
             <div className="panel-heading">
               <div>
-                <b>Sipariş özel alanları</b>
+                <b>Özel alanlar</b>
                 <small>
                   {order.status === "Draft" || order.status === "Open"
                     ? "Taslak ve onaylı siparişte düzenlenebilir."
@@ -10443,7 +10341,6 @@ function SalesOrderModal({
                   {field.label}
                   {field.isRequired ? " *" : ""}
                   <small>
-                    {field.code} · {field.dataType}
                   </small>
                   {order.status !== "Draft" && order.status !== "Open" ? (
                     <span>{field.value || "—"}</span>

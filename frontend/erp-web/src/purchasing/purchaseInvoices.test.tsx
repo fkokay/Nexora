@@ -396,11 +396,17 @@ describe('Alış faturası document', () => {
     expect(reason('delete')).toContain('İşlenmiş belge silinemez — İşlemler › Faturayı iptal et');
     expect(reason('export')).toContain('Belge açıkken kullanılamaz');
     expect(enabled('refresh')).toBe(true);
-    // Flow: İşlendi (current); İptal only when voided. DetailTiles stay.
+    // Flow: İşlendi (current); İptal only when voided.
     const flow = document.querySelector<HTMLElement>('.doc-flow')!;
     expect(flow.querySelector('[aria-current="step"]')?.textContent).toContain('İşlendi');
     expect(flow.textContent).not.toContain('İptal');
-    expect(screen.getByLabelText('Fatura özeti').textContent).toContain('Ödenen');
+    expect(document.querySelector('.dd-tiles')).toBeNull();
+    const totals = Array.from(document.querySelectorAll<HTMLElement>('.dd-totals > div')).map((item) => [
+      item.querySelector('dt')?.textContent,
+      item.querySelector('dd')?.textContent,
+    ]);
+    expect(totals).toContainEqual(['Ödenen', '400,00 TRY']);
+    expect(totals).toContainEqual(['Kalan', '800,00 TRY']);
     // Context panel: chain and supplier.
     const chain = screen.getByRole('list', { name: 'Belge zinciri', hidden: true });
     expect(within(chain).getByText('SA-0007')).toBeTruthy();

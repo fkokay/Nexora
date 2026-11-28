@@ -1,4 +1,5 @@
 import { createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
 import { ANCHOR_ATTRIBUTE } from "../designer-canvas/canvasProtocol";
 import { confirmDialog, promptDialog } from "../confirmDialog";
@@ -383,7 +384,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const at = chain.findIndex((s) => s.code === status);
 
   const head = <div className="belge-head">
-    <div className="belge-title"><h2>{doc ? doc.doc.code : binding.newTitle}</h2>
+    <div className="belge-title"><h2>{doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle}</h2>
       <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span></div>
     <ol className="belge-chain" aria-label="Durum">
       {chain.map((s, i) => <li key={s.code} className={i < at ? "is-done" : i === at ? "is-current" : ""} aria-current={i === at ? "step" : undefined}>{s.label}</li>)}
@@ -428,7 +429,16 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
           : own ? { salespersonEmployeeId: next, salespersonLabel: nextLabel }
             : { values: { ...header.values, [code]: next, [`${code}Label`]: nextLabel } })} />;
     } else control = <input id={id} value={String(header.values[code] ?? (header as unknown as Record<string, unknown>)[code] ?? "")} disabled={!canEdit} readOnly />;
-    return <div className="belge-field" key={code}><label htmlFor={id}>{label}{definition.required && canEdit ? " *" : ""}</label>{control}</div>;
+    const record = doc?.doc as unknown as Record<string, unknown> | undefined;
+    const linkId = definition.linkIdField === "customerId" ? (header.customerId || String(record?.customerId ?? ""))
+      : definition.linkIdField ? String(record?.[definition.linkIdField] || header.values[definition.linkIdField] || "") : "";
+    const linkLabel = code === "customerId" || code === "supplierId"
+      ? (header.customerLabel || String(record?.customerName ?? record?.supplierName ?? linkId))
+      : String(header.values[`${code}Label`] ?? linkId);
+    const openLink = () => { if (definition.linkPage && linkId) onOpenDocument?.(definition.linkPage, linkId); };
+    if (definition.linkPage && linkId && doc && !canEdit) control = <button type="button" className="belge-field-link" onClick={openLink}>{linkLabel}</button>;
+    return <div className="belge-field" key={code}><label htmlFor={id}>{label}{definition.required && canEdit ? " *" : ""}</label>
+      <div className="belge-field-control">{control}{definition.linkPage && canEdit && linkId && <button type="button" className="belge-field-open" aria-label={`${label} kaydını aç`} title="Kaydı aç" onClick={openLink}><ExternalLink size={14} /></button>}</div></div>;
   };
 
   return <div className={`belge-template-page is-${layout.density}`} data-belge-status={status}>

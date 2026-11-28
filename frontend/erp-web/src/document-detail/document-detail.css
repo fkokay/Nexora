@@ -512,3 +512,8 @@ html[data-theme="dark"] .dd-tabs { --dd-link: var(--nx-primary-strong); }
     overflow-x: auto;
   }
 }
+#root .app-shell :is(.doc-surface, .doc-form) button.dd-related-link {
+  border: 0; padding: 0; background: transparent; color: var(--nx-primary-strong); font: inherit; text-align: left; cursor: pointer;
+}
+#root .app-shell :is(.doc-surface, .doc-form) button.dd-related-link:hover,
+#root .app-shell :is(.doc-surface, .doc-form) button.dd-related-link:focus-visible { text-decoration: underline; }

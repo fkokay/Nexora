@@ -50,6 +50,14 @@ describe('DataTableGrid (gelişmiş ızgara)', () => {
     expect(screen.getAllByText('Sütun filtreleri').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Sütunlar').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Pivot görünümü').length).toBeGreaterThan(0);
+    expect(document.querySelector('.advanced-grid-pagination button:disabled')?.classList.contains('is-disabled')).toBe(true);
+  });
+
+  it('sistem sayfası ızgarasında dar veri sütunlarına içerik genişliği verir ve durum sütununu korur', () => {
+    render(<Harness formats={{ kod: 'code', miktar: 'number', durum: 'status' }} />);
+    const headers = Array.from(document.querySelectorAll<HTMLElement>('.tenant-page-data-grid thead th:not(.advanced-grid-select-cell)'));
+    expect(headers.map((header) => (header as HTMLTableCellElement).style.width)).toEqual(['176px', '116px', '128px', '104px']);
+    expect(headers[2].textContent).toBe('Durum');
   });
 
   it('başlık tıklaması sıralar', () => {
@@ -91,9 +99,19 @@ describe('DataTableGrid (gelişmiş ızgara)', () => {
     expect(onSelected).not.toHaveBeenCalled();
   });
 
-  it('çift tıklama ve Enter satırı açar', () => {
+  it('kod sütununa tek tıklama satırı açar; satırın diğer yeri seçimi korur ve çift tıklama ile Enter da açar', () => {
     const open = vi.fn();
-    render(<Harness onOpenRow={open} />);
+    const onSelected = vi.fn();
+    render(<Harness onOpenRow={open} onSelected={onSelected} formats={{ kod: 'code' }} />);
+    const code = within(dataRows()[0]).getByRole('button', { name: 'K1' });
+    expect(code.className).toContain('tenant-page-code-open');
+    fireEvent.click(code);
+    expect(open).toHaveBeenLastCalledWith(rows[0]);
+    expect(onSelected).toHaveBeenLastCalledWith(rows[0]);
+    open.mockClear();
+    fireEvent.click(within(dataRows()[1]).getByText('Kapalı'));
+    expect(open).not.toHaveBeenCalled();
+    expect(onSelected).toHaveBeenLastCalledWith(rows[1]);
     fireEvent.doubleClick(dataRows()[0]);
     expect(open).toHaveBeenLastCalledWith(rows[0]);
     fireEvent.keyDown(dataRows()[1], { key: 'Enter' });

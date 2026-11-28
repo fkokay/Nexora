@@ -92,8 +92,9 @@ const ready = (id: string) => waitFor(() => expect(command(id).getAttribute('ari
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
-const cell = (text: string) => screen.findByText(text, { selector: '.tenant-page-data-grid td' }, T);
-const rowOf = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td' }).closest('tr')!;
+const cell = (text: string) => screen.findByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' }, T);
+const rowOf = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' }).closest('tr')!;
+const pickRow = (row: HTMLElement) => fireEvent.click([...row.querySelectorAll<HTMLElement>('td:not(.advanced-grid-select-cell)')].find((td) => !td.querySelector('.tenant-page-code-open')) ?? row);
 const menuNames = async () => {
   fireEvent.click(command('more'));
   await screen.findAllByRole('menuitem', {}, T);
@@ -102,7 +103,7 @@ const menuNames = async () => {
   return names;
 };
 const select = async (name: string) => {
-  fireEvent.click(await cell(name));
+  await cell(name); pickRow(rowOf(name));
   await waitFor(() => expect(rowOf(name).getAttribute('aria-selected') === 'true' || rowOf(name).classList.contains('is-selected')
     || rowOf(name).getAttribute('aria-current') === 'true').toBe(true), T);
 };
@@ -183,7 +184,7 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
   });
 
   // Aşama düğmeleri satır eylemidir: her satır yalnız sıradaki aşamayı ve (açıksa) Kaybedildi'yi çizer.
-  const rowButtons = (text: string) => within(rowOf(text)).queryAllByRole('button').map((button) => button.textContent?.trim() ?? '');
+  const rowButtons = (text: string) => within(rowOf(text)).queryAllByRole('button').filter((button) => !button.classList.contains('tenant-page-code-open')).map((button) => button.textContent?.trim() ?? '');
   const rowButton = (text: string, name: RegExp) => within(rowOf(text)).getByRole('button', { name });
 
   it('each row offers only its next stage and Kaybedildi; closed rows offer none', async () => {
@@ -251,9 +252,9 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
   it('detail card: key values, local follow-up time, stage path for open and a note for lost opportunities', async () => {
     setup();
     await cell('Depo otomasyonu');
-    // Liste kalıbı: detay kartı seçim olmadan da yerinde (boş durum metniyle); panel düğmesi yok.
+    // Liste kalıbı: seçim yokken detay çizilmez; panel düğmesi yok.
     expect(screen.queryByRole('button', { name: 'Detay paneli' })).toBeNull();
-    expect(document.body.textContent).toContain('Bir fırsat seçin; ayrıntıları burada görün.');
+    expect(document.querySelector('.list-template-detail')).toBeNull();
     await select('Depo otomasyonu');
     await waitFor(() => expect(document.body.textContent).toContain('Kazanma olasılığı'), T);
     const text = () => document.body.textContent ?? '';

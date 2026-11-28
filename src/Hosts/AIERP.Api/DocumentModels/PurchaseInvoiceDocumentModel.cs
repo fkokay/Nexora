@@ -4,7 +4,7 @@ internal static class PurchaseInvoiceDocumentModel
 {
     internal const string Code = DocumentActivityLog.PurchaseInvoice;
     internal static readonly DocumentModelView Model = new(Code, "Satınalma faturası",
-        [new("invoiceNumber", "Tedarikçi fatura no", "text", true, null), new("supplierId", "Tedarikçi", "lookup", true, "satinalma.faturaTaslagi.tedarikciler"),
+        [new("invoiceNumber", "Tedarikçi fatura no", "text", true, null), new("supplierId", "Tedarikçi", "lookup", true, "satinalma.faturaTaslagi.tedarikciler", LinkPage: "customer-create", LinkIdField: "supplierId"),
          new("invoiceDate", "Fatura tarihi", "date", true, null), new("dueDate", "Vade", "date", false, null),
          new("currencyCode", "Para birimi", "text", true, null), new("notes", "Notlar", "text", false, null),
          new("receiptCode", "Kaynak mal kabul", "text", false, null, ReadOnly: true),

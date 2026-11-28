@@ -49,8 +49,9 @@ describe('CustomFieldsBlock', () => {
     expect(screen.getByLabelText(/Renk/).getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('empty definitions text', () => {
+  it('does not render when no fields are defined', () => {
     block({ specs: [] });
-    expect(screen.getByText('Tanımlı özel alan yok.')).toBeTruthy();
+    expect(document.querySelector('.tenant-page-custom-fields')).toBeNull();
+    expect(screen.queryByText('Tanımlı özel alan yok.')).toBeNull();
   });
 });
