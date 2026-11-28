@@ -67,6 +67,11 @@ export function shellCommandActions(commands: PageCommands | undefined, pageButt
   const actions: ShellAction[] = [];
   if (saveShown) actions.push(commandAction("save", commands.save!, "primary"));
   const barItems = commands.barItems ?? [];
+  const inlineActions = () => (commands.inlineMore ?? []).map((item, index, items) => {
+    const action = itemAction(item);
+    action.separatorBefore = !!item.danger && (index === 0 || !items[index - 1].danger);
+    return action;
+  });
   for (const id of TEMPLATE_COMMAND_ORDER) {
     if (id === SAVE_AND_NEW_COMMAND_ID) {
       const item = barItems.find((candidate) => candidate.id === SAVE_AND_NEW_COMMAND_ID);
@@ -76,14 +81,10 @@ export function shellCommandActions(commands: PageCommands | undefined, pageButt
     if (!drawable(commands, id)) continue;
     const spec = commands[id]!;
     actions.push(commandAction(id, spec, !saveShown && !keepPagePrimary && spec.primary ? "primary" : "normal"));
-    if (id === "new") {
-      (commands.inlineMore ?? []).forEach((item, index, items) => {
-        const action = itemAction(item);
-        action.separatorBefore = !!item.danger && (index === 0 || !items[index - 1].danger);
-        actions.push(action);
-      });
-    }
+    if (id === "new") actions.push(...inlineActions());
   }
+  // "Yeni" yoksa satıra bağlı komutlar kaybolmasın: çubuğun başında (Kaydet'ten sonra) dururlar.
+  if (!drawable(commands, "new")) actions.splice(saveShown ? 1 : 0, 0, ...inlineActions());
   // Eski çubuktaki gibi: öteki çubuk düğmeleri (ör. kayıt formunun Temizle'si) ve Geri al da çizilir; sabit sırada yerleri
   // olmadığından Excel'den sonra, sayfa düğmelerinden önce gelirler.
   for (const item of barItems) {
