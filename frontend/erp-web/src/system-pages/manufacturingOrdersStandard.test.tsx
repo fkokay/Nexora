@@ -123,8 +123,8 @@ const text = () => document.body.textContent ?? '';
 const cell = (value: string) => screen.findAllByText(value, { selector: GRID }, T).then((found) => found[0]);
 const rowOf = (value: string) => screen.getAllByText(value, { selector: GRID })[0].closest('tr')!;
 const menuItem = async (name: RegExp) => {
-  const inline = screen.queryByRole('button', { name });
-  if (inline?.closest('[role=toolbar]')) return inline;
+  const inline = screen.queryAllByRole('button', { name }).find((button) => button.closest('[role=toolbar]'));
+  if (inline) return inline;
   fireEvent.click(command('more'));
   return screen.findByRole('menuitem', { name }, T);
 };
