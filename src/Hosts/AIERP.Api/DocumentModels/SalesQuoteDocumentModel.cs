@@ -32,7 +32,7 @@ internal static class SalesQuoteDocumentModel
     internal static readonly DocumentModelView Model = new(Code, "Satış teklifi",
         [
             new("code", "Teklif no", "text", false, null, ReadOnly: true),
-            new("customerId", "Müşteri", "lookup", true, "cari.listele"),
+            new("customerId", "Müşteri", "lookup", true, "cari.listele", LinkPage: "customer-create", LinkIdField: "customerId"),
             new("quoteDate", "Teklif tarihi", "date", true, null),
             new("validUntil", "Geçerlilik", "date", true, null),
             new("salespersonEmployeeId", "Plasiyer", "lookup", false, "ik.personel.listele"),

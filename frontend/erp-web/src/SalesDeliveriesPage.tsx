@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
 import { api, localDateString } from "./erpApi";
-import { dropPageParam, usePageParams } from "./pageNavigation";
+import { dropPageParam, setPageParams, usePageParams } from "./pageNavigation";
 import {
   FilePlus2,
   X,
@@ -82,6 +82,7 @@ export function SalesDeliveriesScreen({
   stockItems,
   initialCreate = false,
   initialCustomerId = "",
+  onNavigate,
 }: {
   token: string;
   role: string;
@@ -90,6 +91,7 @@ export function SalesDeliveriesScreen({
   stockItems: StockItem[];
   initialCreate?: boolean;
   initialCustomerId?: string;
+  onNavigate?: (page: AppTypes.SalesPageKey) => void;
 }) {
   const [items, setItems] = useState<SalesDeliverySummary[]>([]),
     [total, setTotal] = useState(0),
@@ -748,7 +750,7 @@ export function SalesDeliveriesScreen({
               <DetailContext title="Belge zinciri">
                 <DetailChain
                   items={[
-                    ...(detail.orderCode ? [{ key: "order", code: detail.orderCode, label: "Satış siparişi" }] : []),
+                    ...(detail.orderCode ? [{ key: "order", code: detail.orderCode, label: "Satış siparişi", onOpen: detail.orderId && onNavigate ? () => { setPageParams("sales-order-document", { id: detail.orderId! }); onNavigate("sales-order-document"); } : undefined }] : []),
                     { key: "self", code: detail.code, label: "Bu irsaliye", kind: "Satış irsaliyesi", current: true, status: salesDeliveryStatus(detail.status) },
                     // The delivery gives its invoice's status and id, not its number.
                     ...(detail.invoiceStatus

@@ -29,7 +29,7 @@ const model = {
   code: "satis.siparis", label: "Satış siparişi",
   fields: [
     { code: "code", label: "Sipariş no", type: "text", required: false, optionsOperation: null, readOnly: true },
-    { code: "customerId", label: "Müşteri", type: "lookup", required: true, optionsOperation: "cari.listele", readOnly: false },
+    { code: "customerId", label: "Müşteri", type: "lookup", required: true, optionsOperation: "cari.listele", readOnly: false, linkPage: "customer-create", linkIdField: "customerId" },
     { code: "orderDate", label: "Sipariş tarihi", type: "date", required: true, optionsOperation: null, readOnly: false },
     { code: "requestedDeliveryDate", label: "İstenen teslim tarihi", type: "date", required: false, optionsOperation: null, readOnly: false },
   ],
@@ -151,6 +151,15 @@ const show = (props: Partial<Parameters<typeof DocumentTemplate>[0]> = {}) =>
 const grid = () => screen.getByRole("table");
 
 describe("Belge kalıbı (G-S7/8/9)", () => {
+  it("kaydedilmiş belgedeki cari bağlantısı hedef sayfa ve id ile açılır", async () => {
+    const onOpenDocument = vi.fn();
+    current = document("Open", []);
+    show({ onOpenDocument });
+    await screen.findByRole("button", { name: "Akdeniz Gıda" }, T);
+    fireEvent.click(screen.getByRole("button", { name: "Akdeniz Gıda" }));
+    expect(onOpenDocument).toHaveBeenCalledWith("customer-create", CUSTOMER);
+  });
+
   it("var olan siparişin satırlarını Taslak'ta düzenlenebilir yükler (G-S7)", async () => {
     show();
     await screen.findByText("SO-7", undefined, T);

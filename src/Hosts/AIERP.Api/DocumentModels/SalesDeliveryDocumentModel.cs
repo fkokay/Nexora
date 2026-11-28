@@ -39,7 +39,7 @@ internal static class SalesDeliveryDocumentModel
     internal static readonly DocumentModelView Model = new(Code, "Satış irsaliyesi",
         [
             new("code", "İrsaliye no", "text", true, null),
-            new("customerId", "Müşteri", "lookup", true, "cari.listele"),
+            new("customerId", "Müşteri", "lookup", true, "cari.listele", LinkPage: "customer-create", LinkIdField: "customerId"),
             new("deliveryDate", "İrsaliye tarihi", "date", true, null),
             new("warehouseId", "Depo", "lookup", true, "depo.listele")
         ],

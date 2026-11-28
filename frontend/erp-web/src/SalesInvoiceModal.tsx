@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type * as AppTypes from "./erp-types";
 import { api, localDateString } from "./erpApi";
+import { setPageParams } from "./pageNavigation";
 import { X } from "lucide-react";
 import { FinanceStudioGrid } from "./FinanceStudioGrid";
 import AdvancedDataGrid from "./AdvancedDataGrid";
@@ -53,6 +54,7 @@ export function SalesInvoiceModal({
   onClose,
   onSaved,
   newCommand,
+  onNavigate,
   initialTab = "information",
 }: {
   invoiceId: string;
@@ -63,9 +65,15 @@ export function SalesInvoiceModal({
   onSaved: () => Promise<void>;
   /** The owning screen's Yeni while this detail holds the action bar. */
   newCommand?: CommandSpec;
+  onNavigate?: (page: AppTypes.SalesPageKey) => void;
   /** The tab the detail opens on (Cari Hesap Hareketleri opens a collection's invoice on "transactions"). */
   initialTab?: "information" | "transactions";
 }) {
+  const openRelated = (page: AppTypes.SalesPageKey, id: string | null | undefined) => {
+    if (!id || !onNavigate) return;
+    setPageParams(page, page === ("customer-create" as AppTypes.SalesPageKey) ? { customerId: id } : { id });
+    onNavigate(page);
+  };
   const [detailTab, setDetailTab] = useState<"information" | "transactions">(initialTab);
   const [invoice, setInvoice] = useState<SalesInvoiceDetail | null>(null),
     [busy, setBusy] = useState(false),
@@ -626,8 +634,8 @@ export function SalesInvoiceModal({
             <DetailContext title="Belge zinciri">
               <DetailChain
                 items={[
-                  ...(invoice.orderCode ? [{ key: "order", code: invoice.orderCode, label: "Satış siparişi" }] : []),
-                  ...(invoice.deliveryCode ? [{ key: "delivery", code: invoice.deliveryCode, label: "Satış irsaliyesi" }] : []),
+                  ...(invoice.orderCode ? [{ key: "order", code: invoice.orderCode, label: "Satış siparişi", onOpen: () => openRelated("sales-order-document", invoice.orderId) }] : []),
+                  ...(invoice.deliveryCode ? [{ key: "delivery", code: invoice.deliveryCode, label: "Satış irsaliyesi", onOpen: () => openRelated("sales-delivery-document", invoice.deliveryId) }] : []),
                   { key: "self", code: invoice.code, label: "Bu fatura", kind: "Satış faturası", current: true, status: salesInvoiceStatus(invoice.status) },
                   ...invoice.returns.map((item) => ({
                     key: `return-${item.id}`,
@@ -649,7 +657,7 @@ export function SalesInvoiceModal({
               />
             </DetailContext>
             <DetailContext title="Cari" hint={invoice.customerTaxNumber || undefined}>
-              <DetailKeyValues items={[{ label: "Unvan", value: invoice.customerName }]} />
+              <DetailKeyValues items={[{ label: "Unvan", value: <button type="button" className="dd-related-link" onClick={() => openRelated("customer-create" as AppTypes.SalesPageKey, invoice.customerId)}>{invoice.customerName}</button> }]} />
             </DetailContext>
           </>
         )
