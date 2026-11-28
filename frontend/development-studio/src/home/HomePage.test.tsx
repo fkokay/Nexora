@@ -7,7 +7,7 @@ const requests: HomeRequestItem[] = [
 ];
 const render = (role: "consultant" | "developer" | "admin") =>
   renderToString(
-    <HomePage token="t" role={role} tenantName="Akdeniz Gıda" userName="Ayşe" requests={requests} requestsStatus="ready" onNewRequest={() => {}} />,
+    <HomePage token="t" role={role} tenantName="Akdeniz Gıda" userName="Ayşe" requests={requests} requestsStatus="ready" onNewRequest={() => {}} onOpenRecentScreen={() => {}} />,
   );
 
 describe("HomePage", () => {

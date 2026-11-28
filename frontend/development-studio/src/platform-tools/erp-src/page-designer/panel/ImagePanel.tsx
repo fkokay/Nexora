@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ComponentPanel, LegacySettings } from "./ComponentPanel";
+import { ComponentPanel, LegacySettings, componentDisplayName } from "./ComponentPanel";
 import { AppearanceSection } from "./AppearanceSection";
 import type { FieldToken } from "./consultantText";
 import type { ModelComponent, ModelDefinition } from "./listPanelModel";
@@ -61,7 +61,7 @@ export function ImagePanel({ component, definition, tokens, disabled, onChange, 
   </>;
   const appearance = <AppearanceSection visibility={visibility} disabled={disabled} hideOnMobile={component.props.hideOnMobile === true}
     onHideOnMobile={(hide) => onChange(setHideOnMobile(definition, component.id, hide))}/>;
-  return <ComponentPanel name={component.name ?? ""} namePlaceholder="Görsel" nameReadOnly onRename={onRename} place={place} whatTitle="Görsel nereden?" what={what} basicsTitle="Boyut" basics={basics}
+  return <ComponentPanel name={component.name ?? ""} displayName={componentDisplayName(component.type, component.props)} namePlaceholder="Görsel" nameReadOnly onRename={onRename} place={place} whatTitle="Görsel nereden?" what={what} basicsTitle="Boyut" basics={basics}
     actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}>
     <LegacySettings props={component.props} known={IMAGE_KNOWN}/>
   </ComponentPanel>;

@@ -60,10 +60,11 @@ export function parseCanvasMessage(data: unknown): CanvasToStudio | null {
   return null;
 }
 
-export function canvasFrameUrl(platformOrigin: string, target: { previewId: string; systemScreenKey?: string }): string {
+export function canvasFrameUrl(platformOrigin: string, target: { previewId: string; systemScreenKey?: string; tenantId?: string }): string {
   const origin = platformOrigin.replace(/\/+$/, '');
   const page = target.systemScreenKey ? `&page=${encodeURIComponent(target.systemScreenKey)}` : '';
-  return `${origin}/?designerCanvas=1&embeddedStudio=1&preview=${encodeURIComponent(target.previewId)}${page}`;
+  const tenant = target.tenantId ? `&studioTenant=${encodeURIComponent(target.tenantId)}` : '';
+  return `${origin}/?designerCanvas=1&embeddedStudio=1&preview=${encodeURIComponent(target.previewId)}${page}${tenant}`;
 }
 
 export function reloadMessage(revision: number): StudioToCanvas {

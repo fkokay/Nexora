@@ -446,6 +446,10 @@
 html.embedded-studio-tool #root .app-shell:not(.standalone-studio) .topbar { display: flex !important; }
 html.embedded-studio-tool #root .app-shell:not(.standalone-studio) .topbar > :not(.topbar-tabs) { display: none; }
 html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .workspace-subnav { display: none; }
+html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .workspace-rail,
+html.embedded-studio-tool #root .app-shell:not(.standalone-studio) .topbar-tabs { display: none !important; }
+html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .main-area { margin-left: 0; }
+html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content { padding: 0; }
 
 /* ---- Shell notice toast (ShellNoticeToast) --------------------------------
    Floats under the top bar, top right, so the tab-limit warning (and other shell notices) stays in view however
