@@ -176,3 +176,4 @@
 .lcp-history li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #eef1f6;border-radius:8px;font-size:12.5px}
 .lcp-history li small{margin-left:auto;color:var(--lcd-muted)}
 .lcp-history-note{margin:0;color:var(--lcd-muted);font-size:11.5px}
+.lcp-table tbody tr:hover td{background:color-mix(in srgb,var(--lcd-ink) 5%,#fff)}

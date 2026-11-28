@@ -51,6 +51,7 @@ export const OVERLAY_BOTTOM_SPACE = 44;
 
 export default function ErpCanvasFrame(props: Props) {
   const { platformOrigin, token, tenant, target, revision, device, selectedId, interactive } = props;
+  const tenantTarget = { ...target, tenantId: tenant.id };
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(INITIAL_HEIGHT);
   const [blocks, setBlocks] = useState<CanvasBlock[]>([]);
@@ -181,7 +182,7 @@ export default function ErpCanvasFrame(props: Props) {
         ref={iframeRef}
         className="pd-erp-canvas-frame"
         title="ERP sayfa önizlemesi"
-        src={canvasFrameUrl(platformOrigin, target)}
+        src={canvasFrameUrl(platformOrigin, tenantTarget)}
         referrerPolicy="strict-origin-when-cross-origin"
         style={{ height: `${height}px` }}
         onLoad={(event) =>

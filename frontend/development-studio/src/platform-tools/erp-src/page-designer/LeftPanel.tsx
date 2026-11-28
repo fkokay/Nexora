@@ -27,6 +27,7 @@ type Props = {
   layerReorderable?: boolean;
   canLayerMove?: (index: number, id: string, delta: -1 | 1) => boolean;
   componentCount: number;
+  layerCount?: number;
   queries: QueryEntry[];
   selectedQueryId: string | null;
   canAddQuery: boolean;
@@ -80,7 +81,7 @@ export default function LeftPanel(props: Props) {
 
   const palette = props.palette.filter((item) => matchesTerm(search, item.label, item.group));
   const queries = props.queries.filter((query) => matchesTerm(search, query.name, query.kindLabel));
-  const counts: Partial<Record<LeftPanelSection, number>> = { layers: props.componentCount, queries: props.queries.length, variables: props.variableCount };
+  const counts: Partial<Record<LeftPanelSection, number>> = { layers: props.layerCount ?? props.componentCount, queries: props.queries.length, variables: props.variableCount };
 
   const body = (section: LeftPanelSection): ReactNode => {
     if (section === "components") return <>

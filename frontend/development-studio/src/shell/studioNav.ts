@@ -21,7 +21,7 @@ export type Route = { section: StudioSection; tab?: string };
 
 const items: Record<StudioSection, NavItem> = {
   home: { section: "home", label: "Ana sayfa", icon: Home },
-  screens: { section: "screens", label: "Ekranlar", icon: LayoutList },
+  screens: { section: "screens", label: "Sayfa tasarımcısı", icon: LayoutList },
   rules: { section: "rules", label: "Kurallar", icon: ShieldCheck },
   menus: { section: "menus", label: "Menüler", icon: Menu },
   "my-requests": { section: "my-requests", label: "Taleplerim", icon: Inbox },

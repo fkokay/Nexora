@@ -56,8 +56,12 @@ export const statusFilterOptions: { value: StatusFilter; label: string }[] = [
 ];
 
 const systemStatuses = (page: SystemPageItem): CatalogStatus[] => {
-  const main: CatalogStatus = page.draftId ? { label: "Taslak var", tone: "draft" } : page.publishedId ? { label: "Yayında", tone: "published" } : { label: "Standart", tone: "standard" };
-  return page.stage === "preview" ? [main, { label: "Önizleme", tone: "preview" }] : [main];
+  const statuses: CatalogStatus[] = [];
+  if (page.draftId) statuses.push({ label: "Taslak var", tone: "draft" });
+  if (page.publishedId) statuses.push({ label: "Yayında", tone: "published" });
+  if (statuses.length === 0) statuses.push({ label: "Standart", tone: "standard" });
+  if (page.stage === "preview") statuses.push({ label: "Önizleme", tone: "preview" });
+  return statuses;
 };
 
 const systemRow = (system: SystemPageItem, name: string, key: string): CatalogRow => ({
@@ -87,13 +91,14 @@ export function buildCatalogRows(screens: PageCatalogItem[], customPages: Custom
   return [...custom, ...builtIn, ...unmatched];
 }
 
-export type TemplateFilter = "all" | "list" | "record" | "free" | "none";
+export type TemplateFilter = "all" | "list" | "record" | "belge" | "free" | "none";
 export const templateFilterOptions: { value: TemplateFilter; label: string }[] = [
+  { value: "belge", label: "Belge" },
   { value: "all", label: "Tümü" }, { value: "list", label: "Liste" }, { value: "record", label: "Kayıt kartı" }, { value: "free", label: "Serbest" }, { value: "none", label: "Kalıpsız" },
 ];
 /** Satırın kalıp metni: yerleşik görünüm ayarı satırında kalıp kavramı yoktur. */
-export const rowTemplateText = (row: CatalogRow): string | null => row.kind === "builtIn" ? null : row.template === "list" ? "Liste" : row.template === "record" ? "Kayıt kartı" : row.template === "free" ? "Serbest" : null;
-const templateMatches = (row: CatalogRow, template: TemplateFilter) => template === "all" || (template === "list" || template === "record" || template === "free" ? row.template === template : row.kind !== "builtIn" && row.template == null);
+export const rowTemplateText = (row: CatalogRow): string | null => row.kind === "builtIn" ? null : row.template === "list" ? "Liste" : row.template === "record" ? "Kayıt kartı" : row.template === "belge" ? "Belge" : row.template === "free" ? "Serbest" : null;
+const templateMatches = (row: CatalogRow, template: TemplateFilter) => template === "all" || (["list", "record", "belge", "free"].includes(template) ? row.template === template : row.kind !== "builtIn" && row.template == null);
 
 export type CatalogQuery = { search: string; status: StatusFilter; module: string; template?: TemplateFilter };
 
@@ -120,7 +125,8 @@ export function kindCounts(rows: CatalogRow[]): Record<CatalogFilter, number> {
 export const byKind = (rows: CatalogRow[], kind: CatalogFilter) => kind === "all" ? rows : rows.filter((row) => row.kind === kind);
 
 export function moduleOptions(rows: CatalogRow[]): string[] {
-  return [...new Set(rows.map((row) => row.module).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b, "tr-TR"));
+  const normalize = (value: string) => /^Sat(?:ın|\?n)\s*Alma$/i.test(value.trim()) ? "Satın Alma" : value.trim();
+  return [...new Set(rows.map((row) => row.module).filter((value): value is string => !!value).map(normalize))].sort((a, b) => a.localeCompare(b, "tr-TR"));
 }
 
 export function paginate<T>(items: T[], page: number, size = PAGE_SIZE): { items: T[]; page: number; pageCount: number; from: number; to: number } {

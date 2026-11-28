@@ -77,6 +77,18 @@ describe("sayfa tasarımcısı girişi", { timeout: 30_000 }, () => {
 });
 
 describe("sayfa kataloğu kalıbı", () => {
+  it("Belge kalıbını süzer ve satın alma modül adını tekilleştirir", () => {
+    const documentPage: CustomPageCatalogItem = { id: "doc", code: "belge", name: "Belge", isPublished: false, revision: 1, template: "belge" };
+    const row = buildCatalogRows([], [documentPage], [])[0];
+    expect(rowTemplateText(row)).toBe("Belge");
+    expect(templateFilterOptions.some((option) => option.value === "belge" && option.label === "Belge")).toBe(true);
+    expect(filterCatalogRows([row], { search: "", status: "all", module: "all", template: "belge" })).toEqual([row]);
+    expect(moduleOptions([
+      { ...row, module: "Sat?n Alma" },
+      { ...row, key: "doc-2", module: "Satın Alma" },
+    ])).toEqual(["Satın Alma"]);
+  });
+
   const withTemplate: CustomPageCatalogItem[] = [
     { id: "t1", code: "liste-1", name: "Liste 1", isPublished: false, revision: 1, template: "list", templateLevel: 1 },
     { id: "t2", code: "liste-2", name: "Liste 2", isPublished: false, revision: 1, template: "list", templateLevel: 2 },
@@ -109,7 +121,7 @@ describe("sayfa kataloğu kalıbı", () => {
   });
 
   it("catalog filter has Kayıt kartı", () => {
-    expect(templateFilterOptions.map((option) => option.label)).toEqual(["Tümü", "Liste", "Kayıt kartı", "Serbest", "Kalıpsız"]);
+    expect(templateFilterOptions.map((option) => option.label)).toEqual(["Belge", "Tümü", "Liste", "Kayıt kartı", "Serbest", "Kalıpsız"]);
     const records: CustomPageCatalogItem[] = [{ id: "r1", code: "cari-karti", name: "Cari kartı", isPublished: false, revision: 1, template: "record", templateLevel: 2 }];
     const all = buildCatalogRows(screens, [...withTemplate, ...records], system);
     const query = { search: "", status: "all" as const, module: "all" };

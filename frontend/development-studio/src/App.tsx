@@ -1822,7 +1822,7 @@ export default function App() {
               <iframe
                 className="st-tool-frame"
                 title="Yapay zekâ tanımlaması · Studio"
-                src={platformToolHref("settings")}
+                src={platformToolHref("ai-settings")}
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
                 onLoad={(event) =>

@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
-    test: { include: ['src/**/*.{test,spec}.{ts,tsx}'] },
+    test: { include: ['src/**/*.{test,spec}.{ts,tsx}'], maxWorkers: 4 },
     server: {
       host: '0.0.0.0',
       port: 5175,
