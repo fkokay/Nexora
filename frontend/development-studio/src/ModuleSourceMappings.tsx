@@ -22,6 +22,27 @@ type Mapping = {
   createdAt: string;
 };
 
+type ModuleSourceRequest = <T>(path: string, token: string) => Promise<T>;
+
+export async function loadModuleSourceData(
+  projectId: string,
+  token: string,
+  request: ModuleSourceRequest = api,
+) {
+  const [mappingResult, moduleResult] = await Promise.allSettled([
+    request<Mapping[]>(`/studio/projects/${projectId}/module-source-mappings`, token),
+    request<string[]>("/studio/modules/active", token),
+  ]);
+  if (mappingResult.status === "rejected") throw mappingResult.reason;
+  return {
+    mappings: mappingResult.value,
+    moduleCodes: moduleResult.status === "fulfilled" ? moduleResult.value : [],
+    moduleError: moduleResult.status === "rejected"
+      ? `Etkin modül listesi alınamadı: ${(moduleResult.reason as Error).message}. Kayıtlı eşlemeler aşağıda gösteriliyor.`
+      : "",
+  };
+}
+
 export function ModuleSourceMappings({
   token,
   project,
@@ -40,20 +61,17 @@ export function ModuleSourceMappings({
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [moduleError, setModuleError] = useState(""),
     [notice, setNotice] = useState("");
   async function load() {
     setError("");
+    setModuleError("");
     try {
-      const [mappings, codes] = await Promise.all([
-        api<Mapping[]>(
-          `/studio/projects/${project.id}/module-source-mappings`,
-          token,
-        ),
-        api<string[]>("/studio/modules/active", token),
-      ]);
-      setItems(mappings);
-      setModuleCodes(codes);
-      setModuleCode((current) => current || codes[0] || "");
+      const data = await loadModuleSourceData(project.id, token);
+      setItems(data.mappings);
+      setModuleCodes(data.moduleCodes);
+      setModuleCode((current) => current || data.moduleCodes[0] || "");
+      setModuleError(data.moduleError);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -83,7 +101,7 @@ export function ModuleSourceMappings({
         }),
       });
       setNotice(
-        "Modül kaynak eşlemesi tenant için kaydedildi ve denetim kaydına eklendi.",
+        "Modül bağlantısı firmaya kaydedildi ve işlem geçmişine eklendi.",
       );
       setModuleCode("");
       setPaths("");
@@ -136,7 +154,6 @@ export function ModuleSourceMappings({
     >
       <header className="ns-dialog-head">
         <div>
-          <span className="ns-eyebrow">Tenant kapsamında · kullanıcı onaylı</span>
           <h2 id="module-source-mappings-title">Modül kaynak eşlemeleri</h2>
         </div>
         <button
@@ -150,15 +167,20 @@ export function ModuleSourceMappings({
       </header>
       <div className="ns-dialog-body">
         <p className="ns-dialog-sub" id="module-source-mappings-sub">
-          Hedef repo, kayıtlı Studio projesinden alınır:{" "}
-          <b className="ns-mono tools-repo">{project.repositoryUrl}</b>. Repo
-          URL’si bu formda değiştirilemez. Ref ve kaynak path’lerini siz
-          doğrularsınız.
+          Hedef proje:{" "}
+          <b className="ns-mono tools-repo">{project.repositoryUrl}</b>. Proje
+          bağlantısı burada değiştirilemez. Eşleme bilgilerini siz doğrularsınız.
         </p>
         {error && (
           <div className="ns-callout is-danger" role="alert">
             <AlertCircle size={16} />
             <span>{error}</span>
+          </div>
+        )}
+        {moduleError && (
+          <div className="ns-callout is-warning" role="status">
+            <AlertCircle size={16} />
+            <span>{moduleError}</span>
           </div>
         )}
         {notice && (
@@ -168,9 +190,8 @@ export function ModuleSourceMappings({
           </div>
         )}
         <form className="tools-form" onSubmit={save}>
-          <div className="tools-form-row">
-            <label className="ns-field">
-              <span className="ns-field-label">Etkin modül kodu</span>
+          <label className="ns-field">
+            <span className="ns-field-label">Etkin modül</span>
               <select
                 value={moduleCode}
                 onChange={(e) => setModuleCode(e.target.value)}
@@ -178,7 +199,7 @@ export function ModuleSourceMappings({
                 disabled={moduleCodes.length === 0}
               >
                 <option value="">
-                  {moduleCodes.length ? "Modül seçin" : "Etkin modül bulunamadı"}
+                  {moduleCodes.length ? "Modül seçin" : "Modül listesi kullanılamıyor"}
                 </option>
                 {moduleCodes.map((code) => (
                   <option key={code} value={code}>
@@ -187,11 +208,14 @@ export function ModuleSourceMappings({
                 ))}
               </select>
               <span className="ns-field-hint">
-                Yalnızca bu tenant’ta etkinleştirilmiş modüller listelenir.
+                Yalnızca bu firmada etkin olan modüller gösterilir.
               </span>
-            </label>
+          </label>
+          <details className="module-source-advanced">
+            <summary>Gelişmiş ayarlar</summary>
+            <div className="tools-form-row">
             <label className="ns-field">
-              <span className="ns-field-label">Git ref / branch</span>
+              <span className="ns-field-label">Kaynak dalı</span>
               <input
                 className="ns-mono"
                 value={ref}
@@ -203,7 +227,7 @@ export function ModuleSourceMappings({
             </label>
           </div>
           <label className="ns-field">
-            <span className="ns-field-label">Path allowlist metaverisi</span>
+            <span className="ns-field-label">İzin verilen kaynak yolları</span>
             <textarea
               className="ns-mono"
               value={paths}
@@ -216,11 +240,10 @@ export function ModuleSourceMappings({
               }
             />
             <span className="ns-field-hint">
-              Her satıra bir dizin veya dosya yolu. Mutlak yollar, traversal ve
-              hassas klasör adları reddedilir; bu liste mevcut çalışma alanı
-              editöründe henüz zorunlu tutulmaz.
+              Her satıra bir klasör veya dosya yolu yazın.
             </span>
           </label>
+          </details>
           <label className="ns-check">
             <input
               type="checkbox"
@@ -229,14 +252,13 @@ export function ModuleSourceMappings({
               required
             />
             <span>
-              Bu modül için doğru repo, ref ve kaynak path’lerini doğruladım.
+              Bu modül için doğru proje, dal ve kaynak yollarını doğruladım.
               Kaydetme yalnız eşleme kaydı oluşturur.
             </span>
           </label>
           <div className="tools-form-foot">
             <span>
-              <ShieldCheck size={14} /> Repo bağlantısı ve yayın onayları ayrı
-              kalır
+              <ShieldCheck size={14} /> Proje bağlantısı ve yayın onayları ayrı kalır
             </span>
             <button
               className="ns-btn ns-btn-primary"
@@ -259,8 +281,8 @@ export function ModuleSourceMappings({
                 <thead>
                   <tr>
                     <th scope="col">Modül</th>
-                    <th scope="col">Repo · ref</th>
-                    <th scope="col">Path sınırı</th>
+                    <th scope="col">Proje · dal</th>
+                    <th scope="col">Kaynak yolları</th>
                     <th scope="col">
                       <span className="ns-sr-only">İşlemler</span>
                     </th>
@@ -302,14 +324,10 @@ export function ModuleSourceMappings({
             </div>
           )}
         </section>
-        <div className="ns-callout is-info">
-          <ShieldCheck size={16} />
-          <span>
-            <b>İşlem sınırı</b>Bu kayıt yalnızca tenant kapsamındaki eşlemeyi
-            saklar. Checkout, Git işlemi, kod çalıştırma, push veya yayın
-            başlatmaz.
-          </span>
-        </div>
+        <details className="module-source-advanced">
+          <summary>Gelişmiş bilgi</summary>
+          <p>Bu kayıt yalnızca firmadaki kaynak bağlantısını saklar. Kaynak kodunu indirmez, çalıştırmaz veya yayımlamaz.</p>
+        </details>
       </div>
     </Dialog>
   );

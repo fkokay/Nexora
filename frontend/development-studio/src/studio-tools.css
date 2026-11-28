@@ -31,6 +31,21 @@
   font-size: var(--ns-text-sm);
   overflow-wrap: anywhere;
 }
+.modal.ns-tool-dialog .module-source-advanced {
+  display: grid;
+  gap: var(--ns-space-3);
+  min-width: 0;
+  padding: var(--ns-space-3);
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-radius-md);
+  background: var(--ns-soft);
+}
+.modal.ns-tool-dialog .module-source-advanced summary {
+  color: var(--ns-ink);
+  font-size: var(--ns-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
 .modal.ns-tool-dialog .ns-eyebrow {
   margin-bottom: 4px;
 }

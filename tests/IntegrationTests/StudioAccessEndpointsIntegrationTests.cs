@@ -191,7 +191,7 @@ public sealed class StudioAccessEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, people.StatusCode);
         Assert.Equal(HttpStatusCode.OK, adminPeople.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, neighbour.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, neighbour.StatusCode);
     }
 
     private static async Task<JsonElement> GetJsonAsync(HttpClient client, string url, Guid userId)

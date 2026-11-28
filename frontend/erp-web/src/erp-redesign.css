@@ -58,6 +58,16 @@ body { background: var(--erp-canvas); color: var(--erp-ink); }
 .company-setting-option span { display: grid; gap: 5px; min-width: 0; }
 .company-setting-option b { color: var(--erp-ink); font-size: 12px; }
 .company-setting-option small, .company-setting-field small { color: var(--erp-muted-ink); font-size: 10px; line-height: 1.55; }
+.stock-policy-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 17px 0 15px; }
+.stock-policy-option { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 13px; border: 1px solid var(--erp-line); border-radius: 10px; background: var(--erp-paper-soft); color: var(--erp-ink); cursor: pointer; }
+.stock-policy-option.is-selected { border-color: var(--erp-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--erp-primary) 14%, transparent); }
+.stock-policy-option:has(input:disabled) { opacity: .65; cursor: not-allowed; }
+.stock-policy-option > span:last-child { display: grid; gap: 5px; min-width: 0; }
+.stock-policy-option b { font-size: 12px; }
+.stock-policy-option small { color: var(--erp-muted-ink); font-size: 10px; line-height: 1.5; }
+.stock-policy-option input[type="radio"] { width: 17px; height: 17px; flex: none; margin: 1px 0 0; accent-color: var(--erp-primary); }
+.stock-policy-saved-state, .setting-current-value { color: var(--erp-ink); font-size: 12px; font-weight: 600; }
+@media (max-width: 640px) { .stock-policy-options { grid-template-columns: 1fr; } }
 .company-setting-field { display: grid; gap: 7px; margin: 18px 0; color: var(--erp-ink); font-size: 11px; font-weight: 600; }
 .company-setting-field input { width: min(100%, 220px); height: 40px; padding: 0 11px; border: 1px solid var(--erp-line); border-radius: 8px; background: var(--erp-paper); color: var(--erp-ink); outline: 0; }
 .company-setting-field input:focus { border-color: var(--erp-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-primary) 13%, transparent); }
