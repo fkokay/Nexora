@@ -23,7 +23,10 @@ export function DocumentNumberTemplatesPanel({ token, isAdmin }: { token: string
   async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const response = await authenticatedFetch(path, token, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
     const payload = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(payload?.errors ? Object.values(payload.errors).flat()[0] as string : payload?.error ?? payload?.title ?? `İstek başarısız (${response.status}).`);
+    if (!response.ok) {
+      if (response.status === 403) throw new Error("Belge numara serilerini görüntüleme veya değiştirme yetkiniz yok. Firma yöneticinizden gerekli yetkiyi isteyin.");
+      throw new Error(payload?.errors ? Object.values(payload.errors).flat()[0] as string : payload?.error ?? payload?.title ?? "İşlem tamamlanamadı. Lütfen yeniden deneyin.");
+    }
     return payload as T;
   }
   useEffect(() => { let alive = true; void api<Template[]>("/api/document-number-templates/").then(rows => { if (alive) setTemplates(rows); }).catch(e => { if (alive) setError((e as Error).message); }); return () => { alive = false; }; }, [token]);
