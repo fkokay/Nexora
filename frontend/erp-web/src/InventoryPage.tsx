@@ -684,7 +684,7 @@ export function InventoryPage({
       setCustomFieldValues(
         Object.fromEntries(values.map((value) => [value.code, value.value])),
       );
-      setNotice("Stok kartının tenant özel alanları kaydedildi.");
+      setNotice("Stok kartının özel alanları kaydedildi.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -1384,22 +1384,6 @@ export function InventoryPage({
       setError((e as Error).message);
     } finally {
       setBusy(false);
-    }
-  }
-  async function openWarehouseFieldCatalog() {
-    setWarehouseFieldBusy(true);
-    setError("");
-    try {
-      const definitions = await api<WarehouseCustomFieldDefinition[]>(
-        "/api/warehouses/custom-fields",
-        token,
-      );
-      setWarehouseFieldDefinitions(definitions);
-      setWarehouseFieldCatalogModal(true);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setWarehouseFieldBusy(false);
     }
   }
   async function createWarehouseField(e: React.FormEvent) {
@@ -2471,13 +2455,10 @@ export function InventoryPage({
         more.push({ id: "stock-categories", label: "Kategorileri yönet", run: () => void openCategoryManager() });
         more.push({ id: "stock-import-csv", label: "CSV içe aktar", run: () => setImportOpen(true) });
       }
-      more.push({ id: "stock-custom-fields", label: "Özel alanlar", run: () => setCustomFieldPickerOpen(true) });
     }
     if (section === "inventory-warehouses") {
       // The former "Depoları yönet" dialog's edit, custom values and status change are the form and this item.
       more.push(...warehouseScreen.moreItems);
-      if (role === "TenantAdmin" || role === "TenantDeveloper")
-        more.push({ id: "warehouse-field-catalog", label: "Depo alan tanımları", run: () => void openWarehouseFieldCatalog() });
     }
     if (section === "inventory-transfers") more.push(...transferList.moreItems);
     // Stok Değerleme has a grid (and so an export) for TenantAdmin only.
@@ -3495,15 +3476,8 @@ export function InventoryPage({
             )}
             {activeItemTab === "units" && (
               <div className="inv-rf-stack">
-                {itemCustomFieldDefinitions.length === 0 && (
-                  <RecordFormGroup title="Özel Alanlar">
-                    <div className="empty-small">
-                      Stok kartları için tanımlı özel alan yok. Birim dönüşümleri “Genel ve Stok Yönetimi” bölümündedir.
-                    </div>
-                  </RecordFormGroup>
-                )}
                 {itemCustomFieldDefinitions.length > 0 && (
-                  <RecordFormGroup title="Özel Alanlar">
+                  <RecordFormGroup title="Özel alanlar">
                     <small>Zorunlu alanlar kaydetmeden önce doldurulmalıdır.</small>
                     <div className="rf-custom-grid">
                       {itemCustomFieldDefinitions.map((field) => (
@@ -3555,7 +3529,6 @@ export function InventoryPage({
                             />
                           )}
                           <small>
-                            {field.code} · {field.dataType}
                           </small>
                         </label>
                       ))}

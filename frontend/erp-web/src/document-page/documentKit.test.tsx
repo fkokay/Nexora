@@ -438,6 +438,40 @@ describe('Purchasing document on the restyled kit', () => {
     expect(JSON.parse(post.body!)).toMatchObject({ amount: 500, paymentMethod: 'Bank transfer', financialAccountId: 'a1' });
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
+
+  it('puts profile taxes in totals once and omits an empty profile badge', async () => {
+    const taxInvoice = {
+      ...invoice,
+      taxTotal: 210,
+      grandTotal: 1205,
+      outstandingAmount: 1205,
+      taxBreakdownJson: JSON.stringify([
+        { code: 'VAT', name: 'KDV', rate: 20, treatment: 'Additive', calculationBase: 'Net', taxableAmount: 1000, amount: 200 },
+        { code: 'STAMP', name: 'Damga vergisi', rate: 1, treatment: 'Additive', calculationBase: 'Net', taxableAmount: 1000, amount: 10 },
+        { code: 'WH', name: 'Tevkifat', rate: 5, treatment: 'Withholding', calculationBase: 'Net', taxableAmount: 100, amount: 5 },
+      ]),
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => {
+      const data = String(url).includes('/api/finance/accounts') ? accounts : taxInvoice;
+      return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    render(
+      <CommandProvider>
+        <ActionBar locale="tr" />
+        <ConfirmDialogHost />
+        <KeepAliveViews activeKey="v" openKeys={['v']}>
+          <PurchaseInvoiceModal invoiceId="pi1" token="t" warehouses={[]} onClose={() => {}} onChanged={async () => {}} />
+        </KeepAliveViews>
+      </CommandProvider>,
+    );
+    await waitFor(() => expect(document.querySelector('.dd-totals')).not.toBeNull());
+    const totals = document.querySelector<HTMLElement>('.dd-lines-footer .dd-totals')!;
+    expect(within(totals).getByText('Damga vergisi %1 · Ek vergi')).toBeTruthy();
+    expect(within(totals).getByText('Tevkifat %5 · Tevkifat').closest('div')!.className).toBe('is-negative');
+    expect(within(totals).getAllByText('KDV %20')).toHaveLength(1);
+    expect(document.querySelector('.doc-tax-profile')).toBeNull();
+    expect(within(totals).queryByText('Vergi profili')).toBeNull();
+  });
 });
 
 describe('Document create form (RecordFormPage with document chrome)', () => {

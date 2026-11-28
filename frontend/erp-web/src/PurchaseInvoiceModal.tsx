@@ -23,8 +23,6 @@ import {
   DetailLinesFooter,
   DetailLinesHead,
   DetailSection,
-  DetailTiles,
-  daysFromToday,
   formatAmount,
   formatDate,
   formatQuantity,
@@ -439,21 +437,20 @@ export function PurchaseInvoiceModal({
       totals.push({ label: "KDV", value: money(vatTotal), key: "vat" });
     }
     additive.forEach((tax, index) =>
-      totals.push({ label: `${tax.name} %${tax.rate}`, value: money(tax.amount), key: `add-${tax.code}-${index}` }),
+      totals.push({ label: `${tax.name} %${tax.rate} · Ek vergi`, value: money(tax.amount), key: `add-${tax.code}-${index}` }),
     );
     withholding.forEach((tax, index) =>
       totals.push({
-        label: `${tax.name} %${tax.rate} (tevkifat)`,
+        label: `${tax.name} %${tax.rate} · Tevkifat`,
         value: `−${money(tax.amount)}`,
         emphasis: "negative",
         key: `wh-${tax.code}-${index}`,
       }),
     );
     totals.push({ label: "Genel toplam", value: money(invoice.grandTotal), emphasis: "grand", key: "grand" });
+    totals.push({ label: "Ödenen", value: money(invoice.paidAmount), emphasis: "muted", key: "paid" });
+    totals.push({ label: "Kalan", value: money(invoice.outstandingAmount), emphasis: "muted", key: "outstanding" });
   }
-  const dueDays = invoice ? daysFromToday(invoice.dueDate) : 0;
-  const settled = !!invoice && invoice.status === "Posted" && invoice.outstandingAmount <= 0;
-  const paidShare = invoice && invoice.grandTotal > 0 ? invoice.paidAmount / invoice.grandTotal : 0;
   const drawerError = drawer ? error : "";
   // Action bar while the invoice is open: Excel / Filtre act on the document (hidden list rule), Yenile reloads it. A
   // posted invoice is cancelled with a reversal, never deleted; the header's former buttons are İşlemler items.
@@ -487,7 +484,10 @@ export function PurchaseInvoiceModal({
       closeLabel="Geri"
       subtitle={invoice?.supplierName || (loading ? "Yükleniyor…" : undefined)}
       status={invoice ? purchaseInvoiceStatus(invoice.status) : undefined}
-      meta={invoice && <span>{formatDate(invoice.invoiceDate)}</span>}
+      meta={invoice && <>
+        <span>{formatDate(invoice.invoiceDate)}</span>
+        {invoice.accountingProfileCode && <span className="doc-tax-profile">Mevzuat: {invoice.accountingProfileCode}</span>}
+      </>}
       statusFlow={invoice && <PurchaseInvoiceFlow status={invoice.status} />}
       onClose={onClose}
       aside={
@@ -540,40 +540,12 @@ export function PurchaseInvoiceModal({
       ) : (
         invoice && (
           <>
-            <DetailTiles
-              label="Fatura özeti"
-              items={[
-                { label: "Fatura toplamı", value: money(invoice.grandTotal) },
-                { label: "Ödenen", value: money(invoice.paidAmount) },
-                {
-                  label: "Kalan",
-                  value: money(invoice.outstandingAmount),
-                  tone: invoice.status === "Posted" && invoice.outstandingAmount > 0 ? "warning" : "default",
-                  progress: paidShare,
-                  progressLabel: "Ödenen oranı",
-                },
-                {
-                  label: "Vade",
-                  value: formatDate(invoice.dueDate),
-                  tone: invoice.status !== "Posted" ? "muted" : settled ? "success" : dueDays < 0 ? "danger" : "default",
-                  hint:
-                    invoice.status !== "Posted"
-                      ? "İptal edildi"
-                      : settled
-                        ? "Ödendi"
-                        : dueDays < 0
-                          ? `${-dueDays} gün gecikti`
-                          : dueDays === 0
-                            ? "Bugün"
-                            : `${dueDays} gün kaldı`,
-                },
-              ]}
-            />
             <div className="dd-box">
               <DetailInfoGrid
                 label="Fatura bilgileri"
                 items={[
                   { label: "Fatura tarihi", value: formatDate(invoice.invoiceDate) },
+                  { label: "Vade", value: formatDate(invoice.dueDate) },
                   { label: "Sipariş", value: invoice.purchaseOrderCode || "—" },
                   {
                     label: "Mal kabul",
@@ -581,10 +553,6 @@ export function PurchaseInvoiceModal({
                     title: invoice.receiptCode || undefined,
                   },
                   { label: "Depo", value: receiptWarehouseName || "—" },
-                  {
-                    label: "Vergi profili",
-                    value: invoice.accountingProfileCode || <span className="dd-muted">Belirtilmemiş</span>,
-                  },
                   ...(invoice.providerInvoiceUuid || invoice.providerScenario || invoice.providerInvoiceTypeCode || invoice.providerSenderAlias
                     ? [
                         {

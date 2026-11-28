@@ -618,7 +618,6 @@ export default function CustomerCreatePage({
                           />
                         )}
                         <small>
-                          {field.code} · {field.dataType}
                         </small>
                       </label>
                     ))}
