@@ -30,7 +30,7 @@ internal static class SalesInvoiceDocumentModel
     internal static readonly DocumentModelView Model = new(Code, "Satış faturası",
         [
             new("code", "Fatura no", "text", false, null, ReadOnly: true),
-            new("customerId", "Müşteri", "lookup", true, "cari.listele"),
+            new("customerId", "Müşteri", "lookup", true, "cari.listele", LinkPage: "customer-create", LinkIdField: "customerId"),
             new("invoiceDate", "Fatura tarihi", "date", true, null),
             new("warehouseId", "Depo", "lookup", true, "depo.listele"),
             new("invoiceType", "Fatura türü", "select", true, null, Options:

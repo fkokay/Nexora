@@ -6,7 +6,7 @@ internal static class PurchaseOrderDocumentModel
 {
     internal const string Code = DocumentActivityLog.PurchaseOrder;
     internal static readonly DocumentModelView Model = new(Code, "Satınalma siparişi",
-        [new("code", "Sipariş no", "text", false, null, true), new("supplierId", "Tedarikçi", "lookup", true, "satinalma.faturaTaslagi.tedarikciler"),
+        [new("code", "Sipariş no", "text", false, null, true), new("supplierId", "Tedarikçi", "lookup", true, "satinalma.faturaTaslagi.tedarikciler", LinkPage: "customer-create", LinkIdField: "supplierId"),
          new("orderDate", "Sipariş tarihi", "date", true, null), new("expectedReceiptDate", "Beklenen teslim", "date", false, null),
          new("targetWarehouseId", "Hedef depo", "lookup", false, "depo.listele"),
          new("currencyCode", "Para birimi", "text", true, null), new("notes", "Notlar", "text", false, null)],

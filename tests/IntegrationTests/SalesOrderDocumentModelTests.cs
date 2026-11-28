@@ -28,6 +28,9 @@ public sealed class SalesOrderDocumentModelTests
         Assert.Equal<IEnumerable<string?>>(["onayla", "onayiGeriAl", "iptal"],
             model.GetProperty("transitions").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
         Assert.Equal("satis.siparis.hesapla", model.GetProperty("calculateOperation").GetString());
+        var customer = model.GetProperty("fields").EnumerateArray().Single(x => x.GetProperty("code").GetString() == "customerId");
+        Assert.Equal("customer-create", customer.GetProperty("linkPage").GetString());
+        Assert.Equal("customerId", customer.GetProperty("linkIdField").GetString());
         var columns = model.GetProperty("lineColumns").EnumerateArray().ToDictionary(x => x.GetProperty("code").GetString()!, x => x.GetProperty("calculated").GetBoolean());
         Assert.False(columns["stockItemId"]);
         Assert.True(columns["lineTotal"]);
