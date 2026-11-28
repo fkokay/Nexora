@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20b — Sağ panel / Kayıt kartı ve Belge</title>
+<style>
+:root{--ink:#29263a;--muted:#777487;--line:#e8e6ee;--paper:#fff;--wash:#f7f6fa;--accent:#7056c9;--accent-soft:#f1edfc;--good:#138a69;--warn:#bd7622;--bad:#c34453;--shadow:0 10px 32px #29203b18}
+*{box-sizing:border-box}body{margin:0;background:#f2f1f6;color:var(--ink);font:13px/1.45 Inter,"Segoe UI",Arial,sans-serif}.page{max-width:1120px;margin:0 auto;padding:24px}.intro{margin:0 0 18px;color:var(--muted);font-size:12px}.intro b{color:var(--ink)}h1{font-size:20px;margin:0 0 4px}.panels{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}.frame{width:320px;height:760px;background:var(--paper);border:1px solid #dfdce7;border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}.frame h2{font-size:13px;margin:0}.frame-label{padding:10px 13px;background:#faf9fc;border-bottom:1px solid var(--line);font-size:10px;color:var(--muted);letter-spacing:.02em}.head{display:flex;align-items:center;gap:8px;padding:13px;border-bottom:1px solid var(--line);min-height:64px}.head svg{width:18px;height:18px;stroke:var(--accent);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}.name{flex:1;min-width:0}.name input{width:100%;border:1px solid transparent;background:transparent;border-radius:5px;padding:4px 5px;color:var(--ink);font:600 13px inherit}.name input:hover,.name input:focus{border-color:#d8d1f0;background:#fff;outline:none}.type{border-radius:99px;background:var(--accent-soft);color:#5942a8;font-size:9px;font-weight:700;padding:4px 7px;white-space:nowrap}.menu{border:0;background:transparent;border-radius:5px;color:var(--muted);width:28px;height:28px;display:grid;place-items:center}.menu:hover{background:var(--wash)}.menu svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}.menu-pop{position:absolute;z-index:3;margin:38px 0 0 181px;width:123px;background:white;border:1px solid var(--line);border-radius:7px;box-shadow:var(--shadow);padding:4px;font-size:10px}.menu-pop div{padding:6px;border-radius:4px}.menu-pop .danger{color:var(--bad);border-top:1px solid var(--line);margin-top:3px;padding-top:8px}.scroll{overflow:auto;min-height:0;flex:1;padding:0 13px 14px;scrollbar-color:#d6d2df transparent;scrollbar-width:thin}.group{border-bottom:1px solid var(--line);padding:11px 0 12px}.group summary{list-style:none;display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;cursor:pointer}.group summary::-webkit-details-marker{display:none}.chev{width:13px;height:13px;stroke:var(--muted);fill:none;stroke-width:2;transition:transform .15s}.group[open] .chev{transform:rotate(90deg)}.hint{font-size:9px;color:var(--muted);margin:6px 0 8px}.field{margin-top:10px}.field label{display:block;font-size:10px;font-weight:600;margin-bottom:4px}.control{min-height:31px;border:1px solid #dedbe6;border-radius:6px;padding:7px 8px;background:white;font-size:10px;color:#383449;display:flex;align-items:center;justify-content:space-between;gap:6px}.control.muted{color:#aaa7b2}.control.selected{border-color:#8068d1;box-shadow:0 0 0 2px #eee9fc;background:#fdfcff}.control.error{border-color:var(--bad);box-shadow:0 0 0 2px #fcebed}.control.tall{min-height:52px;align-items:flex-start}.pill{font-size:9px;border:1px solid var(--line);border-radius:99px;padding:3px 7px;background:#faf9fc}.pill.req{color:var(--bad);background:#fff6f6;border-color:#f1d4d8}.row{display:flex;align-items:center;gap:6px;margin:5px 0;padding:6px 7px;border:1px solid var(--line);border-radius:6px;font-size:9px}.row.hover{border-color:#d7cff1;background:#faf8ff}.grip{width:13px;height:17px;stroke:#aaa6b5;fill:none;stroke-width:1.8;flex:none}.row small{color:var(--muted);margin-left:auto}.add{color:var(--accent);font-size:9px;font-weight:600;padding:6px 2px}.toggle{width:26px;height:15px;border-radius:99px;background:#d5d2dc;position:relative;flex:none}.toggle:after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;background:white;top:2px;left:2px;box-shadow:0 1px 2px #0002}.toggle.on{background:var(--accent)}.toggle.on:after{left:13px}.select-arrow{width:10px;height:10px;stroke:#888;fill:none;stroke-width:2}.tagline{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:9px}.tagline svg{width:12px;height:12px;stroke:var(--good);fill:none;stroke-width:2}.error-text{font-size:9px;color:var(--bad);margin:4px 2px}.footer{padding:8px 13px;border-top:1px solid var(--line);font-size:9px;color:var(--muted);background:#fcfbfd;display:flex;justify-content:space-between}.advanced{color:#827e8e}.callouts{width:330px;max-width:100%;padding:16px;border:1px solid var(--line);border-radius:10px;background:white}.callouts h3{font-size:13px;margin:0 0 8px}.callouts p{font-size:11px;color:var(--muted);margin:0 0 9px}.callouts b{color:var(--ink)}.section-title{margin:22px 0 9px;font-size:14px}.scroll-demo{height:760px;overflow:auto}
+</style>
+</head>
+<body>
+<main class="page">
+<h1>Sağ panel · Kayıt kartı ve Belge</h1>
+<p class="intro"><b>320 px · tek sütun</b> · 20b taslak · bağlar Türkçe veri seçiciyle düzenlenir; ham ifadeler yalnız Gelişmiş'tedir.</p>
+<div class="panels">
+<section>
+<div class="frame" aria-label="Stok adı metin alanı sağ paneli">
+<div class="frame-label">KAYIT KARTI · ALAN AYARLARI</div>
+<header class="head">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h5M8 16h8"/></svg>
+<div class="name"><input aria-label="Kullanıcı etiketi" value="Stok adı"></div><span class="type">Metin alanı</span>
+<button class="menu" aria-label="Daha fazla işlem"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+</header>
+<div class="menu-pop"><div>Kopyala</div><div>Yukarı taşı</div><div>Aşağı taşı</div><div class="danger">Sil</div></div>
+<div class="scroll">
+<details class="group" open><summary>Ne gösterir <svg class="chev" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5"/></svg></summary>
+<div class="field"><label>Etiket</label><div class="control">Stok adı</div></div>
+<div class="field"><label>Başlangıç değeri</label><div class="control selected">Kayıt › Stok adı <span class="pill">Veri seçildi</span></div></div>
+<div class="field"><label>Yer tutucu</label><div class="control muted">Stok adını yazın</div></div>
+<div class="field"><label>Yardım metni</label><div class="control tall muted">Örn. Zeytinyağı 5 lt</div></div>
+<div class="field"><label>Yeni kayıtta başlangıç yedeği</label><div class="control">Ürün adı</div></div>
+</details>
+<details class="group" open><summary>Davranış <svg class="chev" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5"/></svg></summary>
+<div class="field"><label>Zorunluluk</label><div class="control"><span>Zorunlu</span><span class="toggle on"></span></div></div>
+<div class="field"><label>Ne zaman zorunlu</label><div class="control">Her zaman <svg class="select-arrow" viewBox="0 0 12 12"><path d="m2 4 4 4 4-4"/></svg></div></div>
+<div class="field"><label>Salt okunur</label><div class="control"><span>Değer düzenlenebilir</span><span class="toggle"></span></div></div>
+<div class="field"><label>Görünürlük</label><div class="control error">Kayıt › Stok adı <span>boş değil</span></div><div class="error-text">Koşul tamamlanmadı: karşılaştırma değeri seçin.</div></div>
+<div class="row hover"><svg class="grip" viewBox="0 0 16 18"><circle cx="5" cy="4" r="1"/><circle cx="11" cy="4" r="1"/><circle cx="5" cy="9" r="1"/><circle cx="11" cy="9" r="1"/><circle cx="5" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg><span>Görünürlük koşulu</span><small>Üzerine gelindi</small></div>
+</details>
+<details class="group" open><summary>Görünüm <svg class="chev" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5"/></svg></summary>
+<div class="field"><label>Harf biçimi</label><div class="control">Normal <span class="pill">Büyük harf</span></div></div>
+<div class="field"><label>En çok karakter</label><div class="control">120</div></div>
+<div class="field"><label>Hazır değerler</label><div class="row"><span>Hammadde</span><span>Yarı mamul</span><span>Mamul</span></div></div>
+</details>
+<details class="group"><summary class="advanced">Gelişmiş <svg class="chev" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5"/></svg></summary>
+<div class="field"><label>Teknik ad</label><div class="control">stokAdi</div></div>
+<div class="field"><label>Ham ifade</label><div class="control">{{kart.rows[0].name}}</div></div>
+<div class="field"><label>Yer</label><div class="control">Alan › Temel bilgiler</div></div>
+</details>
+</div><div class="footer"><span>Bağlı bölüm: Temel bilgiler</span><span>Alan 1 / 18</span></div>
+</div>
+</section>
+<section>
+<div class="frame" aria-label="Belge satır tablosu sağ paneli">
+<div class="frame-label">BELGE · SATIR GRUBU AYARLARI</div>
+<header class="head">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M10 9v11M16 9v11M4 14h16"/></svg>
+<div class="name"><input aria-label="Kullanıcı etiketi" value="Teklif kalemleri"></div><span class="type">Belge satırları</span>
+<button class="menu" aria-label="Daha fazla işlem"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+</header>
+<div class="scroll">
+<details class="group" open><summary>Ne gösterir <svg class="chev" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5"/></svg></summary>
+<div class="hint">Alanlar ve hesaplar satış teklifi modelinden gelir.</div>
+<div class="field"><label>Satır grubu</label><div class="control">Ana satırlar <svg class="select-arrow" viewBox="0 0 12 12"><path d="m2 4 4 4 4-4"/></svg></div></div>
+<div class="field"><label>Sütunlar <span class="pill">6</span></label>
+<div class="row"><svg class="grip" viewBox="0 0 16 18"><circle cx="5" cy="4" r="1"/><circle cx="11" cy="4" r="1"/><circle cx="5" cy="9" r="1"/><circle cx="11" cy="9" r="1"/><circle cx="5" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg><span>Kod</span><span class="pill">Zorunlu</span><small>Model</small></div>
+<div class="row"><svg class="grip" viewBox="0 0 16 18"><circle cx="5" cy="4" r="1"/><circle cx="11" cy="4" r="1"/><circle cx="5" cy="9" r="1"/><circle cx="11" cy="9" r="1"/><circle cx="5" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg><span>Açıklama</span><span class="pill">Zorunlu</span><small>Model</small></div>
+<div class="row"><svg class="grip" viewBox="0 0 16 18"><circle cx="5" cy="4" r="1"/><circle cx="11" cy="4" r="1"/><circle cx="5" cy="9" r="1"/><circle cx="11" cy="9" r="1"/><circle cx="5" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg><span>Miktar</span><span class="pill req">Zorunlu</span><small>Model</small></div>
+<div class="row"><svg class="grip" viewBox="0 0 16 18"><circle cx="5" cy="4" r="1"/><circle cx="11" cy="4" r="1"/><circle cx="5" cy="9" r="1"/><circle cx="11" cy="9" r="1"/><circle cx="5" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg><span>Birim fiyat</span><span class="pill">Zorunlu</span><small>Model</small></div>
+<div class="row"><svg class="grip" viewBox="0 0 16 18"><circle cx="5" cy="4" r="1"/><circle cx="11" cy="4" r="1"/><circle cx="5" cy="9" r="1"/><circle cx="11" cy="9" r="1"/><circle cx="5" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg><span>KDV</span><span class="pill">İsteğe bağlı</span><small>Model</small></div>
+<div class="row"><svg class="grip" viewBox="0 0 16 18"><circle cx="5" cy="4" r="1"/><circle cx="11" cy="4" r="1"/><circle cx="5" cy="9" r="1"/><circle cx="11" cy="9" r="1"/><circle cx="5" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg><span>Satır tutarı</span><span class="pill">Zorunlu</span><small>Model</small></div>
+</div>
+</details>
+<details class="group" open><summary>Davranış <svg class="chev" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5"/></svg></summary><div class="tagline"><svg viewBox="0 0 16 16"><path d="m3 8 3 3 7-7"/></svg>Satır toplamları belge modelinden hesaplanır.</div><div class="field"><label>Satır grubu</label><div class="control">Satış teklifi kalemleri</div></div></details>
+<details class="group" open><summary>Görünüm <svg class="chev" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5"/></svg></summary><div class="field"><label>Satır yoğunluğu</label><div class="control"><span class="pill">Rahat</span><span>Sıkışık</span></div></div>
+<div class="field"><label>Kolon etiketleri</label><div class="row"><span>Miktar</span><small>Düzenle</small></div><div class="row"><span>Birim fiyat</span><small>Düzenle</small></div></div></details>
+<details class="group"><summary class="advanced">Gelişmiş <svg class="chev" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5"/></svg></summary><div class="field"><label>Ham kolon kodları</label><div class="control">Katalogdan yönetilir</div></div><div class="field"><label>Yer</label><div class="control">Belge › Satırlar</div></div></details>
+</div><div class="footer"><span>Model: Satış teklifi</span><span>Satır grubu 1 / 2</span></div>
+</div>
+</section>
+<aside class="callouts">
+<h3>Ortak kontrol davranışı</h3>
+<p><b>Veri seçici:</b> arama, bağlam grupları ve Türkçe alan adları. Seçim “Kayıt › Stok adı” gibi gösterilir; ham ifade Gelişmiş içindedir.</p>
+<p><b>Koşul düzenleyici:</b> alan, karşılaştırma ve değer satırı; tümü/herhangi biri seçimi; eksik kurala hata durumu. Boş koşul “Her zaman görünür”.</p>
+<p><b>Sıralanabilir liste:</b> SVG tutamaç, klavye sıralaması, seçili ve hover yüzeyi, boş durum ve üst sınır mesajı.</p>
+<p><b>Sütun düzenleyici:</b> tür, kaynak, kilitli zorunlu alan işareti. Belge modelinden gelen alanlar kaybolamaz; `editableGrid` kolonları kontrol edilebilir.</p>
+<h3 class="section-title">Panel ilkeleri</h3>
+<p>Başlık ve dört bölümün sırası kalıp ve türler arasında sabit. Uzun alan listeleri panelin kendi içinde kayar. Normal görünümde camelCase kimlik, ham bağ ya da teknik parametre gösterilmez.</p>
+<p>Kayıt kalıbında satır tablosu salt okunur veri listesi olabilir; düzenlenebilir grid yalnız pencerededir. Belge satırları ve toplamları belge motoru çizer.</p>
+</aside>
+</div>
+</main>
+</body>
+</html>
