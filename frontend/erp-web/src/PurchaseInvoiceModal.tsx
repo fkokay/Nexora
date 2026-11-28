@@ -437,11 +437,11 @@ export function PurchaseInvoiceModal({
       totals.push({ label: "KDV", value: money(vatTotal), key: "vat" });
     }
     additive.forEach((tax, index) =>
-      totals.push({ label: `${tax.name} %${tax.rate}`, value: money(tax.amount), key: `add-${tax.code}-${index}` }),
+      totals.push({ label: `${tax.name} %${tax.rate} · Ek vergi`, value: money(tax.amount), key: `add-${tax.code}-${index}` }),
     );
     withholding.forEach((tax, index) =>
       totals.push({
-        label: `${tax.name} %${tax.rate} (tevkifat)`,
+        label: `${tax.name} %${tax.rate} · Tevkifat`,
         value: `−${money(tax.amount)}`,
         emphasis: "negative",
         key: `wh-${tax.code}-${index}`,
@@ -484,7 +484,10 @@ export function PurchaseInvoiceModal({
       closeLabel="Geri"
       subtitle={invoice?.supplierName || (loading ? "Yükleniyor…" : undefined)}
       status={invoice ? purchaseInvoiceStatus(invoice.status) : undefined}
-      meta={invoice && <span>{formatDate(invoice.invoiceDate)}</span>}
+      meta={invoice && <>
+        <span>{formatDate(invoice.invoiceDate)}</span>
+        {invoice.accountingProfileCode && <span className="doc-tax-profile">Mevzuat: {invoice.accountingProfileCode}</span>}
+      </>}
       statusFlow={invoice && <PurchaseInvoiceFlow status={invoice.status} />}
       onClose={onClose}
       aside={
@@ -550,10 +553,6 @@ export function PurchaseInvoiceModal({
                     title: invoice.receiptCode || undefined,
                   },
                   { label: "Depo", value: receiptWarehouseName || "—" },
-                  {
-                    label: "Vergi profili",
-                    value: invoice.accountingProfileCode || <span className="dd-muted">Belirtilmemiş</span>,
-                  },
                   ...(invoice.providerInvoiceUuid || invoice.providerScenario || invoice.providerInvoiceTypeCode || invoice.providerSenderAlias
                     ? [
                         {

@@ -576,6 +576,16 @@ export function SalesInvoiceModal({
         { taxable: invoice.subtotal - invoice.discountTotal, vat: invoice.taxTotal },
       )
     : null;
+  const profileTaxRows = invoice
+    ? readInvoiceTaxBreakdown(invoice.taxBreakdownJson)
+        .filter((tax) => tax.code !== "VAT" && tax.code !== "KDV")
+        .map((tax, index) => ({
+          key: `tax-${tax.code}-${index}`,
+          label: `${tax.name} %${tax.rate} · ${tax.treatment === "Withholding" ? "Tevkifat" : "Ek vergi"}`,
+          value: tax.treatment === "Withholding" ? `−${money(tax.amount)}` : money(tax.amount),
+          ...(tax.treatment === "Withholding" ? { emphasis: "negative" as const } : {}),
+        }))
+    : [];
   const eDocument =
     invoice &&
     (invoice.eDocumentScenario || invoice.eDocumentRecipientAlias || invoice.eCommercePurchaseUrl || invoice.deliveryCarrierName || invoice.eCommercePaymentMeans || invoice.eCommercePaymentType)
@@ -604,6 +614,7 @@ export function SalesInvoiceModal({
           <>
             <span>{formatDate(invoice.invoiceDate)}</span>
             {invoice.invoiceType && <span>{invoice.invoiceType === "Retail" ? "Perakende · KDV dâhil" : "Toptan · KDV hariç"}</span>}
+            {invoice.accountingProfileCode && <span className="doc-tax-profile">Mevzuat: {invoice.accountingProfileCode}</span>}
           </>
         )
       }
@@ -740,19 +751,12 @@ export function SalesInvoiceModal({
                 label="Fatura toplamları"
                 aside={invoice.notes ? <DetailNotes items={[{ label: "Fatura notu", value: invoice.notes }]} /> : undefined}
                 totals={[
-                  ...salesTotalRows(invoice, money, vat),
+                  ...salesTotalRows(invoice, money, vat).flatMap((row) => row.key === "grand" ? [...profileTaxRows, row] : [row]),
                   { key: "paid", label: "Tahsil edilen", value: money(invoice.paidAmount), emphasis: "muted" },
                   { key: "outstanding", label: "Açık bakiye", value: money(invoice.outstandingAmount), emphasis: "muted" },
                 ]}
               />
             </div>
-            {(invoice.accountingProfileCode || invoice.taxBreakdownJson) && (() => {
-              const taxes = readInvoiceTaxBreakdown(invoice.taxBreakdownJson);
-              return <section className="invoice-tax-breakdown" aria-label="Mevzuat profili ve vergi dökümü">
-                <div><b>Vergi mevzuatı</b><span>{invoice.accountingProfileCode || "Profil belirtilmemiş"}</span></div>
-                {taxes.length > 0 && <div className="invoice-tax-breakdown-list">{taxes.map((tax, index) => <span key={`${tax.code}-${index}`}><b>{tax.name}</b><small>{tax.code} · %{tax.rate} · {tax.treatment === "Withholding" ? "Tevkifat" : "Ek vergi"}</small><strong>{tax.amount.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} {invoice.currencyCode}</strong></span>)}</div>}
-              </section>;
-            })()}
             {invoice?.customFields?.length > 0 && (
                 <section className="panel invoice-custom-fields">
                   <div className="panel-heading">
