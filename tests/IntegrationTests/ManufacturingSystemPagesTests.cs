@@ -292,12 +292,12 @@ public sealed class ManufacturingSystemPagesTests
     [InlineData("manufacturing-orders", "Üretim emirleri")]
     [InlineData("manufacturing-order-create", "Yeni üretim emri")]
     [InlineData("manufacturing-recipes", "Tanımlı reçeteler")]
-    [InlineData("manufacturing-cost-variance", "Üretim maliyet analizi")]
+    [InlineData("manufacturing-cost-variance", "Maliyet analizi")]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title)
     {
         var standard = SystemPageStandards.All[key];
         // Üretim ekranları 2. sürümde Liste ve Kayıt kartı kalıplarına taşındı.
-        var version = key == "manufacturing-cost-variance" || key is "manufacturing-order-create" ? 2 : key == "manufacturing-orders" ? 3 : key == "manufacturing-recipes" ? 3 : 1;
+        var version = key == "manufacturing-cost-variance" ? 3 : key == "manufacturing-orders" ? 3 : key == "manufacturing-order-create" ? 2 : key == "manufacturing-recipes" ? 3 : 1;
         Assert.Equal((version, "preview", title, "Üretim"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 or 3 && x.Label.Length is > 0 and <= 80, x.Key));

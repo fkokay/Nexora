@@ -139,6 +139,7 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     setup();
     expect(await screen.findByText(HINT, {}, T)).toBeTruthy();
     await waitFor(() => expect(combo('Stok')).not.toBeNull(), T);
+    expect(combo('Stok').getAttribute('placeholder')).toBe('Stok seçin');
     expect(combo('Depo')).not.toBeNull();
     expect(grid()).toBeNull();
     expect(summaryCalls()).toEqual([]);
