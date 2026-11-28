@@ -4,6 +4,7 @@ import { api } from "../erpApi";
 
 export type DocumentField = {
   code: string; label: string; type: string; required: boolean; optionsOperation: string | null; readOnly: boolean;
+  linkPage?: string | null; linkIdField?: string | null;
   /** `select` alanının sabit seçenekleri. */
   options?: { value: string; label: string }[] | null;
 };

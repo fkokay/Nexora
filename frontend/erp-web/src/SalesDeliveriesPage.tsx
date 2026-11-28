@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
 import { api, localDateString } from "./erpApi";
-import { dropPageParam, usePageParams } from "./pageNavigation";
+import { dropPageParam, setPageParams, usePageParams } from "./pageNavigation";
 import {
   FilePlus2,
   X,
@@ -82,6 +82,7 @@ export function SalesDeliveriesScreen({
   stockItems,
   initialCreate = false,
   initialCustomerId = "",
+  onNavigate,
 }: {
   token: string;
   role: string;
@@ -90,6 +91,7 @@ export function SalesDeliveriesScreen({
   stockItems: StockItem[];
   initialCreate?: boolean;
   initialCustomerId?: string;
+  onNavigate?: (page: AppTypes.SalesPageKey) => void;
 }) {
   const [items, setItems] = useState<SalesDeliverySummary[]>([]),
     [total, setTotal] = useState(0),
@@ -130,6 +132,7 @@ export function SalesDeliveriesScreen({
     code: string;
     orderId: string | null;
     orderCode: string | null;
+    customerName?: string | null;
     warehouseName: string;
     deliveryDate: string;
     status: "Posted" | "Voided";
@@ -150,6 +153,8 @@ export function SalesDeliveriesScreen({
     hasSalesInvoice: boolean;
     invoiceStatus: "Posted" | "Voided" | null;
     invoiceId: string | null;
+    invoiceCode?: string | null;
+    invoice?: { code: string; invoiceDate: string; grandTotal: number; status: "Posted" | "Voided"; paidAmount: number; outstandingAmount: number; currencyCode: string } | null;
   } & DeliveryHeaderPricing | null>(null);
   const [invoiceEditing, setInvoiceEditing] = useState(false),
     [invoiceCustomerId, setInvoiceCustomerId] = useState(""),
@@ -351,12 +356,11 @@ export function SalesDeliveriesScreen({
     setInvoiceEditing(false);
     setDetailTab("information");
     try {
-      setDetail(
-        await api<NonNullable<typeof detail>>(
-          `/api/sales/deliveries/${id}`,
-          token,
-        ),
-      );
+      const loaded = await api<NonNullable<typeof detail>>(`/api/sales/deliveries/${id}`, token);
+      const invoice = loaded.invoiceId
+        ? await api<NonNullable<NonNullable<typeof detail>["invoice"]>>(`/api/sales/invoices/${loaded.invoiceId}`, token).catch(() => null)
+        : null;
+      setDetail({ ...loaded, invoice, invoiceCode: invoice?.code ?? items.find((item) => item.id === id)?.invoiceCode ?? null });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -740,6 +744,7 @@ export function SalesDeliveriesScreen({
             variant="detail"
             title="Satış irsaliyesi"
             code={detail.code}
+            subtitle={detail.customerName || undefined}
             status={salesDeliveryStatus(detail.status)}
             meta={<span>{formatDate(detail.deliveryDate)}</span>}
             statusFlow={<SalesDeliveryFlow status={detail.status} invoiced={detail.hasSalesInvoice && detail.invoiceStatus === "Posted"} />}
@@ -748,13 +753,13 @@ export function SalesDeliveriesScreen({
               <DetailContext title="Belge zinciri">
                 <DetailChain
                   items={[
-                    ...(detail.orderCode ? [{ key: "order", code: detail.orderCode, label: "Satış siparişi" }] : []),
+                    ...(detail.orderCode ? [{ key: "order", code: detail.orderCode, label: "Satış siparişi", onOpen: detail.orderId && onNavigate ? () => { setPageParams("sales-order-document", { id: detail.orderId! }); onNavigate("sales-order-document"); } : undefined }] : []),
                     { key: "self", code: detail.code, label: "Bu irsaliye", kind: "Satış irsaliyesi", current: true, status: salesDeliveryStatus(detail.status) },
-                    // The delivery gives its invoice's status and id, not its number.
                     ...(detail.invoiceStatus
                       ? [
                           {
                             key: "invoice",
+                            code: detail.invoice?.code ?? detail.invoiceCode,
                             label: "Satış faturası",
                             status: salesInvoiceStatus(detail.invoiceStatus),
                             onOpen: detail.invoiceId ? () => setInvoiceId(detail.invoiceId) : undefined,
@@ -785,6 +790,7 @@ export function SalesDeliveriesScreen({
                 label="İrsaliye bilgileri"
                 items={[
                   { label: "Bağlı sipariş", value: detail.orderCode || "—" },
+                  ...(detail.customerName ? [{ label: "Müşteri", value: detail.customerName }] : []),
                   ...(detail.pricingState && detail.pricingState !== "Priced"
                     ? [{ label: "Fiyat durumu", value: <PricingStateTag state={detail.pricingState} /> }]
                     : []),
@@ -851,6 +857,16 @@ export function SalesDeliveriesScreen({
             </div>
             </>}
             {detailTab === "invoice" && <>
+            {detail.invoice && <div className="dd-box">
+              <DetailInfoGrid label="Fatura özeti" items={[
+                { label: "Fatura no", value: <button type="button" className="dd-link" onClick={() => setInvoiceId(detail.invoiceId)}>{detail.invoice.code}</button> },
+                { label: "Fatura tarihi", value: formatDate(detail.invoice.invoiceDate) },
+                { label: "Genel toplam", value: formatMoneyWithCurrency(detail.invoice.grandTotal, detail.invoice.currencyCode) },
+                { label: "Durum", value: detail.invoice.status === "Posted" ? "İşlendi" : "İptal edildi" },
+                ...(detail.invoice.paidAmount != null ? [{ label: "Tahsil edilen", value: formatMoneyWithCurrency(detail.invoice.paidAmount, detail.invoice.currencyCode) }] : []),
+                ...(detail.invoice.outstandingAmount != null ? [{ label: "Kalan", value: formatMoneyWithCurrency(detail.invoice.outstandingAmount, detail.invoice.currencyCode) }] : []),
+              ]} />
+            </div>}
             <DetailSection
               title={detail.hasSalesInvoice ? "Fatura oluşturulmuş" : "Henüz fatura yok"}
               description={

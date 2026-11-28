@@ -94,7 +94,9 @@ const menuItem = async (name: RegExp) => within(selectedRow()).findByRole('butto
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 const select = async (code: string, id: string) => {
   selectedCode = code;
-  fireEvent.click(await screen.findByText(code, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T));
+  const codeCell = await screen.findByText(code, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
+  const row = codeCell.closest('tr')!;
+  fireEvent.click([...row.querySelectorAll<HTMLElement>('td:not(.advanced-grid-select-cell)')].find((td) => !td.querySelector('.tenant-page-code-open')) ?? row);
   await waitFor(() => expect(gets(`${ENTRIES}/${id}`).length).toBeGreaterThan(0), T);
 };
 /** Ters kayıt sorusunu açar, gerekçeyi yazar ve onaylar; sorunun metnini döner. */

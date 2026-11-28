@@ -3,7 +3,7 @@
   "title": "Satış İrsaliyeleri",
   "description": "Sevk edilen sipariş satırlarını, depoları ve bağlı faturaları izleyin.",
   "module": "Satış & cari",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -99,8 +99,8 @@
       "label": "Faturalanmamış seçimi"
     },
     "component:liste": {
-      "since": 1,
-      "label": "Satış irsaliyeleri listesi (birleşik)",
+      "since": 3,
+      "label": "Satış irsaliyeleri listesi (müşteri ve bağlı fatura özeti)",
       "requires": [
         "component:acDugmesi",
         "component:faturaAcSatir",

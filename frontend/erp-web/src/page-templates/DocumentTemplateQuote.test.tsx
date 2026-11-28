@@ -98,7 +98,7 @@ const show = (props: Partial<Parameters<typeof DocumentTemplate>[0]> = {}) =>
 describe("Belge kalıbı · satış teklifi", () => {
   it("teklifin tarih ve metin alanlarını, satırlarını ve toplamlarını yükler", async () => {
     show();
-    await screen.findByText("TKL-7", undefined, T);
+    await screen.findByText(/^TKL-7/, undefined, T);
     expect((screen.getByLabelText("Teklif tarihi *") as HTMLInputElement).value).toBe("2026-11-26");
     expect((screen.getByLabelText("Geçerlilik *") as HTMLInputElement).value).toBe("2026-12-26");
     expect((screen.getByLabelText("Teslimat koşulları") as HTMLInputElement).value).toBe("Depoda teslim");
@@ -112,7 +112,7 @@ describe("Belge kalıbı · satış teklifi", () => {
 
   it("kayıt, göstermediği veriyi de geri gönderir: notlar, teslimat koşulları, kur, talep satırı ve özel alanlar", async () => {
     show();
-    await screen.findByText("TKL-7", undefined, T);
+    await screen.findByText(/^TKL-7/, undefined, T);
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true), T);
@@ -129,7 +129,7 @@ describe("Belge kalıbı · satış teklifi", () => {
   it("kayıtsız alıcılı teklif müşteri seçilmeden kaydedilir ve alıcı adı korunur", async () => {
     current = quoteDocument("Draft", ["ilet"], { customerId: null, customerName: "Kayıtsız Alıcı", prospectCustomerName: "Kayıtsız Alıcı" });
     show();
-    await screen.findByText("TKL-7", undefined, T);
+    await screen.findByText(/^TKL-7/, undefined, T);
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true), T);
     expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({ customerId: null, prospectCustomerName: "Kayıtsız Alıcı" });
@@ -137,7 +137,7 @@ describe("Belge kalıbı · satış teklifi", () => {
 
   it("hesap teklif ucuna tarihler ve dövizle gider", async () => {
     show();
-    await screen.findByText("TKL-7", undefined, T);
+    await screen.findByText(/^TKL-7/, undefined, T);
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "5" } });
     await waitFor(() => expect(calls.some((c) => c.url === "/api/sales/quotes/preview")).toBe(true), T);
     expect(calls.find((c) => c.url === "/api/sales/quotes/preview")!.body).toMatchObject({
@@ -147,7 +147,7 @@ describe("Belge kalıbı · satış teklifi", () => {
 
   it("İlet teklifin send ucunu çağırır ve belge yenilenir", async () => {
     show();
-    await screen.findByText("TKL-7", undefined, T);
+    await screen.findByText(/^TKL-7/, undefined, T);
     fireEvent.click(screen.getByRole("button", { name: "İlet" }));
     await waitFor(() => expect(calls.some((c) => c.url === `/api/sales/quotes/${QUOTE}/send`)).toBe(true), T);
     await waitFor(() => expect(screen.getByTestId("belge-durum").textContent).toBe("İletildi"), T);
@@ -157,7 +157,7 @@ describe("Belge kalıbı · satış teklifi", () => {
 
   it("Studio örneği teklif örnek ucundan gelir ve kayıt gönderilmez", async () => {
     show({ orderId: null, isPreview: true, previewState: "Sent" });
-    await screen.findByText("TKL-7", undefined, T);
+    await screen.findByText(/^TKL-7/, undefined, T);
     expect(calls.some((c) => c.url === "/api/document-models/satis.teklif/sample?state=Sent")).toBe(true);
     expect(calls.some((c) => c.method !== "GET" && c.url.includes("/api/sales/quotes"))).toBe(false);
   });
@@ -174,7 +174,7 @@ describe("Belge kalıbı · satış teklifi", () => {
     current = { ...quoteDocument("Accepted", []), allowedCreations: ["siparisOlustur"] } as never;
     const open = vi.fn();
     show({ onOpenDocument: open });
-    await screen.findByText("TKL-7", undefined, T);
+    await screen.findByText(/^TKL-7/, undefined, T);
     fireEvent.click(screen.getByRole("button", { name: "Siparişe dönüştür" }));
     await waitFor(() => expect(open).toHaveBeenCalledWith("sales-order-document", "oooooooo-oooo-oooo-oooo-oooooooooooo"), T);
     expect(calls.find((c) => c.url.endsWith("/convert-to-order"))!.method).toBe("POST");
@@ -182,7 +182,7 @@ describe("Belge kalıbı · satış teklifi", () => {
 
   it("belgeden belge: şartı olmayan belgede eylem görünmez", async () => {
     show();
-    await screen.findByText("TKL-7", undefined, T);
+    await screen.findByText(/^TKL-7/, undefined, T);
     expect(screen.queryByRole("button", { name: "Siparişe dönüştür" })).toBeNull();
   });
 });

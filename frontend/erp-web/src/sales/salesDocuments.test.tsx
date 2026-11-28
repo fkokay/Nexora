@@ -57,7 +57,7 @@ const invoiceDetail = (id: string, status: string) => ({
   eCommercePaymentAgentName: null, eCommercePaymentType: null, eCommercePaymentMeans: null, deliveryCarrierName: null, deliverySentAt: null,
 });
 const delivery = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
-  id, code: `I-${id}`, orderId: 'o1', orderCode: 'S-o1', warehouseId: 'w1', warehouseName: 'Ana depo', deliveryDate: '2026-11-01',
+  id, code: `I-${id}`, orderId: 'o1', orderCode: 'S-o1', customerId: 'c1', customerName: 'Acme', warehouseId: 'w1', warehouseName: 'Ana depo', deliveryDate: '2026-11-01',
   status, lineCount: 2, createdAt: '2026-11-01', hasSalesInvoice: false, invoiceStatus: null, invoiceId: null, ...extra,
 });
 const deliveryLines = () => lines().map((item) => ({ ...item, currencyCode: 'TRY' }));
@@ -205,7 +205,7 @@ const VAT_ROWS = [
 const expectNoHeaderActions = () =>
   expect(
     Array.from(surface().querySelectorAll<HTMLElement>('header.doc-surface-head button')).filter(
-      (button) => !button.matches('.doc-surface-back, .doc-surface-cancel') && !button.closest('.doc-surface-rnav'),
+      (button) => !button.matches('.doc-surface-back, .doc-surface-cancel, .dd-related-link') && !button.closest('.doc-surface-rnav'),
     ),
   ).toEqual([]);
 const footer = () => surface().querySelector<HTMLElement>('.doc-surface-foot')!;
@@ -376,8 +376,8 @@ describe('Satış faturası detayı', () => {
       ['Açık bakiye', '100,00 TRY', 'is-muted'],
     ]);
     expect(chain()).toEqual([
-      { text: 'S-o1 Satış siparişi', current: false, opens: false, status: undefined },
-      { text: 'I-d3 Satış irsaliyesi', current: false, opens: false, status: undefined },
+      { text: 'S-o1 Satış siparişi', current: false, opens: true, status: undefined },
+      { text: 'I-d3 Satış irsaliyesi', current: false, opens: true, status: undefined },
       { text: 'F-i1 Bu fatura', current: true, opens: false, status: 'Kesildi' },
       { text: 'IADE-r9 Satış iadesi', current: false, opens: false, status: 'İptal' },
     ]);
@@ -410,6 +410,9 @@ describe('Satış irsaliyesi detayı', () => {
     ]);
     expectNoHeaderActions();
     expect(within(surface()).getByRole('table', { name: 'İrsaliye satırları' }).className).toBe('dd-lines');
+    expect(surface().textContent).toContain('I-d3');
+    expect(surface().textContent).toContain('Acme');
+    expect(surface().textContent).toContain('Müşteri');
     // The delivery keeps its own totals wording and order (bases, then VAT per rate ascending, "− X" discount).
     expect(totals()).toEqual([
       ['Mal / hizmet toplamı', '150,00 TL', ''],
@@ -422,10 +425,18 @@ describe('Satış irsaliyesi detayı', () => {
       ['Genel toplam · Ödenecek tutar', '175,00 TL', 'is-grand'],
     ]);
     expect(chain()).toEqual([
-      { text: 'S-o1 Satış siparişi', current: false, opens: false, status: undefined },
+      { text: 'S-o1 Satış siparişi', current: false, opens: true, status: undefined },
       { text: 'I-d3 Bu irsaliye', current: true, opens: false, status: 'Sevk edildi' },
-      { text: 'Satış faturası', current: false, opens: true, status: 'Kesildi' },
+      { text: 'F-i1 Satış faturası', current: false, opens: true, status: 'Kesildi' },
     ]);
+    fireEvent.click(within(surface()).getByRole('tab', { name: /Fatura İşlemleri/ }));
+    await waitFor(() => expect(surface().textContent).toContain('Tahsil edilen'));
+    expect(surface().textContent).toContain('Fatura tarihi');
+    expect(surface().textContent).toContain('Genel toplam');
+    expect(surface().textContent).toContain('Tahsil edilen');
+    expect(surface().textContent).toContain('Kalan');
+    expect(within(surface()).getAllByRole('button', { name: 'Faturayı aç' })).toHaveLength(1);
+    expect(within(surface()).getByRole('button', { name: /F-i1/ })).toBeTruthy();
     await act(async () => {
       fireEvent.click(within(aside()).getByRole('button', { name: /Satış faturası/, hidden: true }));
     });
