@@ -200,13 +200,13 @@ describe('İK system page keys', () => {
     expect(await screen.findByText(`Eski İK ekranı: ${section}`)).toBeTruthy();
   });
 
-  it('human-resources keeps the HR screen on its default tab', async () => {
+  it('human-resources opens the HR screen on its rules tab', async () => {
     api.mockImplementation(async (endpoint: string) => {
       if (endpoint === '/api/system-pages/runtime') return { screens: {} };
       throw new Error(`unexpected ${endpoint}`);
     });
     render(<Harness page="human-resources" />);
-    expect(await screen.findByText('Eski İK ekranı: yok')).toBeTruthy();
+    expect(await screen.findByText('Eski İK ekranı: rules')).toBeTruthy();
   });
 });
 

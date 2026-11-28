@@ -347,8 +347,6 @@ function LegacyPageRouter({
     return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="attendance" onNavigate={onNavigate} />;
   if (page === "hr-period-summary")
     return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="report" onNavigate={onNavigate} />;
-  if (page === "hr-payroll-rules")
-    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="rules" />;
   if (page === "manufacturing-cost-variance")
     return <ManufacturingCostVariancePage token={token} />;
   const manufacturingPageProps = { token, onNavigate };

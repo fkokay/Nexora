@@ -323,6 +323,6 @@ describe('liste kalıbı tam genişlik', () => {
     expect(container.querySelectorAll('.page-shell-bar-search input')).toHaveLength(1);
     expect(screen.queryByPlaceholderText('Tüm sütunlarda ara')).toBeNull();
     expect(screen.queryByLabelText('Tüm sütunlarda ara')).toBeNull();
-    expect(screen.getByText('Sütun filtreleri')).toBeTruthy();
+    expect(container.querySelector('.advanced-grid-menu > summary')?.textContent).toContain('Sütun filtreleri');
   });
 });
