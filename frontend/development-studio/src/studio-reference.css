@@ -45,7 +45,8 @@
 .studio-ide-page .studio-vscode-main {background: var(--studio-bg); grid-template-rows: 42px 44px minmax(0, 1fr) auto}
 .studio-ide-page .studio-vscode-main:has(.studio-vscode-welcome) {grid-template-rows: 42px 0 minmax(0, 1fr) auto}
 .studio-ide-page .studio-vscode-main:has(.studio-vscode-welcome) > .studio-explorer-location {visibility: hidden; min-height: 0; padding: 0; border: 0; overflow: hidden}
-.studio-ide-page .studio-vscode-tab-strip {background: var(--ns-code-bg); border-color: var(--ns-accent)}
+.studio-ide-page .studio-vscode-tab-strip {background: var(--ns-code-bg); border-color: var(--ns-accent); align-items: flex-end; padding: 6px 8px 0; box-sizing: border-box; overflow: visible}
+.studio-ide-page .studio-vscode-tab {position: relative; height: 30px; margin-bottom: -1px; box-sizing: border-box}
 .studio-ide-page .studio-vscode-tab {border: 1px solid var(--ns-accent); border-bottom: 0; border-radius: 11px 11px 0 0; background: linear-gradient(var(--ns-accent), var(--ns-accent)); color: white; font-size:var(--ns-text-md); font-weight: 600}
 .studio-ide-page .studio-vscode-tab-branch {color: var(--ns-code-text)}
 .studio-ide-page .studio-vscode-welcome {position: relative; display: flex; align-items: stretch; justify-content: center; gap: 28px; overflow: auto; padding: clamp(28px, 4vw, 70px); text-align: left; background: radial-gradient(ellipse at 85% 80%, #33239b35, transparent 60%), radial-gradient(ellipse at 0% 100%, #184eaf25, transparent 50%), var(--ns-code-bg); color: var(--ns-code-text)}
