@@ -1528,6 +1528,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "customFieldsBlock": {
       if (!runtime || !component.name) return null;
       const block = runtime.blockFor(component);
+      if (!block.loading && !block.error && block.specs.length === 0) return null;
       const disabled = componentDisabled(component, runtime);
       const columns = props.columns === 1 || props.columns === 3 ? props.columns : 2;
       return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} />;

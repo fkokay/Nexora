@@ -168,7 +168,7 @@ describe('Satış Teklifleri', () => {
     expect(screen.queryByRole('button', { name: /Yeni teklif/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Teklif alanları' })).toBeNull();
     expect(duplicates()).toEqual([]);
-    expect(openMenu()).toEqual(['Teklif alanları', 'CSV olarak dışa aktar']);
+    expect(openMenu()).toEqual(['CSV olarak dışa aktar']);
     expect(enabled('open')).toBe(false);
     fireEvent.keyDown(window, { key: 'F2' });
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sales-quote-create'));
@@ -261,7 +261,7 @@ describe('Satış Siparişleri', () => {
     expect(enabled('export')).toBe(true);
     expect(screen.queryByRole('button', { name: /Yeni sipariş/ })).toBeNull();
     expect(duplicates()).toEqual([]);
-    expect(openMenu()).toEqual(['Sipariş alanları', 'CSV olarak dışa aktar']);
+    expect(openMenu()).toEqual(['CSV olarak dışa aktar']);
     fireEvent.keyDown(window, { key: 'F2' });
     expect(onNavigate).toHaveBeenCalledWith('sales-order-document');
   });
@@ -276,7 +276,7 @@ describe('Satış Siparişleri', () => {
     await waitFor(() => expect(openMenu()).toEqual(['Stok ayır', 'İrsaliye oluştur']));
     expect(enabled('new')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Listeye dön' }));
-    await waitFor(() => expect(openMenu()).toEqual(['Sipariş alanları', 'CSV olarak dışa aktar']));
+    await waitFor(() => expect(openMenu()).toEqual(['CSV olarak dışa aktar']));
   });
 
   it('the order create page saves through the bar', async () => {

@@ -427,7 +427,6 @@ export function SalesDeliveriesScreen({
                 {field.label}
                 {field.isRequired ? " *" : ""}
                 <small>
-                  {field.code} · {field.dataType}
                 </small>
                 {field.dataType === "Boolean" ? (
                   <select
