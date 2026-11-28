@@ -216,7 +216,8 @@ describe('Satınalma Siparişleri list', () => {
     const surface = await openOrderDocument('SA-o1');
     expect(flowSteps()).toEqual(['Onay bekliyor', 'Açık*', 'Kısmen alındı', 'Tam alındı']);
     expect(surface.querySelector('.balance-banner')).toBeNull();
-    expect(surface.querySelector('.dd-tiles')?.textContent).toContain('gün geçti');
+    expect(surface.querySelector('.dd-tiles')).toBeNull();
+    expect(surface.querySelector('.dd-info')?.textContent).toContain('Beklenen teslim');
     expect(surface.querySelector('.dd-totals')?.textContent).toContain('Genel toplam');
     expect(enabled('export')).toBe(false);
     expect(reason('export')).toContain('Belge açıkken kullanılamaz');
