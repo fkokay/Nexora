@@ -205,7 +205,7 @@ const VAT_ROWS = [
 const expectNoHeaderActions = () =>
   expect(
     Array.from(surface().querySelectorAll<HTMLElement>('header.doc-surface-head button')).filter(
-      (button) => !button.matches('.doc-surface-back, .doc-surface-cancel') && !button.closest('.doc-surface-rnav'),
+      (button) => !button.matches('.doc-surface-back, .doc-surface-cancel, .dd-related-link') && !button.closest('.doc-surface-rnav'),
     ),
   ).toEqual([]);
 const footer = () => surface().querySelector<HTMLElement>('.doc-surface-foot')!;
@@ -371,8 +371,8 @@ describe('Satış faturası detayı', () => {
     // Paid / outstanding stay in the body (the panel is closed on narrow screens).
     expect(surface().querySelector('.dd-tiles')!.textContent).toContain('Açık bakiye');
     expect(chain()).toEqual([
-      { text: 'S-o1 Satış siparişi', current: false, opens: false, status: undefined },
-      { text: 'I-d3 Satış irsaliyesi', current: false, opens: false, status: undefined },
+      { text: 'S-o1 Satış siparişi', current: false, opens: true, status: undefined },
+      { text: 'I-d3 Satış irsaliyesi', current: false, opens: true, status: undefined },
       { text: 'F-i1 Bu fatura', current: true, opens: false, status: 'Kesildi' },
       { text: 'IADE-r9 Satış iadesi', current: false, opens: false, status: 'İptal' },
     ]);
@@ -417,7 +417,7 @@ describe('Satış irsaliyesi detayı', () => {
       ['Genel toplam · Ödenecek tutar', '175,00 TL', 'is-grand'],
     ]);
     expect(chain()).toEqual([
-      { text: 'S-o1 Satış siparişi', current: false, opens: false, status: undefined },
+      { text: 'S-o1 Satış siparişi', current: false, opens: true, status: undefined },
       { text: 'I-d3 Bu irsaliye', current: true, opens: false, status: 'Sevk edildi' },
       { text: 'Satış faturası', current: false, opens: true, status: 'Kesildi' },
     ]);

@@ -15,7 +15,7 @@ public sealed record DocumentLineGroupView(string Code, string Label, IReadOnlyL
 
 /// <summary>A header field. <see cref="ReadOnly"/> fields (the document number) are shown but never entered.</summary>
 public sealed record DocumentFieldView(string Code, string Label, string Type, bool Required, string? OptionsOperation, bool ReadOnly = false,
-    IReadOnlyList<DocumentOptionView>? Options = null);
+    IReadOnlyList<DocumentOptionView>? Options = null, string? LinkPage = null, string? LinkIdField = null);
 
 /// <summary>A fixed choice of a <c>select</c> field: the value sent to the server and its label.</summary>
 public sealed record DocumentOptionView(string Value, string Label);

@@ -2451,6 +2451,7 @@ export function SalesPage({
             stockItems={stockItems}
             initialCreate={createDeliveryPage}
             initialCustomerId={actionCustomerId}
+            onNavigate={onNavigate}
           />
         ) : activeTab === "invoices" ? (
           <SalesInvoiceTable
@@ -3849,6 +3850,7 @@ export function SalesPage({
             await openOrder(orderDetail.id);
           }}
           onInvoiceCreated={openInvoice}
+          onNavigate={onNavigate}
           newCommand={detailNewCommand}
           ownsActionBar={!invoiceId}
           onReload={() => openOrder(orderDetail.id)}
@@ -3865,6 +3867,7 @@ export function SalesPage({
           onClose={() => { setInvoiceId(null); setInvoiceInitialTab("information"); }}
           onSaved={load}
           newCommand={activeTab === "invoices" && !createInvoicePage ? { run: () => onNavigate("sales-invoice-document") } : detailNewCommand}
+          onNavigate={onNavigate}
         />
       )}
     </div>
@@ -9805,6 +9808,7 @@ function SalesOrderModal({
   onClose,
   onSaved,
   onInvoiceCreated,
+  onNavigate,
   newCommand,
   ownsActionBar = true,
   onReload,
@@ -9816,6 +9820,7 @@ function SalesOrderModal({
   onClose: () => void;
   onSaved: () => Promise<void>;
   onInvoiceCreated: (id: string) => void;
+  onNavigate: (page: AppTypes.SalesPageKey, label?: string) => void;
   /** The owning screen's Yeni while this detail holds the action bar. */
   newCommand?: CommandSpec;
   /** Reloads this order (the bar's Yenile while it is open). */
@@ -10321,7 +10326,7 @@ function SalesOrderModal({
       variant="detail"
       title="Satış siparişi"
       code={order.code}
-      subtitle={order.customerName}
+      subtitle={<button type="button" className="dd-related-link" onClick={() => { setPageParams("customer-create", { customerId: order.customerId }); onNavigate("customer-create" as AppTypes.SalesPageKey); }}>{order.customerName}</button>}
       status={salesOrderStatus(order.status)}
       meta={<span>{formatDate(order.orderDate)}{orderApproval ? ` · Onay bekliyor · karar: ${orderApproval.approvers.join(" veya ") || "—"}` : ""}</span>}
       statusFlow={<SalesOrderFlow status={order.status} />}
@@ -10330,7 +10335,7 @@ function SalesOrderModal({
         <DetailContext title="Belge zinciri">
           <DetailChain
             items={[
-              ...(order.quoteCode ? [{ key: "quote", code: order.quoteCode, label: "Satış teklifi" }] : []),
+              ...(order.quoteCode ? [{ key: "quote", code: order.quoteCode, label: "Satış teklifi", onOpen: () => { if (!order.quoteId) return; setPageParams("sales-quote-document", { id: order.quoteId }); onNavigate("sales-quote-document"); } }] : []),
               { key: "self", code: order.code, label: "Bu sipariş", kind: "Satış siparişi", current: true, status: salesOrderStatus(order.status) },
               ...deliveries.map((item) => ({
                 key: `delivery-${item.id}`,
@@ -10338,6 +10343,7 @@ function SalesOrderModal({
                 label: "Satış irsaliyesi",
                 meta: formatDate(item.deliveryDate),
                 status: salesDeliveryStatus(item.status),
+                onOpen: () => { setPageParams("sales-delivery-document", { id: item.id }); onNavigate("sales-delivery-document"); },
               })),
               // A delivery gives its invoice's status and id, not its number.
               ...deliveries

@@ -158,3 +158,9 @@
 .belge-template-page.is-dense td { padding-top: 3px; padding-bottom: 3px; }
 .belge-template-page.is-comfy td { padding-top: 11px; padding-bottom: 11px; }
 .belge-approval { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--nx-primary-soft); color: var(--nx-primary-strong); font-size: 12.5px; }
+.belge-field-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.belge-field-control > :first-child { flex: 1; min-width: 0; }
+.belge-field-link { width: 100%; border: 0; padding: 8px 0; color: var(--nx-primary-strong); background: transparent; text-align: left; cursor: pointer; }
+.belge-field-link:hover, .belge-field-link:focus-visible { text-decoration: underline; }
+.belge-field-open { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--nx-muted); cursor: pointer; padding: 5px; }
+.belge-field-open:hover, .belge-field-open:focus-visible { color: var(--nx-primary-strong); }
