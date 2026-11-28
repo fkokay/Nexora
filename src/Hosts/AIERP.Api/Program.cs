@@ -4294,7 +4294,7 @@ salesDeliveries.MapGet("/", async (Guid? orderId, string? q, bool? unbilledOnly,
 salesDeliveries.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var delivery = await db.SalesDeliveries.AsNoTracking().Include(x => x.Order).Include(x => x.Warehouse).Include(x => x.Lines).ThenInclude(x => x.OrderLine).Include(x => x.Invoice)
+    var delivery = await db.SalesDeliveries.AsNoTracking().Include(x => x.Order).ThenInclude(x => x!.Customer).Include(x => x.Warehouse).Include(x => x.Lines).ThenInclude(x => x.OrderLine).Include(x => x.Invoice).ThenInclude(x => x!.Customer)
         .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id && x.Status != SalesDeliveryStatus.Deleted);
     if (delivery is null) return Results.NotFound();
     var lineIds = delivery.Lines.Select(x => x.Id).ToArray();
@@ -4317,7 +4317,8 @@ salesDeliveries.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, 
     var pricing = DeliveryPricingViews.Summary(delivery.Lines);
     return Results.Ok(new SalesDeliveryView(delivery.Id, delivery.Code, delivery.OrderId, delivery.Order?.Code, delivery.WarehouseId,
         delivery.Warehouse.Name, delivery.DeliveryDate, delivery.Status, delivery.CreatedAt, lines, delivery.Invoice is not null, delivery.Invoice?.Status, delivery.Invoice?.Id,
-        deliveryCurrency, pricing.PricedNetTotal, pricing.PricedVatTotal, pricing.PricedGrandTotal, pricing.FreeLineCount, pricing.UnpricedLineCount, pricing.PricingState));
+        deliveryCurrency, pricing.PricedNetTotal, pricing.PricedVatTotal, pricing.PricedGrandTotal, pricing.FreeLineCount, pricing.UnpricedLineCount, pricing.PricingState,
+        delivery.Order?.CustomerId ?? delivery.Invoice?.CustomerId, delivery.Order?.Customer.Name ?? delivery.Invoice?.Customer.Name));
 });
 salesDeliveries.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
 {

@@ -383,7 +383,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const at = chain.findIndex((s) => s.code === status);
 
   const head = <div className="belge-head">
-    <div className="belge-title"><h2>{doc ? doc.doc.code : binding.newTitle}</h2>
+    <div className="belge-title"><h2>{doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle}</h2>
       <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span></div>
     <ol className="belge-chain" aria-label="Durum">
       {chain.map((s, i) => <li key={s.code} className={i < at ? "is-done" : i === at ? "is-current" : ""} aria-current={i === at ? "step" : undefined}>{s.label}</li>)}

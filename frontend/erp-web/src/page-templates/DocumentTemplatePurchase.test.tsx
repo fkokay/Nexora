@@ -42,7 +42,7 @@ describe("Satınalma belge modeli", () => {
 
   it("taslak faturayı çizer, değişikliği hesap ucuna gönderir ve PUT ile kaydeder", async () => {
     render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)} orderId={DRAFT} isPreview={false} title="Satınalma faturası" />);
-    expect(await screen.findByText("GF-77")).toBeTruthy();
+    expect(await screen.findByText(/^GF-77/)).toBeTruthy();
     expect((screen.getByLabelText("Tedarikçi fatura no *") as HTMLInputElement).value).toBe("GF-77");
     expect((screen.getByLabelText("Açıklama (satır 1)") as HTMLInputElement).value).toBe("Kargo");
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "3" } });

@@ -82,11 +82,12 @@ const command = (id: string) => screen.getByRole('toolbar', { name: 'İşlemler'
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
-const cell = (text: string) => screen.findByText(text, { selector: '.tenant-page-data-grid td' }, T);
-const rowOf = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td' }).closest('tr')!;
+const cell = (text: string) => screen.findByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' }, T);
+const rowOf = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' }).closest('tr')!;
+const pickRow = (row: HTMLElement) => fireEvent.click([...row.querySelectorAll<HTMLElement>('td:not(.advanced-grid-select-cell)')].find((td) => !td.querySelector('.tenant-page-code-open')) ?? row);
 const rowButtons = (text: string) => within(rowOf(text)).queryAllByRole('button').map((button) => button.textContent?.trim() ?? '');
 const select = async (name: string) => {
-  fireEvent.click(await cell(name));
+  await cell(name); pickRow(rowOf(name));
   await waitFor(() => expect(rowOf(name).getAttribute('aria-selected') === 'true' || rowOf(name).classList.contains('is-selected')
     || rowOf(name).getAttribute('aria-current') === 'true').toBe(true), T);
 };
@@ -118,7 +119,7 @@ describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(metric.textContent).toContain('1'), T);
     fireEvent.click(metric);
     await waitFor(() => expect(query(gets('/api/sales/quotes').at(-1)!.url).get('status')).toBe('Sent'), T);
-    await waitFor(() => expect(screen.queryByText('T-1', { selector: '.tenant-page-data-grid td' })).toBeNull(), T);
+    await waitFor(() => expect(screen.queryByText('T-1', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' })).toBeNull(), T);
   });
 
   it('Yeni teklif and Aç open the Belge page; Aç sends the quote id', async () => {
