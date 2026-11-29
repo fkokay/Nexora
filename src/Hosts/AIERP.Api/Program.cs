@@ -1872,14 +1872,11 @@ stockItems.MapGet("/{stockItemId:guid}/transactions", async (Guid stockItemId, C
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
     var query = db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.StockItemId == stockItemId);
     var total = await query.CountAsync();
-    var movements = await query.OrderByDescending(x => x.EntryDate).ThenByDescending(x => x.CreatedAt)
+    var movements = await InventoryTransactionHistory.NewestFirst(query)
         .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-    var ids = movements.Select(x => x.Id).ToArray();
-    var allocations = await db.InventoryTransactionTraces.AsNoTracking()
-        .Where(x => x.TenantId == tenantId && ids.Contains(x.InventoryTransactionId))
-        .GroupBy(x => x.InventoryTransactionId)
-        .ToDictionaryAsync(g => g.Key, g => (IReadOnlyList<InventoryTrackingAllocationView>)g
-            .Select(x => new InventoryTrackingAllocationView(x.TrackingCode, x.Quantity, x.ExpiryDate)).ToList());
+    var balances = await InventoryTransactionHistory.BalancesAsync(query, page, pageSize, movements);
+    var documents = await InventoryTransactionHistory.DocumentsAsync(db, tenantId, movements);
+    var allocations = await InventoryTransactionHistory.AllocationsAsync(db, tenantId, movements);
     var locationIds = movements.Where(x => x.StorageLocationId.HasValue).Select(x => x.StorageLocationId!.Value).Distinct().ToArray();
     var locations = await db.WarehouseLocations.AsNoTracking()
         .Where(x => x.TenantId == tenantId && locationIds.Contains(x.Id))
@@ -1887,14 +1884,17 @@ stockItems.MapGet("/{stockItemId:guid}/transactions", async (Guid stockItemId, C
     var warehouseIds = movements.Select(x => x.WarehouseId).Distinct().ToArray();
     var warehouses = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && warehouseIds.Contains(x.Id))
         .ToDictionaryAsync(x => x.Id, x => (x.Code, x.Name));
-    var rows = movements.Select(x => new InventoryTransactionView(x.Id, x.EntryDate, x.Direction, x.Quantity, x.Description,
+    var rows = movements.Select((x, index) => new InventoryTransactionView(x.Id, x.EntryDate, x.Direction, x.Quantity, x.Description,
         x.ReversalOfId, x.ReversalOfId != null,
         db.InventoryTransactions.Any(y => y.TenantId == x.TenantId && y.ReversalOfId == x.Id), x.UnitCostBase,
         x.EnteredQuantity, x.EnteredUnitCode, allocations.GetValueOrDefault(x.Id), x.StorageLocationId,
         x.StorageLocationId is { } locationId && locations.TryGetValue(locationId, out var location) ? location.Code : null,
         x.StorageLocationId is { } selectedLocationId && locations.TryGetValue(selectedLocationId, out var selectedLocation) ? selectedLocation.Name : null,
         x.WarehouseId, warehouses.TryGetValue(x.WarehouseId, out var warehouse) ? warehouse.Code : null,
-        warehouses.TryGetValue(x.WarehouseId, out var selectedWarehouse) ? selectedWarehouse.Name : null) { BaseUnitCode = baseUnitCode }).ToList();
+        warehouses.TryGetValue(x.WarehouseId, out var selectedWarehouse) ? selectedWarehouse.Name : null) {
+            BaseUnitCode = baseUnitCode, BalanceAfter = balances[index], DocumentType = documents.GetValueOrDefault(x.Id).Type,
+            DocumentId = documents.TryGetValue(x.Id, out var document) ? document.Id : null, DocumentCode = documents.GetValueOrDefault(x.Id).Code
+        }).ToList();
     return Results.Ok(new InventoryTransactionPage(rows, page, pageSize, total));
 });
 stockItems.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
@@ -3094,20 +3094,22 @@ warehouses.MapGet("/{warehouseId:guid}/stock/{stockItemId:guid}/transactions", a
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
     var query = db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.StockItemId == stockItemId);
     var total = await query.CountAsync();
-    var movements = await query.OrderByDescending(x => x.EntryDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-    var ids = movements.Select(x => x.Id).ToArray();
-    var allocations = await db.InventoryTransactionTraces.AsNoTracking().Where(x => x.TenantId == tenantId && ids.Contains(x.InventoryTransactionId))
-        .GroupBy(x => x.InventoryTransactionId).ToDictionaryAsync(g => g.Key, g => (IReadOnlyList<InventoryTrackingAllocationView>)g
-            .Select(x => new InventoryTrackingAllocationView(x.TrackingCode, x.Quantity, x.ExpiryDate)).ToList());
+    var movements = await InventoryTransactionHistory.NewestFirst(query).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+    var balances = await InventoryTransactionHistory.BalancesAsync(query, page, pageSize, movements);
+    var documents = await InventoryTransactionHistory.DocumentsAsync(db, tenantId, movements);
+    var allocations = await InventoryTransactionHistory.AllocationsAsync(db, tenantId, movements);
     var locationIds = movements.Where(x => x.StorageLocationId.HasValue).Select(x => x.StorageLocationId!.Value).Distinct().ToArray();
     var locations = await db.WarehouseLocations.AsNoTracking().Where(x => x.TenantId == tenantId && locationIds.Contains(x.Id))
         .ToDictionaryAsync(x => x.Id, x => (x.Code, x.Name));
-    var rows = movements.Select(x => new InventoryTransactionView(x.Id, x.EntryDate, x.Direction, x.Quantity, x.Description, x.ReversalOfId, x.ReversalOfId != null,
+    var rows = movements.Select((x, index) => new InventoryTransactionView(x.Id, x.EntryDate, x.Direction, x.Quantity, x.Description, x.ReversalOfId, x.ReversalOfId != null,
         db.InventoryTransactions.Any(y => y.TenantId == x.TenantId && y.ReversalOfId == x.Id), x.UnitCostBase, x.EnteredQuantity, x.EnteredUnitCode,
         allocations.GetValueOrDefault(x.Id), x.StorageLocationId,
         x.StorageLocationId is { } locationId && locations.TryGetValue(locationId, out var location) ? location.Code : null,
         x.StorageLocationId is { } selectedLocationId && locations.TryGetValue(selectedLocationId, out var selectedLocation) ? selectedLocation.Name : null,
-        x.WarehouseId, selectedWarehouse.Code, selectedWarehouse.Name) { BaseUnitCode = baseUnitCode }).ToList();
+        x.WarehouseId, selectedWarehouse.Code, selectedWarehouse.Name) {
+            BaseUnitCode = baseUnitCode, BalanceAfter = balances[index], DocumentType = documents.GetValueOrDefault(x.Id).Type,
+            DocumentId = documents.TryGetValue(x.Id, out var document) ? document.Id : null, DocumentCode = documents.GetValueOrDefault(x.Id).Code
+        }).ToList();
     return Results.Ok(new InventoryTransactionPage(rows, page, pageSize, total));
 });
 warehouses.MapPost("/{warehouseId:guid}/stock/{stockItemId:guid}/transactions", async (Guid warehouseId, Guid stockItemId, InventoryTransactionWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>

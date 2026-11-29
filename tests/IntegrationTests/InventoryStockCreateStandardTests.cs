@@ -16,7 +16,7 @@ public sealed class InventoryStockCreateStandardTests
     public void Header_is_preview_version_1()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(4, standard.Version);
+        Assert.Equal(5, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Empty(standard.ScreenViews);
@@ -30,8 +30,8 @@ public sealed class InventoryStockCreateStandardTests
         var standard = SystemPageStandards.All[Key];
         var components = AllComponents().ToArray();
         var queries = Definition()["queries"]!.AsArray().OfType<JsonObject>().ToArray();
-        Assert.Equal(54, components.Length);
-        Assert.Equal(13, queries.Length);
+        Assert.Equal(58, components.Length);
+        Assert.Equal(14, queries.Length);
         var size = Encoding.UTF8.GetByteCount(standard.DefinitionJson);
         Assert.True(size <= 100 * 1024, $"Tanım boyutu {size} bayt > 100 KiB");
         foreach (var component in components)
@@ -214,6 +214,45 @@ public sealed class InventoryStockCreateStandardTests
         Assert.False(SystemPageUpdates.TryApply(update, current, copy));
         // The page reads every category (active and passive): the filter is on the select, not on the read.
         Assert.Empty(Query("kategoriler")["parameters"]!.AsArray());
+    }
+
+    [Fact]
+    public void Yeni_kategori_window_adds_a_category_without_leaving_the_form_and_v5_brings_older_copies_along()
+    {
+        // The summary above the Kimlik card carries the shortcut; only a firm admin may add categories (the handler checks too).
+        Assert.Equal(new[] { "yeniKategoriDugmesi" }, Strings(Props("kartOzeti")["buttons"]));
+        var button = Props("yeniKategoriDugmesi");
+        Assert.Equal(("Yeni kategori", "openDialog", "yeniKategoriPenceresi"), ((string)button["text"]!, (string)button["actionType"]!, (string)button["dialogId"]!));
+        Assert.Equal("kullanici.rol != 'TenantAdmin'", (string)button["disabledWhen"]!);
+        Assert.Equal("Kategorileri yalnız firma yöneticisi değiştirebilir.", (string)button["disabledReason"]!);
+        Assert.Null(button["visibleWhen"]);
+        var window = Props("yeniKategoriPenceresi");
+        Assert.Equal(("dialog", "kategoriEkle", true), ((string)Component("yeniKategoriPenceresi")["type"]!, (string)window["saveQuery"]!, (bool)window["closeOnSave"]!));
+        Assert.Equal(new[] { "yeniKategoriFormu" }, Strings(window["contains"]));
+        // After the save the select re-reads the categories (the runtime cannot assign the new name to it, so it is picked by hand).
+        Assert.Equal(new[] { "kategoriler" }, Strings(window["refreshQueries"]));
+        Assert.Equal(new[] { "yeniKategoriAdi" }, Strings(Props("yeniKategoriFormu")["inputs"]));
+        var name = Props("yeniKategoriAdi");
+        Assert.Equal(("text", true, 120), ((string)name["inputType"]!, (bool)name["required"]!, (int)name["maxLength"]!));
+        Assert.Equal(("stok.kategori.ekle", "insert", "manual"), ((string)Query("kategoriEkle")["operation"]!, (string)Query("kategoriEkle")["kind"]!, (string)Query("kategoriEkle")["runOn"]!));
+        Assert.Equal("{{yeniKategoriAdi.value}}", Binding("kategoriEkle", "name"));
+        // The page save never posts a category: the window's query is not in the save sequence.
+        Assert.DoesNotContain("kategoriEkle", Strings(Props("komutlar")["saveSequence"]));
+
+        var standard = SystemPageStandards.All[Key];
+        // Version 4 has neither the window nor the summary button (the summary keeps no dangling reference).
+        var v4 = JsonNode.Parse(SystemPageStandards.Restrict(standard, 4))!.AsObject();
+        Assert.DoesNotContain(v4["components"]!.AsArray().OfType<JsonObject>(), x => ((string)x["id"]!).StartsWith("yeniKategori", StringComparison.Ordinal));
+        var v4Summary = (JsonObject)v4["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "kartOzeti")["props"]!;
+        Assert.Null(v4Summary["buttons"]);
+        var update = Assert.Single(standard.Updates, x => x.Id == "v5-yeni-kategori");
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        Assert.True(SystemPageUpdates.TryApply(update, current, v4));
+        Assert.Equal("[\"yeniKategoriDugmesi\"]", v4Summary["buttons"]!.ToJsonString());
+        Assert.Contains(v4["components"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "yeniKategoriPenceresi");
+        Assert.Contains(v4["queries"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "kategoriEkle");
+        Assert.False(SystemPageUpdates.TryApply(update, current, v4));
+        Assert.True(TenantCustomPageSchema.Validate(v4.ToJsonString(), out var error), error);
     }
 
     [Fact]

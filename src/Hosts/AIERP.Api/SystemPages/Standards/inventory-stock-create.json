@@ -3,7 +3,7 @@
   "title": "Stok kartı",
   "description": "Stok kartı oluşturma ve düzenleme: kimlik, stok, fiyat, vergi, lojistik, muhasebe, görsel, birimler, özel alanlar, varyantlar ve reçeteler.",
   "module": "Stok & Depo",
-  "version": 4,
+  "version": 5,
   "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1,"label": "İşlem çubuğu","requires": ["component:kartSekmeleri","query:olustur","query:guncelle","query:birimEkle","query:birimSil","query:ozelKaydet"]},
@@ -72,13 +72,18 @@
     "component:yeniBirimKodu": {"since": 2,"label": "yeniBirimKodu","requires": ["component:birimEkleFormu"]},
     "component:yeniBirimKatsayisi": {"since": 2,"label": "yeniBirimKatsayisi","requires": ["component:birimEkleFormu"]},
     "component:kartOzeti": {"since": 1,"label": "Stock card summary"},
-    "component:negatifStokNotu": {"since": 2,"label": "Negative stock policy note","requires": ["query:negatifStok"]}
+    "component:negatifStokNotu": {"since": 2,"label": "Negative stock policy note","requires": ["query:negatifStok"]},
+    "component:yeniKategoriDugmesi": {"since": 5,"label": "Yeni kategori düğmesi (kart özetinde)","requires": ["component:yeniKategoriPenceresi"]},
+    "component:yeniKategoriPenceresi": {"since": 5,"label": "Yeni kategori penceresi","requires": ["component:yeniKategoriFormu","query:kategoriEkle","query:kategoriler"]},
+    "component:yeniKategoriFormu": {"since": 5,"label": "Yeni kategori formu","requires": ["component:yeniKategoriAdi","component:yeniKategoriPenceresi"]},
+    "component:yeniKategoriAdi": {"since": 5,"label": "Alan: Yeni kategori adı","requires": ["component:yeniKategoriFormu"]},
+    "query:kategoriEkle": {"since": 5,"label": "Kategori ekle","requires": ["component:yeniKategoriAdi"]}
   },
   "definition": {
     "schemaVersion": 2,
     "components": [
       {"id": "komutlar","type": "actionBar","name": "komutlar","props": {"saveSequence": ["olustur","guncelle","ozelKaydet"],"stopOnError": true,"sequenceWhen": ["olustur=kart.rows[0].id == null && olustur.sonuc.id == null","guncelle=kart.rows[0].id != null","ozelKaydet=kart.rows[0].id != null"],"afterSaveAction": "page","afterSavePageCode": "@inventory-stock","afterSaveTarget": "sameTab","afterSaveRefresh": true,"newAction": "page","newPageCode": "@inventory-stock-create","newTarget": "sameTab","saveAndNew": true,"commandWhen": ["saveNew=kart.rows[0].id == null"],"hiddenCommands": ["open","delete","filter","print","export"],"slot": "commands"}},
-      {"id": "kartOzeti","type": "recordHeader","name": "kartOzeti","props": {"icon": "box","title": "{{kart.rows[0].name}}","subtitle": "{{kart.rows[0].code}}","fields": ["Kategori={{kart.rows[0].category}}","Ana birim={{kart.rows[0].unitCode}}","Durum={{kart.rows[0].isActive}}"],"slot": "summary"}},
+      {"id": "kartOzeti","type": "recordHeader","name": "kartOzeti","props": {"icon": "box","title": "{{kart.rows[0].name}}","subtitle": "{{kart.rows[0].code}}","fields": ["Kategori={{kart.rows[0].category}}","Ana birim={{kart.rows[0].unitCode}}","Durum={{kart.rows[0].isActive}}"],"buttons": ["yeniKategoriDugmesi"],"slot": "summary"}},
       {"id": "kartSekmeleri","type": "tabs","name": "kartSekmeleri","props": {"tabs": ["Genel=stokKarti","Fiyat ve vergi=fiyatKarti,vergiKarti","Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti","Birimler=birimIzgarasi,birimEkleDugmesi","Varyantlar ve reçeteler=varyantListesi,receteListesi","Özel alanlar=ozelAlanlar"],"tabParam": "tab","slot": "tabs"}},
       {"id": "kimlikKarti","type": "formCard","name": "kimlikKarti","props": {"title": "Kimlik","columns": 3,"inputs": ["kod","ad","barkod","kategori","takipTuru","anaBirim"],"recordKey": "{{kart.rows[0].id}}","trackChanges": true,"slot": "head"}},
       {"id": "kod","type": "input","name": "kod","props": {"inputType": "text","label": "Stok kodu","required": true,"maxLength": 64,"upperCase": true,"defaultValue": "{{kart.rows[0].code}}","slot": "field"}},
@@ -130,7 +135,11 @@
       {"id": "birimEkleFormu","type": "formCard","name": "birimEkleFormu","props": {"columns": 2,"inputs": ["yeniBirimKodu","yeniBirimKatsayisi"],"slot": "dialog"}},
       {"id": "yeniBirimKodu","type": "input","name": "yeniBirimKodu","props": {"inputType": "text","label": "Birim","required": true,"maxLength": 8,"upperCase": true,"slot": "dialog"}},
       {"id": "yeniBirimKatsayisi","type": "input","name": "yeniBirimKatsayisi","props": {"inputType": "number","label": "Ana birim katsayısı","required": true,"min": 1e-06,"slot": "dialog"}},
-      {"id": "negatifStokNotu","type": "alert","name": "negatifStokNotu","props": {"title": "Negatif stok kuralı","variant": "info","text": "İzin ayarı şirket politikasından belirlenir.","visibleWhen": "negatifStok.rows[0].allowNegativeStock != null","slot": "above"}}
+      {"id": "negatifStokNotu","type": "alert","name": "negatifStokNotu","props": {"title": "Negatif stok kuralı","variant": "info","text": "İzin ayarı şirket politikasından belirlenir.","visibleWhen": "negatifStok.rows[0].allowNegativeStock != null","slot": "above"}},
+      {"id": "yeniKategoriDugmesi","type": "button","name": "yeniKategoriDugmesi","props": {"text": "Yeni kategori","icon": "plus","actionType": "openDialog","dialogId": "yeniKategoriPenceresi","disabledWhen": "kullanici.rol != 'TenantAdmin'","disabledReason": "Kategorileri yalnız firma yöneticisi değiştirebilir.","slot": "actions"}},
+      {"id": "yeniKategoriPenceresi","type": "dialog","name": "yeniKategoriPenceresi","props": {"presentation": "dialog","size": "sm","title": "Yeni kategori","contains": ["yeniKategoriFormu"],"saveQuery": "kategoriEkle","saveLabel": "Kaydet","closeOnSave": true,"resetOnOpen": true,"refreshQueries": ["kategoriler"],"slot": "dialogs"}},
+      {"id": "yeniKategoriFormu","type": "formCard","name": "yeniKategoriFormu","props": {"columns": 1,"inputs": ["yeniKategoriAdi"],"slot": "dialog"}},
+      {"id": "yeniKategoriAdi","type": "input","name": "yeniKategoriAdi","props": {"inputType": "text","label": "Kategori adı","required": true,"maxLength": 120,"placeholder": "Hammadde, Yarı mamul…","slot": "dialog"}}
     ],
     "queries": [
       {"id": "kart","name": "kart","kind": "read","operation": "stok.kart.getir","runOn": "load","parameters": [{"name": "id","binding": "{{sayfa.parametre.id}}","type": "guid"}]},
@@ -145,7 +154,8 @@
       {"id": "guncelle","name": "guncelle","kind": "update","operation": "stok.kart.guncelle","runOn": "manual","parameters": [{"name": "id","binding": "{{kart.rows[0].id}}","type": "guid"},{"name": "code","binding": "{{kod.value}}","type": "text"},{"name": "name","binding": "{{ad.value}}","type": "text"},{"name": "barcode","binding": "{{barkod.value}}","type": "text"},{"name": "category","binding": "{{kategori.value}}","type": "text"},{"name": "trackingMode","binding": "{{takipTuru.value}}","type": "text"},{"name": "unitCode","binding": "{{anaBirim.value}}","type": "text"},{"name": "minimumStock","binding": "{{minimumStok.value}}","type": "decimal"},{"name": "maximumStock","binding": "{{maksimumStok.value}}","type": "decimal"},{"name": "reorderPoint","binding": "{{yenidenSiparisNoktasi.value}}","type": "decimal"},{"name": "safetyStock","binding": "{{emniyetStoku.value}}","type": "decimal"},{"name": "procurementLeadTimeDays","binding": "{{tedarikSuresi.value}}","type": "int"},{"name": "manufacturingLeadTimeDays","binding": "{{uretimSuresi.value}}","type": "int"},{"name": "purchaseListPrice","binding": "{{alisFiyati.value}}","type": "decimal"},{"name": "salesListPrice","binding": "{{satisFiyati.value}}","type": "decimal"},{"name": "priceCurrencyCode","binding": "{{fiyatParaBirimi.value}}","type": "text"},{"name": "purchaseDiscountPercent","binding": "{{alisIndirimi.value}}","type": "decimal"},{"name": "salesDiscountPercent","binding": "{{satisIndirimi.value}}","type": "decimal"},{"name": "purchaseVatPercent","binding": "{{alisKdv.value}}","type": "decimal"},{"name": "salesVatPercent","binding": "{{satisKdv.value}}","type": "decimal"},{"name": "exciseTaxPercent","binding": "{{otv.value}}","type": "decimal"},{"name": "communicationTaxPercent","binding": "{{oiv.value}}","type": "decimal"},{"name": "withholdingTaxPercent","binding": "{{tevkifat.value}}","type": "decimal"},{"name": "stampTaxPercent","binding": "{{damgaVergisi.value}}","type": "decimal"},{"name": "netWeight","binding": "{{netAgirlik.value}}","type": "decimal"},{"name": "grossWeight","binding": "{{brutAgirlik.value}}","type": "decimal"},{"name": "length","binding": "{{uzunluk.value}}","type": "decimal"},{"name": "width","binding": "{{genislik.value}}","type": "decimal"},{"name": "height","binding": "{{yukseklik.value}}","type": "decimal"},{"name": "purchaseAccountCode","binding": "{{alisHesabi.value}}","type": "text"},{"name": "salesAccountCode","binding": "{{satisHesabi.value}}","type": "text"},{"name": "costAccountCode","binding": "{{maliyetHesabi.value}}","type": "text"},{"name": "productImageUrl","binding": "{{gorsel.value}}","type": "text"},{"name": "marketplaceProductId","binding": "{{pazaryeriKimligi.value}}","type": "text"}]},
       {"id": "birimEkle","name": "birimEkle","kind": "insert","operation": "stok.kart.birimEkle","runOn": "manual","parameters": [{"name": "id","binding": "{{kart.rows[0].id}}","type": "guid"},{"name": "unitCode","binding": "{{yeniBirimKodu.value}}","type": "text"},{"name": "factorToBase","binding": "{{yeniBirimKatsayisi.value}}","type": "decimal"}]},
       {"id": "birimSil","name": "birimSil","kind": "delete","operation": "stok.kart.birimSil","runOn": "manual","parameters": [{"name": "id","binding": "{{kart.rows[0].id}}","type": "guid"},{"name": "conversionId","binding": "{{birimIzgarasi.seciliSatir.id}}","type": "guid"}]},
-      {"id": "ozelKaydet","name": "ozelKaydet","kind": "update","operation": "stok.kart.ozelAlanKaydet","runOn": "manual","parameters": [{"name": "id","binding": "{{kart.rows[0].id}}","type": "guid"},{"name": "values","binding": "{{ozelAlanlar.degerler}}","type": "map"}]}
+      {"id": "ozelKaydet","name": "ozelKaydet","kind": "update","operation": "stok.kart.ozelAlanKaydet","runOn": "manual","parameters": [{"name": "id","binding": "{{kart.rows[0].id}}","type": "guid"},{"name": "values","binding": "{{ozelAlanlar.degerler}}","type": "map"}]},
+      {"id": "kategoriEkle","name": "kategoriEkle","kind": "insert","operation": "stok.kategori.ekle","runOn": "manual","parameters": [{"name": "name","binding": "{{yeniKategoriAdi.value}}","type": "text"}]}
     ],
     "template": {"name": "record"}
   },
@@ -164,6 +174,13 @@
       "label": "Kategori seçicisi pasif kategorileri göstermez",
       "below": 4,
       "set": [{ "component": "kategori", "prop": "optionsWhen", "from": [null] }]
+    },
+    {
+      "id": "v5-yeni-kategori",
+      "label": "Kart formundan yeni kategori eklenir",
+      "below": 5,
+      "add": ["component:yeniKategoriDugmesi","component:yeniKategoriPenceresi","component:yeniKategoriFormu","component:yeniKategoriAdi","query:kategoriEkle"],
+      "set": [{ "component": "kartOzeti", "prop": "buttons", "from": [null] }]
     }
   ]
 }

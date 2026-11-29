@@ -47,10 +47,12 @@ const balance = () => ({
   page: 1, pageSize: 25, totalCount: 1, belowMinimumCount: 0, pageValuationAmountBase: 1350, pageAvailableQuantity: 2, pageUnitCode: 'EA',
   pageAvailableCount: 1, pageUnvaluedCount: 0, baseCurrencyCode: 'TRY',
 });
-const movement = (id: string, entryDate: string, direction: string, quantity: number) => ({
+const movement = (id: string, entryDate: string, direction: string, quantity: number, balanceAfter = 0, documentLabel: string | null = null) => ({
   id, entryDate, direction, quantity, description: `Hareket ${id}`, reversalOfId: null, isReversal: false, hasReversal: false, unitCostBase: 450,
   enteredQuantity: null, enteredUnitCode: null, tracking: null, storageLocationId: null, storageLocationCode: null, storageLocationName: null,
   warehouseId: W1, warehouseCode: 'MRK', warehouseName: 'Merkez', baseUnitCode: 'EA', displayQuantity: quantity, displayUnitCode: 'EA', trackingText: null,
+  documentType: documentLabel ? 'SalesDelivery' : null, documentId: documentLabel ? 'dddddddd-0000-0000-0000-000000000001' : null,
+  documentCode: documentLabel ? documentLabel.split(' ').pop() : null, documentLabel, balanceAfter,
 });
 
 type Call = { url: string; method: string; body?: string };
@@ -68,7 +70,7 @@ function respond(url: string, method: string): unknown {
         { warehouseId: W2, warehouseCode: 'URT', warehouseName: 'Üretim deposu', quantityOnHand: 0, reservedQuantity: 0, availableQuantity: 0, valuationAmountBase: 0, unvaluedQuantity: 0, baseCurrencyCode: 'TRY' }];
     }
     if (path === `/api/stock/items/${S1}/transactions`) {
-      const items = [movement('h1', '2026-11-28', 'Issue', 2), movement('h2', '2026-11-20', 'Receipt', 5)];
+      const items = [movement('h1', '2026-11-28', 'Issue', 2, 3, 'Satış irsaliyesi SI-0007'), movement('h2', '2026-11-20', 'Receipt', 5, 5)];
       return { items, page: 1, pageSize: 25, totalCount: items.length };
     }
     if (path === '/api/inventory-tracking/balances') {
@@ -139,9 +141,9 @@ afterEach(() => {
 });
 
 describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () => {
-  it('is a version 1 record-template preview and uses only operations from the catalog fixture', () => {
+  it('is a version 2 record-template preview and uses only operations from the catalog fixture', () => {
     expect(standard.stage).toBe('preview');
-    expect(standard.version).toBe(1);
+    expect(standard.version).toBe(2);
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
@@ -190,6 +192,29 @@ describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () 
     const pageSizes = gets(`/api/stock/items/${S1}/transactions`).map((call) => new URLSearchParams(call.url.split('?')[1]).get('pageSize'));
     expect(pageSizes).toContain('5');
     expect(pageSizes.some((size) => size !== '5')).toBe(true);
+  });
+
+  it('Hareketler and Son hareketler show the source document and the balance after each movement in the base unit', async () => {
+    await openCard();
+    // Özet: the last movements carry Belge and Bakiye too.
+    const recentRow = await waitFor(() => {
+      const row = [...document.querySelectorAll('tr')].find((tr) => tr.textContent?.includes('28.11.2026'));
+      expect(row).toBeTruthy();
+      return row!;
+    }, T);
+    expect(recentRow.textContent).toContain('Satış irsaliyesi SI-0007');
+    fireEvent.click(await tab(/^Hareketler/));
+    await waitFor(() => expect(screen.getAllByRole('columnheader', { name: /^Belge/ }).length).toBeGreaterThan(0), T);
+    expect(screen.getAllByRole('columnheader', { name: /^Bakiye/ }).length).toBeGreaterThan(0);
+    const rows = [...document.querySelectorAll('tr')].filter((tr) => tr.textContent?.includes('Hareket h1'));
+    expect(rows).toHaveLength(1);
+    const cells = [...rows[0].querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '');
+    expect(cells).toContain('Satış irsaliyesi SI-0007');
+    // Bakiye: 3 in the card's base unit, next to the issued quantity (2 EA).
+    expect(cells.some((cell) => /^3\s*EA$/.test(cell))).toBe(true);
+    expect(cells.some((cell) => /^2\s*EA$/.test(cell))).toBe(true);
+    const manual = [...document.querySelectorAll('tr')].find((tr) => tr.textContent?.includes('Hareket h2'))!;
+    expect([...manual.querySelectorAll('td')].some((cell) => /^5\s*EA$/.test(cell.textContent?.trim() ?? ''))).toBe(true);
   });
 
   it('Düzenle opens the card form with the same id in this tab', async () => {
