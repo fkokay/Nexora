@@ -4,7 +4,7 @@ import type { ErpOperation } from "../erpOperations";
 import { fieldLabel } from "../bindingPhrases";
 import type { ModelDefinition } from "./listPanelModel";
 
-export type BoundSource = { name: string; columns: { code: string; label: string }[]; operation?: ErpOperation };
+export type BoundSource = { name: string; columns: { code: string; label: string; dataType?: string }[]; operation?: ErpOperation };
 
 /** `ref` sorgunun kimliği ya da adıdır; sorgu yoksa null. İnsan adı işlem kataloğunun (ya da etkin katalogun) etiketidir. */
 export function boundSourceOf(def: ModelDefinition, ref: unknown, operationOf: (name: string | null) => ErpOperation | undefined, catalog?: ActiveCatalog | null): BoundSource | null {
@@ -15,8 +15,8 @@ export function boundSourceOf(def: ModelDefinition, ref: unknown, operationOf: (
   const code = typeof query.dataSource === "string" ? query.dataSource : undefined;
   const item = code ? catalog?.dataSources.find((candidate) => candidate.code === code) : undefined;
   if (!operation && !item) return null;
-  const columns = operation?.result.columns.map((column) => ({ code: column.code, label: column.label || fieldLabel(column.code) }))
-    ?? item?.columns.map((column) => ({ code: column.code, label: column.label || fieldLabel(column.code) })) ?? [];
+  const columns = operation?.result.columns.map((column) => ({ code: column.code, label: column.label || fieldLabel(column.code), dataType: column.dataType }))
+    ?? item?.columns.map((column) => ({ code: column.code, label: column.label || fieldLabel(column.code), dataType: column.type })) ?? [];
   return { name: operation?.label?.trim() || item?.label?.trim() || "Veri kaynağı", columns, operation };
 }
 

@@ -132,3 +132,16 @@ input.cpanel-colname{border:1px solid var(--ns-line);border-radius:6px;padding:2
 .cpanel-sec[data-part="dialogs"] > .cpanel-btn { margin-top: 8px; }
 /* Bölüm başlığındaki yardım notu (ör. "göz = çubukta göster"): başlığın büyük harfini ve kalınlığını almaz, sağda soluk küçük metin. */
 .cpanel-sec h4.cpanel-row .cpanel-note { margin: 0; text-transform: none; letter-spacing: 0; font-size: 11.5px; font-weight: 400; color: var(--pd-muted, #6b6880); }
+/* Diğer menüsünün düğmeleri (B5): göz · ad · ↑ ↓ */
+.cpanel-more-list{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px}
+.cpanel-more-row{display:flex;align-items:center;gap:6px;border:1px solid var(--ns-line);border-radius:8px;background:#fff;min-height:36px}
+.cpanel-more-row .pd-cmd-eye{width:32px;align-self:stretch}
+.cpanel-more-row.is-hidden .cpanel-more-name{opacity:.6}
+.cpanel-more-name{flex:1;min-width:0}
+.cpanel-more-name b,.cpanel-more-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpanel-more-name small{color:var(--ns-muted);font-size:11px}
+.cpanel-more-move{display:inline-flex;gap:2px;padding-right:4px}
+.cpanel-more-move button{display:grid;place-items:center;width:26px;height:26px;border:1px solid transparent;border-radius:6px;background:transparent;color:#667085;cursor:pointer}
+.cpanel-more-move button:hover:not(:disabled){border-color:var(--ns-line);color:var(--ns-accent,#5b3fd6)}
+.cpanel-more-move button:focus-visible,.cpanel-more-row .pd-cmd-eye:focus-visible{outline:2px solid var(--ns-accent,#5b3fd6);outline-offset:1px}
+.cpanel-more-move button:disabled{opacity:.35;cursor:default}

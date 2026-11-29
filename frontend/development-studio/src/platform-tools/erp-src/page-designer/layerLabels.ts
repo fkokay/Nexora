@@ -25,7 +25,7 @@ export function layerLabelOf(component: LayerSource, typeName: string, tokens: F
 
 /** Gizli: `visible: false` ya da koşulu sabit "false" olan bileşen (eski, hiç görünmeyen kural kutuları). */
 export const isHiddenComponent = (component: LayerSource) =>
-  component.props.visible === false || text(component.props.visibleWhen).toLowerCase() === "false";
+  component.props.visible === false || text(component.props.visibleWhen).toLowerCase() === "false" || /^false && \(.*\)$/.test(text(component.props.visibleWhen));
 
 /** Katman bölümü: göstergeler, başlık rozetleri (üst alan) ve pencereler kendi başlıkları altında toplanır. */
 export function layerSectionOf(type: string, slot?: unknown): string | undefined {

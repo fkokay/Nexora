@@ -564,3 +564,6 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 /* Pencerede tek form kartı varsa kart çerçevesi çizilmez: pencere zaten kutudur (iç içe kutu olmaz). */
 #root .app-shell .tenant-page-dialog-body > .tenant-page-form-card:only-child,
 .tenant-page-dialog-body > .tenant-page-form-card:only-child { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+/* Form kartındaki seçim kutusu (İl, İlçe…) öteki alanlar gibi hücreyi kaplar; 220 px yalnız süzgeç satırında geçerli. */
+.tenant-page-form-card-cell .tenant-page-lookup.is-select .tenant-page-lookup-control,
+.tenant-page-dialog-body .tenant-page-lookup.is-select .tenant-page-lookup-control { width: 100%; }

@@ -110,6 +110,13 @@ const isBlock = (component: ModelComponent) => isSection(component) || isLines(c
 export function recordQuery(def: ModelDefinition): PageQuery | undefined {
   return def.queries.find((query) => query.id === RECORD_QUERY_ID && query.kind === "read" && typeof query.dataSource === "string");
 }
+/**
+ * Kart katalog kaynağına değil ERP'nin hazır işlemlerine bağlı mı (sistem sayfaları, ör. Yeni stok kartı): kayıt sorgusu yok,
+ * ERP işlemi okuyan sorgu var. Böyle kartta "Etkin katalog sürümü yok" uyarısı gösterilmez; katalog gerekmez.
+ */
+export function operationBackedRecord(def: ModelDefinition): boolean {
+  return !recordQuery(def) && def.queries.some((query) => query.kind === "read" && typeof query.operation === "string" && query.operation !== "");
+}
 /** Kaydın anahtar kolonu: kayıt sorgusunun tek parametresinin adı (Karar 3: anahtarla aynı adı taşır). */
 export function recordKey(def: ModelDefinition): string | null {
   return recordQuery(def)?.parameters[0]?.name ?? null;

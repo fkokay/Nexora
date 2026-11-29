@@ -106,9 +106,9 @@ export function ListPanel(props: ListPanelProps) {
   const missingNote = missing.length > 0 && <p className="cpanel-warn" role="status">{LIST_MISSING_IN_CATALOG}: {missing.join(", ")}</p>;
 
   const what = <>
-    {props.catalogStatus === "loading" ? <p className="cpanel-note">Katalog yükleniyor…</p>
-      : props.catalogStatus === "failed" ? <p className="cpanel-warn">Katalog okunamadı.</p>
-        : bound ? <div className="cpanel-bound" data-part="bound-source"><b>Veri kaynağı</b><span>{bound.name}{bound.columns.length > 0 ? ` · ${bound.columns.length} sütun` : ""}</span></div>
+    {bound ? <div className="cpanel-bound" data-part="bound-source"><b>Veri kaynağı</b><span>{bound.name}{bound.columns.length > 0 ? ` · ${bound.columns.length} sütun` : ""}</span></div>
+      : props.catalogStatus === "loading" ? <p className="cpanel-note">Katalog yükleniyor…</p>
+        : props.catalogStatus === "failed" ? <p className="cpanel-warn">Katalog okunamadı.</p>
         : !catalog ? <p className="cpanel-note">Etkin katalog sürümü yok; liste için yazılımcıdan bir veri kaynağı isteyin.</p>
           : <ul className="cpanel-sources" aria-label="Veri kaynakları">{sources.map((item: CatalogDataSource) => {
             const usable = dataSourceUsable(item, props.isTenantAdmin);

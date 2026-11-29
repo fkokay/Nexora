@@ -81,7 +81,7 @@ function respond(url: string, method: string): unknown {
         pageUnitCode: 'ADET', pageAvailableCount: 2, pageUnvaluedCount: 0, baseCurrencyCode: 'TRY',
       };
     }
-    if (path === '/api/warehouses') return [{ id: W, code: 'MRK', name: 'Merkez' }];
+    if (path === '/api/warehouses') return [{ id: W, code: 'MRK', name: 'Merkez', isActive: true }];
     if (path === `/api/warehouses/${W}/locations`) return [];
     if (path === '/api/stock/categories') return [{ id: 'k1', name: 'Kırtasiye' }];
     if (path === '/api/tenant-settings/operations') return { tenantId: 't1', allowNegativeStock: false, updatedByUserId: null, updatedAt: null, rowVersion: 'o1' };
@@ -173,6 +173,15 @@ const selectCard = async (name = 'Kalem', id = S1) => {
 };
 /** Süzgeç alanının (suzgec) Depo seçimi: depolar sorgusunun seçenekleri gelince Merkez seçilir. */
 const warehouseSelect = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByLabelText('Depo') as HTMLSelectElement;
+// Hareket penceresinin kendi depo seçicisi (süzgeç deposundan bağımsız).
+const pickDialogDepot = async (name: string) => {
+  const depot = document.getElementById('page-input-hareketDeposu') as HTMLInputElement;
+  fireEvent.focus(depot);
+  fireEvent.change(depot, { target: { value: name.slice(0, 2) } });
+  const listbox = await waitFor(() => { const box = document.getElementById('page-input-hareketDeposu-listbox'); expect(box).toBeTruthy(); return box!; }, T);
+  fireEvent.click(await within(listbox).findByRole('option', { name: new RegExp(name) }, T));
+};
+
 const chooseWarehouse = async () => {
   await waitFor(() => expect(within(warehouseSelect()).getByRole('option', { name: 'Merkez' })).toBeTruthy(), T);
   fireEvent.change(warehouseSelect(), { target: { value: W } });
@@ -424,24 +433,18 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(gets('/api/warehouses/balances/page').length).toBe(after);
   });
 
-  it('Hareket gir needs a depot, then posts one movement from the window; history and reversal are not in it', async () => {
+  it('Hareket gir does not depend on the filter depot: the depot is chosen in the window, then one movement posts', async () => {
     setup();
     await selectCard();
-    const disabledItem = await menuItem(/Hareket gir/);
-    expect(disabledItem.hasAttribute('disabled')).toBe(true);
-    expect(disabledItem.getAttribute('title') ?? disabledItem.textContent).toContain('Hareket için önce bir depo seçin.');
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await chooseWarehouse();
-    // Depo süzgeci listeyi yeniden yükler; aynı kart seçili kalır.
-    await waitFor(() => expect(gets(`/api/warehouses/${W}/balances/page`)).toHaveLength(1), T);
-    await settle(100);
-    expect(listRow('Kalem').getAttribute('aria-current')).toBe('true');
-    fireEvent.click(await menuItem(/Hareket gir/));
-    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi — KLM · Merkez' }, T);
+    const item = await menuItem(/Hareket gir/);
+    expect(item.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(item);
+    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi — KLM · Kalem' }, T);
     // Pencere yalnız giriş yapar: geçmiş tablosu, ters kayıt ve lot / seri ızgarası yok.
     expect(within(dialog).queryByText('Hareket 3')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Ters kayıt' })).toBeNull();
     expect(within(dialog).queryByText('Lot / seri takipli kart')).toBeNull();
+    await pickDialogDepot('Merkez');
     type('hareketMiktari', '3');
     type('hareketAciklamasi', 'Sayım farkı');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
@@ -451,20 +454,15 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(body).toMatchObject({ direction: 'Receipt', quantity: 3, description: 'Sayım farkı' });
     expect(body.tracking ?? []).toEqual([]);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Stok hareketi/ })).toBeNull(), T);
-    // Liste (bakiye) yenilenir; aynı kimlikli satır seçili kalır.
-    await waitFor(() => expect(gets(`/api/warehouses/${W}/balances/page`).length).toBeGreaterThan(1), T);
-    await settle(100);
-    expect(listRow('Kalem').getAttribute('aria-current')).toBe('true');
     expect(calls.some((call) => call.url.includes('/reverse'))).toBe(false);
   });
 
   it('a lot-tracked card captures allocation rows in the movement window', async () => {
     setup();
-    await chooseWarehouse();
-    await waitFor(() => expect(gets(`/api/warehouses/${W}/balances/page`)).toHaveLength(1), T);
     await selectCard('Defter', S2);
     fireEvent.click(await menuItem(/Hareket gir/));
-    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi — DFT · Merkez' }, T);
+    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi — DFT · Defter' }, T);
+    await pickDialogDepot('Merkez');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Satır ekle' }));
     fireEvent.change(document.getElementById('page-grid-hareketTakipIzgarasi-yeni-1-trackingCode')!, { target: { value: 'LOT-01' } });
     fireEvent.change(document.getElementById('page-grid-hareketTakipIzgarasi-yeni-1-quantity')!, { target: { value: '2' } });

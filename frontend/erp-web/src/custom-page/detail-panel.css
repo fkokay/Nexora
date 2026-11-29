@@ -125,3 +125,14 @@
 #root .app-shell .tenant-page-detail-foot button.tenant-page-button:not(.is-danger) > span { margin-right: auto; }
 .tenant-page-detail-foot .tenant-page-action:has(.is-danger) { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--nx-line-soft); }
 .tenant-page-detail-foot .tenant-page-action:has(.is-danger) .tenant-page-query-action { padding-top: 0; margin-top: 0; }
+/* Tehlikeli işlem de öteki işlemler gibi tam genişlikte, kırmızı çerçeveli düğme. */
+#root .app-shell .tenant-page-detail-foot button.tenant-page-button.is-danger { justify-content: flex-start; width: 100%; height: 34px; min-height: 34px; margin: 0; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--nx-bad) 35%, transparent); border-radius: 6px; align-self: stretch; }
+/* Dar panelde iç boşluk az: kabuğun 12 px'i yeterli, bölümler yalnız dikey boşluk taşır. Tek gösterge tam genişlikte. */
+.tenant-page-detail-head { padding: 4px 4px 10px; }
+#root .app-shell .tenant-page-detail > .tenant-page-detail-body:has(> .tenant-page-metric) { padding: 10px 4px; gap: 6px; }
+#root .app-shell .tenant-page-detail > .tenant-page-detail-body { padding-left: 4px; padding-right: 4px; }
+.tenant-page-detail-foot { padding: 10px 4px 4px; }
+#root .app-shell .tenant-page-detail > .tenant-page-detail-body > .tenant-page-metric:only-of-type { grid-column: 1 / -1; }
+#root .tenant-page-detail > .tenant-page-detail-body > .tenant-page-context { padding: 0 !important; margin-top: 4px; }
+#root .tenant-page-detail > .tenant-page-detail-body .tenant-page-context-field { padding: 7px 0; }
+#root .tenant-page-detail > .tenant-page-detail-body > .tenant-page-text { margin: 8px 0 0; color: var(--nx-muted); font-size: 12px; }
