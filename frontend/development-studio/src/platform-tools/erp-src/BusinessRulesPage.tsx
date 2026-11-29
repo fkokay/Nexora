@@ -46,9 +46,11 @@ const operators: Record<string, [string, string][]> = {
 export default function BusinessRulesPage({
   token,
   role,
+  triggerFilter,
 }: {
   token: string;
   role: string;
+  triggerFilter?: string[];
 }) {
   const admin = role === "TenantAdmin";
   const [rules, setRules] = useState<Rule[]>([]),
@@ -113,22 +115,24 @@ export default function BusinessRulesPage({
   useEffect(() => {
     void refresh().catch((e) => setError((e as Error).message));
   }, [refresh]);
+  const visibleRules = useMemo(() => triggerFilter ? rules.filter((rule) => triggerFilter.includes(rule.trigger)) : rules, [rules, triggerFilter]);
+  const visibleTriggers = useMemo(() => triggerFilter ? triggerCatalog.filter((triggerItem) => triggerFilter.includes(triggerItem.code)) : triggerCatalog, [triggerCatalog, triggerFilter]);
   const publishedWorkflows = useMemo(
       () => workflows.filter((x) => x.status === "Published"),
       [workflows],
     ),
-    drafts = useMemo(() => rules.filter((x) => x.status === "Draft"), [rules]),
+    drafts = useMemo(() => visibleRules.filter((x) => x.status === "Draft"), [visibleRules]),
     published = useMemo(
-      () => rules.filter((x) => x.status === "Published"),
-      [rules],
+      () => visibleRules.filter((x) => x.status === "Published"),
+      [visibleRules],
     );
   const selectedRule =
-    rules.find((rule) => rule.id === selectedRuleId) ??
+    visibleRules.find((rule) => rule.id === selectedRuleId) ??
     published[0] ??
     drafts[0] ??
     null;
-  const selectedTrigger = triggerCatalog.find((x) => x.code === trigger),
-    fields = triggerCatalog
+  const selectedTrigger = visibleTriggers.find((x) => x.code === trigger),
+    fields = visibleTriggers
       .flatMap((x) => x.fields)
       .filter(
         (field, index, array) =>
@@ -140,7 +144,7 @@ export default function BusinessRulesPage({
     operatorsFor = (field: string) =>
       operators[fieldType(field)] ?? operators.text;
   const triggerLabel = (value: string) =>
-    triggerCatalog.find((x) => x.code === value)?.label ?? value;
+    visibleTriggers.find((x) => x.code === value)?.label ?? value;
   function defaultCondition(value: string) {
     if (value === "sales-quote.accepted")
       return { field: "grandTotal", operator: "GreaterThan", value: "10000" };
@@ -154,8 +158,8 @@ export default function BusinessRulesPage({
   }
   function newRule() {
     const first =
-      triggerCatalog.find((x) => x.code === defaultTrigger)?.code ??
-      triggerCatalog[0]?.code ??
+      visibleTriggers.find((x) => x.code === defaultTrigger)?.code ??
+      visibleTriggers[0]?.code ??
       defaultTrigger;
     setEditing(null);
     setBuilderOpen(true);
@@ -224,7 +228,7 @@ export default function BusinessRulesPage({
       setBusy(false);
     }
   }
-  const archived = rules.filter((rule) => rule.status === "Archived");
+  const archived = visibleRules.filter((rule) => rule.status === "Archived");
   return (
     <div className="business-rules-page">
       <BusinessRulesHeader
@@ -233,7 +237,7 @@ export default function BusinessRulesPage({
         draftCount={drafts.length}
         evaluationCount={evaluations.length}
         matchedCount={evaluations.filter((item) => item.matched).length}
-        canCreate={!!triggerCatalog.length}
+        canCreate={!!visibleTriggers.length}
         onCreate={newRule}
       />
       {error && <div className="rules-alert error">{error}</div>}
@@ -251,7 +255,7 @@ export default function BusinessRulesPage({
           description={description}
           workflowCode={workflowCode}
           trigger={trigger}
-          triggerCatalog={triggerCatalog}
+          triggerCatalog={visibleTriggers}
           publishedWorkflows={publishedWorkflows}
           selectedTrigger={selectedTrigger}
           selectedFields={selectedFields}
@@ -305,7 +309,7 @@ export default function BusinessRulesPage({
           busy={busy}
           evaluations={evaluations}
           archived={archived}
-          totalRuleCount={rules.length}
+          totalRuleCount={visibleRules.length}
           onPost={(url) => void post(url)}
         />
       )}

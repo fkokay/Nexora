@@ -248,6 +248,7 @@ app.UseAuthorization();
 app.MapAccessControlEndpoints();
 app.MapCustomFieldAdminEndpoints();
 app.MapLowCodeCapabilityEndpoints();
+app.MapRulesOverviewEndpoints();
 app.MapCustomFormEndpoints();
 app.MapTenantCustomDataEndpoints();
 app.MapTenantScreenViewEndpoints();

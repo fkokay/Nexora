@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Check, CirclePlus, CircleSlash, Clock3, ShieldCheck, SkipForward } from "lucide-react";
 import { loadPeople, loadRules, publishRules, saveDraft, tryRules, type RulesView, type TryResult } from "./documentRulesClient";
 import {
   ACTION_LABELS, addRule, emptyRule, moveRule, OP_LABELS, removeRule, ruleProblem, sentence, toggleRule, updateRule, MAX_APPROVERS, MAX_MESSAGE,
@@ -22,15 +23,18 @@ const CORE: Record<Exclude<Transition, "onayla">, { title: string; note: string;
     ["Gerekçe zorunlu; kayıtlı sevk ya da fatura varsa iptal edilemez", "Taslak, Onay bekliyor ya da Onaylı siparişte"],
     ["Rezervasyon bırakılır, bekleyen onay akışı kapatılır", "Aynı işlem içinde"]] },
 };
-const ONAYLA_CORE: [string, string, string][] = [
-  ["🔒", "Satırlar ve bilgiler geçerli", "1–200 satır; cari, döviz ve plasiyer geçerli; stok kartları aktif"],
-  ["🔒", "Zorunlu özel alanlar dolu", "Firmanın zorunlu sipariş alanları"],
-  ["🔒", "Cari risk limiti", "Açık bakiye + bu sipariş limiti aşarsa engeller"],
-  ["⚠", "Stok yeterli mi?", "Kullanılabilir miktar azsa uyarır, onaylamayı durdurmaz"],
+const ONAYLA_CORE: ["shield" | "warning", string, string][] = [
+  ["shield", "Satırlar ve bilgiler geçerli", "1–200 satır; cari, döviz ve plasiyer geçerli; stok kartları aktif"],
+  ["shield", "Zorunlu özel alanlar dolu", "Firmanın zorunlu sipariş alanları"],
+  ["shield", "Cari risk limiti", "Açık bakiye + bu sipariş limiti aşarsa engeller"],
+  ["warning", "Stok yeterli mi?", "Kullanılabilir miktar azsa uyarır, onaylamayı durdurmaz"],
 ];
-const OUTCOME_ICON: Record<string, string> = { done: "✓", warned: "⚠", blocked: "⛔", waiting: "⏸", skipped: "·" };
+function OutcomeIcon({ outcome }: { outcome: string }) {
+  const Icon = outcome === "done" ? Check : outcome === "warned" ? AlertTriangle : outcome === "blocked" ? CircleSlash : outcome === "waiting" ? Clock3 : SkipForward;
+  return <Icon size={14} aria-hidden="true"/>;
+}
 
-function Step({ icon, title, note, who, kind }: { icon: string; title: string; note: string; who: string; kind: "core" | "ext" }) {
+function Step({ icon, title, note, who, kind }: { icon: React.ReactNode; title: string; note: string; who: string; kind: "core" | "ext" }) {
   return <div className={`dr-step is-${kind}`}><span className="dr-ic" aria-hidden="true">{icon}</span>
     <div className="dr-tx"><b>{title}</b><span>{note}</span></div><span className="dr-who">{who}</span></div>;
 }
@@ -39,7 +43,7 @@ function Step({ icon, title, note, who, kind }: { icon: string; title: string; n
  * Kurallar ekranı (belge kuralları PR 3, taslak 10): satış siparişinin Onayla geçişine danışman kuralları. Her değişiklik taslağa
  * yazılır; Yayınla ile geçerli olur. Dene taslaktaki kuralları örnek değerlerde ya da var olan bir siparişte yazmadan çalıştırır.
  */
-export default function DocumentRulesPage({ token }: { token: string }) {
+export default function DocumentRulesPage({ token, canEdit = true, canPublish = true, canExecute = true, embedded = false, tryOnly = false }: { token: string; canEdit?: boolean; canPublish?: boolean; canExecute?: boolean; embedded?: boolean; tryOnly?: boolean }) {
   const [view, setView] = useState<RulesView | null>(null);
   const [people, setPeople] = useState<RulePerson[]>([]);
   const [error, setError] = useState("");
@@ -85,20 +89,20 @@ export default function DocumentRulesPage({ token }: { token: string }) {
   };
 
   return <main className="dr-page">
-    <header className="dr-top">
-      <h1>Kurallar</h1>
-      <select aria-label="Belge" defaultValue="satis.siparis"><option value="satis.siparis">Satış siparişi</option>
-        <option disabled>Satış teklifi · yakında</option><option disabled>Satış faturası · yakında</option></select>
-      <span className={`dr-pill${draftChanged ? " is-draft" : ""}`}>{draftChanged ? `Taslak · sürüm ${view.draft!.version}` : view.published ? `Yayında · sürüm ${view.published.version}` : "Kural yok"}</span>
+    {!tryOnly && <header className="dr-top">
+      {!embedded && <><h1>Kurallar</h1><select aria-label="Belge" defaultValue="satis.siparis"><option value="satis.siparis">Satış siparişi</option></select></>}
+      <span className={`dr-pill${draftChanged ? " is-draft" : ""}`}>{draftChanged ? `Taslak · sürüm ${view.draft!.version}` : view.published ? `Yayında · sürüm ${view.published.version}` : "Henüz yayımlanmadı"}</span>
       <span className="dr-sp"/>
       <button type="button" className="dr-btn" aria-expanded={historyOpen} onClick={() => setHistoryOpen((x) => !x)}>Geçmiş</button>
-      <button type="button" className="dr-btn primary" disabled={busy || !draftChanged} onClick={() => void publish()}>Yayınla</button>
-    </header>
+      <button type="button" className="dr-btn primary" title={!canPublish ? "Yayınlama için belge kuralları yürütme izni gerekir." : !draftChanged ? "Yayınlanacak taslak bulunmuyor." : undefined}
+        aria-label={!canPublish ? "Yayınla: belge kuralları yürütme izni gerekir" : "Yayınla"}
+        disabled={busy || !draftChanged || !canPublish} onClick={() => void publish()}>Yayınla</button>
+    </header>}
     {historyOpen && <section className="dr-history" aria-label="Sürüm geçmişi"><ul>{view.history.map((row) =>
       <li key={row.version}>Sürüm {row.version} · {row.status === "Published" ? "Yayında" : row.status === "Draft" ? "Taslak" : "Arşiv"} · {row.ruleCount} kural
         {row.publishedAt ? ` · ${new Date(row.publishedAt).toLocaleString("tr-TR")}` : ""}</li>)}</ul></section>}
 
-    <nav className="dr-chain" aria-label="Geçişler">
+    {!tryOnly && <nav className="dr-chain" aria-label="Geçişler">
       <span className="dr-st">Taslak</span>
       <button type="button" className={`dr-tr${current === "onayla" ? " on" : ""}`} onClick={() => setCurrent("onayla")}>Onayla<small>{ONAYLA_CORE.length + rules.length + 2} adım</small></button>
       <span className="dr-st is-cond" title="Yalnız bir kural onay isterse araya girer">Onay bekliyor</span>
@@ -111,16 +115,18 @@ export default function DocumentRulesPage({ token }: { token: string }) {
       <span className="dr-side">Öteki geçişler:
         <button type="button" className={`dr-tr2${current === "geri" ? " on" : ""}`} onClick={() => setCurrent("geri")}>Onayı geri al</button>
         <button type="button" className={`dr-tr2${current === "iptal" ? " on" : ""}`} onClick={() => setCurrent("iptal")}>İptal et</button></span>
-    </nav>
+    </nav>}
     {error && <p className="dr-error" role="alert">{error}</p>}
 
     <div className="dr-wrap">
-      <section className="dr-main">
+      {!tryOnly && <section className="dr-main">
+        {!canEdit && <p className="dr-note">Düzenleme için belge kuralları güncelleme izni gerekir.</p>}
+        <fieldset disabled={!canEdit} className="dr-edit-controls">
         {current !== "onayla" ? <div className="dr-sec"><h3>{CORE[current].title}</h3><p className="dr-sub">{CORE[current].note}</p>
-          {CORE[current].steps.map(([title, note]) => <Step key={title} icon="🔒" title={title} note={note} who="Modül" kind="core"/>)}</div>
+          {CORE[current].steps.map(([title, note]) => <Step key={title} icon={<ShieldCheck size={16}/>} title={title} note={note} who="Modül" kind="core"/>)}</div>
           : <>
             <div className="dr-sec"><h3>“Onayla” denince — önce modülün kontrolleri</h3><p className="dr-sub">Biri engellerse sipariş onaylanmaz, kullanıcı nedenini görür.</p>
-              {ONAYLA_CORE.map(([icon, title, note]) => <Step key={title} icon={icon} title={title} note={note} who="Modül" kind="core"/>)}</div>
+              {ONAYLA_CORE.map(([icon, title, note]) => <Step key={title} icon={icon === "shield" ? <ShieldCheck size={16}/> : <AlertTriangle size={16}/>} title={title} note={note} who="Modül" kind="core"/>)}</div>
             <div className="dr-sec"><h3>Sonra — senin kuralların</h3>
               <p className="dr-sub">Tutarlar firmanın ana para birimine, sipariş tarihindeki kurla çevrilerek karşılaştırılır; kur yoksa tutar kuralı tutmaz.</p>
               <p className="dr-sub">Birden çok kural tutarsa önce <b>Engelle</b>, sonra <b>Onay iste</b>, sonra <b>Uyar</b> değerlendirilir. Birden çok onay kuralı tutarsa onaylar kural sırasıyla tek akışta birleşir.</p>
@@ -143,11 +149,12 @@ export default function DocumentRulesPage({ token }: { token: string }) {
               <p className="dr-order">Hiçbir kural onay istemezse siparişi <b>kaydeden kendisi onaylar</b> ve sipariş doğrudan <b>Onaylı</b> olur. Bir kural onay isterse sipariş <b>Onay bekliyor</b>'a geçer.</p>
             </div>
             <div className="dr-sec"><h3>Geçişten sonra</h3><p className="dr-sub">Aynı işlem içinde çalışır.</p>
-              <Step icon="🔒" title="Durum Onaylı (ya da Onay bekliyor) olur ve işlem günlüğüne yazılır" note="Kim, ne zaman, hangi kontrol ve kural" who="Modül" kind="core"/>
-              <Step icon="＋" title="Yazılımcı uzantısı yok" note="Burası iş ortağı yazılımcısının kodunun yeri; sonraki projede bağlanır" who="Yazılımcı" kind="ext"/></div>
+              <Step icon={<ShieldCheck size={16}/>} title="Durum Onaylı (ya da Onay bekliyor) olur ve işlem günlüğüne yazılır" note="Kim, ne zaman, hangi kontrol ve kural" who="Modül" kind="core"/>
+              <Step icon={<CirclePlus size={16}/>} title="Yazılımcı uzantısı yok" note="Burası iş ortağı yazılımcısının kodunun yeri; sonraki projede bağlanır" who="Yazılımcı" kind="ext"/></div>
           </>}
-      </section>
-      <TryPanel token={token} fields={fields} people={people}/>
+        </fieldset>
+      </section>}
+      {tryOnly ? <div className="dr-try dr-try-only">{!canExecute && <p className="dr-note">Dene için belge kuralları yürütme izni gerekir.</p>}<TryPanel token={token} fields={fields} people={people} disabled={!canExecute}/></div> : <TryPanel token={token} fields={fields} people={people}/>}
     </div>
   </main>;
 }
@@ -190,7 +197,7 @@ function Builder({ rule, fields, operators, people, problem, onChange, onSave, o
   </div>;
 }
 
-function TryPanel({ token, fields, people }: { token: string; fields: RulesView["fields"]; people: RulePerson[] }) {
+function TryPanel({ token, fields, people, disabled = false }: { token: string; fields: RulesView["fields"]; people: RulePerson[]; disabled?: boolean }) {
   const [source, setSource] = useState<"sample" | "order">("sample");
   const [facts, setFacts] = useState<Record<string, string>>({ grandTotal: "120000", maxLineDiscount: "5", customerGroup: "Toptan" });
   const [orderId, setOrderId] = useState("");
@@ -213,11 +220,12 @@ function TryPanel({ token, fields, people }: { token: string; fields: RulesView[
       : <label>Sipariş kimliği<input value={orderId} onChange={(e) => setOrderId(e.target.value)} placeholder="Siparişin kimliği"/></label>}
     <label>Onayla'ya basan<select value={actor} onChange={(e) => setActor(e.target.value)}><option value="">Ben</option>
       {people.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
-    <button type="button" className="dr-btn primary dr-run" onClick={() => void run()} disabled={source === "order" && !orderId.trim()}>“Onayla” geçişini dene</button>
+    <button type="button" className="dr-btn primary dr-run" title={disabled ? "Dene için belge kuralları yürütme izni gerekir." : undefined}
+      onClick={() => void run()} disabled={disabled || (source === "order" && !orderId.trim())}>“Onayla” geçişini dene</button>
     <p className="dr-note">Modülün kontrolleri ve <b>taslaktaki</b> kurallarla çalışır. Hiçbir kayıt değişmez, kimseye bildirim gitmez.</p>
     {error && <p className="dr-error" role="alert">{error}</p>}
     {result && <div className="dr-log" aria-label="Dene sonucu">
-      <ul>{result.steps.map((step, index) => <li key={index}><span aria-hidden="true">{OUTCOME_ICON[step.outcome] ?? "·"}</span>
+      <ul>{result.steps.map((step, index) => <li key={index}><span aria-hidden="true"><OutcomeIcon outcome={step.outcome}/></span>
         <span>{step.source === "rule" ? `Kural ${step.step}` : step.step}{step.message ? `: ${step.message}` : ""}</span></li>)}</ul>
       <p className={`dr-result is-${result.result}`} data-testid="dr-result">{result.result === "blocked" ? "Onaylanmazdı."
         : result.result === "approval" ? `Onay bekliyor'a geçerdi · karar: ${result.approvers.map((p) => p.displayName).join(" veya ") || "—"}`
