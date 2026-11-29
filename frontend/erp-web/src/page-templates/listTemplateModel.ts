@@ -3,6 +3,7 @@ export type Component = { id: string; type: string; name?: string; props?: Recor
 
 export type ListLayout<C extends Component = Component> = {
   indicators: C[]; filters: C | null; list: C; actions: C[]; rowActions: C[]; detail: C | null; above: C[]; below: C[];
+  inputs: C[];
   /** Pencereler (`dialogs` yerinde `dialog`); içerikleri (`dialog` yeri) hiçbir yerleşim dizisine girmez, pencerenin içinde çizilir. */
   dialogs: C[];
 };
@@ -32,6 +33,7 @@ export function layoutListTemplate<C extends Component>(components: C[]): ListLa
     detail: components.find((component) => slotOf(component) === "detail" && (component.type === "contextPanel" || component.type === "card")) ?? null,
     above: of("above"),
     below: of("below"),
+    inputs: components.filter((component) => component.type === "input"),
     dialogs: of("dialogs", "dialog"),
   };
 }
