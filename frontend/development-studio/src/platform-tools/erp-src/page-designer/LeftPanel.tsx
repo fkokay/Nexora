@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Braces, ChevronDown, ChevronRight, Database, Layers, Plus, Search, Shapes, type LucideIcon } from "lucide-react";
+import { useState, type DragEvent, type ReactNode } from "react";
+import { Braces, Database, Layers, Plus, Search, Shapes, type LucideIcon } from "lucide-react";
 import LayersTree, { type LayerItem } from "./LayersTree";
-import { LEFT_PANEL_SECTIONS, LEFT_PANEL_STORAGE_KEY, matchesTerm, parseLeftPanelState, resizeSectionPair, type LeftPanelSection, type LeftPanelState } from "./leftPanelModel";
+import { LEFT_PANEL_SECTIONS, matchesTerm, type LeftPanelSection } from "./leftPanelModel";
 import "./left-panel.css";
 
 export type PaletteEntry = { type: string; label: string; group: string; icon: LucideIcon; disabled: boolean; title?: string };
-export type QueryEntry = { id: string; name: string; kindLabel: string; detail: string; write: boolean };
+export type QueryEntry = { id: string; name: string; kindLabel: string; detail: string; write: boolean; runDebounceMs?: number };
 
 type Props = {
   canEdit: boolean;
@@ -23,6 +23,9 @@ type Props = {
   onLayerDragOver: (index: number, edge: "before" | "after") => void;
   onLayerDrop: (index: number, event: DragEvent) => void;
   onLayerMove: (index: number, delta: number) => void;
+  onLayerDelete?: (id: string) => void;
+  onLayerVisibility?: (id: string) => void;
+  layerDeleteBlocked?: (id: string) => string | undefined;
   /** Katmanlar sürüklenerek sıralanabilir mi (varsayılan evet). */
   layerReorderable?: boolean;
   canLayerMove?: (index: number, id: string, delta: -1 | 1) => boolean;
@@ -34,50 +37,19 @@ type Props = {
   addQueryTitle?: string;
   onAddQuery: () => void;
   onOpenQuery: (id: string) => void;
+  onQueryDebounceChange?: (id: string, value: number | undefined) => void;
   /** Kullanılabilir değişkenler bölümünün içeriği ve sayısı. */
   variables: ReactNode;
   variableCount: number;
 };
 
-const titles: Record<LeftPanelSection, string> = { components: "Bileşenler", layers: "Katmanlar", queries: "Sorgular", variables: "Değişkenler" };
+const titles: Record<LeftPanelSection, string> = { components: "Bileşenler", layers: "Katmanlar", queries: "Veri kaynakları", variables: "Kullanılabilir veriler" };
 const icons: Record<LeftPanelSection, LucideIcon> = { components: Shapes, layers: Layers, queries: Database, variables: Braces };
 
-function loadState(): LeftPanelState {
-  try { return parseLeftPanelState(localStorage.getItem(LEFT_PANEL_STORAGE_KEY)); } catch { return parseLeftPanelState(null); }
-}
-
-/** Sol panel: tek arama kutusu altında alt alta, açılır kapanır Bileşenler / Katmanlar / Sorgular / Değişkenler bölümleri. */
+/** Studio sol paneli: kalıp paleti, insan adlı katmanlar, veri kaynakları ve kullanılabilir alanlar. */
 export default function LeftPanel(props: Props) {
-  const [state, setState] = useState<LeftPanelState>(loadState);
+  const [activeTab, setActiveTab] = useState<LeftPanelSection>("components");
   const [search, setSearch] = useState("");
-  const bodies = useRef<Partial<Record<LeftPanelSection, HTMLDivElement | null>>>({});
-  useEffect(() => {
-    try { localStorage.setItem(LEFT_PANEL_STORAGE_KEY, JSON.stringify(state)); } catch { /* depolama kapalı olabilir */ }
-  }, [state]);
-
-  const toggle = (section: LeftPanelSection) => setState((current) => ({ ...current, open: { ...current.open, [section]: !current.open[section] } }));
-  const open = (section: LeftPanelSection) => setState((current) => current.open[section] ? current : { ...current, open: { ...current.open, [section]: true } });
-  const openSections = LEFT_PANEL_SECTIONS.filter((section) => state.open[section]);
-
-  const resize = (a: LeftPanelSection, b: LeftPanelSection, startA: number, startB: number, delta: number, base: LeftPanelState) => {
-    const [weightA, weightB] = resizeSectionPair(base.weights[a], base.weights[b], startA, startB, delta);
-    setState((current) => ({ ...current, weights: { ...current.weights, [a]: weightA, [b]: weightB } }));
-  };
-  const heightOf = (section: LeftPanelSection) => bodies.current[section]?.getBoundingClientRect().height ?? 0;
-  const startDrag = (a: LeftPanelSection, b: LeftPanelSection) => (event: ReactPointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const handle = event.currentTarget;
-    const startY = event.clientY; const startA = heightOf(a); const startB = heightOf(b); const base = state;
-    handle.setPointerCapture(event.pointerId);
-    const move = (moveEvent: PointerEvent) => resize(a, b, startA, startB, moveEvent.clientY - startY, base);
-    const end = () => { handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", end); handle.removeEventListener("pointercancel", end); };
-    handle.addEventListener("pointermove", move); handle.addEventListener("pointerup", end); handle.addEventListener("pointercancel", end);
-  };
-  const keyResize = (a: LeftPanelSection, b: LeftPanelSection) => (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-    event.preventDefault();
-    resize(a, b, heightOf(a), heightOf(b), event.key === "ArrowUp" ? -24 : 24, state);
-  };
 
   const palette = props.palette.filter((item) => matchesTerm(search, item.label, item.group));
   const queries = props.queries.filter((query) => matchesTerm(search, query.name, query.kindLabel));
@@ -100,38 +72,21 @@ export default function LeftPanel(props: Props) {
     </>;
     if (section === "layers") return <LayersTree items={props.layers} search={search} canEdit={props.canEdit} selectedId={props.selectedComponentId} onSelect={props.onSelectComponent}
       dropTarget={props.dropTarget} onDragStart={props.onLayerDragStart} onDragEnd={props.onLayerDragEnd} onDragOver={props.onLayerDragOver} onDrop={props.onLayerDrop} onMove={props.onLayerMove} rootCount={props.componentCount}
-      reorderable={props.layerReorderable} canMove={props.canLayerMove}/>;
+      reorderable={props.layerReorderable} canMove={props.canLayerMove} onDelete={props.onLayerDelete} onVisibility={props.onLayerVisibility} deleteBlocked={props.layerDeleteBlocked}/>;
     if (section === "variables") return props.variables;
     return props.queries.length === 0 ? <p className="pd-empty-note">Bu sayfada henüz sorgu yok. “＋” ile yeni sorgu ekleyin.</p>
       : queries.length === 0 ? <p className="pd-empty-note">“{search.trim()}” ile eşleşen sorgu yok.</p>
       : <ul className="pd-lp-queries">{queries.map((query) => <li key={query.id}>
-        <button type="button" className={query.id === props.selectedQueryId ? "is-selected" : ""} onClick={() => props.onOpenQuery(query.id)} title="Sorguyu düzenle">
-          <Database size={13}/><span><b>{query.name || "Adsız sorgu"}</b><small>{query.detail}</small></span><em className={query.write ? "is-write" : ""}>{query.kindLabel}</em>
-        </button>
+        <button type="button" className={`pd-query-open${query.id === props.selectedQueryId ? " is-selected" : ""}`} onClick={() => props.onOpenQuery(query.id)} title="Veri kaynağını düzenle">
+          <Database size={13}/><span><b>{query.name || "Adsız sorgu"}</b><small>{query.detail}</small></span><em className={query.write ? "is-write" : ""}>{query.write ? "Yazma" : "Okuma"}</em>
+        </button><label className="pd-query-debounce">Bekleme süresi (ms)<input aria-label={`${query.name} bekleme süresi (ms)`} type="number" min="0" max="60000" value={query.runDebounceMs ?? ""} placeholder="Varsayılan" disabled={!props.canEdit || !props.onQueryDebounceChange} onChange={(event) => props.onQueryDebounceChange?.(query.id, event.target.value === "" ? undefined : Math.max(0, Math.min(60000, Number(event.target.value) || 0)))}/></label>
       </li>)}</ul>;
   };
 
-  return <aside className="pd-left pd-left-stack" aria-label="Bileşenler, katmanlar ve sorgular">
-    <label className="pd-search pd-lp-search"><Search size={14}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ara…" aria-label="Bileşen, katman veya sorgu ara"/></label>
-    {LEFT_PANEL_SECTIONS.map((section) => {
-      const Icon = icons[section];
-      const isOpen = state.open[section];
-      const position = openSections.indexOf(section);
-      const next = position >= 0 ? openSections[position + 1] : undefined;
-      const count = counts[section];
-      return <section key={section} className={`pd-lp-section${isOpen ? " is-open" : ""}`} style={isOpen ? { flexGrow: state.weights[section] } : undefined} aria-label={titles[section]}>
-        <div className="pd-lp-head">
-          <button type="button" className="pd-lp-toggle" aria-expanded={isOpen} onClick={() => toggle(section)}>
-            {isOpen ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}<Icon size={14}/><span>{titles[section]}</span>
-            {count !== undefined && <span className="pd-count">{count}</span>}
-          </button>
-          {section === "queries" && <button type="button" className="pd-lp-add" aria-label="Yeni sorgu" title={props.addQueryTitle ?? "Yeni sorgu"} disabled={!props.canAddQuery}
-            onClick={() => { open("queries"); props.onAddQuery(); }}><Plus size={14}/></button>}
-        </div>
-        {isOpen && <div className="pd-lp-body" ref={(element) => { bodies.current[section] = element; }}>{body(section)}</div>}
-        {isOpen && next && <div className="pd-lp-splitter" role="separator" aria-orientation="horizontal" aria-label={`${titles[section]} ve ${titles[next]} bölümlerini boyutlandır`} tabIndex={0}
-          onPointerDown={startDrag(section, next)} onKeyDown={keyResize(section, next)}/>}
-      </section>;
-    })}
+  return <aside className="pd-left pd-left-stack" aria-label="Studio sol paneli">
+    <header className="pd-left-title"><b>{titles[activeTab]}</b>{activeTab === "queries" && <button type="button" className="pd-lp-add" aria-label="Yeni veri kaynağı" title={props.addQueryTitle ?? "Yeni veri kaynağı"} disabled={!props.canAddQuery} onClick={props.onAddQuery}><Plus size={14}/></button>}</header>
+    <nav className="pd-left-tabs" aria-label="Sol panel bölümleri">{LEFT_PANEL_SECTIONS.map((section) => { const Icon = icons[section]; return <button key={section} type="button" role="tab" aria-selected={activeTab === section} className={activeTab === section ? "is-active" : ""} onClick={() => setActiveTab(section)} title={titles[section]}><Icon size={14}/><span>{titles[section]}</span>{counts[section] !== undefined && <em>{counts[section]}</em>}</button>; })}</nav>
+    <label className="pd-search pd-lp-search"><Search size={14}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`${titles[activeTab]} içinde ara`} aria-label={`${titles[activeTab]} içinde ara`}/></label>
+    <section className="pd-lp-tab-body" role="tabpanel" aria-label={titles[activeTab]}><div className="pd-lp-body">{body(activeTab)}</div></section>
   </aside>;
 }

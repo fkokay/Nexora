@@ -60,9 +60,9 @@
 .pd-message.info{border-color:#cfe0f7;background:#f4f8ff;color:#1f4f99}
 .pd-message.info ul{margin:4px 0 0;padding-left:18px}
 
-.pd-workspace{display:grid;grid-template-columns:236px minmax(0,1fr) 300px;gap:10px;min-height:0;overflow:hidden;align-items:stretch}
-.pd-workspace.pd-collapse-left{grid-template-columns:40px minmax(0,1fr) 300px}
-.pd-workspace.pd-collapse-right{grid-template-columns:236px minmax(0,1fr) 40px}
+.pd-workspace{position:relative;display:grid;grid-template-columns:var(--pd-left-width,260px) minmax(0,1fr) var(--pd-right-width,320px);gap:10px;min-height:0;overflow:hidden;align-items:stretch}
+.pd-workspace.pd-collapse-left{grid-template-columns:40px minmax(0,1fr) var(--pd-right-width,320px)}
+.pd-workspace.pd-collapse-right{grid-template-columns:var(--pd-left-width,260px) minmax(0,1fr) 40px}
 .pd-workspace.pd-collapse-left.pd-collapse-right{grid-template-columns:40px minmax(0,1fr) 40px}
 .pd-left,.pd-right{position:sticky;top:70px;display:grid;grid-template-rows:auto minmax(0,1fr);max-height:calc(100vh - 82px);overflow:hidden;border:1px solid var(--pd-line);border-radius:12px;background:#fff}
 .pd-right{grid-template-rows:minmax(0,1fr)}
@@ -276,7 +276,7 @@ body.pd-resizing,body.pd-resizing *{cursor:ew-resize!important;user-select:none}
 .custom-pages-form-popup>section>header button{padding:7px 12px;border:1px solid #dce4f2;border-radius:7px;background:#fff;color:#596780;font-size:12px;font-weight:700;cursor:pointer}
 
 /* Breakpoints follow the designer's own width (Studio adds a fixed sidebar), not the viewport. */
-@container pd (max-width:1180px){.pd-workspace{grid-template-columns:224px minmax(0,1fr) 270px}}
+@container pd (max-width:1180px){.pd-workspace{grid-template-columns:minmax(220px,var(--pd-left-width,260px)) minmax(0,1fr) minmax(270px,var(--pd-right-width,320px))}}
 @container pd (max-width:980px){
   .pd-workspace{grid-template-columns:224px minmax(0,1fr)}
   .pd-right{position:static;grid-column:1/-1;max-height:none}
@@ -309,8 +309,8 @@ body.pd-resizing,body.pd-resizing *{cursor:ew-resize!important;user-select:none}
 .pd-access-save{width:100%}
 
 /* Sorgular sekmesi: SQL editörü ve parametre tablosu için sol panel bu sekmede genişler. */
-.pd-workspace.pd-query-wide{grid-template-columns:420px minmax(0,1fr) 300px}
-@container pd (max-width:1180px){.pd-workspace.pd-query-wide{grid-template-columns:380px minmax(0,1fr) 270px}}
+.pd-workspace.pd-query-wide{grid-template-columns:var(--pd-left-width,260px) minmax(0,1fr) var(--pd-right-width,320px)}
+@container pd (max-width:1180px){.pd-workspace.pd-query-wide{grid-template-columns:minmax(220px,var(--pd-left-width,260px)) minmax(0,1fr) minmax(270px,var(--pd-right-width,320px))}}
 @container pd (max-width:980px){.pd-workspace.pd-query-wide{grid-template-columns:360px minmax(0,1fr)}}
 @container pd (max-width:700px){.pd-workspace.pd-query-wide{grid-template-columns:minmax(0,1fr)}.pd-workspace.pd-query-wide .pd-left{max-height:none}}
 /* Dördüncü sekmeyle dar sol panelde sekmeler iki satıra sarılır; geniş Sorgular düzeninde tek satır kalır. */
