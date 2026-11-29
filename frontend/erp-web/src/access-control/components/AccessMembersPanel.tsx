@@ -32,6 +32,9 @@ type Props = {
   changeMemberRole: (member: PermissionMember, role: string) => void;
   removeMember: (member: PermissionMember) => void;
   selectMember: (userId: string) => void;
+  createMemberOpen: boolean;
+  onOpenCreateMember: () => void;
+  onCloseCreateMember: () => void;
 };
 
 export function AccessMembersPanel(props: Props) {
@@ -56,6 +59,9 @@ export function AccessMembersPanel(props: Props) {
     changeMemberRole,
     removeMember,
     selectMember,
+    createMemberOpen,
+    onOpenCreateMember,
+    onCloseCreateMember,
   } = props;
 
   const createBlocked =
@@ -73,7 +79,9 @@ export function AccessMembersPanel(props: Props) {
             doğrulanır. Son firma yöneticisi kaldırılamaz veya düşürülemez.
           </p>
         </div>
-        <Users size={20} />
+        <button type="button" className="primary" onClick={onOpenCreateMember}>
+          <Plus size={15} /> Kullanıcı ekle
+        </button>
       </div>
       <form
         className="access-member-search"
@@ -123,9 +131,9 @@ export function AccessMembersPanel(props: Props) {
           </button>
         </div>
       )}
-      <RecordFormPage
+      {createMemberOpen && <RecordFormPage
         variant="dialog"
-        className="prf-embedded prf-no-cancel prf-member"
+        className="prf-embedded prf-member access-member-create-panel"
         title="Yeni kullanıcı oluştur"
         mode="create"
         busy={busy}
@@ -137,7 +145,7 @@ export function AccessMembersPanel(props: Props) {
           }
           void createMemberAccount(event as FormEvent<HTMLFormElement>);
         }}
-        onCancel={() => undefined}
+        onCancel={onCloseCreateMember}
         onReset={() => {
           setNewMemberEmail("");
           setNewMemberName("");
@@ -204,7 +212,7 @@ export function AccessMembersPanel(props: Props) {
           </select>
         </label>
         </RecordFormGroup>
-      </RecordFormPage>
+      </RecordFormPage>}
       <div className="access-members-workspace">
         <div className="access-member-list">
           {members.map((member) => (

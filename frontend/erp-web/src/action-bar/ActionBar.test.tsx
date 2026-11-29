@@ -23,10 +23,10 @@ function Source({ source, commands }: { source: CommandSource; commands: PageCom
   return null;
 }
 
-function setup(commands: PageCommands | null) {
+function setup(commands: PageCommands | null, hideSave = false) {
   return render(
     <CommandProvider>
-      <ActionBar locale="tr" />
+      <ActionBar locale="tr" hideSave={hideSave} />
       <KeepAliveViews activeKey="v" openKeys={['v']}>{commands ? <Page commands={commands} /> : <span />}</KeepAliveViews>
     </CommandProvider>,
   );
@@ -57,6 +57,12 @@ describe('ActionBar', () => {
     expect(commandIds()).toEqual([...ACTION_BAR_ORDER, 'more']);
     expect(layout()).toEqual(['new', 'open', 'view', 'save', 'delete', '|', 'refresh', 'filter', '|', 'print', 'export']);
     expect(button('view').textContent).toBe('Görüntüle');
+  });
+
+  it('hides the workspace save command on read-only screens', () => {
+    setup({ save: { run: vi.fn() }, refresh: { run: vi.fn() } }, true);
+    expect(bar().querySelector('[data-command="save"]')).toBeNull();
+    expect(button('refresh')).toBeTruthy();
   });
 
   it('a source label replaces the standard one (Studio pages: Aç reads Düzenle)', () => {

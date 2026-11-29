@@ -65,3 +65,8 @@ html[data-theme="dark"] .integration-operation-list-heading { border-color: var(
 html[data-theme="dark"] .integration-operation-filter-card { border-color: var(--erp-border); background: var(--erp-surface-soft); }
 html[data-theme="dark"] .integration-operation-filter-card select { border-color: var(--erp-border); background: var(--erp-surface); color: var(--erp-text); }
 @media (max-width: 600px) { .integration-operation-filter-card { grid-template-columns: minmax(0,1fr); } }
+.integration-submission-panel { position: fixed; z-index: 90; inset: 70px 18px 18px auto; width: min(640px, calc(100vw - 36px)); overflow: auto; border: 1px solid var(--nx-line); box-shadow: 0 18px 60px #10243c33; }
+.integration-submission-panel .integration-queue-panel { background: var(--nx-surface); }
+.integration-queue-table th { text-transform: none; font-size: 12px; letter-spacing: 0; }
+.integration-queue-table .queue-row-actions { display: flex; align-items: center; gap: 6px; }
+@media(max-width:650px) { .integration-submission-panel { inset: 12px; width: auto; } }

@@ -59,7 +59,8 @@ export function AccessControlPage({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [selectedRuleId, setSelectedRuleId] = useState<string | null>(null),
-    [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+    [selectedMemberId, setSelectedMemberId] = useState<string | null>(null),
+    [createMemberOpen, setCreateMemberOpen] = useState(false);
   const [candidateEmail, setCandidateEmail] = useState(""),
     [candidate, setCandidate] = useState<PermissionMember | null>(null),
     [memberRole, setMemberRole] = useState("TenantUser");
@@ -309,18 +310,12 @@ export function AccessControlPage({
   return (
     <div className="access-control-page">
       <header className="page-heading access-page-heading">
-        <span className="access-page-title-icon">
-          <ShieldCheck size={20} />
-        </span>
         <div className="access-page-title-copy">
-          <p className="eyebrow">
-            GÜVENLİK <span>·</span> ABAC
-          </p>
-          <h1>İzin politikaları</h1>
-          <p className="muted">
-            Tenant rolleri veya üyeler için kaynak, işlem ve isteğe bağlı
-            attribute koşullarına göre erişim tanımlayın.
-          </p>
+          <h1>
+            {section === "members"
+              ? "Kullanıcılar ve yetkiler"
+              : "İzin politikaları"}
+          </h1>
         </div>
         <div
           className="access-page-summary"
@@ -367,6 +362,9 @@ export function AccessControlPage({
         changeMemberRole={changeMemberRole}
         removeMember={removeMember}
         selectMember={setSelectedMemberId}
+        createMemberOpen={createMemberOpen}
+        onOpenCreateMember={() => setCreateMemberOpen(true)}
+        onCloseCreateMember={() => setCreateMemberOpen(false)}
       />}
       {(section === "all" || section === "policies") && <PermissionRuleForm
         attributes={attributes}

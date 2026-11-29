@@ -340,7 +340,7 @@ export default function AIProviderSettingsForm(props: Props) {
     <RecordFormPage
       variant="dialog"
       className="prf-flush prf-no-cancel prf-two"
-      title="AI sağlayıcı bağlantısı"
+      title="Sağlayıcı ayarları"
       mode="edit"
       busy={busy}
       saveLabel="Ayarları kaydet"
