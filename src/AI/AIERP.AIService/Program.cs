@@ -328,7 +328,7 @@ studio.MapGet("/", async (Guid? projectId, ClaimsPrincipal user, AIStudioDbConte
 {
     if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
     var isTenantAdmin = user.IsInRole("TenantAdmin");
-    var requests = await db.DevelopmentRequests.AsNoTracking().Where(x => x.TenantId == tenantId && (!projectId.HasValue || x.ProjectId == projectId) &&
+    var requests = await db.DevelopmentRequests.AsNoTracking().Where(x => x.TenantId == tenantId && !x.Status.StartsWith("Test") && (!projectId.HasValue || x.ProjectId == projectId) &&
             (x.ProjectId == null || isTenantAdmin || (x.Project!.IsActive && x.Project.AccessGrants.Any(a => a.UserId == userId))))
         .OrderByDescending(x => x.CreatedAt)
         .Take(100)
@@ -821,7 +821,7 @@ app.MapPost("/studio/workspace-requests/{id:guid}/archive", async (Guid id, Clai
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
-app.MapPost("/studio/workspace-requests/{id:guid}/review", async (Guid id, ReviewWorkspaceRequest body, ClaimsPrincipal user, AIStudioDbContext db) =>
+app.MapPost("/studio/workspace-requests/{id:guid}/review", async (Guid id, ReviewWorkspaceRequest body, ClaimsPrincipal user, AIStudioDbContext db, IHttpClientFactory clients, GitHubAppInstallationTokenProvider githubTokens, IConfiguration configuration, CancellationToken cancellationToken) =>
 {
     if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
     var outcome = body.Outcome?.Trim(); var note = body.Note?.Trim();
@@ -839,6 +839,53 @@ app.MapPost("/studio/workspace-requests/{id:guid}/review", async (Guid id, Revie
     request.ReviewedByUserId = userId; request.ReviewedAt = DateTimeOffset.UtcNow; request.ReviewNote = note;
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = $"studio.workspace.{request.Status.ToLowerInvariant()}", Resource = request.Id.ToString() });
     await db.SaveChangesAsync();
+    if (request.Status == "Approved")
+    {
+        request.Status = "Provisioning";
+        db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.provisioning.started", Resource = request.Id.ToString() });
+        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            if (!Uri.TryCreate(configuration["WorkspaceRunner:BaseUrl"], UriKind.Absolute, out var runnerUri) || runnerUri.Scheme != Uri.UriSchemeHttp)
+                throw new InvalidOperationException("Workspace Runner yapılandırılmamış.");
+            var installationToken = await CreateGitHubReadTokenAsync(project.RepositoryUrl, project.GitHubInstallationId, githubTokens, cancellationToken);
+            using var client = clients.CreateClient("workspace-runner");
+            client.BaseAddress = runnerUri;
+            using var provision = new HttpRequestMessage(HttpMethod.Post, "/internal/workspaces/provision")
+            { Content = JsonContent.Create(new RunnerProvisionRequest(request.Id, project.RepositoryUrl, request.BranchName)) };
+            provision.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", CreateRunnerToken(configuration, request.Id, "workspace.provision"));
+            if (installationToken is not null) provision.Headers.TryAddWithoutValidation("X-GitHub-Installation-Token", installationToken);
+            using var provisionResponse = await client.SendAsync(provision, CancellationToken.None);
+            var provisioned = provisionResponse.IsSuccessStatusCode
+                ? await provisionResponse.Content.ReadFromJsonAsync<RunnerProvisionResponse>(cancellationToken: CancellationToken.None) : null;
+            if (provisioned is null || provisioned.WorkspaceId != request.Id || !IsCommitSha(provisioned.CommitSha) ||
+                provisioned.WorkspaceBranchName != GetWorkspaceBranchName(request.Id))
+                throw new InvalidOperationException("Workspace Runner checkout işlemini tamamlayamadı.");
+            request.CommitSha = provisioned.CommitSha;
+            request.WorkspaceBranchName = provisioned.WorkspaceBranchName;
+            using var branch = new HttpRequestMessage(HttpMethod.Post, $"/internal/workspaces/{request.Id:D}/working-branch");
+            branch.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", CreateRunnerToken(configuration, request.Id, "workspace.branch.create"));
+            using var branchResponse = await client.SendAsync(branch, CancellationToken.None);
+            var branchResult = branchResponse.IsSuccessStatusCode
+                ? await branchResponse.Content.ReadFromJsonAsync<RunnerWorkspaceBranch>(cancellationToken: CancellationToken.None) : null;
+            if (branchResult is null || branchResult.WorkspaceId != request.Id || branchResult.BranchName != GetWorkspaceBranchName(request.Id) || !IsCommitSha(branchResult.CommitSha))
+                throw new InvalidOperationException("Workspace Runner izole dalı oluşturamadı.");
+            request.Status = "Ready";
+            request.CommitSha = branchResult.CommitSha;
+            request.ProvisionedAt = DateTimeOffset.UtcNow;
+            request.ProvisioningError = null;
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.provisioned", Resource = request.Id.ToString() });
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException or GitHubAppConfigurationException or GitHubIntegrationException)
+        {
+            request.Status = "ProvisioningFailed";
+            request.ProvisioningError = ex is GitHubAppConfigurationException or GitHubIntegrationException
+                ? "Depoya erişim için GitHub App yapılandırmasını ve depo izinlerini kontrol edin."
+                : ex.Message;
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.provisioning.failed", Resource = request.Id.ToString() });
+        }
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
     return Results.Ok(new WorkspaceRequestView(request.Id, request.ProjectId, request.RequestedByUserId, request.BranchName,
         request.Status, request.CreatedAt, request.ReviewedByUserId, request.ReviewedAt, request.ReviewNote, false,
         request.CommitSha, request.ProvisioningError, request.ProvisionedAt));
@@ -2251,6 +2298,85 @@ app.MapPost("/api/ai/erp-assistant", async (ERPAssistantQuestion body, ClaimsPri
     catch (AIProviderNotConfiguredException) { return Results.Problem("AI sağlayıcısı yapılandırılmamış.", statusCode: 503); }
     catch (AIProviderResponseException error) { return Results.Problem(error.Message, statusCode: 502); }
 }).RequireAuthorization(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build()).RequireRateLimiting("ai-chat");
+
+app.MapPost("/studio/projects/{projectId:guid}/workspace-requests/{requestId:guid}/test-requests", async (Guid projectId, Guid requestId, CreateWorkspaceTestRequest body, ClaimsPrincipal user, AIStudioDbContext db, IHttpClientFactory clients, IConfiguration configuration, CancellationToken cancellationToken) =>
+{
+    if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
+    var project = await db.DevelopmentProjects.AsNoTracking().Include(x => x.AccessGrants).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == projectId && x.IsActive, cancellationToken);
+    if (project is null) return Results.NotFound();
+    if (!CanContributeToProject(user, project.AccessGrants, userId)) return Results.Forbid();
+    var workspace = await db.DevelopmentWorkspaceRequests.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ProjectId == projectId && x.Id == requestId && x.Status == "Ready", cancellationToken);
+    if (workspace is null) return Results.NotFound();
+    if (string.IsNullOrWhiteSpace(workspace.WorkspaceBranchName)) return Results.Conflict(new { error = "İzole çalışma dalı hazır değil." });
+    if (string.IsNullOrWhiteSpace(body.TargetPath) || body.TargetPath.Length > 500 || string.IsNullOrWhiteSpace(body.Note) || body.Note.Trim().Length > 1000)
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["testRequest"] = ["Keşfedilmiş test hedefi ve en fazla 1000 karakterlik not gerekli."] });
+    var target = body.TargetPath.Trim();
+    if (!Uri.TryCreate(configuration["WorkspaceRunner:BaseUrl"], UriKind.Absolute, out var runnerUri) || runnerUri.Scheme != Uri.UriSchemeHttp)
+        return Results.Problem("Workspace Runner yapılandırılmamış.", statusCode: 503);
+    using (var client = clients.CreateClient("workspace-runner"))
+    {
+        client.BaseAddress = runnerUri;
+        using var discoveryMessage = new HttpRequestMessage(HttpMethod.Get, $"/internal/workspaces/{workspace.Id:D}/test-discovery");
+        discoveryMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", CreateRunnerToken(configuration, workspace.Id, "workspace.tests.discover"));
+        using var discoveryResponse = await client.SendAsync(discoveryMessage, cancellationToken);
+        if (!discoveryResponse.IsSuccessStatusCode) return Results.Problem("Test hedefleri doğrulanamadı.", statusCode: 502);
+        var discovery = await discoveryResponse.Content.ReadFromJsonAsync<RunnerTestDiscovery>(cancellationToken: cancellationToken);
+        if (discovery is null || !discovery.Targets.Any(x => string.Equals(x.Path, target, StringComparison.Ordinal)))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["targetPath"] = ["Yalnızca çalışma alanında keşfedilmiş test hedefi seçilebilir."] });
+    }
+    var duplicate = await db.DevelopmentRequests.AnyAsync(x => x.TenantId == tenantId && x.ProjectId == projectId && x.CreatedByUserId == userId && x.Status == "TestApprovalPending" && x.Description.Contains(requestId.ToString()) && x.Description.Contains(target), cancellationToken);
+    if (duplicate) return Results.Conflict(new { error = "Bu hedef için bekleyen bir test talebiniz zaten var." });
+    var payload = System.Text.Json.JsonSerializer.Serialize(new { workspaceRequestId = requestId, targetPath = target, note = body.Note.Trim() });
+    var testRequest = new DevelopmentRequest { TenantId = tenantId, ProjectId = projectId, CreatedByUserId = userId, Title = "Test çalıştırma talebi", Description = payload, Status = "TestApprovalPending" };
+    db.DevelopmentRequests.Add(testRequest);
+    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.test-requested", Resource = $"{testRequest.Id}:{requestId}:{target}" });
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Created($"/studio/test-requests/{testRequest.Id:D}", new { id = testRequest.Id, projectId, workspaceRequestId = requestId, targetPath = target, note = body.Note.Trim(), status = testRequest.Status });
+}).RequireAuthorization().RequireRateLimiting("workspace-write");
+app.MapGet("/studio/test-requests/pending", async (ClaimsPrincipal user, AIStudioDbContext db, CancellationToken cancellationToken) =>
+{
+    if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
+    var isAdmin = user.IsInRole("TenantAdmin");
+    var query = db.DevelopmentRequests.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == "TestApprovalPending" && x.ProjectId != null && (isAdmin || db.DevelopmentProjectAccesses.Any(a => a.TenantId == tenantId && a.ProjectId == x.ProjectId && a.UserId == userId && a.AccessLevel == "Maintainer")));
+    var rows = await query.OrderBy(x => x.CreatedAt).Take(100).Select(x => new { x.Id, x.ProjectId, x.CreatedByUserId, x.Description, x.CreatedAt }).ToListAsync(cancellationToken);
+    return Results.Ok(rows.Select(x => { using var json = System.Text.Json.JsonDocument.Parse(x.Description); var root = json.RootElement; return new { x.Id, x.ProjectId, x.CreatedByUserId, workspaceRequestId = root.GetProperty("workspaceRequestId").GetGuid(), targetPath = root.GetProperty("targetPath").GetString(), note = root.GetProperty("note").GetString(), x.CreatedAt }; }));
+}).RequireAuthorization();
+app.MapPost("/studio/test-requests/{id:guid}/review", async (Guid id, ReviewTestRequest body, ClaimsPrincipal user, AIStudioDbContext db, IHttpClientFactory clients, IConfiguration configuration, CancellationToken cancellationToken) =>
+{
+    if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
+    var testRequest = await db.DevelopmentRequests.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id && x.Status == "TestApprovalPending", cancellationToken);
+    if (testRequest is null || testRequest.ProjectId is null) return Results.NotFound();
+    var project = await db.DevelopmentProjects.AsNoTracking().Include(x => x.AccessGrants).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == testRequest.ProjectId && x.IsActive, cancellationToken);
+    if (project is null) return Results.NotFound();
+    if (!CanManageProject(user, project.AccessGrants, userId)) return Results.Forbid();
+    if (body.Outcome is not ("Approve" or "Reject")) return Results.BadRequest(new { error = "Approve veya Reject seçin." });
+    using var requestJson = System.Text.Json.JsonDocument.Parse(testRequest.Description);
+    var workspaceId = requestJson.RootElement.GetProperty("workspaceRequestId").GetGuid();
+    var targetPath = requestJson.RootElement.GetProperty("targetPath").GetString()!;
+    if (body.Outcome == "Reject")
+    {
+        testRequest.Status = "TestRejected";
+        db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.test-request-rejected", Resource = id.ToString() });
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new { id, status = testRequest.Status });
+    }
+    var workspace = await db.DevelopmentWorkspaceRequests.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ProjectId == testRequest.ProjectId && x.Id == workspaceId && x.Status == "Ready", cancellationToken);
+    if (workspace is null || string.IsNullOrWhiteSpace(workspace.WorkspaceBranchName)) return Results.Conflict(new { error = "Çalışma alanı veya izole dal artık hazır değil." });
+    if (!Uri.TryCreate(configuration["WorkspaceRunner:BaseUrl"], UriKind.Absolute, out var runnerUri) || runnerUri.Scheme != Uri.UriSchemeHttp) return Results.Problem("Workspace Runner yapılandırılmamış.", statusCode: 503);
+    using var client = clients.CreateClient("workspace-runner"); client.BaseAddress = runnerUri;
+    using var run = new HttpRequestMessage(HttpMethod.Post, $"/internal/workspaces/{workspaceId:D}/test-runs") { Content = JsonContent.Create(new RunnerTestRunRequest(targetPath)) };
+    run.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", CreateRunnerToken(configuration, workspaceId, "workspace.tests.execute"));
+    using var runResponse = await client.SendAsync(run, cancellationToken);
+    if (runResponse.StatusCode == HttpStatusCode.TooManyRequests) return Results.Json(await runResponse.Content.ReadFromJsonAsync<object>(cancellationToken: cancellationToken) ?? new { error = "Test kuyruğu dolu." }, statusCode: 429);
+    if (runResponse.StatusCode == HttpStatusCode.Conflict) return Results.Conflict(await runResponse.Content.ReadFromJsonAsync<object>(cancellationToken: cancellationToken));
+    if (runResponse.StatusCode != HttpStatusCode.Accepted) return Results.Problem("Onaylanan test başlatılamadı.", statusCode: 502);
+    var job = await runResponse.Content.ReadFromJsonAsync<RunnerTestRunCreated>(cancellationToken: cancellationToken);
+    if (job is null) return Results.Problem("Runner geçersiz test işi yanıtı döndürdü.", statusCode: 502);
+    testRequest.Status = "TestApproved";
+    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.test-approved-and-started", Resource = $"{id}:{job.JobId}" });
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Accepted($"/studio/projects/{testRequest.ProjectId:D}/workspace-requests/{workspaceId:D}/test-runs/{job.JobId:D}", job);
+}).RequireAuthorization().RequireRateLimiting("workspace-write");
 
 app.MapPost("/studio/projects/{projectId:guid}/workspace-requests/{requestId:guid}/test-runs", async (Guid projectId, Guid requestId, [FromBody] CreateWorkspaceTestRun body, ClaimsPrincipal user, AIStudioDbContext db, IHttpClientFactory clients, IConfiguration configuration, CancellationToken cancellationToken) =>
 {
@@ -4353,9 +4479,10 @@ app.MapPost("/studio/projects/{projectId:guid}/workspace-requests/{requestId:gui
                 return Results.Conflict(new { error = "Seçilen değişiklik artık Studio onaylı güncel hash ile eşleşmiyor." });
             selected.Add(new RunnerCommitFile(change.Id, change.Path, change.AppliedSha256));
         }
-        if (selected.Select(file => file.Path).Distinct(StringComparer.Ordinal).Count() != selected.Count ||
-            !git.Files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal).SetEquals(selected.Select(file => file.Path!)))
-            return Results.Conflict(new { error = "Çalışma ağacında seçilmemiş dosya var veya bir onaylı değişiklik eksik." });
+        var registeredPaths = selected.Select(file => file.Path!).ToHashSet(StringComparer.Ordinal);
+        var changedPaths = git.Files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+        if (selected.Select(file => file.Path).Distinct(StringComparer.Ordinal).Count() != selected.Count || !changedPaths.SetEquals(registeredPaths))
+            return Results.Conflict(new { code = "workspace.unregistered_files", error = "Çalışma ağacındaki her dosya güncel Studio onay kaydıyla eşleşmeli.", unregisteredFiles = git.Files.Where(file => !registeredPaths.Contains(file.Path)).Select(file => file.Path).OrderBy(path => path, StringComparer.Ordinal).ToArray(), missingFiles = registeredPaths.Where(path => !changedPaths.Contains(path)).OrderBy(path => path, StringComparer.Ordinal).ToArray() });
         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.commit.requested", Resource = $"{request.Id:D}:{body.ExpectedHeadCommitSha}" });
         await db.SaveChangesAsync(cancellationToken);
         using var commitMessage = new HttpRequestMessage(HttpMethod.Post, $"/internal/workspaces/{request.Id:D}/commit-approved-changes")
@@ -5936,6 +6063,8 @@ internal sealed record CreateArchitecturePlan(string? Request);
 internal sealed record CreateDatabaseEngineeringPlan(string? Request, IReadOnlyList<string>? Paths, bool AISharingConfirmed);
 internal sealed record CreateTestPlan(string? Request, bool AISharingConfirmed);
 internal sealed record CreateWorkspaceTestRun(string? TargetPath, bool ExecutionConfirmed);
+internal sealed record CreateWorkspaceTestRequest(string? TargetPath, string? Note);
+internal sealed record ReviewTestRequest(string? Outcome);
 internal sealed record CreateSandboxErrorAnalysis(string Operation, bool AISharingConfirmed);
 internal sealed record SaveAITestPlan(AITestPlan? Plan);
 internal sealed record CreateStudioConversation(string? Title);
