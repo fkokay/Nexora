@@ -3,7 +3,7 @@
   "title": "Yeni üretim emri",
   "description": "Aktif reçeteden stoka veya satış siparişine üretim emri planlayın; emir Planlandı durumunda açılır.",
   "module": "Üretim",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -20,7 +20,7 @@
     },
     "component:sekme": {
       "since": 1,
-      "label": "Emir ve reçete içeriği sekmeleri",
+      "label": "Satış siparişi ve reçete içeriği sekmeleri",
       "requires": []
     },
     "component:emirKarti": {
@@ -226,7 +226,7 @@
         "name": "sekme",
         "props": {
           "tabs": [
-            "Emir=emirKarti,siparisKarti",
+            "Satış siparişi=siparisKarti",
             "Reçete içeriği=icerikNotu"
           ],
           "slot": "tabs"
@@ -248,7 +248,7 @@
             "miktar",
             "uretimTuru"
           ],
-          "slot": "section"
+          "slot": "head"
         }
       },
       {
@@ -617,5 +617,31 @@
     "template": {
       "name": "record"
     }
-  }
+  },
+  "updates": [
+    {
+      "id": "v3-ana-alanlar",
+      "label": "Emir alanları sekmelerin üstüne taşındı",
+      "below": 3,
+      "set": [
+        {
+          "component": "emirKarti",
+          "prop": "slot",
+          "from": [
+            "section"
+          ]
+        },
+        {
+          "component": "sekme",
+          "prop": "tabs",
+          "from": [
+            [
+              "Emir=emirKarti,siparisKarti",
+              "Reçete içeriği=icerikNotu"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
 }

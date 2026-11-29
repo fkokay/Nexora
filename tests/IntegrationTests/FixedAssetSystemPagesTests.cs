@@ -238,9 +238,17 @@ public sealed class FixedAssetSystemPagesTests
 
     // ---- Standards ----
 
+    [Fact]
+    public void Acquisition_identity_moves_above_the_tabs_and_v3_brings_older_copies_along()
+    {
+        // Ana alanlar sekmede değil, sekmelerin üstündeki ayrı kartta (head) çizilir.
+        HeadSlotUpdateAssertions.MovesSectionToHead("fixed-asset-create", "v3-ana-alanlar", "kimlikKarti", "sekmeler",
+            new[] { "Kıymet=kimlikKarti,tarihKarti,altSinirNotu", "Maliyet ve muhasebe=maliyetKarti,muhasebeKarti,faturaNotu,durumNotu", "VUK vergi profili=vukSecimKarti,vukBilgi,vukKarti,vukOnayUyarisi" });
+    }
+
     [Theory]
     [InlineData("fixed-assets", "Duran Varlıklar", 2, "list")]
-    [InlineData("fixed-asset-create", "Yeni edinim", 2, "record")]
+    [InlineData("fixed-asset-create", "Yeni edinim", 3, "record")]
     [InlineData("fixed-asset-card", "Kıymet kartı", 2, "record")]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version, string? template)
     {

@@ -268,7 +268,7 @@ public sealed class CrmSystemPagesTests
     public void Standard_is_preview_version_2_and_uses_catalog_operations(string key, string title, string template)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((key is "crm-opportunity-create" or "crm-opportunities" ? 3 : 2, "preview", title, "Satış & cari"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((key == "crm-opportunity-create" ? 4 : 3, "preview", title, "Satış & cari"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.Equal(template, (string)Definition(key)["template"]!["name"]!);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since is >= 1 and <= 2 && x.Label.Length is > 0 and <= 80, x.Key));
@@ -313,13 +313,21 @@ public sealed class CrmSystemPagesTests
     }
 
     [Fact]
+    public void Opportunity_card_identity_moves_above_the_tabs_and_v4_brings_older_copies_along()
+    {
+        // Ana alanlar sekmede değil, sekmelerin üstündeki ayrı kartta (head) çizilir.
+        HeadSlotUpdateAssertions.MovesSectionToHead("crm-opportunity-create", "v4-ana-alanlar", "firsatKarti", "sekmeler",
+            new[] { "Fırsat=firsatKarti,zorunluNotu", "Tahmin ve takip=tahminKarti,ipucu", "Not=notKarti" });
+    }
+
+    [Fact]
     public void Opportunity_card_is_one_standard_for_new_and_edit()
     {
         const string key = "crm-opportunity-create";
         Assert.Equal("{{sayfa.parametre.opportunityId}}", Binding(key, "kart", "id"));
         Assert.Equal("record", (string)Definition(key)["template"]!["name"]!);
         Assert.Equal(("summary", "tabs"), ((string)Props(key, "kartOzeti")["slot"]!, (string)Props(key, "sekmeler")["slot"]!));
-        Assert.Equal(new[] { "Fırsat=firsatKarti,zorunluNotu", "Tahmin ve takip=tahminKarti,ipucu", "Not=notKarti" }, Strings(Props(key, "sekmeler")["tabs"]));
+        Assert.Equal(new[] { "Tahmin ve takip=tahminKarti,zorunluNotu,ipucu", "Not=notKarti" }, Strings(Props(key, "sekmeler")["tabs"]));
         // The picker reads only active Müşteri / Müşteri & Tedarikçi cari cards; bindings are paths, so the literals sit in hidden inputs.
         Assert.Equal("{{musteriTuru.value}}", Binding(key, "musteriler", "type"));
         Assert.Equal(("Customer,Both", true), ((string)Props(key, "musteriTuru")["defaultValue"]!, (bool)Props(key, "musteriTuru")["hidden"]!));

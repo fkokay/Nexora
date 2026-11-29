@@ -1,5 +1,5 @@
 {
-  "screenKey": "crm-opportunity-create", "title": "Yeni fırsat", "description": "CRM fırsatı oluşturma ve düzenleme: fırsat, müşteri, tahmini tutar, kapanış ve sonraki takip.", "module": "Satış & cari", "version": 3, "stage": "preview",
+  "screenKey": "crm-opportunity-create", "title": "Yeni fırsat", "description": "CRM fırsatı oluşturma ve düzenleme: fırsat, müşteri, tahmini tutar, kapanış ve sonraki takip.", "module": "Satış & cari", "version": 4, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["query:kart", "query:olustur", "query:guncelle"]},
     "component:kartOzeti": {"since": 1, "label": "Kayıt özeti (ad, kod, müşteri, tutar, olasılık)", "requires": ["query:kart"]},
@@ -14,7 +14,7 @@
     "component:kapaliUyarisi": {"since": 1, "label": "Kapanmış fırsat uyarısı", "requires": ["query:kart"]},
     "component:musteriTuru": {"since": 1, "label": "Müşteri seçici: cari türü (gizli)"},
     "component:musteriDurumu": {"since": 1, "label": "Müşteri seçici: durum (gizli)"},
-    "component:sekmeler": {"since": 1, "label": "Sekmeler (Fırsat, Tahmin ve takip, Not)", "requires": ["component:firsatKarti", "component:tahminKarti", "component:notKarti", "component:zorunluNotu", "component:ipucu"]},
+    "component:sekmeler": {"since": 1, "label": "Sekmeler (Tahmin ve takip, Not)", "requires": ["component:firsatKarti", "component:tahminKarti", "component:notKarti", "component:zorunluNotu", "component:ipucu"]},
     "component:firsatKarti": {"since": 1, "label": "Kart bölümü: Fırsat", "requires": ["component:ad", "component:kod", "component:musteri", "query:kart"]},
     "component:tahminKarti": {"since": 1, "label": "Kart bölümü: Tahmin ve takip", "requires": ["component:tutar", "component:doviz", "component:kapanis", "component:takip", "component:olasilik", "query:kart"]},
     "component:notKarti": {"since": 1, "label": "Kart bölümü: Not", "requires": ["component:not", "query:kart"]},
@@ -51,8 +51,8 @@
       {"id": "kapaliUyarisi", "type": "alert", "name": "kapaliUyarisi", "props": {"title": "Kapanmış fırsat düzenlenemez", "variant": "warning", "text": "Kazanılan veya kaybedilen fırsat güncellenemez; kaydetme kapalıdır.", "visibleWhen": "kart.rows[0].stage == 'Won' || kart.rows[0].stage == 'Lost'", "slot": "above"}},
       {"id": "musteriTuru", "type": "input", "name": "musteriTuru", "props": {"inputType": "text", "label": "Müşteri seçici cari türü", "hidden": true, "defaultValue": "Customer,Both", "slot": "above"}},
       {"id": "musteriDurumu", "type": "input", "name": "musteriDurumu", "props": {"inputType": "text", "label": "Müşteri seçici durumu", "hidden": true, "defaultValue": "Active", "slot": "above"}},
-      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Fırsat=firsatKarti,zorunluNotu", "Tahmin ve takip=tahminKarti,ipucu", "Not=notKarti"], "slot": "tabs"}},
-      {"id": "firsatKarti", "type": "formCard", "name": "firsatKarti", "props": {"title": "Fırsat", "columns": 2, "inputs": ["ad", "kod", "musteri"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
+      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Tahmin ve takip=tahminKarti,zorunluNotu,ipucu", "Not=notKarti"], "slot": "tabs"}},
+      {"id": "firsatKarti", "type": "formCard", "name": "firsatKarti", "props": {"title": "Fırsat", "columns": 2, "inputs": ["ad", "kod", "musteri"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "head"}},
       {"id": "tahminKarti", "type": "formCard", "name": "tahminKarti", "props": {"title": "Tahmin ve takip", "columns": 3, "inputs": ["tutar", "doviz", "kapanis", "takip", "olasilik"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
       {"id": "notKarti", "type": "formCard", "name": "notKarti", "props": {"title": "Not", "columns": 1, "inputs": ["not"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
       {"id": "ad", "type": "input", "name": "ad", "props": {"inputType": "text", "label": "Fırsat adı", "required": true, "maxLength": 160, "defaultValue": "{{kart.rows[0].name}}", "slot": "field", "disabledWhen": "kart.rows[0].stage == 'Won' || kart.rows[0].stage == 'Lost'"}},
@@ -73,5 +73,8 @@
       {"id": "olustur", "name": "olustur", "kind": "insert", "operation": "crm.firsat.olustur", "runOn": "manual", "parameters": [{"name": "code", "binding": "{{kod.value}}", "type": "text"}, {"name": "name", "binding": "{{ad.value}}", "type": "text"}, {"name": "customerId", "binding": "{{musteri.value}}", "type": "guid"}, {"name": "estimatedValue", "binding": "{{tutar.value}}", "type": "decimal"}, {"name": "currencyCode", "binding": "{{doviz.value}}", "type": "text"}, {"name": "probabilityPercent", "binding": "{{olasilik.value}}", "type": "int"}, {"name": "expectedCloseDate", "binding": "{{kapanis.value}}", "type": "date"}, {"name": "nextActivityAt", "binding": "{{takip.value}}", "type": "datetime"}, {"name": "notes", "binding": "{{not.value}}", "type": "text"}]},
       {"id": "guncelle", "name": "guncelle", "kind": "update", "operation": "crm.firsat.guncelle", "runOn": "manual", "parameters": [{"name": "id", "binding": "{{kart.rows[0].id}}", "type": "guid"}, {"name": "code", "binding": "{{kod.value}}", "type": "text"}, {"name": "name", "binding": "{{ad.value}}", "type": "text"}, {"name": "customerId", "binding": "{{musteri.value}}", "type": "guid"}, {"name": "estimatedValue", "binding": "{{tutar.value}}", "type": "decimal"}, {"name": "currencyCode", "binding": "{{doviz.value}}", "type": "text"}, {"name": "probabilityPercent", "binding": "{{olasilik.value}}", "type": "int"}, {"name": "expectedCloseDate", "binding": "{{kapanis.value}}", "type": "date"}, {"name": "nextActivityAt", "binding": "{{takip.value}}", "type": "datetime"}, {"name": "notes", "binding": "{{not.value}}", "type": "text"}]}
     ]
-  }
+  },
+  "updates": [
+    {"id": "v4-ana-alanlar", "label": "Fırsat alanları sekmelerin üstüne taşındı", "below": 4, "set": [{"component": "firsatKarti", "prop": "slot", "from": ["section"]}, {"component": "sekmeler", "prop": "tabs", "from": [["Fırsat=firsatKarti,zorunluNotu", "Tahmin ve takip=tahminKarti,ipucu", "Not=notKarti"]]}]}
+  ]
 }

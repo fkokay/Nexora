@@ -1,5 +1,5 @@
 {
-  "screenKey": "hr-employee-create", "title": "Yeni personel", "description": "Personel kaydı oluşturma ve düzenleme: kimlik, görev ve çalışma bilgileri. Kişisel veri alanı yoktur.", "module": "İnsan Kaynakları", "version": 3, "stage": "preview",
+  "screenKey": "hr-employee-create", "title": "Yeni personel", "description": "Personel kaydı oluşturma ve düzenleme: kimlik, görev ve çalışma bilgileri. Kişisel veri alanı yoktur.", "module": "İnsan Kaynakları", "version": 4, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["query:kart", "query:olustur", "query:guncelle", "component:ozet"]},
     "component:yeniBaslik": {"since": 1, "label": "Başlık (yeni personel)", "requires": ["query:kart"]},
@@ -25,20 +25,20 @@
     "query:olustur": {"since": 1, "label": "Personel kaydı oluştur", "requires": ["component:kod", "component:ad", "component:departman", "component:gorev", "component:kategori", "component:isEpostasi", "component:bagliKullanici"]},
     "query:guncelle": {"since": 1, "label": "Personel kaydı güncelle", "requires": ["component:kod", "component:ad", "component:departman", "component:gorev", "component:kategori", "component:iseGiris", "component:istenCikis", "component:isEpostasi", "query:kart"]},
     "component:ozet": {"since": 1, "label": "Kayıt özeti (ad, kod, departman, görev, işe giriş)", "requires": ["query:kart"]},
-    "component:sekmeler": {"since": 1, "label": "Sekmeler: Kimlik ve görev, Çalışma", "requires": ["component:kimlikKarti", "component:gorevKarti", "component:calismaKarti", "component:zorunluNotu", "component:bagliKullaniciBilgisi", "component:kvkkNotu"]}
+    "component:sekmeler": {"since": 1, "label": "Sekmeler: Görev, Çalışma", "requires": ["component:kimlikKarti", "component:gorevKarti", "component:calismaKarti", "component:zorunluNotu", "component:bagliKullaniciBilgisi", "component:kvkkNotu"]}
   },
   "definition": {
     "schemaVersion": 2, "template": {"name": "record"},
     "components": [
       {"id": "komutlar", "type": "actionBar", "name": "komutlar", "props": {"saveSequence": ["olustur", "guncelle"], "stopOnError": true, "sequenceWhen": ["olustur=kart.rows[0].id == null && olustur.sonuc.id == null", "guncelle=kart.rows[0].id != null"], "newAction": "page", "newPageCode": "@hr-employee-create", "newTarget": "sameTab", "saveAndNew": true, "commandWhen": ["saveNew=kart.rows[0].id == null"], "afterSaveAction": "page", "afterSavePageCode": "@hr-employees", "afterSaveTarget": "sameTab", "afterSaveRefresh": true, "hiddenCommands": ["open", "delete", "filter", "print", "export"], "slot": "commands"}},
       {"id": "ozet", "type": "recordHeader", "name": "ozet", "props": {"icon": "users", "title": "{{kart.rows[0].fullName}}", "subtitle": "{{kart.rows[0].personnelCode}} · {{kart.rows[0].department}}", "fields": ["Görev={{kart.rows[0].jobTitle}}", "İşe giriş={{kart.rows[0].hireDate}}"], "fieldFormats": ["İşe giriş=date"], "slot": "summary"}},
-      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Kimlik ve görev=kimlikKarti,gorevKarti,zorunluNotu", "Çalışma=calismaKarti,bagliKullaniciBilgisi,kvkkNotu"], "slot": "tabs"}},
+      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Görev=gorevKarti,zorunluNotu", "Çalışma=calismaKarti,bagliKullaniciBilgisi,kvkkNotu"], "slot": "tabs"}},
       {"id": "yeniBaslik", "type": "heading", "name": "yeniBaslik", "props": {"text": "Yeni personel", "pageTitle": true, "visibleWhen": "kart.rows[0].id == null", "slot": "above"}},
       {"id": "kartBasligi", "type": "heading", "name": "kartBasligi", "props": {"text": "{{kart.rows[0].fullName}}", "pageTitle": true, "visibleWhen": "kart.rows[0].id != null", "slot": "above"}},
       {"id": "durumAktif", "type": "badge", "name": "durumAktif", "props": {"text": "Aktif", "variant": "success", "visibleWhen": "kart.rows[0].status == 'Active'", "slot": "above"}},
       {"id": "durumAyrildi", "type": "badge", "name": "durumAyrildi", "props": {"text": "Ayrıldı", "variant": "info", "visibleWhen": "kart.rows[0].status == 'Terminated'", "slot": "above"}},
       {"id": "zorunluNotu", "type": "text", "name": "zorunluNotu", "props": {"text": "* işaretli alanlar zorunludur: personel kodu, ad soyad ve işe giriş tarihi.", "slot": "note"}},
-      {"id": "kimlikKarti", "type": "formCard", "name": "kimlikKarti", "props": {"title": "Kimlik", "columns": 2, "inputs": ["kod", "ad"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
+      {"id": "kimlikKarti", "type": "formCard", "name": "kimlikKarti", "props": {"title": "Kimlik", "columns": 2, "inputs": ["kod", "ad"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "head"}},
       {"id": "kod", "type": "input", "name": "kod", "props": {"inputType": "text", "label": "Personel kodu", "required": true, "maxLength": 40, "upperCase": true, "placeholder": "P-0001", "pattern": "^[A-Za-z0-9._-]+$", "patternMessage": "Kod harf, rakam, nokta, tire veya alt çizgi içermelidir.", "defaultValue": "{{kart.rows[0].personnelCode}}", "slot": "field"}},
       {"id": "ad", "type": "input", "name": "ad", "props": {"inputType": "text", "label": "Ad soyad", "required": true, "maxLength": 160, "defaultValue": "{{kart.rows[0].fullName}}", "slot": "field"}},
       {"id": "gorevKarti", "type": "formCard", "name": "gorevKarti", "props": {"title": "Görev", "columns": 3, "inputs": ["departman", "gorev", "kategori"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
@@ -58,5 +58,8 @@
       {"id": "olustur", "name": "olustur", "kind": "insert", "operation": "ik.personel.olustur", "runOn": "manual", "parameters": [{"name": "personnelCode", "binding": "{{kod.value}}", "type": "text"}, {"name": "fullName", "binding": "{{ad.value}}", "type": "text"}, {"name": "department", "binding": "{{departman.value}}", "type": "text"}, {"name": "jobTitle", "binding": "{{gorev.value}}", "type": "text"}, {"name": "employmentCategory", "binding": "{{kategori.value}}", "type": "text"}, {"name": "workEmail", "binding": "{{isEpostasi.value}}", "type": "text"}, {"name": "hireDate", "binding": "{{iseGiris.value}}", "type": "date"}, {"name": "userId", "binding": "{{bagliKullanici.value}}", "type": "guid"}]},
       {"id": "guncelle", "name": "guncelle", "kind": "update", "operation": "ik.personel.guncelle", "runOn": "manual", "parameters": [{"name": "id", "binding": "{{kart.rows[0].id}}", "type": "guid"}, {"name": "personnelCode", "binding": "{{kod.value}}", "type": "text"}, {"name": "fullName", "binding": "{{ad.value}}", "type": "text"}, {"name": "department", "binding": "{{departman.value}}", "type": "text"}, {"name": "jobTitle", "binding": "{{gorev.value}}", "type": "text"}, {"name": "employmentCategory", "binding": "{{kategori.value}}", "type": "text"}, {"name": "workEmail", "binding": "{{isEpostasi.value}}", "type": "text"}, {"name": "hireDate", "binding": "{{iseGiris.value}}", "type": "date"}, {"name": "terminationDate", "binding": "{{istenCikis.value}}", "type": "date"}]}
     ]
-  }
+  },
+  "updates": [
+    {"id": "v4-ana-alanlar", "label": "Kimlik alanları sekmelerin üstüne taşındı", "below": 4, "set": [{"component": "kimlikKarti", "prop": "slot", "from": ["section"]}, {"component": "sekmeler", "prop": "tabs", "from": [["Kimlik ve görev=kimlikKarti,gorevKarti,zorunluNotu", "Çalışma=calismaKarti,bagliKullaniciBilgisi,kvkkNotu"]]}]}
+  ]
 }

@@ -91,7 +91,7 @@ const openNew = async () => {
   await waitFor(() => expect(input('kod')).toBeTruthy(), T);
   await ready('save');
 };
-// Kıymet sekmesinde kod ve ad, Maliyet ve muhasebe sekmesinde maliyet; sekmeler arası geçişte girilen değerler korunur.
+// Kod ve ad sekmelerin üstündeki kıymet kartında, Maliyet ve muhasebe sekmesinde maliyet; sekmeler arası geçişte girilen değerler korunur.
 const fillRequired = async () => {
   type('kod', 'dv-cnc-03');
   type('ad', 'CNC tezgâhı');
@@ -112,8 +112,8 @@ afterEach(() => {
 });
 
 describe('Yeni edinim standart tanımı', { timeout: 30000 }, () => {
-  it('is a version 2 preview (Kayıt kartı); uses only catalog operations and the create body has no supplierAccountId', () => {
-    expect(standard.version).toBe(2);
+  it('is a version 3 preview (Kayıt kartı); uses only catalog operations and the create body has no supplierAccountId', () => {
+    expect(standard.version).toBe(3);
     expect(standard.stage).toBe('preview');
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

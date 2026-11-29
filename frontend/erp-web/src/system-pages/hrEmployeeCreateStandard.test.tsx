@@ -130,7 +130,7 @@ describe('Personel kartı standart tanımı', { timeout: 30000 }, () => {
     expect(input('bagliKullanici')).toBeNull();
     expect(document.body.textContent).toContain(U1);
     await h.ready('save');
-    goTo('Kimlik ve görev');
+    goTo('Görev');
     type('gorev', 'Vardiya amiri');
     goTo('Çalışma');
     type('istenCikis', '2026-12-31');

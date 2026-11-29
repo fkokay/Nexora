@@ -288,6 +288,14 @@ public sealed class ManufacturingSystemPagesTests
 
     // ---- Standards ----
 
+    [Fact]
+    public void Order_card_fields_move_above_the_tabs_and_v3_brings_older_copies_along()
+    {
+        // Ana alanlar sekmede değil, sekmelerin üstündeki ayrı kartta (head) çizilir.
+        HeadSlotUpdateAssertions.MovesSectionToHead("manufacturing-order-create", "v3-ana-alanlar", "emirKarti", "sekme",
+            new[] { "Emir=emirKarti,siparisKarti", "Reçete içeriği=icerikNotu" });
+    }
+
     [Theory]
     [InlineData("manufacturing-orders", "Üretim emirleri")]
     [InlineData("manufacturing-order-create", "Yeni üretim emri")]
@@ -297,7 +305,7 @@ public sealed class ManufacturingSystemPagesTests
     {
         var standard = SystemPageStandards.All[key];
         // Üretim ekranları 2. sürümde Liste ve Kayıt kartı kalıplarına taşındı.
-        var version = key == "manufacturing-cost-variance" ? 3 : key == "manufacturing-orders" ? 3 : key == "manufacturing-order-create" ? 2 : key == "manufacturing-recipes" ? 3 : 1;
+        var version = key == "manufacturing-cost-variance" ? 3 : key == "manufacturing-orders" ? 3 : key == "manufacturing-order-create" ? 3 : key == "manufacturing-recipes" ? 3 : 1;
         Assert.Equal((version, "preview", title, "Üretim"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 or 3 && x.Label.Length is > 0 and <= 80, x.Key));
