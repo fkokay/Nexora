@@ -5,3 +5,5 @@
 .custom-data-model-heading-actions{display:flex;align-items:center;gap:7px}.custom-data-model-heading-actions .remove{color:#b42318;border-color:#f0d0d2}
 .custom-data-record-pagination{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px;color:#76849b;font-size:10px}.custom-data-record-pagination>div{display:flex;gap:6px}
 .custom-data-model-readonly{padding:10px 12px;border:1px solid #d9e3f2;border-radius:8px;background:#f6f8fc;color:#66758d;font-size:11px}
+.custom-data-models button{font:600 12px/1.35 var(--ns-font-body)}
+.custom-data-field-row .remove{padding:5px 9px;font-size:11px}

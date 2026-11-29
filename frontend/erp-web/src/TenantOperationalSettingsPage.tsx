@@ -71,6 +71,10 @@ export default function TenantOperationalSettingsPage({
   const [notices, setNotices] = useState<Record<string, string>>({});
   const [activeSetting, setActiveSetting] = useState<SettingId>("profile");
   const isAdmin = role === "TenantAdmin";
+  const profileDefined = Boolean(companyProfile && (
+    companyProfile.updatedAt || companyProfile.legalName.trim() ||
+    companyProfile.taxOffice?.trim() || companyProfile.taxNumber?.trim()
+  ));
   const stockChanged =
     operations !== null && allowNegativeStock !== operations.allowNegativeStock;
   const currencyChanged =
@@ -266,7 +270,7 @@ export default function TenantOperationalSettingsPage({
       id: "profile" as const,
       title: "Ticari profil",
       description: "Unvan ve vergi tanımları",
-      value: companyProfile ? "Tanımlı" : "Yükleniyor",
+      value: loading ? "Yükleniyor" : profileDefined ? "Tanımlı" : "Tanımlı değil",
       icon: Building2,
     },
     {
@@ -333,16 +337,7 @@ export default function TenantOperationalSettingsPage({
                     firmaya bağlanır.
                   </p>
                 </div>
-                <span
-                  className={`status-live ${companyProfile ? "ready" : loading ? "pending" : "unavailable"}`}
-                >
-                  <ShieldCheck size={14} />
-                  {companyProfile
-                    ? "Firma kapsamlı"
-                    : loading
-                      ? "Yükleniyor…"
-                      : "Profil kullanılamıyor"}
-                </span>
+                {profileDefined && <span className="status-live ready">Tanımlı</span>}
               </div>
               {errors.profile && (
                 <div className="alert inline-alert">{errors.profile}</div>
@@ -475,6 +470,7 @@ export default function TenantOperationalSettingsPage({
                         )}
                         <button
                           className="primary"
+                          title={companyProfile && !profileChanged ? "Değişiklik yok" : undefined}
                           disabled={
                             loading ||
                             Boolean(busy) ||
@@ -535,63 +531,40 @@ export default function TenantOperationalSettingsPage({
                     uygulanır.
                   </p>
                 </div>
-                <span className="status-live ready">
-                  <ShieldCheck size={14} /> Firma kapsamlı
-                </span>
               </div>
               {errors.stock && (
                 <div className="alert inline-alert">{errors.stock}</div>
               )}
               {notices.stock && <div className="notice">{notices.stock}</div>}
-              <div
-                className={`stock-policy-state ${allowNegativeStock ? "is-enabled" : "is-blocked"} ${stockChanged ? "is-draft" : ""}`}
-                role="status"
-              >
-                <span className="stock-policy-indicator" />
-                <span className="stock-policy-copy">
-                  <b>
-                    {stockChanged
-                      ? "Kaydedilmemiş değişiklik"
-                      : allowNegativeStock
-                        ? "Negatif bakiye açık"
-                        : "Negatif bakiye engelli"}
-                  </b>
-                  <small>
-                    {stockChanged
-                      ? `Taslak seçim: negatif bakiye ${allowNegativeStock ? "açık" : "engelli"}. Henüz etkin değil.`
-                      : allowNegativeStock
-                        ? "Uygun işlemlerde stok sıfırın altına inebilir."
-                        : "Stok çıkışı kullanılabilir miktarı aşamaz."}
-                  </small>
-                </span>
-                {stockChanged && (
-                  <span className="stock-policy-draft-badge">Taslak</span>
-                )}
+              <div className="stock-policy-options" role="radiogroup" aria-label="Negatif stok politikası">
+                {[false, true].map((value) => (
+                  <label
+                    key={String(value)}
+                    className={`stock-policy-option ${allowNegativeStock === value ? "is-selected" : ""}`}
+                  >
+                    <input
+                      type="radio"
+                      name="negativeStockPolicy"
+                      checked={allowNegativeStock === value}
+                      disabled={loading || Boolean(busy) || !isAdmin || !operations}
+                      onChange={() => {
+                        setAllowNegativeStock(value);
+                        setNotices((current) => ({ ...current, stock: "" }));
+                        setErrors((current) => ({ ...current, stock: "" }));
+                      }}
+                    />
+                    <span>
+                      <b>{value ? "Negatif bakiyeye izin ver" : "Negatif bakiyeyi engelle"}</b>
+                      <small>{value
+                        ? "İzlenmeyen ve konumu seçilmemiş stoklarda, etkin rezervasyon yoksa kullanılabilir."
+                        : "Stok çıkışı, eldeki kullanılabilir miktarı aşamaz."}</small>
+                    </span>
+                  </label>
+                ))}
               </div>
-              <label className="check-row company-setting-option">
-                <input
-                  type="checkbox"
-                  checked={allowNegativeStock}
-                  disabled={loading || Boolean(busy) || !isAdmin || !operations}
-                  onChange={(e) => {
-                    setAllowNegativeStock(e.target.checked);
-                    setNotices((current) => ({ ...current, stock: "" }));
-                    setErrors((current) => ({ ...current, stock: "" }));
-                  }}
-                />
-                <span>
-                  <b>Negatif stok bakiyesine izin ver</b>
-                  <small>
-                    Açık olduğunda izin yalnızca izlenmeyen ve belirli bir depo
-                    konumu atanmamış stoklarda, aktif rezervasyon yoksa
-                    uygulanır. Lot/seri takibi, depo konumu ve rezervasyon
-                    kontrolleri korunur.
-                  </small>
-                </span>
-              </label>
               {isAdmin && (
                 <div className="modal-foot">
-                  <span>
+                  <span className="stock-policy-saved-state">
                     {operations?.updatedAt
                       ? `Son kaydedilen durum: ${operations.allowNegativeStock ? "Negatif stok açık" : "Negatif stok engelli"} · ${new Date(operations.updatedAt).toLocaleString("tr-TR")}`
                       : "Varsayılan: negatif stok engelli"}
@@ -615,6 +588,7 @@ export default function TenantOperationalSettingsPage({
                       disabled={
                         loading || Boolean(busy) || !operations || !stockChanged
                       }
+                      title={!stockChanged ? "Değişiklik yok" : undefined}
                       onClick={() => void saveStock()}
                     >
                       <Save size={15} />
@@ -638,9 +612,6 @@ export default function TenantOperationalSettingsPage({
                     birimi.
                   </p>
                 </div>
-                <span className="status-live ready">
-                  <ShieldCheck size={14} /> Firma kapsamlı
-                </span>
               </div>
               {errors.currency && (
                 <div className="alert inline-alert">{errors.currency}</div>
@@ -671,8 +642,8 @@ export default function TenantOperationalSettingsPage({
               </label>
               {isAdmin && (
                 <div className="modal-foot">
-                  <span>
-                    Kaydedilmiş değer:{" "}
+                  <span className="setting-current-value">
+                    Geçerli para birimi:{" "}
                     {currency?.baseCurrencyCode ??
                       (loading ? "Yükleniyor…" : "—")}
                   </span>
@@ -705,6 +676,7 @@ export default function TenantOperationalSettingsPage({
                         !/^[A-Z]{3}$/.test(baseCurrencyCode) ||
                         !currencyChanged
                       }
+                      title={!currencyChanged ? "Değişiklik yok" : undefined}
                       onClick={() => void saveCurrency()}
                     >
                       <Save size={15} />
@@ -728,9 +700,6 @@ export default function TenantOperationalSettingsPage({
                     süresi.
                   </p>
                 </div>
-                <span className="status-live ready">
-                  <ShieldCheck size={14} /> Firma kapsamlı
-                </span>
               </div>
               {errors.audit && (
                 <div className="alert inline-alert">{errors.audit}</div>
@@ -780,6 +749,7 @@ export default function TenantOperationalSettingsPage({
                     )}
                     <button
                       className="primary"
+                      title={!retentionChanged ? "Değişiklik yok" : undefined}
                       disabled={
                         loading ||
                         Boolean(busy) ||

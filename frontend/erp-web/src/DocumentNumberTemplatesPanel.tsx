@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { authenticatedFetch } from "./authApi";
-import { Eye, Hash, Save, ShieldCheck } from "lucide-react";
+import { Eye, Hash, Save } from "lucide-react";
 
 type Template = { documentType: string; scenarioCode: string | null; pattern: string; resetsYearly: boolean };
 const types = [
@@ -11,12 +11,15 @@ const types = [
 
 export function DocumentNumberTemplatesPanel({ token, isAdmin }: { token: string; isAdmin: boolean }) {
   const [templates, setTemplates] = useState<Template[]>([]);
+  const [savedTemplates, setSavedTemplates] = useState<Template[]>([]);
   const [selected, setSelected] = useState("SalesInvoice|");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState("");
   const current = useMemo(() => templates.find(x => `${x.documentType}|${x.scenarioCode ?? ""}` === selected), [templates, selected]);
+  const savedCurrent = useMemo(() => savedTemplates.find(x => `${x.documentType}|${x.scenarioCode ?? ""}` === selected), [savedTemplates, selected]);
+  const hasChanges = Boolean(current && savedCurrent && (current.pattern !== savedCurrent.pattern || current.resetsYearly !== savedCurrent.resetsYearly));
   const selectedType = selected.split("|")[0];
   const eDocument = ["EInvoice", "EDelivery", "EArchive"].includes(selectedType);
 
@@ -29,13 +32,13 @@ export function DocumentNumberTemplatesPanel({ token, isAdmin }: { token: string
     }
     return payload as T;
   }
-  useEffect(() => { let alive = true; void api<Template[]>("/api/document-number-templates/").then(rows => { if (alive) setTemplates(rows); }).catch(e => { if (alive) setError((e as Error).message); }); return () => { alive = false; }; }, [token]);
+  useEffect(() => { let alive = true; void api<Template[]>("/api/document-number-templates/").then(rows => { if (alive) { setTemplates(rows); setSavedTemplates(rows); } }).catch(e => { if (alive) setError((e as Error).message); }); return () => { alive = false; }; }, [token]);
   const update = (patch: Partial<Template>) => setTemplates(rows => rows.map(row => `${row.documentType}|${row.scenarioCode ?? ""}` === selected ? { ...row, ...patch } : row));
   const scenarios = templates.filter(row => row.documentType === selectedType);
   async function save() {
     if (!current) return;
     setBusy(true); setError(""); setNotice("");
-    try { const saved = await api<Template>("/api/document-number-templates/", "PUT", current); setTemplates(rows => rows.map(row => row.documentType === saved.documentType && row.scenarioCode === saved.scenarioCode ? saved : row)); setNotice("Numara şablonu kaydedildi."); }
+    try { const saved = await api<Template>("/api/document-number-templates/", "PUT", current); setTemplates(rows => rows.map(row => row.documentType === saved.documentType && row.scenarioCode === saved.scenarioCode ? saved : row)); setSavedTemplates(rows => rows.map(row => row.documentType === saved.documentType && row.scenarioCode === saved.scenarioCode ? saved : row)); setNotice("Numara şablonu kaydedildi."); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function showPreview() {
@@ -46,7 +49,7 @@ export function DocumentNumberTemplatesPanel({ token, isAdmin }: { token: string
   }
 
   return <section className="panel company-setting-card document-number-settings">
-    <div className="panel-heading"><div><h3><Hash size={17} /> Belge numara şablonları</h3><p>Her belge serisini firmaya göre belirleyin. E-belge şablonları GİB’in 16 karakter biçimini uygular.</p></div><span className="status-live ready"><ShieldCheck size={14}/> Firma kapsamlı</span></div>
+    <div className="panel-heading"><div><h3><Hash size={17} /> Belge numara şablonları</h3><p>Her belge serisini firmaya göre belirleyin. E-belge şablonları GİB’in 16 karakter biçimini uygular.</p></div></div>
     {error && <div className="alert inline-alert">{error}</div>}{notice && <div className="notice">{notice}</div>}
     {templates.length > 0 && <>
       <div className="form-two">
@@ -62,7 +65,7 @@ export function DocumentNumberTemplatesPanel({ token, isAdmin }: { token: string
           <small>{eDocument ? "Biçim: 3 harf/rakam + yıl + 9 haneli sıra = 16 karakter. Örnek: NXR2026000000001." : "{YYYY}, {YY} ve {SEQ:n} belirteçlerini kullanın. Sıra numarası her yıl sıfırlanır."}</small>
         </label>
         {!eDocument && <label className="company-setting-check"><input type="checkbox" checked={current.resetsYearly} disabled={!isAdmin || busy} onChange={e => update({ resetsYearly: e.target.checked })}/> Her yıl sıra numarasını sıfırla</label>}
-        <div className="setting-actions"><button className="secondary small-button" disabled={busy} onClick={() => void showPreview()}><Eye size={15}/> Önizle</button>{isAdmin && <button className="primary small-button" disabled={busy} onClick={() => void save()}><Save size={15}/>{busy ? "Kaydediliyor…" : "Kaydet"}</button>}</div>
+        <div className="setting-actions"><button className="secondary small-button" disabled={busy} onClick={() => void showPreview()}><Eye size={15}/> Önizle</button>{isAdmin && <button className="primary small-button" title={!hasChanges ? "Değişiklik yok" : undefined} disabled={busy || !hasChanges} onClick={() => void save()}><Save size={15}/>{busy ? "Kaydediliyor…" : "Kaydet"}</button>}</div>
         {preview && <output className="document-number-preview">Örnek numara <b>{preview}</b><span>{preview.length} karakter</span></output>}
       </>}
     </>}

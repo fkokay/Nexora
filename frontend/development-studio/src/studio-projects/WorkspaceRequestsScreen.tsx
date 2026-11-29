@@ -472,17 +472,13 @@ export function WorkspaceRequestsScreen({
                               İptal et
                             </button>
                           )}
-                        {(request.status === "Approved" ||
-                          request.status === "ProvisioningFailed") &&
-                          canManage && (
+                        {request.status === "ProvisioningFailed" && canManage && (
                             <button
                               className="ns-btn ns-btn-sm ns-btn-primary"
                               disabled={busy}
                               onClick={() => void provisionWorkspace(request)}
                             >
-                              {request.status === "ProvisioningFailed"
-                                ? "Yeniden dene"
-                                : "Checkout oluştur"}
+                              Yeniden dene
                             </button>
                           )}
                         {request.status === "Ready" &&

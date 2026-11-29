@@ -1,18 +1,19 @@
 // StudioProjects.tsx'ten taşındı; state ana bileşende kalır, burada yalnız props ile kullanılır.
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Dialog } from "../ui/Dialog";
 import { Box, X, GitBranch, Info, CheckCircle2, CircleX, CircleMinus, RefreshCw, ShieldCheck, Layers, FileCode, Code2 } from "lucide-react";
 import { WebImageUpdate } from "../WebImageUpdate";
+import { api } from "../api";
 import { deploymentStatusLabel } from "./helpers";
 import type { DevelopmentProject, ProductionApproval, PublishedPullRequest, PullRequestDraft, ReleaseCandidate, ReleaseDeployment, ReleasePackage, ReleaseVersion, StagingDeploymentOperation, Tenant, WorkspaceGitStatus, WorkspaceRequest, WorkspaceTestRunStatus } from "./types";
 
 export type ReleaseDialogProps = {
   assignReleaseVersion: (candidate: ReleaseCandidate) => Promise<void>;
-  commitApprovedWorkspaceChanges: () => Promise<void>;
+  commitApprovedWorkspaceChanges: (message: string, approvalConfirmed: boolean, candidateReviewRequested: boolean) => Promise<void>;
   createPullRequestDraft: (candidate: ReleaseCandidate) => Promise<void>;
   createReleaseCandidate: () => Promise<void>;
   createReleasePackage: (version: ReleaseVersion) => Promise<void>;
-  deployProduction: (approval: ProductionApproval) => Promise<void>;
+  deployProduction: (approval: ProductionApproval, deploymentConfirmed: boolean, migrationConfirmed: boolean) => Promise<void>;
   deployStaging: (pkg: { id: string; version: string; commitSha: string; }, rollbackTargetDeploymentId?: string) => Promise<void>;
   destroyStaging: (deployment: ReleaseDeployment) => Promise<void>;
   downloadReleasePackage: (pkg: ReleasePackage) => Promise<void>;
@@ -34,6 +35,10 @@ export type ReleaseDialogProps = {
   pullRequestReadyLoading: string | null;
   releaseCandidateSaving: boolean;
   releaseCandidates: ReleaseCandidate[];
+  setReleaseVersions: Dispatch<SetStateAction<ReleaseVersion[]>>;
+  setReleasePackages: Dispatch<SetStateAction<ReleasePackage[]>>;
+  setReleaseDeployments: Dispatch<SetStateAction<ReleaseDeployment[]>>;
+  setStagingCredentials: Dispatch<SetStateAction<StagingDeploymentOperation | null>>;
   releaseDeploymentLoading: boolean;
   releaseDeployments: ReleaseDeployment[];
   releasePackageDownloadLoading: string | null;
@@ -86,6 +91,10 @@ export function ReleaseDialog({
   pullRequestReadyLoading,
   releaseCandidateSaving,
   releaseCandidates,
+  setReleaseVersions,
+  setReleasePackages,
+  setReleaseDeployments,
+  setStagingCredentials,
   releaseDeploymentLoading,
   releaseDeployments,
   releasePackageDownloadLoading,
@@ -109,6 +118,49 @@ export function ReleaseDialog({
   workspaceGitStatus,
   workspaceProject,
 }: ReleaseDialogProps) {
+  const [commitMessage, setCommitMessage] = useState("Onaylı Studio değişikliklerini uygula");
+  const [commitConfirmed, setCommitConfirmed] = useState(false);
+  const [candidateReviewRequested, setCandidateReviewRequested] = useState(false);
+  const [releaseVersionText, setReleaseVersionText] = useState("1.0.0");
+  const [versionConfirmed, setVersionConfirmed] = useState(false);
+  const [packageConfirmed, setPackageConfirmed] = useState(false);
+  const [stagingConfirmed, setStagingConfirmed] = useState(false);
+  const [wizardError, setWizardError] = useState("");
+  const [productionRequestConfirmed, setProductionRequestConfirmed] = useState(false);
+  const [productionDeployConfirmed, setProductionDeployConfirmed] = useState(false);
+  const [migrationConfirmed, setMigrationConfirmed] = useState(false);
+  const [eligibleTenantAdmins, setEligibleTenantAdmins] = useState<{ userId: string; email: string; role: string }[]>([]);
+  useEffect(() => {
+    if (!workspaceProject) return;
+    void api<{ userId: string; email: string; role: string }[]>(`/studio/tenant-admins?excludeUserId=${encodeURIComponent(gitStatusWorkspace.requestedByUserId)}`, token).then(setEligibleTenantAdmins).catch(() => setEligibleTenantAdmins([]));
+  }, [gitStatusWorkspace.id, gitStatusWorkspace.requestedByUserId, token, workspaceProject]);
+  async function runReleaseWizard(candidate: ReleaseCandidate, retry = false) {
+    if (!workspaceProject || !gitStatusWorkspace) return;
+    setWizardError("");
+    try {
+      let version = releaseVersions.find((item) => item.releaseCandidateId === candidate.id);
+      if (!version) {
+        if (!versionConfirmed) return;
+        version = await api<ReleaseVersion>(`/studio/projects/${workspaceProject.id}/workspace-requests/${gitStatusWorkspace.id}/release-candidates/${candidate.id}/version`, token, { method: "POST", body: JSON.stringify({ version: releaseVersionText.trim(), confirmation: true }) });
+        setReleaseVersions((items) => [version!, ...items]);
+      }
+      let pkg = releasePackages.find((item) => item.releaseVersionId === version!.id);
+      if (!pkg) {
+        if (!packageConfirmed) return;
+        pkg = await api<ReleasePackage>(`/studio/projects/${workspaceProject.id}/workspace-requests/${gitStatusWorkspace.id}/release-versions/${version.id}/package`, token, { method: "POST", body: JSON.stringify({ confirmation: true }) });
+        setReleasePackages((items) => [pkg!, ...items.filter((item) => item.id !== pkg!.id)]);
+      }
+      if (!releaseDeployments.some((item) => item.environment === "Staging" && item.releasePackageId === pkg!.id && item.status === "Succeeded")) {
+        if (!stagingConfirmed) return;
+        const active = releaseDeployments.filter((item) => item.environment === "Staging" && item.status === "Succeeded").sort((a, b) => (b.completedAt ?? b.createdAt).localeCompare(a.completedAt ?? a.createdAt))[0] ?? null;
+        const operation = await api<StagingDeploymentOperation>(`/studio/projects/${workspaceProject.id}/workspace-requests/${gitStatusWorkspace.id}/release-packages/${pkg.id}/deployments/staging`, token, { method: "POST", body: JSON.stringify({ idempotencyKey: crypto.randomUUID(), confirmation: true, expectedActiveDeploymentId: active?.id ?? null, rollbackTargetDeploymentId: null }) });
+        setStagingCredentials(operation);
+        setReleaseDeployments((items) => [operation.deployment, ...items.filter((item) => item.id !== operation.deployment.id)]);
+      }
+    } catch (cause) {
+      setWizardError((cause as Error).message || (retry ? "Yeniden deneme başarısız oldu." : "Bu adım tamamlanamadı."));
+    }
+  }
   return (
     <Dialog
   onClose={() => { setGitStatusWorkspace(null);
@@ -235,25 +287,14 @@ export function ReleaseDialog({
                       {!clean &&
                         canManage &&
                         workspaceGitStatus.totalChangedFiles > 0 && (
-                          <div className="modal-foot">
-                            <span>
-                              Yalnız güncel Studio onay kayıtları commit
-                              edilebilir.
-                            </span>
-                            <button
-                              className="ns-btn"
-                              disabled={
-                                workspaceCommitLoading ||
-                                workspaceGitStatus.truncated
-                              }
-                              onClick={() =>
-                                void commitApprovedWorkspaceChanges()
-                              }
-                            >
-                              <RefreshCw size={16} />
-                              {workspaceCommitLoading
-                                ? "Commit ve otomatik test…"
-                                : "Commit et ve testi otomatik çalıştır"}
+                          <div className="modal-foot" style={{ display: "grid", gap: 10 }}>
+                            <label>Commit mesajı<input className="ns-input" value={commitMessage} onChange={(event) => setCommitMessage(event.target.value)} maxLength={160} /></label>
+                            <div><b>Değişiklik özeti</b><small style={{ display: "block" }}>{workspaceGitStatus.files.map((file) => `${file.status}: ${file.path}`).join(" · ")}</small></div>
+                            <div><b>Test kanıtı</b><small style={{ display: "block" }}>{releaseTestEvidence ? `${releaseTestEvidence.targetPath} · ${releaseTestEvidence.status} · ${releaseTestEvidence.commitSha.slice(0, 12)}` : "Bu HEAD için henüz test kanıtı yok; commit sonrası eşleşen test otomatik çalıştırılır."}</small></div>
+                            <label><input type="checkbox" checked={commitConfirmed} onChange={(event) => setCommitConfirmed(event.target.checked)} /> Onaylı değişiklikleri commit et</label>
+                            <label><input type="checkbox" checked={candidateReviewRequested} onChange={(event) => setCandidateReviewRequested(event.target.checked)} /> Sürüm adayı olarak incelemeye gönder</label>
+                            <button className="ns-btn ns-btn-primary" disabled={workspaceCommitLoading || workspaceGitStatus.truncated || !commitConfirmed || commitMessage.trim().length < 8 || /[\r\n\t]/.test(commitMessage)} onClick={() => void commitApprovedWorkspaceChanges(commitMessage, commitConfirmed, candidateReviewRequested)}>
+                              <RefreshCw size={16} /> {workspaceCommitLoading ? "Commit ve otomatik test…" : "Onaylı değişiklikleri commit et"}
                             </button>
                           </div>
                         )}
@@ -275,6 +316,20 @@ export function ReleaseDialog({
                             <RefreshCw size={14} /> Durumu yenile
                           </button>
                         </div>
+                        {releaseCandidates.filter((item) => item.decision === "Approved").map((candidate) => {
+                          const version = releaseVersions.find((item) => item.releaseCandidateId === candidate.id);
+                          const pkg = version && releasePackages.find((item) => item.releaseVersionId === version.id);
+                          const done = !!pkg && releaseDeployments.some((item) => item.environment === "Staging" && item.releasePackageId === pkg.id && item.status === "Succeeded");
+                          return <section className="panel" key={`wizard-${candidate.id}`} style={{ margin: "0 0 14px", padding: 14 }}>
+                            <b>Yayınla · {version?.version ?? "sürüm adayı"}</b>
+                            <p className="muted">Sürüm ata → paket oluştur → staging ortamına kur. Her onay yalnızca kendi adımını başlatır.</p>
+                            {!version && <><label>SemVer<input className="ns-input" value={releaseVersionText} onChange={(event) => setReleaseVersionText(event.target.value)} placeholder="1.2.3" /></label><label><input type="checkbox" checked={versionConfirmed} onChange={(event) => setVersionConfirmed(event.target.checked)} /> Bu sürüm numarasını atamayı onaylıyorum</label></>}
+                            {version && !pkg && <label><input type="checkbox" checked={packageConfirmed} onChange={(event) => setPackageConfirmed(event.target.checked)} /> {version.version} için doğrulanmış paketi oluşturmayı onaylıyorum</label>}
+                            {pkg && !done && <label><input type="checkbox" checked={stagingConfirmed} onChange={(event) => setStagingConfirmed(event.target.checked)} /> {pkg.version} paketini yerel staging ortamına kurmayı onaylıyorum</label>}
+                            {wizardError && <div className="alert" role="alert">Adım {version ? (pkg ? 3 : 2) : 1}: {wizardError}</div>}
+                            {done ? <div className="notice">Staging dağıtımı tamamlandı.</div> : <button className="ns-btn ns-btn-primary" disabled={releaseDeploymentLoading || (version ? (!pkg && !packageConfirmed) || (!!pkg && !stagingConfirmed) : !versionConfirmed)} onClick={() => void runReleaseWizard(candidate, !!wizardError)}>{wizardError ? "Yeniden dene" : !version ? "Sürüm ata" : !pkg ? "Paket oluştur" : "Staging'e kur"}</button>}
+                          </section>;
+                        })}
                         <div className="requests-list">
                           {releaseCandidates.map((candidate) => (
                             <article
@@ -702,10 +757,10 @@ export function ReleaseDialog({
                                                     item.stagingDeploymentId ===
                                                     deployment.id,
                                                 ) && (
-                                                  <button
+                                                  <><div><label><input type="checkbox" checked={productionRequestConfirmed} onChange={(event) => setProductionRequestConfirmed(event.target.checked)} /> Üretim onay talebi gönderilsin</label><small style={{ display: "block" }}>Onaylayabilecek TenantAdmin’ler (talep eden hariç): {eligibleTenantAdmins.length ? eligibleTenantAdmins.map((admin) => `${admin.email} (${admin.role})`).join(", ") : "Uygun yönetici bulunamadı."}</small></div><button
                                                     className="ns-btn ns-btn-sm small-button"
                                                     disabled={
-                                                      releaseDeploymentLoading
+                                                      releaseDeploymentLoading || !productionRequestConfirmed
                                                     }
                                                     onClick={() =>
                                                       void requestProductionApproval(
@@ -714,7 +769,7 @@ export function ReleaseDialog({
                                                     }
                                                   >
                                                     Üretim onay talebi
-                                                  </button>
+                                                  </button></>
                                                 )}
                                               </>
                                             )}
@@ -870,15 +925,13 @@ export function ReleaseDialog({
                                               (!approval.productionDeploymentStatus ||
                                                 approval.productionDeploymentStatus ===
                                                   "Failed") && (
-                                                <button
+                                                <><div><label><input type="checkbox" checked={productionDeployConfirmed} onChange={(event) => setProductionDeployConfirmed(event.target.checked)} /> Onaylı sürümü production ortamına dağıtmayı onaylıyorum</label><label style={{ display: "block" }}><input type="checkbox" checked={migrationConfirmed} onChange={(event) => setMigrationConfirmed(event.target.checked)} /> Veritabanı migration’larını uygulamayı ayrıca onaylıyorum</label></div><button
                                                   className="ns-btn ns-btn-sm small-button ns-btn-primary"
                                                   disabled={
-                                                    releaseDeploymentLoading
+                                                    releaseDeploymentLoading || !productionDeployConfirmed || !migrationConfirmed
                                                   }
                                                   onClick={() =>
-                                                    void deployProduction(
-                                                      approval,
-                                                    )
+                                                    void deployProduction(approval, productionDeployConfirmed, migrationConfirmed)
                                                   }
                                                 >
                                                   {releaseDeploymentLoading
@@ -887,7 +940,7 @@ export function ReleaseDialog({
                                                         "Failed"
                                                       ? "Tekrar dene"
                                                       : "Production’a yayınla"}
-                                                </button>
+                                                </button></>
                                               )}
                                           </article>
                                         ),

@@ -77,7 +77,7 @@ These isolation properties are deliberate security boundaries — don't add DB a
 - SQL topology: `PlatformDbContext` (PlatformDB: identity, tenant registry, memberships, permissions, catalog, audit), plus per tenant an ERP database `AIERPTenant_<tenant-guid>` (`TenantDbContext`) and a Studio database `AIERPStudio_<tenant-guid>` (`AIStudioDbContext`). `Database:SeparationEnabled` is `true` in appsettings and Compose; routing is in `TenantDatabaseRouting`, per-tenant SQL credentials come from Vault (`VaultTenantSqlCredentialStore`). Startup isolation guards (`DatabaseIsolationConfiguration`) fail closed when provider/AppRole/routing config is missing. The legacy shared `AIERPStudio` database is not tenant-isolated; its cutover is not done (see `docs/architecture.md`).
 - Entities are in `Domain/Entities.cs`; mappings in `PlatformDbContext.cs` and `*EntityConfiguration.cs`. ERP entity changes generally need both Platform and Tenant migrations.
 - Tenant scope comes only from the verified `tenant_id` claim issued at tenant selection — never from request input. Every ERP query must be tenant-scoped.
-- Authorization layers: membership role (`TenantAdmin` / `TenantUser`) + route/method permission catalog (`PlatformPermissionCatalog`) + tenant Allow/Deny policy rules (deny wins, TenantAdmin can't be locked out) + row-visibility filters (e.g. `CustomerRowVisibilityEndpointFilter`) + Studio project grants (Viewer/Contributor/Maintainer). New endpoints need a permission catalog entry. Self-approval is blocked in approval workflows.
+- Authorization layers: membership role (`TenantAdmin` / `TenantUser`) + route/method permission catalog (`PlatformPermissionCatalog`) + tenant Allow/Deny policy rules (deny wins, TenantAdmin can't be locked out) + row-visibility filters (e.g. `CustomerRowVisibilityEndpointFilter`) + Studio project grants (Viewer/Contributor/Maintainer). New endpoints need a permission catalog entry. Studio Maintainers cannot approve their own workspace requests; TenantAdmins may approve their own workspace requests. Other approval workflows keep their own self-approval rules.
 - Concurrency uses SQL Server `rowversion`. Startup migration is off by default (`Database:ApplyMigrationsOnStartup`); production applies migrations through a controlled release step.
 - Migrations must follow expand → migrate → contract (`docs/release-migrations.md`): no renames/drops of objects the previous release still uses.
 
@@ -95,7 +95,7 @@ These patterns recur across modules — follow them for new workflows:
 
 ### AI features
 
-AI is off unless a provider is configured (`OPENAI_API_KEY`, or a key saved via Ayarlar → AI sağlayıcı ayarları, encrypted with `AI_SETTINGS_ENCRYPTION_KEY`). Studio actions that share source, apply changes, run tests or deploy each require separate explicit approval and are audited; applied AI code is never executed by the applier. The ERP assistant has offline evaluation sets under `tests/UnitTests/.../EvaluationSets` (see `docs/ai-evaluation.md`).
+AI is off unless a provider is configured (`OPENAI_API_KEY`, or a key saved via Ayarlar → AI sağlayıcı ayarları, encrypted with `AI_SETTINGS_ENCRYPTION_KEY`). Studio actions that share source, apply changes, run tests or deploy each require separate explicit approval and are audited; the applying service (Runner) never executes code, and tests run only in the isolated sandbox after separate approval. The ERP assistant has offline evaluation sets under `tests/UnitTests/.../EvaluationSets` (see `docs/ai-evaluation.md`).
 
 ## Repo notes
 

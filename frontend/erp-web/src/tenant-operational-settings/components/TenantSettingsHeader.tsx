@@ -1,5 +1,3 @@
-import { Building2 } from "lucide-react";
-
 type Props = {
   tenant: { name: string };
   loading: boolean;
@@ -18,11 +16,7 @@ export function TenantSettingsHeader({
   return (
     <header className="settings-heading tenant-settings-commandbar screen-page-header">
       <div>
-        <span className="settings-heading-icon" aria-hidden="true">
-          <Building2 size={22} />
-        </span>
         <span>
-          <h1>Firma Ayarları</h1>
           <p>Ticari kimlik ve operasyon kurallarını yönetin · {tenant.name}</p>
         </span>
       </div>
