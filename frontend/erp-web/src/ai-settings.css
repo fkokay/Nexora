@@ -41,3 +41,8 @@ html[data-theme="dark"] .ai-settings-commandbar{background:rgb(24 34 49 / 96%);b
 html[data-theme="dark"] .ai-settings-layout .ai-provider-choice,html[data-theme="dark"] .ai-settings-layout .ai-model-field,html[data-theme="dark"] .ai-live-evaluation{border-color:var(--erp-border);background:#1b2231;color:var(--erp-text)}
 html[data-theme="dark"] .ai-settings-layout .ai-model-cost,html[data-theme="dark"] .ai-settings-layout .ai-settings-panel .boundary-note,html[data-theme="dark"] .ai-settings-layout .ai-evaluation-notice{border-color:#34445a;background:#202b3c;color:#c2d4e8}
 html[data-theme="dark"] .ai-settings-page-heading .eyebrow{color:#8fc8ff}
+.ai-settings-page-heading { padding: 0 0 12px; border-bottom: 1px solid var(--erp-border); }
+.ai-settings-page-heading .ai-page-title-icon, .ai-settings-page-heading .eyebrow { display: none; }
+.ai-settings-commandbar { position: static; min-height: 0; padding: 0 0 10px; border: 0; background: transparent; box-shadow: none; }
+.ai-settings-commandbar small, .ai-settings-commandbar span { font-size: 12px; }
+.ai-settings-layout .ai-model-comparison th, .ai-settings-layout .ai-model-comparison td { font-size: 12px; }

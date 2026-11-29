@@ -29,7 +29,7 @@ export const financeGridDefaults: Record<string, FinanceGridColumn[]> = {
 
 export const auditGridDefaults: FinanceGridColumn[] = [
   {key:'occurredAt',label:'Tarih / saat'}, {key:'user',label:'Kullanıcı'},
-  {key:'userId',label:'Kullanıcı kimliği'}, {key:'action',label:'İşlem'},
+  {key:'action',label:'İşlem'},
   {key:'resource',label:'Kaynak'}, {key:'eventId',label:'Olay numarası'}
 ]
 

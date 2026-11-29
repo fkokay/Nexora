@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ShieldCheck, X } from "lucide-react";
+import { X } from "lucide-react";
 import { api } from "./erpApi";
 import type * as AppTypes from "./erp-types";
 import { AuditLogFilters } from "./audit-log/components/AuditLogFilters";
@@ -101,12 +101,7 @@ export function AuditLogPage({ token }: { token: string }) {
         title="İşlem kayıtları"
         description="Seçili firmadaki kullanıcı ve sistem işlemlerinin değiştirilemez kayıtları."
         count={loading && total === 0 ? null : total}
-      >
-        <span className="audit-page-scope">
-          <ShieldCheck size={14} />
-          TenantAdmin · Seçili firma
-        </span>
-      </ListPageHeader>
+      />
       {error && (
         <div className="alert inline-alert">
           {error}

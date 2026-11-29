@@ -223,3 +223,6 @@ html[data-theme="dark"] .access-control-page .access-members-panel form.access-m
 html[data-theme="dark"] .access-control-page .access-members-panel form.access-member-create{border-color:var(--erp-border);background:#1b2636}
 html[data-theme="dark"] .access-control-page .access-member-form-heading h4{color:var(--erp-text)}
 @media(max-width:680px){.access-control-page>.access-page-heading{grid-template-columns:36px minmax(0,1fr);align-items:start;gap:9px}.access-page-title-icon{width:36px;height:36px;border-radius:10px}.access-page-title-copy h1{font-size:19px}.access-page-summary{grid-column:2;flex-wrap:wrap}.access-control-page .access-members-panel form.access-member-search{grid-template-columns:minmax(0,1fr)}.access-control-page .access-member-form-footer{align-items:stretch;flex-direction:column}.access-control-page .access-member-form-footer .primary{align-self:flex-start;white-space:normal}}
+
+.access-member-create-panel { position: fixed !important; z-index: 90; inset: 72px 18px 18px auto; width: min(620px, calc(100vw - 36px)); overflow: auto; padding: 18px; border: 1px solid var(--nx-line); border-radius: 12px; background: var(--nx-surface); box-shadow: 0 18px 60px #10243c33; }
+@media(max-width:600px){.access-member-create-panel{inset:12px;width:auto}}

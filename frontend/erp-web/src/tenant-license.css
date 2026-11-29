@@ -25,3 +25,10 @@
   .tenant-license-command-summary>span:last-child { border-bottom: 0; }
   .tenant-license-workbench .tenant-license-commandbar { align-items: flex-start; }
 }
+.tenant-license-workbench .tenant-license-commandbar { padding: 10px 0; border: 0; border-bottom: 1px solid var(--nx-line); border-radius: 0; background: transparent; }
+.tenant-license-command-summary, .tenant-license-command-summary > span { font-size: 12px; }
+.tenant-license-workbench .license-state, .tenant-license-workbench .license-limits small, .tenant-license-workbench .license-empty b, .tenant-license-workbench .license-empty small, .tenant-license-workbench .license-tier-card > div, .tenant-license-workbench .license-tier-card ul, .tenant-license-workbench .license-selected-badge, .tenant-license-workbench .license-activation form > label { font-size: 12px; }
+.tenant-license-workbench .license-tier-card .eyebrow { font-size: 12px; }
+.license-quota-details { display: block; }
+.license-quota-details summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600; }
+.license-quota-details p { margin: 10px 0 0; font-size: 12px; line-height: 1.55; }

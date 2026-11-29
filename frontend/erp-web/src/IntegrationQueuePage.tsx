@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import IntegrationOperationsList, {
   defaultIntegrationOperationFields,
   type IntegrationOperation,
@@ -163,6 +163,7 @@ async function fetchQueue<T>(
 
 export default function IntegrationQueuePage({ token, requestApi }: Props) {
   const [status, setStatus] = useState("");
+  const [newSubmissionOpen, setNewSubmissionOpen] = useState(false);
   const [selectedOperationId, setSelectedOperationId] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<IntegrationOperationPage | null>(null);
@@ -392,6 +393,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
       });
       submissionIdempotencyKey.current = "";
       submissionBody.current = "";
+      setNewSubmissionOpen(false);
       setNotice(
         tr(
           "Taslak hazırlandı. Dış sağlayıcıya gönderim için farklı bir yönetici onayı gerekiyor.",
@@ -705,6 +707,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         count={data?.totalCount ?? null}
         countLabel={tr("kayıt", "records")}
       >
+        <button type="button" className="primary" onClick={() => setNewSubmissionOpen(true)}>
+          <Plus size={15} /> {tr("Yeni gönderim", "New submission")}
+        </button>
         <button
           className="secondary"
           onClick={() => void load()}
@@ -724,16 +729,17 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           {notice}
         </div>
       )}
-      <section className="panel integration-queue-panel">
+      {newSubmissionOpen && <>
+      <section className="panel integration-queue-panel integration-submission-panel" role="dialog" aria-modal="true" aria-label={tr("Yeni gönderim", "New submission")}>
         <RecordFormPage
           variant="dialog"
-          className="prf-flush prf-no-cancel prf-edoc"
+          className="prf-flush prf-edoc"
           title={tr("E-belge gönderim taslağı", "E-document submission draft")}
           mode="create"
           busy={submitting}
           saveLabel={tr("Onay için taslak oluştur", "Create draft for approval")}
           onSubmit={(event) => void prepareSubmission(event)}
-          onCancel={() => undefined}
+          onCancel={() => setNewSubmissionOpen(false)}
           onReset={() => {
             setDocumentId("");
             setSourcePreview(null);
@@ -879,6 +885,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
           </span>
         </div>
       </section>
+      </>}
       <section className="panel integration-queue-panel">
         <div className="integration-queue-toolbar">
           <div>

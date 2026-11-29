@@ -72,7 +72,7 @@ export const defaultIntegrationOperationFields: (ScreenField & { enLabel: string
   { key: "attempts", label: "Deneme", enLabel: "Attempt", visible: true, position: 3 },
   { key: "errorCode", label: "Hata kodu", enLabel: "Error code", visible: true, position: 4 },
   { key: "updatedAt", label: "Son güncelleme", enLabel: "Last updated", visible: false, position: 5 },
-  { key: "actions", label: "İşlemler", enLabel: "Actions", visible: true, position: 6, fixed: true },
+  { key: "actions", label: "İşlemler", enLabel: "Actions", visible: false, position: 6, fixed: false },
 ];
 
 export type IntegrationOperationPage = {
@@ -163,10 +163,8 @@ export default function IntegrationOperationsList({
   );
   const english = tr("tr", "en") === "en";
   const visibleFields = fields
-    .filter((field) => field.key === "actions" || field.visible)
-    .sort((a, b) =>
-      a.key === "actions" ? 1 : b.key === "actions" ? -1 : a.position - b.position,
-    );
+    .filter((field) => field.visible && field.key !== "actions")
+    .sort((a, b) => a.position - b.position);
   const columnSpan = Math.max(visibleFields.length, 1);
   // Tenant-relabelled columns keep the tenant's text; untouched standard labels follow the UI locale.
   const fieldLabel = (field: ScreenField) => {
@@ -341,7 +339,7 @@ export default function IntegrationOperationsList({
                 </tr>
               ) : data.items.length ? (
                 data.items.map((item) => (
-                  <tr key={item.operationId}>
+                  <tr key={item.operationId} onClick={() => onSelectOperation(item.operationId)} aria-selected={selectedOperation?.operationId === item.operationId}>
                     {visibleFields.map((field) => renderCell(field, item))}
                   </tr>
                 ))

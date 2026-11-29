@@ -131,14 +131,14 @@ export function WorkspaceSettingsPage({
     },
     {
       id: "access-members",
-      label: "Kullanıcılar ve Yetkiler",
+      label: "Kullanıcılar ve yetkiler",
       en: "Users & permissions",
       icon: Users,
     },
     {
       id: "access-roles",
-      label: "Rol ve Yetki Grupları",
-      en: "Roles & permission groups",
+      label: "İzin politikaları",
+      en: "Permission policies",
       icon: ShieldCheck,
     },
     {

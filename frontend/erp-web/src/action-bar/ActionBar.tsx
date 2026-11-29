@@ -277,9 +277,10 @@ function ActionsMenu({ items, locale, open, onOpenChange, hints = true }: { item
   );
 }
 
-export function ActionBar({ locale }: { locale: Locale }) {
+export function ActionBar({ locale, hideSave = false }: { locale: Locale; hideSave?: boolean }) {
   const registry = useCommandRegistry();
   const commands = useActivePageCommands();
+  const visibleCommands = hideSave && commands ? { ...commands, save: { hidden: true } } : commands;
   const slotTarget = useActionBarTarget();
   const [menuOpen, setMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -312,31 +313,31 @@ export function ActionBar({ locale }: { locale: Locale }) {
   }, [registry]);
 
   // The look comes only from the active page's commands, so the one shared bar resets on every other screen.
-  const look = commands?.look;
+  const look = visibleCommands?.look;
   const hints = look?.hints !== false;
-  const { barRef, commandsRef, level } = useCompaction([slotTarget, commands, locale, look]);
+  const { barRef, commandsRef, level } = useCompaction([slotTarget, visibleCommands, locale, look]);
   const iconOnly = level === 'icons';
   const bar = (
     <div ref={barRef} className="nx-action-bar" data-nx-action-bar data-compact={level} role="toolbar" aria-label="İşlemler çubuğu"
       {...lookAttributes(look)} style={lookStyle(look)}>
       {/* The standard buttons compact, then scroll; İşlemler stays pinned at the right. */}
       <div ref={commandsRef} className="nx-action-bar__commands">
-        {offersCommand(commands, 'new') && <CommandButton key="new" id="new" spec={commands?.new} locale={locale} iconOnly={iconOnly} hints={hints} />}
+        {offersCommand(visibleCommands, 'new') && <CommandButton key="new" id="new" spec={visibleCommands?.new} locale={locale} iconOnly={iconOnly} hints={hints} />}
         {commands?.inlineMore?.map((item, index, items) => (
           <Fragment key={item.id}>
             {item.danger && (index === 0 || !items[index - 1].danger) && <span className="nx-action-bar__sep" aria-hidden="true" />}
             <BarItemButton item={item} locale={locale} hints={hints} />
           </Fragment>
         ))}
-        {visibleGroups(commands).map((group, index) => (
+        {visibleGroups(visibleCommands).map((group, index) => (
           <Fragment key={group[0]}>
             {index > 0 && <span className="nx-action-bar__sep" aria-hidden="true" />}
-            {group.filter((id) => id !== 'new').map((id) => <CommandButton key={id} id={id} spec={commands?.[id]} locale={locale} iconOnly={iconOnly} hints={hints} />)}
+            {group.filter((id) => id !== 'new').map((id) => <CommandButton key={id} id={id} spec={visibleCommands?.[id]} locale={locale} iconOnly={iconOnly} hints={hints} />)}
             {/* Page buttons (Kaydet ve yeni) follow the record commands, before the first separator. */}
             {index === 0 && commands?.barItems?.map((item) => <BarItemButton key={item.id} item={item} locale={locale} hints={hints} />)}
           </Fragment>
         ))}
-        {visibleGroups(commands).length === 0 && commands?.barItems?.map((item) => <BarItemButton key={item.id} item={item} locale={locale} hints={hints} />)}
+        {visibleGroups(visibleCommands).length === 0 && visibleCommands?.barItems?.map((item) => <BarItemButton key={item.id} item={item} locale={locale} hints={hints} />)}
       </div>
       <div className="nx-action-bar__end">
         {commands?.undo && <CommandButton id="undo" spec={commands.undo} locale={locale} iconOnly={iconOnly} hints={hints} />}

@@ -182,11 +182,7 @@ export default function TenantLicensePage({
     <div className="page-content company-settings-page license-page tenant-license-workbench">
       <div className="page-heading tenant-license-commandbar">
         <div>
-          <p className="eyebrow">FİRMA YÖNETİMİ · LİSANS VE KOTA</p>
           <h1>Firma lisansı</h1>
-          <p className="muted">
-            Etkin paket, kullanım sınırları ve lisans doğrulamasını yönetin.
-          </p>
         </div>
         <div className="company-settings-actions">
           <button className="secondary" onClick={onBack}>
@@ -354,16 +350,16 @@ export default function TenantLicensePage({
           </div>
         )}
       </section>
-      <div className="boundary-note">
-        <Database size={16} />
-        <span>
-          SQL kullanımı, firmanın ayrı veritabanındaki ayrılmış `ROWS` veri
-          sayfalarından ölçülür. Sınırda yeni kayıtlar ve güncellemeler
-          reddedilir; okumalar ve data page tahsisini artırmayan silmeler sürer.
-          Dosya deposu ve transaction log ölçüme dahil değildir. SQL Server
-          silinen verinin sayfalarını hemen boşaltmayabilir.
-        </span>
-      </div>
+      <details className="boundary-note license-quota-details">
+        <summary><Database size={16} /> Kota ayrıntısı</summary>
+        <p>
+          SQL kullanımı, firmanın ayrı veritabanında ayrılmış veri sayfalarından
+          ölçülür. Sınırda yeni kayıtlar ve güncellemeler reddedilir; okumalar ve
+          depolama kullanımını artırmayan silmeler sürer. Dosya deposu ve işlem
+          günlüğü ölçüme dahil değildir. Silinen verinin depolama alanı hemen
+          boşalmayabilir.
+        </p>
+      </details>
       <section className="license-tier-grid" aria-label="Lisans paketleri">
         {tiers.map((tier, index) => (
           <article

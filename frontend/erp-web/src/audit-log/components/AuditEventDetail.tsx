@@ -1,4 +1,5 @@
 import type { AuditEvent } from "../types";
+import { auditActionLabel, auditResourceLabel } from "../auditLabels";
 
 export function AuditEventDetail({ item }: { item: AuditEvent }) {
   return (
@@ -6,7 +7,7 @@ export function AuditEventDetail({ item }: { item: AuditEvent }) {
       <header className="list-v2-detail-head">
         <div>
           <span className="list-v2-kind">DENETİM OLAYI</span>
-          <h2>{item.action}</h2>
+          <h2 title={item.action}>{auditActionLabel(item.action)}</h2>
         </div>
       </header>
       <div className="list-v2-detail-meta">
@@ -23,6 +24,14 @@ export function AuditEventDetail({ item }: { item: AuditEvent }) {
         </div>
         <div>
           <dt>Kaynak</dt>
+          <dd title={item.resource ?? undefined}>{auditResourceLabel(item.resource)}</dd>
+        </div>
+        <div>
+          <dt>İşlem kodu</dt>
+          <dd>{item.action}</dd>
+        </div>
+        <div>
+          <dt>Kaynak kodu</dt>
           <dd>{item.resource || "Belirtilmemiş"}</dd>
         </div>
         <div>
