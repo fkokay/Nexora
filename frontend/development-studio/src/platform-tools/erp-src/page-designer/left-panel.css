@@ -94,7 +94,9 @@
 .pd-dock.is-pinned>.pd-dock-panel{position:relative}
 .pd-dock-bar{position:absolute;z-index:3;top:6px;display:flex}
 .pd-dock-left .pd-dock-bar{right:6px}
-.pd-dock-right .pd-dock-bar{left:-12px;top:-10px}
+.pd-dock-right > .pd-dock-panel{padding-top:36px;box-sizing:border-box}
+.pd-dock>.pd-dock-panel>.pd-right{height:100%;overflow-y:auto;overscroll-behavior:contain}
+.pd-dock-right .pd-dock-bar{left:auto;right:8px;top:5px}
 .pd-dock-left .pd-lp-search{margin-right:40px}
 .pd-dock-pin{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--pd-line);border-radius:7px;background:#fff;color:var(--pd-muted)}
 .pd-dock-pin:hover{border-color:var(--pd-accent-line);color:#5132c7}
@@ -110,7 +112,7 @@
 .pd-dock-left.is-unpinned>.pd-dock-panel{left:calc(100% + 4px);width:260px}
 .pd-dock-right.is-unpinned>.pd-dock-panel{right:calc(100% + 4px);width:var(--pd-right-width,320px)}
 .pd-dock.is-unpinned .pd-right{height:calc(100vh - 82px)}
-.pd-dock-right.is-unpinned .pd-dock-bar{left:auto;right:8px;top:-10px}
+.pd-dock-right.is-unpinned .pd-dock-bar{left:auto;right:8px;top:5px}
 .pd-fullscreen .pd-dock{position:relative;top:0;height:100%}
 .pd-fullscreen .pd-dock.is-pinned>.pd-dock-panel{height:100%}
 .pd-fullscreen .pd-dock-rail,.pd-fullscreen .pd-dock.is-unpinned .pd-left-stack,.pd-fullscreen .pd-dock.is-unpinned .pd-right{height:100%}
