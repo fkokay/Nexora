@@ -64,6 +64,52 @@ public sealed class StudioDeveloperGuardIntegrationTests
     }
 
     [Fact]
+    public async Task Admin_lists_pending_test_requests()
+    {
+        await using var factory = await CreateSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        using var response = await SendAsync(client, HttpMethod.Get, "/studio/test-requests/pending", AdminId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Consultant_gets_403_on_test_requests()
+    {
+        await using var factory = await CreateSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        using var response = await SendAsync(client, HttpMethod.Get, "/studio/test-requests/pending", UserId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("studio.role.developer_required", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Every_authorized_studio_route_is_in_the_permission_catalog_or_self_authorized()
+    {
+        await using var factory = await CreateSeededFactoryAsync();
+        var sources = factory.Services.GetServices<Microsoft.AspNetCore.Routing.EndpointDataSource>();
+        var missing = new List<string>();
+        foreach (var endpoint in sources.SelectMany(x => x.Endpoints).OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>())
+        {
+            var pattern = endpoint.RoutePattern.RawText ?? "";
+            if (!pattern.StartsWith("/studio", StringComparison.OrdinalIgnoreCase)) continue;
+            if (endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>() is null) continue;
+            if (endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is not null) continue;
+            if (endpoint.Metadata.GetMetadata<AIERP.AIService.StudioSelfAuthorizedEndpoint>() is not null) continue;
+            var methods = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods ?? ["GET"];
+            var values = endpoint.RoutePattern.Parameters.ToDictionary(x => x.Name, _ => (string?)Guid.NewGuid().ToString("D"), StringComparer.OrdinalIgnoreCase);
+            var path = System.Text.RegularExpressions.Regex.Replace(pattern, @"\{([^}:?]+)[^}]*\}", m => values[m.Groups[1].Value]!);
+            foreach (var method in methods)
+                if (!AIERP.Platform.Application.PlatformPermissionCatalog.TryResolve(path, method, pattern, values, Guid.NewGuid(), AdminId, "TenantAdmin", out var resolved) || resolved is null)
+                    missing.Add($"{method} {pattern}");
+        }
+        Assert.True(missing.Count == 0, "İzin kataloğunda olmayan ve kendi yetkisini denetlemeyen Studio uçları: " + string.Join(", ", missing));
+    }
+
+    [Fact]
     public async Task Service_token_without_role_claim_is_not_blocked()
     {
         // AIService has no inbound /studio/projects or /studio/workspace-requests callbacks from Runner/Deployer
