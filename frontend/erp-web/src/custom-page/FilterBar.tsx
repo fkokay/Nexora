@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Search } from "lucide-react";
 import "../list-page/list-page-v2.css";
 import { SearchableSelect } from "./SearchableSelect";
-import { filterChips, isRange, type FilterBarValues, type FilterValue, type ResolvedFilter } from "./filterBarModel";
+import { filterChips, isEmptyFilterValue, isRange, type FilterBarValues, type FilterValue, type ResolvedFilter } from "./filterBarModel";
 
 /**
  * Süzgeç alanı (taslak 14): eski Stok Kartları süzgeç satırı gibi tek satır — arama kutusu, satırdaki süzgeçler ve fazlası
- * "＋ Daha fazla süzgeç (n)" açılır panelinde; altında etkin süzgeç çipleri ve "Tümünü temizle". Form kartının tek satır
+ * "＋ Daha fazla süzgeç (n)" açılır panelinde; etkin değerler satırdaki Temizle düğmesiyle sıfırlanır. Form kartının tek satır
  * diziliminin sınıflarını (`list-v2-*`) kullanır, böylece aynı görünür.
  */
 export function FilterBar({ search, values, filters, style, searchInputId, onSearch, onChange, onClearAll }: {
@@ -24,6 +24,7 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
   const row = filters.filter((filter) => filter.place === "row");
   const more = filters.filter((filter) => filter.place === "more");
   const chips = filterChips(filters, values);
+  const hasActiveValues = values.search.trim() !== "" || filters.some((filter) => !isEmptyFilterValue(values.values[filter.key]));
   useEffect(() => {
     if (!moreOpen) return;
     const close = (event: MouseEvent) => { if (moreRef.current && !moreRef.current.contains(event.target as Node)) setMoreOpen(false); };
@@ -108,13 +109,15 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
           </div>)}
         </div>}
       </div>}
+      <div className="tenant-page-form-card-cell tenant-page-filter-clear-cell">
+        <button type="button" className="tenant-page-filter-clear" disabled={!hasActiveValues} onClick={onClearAll}>Temizle</button>
+      </div>
     </div>
     {chips.length > 0 && <div className="tenant-page-chips tenant-page-filter-chips" role="group" aria-label="Etkin süzgeçler">
       {chips.map((chip) => <span className="tenant-page-chip" key={chip.key}>
         {chip.text ? <><span className="tenant-page-chip-label">{chip.label}:</span><strong>{chip.text}</strong></> : <strong>{chip.label}</strong>}
         <button type="button" aria-label={`${chip.label} süzgecini kaldır`} onClick={() => onChange(chip.key, undefined)}>✕</button>
       </span>)}
-      <button type="button" className="tenant-page-chips-clear" onClick={onClearAll}>Tümünü temizle</button>
     </div>}
   </section>;
 }

@@ -62,13 +62,14 @@ describe('FilterBar', () => {
     expect(chips.textContent).toContain('Depo bakiyesi:10 – 500');
     fireEvent.click(within(chips).getByRole('button', { name: 'Pasifler dahil süzgecini kaldır' }));
     expect(onChange).toHaveBeenCalledWith('inactive', undefined);
-    fireEvent.click(within(chips).getByRole('button', { name: 'Tümünü temizle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Temizle' }));
     expect(onClearAll).toHaveBeenCalled();
   });
 
   it('etkin süzgeç yokken çip satırı çizilmez', () => {
     render(<FilterBar style={{}} search={null} values={{ search: '', values: {} }} filters={[filter('a|text|row', 'text', 'A')]} onSearch={() => {}} onChange={() => {}} onClearAll={() => {}} />);
     expect(screen.queryByRole('group', { name: 'Etkin süzgeçler' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Temizle' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: /Daha fazla süzgeç/ })).toBeNull();
   });
 });
