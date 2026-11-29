@@ -15,6 +15,7 @@ import { FreePanel, freeSelectionOf, type FreePanelProps, type FreeSelection } f
 import { blockOf, freeBlocks, freeTabs, isFreeItem, moveItem, moveItemToBlock, removeItem } from "./freeModel";
 import { FreeTablePanel } from "./FreeTablePanel";
 import { fieldTokens, type FieldToken } from "./consultantText";
+import { StepsFields } from "../WizardFields";
 import { IndicatorPanel } from "./IndicatorPanel";
 import { ImagePanel } from "./ImagePanel";
 import { InfoBoxPanel } from "./InfoBoxPanel";
@@ -24,6 +25,7 @@ import { RecordPanel, recordSelectionOf, type RecordPanelProps } from "./RecordP
 import { CustomFieldsPanel, WindowGridPanel } from "./ExtrasPanels";
 import { BelgePanel, type BelgePanelProps } from "./BelgePanel";
 import { TextPanel } from "./TextPanel";
+import { ListComponentInspector } from "./ListComponentInspector";
 
 export const SLOT_LABELS: Record<string, string> = {
   indicators: "Göstergeler", filters: "Süzgeç alanı", list: "Liste", actions: "Listenin üstündeki eylemler",
@@ -53,7 +55,7 @@ function ListPagePanel({ list, page, tokens, disabled }: { list: Omit<ListPanelP
   const columns = stringList(table?.props.columns).length;
   const off = disabled || list.disabled;
   return <div className="cpanel cpanel-list-page">
-    <div className="cpanel-head"><DraftInput head label="Ad" value={page.name} disabled={off} readOnly={!page.onRename} onCommit={(value) => page.onRename?.(value)}/></div>
+    <div className="cpanel-head"><DraftInput head label="Sayfa adı" value={page.name} maxLength={80} disabled={off} readOnly={!page.onRename} onCommit={(value) => page.onRename?.(value)}/></div>
     <section className="cpanel-sec" data-part="what"><h4>Liste</h4>
       <p className="cpanel-note">{source ? `${source.label} veri kaynağı · ${columns} kolon` : code ? `${code} · Katalogda yok` : LIST_SOURCE_HINT}</p></section>
     <CommandsSection def={def} template="list" catalog={list.catalog} pages={page.pages} tokens={tokens.length > 0 ? tokens : fieldTokens(def, list.catalog)}
@@ -132,6 +134,7 @@ function FreeInspector({ component, legacy, list, free, tokens, disabled }: {
   }
   const visibility = free.visibility?.(component.id) ?? list?.visibility;
   const place = isFreeItem(component) ? <FreePlace free={free} itemId={component.id} disabled={off}/> : null;
+  if (component.type === "steps" && isFreeItem(component)) return <StepsInspector component={component} def={free.def} disabled={off} onChange={free.onChange}/>;
   if (component.type === "dataTable" && isFreeItem(component))
     return <FreeTablePanel def={free.def} id={component.id} catalog={free.catalog} catalogStatus={free.catalogStatus} disabled={off} onChange={free.onChange} place={place} visibility={visibility}/>;
   const kind = isFreeItem(component) ? consultantKindOf(component) : null;
@@ -148,6 +151,16 @@ function FreeInspector({ component, legacy, list, free, tokens, disabled }: {
   return <ComponentPanel name={component.name ?? ""} displayName={componentDisplayName(component.type, component.props)} onRename={() => {}} nameReadOnly what={place ?? <p className="cpanel-note">Yeri: —</p>} basicsTitle="Ayarlar" basics={legacy}
     actions={<p className="cpanel-note">Bu bileşenin eylemleri yukarıdaki ayarlardadır.</p>}
     appearance={<p className="cpanel-note">Bu bileşenin yeni paneli sonraki adımda gelir.</p>}/>;
+}
+
+function StepsInspector({ component, def, disabled, onChange }: {
+  component: ModelComponent; def: ModelDefinition; disabled?: boolean; onChange: (next: ModelDefinition) => void;
+}) {
+  return <StepsFields props={component.props} pageNames={def.components.map((item) => item.name || item.id)} disabled={disabled}
+    onPatch={(patch) => {
+      if (disabled) return;
+      onChange({ ...def, components: def.components.map((item) => item.id === component.id ? { ...item, props: { ...item.props, ...patch } } : item) });
+    }}/>;
 }
 
 /**
@@ -207,6 +220,8 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
   if (page && list && readPageTemplate(list.definition.template)?.name === "list" && (!component || isCommandsBar(component)))
     return <ListPagePanel list={list} page={page} tokens={tokens} disabled={disabled}/>;
   if (!component) return null;
+  if (component.type === "steps" && list && readPageTemplate(list.definition.template)?.name === "list")
+    return <StepsInspector component={component} def={list.definition} disabled={disabled || list.disabled} onChange={list.onChange}/>;
   const labels = record ? { ...SLOT_LABELS, ...RECORD_SLOT_LABELS } : belge ? { ...SLOT_LABELS, ...BELGE_SLOT_LABELS } : SLOT_LABELS;
   const slot = typeof component.props.slot === "string" ? component.props.slot : "";
   if (slot === "list" && component.type === "dataTable" && list) return <ListPanel {...list} listId={component.id} disabled={disabled} onLeave={onLeave}/>;
@@ -215,6 +230,11 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
     ? <div className="cpanel-row cpanel-template-place">Yeri<div className="cpanel-seg" role="group" aria-label="Yeri">{(["above", "below"] as const).map((value) =>
         <button type="button" key={value} className={slot === value ? "on" : ""} aria-pressed={slot === value} disabled={disabled} onClick={() => onPlace(value)}>{labels[value]}</button>)}</div></div>
     : null;
+
+  // Liste kalıbındaki bileşenler ortak sağ panel iskeletini ve sözlükteki bölüm yerleşimini kullanır.
+  if (list && !record && !belge && !free && readPageTemplate(list.definition.template)?.name === "list"
+    && ["actionBar", "filterBar", "dataTable", "contextPanel", "card", "dialog", "editableGrid", "customFieldsBlock"].includes(component.type))
+    return <ListComponentInspector component={component}/>;
 
   // Danışman panelleri Liste kalıbında (5a) ve Kayıt kartının ek alanlarında (5c Karar 9) açılır; kartın öteki yerlerinde eski panel kalır.
   const kind = list && (!record || extra) ? consultantKindOf(component) : null;
@@ -226,7 +246,7 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
       case "image": return <ImagePanel {...common} tokens={tokens} place={placeChoice}/>;
       // Yazılımcı bileşeni yalnız ek alanlarda (Karar 5); öteki yerlerde eski panel kalır.
       case "developer":
-        if (extra) return <DeveloperComponentPanel {...common} catalog={list.catalog} catalogStatus={list.catalogStatus} place={placeChoice}/>;
+        if (extra) return <DeveloperComponentPanel {...common} catalog={list.catalog} catalogStatus={list.catalogStatus} place={placeChoice} inspectorLabel="Yazılımcı bileşeni"/>;
         break;
       case "indicator": return <IndicatorPanel {...common} catalog={list.catalog} catalogStatus={list.catalogStatus}
         operationOf={list.operationOf} operationsStatus={list.operationsStatus}/>;

@@ -71,7 +71,7 @@ export function CustomFieldsPanel({ def, id, onChange, disabled, visibility, rea
       <p className="cpanel-note">{place}</p>
     </>}
     actions={<SaveStatus def={def} component={block} segment="degerler" disabled={disabled} onChange={onChange}/>}
-    appearance={<p className="cpanel-note">Görünüm kalıptan gelir.</p>}/>;
+    appearance={<><p className="cpanel-note">Görünüm kalıptan gelir.</p><a className="cpanel-link" href="#custom-fields">Alanları yönet →</a></>}/>;
 }
 
 const numberText = (value: number | undefined) => (value === undefined ? "" : String(value));

@@ -30,12 +30,14 @@ const inOrder = (html: string, order: string[]) => {
 };
 
 describe("IndicatorPanel", () => {
-  it("renders parts in mockup order for a number", () => {
+  it("renders the number indicator in the shared inspector section order", () => {
     let def = chooseIndicatorSource(start(), "g1", ozet);
     def = setIndicatorValue(def, "g1", "alacak", "money");
     def = setIndicatorCompare(def, "g1", "gecenAy");
     const html = renderToString(<IndicatorPanel {...props(def)}/>);
-    inOrder(html, ["Gösterge", "Yeri", "Göstergeler", "Listenin üstü", "Listenin altı", "Tür", "Sayı", "İlerleme", "Durum", "Ne gösterilsin?",
+    const sections = [...html.matchAll(/data-inspector-section="([^"]+)"/g)].map((match) => match[1]);
+    expect(sections).toEqual(["what", "behavior", "appearance", "advanced"]);
+    inOrder(html, ["Gösterge", "Yeri", "Göstergeler", "Listenin üstü", "Listenin altı", "Ne gösterilsin?",
       "Cari bakiye özeti", "Değer", "Kayıt sayısı", "Toplam alacak",
       "Yazılımcının hazırladığı değer · birimi ondan gelir", "Önceki değerle karşılaştır", "Neyle karşılaştırılsın?", "Eylemler", "Görünüm", "Boyut", "Küçük", "Büyük", "Ne zaman görünsün?", "KOSUL", "Mobilde gizle"]);
   });

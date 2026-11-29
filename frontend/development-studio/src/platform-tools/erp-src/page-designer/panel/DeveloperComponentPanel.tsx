@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ActiveCatalog, CatalogComponent, CatalogComponentSetting } from "../catalogClient";
 import { ComponentPanel } from "./ComponentPanel";
+import { InspectorAdvanced } from "./InspectorShell";
 import { AppearanceSection } from "./AppearanceSection";
 import { DraftInput } from "./DraftInput";
 import { DEVELOPER_NONE } from "./consultantPalette";
@@ -24,13 +25,15 @@ export type DeveloperComponentPanelProps = {
   visibility?: ReactNode;
   /** Ad bölümünün altındaki satır (ek alanda "Yeri", serbest gövdede bölüm seçimi). */
   place?: ReactNode;
+  /** Yalnız panel yerleşimi için insan etiketi; katalog bileşeninin görünen içeriğini değiştirmez. */
+  inspectorLabel?: string;
 };
 
 /**
  * Danışmanın "Yazılımcı bileşeni" paneli (taslak 03 ve 10): bileşen seçilir, yalnız yazılımcının tanımladığı ayarlar doldurulur.
  * Kod adı, CSS, JavaScript ve ayar adları gösterilmez (§3); yalnız yazılımcının yazdığı etiketler görünür.
  */
-export function DeveloperComponentPanel({ component, definition, catalog, catalogStatus, disabled, onChange, onRename, visibility, place }: DeveloperComponentPanelProps) {
+export function DeveloperComponentPanel({ component, definition, catalog, catalogStatus, disabled, onChange, onRename, visibility, place, inspectorLabel }: DeveloperComponentPanelProps) {
   const id = component.id;
   const state = developerComponentOf(definition, id, catalog);
   const components = catalog?.components ?? [];
@@ -54,7 +57,7 @@ export function DeveloperComponentPanel({ component, definition, catalog, catalo
     <div className="cpanel-dev">{DEVELOPER_SOURCE_NOTE}</div>
   </>;
 
-  const basics = state.comp ? <>
+  const settings = state.comp ? <>
     {state.comp.settings.map((setting, index) => <SettingControl key={index} setting={setting} stored={state.values[setting.name]} disabled={disabled}
       onSet={(value) => change(setComponentSetting(definition, id, state.comp as CatalogComponent, setting.name, value))}/>)}
     <p className="cpanel-note">{state.comp.settings.length > 0 ? DEVELOPER_SETTINGS_NOTE : NO_SETTINGS_NOTE}</p>
@@ -63,9 +66,11 @@ export function DeveloperComponentPanel({ component, definition, catalog, catalo
   const appearance = <AppearanceSection visibility={visibility} disabled={disabled} hideOnMobile={component.props.hideOnMobile === true}
     onHideOnMobile={(hide) => change(setHideOnMobile(definition, id, hide))}/>;
   // Danışmanın bilmediği özellikler (eski kod alanları dahil) burada listelenmez; teknik ad göstermemek için "Eski ayarlar" yok.
-  return <ComponentPanel name={component.name ?? ""} namePlaceholder="Yazılımcı bileşeni" nameReadOnly onRename={onRename} place={place}
-    whatTitle="Hangi bileşen?" what={what} basicsTitle={null} basics={basics}
-    actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}/>;
+  return <ComponentPanel name={component.name ?? ""} displayName={inspectorLabel} namePlaceholder="Yazılımcı bileşeni" nameReadOnly onRename={onRename} place={place}
+    whatTitle="Hangi bileşen?" what={what} basicsTitle={null} basics={null}
+    actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}>
+      <InspectorAdvanced>{settings}</InspectorAdvanced>
+    </ComponentPanel>;
 }
 
 /** Karar 3: metin → metin kutusu, sayı → sayı kutusu, evet/hayır → anahtar, seçim → düğme grubu (≤4) ya da açılır liste. */

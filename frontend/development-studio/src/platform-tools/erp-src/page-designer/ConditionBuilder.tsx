@@ -5,7 +5,7 @@ import {
 } from "./conditionRules";
 
 export type ConditionPath = { path: string; label: string; group?: string };
-export type ConditionProp = "visibleWhen" | "disabledWhen" | "commandWhen" | "requiredWhen" | "optionsWhen";
+export type ConditionProp = "visibleWhen" | "disabledWhen" | "commandWhen" | "requiredWhen" | "optionsWhen" | "activeWhen";
 
 const OUTCOME: Record<ConditionProp, { outcome: string; always: string }> = {
   visibleWhen: { outcome: "görünür", always: "Koşul yok; her zaman görünür." },
@@ -13,6 +13,7 @@ const OUTCOME: Record<ConditionProp, { outcome: string; always: string }> = {
   commandWhen: { outcome: "komut çubukta görünür", always: "Koşul yok; komut her zaman görünür." },
   requiredWhen: { outcome: "zorunlu olur", always: "Koşul yok; zorunlu değil." },
   optionsWhen: { outcome: "seçenek listede görünür", always: "Koşul yok; bütün seçenekler görünür." },
+  activeWhen: { outcome: "adım etkin olur", always: "Koşul yok; adım etkinlik koşulu bekliyor." },
 };
 
 type State = { set: RuleSet; emitted: string | undefined; code: boolean };
@@ -27,8 +28,8 @@ const initial = (value: string | undefined): State => {
  * Yalnız düz &&/|| zinciri kurucuda gösterilir; başka her koşul (ya da birebir geri üretilemeyen yazım) kod kipinde kalır ve
  * kurucu onu yeniden yazmaz. Boş sonuç (satır yok) `onChange(undefined)` ile özelliği siler.
  */
-export function ConditionBuilder({ value, onChange, paths, disabled, pageNames, prop }: {
-  value: string | undefined; onChange: (next: string | undefined) => void; paths: ConditionPath[]; disabled?: boolean; pageNames: string[]; prop: ConditionProp;
+export function ConditionBuilder({ value, onChange, paths, disabled, pageNames, prop, rawInAdvanced = false }: {
+  value: string | undefined; onChange: (next: string | undefined) => void; paths: ConditionPath[]; disabled?: boolean; pageNames: string[]; prop: ConditionProp; rawInAdvanced?: boolean;
 }) {
   const [state, setState] = useState<State>(() => initial(value));
   const [rowError, setRowError] = useState<{ index: number; error: string } | null>(null);
@@ -77,6 +78,11 @@ export function ConditionBuilder({ value, onChange, paths, disabled, pageNames, 
         : <optgroup key={group} label={group}>{paths.filter((item) => item.group === group).map(option)}</optgroup>)}
     </select>;
   };
+
+  if (code && rawInAdvanced) return <div className="pd-cond-builder is-code">
+    <p className="pd-cond-note">Bu koşul kural kurucuyla düzenlenemiyor. Ham ifadeyi Gelişmiş bölümünde düzenleyin.</p>
+    <div className="pd-cond-builder-foot">{!canBuild && <small>Parantez, ! ya da karışık ve/veya içeren koşullar ham ifade olarak korunur.</small>}</div>
+  </div>;
 
   if (code) return <div className="pd-cond-builder is-code">
     <input className="pd-condition-input" aria-label="Koşul ifadesi" value={value ?? ""} maxLength={CONDITION_MAX_LENGTH} spellCheck={false} disabled={disabled}

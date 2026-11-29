@@ -71,7 +71,7 @@ describe("RecordPanel", () => {
     const host = mount(built, { kind: "section", id: "genel" }, onChange);
     const text = host.textContent ?? "";
     inOrder(text, ["Bölüm", "Başlık", "Kolon sayısı", "Dar alanda en çok 2, telefonda 1 kolon olur. Uzun metin ve satır tablosu her zaman tam genişliktir.",
-      "Görünüm", "Ne zaman görünsün?", "Bölümü kaldır", "Alanlar sol listeye döner."]);
+      "Görünüm", "Bölümü kaldır", "Alanlar sol listeye döner."]);
     const three = [...host.querySelectorAll("button")].find((button) => button.textContent === "3 kolon")!;
     act(() => three.click());
     expect(onChange).toHaveBeenCalledWith(setSectionColumns(built, "genel", 3));
@@ -92,7 +92,7 @@ describe("RecordPanel", () => {
     expect(host.querySelector<HTMLInputElement>('input[aria-label="Değiştirilemez"]')!.disabled).toBe(false);
     expect(host.textContent).toContain(RECORD_LOCK_NOTE);
     inOrder(host.textContent ?? "", ["Alan", "Etiket", "Zorunlu", "Değiştirilemez", RECORD_LOCK_NOTE, "Yardım metni", "Yazılımcının hazırladığı",
-      "Görünüm", "Ne zaman görünsün?", "Karttan çıkar"]);
+      "Görünüm", "Karttan çıkar"]);
     const free = mount(built, { kind: "field", id: fieldId(built, "vade") }, () => {});
     expect(free.querySelector<HTMLInputElement>('input[aria-label="Zorunlu"]')!.disabled).toBe(false);
     expect(free.textContent).not.toContain(RECORD_LOCK_NOTE);
@@ -106,7 +106,8 @@ describe("RecordPanel", () => {
     const withLines = addLines(built, hareket, 0, 1);
     const linesId = withLines.components.find((component) => component.props.slot === "lines")!.id;
     inOrder(render(withLines, { kind: "lines", id: linesId }), ["Satır tablosu", "Ad", "Ne listelensin?", "Cari hareketleri</label>", "Kolonlar", "Sayfa başına",
-      ">10</button>", ">25</button>", "Görünüm", "Liste boşken"]);
+      ">10</button>", ">25</button>", "Görünüm"]);
+    expect(render(withLines, { kind: "lines", id: linesId })).toContain('placeholder="Henüz kayıt yok."');
     const withNote = addNote(built, 0, 1, "Kredi limiti değişiklikleri finans onayına gider.");
     const noteId = recordTabs(withNote)[0].ids[1];
     inOrder(render(withNote, { kind: "note", id: noteId }), ["Açıklama metni", "Metin", "Kredi limiti değişiklikleri finans onayına gider."]);
