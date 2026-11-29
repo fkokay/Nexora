@@ -127,8 +127,8 @@ Hepsi tenant kapsamlıdır, idempotency/eşzamanlılık kuralları aşağıdadı
 |---|---|---|
 | `GET /api/foreign-trade/cases/{id}/costs` | Bağlı satırlar (durumlarıyla), dağıtımlar, toplamlar | `read` |
 | `GET /api/foreign-trade/cost-candidates?supplierId=&q=` | Seçilen carinin kayıtlı faturalarındaki, henüz hiçbir dosyaya bağlanmamış gider satırları | `read` |
-| `POST /api/foreign-trade/cases/{id}/costs` | Bir ya da daha fazla satırı türüyle bağlar: `{ lines: [{ invoiceLineId, costType }] }` | `execute` |
-| `DELETE /api/foreign-trade/cases/{id}/costs/{costLineId}` | Bekleyen satırın bağını kaldırır | `execute` |
+| `POST /api/foreign-trade/cases/{id}/cost-links` | Bir ya da daha fazla satırı türüyle bağlar: `{ lines: [{ invoiceLineId, costType }] }` | `execute` |
+| `POST /api/foreign-trade/cases/{id}/cost-links/{costLineId}/unlink` | Bekleyen satırın bağını kaldırır (DELETE kullanılmaz: katalogda `delete` eylemi tanımlı değil) | `execute` |
 | `POST /api/foreign-trade/cases/{id}/cost-distributions` | Bekleyen bütün satırları dağıtır: `{ requestId, entryDate, allocationMethod, description? }` | `execute` |
 | `POST /api/foreign-trade/cases/{id}/cost-distributions/{distId}/reverse` | Ters kayıt: `{ reason }` | `execute` |
 
