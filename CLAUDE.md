@@ -32,7 +32,7 @@ dotnet test ...; rc=$?; rmdir "$LOCK"; exit $rc
 
 Keep at most one wait loop per run. Frontend `vitest`/`npm run build` may run in parallel. Don't pass `--artifacts-path` outside the repo: some fixture tests find the repository root from the test's `bin` folder.
 
-CI (`.github/workflows/ci.yml`) runs `dotnet test AIERP.slnx --configuration Release -m:1` and `npm ci && npm run build` for both frontends; CodeQL runs separately.
+CI (`.github/workflows/ci.yml`) runs the .NET tests in Release with `-m:1`, `npm run build` for both frontends and the erp-web Vitest suite in 3 shards; CodeQL runs separately. On a PR that changes only `frontend/` files (except `frontend/erp-web/src/system-pages/`, which .NET tests read as fixtures) the .NET shards are skipped and the `.NET tests` check still passes. The `Frontend build (<app>)` checks are gates over the compile and test jobs.
 
 EF Core migrations (tool pinned in `dotnet-tools.json`; run `dotnet tool restore` first). Design-time factories live in Infrastructure, so it is both project and startup project. Three contexts, separate migration folders:
 
@@ -45,7 +45,7 @@ dotnet ef migrations has-pending-model-changes --project src/Platform/AIERP.Plat
 
 Design-time connection strings come from `ConnectionStrings__Platform` / `ConnectionStrings__Tenant` / `ConnectionStrings__AIStudio`, falling back to a local Integrated Security SQL Server.
 
-Before pushing, run `pwsh scripts/Test-Affected.ps1` (or `powershell -ExecutionPolicy Bypass -File scripts/Test-Affected.ps1`; add `-DryRun` to preview): it runs only the .NET test classes and frontend tests affected by your diff, using the shared lock. CI shards the .NET tests (unit + 3 integration shards, see `.github/workflows/ci.yml`; the `.NET tests` check summarizes them).
+Before pushing, run `pwsh scripts/Test-Affected.ps1` (or `powershell -ExecutionPolicy Bypass -File scripts/Test-Affected.ps1`; add `-DryRun` to preview): it runs only the .NET test classes and frontend tests affected by your diff, using the shared lock. CI shards the .NET tests (unit + 6 integration shards balanced in `tests/IntegrationTests/ci-shards.json`; the `.NET tests` check summarizes them).
 
 Frontends (`frontend/erp-web`, `frontend/development-studio`): `npm ci`, `npm run dev`, `npm run build` (type check + Vite build; there is no lint script). `erp-web` has Vitest component tests: `npm test` (`vitest run`, jsdom, `src/**/*.test.{ts,tsx}`; one file: `npx vitest run src/record-form`). It also has Playwright UI-design tests: `npm run test:ui-design` (`tests/ui`, base URL from `NEXORA_UI_BASE_URL`, default `http://127.0.0.1:5173`; starts the dev server itself for local URLs).
 
