@@ -5,7 +5,7 @@ import { ManufacturingRecipeDocument } from "./page-templates/ManufacturingRecip
 import { JournalVoucherTemplate } from "./page-templates/JournalVoucherTemplate";
 import { BELGE_PARTS, layoutDocumentTemplate } from "./page-templates/documentTemplateModel";
 import { commandsBarOf, hasListSlot, layoutListTemplate } from "./page-templates/listTemplateModel";
-import { ListTemplate, ShellSearch } from "./page-templates/ListTemplate";
+import { ListTemplate } from "./page-templates/ListTemplate";
 import type { ShellAction, ShellCommandsProps } from "./page-templates/PageShell";
 import { shellCommandActions, templateBarProps } from "./page-templates/templateCommands";
 import { hasRecordSlot, layoutRecordTemplate, recordKeyParam } from "./page-templates/recordTemplateModel";
@@ -123,7 +123,6 @@ type PageRuntime = {
   inputOptions: (component: ComponentDefinition) => QueryState | undefined;
   selections: Record<string, Record<string, unknown> | null>;
   /** Liste kalıbında arama kutusu kabuğa taşınan süzgeç alanları (alan aramasız çizilir). */
-  shellSearch?: ReadonlySet<string>;
   /**
    * Kayıt kartı kalıbı (yalnız `template: record`): yeni kayıt kipi, sekmede çizilen bloklar (bölüm / satır tablosu / not) ve
    * onların sarıcısı (`draw` bileşenin kendi çizimi). Sekme düğmeleri tuval işareti taşır.
@@ -701,10 +700,10 @@ export function QueryTable({ state, columns, title, description, style, selected
 }
 
 /** Durum rozeti: değer toneMap ile eşleşirse o ton, yoksa variant geri dönüş tonudur. */
-export function PageBadge({ text, variant, toneMap, style }: { text: string; variant?: unknown; toneMap?: unknown; style?: CSSProperties }) {
+export function PageBadge({ text, variant, toneMap, title, style }: { text: string; variant?: unknown; toneMap?: unknown; title?: string; style?: CSSProperties }) {
   const fallback = ["success", "warning", "danger", "info"].includes(textValue(variant)) ? textValue(variant) : "info";
   const tone = toneFor(text, parseToneMap(toneMap)) ?? fallback;
-  return <span className={`tenant-page-badge tone-${tone}`} style={style}>{text}</span>;
+  return <span className={`tenant-page-badge tone-${tone}`} title={title || undefined} style={style}>{text}</span>;
 }
 
 /**
@@ -1235,8 +1234,6 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "filterBar": {
       const view = runtime?.filterBarFor(component);
       if (!view) return null;
-      // Liste kalıbında arama kutusu kabuğun ortasındadır; geriye süzgeç kalmadıysa alan çizilmez.
-      if (runtime?.shellSearch?.has(component.id)) return view.filters.length > 0 ? <FilterBar key={component.id} style={style} {...view} search={null} /> : null;
       return <FilterBar key={component.id} style={style} {...view} />;
     }
     case "contextPanel": {
@@ -1484,7 +1481,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         <aside className={`tenant-page-alert tone-${variant}${close ? " is-dismissible" : ""}`} style={style} role={role}>{close}<strong>{title || "Bilgilendirme"}</strong>{alertItems.length ? <ul>{alertItems.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : text && <p>{text}</p>}</aside>}</DismissibleBox>;
     }
     case "badge": {
-      return <PageBadge key={component.id} text={text || title || "Durum"} variant={props.variant} toneMap={props.toneMap} style={style} />;
+      return <PageBadge key={component.id} text={text || title || "Durum"} variant={props.variant} toneMap={props.toneMap} title={title && text ? title : undefined} style={style} />;
     }
     case "list": {
       const items = Array.isArray(props.items) ? props.items.filter((item): item is string => typeof item === "string").slice(0, 40) : [];
@@ -1839,6 +1836,21 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       return state ? { loading: state.loading || neverRan(state), error: state.error || undefined, rowCount: state.rowCount } : undefined;
     },
     buttonLabel,
+    inlineButtonIds: !shell ? undefined : new Set(flat.filter((component) => component.type === "button"
+      && Array.isArray(barProps.moreButtons) && (barProps.moreButtons as unknown[]).includes(component.id)
+      && typeof component.props?.visibleWhen === "string" && /\b[A-Za-z_]\w*\.seciliSatir(?:\.|\b)/.test(component.props.visibleWhen))
+      .map((component) => component.id)),
+    buttonDanger: (id) => {
+      if (!shell) return false;
+      const component = flat.find((item) => item.id === id && item.type === "button");
+      if (!component) return false;
+      const props = component.props ?? {};
+      const action = runtime.buttonAction(component);
+      const operation = `${component.id} ${textValue(props.actionType)} ${textValue(props.queryId)} ${action?.type === "query" ? action.query?.kind ?? "" : ""}`;
+      if (/iptal|sil|void|delete|cancel/i.test(operation)) return true;
+      const confirmation = `${textValue(props.confirmText)} ${textValue(props.confirmTitle)}`;
+      return props.confirmEnabled === true && /iptal|sil|void|delete|cancel|geri al[ıi]namaz/i.test(confirmation);
+    },
     // Aktarım tablosu ya da bir sahibi `visibleWhen` ile gizliyse Excel/CSV gizlenir.
     tableVisible: (tableId) => runtime.ancestorsOf(tableId).every((id) => {
       const component = flat.find((item) => item.id === id);
@@ -3648,7 +3660,6 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const isNewRecord = !recordParam || (pageParams[recordParam] ?? "").trim() === "";
   const recordBlocks = recordLayout ? recordBlockRuntime(recordLayout, isNewRecord, queryDefinitions, (id) => states[queryNames[id]], page.name) : undefined;
   const runtime: PageRuntime | undefined = isV2 ? {
-    shellSearch: listLayout?.filters ? new Set([listLayout.filters.id]) : undefined,
     unplaced,
     record: recordBlocks,
     free: freeBlocks,
@@ -3926,13 +3937,6 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Kayıt sayısı tablonun (süzülmüş) satır sayısıdır; yüklenirken, hatada ya da hiç çalışmamışken gösterilmez.
     const count = listState && !listState.loading && !listState.error && !neverRan(listState) ? runtime.visibleRows(list, listState).rowCount : null;
     const pageButtons = shellActionsFor(withoutBarButtons(listLayout.actions, runtime), runtime);
-    const filterBar = listLayout.filters;
-    const searchView = filterBar ? runtime.filterBarFor(filterBar) : null;
-    const search = filterBar && searchView?.search ? <>
-      {searchView.filters.length === 0 && <AnchorMark id={filterBar.id} />}
-      <ShellSearch inputId={searchView.searchInputId ?? `page-input-${filterBar.id}`} placeholder={searchView.search.placeholder} hint={searchView.search.hint}
-        value={searchView.values.search} onSearch={searchView.onSearch} />
-    </> : null;
     const detailOpen = !!list.name && !!runtime.selections[list.name];
     // Detay panelinin tablosu yazılmamışsa listenin kendisidir.
     const renderSlot = (component: ComponentDefinition) => renderComponent(
@@ -3941,7 +3945,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir: `> *` kuralları (dar ekranda span 6) kalıbı daraltmasın.
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={templateTitleCount !== undefined ? templateTitleCount : count}
-        actions={shellActions} search={search} detailOpen={detailOpen} commands={commands}
+        actions={shellActions} detailOpen={detailOpen} commands={commands}
         notices={<>
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}

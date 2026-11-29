@@ -2,7 +2,7 @@ const refreshTokenKey = 'aierp.studioRefreshToken'
 let refreshInFlight: Promise<string | null> | null = null
 const studioSessionHeaders = { 'X-Studio-Session': 'cookie' }
 
-type ApiErrorPayload = { error?: string; detail?: string; title?: string; traceId?: string; errors?: Record<string, string[]> }
+type ApiErrorPayload = { error?: string; detail?: string; title?: string; traceId?: string; errors?: Record<string, string[]>; unregisteredFiles?: string[] }
 
 function supportCode(response: Response, payload?: ApiErrorPayload | null): string | null {
   const value = response.headers.get('X-Trace-Id') || payload?.traceId
@@ -15,7 +15,8 @@ function failureMessage(response: Response, payload?: ApiErrorPayload | null, au
   if (response.status === 401) return `${authenticated ? 'Oturum süresi doldu. Lütfen yeniden giriş yapın.' : 'E-posta veya parola hatalı.'}${suffix}`
   if (response.status >= 500) return `Sunucu hatası. Lütfen daha sonra yeniden deneyin.${suffix}`
   const validation = Object.values(payload?.errors ?? {}).flat().join(' ')
-  return payload?.error || payload?.detail || validation || (response.status === 403 ? 'Bu işlem için yetkiniz yok.' : payload?.title) || `İstek başarısız (${response.status}).`
+  const message = payload?.error || payload?.detail || validation || (response.status === 403 ? 'Bu işlem için yetkiniz yok.' : payload?.title) || `İstek başarısız (${response.status}).`
+  return payload?.unregisteredFiles?.length ? `${message} Kaydı olmayan dosyalar: ${payload.unregisteredFiles.join(', ')}` : message
 }
 
 async function readErrorPayload(response: Response): Promise<ApiErrorPayload | null> {

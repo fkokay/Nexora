@@ -404,7 +404,7 @@ export default function ModuleMarketplacePage({
         <ShieldCheck size={17} aria-hidden="true" />
         <span>
           {localizedText(
-            "Güven sınırı: imza ve ABI doğrulaması uygulanır. Kod, dosya/ağ/veritabanı erişimi kapalı PluginHost’ta 64 MiB bellek ve 20 milyon Wasmtime yakıt sınırıyla çalışır. Eylemler manifestte tanımlıdır ve her çağrı tenant izin denetimine tabidir. Menü metadata’sı ERP gezinmesine henüz bağlanmadı.",
+            "Güvenlik için paket imzası ve modül uyumluluğu doğrulanır. Modül, dosya, ağ ve veritabanı erişimi kapalı yalıtılmış ortamda bellek ve çalışma süresi sınırlarıyla çalışır. Her işlem firma izinlerine göre denetlenir. Modül menüleri henüz ERP gezinmesine bağlanmıyor.",
             "Security boundary: signatures and ABI are validated. Code runs in the isolated PluginHost with file, network, and database access disabled, a 64 MiB memory limit, and 20 million units of Wasmtime fuel. Actions are defined in the manifest and each call is checked against tenant permissions. Menu metadata is not yet connected to ERP navigation.",
           )}
         </span>
@@ -426,7 +426,7 @@ export default function ModuleMarketplacePage({
             </h2>
             <p>
               {localizedText(
-                "Manifesti ve Rust kaynak kodunu inceleyin, indirin veya panoya kopyalayın. İndirdiğiniz dosyaları manifest.json, Cargo.toml ve src/lib.rs olarak Cargo projesine yerleştirip `cargo build --release --target wasm32-unknown-unknown` komutuyla derleyin; WASM çıktısını module.wasm olarak paketleyin. Örnekler kataloğa yüklenmez; yayın için imzalı paket gerekir.",
+                "Modül tanımını ve örnek kaynak kodunu inceleyebilir, indirebilir veya kopyalayabilirsiniz. Örneği geliştirici araçlarınızla derleyip module.wasm dosyası olarak paketleyin. Örnekler kataloğa yüklenmez; yayın için imzalı paket gerekir.",
                 "Inspect, download, or copy the manifest and Rust source. Place the downloaded files in a Cargo project as manifest.json, Cargo.toml, and src/lib.rs, then build with `cargo build --release --target wasm32-unknown-unknown`; package the WASM output as module.wasm. Examples are not published to the catalog; publishing requires a signed package.",
               )}
             </p>

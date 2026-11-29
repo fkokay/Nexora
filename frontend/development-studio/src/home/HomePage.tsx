@@ -34,6 +34,7 @@ type Props = {
   requests: HomeRequestItem[];
   requestsStatus: CardStatus;
   onNewRequest: () => void;
+  onOpenRecentScreen: (id: string) => void;
 };
 
 type Source<T> = { status: CardStatus; data: T | null };
@@ -109,7 +110,7 @@ function Panel({ id, title, action, children }: { id: string; title: string; act
 }
 
 /** Etkin rolün ana sayfası: rolün işine yarayan kartlar ve kısa listeler. */
-export function HomePage({ token, role, tenantName, userName, requests, requestsStatus, onNewRequest }: Props) {
+export function HomePage({ token, role, tenantName, userName, requests, requestsStatus, onNewRequest, onOpenRecentScreen }: Props) {
   const isConsultant = role === "consultant";
   const isDeveloper = role === "developer";
   const isAdmin = role === "admin";
@@ -117,7 +118,7 @@ export function HomePage({ token, role, tenantName, userName, requests, requests
   const publications = useSource<Publications>(isConsultant || isAdmin, `pub:${token}`, () =>
     getJson(`/api/custom-pages/publications?take=${PUBLICATIONS_TAKE}`, token),
   );
-  const pages = useSource<{ code: string; name: string; updatedAt: string; isPublished: boolean }[]>(isConsultant, `pages:${token}`, () =>
+  const pages = useSource<{ id: string; code: string; name: string; updatedAt: string; isPublished: boolean }[]>(isConsultant, `pages:${token}`, () =>
     getJson("/api/custom-pages", token),
   );
   const deployments = useSource(isDeveloper, `deploy:${token}`, async () => {
@@ -201,7 +202,7 @@ export function HomePage({ token, role, tenantName, userName, requests, requests
             ) : (
               <div className="st-quick">
                 {recent.map((screen, index) => (
-                  <div className="st-quick-row" key={`${screen.name}-${index}`}>
+                  <button className="st-quick-row" type="button" key={`${screen.id}-${index}`} onClick={() => onOpenRecentScreen(screen.id)}>
                     <span className="st-quick-icon" aria-hidden="true">
                       <LayoutList size={16} />
                     </span>
@@ -212,7 +213,7 @@ export function HomePage({ token, role, tenantName, userName, requests, requests
                     <span className={`ns-badge st-home-row-badge ${screen.badge === "Yayında" ? "is-success" : "is-warning"}`}>
                       {screen.badge}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}

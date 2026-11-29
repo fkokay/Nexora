@@ -16,7 +16,7 @@ export type CanvasToStudio =
   | { nx: 'nexora-canvas'; v: 1; type: 'ready'; revision: number }
   | { nx: 'nexora-canvas'; v: 1; type: 'layout'; revision: number; height: number; blocks: CanvasBlock[] }
   | { nx: 'nexora-canvas'; v: 1; type: 'error'; revision: number; message: string };
-export type CanvasParams = { previewId: string; systemScreenKey?: string };
+export type CanvasParams = { previewId: string; systemScreenKey?: string; studioTenantId?: string };
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_TAB_INDEX = 99;
@@ -27,10 +27,12 @@ export function readCanvasParams(search: string): CanvasParams | null {
   if (!params.has('designerCanvas') || !params.has('embeddedStudio')) return null;
   const previewId = params.get('preview') ?? '';
   if (!ID_PATTERN.test(previewId)) return null;
+  const studioTenantId = params.get('studioTenant') ?? undefined;
+  if (studioTenantId !== undefined && !ID_PATTERN.test(studioTenantId)) return null;
   const page = params.get('page');
-  if (page === null || page === '') return { previewId };
+  if (page === null || page === '') return { previewId, studioTenantId };
   if (!ID_PATTERN.test(page)) return null;
-  return { previewId, systemScreenKey: page };
+  return { previewId, systemScreenKey: page, studioTenantId };
 }
 
 export function parseStudioCanvasMessage(data: unknown): StudioToCanvas | null {

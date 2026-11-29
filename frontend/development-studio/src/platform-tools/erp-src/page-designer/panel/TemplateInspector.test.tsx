@@ -69,7 +69,8 @@ describe("TemplateInspector", () => {
     for (const component of cases) {
       const html = renderIn(component);
       expect(html, component.id).not.toContain("BUGUNKU");
-      expect(html, component.id).toMatch(/<input aria-label="Bileşen adı"[^>]*readOnly=""/);
+      expect(html, component.id).toMatch(/<div class="cpanel-title"[^>]*><b>/);
+      expect(html, component.id).not.toContain('<input aria-label="Bileşen adı"');
     }
   });
 
@@ -86,15 +87,20 @@ describe("TemplateInspector", () => {
       { id: "k2", type: "card", props: { slot: "below", title: "x" }, children: [{ id: "i", type: "text", props: { text: "y" } }] },
       { id: "v", type: "divider", props: { slot: "below" } },
     ];
-    for (const component of legacyCases) {
+    for (const component of [legacyCases[0], legacyCases[3]]) {
       const html = renderIn(component);
       expect(html, component.id).toContain("BUGUNKU");
       expect(html, component.id).not.toContain("tablist");
     }
+    for (const component of [legacyCases[1], legacyCases[2]]) {
+      const html = renderIn(component);
+      expect(html, component.id).toContain('data-inspector-shell="true"');
+      expect(html, component.id).not.toContain("BUGUNKU");
+    }
     const divider = renderIn(legacyCases[3]);
     expect(divider.indexOf("Bileşen adı")).toBeLessThan(divider.indexOf("Yeri"));
     expect(divider).toContain("Listenin altı");
-    expect(render({ id: "s", type: "filterBar", props: { slot: "filters" } })).toContain("Yeri: Süzgeç alanı");
+    expect(render({ id: "s", type: "filterBar", props: { slot: "filters" } })).toContain('data-inspector-section="advanced"');
   });
 
   it("pageTitle heading falls back to legacy panel", () => {

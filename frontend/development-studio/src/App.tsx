@@ -1281,7 +1281,7 @@ export default function App() {
                 aria-current={activeSection === item.section ? "page" : undefined}
               >
                 <Icon size={16} aria-hidden="true" />
-                {item.label}
+                <span className="st-side-link-label">{item.label}</span>
                 {count > 0 && <span className="st-side-count">{count}</span>}
               </a>
             );
@@ -1822,7 +1822,7 @@ export default function App() {
               <iframe
                 className="st-tool-frame"
                 title="Yapay zekâ tanımlaması · Studio"
-                src={platformToolHref("settings")}
+                src={platformToolHref("ai-settings")}
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
                 onLoad={(event) =>
@@ -1922,6 +1922,10 @@ export default function App() {
                   requests={requests}
                   requestsStatus={requestsStatus}
                   onNewRequest={openNewRequest}
+                  onOpenRecentScreen={(id) => {
+                    try { sessionStorage.setItem("nexora.studio.recentPageId", id); } catch { /* depolama kapalı olabilir */ }
+                    navigate("#screens/pages");
+                  }}
                 />
               </Suspense>
             </>

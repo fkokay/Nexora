@@ -104,7 +104,7 @@ function PagePanel(props: FreePanelProps) {
           </div>;
 
   return <div className="cpanel cpanel-free">
-    <div className="cpanel-head"><DraftInput head label="Sayfa adı" value={props.name ?? ""} disabled={disabled} readOnly={!props.onRename}
+    <div className="cpanel-head"><DraftInput head label="Sayfa adı" value={props.name ?? ""} maxLength={80} disabled={disabled} readOnly={!props.onRename}
       onCommit={(value) => props.onRename?.(value)}/></div>
     <p className="cpanel-note">{FREE_PAGE_LEVEL_NOTE}</p>
     <section className="cpanel-sec" data-part="tabs"><h4>Sekmeler</h4>

@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './foreignTradeOperations.fixture.json';
+import { shellCommand, barActionNames, findShellCommand } from './shellCommand';
 
 // "Dış Ticaret Dosyaları" standart tanımı (foreign-trade.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 
@@ -110,8 +111,7 @@ const toolbar = () => screen.getByRole('toolbar', { name: /^İşlemler/ });
 const openMenu = () => fireEvent.click(toolbar().querySelector<HTMLElement>('[data-command="more"]') ?? within(toolbar()).getByRole('button', { name: 'Diğer işlemler' }));
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 const menuItem = async (name: RegExp) => {
-  openMenu();
-  return screen.findByRole('menuitem', { name }, T);
+  return shellCommand(name, openMenu, T);
 };
 /** Seçer ve seçili dosyanın kaydı (disTicaret.dosya.getir) gelene kadar bekler. */
 const select = async (code: string, n: number) => {
@@ -136,7 +136,7 @@ const itemWhen = async (name: RegExp, enabled: boolean) => {
   await poll(() => {
     closeMenu();
     openMenu();
-    item = screen.queryByRole('menuitem', { name });
+    item = screen.queryAllByRole('menuitem', { name })[0] ?? findShellCommand(name);
     expect(item).toBeTruthy();
     expect(item!.hasAttribute('disabled') || item!.getAttribute('aria-disabled') === 'true').toBe(!enabled);
   });
@@ -148,7 +148,7 @@ const disabledItem = (name: RegExp) => itemWhen(name, false);
 const namesWhen = (check: (names: string[]) => void) => poll(() => {
   closeMenu();
   openMenu();
-  const names = screen.queryAllByRole('menuitem').map((item) => item.textContent?.trim() ?? '');
+  const names = [...screen.queryAllByRole('menuitem').map((item) => item.textContent?.trim() ?? ''), ...barActionNames()];
   closeMenu();
   check(names);
 });
@@ -249,10 +249,10 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     expect(screen.getByRole('toolbar', { name: /^İşlemler/ }).querySelector('[data-command="delete"]')).toBeNull();
   });
 
-  it('İşlemler offers only the stage step of the selected case', async () => {
+  it('shows the next stage step directly and keeps later stages in İşlemler', async () => {
     setup();
     await select('EXP-001', 1);
-    await enabledItem(/Planlandı aşamasına geçir/);
+    expect(await screen.findByRole('button', { name: /Planlandı aşamasına geçir/ }, T)).toBeTruthy();
     closeMenu();
     await namesWhen((names) => {
       expect(names.some((name) => name.includes('İptal et'))).toBe(true);
@@ -279,7 +279,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     await waitFor(() => expect(gets('/api/foreign-trade/cases/summary')).toHaveLength(1), T);
     const lists = gets('/api/foreign-trade/cases').length;
     const records = gets(`/api/foreign-trade/cases/${id(1)}`).length;
-    fireEvent.click(await enabledItem(/Planlandı aşamasına geçir/));
+    fireEvent.click(screen.getByRole('button', { name: /Planlandı aşamasına geçir/ }));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
     expect(writes()[0]).toMatchObject({ method: 'POST', url: `/api/foreign-trade/cases/${id(1)}/transition` });
     expect(JSON.parse(writes()[0].body!)).toEqual({ status: 'Booked' });

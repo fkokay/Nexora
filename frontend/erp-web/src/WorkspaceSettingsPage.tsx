@@ -84,7 +84,7 @@ export function WorkspaceSettingsPage({
     { id: "regional", label: "Bölgesel Ayarlar", en: "Regional settings" },
     { id: "security", label: "Güvenlik", en: "Security" },
     { id: "notifications", label: "E-Posta (SMTP)", en: "Email (SMTP)" },
-    { id: "storage", label: "Dosya ve Depolama", en: "Files & storage" },
+    { id: "storage", label: "Yedekleme", en: "Backup" },
   ];
   useEffect(() => {
     setSaved(false);
@@ -143,8 +143,8 @@ export function WorkspaceSettingsPage({
     },
     {
       id: "custom-lists",
-      label: "Parametreler",
-      en: "Parameters",
+      label: "Dinamik Listeler",
+      en: "Dynamic lists",
       icon: SlidersHorizontal,
     },
     { id: "series", label: "Numara Serileri", en: "Number series", icon: Hash },
@@ -235,7 +235,14 @@ export function WorkspaceSettingsPage({
           <div className="settings-embedded-screen"><CustomListsPage token={token} role={tenant.role} /></div>
         ) : category === "series" ? (
           <DocumentNumberTemplatesPanel token={token} isAdmin={tenant.role === "TenantAdmin"} />
-        ) : category === "e-transactions" || category === "integrations" ? (
+        ) : category === "e-transactions" ? (
+          <div className="settings-card-grid">
+            <SettingsCard icon={<FileText size={20} />} title={english ? "Electronic documents" : "Elektronik Belgeler"}>
+              <p>{english ? "Manage e-invoice, e-archive and e-delivery note operations from their sales and purchasing screens." : "E-Fatura, E-Arşiv ve E-İrsaliye işlemlerini Satış ve Satın Alma ekranlarından yönetin."}</p>
+              <button type="button" className="link-button" onClick={() => onNavigate("sales-invoices")}>{english ? "Open sales invoices" : "Satış Faturalarını Aç"}</button>
+            </SettingsCard>
+          </div>
+        ) : category === "integrations" ? (
           <div className="settings-embedded-screen"><IntegrationQueuePage token={token} requestApi={requestApi} /></div>
         ) : category === "notifications" ? (
           <div className="settings-card-grid">
@@ -260,8 +267,8 @@ export function WorkspaceSettingsPage({
               <SettingsRow label={english ? "Application" : "Uygulama"}>Nexora ERP</SettingsRow>
               <SettingsRow label={english ? "Company" : "Firma"}>{tenant.name}</SettingsRow>
               <SettingsRow label={english ? "Company code" : "Firma kodu"}>{tenant.slug}</SettingsRow>
-              <SettingsRow label={english ? "Account role" : "Hesap rolü"}>{tenant.role}</SettingsRow>
-              <SettingsRow label={english ? "Platform status" : "Platform durumu"}>{platformStatus}</SettingsRow>
+              <SettingsRow label={english ? "Account role" : "Hesap rolü"}>{english ? tenant.role : tenant.role === "TenantAdmin" ? "Firma yöneticisi" : tenant.role === "TenantDeveloper" ? "Uyarlama geliştiricisi" : "Firma kullanıcısı"}</SettingsRow>
+              <SettingsRow label={english ? "Platform status" : "Platform durumu"}>{english ? platformStatus : platformStatus === "ready" ? "Hazır" : platformStatus}</SettingsRow>
             </SettingsCard>
           </div>
         )}
@@ -275,7 +282,7 @@ export function WorkspaceSettingsPage({
               ? "Changes are applied after saving"
               : category === "general"
                 ? "Değişiklikler kaydedildiğinde uygulanır"
-                : "Ayarlar bu firmaya özel uygulanır"}
+                : "Değişiklikler kaydedildikten sonra uygulanır"}
           </span>
         </footer>
       </main>

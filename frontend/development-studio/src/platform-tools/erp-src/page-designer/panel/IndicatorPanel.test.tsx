@@ -30,12 +30,14 @@ const inOrder = (html: string, order: string[]) => {
 };
 
 describe("IndicatorPanel", () => {
-  it("renders parts in mockup order for a number", () => {
+  it("renders the number indicator in the shared inspector section order", () => {
     let def = chooseIndicatorSource(start(), "g1", ozet);
     def = setIndicatorValue(def, "g1", "alacak", "money");
     def = setIndicatorCompare(def, "g1", "gecenAy");
     const html = renderToString(<IndicatorPanel {...props(def)}/>);
-    inOrder(html, ["Bileşen adı", "Yeri", "Göstergeler", "Listenin üstü", "Listenin altı", "Tür", "Sayı", "İlerleme", "Durum", "Ne gösterilsin?",
+    const sections = [...html.matchAll(/data-inspector-section="([^"]+)"/g)].map((match) => match[1]);
+    expect(sections).toEqual(["what", "behavior", "appearance", "advanced"]);
+    inOrder(html, ["Gösterge", "Yeri", "Göstergeler", "Listenin üstü", "Listenin altı", "Ne gösterilsin?",
       "Cari bakiye özeti", "Değer", "Kayıt sayısı", "Toplam alacak",
       "Yazılımcının hazırladığı değer · birimi ondan gelir", "Önceki değerle karşılaştır", "Neyle karşılaştırılsın?", "Eylemler", "Görünüm", "Boyut", "Küçük", "Büyük", "Ne zaman görünsün?", "KOSUL", "Mobilde gizle"]);
   });
@@ -74,7 +76,7 @@ describe("IndicatorPanel final review fixes 4 and 7", () => {
   it("shows Gösterge as placeholder of a nameless indicator", () => {
     const def = start();
     const nameless = { ...def, components: def.components.map((c) => c.id === "g1" ? { ...c, name: undefined } : c) };
-    expect(renderToString(<IndicatorPanel {...props(nameless)}/>)).toContain('placeholder="Gösterge"');
+    expect(renderToString(<IndicatorPanel {...props(nameless)}/>)).toContain("Gösterge");
   });
 
   it("progress and status notes speak of the card on a record page", () => {

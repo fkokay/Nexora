@@ -10,8 +10,9 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, openWorkspacePage, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './inventoryStockOperations.fixture.json';
+import { shellCommand } from './shellCommand';
 
-// Stok Kartları standart tanımı (inventory-stock.json, sürüm 2, Liste kalıbı) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
+// Stok Kartları standart tanımı (inventory-stock.json, sürüm 3, Liste kalıbı) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // `inventoryStockOperations.fixture.json`, ErpOperationCatalog'un bu sayfanın kullandığı işlemlerinin anlık görüntüsüdür
 // (allowed: true); katalog değişirse yeniden üretilmelidir.
 
@@ -72,9 +73,11 @@ function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/warehouses/balances/page' || path === `/api/warehouses/${W}/balances/page`) {
-      const items = [balanceItem(card(S1, 'KLM', 'Kalem'), 5, 'Minimum altı'), balanceItem(card(S2, 'DFT', 'Defter', { trackingMode: 'Lot' }), 20, 'Yeterli')];
+      const items = new URLSearchParams(url.split('?')[1] ?? '').get('q') === 'yok'
+        ? []
+        : [balanceItem(card(S1, 'KLM', 'Kalem'), 5, 'Minimum altı'), balanceItem(card(S2, 'DFT', 'Defter', { trackingMode: 'Lot' }), 20, 'Yeterli')];
       return {
-        items, page: 1, pageSize: 25, totalCount: 2, belowMinimumCount: 1, pageValuationAmountBase: 1234.5, pageAvailableQuantity: 23,
+        items, page: 1, pageSize: 25, totalCount: items.length ? 2 : 0, belowMinimumCount: items.length ? 1 : 0, pageValuationAmountBase: items.length ? 1234.5 : 0, pageAvailableQuantity: items.length ? 23 : 0,
         pageUnitCode: 'ADET', pageAvailableCount: 2, pageUnvaluedCount: 0, baseCurrencyCode: 'TRY',
       };
     }
@@ -117,7 +120,7 @@ function setup(role = 'TenantAdmin') {
     if (endpoint === '/api/system-pages/inventory-stock/published') {
       return {
         id: 'sp', code: '@inventory-stock', name: standard.title, description: null, revision: 1, forms: [],
-        rights: { view: true, insert: true, update: true, delete: true }, screenKey: 'inventory-stock', source: 'standard', standardVersion: 2,
+        rights: { view: true, insert: true, update: true, delete: true }, screenKey: 'inventory-stock', source: 'standard', standardVersion: 3,
         definitionJson: JSON.stringify(standard.definition),
       };
     }
@@ -155,8 +158,7 @@ const listRow = (name: string) => screen.getByText(name, { selector: '.tenant-pa
 const detail = () => document.querySelector('.tenant-page-detail') as HTMLElement;
 /** Kabuğun "⋯" menüsündeki (Diğer) öğe. */
 const menuItem = async (name: RegExp) => {
-  fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' }));
-  return screen.findByRole('menuitem', { name });
+  return shellCommand(name, () => fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' })), { timeout: 1000 });
 };
 /** Pasif komutun nedeni: üzerine gelince görünen ipucu metni. */
 const commandReason = async (button: HTMLElement) => {
@@ -260,13 +262,16 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(document.querySelectorAll('.tenant-page-metric').length).toBe(4);
   });
 
-  it('title row shows the record count; negative stock is one conditional note', async () => {
+  it('title row shows the record count and a negative stock badge with its explanation on hover', async () => {
     setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     const heading = screen.getByRole('heading', { level: 1, name: 'Stok Kartları' }).closest('.list-v2-heading') as HTMLElement;
     await waitFor(() => expect(heading.querySelector('.list-v2-count')?.textContent).toBe('2 kayıt'), T);
-    expect(screen.getByText('Negatif stok kural\u0131')).toBeTruthy();
-    expect(screen.queryByText('Negatif stok korumas\u0131 a\u00e7\u0131k')).toBeNull();
+    const badge = within(heading).getByText('Negatif stok: Kapalı');
+    expect(badge.getAttribute('title')).toContain('hareketler sıralı kaydedilir');
+    expect(heading.querySelector('.list-template-title-badges')?.contains(badge)).toBe(true);
+    expect(screen.queryByText('Negatif stok kuralı')).toBeNull();
+    expect(screen.queryByText('Negatif stok koruması açık')).toBeNull();
     expect(screen.queryByText('Negatif stoka izin veriliyor')).toBeNull();
   });
 
@@ -274,6 +279,8 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     const { container } = setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     const toolbar = screen.getByRole('region', { name: 'Süzgeçler' });
+    expect(within(toolbar).getByPlaceholderText('Kod veya stok adıyla ara')).toBeTruthy();
+    expect(toolbar.querySelector('.tenant-page-filter-search')?.nextElementSibling).toBeTruthy();
     expect(within(toolbar).getByLabelText('Depo').tagName).toBe('SELECT');
     expect(within(toolbar).getByLabelText('Pasif kartları da göster')).toBeTruthy();
     expect(within(toolbar).getByLabelText('Minimum altı')).toBeTruthy();
@@ -303,6 +310,10 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(within(detail()).getByRole('button', { name: 'Hareket gir' })).toBeTruthy();
     expect(within(detail()).getByRole('button', { name: 'Hareketler ›' })).toBeTruthy();
     expect(within(detail()).getByRole('button', { name: 'Devre dışı bırak' })).toBeTruthy();
+    // Sunucudaki arama seçili satırı sonuçlardan çıkarınca detay kapanır ve liste tam genişliğe döner.
+    fireEvent.change(input('suzgec'), { target: { value: 'yok' } });
+    await waitFor(() => expect(container.querySelector('.list-template-detail')).toBeNull(), T);
+    expect(container.querySelector('.list-template-list')!.classList.contains('is-full-width')).toBe(true);
   });
 
   it('Hareketler › opens the movements screen with the card as page parameter', async () => {

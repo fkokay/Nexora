@@ -20,7 +20,7 @@ describe("consultantPalette", () => {
 
   it("list palette is unchanged from 5a", () => {
     for (const kind of ["text", "infoBox", "indicator", "image"] as ConsultantKind[]) expect(consultantAvailability(kind, "list")).toEqual({ available: true });
-    expect(consultantAvailability("list", "list")).toEqual({ available: false, reason: "Bu kalıpta tek liste vardır." });
+    expect(consultantAvailability("list", "list")).toEqual({ available: false, reason: "Bu kalıpta en fazla bir liste olabilir." });
     for (const kind of ["form", "lineTable", "recordSummary", "sections"] as ConsultantKind[]) expect(consultantAvailability(kind, "list")).toEqual({ available: false, reason: "Bu bileşen sonraki sürümde gelir." });
     expect(consultantAvailability("buttons", "list")).toEqual({ available: false, reason: "Düğmeleri Liste panelindeki Eylemler bölümünden ekleyin." });
     expect(consultantAvailability("developer", "list")).toEqual({ available: false, reason: "Henüz yayınlanmış bir yazılımcı bileşeni yok." });

@@ -585,6 +585,20 @@ button.st-tenant-box:hover:not(:disabled) {
   max-width: none;
   padding: 12px 12px 24px;
 }
+.st-content:has(.low-code-designer.is-designing) {
+  height: calc(100vh - 52px);
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 10px;
+}
+.studio-root:has(.low-code-designer.is-designing) { grid-template-columns: 56px minmax(0, 1fr); }
+.studio-root:has(.low-code-designer.is-designing) .st-side { position: relative; z-index: 40; width: 56px; overflow: visible; padding-inline: 8px; }
+.studio-root:has(.low-code-designer.is-designing) .st-side:hover,
+.studio-root:has(.low-code-designer.is-designing) .st-side:focus-within { width: 220px; box-shadow: 8px 0 24px #17233b18; }
+.studio-root:has(.low-code-designer.is-designing) .st-side:not(:hover):not(:focus-within) :is(.st-side-brand,.st-tenant-switch,.st-side-label,.st-side-nav a span,.st-profile-text,.st-profile .st-icon-btn) { display: none; }
+.studio-root:has(.low-code-designer.is-designing) .st-side-nav a { justify-content: center; padding-inline: 0; }
+.studio-root:has(.low-code-designer.is-designing) .st-side:hover .st-side-nav a,
+.studio-root:has(.low-code-designer.is-designing) .st-side:focus-within .st-side-nav a { justify-content: flex-start; padding-inline: 10px; }
 /* Araç kendi kenar boşluğunu eklemez: dış boşluk tek katmandır. */
 .studio-native-tool > .low-code-designer {
   padding: 0;

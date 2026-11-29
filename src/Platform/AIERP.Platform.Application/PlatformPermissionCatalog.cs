@@ -58,6 +58,7 @@ public static class PlatformPermissionCatalog
         new("erp.payroll-compensation", "/api/hr/payroll/compensation", "Confidential effective-dated employee gross/net compensation targets"),
         new("erp.fixed-assets", "/api/fixed-assets", "Tenant fixed-asset register, depreciation, and custody"),
         new("erp.tenant-settings", "/api/tenant-settings", "Company-specific operational policies and behavior"),
+        new("erp.document-number-templates", "/api/document-number-templates", "Company document numbering templates"),
         new("erp.organizational-definitions", "/api/definitions/workplaces", "Tenant workplace, branch and factory definitions"),
         new("erp.customer-locations", "/api/location-definitions", "Customer address province and district definitions"),
         new("erp.tenant-company-profile", "/api/tenant-company-profile", "Tenant legal company profile"),
@@ -295,6 +296,13 @@ public static class PlatformPermissionCatalog
         else if (path.Equals("/api/location-definitions", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/api/location-definitions/", StringComparison.OrdinalIgnoreCase))
             resource = Resources.First(x => x.ResourceType == "erp.customer-locations");
+        else if (path.Equals("/api/document-number-templates", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/document-number-templates/", StringComparison.OrdinalIgnoreCase))
+        {
+            resource = Resources.First(x => x.ResourceType == "erp.document-number-templates");
+            explicitReadAction = method.Equals("POST", StringComparison.OrdinalIgnoreCase)
+                && normalizedRoute.Equals("/api/document-number-templates/preview", StringComparison.OrdinalIgnoreCase);
+        }
         else if (path.Equals("/api/system-pages", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/api/system-pages/", StringComparison.OrdinalIgnoreCase))
         {

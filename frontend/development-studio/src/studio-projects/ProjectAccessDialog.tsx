@@ -2,6 +2,7 @@
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import { Dialog } from "../ui/Dialog";
 import { X } from "lucide-react";
+import { confirmDialog } from "../ui/confirmDialog";
 import { projectAccessLabel } from "./helpers";
 import type { DevelopmentProject, ProjectMember } from "./types";
 
@@ -86,7 +87,14 @@ export function ProjectAccessDialog({
                     <button
                       className="ns-btn ns-btn-sm small-button ns-btn-ghost sp-danger-text"
                       disabled={busy}
-                      onClick={() => void revokeAccess(member)}
+                      onClick={async () => {
+                        if (await confirmDialog({
+                          title: `${member.email} için proje erişimi kaldırılsın mı?`,
+                          message: "Bu kişi projeyi artık açamaz. Erişimi daha sonra yeniden verebilirsiniz.",
+                          tone: "danger",
+                          confirmLabel: "Erişimi kaldır",
+                        })) await revokeAccess(member);
+                      }}
                     >
                       Erişimi kaldır
                     </button>
@@ -116,16 +124,15 @@ export function ProjectAccessDialog({
         <label className="ns-field">
           <span className="ns-field-label">Proje rolü</span>
           <select
+            className="sp-select"
             value={accessLevel}
             onChange={(e) =>
               setAccessLevel(e.target.value as ProjectMember["accessLevel"])
             }
           >
-            <option value="Viewer">Görüntüleyici · yalnız okur</option>
-            <option value="Contributor">Katılımcı · çalışma alanı açar</option>
-            <option value="Maintainer">
-              Bakım sorumlusu · erişimleri yönetir
-            </option>
+            <option value="Viewer">Proje okuyucusu · yalnızca görüntüler</option>
+            <option value="Contributor">Proje katkıcısı · çalışma alanı açar</option>
+            <option value="Maintainer">Proje yöneticisi · erişimleri yönetir</option>
           </select>
         </label>
         <footer className="sp-dialog-foot">

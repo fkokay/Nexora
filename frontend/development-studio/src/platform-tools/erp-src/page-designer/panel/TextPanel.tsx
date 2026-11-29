@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { fromConsultantText, toConsultantText, type FieldToken } from "./consultantText";
-import { ComponentPanel, LegacySettings } from "./ComponentPanel";
+import { ComponentPanel, LegacySettings, componentDisplayName } from "./ComponentPanel";
 import { AppearanceSection } from "./AppearanceSection";
 import type { ModelComponent, ModelDefinition } from "./listPanelModel";
 import { setHideOnMobile, setTextAlign, setTextContent, setTextStyle, textKeyOf, textStyleOf, hasTextParts, type TextStyle } from "./textPanelModel";
@@ -43,7 +43,7 @@ export function TextPanel({ component, definition, tokens, disabled, onChange, o
       onClick={() => onChange(setTextAlign(definition, component.id, value))}>{label}</button>)}</div></div>;
   const appearance = <AppearanceSection extra={extra} visibility={visibility} disabled={disabled} hideOnMobile={component.props.hideOnMobile === true}
     onHideOnMobile={(hide) => onChange(setHideOnMobile(definition, component.id, hide))}/>;
-  return <ComponentPanel name={component.name ?? ""} namePlaceholder="Metin" nameReadOnly onRename={onRename} place={place} whatTitle="Stil" what={what} basicsTitle="Metin" basics={basics}
+  return <ComponentPanel name={component.name ?? ""} displayName={componentDisplayName(component.type, component.props)} namePlaceholder="Metin" nameReadOnly onRename={onRename} place={place} whatTitle="Stil" what={what} basicsTitle="Metin" basics={basics}
     actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}>
     <LegacySettings props={component.props} known={TEXT_KNOWN}/>
   </ComponentPanel>;

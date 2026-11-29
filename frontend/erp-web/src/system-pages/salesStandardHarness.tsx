@@ -8,6 +8,7 @@ import { ConfirmDialogHost } from '../confirmDialog';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, type WorkspaceOpenRequest } from '../pageNavigation';
+import { shellCommand, barActionNames } from './shellCommand';
 
 // Satış standart testlerinin ortak düzeneği: standart tanım (Standards/<key>.json) gerçek çalışma zamanıyla çizilir,
 // `api` sahte yanıtlar döner, yazmalar ve gezinmeler kaydedilir. Her test dosyası `vi.mock('../erpApi')` yapar.
@@ -66,8 +67,8 @@ export function salesHarness(key: string, api: Mock, catalog: Catalog, respond: 
   const writes = () => state.calls.filter((call) => call.method !== 'GET');
   const lastGet = (path: string) => gets(path).at(-1)!;
   const menuItems = () => {
-    fireEvent.click(command('more'));
-    const items = screen.queryAllByRole('menuitem').map((item) => item.textContent?.trim() ?? '');
+    try { fireEvent.click(command('more')); } catch { /* "⋯" yok */ }
+    const items = [...screen.queryAllByRole('menuitem').map((item) => item.textContent?.trim() ?? ''), ...barActionNames()];
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     return items;
   };
@@ -81,8 +82,7 @@ export function salesHarness(key: string, api: Mock, catalog: Catalog, respond: 
     return menuItems();
   };
   const menuItem = async (name: RegExp) => {
-    fireEvent.click(command('more'));
-    return screen.findByRole('menuitem', { name }, T);
+    return shellCommand(name, () => fireEvent.click(command('more')), T);
   };
   /**
    * Liste satırını tek tıkla seçer (detay sorguları seçili satıra bağlıdır). Yavaş makinede tıklama, liste yeniden çizilirken

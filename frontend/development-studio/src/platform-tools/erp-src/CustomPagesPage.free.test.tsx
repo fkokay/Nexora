@@ -113,12 +113,14 @@ describe("CustomPagesPage on a free page with the ERP canvas", { timeout: 30_000
   });
 
   it("Delete does not remove a window a button opens; without openers it removes the window and its content", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     const withWindow = (opener: boolean) => ({ ...start, components: [...start.components,
       { id: "pencere", type: "dialog", name: "pencere", props: { slot: "dialogs", presentation: "dialog", title: "Bilgi penceresi", contains: ["pencereMetni"] } },
       { id: "pencereMetni", type: "text", name: "pencereMetni", props: { slot: "dialog", text: "İçerik" } },
       ...(opener ? [{ id: "acan", type: "button", name: "acan", props: { slot: "actions", text: "Bilgi", actionType: "openDialog", dialogId: "pencere" } }] : [])] });
     const layerIds = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>(".pd-layer-open")].map((item) => item.textContent ?? "");
     const deleteWindow = async (host: HTMLElement) => {
+      await act(async () => host.querySelector<HTMLButtonElement>('[role="tab"][title="Katmanlar"]')!.click());
       const layer = [...host.querySelectorAll<HTMLButtonElement>(".pd-layer-open")].find((item) => item.textContent?.includes("Bilgi penceresi"));
       expect(layer).toBeTruthy();
       await act(async () => layer!.click());
@@ -161,15 +163,16 @@ describe("CustomPagesPage on a free page with the ERP canvas", { timeout: 30_000
 
   it("Yazılımcı bileşeni is pale without catalog components", async () => {
     const { host } = await open();
-    const item = button(host, ".pd-palette-item", "Yazılımcı bileşeni")!;
+    const item = [...host.querySelectorAll<HTMLButtonElement>(".pd-palette-item")].find((element) => element.querySelector("b")?.textContent === "Yazılımcı bileşeni")!;
     expect(item.disabled).toBe(true);
     expect(item.title).toBe(DEVELOPER_NONE);
+    expect(item.textContent).toContain(DEVELOPER_NONE);
   });
 
   it("Yazılımcı bileşeni adds a catalog code item to a block and saving keeps componentSettings", async () => {
     catalogState.components = [harita];
     const { host } = await open();
-    const item = button(host, ".pd-palette-item", "Yazılımcı bileşeni")!;
+    const item = [...host.querySelectorAll<HTMLButtonElement>(".pd-palette-item")].find((element) => element.querySelector("b")?.textContent === "Yazılımcı bileşeni")!;
     expect(item.disabled).toBe(false);
     await act(async () => item.click());
     await key({ key: "s", ctrlKey: true });
@@ -245,6 +248,7 @@ describe("CustomPagesPage on a free page with the ERP canvas", { timeout: 30_000
 
   it("Katmanlar drag and ↑/↓ don't reorder the component array on a free page", async () => {
     const { host } = await open();
+    await act(async () => host.querySelector<HTMLButtonElement>('[role="tab"][title="Katmanlar"]')!.click());
     const row = (id: string) => host.querySelector(`[data-layer-id="${id}"]`)!;
     expect(host.querySelector(".pd-dirty")).toBeNull();
     // m1 (index 3) dropped on the "t" row: the generic path would move it to the front of the array.
@@ -260,6 +264,7 @@ describe("CustomPagesPage on a free page with the ERP canvas", { timeout: 30_000
 
   it("Katmanlar shows consultant names and no grid width on a free page", async () => {
     const { host } = await open();
+    await act(async () => host.querySelector<HTMLButtonElement>('[role="tab"][title="Katmanlar"]')!.click());
     const layers = host.querySelector(".pd-layer-tree");
     expect(layers).not.toBeNull();
     const kinds = [...layers!.querySelectorAll(".pd-layer-open small")].map((small) => small.textContent);

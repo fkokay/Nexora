@@ -9,6 +9,9 @@ describe("ERP tuval protokolü", () => {
     expect(canvasFrameUrl("https://erp.test/", { previewId: "p1", systemScreenKey: "customers" })).toBe(
       "https://erp.test/?designerCanvas=1&embeddedStudio=1&preview=p1&page=customers",
     );
+    expect(canvasFrameUrl("https://erp.test/", { previewId: "p1", systemScreenKey: "customers", tenantId: "tenant-2" })).toBe(
+      "https://erp.test/?designerCanvas=1&embeddedStudio=1&preview=p1&page=customers&studioTenant=tenant-2",
+    );
   });
 
   it("reload mesajı üretir", () => {

@@ -237,6 +237,21 @@
   display: grid;
   gap: var(--ns-space-3);
 }
+.sp-form select,
+.sp-select {
+  min-height: var(--ns-control-h);
+  padding: 8px 34px 8px 10px;
+  border: 1px solid var(--ns-line-strong);
+  border-radius: var(--ns-radius-sm);
+  background: var(--ns-surface);
+  color: var(--ns-ink);
+  font: 400 var(--ns-text-md) / 1.45 var(--ns-font-body);
+}
+.sp-form select:focus-visible,
+.sp-select:focus-visible {
+  border-color: var(--ns-accent);
+  outline: 3px solid var(--ns-accent-soft);
+}
 .sp-grant {
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   padding-top: var(--ns-space-3);

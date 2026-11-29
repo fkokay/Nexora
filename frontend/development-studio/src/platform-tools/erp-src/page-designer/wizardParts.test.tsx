@@ -35,9 +35,11 @@ describe("Adımlar", () => {
     expect(html).toMatch(/is-done.*✓/);
     expect(html).toMatch(/is-active" aria-current="step"/);
   });
-  it("müfettiş satırları ve koşul uyarısı", () => {
+  it("müfettiş adımlarını sıralama ve koşul düzenleyiciyle gösterir", () => {
     const html = renderToString(<StepsFields props={{ steps: ["A", "B"], activeWhen: ["", "secim.value != null"] }} pageNames={["secim"]} onPatch={() => {}}/>);
-    expect(html).toContain("Koşul yazın.");
+    expect(html).toContain("Etkin olduğu koşul");
+    expect(html).toContain("adımı yukarı taşı");
+    expect(html).toContain("Ham ifade");
     expect(html).toContain("Adım ekle");
   });
 });

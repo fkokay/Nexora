@@ -1,22 +1,7 @@
 import { useRef, type ReactNode } from "react";
-import { Search } from "lucide-react";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ShellSearchContext, useListMode } from "./listResponsive";
 import { drawsSomething, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
-
-/** Kabuğun ortasındaki arama kutusu: süzgeç alanının arama değerini ve kimliğini kullanır. */
-export function ShellSearch({ inputId, placeholder, hint, value, onSearch }: {
-  inputId: string; placeholder: string; hint: string; value: string; onSearch: (text: string) => void;
-}) {
-  const hintId = `${inputId}-hint`;
-  return <div className="list-v2 list-template-search">
-    <label htmlFor={inputId} className="list-v2-search" title={hint || undefined}><Search size={16} aria-hidden="true" /><span>Ara</span>
-      <input id={inputId} type="text" placeholder={placeholder} value={value} aria-describedby={hint ? hintId : undefined}
-        onChange={(event) => onSearch(event.target.value)} />
-    </label>
-    {hint && <span id={hintId} className="tenant-page-filter-hint">{hint}</span>}
-  </div>;
-}
 
 /**
  * Liste kalıbı: ortak kabuk içinde `above` → göstergeler → süzgeçler → [liste | detay paneli] → `below`. Bileşenleri
@@ -26,9 +11,9 @@ export function ShellSearch({ inputId, placeholder, hint, value, onSearch }: {
  * Detay yeri kart grubu da olabilir (aynı yerde çizilir). Yalnız gizli girişler taşıyan `above` / `below` sarmalayıcı çizmez (girişler yine
  * kapsamda kalsın diye çizicisinden geçer). Pencereler gövdenin sonunda çizilir; kapalı pencere bir şey çizmez.
  */
-export function ListTemplate<C extends Component>({ layout, render, title, count, actions, search, detailOpen, notices, commands }: {
+export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands }: {
   layout: ListLayout<C>; render: (component: C) => ReactNode; title: string; count: number | null;
-  actions: ShellAction[]; search?: ReactNode; detailOpen: boolean; notices?: ReactNode;
+  actions: ShellAction[]; detailOpen: boolean; notices?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
   commands?: ShellCommandsProps;
 }) {
@@ -43,16 +28,18 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const above = visible(layout.above);
   const indicators = visible(layout.indicators);
   const below = visible(layout.below);
+  const titleBadges = above.filter((item) => item.type === "badge");
+  const remainingAbove = above.filter((item) => item.type !== "badge");
   const filters = layout.filters && visible([layout.filters]).length > 0 ? layout.filters : null;
   const detail = layout.detail && visible([layout.detail]).length > 0 ? layout.detail : null;
   return <div className="list-template" data-level={templateLevel(layout)}>
-    <PageShell title={title} crumbs={[]} count={count} actions={actions} search={search ?? undefined} {...commands}>
+    <PageShell title={title} crumbs={[]} count={count} titleAside={titleBadges.length > 0 ? <span className="list-template-title-badges">{titleBadges.map(render)}</span> : undefined} actions={actions} {...commands}>
       {notices}
-      {drawsSomething(above) ? <div className="list-template-above">{above.map(render)}</div> : above.map(render)}
+      {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(render)}</div> : remainingAbove.map(render)}
       {indicators.length > 0 && <div className="list-template-indicators">{indicators.map(render)}</div>}
       {filters && <div className="list-template-filters">{render(filters)}</div>}
       <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
-        <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={search != null}><ListModeContext.Provider value={mode}>{render(layout.list)}</ListModeContext.Provider></ShellSearchContext.Provider></div>
+        <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}>{render(layout.list)}</ListModeContext.Provider></ShellSearchContext.Provider></div>
         {showDetail && detail && <div className="list-template-detail">{render(detail)}</div>}
       </div>
       {drawsSomething(below) ? <div className="list-template-below">{below.map(render)}</div> : below.map(render)}
