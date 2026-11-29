@@ -1401,7 +1401,7 @@ export function StudioProjects({
     const path = manualFileCreating ? manualFilePath : fileContent.path;
     const approvalKey = `${tenant.id}:${fileWorkspace.id}`;
     if (saveApprovalWorkspaceKey !== approvalKey) {
-      if (!(await confirmDialog({ title: "İzole çalışma alanı · Kaydet", message: `İlk kaydetme onayı ${fileWorkspace.branchName} çalışma alanı için kullanıcı başına bir kez alınır. ${path} dosyasındaki değişiklik uygulanacak; sunucu onayı her kayıtta yeniden doğrular.`, tone: "default", confirmLabel: "Kaydet" }))) return;
+      if (!(await confirmDialog({ title: "İzole çalışma alanı · Kaydet", message: `Bu çalışma alanındaki kaydetmeler dosyaya uygulanır. İlk kaydetme için bir kez onay alınır; sunucu izni her kayıtta yeniden doğrular. Dosya: ${path}.`, tone: "default", confirmLabel: "Kaydet" }))) return;
       setSaveApprovalWorkspaceKey(approvalKey);
     }
     setManualFileSaving(true);
@@ -4798,6 +4798,7 @@ export function StudioProjects({
           testPlanSaveLoading={testPlanSaveLoading}
           testPlanSavedId={testPlanSavedId}
           testRequest={testRequest}
+          changedPaths={workspaceChanges?.changes.filter((change) => change.isCurrent && !change.isRestored).map((change) => change.path) ?? []}
           workspaceProject={workspaceProject}
         />
       )}
@@ -4962,6 +4963,7 @@ export function StudioProjects({
           workspaceFileSearchLoading={workspaceFileSearchLoading}
           workspaceFileSearchResult={workspaceFileSearchResult}
           workspaceProject={workspaceProject}
+          workspaceChanges={workspaceChanges}
         />
       )}
       {uiDesignerWorkspace && workspaceProject && (

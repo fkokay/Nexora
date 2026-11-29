@@ -27,6 +27,12 @@ describe("ReleaseDialog", () => {
     expect(host.textContent).toContain("src/a.cs");
     expect(host.textContent).toContain("Test kanıtı");
   });
+  it("shows the four numbered release stages", async () => {
+    const candidate = { id: "c1", decision: "Approved", commitSha: "abcdef123456", testJobId: "j1", testTargetPath: "tests", testSnapshotSha256: "x", testCompletedAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z", createdByUserId: "u1", workspaceRequestId: "w1", branchName: "studio/a", reviewNote: null, reviewedAt: null, reviewedByUserId: null, canReview: false, githubPullRequestNumber: null, githubPullRequestUrl: null, githubPullRequestState: null };
+    const host = await render(<ReleaseDialog {...props({ releaseCandidates: [candidate as never] })} />);
+    const steps = host.querySelectorAll(".studio-release-steps > li");
+    expect([...steps].map((step) => step.querySelector("small")?.textContent)).toEqual(["01", "02", "03", "04"]);
+  });
   it("halts the release wizard at a failed step and offers retry", async () => {
     const candidate = { id: "c1", decision: "Approved", commitSha: "abcdef123456", testJobId: "j", testTargetPath: "tests", testSnapshotSha256: "x", testCompletedAt: "2026-01-01", createdAt: "2026-01-01", createdByUserId: "u", workspaceRequestId: "w1", branchName: "b", reviewNote: null, reviewedAt: null, reviewedByUserId: null, canReview: false, githubPullRequestNumber: null, githubPullRequestUrl: null, githubPullRequestState: null };
     const host = await render(<ReleaseDialog {...props({ releaseCandidates: [candidate as never] })} />);
