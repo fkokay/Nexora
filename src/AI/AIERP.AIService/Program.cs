@@ -2339,7 +2339,7 @@ app.MapGet("/studio/tenant-admins", async (Guid? excludeUserId, ClaimsPrincipal 
     var admins = await platformDb.TenantMemberships.AsNoTracking().Where(x => x.TenantId == tenantId && x.Role == "TenantAdmin" && x.Tenant.IsActive && x.User.IsActive && (excludeUserId == null || x.UserId != excludeUserId))
         .OrderBy(x => x.User.Email).Select(x => new { userId = x.UserId, email = x.User.Email, role = x.Role }).ToListAsync(cancellationToken);
     return Results.Ok(admins);
-}).RequireAuthorization();
+}).RequireAuthorization().WithMetadata(StudioSelfAuthorizedEndpoint.Instance);
 app.MapGet("/studio/test-requests/pending", async (ClaimsPrincipal user, AIStudioDbContext db, CancellationToken cancellationToken) =>
 {
     if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
@@ -2347,7 +2347,7 @@ app.MapGet("/studio/test-requests/pending", async (ClaimsPrincipal user, AIStudi
     var query = db.DevelopmentRequests.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == "TestApprovalPending" && x.ProjectId != null && (isAdmin || db.DevelopmentProjectAccesses.Any(a => a.TenantId == tenantId && a.ProjectId == x.ProjectId && a.UserId == userId && a.AccessLevel == "Maintainer")));
     var rows = await query.OrderBy(x => x.CreatedAt).Take(100).Select(x => new { x.Id, x.ProjectId, x.CreatedByUserId, x.Description, x.CreatedAt }).ToListAsync(cancellationToken);
     return Results.Ok(rows.Select(x => { using var json = System.Text.Json.JsonDocument.Parse(x.Description); var root = json.RootElement; return new { x.Id, x.ProjectId, x.CreatedByUserId, workspaceRequestId = root.GetProperty("workspaceRequestId").GetGuid(), targetPath = root.GetProperty("targetPath").GetString(), note = root.GetProperty("note").GetString(), x.CreatedAt }; }));
-}).RequireAuthorization();
+}).RequireAuthorization().WithMetadata(StudioSelfAuthorizedEndpoint.Instance);
 app.MapPost("/studio/test-requests/{id:guid}/review", async (Guid id, ReviewTestRequest body, ClaimsPrincipal user, AIStudioDbContext db, IHttpClientFactory clients, IConfiguration configuration, CancellationToken cancellationToken) =>
 {
     if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
@@ -2389,7 +2389,7 @@ app.MapPost("/studio/test-requests/{id:guid}/review", async (Guid id, ReviewTest
     await db.SaveChangesAsync(cancellationToken);
     await reviewLock.CommitAsync(cancellationToken);
     return Results.Accepted($"/studio/projects/{testRequest.ProjectId:D}/workspace-requests/{workspaceId:D}/test-runs/{job.JobId:D}", job);
-}).RequireAuthorization().RequireRateLimiting("workspace-write");
+}).RequireAuthorization().WithMetadata(StudioSelfAuthorizedEndpoint.Instance).RequireRateLimiting("workspace-write");
 
 app.MapPost("/studio/projects/{projectId:guid}/workspace-requests/{requestId:guid}/test-runs", async (Guid projectId, Guid requestId, [FromBody] CreateWorkspaceTestRun body, ClaimsPrincipal user, AIStudioDbContext db, IHttpClientFactory clients, IConfiguration configuration, CancellationToken cancellationToken) =>
 {
