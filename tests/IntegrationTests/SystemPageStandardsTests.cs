@@ -27,7 +27,7 @@ public sealed class SystemPageStandardsTests
         Assert.False(SystemPageStandards.TryGet("no-such-screen", out _));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         var locations = SystemPageStandards.All["inventory-locations"];
-        Assert.Equal((2, "preview", "Raf ve Konumlar"), (locations.Version, locations.Stage, locations.Title));
+        Assert.Equal((3, "preview", "Raf ve Konumlar"), (locations.Version, locations.Stage, locations.Title));
         Assert.Equal(["inventory-warehouse-locations", "warehouse-location-balances", "inventory-warehouse-reconciliation"],
             locations.ScreenViews.Select(x => x.Key));
         Assert.Equal(new[] { "crm-opportunities", "crm-opportunity-create", "customer-create", "customer-ledger", "customers", "finance-account-create", "finance-accounts", "finance-banks",

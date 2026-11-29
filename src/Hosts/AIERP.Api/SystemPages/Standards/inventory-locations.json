@@ -1,7 +1,7 @@
 {
   "screenKey": "inventory-locations", "title": "Raf ve Konumlar",
   "description": "Ambar içindeki raf ve bölmeleri tanımlayın; konuma atanmış stok bakiyelerini izleyin.", "module": "Stok & Depo",
-  "version": 2, "stage": "preview",
+  "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": { "since": 1, "label": "İşlem çubuğu",
       "requires": ["component:suzgec", "component:konumListesi", "component:yeniKonumDugmesi", "component:duzenleDugmesi",
@@ -92,7 +92,7 @@
 
       { "id": "suzgec", "type": "filterBar", "name": "suzgec",
         "props": { "table": "konumListesi", "search": true, "searchPlaceholder": "Kod veya ad ara", "searchColumns": ["code", "name"],
-                   "filters": ["warehouseId|select|row|warehouseId|Depo|depolar:id:code:name|searchable,defaultFirst", "isActive|select|row||Durum"],
+                   "filters": ["warehouseId|select|row|warehouseId|Depo|depolar:id:code:name|searchable,defaultFirst", "isActive|select|more||Durum"],
                    "slot": "filters" } },
       { "id": "depoSecinNotu", "type": "text", "name": "depoSecinNotu",
         "props": { "text": "Konumları görmek için önce bir depo seçin.", "visibleWhen": "suzgec.warehouseId == null", "slot": "above" } },
@@ -213,5 +213,8 @@
           { "name": "rowVersion", "binding": "{{konumListesi.seciliSatir.rowVersion}}", "type": "text" } ] }
     ],
     "template": { "name": "list" }
-  }
+  },
+  "updates": [
+    {"id": "suzgec-diger", "label": "Düşük öncelikli süzgeç “Daha fazla süzgeç” içine alındı", "below": 3, "set": [{"component": "suzgec", "prop": "filters", "from": [["warehouseId|select|row|warehouseId|Depo|depolar:id:code:name|searchable,defaultFirst", "isActive|select|row||Durum"]]}]}
+  ]
 }

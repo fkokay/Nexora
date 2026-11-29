@@ -9,6 +9,7 @@ import { ConfirmDialogHost } from '../confirmDialog';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import catalog from './inventoryTrackingOperations.fixture.json';
+import { showAllGridColumns } from './gridShowAll';
 
 // Lot / Seri İzleme standart tanımı (inventory-tracking.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // `inventoryTrackingOperations.fixture.json`, ErpOperationCatalog'un bu sayfanın kullandığı işlemlerinin anlık görüntüsüdür
@@ -97,6 +98,7 @@ const pick = async (code: string) => {
   await waitFor(() => expect(detail().querySelector('h3')?.textContent).toBe(code), T);
 };
 
+showAllGridColumns();
 beforeEach(() => {
   calls = []; api.mockReset();
   localStorage.clear();

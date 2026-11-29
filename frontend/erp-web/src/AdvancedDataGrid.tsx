@@ -58,6 +58,8 @@ type ServerData = {
 type GridSettings = {
   order: number[];
   hidden: number[];
+  /** The viewer chose the visible columns: `hidden` wins over the page's `initialHidden` defaults. */
+  hiddenSet?: boolean;
   widths: Record<number, number>;
   // "none" records that the viewer unpinned a column the tenant layout pins by default.
   pinned: Record<number, "left" | "right" | "none">;
@@ -72,6 +74,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   initialColumnWidths?: number[];
   /** Tenant layout defaults for frozen columns, keyed by source column index. */
   initialPinned?: Record<number, "left" | "right">;
+  /** Columns hidden until the viewer shows them from the column chooser (list `optionalColumns`); a saved choice wins. */
+  initialHidden?: number[];
   minimumColumnWidths?: number[];
   fillColumns?: boolean;
   externalPagination?: boolean;
@@ -353,6 +357,7 @@ function readSettings(key: string): GridSettings {
     return {
       order: indexes(saved.order),
       hidden: indexes(saved.hidden),
+      hiddenSet: saved.hiddenSet === true || indexes(saved.hidden).length > 0,
       widths,
       pinned,
       density,
@@ -480,6 +485,7 @@ export default function AdvancedDataGrid({
   gridId,
   initialColumnWidths,
   initialPinned,
+  initialHidden,
   minimumColumnWidths,
   fillColumns = false,
   externalPagination = false,
@@ -771,8 +777,9 @@ export default function AdvancedDataGrid({
       ...columns.map((x) => x.index).filter((index) => !valid.includes(index)),
     ];
   }, [settings.order, columns.length]);
+  const hiddenIndexes = settings.hiddenSet ? settings.hidden : (initialHidden ?? settings.hidden);
   const visibleColumns = columnOrder.filter(
-    (index) => !settings.hidden.includes(index),
+    (index) => !hiddenIndexes.includes(index),
   );
   const filterEntries = Object.entries(filters).filter(
     ([, rule]) => rule.value || rule.valueTo,
@@ -1129,12 +1136,14 @@ export default function AdvancedDataGrid({
     });
   }
   function toggleColumn(index: number) {
-    setSettings((current) => ({
-      ...current,
-      hidden: current.hidden.includes(index)
-        ? current.hidden.filter((x) => x !== index)
-        : [...current.hidden, index],
-    }));
+    setSettings((current) => {
+      const base = current.hiddenSet ? current.hidden : (initialHidden ?? current.hidden);
+      return {
+        ...current,
+        hiddenSet: true,
+        hidden: base.includes(index) ? base.filter((x) => x !== index) : [...base, index],
+      };
+    });
   }
   function setPin(index: number, value: "left" | "right" | null) {
     setSettings((current) => {
@@ -2123,9 +2132,9 @@ export default function AdvancedDataGrid({
                 <label>
                   <input
                     type="checkbox"
-                    checked={!settings.hidden.includes(column.index)}
+                    checked={!hiddenIndexes.includes(column.index)}
                     disabled={
-                      !settings.hidden.includes(column.index) &&
+                      !hiddenIndexes.includes(column.index) &&
                       visibleColumns.length <= 1
                     }
                     onChange={() => toggleColumn(column.index)}

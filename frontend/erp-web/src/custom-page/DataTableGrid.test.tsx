@@ -224,4 +224,30 @@ describe('DataTableGrid (gelişmiş ızgara)', () => {
     rerender(<CommandProvider><DataTableGrid gridId="g" state={{ ...state, rows: [], rowCount: 0 }} columns={[]} title="T" description="" style={{}} emptyText="Kayıt yok." /></CommandProvider>);
     expect(screen.getByText('Kayıt yok.')).toBeTruthy();
   });
+  describe('optionalColumns', () => {
+    const headersNow = () => Array.from(document.querySelectorAll('.tenant-page-data-grid thead th:not(.advanced-grid-select-cell)')).map((cell) => cell.textContent);
+    const chooserBox = (label: string) => Array.from(document.querySelectorAll('.advanced-grid-column-setting'))
+      .find((row) => row.querySelector('label')?.textContent === label)!.querySelector('input[type=checkbox]') as HTMLInputElement;
+    it('isteğe bağlı sütunlar varsayılan gizlidir, Sütunlar seçicisinden açılır', () => {
+      render(<Harness optionalColumns={['durum', 'miktar']} />);
+      expect(headersNow()).toEqual(['Ürün adı', 'Kod']);
+      const chooser = chooserBox('Durum');
+      expect(chooser.checked).toBe(false);
+      fireEvent.click(chooser);
+      expect(headersNow()).toEqual(['Ürün adı', 'Kod', 'Durum']);
+    });
+    it('kullanıcının kayıtlı sütun seçimi varsayılanın yerine geçer ve sıfırlama varsayılana döner', () => {
+      const first = render(<Harness optionalColumns={['durum', 'miktar']} />);
+      fireEvent.click(chooserBox('Durum'));
+      first.unmount();
+      render(<Harness optionalColumns={['durum', 'miktar']} />);
+      expect(headersNow()).toEqual(['Ürün adı', 'Kod', 'Durum']);
+      fireEvent.click(screen.getByText('Görünümü sıfırla'));
+      expect(headersNow()).toEqual(['Ürün adı', 'Kod']);
+    });
+    it('hepsi isteğe bağlıysa sütunlar gizlenmez', () => {
+      render(<Harness optionalColumns={['ad', 'kod', 'durum', 'miktar']} />);
+      expect(headersNow()).toEqual(['Ürün adı', 'Kod', 'Durum', 'Miktar']);
+    });
+  });
 });

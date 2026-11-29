@@ -10,6 +10,7 @@ import { setPageParams } from '../pageNavigation';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import catalog from './inventoryStockMovementsOperations.fixture.json';
+import { showAllGridColumns } from './gridShowAll';
 
 // Stok Hareketleri standart tanımı (inventory-stock-movements.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // Liste kalıbı: süzgeç alanında stok ve depo seçimi (seçenekler stok.bakiye.sayfa / depo.listele); seçilince göstergeler
@@ -110,7 +111,12 @@ const gets = (path: string) => calls.filter((call) => call.method === 'GET' && c
 const summaryCalls = (path = BALANCES) => gets(path).filter((call) => query(call.url).has('stockItemId'));
 const transactionCalls = () => calls.filter((call) => call.url.includes('/transactions'));
 const filters = () => screen.getByRole('region', { name: 'Süzgeçler' });
-const combo = (name: string) => within(filters()).getByRole('combobox', { name }) as HTMLInputElement;
+// Depo süzgeci "Daha fazla süzgeç" açılır panelindedir; panel kapalıysa açılır.
+const combo = (name: string) => {
+  const bar = within(filters());
+  if (!bar.queryByRole('combobox', { name })) fireEvent.click(bar.getByRole('button', { name: /Daha fazla süzgeç/ }));
+  return bar.getByRole('combobox', { name }) as HTMLInputElement;
+};
 const choose = async (name: string, option: RegExp) => {
   fireEvent.click(combo(name));
   fireEvent.click(await screen.findByRole('option', { name: option }, T));
@@ -122,6 +128,7 @@ const writes = () => calls.filter((call) => call.method !== 'GET');
 const CELL = { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' };
 const readRow = (text: string) => within(grid()!).getByText(text, CELL).closest('tr') as HTMLElement;
 
+showAllGridColumns();
 beforeEach(() => {
   calls = []; movementRows = [movement(E1)]; api.mockReset();
   localStorage.clear();

@@ -57,6 +57,8 @@ internal static partial class TenantCustomPageSchema
       "showGridSearch", "showColumnFilters", "showColumnChooser", "showExport", "showPivot",
       // Legacy list export (yoksa açık): grid CSV button, "Excel (seçilenler)" bulk action; actionBar İşlemler › CSV.
       "showCsv", "showSelectedExport", "exportCsv",
+      // dataTable: `columns` içinde olup varsayılan gizli sütunlar (kullanıcı Sütunlar seçicisinden açar).
+      "optionalColumns",
       // Legacy list header: record count next to the page title (actionBar), e.g. "{{liste.meta.totalCount}}".
       "titleCount",
       // Conditional row count on a query metric (legacy summary cards, e.g. "Süresi geçmiş"): "<sorgu>.satir.expiryDate < bugun".
@@ -1933,7 +1935,7 @@ internal static partial class TenantCustomPageSchema
         ["height"] = ["image"], ["fit"] = ["image"],
         ["recordKey"] = ["formCard"], ["trackChanges"] = ["formCard"], ["layout"] = ["formCard"], ["valueLabels"] = ["dataTable"],
         ["closeInput"] = ["card"], ["striped"] = ["dataTable"],
-        ["columnLabels"] = ["dataTable"], ["columnUnits"] = ["dataTable"], ["pageTitle"] = ["heading"],
+        ["columnLabels"] = ["dataTable"], ["columnUnits"] = ["dataTable"], ["optionalColumns"] = ["dataTable"], ["pageTitle"] = ["heading"],
         ["showGridSearch"] = ["dataTable"], ["showColumnFilters"] = ["dataTable"], ["showColumnChooser"] = ["dataTable"], ["showExport"] = ["dataTable"], ["showPivot"] = ["dataTable"],
         ["showCsv"] = ["dataTable"], ["showSelectedExport"] = ["dataTable"],
         ["search"] = ["filterBar"], ["searchPlaceholder"] = ["filterBar"], ["searchColumns"] = ["filterBar"], ["searchParam"] = ["filterBar"], ["filters"] = ["filterBar"],
@@ -1950,6 +1952,18 @@ internal static partial class TenantCustomPageSchema
     private const int MaxColumnMaps = 20;
     private static readonly Regex ColumnLabelItem = new(@"^[^=]{1,128}=[^=]{1,60}\z", RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex ColumnUnitItem = new(@"^[^=]{1,128}=[^=]{1,128}\z", RegexOptions.CultureInvariant, RegexTimeout);
+    /// <summary>dataTable <c>optionalColumns</c>: a unique subset of <c>columns</c> that leaves at least one column visible by default.</summary>
+    private static bool ValidOptionalColumns(JsonElement props)
+    {
+        if (!props.TryGetProperty("optionalColumns", out var optional)) return true;
+        if (optional.ValueKind != JsonValueKind.Array || optional.GetArrayLength() is < 1 or > 20
+            || !props.TryGetProperty("columns", out var columns) || columns.ValueKind != JsonValueKind.Array) return false;
+        var all = columns.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : null).ToList();
+        var chosen = optional.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : null).ToList();
+        return chosen.All(x => !string.IsNullOrEmpty(x) && all.Contains(x)) && chosen.Distinct(StringComparer.Ordinal).Count() == chosen.Count
+            && all.Any(x => x is not null && !chosen.Contains(x));
+    }
+
     private static bool ValidItems(JsonElement props, string key, Regex item, int max) => !props.TryGetProperty(key, out var value)
         || value.ValueKind == JsonValueKind.Array && value.GetArrayLength() is >= 1 && value.GetArrayLength() <= max && value.EnumerateArray().All(x => MatchesSafely(item, x));
     private const int MaxValueLabels = 40;
@@ -2004,6 +2018,8 @@ internal static partial class TenantCustomPageSchema
                 Fail($"'columnLabels' 1–{MaxColumnMaps} adet kolon=Başlık öğesi içermelidir.", out error),
             "dataTable" when !ValidItems(props, "columnUnits", ColumnUnitItem, MaxColumnMaps) =>
                 Fail($"'columnUnits' 1–{MaxColumnMaps} adet kolon=birimKolonu öğesi içermelidir.", out error),
+            "dataTable" when !ValidOptionalColumns(props) =>
+                Fail("'optionalColumns' 'columns' içinden seçilmiş farklı sütunlar içermelidir ve en az bir sütun varsayılan görünür kalmalıdır.", out error),
             "dataTable" => ValidateTableFazBProps(props, id, name, context, out error),
             "editableGrid" => ValidateGridProps(props, id, name, context, out error),
             "customFieldsBlock" => ValidateCustomFieldsBlock(props, id, name, context, out error),

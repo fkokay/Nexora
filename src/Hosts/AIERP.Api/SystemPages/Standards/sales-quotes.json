@@ -3,7 +3,7 @@
  "title": "Satış Teklifleri",
  "description": "Müşteri taleplerini iskonto ve KDV hesaplarıyla teklif taslağına dönüştürün.",
  "module": "Satış & cari",
- "version": 2,
+ "version": 3,
  "stage": "preview",
  "items": {
   "component:komutlar": {
@@ -312,6 +312,7 @@
       "grandTotal",
       "status"
      ],
+     "optionalColumns": ["revisionNumber", "salespersonName", "salesOrderCode", "lineCount"],
      "columnLabels": [
       "code=Teklif no",
       "revisionNumber=Rev.",
@@ -553,5 +554,8 @@
     ]
    }
   ]
- }
+ },
+  "updates": [
+    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 3, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+  ]
 }

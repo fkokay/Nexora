@@ -11,11 +11,11 @@ public sealed class InventoryTrackingStandardTests
     private const string Key = "inventory-tracking";
 
     [Fact]
-    public void Header_is_preview_version_2()
+    public void Header_is_preview_version_3()
     {
         var standard = SystemPageStandards.All[Key];
         // v2: Liste kalıbına taşındı (5b-2 dalga 1); öğeler v1'de kalır.
-        Assert.Equal(2, standard.Version);
+        Assert.Equal(3, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Lot / Seri İzleme", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);

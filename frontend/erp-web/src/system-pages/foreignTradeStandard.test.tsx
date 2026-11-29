@@ -10,6 +10,7 @@ import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './foreignTradeOperations.fixture.json';
 import { shellCommand, barActionNames, findShellCommand } from './shellCommand';
+import { showAllGridColumns } from './gridShowAll';
 
 // "Dış Ticaret Dosyaları" standart tanımı (foreign-trade.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 
@@ -154,6 +155,7 @@ const namesWhen = (check: (names: string[]) => void) => poll(() => {
 });
 const text = () => document.body.textContent ?? '';
 
+showAllGridColumns();
 beforeEach(() => {
   calls = []; navigations = []; documents = []; api.mockReset(); localStorage.clear();
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);

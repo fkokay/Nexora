@@ -13,6 +13,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './crmOpportunitiesOperations.fixture.json';
+import { showAllGridColumns } from './gridShowAll';
 
 // "CRM Fırsatları" standart tanımı (crm-opportunities.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 
@@ -108,6 +109,7 @@ const select = async (name: string) => {
     || rowOf(name).getAttribute('aria-current') === 'true').toBe(true), T);
 };
 
+showAllGridColumns();
 beforeEach(() => {
   calls = []; navigations = []; summary = baseSummary(); api.mockReset(); localStorage.clear();
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
