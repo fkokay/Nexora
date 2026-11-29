@@ -62,6 +62,7 @@ export function PanelFrame<D>({ label, code, title, tags, tabs, render, detail, 
   return (
     <SalesListDetailPanel
       label={label}
+      kind={label.includes("teklifi") ? "Satış teklifi" : label.includes("siparişi") ? "Satış siparişi" : label.includes("faturası") ? "Satış faturası" : label.includes("irsaliyesi") ? "Satış irsaliyesi" : label.includes("talebi") ? "Satış talebi" : "Satış iadesi"}
       code={code}
       title={title}
       tags={tags}

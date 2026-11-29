@@ -1,7 +1,9 @@
-import type { MutableRefObject } from "react";
+import { useState, type MutableRefObject } from "react";
 import AdvancedDataGrid, { type GridExportActions } from "../../AdvancedDataGrid";
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
+import { StatusTag } from "../../list-page/StatusTag";
 import type { DistributionPage, Need, ScreenField } from "./types";
 
 /** Default [initial, minimum] widths per column key, used when the tenant layout sets none. */
@@ -158,72 +160,30 @@ function StockNeedsTable({
 }
 
 function SelectedStockDetail({ selected }: { selected: Need | null }) {
-  return (
-    <aside className="sales-distribution-detail" aria-label="Seçili stok özeti">
-      {selected ? (
-        <>
-          <div className="list-v2-detail-head">
-            <div>
-              <span className="list-v2-kind">SEÇİLİ STOK</span>
-              <h2>{selected.stockName}</h2>
-            </div>
-          </div>
-          <div className="list-v2-detail-meta">
-            <span className="list-v2-detail-code">{selected.stockCode}</span>
-          </div>
-          <dl className="list-v2-facts">
-            <div>
-              <dt>Açık talep</dt>
-              <dd>
-                {selected.openDemand.toLocaleString("tr-TR")}{" "}
-                {selected.unitCode}
-              </dd>
-            </div>
-            <div>
-              <dt>Depo mevcudu</dt>
-              <dd>
-                {selected.onHand.toLocaleString("tr-TR")} {selected.unitCode}
-              </dd>
-            </div>
-            <div>
-              <dt>Aktif rezervasyon</dt>
-              <dd>
-                {selected.activeReserved.toLocaleString("tr-TR")}{" "}
-                {selected.unitCode}
-              </dd>
-            </div>
-            <div>
-              <dt>Kullanılabilir</dt>
-              <dd>
-                {selected.available.toLocaleString("tr-TR")} {selected.unitCode}
-              </dd>
-            </div>
-            <div>
-              <dt>Karşılanmamış</dt>
-              <dd>
-                {selected.uncovered.toLocaleString("tr-TR")} {selected.unitCode}
-              </dd>
-            </div>
-            <div>
-              <dt>Açık sipariş</dt>
-              <dd>{selected.openOrderCount}</dd>
-            </div>
-          </dl>
-          <p className="sales-distribution-note">
-            Bu görünüm ihtiyaç analizi sağlar; stok rezervasyonu veya sipariş
-            değişikliği yapmaz.
-          </p>
-        </>
-      ) : (
-        <div className="sales-distribution-placeholder">
-          <b>Stok satırı seçin</b>
-          <span>
-            Karşılanabilir miktar ve açık ihtiyaç özeti burada gösterilir.
-          </span>
-        </div>
-      )}
-    </aside>
-  );
+  const [open, setOpen] = useState(true);
+  if (!open) return <aside className="sales-distribution-detail is-empty" aria-label={"Stok ihtiya\u00e7 \u00f6zeti"}><button type="button" onClick={() => setOpen(true)}>{"Detay panelini a\u00e7"}</button></aside>;
+  if (!selected) return <aside className="sales-distribution-detail is-empty" aria-label={"Stok ihtiya\u00e7 \u00f6zeti"}><b>{"Stok sat\u0131r\u0131 se\u00e7in"}</b><span>{"Kar\u015f\u0131lanabilir miktar ve a\u00e7\u0131k ihtiya\u00e7 \u00f6zeti burada g\u00f6sterilir."}</span></aside>;
+  const quantity = (value: number) => `${value.toLocaleString("tr-TR")} ${selected.unitCode}`;
+  return <RecordDetailPanel
+    className="sales-distribution-detail"
+    ariaLabel={"Stok ihtiya\u00e7 \u00f6zeti"}
+    code={selected.stockCode}
+    kind={`Stok kart\u0131 \u00b7 ${selected.unitCode}`}
+    title={selected.stockName}
+    tags={<StatusTag tone={selected.uncovered > 0 ? "warn" : "ok"}>{selected.uncovered > 0 ? `Eksik ${quantity(selected.uncovered)}` : "Yeterli"}</StatusTag>}
+    metrics={[
+      { label: "Kar\u015f\u0131lanmam\u0131\u015f", value: quantity(selected.uncovered), tone: selected.uncovered > 0 ? "warn" : "default" },
+      { label: "Kullan\u0131labilir", value: quantity(selected.available) },
+    ]}
+    facts={[
+      { label: "A\u00e7\u0131k talep", value: quantity(selected.openDemand) },
+      { label: "Depo mevcudu", value: quantity(selected.onHand) },
+      { label: "Rezervasyon", value: quantity(selected.activeReserved) },
+      { label: "Sipari\u015f", value: selected.openOrderCount },
+    ]}
+    note={"Bu g\u00f6r\u00fcn\u00fcm ihtiya\u00e7 analizidir; rezervasyon veya sipari\u015f de\u011fi\u015ftirmez."}
+    onClose={() => setOpen(false)}
+  />;
 }
 
 function DistributionPagination({
