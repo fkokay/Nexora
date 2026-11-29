@@ -328,16 +328,20 @@ describe('liste kalıbı tam genişlik', () => {
   });
 
   it('bir, üç ve beş göstergeyi korur; kalıp daraldığında iki sütun kullanır', async () => {
-    for (const count of [1, 3, 5]) {
-      page({}, Array.from({ length: count }, (_, index) => ({ id: `m${index}`, type: 'metric', props: { slot: 'indicators', title: `Gösterge ${index}`, query: 'q_ozet' } })));
+    for (const count of [1, 3, 4, 5]) {
+      page({}, Array.from({ length: count }, (_, index) => ({ id: `m${index}`, type: 'metric', props: { slot: 'indicators', title: `Gösterge ${index}`, query: 'q_ozet', width: 3 } })));
       const { container } = render(<TenantCustomPage code="p" token="t" />);
       await screen.findByText('K1-1', undefined, T);
       expect(container.querySelectorAll('.list-template-indicators > *')).toHaveLength(count);
+      if (count === 4) {
+        expect([...container.querySelectorAll<HTMLElement>('.list-template-indicators > *')].every((item) => item.style.gridColumn === 'span 3')).toBe(true);
+      }
       cleanup();
       mockedApi.mockClear();
     }
     const css = readFileSync(resolve(__dirname, 'page-templates.css'), 'utf-8');
     expect(css).toMatch(/\.list-template-indicators \{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(180px,\s*1fr\)\)/);
+    expect(css).toMatch(/\.list-template-indicators > \* \{\s*grid-column:\s*auto !important;/);
     expect(css).toMatch(/@container list-template \(max-width:\s*719px\) \{\s*\.list-template-indicators \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
     const filterCss = readFileSync(resolve(__dirname, '../tenant-custom-page.css'), 'utf-8');
     expect(filterCss).toMatch(/\.tenant-page-filter-bar \.tenant-page-form-card-grid\.is-inline \{[^}]*flex-wrap:\s*wrap/);

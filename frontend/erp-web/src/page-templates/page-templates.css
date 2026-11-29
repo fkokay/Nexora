@@ -23,7 +23,16 @@
 .page-shell-body { min-width: 0; }
 .list-template-above, .list-template-below { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .list-template-indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; min-width: 0; }
+.list-template-indicators > * { grid-column: auto !important; }
 @container list-template (max-width: 719px) { .list-template-indicators { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.list-template-control-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; min-width: 0; }
+.list-template-above-control { flex: 1 1 160px; min-width: min(100%, 160px); }
+.list-template-above-control > .tenant-page-input { grid-column: auto !important; margin: 0; }
+.list-template-above-control.is-form-card > .tenant-page-form-card { display: contents; }
+.list-template-above-control.is-form-card > .tenant-page-form-card > h3 { display: none; }
+.list-template-above-control.is-form-card .tenant-page-form-card-grid { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.list-template-above-control.is-form-card .tenant-page-form-card-cell { flex: 1 1 160px; min-width: min(100%, 160px); }
+.list-template-control-row > .list-template-filters { flex: 2 1 320px; min-width: min(100%, 320px); }
 .list-template-title-badges { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .list-template-main { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-width: 0; }
 .list-template-list { flex: 1 1 0; width: 100%; min-width: 0; container-type: inline-size; container-name: list-box; }
