@@ -4,14 +4,15 @@ import "./component-panel.css";
 export const INSPECTOR_SECTIONS = ["Ne gösterir", "Davranış", "Görünüm", "Gelişmiş"] as const;
 
 /** Sağ paneldeki bileşenlerin ortak, tek sütunlu iskeleti. */
-export function InspectorShell({ label, labelName = "Etiket", onRename, type, icon, what, behavior, appearance, advanced, menu }: {
+export function InspectorShell({ label, labelName = "Etiket", onRename, type, icon, what, behavior, appearance, advanced, menu, disabled, labelMaxLength }: {
   label: string; labelName?: string; onRename?: (value: string) => void; type: string; icon?: ReactNode;
+  disabled?: boolean; labelMaxLength?: number;
   what?: ReactNode; behavior?: ReactNode; appearance?: ReactNode; advanced?: ReactNode; menu?: ReactNode;
 }) {
   return <div className="cpanel cpanel-inspector" data-inspector-shell>
     <header className="cpanel-head cpanel-inspector-head">
       <span className="cpanel-inspector-icon" aria-hidden="true">{icon ?? "◇"}</span>
-      {onRename ? <label className="cpanel-inspector-label"><span className="sr-only">{labelName}</span><input aria-label={labelName} value={label} onChange={(event) => onRename(event.target.value)} /></label>
+      {onRename ? <label className="cpanel-inspector-label"><span className="sr-only">{labelName}</span><input aria-label={labelName} value={label} maxLength={labelMaxLength} disabled={disabled} onChange={(event) => onRename(event.target.value)} /></label>
         : <div className="cpanel-title"><b>{label}</b></div>}
       <span className="cpanel-kind-pill">{type}</span>{menu}
     </header>

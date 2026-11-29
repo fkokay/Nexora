@@ -173,8 +173,8 @@ export function parseDockState(raw: string | null | undefined): DockState {
 export const PAGE_CODE_MAX = 40;
 const turkishMap: Record<string, string> = { ç: "c", ğ: "g", ı: "i", i: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
 
-/** Elle yazılan kodu bugünkü kuralla temizler: küçük harf, rakam, - ve _; diğerleri "-". */
-export const sanitizePageCode = (value: string) => value.toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, PAGE_CODE_MAX);
+/** Elle yazılan kodu küçük harf, rakam ve tireye indirger. */
+export const sanitizePageCode = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").slice(0, PAGE_CODE_MAX);
 
 /** Sayfa adından kod önerir: "Masraf Merkezleri" → "masraf-merkezleri". */
 export function pageCodeFromName(name: string): string {
@@ -182,7 +182,7 @@ export function pageCodeFromName(name: string): string {
   let out = "";
   for (const char of lowered) out += turkishMap[char] ?? char;
   return out.normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9_]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, PAGE_CODE_MAX).replace(/-$/, "");
+    .replace(/[^a-z0-9]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, PAGE_CODE_MAX).replace(/-$/, "");
 }
 
 /** Kod alınmışsa sonuna -2, -3… ekler (bugünkü şablon davranışı). */

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 import BindingInput, { type BindingSuggestion } from "./BindingInput";
 import { IconSelect } from "./DesignLanguageFields";
 import { InputPicker, type PickerInput } from "./LayoutFields";
-import { conditionProblem } from "./conditions";
+import { ConditionBuilder, type ConditionPath } from "./ConditionBuilder";
 import { idList } from "./layoutRefs";
 import { rowActionOwners } from "./RowActionsFields";
+import { InspectorShell } from "./panel/InspectorShell";
 import {
   HEADER_FIELD_FORMATS, MAX_ASSIGNMENTS, MAX_ASSIGNMENT_TEMPLATE, MAX_HEADER_BUTTONS, MAX_HEADER_FIELDS, MAX_STEPS, MAX_STEP_LABEL, MIN_STEPS, ROW_OPEN_ACTION_TYPES,
   formatAssignment, freeHeaderLabel, headerFieldsPatch, renameHeaderField, parseAssignments, parseHeaderFields, parseSteps, stepsPatch, type HeaderField, type HeaderFieldFormat,
@@ -17,20 +18,29 @@ type Component = { id: string; type: string; name?: string; props: Record<string
 const FORMAT_LABELS: Record<HeaderFieldFormat, string> = { number: "Sayı", money: "Para", date: "Tarih", datetime: "Tarih ve saat", text: "Metin" };
 
 /** Adımlar: etiket ve etkinlik koşulu satırları (2–6). Etkin adım, koşulu tutan son adımdır; hiçbiri tutmuyorsa ilk adım. */
-export function StepsFields({ props, pageNames, disabled, onPatch }: {
-  props: Record<string, unknown>; pageNames: string[]; disabled?: boolean; onPatch: (patch: { steps: string[]; activeWhen: string[] }) => void;
+export function StepsFields({ props, pageNames, paths, disabled, onPatch }: {
+  props: Record<string, unknown>; pageNames: string[]; paths?: ConditionPath[]; disabled?: boolean; onPatch: (patch: { steps: string[]; activeWhen: string[] }) => void;
 }) {
   const rows = parseSteps(props);
   const write = (next: typeof rows) => onPatch(stepsPatch(next));
-  return <div className="pd-field">Adımlar<small>Etkin adım, koşulu tutan son adımdır; hiçbiri tutmuyorsa ilk adım etkindir. Koşullar görünürlük koşuluyla aynı biçimdedir (ör. <code>secim.value != null</code>).</small>
+  const move = (index: number, delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= rows.length) return;
+    const next = [...rows];
+    [next[index], next[target]] = [next[target], next[index]];
+    write(next);
+  };
+  const what = <div className="pd-field">Sıralı adımlar<small>Koşulu tutan son adım etkin olur; hiçbiri tutmuyorsa ilk adım etkin kalır.</small>
     {rows.map((row, index) => {
-      const problem = row.when.trim() === "" ? "Koşul yazın." : conditionProblem("activeWhen", row.when, pageNames);
       return <div key={index} className="pd-step-row">
         <input value={row.label} maxLength={MAX_STEP_LABEL} disabled={disabled} aria-label={`${index + 1}. adım etiketi`} placeholder={`Adım ${index + 1}`}
           onChange={(event) => write(rows.map((item, at) => at === index ? { ...item, label: event.target.value.slice(0, MAX_STEP_LABEL) } : item))}/>
-        <span><input value={row.when} maxLength={500} spellCheck={false} disabled={disabled} aria-label={`${index + 1}. adım koşulu`} placeholder="Etkin olma koşulu"
-          onChange={(event) => write(rows.map((item, at) => at === index ? { ...item, when: event.target.value } : item))}/>
-          {problem && <small className="pd-query-warning">{problem}</small>}</span>
+        <span className="pd-step-condition"><span>Etkin olduğu koşul</span><ConditionBuilder prop="activeWhen" rawInAdvanced value={row.when || undefined}
+          paths={paths ?? []} pageNames={pageNames} disabled={disabled}
+          onChange={(value) => write(rows.map((item, at) => at === index ? { ...item, when: value ?? "" } : item))}/>
+        </span>
+        <button type="button" className="pd-icon-button" disabled={disabled || index === 0} aria-label={`${index + 1}. adımı yukarı taşı`} onClick={() => move(index, -1)}><ArrowUp size={12}/></button>
+        <button type="button" className="pd-icon-button" disabled={disabled || index === rows.length - 1} aria-label={`${index + 1}. adımı aşağı taşı`} onClick={() => move(index, 1)}><ArrowDown size={12}/></button>
         <button type="button" className="pd-icon-button" disabled={disabled || rows.length <= MIN_STEPS} aria-label={`${index + 1}. adımı kaldır`}
           onClick={() => write(rows.filter((_, at) => at !== index))}><X size={12}/></button>
       </div>;
@@ -38,6 +48,14 @@ export function StepsFields({ props, pageNames, disabled, onPatch }: {
     <button type="button" className="pd-button small" disabled={disabled || rows.length >= MAX_STEPS} onClick={() => write([...rows, { label: `Adım ${rows.length + 1}`, when: "" }])}>＋ Adım ekle</button>
     {rows.length < MIN_STEPS && <small className="pd-query-warning">En az {MIN_STEPS} adım gerekli.</small>}
   </div>;
+  const advanced = <>
+    <p className="cpanel-note">Ham koşul ifadeleri. Basit koşullar için kural kurucusunu kullanın.</p>
+    {rows.map((row, index) => <label className="cpanel-q" key={index}>{index + 1}. {row.label || `Adım ${index + 1}`} · Ham ifade
+      <input className="cpanel-txt" value={row.when} maxLength={500} spellCheck={false} disabled={disabled}
+        aria-label={`${index + 1}. adım ham koşul ifadesi`}
+        onChange={(event) => write(rows.map((item, at) => at === index ? { ...item, when: event.target.value } : item))}/></label>)}
+  </>;
+  return <InspectorShell label="Adımlar" type="Adımlar" what={what} advanced={advanced}/>;
 }
 
 /** "Alana değer ata": her satır bir giriş ve değer şablonu (en çok 8). Boş şablon girişi temizler (onay kutusunda kapalı). */

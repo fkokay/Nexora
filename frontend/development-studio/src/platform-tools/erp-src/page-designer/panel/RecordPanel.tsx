@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { Children, useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import type { ActiveCatalog, CatalogAction, CatalogColumn, CatalogDataSource } from "../catalogClient";
 import { RECORD_SOURCE_HINT } from "../pageTemplates";
 import type { ConditionPath } from "../ConditionBuilder";
@@ -17,6 +17,7 @@ import {
   sectionRemovalBlocked, setSummary, MAX_SUMMARY_SUBTITLE, MAX_SUMMARY_VALUES,
 } from "./recordModel";
 import { recordSelectionOf, type RecordSelection } from "./templateGuards";
+import { InspectorShell } from "./InspectorShell";
 import "./component-panel.css";
 
 export { recordSelectionOf, type RecordSelection };
@@ -52,8 +53,8 @@ export const RECORD_LOCK_NOTE = "Kilitli olanları yazılımcı belirledi; danı
 export const RECORD_COLUMNS_NOTE = "Dar alanda en çok 2, telefonda 1 kolon olur. Uzun metin ve satır tablosu her zaman tam genişliktir.";
 export const RECORD_MISSING_IN_CATALOG = "Katalogda yok";
 const LINES_PAGE_SIZES = [10, 25] as const;
-/** Sayfa adının en çok uzunluğu (sayfa ayarlarındaki eski "Sayfa adı" kutusuyla aynı). */
-const MAX_PAGE_NAME = 120;
+/** Sayfa ayarlarında doğrulanan sayfa adı üst sınırı. */
+const MAX_PAGE_NAME = 80;
 
 const TYPE_LABELS: Record<string, string> = { text: "Metin", int: "Tam sayı", decimal: "Ondalık", date: "Tarih", bool: "Evet / Hayır", guid: "Kimlik" };
 /** Katalog kolonunun danışman dilindeki türü (uzun metin ayrı). */
@@ -82,10 +83,19 @@ function DraftText({ label, value, onCommit, multiline, placeholder, maxLength =
 }
 
 function Shell({ kind, children }: { kind: string; children: ReactNode }) {
-  return <div className="cpanel cpanel-record"><div className="cpanel-head cpanel-kind"><b>{kind}</b></div>{children}</div>;
+  const parts = Children.toArray(children);
+  const inPart = (names: string[]) => parts.filter((part) => {
+    if (!part || typeof part !== "object" || !("props" in part)) return false;
+    const element = part as { type?: unknown; props?: { "data-part"?: string } };
+    const name = element.props?.["data-part"] ?? (element.type === Appearance ? "appearance" : "");
+    return names.includes(name);
+  });
+  return <InspectorShell label={kind} type={kind} what={inPart(["name", "what", "columns"])}
+    behavior={inPart(["basics", "actions", "conditions", "visibility"])}
+    appearance={inPart(["appearance"])} advanced={inPart(["advanced", "technical", "remove"])}/>;
 }
-const Appearance = ({ children }: { children: ReactNode }) =>
-  <section className="cpanel-sec" data-part="appearance"><details><summary>Görünüm</summary><div className="cpanel-body">{children}</div></details></section>;
+const Appearance = ({ children, "data-part": part = "appearance" }: { children: ReactNode; "data-part"?: string }) =>
+  <section className="cpanel-sec" data-part={part}><details><summary>Görünüm</summary><div className="cpanel-body">{children}</div></details></section>;
 
 function AskLink({ onAskDeveloper }: { onAskDeveloper?: () => void }) {
   const click = (event: MouseEvent<HTMLAnchorElement>) => { if (!onAskDeveloper) return; event.preventDefault(); onAskDeveloper(); };

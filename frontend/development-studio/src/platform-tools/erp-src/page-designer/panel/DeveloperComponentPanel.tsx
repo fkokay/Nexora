@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ActiveCatalog, CatalogComponent, CatalogComponentSetting } from "../catalogClient";
 import { ComponentPanel } from "./ComponentPanel";
+import { InspectorAdvanced } from "./InspectorShell";
 import { AppearanceSection } from "./AppearanceSection";
 import { DraftInput } from "./DraftInput";
 import { DEVELOPER_NONE } from "./consultantPalette";
@@ -56,7 +57,7 @@ export function DeveloperComponentPanel({ component, definition, catalog, catalo
     <div className="cpanel-dev">{DEVELOPER_SOURCE_NOTE}</div>
   </>;
 
-  const basics = state.comp ? <>
+  const settings = state.comp ? <>
     {state.comp.settings.map((setting, index) => <SettingControl key={index} setting={setting} stored={state.values[setting.name]} disabled={disabled}
       onSet={(value) => change(setComponentSetting(definition, id, state.comp as CatalogComponent, setting.name, value))}/>)}
     <p className="cpanel-note">{state.comp.settings.length > 0 ? DEVELOPER_SETTINGS_NOTE : NO_SETTINGS_NOTE}</p>
@@ -66,8 +67,10 @@ export function DeveloperComponentPanel({ component, definition, catalog, catalo
     onHideOnMobile={(hide) => change(setHideOnMobile(definition, id, hide))}/>;
   // Danışmanın bilmediği özellikler (eski kod alanları dahil) burada listelenmez; teknik ad göstermemek için "Eski ayarlar" yok.
   return <ComponentPanel name={component.name ?? ""} displayName={inspectorLabel} namePlaceholder="Yazılımcı bileşeni" nameReadOnly onRename={onRename} place={place}
-    whatTitle="Hangi bileşen?" what={what} basicsTitle={null} basics={basics}
-    actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}/>;
+    whatTitle="Hangi bileşen?" what={what} basicsTitle={null} basics={null}
+    actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}>
+      <InspectorAdvanced>{settings}</InspectorAdvanced>
+    </ComponentPanel>;
 }
 
 /** Karar 3: metin → metin kutusu, sayı → sayı kutusu, evet/hayır → anahtar, seçim → düğme grubu (≤4) ya da açılır liste. */

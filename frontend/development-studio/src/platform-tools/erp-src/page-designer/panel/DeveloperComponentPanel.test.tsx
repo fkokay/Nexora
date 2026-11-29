@@ -32,9 +32,10 @@ const inOrder = (html: string, order: string[]) => {
 describe("DeveloperComponentPanel", () => {
   it("renders parts in mockup order with developer settings", () => {
     const html = render({ catalogComponent: "satisHaritasi", componentSettings: { donem: "Bu yıl" } });
-    inOrder(html, ["Yazılımcı bileşeni", "Hangi bileşen?", "Satış haritası", "Teslimat takvimi", "Bölgelerin satış dağılımı",
+    inOrder(html, ["Ne gösterir", "Davranış", "Görünüm", "Gelişmiş"]);
+    for (const text of ["Yazılımcı bileşeni", "Hangi bileşen?", "Satış haritası", "Teslimat takvimi", "Bölgelerin satış dağılımı",
       "Yazılımcının yayınladığı bileşen · danışman kodunu görmez", "Başlık", "Bölgelere göre satış", "Dönem", "Bu ay", "Bu çeyrek", "Bu yıl",
-      "Gösterilecek bölge sayısı", "Bölge adlarını göster", "Renk", "Turuncu", "Bu ayarları yazılımcı tanımladı.", "Görünüm", "Ne zaman görünsün?", "KOSUL", "Mobilde gizle"]);
+      "Ne zaman görünsün?", "KOSUL", "Mobilde gizle", "Gösterilecek bölge sayısı", "Bölge adlarını göster", "Renk", "Turuncu", "Bu ayarları yazılımcı tanımladı."]) expect(html).toContain(text);
     // ≤4 seçenek düğme grubu, fazlası açılır liste; seçili düğme kayıttaki değer.
     expect(html).toMatch(/aria-pressed="true"[^>]*>Bu yıl</);
     expect(html).toMatch(/<select[^>]*aria-label="Renk"/);

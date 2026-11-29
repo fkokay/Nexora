@@ -6,6 +6,7 @@ import {
   addBelgeAction, belgeActionUsable, belgeExtraActions, belgeItems, belgeParts, moveBelgeItem, removeBelgeAction, renameBelgeItem,
   setBelgeActivity, setBelgeDensity, setBelgeVatBreakdown, toggleBelgeItem, MAX_BELGE_LABEL, type BelgeKind,
 } from "./belgeModel";
+import { InspectorShell } from "./InspectorShell";
 import "./component-panel.css";
 
 export type BelgeModelState = DocumentModel | "loading" | "failed" | "forbidden" | null;
@@ -27,41 +28,47 @@ export type BelgePanelProps = {
 export function BelgePanel({ def, model, catalog, name, onRename, onChange, onAskDeveloper, disabled, focus }: BelgePanelProps) {
   const ready = model !== null && typeof model === "object";
   const locked = disabled || !ready;
-  return <div className="cpanel cpanel-belge">
-    <div className="cpanel-head"><input aria-label="Sayfa adı" value={name} disabled={disabled} onChange={(event) => onRename(event.target.value)}/></div>
-    <section className="cpanel-sec" data-part="document"><h4>Hangi belge?</h4>
-      <div className="cpanel-fixed"><b>{ready ? model.label : "Satış siparişi"}</b><small>kalıp seçilirken belirlendi</small></div>
-      {model === "loading" && <p className="cpanel-note">Belge modeli yükleniyor…</p>}
-      {model === "failed" && <p className="cpanel-warn" role="alert">Belge modeli okunamadı.</p>}
-      {model === "forbidden" && <p className="cpanel-warn" role="alert">{BELGE_FORBIDDEN}</p>}
-      {model === null && <p className="cpanel-warn" role="alert">Bu belge modeli bulunamadı.</p>}
-      {ready && <div className="cpanel-dev">Modülün belge modeli · {model.states.length} durum, {model.transitions.length} geçiş · tutarlar sunucuda hesaplanır</div>}
-    </section>
-    {ready && <>
-      <ItemList title="Başlık alanları" kind="fields" def={def} model={model} disabled={locked} onChange={onChange} active={focus === "fields"}/>
-      <ItemList title="Satır kolonları" kind="columns" def={def} model={model} disabled={locked} onChange={onChange} active={focus === "lines"}/>
+  return <InspectorShell label={name} labelName="Sayfa adı" labelMaxLength={80} disabled={disabled} onRename={onRename} type="Belge"
+    what={<>
+      <section className="cpanel-sec" data-part="document"><h4>Hangi belge?</h4>
+        <div className="cpanel-fixed"><b>{ready ? model.label : "Satış siparişi"}</b><small>kalıp seçilirken belirlendi</small></div>
+        {model === "loading" && <p className="cpanel-note">Belge modeli yükleniyor…</p>}
+        {model === "failed" && <p className="cpanel-warn" role="alert">Belge modeli okunamadı.</p>}
+        {model === "forbidden" && <p className="cpanel-warn" role="alert">{BELGE_FORBIDDEN}</p>}
+        {model === null && <p className="cpanel-warn" role="alert">Bu belge modeli bulunamadı.</p>}
+        {ready && <div className="cpanel-dev">Modülün belge modeli · {model.states.length} durum, {model.transitions.length} geçiş · tutarlar sunucuda hesaplanır</div>}
+      </section>
+      {ready && <>
+        <ItemList title="Başlık alanları" kind="fields" def={def} model={model} disabled={locked} onChange={onChange} active={focus === "fields"}/>
+        <ItemList title="Satır kolonları" kind="columns" def={def} model={model} disabled={locked} onChange={onChange} active={focus === "lines"}/>
+      </>}
+    </>}
+    behavior={ready && <>
       <section className="cpanel-sec" data-part="auto">
         <div className="cpanel-dev"><b>Kendiliğinden olanlar</b> Stok seçilince {fillText(model)} dolar. Satır tutarı, KDV dökümü ve toplamlar sunucuda
           hesaplanır. Satırlar yalnız Taslak'ta düzenlenir.</div>
       </section>
       <Actions def={def} model={model} catalog={catalog} disabled={locked} onChange={onChange}/>
+    </>}
+    appearance={ready && <>
       <section className={`cpanel-sec${focus === "summary" ? " is-focus" : ""}`} data-part="appearance">
         <details open={focus === "summary" || undefined}><summary>Görünüm</summary><div className="cpanel-body">
           <div className="cpanel-row">Satır yüksekliği<div className="cpanel-seg" role="group" aria-label="Satır yüksekliği">
-            {(["dense", "normal", "comfy"] as const).map((value) => <button type="button" key={value} disabled={locked}
-              className={belgeParts(def).density === value ? "on" : ""} aria-pressed={belgeParts(def).density === value}
-              onClick={() => onChange(setBelgeDensity(def, value))}>{value === "dense" ? "Sıkı" : value === "normal" ? "Normal" : "Rahat"}</button>)}
+            {(["dense", "normal"] as const).map((value) => <button type="button" key={value} disabled={locked}
+              className={(value === "dense" ? belgeParts(def).density === "dense" : belgeParts(def).density !== "dense") ? "on" : ""}
+              aria-pressed={value === "dense" ? belgeParts(def).density === "dense" : belgeParts(def).density !== "dense"}
+              onClick={() => onChange(setBelgeDensity(def, value))}>{value === "dense" ? "Sıkı" : "Normal"}</button>)}
           </div></div>
           <label className="cpanel-row">KDV'yi orana göre dök<input type="checkbox" role="switch" checked={belgeParts(def).vatBreakdown} disabled={locked}
             onChange={(event) => onChange(setBelgeVatBreakdown(def, event.target.checked))}/></label>
-          <label className="cpanel-row">İşlem günlüğü<input type="checkbox" role="switch" checked={belgeParts(def).activity} disabled={locked}
+          <label className="cpanel-row">Geçmiş<input type="checkbox" role="switch" checked={belgeParts(def).activity} disabled={locked}
             onChange={(event) => onChange(setBelgeActivity(def, event.target.checked))}/></label>
         </div></details>
       </section>
     </>}
-    <div className="cpanel-ask"><b>Aradığın alan ya da kolon yok mu?</b> Örneğin “Ödeme vadesi” alanı gibi.{" "}
+    advanced={<div className="cpanel-ask"><b>Aradığın alan ya da kolon yok mu?</b> Örneğin “Ödeme vadesi” alanı gibi.{" "}
       {onAskDeveloper ? <a href="#my-requests" onClick={(event) => { event.preventDefault(); onAskDeveloper(); }}>Yazılımcıdan iste →</a> : null}</div>
-  </div>;
+    }/>;
 }
 
 const FILL_LABELS: Record<string, string> = { unitCode: "birim", unitPrice: "liste fiyatı", vatPercent: "KDV", discountPercent: "iskonto", currencyCode: "döviz", availableQuantity: "kullanılabilir miktar" };

@@ -89,8 +89,8 @@ export function ListComponentInspector({ component }: { component: ModelComponen
   const fields = LIST_INSPECTOR_FIELDS[component.type] ?? [];
   const known = new Set(fields.map(({ key }) => key));
   const extraTechnical = (key: string) => key === "variant" && component.type === "card" && component.props.slot === "detail" && component.props.variant === "panel";
-  const advanced = Object.entries(component.props).filter(([key]) => TECHNICAL.has(key) || !known.has(key) || extraTechnical(key)).map(([key, value]) => <div key={key}><b>{key}</b>: {typeof value === "string" ? value : JSON.stringify(value)}</div>);
-  const section = (where: Section) => fields.filter(({ key, section }) => section === where && !TECHNICAL.has(key) && !extraTechnical(key)).map(({ key }) => <div className="cpanel-row" key={key}>{actionLabel(key)}<span>{showValue(component.props[key])}</span></div>);
+  const advanced = Object.entries(component.props).filter(([key]) => TECHNICAL.has(key) || !known.has(key) || extraTechnical(key)).map(([key, value]) => <div data-inspector-control={`${component.type}.${key}`} key={key}><b>{key}</b>: {typeof value === "string" ? value : JSON.stringify(value)}</div>);
+  const section = (where: Section) => fields.filter(({ key, section }) => section === where && !TECHNICAL.has(key) && !extraTechnical(key)).map(({ key }) => <div className="cpanel-row" data-inspector-control={`${component.type}.${key}`} key={key}>{actionLabel(key)}<span>{showValue(component.props[key])}</span></div>);
   return <ComponentPanel name={component.name ?? ""} displayName={typeLabel(component.type)} nameReadOnly onRename={() => {}}
     what={section("what")}
     basicsTitle={null} basics={section("behavior")} actions={null}

@@ -21,7 +21,8 @@ type Props = {
   onConfirm: (result: NewPageResult) => void;
 };
 
-const CODE_PATTERN = /^[a-z0-9_-]+$/;
+const PAGE_NAME_MAX = 80;
+const CODE_PATTERN = /^[a-z0-9-]+$/;
 
 /** "Yeni özel sayfa" penceresi: Sayfa adı, Sayfa kodu (addan önerilir, düzenlenebilir) ve şablon kartları. */
 export default function NewPageDialog({ mode, templates, takenCodes, suggestedRecordCode, onCancel, onConfirm }: Props) {
@@ -45,10 +46,12 @@ export default function NewPageDialog({ mode, templates, takenCodes, suggestedRe
     setName(value);
     if (!codeEdited && !prefilled) setCode(uniquePageCode(pageCodeFromName(value), taken));
   };
-  const codeProblem = !create || !code ? null
-    : !CODE_PATTERN.test(code) ? "Kod yalnız küçük harf, rakam, - ve _ içerebilir."
+  const nameProblem = create && (name.trim().length === 0 || name.trim().length > PAGE_NAME_MAX)
+    ? "Sayfa adı 1–80 karakter olmalı." : null;
+  const codeProblem = !create || !code ? (create ? "Sayfa kodu gerekli." : null)
+    : !CODE_PATTERN.test(code) ? "Kod yalnız küçük harf, rakam ve tire içerebilir."
     : taken(code) ? "Bu kod başka bir sayfada kullanılıyor; farklı bir kod yazın." : null;
-  const ready = !create || (pageTemplate !== null && name.trim() !== "" && code !== "" && !codeProblem);
+  const ready = !create || (pageTemplate !== null && !nameProblem && !codeProblem);
   const title = create ? "Yeni özel sayfa" : "Şablonla başla";
   const confirm = () => { if (ready) onConfirm({ name: name.trim(), code, templateId, ...(create && pageTemplate ? { pageTemplate } : {}) }); };
 
@@ -66,7 +69,8 @@ export default function NewPageDialog({ mode, templates, takenCodes, suggestedRe
         <footer className="pd-lp-modal-foot"><button type="button" className="pd-button" onClick={onCancel}>Vazgeç</button></footer>
       </div> : <form className="pd-lp-modal-body" onSubmit={(event) => { event.preventDefault(); confirm(); }}>
         {create && <div className="pd-np-grid2">
-          <label className="pd-field">Sayfa adı<input autoFocus maxLength={120} value={name} onChange={(event) => changeName(event.target.value)} placeholder="Masraf merkezleri"/></label>
+          <label className="pd-field">Sayfa adı<input autoFocus maxLength={PAGE_NAME_MAX} value={name} onChange={(event) => changeName(event.target.value)} placeholder="Masraf merkezleri"/>
+            {nameProblem ? <small className="pd-np-problem" role="alert">{nameProblem}</small> : <small>1–80 karakter.</small>}</label>
           <label className="pd-field">Sayfa kodu<input maxLength={PAGE_CODE_MAX} value={code} spellCheck={false} placeholder="masraf-merkezleri"
             onChange={(event) => { setCodeEdited(true); setPrefilled(false); setCode(sanitizePageCode(event.target.value)); }}/>
             {codeProblem ? <small className="pd-np-problem" role="alert">{codeProblem}</small> : <small>Adres olarak kullanılır; kaydedildikten sonra değiştirilemez.</small>}</label>
