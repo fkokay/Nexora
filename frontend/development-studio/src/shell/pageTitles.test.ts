@@ -12,7 +12,7 @@ const headingSources: Partial<Record<StudioSection, [string, ...string[]]>> = {
   screens: ["App.tsx"],
   "custom-fields": ["platform-tools/erp-src/CustomFieldsPage.tsx"],
   rules: ["platform-tools/rules/RulesPage.tsx"],
-  menus: ["platform-tools/erp-src/custom-menus/components/CustomMenuSummary.tsx"],
+  menus: ["platform-tools/erp-src/CustomMenusPage.tsx"],
   "my-requests": ["DevelopmentRequestsPage.tsx"],
   "incoming-requests": ["DevelopmentRequestsPage.tsx"],
   "company-module": ["studio-projects/ProjectsSection.tsx"],

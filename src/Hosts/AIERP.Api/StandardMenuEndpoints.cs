@@ -46,7 +46,7 @@ public static class StandardMenuEndpoints
             var ordered = Catalog.Select((item, index) => new { item, index })
                 .OrderBy(x => Array.IndexOf(groups, x.item.Group))
                 .ThenBy(x => Array.FindIndex(stored, y => y.Page == x.item.Page) is var rank && rank >= 0 ? rank : stored.Length + x.index)
-                .Select(x => new StandardMenuView(x.item.Page, x.item.Label, x.item.Group, byPage.GetValueOrDefault(x.item.Page)?.Label)).ToArray();
+                .Select(x => new StandardMenuView(x.item.Page, x.item.Label, x.item.Group, byPage.GetValueOrDefault(x.item.Page)?.Label, byPage.GetValueOrDefault(x.item.Page)?.Hidden ?? false, x.index)).ToArray();
             return Results.Ok(new StandardMenuLayoutView(saved?.Revision ?? 0, ordered));
         });
         menus.MapPut("/", async (StandardMenuUpdate request, ClaimsPrincipal user, TenantDbContext db, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>
@@ -59,7 +59,7 @@ public static class StandardMenuEndpoints
             var saved = await db.TenantStandardMenuLayouts.SingleOrDefaultAsync(x => x.TenantId == tenant, ct);
             if ((saved?.Revision ?? 0) != request.ExpectedRevision) return Results.Conflict(new { error = "Menü başka bir kullanıcı tarafından değiştirildi. Yenileyip tekrar deneyin." });
             if (saved is null) { saved = new TenantStandardMenuLayout { TenantId = tenant }; db.TenantStandardMenuLayouts.Add(saved); }
-            saved.LayoutJson = JsonSerializer.Serialize(request.Items.Select(x => new StandardMenuItem(x.Page, string.IsNullOrWhiteSpace(x.Label) ? null : x.Label.Trim())), JsonOptions);
+            saved.LayoutJson = JsonSerializer.Serialize(request.Items.Select(x => new StandardMenuItem(x.Page, string.IsNullOrWhiteSpace(x.Label) ? null : x.Label.Trim(), x.Hidden)), JsonOptions);
             saved.Revision++; saved.UpdatedByUserId = userId; saved.UpdatedAt = DateTimeOffset.UtcNow;
             db.AuditEvents.Add(new AuditEvent { TenantId = tenant, UserId = userId, Action = "erp.standard-menu.updated", Resource = $"revision={saved.Revision}" });
             try { await db.SaveChangesAsync(ct); }
@@ -86,8 +86,9 @@ public static class StandardMenuEndpoints
         return await authorizer.IsAllowedAsync(tenantId, userId, role, permission, ct);
     }
     private sealed record StandardMenuDefinition(string Page, string Label, string Group);
-    private sealed record StandardMenuItem(string Page, string? Label);
-    private sealed record StandardMenuView(string Page, string DefaultLabel, string Group, string? Label);
+    // Hidden is stored inside LayoutJson (no schema change); old rows without it read as visible. Presentation only: it never affects page permissions.
+    private sealed record StandardMenuItem(string Page, string? Label, bool Hidden = false);
+    private sealed record StandardMenuView(string Page, string DefaultLabel, string Group, string? Label, bool Hidden, int DefaultPosition);
     private sealed record StandardMenuLayoutView(int Revision, IReadOnlyList<StandardMenuView> Items);
     private sealed record StandardMenuUpdate(int ExpectedRevision, IReadOnlyList<StandardMenuItem>? Items);
 }

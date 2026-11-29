@@ -118,6 +118,14 @@ export const moduleMenus: ModuleMenu[] = [
   { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["location-definitions", "address-definitions"] },
 ];
 
+/**
+ * Sub-menu rows of a module: create/edit screens are never rows, and pages the tenant hid in
+ * Studio (Menüler) are left out. Hiding is presentation only; the page stays reachable by route and permissions.
+ */
+export function subNavRows(menu: ModuleMenu, hiddenPages?: ReadonlySet<string>): string[] {
+  return menu.pages.filter((key) => !(key in SUBROUTE_PARENTS) && !hiddenPages?.has(key));
+}
+
 const menuByPage = new Map(moduleMenus.flatMap((menu) => menu.pages.map((page) => [page, menu] as const)));
 
 export function moduleForPage(page: string): ModuleMenu | undefined {

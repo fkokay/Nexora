@@ -3,7 +3,7 @@ import type { GlobalSearchResult, Locale } from "../WorkspaceComponents";
 import type { ModuleMenuSelection } from "../ModuleMarketplacePage";
 import { TenantCustomMenuNavigation } from "../TenantCustomMenuNavigation";
 import { standalonePageTitle } from "../workspace-navigation";
-import { moduleForPage, SUBROUTE_PARENTS, subNavRowForPage } from "./moduleMenus";
+import { moduleForPage, subNavRowForPage, subNavRows } from "./moduleMenus";
 
 const TenantModuleNavigation = lazy(() =>
   import("../ModuleMarketplacePage").then((module) => ({
@@ -17,6 +17,8 @@ type Props = {
   token: string;
   /** Screen labels as the tabs and global search show them (includes tenant renames). */
   pageLabels: GlobalSearchResult[];
+  /** Standard pages the tenant hid from the module sub-menu (Studio → Menüler). */
+  hiddenPages?: ReadonlySet<string>;
   onNavigate: (page: string, label?: string) => void;
   onSelectModule: (selection: ModuleMenuSelection) => void;
   onSearchItems: (items: GlobalSearchResult[]) => void;
@@ -27,14 +29,14 @@ type Props = {
  * own entries ("Özel"). It stays mounted on every page and width (CSS hides it below
  * 1280px) because the activated-module list also feeds the global search.
  */
-export function WorkspaceSubNav({ page, locale, token, pageLabels, onNavigate, onSelectModule, onSearchItems }: Props) {
+export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, onNavigate, onSelectModule, onSearchItems }: Props) {
   const english = locale === "en";
   const menu = moduleForPage(page);
   const activeRow = subNavRowForPage(page);
   const title = menu ? menu.title[english ? 1 : 0] : "";
   const labelFor = (key: string) =>
     pageLabels.find((item) => item.page === key)?.label ?? standalonePageTitle(key, locale) ?? key.replace(/[-_]/g, " ");
-  const rows = menu ? menu.pages.filter((key) => !(key in SUBROUTE_PARENTS)) : [];
+  const rows = menu ? subNavRows(menu, hiddenPages) : [];
   return (
     <aside className="workspace-subnav" aria-label={english ? "Module menu" : "Modül menüsü"}>
       {menu && (

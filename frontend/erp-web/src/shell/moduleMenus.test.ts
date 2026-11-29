@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { moduleForPage, moduleMenus, STANDALONE_PAGES, SUBROUTE_PARENTS } from './moduleMenus'
+import { moduleForPage, moduleMenus, STANDALONE_PAGES, SUBROUTE_PARENTS, subNavRows } from './moduleMenus'
 import { workbenchRailItems } from './railItems'
 
 const routerSource = readFileSync(resolve(__dirname, '../WorkspacePageRouter.tsx'), 'utf8')
@@ -62,5 +62,16 @@ describe('module menus', () => {
     expect(moduleForPage('customer-groups')?.railId).toBe('customers')
     expect(moduleForPage('settings')).toBeUndefined()
     expect(moduleForPage('custom-page:abc')).toBeUndefined()
+  })
+
+  it('subNavRows omits sub-routes and pages the tenant hid', () => {
+    const inventory = moduleMenus.find((menu) => menu.railId === 'inventory')!
+    expect(subNavRows(inventory)).toContain('inventory-stock')
+    expect(subNavRows(inventory)).not.toContain('inventory-stock-create')
+    const rows = subNavRows(inventory, new Set(['inventory-stock-movements']))
+    expect(rows).not.toContain('inventory-stock-movements')
+    expect(rows).toContain('inventory-stock')
+    // Hiding is presentation only: the page still belongs to its module for routing.
+    expect(moduleForPage('inventory-stock-movements')?.railId).toBe('inventory')
   })
 })
