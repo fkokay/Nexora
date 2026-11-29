@@ -3,6 +3,8 @@ import type { ActiveCatalog, CatalogAction, CatalogDataSource } from "../catalog
 import type { ErpOperation } from "../erpOperations";
 import { gridToolPatch, type GridToolKey } from "../GridSettingsFields";
 import { ComponentPanel, LegacySettings } from "./ComponentPanel";
+import { boundSourceOf } from "./boundSource";
+import { fieldLabel } from "../bindingPhrases";
 import {
   DEFAULT_LIST_PAGE_SIZE, actionUsableAt, addListAction, chooseDataSource, dataSourceUsable, findList, labelMap, listDataSourceCode,
   missingCatalogCodes, newButtonOn, placedActions, removeListAction, rowOpenChoice, rowOpenParamName, rowOpenUsable, searchState, setColumns, setListProps, setPageSize,
@@ -55,15 +57,17 @@ export function ListPanel(props: ListPanelProps) {
   const actions = (catalog?.actions ?? []).map((item) => withOperationParameters(item, props.operationOf(item.erpOperation), true, props.operationsStatus));
   const code = listDataSourceCode(definition, listId);
   const source = sources.find((item) => item.code === code);
+  // Liste katalog öğesine değil sayfa sorgusuna bağlıysa kaynak insan adıyla ve sütunlarıyla gösterilir.
+  const bound = source ? null : boundSourceOf(definition, table.props.query, props.operationOf, catalog);
   const missing = catalog ? missingCatalogCodes(definition, catalog) : [];
   const change = (next: ModelDefinition) => { if (!disabled && next !== definition) onChange(next); };
   const patch = (values: Parameters<typeof setListProps>[2]) => change(setListProps(definition, listId, values));
 
   const columns = stringList(table.props.columns);
   const labels = labelMap(table.props.columnLabels);
-  const columnCodes = source ? source.columns.map((column) => column.code) : columns;
+  const columnCodes = source ? source.columns.map((column) => column.code) : bound ? bound.columns.map((column) => column.code) : columns;
   const ordered = [...columns, ...columnCodes.filter((column) => !columns.includes(column))];
-  const labelOf = (column: string) => labels[column] ?? source?.columns.find((item) => item.code === column)?.label ?? column;
+  const labelOf = (column: string) => labels[column] ?? source?.columns.find((item) => item.code === column)?.label ?? bound?.columns.find((item) => item.code === column)?.label ?? fieldLabel(column);
   const full = columns.length >= MAX_LIST_COLUMNS;
   const toggleColumn = (column: string, on: boolean) => change(on
     ? setColumns(definition, listId, ordered.filter((item) => item === column || columns.includes(item)), labels[column] ? {} : { [column]: labelOf(column) })
@@ -105,6 +109,7 @@ export function ListPanel(props: ListPanelProps) {
   const what = <>
     {props.catalogStatus === "loading" ? <p className="cpanel-note">Katalog yükleniyor…</p>
       : props.catalogStatus === "failed" ? <p className="cpanel-warn">Katalog okunamadı.</p>
+        : bound ? <div className="cpanel-bound" data-part="bound-source"><b>Veri kaynağı</b><span>{bound.name}{bound.columns.length > 0 ? ` · ${bound.columns.length} sütun` : ""}</span></div>
         : !catalog ? <p className="cpanel-note">Etkin katalog sürümü yok; liste için yazılımcıdan bir veri kaynağı isteyin.</p>
           : <ul className="cpanel-sources" aria-label="Veri kaynakları">{sources.map((item: CatalogDataSource) => {
             const usable = dataSourceUsable(item, props.isTenantAdmin);
