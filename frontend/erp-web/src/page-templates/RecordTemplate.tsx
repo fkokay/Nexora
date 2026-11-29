@@ -72,7 +72,7 @@ function RecordSummary({ children }: { children: ReactNode }) {
 }
 
 /**
- * Kayıt kartı kalıbı: ortak kabuk içinde başlık ve konum satırı → `above` → özet → işlem çubuğu → sekmeler → `below` →
+ * Kayıt kartı kalıbı: ortak kabuk içinde konum satırı → özet (başlık) → `above` → işlem çubuğu → ana alanlar (`head`) → sekmeler → `below` →
  * alt bilgi. Bileşenleri çizen `render` sayfanın kendi çizicisidir (tuval işaretleri onunla gelir); bölüm, satır tablosu ve
  * notlar sekme bileşeninin içinde çizilir. Yeni kayıt kipinde silme düğmesi gösterilmez.
  */
@@ -84,12 +84,13 @@ export function RecordTemplate<C extends Component>({ layout, render, title, cru
 }) {
   const shown = isNew ? actions.filter((action) => action.kind !== "danger") : actions;
   const head = <>
-    {layout.above.length > 0 && <div className="record-template-above">{layout.above.map(render)}</div>}
     {layout.summary && <RecordSummary>{render(layout.summary)}</RecordSummary>}
+    {layout.above.length > 0 && <div className="record-template-above">{layout.above.map(render)}</div>}
   </>;
   return <div className="record-template" data-level={recordTemplateLevel(layout)} data-record-mode={isNew ? "new" : "existing"}>
     <PageShell variant="record" title={title} crumbs={crumbs} actions={shown} head={head} {...commands}>
       {notices}
+      {layout.head.length > 0 && <div className="record-template-head">{layout.head.map(render)}</div>}
       {layout.tabs && <div className="record-template-tabs">{render(layout.tabs)}</div>}
       {layout.below.length > 0 && <div className="record-template-below">{layout.below.map(render)}</div>}
       {layout.dialogs.map(render)}

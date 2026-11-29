@@ -5,7 +5,17 @@ import { useOptionalCommandRegistry, ViewKeyContext } from "../commands/CommandP
 import { formatShortcut, MORE_MENU_SHORTCUT } from "../commands/shortcuts";
 import { ListFooter } from "../list-page/ListFooter";
 import { ListPageHeader } from "../list-page/ListPageHeader";
+import { Download, FilePlus2, Filter, FolderOpen, Plus, Printer, RotateCw, Save, Trash2, type LucideIcon } from "lucide-react";
 import "./page-templates.css";
+
+/** Komut düğmelerinin simgesi (komut kimliğine göre); bilinmeyen komut ve sayfa düğmesi simgesizdir. */
+const COMMAND_ICONS: Record<string, LucideIcon> = {
+  save: Save, new: Plus, "save-and-new": FilePlus2, refresh: RotateCw, delete: Trash2, print: Printer, export: Download, open: FolderOpen, filter: Filter,
+};
+function commandIcon(action: ShellAction) {
+  const Icon = action.command ? COMMAND_ICONS[action.command] : undefined;
+  return Icon ? <Icon size={15} className="page-shell-action-icon" aria-hidden="true" /> : null;
+}
 
 /** "⋯" menüsünün `Diğer` kısmındaki bir öğe (eski çubuğun İşlemler menüsü: `moreButtons`, CSV). */
 export type ShellMenuItem = { id: string; label: string; shortcut?: string; disabledReason?: string; danger?: boolean; run: () => void };
@@ -42,7 +52,9 @@ export type ShellCommandsProps = { menu: ShellMenuItem[]; moreMenuHidden: boolea
 /** Ana düğme en solda, `normal`'lar aralarında, `danger` en sağda. */
 export function orderShellActions(actions: ShellAction[]): { left: ShellAction[]; right: ShellAction[] } {
   return {
-    left: [...actions.filter((a) => a.kind === "primary"), ...actions.filter((a) => a.kind === "normal")],
+    // "Kaydet ve yeni" Kaydet'in hemen yanında durur.
+    left: [...actions.filter((a) => a.kind === "primary"), ...actions.filter((a) => a.kind === "normal" && a.command === "save-and-new"),
+      ...actions.filter((a) => a.kind === "normal" && a.command !== "save-and-new")],
     right: actions.filter((a) => a.kind === "danger"),
   };
 }
@@ -87,7 +99,7 @@ function CommandButton({ action, shortcut }: { action: ShellAction; shortcut: st
   const tip = useActionTooltip<HTMLButtonElement>(tooltipText(action.label, formatShortcut(shortcut, "tr"), action.disabled ? action.disabledReason : undefined));
   return <>{action.anchor}{action.separatorBefore && <span className="page-shell-action-separator" aria-hidden="true" />}<button ref={tip.anchorRef} type="button" className={`${actionClass(action)}${action.destructive ? " page-shell-action--destructive" : ""}`} data-command={action.command ?? action.id}
     aria-keyshortcuts={shortcut} aria-disabled={action.disabled ? "true" : undefined} aria-describedby={tip.describedBy} {...tip.handlers}
-    onClick={(event) => { if (!action.disabled) action.run(event.currentTarget); }}>{action.label}</button>{tip.tooltip}</>;
+    onClick={(event) => { if (!action.disabled) action.run(event.currentTarget); }}>{commandIcon(action)}{action.label}</button>{tip.tooltip}</>;
 }
 
 /** "⋯" düğmesi; kabuk Alt+İ'yi üstlendiyse ipucu "Diğer işlemler · Alt+İ". */
@@ -101,15 +113,21 @@ function MoreButton({ buttonRef, open, claimed, onToggle }: { buttonRef: { curre
   </>;
 }
 
+function PlainCrumbs({ crumbs }: { crumbs: string[] }) {
+  return crumbs.length > 0 ? <nav className="page-shell-crumbs" aria-label="Konum">{crumbs.map((crumb, index) => <span key={`${index}:${crumb}`}>{crumb}</span>)}</nav> : null;
+}
+
 /**
  * Kayıt kartının başlık yeri (taslak 08: konum satırından hemen sonra özet): başlık yalnız ekran okuyucuya görünür. Çalışma
  * alanının işlem çubuğu yuvası yine bu sayfada kaydedilir ki çubuk ve çalışma alanının ikinci konum satırı sayfanın üstüne
  * düşmesin; yuva öğesinin kendisi CSS ile gizlidir (`.page-shell.is-record .nx-action-bar-slot`). Gizleyen `hidden` niteliği ya
  * da gizli bir ata olamaz: `ActionBarSlot` onları görmez sayar ve çubuğu çalışma alanının yerine geri koyar.
  */
-function RecordTitle({ title }: { title: string }) {
-  const { slotRef } = useSlotBreadcrumb();
+function RecordTitle({ title, crumbs }: { title: string; crumbs: string[] }) {
+  const { slotRef, breadcrumb } = useSlotBreadcrumb();
+  // Çalışma alanının tıklanır konum satırı (Ana Sayfa › Liste › Yeni kayıt) varsa o; yoksa (tuval, test) sayfanın düz satırı.
   return <>
+    {breadcrumb ? <div className="page-shell-crumbs is-workspace">{breadcrumb}</div> : <PlainCrumbs crumbs={crumbs} />}
     <h1 className="page-shell-sr-title">{title}</h1>
     <ActionBarSlot slotRef={slotRef} />
   </>;
@@ -196,8 +214,8 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
   };
 
   return <div className={`page-shell list-v2${variant === "record" ? " is-record" : ""}`}>
-    {crumbs.length > 0 && <nav className="page-shell-crumbs" aria-label="Konum">{crumbs.map((crumb, index) => <span key={`${index}:${crumb}`}>{crumb}</span>)}</nav>}
-    {variant === "record" ? <RecordTitle title={title} /> : <ListPageHeader title={title} count={count} titleAside={titleAside} />}
+    {variant !== "record" && <PlainCrumbs crumbs={crumbs} />}
+    {variant === "record" ? <RecordTitle title={title} crumbs={crumbs} /> : <ListPageHeader title={title} count={count} titleAside={titleAside} />}
     {head}
     {barAnchor}
     <div className="page-shell-bar" ref={barRef} role="toolbar" aria-label="İşlemler">

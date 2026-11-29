@@ -1,4 +1,4 @@
-import { moduleForPage, SUBROUTE_PARENTS } from "./moduleMenus";
+import { SUBROUTE_PARENTS } from "./moduleMenus";
 
 export type Crumb = { label: string; page?: string };
 
@@ -11,8 +11,8 @@ export function newRecordLabel(label: string, locale: "tr" | "en"): string {
 }
 
 /**
- * Kayıt kartı / belge sayfalarının yolu: "Modül › Liste sayfası › Yeni kayıt" (düzenlemede kaydın adı).
- * Liste sayfası SUBROUTE_PARENTS'tan, modül modül menüsünden gelir. Alt sayfa değilse null döner.
+ * Kayıt kartı / belge sayfalarının yolu: "Liste sayfası › Yeni kayıt" (düzenlemede kaydın adı); önüne
+ * çalışma alanı "Ana Sayfa"yı koyar. Liste sayfası SUBROUTE_PARENTS'tan gelir ve tıklanınca listeye döner. Alt sayfa değilse null döner.
  */
 export function subrouteCrumbs(input: {
   page: string;
@@ -22,9 +22,7 @@ export function subrouteCrumbs(input: {
 }): Crumb[] | null {
   const parent = SUBROUTE_PARENTS[input.page];
   if (!parent) return null;
-  const menu = moduleForPage(input.page);
   const crumbs: Crumb[] = [];
-  if (menu) crumbs.push({ label: input.locale === "en" ? menu.title[1] : menu.title[0] });
   crumbs.push({ label: input.labelOf(parent), page: parent });
   crumbs.push({ label: input.recordTitle?.trim() || newRecordLabel(input.labelOf(input.page), input.locale) });
   return crumbs;

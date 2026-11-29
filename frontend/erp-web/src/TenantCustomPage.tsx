@@ -3630,9 +3630,15 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const pageTitleComponent = isV2 ? flat.find((component) => component.type === "heading" && component.props?.pageTitle === true
     && conditionHolds(component.props?.visibleWhen, scope, true)) : undefined;
   const pageTitleTemplate = pageTitleComponent ? textValue(pageTitleComponent.props?.title) || textValue(pageTitleComponent.props?.text) : "";
-  const pageTitle = pageTitleComponent ? interpolate(pageTitleTemplate, scope).trim() || null : null;
+  // Sayfa başlığı yoksa Kayıt kartının özet başlığı (ör. "{{kart.rows[0].name}}") açık kaydı adlandırır; yeni kayıtta bağlama
+  // boştur, sekme sabit adında ("Yeni stok kartı") kalır.
+  const summaryTitleComponent = isV2 && pageTemplate?.name === "record" && !pageTitleComponent
+    ? flat.find((component) => component.type === "recordHeader" && component.props?.slot === "summary") : undefined;
+  const summaryTitleTemplate = summaryTitleComponent ? textValue(summaryTitleComponent.props?.title) : "";
+  const summaryTitleText = summaryTitleTemplate.includes("{{") ? interpolate(summaryTitleTemplate, scope).trim() : "";
+  const pageTitle = pageTitleComponent ? interpolate(pageTitleTemplate, scope).trim() || null : summaryTitleText || null;
   // Bağlamalı başlık (ör. "{{kart.rows[0].name}}") açık kaydı adlandırır; sabit başlık ("Yeni cari kart") sayfanın kendi adıdır.
-  const recordTitle = pageTitle !== null && pageTitleTemplate.includes("{{");
+  const recordTitle = pageTitle !== null && (pageTitleTemplate || summaryTitleTemplate).includes("{{");
   const onTitleRef = useRef(onTitle);
   onTitleRef.current = onTitle;
   useEffect(() => { onTitleRef.current?.(pageTitle, recordTitle); }, [pageTitle, recordTitle]);
@@ -3908,7 +3914,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, runtime);
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir (Liste gibi).
     const record = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
-      <RecordTemplate layout={recordLayout} render={renderSlot} title={pageTitle || page.name} crumbs={crumbs} actions={shellActions} isNew={isNewRecord} commands={commands}
+      <RecordTemplate layout={recordLayout} render={renderSlot} title={(pageTitleComponent && pageTitle) || page.name} crumbs={crumbs} actions={shellActions} isNew={isNewRecord} commands={commands}
         notices={<>
           {viewModeStrip}
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
