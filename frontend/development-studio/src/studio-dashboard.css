@@ -573,17 +573,16 @@ button.st-tenant-box:hover:not(:disabled) {
 .st-content {
   display: flex;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1440px;
   flex-direction: column;
   gap: var(--ns-space-4);
   margin: 0 auto;
-  padding: var(--ns-space-5) var(--ns-space-5) 48px;
+  padding: var(--ns-space-5) clamp(16px, 2.2vw, 32px) 48px;
 }
 /* Uyarlama araçları (sayfa tasarımcısı, raporlar, iş akışları, menüler, veri modelleri…)
    çalışma alanıdır: geniş ekranlarda içerik sınırını kaldır, ekranın tamamını kullansın. */
 .st-content:has(.studio-native-tool) {
-  max-width: none;
-  padding: 12px 12px 24px;
+  padding: var(--ns-space-4) clamp(12px, 1.6vw, 24px) 24px;
 }
 .st-content:has(.low-code-designer.is-designing) {
   height: calc(100vh - 52px);
@@ -1113,7 +1112,10 @@ button.st-tenant-box:hover:not(:disabled) {
   gap: var(--ns-space-2);
 }
 .st-embed {
+  display: flex;
   min-width: 0;
+  flex-direction: column;
+  gap: var(--ns-space-4);
 }
 .st-tool-frame {
   width: 100%;
@@ -1599,7 +1601,8 @@ button.st-tenant-box:hover:not(:disabled) {
   align-self: flex-start;
 }
 /* Tasarımcı açıkken araç kendi başlığını gizler ve ekran yüksekliğini kullanır; sekmeler de gizlenir. */
-.st-content:has(.low-code-designer.is-designing) > .st-section-tabs {
+.st-content:has(.low-code-designer.is-designing) > .st-section-tabs,
+.st-content:has(.low-code-designer.is-designing) > .st-screens-head {
   display: none;
 }
 .st-tab-desc {

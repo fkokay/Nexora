@@ -2,7 +2,9 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import { createPortal } from "react-dom";
 import { BindingSampleContext, bindingChips } from "./bindingSample";
 
-export type BindingSuggestion = { path: string; detail: string; group?: string };
+export type BindingSuggestion = { path: string; detail: string; group?: string;
+  /** Listede gösterilen insan adı (ör. sütun etiketi); verilmezse yoldan türetilir. */
+  label?: string };
 
 /** Son odaklanılan bağlanabilir alan: değişken listesinden tıklanan ifade bu alana, imlecin olduğu yere eklenir. */
 type BindingTarget = { field: HTMLInputElement | HTMLTextAreaElement; insert: (text: string) => void };

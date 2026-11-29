@@ -569,7 +569,7 @@ export default function BuiltInScreenViewsPage({
               ? "DEVELOPMENT STUDIO · SCREEN LAYOUTS"
               : "GELİŞTİRME STUDIO · EKRAN DÜZENLERİ"}
           </p>
-          <h1>{en ? "Screen layouts" : "Ekran düzenleri"}</h1>
+          <h1 aria-level={2}>{en ? "Screen layouts" : "Ekran düzenleri"}</h1>
           <p>
             {en
               ? "Change the visible columns and their order on existing ERP screens. This does not create a filtered list or report."

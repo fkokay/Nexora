@@ -87,6 +87,8 @@ export function filterLayerTree(nodes: LayerNode[], matches: (id: string) => boo
 // ---- Bölümler ve ayırıcılar -----------------------------------------------------------------------------------------
 
 export const LEFT_PANEL_SECTIONS = ["components", "layers", "queries", "variables"] as const;
+/** Sekme düğmelerindeki kısa etiketler (taslak 19): Bileşen · Katman · Kaynak · Veri. Tam adlar başlıkta ve ipucunda. */
+export const LEFT_TAB_LABELS: Record<(typeof LEFT_PANEL_SECTIONS)[number], string> = { components: "Bileşen", layers: "Katman", queries: "Kaynak", variables: "Veri" };
 export type LeftPanelSection = (typeof LEFT_PANEL_SECTIONS)[number];
 export type LeftPanelState = { open: Record<LeftPanelSection, boolean>; weights: Record<LeftPanelSection, number> };
 export const LEFT_PANEL_STORAGE_KEY = "nexora.studio.leftPanel";

@@ -6,7 +6,7 @@ export function CustomMenuSummary({ entryCount, targetCount }: Props) {
       <div className="page-heading">
         <div>
           <p className="eyebrow">TENANT UYARLAMA</p>
-          <h1>Özel menüler</h1>
+          <h1>Menüler</h1>
           <p className="muted">
             ERP menülerini düzenleyin, çalışma alanına özel kısayollar ekleyin.
           </p>
