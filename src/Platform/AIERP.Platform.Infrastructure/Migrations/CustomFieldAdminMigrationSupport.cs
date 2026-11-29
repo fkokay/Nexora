@@ -24,7 +24,7 @@ internal static class CustomFieldAdminMigrationSupport
             migrationBuilder.AddColumn<string>(name: "OptionsJson", table: table, type: "nvarchar(max)", nullable: true);
         }
         foreach (var table in Tables.Where(x => x.EndsWith("Definitions", StringComparison.Ordinal)))
-            migrationBuilder.Sql($";WITH Ranked AS (SELECT [Id], ROW_NUMBER() OVER (PARTITION BY [TenantId] ORDER BY [Label], [Id]) - 1 AS [Position] FROM [dbo].[{table}]) UPDATE target SET [SortOrder] = ranked.[Position] FROM [dbo].[{table}] AS target JOIN Ranked AS ranked ON target.[Id] = ranked.[Id];");
+            migrationBuilder.Sql($"EXEC(N'WITH Ranked AS (SELECT [Id], ROW_NUMBER() OVER (PARTITION BY [TenantId] ORDER BY [Label], [Id]) - 1 AS [Position] FROM [dbo].[{table}]) UPDATE target SET [SortOrder] = ranked.[Position] FROM [dbo].[{table}] AS target JOIN Ranked AS ranked ON target.[Id] = ranked.[Id];');");
     }
 
     internal static void Down(MigrationBuilder migrationBuilder)
