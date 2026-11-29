@@ -1,10 +1,11 @@
-import { Code2, Home, Inbox, Link2, type LucideIcon, LayoutList, Menu, Package, ShieldCheck, Sparkles, Upload, Users } from "lucide-react";
+import { Code2, Home, Inbox, Link2, type LucideIcon, LayoutList, ListPlus, Menu, Package, ShieldCheck, Sparkles, Upload, Users } from "lucide-react";
 
 export type StudioMenuRole = "consultant" | "developer" | "admin";
 
 export type StudioSection =
   | "home"
   | "screens"
+  | "custom-fields"
   | "rules"
   | "menus"
   | "my-requests"
@@ -17,11 +18,12 @@ export type StudioSection =
   | "ai";
 
 export type NavItem = { section: StudioSection; label: string; icon: LucideIcon };
-export type Route = { section: StudioSection; tab?: string };
+export type Route = { section: StudioSection; tab?: string; entity?: string };
 
 const items: Record<StudioSection, NavItem> = {
   home: { section: "home", label: "Ana sayfa", icon: Home },
   screens: { section: "screens", label: "Sayfa tasarımcısı", icon: LayoutList },
+  "custom-fields": { section: "custom-fields", label: "Özel alanlar", icon: ListPlus },
   rules: { section: "rules", label: "Kurallar", icon: ShieldCheck },
   menus: { section: "menus", label: "Menüler", icon: Menu },
   "my-requests": { section: "my-requests", label: "Taleplerim", icon: Inbox },
@@ -35,7 +37,7 @@ const items: Record<StudioSection, NavItem> = {
 };
 
 const menus: Record<StudioMenuRole, StudioSection[]> = {
-  consultant: ["home", "screens", "rules", "menus", "my-requests", "publications"],
+  consultant: ["home", "screens", "custom-fields", "rules", "menus", "my-requests", "publications"],
   developer: ["home", "incoming-requests", "company-module", "screens", "rules", "publications"],
   admin: ["home", "people", "marketplace", "connections", "ai", "publications"],
 };
@@ -95,10 +97,12 @@ const legacy: Record<string, RouteTarget> = {
 function parseTarget(hash: string): RouteTarget | undefined {
   const raw = hash.startsWith("#") ? hash.slice(1) : hash;
   if (Object.hasOwn(legacy, raw)) return legacy[raw];
-  const [section, tab] = raw.split("/");
+  const [path, query] = raw.split("?");
+  const [section, tab] = path.split("/");
   if (!Object.hasOwn(items, section)) return undefined;
   const route: Route = { section: section as StudioSection };
   if (tab) route.tab = tab;
+  if (section === "custom-fields" && query) route.entity = new URLSearchParams(query).get("entity") || undefined;
   return route;
 }
 

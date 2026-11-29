@@ -64,6 +64,7 @@ const HomePage = lazy(() =>
 const NativePlatformTool = lazy(
   () => import("./platform-tools/NativePlatformTool"),
 );
+const CustomFieldsPage = lazy(() => import("./platform-tools/erp-src/CustomFieldsPage").then((module) => ({ default: module.CustomFieldsPage })));
 import "./studio-dashboard.css";
 import { resolvePlatformOrigin } from "./platformOrigin";
 import { confirmDialog } from "./ui/confirmDialog";
@@ -1692,6 +1693,10 @@ export default function App() {
                 </section>
               )}
             </>
+          ) : activeSection === "custom-fields" ? (
+            <Suspense fallback={<div className="st-loading" role="status">Özel alanlar yükleniyor…</div>}>
+              <CustomFieldsPage token={token} role={tenant.role} entity={shellRoute.route.entity} />
+            </Suspense>
           ) : nativeToolId ? (
             <>
               {sectionTabsBar}

@@ -3,7 +3,7 @@ import { degradedMenu, menuFor, menuRolesFromApi, resolveDegradedRoute, resolveR
 
 describe("menuFor", () => {
   it("lists the consultant menu", () => {
-    expect(menuFor("consultant").map((i) => i.label)).toEqual(["Ana sayfa", "Sayfa tasarımcısı", "Kurallar", "Menüler", "Taleplerim", "Yayınlar"]);
+    expect(menuFor("consultant").map((i) => i.label)).toEqual(["Ana sayfa", "Sayfa tasarımcısı", "Özel alanlar", "Kurallar", "Menüler", "Taleplerim", "Yayınlar"]);
   });
   it("lists the developer menu", () => {
     expect(menuFor("developer").map((i) => i.label)).toEqual(["Ana sayfa", "Gelen talepler", "Firma modülü", "Sayfa tasarımcısı", "Kurallar", "Yayınlar"]);

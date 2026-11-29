@@ -31,15 +31,16 @@ export function resolveShellRoute(
 ): { role: StudioMenuRole; route: Route; tab?: string } {
   const resolved = degraded ? resolveDegradedRoute(hash) : resolveRoute(hash, active, held);
   const tabs = SECTION_TABS[resolved.route.section];
-  if (!tabs) return { role: resolved.role, route: { section: resolved.route.section } };
+  if (!tabs) return { role: resolved.role, route: { section: resolved.route.section, entity: resolved.route.entity } };
   const tab = tabs.find((item) => item.id === resolved.route.tab)?.id;
   return {
     role: resolved.role,
-    route: tab ? { section: resolved.route.section, tab } : { section: resolved.route.section },
+    route: tab ? { section: resolved.route.section, tab } : { section: resolved.route.section, entity: resolved.route.entity },
     tab: tab ?? tabs[0].id,
   };
 }
 
 export function routeHash(route: Route): string {
-  return route.tab ? `#${route.section}/${route.tab}` : `#${route.section}`;
+  const base = route.tab ? `#${route.section}/${route.tab}` : `#${route.section}`;
+  return route.section === "custom-fields" && route.entity ? `${base}?entity=${encodeURIComponent(route.entity)}` : base;
 }

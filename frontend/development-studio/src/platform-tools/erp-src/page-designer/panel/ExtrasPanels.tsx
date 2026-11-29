@@ -47,6 +47,7 @@ export function CustomFieldsPanel({ def, id, onChange, disabled, visibility, rea
   const reads = def.queries.filter((query) => query.kind === "read");
   const definitions = text(block.props.definitionsQuery);
   const values = text(block.props.valuesQuery);
+  const recordType = text(block.props.entity);
   const columns = block.props.columns === 1 || block.props.columns === 3 ? block.props.columns : 2;
   const change = (patch: Parameters<typeof setCustomFieldsProps>[2]) => { if (!disabled) onChange(setCustomFieldsProps(def, id, patch)); };
   const picker = (label: string, value: string, empty: string, pick: (queryId: string | null) => void) => <label className="cpanel-row">{label}
@@ -71,7 +72,7 @@ export function CustomFieldsPanel({ def, id, onChange, disabled, visibility, rea
       <p className="cpanel-note">{place}</p>
     </>}
     actions={<SaveStatus def={def} component={block} segment="degerler" disabled={disabled} onChange={onChange}/>}
-    appearance={<><p className="cpanel-note">Görünüm kalıptan gelir.</p><a className="cpanel-link" href="#custom-fields">Alanları yönet →</a></>}/>;
+    appearance={<><p className="cpanel-note">Görünüm kalıptan gelir.</p><a className="cpanel-link" href={recordType ? `#custom-fields?entity=${encodeURIComponent(recordType)}` : "#custom-fields"}>Alanları yönet →</a></>}/>;
 }
 
 const numberText = (value: number | undefined) => (value === undefined ? "" : String(value));
