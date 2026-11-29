@@ -1153,6 +1153,8 @@ export default function App() {
   const activeToolId =
     activeSection === "menus"
       ? "custom-menus"
+      : activeSection === "rules"
+        ? "rules"
       : sectionTabs?.find((tab) => tab.id === activeTab)?.toolId;
   // "Kod ve sürümler" sekmesi proje ekranıdır; diğer sekmeler Studio içindeki uyarlama aracıdır.
   const nativeToolId =

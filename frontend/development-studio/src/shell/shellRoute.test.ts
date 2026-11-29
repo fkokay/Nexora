@@ -4,10 +4,12 @@ import { resolveShellRoute, routeHash } from "./shellRoute";
 const all = ["admin", "developer", "consultant"] as const;
 
 describe("resolveShellRoute", () => {
-  it("opens the rules workflows tab for the legacy tool hash", () => {
+  it("redirects legacy tool hashes to the unified rules page", () => {
     expect(resolveShellRoute("#tool-workflows", "consultant", ["consultant"])).toEqual({
-      role: "consultant", route: { section: "rules", tab: "workflows" }, tab: "workflows",
+      role: "consultant", route: { section: "rules" },
     });
+    expect(resolveShellRoute("#tool-business-rules", "consultant", ["consultant"]).route).toEqual({ section: "rules" });
+    expect(resolveShellRoute("#tool-document-rules", "consultant", ["consultant"]).route).toEqual({ section: "rules" });
   });
   it("falls back to the first tab for an unknown or missing tab", () => {
     expect(resolveShellRoute("#screens/bogus", "consultant", ["consultant"])).toEqual({ role: "consultant", route: { section: "screens" }, tab: "pages" });
@@ -35,7 +37,7 @@ describe("resolveShellRoute", () => {
 describe("resolveShellRoute degraded", () => {
   it("opens only the limited menu, whatever roles were held", () => {
     expect(resolveShellRoute("#screens/reports", "admin", [...all], true)).toEqual({ role: "consultant", route: { section: "screens", tab: "reports" }, tab: "reports" });
-    expect(resolveShellRoute("#rules", "consultant", [], true).tab).toBe("document-rules");
+    expect(resolveShellRoute("#rules", "consultant", [], true).route).toEqual({ section: "rules" });
     expect(resolveShellRoute("#company-module/code", "developer", [...all], true)).toEqual({ role: "consultant", route: { section: "home" } });
     expect(resolveShellRoute("#publications", "consultant", [], true).route).toEqual({ section: "home" });
   });

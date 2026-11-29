@@ -194,4 +194,56 @@ public sealed class DocumentRuleEndpointsTests
 
         Assert.Equal(["displayName", "id"], first.EnumerateObject().Select(x => x.Name).Order().ToArray());
     }
+
+    [Fact]
+    public async Task Rules_overview_counts_only_this_tenant_and_reports_missing_capabilities()
+    {
+        await using var factory = new SalesOrderApiFactory();
+        var own = await factory.SeedAsync("rules-own");
+        var other = await factory.SeedAsync("rules-other");
+        await factory.WithTenantDbAsync(async db =>
+        {
+            db.TenantDocumentRuleSets.Add(new TenantDocumentRuleSet
+            {
+                TenantId = own.TenantId, Document = "satis.siparis", Transition = "onayla", Status = "Published",
+                RulesJson = "[{\"code\":\"own-one\"},{\"code\":\"own-two\"}]"
+            });
+            db.TenantBusinessRuleDefinitions.Add(new TenantBusinessRuleDefinition
+            {
+                TenantId = own.TenantId, Code = "own-quote", Name = "Teklif kuralı", Trigger = "sales-quote.accepted",
+                Status = "Published", CreatedByUserId = own.AdminUserId, UpdatedByUserId = own.AdminUserId
+            });
+            db.TenantDocumentRuleSets.Add(new TenantDocumentRuleSet
+            {
+                TenantId = other.TenantId, Document = "satis.siparis", Transition = "onayla", Status = "Published",
+                RulesJson = "[{\"code\":\"foreign-one\"}]"
+            });
+            db.TenantBusinessRuleDefinitions.Add(new TenantBusinessRuleDefinition
+            {
+                TenantId = other.TenantId, Code = "foreign-quote", Name = "Yabancı teklif kuralı", Trigger = "sales-quote.accepted",
+                Status = "Published", CreatedByUserId = other.AdminUserId, UpdatedByUserId = other.AdminUserId
+            });
+            await db.SaveChangesAsync();
+        });
+
+        using var adminClient = factory.Client(own);
+        var overview = await SalesOrderApiFactory.ReadJsonAsync(await adminClient.GetAsync("/api/rules/overview"));
+        var salesOrder = overview.GetProperty("documents").EnumerateArray()
+            .Single(x => x.GetProperty("document").GetString() == "satis.siparis");
+        var salesQuote = overview.GetProperty("documents").EnumerateArray()
+            .Single(x => x.GetProperty("document").GetString() == "satis.teklif");
+        Assert.Equal(2, salesOrder.GetProperty("ruleCount").GetInt32());
+        Assert.Equal(1, salesQuote.GetProperty("ruleCount").GetInt32());
+        Assert.DoesNotContain("foreign", overview.ToString(), StringComparison.Ordinal);
+
+        using var userClient = factory.Client(own, "TenantUser");
+        var limited = await SalesOrderApiFactory.ReadJsonAsync(await userClient.GetAsync("/api/rules/overview"));
+        foreach (var capability in limited.GetProperty("capabilities").EnumerateObject())
+        {
+            Assert.False(capability.Value.GetProperty("read").GetBoolean());
+            Assert.False(capability.Value.GetProperty("write").GetBoolean());
+            Assert.False(capability.Value.GetProperty("execute").GetBoolean());
+        }
+        Assert.Empty(limited.GetProperty("documents").EnumerateArray());
+    }
 }

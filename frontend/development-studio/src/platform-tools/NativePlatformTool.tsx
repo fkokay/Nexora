@@ -1,5 +1,6 @@
 import LowCodeDesignerPage from "./erp-src/LowCodeDesignerPage";
 import DocumentRulesPage from "./document-rules/DocumentRulesPage";
+import RulesPage from "./rules/RulesPage";
 import type { CanvasTenant } from "./erp-src/page-designer/ErpCanvasFrame";
 
 type NativeToolId =
@@ -10,7 +11,8 @@ type NativeToolId =
   | "custom-menus"
   | "custom-pages"
   | "custom-data"
-  | "document-rules";
+  | "document-rules"
+  | "rules";
 
 type Props = {
   toolId: string;
@@ -40,6 +42,8 @@ export default function NativePlatformTool({ toolId, token, role, platformOrigin
       return <LowCodeDesignerPage token={token} role={role} platformOrigin={platformOrigin} tenant={tenant} initialSection={toolId} backHref={backHref} />;
     case "document-rules":
       return <DocumentRulesPage token={token} />;
+    case "rules":
+      return <RulesPage token={token} role={role} />;
     default:
       return null;
   }

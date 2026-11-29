@@ -351,6 +351,12 @@ public static class PlatformPermissionCatalog
             resource = Resources.First(x => x.ResourceType == resourceType);
             explicitReadAction = true;
         }
+        if (path.TrimEnd('/').Equals("/api/rules/overview", StringComparison.OrdinalIgnoreCase)
+            && method.Equals("GET", StringComparison.OrdinalIgnoreCase))
+        {
+            resource = Resources.First(x => x.ResourceType == "erp.business-rules");
+            explicitReadAction = true;
+        }
         resource ??= Resources.Where(x => path.Equals(x.RoutePrefix, StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith(x.RoutePrefix.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(x => x.RoutePrefix.Length).FirstOrDefault();

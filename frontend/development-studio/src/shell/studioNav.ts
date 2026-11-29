@@ -86,6 +86,7 @@ const legacy: Record<string, RouteTarget> = {
   "tool-custom-pages": { section: "screens", tab: "pages" },
   "tool-custom-forms": { section: "screens", tab: "forms" },
   "tool-reports": { section: "screens", tab: "reports" },
+  "tool-document-rules": { section: "rules", tab: "document-rules" },
   "tool-workflows": { section: "rules", tab: "workflows" },
   "tool-business-rules": { section: "rules", tab: "business-rules" },
   "tool-custom-menus": { section: "menus" },
