@@ -335,6 +335,8 @@
 #root .workspace-tab-list { display: flex; flex: 0 0 auto; align-items: flex-end; gap: 2px; min-width: max-content; }
 #root .workspace-tab {
   position: relative;
+  flex: 0 0 auto;
+  min-width: max-content;
   top: 1px;
   display: flex;
   align-items: center;

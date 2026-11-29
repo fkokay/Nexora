@@ -330,7 +330,7 @@ export function buildPageCommands(props: Record<string, unknown>, deps: PageActi
       : deps.rights.delete && deps.deleteNeedsSelection ? { disabledReason: NEEDS_SELECTION }
       : gated("delete", () => deps.run.write(deleteId, "delete")),
     refresh: { run: () => deps.run.refresh() },
-    filter: focusId && (deps.inputIds.has(focusId) || deps.searchBarIds?.has(focusId)) ? { run: () => deps.run.focus(focusId) } : unbound,
+    filter: focusId && (deps.inputIds.has(focusId) || deps.searchBarIds?.has(focusId)) ? { run: () => { window.dispatchEvent(new Event("nexora:grid-open-filters")); deps.run.focus(focusId); } } : unbound,
     print: props.printEnabled === true ? { run: () => deps.run.print() } : unbound,
     export: exportHidden ? { hidden: true } : exportCommand,
     ...(more.length > 0 ? { more } : {}),
