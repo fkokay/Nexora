@@ -35,18 +35,18 @@ export function AuditLogFilters({
       onRefresh={onRefresh}
     >
       <label className="list-v2-filter">
-        <span>Başlangıç tarihi</span>
+        <span>Başlangıç</span>
         <input
-          aria-label="Başlangıç tarihi"
+          aria-label="Başlangıç"
           type="date"
           value={from}
           onChange={(event) => onFromChange(event.target.value)}
         />
       </label>
       <label className="list-v2-filter">
-        <span>Bitiş tarihi</span>
+        <span>Bitiş</span>
         <input
-          aria-label="Bitiş tarihi"
+          aria-label="Bitiş"
           type="date"
           value={to}
           onChange={(event) => onToChange(event.target.value)}
