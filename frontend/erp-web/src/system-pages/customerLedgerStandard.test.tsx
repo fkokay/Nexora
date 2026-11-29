@@ -106,6 +106,12 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
   it('opens with the customer lookup and a hint; choosing a customer shows the statement for the year so far', async () => {
     setup();
     expect(await screen.findByText('Ekstreyi görmek için yukarıdan bir cari hesap seçin.', {}, T)).toBeTruthy();
+    const controls = document.querySelector('.list-template-control-row')!;
+    const hint = document.querySelector('.tenant-page-alert')!;
+    expect(controls.contains(input('cariSecimi'))).toBe(true);
+    expect(controls.contains(input('baslangic'))).toBe(true);
+    expect(controls.contains(input('bitis'))).toBe(true);
+    expect(controls.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Adım göstergesi, cari listesi ve satır düğmesi yok; ekstre okunmaz.
     expect(screen.queryByRole('list', { name: 'Adımlar' })).toBeNull();
     expect(document.querySelector('.tenant-page-data-grid')).toBeNull();

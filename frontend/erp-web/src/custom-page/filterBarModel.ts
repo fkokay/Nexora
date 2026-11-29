@@ -41,6 +41,18 @@ const parseFlags = (text: string): Set<string> | null => {
 export const MAX_FILTERS = 20;
 export const EMPTY_FILTER_VALUES: FilterBarValues = { search: "", values: {} };
 
+/** Number of leading row filters that fit after fixed controls have been reserved. */
+export function fitFilters(widths: readonly number[], available: number, reserved: number): number {
+  let used = Math.max(0, reserved);
+  let count = 0;
+  for (const width of widths) {
+    if (used + width > available) break;
+    used += width;
+    count += 1;
+  }
+  return count;
+}
+
 /** `filters` dizisini savunmacı biçimde okur; geçersiz ya da yinelenen öğeler atlanır. */
 export function parseFilterEntries(value: unknown): FilterSpec[] {
   if (!Array.isArray(value)) return [];

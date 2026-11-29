@@ -3,7 +3,7 @@ import { DateInput } from "./DateInput";
 import { Search } from "lucide-react";
 import "../list-page/list-page-v2.css";
 import { SearchableSelect } from "./SearchableSelect";
-import { filterChips, isEmptyFilterValue, isRange, type FilterBarValues, type FilterValue, type ResolvedFilter } from "./filterBarModel";
+import { filterChips, fitFilters, isEmptyFilterValue, isRange, type FilterBarValues, type FilterValue, type ResolvedFilter } from "./filterBarModel";
 
 /**
  * Süzgeç alanı (taslak 14): eski Stok Kartları süzgeç satırı gibi tek satır — arama kutusu, satırdaki süzgeçler ve fazlası
@@ -21,9 +21,18 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
 }) {
   const baseId = useId();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [fitCount, setFitCount] = useState<number | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const searchCellRef = useRef<HTMLDivElement>(null);
+  const clearCellRef = useRef<HTMLDivElement>(null);
+  const moreProbeRef = useRef<HTMLDivElement>(null);
+  const filterCells = useRef(new Map<string, HTMLDivElement>());
+  const filterWidths = useRef(new Map<string, number>());
   const row = filters.filter((filter) => filter.place === "row");
-  const more = filters.filter((filter) => filter.place === "more");
+  const staticMore = filters.filter((filter) => filter.place === "more");
+  const visibleRow = fitCount === null ? row : row.slice(0, fitCount);
+  const more = [...staticMore, ...row.slice(visibleRow.length)];
   const chips = filterChips(filters, values);
   const hasActiveValues = values.search.trim() !== "" || filters.some((filter) => !isEmptyFilterValue(values.values[filter.key]));
   useEffect(() => {
@@ -32,6 +41,37 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [moreOpen]);
+  useEffect(() => {
+    const container = rowRef.current;
+    if (!container) return;
+    const measure = () => {
+      const available = container.clientWidth || container.getBoundingClientRect().width;
+      const getWidth = (element: HTMLElement | null | undefined) => element ? (element.getBoundingClientRect().width || element.offsetWidth) : 0;
+      const widths = row.map((filter) => {
+        const width = getWidth(filterCells.current.get(filter.key));
+        if (width > 0) filterWidths.current.set(filter.key, width);
+        return width || filterWidths.current.get(filter.key) || 0;
+      });
+      // jsdom has no layout. Keep its established all-visible behavior until real widths exist.
+      if (available <= 0 || widths.some((width) => width <= 0)) { setFitCount(row.length); return; }
+      const style = getComputedStyle(container);
+      const gap = Number.parseFloat(style.columnGap || style.gap) || 0;
+      const fixedWidths = getWidth(searchCellRef.current) + getWidth(clearCellRef.current) + getWidth(moreRef.current ?? moreProbeRef.current);
+      const fixedCount = (search ? 1 : 0) + 2; // search (if present), more, clear
+      const reserved = fixedWidths + gap * (fixedCount - 1);
+      setFitCount(fitFilters(widths.map((width) => width + gap), available, reserved));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    for (const cell of filterCells.current.values()) observer.observe(cell);
+    if (searchCellRef.current) observer.observe(searchCellRef.current);
+    if (clearCellRef.current) observer.observe(clearCellRef.current);
+    if (moreRef.current) observer.observe(moreRef.current);
+    if (moreProbeRef.current) observer.observe(moreProbeRef.current);
+    return () => observer.disconnect();
+  }, [filters, row.length, search]);
   const field = (filter: ResolvedFilter, inPopover: boolean) => {
     const id = `${baseId}-${filter.key}`;
     const value = values.values[filter.key];
@@ -90,8 +130,8 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
   const hintId = `${baseId}-hint`;
   const searchId = searchInputId || `${baseId}-search`;
   return <section className="tenant-page-block tenant-page-form-card is-inline list-v2 tenant-page-filter-bar" style={style} aria-label="Süzgeçler">
-    <div className="tenant-page-form-card-grid is-inline list-v2-toolbar">
-      {search && <div className="tenant-page-form-card-cell tenant-page-filter-search">
+    <div ref={rowRef} className="tenant-page-form-card-grid is-inline list-v2-toolbar tenant-page-filter-row">
+      {search && <div ref={searchCellRef} className="tenant-page-form-card-cell tenant-page-filter-search">
         <div className="tenant-page-input tenant-page-input-text">
           <label htmlFor={searchId} className="list-v2-search" title={search.hint || undefined}><Search size={16} aria-hidden="true" /><span>Ara</span>
             <input id={searchId} type="text" placeholder={search.placeholder} value={values.search} aria-describedby={search.hint ? hintId : undefined}
@@ -100,9 +140,9 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
           {search.hint && <span id={hintId} className="tenant-page-filter-hint">{search.hint}</span>}
         </div>
       </div>}
-      {row.map((filter) => <div key={filter.key} className="tenant-page-form-card-cell">{field(filter, false)}</div>)}
+      {visibleRow.map((filter) => <div key={filter.key} ref={(element) => { if (element) filterCells.current.set(filter.key, element); else { const old = filterCells.current.get(filter.key); if (old) { const width = old.getBoundingClientRect().width || old.offsetWidth; if (width > 0) filterWidths.current.set(filter.key, width); } filterCells.current.delete(filter.key); } }} className="tenant-page-form-card-cell">{field(filter, false)}</div>)}
       {more.length > 0 && <div className="tenant-page-form-card-cell tenant-page-filter-more-cell" ref={moreRef}>
-        <button type="button" className="tenant-page-filter-more" aria-expanded={moreOpen} aria-haspopup="dialog" onClick={() => setMoreOpen((open) => !open)}>
+        <button type="button" tabIndex={more.length === 0 ? -1 : undefined} className="tenant-page-filter-more" aria-expanded={moreOpen} aria-haspopup="dialog" onClick={() => setMoreOpen((open) => !open)}>
           ＋ Daha fazla süzgeç ({more.length})
         </button>
         {moreOpen && <div className="tenant-page-filter-popover" role="dialog" aria-label="Daha fazla süzgeç"
@@ -113,10 +153,11 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
           </div>)}
         </div>}
       </div>}
-      <div className="tenant-page-form-card-cell tenant-page-filter-clear-cell">
+      <div ref={clearCellRef} className="tenant-page-form-card-cell tenant-page-filter-clear-cell">
         <button type="button" className="tenant-page-filter-clear" disabled={!hasActiveValues} onClick={onClearAll}>Temizle</button>
       </div>
     </div>
+    <div ref={moreProbeRef} className="tenant-page-filter-more-probe" aria-hidden="true"><button type="button" className="tenant-page-filter-more">＋ Daha fazla süzgeç (0)</button></div>
     {chips.length > 0 && <div className="tenant-page-chips tenant-page-filter-chips" role="group" aria-label="Etkin süzgeçler">
       {chips.map((chip) => <span className="tenant-page-chip" key={chip.key}>
         {chip.text ? <><span className="tenant-page-chip-label">{chip.label}:</span><strong>{chip.text}</strong></> : <strong>{chip.label}</strong>}
