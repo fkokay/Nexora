@@ -1,6 +1,6 @@
 crm-opportunities=3
 crm-opportunity-create=4
-customer-create=5
+customer-create=6
 customer-ledger=3
 customers=5
 finance-account-create=3

@@ -3,7 +3,13 @@ import { bindingPath } from "./pageBindings";
 import { parseDateTime } from "./dateTimeInput";
 
 export type InputRules = { required: boolean; min?: number | string; max?: number | string; step?: number; maxLength?: number;
-  pattern?: string; patternMessage?: string; upperCase: boolean };
+  pattern?: string; patternMessage?: string; upperCase: boolean;
+  /** Giriş maskesi (`mask`): "iban" — değer boşluksuz, büyük harf saklanır; ekranda dörtlü gruplarla gösterilir. */
+  mask?: InputMask };
+
+/** Desteklenen giriş maskeleri (sunucudaki TenantCustomPageSchema InputMasks ile aynı küme). */
+export type InputMask = "iban";
+const INPUT_MASKS: readonly string[] = ["iban"];
 
 export const VALIDATION_BLOCKED = "Formda düzeltilmesi gereken alanlar var.";
 
@@ -26,6 +32,7 @@ export function inputRules(props: Record<string, unknown>): InputRules {
     else console.warn(`Giriş deseni ${MAX_PATTERN} karakteri aşıyor; yok sayıldı.`);
   }
   if (typeof props.patternMessage === "string" && props.patternMessage !== "") rules.patternMessage = props.patternMessage;
+  if (typeof props.mask === "string" && INPUT_MASKS.includes(props.mask)) rules.mask = props.mask as InputMask;
   return rules;
 }
 
@@ -81,7 +88,27 @@ function checkTextRules(rules: InputRules, text: string): string | null {
 
 /** Yazarken uygulanan dönüşüm: `upperCase` JS toUpperCase() ile (sunucunun ToUpperInvariant'ı gibi); hiçbir zaman kırpmaz. */
 export function applyTyping(rules: InputRules, text: string): string {
+  if (rules.mask) return unmaskText(rules.mask, text, rules.maxLength);
   return rules.upperCase ? text.toUpperCase() : text;
+}
+
+/**
+ * Maskeli girişin saklanan (gönderilen) değeri: IBAN'da harf ve rakam dışındaki her şey (boşluk, tire, nokta) atılır, büyük
+ * harfe çevrilir ve `maxLength` (boşluksuz uzunluk) aşılırsa kesilir — "tr12 3456 …" yapıştırması "TR123456…" olur.
+ */
+export function unmaskText(mask: InputMask, text: string, maxLength?: number): string {
+  const compact = mask === "iban" ? text.toUpperCase().replace(/[^0-9A-Z]/g, "") : text;
+  return maxLength !== undefined ? compact.slice(0, maxLength) : compact;
+}
+
+/** Maskeli girişte gösterilen metin: IBAN dörtlü gruplarla ("TR12 3456 7890 …"). */
+export function maskText(mask: InputMask, value: string): string {
+  return mask === "iban" ? value.replace(/(.{4})(?=.)/g, "$1 ") : value;
+}
+
+/** Saklanan değerin `count` karakteri ardındaki konum, gösterilen (maskeli) metinde (imleç yerinde kalsın diye). */
+export function maskedCaret(mask: InputMask, count: number): number {
+  return mask === "iban" && count > 0 ? count + Math.floor((count - 1) / 4) : count;
 }
 
 /** Input names bound as `{{<name>.value}}` by the query's parameters, in parameter order. */

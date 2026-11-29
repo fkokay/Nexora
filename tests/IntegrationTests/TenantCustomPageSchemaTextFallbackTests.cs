@@ -116,7 +116,9 @@ public sealed class TenantCustomPageSchemaTextFallbackTests
         static JsonObject Props(JsonObject definition, string id) =>
             definition["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id)["props"]!.AsObject();
         var create = JsonNode.Parse(SystemPageStandards.All["customer-create"].DefinitionJson)!.AsObject();
-        Assert.Equal(("{{kart.rows[0].currencyCode}}", "TRY"), ((string)Props(create, "doviz")["defaultValue"]!, (string)Props(create, "doviz")["emptyDefault"]!));
+        // Döviz v6'dan beri açılır listedir (cari.dovizler): boş yeni kartta ilk seçenek (ana para birimi) gelir.
+        Assert.Equal(("{{kart.rows[0].currencyCode}}", true), ((string)Props(create, "doviz")["defaultValue"]!, (bool)Props(create, "doviz")["defaultFirst"]!));
+        Assert.False(Props(create, "doviz").ContainsKey("emptyDefault"));
         Assert.Equal(("{{kart.rows[0].paymentTermDays}}", "0"), ((string)Props(create, "vadeGunu")["defaultValue"]!, (string)Props(create, "vadeGunu")["emptyDefault"]!));
         // Kayıt kartı kalıbında özet bir kayıt özetidir (recordHeader): boş bağlamalı alt satır ve değerler kendiliğinden düşer / "—" olur.
         var summary = Props(create, "kartOzeti");

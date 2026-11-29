@@ -46,6 +46,25 @@ public sealed record CustomerWriteRequest(string Code, string Name, Counterparty
     string? ReceivableAccountCode = null, string? PayableAccountCode = null, string? BankName = null,
     string? BankBranchCode = null, string? Iban = null);
 public sealed record CustomerCompanyOption(Guid Id, string Code, string Name);
+/// <summary>Cari kartın döviz seçeneği: firmanın ana para birimi ve kur tanımlanmış dövizler (cari.dovizler).</summary>
+public sealed record CustomerCurrencyOption(string Code, string Label, bool IsBase);
+/// <summary>Cari kartlarında kullanılan bir fiyat listesi kodu (cari.fiyatListeleri); ayrı bir fiyat listesi tanımı yoktur.</summary>
+public sealed record CustomerPriceListOption(string Code);
+/// <summary>TCMB'nin yayımladığı dövizlerin Türkçe adları (ERP Web FxSettingsPage ile aynı küme); bilinmeyen kod yalnız koddur.</summary>
+public static class CustomerCurrencyNames
+{
+    private static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["TRY"] = "Türk lirası", ["USD"] = "ABD doları", ["EUR"] = "Euro", ["GBP"] = "İngiliz sterlini", ["CHF"] = "İsviçre frangı",
+        ["JPY"] = "Japon yeni", ["CAD"] = "Kanada doları", ["AUD"] = "Avustralya doları", ["DKK"] = "Danimarka kronu",
+        ["SEK"] = "İsveç kronu", ["NOK"] = "Norveç kronu", ["SAR"] = "Suudi Arabistan riyali", ["KWD"] = "Kuveyt dinarı",
+        ["RON"] = "Rumen leyi", ["RUB"] = "Rus rublesi", ["CNY"] = "Çin yuanı", ["PKR"] = "Pakistan rupisi", ["QAR"] = "Katar riyali",
+        ["KRW"] = "Güney Kore wonu", ["AZN"] = "Azerbaycan manatı", ["AED"] = "BAE dirhemi", ["BGN"] = "Bulgar levası", ["IRR"] = "İran riyali",
+    };
+
+    /// <summary>"USD · ABD doları"; adı bilinmeyen kod olduğu gibi döner.</summary>
+    public static string Label(string code) => Names.TryGetValue(code, out var name) ? $"{code} · {name}" : code;
+}
 public sealed record CustomerPage(IReadOnlyList<CustomerView> Items, int Page, int PageSize, int TotalCount);
 public sealed record CustomerGroupView(Guid Id, string Code, string Name, bool IsActive);
 public sealed record CustomerGroupWriteRequest(string Code, string Name);

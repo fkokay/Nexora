@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -28,7 +29,8 @@ public sealed class CustomerSystemPagesTests
     [
         "cari.listele", "cari.getir", "cari.olustur", "cari.guncelle", "cari.pasifeAl", "cari.aktifEt", "cari.bakiye", "cari.adresleri",
         "cari.anaFirmaSecenekleri", "cari.gruplar", "cari.ozelAlanTanimlari", "cari.ozelAlanDegerleri", "cari.ozelAlanKaydet", "cari.iller",
-        "cari.ilceler", "cari.adres.ekle", "cari.adres.pasifeAl", "cari.adres.aktifEt", "cari.ekstre", "cari.sayaclar"
+        "cari.ilceler", "cari.adres.ekle", "cari.adres.guncelle", "cari.adres.pasifeAl", "cari.adres.aktifEt", "cari.ekstre", "cari.sayaclar",
+        "cari.dovizler", "cari.fiyatListeleri"
     ];
 
     private static readonly string[] AddressParameters =
@@ -273,6 +275,68 @@ public sealed class CustomerSystemPagesTests
     }
 
     [Fact]
+    public async Task Currency_and_price_list_options_are_tenant_scoped()
+    {
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, _ => { });
+        await SeedCustomersAsync(factory);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.TenantExchangeRates.AddRange(
+                new TenantExchangeRate { TenantId = ErpOperationCatalogTests.TenantA, CurrencyCode = "USD", RateDate = new DateOnly(2026, 1, 2), Rate = 35m },
+                new TenantExchangeRate { TenantId = ErpOperationCatalogTests.TenantA, CurrencyCode = "USD", RateDate = new DateOnly(2026, 1, 3), Rate = 36m },
+                new TenantExchangeRate { TenantId = ErpOperationCatalogTests.TenantA, CurrencyCode = "EUR", RateDate = new DateOnly(2026, 1, 2), Rate = 38m },
+                new TenantExchangeRate { TenantId = ErpOperationCatalogTests.TenantB, CurrencyCode = "GBP", RateDate = new DateOnly(2026, 1, 2), Rate = 44m });
+            (await db.CustomerAccounts.SingleAsync(x => x.Id == CustomerA)).PriceListCode = "PL-B";
+            (await db.CustomerAccounts.SingleAsync(x => x.Id == SupplierA)).PriceListCode = "PL-A";
+            (await db.CustomerAccounts.SingleAsync(x => x.Id == OtherTenantCustomer)).PriceListCode = "PL-X";
+            await db.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+
+        var currencies = await client.GetFromJsonAsync<JsonElement[]>("/api/customers/currency-options");
+        // Ana para birimi önce (kuru yoktur), ardından firmanın kur tanımlı dövizleri; öteki firmanın dövizi gelmez.
+        Assert.Equal(new[] { "TRY", "EUR", "USD" }, currencies!.Select(x => x.GetProperty("code").GetString()));
+        Assert.Equal(("TRY · Türk lirası", true), (currencies[0].GetProperty("label").GetString(), currencies[0].GetProperty("isBase").GetBoolean()));
+        Assert.Equal(("USD · ABD doları", false), (currencies[2].GetProperty("label").GetString(), currencies[2].GetProperty("isBase").GetBoolean()));
+        var priceLists = await client.GetFromJsonAsync<JsonElement[]>("/api/customers/price-list-options");
+        Assert.Equal(new[] { "PL-A", "PL-B" }, priceLists!.Select(x => x.GetProperty("code").GetString()));
+        var operations = await OperationsAsync(client);
+        foreach (var name in new[] { "cari.dovizler", "cari.fiyatListeleri", "cari.adres.guncelle" }) Assert.True(operations[name], name);
+    }
+
+    [Fact]
+    public async Task Address_update_operation_puts_the_whole_address_and_keeps_its_state()
+    {
+        var operation = Op("cari.adres.guncelle");
+        Assert.Equal(("PUT", "/api/customers/{id}/addresses/{addressId}", "update"), (operation.Method, operation.Route, operation.PageKind));
+        Assert.Null(operation.FixedBody);
+        Assert.Equal(new[] { "id", "addressId", "kind", "label", "addressLine", "city", "district", "postalCode", "countryCode", "isDefault", "isActive", "latitude", "longitude" },
+            operation.Parameters.Select(x => x.Name));
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, _ => { });
+        await SeedCustomersAsync(factory);
+        Guid addressId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+            addressId = (await scope.ServiceProvider.GetRequiredService<TenantDbContext>().CustomerAddresses.SingleAsync(x => x.Label == "Fatura")).Id;
+        using var client = factory.CreateClient();
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+        using var response = await client.PutAsJsonAsync($"/api/customers/{CustomerA}/addresses/{addressId}", new
+        {
+            kind = "Billing", label = "Fatura 2", addressLine = "Yeni Cad. 1\nKat 3", city = "Ankara", district = "Çankaya", postalCode = "06000",
+            countryCode = "TR", isDefault = true, isActive = true, latitude = (decimal?)null, longitude = (decimal?)null
+        });
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var address = await scope.ServiceProvider.GetRequiredService<TenantDbContext>().CustomerAddresses.AsNoTracking().SingleAsync(x => x.Id == addressId);
+            Assert.Equal(("Fatura 2", "Yeni Cad. 1\nKat 3", "Çankaya", true, true), (address.Label, address.AddressLine, address.District, address.IsDefault, address.IsActive));
+        }
+    }
+
+    [Fact]
     public async Task Statement_lines_carry_their_source_document()
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
@@ -487,10 +551,69 @@ public sealed class CustomerSystemPagesTests
         Assert.False(SystemPageUpdates.TryApply(update, JsonNode.Parse(standard.DefinitionJson)!, v2));
     }
 
+    [Fact]
+    public void Customer_create_v6_brings_choices_masks_and_address_edit_to_a_v5_copy()
+    {
+        var standard = SystemPageStandards.All["customer-create"];
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        static JsonObject P(JsonNode definition, string id) =>
+            (JsonObject)definition["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id)["props"]!;
+        // Güncel standart: adres çok satırlı, IBAN maskeli, döviz ve fiyat listesi seçimli, adres satırdan düzenlenir.
+        Assert.True((bool)P(current, "adresSatiri")["multiline"]!);
+        Assert.True((bool)P(current, "adresDuzSatiri")["multiline"]!);
+        Assert.Equal("iban", (string)P(current, "iban")["mask"]!);
+        Assert.Equal(("select", "dovizler", "code"), ((string)P(current, "doviz")["inputType"]!, (string)P(current, "doviz")["optionsQuery"]!, (string)P(current, "doviz")["optionValueColumn"]!));
+        Assert.Equal(("select", "fiyatListeleri", true), ((string)P(current, "fiyatListesi")["inputType"]!, (string)P(current, "fiyatListesi")["optionsQuery"]!, (bool)P(current, "fiyatListesi")["allowCustom"]!));
+        Assert.Equal("adresDuzenle", (string)P(current, "adresTablosu")["rowOpenAction"]!);
+        Assert.Equal("{{adresTablosu.seciliSatir.id}}", Binding("customer-create", "adresGuncelle", "addressId"));
+        Assert.Equal("{{adresTablosu.seciliSatir.isActive}}", Binding("customer-create", "adresGuncelle", "isActive"));
+
+        // v5 kopyası: v6 öğeleri yok, alanlar eski hâlinde.
+        var copy = JsonNode.Parse(SystemPageStandards.Restrict(standard, 5))!.AsObject();
+        P(copy, "adresSatiri").Remove("multiline");
+        P(copy, "yeniAdresSatiri").Remove("multiline");
+        P(copy, "iban").Remove("mask");
+        var doviz = P(copy, "doviz");
+        foreach (var key in new[] { "optionsQuery", "optionValueColumn", "optionLabelColumn", "defaultFirst" }) doviz.Remove(key);
+        doviz["inputType"] = "text"; doviz["maxLength"] = 3; doviz["upperCase"] = true; doviz["pattern"] = "^[A-Z]{3}$";
+        doviz["patternMessage"] = "Üç harfli para birimi kodu girin (ör. TRY)."; doviz["placeholder"] = "TRY"; doviz["emptyDefault"] = "TRY";
+        var fiyat = P(copy, "fiyatListesi");
+        foreach (var key in new[] { "searchable", "allowCustom", "optionsQuery", "optionValueColumn", "optionLabelColumn" }) fiyat.Remove(key);
+        fiyat["inputType"] = "text"; fiyat["maxLength"] = 40;
+        var table = P(copy, "adresTablosu");
+        table.Remove("rowOpenAction");
+        table["rowActions"] = new JsonArray("adresPasifeAl", "adresAktifEt");
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var oldError), oldError);
+
+        foreach (var id in new[] { "v6-adres-cok", "v6-iban", "v6-doviz", "v6-fiyat-listesi", "v6-adres-duzenle" })
+        {
+            var update = Assert.Single(standard.Updates, x => x.Id == id);
+            Assert.Equal(6, update.Below);
+            Assert.True(SystemPageUpdates.TryApply(update, current, copy), id);
+            Assert.False(SystemPageUpdates.TryApply(update, current, copy), id);
+        }
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
+        foreach (var id in new[] { "adresSatiri", "yeniAdresSatiri", "iban", "doviz", "fiyatListesi", "adresTablosu", "adresDuzenlePenceresi" })
+            Assert.True(JsonNode.DeepEquals(P(current, id), P(copy, id)), id);
+        Assert.Contains(copy["queries"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "adresGuncelle");
+        Assert.Contains(copy["queries"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "dovizler");
+    }
+
+    [Fact]
+    public void Input_mask_is_only_iban_on_a_single_line_text_input()
+    {
+        static string Page(object props) => JsonSerializer.Serialize(new { schemaVersion = 2, queries = Array.Empty<object>(),
+            components = new object[] { new { id = "i", type = "input", name = "i", props } } });
+        Assert.True(TenantCustomPageSchema.Validate(Page(new { inputType = "text", label = "IBAN", mask = "iban", maxLength = 34 }), out var error), error);
+        Assert.False(TenantCustomPageSchema.Validate(Page(new { inputType = "text", mask = "phone" }), out _));
+        Assert.False(TenantCustomPageSchema.Validate(Page(new { inputType = "number", mask = "iban" }), out _));
+        Assert.False(TenantCustomPageSchema.Validate(Page(new { inputType = "text", multiline = true, mask = "iban" }), out _));
+    }
+
     [Theory]
     // Satış & cari 1. dalga: customers v3 (Liste), customer-create v2 (Kayıt kartı), customer-ledger v3 (Liste) kalıplarına çizildi.
     [InlineData("customers", "Cari Hesaplar", 5)]
-    [InlineData("customer-create", "Yeni Cari Kart", 5)]
+    [InlineData("customer-create", "Yeni Cari Kart", 6)]
     [InlineData("customer-ledger", "Cari Hesap Hareketleri", 3)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {
@@ -574,7 +697,7 @@ public sealed class CustomerSystemPagesTests
         Assert.Equal(new[] { "Genel=vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti",
             "Finans ve vergi=finansKarti,muhasebeKarti", "Özel alanlar=ozelAlanlar", "Adresler=adresTablosu" }, Strings(Props("customer-create", "kartSekmeleri")["tabs"]));
         Assert.Equal(("lines", "dialogs"), ((string)Props("customer-create", "adresTablosu")["slot"]!, (string)Props("customer-create", "yeniAdresPenceresi")["slot"]!));
-        Assert.Equal(new[] { "adresPasifeAl", "adresAktifEt" }, Strings(Props("customer-create", "adresTablosu")["rowActions"]));
+        Assert.Equal(new[] { "adresPasifeAl", "adresAktifEt", "adresDuzenle" }, Strings(Props("customer-create", "adresTablosu")["rowActions"]));
         Assert.Equal("{{adresTablosu.seciliSatir.id}}", Binding("customer-create", "adresPasifeAlSorgusu", "addressId"));
     }
 
