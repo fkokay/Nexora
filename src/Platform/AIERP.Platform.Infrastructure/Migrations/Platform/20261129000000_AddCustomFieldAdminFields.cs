@@ -14,6 +14,7 @@ public sealed class AddCustomFieldAdminFields : Migration
         migrationBuilder.InsertData(
             table: "PermissionDefinitions",
             columns: ["Code", "Action", "Description", "ResourceType"],
+            columnTypes: ["varchar(120)", "varchar(32)", "nvarchar(240)", "varchar(80)"],
             values: new object[,]
             {
                 { "custom-field-admin.read", "read", "read · Tenant custom field definitions", "custom-field-admin" },
@@ -24,9 +25,9 @@ public sealed class AddCustomFieldAdminFields : Migration
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DeleteData(table: "PermissionDefinitions", keyColumn: "Code", keyValue: "custom-field-admin.read");
-        migrationBuilder.DeleteData(table: "PermissionDefinitions", keyColumn: "Code", keyValue: "custom-field-admin.create");
-        migrationBuilder.DeleteData(table: "PermissionDefinitions", keyColumn: "Code", keyValue: "custom-field-admin.update");
+        migrationBuilder.DeleteData(table: "PermissionDefinitions", keyColumn: "Code", keyColumnType: "varchar(120)", keyValue: "custom-field-admin.read");
+        migrationBuilder.DeleteData(table: "PermissionDefinitions", keyColumn: "Code", keyColumnType: "varchar(120)", keyValue: "custom-field-admin.create");
+        migrationBuilder.DeleteData(table: "PermissionDefinitions", keyColumn: "Code", keyColumnType: "varchar(120)", keyValue: "custom-field-admin.update");
         CustomFieldAdminMigrationSupport.Down(migrationBuilder);
     }
 }
