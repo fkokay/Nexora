@@ -194,6 +194,29 @@ public sealed class StudioAccessEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.OK, neighbour.StatusCode);
     }
 
+    [Fact]
+    public async Task Viewer_cannot_submit_a_workspace_test_request()
+    {
+        await using var factory = await CreateFactoryAsync();
+        var projectId = Guid.NewGuid();
+        var workspaceId = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AIStudioDbContext>();
+            db.DevelopmentProjects.Add(new DevelopmentProject { Id = projectId, TenantId = TenantId, CreatedByUserId = AdminId, Name = "Viewer test project", RepositoryUrl = "https://github.com/example/project", DefaultBranch = "main" });
+            db.DevelopmentProjectAccesses.Add(new DevelopmentProjectAccess { TenantId = TenantId, ProjectId = projectId, UserId = UserId, AccessLevel = "Viewer", GrantedByUserId = AdminId });
+            db.DevelopmentWorkspaceRequests.Add(new DevelopmentWorkspaceRequest { Id = workspaceId, TenantId = TenantId, ProjectId = projectId, RequestedByUserId = UserId, Status = "Ready", WorkspaceBranchName = $"aierp/workspace-{workspaceId:N}" });
+            await db.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+
+        using var response = await SendAsync(client, HttpMethod.Post,
+            $"/studio/projects/{projectId:D}/workspace-requests/{workspaceId:D}/test-requests", UserId,
+            new { targetPath = "tests/Example.csproj", note = "Lütfen yalıtılmış sandbox'ta çalıştırın." });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     private static async Task<JsonElement> GetJsonAsync(HttpClient client, string url, Guid userId)
     {
         using var response = await SendAsync(client, HttpMethod.Get, url, userId);

@@ -228,7 +228,7 @@ export function WorkspaceExplorer({
           <Sparkles size={14} /> Studio
         </span>
         <h2 id="workspace-explorer-title" className="wx-title">
-          <span>{workspaceProject?.name}</span>
+          <span>İzole çalışma alanı · {workspaceProject?.name}</span>
           <code>
             {fileWorkspace.workspaceBranchName ?? fileWorkspace.branchName}
           </code>
@@ -322,6 +322,14 @@ export function WorkspaceExplorer({
           <X size={17} />
         </button>
       </header>
+      <nav aria-label="Geliştirme ilerlemesi" className="wx-flow">
+        {(["Yaz", "Dene", "Gönder", "Yayınla"] as const).map((step, index) => (
+          <div key={step} className={`wx-flow-step${index === 0 ? " is-current" : ""}`}>
+            <span>{index + 1}</span><strong>{step}</strong>
+            <small>{index === 0 ? "Sende" : index === 1 ? "Test kanıtı bekliyor" : index === 2 ? "Maintainer incelemesi" : "Onay bekliyor"}</small>
+          </div>
+        ))}
+      </nav>
       {error && <div className="alert">{error}</div>}
       <nav
         className="studio-vscode-activity-bar"
