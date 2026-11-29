@@ -18,7 +18,7 @@ public sealed class InventoryStockStandardTests
     public void Header_is_preview_version_6_list_template()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(6, standard.Version);
+        Assert.Equal(7, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok Kartları", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
@@ -229,13 +229,13 @@ public sealed class InventoryStockStandardTests
     [Fact]
     public void Yeni_and_ac_open_the_card_screen()
     {
-        // Yeni (F2) opens the card form (inventory-stock-create); Aç (Enter / double click) opens the read-only card view
-        // (inventory-stock-card, v6), whose Düzenle goes on to the form. Both take the same id.
+        // Yeni (F2) and Düzenle/Aç (Enter / double click) open the card form (inventory-stock-create, v7); the detail panel's
+        // "Kartı aç" opens the read-only card view (inventory-stock-card). Both take the same id.
         var props = Props("komutlar");
         Assert.Null(props["newButton"]);
         Assert.Null(props["openButton"]);
         Assert.Equal(("page", "@inventory-stock-create", "newTab"), ((string)props["newAction"]!, (string)props["newPageCode"]!, (string)props["newTarget"]!));
-        Assert.Equal(("page", "@inventory-stock-card", "newTab"), ((string)props["openAction"]!, (string)props["openPageCode"]!, (string)props["openTarget"]!));
+        Assert.Equal(("page", "@inventory-stock-create", "newTab"), ((string)props["openAction"]!, (string)props["openPageCode"]!, (string)props["openTarget"]!));
         Assert.Equal("liste", (string)props["openTable"]!);
         Assert.Equal(new[] { "id={{liste.seciliSatir.stockItem.id}}" }, Strings(props["openParams"]));
         Assert.Equal("kartSil", (string)props["deleteQuery"]!);
@@ -275,16 +275,27 @@ public sealed class InventoryStockStandardTests
 
         var copy = V5Copy();
         Assert.True(SystemPageUpdates.TryApply(update, current, copy));
-        Assert.Equal("@inventory-stock-card", (string)copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"]!);
-        // The button lands where the standard has it (after the summary panel), and the update never applies twice.
+        // v6 sets Aç to the standard's current target (since v7 the form again) and adds "Kartı aç" where the standard has it.
+        Assert.Equal("@inventory-stock-create", (string)copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"]!);
         Assert.Equal(ChildIds(current.AsObject()), ChildIds(copy));
         Assert.False(SystemPageUpdates.TryApply(update, current, copy));
 
-        // A firm that pointed Aç somewhere else by hand keeps its choice: the whole update is skipped.
+        // A v6 copy whose Aç opens the card view: v7 points Düzenle/Aç back to the form and keeps "Kartı aç".
+        var v7 = Assert.Single(standard.Updates, x => x.Id == "v7-duzenle");
+        var v6Copy = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
+        v6Copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"] = "@inventory-stock-card";
+        Assert.True(SystemPageUpdates.TryApply(v7, current, v6Copy));
+        Assert.Equal("@inventory-stock-create", (string)v6Copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"]!);
+        Assert.Contains("detayKartiAc", ChildIds(v6Copy));
+        Assert.False(SystemPageUpdates.TryApply(v7, current, v6Copy));
+
+        // A firm that pointed Aç somewhere else by hand keeps its choice: v6 only adds "Kartı aç", v7 leaves Aç alone.
         var edited = V5Copy();
         edited["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"] = "@inventory-stock-movements";
-        Assert.False(SystemPageUpdates.TryApply(update, current, edited));
-        Assert.DoesNotContain("detayKartiAc", ChildIds(edited));
+        Assert.True(SystemPageUpdates.TryApply(update, current, edited));
+        Assert.Contains("detayKartiAc", ChildIds(edited));
+        Assert.False(SystemPageUpdates.TryApply(v7, current, edited));
+        Assert.Equal("@inventory-stock-movements", (string)edited["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"]!);
         Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
     }
 

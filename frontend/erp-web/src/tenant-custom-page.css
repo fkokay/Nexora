@@ -468,7 +468,8 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 #root .tenant-page-dialog-body .advanced-grid-table > tbody > tr > td.table-empty { padding: 28px 16px; border: 0; border-radius: 0; color: var(--nx-muted); text-align: center; white-space: pre-line; }
 /* Izgara kabı, ızgaranın tek çerçevesiyle aynı yarıçapla kırpar: kabuğun 12px kart kuralı (overflow: auto ile) 8px dış köşeleri kesiyordu. */
 #root .app-shell .tenant-custom-page .tenant-custom-page-content .customer-table-wrap.tenant-page-data-grid-wrap,
-#root .app-shell .tenant-custom-page .list-template-page .customer-table-wrap.tenant-page-data-grid-wrap { border-radius: var(--nx-radius-card, 8px) !important; }
+#root .app-shell .tenant-custom-page .list-template-page .customer-table-wrap.tenant-page-data-grid-wrap,
+#root .app-shell .tenant-custom-page .record-template-page .customer-table-wrap.tenant-page-data-grid-wrap { border-radius: var(--nx-radius-card, 8px) !important; }
 #root .tenant-page-dialog-body .advanced-grid-table > tbody > tr > td.table-empty::first-line { color: var(--nx-text); font-weight: 600; }
 .tenant-page-dialog-body .tenant-report-state { white-space: pre-line; }
 .tenant-page-dialog-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--nx-line); }
@@ -560,3 +561,6 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 .tenant-page-dismiss { position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; opacity: 0.7; }
 .tenant-page-dismiss:hover, .tenant-page-dismiss:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
 .tenant-progress-total { display: block; margin-top: 6px; color: var(--nx-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+/* Pencerede tek form kartı varsa kart çerçevesi çizilmez: pencere zaten kutudur (iç içe kutu olmaz). */
+#root .app-shell .tenant-page-dialog-body > .tenant-page-form-card:only-child,
+.tenant-page-dialog-body > .tenant-page-form-card:only-child { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }

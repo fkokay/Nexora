@@ -101,3 +101,11 @@
 #root .app-shell .tenant-page-detail-foot button.tenant-page-button.is-danger { margin: 0; align-self: flex-start; }
 .tenant-page-detail-foot .tenant-page-disabled-reason { color: var(--nx-muted); font-size: 11px; }
 #root .app-shell .tenant-page-detail > .tenant-page-detail-body > .tenant-page-metric .tenant-metric-body > :is(strong, small) { display: inline-block !important; width: auto; flex: 0 0 auto; }
+/* Altlık düğmeleri: iki sütunlu eşit genişlikte ızgara; pasif düğmenin nedeni düğmenin altında tek satır; tehlikeli işlem
+   tam satır, ince çizgiyle ayrı ve sola yaslı. */
+.tenant-page-detail-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.tenant-page-detail-foot .tenant-page-query-action { min-width: 0; }
+#root .app-shell .tenant-page-detail-foot button.tenant-page-button:not(.is-danger) { justify-content: center; width: 100%; height: 34px; min-height: 34px; gap: 6px; }
+.tenant-page-detail-foot .tenant-page-disabled-reason { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tenant-page-detail-foot .tenant-page-action:has(.is-danger) { grid-column: 1 / -1; display: block; }
+.tenant-page-detail-foot .tenant-page-action:has(.is-danger) .tenant-page-query-action { padding-top: 10px; margin-top: 2px; }
