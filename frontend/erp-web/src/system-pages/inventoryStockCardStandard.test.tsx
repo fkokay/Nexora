@@ -118,6 +118,8 @@ const T = { timeout: 10000 };
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
+// Görüntüleme kartındaki salt okunur alanın gösterilen değeri (kutu değil düz metin).
+const shown = (id: string) => document.querySelector(`[data-input-id="${id}"] b`)?.textContent ?? null;
 const text = () => document.body.textContent ?? '';
 const tab = (name: RegExp) => screen.findByRole('tab', { name }, T);
 const header = () => document.querySelector('.tenant-page-record-header') as HTMLElement;
@@ -177,10 +179,11 @@ describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () 
 
   it('Özet shows read-only card facts, the depot bars and the last five movements from their own read', async () => {
     await openCard();
-    await waitFor(() => expect(input('ozSatisFiyati').value).toBe('450'), T);
-    for (const id of ['ozMinimum', 'ozSatisFiyati', 'ozTedarik', 'ozNetAgirlik']) expect(input(id).readOnly || input(id).disabled).toBe(true);
-    expect(input('ozTedarik').value).toBe('7');
-    expect(input('ozOlusturulma').value).toBe('12.11.2026');
+    await waitFor(() => expect(shown('ozSatisFiyati')).toBe('450'), T);
+    // Salt okunur alanlar düzenlenebilir kutu olarak çizilmez, düz değerdir.
+    for (const id of ['ozMinimum', 'ozSatisFiyati', 'ozTedarik', 'ozNetAgirlik']) { expect(input(id)).toBeNull(); expect(shown(id)).not.toBeNull(); }
+    expect(shown('ozTedarik')).toBe('7');
+    expect(shown('ozOlusturulma')).toBe('12.11.2026');
     await waitFor(() => expect(text()).toContain('Üretim deposu'), T);
     await waitFor(() => expect(text()).toContain('28.11.2026'), T);
     // Özet's own movement read asks for five rows; the Hareketler tab pages separately.
@@ -213,7 +216,7 @@ describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () 
     await openCard();
     fireEvent.click(await tab(/Birimler ve fiyatlar/));
     expect(await screen.findByText('KOLI', {}, T)).toBeTruthy();
-    expect(input('bfSatisIskonto').value).toBe('5');
+    expect(shown('bfSatisIskonto')).toBe('%5');
     fireEvent.click(await tab(/Özel alanlar/));
     expect(await screen.findByText('Mavi', {}, T)).toBeTruthy();
   });

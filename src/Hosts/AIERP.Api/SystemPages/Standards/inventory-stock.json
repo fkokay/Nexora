@@ -3,7 +3,7 @@
   "title": "Stok Kartları",
   "description": "Stok kartları, depo bakiyeleri ve stok hareketleri.",
   "module": "Stok & Depo",
-  "version": 6,
+  "version": 7,
   "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1,"label": "İşlem çubuğu","requires": ["component:devreDisiBirak","component:etkinlestir","component:hareketGirDugmesi","component:hareketlerDugmesi","query:kartSil","component:suzgec","component:liste"]},
@@ -46,7 +46,7 @@
   "definition": {
     "schemaVersion": 2,
     "components": [
-      {"id": "komutlar","type": "actionBar","name": "komutlar","props": {"deleteQuery": "kartSil","deleteConfirmText": "{{liste.seciliSatir.balance.code}} · {{liste.seciliSatir.balance.name}} stok kartı silinsin mi?","focusInput": "suzgec","exportTable": "liste","moreButtons": ["hareketGirDugmesi","hareketlerDugmesi","devreDisiBirak","etkinlestir"],"newAction": "page","newPageCode": "@inventory-stock-create","newTarget": "newTab","openAction": "page","openPageCode": "@inventory-stock-card","openTarget": "newTab","openTable": "liste","openParams": ["id={{liste.seciliSatir.stockItem.id}}"],"titleCount": "{{bakiye.meta.totalCount}}","hiddenCommands": ["save","print"],"slot": "commands"}},
+      {"id": "komutlar","type": "actionBar","name": "komutlar","props": {"deleteQuery": "kartSil","deleteConfirmText": "{{liste.seciliSatir.balance.code}} · {{liste.seciliSatir.balance.name}} stok kartı silinsin mi?","focusInput": "suzgec","exportTable": "liste","moreButtons": ["hareketGirDugmesi","hareketlerDugmesi","devreDisiBirak","etkinlestir"],"newAction": "page","newPageCode": "@inventory-stock-create","newTarget": "newTab","openAction": "page","openPageCode": "@inventory-stock-create","openTarget": "newTab","openTable": "liste","openParams": ["id={{liste.seciliSatir.stockItem.id}}"],"titleCount": "{{bakiye.meta.totalCount}}","hiddenCommands": ["save","print"],"slot": "commands"}},
       {"id": "stokDegeriGostergesi","type": "metric","name": "stokDegeriGostergesi","props": {"title": "Stok değeri","value": "{{bakiye.meta.pageValuationAmountBase}}","format": "money","description": "TRY · bu sayfa","icon": "wallet","slot": "indicators"}},
       {"id": "kullanilabilirGostergesi","type": "metric","name": "kullanilabilirGostergesi","props": {"title": "Kullanılabilir","value": "{{bakiye.meta.pageAvailableQuantity}}","format": "number","description": "bu sayfa · {{bakiye.meta.pageUnitCode}}","variant": "success","icon": "box","visibleWhen": "bakiye.meta.pageUnitCode != null","slot": "indicators"}},
       {"id": "minimumAltiGostergesi","type": "metric","name": "minimumAltiGostergesi","props": {"title": "Minimum altı","value": "{{bakiye.meta.belowMinimumCount}}","format": "number","description": "tüm sonuçlar","variant": "danger","icon": "alert","slot": "indicators"}},
@@ -113,10 +113,15 @@
     },
     {
       "id": "v6-kart-gorunum",
-      "label": "Aç ve Kartı aç stok kartını görüntüleme ekranında açar",
+      "label": "Detay panelinde Kartı aç: stok kartını görüntüleme ekranında açar",
       "below": 6,
-      "set": [{ "component": "komutlar", "prop": "openPageCode", "from": ["@inventory-stock-create"] }],
       "children": [{ "parent": "detayKarti", "ids": ["detayKartiAc"] }]
+    },
+    {
+      "id": "v7-duzenle",
+      "label": "Düzenle stok kartını doğrudan düzenleme ekranında açar",
+      "below": 7,
+      "set": [{ "component": "komutlar", "prop": "openPageCode", "from": ["@inventory-stock-card"] }]
     }
   ]
 }

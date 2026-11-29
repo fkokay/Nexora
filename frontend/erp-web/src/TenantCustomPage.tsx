@@ -877,6 +877,20 @@ const newRequestId = (): string => {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 const isAutoId = (input: ComponentDefinition | undefined) => input?.props?.autoId === true;
+/** Görüntüleme kartındaki değerin metni: sayı ve tarih Türkçe biçimde, seçim seçeneğin etiketiyle; boşsa "—". */
+const readOnlyFieldText = (raw: unknown, props: Record<string, unknown>, optionsState?: QueryState): string => {
+  const inputType = textValue(props.inputType, "text");
+  if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) return "—";
+  if (inputType === "checkbox") return raw === true || raw === "true" ? "Evet" : "Hayır";
+  if (inputType === "select") {
+    const option = selectOptions(props, optionsState).find((item) => item.value === String(raw));
+    if (option && option.value !== "") return option.label;
+  }
+  if (inputType === "number") return Number.isFinite(Number(raw)) ? formatCell(Number(raw), "number") : String(raw);
+  if (inputType === "date") return formatCell(raw, "date");
+  return String(raw);
+};
+
 /** Seçeneğin görünen metni: "etiket · açıklama" (açıklama yoksa etiket). */
 const optionText = (option: LookupOption) => (option.description ? `${option.label} · ${option.description}` : option.label);
 
@@ -1203,6 +1217,17 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         {owned.map((input) => {
           const bound = bindProps(input.props ?? {}, runtime!.scope);
           if (!runtime?.record) return renderPageInput(input, bound, {}, runtime, inline);
+          // Görüntüleme kartı: alan kutusu yerine etiket + biçimli değer; boş değer "—".
+          if (readOnlyCard) {
+            if (!componentVisible(input, runtime)) return null;
+            const optionsState = typeof bound.optionsQuery === "string" ? runtime.states[runtime.queryNames[bound.optionsQuery]] : undefined;
+            const value = readOnlyFieldText(runtime.inputValues[input.id] ?? bound.defaultValue, bound, optionsState);
+            // "Alış KDV %" → etiket "Alış KDV", değer "%20".
+            const rawLabel = textValue(bound.label) || input.name || input.id;
+            const percent = /\s*%$/.test(rawLabel);
+            return <Anchored key={input.id} id={input.id}><div className="tenant-page-readonly-field" data-input-id={input.id}>
+              <span>{percent ? rawLabel.replace(/\s*%$/, "") : rawLabel}</span><b>{percent && value !== "—" ? `%${value}` : value}</b></div></Anchored>;
+          }
           // Kayıt kartı: kilitli alanın nedeni ipucunda; tuvalde her alanın kendi işaretçisi (Studio alanı seçer, taşır).
           // Çizilmeyen (gizli) alan sarılmaz: FormCard boş hücre çizmesin.
           const body = renderPageInput(input, bound, {}, runtime, inline, lockedReason(input, bound, runtime));

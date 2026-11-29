@@ -248,3 +248,22 @@
 .record-template-page .tenant-page-form-card.is-readonly .tenant-page-form-card-grid { row-gap: 14px; }
 #root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input-toggle { display: none; }
 #root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input { border: 0; background: transparent; box-shadow: none; padding: 0; }
+/* Görüntüleme kartı alanı: soluk küçük etiket, altında kalın değer. */
+.tenant-page-readonly-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tenant-page-readonly-field > span { color: var(--nx-muted); font-size: 11.5px; }
+.tenant-page-readonly-field > b { overflow: hidden; color: var(--nx-text); font-size: 13.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.record-template-page .tenant-page-form-card.is-readonly .tenant-page-form-card-grid { row-gap: 16px; column-gap: 24px; }
+/* Görüntüleme kartı geniş kutuda 4 sütun, daha sıkı satırlar; etiket nötr gri. */
+@container (min-width: 760px) { .record-template-page .record-section .tenant-page-form-card.is-readonly .tenant-page-form-card-grid:is(.is-cols-2, .is-cols-3) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.record-template-page .tenant-page-form-card.is-readonly .tenant-page-form-card-grid { row-gap: 14px; column-gap: 20px; }
+.record-template-page .tenant-page-form-card.is-readonly > h3 { margin-bottom: 12px; }
+.tenant-page-readonly-field > span { color: var(--nx-muted); letter-spacing: .01em; }
+/* Sekmeye tıklayınca kutu çizilmez; klavye odağında yalnız yumuşak zemin. */
+.record-template-page .tenant-page-tab:focus { outline: none; }
+.record-template-page .tenant-page-tab:focus-visible { outline: none; background: var(--nx-primary-soft) !important; border-radius: 6px 6px 0 0; }
+/* Kayıt kartındaki sıkı çubuk listesi (ör. Depo durumu) öteki bölümler gibi beyaz kart içinde, başlığı bölüm başlığı gibi. */
+.record-template-page .record-lines > .tenant-page-compact { padding: 14px 16px !important; border: 1px solid var(--nx-line); border-radius: 10px !important; background: var(--nx-surface); }
+.record-template-page .record-lines > .tenant-page-compact > .tenant-page-compact-title { margin-bottom: 10px; color: var(--nx-text); font-size: 13px; font-weight: 650; letter-spacing: 0; text-transform: none; }
+.record-template-page .tenant-page-compact.is-bars .tenant-page-compact-bar-row { padding: 6px 0; border-bottom: 1px solid var(--nx-line-soft); }
+.record-template-page .tenant-page-compact.is-bars .tenant-page-compact-bar-row:last-child { border-bottom: 0; }
+.record-template-page .tenant-page-compact.is-bars .tenant-page-compact-bar-row > b { font-variant-numeric: tabular-nums; }

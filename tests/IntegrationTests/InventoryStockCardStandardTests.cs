@@ -128,11 +128,15 @@ public sealed class InventoryStockCardStandardTests
         var param = Assert.Single(Strings(edit["params"]));
         var name = param.Split('=')[0];
         Assert.Equal("{{kart.rows[0].id}}", param[(name.Length + 1)..]);
-        // The form standard reads its card from the same page parameter; the list's Aç passes it under the same name too.
+        // The form standard reads its card from the same page parameter; the list's Düzenle (form) and the detail panel's
+        // "Kartı aç" (this view) pass it under the same name too.
         var form = JsonNode.Parse(SystemPageStandards.All["inventory-stock-create"].DefinitionJson)!["queries"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "kart");
         Assert.Equal($"{{{{sayfa.parametre.{name}}}}}", (string)form["parameters"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["name"]! == "id")["binding"]!);
         var list = JsonNode.Parse(SystemPageStandards.All["inventory-stock"].DefinitionJson)!["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!;
-        Assert.Equal(("@" + Key, $"{name}={{{{liste.seciliSatir.stockItem.id}}}}"), ((string)list["openPageCode"]!, Strings(list["openParams"]).Single()));
+        Assert.Equal(("@inventory-stock-create", $"{name}={{{{liste.seciliSatir.stockItem.id}}}}"), ((string)list["openPageCode"]!, Strings(list["openParams"]).Single()));
+        var cardOpen = JsonNode.Parse(SystemPageStandards.All["inventory-stock"].DefinitionJson)!["components"]!.AsArray().OfType<JsonObject>()
+            .SelectMany(x => x["children"]?.AsArray().OfType<JsonObject>() ?? []).Single(x => (string)x["id"]! == "detayKartiAc")["props"]!;
+        Assert.Equal(("@" + Key, $"{name}={{{{liste.seciliSatir.stockItem.id}}}}"), ((string)cardOpen["pageCode"]!, Strings(cardOpen["params"]).Single()));
         Assert.All(new[] { "duzenleDugmesi", "hareketGirDugmesi", "hareketlerEkrani" }, id => Assert.Equal("kart.rows[0].id != null", (string)Props(id)["visibleWhen"]!));
     }
 

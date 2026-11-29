@@ -120,6 +120,8 @@ const moreButton = () => screen.getByRole('toolbar', { name: 'İşlemler' }).que
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
+// Görüntüleme kartındaki salt okunur alanın gösterilen değeri (kutu değil düz metin).
+const shown = (id: string) => document.querySelector(`[data-input-id="${id}"] b`)?.textContent ?? null;
 const text = () => document.body.textContent ?? '';
 const tab = (name: RegExp) => screen.findByRole('tab', { name }, T);
 const cell = (value: string) => screen.findByText(value, { selector: '.tenant-page-data-grid td' }, T);
@@ -176,7 +178,7 @@ describe('Kıymet kartı standart tanımı', { timeout: 30000 }, () => {
     expect(gets(`/api/fixed-assets/${A1}/tax-depreciation-schedule`)).toEqual([]);
     expect(input('defterTuru')).toBeNull();
     // Genel sekmesi: salt okunur alanlar; kalıntı değer ve VUK alt sınırı anlık görüntüsü.
-    expect(input('kimlikAd').value).toBe('CNC tezgâhı');
+    expect(shown('kimlikAd')).toBe('CNC tezgâhı');
     expect(text()).toContain('Kalıntı değer');
     expect(text()).toContain('GİB VUK amortisman alt sınırı');
   });
@@ -214,7 +216,7 @@ describe('Kıymet kartı standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(gets(`/api/fixed-assets/${A1}/tax-depreciation-schedule`).length).toBeGreaterThan(0), T);
     fireEvent.click(await tab(/^VUK vergi amortismanı/));
     await waitFor(() => expect(text()).toContain('Yalnızca tahmindir'), T);
-    expect(input('vukSiradaki').value).toBe(isoToDisplay('2026-12-01'));
+    expect(shown('vukSiradaki')).toBe(isoToDisplay('2026-12-01'));
     fireEvent.click(await menuItem(/Vergi kaydı oluştur/));
     await confirmLast();
     await waitFor(() => expect(writes()).toHaveLength(1), T);
@@ -281,8 +283,8 @@ describe('Kıymet kartı standart tanımı', { timeout: 30000 }, () => {
   it('a disposed asset shows the disposal summary and no İşlemler writes', async () => {
     disposed = true;
     await openCard();
-    await waitFor(() => expect(input('cikarmaNedeni')?.value).toBe('Satış'), T);
-    expect(input('cikarmaTahsilat').value).toBe('50000');
+    await waitFor(() => expect(shown('cikarmaNedeni')).toBe('Satış'), T);
+    expect(shown('cikarmaTahsilat')).toBe('50.000');
     expect(screen.getAllByText('Elden çıkarıldı').length).toBeGreaterThan(0);
     fireEvent.click(moreButton());
     await screen.findAllByRole('menuitem', {}, T);

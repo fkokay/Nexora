@@ -80,7 +80,6 @@ internal static class SystemPageUpdates
                 { errors.Add($"{where}: '{component}.{prop}' için from standardın güncel değerini içeriyor."); continue; }
                 sets.Add(new SystemPageUpdateSet(component, prop, from));
             }
-            if (sets.Count == 0) errors.Add($"{where}: en az bir set gerekli.");
 
             var appends = new List<SystemPageUpdateAppend>();
             foreach (var append in Objects(entry, "append", AppendKeys, where, errors))
@@ -106,6 +105,9 @@ internal static class SystemPageUpdates
                 children.Add(new SystemPageUpdateChildren(parent!, ids));
             }
 
+            // Yalnız alt bileşen ekleyen güncelleme set'siz olabilir; öteki her güncelleme en az bir set ister.
+            if (sets.Count == 0 && (children.Count == 0 || add.Count > 0 || appends.Count > 0)) errors.Add($"{where}: en az bir set gerekli.");
+
             if (errors.Count == count)
                 updates.Add(new SystemPageUpdate(id!, label!, below, add, sets, appends, children));
         }
@@ -127,6 +129,9 @@ internal static class SystemPageUpdates
             if (set.From.Any(x => JsonNode.DeepEquals(x, current))) pending = true;
             else if (!JsonNode.DeepEquals(target, current)) return false;
         }
+        // Set'siz (yalnız alt bileşen ekleyen) güncelleme, kopyada eksik alt bileşen varsa uygulanır.
+        if (update.Set.Count == 0)
+            pending = update.Children.Any(group => Find(copy, group.Parent) is JsonObject && group.Ids.Any(id => Find(copy, id) is null));
         if (!pending) return false;
 
         foreach (var set in update.Set)
