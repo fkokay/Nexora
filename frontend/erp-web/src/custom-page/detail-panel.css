@@ -109,3 +109,19 @@
 .tenant-page-detail-foot .tenant-page-disabled-reason { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tenant-page-detail-foot .tenant-page-action:has(.is-danger) { grid-column: 1 / -1; display: block; }
 .tenant-page-detail-foot .tenant-page-action:has(.is-danger) .tenant-page-query-action { padding-top: 10px; margin-top: 2px; }
+
+/* Detay paneli sadeleştirme (2026-11-29 gece): göstergeler sol çizgisiz yumuşak zeminli kutular; altlık tek sütunlu tam
+   genişlikte işlem listesi (sola yaslı etiket), pasif nedeni yalnız ipucunda; tehlikeli işlem en altta düz kırmızı metin. */
+#root .app-shell .tenant-page-detail > .tenant-page-detail-body > .tenant-page-metric { border: 0 !important; border-left: 0 !important; background: var(--nx-canvas) !important; padding: 10px 12px; }
+#root .tenant-page-detail > .tenant-page-detail-body > .tenant-page-metric .tenant-metric-label { color: var(--nx-muted); }
+#root .tenant-page-detail > .tenant-page-detail-body > .tenant-page-metric.tone-success strong { color: var(--nx-ok); }
+#root .tenant-page-detail > .tenant-page-detail-body > .tenant-page-metric.tone-warning strong { color: var(--nx-warn); }
+#root .tenant-page-detail > .tenant-page-detail-body > .tenant-page-metric.tone-danger strong { color: var(--nx-bad); }
+.tenant-page-detail-foot { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 12px 16px 14px; }
+.tenant-page-detail-foot > .tenant-page-action { display: block; }
+.tenant-page-detail-foot .tenant-page-disabled-reason { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#root .app-shell .tenant-page-detail-foot button.tenant-page-button:not(.is-danger) { justify-content: flex-start; width: 100%; height: 34px; min-height: 34px; padding: 0 12px; text-align: left; }
+#root .app-shell .tenant-page-detail-foot button.tenant-page-button:not(.is-danger) > svg { margin-right: 6px; }
+#root .app-shell .tenant-page-detail-foot button.tenant-page-button:not(.is-danger) > span { margin-right: auto; }
+.tenant-page-detail-foot .tenant-page-action:has(.is-danger) { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--nx-line-soft); }
+.tenant-page-detail-foot .tenant-page-action:has(.is-danger) .tenant-page-query-action { padding-top: 0; margin-top: 0; }

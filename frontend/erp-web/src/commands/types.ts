@@ -63,7 +63,7 @@ export type MenuCommand = { id: string; label: string; shortcut?: string; run?: 
  */
 export type PageCommands = Partial<Record<StandardCommandId, CommandSpec>> & {
   more?: MenuCommand[];
-  /** Visible selected-row actions sourced from a page's existing moreButtons; drawn beside Yeni. */
+  /** Visible selected-row actions sourced from a page's existing moreButtons; drawn after the standard commands (dangerous ones after the page buttons, before Sil). */
   inlineMore?: MenuCommand[];
   /**
    * Page buttons drawn on the bar right after the record commands (Yeni, Aç, Kaydet, Sil), e.g. "Kaydet ve yeni". The bar
