@@ -21,8 +21,7 @@ Sayfanın kök öğesine `list-v2` sınıfı verilir; stiller yalnızca bu kök�
 4. **Liste** – `AdvancedDataGrid`. Bölüm öğesine `list-v2-list` sınıfı verilir.
 5. **Alt bilgi** (varsa) – `ListFooter`: solda klavye ipuçları, sağda seçim / toplam /
    `ListPagination`. Liste alanının altında durur (pencereye sabitlenmez).
-6. **Detay paneli** (varsa) – geçerli satırın özeti; `list-v2-detail-*` sınıfları (Stok Kartları'nda
-   `InventoryStockDetailPanel`). Liste alanı en az 1440px genişse varsayılan açıktır (yatay kaydırma olmasın diye);
+6. **Detay paneli** (varsa) – geçerli satırın özeti; `RecordDetailPanel` (`nx-detail-*` sınıfları). Liste alanı en az 1440px genişse varsayılan açıktır (yatay kaydırma olmasın diye);
    `Ctrl+.` ve araç satırındaki "Detay paneli" düğmesi açar / kapatır, alan bu eşiği yeniden geçene kadar bu seçim
    geçerlidir. 1100px altında panel listenin üstünde çekmecedir: yalnızca açıkça açıldığında (Ctrl+. / düğme) odağı
    alır, Esc kapatır ve odağı geri verir; geçerli satır değişince (ilk ↓, sayfa değişimi) sonradan oluşan panel odağı
@@ -186,14 +185,15 @@ const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
 </ListFooter>
 ```
 
-## Detay paneli sınıfları
+## Detay paneli
 
-`CustomerDetailPanel.tsx` örnektir. Sıra: `list-v2-detail-head` (tür etiketi
-`list-v2-kind`, başlık, sağda Düzenle ve kapat) → `list-v2-detail-meta` (kod, durum
-`list-v2-status`, ek etiketler) → `list-v2-quick` (en sık yapılan yeni işlemler; ilki
-`primary`) → `list-v2-tabs` (etkin sekme `is-active`) → `list-v2-facts` (`dl`; her satır
-`div > dt + dd`) → `list-v2-related` (ilgili kayıtlara giden, sağında ok olan satır
-düğmeleri) → `list-v2-detail-foot` (pasife alma gibi seyrek/riskli işlem; `is-danger`).
+`RecordDetailPanel` (`RecordDetailPanel.tsx`) is the shared implementation for every list record detail panel.
+Screens pass record data, status tags, one or two metrics, optional tabs, facts, navigation-only related rows,
+an optional note, and at most one danger action. Its order is fixed: code / kind / Aç / close, title, tags,
+metrics, tabs, facts, screen-specific tab content, related rows, note, danger action. The first tab is always
+"Özet". The panel exposes a forwarded ref and `onKeyDown` / `tabIndex` so existing drawer focus and Escape
+handling stays with the screen. Do not recreate the panel with `list-v2-detail-*` classes or put toolbar actions
+inside it; use `nx-detail-*` styles in `list-page-v2.css`.
 
 ## Stil
 
