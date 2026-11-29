@@ -363,7 +363,7 @@ public static class ManufacturingEndpoints
                 foreach (var (code, rawValue) in request.PurchaseRequestCustomFields)
                 {
                     if (!byCode.TryGetValue(code, out var definition)) { fieldErrors[$"purchaseRequestCustomFields.{code}"] = ["Alan kodu bu tenant içinde etkin değil."]; continue; }
-                    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value))
+                    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value, definition.OptionsJson))
                     { fieldErrors[$"purchaseRequestCustomFields.{code}"] = [$"'{definition.Label}' alanı geçersiz."]; continue; }
                     if (value.Length > 0) normalizedFields[definition.Id] = (definition, value);
                 }

@@ -1472,10 +1472,10 @@ internal static class TenantScreenViewEndpoints
         // Keep inactive definitions in the catalog so existing layouts and revisions remain editable.
         var definitions = catalog.Key == "customers"
             ? await db.CustomerCustomFieldDefinitions.AsNoTracking()
-                .Where(x => x.TenantId == tenantId).OrderBy(x => x.Label)
+                .Where(x => x.TenantId == tenantId).OrderBy(x => x.SortOrder).ThenBy(x => x.Label)
                 .Select(x => new { x.Id, x.Label, x.IsActive }).ToListAsync(ct)
             : await db.SalesInvoiceCustomFieldDefinitions.AsNoTracking()
-                .Where(x => x.TenantId == tenantId).OrderBy(x => x.Label)
+                .Where(x => x.TenantId == tenantId).OrderBy(x => x.SortOrder).ThenBy(x => x.Label)
                 .Select(x => new { x.Id, x.Label, x.IsActive }).ToListAsync(ct);
         var fields = catalog.Fields.Where(x => !x.Fixed).ToList();
         fields.AddRange(definitions.Select(x => new ScreenViewField($"custom:{x.Id:D}",

@@ -98,11 +98,11 @@ public static class DocumentListEndpoints
             }
             decimal? comparable = null;
             if (conversion is not null) { try { comparable = decimal.Round(quote.GrandTotal * conversion.Value, 2, MidpointRounding.AwayFromZero); } catch (OverflowException) { } }
-            var definitions = await db.PurchaseSupplierQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label).ToListAsync(ct);
+            var definitions = await db.PurchaseSupplierQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync(ct);
             var lines = quote.Lines.OrderBy(x => x.RequestLineNumber).Select(x => new PurchaseSupplierQuoteLineView(x.RequestLineNumber, x.StockCode, x.StockName,
                 x.UnitCode, x.Quantity, x.UnitPrice, x.DiscountPercent, x.VatPercent, x.LineSubtotal, x.DiscountAmount, x.TaxAmount, x.LineTotal)).ToList();
             var fields = definitions.Select(field => new PurchaseSupplierQuoteCustomFieldValueView(field.Id, field.Code, field.Label, field.DataType, field.MaxLength,
-                field.Version, field.IsRequired, quote.CustomFieldValues.FirstOrDefault(value => value.DefinitionId == field.Id)?.Value ?? "")).ToList();
+                field.Version, field.IsRequired, quote.CustomFieldValues.FirstOrDefault(value => value.DefinitionId == field.Id)?.Value ?? "", field.OptionsJson)).ToList();
             return Results.Ok(new PurchaseSupplierQuoteDetail(quote.Id, quote.PurchaseRequestId, quote.PurchaseRequest?.Code, quote.PurchaseRequest?.Status, quote.Code,
                 quote.SupplierId, quote.Supplier.Name, quote.QuoteDate, quote.ValidUntil, quote.CurrencyCode, quote.Status, quote.Subtotal, quote.DiscountTotal,
                 quote.TaxTotal, quote.GrandTotal, quote.Notes, quote.CreatedAt, lines, baseCurrency, comparable, conversion, rateDate, fields,
@@ -128,7 +128,7 @@ public static class DocumentListEndpoints
             var invoiceSummary = invoice is null ? null : new PurchaseInvoiceSummary(invoice.Id, invoice.Code, receipt.Id, receipt.Code, receipt.PurchaseOrderId,
                 receipt.PurchaseOrder.Code, invoice.SupplierId, invoice.SupplierName, invoice.InvoiceDate, invoice.DueDate, invoice.CurrencyCode, invoice.Status,
                 invoice.GrandTotal, invoice.Paid, PurchaseInvoiceWorkflow.Outstanding(invoice.GrandTotal, invoice.Paid, invoice.Returned), invoice.LineCount, invoice.CreatedAt);
-            var definitions = await db.PurchaseReceiptCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label).ToListAsync(ct);
+            var definitions = await db.PurchaseReceiptCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync(ct);
             // A free / unpriced line keeps its provisional cost until the receipt's purchase invoice is posted.
             var receiptLineIds = receipt.Lines.Select(x => x.Id).ToArray();
             var orderPrices = await db.PurchaseOrderLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == receipt.PurchaseOrderId)
@@ -141,7 +141,7 @@ public static class DocumentListEndpoints
                 .Select(x => AIERP.Api.DeliveryPricingViews.ReceiptLine(x, orderPrices, pendingLineIds.Contains(x.Id))).ToList();
             var pricing = AIERP.Api.DeliveryPricingViews.Summary(receipt.Lines);
             var fields = definitions.Select(field => new PurchaseReceiptCustomFieldValueView(field.Id, field.Code, field.Label, field.DataType, field.MaxLength,
-                field.Version, field.IsRequired, receipt.CustomFieldValues.FirstOrDefault(value => value.DefinitionId == field.Id)?.Value ?? "")).ToList();
+                field.Version, field.IsRequired, receipt.CustomFieldValues.FirstOrDefault(value => value.DefinitionId == field.Id)?.Value ?? "", field.OptionsJson)).ToList();
             return Results.Ok(new PurchaseReceiptDetail(receipt.Id, receipt.Code, receipt.PurchaseOrderId, receipt.PurchaseOrder.Code, receipt.PurchaseOrder.SupplierId,
                 receipt.PurchaseOrder.Supplier.Name, receipt.WarehouseId, receipt.Warehouse.Name, receipt.ReceiptDate, receipt.Status, receipt.CreatedAt,
                 lines, invoiceSummary, fields, receipt.CurrencyCode ?? receipt.PurchaseOrder.CurrencyCode, pricing.PricedNetTotal, pricing.PricedVatTotal,

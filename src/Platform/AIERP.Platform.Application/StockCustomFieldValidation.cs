@@ -6,9 +6,9 @@ namespace AIERP.Platform.Application;
 public static class StockCustomFieldValidation
 {
     public static bool TryNormalize(StockItemCustomFieldDefinition definition, string? rawValue, out string normalized)
-        => TryNormalize(definition.DataType, definition.MaxLength, rawValue, out normalized);
+        => TryNormalize(definition.DataType, definition.MaxLength, rawValue, out normalized, definition.OptionsJson);
 
-    public static bool TryNormalize(CustomFieldDataType dataType, int maxLength, string? rawValue, out string normalized)
+    public static bool TryNormalize(CustomFieldDataType dataType, int maxLength, string? rawValue, out string normalized, string? optionsJson = null)
     {
         normalized = "";
         if (string.IsNullOrWhiteSpace(rawValue)) return true;
@@ -31,6 +31,15 @@ public static class StockCustomFieldValidation
                 if (!value.Equals("true", StringComparison.OrdinalIgnoreCase) && !value.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
                 normalized = value.ToLowerInvariant();
                 return true;
+            case CustomFieldDataType.Choice:
+                try
+                {
+                    var options = System.Text.Json.JsonSerializer.Deserialize<string[]>(optionsJson ?? "[]") ?? [];
+                    if (!options.Contains(value, StringComparer.Ordinal)) return false;
+                    normalized = value;
+                    return true;
+                }
+                catch (System.Text.Json.JsonException) { return false; }
             default:
                 return false;
         }
