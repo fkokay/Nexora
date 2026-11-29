@@ -236,3 +236,15 @@
 /* Ana alanlar kartı (head): orta sütun iki kat geniş (ör. Stok kodu | Stok adı | Barkod), ad alanı sığar. */
 .record-template-page .record-template-head .tenant-page-form-card-grid.is-cols-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
 @container (max-width: 720px) { .record-template-page .record-template-head .tenant-page-form-card-grid.is-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Görüntüleme kartı (bütün alanları salt okunur formCard): alanlar kutu değil, soluk etiket altında kalın düz değer. */
+#root .record-template-page .tenant-page-form-card.is-readonly :is(input, select, textarea),
+.record-template-page .tenant-page-form-card.is-readonly :is(input, select, textarea) {
+  height: auto !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important;
+  color: var(--nx-text) !important; font-weight: 600; cursor: default; appearance: none; -webkit-appearance: none; opacity: 1;
+}
+.record-template-page .tenant-page-form-card.is-readonly input::-webkit-calendar-picker-indicator { display: none; }
+.record-template-page .tenant-page-form-card.is-readonly input:placeholder-shown { color: var(--nx-muted) !important; }
+.record-template-page .tenant-page-form-card.is-readonly label > span { color: var(--nx-muted); font-size: 11.5px; font-weight: 500; }
+.record-template-page .tenant-page-form-card.is-readonly .tenant-page-form-card-grid { row-gap: 14px; }
+#root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input-toggle { display: none; }
+#root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input { border: 0; background: transparent; box-shadow: none; padding: 0; }
