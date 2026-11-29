@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, CirclePlus, CircleSlash, Clock3, ShieldCheck, SkipForward } from "lucide-react";
-import { loadPeople, loadRules, publishRules, saveDraft, tryRules, type RulesView, type TryResult } from "./documentRulesClient";
+import { loadBaseCurrency, loadDocumentEntities, loadPeople, loadRules, loadSalesOrders, publishRules, saveDraft, tryRules, type RulesView, type TryResult, type SalesOrderOption, type DocumentEntityOption } from "./documentRulesClient";
 import {
   ACTION_LABELS, addRule, emptyRule, moveRule, OP_LABELS, removeRule, ruleProblem, sentence, toggleRule, updateRule, MAX_APPROVERS, MAX_MESSAGE,
   type DocumentRule, type RuleAction, type RulePerson,
@@ -43,7 +43,7 @@ function Step({ icon, title, note, who, kind }: { icon: React.ReactNode; title: 
  * Kurallar ekranı (belge kuralları PR 3, taslak 10): satış siparişinin Onayla geçişine danışman kuralları. Her değişiklik taslağa
  * yazılır; Yayınla ile geçerli olur. Dene taslaktaki kuralları örnek değerlerde ya da var olan bir siparişte yazmadan çalıştırır.
  */
-export default function DocumentRulesPage({ token, canEdit = true, canPublish = true, canExecute = true, embedded = false, tryOnly = false }: { token: string; canEdit?: boolean; canPublish?: boolean; canExecute?: boolean; embedded?: boolean; tryOnly?: boolean }) {
+export default function DocumentRulesPage({ token, document = "satis.siparis", transition = "onayla", canEdit = true, canPublish = true, canExecute = true, embedded = false, tryOnly = false }: { token: string; document?: string; transition?: string; canEdit?: boolean; canPublish?: boolean; canExecute?: boolean; embedded?: boolean; tryOnly?: boolean }) {
   const [view, setView] = useState<RulesView | null>(null);
   const [people, setPeople] = useState<RulePerson[]>([]);
   const [error, setError] = useState("");
@@ -54,10 +54,10 @@ export default function DocumentRulesPage({ token, canEdit = true, canPublish = 
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const refresh = useCallback(() => {
-    loadRules(token).then((next) => { setView(next); setError(""); }, (failure: { status?: number; message?: string }) => {
+    loadRules(token, document, transition).then((next) => { setView(next); setError(""); }, (failure: { status?: number; message?: string }) => {
       if (failure.status === 403) setForbidden(true); else setError(failure.message ?? "Kurallar okunamadı.");
     });
-  }, [token]);
+  }, [token, document, transition]);
   useEffect(() => { refresh(); loadPeople(token).then(setPeople, () => setPeople([])); }, [refresh, token]);
 
   const rules = useMemo(() => [...(view?.draft ?? view?.published)?.rules ?? []].sort((a, b) => a.order - b.order), [view]);
@@ -66,13 +66,13 @@ export default function DocumentRulesPage({ token, canEdit = true, canPublish = 
 
   const write = async (next: DocumentRule[]) => {
     setBusy(true); setError("");
-    try { setView(await saveDraft(token, next, view?.draft?.updatedAt ?? null)); }
+    try { setView(await saveDraft(token, next, view?.draft?.updatedAt ?? null, document, transition)); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Kurallar kaydedilemedi."); }
     finally { setBusy(false); }
   };
   const publish = async () => {
     setBusy(true); setError("");
-    try { setView(await publishRules(token, view?.draft?.updatedAt ?? null)); }
+    try { setView(await publishRules(token, view?.draft?.updatedAt ?? null, document, transition)); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Yayınlanamadı."); }
     finally { setBusy(false); }
   };
@@ -90,7 +90,7 @@ export default function DocumentRulesPage({ token, canEdit = true, canPublish = 
 
   return <main className="dr-page">
     {!tryOnly && <header className="dr-top">
-      {!embedded && <><h1>Kurallar</h1><select aria-label="Belge" defaultValue="satis.siparis"><option value="satis.siparis">Satış siparişi</option></select></>}
+      {!embedded && <><h1>Kurallar</h1><span>{document} · {view.transition}</span></>}
       <span className={`dr-pill${draftChanged ? " is-draft" : ""}`}>{draftChanged ? `Taslak · sürüm ${view.draft!.version}` : view.published ? `Yayında · sürüm ${view.published.version}` : "Henüz yayımlanmadı"}</span>
       <span className="dr-sp"/>
       <button type="button" className="dr-btn" aria-expanded={historyOpen} onClick={() => setHistoryOpen((x) => !x)}>Geçmiş</button>
@@ -103,6 +103,8 @@ export default function DocumentRulesPage({ token, canEdit = true, canPublish = 
         {row.publishedAt ? ` · ${new Date(row.publishedAt).toLocaleString("tr-TR")}` : ""}</li>)}</ul></section>}
 
     {!tryOnly && <nav className="dr-chain" aria-label="Geçişler">
+      {document !== "satis.siparis" && view.chain?.map((step, index) => <span key={`${step.label}-${index}`} className={step.kind === "transition" ? "dr-tr on" : "dr-st"}>{step.label}</span>)}
+      {document === "satis.siparis" && <>
       <span className="dr-st">Taslak</span>
       <button type="button" className={`dr-tr${current === "onayla" ? " on" : ""}`} onClick={() => setCurrent("onayla")}>Onayla<small>{ONAYLA_CORE.length + rules.length + 2} adım</small></button>
       <span className="dr-st is-cond" title="Yalnız bir kural onay isterse araya girer">Onay bekliyor</span>
@@ -114,7 +116,7 @@ export default function DocumentRulesPage({ token, canEdit = true, canPublish = 
       <span className="dr-st">Faturalandı</span>
       <span className="dr-side">Öteki geçişler:
         <button type="button" className={`dr-tr2${current === "geri" ? " on" : ""}`} onClick={() => setCurrent("geri")}>Onayı geri al</button>
-        <button type="button" className={`dr-tr2${current === "iptal" ? " on" : ""}`} onClick={() => setCurrent("iptal")}>İptal et</button></span>
+        <button type="button" className={`dr-tr2${current === "iptal" ? " on" : ""}`} onClick={() => setCurrent("iptal")}>İptal et</button></span></>}
     </nav>}
     {error && <p className="dr-error" role="alert">{error}</p>}
 
@@ -126,7 +128,7 @@ export default function DocumentRulesPage({ token, canEdit = true, canPublish = 
           {CORE[current].steps.map(([title, note]) => <Step key={title} icon={<ShieldCheck size={16}/>} title={title} note={note} who="Modül" kind="core"/>)}</div>
           : <>
             <div className="dr-sec"><h3>“Onayla” denince — önce modülün kontrolleri</h3><p className="dr-sub">Biri engellerse sipariş onaylanmaz, kullanıcı nedenini görür.</p>
-              {ONAYLA_CORE.map(([icon, title, note]) => <Step key={title} icon={icon === "shield" ? <ShieldCheck size={16}/> : <AlertTriangle size={16}/>} title={title} note={note} who="Modül" kind="core"/>)}</div>
+              {(view.coreChecks?.length ? view.coreChecks.map((check) => [check.outcome === "warned" ? "warning" : "shield", check.title, check.note] as const) : document === "satis.siparis" ? ONAYLA_CORE : []).map(([icon, title, note]) => <Step key={title} icon={icon === "shield" ? <ShieldCheck size={16}/> : <AlertTriangle size={16}/>} title={title} note={note} who="Modül" kind="core"/>)}</div>
             <div className="dr-sec"><h3>Sonra — senin kuralların</h3>
               <p className="dr-sub">Tutarlar firmanın ana para birimine, sipariş tarihindeki kurla çevrilerek karşılaştırılır; kur yoksa tutar kuralı tutmaz.</p>
               <p className="dr-sub">Birden çok kural tutarsa önce <b>Engelle</b>, sonra <b>Onay iste</b>, sonra <b>Uyar</b> değerlendirilir. Birden çok onay kuralı tutarsa onaylar kural sırasıyla tek akışta birleşir.</p>
@@ -154,7 +156,7 @@ export default function DocumentRulesPage({ token, canEdit = true, canPublish = 
           </>}
         </fieldset>
       </section>}
-      {tryOnly ? <div className="dr-try dr-try-only">{!canExecute && <p className="dr-note">Dene için belge kuralları yürütme izni gerekir.</p>}<TryPanel token={token} fields={fields} people={people} disabled={!canExecute}/></div> : <TryPanel token={token} fields={fields} people={people}/>}
+      {tryOnly ? <div className="dr-try dr-try-only">{!canExecute && <p className="dr-note">Dene için belge kuralları yürütme izni gerekir.</p>}<TryPanel token={token} fields={fields} people={people} document={document} transition={transition} sampleCodes={view.sampleFieldCodes ?? fields.map((field) => field.code)} disabled={!canExecute}/></div> : <TryPanel token={token} fields={fields} people={people} document={document} transition={transition} sampleCodes={view.sampleFieldCodes ?? fields.map((field) => field.code)}/>}
     </div>
   </main>;
 }
@@ -197,31 +199,50 @@ function Builder({ rule, fields, operators, people, problem, onChange, onSave, o
   </div>;
 }
 
-function TryPanel({ token, fields, people, disabled = false }: { token: string; fields: RulesView["fields"]; people: RulePerson[]; disabled?: boolean }) {
+function TryPanel({ token, fields, people, document, transition, sampleCodes, disabled = false }: { token: string; fields: RulesView["fields"]; people: RulePerson[]; document: string; transition: string; sampleCodes: string[]; disabled?: boolean }) {
+  const transitionLabel = transition === "kabul" ? "Kabul" : "Onayla";
+  const entityLabel = document === "satis.siparis" ? "sipariş" : document === "satis.teklif" ? "teklif" : document === "satinalma.talep" ? "talep" : "satın alma siparişi";
   const [source, setSource] = useState<"sample" | "order">("sample");
-  const [facts, setFacts] = useState<Record<string, string>>({ grandTotal: "120000", maxLineDiscount: "5", customerGroup: "Toptan" });
+  const [facts, setFacts] = useState<Record<string, string>>({ grandTotal: "120000", maxLineDiscount: "5", customerGroup: "Toptan", lineCount: "3", currency: "TRY" });
+  const [orders, setOrders] = useState<(SalesOrderOption | DocumentEntityOption)[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
+  const [orderSearch, setOrderSearch] = useState("");
   const [orderId, setOrderId] = useState("");
   const [actor, setActor] = useState("");
   const [result, setResult] = useState<TryResult | null>(null);
   const [error, setError] = useState("");
+  useEffect(() => {
+    loadBaseCurrency(token).then((currency) => setFacts((current) => ({ ...current, currency }))).catch(() => {});
+  }, [token]);
+  useEffect(() => {
+    if (source !== "order" || ordersLoaded || ordersLoading) return;
+    setOrdersLoading(true);
+    (document === "satis.siparis" ? loadSalesOrders(token) : loadDocumentEntities(token, document)).then(setOrders, (failure) => setError(failure instanceof Error ? failure.message : "Belgeler yüklenemedi.")).finally(() => { setOrdersLoading(false); setOrdersLoaded(true); });
+  }, [source, token, ordersLoaded, ordersLoading, document]);
+  const matchingOrders = orders.filter((order) => `${order.code} ${"customerName" in order ? order.customerName : order.label}`.toLocaleLowerCase("tr-TR").includes(orderSearch.trim().toLocaleLowerCase("tr-TR")));
   const run = async () => {
     setError(""); setResult(null);
-    try { setResult(await tryRules(token, { ...(source === "order" ? { orderId: orderId.trim() } : { facts }), ...(actor ? { actorUserId: actor } : {}) })); }
+    try { setResult(await tryRules(token, { ...(source === "order" ? { ...(document === "satis.siparis" ? { orderId: orderId.trim() } : { entityId: orderId.trim() }) } : { facts }), ...(actor ? { actorUserId: actor } : {}) }, document, transition)); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Denenemedi."); }
   };
-  const shown = fields.filter((f) => ["grandTotal", "maxLineDiscount", "customerGroup", "lineCount", "currency"].includes(f.code));
+  const shown = fields.filter((f) => sampleCodes.includes(f.code));
   return <aside className="dr-try" aria-label="Dene">
-    <h4>Dene · Onayla</h4>
+    <h4>Dene · {transitionLabel}</h4>
     <div className="dr-seg" role="group" aria-label="Kaynak">
       <button type="button" className={source === "sample" ? "on" : ""} aria-pressed={source === "sample"} onClick={() => setSource("sample")}>Örnek değerler</button>
-      <button type="button" className={source === "order" ? "on" : ""} aria-pressed={source === "order"} onClick={() => setSource("order")}>Var olan sipariş</button></div>
+      <button type="button" className={source === "order" ? "on" : ""} aria-pressed={source === "order"} onClick={() => setSource("order")}>Var olan {entityLabel}</button></div>
     {source === "sample" ? shown.map((f) => <label key={f.code}>{f.label}
       <input type={f.kind === "number" ? "number" : "text"} value={facts[f.code] ?? ""} onChange={(e) => setFacts({ ...facts, [f.code]: e.target.value })}/></label>)
-      : <label>Sipariş kimliği<input value={orderId} onChange={(e) => setOrderId(e.target.value)} placeholder="Siparişin kimliği"/></label>}
+      : <div className="dr-order-picker"><label>Sipariş ara<input aria-label="Sipariş ara" type="search" value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder="Kod veya cari adı"/></label>
+        <label>Var olan {entityLabel}<select aria-label={`Var olan ${entityLabel}`} value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+          <option value="">{ordersLoading ? "Siparişler yükleniyor…" : "Sipariş seçin"}</option>
+          {matchingOrders.map((order) => <option key={order.id} value={order.id}>{order.code} · {"customerName" in order ? `${order.customerName} · ${new Intl.NumberFormat("tr-TR", { style: "currency", currency: order.currencyCode }).format(order.grandTotal)}` : order.label}</option>)}
+        </select>{!ordersLoading && orders.length > 0 && matchingOrders.length === 0 && <small>Eşleşen sipariş yok.</small>}</label></div>}
     <label>Onayla'ya basan<select value={actor} onChange={(e) => setActor(e.target.value)}><option value="">Ben</option>
       {people.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
     <button type="button" className="dr-btn primary dr-run" title={disabled ? "Dene için belge kuralları yürütme izni gerekir." : undefined}
-      onClick={() => void run()} disabled={disabled || (source === "order" && !orderId.trim())}>“Onayla” geçişini dene</button>
+      onClick={() => void run()} disabled={disabled || (source === "order" && !orderId.trim())}>“{transitionLabel}” geçişini dene</button>
     <p className="dr-note">Modülün kontrolleri ve <b>taslaktaki</b> kurallarla çalışır. Hiçbir kayıt değişmez, kimseye bildirim gitmez.</p>
     {error && <p className="dr-error" role="alert">{error}</p>}
     {result && <div className="dr-log" aria-label="Dene sonucu">

@@ -61,6 +61,7 @@ export default function SalesListToolbar({
               { value: "", label: "Tümü" },
               { value: "Draft", label: "Taslak" },
               { value: "Sent", label: "İletildi" },
+              { value: "PendingApproval", label: "Onay bekliyor" },
               { value: "Accepted", label: "Kabul edildi" },
               { value: "Rejected", label: "Reddedildi" },
               { value: "Expired", label: "Süresi doldu" },

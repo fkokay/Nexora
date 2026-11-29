@@ -17,10 +17,14 @@ public static partial class TenantBusinessRuleEngine
     public const string PurchaseRequestSubmitted = "purchase-request.submitted";
     public const string SalesQuoteAccepted = "sales-quote.accepted";
     public const string PurchaseOrderCreated = "purchase-order.created";
+    public const string SalesOrderCreated = "sales-order.created";
+    public const string SalesOrderApproved = "sales-order.approved";
     public const string ProjectTaskCompleted = "project.task-completed";
     public const string CustomFormSubmitted = "custom-form.submitted";
     private static readonly IReadOnlyList<TenantBusinessRuleTrigger> Triggers =
     [
+        new(SalesOrderCreated, "Satış siparişi oluşturuldu", "Yeni sipariş kaydedildiğinde değerlendirilir.", SalesOrderFields()),
+        new(SalesOrderApproved, "Satış siparişi onaylandı", "Sipariş onaylandığında değerlendirilir.", SalesOrderFields()),
         new(PurchaseRequestSubmitted, "Satın alma talebi gönderildi", "Talep kaydedilip gönderildiğinde değerlendirilir.",
         [
             new("code", "Talep kodu", "text"), new("description", "Açıklama", "text"), new("requesterUserId", "Talep sahibi kullanıcı kodu", "text"),
@@ -51,6 +55,10 @@ public static partial class TenantBusinessRuleEngine
             new("submittedByUserId", "Gönderen kullanıcı kodu", "text")
         ])
     ];
+
+    private static IReadOnlyList<TenantBusinessRuleField> SalesOrderFields() =>
+    [ new("code", "Sipariş kodu", "text"), new("customerId", "Cari kodu", "text"), new("currencyCode", "Para birimi", "text"),
+      new("lineCount", "Satır sayısı", "number"), new("grandTotal", "Genel toplam", "number"), new("orderDate", "Sipariş tarihi", "date") ];
 
     public static IReadOnlyList<TenantBusinessRuleTrigger> SupportedTriggers => Triggers;
     public static bool IsSupportedTrigger(string? trigger) => Triggers.Any(x => string.Equals(x.Code, trigger, StringComparison.Ordinal));

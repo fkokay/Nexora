@@ -2185,7 +2185,7 @@ public sealed class SupplierPayment
     public ICollection<FinancialAccountTransaction> FinancialTransactions { get; set; } = new List<FinancialAccountTransaction>();
 }
 
-public enum SalesQuoteStatus { Draft = 1, Sent = 2, Accepted = 3, Rejected = 4, Expired = 5 }
+public enum SalesQuoteStatus { Draft = 1, Sent = 2, Accepted = 3, Rejected = 4, Expired = 5, PendingApproval = 6 }
 
 public sealed class TenantDocumentNumberTemplate
 {

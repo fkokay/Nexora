@@ -10,7 +10,7 @@ import DocumentRulesPage from "./DocumentRulesPage";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const fields = [{ code: "grandTotal", label: "Genel toplam", kind: "number" }, { code: "customerGroup", label: "Cari grubu", kind: "text" },
-  { code: "maxLineDiscount", label: "En yüksek satır iskontosu", kind: "number" }];
+  { code: "maxLineDiscount", label: "En yüksek satır iskontosu", kind: "number" }, { code: "lineCount", label: "Satır sayısı", kind: "number" }, { code: "currency", label: "Döviz", kind: "text" }];
 const operators = { number: ["GreaterThan", "Equals"], text: ["Equals", "Contains"], date: ["Before"] };
 const people = [{ id: "m", displayName: "Mehmet Demir" }];
 const rule = { code: "kural1", order: 1, enabled: true, always: false, field: "grandTotal", op: "GreaterThan", value: "100000", action: "approval", approverUserIds: ["m"], message: null };
@@ -35,6 +35,8 @@ beforeEach(() => {
     calls.push({ url, method, body });
     const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
     if (url.endsWith("/people")) return json(people);
+    if (url === "/api/finance/currency") return json({ baseCurrencyCode: "EUR" });
+    if (url.startsWith("/api/sales/orders?")) return json({ items: [{ id: "order-guid-1", code: "SIP-001", customerName: "Örnek Cari", currencyCode: "EUR", grandTotal: 1250 }] });
     if (url.endsWith("/onayla") && method === "GET") return rulesStatus === 200 ? json(view(null, [rule])) : json({}, rulesStatus);
     if (url.endsWith("/draft")) return json(view((body as { rules: unknown[] }).rules, [rule]));
     if (url.endsWith("/publish")) return json(view(null, [rule]));
@@ -92,6 +94,34 @@ describe("Kurallar ekranı (taslak 10)", () => {
     await click(button(el, "“Onayla” geçişini dene"));
     expect(calls.find((c) => c.url.endsWith("/try"))?.body).toMatchObject({ facts: { grandTotal: "120000" } });
     expect(el.querySelector('[data-testid="dr-result"]')?.textContent).toContain("Onay bekliyor'a geçerdi · karar: Mehmet Demir");
+  });
+
+  it("sample facts include line count and the tenant base currency", async () => {
+    const el = await mount();
+    const labels = [...el.querySelectorAll(".dr-try label")];
+    expect(labels.find((label) => label.textContent?.includes("Satır sayısı"))?.querySelector("input")?.value).toBe("3");
+    expect(labels.find((label) => label.textContent?.includes("Döviz"))?.querySelector("input")?.value).toBe("EUR");
+    await click(button(el, "“Onayla” geçişini dene"));
+    expect(calls.find((c) => c.url.endsWith("/try"))?.body).toMatchObject({ facts: { lineCount: "3", currency: "EUR" } });
+  });
+
+  it("lets the user search and select an existing order for Dene", async () => {
+    const el = await mount();
+    await click(button(el, "Var olan sipariş"));
+    expect(calls.some((c) => c.url.startsWith("/api/sales/orders?"))).toBe(true);
+    await setValue(el.querySelector('input[aria-label="Sipariş ara"]') as HTMLInputElement, "SIP-001");
+    const picker = el.querySelector('select[aria-label="Var olan sipariş"]') as HTMLSelectElement;
+    expect([...picker.options].map((option) => option.textContent)).toEqual(["Sipariş seçin", expect.stringContaining("SIP-001 · Örnek Cari · €1.250,00")]);
+    await setValue(picker, "order-guid-1");
+    await click(button(el, "“Onayla” geçişini dene"));
+    expect(calls.find((c) => c.url.endsWith("/try"))?.body).toMatchObject({ orderId: "order-guid-1" });
+  });
+
+  it("shows a step count matching the four module, rule, and two following steps", async () => {
+    const el = await mount();
+    expect(el.querySelector(".dr-tr")?.textContent).toContain("Onayla7 adım");
+    expect(el.querySelectorAll(".dr-main .dr-step")).toHaveLength(6);
+    expect(el.querySelectorAll(".dr-main .dr-rule")).toHaveLength(1);
   });
 
   it("öteki geçişlerde yalnız modülün adımları görünür", async () => {

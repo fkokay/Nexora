@@ -39,6 +39,7 @@ export default function AutomaticRules({ token, document, rules, workflows, cata
   const [trigger, setTrigger] = useState("");
   const [conditions, setConditions] = useState<Condition[]>([]);
   const [flowEditing, setFlowEditing] = useState<WorkflowDefinition | null>(null);
+  const [inlineFlow, setInlineFlow] = useState(false);
   const [fCode, setFCode] = useState("");
   const [fName, setFName] = useState("");
   const [fDescription, setFDescription] = useState("");
@@ -47,7 +48,7 @@ export default function AutomaticRules({ token, document, rules, workflows, cata
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const triggers = triggersForDocument(document);
+  const triggers = triggersForDocument(document, catalog);
   const visibleTriggers = catalog.filter((item) => triggers.includes(item.code));
   const groups = groupRules(rules, triggers);
   const rows = groups.map((group) => ruleRowView(group, catalog, workflows));
@@ -101,6 +102,10 @@ export default function AutomaticRules({ token, document, rules, workflows, cata
     });
   }
   async function saveRule() {
+    if (!workflowCode.trim()) {
+      setError("Kural taslağını kaydetmek için geçerli bir akış kodu gerekir. Yayımlanmış bir akış seçin veya Yeni akış ile taslak oluşturun.");
+      return;
+    }
     await run(async () => {
       await apiRequest(token, editing ? `/api/business-rules/${editing.id}` : "/api/business-rules/", {
         method: editing ? "PUT" : "POST",
@@ -120,11 +125,23 @@ export default function AutomaticRules({ token, document, rules, workflows, cata
     });
   }
   function loadFlow(def: WorkflowDefinition | null) {
+    setInlineFlow(false);
     setFlowEditing(def);
     setFCode(def?.code ?? "");
     setFName(def?.name ?? "");
     setFDescription(def?.description ?? "");
     setFSteps(def ? def.steps.map((item) => ({ ...item })) : [firstStep()]);
+    setPanel("flow");
+  }
+  function newFlowForRule() {
+    if (!canWriteWorkflows) {
+      setError("Akış oluşturmak için iş akışları yazma izni gerekir. Bir yöneticiden izin isteyin veya mevcut bir yayımlanmış akışı seçin.");
+      return;
+    }
+    setFlowEditing(null);
+    setInlineFlow(true);
+    setFCode(""); setFName(""); setFDescription(""); setFSteps([firstStep()]);
+    setError("");
     setPanel("flow");
   }
   async function editFlow(def: WorkflowDefinition) {
@@ -139,13 +156,28 @@ export default function AutomaticRules({ token, document, rules, workflows, cata
   }
   async function saveFlow() {
     await run(async () => {
-      await apiRequest(token, flowEditing ? `/api/workflows/definitions/${flowEditing.id}` : "/api/workflows/definitions", {
+      const saved = await apiRequest<WorkflowDefinition>(token, flowEditing ? `/api/workflows/definitions/${flowEditing.id}` : "/api/workflows/definitions", {
         method: flowEditing ? "PUT" : "POST",
         body: JSON.stringify({ code: fCode, name: fName, description: fDescription, steps: fSteps }),
       });
       const fresh = await reload();
-      setFlowEditing(fresh.workflows.find((item) => item.code === fCode && item.status === "Draft") ?? flowEditing);
-      setNotice("Akış taslağı kaydedildi.");
+      const draft = fresh.workflows.find((item) => item.code === fCode && item.status === "Draft") ?? saved;
+      if (inlineFlow && canPublishWorkflows) {
+        await apiRequest(token, `/api/workflows/definitions/${draft.id}/publish`, { method: "POST" });
+        const published = await reload();
+        const active = published.workflows.find((item) => item.code === fCode && item.status === "Published");
+        if (!active) throw new Error("Akış yayımlandı ancak listede bulunamadı. Akış listesini yenileyip yeniden seçin.");
+        setWorkflowCode(active.code);
+        setFlowEditing(null); setInlineFlow(false); setPanel("rule");
+        setNotice("Yeni akış oluşturuldu, yayımlandı ve kurala seçildi.");
+      } else if (inlineFlow) {
+        setWorkflowCode(draft.code);
+        setFlowEditing(null); setInlineFlow(false); setPanel("rule");
+        setNotice("Akış taslağı oluşturuldu ve kurala seçildi. Kural taslak olarak kaydedilebilir; kuralı yayımlamak için önce iş akışını yayımlama yetkisi olan bir kullanıcı akışı yayımlamalıdır.");
+      } else {
+        setFlowEditing(draft);
+        setNotice("Akış taslağı kaydedildi.");
+      }
     });
   }
   async function publishFlow() {
@@ -193,7 +225,7 @@ export default function AutomaticRules({ token, document, rules, workflows, cata
               </section>
             ) : (
               <RuleBuilder editing={editing} code={code} name={name} description={description} workflowCode={workflowCode} trigger={trigger}
-                triggerCatalog={visibleTriggers} publishedWorkflows={publishedWorkflows} selectedTrigger={selectedTrigger} selectedFields={selectedFields}
+                triggerCatalog={visibleTriggers} publishedWorkflows={publishedWorkflows} workflowOptions={[...publishedWorkflows, ...workflows.filter((item) => item.status === "Draft")]} selectedTrigger={selectedTrigger} selectedFields={selectedFields}
                 conditions={conditions} busy={busy} fieldType={fieldType} operatorsFor={operatorsFor}
                 onCodeChange={setCode} onNameChange={setName} onDescriptionChange={setDescription} onWorkflowChange={setWorkflowCode}
                 onTriggerChange={(value) => { setTrigger(value); setConditions([defaultCondition(value)]); }}
@@ -217,7 +249,9 @@ export default function AutomaticRules({ token, document, rules, workflows, cata
               )}
               <div className="rules-flow-actions">
                 {canWriteWorkflows && flow && !flowManaged && <button type="button" className="secondary" disabled={busy} onClick={() => void editFlow(flow)}>Akışı düzenle</button>}
-                {canWriteWorkflows && !viewing && <button type="button" className="secondary" disabled={busy} onClick={() => loadFlow(null)}>Yeni akış</button>}
+                {!viewing && <button type="button" className="secondary" disabled={busy || !canWriteWorkflows} title={!canWriteWorkflows ? "Akış oluşturmak için iş akışları yazma izni gerekir." : undefined} onClick={newFlowForRule}>Yeni akış</button>}
+                {!canWriteWorkflows && !viewing && <small className="rules-muted">Yeni akış oluşturmak için iş akışları yazma izni gerekir; mevcut bir yayımlanmış akışı seçin.</small>}
+                {!canPublishWorkflows && !viewing && workflows.some((item) => item.status === "Draft" && item.code === workflowCode) && <small className="rules-muted">Seçili akış taslak. Yayımlamak için iş akışları yürütme izni gerekir.</small>}
                 {flowManaged && <small className="rules-muted">Sistemce yönetilen akış; buradan düzenlenmez.</small>}
               </div>
             </section>

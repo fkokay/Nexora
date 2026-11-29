@@ -23,6 +23,7 @@ export function salesQuoteStatus(status: string): DocumentStatus {
   switch (status) {
     case "Draft": return { label: "Taslak", tone: "neutral" };
     case "Sent": return { label: "İletildi", tone: "info" };
+    case "PendingApproval": return { label: "Onay bekliyor", tone: "warning" };
     case "Accepted": return { label: "Kabul edildi", tone: "success" };
     case "Rejected": return { label: "Reddedildi", tone: "danger" };
     case "Expired": return { label: "Süresi doldu", tone: "neutral" };
