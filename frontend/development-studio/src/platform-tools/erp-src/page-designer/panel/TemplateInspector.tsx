@@ -24,6 +24,7 @@ import { RecordPanel, recordSelectionOf, type RecordPanelProps } from "./RecordP
 import { CustomFieldsPanel, WindowGridPanel } from "./ExtrasPanels";
 import { BelgePanel, type BelgePanelProps } from "./BelgePanel";
 import { TextPanel } from "./TextPanel";
+import { ListComponentInspector } from "./ListComponentInspector";
 
 export const SLOT_LABELS: Record<string, string> = {
   indicators: "Göstergeler", filters: "Süzgeç alanı", list: "Liste", actions: "Listenin üstündeki eylemler",
@@ -216,6 +217,11 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
         <button type="button" key={value} className={slot === value ? "on" : ""} aria-pressed={slot === value} disabled={disabled} onClick={() => onPlace(value)}>{labels[value]}</button>)}</div></div>
     : null;
 
+  // Liste kalıbındaki bileşenler ortak sağ panel iskeletini ve sözlükteki bölüm yerleşimini kullanır.
+  if (list && !record && !belge && !free && readPageTemplate(list.definition.template)?.name === "list"
+    && ["actionBar", "filterBar", "dataTable", "contextPanel", "card", "dialog", "editableGrid", "customFieldsBlock"].includes(component.type))
+    return <ListComponentInspector component={component}/>;
+
   // Danışman panelleri Liste kalıbında (5a) ve Kayıt kartının ek alanlarında (5c Karar 9) açılır; kartın öteki yerlerinde eski panel kalır.
   const kind = list && (!record || extra) ? consultantKindOf(component) : null;
   if (list && kind) {
@@ -226,7 +232,7 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
       case "image": return <ImagePanel {...common} tokens={tokens} place={placeChoice}/>;
       // Yazılımcı bileşeni yalnız ek alanlarda (Karar 5); öteki yerlerde eski panel kalır.
       case "developer":
-        if (extra) return <DeveloperComponentPanel {...common} catalog={list.catalog} catalogStatus={list.catalogStatus} place={placeChoice}/>;
+        if (extra) return <DeveloperComponentPanel {...common} catalog={list.catalog} catalogStatus={list.catalogStatus} place={placeChoice} inspectorLabel="Yazılımcı bileşeni"/>;
         break;
       case "indicator": return <IndicatorPanel {...common} catalog={list.catalog} catalogStatus={list.catalogStatus}
         operationOf={list.operationOf} operationsStatus={list.operationsStatus}/>;

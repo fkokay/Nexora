@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { InspectorShell } from "./InspectorShell";
 import "./component-panel.css";
 
 const TYPE_NAMES: Record<string, string> = { metric: "Gösterge", progress: "İlerleme göstergesi", badge: "Durum rozeti", dataTable: "Liste", form: "Form", editableGrid: "Satır tablosu", recordHeader: "Kayıt özeti", section: "Bölüm", tabs: "Bölümler", heading: "Başlık", text: "Açıklama", label: "Etiket", alert: "Bilgi kutusu", image: "Görsel", button: "Düğme", card: "Bilgi kartı" };
@@ -26,19 +27,14 @@ export function ComponentPanel(props: {
   /** Ad bölümünün hemen altındaki satır (ör. ek alandaki bileşenin "Yeri" seçimi). */
   place?: ReactNode;
 }) {
-  return (
-    <div className="cpanel">
-      <div className="cpanel-head">{props.nameReadOnly ? <div className="cpanel-title" data-internal-name={props.name ?? ""}><b>{props.displayName || props.namePlaceholder || "Bileşen"}</b></div> : <input aria-label={props.nameLabel ?? "Bileşen adı"} value={props.name} placeholder={props.name ? undefined : props.namePlaceholder} onChange={(e) => props.onRename(e.target.value)} />}</div>
-      {props.place}
-      <section className="cpanel-sec" data-part="what"><h4>{props.whatTitle ?? "Ne gösterilsin?"}</h4>{props.what}</section>
-      <section className="cpanel-sec" data-part="basics">{props.basicsTitle !== null && <h4>{props.basicsTitle ?? "Temel ayarlar"}</h4>}{props.basics}</section>
-      <section className="cpanel-sec" data-part="actions"><h4>{props.actionsTitle ?? "Eylemler"}</h4>{props.actions}</section>
-      <section className="cpanel-sec" data-part="appearance">
-        <details><summary>Görünüm</summary><div className="cpanel-body">{props.appearance}</div></details>
-      </section>
-      {props.children}
-    </div>
-  );
+  const label = props.displayName || (props.nameReadOnly ? props.namePlaceholder : props.name) || props.namePlaceholder || "Bileşen";
+  return <div className="cpanel-component-wrap" data-part="component-panel">
+    <InspectorShell label={label} labelName={props.nameLabel ?? "Etiket"} type={props.displayName ? "Bileşen" : (props.namePlaceholder || "Bileşen")}
+      onRename={props.nameReadOnly ? undefined : props.onRename}
+      what={<>{props.place}{props.whatTitle && <h5 className="cpanel-subtitle">{props.whatTitle}</h5>}{props.what}</>}
+      behavior={<>{props.basicsTitle !== null && <h5 className="cpanel-subtitle">{props.basicsTitle ?? "Ayarlar"}</h5>}{props.basics}{<h5 className="cpanel-subtitle">{props.actionsTitle ?? "Eylemler"}</h5>}{props.actions}</>}
+      appearance={props.appearance} advanced={props.children}/>
+  </div>;
 }
 
 export function ProvidedByDeveloper({ children }: { children: ReactNode }) {

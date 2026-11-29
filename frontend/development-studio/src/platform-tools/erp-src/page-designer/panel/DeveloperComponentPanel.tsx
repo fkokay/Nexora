@@ -24,13 +24,15 @@ export type DeveloperComponentPanelProps = {
   visibility?: ReactNode;
   /** Ad bölümünün altındaki satır (ek alanda "Yeri", serbest gövdede bölüm seçimi). */
   place?: ReactNode;
+  /** Yalnız panel yerleşimi için insan etiketi; katalog bileşeninin görünen içeriğini değiştirmez. */
+  inspectorLabel?: string;
 };
 
 /**
  * Danışmanın "Yazılımcı bileşeni" paneli (taslak 03 ve 10): bileşen seçilir, yalnız yazılımcının tanımladığı ayarlar doldurulur.
  * Kod adı, CSS, JavaScript ve ayar adları gösterilmez (§3); yalnız yazılımcının yazdığı etiketler görünür.
  */
-export function DeveloperComponentPanel({ component, definition, catalog, catalogStatus, disabled, onChange, onRename, visibility, place }: DeveloperComponentPanelProps) {
+export function DeveloperComponentPanel({ component, definition, catalog, catalogStatus, disabled, onChange, onRename, visibility, place, inspectorLabel }: DeveloperComponentPanelProps) {
   const id = component.id;
   const state = developerComponentOf(definition, id, catalog);
   const components = catalog?.components ?? [];
@@ -63,7 +65,7 @@ export function DeveloperComponentPanel({ component, definition, catalog, catalo
   const appearance = <AppearanceSection visibility={visibility} disabled={disabled} hideOnMobile={component.props.hideOnMobile === true}
     onHideOnMobile={(hide) => change(setHideOnMobile(definition, id, hide))}/>;
   // Danışmanın bilmediği özellikler (eski kod alanları dahil) burada listelenmez; teknik ad göstermemek için "Eski ayarlar" yok.
-  return <ComponentPanel name={component.name ?? ""} namePlaceholder="Yazılımcı bileşeni" nameReadOnly onRename={onRename} place={place}
+  return <ComponentPanel name={component.name ?? ""} displayName={inspectorLabel} namePlaceholder="Yazılımcı bileşeni" nameReadOnly onRename={onRename} place={place}
     whatTitle="Hangi bileşen?" what={what} basicsTitle={null} basics={basics}
     actions={<p className="cpanel-note">Bu bileşenin eylemi yok.</p>} appearance={appearance}/>;
 }
