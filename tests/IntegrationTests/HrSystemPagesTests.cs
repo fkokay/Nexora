@@ -292,6 +292,14 @@ public sealed class HrSystemPagesTests
         foreach (var key in Keys.Append("human-resources")) Assert.Contains(key, StandardMenuEndpoints.PageKeys);
     }
 
+    [Fact]
+    public void Employee_card_identity_moves_above_the_tabs_and_v4_brings_older_copies_along()
+    {
+        // Ana alanlar sekmede değil, sekmelerin üstündeki ayrı kartta (head) çizilir.
+        HeadSlotUpdateAssertions.MovesSectionToHead("hr-employee-create", "v4-ana-alanlar", "kimlikKarti", "sekmeler",
+            new[] { "Kimlik ve görev=kimlikKarti,gorevKarti,zorunluNotu", "Çalışma=calismaKarti,bagliKullaniciBilgisi,kvkkNotu" });
+    }
+
     [Theory]
     [InlineData("hr-employees", "Personel")]
     [InlineData("hr-employee-create", "Yeni personel")]
@@ -302,7 +310,7 @@ public sealed class HrSystemPagesTests
     {
         var standard = SystemPageStandards.All[key];
         // Kalıba taşınan ekranlar (2. sürüm); kalan ekranlar henüz kalıpsız (1. sürüm).
-        var version = key is "hr-employee-create" or "hr-attendance" ? 3 : key is "hr-employees" or "hr-period-summary" or "hr-leave-requests" ? 2 : 1;
+        var version = key == "hr-employee-create" ? 4 : key == "hr-attendance" ? 3 : key is "hr-employees" or "hr-period-summary" or "hr-leave-requests" ? 2 : 1;
         Assert.Equal((version, "preview", title, "İnsan Kaynakları"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since == 1 && x.Label.Length is > 0 and <= 80, x.Key));

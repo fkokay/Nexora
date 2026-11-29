@@ -118,7 +118,7 @@ describe('Yeni üretim emri standart tanımı', { timeout: 30000 }, () => {
   it('uses the record template with a dependent read-only recipe preview', () => {
     expect(standard.definition.template).toEqual({ name: 'record' });
     expect(standard.definition.components.find((component) => component.id === 'sekme')?.props?.tabs)
-      .toEqual(['Emir=emirKarti,siparisKarti', 'Reçete içeriği=icerikNotu']);
+      .toEqual(['Satış siparişi=siparisKarti', 'Reçete içeriği=icerikNotu']);
     expect(standard.definition.components.find((component) => component.id === 'icerikTablosu')?.props?.slot).toBe('below');
     expect(standard.definition.components.find((component) => component.id === 'recete')?.props?.optionsQuery).toBe('receteler');
   });

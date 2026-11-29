@@ -264,7 +264,7 @@ public sealed class ForeignTradeSystemPagesTests
     public void Standard_is_preview_version_2_and_uses_catalog_operations(string key, string title)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((key == "foreign-trade" ? 4 : 2, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((key == "foreign-trade" ? 4 : 3, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since == 1 && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
@@ -310,11 +310,19 @@ public sealed class ForeignTradeSystemPagesTests
     }
 
     [Fact]
+    public void Case_card_identity_moves_above_the_tabs_and_v3_brings_older_copies_along()
+    {
+        // Ana alanlar sekmede değil, sekmelerin üstündeki ayrı kartta (head) çizilir.
+        HeadSlotUpdateAssertions.MovesSectionToHead("foreign-trade-case", "v3-ana-alanlar", "kimlikKarti", "sekmeler",
+            new[] { "Dosya=kimlikKarti,guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti" });
+    }
+
+    [Fact]
     public void Case_card_is_one_standard_for_new_and_edit()
     {
         const string key = "foreign-trade-case";
         Assert.Equal("record", (string)Definition(key)["template"]!["name"]!);
-        Assert.Equal(new[] { "Dosya=kimlikKarti,guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti" },
+        Assert.Equal(new[] { "Güzergâh ve teslim=guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti" },
             Strings(Props(key, "sekmeler")["tabs"]));
         Assert.Equal("{{sayfa.parametre.id}}", Binding(key, "kart", "id"));
         Assert.Equal("{{kart.rows[0].direction}}{{sayfa.parametre.direction}}", (string)Props(key, "yon")["defaultValue"]!);

@@ -87,7 +87,7 @@ const input = (id: string) => document.getElementById(`page-input-${id}`) as HTM
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const title = () => document.querySelector('.page-shell-sr-title, .tenant-custom-page-header h1, .list-v2-title h1')?.textContent;
 const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
-// Sekmeler: Fırsat (varsayılan), Tahmin ve takip, Not; yalnız seçili sekmenin alanları çizilir.
+// Fırsat alanları (ad, kod, müşteri) sekmelerin üstündedir; sekmeler: Tahmin ve takip (varsayılan), Not.
 const goTo = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
 const openNew = async () => {
   setup();
@@ -218,7 +218,6 @@ describe('Fırsat kartı standart tanımı', { timeout: 30000 }, () => {
     expect(summary.textContent).toContain('125.000,00');
     expect(screen.getAllByText('Teklif').length).toBeGreaterThan(0);
     await ready('save');
-    goTo('Fırsat');
     type('ad', 'Depo otomasyonu II');
     goTo('Tahmin ve takip');
     fireEvent.click(screen.getByRole('button', { name: '%90' }));

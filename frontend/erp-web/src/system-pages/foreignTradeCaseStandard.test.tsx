@@ -102,7 +102,7 @@ const openCard = async () => {
   setup({ id: F1 });
   await waitFor(() => expect(input('referans').value).toBe('IMP-2026-001'), T);
 };
-// Sekmeler: Dosya (varsayılan), Değer ve planlama, Referanslar ve not; yalnız seçili sekmenin alanları çizilir.
+// Dosya kimliği sekmelerin üstündedir; sekmeler: Güzergâh ve teslim (varsayılan), Değer ve planlama, Referanslar ve not; yalnız seçili sekmenin alanları çizilir.
 const goTo = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
 const fillRoute = () => {
   type('cikisUlkesi', 'de');

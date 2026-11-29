@@ -1,7 +1,7 @@
 {
   "screenKey": "foreign-trade-case", "title": "Dış ticaret dosyası",
   "description": "İthalat veya ihracat dosyası oluşturma ve düzenleme: bağlı sipariş, güzergâh, değer, planlama ve referanslar.", "module": "Dış Ticaret",
-  "version": 2, "stage": "preview",
+  "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["query:kart", "query:olustur", "query:guncelle"]},
     "component:kartOzeti": {"since": 1, "label": "Kayıt özeti (referans, sipariş, karşı taraf)", "requires": ["query:kart"]},
@@ -14,7 +14,7 @@
     "component:durumCancelled": {"since": 1, "label": "Aşama etiketi: İptal", "requires": ["query:kart"]},
     "component:kilitUyarisi": {"since": 1, "label": "Düzenlenemez uyarısı", "requires": ["query:kart"]},
     "component:siparisYok": {"since": 1, "label": "Sipariş bulunamadı uyarısı (yöne göre)", "requires": ["component:yon", "query:ithalatSiparisleri", "query:ihracatSiparisleri"]},
-    "component:sekmeler": {"since": 1, "label": "Sekmeler (Dosya, Değer ve planlama, Referanslar ve not)", "requires": ["component:kimlikKarti", "component:guzergahKarti", "component:zorunluNotu", "component:bagliSiparis", "component:ulkeNotu", "component:degerKarti", "component:degerNotu", "component:referansKarti"]},
+    "component:sekmeler": {"since": 1, "label": "Sekmeler (Güzergâh ve teslim, Değer ve planlama, Referanslar ve not)", "requires": ["component:kimlikKarti", "component:guzergahKarti", "component:zorunluNotu", "component:bagliSiparis", "component:ulkeNotu", "component:degerKarti", "component:degerNotu", "component:referansKarti"]},
     "component:kimlikKarti": {"since": 1, "label": "Dosya kimliği bölümü", "requires": ["component:yon", "component:ithalatSiparisi", "component:ihracatSiparisi", "component:referans"]},
     "component:guzergahKarti": {"since": 1, "label": "Güzergâh ve teslim bölümü", "requires": ["component:cikisUlkesi", "component:varisUlkesi", "component:incoterms", "component:hsKodu", "component:tasima"]},
     "component:degerKarti": {"since": 1, "label": "Değer ve planlama bölümü", "requires": ["component:beyanDegeri", "component:planlananSevk", "component:planlananVaris"]},
@@ -59,8 +59,8 @@
       {"id": "durumCancelled", "type": "badge", "name": "durumCancelled", "props": {"text": "İptal", "variant": "info", "visibleWhen": "kart.rows[0].status == 'Cancelled'", "slot": "above"}},
       {"id": "kilitUyarisi", "type": "alert", "name": "kilitUyarisi", "props": {"title": "Düzenlenemez", "variant": "warning", "text": "Sevkiyat başladıktan sonra temel dosya bilgileri değiştirilemez.", "visibleWhen": "kart.rows[0].id != null && !(kart.rows[0].status in ['Draft', 'Booked'])", "slot": "above"}},
       {"id": "siparisYok", "type": "alert", "name": "siparisYok", "props": {"title": "Sipariş bulunamadı", "variant": "info", "text": "Seçilebilir sipariş bulunamadı. İthalat için Satın Alma, ihracat için Satış → Siparişler ekranından önce bir sipariş oluşturun.", "visibleWhen": "kart.rows[0].id == null && (yon.value == 'Import' && ithalatSiparisleri.satirSayisi == 0 || yon.value != 'Import' && ihracatSiparisleri.satirSayisi == 0)", "slot": "above"}},
-      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Dosya=kimlikKarti,guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti"], "slot": "tabs"}},
-      {"id": "kimlikKarti", "type": "formCard", "name": "kimlikKarti", "props": {"title": "Dosya kimliği", "columns": 2, "inputs": ["yon", "ithalatSiparisi", "ihracatSiparisi", "referans"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
+      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Güzergâh ve teslim=guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti"], "slot": "tabs"}},
+      {"id": "kimlikKarti", "type": "formCard", "name": "kimlikKarti", "props": {"title": "Dosya kimliği", "columns": 2, "inputs": ["yon", "ithalatSiparisi", "ihracatSiparisi", "referans"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "head"}},
       {"id": "guzergahKarti", "type": "formCard", "name": "guzergahKarti", "props": {"title": "Güzergâh ve teslim", "columns": 3, "inputs": ["cikisUlkesi", "varisUlkesi", "incoterms", "hsKodu", "tasima"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
       {"id": "degerKarti", "type": "formCard", "name": "degerKarti", "props": {"title": "Değer ve planlama", "columns": 3, "inputs": ["beyanDegeri", "planlananSevk", "planlananVaris"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
       {"id": "referansKarti", "type": "formCard", "name": "referansKarti", "props": {"title": "Referanslar ve not", "columns": 2, "inputs": ["tasiyiciReferansi", "gumrukReferansi", "not"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
@@ -92,5 +92,8 @@
       {"id": "guncelle", "name": "guncelle", "kind": "update", "operation": "disTicaret.dosya.guncelle", "runOn": "manual", "parameters": [{"name": "id", "binding": "{{kart.rows[0].id}}", "type": "guid"}, {"name": "direction", "binding": "{{kart.rows[0].direction}}", "type": "text"}, {"name": "purchaseOrderId", "binding": "{{kart.rows[0].purchaseOrderId}}", "type": "guid"}, {"name": "salesOrderId", "binding": "{{kart.rows[0].salesOrderId}}", "type": "guid"}, {"name": "referenceCode", "binding": "{{referans.value}}", "type": "text"}, {"name": "originCountryCode", "binding": "{{cikisUlkesi.value}}", "type": "text"}, {"name": "destinationCountryCode", "binding": "{{varisUlkesi.value}}", "type": "text"}, {"name": "incotermsCode", "binding": "{{incoterms.value}}", "type": "text"}, {"name": "harmonizedSystemCode", "binding": "{{hsKodu.value}}", "type": "text"}, {"name": "transportMode", "binding": "{{tasima.value}}", "type": "text"}, {"name": "carrierReference", "binding": "{{tasiyiciReferansi.value}}", "type": "text"}, {"name": "customsReference", "binding": "{{gumrukReferansi.value}}", "type": "text"}, {"name": "declaredValue", "binding": "{{beyanDegeri.value}}", "type": "decimal"}, {"name": "plannedShipDate", "binding": "{{planlananSevk.value}}", "type": "date"}, {"name": "plannedArrivalDate", "binding": "{{planlananVaris.value}}", "type": "date"}, {"name": "notes", "binding": "{{not.value}}", "type": "text"}]}
     ],
     "template": {"name": "record"}
-  }
+  },
+  "updates": [
+    {"id": "v3-ana-alanlar", "label": "Dosya kimliği sekmelerin üstüne taşındı", "below": 3, "set": [{"component": "kimlikKarti", "prop": "slot", "from": ["section"]}, {"component": "sekmeler", "prop": "tabs", "from": [["Dosya=kimlikKarti,guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti"]]}]}
+  ]
 }

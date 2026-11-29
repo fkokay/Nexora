@@ -15,8 +15,8 @@ public sealed class SalesCariWave1StandardTests
         { "customers", "list", 5 },
         { "customer-ledger", "list", 3 },
         { "crm-opportunities", "list", 3 },
-        { "customer-create", "record", 4 },
-        { "crm-opportunity-create", "record", 3 },
+        { "customer-create", "record", 5 },
+        { "crm-opportunity-create", "record", 4 },
     };
 
     [Theory]
@@ -58,7 +58,7 @@ public sealed class SalesCariWave1StandardTests
         var v2 = JsonNode.Parse(SystemPageStandards.Restrict(standard, 2))!.AsObject();
         Assert.DoesNotContain(v2["components"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "ozelAlanlar");
         var v2Tabs = v2["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "kartSekmeleri")["props"]!["tabs"]!.AsArray().Select(x => (string)x!);
-        Assert.Equal(["Genel=kimlikKarti,vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "Adresler=adresTablosu"], v2Tabs);
+        Assert.Equal(["Genel=vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "Adresler=adresTablosu"], v2Tabs);
         var bar = v2["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!;
         Assert.Equal(["olustur", "guncelle"], bar["saveSequence"]!.AsArray().Select(x => (string)x!));
         Assert.DoesNotContain(v2["queries"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "olustur")["parameters"]!.AsArray().OfType<JsonObject>(), p => (string)p["name"]! == "customFields");

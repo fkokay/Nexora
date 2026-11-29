@@ -3,7 +3,7 @@
   "title": "Yeni edinim",
   "description": "Duran varlık edinim kaydı: kıymet bilgileri, tarihler ve faydalı ömür, maliyet, bağlı alış faturası ve isteğe bağlı VUK profili.",
   "module": "Duran Varlık",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -27,7 +27,7 @@
     },
     "component:sekmeler": {
       "since": 1,
-      "label": "Sekmeler (Kıymet, Maliyet ve muhasebe, VUK vergi profili)",
+      "label": "Sekmeler (Tarihler ve ömür, Maliyet ve muhasebe, VUK vergi profili)",
       "requires": [
         "component:kimlikKarti",
         "component:tarihKarti",
@@ -328,7 +328,7 @@
         "name": "sekmeler",
         "props": {
           "tabs": [
-            "Kıymet=kimlikKarti,tarihKarti,altSinirNotu",
+            "Tarihler ve ömür=tarihKarti,altSinirNotu",
             "Maliyet ve muhasebe=maliyetKarti,muhasebeKarti,faturaNotu,durumNotu",
             "VUK vergi profili=vukSecimKarti,vukBilgi,vukKarti,vukOnayUyarisi"
           ],
@@ -348,7 +348,7 @@
             "kategori"
           ],
           "recordKey": "yeni",
-          "slot": "section"
+          "slot": "head"
         }
       },
       {
@@ -877,5 +877,32 @@
         ]
       }
     ]
-  }
+  },
+  "updates": [
+    {
+      "id": "v3-ana-alanlar",
+      "label": "Kıymet bilgileri sekmelerin üstüne taşındı",
+      "below": 3,
+      "set": [
+        {
+          "component": "kimlikKarti",
+          "prop": "slot",
+          "from": [
+            "section"
+          ]
+        },
+        {
+          "component": "sekmeler",
+          "prop": "tabs",
+          "from": [
+            [
+              "Kıymet=kimlikKarti,tarihKarti,altSinirNotu",
+              "Maliyet ve muhasebe=maliyetKarti,muhasebeKarti,faturaNotu,durumNotu",
+              "VUK vergi profili=vukSecimKarti,vukBilgi,vukKarti,vukOnayUyarisi"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
 }
