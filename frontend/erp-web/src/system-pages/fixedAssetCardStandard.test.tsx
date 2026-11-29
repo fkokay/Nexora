@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './fixedAssetCardOperations.fixture.json';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Kıymet kartı" standart tanımı (fixed-asset-card.json): sayfa parametresi assetId; salt okunur kart, beş sekme ve listeyle aynı
 // pencereler. VUK planı yalnız profil varken okunur (`vukScheduleAssetId` profilsiz kıymette boş: yol parametresi eksik okuma
@@ -213,7 +214,7 @@ describe('Kıymet kartı standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(gets(`/api/fixed-assets/${A1}/tax-depreciation-schedule`).length).toBeGreaterThan(0), T);
     fireEvent.click(await tab(/^VUK vergi amortismanı/));
     await waitFor(() => expect(text()).toContain('Yalnızca tahmindir'), T);
-    expect(input('vukSiradaki').value).toBe('2026-12-01');
+    expect(input('vukSiradaki').value).toBe(isoToDisplay('2026-12-01'));
     fireEvent.click(await menuItem(/Vergi kaydı oluştur/));
     await confirmLast();
     await waitFor(() => expect(writes()).toHaveLength(1), T);

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './hrLeaveRequestsOperations.fixture.json';
 import { createHarness, T } from './purchasingStandardHarness';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "İzin talepleri" standart tanımı (hr-leave-requests.json): bekleyen talepler varsayılan süzgeçtir; talep penceresi, sabit
 // gövdeli onay / ret (rowVersion seçili satırdan) ve talep edenin iptali sınanır.
@@ -78,8 +79,8 @@ describe('İzin talepleri standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(h.command('new'));
     await screen.findByRole('dialog', { name: 'İzin talebi' }, T);
     expect(input('talepTuru').value).toBe('Annual');
-    expect(input('talepBaslangic').value).toBe(today());
-    expect(input('talepBitis').value).toBe(today());
+    expect(input('talepBaslangic').value).toBe(isoToDisplay(today()));
+    expect(input('talepBitis').value).toBe(isoToDisplay(today()));
     expect(input('talepGun').value).toBe('');
     expect(input('talepGun').placeholder).toBe('Boşsa takvim günü');
     expect(input('talepPersoneli').value).toBe('');

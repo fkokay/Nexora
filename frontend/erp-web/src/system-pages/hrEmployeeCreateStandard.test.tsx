@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './hrEmployeeCreateOperations.fixture.json';
 import { createHarness, T } from './purchasingStandardHarness';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Personel kartı" standart tanımı (hr-employee-create.json): yeni ve düzenleme tek tanım. `{{sayfa.parametre.employeeId}}`
 // boşsa yeni kayıt (ik.personel.olustur), doluysa o kayıt düzenlenir (ik.personel.getir + ik.personel.guncelle).
@@ -52,7 +53,7 @@ describe('Personel kartı standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     expect(title()).toBe('Yeni personel');
     goTo('Çalışma');
-    expect(input('iseGiris').value).toBe(today());
+    expect(input('iseGiris').value).toBe(isoToDisplay(today()));
     expect(input('istenCikis')).toBeNull();
     expect(input('bagliKullanici')).toBeTruthy();
     expect(h.state.calls.filter((call) => call.url.startsWith('/api/hr/employees'))).toEqual([]);
@@ -123,7 +124,7 @@ describe('Personel kartı standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(title()).toBe('Ayşe Yılmaz'), T);
     expect(input('kod').value).toBe('P-0001');
     goTo('Çalışma');
-    expect(input('iseGiris').value).toBe('2024-03-01');
+    expect(input('iseGiris').value).toBe(isoToDisplay('2024-03-01'));
     expect(input('istenCikis')).toBeTruthy();
     expect(input('istenCikis').placeholder).toContain("Doluysa kayıt 'Ayrıldı' olur");
     expect(input('bagliKullanici')).toBeNull();

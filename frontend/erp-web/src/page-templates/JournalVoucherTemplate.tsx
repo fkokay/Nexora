@@ -1,4 +1,5 @@
 import { createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { DateInput } from "../custom-page/DateInput";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
 import { ANCHOR_ATTRIBUTE } from "../designer-canvas/canvasProtocol";
 import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
@@ -214,7 +215,7 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
     const set = (patch: Partial<Header>) => setHeader((h) => ({ ...h, ...patch }));
     let control: ReactNode;
     if (code === "code") control = <input id={id} value={header.code || (posted ? "" : "Kayıtta verilir")} readOnly />;
-    else if (definition.type === "date") control = <input id={id} type="date" value={header.entryDate} disabled={!editable} onChange={(e) => set({ entryDate: e.target.value })} />;
+    else if (definition.type === "date") control = <DateInput id={id} value={header.entryDate} disabled={!editable} onChange={(iso) => set({ entryDate: iso })} />;
     else if (code === "accountingBasis") {
       control = <select id={id} value={header.accountingBasis} disabled={!editable} onChange={(e) => set({ accountingBasis: e.target.value })}>
         {[...BASES, ...(BASES.some(([value]) => value === header.accountingBasis) ? [] : [[header.accountingBasis, header.accountingBasis] as const])]

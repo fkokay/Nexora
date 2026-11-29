@@ -1,4 +1,5 @@
 import { createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DateInput } from "../custom-page/DateInput";
 import { ExternalLink } from "lucide-react";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
 import { ANCHOR_ATTRIBUTE } from "../designer-canvas/canvasProtocol";
@@ -405,8 +406,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     let control: ReactNode;
     if (code === "code" && definition.readOnly) control = <input id={id} value={header.code || (doc ? "" : "Kayıtta verilir")} readOnly />;
     else if (definition.type === "date") {
-      control = <input id={id} type="date" value={header.values[code] ?? ""} disabled={!canEdit}
-        onChange={(e) => set({ values: { ...header.values, [code]: e.target.value } })} />;
+      control = <DateInput id={id} value={header.values[code] ?? ""} disabled={!canEdit}
+        onChange={(iso) => set({ values: { ...header.values, [code]: iso } })} />;
     } else if (definition.type === "text" && binding.textFields.includes(code)) {
       control = <input id={id} maxLength={1000} value={header.values[code] ?? ""} disabled={!canEdit}
         onChange={(e) => set({ values: { ...header.values, [code]: e.target.value } })} />;
@@ -453,9 +454,13 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         {definitions.map((d) => {
           const id = `belge-ozel-${d.code}`;
           return <div className="belge-field tenant-page-input" key={d.code}><label htmlFor={id}>{d.label}{d.isRequired ? " *" : ""}</label>
-            <input id={id} maxLength={d.maxLength || undefined} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy}
-              type={d.dataType === "Date" ? "date" : d.dataType === "Number" || d.dataType === "Decimal" ? "number" : "text"}
-              onChange={(e) => { setDirty(true); requestId.current = crypto.randomUUID(); const value = e.target.value; setHeader((h) => ({ ...h, customFields: { ...h.customFields, [d.code]: value } })); }} /></div>;
+            {(() => {
+              const change = (value: string) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, customFields: { ...h.customFields, [d.code]: value } })); };
+              return d.dataType === "Date"
+                ? <DateInput id={id} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy} onChange={change} />
+                : <input id={id} maxLength={d.maxLength || undefined} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy}
+                  type={d.dataType === "Number" || d.dataType === "Decimal" ? "number" : "text"} onChange={(e) => change(e.target.value)} />;
+            })()}</div>;
         })}
       </section>}
       <Mark id={layout.ids.lines} />

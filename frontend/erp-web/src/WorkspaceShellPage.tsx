@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type RefObject } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type RefObject } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -19,6 +19,7 @@ import { WorkspaceTopbar } from "./WorkspaceTopbar";
 import { StandaloneStudioHeader } from "./StandaloneStudioHeader";
 import { WorkspacePageRouter } from "./WorkspacePageRouter";
 import { workspacePageLabel } from "./workspace-navigation";
+import { subrouteCrumbs } from "./shell/breadcrumb";
 import { useWorkspacePageTitles, withPageTitles } from "./workspacePageTitles";
 import type { SystemPageMap } from "./system-pages/useSystemPageMap";
 import { CustomerReferenceSidebar } from "./customers/components/CustomerReferenceSidebar";
@@ -388,6 +389,12 @@ export function WorkspaceShellPage(props: Props) {
   const shownTabs = useMemo(() => withPageTitles(moduleTabs, pageTitles), [moduleTabs, pageTitles]);
   const activeTabLabel = workspacePageLabel(page, locale, shownTabs, globalSearchPages);
   const currentSubrouteTitle = subrouteTitle?.page === page ? subrouteTitle.title : null;
+  const crumbs = subrouteCrumbs({
+    page,
+    locale: locale === "en" ? "en" : "tr",
+    labelOf: (key) => workspacePageLabel(key, locale, moduleTabs, globalSearchPages),
+    recordTitle: currentSubrouteTitle ?? pageTitles[page],
+  });
   const breadcrumbNav = (
     <nav
       className="workspace-breadcrumb"
@@ -398,7 +405,16 @@ export function WorkspaceShellPage(props: Props) {
         <span>{locale === "en" ? "Home" : "Ana Sayfa"}</span>
       </button>
       <ChevronRight size={13} aria-hidden="true" />
-      {currentSubrouteTitle ? <>
+      {crumbs ? crumbs.map((crumb, index) => (
+        <Fragment key={`${index}-${crumb.label}`}>
+          {index > 0 && <ChevronRight size={13} aria-hidden="true" />}
+          {index === crumbs.length - 1
+            ? <span aria-current="page">{crumb.label}</span>
+            : crumb.page
+              ? <button type="button" onClick={() => onNavigate(crumb.page!)}><span>{crumb.label}</span></button>
+              : <span>{crumb.label}</span>}
+        </Fragment>
+      )) : currentSubrouteTitle ? <>
         <span>{activeTabLabel}</span>
         <ChevronRight size={13} aria-hidden="true" />
         <span aria-current="page">{currentSubrouteTitle}</span>

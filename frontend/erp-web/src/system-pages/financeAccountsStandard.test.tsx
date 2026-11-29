@@ -10,6 +10,7 @@ import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './financeAccountsOperations.fixture.json';
 import { shellCommand } from './shellCommand';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Kasalar" (finance-accounts.json) ve "Bankalar" (finance-banks.json) standart tanımları gerçek çalışma zamanıyla çizilir; API
 // sahte yanıtlar döner. İki tanım aynı yapıdadır ve aynı işlemleri kullanır; yalnız gizli `hesapTuru` (Cash / Bank) değişir.
@@ -319,7 +320,7 @@ describe('Kasalar standart tanımı', { timeout: 30000 }, () => {
     await openStatement();
     fireEvent.click(await menuItem(/Manuel hareket/));
     const dialog = await screen.findByRole('dialog', { name: /Manuel hareket/ }, T);
-    expect(input('hareketTarihi').value).toBe(today());
+    expect(input('hareketTarihi').value).toBe(isoToDisplay(today()));
     fireEvent.change(input('hareketYonu'), { target: { value: 'Outflow' } });
     fireEvent.change(input('hareketTutari'), { target: { value: '150' } });
     fireEvent.change(input('hareketAciklamasi'), { target: { value: 'Kırtasiye' } });

@@ -179,3 +179,25 @@
 .belge-field-link:hover, .belge-field-link:focus-visible { text-decoration: underline; }
 .belge-field-open { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--nx-muted); cursor: pointer; padding: 5px; }
 .belge-field-open:hover, .belge-field-open:focus-visible { color: var(--nx-primary-strong); }
+
+/* ---- Tek dikey ritim ve ortak denetim yüksekliği (Liste, Kayıt kartı, Belge) ----
+   Bölümler (başlık, işlem çubuğu, göstergeler, süzgeç satırı, liste/detay, alt alan) kalıbın kendi kabında tek `gap` ile
+   ayrılır; tek tek margin yoktur. Sayfa iç boşluğu dört yanda eşittir. */
+:root { --nx-page-pad: 20px; --nx-section-gap: 12px; --nx-tpl-control-h: var(--nx-control-h, 31px); }
+#root .app-shell:not(.standalone-studio) > .main-area > .content:has(.page-shell, .belge-template-page) { padding: var(--nx-page-pad); }
+.page-shell { gap: var(--nx-section-gap); }
+.page-shell-body { display: flex; flex-direction: column; gap: var(--nx-section-gap); }
+.page-shell-body > * { margin-top: 0; margin-bottom: 0; }
+.list-template-above, .list-template-below, .record-template-page .record-template-above, .record-template-page .record-template-below { gap: var(--nx-section-gap); }
+.list-template-indicators { gap: var(--nx-section-gap); }
+.list-template-control-row, .list-template-above-control.is-form-card .tenant-page-form-card-grid { gap: var(--nx-section-gap); }
+.list-template-main { gap: var(--nx-section-gap); }
+.belge-head { margin-bottom: 0; }
+.belge-fields { margin-bottom: 0; }
+.belge-bottom { margin-top: 0; gap: var(--nx-section-gap); }
+.belge-template-page { display: flex; flex-direction: column; gap: var(--nx-section-gap); }
+.belge-template-page > * { margin-top: 0; margin-bottom: 0; }
+/* İşlem çubuğu düğmeleri ile süzgeç satırı denetimleri aynı yükseklikte. */
+.page-shell-action { box-sizing: border-box; height: var(--nx-tpl-control-h); min-height: var(--nx-tpl-control-h); }
+#root .app-shell .list-template-control-row :is(input:not([type="checkbox"]):not([type="radio"]), select, button:not(.erp-date-input-toggle)),
+#root .app-shell .list-template-filters :is(input:not([type="checkbox"]):not([type="radio"]), select, button:not(.erp-date-input-toggle)) { box-sizing: border-box; height: var(--nx-tpl-control-h); min-height: var(--nx-tpl-control-h); }

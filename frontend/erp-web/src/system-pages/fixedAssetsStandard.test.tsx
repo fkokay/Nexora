@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './fixedAssetsOperations.fixture.json';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Duran Varlıklar" standart tanımı (fixed-assets.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // `fixedAssetsOperations.fixture.json` ErpOperationCatalog'un bu sayfanın kullandığı duranVarlik.* işlemlerinin anlık görüntüsüdür.
@@ -242,7 +243,7 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(detailButton('Elden çıkar')).not.toBeNull(), T);
     fireEvent.click(detailButton('Elden çıkar')!);
     const dialog = await screen.findByRole('dialog', { name: /Elden çıkarma kaydı/ }, T);
-    expect(input('cikarmaTarihi').value).toBe(today());
+    expect(input('cikarmaTarihi').value).toBe(isoToDisplay(today()));
     expect(input('cikarmaTahsilati').value).toBe('0');
     fireEvent.change(input('cikarmaTahsilati'), { target: { value: '50000' } });
     fireEvent.change(input('cikarmaAciklamasi'), { target: { value: 'Satış' } });

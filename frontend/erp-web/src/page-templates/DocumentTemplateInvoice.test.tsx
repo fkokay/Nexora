@@ -4,6 +4,7 @@ import { api } from "../erpApi";
 import { DocumentTemplate } from "./DocumentTemplate";
 import { bindingOf } from "./documentApi";
 import { layoutDocumentTemplate, type BelgeComponent } from "./documentTemplateModel";
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // Belge kalıbıyla satış faturası (satis.fatura): yeni belgede kaydet faturayı keser (tek yazma, tekrar deneme anahtarıyla), kesilmiş fatura
 // değişmez, tek geçiş İptal et'tir. Sipariş ve teklif davranışı kendi test dosyalarında korunur.
@@ -96,7 +97,7 @@ describe("Belge kalıbı · satış faturası", () => {
   it("kesilmiş faturayı salt okunur yükler: tür, depo, vergi profili, satırlar, toplamlar; yalnız İptal et vardır", async () => {
     show();
     await screen.findByText(/^FTR-7/, undefined, T);
-    expect((screen.getByLabelText("Fatura tarihi") as HTMLInputElement).value).toBe("2026-11-26");
+    expect((screen.getByLabelText("Fatura tarihi") as HTMLInputElement).value).toBe(isoToDisplay("2026-11-26"));
     expect((screen.getByLabelText("Fatura türü") as HTMLSelectElement).value).toBe("Retail");
     expect((screen.getByLabelText("Fatura türü") as HTMLSelectElement).disabled).toBe(true);
     expect(screen.getByTestId("belge-durum").textContent).toBe("Kesildi");

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingRequestsOperations.fixture.json';
 import { T, createHarness, page } from './purchasingStandardHarness';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Satınalma talepleri" standart tanımı (sales-requests.json, v3) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // v3: liste kalıbında detay, teklif, karar ve sipariş pencereleri; yazmalar mevcut katalog uçlarına gider.
@@ -175,7 +176,7 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
     const dialog = await screen.findByRole('dialog', { name: /Talepten sipariş · TLP-0003/ }, T);
     await waitFor(() => expect(h.gridCell('siparisKalemleri', 'dolu-2', 'lineNumber')?.value).toBe('2'), T);
     // Beklenen teslim talebin ihtiyaç tarihiyle açılır.
-    await waitFor(() => expect(h.input('siparisTeslimTarihi').value).toBe('2026-11-30'), T);
+    await waitFor(() => expect(h.input('siparisTeslimTarihi').value).toBe(isoToDisplay('2026-11-30')), T);
     await h.pick(h.input('siparisTedarikci'), 'Ege Ambalaj');
     h.type(h.input('siparisNo'), 'po-9');
     await h.pick(h.input('siparisDepo'), 'Ana depo');

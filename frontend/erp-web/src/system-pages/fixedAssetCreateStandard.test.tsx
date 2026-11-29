@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './fixedAssetCreateOperations.fixture.json';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Yeni edinim" standart tanımı (fixed-asset-create.json): duranVarlik.kiymet.olustur gövdesi, varsayılanlar, bağlı alış
 // faturası seçimi ve isteğe bağlı VUK profili (anahtar açıkken alanlar requiredWhen ile zorunlu).
@@ -123,8 +124,8 @@ describe('Yeni edinim standart tanımı', { timeout: 30000 }, () => {
   it('defaults: today for both dates, 60 months, residual 0; the VUK section stays hidden', async () => {
     await openNew();
     expect(document.body.textContent).toContain('Yeni edinim');
-    expect(input('edinimTarihi').value).toBe(today());
-    expect(input('kullanimaGiris').value).toBe(today());
+    expect(input('edinimTarihi').value).toBe(isoToDisplay(today()));
+    expect(input('kullanimaGiris').value).toBe(isoToDisplay(today()));
     expect(input('omur').value).toBe('60');
     await goTo('Maliyet ve muhasebe');
     await waitFor(() => expect(input('kalinti')).toBeTruthy(), T);
