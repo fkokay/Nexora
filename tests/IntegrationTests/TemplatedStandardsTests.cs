@@ -25,10 +25,10 @@ public sealed class TemplatedStandardsTests
 
     [Theory]
     [InlineData("sales-orders", 8)]
-    [InlineData("sales-invoices", 4)]
-    [InlineData("sales-deliveries", 3)]
+    [InlineData("sales-invoices", 5)]
+    [InlineData("sales-deliveries", 4)]
     [InlineData("inventory-cost", 2)]
-    [InlineData("inventory-tracking", 2)]
+    [InlineData("inventory-tracking", 3)]
     public void Templated_standard_version_was_bumped(string key, int version) =>
         Assert.Equal(version, SystemPageStandards.All[key].Version);
 }

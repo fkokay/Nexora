@@ -62,13 +62,14 @@ export function RecordHeader({ icon, title, subtitle, fields, buttons, style, re
   const Icon = icon && Object.hasOwn(METRIC_ICONS, icon) ? METRIC_ICONS[icon] : undefined;
   const full = (text: string) => (record && text ? text : undefined);
   const shown = record ? fields.slice(0, 3) : fields;
-  return <section className="tenant-page-record-header" style={style} aria-label={title || undefined}>
+  return <section className="tenant-page-record-header" style={style} aria-label={title || undefined} data-new={record?.isNew ? "" : undefined}>
     {Icon && <span className="tenant-page-record-header-icon" aria-hidden="true"><Icon size={17} /></span>}
     {!Icon && record && <span className="tenant-page-record-header-icon record-summary-avatar" aria-hidden="true">{record.isNew ? "+" : initials(title)}</span>}
     <span className="tenant-page-record-header-title"><b title={full(title)}>{title || EMPTY}</b>{subtitle && <small title={full(subtitle)}>{subtitle}</small>}</span>
     {shown.length > 0 && <dl className="tenant-page-record-header-fields">
       {shown.map((field) => <div key={field.label}><dt>{field.label}</dt><dd title={full(field.text)}>{field.text}</dd></div>)}
     </dl>}
+    {record?.isNew && shown.length === 0 && <span className="tenant-page-record-header-hint">Zorunlu alanları (<b>*</b>) doldurup <b>Kaydet</b>'e basın · Ctrl+S</span>}
     {buttons && <span className="tenant-page-record-header-actions">{buttons}</span>}
   </section>;
 }

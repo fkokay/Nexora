@@ -99,7 +99,7 @@ const valueBinding = (inputId: string) => `{{${inputId}.value}}`;
 // ---------- okuma ----------
 
 const slotOf = (component: ModelComponent) => typeof component.props.slot === "string" ? component.props.slot : "";
-const isSection = (component: ModelComponent) => component.type === "formCard" && slotOf(component) === "section";
+const isSection = (component: ModelComponent) => component.type === "formCard" && (slotOf(component) === "section" || slotOf(component) === "head");
 const isField = (component: ModelComponent) => component.type === "input" && slotOf(component) === "field";
 const isLines = (component: ModelComponent) => component.type === "dataTable" && slotOf(component) === "lines";
 const isNote = (component: ModelComponent) => component.type === "text" && slotOf(component) === "note";

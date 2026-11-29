@@ -234,7 +234,7 @@ describe('kayıt kartı kalıbı', () => {
     expect(summary.textContent).not.toContain('—');
   });
 
-  it('record shell has no visible title row; the workspace bar and breadcrumb stay out of sight', async () => {
+  it('record shell has no visible title row; the workspace bar hides and its clickable breadcrumb replaces the plain crumbs', async () => {
     existing();
     const { container } = render(<ActionBarSlotProvider breadcrumb={<nav className="workspace-breadcrumb">Ana Sayfa</nav>}>
       <ShellBreadcrumbRow><nav className="workspace-breadcrumb">Ana Sayfa</nav></ShellBreadcrumbRow>
@@ -247,10 +247,12 @@ describe('kayıt kartı kalıbı', () => {
     // Başlık yalnız ekran okuyucuya; liste başlık satırı çizilmez.
     expect(shell.querySelector('.list-v2-heading')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Cari kartı' }).className).toBe('page-shell-sr-title');
-    // Çalışma alanının işlem çubuğu kabuktaki (CSS ile gizli) yuvaya taşınır; çalışma alanının konum satırı hiç çizilmez.
+    // Çalışma alanının işlem çubuğu kabuktaki (CSS ile gizli) yuvaya taşınır; çalışma alanının tıklanır konum satırı
+    // kabuğun konum satırı olur (tek kez), düz satır çizilmez.
     const slot = shell.querySelector('[data-nx-action-bar-slot]')!;
     await waitFor(() => expect(slot.querySelector('[data-nx-action-bar]')).toBeTruthy(), T);
-    expect(container.querySelectorAll('.workspace-breadcrumb')).toHaveLength(0);
+    await waitFor(() => expect(container.querySelectorAll('.workspace-breadcrumb')).toHaveLength(1), T);
+    expect(shell.querySelector('.page-shell-crumbs.is-workspace .workspace-breadcrumb')).toBeTruthy();
     expect(shell.querySelectorAll('.page-shell-crumbs')).toHaveLength(1);
     const css = readFileSync(resolve(process.cwd(), 'src/page-templates/page-templates.css'), 'utf8');
     expect(css).toMatch(/\.page-shell\.is-record \.nx-action-bar-slot\s*\{[^}]*display:\s*none/);

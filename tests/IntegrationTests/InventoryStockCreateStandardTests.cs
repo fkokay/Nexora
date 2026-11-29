@@ -16,7 +16,7 @@ public sealed class InventoryStockCreateStandardTests
     public void Header_is_preview_version_1()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(2, standard.Version);
+        Assert.Equal(3, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Empty(standard.ScreenViews);
@@ -227,7 +227,7 @@ public sealed class InventoryStockCreateStandardTests
     {
         Assert.Equal(new[]
         {
-            "Genel=kimlikKarti,stokKarti",
+            "Genel=stokKarti",
             "Fiyat ve vergi=fiyatKarti,vergiKarti",
             "Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti",
             "Birimler=birimIzgarasi,birimEkleDugmesi",

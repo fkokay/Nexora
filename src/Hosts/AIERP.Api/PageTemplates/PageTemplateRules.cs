@@ -221,7 +221,7 @@ internal static class PageTemplateRules
     { "indicators", "filters", "list", "actions", "rowActions", "detail", "above", "below", CommandsSlot, DialogsSlot, DialogSlot };
 
     internal static readonly IReadOnlySet<string> RecordSlots = new HashSet<string>(StringComparer.Ordinal)
-    { "summary", "actions", "tabs", "section", "field", "lines", "note", CustomFieldsSlot, "above", "below", "rowActions", CommandsSlot, DialogsSlot, DialogSlot };
+    { "summary", "actions", "tabs", "head", "section", "field", "lines", "note", CustomFieldsSlot, "above", "below", "rowActions", CommandsSlot, DialogsSlot, DialogSlot };
 
     /// <summary>The Kayıt kartı slot of its custom fields block (in exactly one tab).</summary>
     internal const string CustomFieldsSlot = "customFields";
@@ -240,7 +240,7 @@ internal static class PageTemplateRules
 
     private static readonly Dictionary<string, string> RecordSlotTypes = new(StringComparer.Ordinal)
     {
-        ["summary"] = "recordHeader", ["actions"] = "button", ["tabs"] = "tabs", ["section"] = "formCard",
+        ["summary"] = "recordHeader", ["actions"] = "button", ["tabs"] = "tabs", ["section"] = "formCard", ["head"] = "formCard",
         ["field"] = "input", ["lines"] = "dataTable", ["note"] = "text", [CustomFieldsSlot] = "customFieldsBlock", ["rowActions"] = "button", [CommandsSlot] = "actionBar"
     };
 
@@ -362,7 +362,7 @@ internal static class PageTemplateRules
         foreach (var (component, _, _) in placed.Where(x => x.Slot is "section" or "lines" or "note" or CustomFieldsSlot))
             if (tabbed.Count(x => x == Id(component)) != 1) return BlockOutsideTab;
 
-        var sectionInputs = placed.Where(x => x.Slot == "section").SelectMany(x => StringArray(x.Component, "inputs")).ToList();
+        var sectionInputs = placed.Where(x => x.Slot is "section" or "head").SelectMany(x => StringArray(x.Component, "inputs")).ToList();
         foreach (var (component, _, _) in placed.Where(x => x.Slot == "field"))
             if (sectionInputs.Count(x => x == Id(component)) != 1) return FieldOutsideSection;
         return ValidateRecordCommands(components, placed, queries) ?? ValidateRecordCustomFields(components, placed, queries);

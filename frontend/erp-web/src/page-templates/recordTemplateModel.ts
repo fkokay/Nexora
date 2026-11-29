@@ -5,7 +5,7 @@ import type { Component } from "./listTemplateModel";
 export type RecordTab<C> = { label: string; blocks: C[] };
 
 export type RecordLayout<C extends Component = Component> = {
-  summary: C | null; actions: C[]; tabs: C | null; tabList: RecordTab<C>[]; above: C[]; below: C[];
+  summary: C | null; actions: C[]; head: C[]; tabs: C | null; tabList: RecordTab<C>[]; above: C[]; below: C[];
   /** Pencereler (`dialogs` yerinde `dialog`); içerikleri (`dialog` yeri) hiçbir yerleşim dizisine girmez. */
   dialogs: C[];
 };
@@ -33,6 +33,7 @@ export function layoutRecordTemplate<C extends Component>(components: C[]): Reco
   return {
     summary: of("summary", "recordHeader")[0] ?? null,
     actions: of("actions", "button"),
+    head: of("head", "formCard"),
     tabs, tabList,
     above: of("above"),
     below: of("below"),

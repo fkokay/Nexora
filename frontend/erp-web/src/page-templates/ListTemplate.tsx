@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ShellSearchContext, useListMode } from "./listResponsive";
+import { useFillHeight } from "./useFillHeight";
 import { drawsSomething, isHiddenInput, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
 
 const inputIds = (component: Component) => Array.isArray(component.props?.inputs)
@@ -25,6 +26,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const mainRef = useRef<HTMLDivElement>(null);
   const stacked = useListMode(mainRef) !== "full";
   const showDetail = !!layout.detail && detailOpen;
+  useFillHeight(listRef, mode !== "cards" && !stacked);
   const striped = layout.list.props?.striped === true;
   // `hideOnMobile`: kart kipinde (dar kutu) bileşen çizilmez.
   const visible = <T extends Component>(items: T[]) => (mode === "cards" ? items.filter((item) => item.props?.hideOnMobile !== true) : items);
