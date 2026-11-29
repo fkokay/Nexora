@@ -81,17 +81,21 @@ export function shellCommandActions(commands: PageCommands | undefined, pageButt
     if (!drawable(commands, id)) continue;
     const spec = commands[id]!;
     actions.push(commandAction(id, spec, !saveShown && !keepPagePrimary && spec.primary ? "primary" : "normal"));
-    if (id === "new") actions.push(...inlineActions());
   }
-  // "Yeni" yoksa satıra bağlı komutlar kaybolmasın: çubuğun başında (Kaydet'ten sonra) dururlar.
-  if (!drawable(commands, "new")) actions.splice(saveShown ? 1 : 0, 0, ...inlineActions());
   // Eski çubuktaki gibi: öteki çubuk düğmeleri (ör. kayıt formunun Temizle'si) ve Geri al da çizilir; sabit sırada yerleri
   // olmadığından Excel'den sonra, sayfa düğmelerinden önce gelirler.
   for (const item of barItems) {
     if (item.id !== SAVE_AND_NEW_COMMAND_ID && item.disabledReason !== UNBOUND_REASON) actions.push(itemAction(item));
   }
   if (drawable(commands, "undo")) actions.push(commandAction("undo", commands.undo!, "normal"));
+  // Satıra bağlı (Diğer menüsünden çubuğa çıkan) işlemler standart komutlardan sonra gelir: önce olağanlar, sayfa
+  // düğmelerinden sonra da tehlikeliler (ör. Devre dışı bırak) ayraçla; Sil en sağda kalır.
+  const inline = inlineActions();
+  actions.push(...inline.filter((action) => !action.destructive && action.kind !== "danger"));
   actions.push(...pageButtons.map((button) => (button.kind === "primary" && (saveShown || !keepPagePrimary) ? { ...button, kind: "normal" as const } : button)));
+  const risky = inline.filter((action) => action.destructive || action.kind === "danger");
+  risky.forEach((action, index) => { action.separatorBefore = index === 0; });
+  actions.push(...risky);
   if (drawable(commands, "delete")) actions.push(commandAction("delete", commands.delete!, "danger"));
   const moreMenuHidden = !!commands.moreHidden;
   return { actions, menu: moreMenuHidden ? [] : (commands.more ?? []).map(menuItem), moreMenuHidden };

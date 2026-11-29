@@ -10,6 +10,23 @@ const page = (id: string, label: string, kind: ShellAction["kind"] = "normal"): 
 const drawn = (actions: ShellAction[]) => { const { left, right } = orderShellActions(actions); return [...left, ...right].map((a) => a.label); };
 
 describe("template commands", () => {
+  it("row actions come after the standard commands; dangerous ones after page buttons, Sil last", () => {
+    const list: PageCommands = {
+      shell: true, screen: "list", new: on(), open: on(), refresh: on(), filter: on(), export: on(), delete: on(),
+      inlineMore: [{ id: "hareketGir", label: "Hareket gir", run: vi.fn() }, { id: "pasif", label: "Devre dışı bırak", danger: true, run: vi.fn() }, { id: "hareketler", label: "Hareketler", run: vi.fn() }],
+    };
+    const result = shellCommandActions(list, [page("rapor", "Rapor")]);
+    expect(drawn(result.actions).filter((label) => label !== undefined)).toEqual(
+      expect.arrayContaining(["Hareket gir", "Hareketler", "Rapor", "Devre dışı bırak"]));
+    const labels = result.actions.map((a) => a.label);
+    expect(labels.indexOf("Hareket gir")).toBeGreaterThan(labels.indexOf("Yenile"));
+    expect(labels.indexOf("Hareket gir")).toBeGreaterThan(labels.indexOf("Excel"));
+    expect(labels.indexOf("Rapor")).toBeGreaterThan(labels.indexOf("Hareketler"));
+    expect(labels.indexOf("Devre dışı bırak")).toBeGreaterThan(labels.indexOf("Rapor"));
+    expect(result.actions.find((a) => a.label === "Devre dışı bırak")!.separatorBefore).toBe(true);
+    expect(drawn(result.actions).at(-1)).toBe("Sil");
+  });
+
   it("TEMPLATE_COMMAND_ORDER is the fixed shell order", () => {
     expect([...TEMPLATE_COMMAND_ORDER]).toEqual(["new", "open", "view", SAVE_AND_NEW_COMMAND_ID, "refresh", "filter", "print", "export"]);
   });

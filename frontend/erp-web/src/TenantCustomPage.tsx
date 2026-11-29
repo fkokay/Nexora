@@ -38,7 +38,7 @@ import { LookupInput, lookupCandidates, lookupOptions, lookupOptionsWithValue, s
 import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import { blockedInPreview, PREVIEW_ERP_WRITE_BLOCKED, PREVIEW_WRITE_WARNING, runWriteAction } from "./custom-page/writeAction";
 import { conditionHolds } from "./custom-page/conditions";
-import { applyTyping, boundInputNames, inputRules, validateInputValue, VALIDATION_BLOCKED } from "./custom-page/inputValidation";
+import { applyTyping, boundInputNames, inputRules, maskedCaret, maskText, validateInputValue, VALIDATION_BLOCKED } from "./custom-page/inputValidation";
 import { boundTab, PageTabs } from "./custom-page/PageTabs";
 import type { BridgeHost } from "./custom-page/codeBridge";
 import { CodeFrame } from "./custom-page/CodeFrame";
@@ -1021,11 +1021,22 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   } else {
     const htmlType = inputType === "number" || inputType === "date" ? inputType : inputType === "datetime" ? "datetime-local" : "text";
     // Tarih + saat girişi kaynaktan gelen ISO değeri yerel saatle gösterir; ham değer kullanıcı değiştirene kadar ISO kalır.
-    const shown = typeof raw !== "string" ? "" : inputType === "datetime" ? toLocalInputText(raw) : raw;
+    const mask = htmlType === "text" ? rules.mask : undefined;
+    const shown = typeof raw !== "string" ? "" : inputType === "datetime" ? toLocalInputText(raw) : mask ? maskText(mask, raw) : raw;
+    // Maskeli giriş (`mask: "iban"`): değer boşluksuz saklanır, ekranda gruplanır; `maxLength` boşluksuz değere uygulanır
+    // (applyTyping keser), bu yüzden gruplu metne tarayıcı sınırı konmaz — boşluklu ya da küçük harfli yapıştırma kesilmez.
+    const changeMasked = (target: HTMLInputElement) => {
+      const before = target.value.slice(0, target.selectionStart ?? target.value.length);
+      const next = applyTyping(rules, target.value);
+      onChange(next);
+      const caret = maskedCaret(mask!, Math.min(applyTyping({ ...rules, maxLength: undefined }, before).length, next.length));
+      const place = () => { if (document.activeElement === target) target.setSelectionRange(caret, caret); };
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(place); else setTimeout(place, 0);
+    };
     control = <input {...common} type={htmlType} disabled={disabled}
       step={inputType === "number" ? rules.step ?? "any" : undefined} min={limit(rules.min)} max={limit(rules.max)}
-      maxLength={htmlType === "text" ? rules.maxLength : undefined}
-      placeholder={textValue(props.placeholder)} value={shown} onChange={(event) => onChange(applyTyping(rules, event.target.value))} />;
+      maxLength={htmlType === "text" && !mask ? rules.maxLength : undefined} inputMode={mask ? "text" : undefined} autoCapitalize={mask ? "characters" : undefined}
+      placeholder={textValue(props.placeholder)} value={shown} onChange={(event) => (mask ? changeMasked(event.target) : onChange(applyTyping(rules, event.target.value)))} />;
   }
   // Etiket girişi sarar ve `htmlFor` taşımaz: açık tutulan sekmelerde aynı bileşen kimliği (`page-input-kod`) birden çok sayfada
   // bulunabilir; `for` belgedeki ilk kimliğe (gizli sekmedeki girişe) gider ve görünen giriş adsız kalırdı.
@@ -1570,7 +1581,6 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "customFieldsBlock": {
       if (!runtime || !component.name) return null;
       const block = runtime.blockFor(component);
-      if (!block.loading && !block.error && block.specs.length === 0) return null;
       const disabled = componentDisabled(component, runtime);
       const columns = props.columns === 1 || props.columns === 3 ? props.columns : 2;
       return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} />;

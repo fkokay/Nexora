@@ -72,6 +72,27 @@ describe('FilterBar', () => {
     expect((screen.getByRole('button', { name: 'Temizle' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: /Daha fazla süzgeç/ })).toBeNull();
   });
+
+  it('moves overflowing row filters into Daha fazla süzgeç and reports their count', async () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('tenant-page-filter-row')) return { width: 450, height: 40, top: 0, left: 0, right: 450, bottom: 40, x: 0, y: 0, toJSON: () => ({}) };
+      if (this.classList.contains('tenant-page-filter-search')) return { width: 120, height: 32, top: 0, left: 0, right: 120, bottom: 32, x: 0, y: 0, toJSON: () => ({}) };
+      if (this.classList.contains('tenant-page-filter-clear-cell')) return { width: 65, height: 32, top: 0, left: 0, right: 65, bottom: 32, x: 0, y: 0, toJSON: () => ({}) };
+      if (this.classList.contains('tenant-page-filter-more-cell') || this.classList.contains('tenant-page-filter-more-probe')) return { width: 100, height: 32, top: 0, left: 0, right: 100, bottom: 32, x: 0, y: 0, toJSON: () => ({}) };
+      if (this.classList.contains('tenant-page-form-card-cell') && this.querySelector('select, input')) return { width: 100, height: 32, top: 0, left: 0, right: 100, bottom: 32, x: 0, y: 0, toJSON: () => ({}) };
+      return original.call(this);
+    });
+    render(<FilterBar style={{}} search={{ placeholder: 'Ara', hint: '' }} values={{ search: '', values: {} }}
+      filters={[filter('first|text|row', 'text', 'İlk'), filter('second|text|row', 'text', 'İkinci')]}
+      onSearch={() => {}} onChange={() => {}} onClearAll={() => {}} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '＋ Daha fazla süzgeç (1)' })).toBeTruthy());
+    expect(screen.getByLabelText('İlk')).toBeTruthy();
+    expect(screen.queryByLabelText('İkinci')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '＋ Daha fazla süzgeç (1)' }));
+    expect(within(screen.getByRole('dialog', { name: 'Daha fazla süzgeç' })).getByLabelText('İkinci')).toBeTruthy();
+    vi.restoreAllMocks();
+  });
 });
 
 describe('süzgeç alanı sayfada', () => {

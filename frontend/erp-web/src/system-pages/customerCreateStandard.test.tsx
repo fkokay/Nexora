@@ -54,6 +54,10 @@ function respond(url: string, method: string): unknown {
         ? [{ id: 1, provinceId: 42, name: 'Meram', isActive: true }, { id: 2, provinceId: 42, name: 'Selçuklu', isActive: true }] : [];
     }
     if (path === '/api/customers/company-options') return [];
+    if (path === '/api/customers/currency-options') {
+      return [{ code: 'TRY', label: 'TRY · Türk lirası', isBase: true }, { code: 'EUR', label: 'EUR · Euro', isBase: false }, { code: 'USD', label: 'USD · ABD doları', isBase: false }];
+    }
+    if (path === '/api/customers/price-list-options') return [{ code: 'BAYI-2026' }, { code: 'PERAKENDE' }];
     if (path === '/api/customers/custom-fields') return [];
     if (path === `/api/customers/${C1}`) return card(cardExtra);
     if (path === `/api/customers/${C1}/custom-fields`) return [];
@@ -131,12 +135,13 @@ const openCard = async () => {
 };
 // Sekmeler: Genel (varsayılan), İletişim ve adres, Finans ve vergi, Adresler; yalnız seçili sekmenin alanları çizilir.
 const goTo = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
-const fillNew = (code: string, name: string) => {
+const fillNew = async (code: string, name: string) => {
   goTo('Genel');
   type('kod', code);
   type('unvan', name);
   goTo('Finans ve vergi');
-  type('doviz', 'try');
+  // Döviz açılır listedir (cari.dovizler); boş yeni kartta ilk seçenek (ana para birimi TRY) gelir.
+  await waitFor(() => expect(input('doviz').value).toBe('TRY'), T);
   // Vade zorunludur (sunucu varsayılanı 0'a bırakılmaz).
   type('vadeGunu', '30');
 };
@@ -185,7 +190,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
 
   it('new card with a primary address posts one request with the nested address and returns to the list', async () => {
     await openNew();
-    fillNew('c-2001', 'Yeni Cari');
+    await fillNew('c-2001', 'Yeni Cari');
     goTo('İletişim ve adres');
     await pick('il', 'Konya');
     type('adresSatiri', 'Feritpaşa Mah.');
@@ -224,7 +229,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
 
   it('new card without an address sends no address object', async () => {
     await openNew();
-    fillNew('c-2002', 'Adressiz');
+    await fillNew('c-2002', 'Adressiz');
     fireEvent.click(command('save'));
     await waitFor(() => expect(posts()).toHaveLength(1), T);
     const body = JSON.parse(posts()[0].body!);
@@ -236,7 +241,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     failures = [{ method: 'POST', url: '/api/customers', status: 400, error: 'Doğrulama hatası',
       fieldErrors: { 'address.addressLine': ['Adres satırı zorunludur ve en fazla 400 karakter olabilir.'], taxNumber: ['Vergi numarası geçersiz.'] } }];
     await openNew();
-    fillNew('c-2003', 'Hatalı');
+    await fillNew('c-2003', 'Hatalı');
     goTo('İletişim ve adres');
     await pick('il', 'Konya');
     type('adresEtiketi', 'Merkez');
@@ -255,14 +260,14 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
 
   it('Kaydet ve yeni (new card only) creates twice and stays on an empty card', async () => {
     await openNew();
-    fillNew('c-3001', 'Birinci');
+    await fillNew('c-3001', 'Birinci');
     // Kaydet ve yeni is a bar button next to Kaydet.
     fireEvent.click(await waitFor(() => { const button = command('save-and-new'); expect(button).not.toBeNull(); return button!; }));
     await waitFor(() => expect(posts()).toHaveLength(1), T);
     await waitFor(() => expect(input('kod').value).toBe(''), T);
     expect(input('unvan').value).toBe('');
     expect(navigations.filter((request) => request.page === 'customers')).toEqual([]);
-    fillNew('c-3002', 'İkinci');
+    await fillNew('c-3002', 'İkinci');
     fireEvent.keyDown(window, { key: 'F2', ctrlKey: true });
     await waitFor(() => expect(posts()).toHaveLength(2), T);
     expect(JSON.parse(posts()[1].body!)).toMatchObject({ code: 'C-3002', name: 'İkinci' });
@@ -292,7 +297,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
   it('new card starts with TRY and 0 (emptyDefault) and saves them untouched; Kaydet ve yeni returns to them', async () => {
     await openNew();
     goTo('Finans ve vergi');
-    expect(input('doviz').value).toBe('TRY');
+    await waitFor(() => expect(input('doviz').value).toBe('TRY'), T);
     expect(input('vadeGunu').value).toBe('0');
     goTo('Genel');
     type('kod', 'c-4001');
@@ -304,7 +309,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByText('Bu alan zorunludur')).toBeNull();
     await waitFor(() => expect(input('kod').value).toBe(''), T);
     goTo('Finans ve vergi');
-    expect(input('doviz').value).toBe('TRY');
+    await waitFor(() => expect(input('doviz').value).toBe('TRY'), T);
     expect(input('vadeGunu').value).toBe('0');
   });
 
@@ -312,7 +317,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     cardExtra = { currencyCode: 'EUR', paymentTermDays: 0, taxNumber: null };
     await openCard();
     goTo('Finans ve vergi');
-    expect(input('doviz').value).toBe('EUR');
+    await waitFor(() => expect(input('doviz').value).toBe('EUR'), T);
     expect(input('vadeGunu').value).toBe('0');
     // Kayıt özeti: kod, bakiye (cari.bakiye), vade (0 boş değildir); vergi numarası yok → "—".
     const summaryField = (label: string) => within(document.querySelector<HTMLElement>('.tenant-page-record-header')!).getByText(label).nextElementSibling?.textContent;
@@ -377,6 +382,93 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Adres ekle' }));
     await waitFor(() => expect(writes().filter((call) => call.method === 'POST' && call.url === `/api/customers/${C1}/addresses`)).toHaveLength(1), T);
     expect(JSON.parse(writes().find((call) => call.method === 'POST')!.body!)).toMatchObject({ label: 'Depo', addressLine: 'Sanayi Cad. 5', city: 'Konya', countryCode: 'TR', kind: 'General' });
+  });
+
+  it('Döviz is a select of the defined currencies (base currency first)', async () => {
+    await openCard();
+    goTo('Finans ve vergi');
+    const select = input('doviz') as unknown as HTMLSelectElement;
+    expect(select.tagName).toBe('SELECT');
+    await waitFor(() => expect([...select.options].filter((option) => option.value !== '').map((option) => option.textContent)).toEqual(['TRY · Türk lirası', 'EUR · Euro', 'USD · ABD doları']), T);
+    expect(select.value).toBe('TRY');
+    fireEvent.change(select, { target: { value: 'USD' } });
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().some((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)).toBe(true), T);
+    expect(JSON.parse(writes().find((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)!.body!)).toMatchObject({ currencyCode: 'USD' });
+  });
+
+  it('Fiyat listesi kodu offers the codes in use and still accepts a new one', async () => {
+    await openCard();
+    goTo('Finans ve vergi');
+    await pick('fiyatListesi', 'BAYI-2026');
+    expect(input('fiyatListesi').value).toBe('BAYI-2026');
+    await pick('fiyatListesi', 'YENI-LISTE');
+    expect(input('fiyatListesi').value).toBe('YENI-LISTE');
+  });
+
+  it('IBAN: a pasted IBAN with spaces and lowercase is grouped by four and saved without spaces', async () => {
+    await openCard();
+    goTo('Finans ve vergi');
+    type('iban', 'tr12 3456 7890 1234 5678 9012 34');
+    expect(input('iban').value).toBe('TR12 3456 7890 1234 5678 9012 34');
+    // Tarayıcı sınırı gruplu metni kesmez; boşluksuz değer 34 karakterle sınırlıdır.
+    expect(input('iban').getAttribute('maxlength')).toBeNull();
+    type('iban', 'TR12-3456.7890 1234 5678 9012 3456 7890 1234 99');
+    expect(input('iban').value).toBe('TR12 3456 7890 1234 5678 9012 3456 7890 12');
+    type('iban', 'tr12 3456 7890 1234 5678 9012 34');
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().some((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)).toBe(true), T);
+    expect(JSON.parse(writes().find((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)!.body!)).toMatchObject({ iban: 'TR123456789012345678901234' });
+  });
+
+  it('IBAN: the stored value is shown grouped', async () => {
+    cardExtra = { iban: 'TR330006100519786457841326' };
+    await openCard();
+    goTo('Finans ve vergi');
+    await waitFor(() => expect(input('iban').value).toBe('TR33 0006 1005 1978 6457 8413 26'), T);
+  });
+
+  it('Adres is a multi-line textarea in a full-width cell', async () => {
+    await openCard();
+    goTo('İletişim ve adres');
+    const address = input('adresSatiri');
+    expect(address.tagName).toBe('TEXTAREA');
+    expect(address.value).toBe('Feritpaşa Mah.');
+    expect(address.closest('.tenant-page-input')?.classList.contains('tenant-page-input-multiline')).toBe(true);
+    fireEvent.change(address, { target: { value: 'Feritpaşa Mah.\nNo: 5' } });
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().some((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)).toBe(true), T);
+    expect(JSON.parse(writes().find((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)!.body!).address).toMatchObject({ addressLine: 'Feritpaşa Mah.\nNo: 5' });
+  });
+
+  it('Adresler tab: Düzenle opens the address prefilled and PUTs the whole address, then the list refreshes', async () => {
+    setup(C1);
+    setPageParams(KEY, { customerId: C1, tab: 'Adresler' });
+    const addressCell = await screen.findByText('Feritpaşa Mah.', { selector: '.tenant-page-data-grid td' }, T);
+    await ready('save');
+    const before = calls.filter((call) => call.method === 'GET' && call.url === `/api/customers/${C1}/addresses`).length;
+    fireEvent.click(within(addressCell.closest('tr') as HTMLElement).getByRole('button', { name: 'Düzenle' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    await waitFor(() => expect(input('adresDuzEtiketi').value).toBe('Merkez'), T);
+    expect(input('adresDuzSatiri').tagName).toBe('TEXTAREA');
+    expect(input('adresDuzSatiri').value).toBe('Feritpaşa Mah.');
+    expect(input('adresDuzIl').value).toBe('Konya');
+    expect(input('adresDuzVarsayilan').checked).toBe(true);
+    type('adresDuzEtiketi', 'Merkez ofis');
+    type('adresDuzSatiri', 'Feritpaşa Mah.\nNo: 7');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(writes().filter((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}/addresses/${A1}`)).toHaveLength(1), T);
+    expect(JSON.parse(writes().find((call) => call.url === `/api/customers/${C1}/addresses/${A1}`)!.body!)).toEqual({
+      kind: 'General', label: 'Merkez ofis', addressLine: 'Feritpaşa Mah.\nNo: 7', city: 'Konya', district: 'Selçuklu', postalCode: '42000',
+      countryCode: 'TR', isDefault: true, isActive: true, latitude: null, longitude: null,
+    });
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url === `/api/customers/${C1}/addresses`).length).toBeGreaterThan(before), T);
+  });
+
+  it('Özel alanlar tab: without definitions it shows where to add custom fields', async () => {
+    await openCard();
+    goTo('Özel alanlar');
+    expect(await screen.findByText(/Bu kart için tanımlı özel alan yok\. Özel alanları Studio › Özel alanlar bölümünden ekleyebilirsiniz\./, {}, T)).toBeTruthy();
   });
 
   it('edit: no Kaydet ve yeni, and the Adresler tab lists the addresses', async () => {

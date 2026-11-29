@@ -157,7 +157,7 @@ internal static partial class ErpOperationCatalog
         ["contactEmail"] = "Yetkili e-postası", ["priceListCode"] = "Fiyat listesi kodu", ["receivableAccountCode"] = "Alıcı muhasebe hesabı",
         ["payableAccountCode"] = "Satıcı muhasebe hesabı", ["bankName"] = "Banka adı", ["bankBranchCode"] = "Şube kodu", ["iban"] = "IBAN",
         ["addressLine"] = "Adres", ["city"] = "İl", ["district"] = "İlçe", ["postalCode"] = "Posta kodu", ["countryCode"] = "Ülke",
-        ["isDefault"] = "Varsayılan", ["latitude"] = "Enlem", ["longitude"] = "Boylam", ["provinceId"] = "İl kimliği", ["provinceName"] = "İl adı",
+        ["isDefault"] = "Varsayılan", ["isBase"] = "Ana para birimi", ["latitude"] = "Enlem", ["longitude"] = "Boylam", ["provinceId"] = "İl kimliği", ["provinceName"] = "İl adı",
         ["defaultAddressId"] = "Varsayılan adres kimliği", ["defaultAddressLabel"] = "Varsayılan adres etiketi",
         ["defaultAddressLine"] = "Varsayılan adres", ["defaultAddressCity"] = "Varsayılan adres ili",
         ["defaultAddressDistrict"] = "Varsayılan adres ilçesi", ["defaultAddressPostalCode"] = "Varsayılan adres posta kodu",
@@ -638,6 +638,14 @@ internal static partial class ErpOperationCatalog
         yield return Write(CustomerModule, "cari.adres.aktifEt", "Cari adresini etkinleştir", "update", "PUT", addressRoute,
             [id, Route("addressId"), .. BodyParameters<CustomerAddressWriteRequest>(sourceBacked: false, exclude: "isActive")],
             Record(addressColumns), null, Fixed(("isActive", true)));
+        // Düzenle: the whole address bound from the edit window (isActive from the row, so a passive address stays passive).
+        yield return Write(CustomerModule, "cari.adres.guncelle", "Cari adresini güncelle", "update", "PUT", addressRoute,
+            [id, Route("addressId"), .. BodyParameters<CustomerAddressWriteRequest>(sourceBacked: false)], Record(addressColumns), null, null);
+        // Döviz and fiyat listesi choices of the card (cari.guncelle/olustur keep accepting any valid code).
+        yield return Read(CustomerModule, "cari.dovizler", "Cari döviz seçenekleri", customersRoute + "/currency-options", [],
+            List(Columns<CustomerCurrencyOption>(), null));
+        yield return Read(CustomerModule, "cari.fiyatListeleri", "Cari fiyat listesi kodları", customersRoute + "/price-list-options", [],
+            List(Columns<CustomerPriceListOption>(), null));
         // Statement: the route parameter must be "id" (permission resolution matches the route pattern by name), the period
         // is required so a page never reads every movement, and the display members are computed outside the record
         // constructors, so only this operation declares them.

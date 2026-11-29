@@ -18,7 +18,7 @@ public sealed class InventoryStockStandardTests
     public void Header_is_preview_version_6_list_template()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(7, standard.Version);
+        Assert.Equal(8, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok Kartları", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
@@ -317,16 +317,16 @@ public sealed class InventoryStockStandardTests
         Assert.Equal("dialog", (string)Component("hareketPenceresi")["type"]!);
         var props = Props("hareketPenceresi");
         Assert.Equal(("dialog", "md", "dialogs"), ((string)props["presentation"]!, (string)props["size"]!, (string)props["slot"]!));
-        Assert.Equal("Stok hareketi — {{liste.seciliSatir.balance.code}} · {{suzgec.seciliSatir.warehouseId.name}}", (string)props["title"]!);
+        Assert.Equal("Stok hareketi — {{liste.seciliSatir.balance.code}} · {{liste.seciliSatir.balance.name}}", (string)props["title"]!);
         Assert.Equal(new[] { "hareketFormu", "hareketTakipIzgarasi" }, Strings(props["contains"]));
-        Assert.Equal("hareketEkle", (string)props["saveQuery"]!);
+        Assert.Equal("hareketKaydet", (string)props["saveQuery"]!);
         Assert.True((bool)props["closeOnSave"]!);
         Assert.True((bool)props["resetOnOpen"]!);
         Assert.Equal(new[] { "bakiye" }, Strings(props["refreshQueries"]));
 
         var form = Props("hareketFormu");
         Assert.Equal("formCard", (string)Component("hareketFormu")["type"]!);
-        Assert.Equal(new[] { "hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi" },
+        Assert.Equal(new[] { "hareketDeposu", "hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi" },
             Strings(form["inputs"]));
         var grid = Props("hareketTakipIzgarasi");
         Assert.Equal("editableGrid", (string)Component("hareketTakipIzgarasi")["type"]!);
@@ -340,23 +340,27 @@ public sealed class InventoryStockStandardTests
     {
         var expected = new Dictionary<string, string>
         {
-            ["warehouseId"] = "{{suzgec.warehouseId}}", ["stockItemId"] = "{{liste.seciliSatir.stockItem.id}}",
+            ["warehouseId"] = "{{hareketDeposu.value}}", ["stockItemId"] = "{{liste.seciliSatir.stockItem.id}}",
             ["entryDate"] = "{{hareketTarihi.value}}", ["direction"] = "{{hareketYonu.value}}", ["quantity"] = "{{hareketMiktari.value}}",
             ["description"] = "{{hareketAciklamasi.value}}", ["unitCostBase"] = "{{birimMaliyet.value}}", ["unitCode"] = "{{hareketBirimi.value}}",
             ["storageLocationId"] = "{{hareketKonumu.value}}"
         };
-        var insert = Query("hareketEkle");
+        var insert = Query("hareketKaydet");
         Assert.Equal(("stok.hareket.ekle", "insert", "manual"), ((string)insert["operation"]!, (string)insert["kind"]!, (string)insert["runOn"]!));
         Assert.True(ErpOperationCatalog.TryGet("stok.hareket.ekle", out var operation));
         // Every catalog parameter but the list-typed tracking one is bound, and nothing else.
         Assert.Equal(operation.Parameters.Where(x => x.Name != "tracking").Select(x => x.Name).Order(StringComparer.Ordinal), expected.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(expected.Count + 1, insert["parameters"]!.AsArray().Count);
-        Assert.Equal("{{hareketTakipIzgarasi.satirlar}}", Binding("hareketEkle", "tracking"));
-        foreach (var (parameter, binding) in expected) Assert.Equal(binding, Binding("hareketEkle", parameter));
+        Assert.Equal("{{hareketTakipIzgarasi.satirlar}}", Binding("hareketKaydet", "tracking"));
+        foreach (var (parameter, binding) in expected) Assert.Equal(binding, Binding("hareketKaydet", parameter));
 
-        Assert.Equal("depo.konumlari", (string)Query("konumlar")["operation"]!);
-        Assert.Equal("{{suzgec.warehouseId}}", Binding("konumlar", "warehouseId"));
-        Assert.Single(Query("konumlar")["parameters"]!.AsArray());
+        // The window picks its own depot (v8); the filter depot is not used. Locations follow the window's depot.
+        Assert.Equal("depo.konumlari", (string)Query("hareketKonumlari")["operation"]!);
+        Assert.Equal("{{hareketDeposu.value}}", Binding("hareketKonumlari", "warehouseId"));
+        Assert.Single(Query("hareketKonumlari")["parameters"]!.AsArray());
+        var depot = Props("hareketDeposu");
+        Assert.Equal(("lookup", "depolar", "satir.isActive == true"), ((string)depot["inputType"]!, (string)depot["optionsQuery"]!, (string)depot["optionsWhen"]!));
+        Assert.True((bool)depot["required"]!);
     }
 
     [Fact]
@@ -390,10 +394,10 @@ public sealed class InventoryStockStandardTests
         Assert.Equal(240, (int)description["maxLength"]!);
 
         var location = Props("hareketKonumu");
-        Assert.Equal("konumlar", (string)location["optionsQuery"]!);
+        Assert.Equal("hareketKonumlari", (string)location["optionsQuery"]!);
         Assert.True((bool)location["allowClear"]!);
         Assert.Null(location["required"]);
-        Assert.Equal("konumlar.rows[0].id != null", (string)location["visibleWhen"]!);
+        Assert.Equal("hareketKonumlari.rows[0].id != null", (string)location["visibleWhen"]!);
 
         var cost = Props("birimMaliyet");
         Assert.Equal(0, (double)cost["min"]!);
@@ -407,8 +411,10 @@ public sealed class InventoryStockStandardTests
         Assert.Equal("button", (string)Component("hareketGirDugmesi")["type"]!);
         Assert.Equal(("Hareket gir", "openDialog", "hareketPenceresi"), ((string)enter["text"]!, (string)enter["actionType"]!, (string)enter["dialogId"]!));
         Assert.Equal("liste.seciliSatir.stockItem.id != null", (string)enter["visibleWhen"]!);
-        Assert.Equal("suzgec.warehouseId == null", (string)enter["disabledWhen"]!);
-        Assert.Equal("Hareket için önce bir depo seçin.", (string)enter["disabledReason"]!);
+        // v8: Hareket gir is never disabled by the filter depot; the window asks for the depot.
+        Assert.Null(enter["disabledWhen"]);
+        Assert.Null(enter["disabledReason"]);
+        Assert.Null(Props("detayHareketGir")["disabledWhen"]);
 
         var history = Props("hareketlerDugmesi");
         Assert.Equal(("Hareketler", "page", "@inventory-stock-movements"), ((string)history["text"]!, (string)history["actionType"]!, (string)history["pageCode"]!));
@@ -416,6 +422,41 @@ public sealed class InventoryStockStandardTests
         var item = SystemPageStandards.All[Key].Items.Single(x => x.Key == "component:komutlar");
         Assert.Contains("component:hareketGirDugmesi", item.Requires);
         Assert.Contains("component:hareketlerDugmesi", item.Requires);
+    }
+
+    [Fact]
+    public void V8_update_moves_a_v7_copy_to_the_window_depot_once()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var update = Assert.Single(standard.Updates, x => x.Id == "v8-hareket-depo");
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        // A v7 copy: the window used the filter depot and Hareket gir waited for it.
+        var copy = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
+        JsonObject Find(string id) => Walk(copy["components"]!.AsArray()).Single(x => (string)x["id"]! == id);
+        static IEnumerable<JsonObject> Walk(JsonArray items) => items.OfType<JsonObject>().SelectMany(x => new[] { x }.Concat(x["children"] is JsonArray c ? Walk(c) : []));
+        copy["components"]!.AsArray().Remove(copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "hareketDeposu"));
+        foreach (var id in new[] { "hareketKonumlari", "hareketKaydet" })
+            copy["queries"]!.AsArray().Remove(copy["queries"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id));
+        Find("hareketFormu")["props"]!["inputs"] = new JsonArray("hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi");
+        Find("hareketKonumu")["props"]!["optionsQuery"] = "konumlar";
+        Find("hareketKonumu")["props"]!["visibleWhen"] = "konumlar.rows[0].id != null";
+        Find("hareketPenceresi")["props"]!["saveQuery"] = "hareketEkle";
+        Find("hareketPenceresi")["props"]!["title"] = "Stok hareketi — {{liste.seciliSatir.balance.code}} · {{suzgec.seciliSatir.warehouseId.name}}";
+        foreach (var id in new[] { "hareketGirDugmesi", "detayHareketGir" })
+        {
+            Find(id)["props"]!["disabledWhen"] = "suzgec.warehouseId == null";
+            Find(id)["props"]!["disabledReason"] = "Hareket için önce bir depo seçin.";
+        }
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var before), before);
+
+        Assert.True(SystemPageUpdates.TryApply(update, current, copy));
+        Assert.Equal("hareketKaydet", (string)Find("hareketPenceresi")["props"]!["saveQuery"]!);
+        Assert.Equal("hareketDeposu", (string)Find("hareketFormu")["props"]!["inputs"]![0]!);
+        Assert.Null(Find("hareketGirDugmesi")["props"]!["disabledWhen"]);
+        Assert.Null(Find("detayHareketGir")["props"]!["disabledWhen"]);
+        Assert.Contains(copy["queries"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "hareketKaydet");
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var after), after);
+        Assert.False(SystemPageUpdates.TryApply(update, current, copy));
     }
 
     private static JsonObject Definition() => JsonNode.Parse(SystemPageStandards.All[Key].DefinitionJson)!.AsObject();

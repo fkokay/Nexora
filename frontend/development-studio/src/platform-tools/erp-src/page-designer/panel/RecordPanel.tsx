@@ -12,7 +12,7 @@ import { fieldTokens, type FieldToken } from "./consultantText";
 import { labelMap, stringList, MAX_LIST_COLUMNS, type ModelComponent, type ModelDefinition } from "./listPanelModel";
 import {
   addCustomFields, addExtraAction, addLines, chooseRecordSource, extraActions, fieldKey, fieldLocks, fieldRemovalBlocked, linesSourceUsable,
-  missingRecordColumns, recordActionUsable, recordKey, recordQuery, recordSourceUsable, recordTabs, removeBlock, removeExtraAction, removeField,
+  missingRecordColumns, operationBackedRecord, recordActionUsable, recordKey, recordQuery, recordSourceUsable, recordTabs, removeBlock, removeExtraAction, removeField,
   removeSection, saveActions, setFieldProps, setLinesProps, setNoteText, setSaveActions, setSectionColumns, setSectionTitle,
   sectionRemovalBlocked, setSummary, MAX_SUMMARY_SUBTITLE, MAX_SUMMARY_VALUES,
 } from "./recordModel";
@@ -52,6 +52,9 @@ export const RECORD_SAVE_IN_COMMANDS = "Bu kartın Kaydet'i Komutlar'dadır; ad�
 export const RECORD_LOCK_NOTE = "Kilitli olanları yazılımcı belirledi; danışman yalnız kuralı sıkılaştırabilir.";
 export const RECORD_COLUMNS_NOTE = "Dar alanda en çok 2, telefonda 1 kolon olur. Uzun metin ve satır tablosu her zaman tam genişliktir.";
 export const RECORD_MISSING_IN_CATALOG = "Katalogda yok";
+/** Sistem kartı (ERP işlemlerine bağlı): katalog gerekmez; ne yapılacağı söylenir. */
+export const RECORD_SUMMARY_OPERATION_BACKED = "Öne çıkan değerler kartın hazır işleminden gelir; tuvalde kartın özetini seçip düzenleyin.";
+export const RECORD_OPERATION_BACKED = "Bu kart ERP'nin hazır işlemlerine bağlı; katalog gerekmez. Alanları tuvalde seçip düzenleyin; yeni bir alan için yazılımcıdan isteyin.";
 const LINES_PAGE_SIZES = [10, 25] as const;
 /** Sayfa ayarlarında doğrulanan sayfa adı üst sınırı. */
 const MAX_PAGE_NAME = 80;
@@ -142,6 +145,10 @@ const keyLabelOf = (def: ModelDefinition, catalog: ActiveCatalog | null) => {
 };
 
 function catalogNote(props: RecordPanelProps): ReactNode {
+  // Sistem kartı katalog gerektirmez: katalog yokken (yükleniyor, okunamadı, sürüm yok) uyarı yerine ne yapılacağı söylenir;
+  // katalog varsa kaynak seçimi bugünkü gibi kalır.
+  if (operationBackedRecord(props.def) && (!props.catalog || props.catalogStatus === "loading" || props.catalogStatus === "failed"))
+    return <p className="cpanel-note" data-part="operation-backed">{RECORD_OPERATION_BACKED}</p>;
   if (props.catalogStatus === "loading") return <p className="cpanel-note">Katalog yükleniyor…</p>;
   if (props.catalogStatus === "failed") return <p className="cpanel-warn">Katalog okunamadı.</p>;
   if (!props.catalog) return <p className="cpanel-note">Etkin katalog sürümü yok; kart için yazılımcıdan bir veri kaynağı isteyin.</p>;
@@ -175,7 +182,7 @@ function PagePanel(props: RecordPanelProps) {
         {!usable.usable && <small>{usable.reason}</small>}
       </li>;
     })}{code && !source && <li className="on is-missing"><label><input type="radio" checked readOnly disabled/>{code}</label><small>{RECORD_MISSING_IN_CATALOG}</small></li>}</ul>}
-    {!code && catalog && <p className="cpanel-note">{RECORD_SOURCE_HINT}</p>}
+    {!code && catalog && !operationBackedRecord(def) && <p className="cpanel-note">{RECORD_SOURCE_HINT}</p>}
     {source && keyLabel && <div className="cpanel-dev">Yazılımcının hazırladığı · kayıt <b>{keyLabel}</b> ile okunur. Listede “Kartı aç” bu kartı bu bilgiyle açar.</div>}
     {missing.length > 0 && <p className="cpanel-warn" role="status">{RECORD_MISSING_IN_CATALOG}: {missing.join(", ")}</p>}
   </>;
@@ -222,7 +229,7 @@ function PagePanel(props: RecordPanelProps) {
       <p className="cpanel-note">Eylemin her bilgisi aynı adlı alandan alınır. Bilgisi kartta olmayan eylem seçilemez.</p>
     </div>
     <div className="cpanel-sub" data-part="summary"><h4>Öne çıkan değerler</h4>
-      {!source ? <p className="cpanel-note">{RECORD_SOURCE_HINT}</p> : <>
+      {!source ? <p className="cpanel-note">{operationBackedRecord(def) ? RECORD_SUMMARY_OPERATION_BACKED : RECORD_SOURCE_HINT}</p> : <>
         <label className="cpanel-row">Başlık<select aria-label="Başlık" value={summary.title ?? ""} disabled={disabled} onChange={(event) => writeSummary(event.target.value, summary.subtitle, summary.values)}>
           <option value="">—</option>
           {columns.map((column) => <option key={column.code} value={column.code}>{column.label || column.code}</option>)}

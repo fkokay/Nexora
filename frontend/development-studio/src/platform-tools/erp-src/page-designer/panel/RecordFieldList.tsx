@@ -1,10 +1,13 @@
 import type { DragEvent, MouseEvent } from "react";
 import type { ActiveCatalog } from "../catalogClient";
 import { RECORD_SOURCE_HINT } from "../pageTemplates";
-import { fieldKey, missingRecordColumns, recordKey, recordQuery, usedColumns } from "./recordModel";
+import { fieldKey, missingRecordColumns, operationBackedRecord, recordKey, recordQuery, usedColumns } from "./recordModel";
 import type { ModelDefinition } from "./listPanelModel";
-import { columnTypeLabel, RECORD_MISSING_IN_CATALOG } from "./RecordPanel";
+import { columnTypeLabel, RECORD_MISSING_IN_CATALOG, RECORD_OPERATION_BACKED } from "./RecordPanel";
 import "./component-panel.css";
+
+/** Katalog gerçekten gerekirken (kart katalog kaynağıyla kurulur) etkin sürüm yoksa ne yapılacağı. */
+export const RECORD_NO_CATALOG = "Etkin katalog sürümü yok; kart alanları yazılımcının yayımladığı veri kaynağından gelir. Yazılımcıdan bir kaynak isteyin.";
 
 export type RecordBlockKind = "lines" | "note";
 /** Sol listeden sürüklenen kolonun ve bloğun veri türleri (tuvaldeki bırakma bunları okur). */
@@ -47,9 +50,10 @@ export function RecordFieldList({ def, catalog, onDragStartColumn, onDragStartBl
 
   return <div className="rfl" aria-label="Alanlar">
     <h4>Alanlar</h4>
-    {catalogStatus === "loading" ? <p className="cpanel-note">Katalog yükleniyor…</p>
+    {operationBackedRecord(def) ? <p className="cpanel-note" data-part="operation-backed">{RECORD_OPERATION_BACKED}</p>
+      : catalogStatus === "loading" ? <p className="cpanel-note">Katalog yükleniyor…</p>
       : catalogStatus === "failed" ? <p className="cpanel-warn">Katalog okunamadı.</p>
-        : !catalog ? <p className="cpanel-note">Etkin katalog sürümü yok.</p>
+        : !catalog ? <p className="cpanel-note">{RECORD_NO_CATALOG}</p>
           : !code ? <p className="cpanel-note">{RECORD_SOURCE_HINT}</p>
             : <>
               {source && <div className="cpanel-dev">Yazılımcının hazırladığı · <b>{source.label}</b> veri kaynağı. Kullanılan alanlar işaretli.</div>}

@@ -1,12 +1,15 @@
 ayar.negatifStok
 cari.adres.aktifEt
 cari.adres.ekle
+cari.adres.guncelle
 cari.adres.pasifeAl
 cari.adresleri
 cari.aktifEt
 cari.anaFirmaSecenekleri
 cari.bakiye
+cari.dovizler
 cari.ekstre
+cari.fiyatListeleri
 cari.getir
 cari.gruplar
 cari.guncelle

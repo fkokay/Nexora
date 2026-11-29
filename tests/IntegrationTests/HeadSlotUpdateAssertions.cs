@@ -13,7 +13,8 @@ internal static class HeadSlotUpdateAssertions
     {
         var standard = SystemPageStandards.All[key];
         var update = Assert.Single(standard.Updates, x => x.Id == updateId);
-        Assert.Equal(standard.Version, update.Below);
+        // Later standard versions may add updates of their own; this one still targets copies below its version.
+        Assert.InRange(update.Below, 2, standard.Version);
         Assert.True(update.Label.Length is > 0 and <= 80, update.Label);
         var current = JsonNode.Parse(standard.DefinitionJson)!;
         Assert.Equal("head", (string)Props(current, section)["slot"]!);

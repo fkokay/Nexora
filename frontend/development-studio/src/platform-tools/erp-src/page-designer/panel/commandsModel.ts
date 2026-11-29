@@ -7,6 +7,7 @@
 import type { CatalogAction } from "../catalogClient";
 import { patchBarCommands, barModes, type Patch } from "../barCommands";
 import { getCommandCondition, isCommandHidden, setCommandCondition, setCommandHidden, type BarCommandId } from "../barLook";
+import { parseCondition } from "../conditions";
 import { readPageTemplate } from "../pageTemplates";
 import type { PageQuery } from "../QueriesPanel";
 import { fromConsultantText, type FieldToken } from "./consultantText";
@@ -429,6 +430,55 @@ export function moreButtons(def: ModelDefinition): string[] {
 }
 export function setMoreButtons<D extends ModelDefinition>(def: D, ids: string[]): D {
   return ids.length > 0 ? patchBar(def, { moreButtons: [...ids] }) : patchExistingBar(def, { moreButtons: undefined });
+}
+/** "Diğer" menüsünde düğmeyi bir yukarı (-1) ya da aşağı (+1) taşır; uçta ya da menüde değilse tanım aynen döner. */
+export function moveMoreButton<D extends ModelDefinition>(def: D, id: string, delta: -1 | 1): D {
+  const ids = moreButtons(def);
+  const at = ids.indexOf(id);
+  const to = at + delta;
+  if (at < 0 || to < 0 || to >= ids.length) return def;
+  const next = [...ids];
+  [next[at], next[to]] = [next[to], next[at]];
+  return setMoreButtons(def, next);
+}
+
+// ---------- Düğmenin gözü (görünür / gizli) ----------
+// ERP ve sunucu `visible` özelliğini tanımaz; gizlemek `visibleWhen` ile yapılır. Düğmenin kendi koşulu (ör. "seçili satır varsa")
+// silinmez: gizlemek koşulu `false && (…)` ile sarar, göstermek sargıyı açar.
+const HIDE_PREFIX = "false && (";
+const CONDITION_MAX = 300;
+/** Düğme gözle gizlenmiş mi (`visibleWhen: "false"`, sarılmış koşul ya da eski `visible: false`). */
+export function buttonHidden(component: ModelComponent): boolean {
+  const when = text(component.props.visibleWhen);
+  return component.props.visible === false || when === "false" || (when.startsWith(HIDE_PREFIX) && when.endsWith(")"));
+}
+/** Gizlenince koşul sığmıyorsa (sunucu sınırı) göz kapanamaz. */
+export function buttonHideBlocked(component: ModelComponent): boolean {
+  const when = text(component.props.visibleWhen);
+  if (buttonHidden(component) || when === "") return false;
+  const wrapped = `${HIDE_PREFIX}${when})`;
+  // Sarılmış koşul uzunluk ve derinlik sınırını aşarsa (ayrıştırıcı reddeder) göz kapanamaz.
+  return wrapped.length > CONDITION_MAX || !parseCondition(wrapped).ok;
+}
+/** Düğmeyi (iç içe olsa da) gizler ya da gösterir; koşulu korunur. */
+export function setButtonHidden<D extends ModelDefinition>(def: D, id: string, hidden: boolean): D {
+  let touched = false;
+  const apply = (components: ModelComponent[]): ModelComponent[] => components.map((component) => {
+    let next = component;
+    if (component.id === id && buttonHidden(component) !== hidden && !(hidden && buttonHideBlocked(component))) {
+      const props: Record<string, unknown> = { ...component.props };
+      const when = text(props.visibleWhen);
+      delete props.visible;
+      if (hidden) props.visibleWhen = when ? `${HIDE_PREFIX}${when})` : "false";
+      else if (when.startsWith(HIDE_PREFIX) && when.endsWith(")")) props.visibleWhen = when.slice(HIDE_PREFIX.length, -1);
+      else if (when === "false") delete props.visibleWhen;
+      next = { ...component, props: props as ModelComponent["props"] };
+      touched = true;
+    }
+    return Array.isArray(next.children) ? { ...next, children: apply(next.children as ModelComponent[]) } : next;
+  });
+  const components = apply(def.components);
+  return touched ? { ...def, components } : def;
 }
 
 /** Listenin okuma sorgusunun adı (`slot: "list"` tablosunun `query`'si). */

@@ -1435,6 +1435,27 @@ customers.MapGet("/company-options", async (string? q, Guid? excludeId, ClaimsPr
         .Select(x => new CustomerCompanyOption(x.Id, x.Code, x.Name)).ToListAsync(ct);
     return Results.Ok(companies);
 });
+// Cari kartın Döviz seçimi: önce firmanın ana para birimi, ardından kur tanımlanmış dövizler (koda göre).
+customers.MapGet("/currency-options", async (ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
+{
+    if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
+    var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleOrDefaultAsync(ct) ?? "TRY";
+    var rated = await db.TenantExchangeRates.AsNoTracking().Where(x => x.TenantId == tenantId && x.CurrencyCode != baseCurrency)
+        .Select(x => x.CurrencyCode).Distinct().OrderBy(x => x).ToListAsync(ct);
+    return Results.Ok(new[] { baseCurrency }.Concat(rated)
+        .Select(code => new CustomerCurrencyOption(code, CustomerCurrencyNames.Label(code), code == baseCurrency)).ToList());
+});
+// Fiyat listesi kodu: ayrı bir fiyat listesi tanımı yoktur; kullanıcının görebildiği kartlarda kullanılan kodlar önerilir.
+customers.MapGet("/price-list-options", async (ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct) =>
+{
+    if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
+    var userId = GetUserId(principal);
+    if (userId is null) return Results.Forbid();
+    var query = await CustomerCollectionPermissionFilter.ApplyAsync(platformDb, tenantId, userId.Value,
+        principal.FindFirstValue("role") ?? string.Empty, db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId && x.PriceListCode != null), ct);
+    var codes = await query.Select(x => x.PriceListCode!).Distinct().OrderBy(x => x).Take(200).ToListAsync(ct);
+    return Results.Ok(codes.Select(code => new CustomerPriceListOption(code)).ToList());
+});
 customers.MapGet("/", async (string? q, string? type, string? status, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct, int page = 1, int pageSize = 25) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();

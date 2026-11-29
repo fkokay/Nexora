@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyClientFilters, filterChips, filterChoices, filterScope, filterStorageKey, formatFilterEntry, loadFilterValues, parseFilterEntries, presetFromPageParams, resolveKind, saveFilterValues, type ResolvedFilter } from './filterBarModel';
+import { applyClientFilters, filterChips, filterChoices, filterScope, filterStorageKey, fitFilters, formatFilterEntry, loadFilterValues, parseFilterEntries, presetFromPageParams, resolveKind, saveFilterValues, type ResolvedFilter } from './filterBarModel';
 
 const resolved = (entry: string, kind: ResolvedFilter['kind'], label = entry.split('|')[0], choices: ResolvedFilter['choices'] = []): ResolvedFilter =>
   ({ ...parseFilterEntries([entry])[0], kind, label, choices });
 
 describe('süzgeç alanı modeli', () => {
+  it('fits leading row filters after reserving fixed controls', () => {
+    expect(fitFilters([80, 90, 70], 299, 130)).toBe(1);
+    expect(fitFilters([80, 90, 70], 400, 130)).toBe(3);
+    expect(fitFilters([80], 100, 100)).toBe(0);
+  });
   it('filters öğelerini okur, geçersiz ve yinelenenleri atlar, aynı biçimde yazar', () => {
     const specs = parseFilterEntries(['warehouseId|select|row|warehouseId|Depo|depolar:id:name', 'status|auto|more', 'bad|liste|row', 'status|text|row', 'x|range|row|p']);
     expect(specs).toEqual([

@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import type { CommandSpec } from "../commands/types";
 import { confirmDialog } from "../confirmDialog";
 import type { CustomerGroupItem } from "../erp-types";
-import { DefinitionEmptyPane, DefinitionLayout } from "../list-page/DefinitionLayout";
+import { DefinitionLayout } from "../list-page/DefinitionLayout";
 import { isInPopup, openDialogs, useWindowKeyDown } from "../record-form/recordFormKeys";
 import {
   CustomerGroupDefinitionForm,
@@ -177,9 +177,7 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
   const visible = o.groups.filter((group) => `${group.code} ${group.name}`.toLocaleLowerCase("tr-TR").includes(term));
 
   const pane =
-    mode === "none" ? (
-      <DefinitionEmptyPane>Bir grup seçin ya da F2 ile yeni grup ekleyin.</DefinitionEmptyPane>
-    ) : (
+    mode === "none" ? null : (
       <CustomerGroupDefinitionForm
         mode={mode}
         current={current}
@@ -200,6 +198,7 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
   const view = (
     <DefinitionLayout
       rootRef={rootRef}
+      className="customer-groups-definition"
       paneOpen={mode !== "none"}
       paneLabel="Cari grubu kaydı"
       list={

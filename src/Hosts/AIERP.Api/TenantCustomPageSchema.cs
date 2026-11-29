@@ -105,8 +105,12 @@ internal static partial class TenantCustomPageSchema
       "multiline", "presets", "allowCustom", "tabParam",
       // Kayıt kartı (alt proje 4): düzenlenemez giriş (her v2 sayfada, yalnız input).
       "readOnly",
+      // Metin girişi maskesi (mask: "iban"): değer boşluksuz büyük harf saklanır, ekranda dörtlü gruplarla gösterilir.
+      "mask",
       // Serbest gövde (alt proje 5c): bölümün üye bileşen kimlikleri.
       "members" };
+    /// <summary>Metin girişi maskeleri (ERP Web inputValidation INPUT_MASKS ile aynı küme).</summary>
+    private static readonly string[] InputMasks = ["iban"];
     private const int MaxPropsV1 = 30;
     private const int MaxPropsV2 = 40;
     private static readonly string[] GridToolFlags = ["showGridSearch", "showColumnFilters", "showColumnChooser", "showExport", "showPivot", "showCsv", "showSelectedExport"];
@@ -1766,6 +1770,9 @@ internal static partial class TenantCustomPageSchema
         { error = "'upperCase' yalnız metin girişinde true veya false olabilir."; return false; }
         if (props.TryGetProperty("multiline", out var multiline) && (typeText != "input" || inputType != "text" || !IsBool(multiline)))
         { error = "'multiline' yalnız metin girişinde true veya false olabilir."; return false; }
+        if (props.TryGetProperty("mask", out var mask) && (typeText != "input" || inputType != "text" || mask.ValueKind != JsonValueKind.String
+            || !InputMasks.Contains(mask.GetString()!) || (props.TryGetProperty("multiline", out var maskedMultiline) && maskedMultiline.ValueKind == JsonValueKind.True)))
+        { error = $"'mask' yalnız tek satırlı metin girişinde {string.Join(", ", InputMasks)} olabilir."; return false; }
         if (props.TryGetProperty("presets", out var presets) && (typeText != "input" || inputType is not ("text" or "number")
             || presets.ValueKind != JsonValueKind.Array || presets.GetArrayLength() is < 1 or > MaxPresets
             || !presets.EnumerateArray().All(x => MatchesSafely(PresetItem, x))))
@@ -1947,7 +1954,7 @@ internal static partial class TenantCustomPageSchema
         ["openParam"] = ["dataTable"], ["legacyScreen"] = ["button"], ["bulkDeleteQuery"] = ["dataTable"], ["detailToggleInput"] = ["dataTable"],
         ["fillQuery"] = ["editableGrid"], ["fillColumns"] = ["editableGrid"], ["skipWhenZero"] = ["editableGrid"],
         ["lookupFills"] = ["editableGrid"], ["formulas"] = ["editableGrid"], ["rowNumberColumn"] = ["editableGrid"],
-        ["lockColumnsWhen"] = ["editableGrid"], ["readOnly"] = ["input"]
+        ["lockColumnsWhen"] = ["editableGrid"], ["readOnly"] = ["input"], ["mask"] = ["input"]
     };
     private const int MaxColumnMaps = 20;
     private static readonly Regex ColumnLabelItem = new(@"^[^=]{1,128}=[^=]{1,60}\z", RegexOptions.CultureInvariant, RegexTimeout);

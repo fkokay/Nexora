@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyTyping, boundInputNames, inputRules, validateInputValue, VALIDATION_BLOCKED, type InputRules } from './inputValidation';
+import { applyTyping, boundInputNames, inputRules, maskedCaret, maskText, unmaskText, validateInputValue, VALIDATION_BLOCKED, type InputRules } from './inputValidation';
 
 const rules = (extra: Partial<InputRules> = {}): InputRules => ({ required: false, upperCase: false, ...extra });
 
@@ -116,5 +116,29 @@ describe('inputValidation', () => {
       .toEqual({ required: true, min: 1, max: '2026-01-01', step: 0.5, maxLength: 10, pattern: 'x', patternMessage: 'm', upperCase: true });
     expect(inputRules({ required: 'yes', step: -1, maxLength: 'x', min: {} })).toEqual({ required: false, upperCase: false });
     expect(VALIDATION_BLOCKED).toBe('Formda düzeltilmesi gereken alanlar var.');
+  });
+});
+
+describe('IBAN mask', () => {
+  it('reads mask only for known values', () => {
+    expect(inputRules({ mask: 'iban' }).mask).toBe('iban');
+    expect(inputRules({ mask: 'phone' }).mask).toBeUndefined();
+  });
+
+  it('strips spaces and punctuation, upper-cases and counts maxLength on the compact value', () => {
+    const rules = inputRules({ mask: 'iban', maxLength: 34 });
+    expect(applyTyping(rules, 'tr12 3456 7890 1234 5678 9012 34')).toBe('TR123456789012345678901234');
+    // 34 karakterlik (en uzun) IBAN boşluklarıyla 42 karakterdir; kesilmez.
+    const longest = 'MT84 MALT 0110 0001 2345 MTLC AST0 01S';
+    expect(applyTyping(rules, longest)).toBe('MT84MALT011000012345MTLCAST001S');
+    expect(applyTyping(rules, 'A'.repeat(40))).toHaveLength(34);
+    expect(unmaskText('iban', ' tr-12.34 ')).toBe('TR1234');
+  });
+
+  it('groups by four for display and maps the caret into the grouped text', () => {
+    expect(maskText('iban', 'TR123456789012345678901234')).toBe('TR12 3456 7890 1234 5678 9012 34');
+    expect(maskText('iban', 'TR12')).toBe('TR12');
+    expect(maskText('iban', '')).toBe('');
+    expect([0, 1, 4, 5, 8, 9].map((count) => maskedCaret('iban', count))).toEqual([0, 1, 4, 6, 9, 11]);
   });
 });

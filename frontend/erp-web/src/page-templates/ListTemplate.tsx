@@ -42,7 +42,9 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const indicators = visible(layout.indicators);
   const below = visible(layout.below);
   const titleBadges = above.filter((item) => item.type === "badge");
-  const remainingAbove = aboveContent;
+  const controlsWithContent = aboveControls.length > 0;
+  const afterControlAlerts = controlsWithContent ? aboveContent.filter((item) => item.type === "alert") : [];
+  const remainingAbove = controlsWithContent ? aboveContent.filter((item) => item.type !== "alert") : aboveContent;
   const filters = layout.filters && visible([layout.filters]).length > 0 ? layout.filters : null;
   const aboveControlsWithFilters = aboveControls.length > 0 && !!filters;
   const detail = layout.detail && visible([layout.detail]).length > 0 ? layout.detail : null;
@@ -54,6 +56,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
         {aboveControls.map((item) => <div key={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{render(item)}</div>)}
         {filters && <div className="list-template-filters">{render(filters)}</div>}
       </div>}
+      {afterControlAlerts.length > 0 && <div className="list-template-above list-template-after-controls">{afterControlAlerts.map(render)}</div>}
       {indicators.length > 0 && <div className="list-template-indicators">{indicators.map(render)}</div>}
       {filters && !aboveControlsWithFilters && <div className="list-template-filters">{render(filters)}</div>}
       <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CustomFieldsBlock } from './CustomFieldsBlock';
+import { CUSTOM_FIELDS_EMPTY_TEXT, CustomFieldsBlock } from './CustomFieldsBlock';
 import { customFieldSpecs } from './customFields';
 
 afterEach(cleanup);
@@ -49,9 +49,12 @@ describe('CustomFieldsBlock', () => {
     expect(screen.getByLabelText(/Renk/).getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('does not render when no fields are defined', () => {
+  it('shows a hint instead of an empty card when no fields are defined', () => {
     block({ specs: [] });
-    expect(document.querySelector('.tenant-page-custom-fields')).toBeNull();
-    expect(screen.queryByText('Tanımlı özel alan yok.')).toBeNull();
+    const section = document.querySelector('.tenant-page-custom-fields.is-empty');
+    expect(section?.querySelector('h3')?.textContent).toBe('Özel alanlar');
+    expect(screen.getByRole('status').textContent).toBe(CUSTOM_FIELDS_EMPTY_TEXT);
+    expect(CUSTOM_FIELDS_EMPTY_TEXT).toContain('Studio › Özel alanlar');
+    expect(document.querySelector('input')).toBeNull();
   });
 });

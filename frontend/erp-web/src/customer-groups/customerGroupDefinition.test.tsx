@@ -120,7 +120,9 @@ describe('Cari Grupları definition screen', () => {
     expect(within(rowOf('BAY')).getByText('Bayiler')).toBeTruthy();
     expect(within(rowOf('BAY')).getByText('Aktif').className).toContain('is-ok');
     expect(within(rowOf('ESK')).getByText('Pasif').className).toContain('is-off');
-    expect(within(pane()).getByText('Bir grup seçin ya da F2 ile yeni grup ekleyin.')).toBeTruthy();
+    expect(document.querySelector('.customer-groups-definition')?.classList.contains('is-pane-open')).toBe(false);
+    expect(screen.queryByText('Bir grup seçin ya da F2 ile yeni grup ekleyin.')).toBeNull();
+    expect(screen.getByText(/F2 yeni grup/)).toBeTruthy();
     // The bar of the approved mockup: Yeni and Sil (Kaydet comes with the open form).
     expect(command('new')).toBeTruthy();
     expect(enabled('delete')).toBe(false);
@@ -206,7 +208,7 @@ describe('Cari Grupları definition screen', () => {
     expect(calls('DELETE', /^\/api\/customer-groups\/g3$/)).toHaveLength(1);
     expect(listRows()).toHaveLength(2);
     expect(listRows().some((row) => row.textContent?.includes('ESK'))).toBe(false);
-    expect(within(pane()).getByText('Bir grup seçin ya da F2 ile yeni grup ekleyin.')).toBeTruthy();
+    expect(document.querySelector('.customer-groups-definition')?.classList.contains('is-pane-open')).toBe(false);
 
     const inUse = 'Bu gruba bağlı cari kartları var. Önce bu kartları başka bir gruba taşıyın veya grup alanını boşaltın.';
     conflicts['DELETE /api/customer-groups/g1'] = inUse;
@@ -216,5 +218,15 @@ describe('Cari Grupları definition screen', () => {
     expect(within(pane()).getByText(inUse)).toBeTruthy();
     expect(rowOf('BAY')).toBeTruthy();
     expect(field(/^Kod/).value).toBe('BAY');
+  });
+
+  it('shows the add action inside a full-width empty list when there are no groups', async () => {
+    groups = [];
+    renderPage();
+    await settle();
+    expect(screen.getByText('Henüz grup tanımı yok')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Grup ekle' })).toBeTruthy();
+    expect(document.querySelector('.customer-groups-definition')?.classList.contains('is-pane-open')).toBe(false);
+    expect(screen.getByText(/F2 yeni grup/)).toBeTruthy();
   });
 });

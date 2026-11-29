@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Eye, EyeOff, MoreHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, EyeOff, MoreHorizontal, X } from "lucide-react";
 import type { ActiveCatalog, CatalogAction } from "../catalogClient";
 import { ConditionBuilder, type ConditionPath } from "../ConditionBuilder";
 import {
-  addSaveStep, afterSaveChoice, cardOwnedCommand, commandsBar, commandShown, commandWhenChoice, deleteCommand, moreButtons, newCommand, openCommand, removeSaveStep,
+  addSaveStep, afterSaveChoice, buttonHidden, buttonHideBlocked, cardOwnedCommand, moveMoreButton, setButtonHidden, commandsBar, commandShown, commandWhenChoice, deleteCommand, moreButtons, newCommand, openCommand, removeSaveStep,
   saveNewPossible, saveSteps, setAfterSave, setCommandWhen, setDeleteCommand, setDeleteConfirmText, setExportTable, setFocusInput, setNewCommand,
   setOpenCommand, setStopOnError, setTitleCount, TEMPLATE_COMMAND_ROWS, titleCountOn, toggleCommand, type TemplateCommandId, type WhenChoice,
 } from "./commandsModel";
@@ -27,19 +27,22 @@ export type CommandsSectionProps = {
   onChange: (next: ModelDefinition) => void;
   /** "Koşula göre" kural kurucusunun alanları ve sayfa adları; verilmezse sayfanın sorgu ve bileşen adları. */
   paths?: ConditionPath[]; pageNames?: string[];
+  /** İlk açık satır (ör. İşlem çubuğu panelinde "more": Diğer menüsünün düğmeleri hemen görünür). */
+  initialOpen?: TemplateCommandId | "more";
 };
 
 // Taslak 11 metinleri.
 export const COMMANDS_HINT = "göz = çubukta göster";
 export const COMMANDS_HIDDEN_SUMMARY = "Çubukta gizli · kısayolu çalışmaz";
 export const COMMANDS_HIDDEN_DETAIL = "Gizli komutun ayarları korunur; göz açılınca geri gelir.";
-export const COMMANDS_FOOT_NOTE = "Komutların yeri kabuk kuralıyla belirlenir: ana düğme solda, Sil en sağda. Danışman sırayı değiştirmez.";
+export const COMMANDS_FOOT_NOTE = "Komutların yeri kabuk kuralıyla belirlenir: ana düğme solda, Sil en sağda. Diğer menüsünün sırası ↑ ↓ ile değişir.";
 export const COMMANDS_SAVE_NEW_BAR_ONLY = "Kaydet ve yeni yalnız Komutlar'daki Kaydet ile kullanılır.";
 export const COMMANDS_CARD_RULE = "Var olan kayıt yeniden yüklenir, kartta kalınır. Yeni kayıtta kart, kartı açan sekmeye döner; açan yoksa form temizlenir.";
 export const COMMANDS_NO_BAR = "Bu sayfada komut gösterilmiyor; bir komutun gözünü açınca yalnız o komut çubuğa gelir.";
 export const COMMANDS_CARD_SAVE = "Kartın Kaydet düğmesi; Komutlar'da gizlenmez.";
 export const COMMANDS_CARD_DELETE = "Kartın Sil düğmesi; Komutlar'da gizlenmez.";
 const MORE_EMPTY = "Boş · menü çizilmez";
+export const MORE_EMPTY_HINT = "Menüde düğme yok; çubukta ⋯ çizilmez. Sayfanın eylem düğmeleri kendi yerinde görünür.";
 const MISSING = "Listede yok";
 const CATALOG_MISSING = "Katalogda yok";
 const RAW_ACTION = "Standarttan gelen eylem";
@@ -99,7 +102,7 @@ const TARGETS = [{ value: "sameTab" as const, label: "Bu sekmede" }, { value: "n
  */
 export function CommandsSection(props: CommandsSectionProps) {
   const { def, template, catalog, pages, tokens, disabled } = props;
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(props.initialOpen ?? null);
   // "Koşula göre" seçilip henüz koşul yazılmamış komutlar.
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const change = (next: ModelDefinition) => { if (!disabled && next !== def) props.onChange(next); };
@@ -348,12 +351,51 @@ export function CommandsSection(props: CommandsSectionProps) {
             <span className="pd-cmd-chevron" aria-hidden="true">{moreOpen ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}</span>
           </button>
         </div>
-        {moreOpen && <div className="pd-cmd-row-detail">{more.length === 0 ? <Note>{MORE_EMPTY}</Note>
-          : <div className="cpanel-chips">{more.map((id) => <span key={id} className="cpanel-chip">{buttonText(def, id)}</span>)}</div>}</div>}
+        {moreOpen && <div className="pd-cmd-row-detail">{more.length === 0 ? <Note>{MORE_EMPTY_HINT}</Note>
+          : <MoreButtonsList def={def} disabled={disabled} onChange={change}/>}</div>}
       </div>
     </div>
     {template === "list" && <Switch label="Başlıkta kayıt sayısı" on={titleCount} disabled={disabled || (!titleCount && setTitleCount(def, true) === def)}
       onToggle={(on) => change(setTitleCount(def, on))}/>}
     <Note>{COMMANDS_FOOT_NOTE}</Note>
   </section>;
+}
+
+/**
+ * "Diğer" menüsünün düğmeleri (bağlamsal komutlar: Hareket gir, Hareketler…) menüdeki sırayla: her satırda göz (görünür / gizli)
+ * ve ↑ ↓ (klavyeyle de çalışır). Sıra `moreButtons` dizisidir; ana komutların yeri kabuk kuralıyla sabittir.
+ */
+export function MoreButtonsList({ def, disabled, onChange }: { def: ModelDefinition; disabled?: boolean; onChange: (next: ModelDefinition) => void }) {
+  const ids = moreButtons(def);
+  const find = (id: string): ModelComponent | undefined => {
+    const visit = (list: ModelComponent[]): ModelComponent | undefined => {
+      for (const item of list) {
+        if (item.id === id) return item;
+        const inner = Array.isArray(item.children) ? visit(item.children as ModelComponent[]) : undefined;
+        if (inner) return inner;
+      }
+      return undefined;
+    };
+    return visit(def.components);
+  };
+  const change = (next: ModelDefinition) => { if (!disabled && next !== def) onChange(next); };
+  return <ol className="cpanel-more-list" data-part="more-buttons" aria-label="Diğer menüsünün sırası">{ids.map((id, at) => {
+    const button = find(id);
+    const label = buttonText(def, id);
+    const hidden = button ? buttonHidden(button) : false;
+    const blocked = button ? buttonHideBlocked(button) : true;
+    const when = button && typeof button.props.visibleWhen === "string" ? button.props.visibleWhen.trim() : "";
+    const conditional = !hidden && when !== "";
+    const bySelection = conditional && when.includes("seciliSatir");
+    return <li key={id} className={`cpanel-more-row${hidden ? " is-hidden" : ""}`}>
+      <button type="button" className="pd-cmd-eye" aria-label={`${label} ${hidden ? "göster" : "gizle"}`} aria-pressed={hidden}
+        title={!button ? "Düğme sayfada yok" : blocked ? "Koşulu çok uzun; düğmenin panelinden gizleyin." : hidden ? "Gizli · göstermek için tıklayın" : "Görünür · gizlemek için tıklayın"}
+        disabled={disabled || !button || blocked} onClick={() => change(setButtonHidden(def, id, !hidden))}>{hidden ? <EyeOff size={15}/> : <Eye size={15}/>}</button>
+      <span className="cpanel-more-name"><b>{label}</b><small>{!button ? MISSING : hidden ? "Gizli · menüde görünmez" : bySelection ? "Seçili kayda göre görünür" : conditional ? "Koşula göre görünür" : "Her zaman"}</small></span>
+      <span className="cpanel-more-move" role="group" aria-label={`${label} sırası`}>
+        <button type="button" aria-label={`${label} yukarı taşı`} disabled={disabled || at === 0} onClick={() => change(moveMoreButton(def, id, -1))}><ArrowUp size={14}/></button>
+        <button type="button" aria-label={`${label} aşağı taşı`} disabled={disabled || at === ids.length - 1} onClick={() => change(moveMoreButton(def, id, 1))}><ArrowDown size={14}/></button>
+      </span>
+    </li>;
+  })}</ol>;
 }
