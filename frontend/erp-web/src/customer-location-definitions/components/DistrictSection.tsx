@@ -179,10 +179,11 @@ export function DistrictGrid({
       <AdvancedDataGrid
         className="customer-table"
         gridId="customer-districts"
-        // Without a saved width the İşlemler column fits both buttons (Düzenle + Pasife al / Etkinleştir).
-        {...screenViewGridDefaults(visibleFields, (field) => (field.key === "actions" ? 200 : undefined))}
+        {...screenViewGridDefaults(visibleFields, (field) => (field.key === "actions" ? 190 : field.key === "status" ? 105 : undefined))}
         externalPagination
         hideSearch
+        hideExport
+        hidePivot
         enableRowSelection={false}
         toolbarContainer={toolbarContainer}
       >
