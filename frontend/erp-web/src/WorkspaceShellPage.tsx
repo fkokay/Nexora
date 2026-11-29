@@ -514,7 +514,7 @@ export function WorkspaceShellPage(props: Props) {
           )}
           <ShellNoticeToast notice={notice} locale={locale} onDismiss={onDismissNotice} />
           {/* Standalone Studio has no ERP commands; its forms keep their own buttons. */}
-          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && <ActionBar locale={locale} />}
+          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
           <KeepAliveViews
             activeKey={page}
             openKeys={moduleTabs.map((tab) => tab.id)}

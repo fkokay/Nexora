@@ -1,6 +1,7 @@
 import { FinanceStudioGrid } from "../../FinanceStudioGrid";
 import { auditGridDefaults } from "../../financeCatalog";
 import type { AuditEvent } from "../types";
+import { auditActionLabel, auditResourceLabel } from "../auditLabels";
 
 type Props = {
   token: string;
@@ -26,6 +27,7 @@ export function AuditEventGrid({
         token={token}
         screenKey="audit-events"
         defaults={auditGridDefaults}
+        hideSearch
         toolbarContainer={toolbarContainer}
       >
         <table className="customer-table">
@@ -59,11 +61,10 @@ export function AuditEventGrid({
                 >
                   <td>{new Date(item.occurredAt).toLocaleString("tr-TR")}</td>
                   <td>{item.userDisplayName || "Sistem"}</td>
-                  <td>{item.userId || "Kullanıcı bilgisi yok"}</td>
                   <td>
-                    <span className="customer-code">{item.action}</span>
+                    <span className="customer-code" title={item.action}>{auditActionLabel(item.action)}</span>
                   </td>
-                  <td>{item.resource || "—"}</td>
+                  <td title={item.resource ?? undefined}>{auditResourceLabel(item.resource)}</td>
                   <td>{item.id}</td>
                 </tr>
               ))

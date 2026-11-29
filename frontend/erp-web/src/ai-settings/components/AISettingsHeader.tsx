@@ -1,4 +1,4 @@
-import { ShieldCheck, Sparkles } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import type { AIProviderSettings } from "./aiSettingsPresentation";
 
 type Props = {
@@ -21,18 +21,8 @@ export default function AISettingsHeader({
   return (
     <>
       <div className="page-heading ai-settings-page-heading screen-page-header">
-        <span className="ai-page-title-icon" aria-hidden="true">
-          <Sparkles size={20} />
-        </span>
         <div>
-          <p className="eyebrow">
-            YAPAY ZEKA <span>·</span> BAĞLANTI
-          </p>
           <h1>AI sağlayıcı ayarları</h1>
-          <p className="muted">
-            Bu firmanın AI sohbetinde kullanılacak sağlayıcıyı ve API
-            anahtarlarını yönetin.
-          </p>
         </div>
       </div>
       {error && <div className="alert">{error}</div>}
@@ -52,7 +42,7 @@ export default function AISettingsHeader({
           </span>
         </div>
         <span className="ai-commandbar-scope">
-          <ShieldCheck size={14} /> Tenant kapsamında
+          <ShieldCheck size={14} /> Firma ayarı
         </span>
         {busy && <span role="status">Kaydediliyor…</span>}
       </div>
