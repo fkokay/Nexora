@@ -73,6 +73,10 @@ export type PendingWorkspaceApprovalsPage = {
   items: PendingWorkspaceApproval[];
   nextOffset: number | null;
 };
+export type PendingWorkspaceTestApproval = {
+  id: string; projectId: string; createdByUserId: string; workspaceRequestId: string;
+  targetPath: string; note: string; createdAt: string;
+};
 export type WorkspaceFileEntry = {
   name: string;
   path: string;

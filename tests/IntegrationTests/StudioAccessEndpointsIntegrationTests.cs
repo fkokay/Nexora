@@ -19,6 +19,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Http;
 using Xunit;
 
 namespace AIERP.Api.IntegrationTests;
@@ -217,6 +218,33 @@ public sealed class StudioAccessEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Maintainer_approves_contributor_test_request_and_starts_sandbox_run_but_requester_cannot_approve()
+    {
+        Interlocked.Exchange(ref FakeWorkspaceRunnerHandler.StartedRuns, 0);
+        await using var factory = await CreateFactoryAsync();
+        var projectId = Guid.NewGuid(); var workspaceId = Guid.NewGuid(); var testRequestId = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AIStudioDbContext>();
+            db.DevelopmentProjects.Add(new DevelopmentProject { Id = projectId, TenantId = TenantId, CreatedByUserId = AdminId, Name = "Test approvals", RepositoryUrl = "https://github.com/example/project", DefaultBranch = "main" });
+            db.DevelopmentProjectAccesses.Add(new DevelopmentProjectAccess { TenantId = TenantId, ProjectId = projectId, UserId = AdminId, AccessLevel = "Maintainer", GrantedByUserId = AdminId });
+            db.DevelopmentWorkspaceRequests.Add(new DevelopmentWorkspaceRequest { Id = workspaceId, TenantId = TenantId, ProjectId = projectId, RequestedByUserId = UserId, Status = "Ready", WorkspaceBranchName = $"aierp/workspace-{workspaceId:N}" });
+            db.DevelopmentRequests.Add(new DevelopmentRequest { Id = testRequestId, TenantId = TenantId, ProjectId = projectId, CreatedByUserId = UserId, Title = "Test çalıştırma talebi", Description = JsonSerializer.Serialize(new { workspaceRequestId = workspaceId, targetPath = "tests/Example.csproj", note = "Yeni akışı doğrula" }), Status = "TestApprovalPending" });
+            await db.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        using var self = await SendAsync(client, HttpMethod.Post, $"/studio/test-requests/{testRequestId:D}/review", UserId, new { outcome = "Approve", executionConfirmed = true });
+        Assert.Equal(HttpStatusCode.Forbidden, self.StatusCode);
+        Assert.Equal(0, FakeWorkspaceRunnerHandler.StartedRuns);
+
+        using var approved = await SendAsync(client, HttpMethod.Post, $"/studio/test-requests/{testRequestId:D}/review", AdminId, new { outcome = "Approve", executionConfirmed = true });
+        Assert.Equal(HttpStatusCode.Accepted, approved.StatusCode);
+        Assert.Equal(1, FakeWorkspaceRunnerHandler.StartedRuns);
+        using var scopeAfter = factory.Services.CreateScope();
+        Assert.Equal("TestApproved", (await scopeAfter.ServiceProvider.GetRequiredService<AIStudioDbContext>().DevelopmentRequests.SingleAsync(x => x.Id == testRequestId)).Status);
+    }
+
     private static async Task<JsonElement> GetJsonAsync(HttpClient client, string url, Guid userId)
     {
         using var response = await SendAsync(client, HttpMethod.Get, url, userId);
@@ -276,7 +304,8 @@ public sealed class StudioAccessEndpointsIntegrationTests
                 services.RemoveAll<AIStudioDbContext>();
                 services.RemoveAll<DbContextOptions<AIStudioDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<AIStudioDbContext>>();
-                services.AddDbContext<AIStudioDbContext>(options => options.UseInMemoryDatabase(_studioName));
+                services.AddDbContext<AIStudioDbContext>(options => options.UseInMemoryDatabase(_studioName).ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning)));
+                services.Configure<HttpClientFactoryOptions>("workspace-runner", options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new FakeWorkspaceRunnerHandler()));
 
                 services.RemoveAll<ITenantSqlCredentialReader>();
                 services.AddSingleton<ITenantSqlCredentialReader>(new FakeCredentialReader());
@@ -310,9 +339,21 @@ public sealed class StudioAccessEndpointsIntegrationTests
                 ["Database:ApplyMigrationsOnStartup"] = "false",
                 ["Vault:Address"] = "https://vault.test",
                 ["Vault:TenantSqlCredentialReader:RoleId"] = "studio-access-test-role",
-                ["Vault:TenantSqlCredentialReader:SecretId"] = "studio-access-test-secret"
+                ["Vault:TenantSqlCredentialReader:SecretId"] = "studio-access-test-secret",
+                ["WorkspaceRunner:BaseUrl"] = "http://runner.test"
             }));
             return base.CreateHost(builder);
+        }
+    }
+
+    private sealed class FakeWorkspaceRunnerHandler : HttpMessageHandler
+    {
+        internal static int StartedRuns;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref StartedRuns);
+            var result = new { jobId = Guid.NewGuid(), targetPath = "tests/Example.csproj", commitSha = "abc123", snapshotSha256 = "def456", hasUncommittedChanges = false, createdAt = DateTimeOffset.UtcNow };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted) { Content = JsonContent.Create(result) });
         }
     }
 

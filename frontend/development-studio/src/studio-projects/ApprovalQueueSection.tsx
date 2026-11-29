@@ -1,7 +1,7 @@
 // StudioProjects.tsx'ten taşındı; state ana bileşende kalır, burada yalnız props ile kullanılır.
 import type { Dispatch, SetStateAction } from "react";
 import { Code2 } from "lucide-react";
-import type { PendingWorkspaceApproval } from "./types";
+import type { PendingWorkspaceApproval, PendingWorkspaceTestApproval } from "./types";
 
 export type ApprovalQueueSectionProps = {
   approvalQueueLoading: boolean;
@@ -9,10 +9,12 @@ export type ApprovalQueueSectionProps = {
   error: string;
   loadPendingApprovals: (offset?: number) => Promise<void>;
   pendingApprovals: PendingWorkspaceApproval[];
+  pendingTestApprovals: PendingWorkspaceTestApproval[];
   pendingApprovalsNextOffset: number | null;
   pendingApprovalsOffset: number;
   reviewNote: string;
   reviewPendingApproval: (request: PendingWorkspaceApproval, outcome: "Approve" | "Reject") => Promise<void>;
+  reviewPendingTestApproval: (request: PendingWorkspaceTestApproval, outcome: "Approve" | "Reject", note: string) => Promise<void>;
   setReviewNote: Dispatch<SetStateAction<string>>;
 };
 
@@ -22,10 +24,12 @@ export function ApprovalQueueSection({
   error,
   loadPendingApprovals,
   pendingApprovals,
+  pendingTestApprovals,
   pendingApprovalsNextOffset,
   pendingApprovalsOffset,
   reviewNote,
   reviewPendingApproval,
+  reviewPendingTestApproval,
   setReviewNote,
 }: ApprovalQueueSectionProps) {
   return (
@@ -34,15 +38,20 @@ export function ApprovalQueueSection({
         <div>
           <h3 id="sp-queue-title">Onay kuyruğu</h3>
           <p className="sp-sub">
-            Yetkili olduğunuz projelerde bekleyen çalışma alanı talepleri
+            Yetkili olduğunuz projelerde bekleyen çalışma alanı ve test talepleri
           </p>
         </div>
         <span className="ns-badge is-warning">
-          {pendingApprovals.length} bekliyor
+          {pendingApprovals.length + pendingTestApprovals.length} bekliyor
         </span>
       </header>
       {error && <div className="alert">{error}</div>}
       <ul className="sp-queue-list">
+        {pendingTestApprovals.map((request) => <li className="sp-queue-item" key={`test-${request.id}`}>
+          <span className="sp-avatar" aria-hidden="true"><Code2 size={16} /></span>
+          <div className="sp-queue-info"><b>Test talebi · {request.targetPath}</b><small>{request.note} · {new Date(request.createdAt).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}</small></div>
+          <div className="sp-actions"><button className="ns-btn ns-btn-sm small-button" disabled={busy || !reviewNote.trim()} onClick={() => void reviewPendingTestApproval(request, "Reject", reviewNote.trim())}>Reddet</button><button className="ns-btn ns-btn-sm small-button ns-btn-primary" disabled={busy} onClick={() => void reviewPendingTestApproval(request, "Approve", "")}>Onayla ve çalıştır</button></div>
+        </li>)}
         {pendingApprovals.map((request) => (
           <li className="sp-queue-item" key={request.id}>
             <span className="sp-avatar" aria-hidden="true">
