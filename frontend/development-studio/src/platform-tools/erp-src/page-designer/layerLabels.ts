@@ -15,6 +15,11 @@ export function layerLabelOf(component: LayerSource, typeName: string, tokens: F
     const human = humanText(text(value), tokens).replace(/^Seçili satırdan: /, "");
     if (human && !human.includes("{") && human.length <= MAX_LABEL) return human;
   }
+  // Uzun açıklama metni (ör. "Bir stok kartı seçin; ayrıntıları burada"): ilk sözcüklerden kısa ad türet; bağlama ya da boş değer tür adında kalır.
+  if (typeName === "Metin" || typeName === "Gösterge") {
+    const long = humanText(text(component.props.text), tokens);
+    if (long && !long.includes("{") && long.length > MAX_LABEL) return `${long.split(/\s+/).slice(0, 3).join(" ").replace(/[;,.:]+$/, "")}…`;
+  }
   return typeName;
 }
 
@@ -22,7 +27,8 @@ export function layerLabelOf(component: LayerSource, typeName: string, tokens: F
 export const isHiddenComponent = (component: LayerSource) =>
   component.props.visible === false || text(component.props.visibleWhen).toLowerCase() === "false";
 
-/** Katman bölümü: göstergeler ve pencereler kendi başlıkları altında toplanır. */
-export function layerSectionOf(type: string): string | undefined {
+/** Katman bölümü: göstergeler, başlık rozetleri (üst alan) ve pencereler kendi başlıkları altında toplanır. */
+export function layerSectionOf(type: string, slot?: unknown): string | undefined {
+  if (type === "badge" && slot === "above") return "Başlık rozetleri";
   return type === "metric" || type === "progress" || type === "badge" ? "Göstergeler" : type === "dialog" ? "Pencereler" : undefined;
 }

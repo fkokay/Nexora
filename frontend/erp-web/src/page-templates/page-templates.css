@@ -94,7 +94,7 @@
 }
 /* Sekme paneli: her blok tam satır (eski panelin dar ekran `span 6 / span 4` kuralı burada geçmez). */
 .record-template-page .tenant-page-tabs { border: 0; background: transparent; }
-.record-template-page .tenant-page-tablist { overflow-x: auto; }
+.record-template-page .tenant-page-tablist { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .record-template-page .tenant-page-tabpanel > * { grid-column: 1 / -1 !important; }
 /* Bölüm: kendi kutusu `container-type: inline-size`; kolon sayısı > 720 px seçilen, ≤ 720 px en çok 2, ≤ 480 px 1.
    JS (`sectionColumns`) aynı eşikle `data-cols` yazar; ölçülmeden önce container query geçerlidir. */
@@ -117,7 +117,7 @@
 /* Serbest gövde (taslak 09): sekme çubuğu ve alt alta bölümler. Kurallar yalnız `.free-template-page` altında geçer. */
 .free-template-page .free-template-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .free-template-page .tenant-page-tabs { border: 0; background: transparent; }
-.free-template-page .tenant-page-tablist { overflow-x: auto; }
+.free-template-page .tenant-page-tablist { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .free-template-page .tenant-page-tabpanel > * { grid-column: 1 / -1 !important; }
 /* Bölüm: kendi kutusu `container-type: inline-size`; kolon sayısı > 720 px seçilen, ≤ 720 px en çok 2, ≤ 480 px 1.
    JS (`sectionColumns`) aynı eşikle `data-cols` yazar; ölçülmeden önce container query geçerlidir. */
@@ -155,11 +155,12 @@
 .belge-message.is-info { background: var(--nx-ok-bg); color: var(--nx-ok); }
 .belge-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; margin-bottom: 14px; }
 .belge-field label { display: block; font-size: 12px; color: var(--nx-muted); margin-bottom: 3px; }
+.belge-head:empty { display: none; }
 .belge-field input { width: 100%; box-sizing: border-box; }
 .belge-bottom { display: grid; grid-template-columns: 1fr minmax(240px, 300px); gap: 16px; margin-top: 14px; }
 @media (max-width: 760px) { .belge-bottom { grid-template-columns: 1fr; } }
 .belge-activity, .belge-totals { border: 1px solid var(--nx-line); border-radius: var(--nx-radius-card); padding: 10px 12px; background: var(--nx-surface); }
-.belge-activity h3, .belge-totals h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--nx-muted); }
+.belge-activity h3, .belge-totals h3 { margin: 0 0 10px; font-size: 13px; font-weight: 650; text-transform: none; letter-spacing: 0; color: inherit; }
 .belge-activity ul { list-style: none; margin: 0; padding: 0; }
 .belge-activity li { font-size: 12px; padding: 4px 0; border-bottom: 1px dashed var(--nx-line-soft); display: flex; flex-wrap: wrap; gap: 4px; }
 .belge-activity time { color: var(--nx-muted); margin-left: auto; }

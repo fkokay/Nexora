@@ -1549,3 +1549,16 @@
 
 .studio-git-status-modal .studio-release-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0;padding:0;list-style:none}.studio-git-status-modal .studio-release-steps li{display:grid;gap:5px;min-width:0;padding:10px;border:1px solid var(--ns-code-line,#2b3542);border-radius:8px;background:var(--ns-code-bg,#0d1117);color:var(--ns-code-text,#e6edf3)}.studio-git-status-modal .studio-release-steps li>small{color:var(--ns-accent,#e9b928);font:700 11px ui-monospace,monospace}.studio-git-status-modal .studio-release-steps li>b{font-size:12px}.studio-git-status-modal .studio-release-steps li>span{overflow-wrap:anywhere;color:var(--ns-code-muted,#9aa8b7);font-size:11px}.studio-release-error{display:flex;align-items:center;gap:12px;flex-wrap:wrap}@media(max-width:680px){.studio-git-status-modal .studio-release-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .studio-test-discovery-modal .wx-test-error{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.studio-test-discovery-modal .wx-test-error>span{flex:1 1 240px;min-width:0}
+
+/* Test ve build / Proje haritası: sade başlık (degrade banner yok) */
+.modal-backdrop.studio-test-discovery-backdrop .studio-test-discovery-modal>.studio-test-discovery-header{min-height:0;padding:14px 20px;border-radius:17px 17px 0 0;background:var(--ns-code-panel,#151b23);box-shadow:none;color:var(--ns-code-text,#e6edf3);border-bottom:1px solid var(--ns-code-line,#2b3542)}
+.modal-backdrop.studio-test-discovery-backdrop .studio-test-discovery-modal>.studio-test-discovery-header:after{display:none}
+.studio-test-discovery-modal .studio-test-discovery-mark{display:none}
+.studio-test-discovery-modal .studio-test-discovery-header h2{color:var(--ns-code-text,#e6edf3);font-size:16px}
+.studio-test-discovery-modal .studio-test-discovery-header>.icon-button{background:transparent;border-color:var(--ns-code-line,#2b3542);color:var(--ns-code-text,#e6edf3);width:32px;height:32px;border-radius:8px}
+.studio-test-discovery-modal .wx-recommended-target{grid-template-columns:minmax(0,1fr)}
+.studio-test-discovery-modal .wx-recommended-target>.wx-target-toggle{justify-self:start;padding:5px 12px;border:1px solid var(--ns-code-line,#2b3542);border-radius:8px;background:var(--ns-code-panel,#151b23);color:var(--ns-code-text,#e6edf3);text-decoration:none;font-size:12px;cursor:pointer}
+.studio-test-discovery-modal .wx-recommended-target>.wx-target-toggle:hover{border-color:var(--ns-accent,#e9b928)}
+.studio-test-discovery-modal .wx-recommended-target>.check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ns-code-text,#e6edf3)}
+.studio-test-discovery-modal .wx-recommended-target>.check input{margin:0;flex:none}
+.studio-test-discovery-modal .wx-recommended-target>.ns-btn-primary{justify-self:start}

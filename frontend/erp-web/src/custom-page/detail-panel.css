@@ -33,7 +33,8 @@
 .tenant-page-detail-body .tenant-page-tabpanel { gap: 8px; padding: 12px 14px; }
 /* Göstergeler: eski özet kutuları (etiket + değer, simgesiz, tablo başı zemini). */
 #root .app-shell .tenant-page-detail-body .tenant-page-metric { display: block; min-height: 0; margin: 0; padding: 7px 9px; border: 0; border-radius: var(--nx-radius-card) !important; background: var(--nx-table-head) !important; box-shadow: none; }
-#root .tenant-page-detail-body .tenant-page-metric :is(.tenant-metric-icon, .tenant-metric-trend, small) { display: none; }
+#root .tenant-page-detail-body .tenant-page-metric :is(.tenant-metric-icon, .tenant-metric-trend, .tenant-metric-compare) { display: none; }
+#root .tenant-page-detail-body .tenant-page-metric .tenant-metric-body > small:not(.tenant-metric-compare) { display: inline; margin-left: 4px; color: var(--nx-muted); font-size: 11px; }
 #root .tenant-page-detail-body .tenant-page-metric .tenant-metric-label { display: block; color: var(--nx-muted); font-size: 11px; }
 #root .tenant-page-detail-body .tenant-page-metric strong { font-size: 14px; font-weight: 650; }
 /* Bağlam alanları: eski `.inventory-stock-detail-facts` (sol etiket, sağ değer, ince çizgi). */

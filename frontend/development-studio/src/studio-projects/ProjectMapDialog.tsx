@@ -20,16 +20,16 @@ export function ProjectMapDialog({ analysisCompletedAt, analysisLoading, analysi
         <span className={`studio-inventory-status${workspaceAnalysis.truncated ? " is-partial" : ""}`}>{workspaceAnalysis.truncated ? "Kısmi envanter" : "Tam envanter"}</span>
         <button className="secondary studio-inventory-rescan" disabled={analysisLoading} onClick={() => void loadWorkspaceAnalysis(analysisWorkspace)}><RefreshCw size={15}/>{analysisLoading ? "Tarama sürüyor…" : "Yeniden tara"}</button>
       </section>
-      <section className="studio-inventory-section"><div className="studio-inventory-section-heading"><div><Code2 size={18}/><h3>Dosya t?rleri</h3></div><small>t?r da??l?m?</small></div>
+      <section className="studio-inventory-section"><div className="studio-inventory-section-heading"><div><Code2 size={18}/><h3>Dosya türleri</h3></div><small>tür dağılımı</small></div>
         <div className="studio-inventory-type-grid is-list" role="list">
           {workspaceAnalysis.technologies.map((item) => { const percent = workspaceAnalysis.scannedFiles ? item.fileCount / workspaceAnalysis.scannedFiles * 100 : 0; return <article className="studio-inventory-type-card" key={item.name} role="listitem"><b>{item.name}</b><span>{item.fileCount.toLocaleString("tr-TR")} dosya</span><div className="studio-inventory-progress"><i style={{ width: `${Math.max(percent, 1)}%` }}/></div><small>{percent.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}%</small></article>; })}
           {!workspaceAnalysis.technologies.length && <div className="empty-small">dosya türü bulunamadı.</div>}
         </div>
       </section>
-      <section className="studio-inventory-section"><div className="studio-inventory-section-heading"><FolderTree size={18}/><h3>Solution ve proje girişleri</h3><span>{workspaceAnalysis.entryPoints.length} kay?t</span></div>
+      <section className="studio-inventory-section"><div className="studio-inventory-section-heading"><FolderTree size={18}/><h3>Solution ve proje girişleri</h3><span>{workspaceAnalysis.entryPoints.length} kayıt</span></div>
         <div className="studio-inventory-entry-list">{workspaceAnalysis.entryPoints.map((path) => <article className="studio-inventory-entry" key={path}><FileCode size={16}/><div><b>{path.split(/[\/]/).pop()}</b><small>{path.startsWith("/") ? path : `/${path}`}</small></div><span>{path.toLowerCase().endsWith(".sln") ? "Solution" : "Project"}</span></article>)}{!workspaceAnalysis.entryPoints.length && <div className="empty-small">Tanıma uyan proje girişi yok.</div>}</div>
       </section>
-      <small className="studio-inventory-note">Teknik envanter: Dosya adlarından hesaplanır. Kod veya test ?al??t?r?lmaz.</small>
+      <small className="studio-inventory-note">Teknik envanter: Dosya adlarından hesaplanır. Kod veya test çalıştırılmaz.</small>
     </>}
   </Dialog>;
 }

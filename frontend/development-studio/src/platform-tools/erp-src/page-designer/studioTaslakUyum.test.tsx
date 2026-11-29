@@ -53,7 +53,7 @@ describe("katman ağacı", () => {
   });
   it("insan adı: ham bağlama ve iç ad ad olmaz; sabit false koşullu bileşen gizlidir", () => {
     expect(layerLabelOf({ type: "contextPanel", props: { title: "{{liste.seciliSatir.balance.name}}" } }, "Detay kartı")).toBe("Detay kartı");
-    expect(layerLabelOf({ type: "text", props: { text: "Bu çok uzun bir açıklama metnidir ve katman adı olarak kullanılmamalıdır." } }, "Metin")).toBe("Metin");
+    expect(layerLabelOf({ type: "text", props: { text: "Bu çok uzun bir açıklama metnidir ve katman adı olarak kullanılmamalıdır." } }, "Metin")).toBe("Bu çok uzun…");
     expect(layerLabelOf({ type: "metric", props: { title: "Stok değeri" } }, "Gösterge")).toBe("Stok değeri");
     expect(isHiddenComponent({ type: "alert", props: { visibleWhen: "false" } })).toBe(true);
     expect(isHiddenComponent({ type: "alert", props: {} })).toBe(false);

@@ -3408,11 +3408,12 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
   };
   const layerOf = (component: PageComponent) => ({ id: component.id, name: component.name, label: layerLabelOf(component, layerTypeName(component), layerTokens), hidden: isHiddenComponent(component),
     typeLabel: layerTypeName(component),
-    section: pageTemplate ? layerSectionOf(component.type) : undefined,
+    section: pageTemplate ? layerSectionOf(component.type, component.props.slot) : undefined,
     detail: pageTemplate ? layerDetailOf(component) : undefined,
     span: pageTemplate ? undefined : spanOf(component), icon: iconFor(component.type),
     children: component.type === "tabs" ? parseTabs(component.props.tabs).map((tab) => ({ label: tab.label, ids: tab.ids }))
-      : component.type === "dialog" ? [{ label: component.props.presentation === "drawer" ? "çekmece" : "pencere", ids: idList(component.props.contains, MAX_DIALOG_IDS) }]
+      : component.type === "actionBar" && pageTemplate ? [{ ids: definition.components.filter((other) => other.props.slot === "actions").map((other) => other.id) }]
+      : component.type === "dialog" ? [{ label: component.props.presentation === "drawer" ? "çekmece" : "pencere", ids: [...idList(component.props.contains, MAX_DIALOG_IDS), ...(pageTemplate ? definition.components.filter((other) => other.props.slot === "dialog" && other.type !== "input").map((other) => other.id) : [])] }]
         : component.type === "formCard" || component.type === "facetPanel" ? [{ ids: refTree.refIds(component) }]
         : cardTree.isCardType(component.type) ? [{ ids: childComponentsOf(component).map((child) => child.id) }] : [] });
   const layerItems = [...definition.components.map(layerOf),

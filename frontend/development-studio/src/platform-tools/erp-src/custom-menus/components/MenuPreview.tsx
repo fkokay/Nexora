@@ -1,5 +1,6 @@
 import type { Entry, MenuItem } from "../types";
 import { groupItems, shownLabel } from "../menuTreeModel";
+import { moduleIconOf } from "../moduleIcons";
 
 type Props = { items: MenuItem[]; entries: Entry[]; activeGroup: string; activePage: string; onPickGroup: (group: string) => void };
 
@@ -16,7 +17,9 @@ export function MenuPreview({ items, entries, activeGroup, activePage, onPickGro
       </header>
       <div className="menus-erp">
         <nav className="menus-rail" aria-label="Modüller">
-          {groups.map((group) => (
+          {groups.map((group) => {
+            const Icon = moduleIconOf(group.group);
+            return (
             <button
               key={group.group}
               type="button"
@@ -26,9 +29,10 @@ export function MenuPreview({ items, entries, activeGroup, activePage, onPickGro
               aria-label={group.group}
               onClick={() => onPickGroup(group.group)}
             >
-              {group.group.slice(0, 1)}
+              <Icon size={16} aria-hidden="true" />
             </button>
-          ))}
+            );
+          })}
         </nav>
         <div className="menus-sub">
           {current && <div className="menus-sub-title">{current.group}</div>}
