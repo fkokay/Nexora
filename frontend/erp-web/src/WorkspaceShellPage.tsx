@@ -493,6 +493,7 @@ export function WorkspaceShellPage(props: Props) {
             const target = event.target as HTMLElement;
             if (
               target.closest("form") &&
+              !target.closest(".advanced-grid-search, input[type='search'], .tenant-page-filter") &&
               !target.closest(
                 ".customer-search, .customer-toolbar, .global-search-dialog",
               )

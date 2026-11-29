@@ -710,8 +710,12 @@ export default function ReportsPage({
     },
     print: {
       disabledReason: tx(
-        "Rapor oluşturucuda yazdırma yok; sonucu Excel ile indirin",
-        "Printing is not available in the report builder; download the result with Excel",
+        isList
+          ? "Dinamik listelerde yazdırma yok; sonucu Excel ile indirin"
+          : "Rapor oluşturucuda yazdırma yok; sonucu Excel ile indirin",
+        isList
+          ? "Printing is not available for dynamic lists; download the result with Excel"
+          : "Printing is not available in the report builder; download the result with Excel",
       ),
     },
     export: { disabledReason: exportReason, run: () => void exportCsv() },

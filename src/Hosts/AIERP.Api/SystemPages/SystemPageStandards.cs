@@ -443,7 +443,7 @@ internal static class SystemPageStandards
             {
                 StripList(props, "rowActions", removed, dropWhenEmpty: true);
                 if (props["rowOpenAction"] is JsonValue rowOpen && rowOpen.TryGetValue<string>(out var rowOpenId) && removed.Contains(rowOpenId))
-                    props.Remove("rowOpenAction");
+                { props.Remove("rowOpenAction"); props.Remove("openParam"); }
             }
         }
         if (component["children"] is JsonArray children)

@@ -495,7 +495,7 @@ export function RecordFormPage({
               <div className="rf-head-text">
                 <div className={`rf-title${showSlot && breadcrumb ? " rf-title--crumb" : ""}`}>
                   {showSlot && breadcrumb}
-                  <h1>{title}</h1>
+                  <h1>{title.replace(/^Yeni\s+Yeni\s+/i, "Yeni ")}</h1>
                 </div>
                 <div className="rf-meta">
                   <span className="rf-badge">{modeBadge}</span>

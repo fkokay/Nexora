@@ -122,8 +122,11 @@ describe('buildPageCommands', () => {
 
   it('filtre: arama kutulu süzgeç alanına da odaklanır; bilinmeyen kimlik bağlanmamıştır', () => {
     const { deps, run } = makeDeps({ searchBarIds: new Set(['suzgec']) });
+    const dispatch = vi.spyOn(window, 'dispatchEvent');
     void buildPageCommands({ focusInput: 'suzgec' }, deps).filter?.run?.();
     expect(run.focus).toHaveBeenCalledWith('suzgec');
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'nexora:grid-open-filters' }));
+    dispatch.mockRestore();
     expect(buildPageCommands({ focusInput: 'yok' }, deps).filter?.disabledReason).toBe(UNBOUND);
   });
 

@@ -249,10 +249,10 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     expect(screen.getByRole('toolbar', { name: /^İşlemler/ }).querySelector('[data-command="delete"]')).toBeNull();
   });
 
-  it('İşlemler offers only the stage step of the selected case', async () => {
+  it('shows the next stage step directly and keeps later stages in İşlemler', async () => {
     setup();
     await select('EXP-001', 1);
-    await enabledItem(/Planlandı aşamasına geçir/);
+    expect(await screen.findByRole('button', { name: /Planlandı aşamasına geçir/ }, T)).toBeTruthy();
     closeMenu();
     await namesWhen((names) => {
       expect(names.some((name) => name.includes('İptal et'))).toBe(true);
@@ -279,7 +279,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     await waitFor(() => expect(gets('/api/foreign-trade/cases/summary')).toHaveLength(1), T);
     const lists = gets('/api/foreign-trade/cases').length;
     const records = gets(`/api/foreign-trade/cases/${id(1)}`).length;
-    fireEvent.click(await enabledItem(/Planlandı aşamasına geçir/));
+    fireEvent.click(screen.getByRole('button', { name: /Planlandı aşamasına geçir/ }));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
     expect(writes()[0]).toMatchObject({ method: 'POST', url: `/api/foreign-trade/cases/${id(1)}/transition` });
     expect(JSON.parse(writes()[0].body!)).toEqual({ status: 'Booked' });

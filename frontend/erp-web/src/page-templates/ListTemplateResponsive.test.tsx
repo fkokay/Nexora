@@ -324,7 +324,7 @@ describe('liste kalıbı tam genişlik', () => {
     expect(container.querySelectorAll('.list-template-filters input[placeholder="Ara…"]')).toHaveLength(1);
     expect(screen.queryByPlaceholderText('Tüm sütunlarda ara')).toBeNull();
     expect(screen.queryByLabelText('Tüm sütunlarda ara')).toBeNull();
-    expect(screen.getByText('Sütun filtreleri')).toBeTruthy();
+    expect(container.querySelector('.advanced-grid-menu > summary')?.textContent).toContain('Sütun filtreleri');
   });
 
   it('bir, üç ve beş göstergeyi korur; kalıp daraldığında iki sütun kullanır', async () => {

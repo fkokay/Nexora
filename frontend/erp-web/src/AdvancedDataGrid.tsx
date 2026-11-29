@@ -539,7 +539,7 @@ export default function AdvancedDataGrid({
     [pivotColumn, setPivotColumn] = useState(1),
     [pivotValue, setPivotValue] = useState(2),
     [pivotAggregate, setPivotAggregate] = useState<"sum" | "count" | "average">(
-      "sum",
+      "count",
     ),
     [importPreview, setImportPreview] = useState<ImportedRow[] | null>(null),
     [importError, setImportError] = useState(""),
@@ -592,6 +592,15 @@ export default function AdvancedDataGrid({
   const viewMenuRef = useRef<HTMLDivElement>(null);
   const filtersMenuRef = useRef<HTMLDetailsElement>(null);
   const columnsMenuRef = useRef<HTMLDetailsElement>(null);
+  const pivotDefaultsKey = useRef("");
+  useEffect(() => {
+    const openFilters = () => {
+      if (filtersMenuRef.current?.closest(".workspace-view[hidden]")) return;
+      if (filtersMenuRef.current) filtersMenuRef.current.open = true;
+    };
+    window.addEventListener("nexora:grid-open-filters", openFilters);
+    return () => window.removeEventListener("nexora:grid-open-filters", openFilters);
+  }, []);
   useEffect(() => {
     const closeMenusOnOutsidePointer = (event: PointerEvent) => {
       const toolbar = toolbarRef.current;
@@ -819,6 +828,20 @@ export default function AdvancedDataGrid({
           (value) => value <= (serverData.maxPageSize || 100),
         )
       : [10, 25, 50, 100, 250, 500, 1000];
+  useEffect(() => {
+    if (!rows.length || pivotDefaultsKey.current === storageKey) return;
+    const numericColumn = columns.find(({ index }) => rows.some((row) => {
+      const value = cellText(row, index).trim().replace(/\./g, "").replace(",", ".");
+      return /^-?\d+(?:\.\d+)?$/.test(value);
+    }));
+    if (numericColumn) {
+      setPivotValue(numericColumn.index);
+      setPivotAggregate("sum");
+    } else {
+      setPivotAggregate("count");
+    }
+    pivotDefaultsKey.current = storageKey;
+  }, [rows.length, columns.length, storageKey]);
   const visiblePageKeys = pageRows.map((row) => row.key),
     allPageSelected =
       visiblePageKeys.length > 0 &&
@@ -1929,6 +1952,7 @@ export default function AdvancedDataGrid({
           <button
             type="button"
             className="secondary list-v2-export-action"
+            disabled={filteredRows.length === 0}
             onClick={() => void exportExcel()}
             title={labels.exportExcel}
           >
@@ -1939,6 +1963,7 @@ export default function AdvancedDataGrid({
           <button
             type="button"
             className="secondary list-v2-export-action"
+            disabled={filteredRows.length === 0}
             onClick={exportCsv}
             title={labels.exportCsv}
           >
@@ -1985,6 +2010,7 @@ export default function AdvancedDataGrid({
               {filterEntries.length > 0 && <b>{filterEntries.length}</b>}
             </summary>
             <div className="advanced-grid-popover advanced-grid-filters">
+              <h3>{labels.filters}</h3>
               <label className="advanced-grid-logic">
                 <span>
                   {locale === "en" ? "Combine filters" : "Filtreleri birleştir"}
@@ -2070,6 +2096,7 @@ export default function AdvancedDataGrid({
         <details className="advanced-grid-menu" data-grid-tool ref={columnsMenuRef}>
           <summary>{labels.columns}</summary>
           <div className="advanced-grid-popover advanced-grid-columns">
+            <h3>{labels.columns}</h3>
             <label className="advanced-grid-density">
               <span>{labels.density}</span>
               <select
@@ -2215,6 +2242,7 @@ export default function AdvancedDataGrid({
           type="button"
           className="advanced-grid-action"
           data-grid-tool
+          disabled={filteredRows.length === 0}
           onClick={() => void exportExcel()}
           title={labels.exportExcel}
         >
@@ -2225,6 +2253,7 @@ export default function AdvancedDataGrid({
           type="button"
           className="advanced-grid-action"
           data-grid-tool
+          disabled={filteredRows.length === 0}
           onClick={exportCsv}
           title={labels.exportCsv}
         >
@@ -2261,6 +2290,7 @@ export default function AdvancedDataGrid({
           type="button"
           className={`advanced-grid-action${pivotOpen ? " active" : ""}`}
           data-grid-tool
+          disabled={filteredRows.length === 0}
           onClick={() => setPivotOpen((value) => !value)}
           title={labels.pivot}
         >
