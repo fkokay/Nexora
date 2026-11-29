@@ -424,7 +424,7 @@ app.MapGet("/studio/modules/active", async (ClaimsPrincipal user, PlatformDbCont
     var moduleCodes = await platformDb.TenantModuleActivations.AsNoTracking().Where(x => x.TenantId == tenantId)
         .OrderBy(x => x.ModuleCode).Select(x => x.ModuleCode).Distinct().ToListAsync(cancellationToken);
     return Results.Ok(moduleCodes);
-}).RequireAuthorization().RequireRateLimiting("workspace-write");
+}).RequireAuthorization().WithMetadata(StudioSelfAuthorizedEndpoint.Instance).RequireRateLimiting("workspace-write");
 projects.MapGet("/", async (ClaimsPrincipal user, AIStudioDbContext db) =>
 {
     if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();

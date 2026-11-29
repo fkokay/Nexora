@@ -122,6 +122,22 @@ public sealed class StudioDeveloperGuardIntegrationTests
     }
 
     [Fact]
+    public async Task Active_modules_are_authorized_by_studio_membership_not_tenant_permission_rules()
+    {
+        await using var factory = await CreateSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        using var admin = await SendAsync(client, HttpMethod.Get, "/studio/modules/active", AdminId);
+        using var consultant = await SendAsync(client, HttpMethod.Get, "/studio/modules/active", UserId);
+        using var none = await SendAsync(client, HttpMethod.Get, "/studio/modules/active", NoneId);
+
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, consultant.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, none.StatusCode);
+        Assert.Equal("studio.role.none", (await none.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Consultant_can_still_list_requests()
     {
         await using var factory = await CreateSeededFactoryAsync();

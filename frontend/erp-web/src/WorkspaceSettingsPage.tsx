@@ -282,7 +282,7 @@ export function WorkspaceSettingsPage({
               ? "Changes are applied after saving"
               : category === "general"
                 ? "Değişiklikler kaydedildiğinde uygulanır"
-                : "Ayarlar bu firmaya özel uygulanır"}
+                : "Değişiklikler kaydedildikten sonra uygulanır"}
           </span>
         </footer>
       </main>
