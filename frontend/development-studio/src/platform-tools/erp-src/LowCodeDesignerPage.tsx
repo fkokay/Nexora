@@ -29,7 +29,7 @@ type Props = { token: string; role: string; initialSection?: string; platformOri
 // Araçlar arası geçiş Studio menüsünden ve bölüm sekmelerinden yapılır (#screens/pages, #rules/workflows…); burada sekme şeridi yok.
 const sectionTitles: Record<Section, string> = {
   forms: "Formlar",
-  pages: "Sayfa tasarımcısı", reports: "Rapor oluşturucu", workflows: "İş akışları", rules: "İş kuralları", menus: "Özel menüler", data: "Veri modelleri",
+  pages: "Sayfa tasarımcısı", reports: "Rapor oluşturucu", workflows: "İş akışları", rules: "İş kuralları", menus: "Menüler", data: "Veri modelleri",
 };
 
 const sectionFor = (id?: string): Section =>
@@ -274,7 +274,7 @@ export default function LowCodeDesignerPage({ token, role, initialSection, platf
 
   return (
     <main className={`low-code-designer ${editingPage ? "is-designing" : ""}`}>
-      {!editingPage && <header className="lcd-top">
+      {!editingPage && active !== "menus" && <header className="lcd-top">
         <div className="lcd-top-title">
           {!backHref && <a className="lcd-crumb" href="#screens">Studio <ChevronRight size={12} aria-hidden="true"/></a>}
           <h1>{sectionTitles[active]}</h1>

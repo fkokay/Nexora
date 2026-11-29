@@ -234,6 +234,7 @@ type Props = {
   globalSearchQuery: string;
   globalSearchResults: GlobalSearchResult[];
   globalSearchPages: GlobalSearchResult[];
+  hiddenMenuPages?: ReadonlySet<string>;
   globalQuickLinks: GlobalSearchResult[];
   globalSearchActiveIndex: number;
   globalSearchInputRef: RefObject<HTMLInputElement | null>;
@@ -304,6 +305,7 @@ export function WorkspaceShellPage(props: Props) {
     globalSearchQuery,
     globalSearchResults,
     globalSearchPages,
+    hiddenMenuPages,
     globalQuickLinks,
     globalSearchActiveIndex,
     globalSearchInputRef,
@@ -438,6 +440,7 @@ export function WorkspaceShellPage(props: Props) {
             locale={locale}
             token={token}
             pageLabels={globalSearchPages}
+            hiddenPages={hiddenMenuPages}
             onNavigate={onNavigate}
             onSelectModule={onSelectModule}
             onSearchItems={onSearchItems}

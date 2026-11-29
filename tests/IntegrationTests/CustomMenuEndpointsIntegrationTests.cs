@@ -107,6 +107,41 @@ public sealed class CustomMenuEndpointsIntegrationTests
         Assert.Equal(JsonValueKind.Null, other.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("page").GetString() == "customers").GetProperty("label").ValueKind);
     }
 
+    [Fact]
+    public async Task Standard_menu_hidden_flag_round_trips_and_stays_tenant_scoped()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var initial = await client.GetFromJsonAsync<JsonElement>("/api/custom-menus/standard/");
+        Assert.All(initial.GetProperty("items").EnumerateArray(), x => Assert.False(x.GetProperty("hidden").GetBoolean()));
+        var items = initial.GetProperty("items").EnumerateArray().Select(x => new
+        {
+            page = x.GetProperty("page").GetString(),
+            label = (string?)null,
+            hidden = x.GetProperty("page").GetString() == "inventory-locations"
+        }).ToArray();
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/custom-menus/standard/", new { expectedRevision = 0, items })).StatusCode);
+        var saved = await client.GetFromJsonAsync<JsonElement>("/api/custom-menus/standard/");
+        var hiddenPages = saved.GetProperty("items").EnumerateArray().Where(x => x.GetProperty("hidden").GetBoolean()).Select(x => x.GetProperty("page").GetString()).ToArray();
+        Assert.Equal(["inventory-locations"], hiddenPages);
+        // A payload without the flag (older clients) shows everything again.
+        var legacy = items.Select(x => new { x.page, x.label }).ToArray();
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/custom-menus/standard/", new { expectedRevision = 1, items = legacy })).StatusCode);
+        var cleared = await client.GetFromJsonAsync<JsonElement>("/api/custom-menus/standard/");
+        Assert.All(cleared.GetProperty("items").EnumerateArray(), x => Assert.False(x.GetProperty("hidden").GetBoolean()));
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/custom-menus/standard/", new { expectedRevision = 2, items })).StatusCode);
+
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        var other = await client.GetFromJsonAsync<JsonElement>("/api/custom-menus/standard/");
+        Assert.All(other.GetProperty("items").EnumerateArray(), x => Assert.False(x.GetProperty("hidden").GetBoolean()));
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Equal(3, await db.AuditEvents.CountAsync(x => x.TenantId == TenantA && x.Action == "erp.standard-menu.updated"));
+        Assert.Equal(0, await db.AuditEvents.CountAsync(x => x.TenantId == TenantB && x.Action == "erp.standard-menu.updated"));
+    }
+
     private static async Task<WebApplication> StartApplicationAsync()
     {
         var databaseName = $"custom-menu-{Guid.NewGuid():N}";

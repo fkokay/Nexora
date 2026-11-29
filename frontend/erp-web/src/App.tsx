@@ -304,18 +304,22 @@ function AppContent() {
   const [developerModeOpen, setDeveloperModeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [standardMenu, setStandardMenu] = useState<{ revision: number; items: { page: string; label: string | null }[] } | null>(null);
+  const [standardMenu, setStandardMenu] = useState<{ revision: number; items: { page: string; label: string | null; hidden?: boolean }[] } | null>(null);
   useEffect(() => {
     let active = true;
     setStandardMenu(null);
     if (!token || !tenant?.id) return;
-    const load = () => void api<{ revision: number; items: { page: string; label: string | null }[] }>("/api/custom-menus/standard/", token)
+    const load = () => void api<{ revision: number; items: { page: string; label: string | null; hidden?: boolean }[] }>("/api/custom-menus/standard/", token)
       .then(layout => { if (active) setStandardMenu(layout); })
       .catch(() => { if (active) setStandardMenu(null); });
     load();
     window.addEventListener("focus", load);
     return () => { active = false; window.removeEventListener("focus", load); };
   }, [token, tenant?.id]);
+  const hiddenMenuPages = useMemo(
+    () => new Set((standardMenu?.items ?? []).filter((item) => item.hidden).map((item) => item.page)),
+    [standardMenu],
+  );
   useEffect(() => {
     let active = true;
     setCustomMenuSearchItems([]);
@@ -1042,6 +1046,7 @@ function AppContent() {
       globalSearchQuery={globalSearchQuery}
       globalSearchResults={globalSearchResults}
       globalSearchPages={globalSearchPages}
+      hiddenMenuPages={hiddenMenuPages}
       globalQuickLinks={globalQuickLinks}
       globalSearchActiveIndex={globalSearchActiveIndex}
       globalSearchInputRef={globalSearchInputRef}

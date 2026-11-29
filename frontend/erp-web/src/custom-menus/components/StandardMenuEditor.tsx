@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, RotateCcw, Save } from "lucide-react";
 import { authenticatedFetch } from "../../authApi";
 
-type MenuItem = { page: string; defaultLabel: string; group: string; label: string | null };
+type MenuItem = { page: string; defaultLabel: string; group: string; label: string | null; hidden?: boolean };
 type MenuLayout = { revision: number; items: MenuItem[] };
 
 export function StandardMenuEditor({ token, canDesign, developerEdit }: { token: string; canDesign: boolean; developerEdit: boolean }) {
@@ -30,7 +30,7 @@ export function StandardMenuEditor({ token, canDesign, developerEdit }: { token:
     try {
       const response = await authenticatedFetch("/api/custom-menus/standard/", token, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expectedRevision: layout.revision, items: layout.items.map(({page, label}) => ({page, label})) }),
+        body: JSON.stringify({ expectedRevision: layout.revision, items: layout.items.map(({page, label, hidden}) => ({page, label, hidden: hidden ?? false})) }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null) as { error?: string } | null;
