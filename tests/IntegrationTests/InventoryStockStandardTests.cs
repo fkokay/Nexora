@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 
 /// <summary>
-/// "Stok Kartları" standard (inventory-stock, Liste kalıbı, version 5): the embedded envelope, as loaded by
+/// "Stok Kartları" standard (inventory-stock, Liste kalıbı, version 6): the embedded envelope, as loaded by
 /// <see cref="SystemPageStandards"/>, pins the ids, bindings and workflow of the screen: four indicators, one filter bar, the list
 /// with its card group, the state commands, and the "Hareket gir" window (entry only; history and reversal live on
 /// inventory-stock-movements).
@@ -15,10 +15,10 @@ public sealed class InventoryStockStandardTests
     private const string Key = "inventory-stock";
 
     [Fact]
-    public void Header_is_preview_version_5_list_template()
+    public void Header_is_preview_version_6_list_template()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(5, standard.Version);
+        Assert.Equal(6, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok Kartları", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
@@ -139,7 +139,7 @@ public sealed class InventoryStockStandardTests
         var children = Component("detayKarti")["children"]!.AsArray().Select(x => (string)x!["id"]!).ToArray();
         Assert.Equal(new[]
         {
-            "detayDurum", "detayLot", "detaySeri", "detayBos", "ozetBakiye", "ozetKullanilabilir", "ozetPaneli", "detayHareketGir", "detayHareketler",
+            "detayDurum", "detayLot", "detaySeri", "detayBos", "ozetBakiye", "ozetKullanilabilir", "ozetPaneli", "detayKartiAc", "detayHareketGir", "detayHareketler",
             "detayDevreDisi", "detayEtkinlestir"
         }, children);
         Assert.Equal(new[]
@@ -229,12 +229,13 @@ public sealed class InventoryStockStandardTests
     [Fact]
     public void Yeni_and_ac_open_the_card_screen()
     {
-        // Yeni (F2) and Aç (Enter / double click) open "Yeni stok kartı" in its own tab; the card form is on inventory-stock-create.
+        // Yeni (F2) opens the card form (inventory-stock-create); Aç (Enter / double click) opens the read-only card view
+        // (inventory-stock-card, v6), whose Düzenle goes on to the form. Both take the same id.
         var props = Props("komutlar");
         Assert.Null(props["newButton"]);
         Assert.Null(props["openButton"]);
         Assert.Equal(("page", "@inventory-stock-create", "newTab"), ((string)props["newAction"]!, (string)props["newPageCode"]!, (string)props["newTarget"]!));
-        Assert.Equal(("page", "@inventory-stock-create", "newTab"), ((string)props["openAction"]!, (string)props["openPageCode"]!, (string)props["openTarget"]!));
+        Assert.Equal(("page", "@inventory-stock-card", "newTab"), ((string)props["openAction"]!, (string)props["openPageCode"]!, (string)props["openTarget"]!));
         Assert.Equal("liste", (string)props["openTable"]!);
         Assert.Equal(new[] { "id={{liste.seciliSatir.stockItem.id}}" }, Strings(props["openParams"]));
         Assert.Equal("kartSil", (string)props["deleteQuery"]!);
@@ -246,6 +247,45 @@ public sealed class InventoryStockStandardTests
         Assert.Null(props["saveSequence"]);
         Assert.DoesNotContain(Definition()["queries"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! is "olustur" or "guncelle" or "ozelKaydet");
         Assert.True(SystemPageStandards.TryGet("inventory-stock-create", out _));
+        Assert.True(SystemPageStandards.TryGet("inventory-stock-card", out _));
+        var open = Props("detayKartiAc");
+        Assert.Equal(("page", "@inventory-stock-card", "newTab"), ((string)open["actionType"]!, (string)open["pageCode"]!, (string)open["target"]!));
+        Assert.Equal(Strings(props["openParams"]), Strings(open["params"]));
+    }
+
+    [Fact]
+    public void V6_update_moves_a_v5_copy_to_the_card_view_and_keeps_a_hand_edited_one()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var update = Assert.Single(standard.Updates, x => x.Id == "v6-kart-gorunum");
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+
+        // A v5 firm copy: Aç still opens the form and the card group has no "Kartı aç".
+        JsonObject V5Copy()
+        {
+            var copy = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
+            var components = copy["components"]!.AsArray().OfType<JsonObject>().ToArray();
+            components.Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"] = "@inventory-stock-create";
+            var children = components.Single(x => (string)x["id"]! == "detayKarti")["children"]!.AsArray();
+            children.Remove(children.Single(x => (string)x!["id"]! == "detayKartiAc"));
+            return copy;
+        }
+        static string[] ChildIds(JsonObject definition) => definition["components"]!.AsArray().OfType<JsonObject>()
+            .Single(x => (string)x["id"]! == "detayKarti")["children"]!.AsArray().Select(x => (string)x!["id"]!).ToArray();
+
+        var copy = V5Copy();
+        Assert.True(SystemPageUpdates.TryApply(update, current, copy));
+        Assert.Equal("@inventory-stock-card", (string)copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"]!);
+        // The button lands where the standard has it (after the summary panel), and the update never applies twice.
+        Assert.Equal(ChildIds(current.AsObject()), ChildIds(copy));
+        Assert.False(SystemPageUpdates.TryApply(update, current, copy));
+
+        // A firm that pointed Aç somewhere else by hand keeps its choice: the whole update is skipped.
+        var edited = V5Copy();
+        edited["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "komutlar")["props"]!["openPageCode"] = "@inventory-stock-movements";
+        Assert.False(SystemPageUpdates.TryApply(update, current, edited));
+        Assert.DoesNotContain("detayKartiAc", ChildIds(edited));
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
     }
 
     [Fact]

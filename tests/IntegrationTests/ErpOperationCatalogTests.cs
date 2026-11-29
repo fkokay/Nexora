@@ -146,7 +146,7 @@ public sealed class ErpOperationCatalogTests
         Assert.Equal("LOT-1 (1.000,5), LOT-2 (249,5)", json.GetProperty("trackingText").GetString());
     }
     // Stok & Depo screen standards (after the stock pilot): paged reads with meta.
-    private static readonly string[] StockScreenOperations = ["stok.izleme.bakiyeler", "depo.transfer.listele"];
+    private static readonly string[] StockScreenOperations = ["stok.izleme.bakiyeler", "stok.kart.lotSeriBakiyeleri", "depo.transfer.listele"];
 
     [Fact]
     public void Depo_operations_use_depo_module()
@@ -685,6 +685,10 @@ public sealed class ErpOperationCatalogTests
         ["satinalma.malKabul.ekMaliyetDagit"] = "id,entryDate,amountBase,allocationMethod,description",
         ["satinalma.malKabul.ekMaliyetTersKayit"] = "id,adjustmentId,reason",
         ["stok.izleme.bakiyeler"] = "q,warehouseId,trackingMode,page,pageSize",
+        // Stok kartı görüntüleme (Lot / seri) and Kategoriler standards.
+        ["stok.kart.lotSeriBakiyeleri"] = "stockItemId,warehouseId,page,pageSize",
+        ["stok.kategori.ekle"] = "name",
+        ["stok.kategori.pasifeAl"] = "id",
         ["depo.transfer.listele"] = "page,pageSize",
         ["depo.transfer.kalemleri"] = "transferId",
         ["depo.transfer.olustur"] = "requestId,fromWarehouseId,toWarehouseId,transferDate",

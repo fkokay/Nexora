@@ -370,6 +370,12 @@ describe('kalıplı sayfada komutlar', () => {
     await listReady();
     await waitFor(() => expect(plain.querySelector('.list-v2-count')?.textContent).toContain('2'), T);
     expect(plain.querySelector('.list-v2-count')?.textContent).not.toContain('1.248');
+    cleanup();
+    // Studio'da kapatılan sayı ("off") hiç çizilmez; "off" metni de görünmez.
+    const { container: off } = setup(listPage(listBar({ titleCount: 'off' })));
+    await listReady();
+    expect(off.querySelector('.list-v2-count')).toBeNull();
+    expect(off.textContent).not.toContain('off');
   });
 
   it('Filtre and Ctrl+F focus focusInput', async () => {

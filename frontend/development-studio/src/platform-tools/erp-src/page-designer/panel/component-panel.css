@@ -87,7 +87,8 @@ input.cpanel-colname{border:1px solid var(--ns-line);border-radius:6px;padding:2
 .rfl-type{color:var(--ns-muted);font-size:11.5px}
 .rfl-tag{color:var(--ns-danger,#b42318);font-size:11.5px}
 .rfl-block{color:var(--ns-accent,#5b3fd6)}
-.rfl .cpanel-ask{padding:14px 0 0}
+/* Alan listesi zaten kendi iç boşluğunu taşır: kutu listenin kenarına hizalanır, iç boşluğu ortak kutuyla aynıdır. */
+.rfl .cpanel-ask{margin:18px 0 8px;padding:12px 14px}
 /* Kayıt kartında hiçbir şey seçili değilken sayfa paneli sayfa ayarlarının içinde durur: öteki panellerle aynı kenarda. */
 .pd-right-body>.cpanel{margin:-10px -10px 10px;border-left:0}
 
@@ -106,8 +107,10 @@ input.cpanel-colname{border:1px solid var(--ns-line);border-radius:6px;padding:2
 .cpanel-tag.is-hesaplanan { background: #e6f6f3; color: #0f766e; }
 .cpanel-chip.is-locked { background: #f1f0f6; border-color: #f1f0f6; color: #4b4866; cursor: default; }
 .cpanel-sec.is-focus { background: #fbfaff; }
-.cpanel-ask { margin: 14px 16px 20px; border: 1px dashed #b9d9d3; background: #e6f6f3; border-radius: 10px; padding: 10px 12px; color: #134e48; }
-.cpanel-ask a { color: #0f766e; font-weight: 600; }
+.cpanel-ask { margin: 14px 16px 20px; border: 1px solid #cfe7e2; background: #f2faf8; border-radius: 10px; padding: 12px 14px; color: #3d5f5a; line-height: 1.45; }
+.cpanel-ask b { display: block; margin-bottom: 4px; color: #134e48; font-size: 12.5px; font-weight: 650; }
+.cpanel-ask a { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: #0f766e; font-weight: 600; text-decoration: none; }
+.cpanel-ask a:hover { text-decoration: underline; }
 .cpanel-member-type{margin-left:auto;color:var(--pd-muted,#66758c);font-size:11px}
 .cpanel-steps li[draggable="true"]{cursor:grab}
 .cpanel-steps li[data-dragging]{opacity:.5}
@@ -120,3 +123,12 @@ input.cpanel-colname{border:1px solid var(--ns-line);border-radius:6px;padding:2
 .cpanel-preview{width:100%;border-collapse:collapse;font-size:11px}
 .cpanel-preview th,.cpanel-preview td{padding:3px 4px;border-bottom:1px solid var(--pd-line,#dfe5ef);text-align:left}
 .cpanel-chip.is-more{opacity:.7}
+/* Pencere listesi: hap değil, tam genişlikte satır kartı; uzun başlık tek satırda kısalır (tamamı `title`'da), boyut ve tür altta. */
+.cpanel-sec[data-part="dialogs"] .cpanel-chips { display: grid; gap: 6px; }
+.cpanel-sec[data-part="dialogs"] .cpanel-chip[data-part="dialog-row"] { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-width: 0; padding: 8px 12px; border-radius: 8px; text-align: left; line-height: 1.35; }
+.cpanel-sec[data-part="dialogs"] .cpanel-dialog-title { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--pd-ink, #14213d); }
+.cpanel-sec[data-part="dialogs"] .cpanel-chip[data-part="dialog-row"] small { color: var(--pd-muted, #6b6880); font-size: 11.5px; }
+.cpanel-sec[data-part="dialogs"] .cpanel-chip[data-part="dialog-row"].on { border-color: var(--ns-accent, #5b3fd6); background: #f5f2ff; }
+.cpanel-sec[data-part="dialogs"] > .cpanel-btn { margin-top: 8px; }
+/* Bölüm başlığındaki yardım notu (ör. "göz = çubukta göster"): başlığın büyük harfini ve kalınlığını almaz, sağda soluk küçük metin. */
+.cpanel-sec h4.cpanel-row .cpanel-note { margin: 0; text-transform: none; letter-spacing: 0; font-size: 11.5px; font-weight: 400; color: var(--pd-muted, #6b6880); }

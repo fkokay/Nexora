@@ -382,6 +382,12 @@ function LegacyPageRouter({
     return <InventoryCostPage token={token} role={tenant.role} />;
   if (page === "inventory-locations")
     return <WarehouseLocationsPage token={token} role={tenant.role} />;
+  // Stok kartı görüntüleme is a system page only: without it, the card opens on the legacy card form with the same id.
+  if (page === "inventory-stock-card")
+    return <LegacyDocumentCard onNavigate={onNavigate} documentKey="inventory-stock-card" noun="Stok kartı" openKey="inventory-stock-create" openParam="id" createKey="inventory-stock" />;
+  // Kategoriler has no legacy screen; the legacy Stok Kartları list keeps its category manager.
+  if (page === "inventory-categories")
+    return <InventoryStockPage token={token} role={tenant.role} section="inventory-stock" onNavigate={onNavigate} />;
   if (page === "inventory-stock" || page === "inventory-stock-create")
     return (
       <InventoryStockPage

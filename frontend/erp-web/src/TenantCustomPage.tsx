@@ -3894,7 +3894,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   /** Komut çubuğunun çalıştırdığı düğmeler (moreButtons, newButton, openButton, afterSaveButton) kabukta ayrıca çizilmez. */
   const withoutBarButtons = (buttons: ComponentDefinition[], runtime: PageRuntime) => buttons.filter((button) => !runtime.movedButtons.has(button.id));
   // Başlıkta kayıt sayısı: komut çubuğunda `titleCount` varsa o (eski çubuğun kuralıyla: aktarım tablosu gizliyken yok), yoksa kalıbın sayısı.
-  const templateTitleCount = templateBar && textValue(templateBar.props?.titleCount).trim() !== "" ? titleCount : undefined;
+  // `titleCount: "off"` (Studio'da "Başlıkta kayıt sayısı" kapalı): sayı hiç çizilmez.
+  const titleCountProp = templateBar ? textValue(templateBar.props?.titleCount).trim() : "";
+  const titleCountOff = titleCountProp === TITLE_COUNT_OFF;
+  const templateTitleCount = titleCountProp !== "" && !titleCountOff ? titleCount : undefined;
   if (recordLayout && runtime) {
     // Kaydet (kayıt dizisi) ana düğmedir; Sil en sağda, yeni kayıt kipinde gizli (RecordTemplate). Komut çubuğunun çalıştırdığı
     // düğmeler Kaydet/Sil sayılmaz ve çizilmez (sunucunun IkiKaydet/IkiSil kuralı gibi).
@@ -3959,7 +3962,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       page.forms ?? [], token, page.code, runtime);
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir: `> *` kuralları (dar ekranda span 6) kalıbı daraltmasın.
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
-      <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={templateTitleCount !== undefined ? templateTitleCount : count}
+      <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands}
         notices={<>
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
@@ -3990,6 +3993,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
  * bu genişlikte kendiliğinden açar (liste varsayılan sütunlarıyla panelin yanında kaydırmasız sığar).
  */
 export const WIDE_PAGE = 1440;
+
+/** Başlıkta kayıt sayısını kapatan `titleCount` değeri (Studio anahtarı). */
+export const TITLE_COUNT_OFF = "off";
 
 /** İşlem çubuğunun `titleCount` bağlaması sayıya çözülürse başlığın yanındaki kayıt sayısı; boş/sayı değilse gösterilmez. */
 /** Sil komutunun varsayılan onay başlığı (`deleteConfirmText` yoksa ya da bütün bağlamaları boşsa). */

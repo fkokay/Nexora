@@ -16,7 +16,7 @@ public sealed class InventoryStockCreateStandardTests
     public void Header_is_preview_version_1()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(3, standard.Version);
+        Assert.Equal(4, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Empty(standard.ScreenViews);
@@ -195,6 +195,25 @@ public sealed class InventoryStockCreateStandardTests
         Assert.Equal("20", (string)Props("alisKdv")["placeholder"]!);
         Assert.Equal("20", (string)Props("satisKdv")["placeholder"]!);
         Assert.Equal("https://…", (string)Props("gorsel")["placeholder"]!);
+    }
+
+    [Fact]
+    public void Category_select_hides_passive_categories_and_v4_brings_older_copies_along()
+    {
+        // Kategoriler screen: a passive category stays on its cards but is no longer offered (the runtime keeps the current
+        // value's row, so a card that already has it still shows it).
+        Assert.Equal("satir.isActive == true", (string)Props("kategori")["optionsWhen"]!);
+        var standard = SystemPageStandards.All[Key];
+        var update = Assert.Single(standard.Updates, x => x.Id == "v4-pasif-kat");
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        var copy = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
+        var category = (JsonObject)copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "kategori")["props"]!;
+        category.Remove("optionsWhen");
+        Assert.True(SystemPageUpdates.TryApply(update, current, copy));
+        Assert.Equal("satir.isActive == true", (string)category["optionsWhen"]!);
+        Assert.False(SystemPageUpdates.TryApply(update, current, copy));
+        // The page reads every category (active and passive): the filter is on the select, not on the read.
+        Assert.Empty(Query("kategoriler")["parameters"]!.AsArray());
     }
 
     [Fact]

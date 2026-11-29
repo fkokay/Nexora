@@ -151,3 +151,31 @@ describe('Eski yevmiye fişi anahtarı', () => {
     } finally { window.removeEventListener(CLOSE_PAGE_EVENT, onClose); }
   });
 });
+
+describe('Stok kartı görüntüleme sistem sayfası açık değilse', () => {
+  it('kimlikli kart eski stok kartı formunda aynı id ile açılır ve bu sekme kapanır', async () => {
+    const closed: string[] = [];
+    const onClose = (event: Event) => closed.push((event as CustomEvent<{ page: string }>).detail.page);
+    window.addEventListener(CLOSE_PAGE_EVENT, onClose);
+    try {
+      setPageParams('inventory-stock-card', { id: 's1' });
+      const onNavigate = vi.fn();
+      show(onNavigate, 'inventory-stock-card');
+      await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('inventory-stock-create'));
+      // The legacy form reads usePageParams("inventory-stock-create").id.
+      expect(pageParamsOf('inventory-stock-create')).toEqual({ id: 's1' });
+      expect(closed).toContain('inventory-stock-card');
+      expect(onNavigate).not.toHaveBeenCalledWith('inventory-stock-card');
+    } finally {
+      window.removeEventListener(CLOSE_PAGE_EVENT, onClose);
+      setPageParams('inventory-stock-card', {}); setPageParams('inventory-stock-create', {});
+    }
+  });
+
+  it('kimliksiz istek Stok Kartları listesini açar', async () => {
+    const onNavigate = vi.fn();
+    show(onNavigate, 'inventory-stock-card');
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('inventory-stock'));
+    expect(onNavigate).not.toHaveBeenCalledWith('inventory-stock-create');
+  });
+});

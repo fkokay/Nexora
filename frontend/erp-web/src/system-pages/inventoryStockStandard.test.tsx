@@ -335,6 +335,15 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(container.querySelector('.list-template-list')!.classList.contains('is-full-width')).toBe(true);
   });
 
+  it('Kartı aç opens the selected card on the read-only card view in a new tab', async () => {
+    setup();
+    await selectCard();
+    fireEvent.click(within(detail()).getByRole('button', { name: /Kartı aç/ }));
+    await waitFor(() => expect(navigations).toHaveLength(1), T);
+    expect(navigations[0]).toMatchObject({ page: 'inventory-stock-card', params: { id: S1 } });
+    expect(writes()).toEqual([]);
+  });
+
   it('Hareketler › opens the movements screen with the card as page parameter', async () => {
     setup();
     await selectCard();
@@ -377,7 +386,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(writes()).toEqual([]);
   });
 
-  it('aç opens the selected card on the card screen; Enter and double click too', async () => {
+  it('aç opens the selected card on the read-only card view; Enter and double click too', async () => {
     setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     expect(await commandReason(command('open'))).toContain('Önce bir kayıt seçin');
@@ -385,7 +394,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     await selectCard();
     fireEvent.click(command('open'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
-    expect(navigations[0]).toEqual({ page: 'inventory-stock-create', params: { id: S1 }, replace: false, from: 'inventory-stock' });
+    expect(navigations[0]).toEqual({ page: 'inventory-stock-card', params: { id: S1 }, replace: false, from: 'inventory-stock' });
     // Seçili satırda Enter aynı Aç komutudur.
     listRow('Kalem').focus();
     fireEvent.keyDown(listRow('Kalem'), { key: 'Enter' });
@@ -394,7 +403,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     // Başka bir satıra çift tıklama o satırı seçer ve onu açar.
     fireEvent.doubleClick(listRow('Defter'));
     await waitFor(() => expect(navigations).toHaveLength(3), T);
-    expect(navigations[2]).toEqual({ page: 'inventory-stock-create', params: { id: S2 }, replace: false, from: 'inventory-stock' });
+    expect(navigations[2]).toEqual({ page: 'inventory-stock-card', params: { id: S2 }, replace: false, from: 'inventory-stock' });
     expect(listRow('Defter').getAttribute('aria-current')).toBe('true');
     expect(writes()).toEqual([]);
   });
