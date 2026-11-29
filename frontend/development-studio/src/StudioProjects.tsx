@@ -170,6 +170,10 @@ export function StudioProjects({
     [manualFilePath, setManualFilePath] = useState(""),
     [manualFileCreating, setManualFileCreating] = useState(false),
     [manualFileSaving, setManualFileSaving] = useState(false);
+  const [saveApprovalWorkspaceKey, setSaveApprovalWorkspaceKey] = useState<string | null>(null);
+  useEffect(() => {
+    setSaveApprovalWorkspaceKey(null);
+  }, [fileWorkspace?.id]);
   const workspaceExplorerRef = useRef<HTMLDivElement>(null),
     workspaceExplorerCloseRef = useRef<HTMLButtonElement>(null);
   const workspaceRestoreRef = useRef("");
@@ -1381,10 +1385,11 @@ export function StudioProjects({
     )
       return;
     const path = manualFileCreating ? manualFilePath : fileContent.path;
-    if (
-      !(await confirmDialog({ title: "Manuel kod dosyaya uygulansın mı?", message: `Manuel kod ${path} dosyasına izole çalışma alanında uygulanacak. Güncel dosya değişmişse işlem durdurulur. Kod çalıştırılmayacak. Devam edilsin mi?`, tone: "default", confirmLabel: "Uygula" }))
-    )
-      return;
+    const approvalKey = `${tenant.id}:${fileWorkspace.id}`;
+    if (saveApprovalWorkspaceKey !== approvalKey) {
+      if (!(await confirmDialog({ title: "İzole çalışma alanı · Kaydet", message: `İlk kaydetme onayı ${fileWorkspace.branchName} çalışma alanı için kullanıcı başına bir kez alınır. ${path} dosyasındaki değişiklik uygulanacak; sunucu onayı her kayıtta yeniden doğrular.`, tone: "default", confirmLabel: "Kaydet" }))) return;
+      setSaveApprovalWorkspaceKey(approvalKey);
+    }
     setManualFileSaving(true);
     setError("");
     try {
@@ -1457,6 +1462,7 @@ export function StudioProjects({
     )
       return;
     updateWorkspaceRoute();
+    setSaveApprovalWorkspaceKey(null);
     setFileWorkspace(null);
     setFileListing(null);
     setFileContent(null);
@@ -1672,8 +1678,22 @@ export function StudioProjects({
       setTestDiscoveryLoading(false);
     }
   }
+  async function requestWorkspaceTest(targetPath: string, note: string) {
+    if (!workspaceProject || !testDiscoveryWorkspace) return;
+    setError("");
+    try {
+      await api(`/studio/projects/${workspaceProject.id}/workspace-requests/${testDiscoveryWorkspace.id}/test-requests`, token, {
+        method: "POST",
+        body: JSON.stringify({ targetPath, note }),
+      });
+      setNotice("Test talebi onay kuyruğuna gönderildi; Maintainer veya TenantAdmin kararı bekleniyor.");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   async function runWorkspaceTest(
     target: WorkspaceTestDiscovery["targets"][number],
+    approvalAlreadyConfirmed = false,
   ) {
     if (!workspaceProject || !testDiscoveryWorkspace || testExecutionLoading)
       return;
@@ -1699,9 +1719,9 @@ export function StudioProjects({
           : isRust
             ? "Yalnız bağımsız Cargo paketleri çalışır; crate bağımlılıkları ve Cargo workspace desteği yoktur."
             : "dotnet restore yalnız sandbox paket önbelleğini kullanır.";
-    if (
+    if (!approvalAlreadyConfirmed && (
       !(await confirmDialog({ title: "Test sandbox'ta çalıştırılsın mı?", message: `“${target.path}”${executionLabel} ağsız ve kaynak sınırları uygulanmış sandbox içinde çalıştırılacak. ${limitation} Devam edilsin mi?`, tone: "default", confirmLabel: "Testi çalıştır" }))
-    )
+    ))
       return;
     setTestExecutionLoading(true);
     setTestExecutionTarget(target.path);
@@ -4744,6 +4764,7 @@ export function StudioProjects({
           pollWorkspaceTestRun={pollWorkspaceTestRun}
           runWorkspaceBuild={runWorkspaceBuild}
           runWorkspaceTest={runWorkspaceTest}
+          requestWorkspaceTest={requestWorkspaceTest}
           sandboxErrorAnalysis={sandboxErrorAnalysis}
           sandboxErrorAnalysisLoading={sandboxErrorAnalysisLoading}
           saveAITestPlan={saveAITestPlan}

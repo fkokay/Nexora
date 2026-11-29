@@ -1,5 +1,5 @@
 // StudioProjects.tsx'ten taşındı; state ana bileşende kalır, burada yalnız props ile kullanılır.
-import type { Dispatch, FormEvent, SetStateAction } from "react";
+import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { Dialog } from "../ui/Dialog";
 import { FlaskConical, X, Folder, CheckCircle2, FileCode, ShieldCheck, Trash2, Sparkles } from "lucide-react";
 import type { AITestPlan, DevelopmentProject, SandboxErrorAnalysisResponse, SavedAITestPlan, WorkspaceRequest, WorkspaceTestDiscovery, WorkspaceTestRunStatus } from "./types";
@@ -18,7 +18,8 @@ export type TestDiscoveryDialogProps = {
   pollWorkspaceBuildRun: () => Promise<void>;
   pollWorkspaceTestRun: () => Promise<void>;
   runWorkspaceBuild: (target: WorkspaceTestDiscovery["targets"][number]) => Promise<void>;
-  runWorkspaceTest: (target: WorkspaceTestDiscovery["targets"][number]) => Promise<void>;
+  runWorkspaceTest: (target: WorkspaceTestDiscovery["targets"][number], approvalAlreadyConfirmed?: boolean) => Promise<void>;
+  requestWorkspaceTest: (targetPath: string, note: string) => Promise<void>;
   sandboxErrorAnalysis: SandboxErrorAnalysisResponse | null;
   sandboxErrorAnalysisLoading: boolean;
   saveAITestPlan: () => Promise<void>;
@@ -57,6 +58,7 @@ export function TestDiscoveryDialog({
   pollWorkspaceTestRun,
   runWorkspaceBuild,
   runWorkspaceTest,
+  requestWorkspaceTest,
   sandboxErrorAnalysis,
   sandboxErrorAnalysisLoading,
   saveAITestPlan,
@@ -79,6 +81,11 @@ export function TestDiscoveryDialog({
   testRequest,
   workspaceProject,
 }: TestDiscoveryDialogProps) {
+  const [selectedTarget, setSelectedTarget] = useState("");
+  const [executionConfirmed, setExecutionConfirmed] = useState(false);
+  const [requestNote, setRequestNote] = useState("");
+  const selectableTargets = testDiscovery?.targets.filter((target) => target.canTest !== false) ?? [];
+  const selectedTestTarget = selectableTargets.find((target) => target.path === selectedTarget) ?? selectableTargets[0];
   return (
     <Dialog
   onClose={() => { setTestDiscoveryWorkspace(null);
@@ -152,6 +159,27 @@ export function TestDiscoveryDialog({
                   </small>
                 </div>
               </div>
+              {selectableTargets.length > 0 && (
+                <section className="studio-test-run-choice" aria-label="Test çalıştırma">
+                  <label className="ns-field">
+                    <span className="ns-field-label">Test hedefi</span>
+                    <select value={selectedTestTarget?.path ?? ""} onChange={(event) => setSelectedTarget(event.target.value)}>
+                      {selectableTargets.map((target) => <option key={target.path} value={target.path}>{target.ecosystem} · {target.path}</option>)}
+                    </select>
+                  </label>
+                  {workspaceProject?.accessLevel === "Contributor" ? (
+                    <>
+                      <label className="ns-field"><span className="ns-field-label">Maintainer için not</span><textarea value={requestNote} onChange={(event) => setRequestNote(event.target.value)} maxLength={1000} rows={2} /></label>
+                      <button type="button" className="ns-btn ns-btn-primary" disabled={!requestNote.trim()} onClick={() => void requestWorkspaceTest(selectedTestTarget!.path, requestNote)}>Test talep et</button>
+                    </>
+                  ) : (
+                    <>
+                      <label className="check"><input type="checkbox" checked={executionConfirmed} onChange={(event) => setExecutionConfirmed(event.target.checked)} /><span>Seçilen hedefi ağsız ve yalıtılmış sandbox içinde çalıştırmayı onaylıyorum.</span></label>
+                      <button type="button" className="ns-btn ns-btn-primary" disabled={!executionConfirmed || testExecutionLoading} onClick={() => selectedTestTarget && void runWorkspaceTest(selectedTestTarget, true)}>{testExecutionLoading ? "Test sırada veya çalışıyor…" : "Testleri çalıştır"}</button>
+                    </>
+                  )}
+                </section>
+              )}
               <div className="requests-list studio-test-discovery-targets">
                 {testDiscovery.targets.map((target, i) => (
                   <article
@@ -191,20 +219,9 @@ export function TestDiscoveryDialog({
                         <button
                           className="ns-btn ns-btn-sm small-button"
                           disabled={testExecutionLoading}
-                          onClick={() => void runWorkspaceTest(target)}
+                          onClick={() => setSelectedTarget(target.path)}
                         >
-                          {testExecutionLoading &&
-                          testExecutionTarget === target.path
-                            ? "Test çalışıyor…"
-                            : target.ecosystem === "Node.js"
-                              ? "Yalıtılmış Node testi çalıştır"
-                              : target.ecosystem === "Python"
-                                ? "Yalıtılmış Python testi çalıştır"
-                                : target.ecosystem === "Go"
-                                  ? "Yalıtılmış Go testi çalıştır"
-                                  : target.ecosystem === "Rust"
-                                    ? "Yalıtılmış Rust testi çalıştır"
-                                    : "Yalıtılmış .NET testi çalıştır"}
+                          {selectedTestTarget?.path === target.path ? "Seçili hedef" : "Hedefi seç"}
                         </button>
                       )}
                     {target.canBuild &&
