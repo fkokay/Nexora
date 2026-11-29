@@ -1,4 +1,5 @@
 import { createElement, Fragment, useCallback, useContext, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { DateInput } from "./custom-page/DateInput";
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
 import { DocumentTemplate } from "./page-templates/DocumentTemplate";
 import { ManufacturingRecipeDocument } from "./page-templates/ManufacturingRecipeDocument";
@@ -1000,6 +1001,9 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
     // Çok satırlı metin (`multiline`, ör. not alanı): aynı kurallar, satır sonları korunur.
     control = <textarea {...common} rows={3} disabled={disabled} maxLength={rules.maxLength}
       placeholder={textValue(props.placeholder)} value={typeof raw === "string" ? raw : ""} onChange={(event) => onChange(applyTyping(rules, event.target.value))} />;
+  } else if (inputType === "date") {
+    control = <DateInput id={common.id} aria-label={common["aria-label"]} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
+      placeholder={textValue(props.placeholder) || undefined} value={typeof raw === "string" ? raw : ""} onChange={(iso) => onChange(applyTyping(rules, iso))} />;
   } else {
     const htmlType = inputType === "number" || inputType === "date" ? inputType : inputType === "datetime" ? "datetime-local" : "text";
     // Tarih + saat girişi kaynaktan gelen ISO değeri yerel saatle gösterir; ham değer kullanıcı değiştirene kadar ISO kalır.

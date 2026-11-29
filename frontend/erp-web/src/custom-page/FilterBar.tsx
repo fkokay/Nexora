@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { DateInput } from "./DateInput";
 import { Search } from "lucide-react";
 import "../list-page/list-page-v2.css";
 import { SearchableSelect } from "./SearchableSelect";
@@ -52,10 +53,13 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
       };
       return <div className="tenant-page-input tenant-page-filter-range" role="group" aria-label={filter.label}>
         {!inPopover && <span className="tenant-page-filter-range-label">{filter.label}</span>}
-        <input type={type} aria-label={`${filter.label} ${filter.kind === "date" ? "başlangıç" : "en az"}`} placeholder={filter.kind === "date" ? "başlangıç" : "en az"}
-          value={range.min} onChange={(event) => set("min", event.target.value)} />
-        <input type={type} aria-label={`${filter.label} ${filter.kind === "date" ? "bitiş" : "en çok"}`} placeholder={filter.kind === "date" ? "bitiş" : "en çok"}
-          value={range.max} onChange={(event) => set("max", event.target.value)} />
+        {filter.kind === "date" ? <>
+          <DateInput aria-label={`${filter.label} başlangıç`} placeholder="başlangıç" value={range.min} onChange={(iso) => set("min", iso)} />
+          <DateInput aria-label={`${filter.label} bitiş`} placeholder="bitiş" value={range.max} onChange={(iso) => set("max", iso)} />
+        </> : <>
+          <input type={type} aria-label={`${filter.label} en az`} placeholder="en az" value={range.min} onChange={(event) => set("min", event.target.value)} />
+          <input type={type} aria-label={`${filter.label} en çok`} placeholder="en çok" value={range.max} onChange={(event) => set("max", event.target.value)} />
+        </>}
       </div>;
     }
     if (filter.kind === "select" && filter.searchable) {

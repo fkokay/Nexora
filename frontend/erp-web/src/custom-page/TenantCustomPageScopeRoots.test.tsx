@@ -7,6 +7,7 @@ import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, type WorkspaceOpenRequest } from '../pageNavigation';
 import { navigationTarget } from './navigationActions';
 import { pageDateScope } from './pageBindings';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
@@ -47,8 +48,8 @@ describe('tarih kapsamı (E2)', () => {
     ]);
     expect(await screen.findByText(`Yıl başı ${expected.yilBasi} · ay başı ${expected.ayBasi}`)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Son 3 ay' }));
-    await waitFor(() => expect((screen.getByLabelText('Başlangıç') as HTMLInputElement).value).toBe(expected.ucAyOnce));
-    expect((screen.getByLabelText('Bitiş') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await waitFor(() => expect((screen.getByLabelText('Başlangıç') as HTMLInputElement).value).toBe(isoToDisplay(expected.ucAyOnce)));
+    expect((screen.getByLabelText('Bitiş') as HTMLInputElement).value).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
   });
 
   it('a page name tarih wins over the scope root', async () => {

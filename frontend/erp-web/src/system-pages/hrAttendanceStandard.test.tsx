@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageDateScope } from '../custom-page/pageBindings';
 import catalog from './hrAttendanceOperations.fixture.json';
 import { createHarness, T } from './purchasingStandardHarness';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Puantaj" standart tanımı (hr-attendance.json): ay başından bugüne açılır; kayıt penceresi 480 / 0 dakikayla başlar,
 // Liste kalıbı: süzgeç alanında personel ve onay durumu sunucuya gider; tarih aralığı ayrı kartta.
@@ -75,7 +76,7 @@ describe('Puantaj standart tanımı', { timeout: 30000 }, () => {
     const dialog = await screen.findByRole('dialog', { name: 'Puantaj kaydı' }, T);
     expect(input('kayitCalisma').value).toBe('480');
     expect(input('kayitMesai').value).toBe('0');
-    expect(input('kayitGunu').value).toBe(today());
+    expect(input('kayitGunu').value).toBe(isoToDisplay(today()));
     expect(input('kayitPersoneli').value).toBe('');
     expect(dialog.textContent).toContain('Çalışılan + fazla mesai en çok 1440 dk');
     await pick(input('kayitPersoneli'), 'Ayşe Yılmaz');
@@ -94,7 +95,7 @@ describe('Puantaj standart tanımı', { timeout: 30000 }, () => {
     expect(dialog.textContent).toContain('Kayıt yeniden onaya düşer.');
     await waitFor(() => expect(input('duzeltCalisma').value).toBe('480'), T);
     expect(input('duzeltMesai').value).toBe('30');
-    expect(input('duzeltGunu').value).toBe('2026-11-20');
+    expect(input('duzeltGunu').value).toBe(isoToDisplay('2026-11-20'));
     fireEvent.change(input('duzeltMesai'), { target: { value: '60' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Düzeltmeyi kaydet' }));
     await waitFor(() => expect(puts()).toHaveLength(1), T);

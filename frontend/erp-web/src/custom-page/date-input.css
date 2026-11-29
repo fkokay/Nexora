@@ -1,0 +1,16 @@
+.erp-date-input { position: relative; display: flex; align-items: center; width: 100%; }
+.erp-date-input > input { flex: 1; min-width: 0; padding-right: 30px !important; }
+.erp-date-input-toggle { position: absolute; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--nx-muted); cursor: pointer; }
+.erp-date-input-toggle:hover:not(:disabled) { color: var(--nx-primary); background: var(--nx-line-soft); }
+.erp-date-input-popup { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; width: 244px; padding: 8px; border: 1px solid var(--nx-line); border-radius: 8px; background: var(--nx-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .14); }
+.erp-date-input-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font: 600 12.5px var(--nx-font); }
+.erp-date-input-head button, .erp-date-input-foot button { border: 0; border-radius: 4px; background: transparent; color: var(--nx-text); cursor: pointer; padding: 4px 6px; font: 500 12px var(--nx-font); }
+.erp-date-input-head button:hover, .erp-date-input-foot button:hover:not(:disabled) { background: var(--nx-line-soft); }
+.erp-date-input-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.erp-date-input-weekday { color: var(--nx-muted); font: 500 11px var(--nx-font); padding: 2px 0; }
+.erp-date-input-day { height: 28px; border: 0; border-radius: 4px; background: transparent; color: var(--nx-text); cursor: pointer; font: 400 12px var(--nx-font); }
+.erp-date-input-day:hover:not(:disabled) { background: var(--nx-line-soft); }
+.erp-date-input-day.is-today { box-shadow: inset 0 0 0 1px var(--nx-primary); }
+.erp-date-input-day.is-selected { background: var(--nx-primary); color: #fff; }
+.erp-date-input-day:disabled { opacity: .35; cursor: not-allowed; }
+.erp-date-input-foot { display: flex; justify-content: space-between; margin-top: 6px; }

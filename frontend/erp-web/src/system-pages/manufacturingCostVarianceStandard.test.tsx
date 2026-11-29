@@ -8,6 +8,7 @@ import { ConfirmDialogHost } from '../confirmDialog';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import catalog from './manufacturingCostVarianceOperations.fixture.json';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Üretim maliyet analizi" standart tanımı (manufacturing-cost-variance.json): plan tarihi aralığı sunucu parametresidir;
 // göstergeler yanıtın düz sayfa toplamlarından, kapsam notu `limitations` alanından gelir. API sahte yanıtlar döner.
@@ -99,8 +100,8 @@ describe('Üretim maliyet analizi standart tanımı', { timeout: 30000 }, () => 
     expect([first.get('from'), first.get('to')]).toEqual([today(), today()]);
     expect(first.get('page')).toBe('1');
     expect(first.get('pageSize')).toBe('50');
-    expect(input('baslangic').value).toBe(today());
-    expect(input('bitis').value).toBe(today());
+    expect(input('baslangic').value).toBe(isoToDisplay(today()));
+    expect(input('bitis').value).toBe(isoToDisplay(today()));
     await waitFor(() => expect(text()).toContain('2.500,00'), T);
     expect(text()).toContain('900,00');
     expect(text()).toContain('1.300,00');

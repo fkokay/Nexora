@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageDateScope } from '../custom-page/pageBindings';
 import catalog from './hrPeriodSummaryOperations.fixture.json';
 import { createHarness, T } from './purchasingStandardHarness';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Dönem özeti" standart tanımı (hr-period-summary.json): her çağrı denetim kaydı yazdığı için sayfa açılınca çalışmaz;
 // yalnız Çalıştır ile istenir. Toplamlar meta alanlarından, izin durumu kırılımı satırlardan gelir.
@@ -36,8 +37,8 @@ describe('Dönem özeti standart tanımı', { timeout: 30000 }, () => {
   it('opening the page sends no request; the period defaults to the first of the month .. today', async () => {
     h.setup(respond);
     await waitFor(() => expect(input('baslangic')).toBeTruthy(), T);
-    expect(input('baslangic').value).toBe(pageDateScope().ayBasi);
-    expect(input('bitis').value).toBe(today());
+    expect(input('baslangic').value).toBe(isoToDisplay(pageDateScope().ayBasi));
+    expect(input('bitis').value).toBe(isoToDisplay(today()));
     expect(document.body.textContent).toContain('Her çalıştırma denetim kaydına yazılır');
     await h.settle(200);
     expect(runs()).toEqual([]);

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../erpApi";
 import { DocumentTemplate } from "./DocumentTemplate";
 import { layoutDocumentTemplate, type BelgeComponent } from "./documentTemplateModel";
+import { isoToDisplay, parseDisplayDate } from '../custom-page/dateInputModel';
 
 // Belge kalıbıyla satış teklifi (satis.teklif): aynı kalıp, teklif bağı. Sipariş davranışı DocumentTemplate.test.tsx'te korunur;
 // burada teklife özgü olanlar: tarih/metin alanları, geçişlerin teklif uçlarına gitmesi ve kayıtta silinebilecek verinin geri gönderilmesi.
@@ -99,8 +100,8 @@ describe("Belge kalıbı · satış teklifi", () => {
   it("teklifin tarih ve metin alanlarını, satırlarını ve toplamlarını yükler", async () => {
     show();
     await screen.findByText(/^TKL-7/, undefined, T);
-    expect((screen.getByLabelText("Teklif tarihi *") as HTMLInputElement).value).toBe("2026-11-26");
-    expect((screen.getByLabelText("Geçerlilik *") as HTMLInputElement).value).toBe("2026-12-26");
+    expect((screen.getByLabelText("Teklif tarihi *") as HTMLInputElement).value).toBe(isoToDisplay("2026-11-26"));
+    expect((screen.getByLabelText("Geçerlilik *") as HTMLInputElement).value).toBe(isoToDisplay("2026-12-26"));
     expect((screen.getByLabelText("Teslimat koşulları") as HTMLInputElement).value).toBe("Depoda teslim");
     expect((screen.getByLabelText("Notlar") as HTMLInputElement).value).toBe("Fiyatlar KDV hariçtir");
     expect((screen.getByLabelText("Miktar (satır 1)") as HTMLInputElement).value).toBe("2");
@@ -167,7 +168,7 @@ describe("Belge kalıbı · satış teklifi", () => {
     await screen.findByText("Yeni teklif", undefined, T);
     const from = (screen.getByLabelText("Teklif tarihi *") as HTMLInputElement).value;
     const until = (screen.getByLabelText("Geçerlilik *") as HTMLInputElement).value;
-    expect((new Date(until).getTime() - new Date(from).getTime()) / 86400000).toBe(30);
+    expect((new Date(parseDisplayDate(until)!).getTime() - new Date(parseDisplayDate(from)!).getTime()) / 86400000).toBe(30);
   });
 
   it("belgeden belge: kabul edilmiş teklifte eylem görünür, var olan işlemi çağırır ve yeni belgeyi sipariş sayfasında açtırır", async () => {

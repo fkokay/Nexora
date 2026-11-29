@@ -9,6 +9,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './manufacturingOrderCreateOperations.fixture.json';
+import { isoToDisplay } from '../custom-page/dateInputModel';
 
 // "Yeni üretim emri" standart tanımı (manufacturing-order-create.json): aktif reçeteden stoka ya da satış siparişi satırına
 // üretim emri planlanır; sekmeli Kayıt kartında reçete seçimi tabloyu doldurur. API sahte yanıtlar döner.
@@ -130,7 +131,7 @@ describe('Yeni üretim emri standart tanımı', { timeout: 30000 }, () => {
   it('opens with today, quantity 1, stock production and only active recipes; no sales order fields', async () => {
     await openNew();
     expect(document.body.textContent).toContain('Yeni üretim emri');
-    expect(input('planTarihi').value).toBe(today());
+    expect(input('planTarihi').value).toBe(isoToDisplay(today()));
     expect(input('miktar').value).toBe('1');
     expect((input('uretimTuru') as unknown as HTMLSelectElement).value).toBe('Stock');
     await waitFor(() => expect(gets('/api/manufacturing/boms').length).toBeGreaterThan(0), T);
