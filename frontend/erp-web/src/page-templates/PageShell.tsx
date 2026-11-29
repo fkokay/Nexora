@@ -26,6 +26,8 @@ export type ShellAction = {
   /** Komut düğmesinin komut kimliği (`save`, `save-and-new`): `data-command` budur; sayfa düğmesinde yoktur. */
   command?: string;
   label: string;
+  /** Sayfa eyleminin simgesi. */
+  icon?: ReactNode;
   kind: "primary" | "normal" | "danger";
   disabled?: boolean;
   disabledReason?: string;
@@ -91,7 +93,7 @@ const actionClass = (action: ShellAction) => `page-shell-action page-shell-actio
 function ActionButton({ action }: { action: ShellAction }) {
   if (action.shortcut) return <CommandButton action={action} shortcut={action.shortcut} />;
   return <>{action.anchor}{action.separatorBefore && <span className="page-shell-action-separator" aria-hidden="true" />}<button type="button" className={`${actionClass(action)}${action.destructive ? " page-shell-action--destructive" : ""}`}
-    disabled={action.disabled} title={action.disabled ? action.disabledReason : undefined} onClick={(event) => action.run(event.currentTarget)}>{action.label}</button></>;
+    disabled={action.disabled} title={action.disabled ? action.disabledReason : undefined} onClick={(event) => action.run(event.currentTarget)}>{action.icon}{action.label}</button></>;
 }
 
 /** Kısayollu (komut) düğme: ipucu ortak çubuktaki gibidir; pasifken `aria-disabled` (fare ve odak ipucunu yine gösterir). */
@@ -99,7 +101,7 @@ function CommandButton({ action, shortcut }: { action: ShellAction; shortcut: st
   const tip = useActionTooltip<HTMLButtonElement>(tooltipText(action.label, formatShortcut(shortcut, "tr"), action.disabled ? action.disabledReason : undefined));
   return <>{action.anchor}{action.separatorBefore && <span className="page-shell-action-separator" aria-hidden="true" />}<button ref={tip.anchorRef} type="button" className={`${actionClass(action)}${action.destructive ? " page-shell-action--destructive" : ""}`} data-command={action.command ?? action.id}
     aria-keyshortcuts={shortcut} aria-disabled={action.disabled ? "true" : undefined} aria-describedby={tip.describedBy} {...tip.handlers}
-    onClick={(event) => { if (!action.disabled) action.run(event.currentTarget); }}>{commandIcon(action)}{action.label}</button>{tip.tooltip}</>;
+    onClick={(event) => { if (!action.disabled) action.run(event.currentTarget); }}>{commandIcon(action)}{action.icon}{action.label}</button>{tip.tooltip}</>;
 }
 
 /** "⋯" düğmesi; kabuk Alt+İ'yi üstlendiyse ipucu "Diğer işlemler · Alt+İ". */
