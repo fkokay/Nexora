@@ -80,17 +80,18 @@ export default function RulesPage({ token }: { token: string; role?: string }) {
   const docs = overview?.documents ?? [];
   const selected = docs.find((item) => item.document === selectedDocument);
   const isGeneral = selectedDocument === GENERAL;
-  const approvalAvailable = hasApprovalEndpoint(selectedDocument);
-  const activeSection = visibleRuleSections(selectedDocument).includes(section) ? section : "automatic";
+  const approvalAvailable = hasApprovalEndpoint(selectedDocument, docs);
+  const approvalTransition = selected?.approvalTransitions?.[0]?.transition ?? "onayla";
+  const activeSection = visibleRuleSections(selectedDocument, docs).includes(section) ? section : "automatic";
   const canWriteRules = !!caps?.businessRules?.write;
   const canExecuteRules = !!caps?.businessRules?.execute;
   const canWriteWorkflows = !!caps?.workflows?.write;
   const canExecuteWorkflows = !!caps?.workflows?.execute;
-  const sections = visibleRuleSections(selectedDocument);
+  const sections = visibleRuleSections(selectedDocument, docs);
   const title = isGeneral ? GENERAL : selected?.label ?? "Kurallar";
 
   function choose(document: string) {
-    const next = selectRuleDocument(document);
+    const next = selectRuleDocument(document, docs);
     setSelectedDocument(next.document);
     setSection(next.section);
   }
@@ -99,7 +100,7 @@ export default function RulesPage({ token }: { token: string; role?: string }) {
     <aside className="rules-sidebar">
       <header><span>KURAL KATALOĞU</span><h1>Kurallar</h1></header>
       <DocumentList selected={selectedDocument} onSelect={choose}
-        items={docs.map((item) => ({ ...item, count: documentCount(item.document, rules, documentRules, item.ruleCount), hasDraft: documentHasDraft(item.document, rules, documentRules) }))} />
+        items={docs.map((item) => ({ ...item, count: documentCount(item.document, rules, documentRules, item.ruleCount, catalog), hasDraft: documentHasDraft(item.document, rules, documentRules, catalog) }))} />
     </aside>
     <section className="rules-content">
       <header className="rules-heading">
@@ -111,7 +112,7 @@ export default function RulesPage({ token }: { token: string; role?: string }) {
       {!overview && !error && <p role="status" className="rules-loading">Kurallar yükleniyor…</p>}
       {overview && <>
         <section className="rules-live" aria-label="Şu an çalışan">
-          <Activity size={16} aria-hidden="true"/><div><b>Şu an çalışan</b><p>{liveStatusText(selectedDocument, rules, documentRules)}</p></div>
+          <Activity size={16} aria-hidden="true"/><div><b>Şu an çalışan</b><p>{liveStatusText(selectedDocument, rules, documentRules, catalog)}</p></div>
         </section>
         {sections.length > 1 && <nav className="rules-tabs" aria-label="Kural türü">
           {sections.map((id) => <button type="button" key={id}
@@ -121,10 +122,10 @@ export default function RulesPage({ token }: { token: string; role?: string }) {
         {!approvalAvailable && !isGeneral && <p className="rules-reason rules-no-approval">{NO_APPROVAL_NOTE}</p>}
         {activeSection === "approval" && approvalAvailable && (!canReadDocumentRules
           ? <p className="rules-reason">Belge onay kurallarını görmek için belge kuralları okuma izni gerekir.</p>
-          : <DocumentRulesPage token={token} canEdit={!editDisabled(!!caps?.documentRules?.write)} canPublish={!!caps?.documentRules?.execute} embedded />)}
+          : <DocumentRulesPage token={token} document={selectedDocument} transition={approvalTransition} canEdit={!editDisabled(!!caps?.documentRules?.write)} canPublish={!!caps?.documentRules?.execute} embedded />)}
         {activeSection === "try" && approvalAvailable && (!canReadDocumentRules
           ? <p className="rules-reason">Dene bölümü için belge kuralları okuma izni gerekir.</p>
-          : <DocumentRulesPage token={token} canEdit={false} canExecute={!!caps?.documentRules?.execute} embedded tryOnly />)}
+          : <DocumentRulesPage token={token} document={selectedDocument} transition={approvalTransition} canEdit={false} canExecute={!!caps?.documentRules?.execute} embedded tryOnly />)}
         {activeSection === "automatic" && (!canReadRules
           ? <p className="rules-reason">İş kurallarını görmek için iş kuralları okuma izni gerekir.</p>
           : <AutomaticRules key={selectedDocument} token={token} document={selectedDocument} rules={rules} workflows={workflows} catalog={catalog}

@@ -246,7 +246,9 @@ internal static class WorkflowEndpoints
                     ? await db.SalesQuotes.FromSqlInterpolated(
                         $"SELECT * FROM [dbo].[SalesQuotes] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {instance.SubjectId.Value}").SingleOrDefaultAsync(ct)
                     : await db.SalesQuotes.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == instance.SubjectId.Value, ct);
-                if (salesQuote is null || salesQuote.Status != SalesQuoteStatus.Accepted)
+                var documentRuleQuoteApproval = instance.DefinitionCode.StartsWith("sys.document-rule-satis-teklif-", StringComparison.Ordinal);
+                if (salesQuote is null || salesQuote.Status != SalesQuoteStatus.Accepted
+                    && !(documentRuleQuoteApproval && salesQuote.Status == SalesQuoteStatus.PendingApproval))
                     return Results.Conflict(new { error = "Bağlı satış teklifi artık onay beklemiyor." });
             }
             if (transition.IsComplete && instance.SubjectType == "PurchaseOrder" && instance.SubjectId is not null)
@@ -291,7 +293,13 @@ internal static class WorkflowEndpoints
             }
             if (salesQuote is not null)
             {
+                var documentRuleQuoteApproval = instance.DefinitionCode.StartsWith("sys.document-rule-satis-teklif-", StringComparison.Ordinal);
                 if (transition.Status == "Rejected") salesQuote.Status = SalesQuoteStatus.Rejected;
+                else if (transition.IsComplete && documentRuleQuoteApproval)
+                {
+                    salesQuote.Status = SalesQuoteStatus.Accepted;
+                    await BusinessRuleEndpoints.ApplySalesQuoteAcceptedRulesAsync(db, salesQuote, userId, ct);
+                }
                 Audit(db, tenantId, userId, transition.Status == "Approved" ? "sales-quote.approved-by-workflow" : "sales-quote.rejected-by-workflow", salesQuote.Code);
             }
             if (purchaseOrder is not null)
