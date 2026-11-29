@@ -18,7 +18,8 @@ const inOrder = (html: string, order: string[]) => {
 
 describe("TextPanel", () => {
   it("renders parts in mockup order without tabs and without technical words", () => {
-    const html = renderToString(<TextPanel component={heading} definition={def(heading)} tokens={tokens} {...common}/>);
+    // Başlık satırındaki tür rozeti ("Metin") sıralamayı etkilemesin.
+    const html = renderToString(<TextPanel component={heading} definition={def(heading)} tokens={tokens} {...common}/>).replace(/<header.*?<\/header>/, "");
     inOrder(html, ["Stil", "Alt başlık", "Paragraf", "Küçük etiket", "Metin", "Cari {Cari kodu} {?}",
       "Metin içine alan koymak için { yazın, örn. {Cari kodu}.", "Bu metinde tanınmayan bir alan var; kaydedersen korunur.",
       "Eylemler", "Bu bileşenin eylemi yok.", "Görünüm", "Hizalama", "Sol", "Orta", "Ne zaman görünsün?", "KOSUL", "Mobilde gizle", "Eski ayarlar (salt okunur)"]);

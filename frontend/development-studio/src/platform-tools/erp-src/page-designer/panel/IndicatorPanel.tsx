@@ -4,6 +4,7 @@ import type { ActiveCatalog, CatalogDataSource } from "../catalogClient";
 import type { ErpOperation } from "../erpOperations";
 import { ComponentPanel, LegacySettings, componentDisplayName } from "./ComponentPanel";
 import { AppearanceSection } from "./AppearanceSection";
+import { boundSourceOf, bindingTrail } from "./boundSource";
 import {
   chooseIndicatorSource, countColumnOf, indicatorOf, indicatorPlaces, indicatorSourceUsable, setIndicatorCompare, setIndicatorKind, setIndicatorPlace, setIndicatorSize,
   setIndicatorTotal, setIndicatorValue, withIndicatorTitle, type IndicatorKind, type IndicatorPlace, type IndicatorSize,
@@ -67,14 +68,20 @@ export function IndicatorPanel({ component, definition, catalog, catalogStatus, 
     {current && current !== "count" && source && !source.columns.some((column) => column.code === current) && <option value={current}>{`${INDICATOR_DELETED_COLUMN} · ${INDICATOR_MISSING_IN_CATALOG}`}</option>}
   </>;
 
+  // Bileşen sayfa sorgusuna bağlıysa (katalog öğesi değil) bağ insan diliyle gösterilir: "Stok bakiyeleri › meta › Stok değeri".
+  const countedSource = component.type === "metric" ? boundSourceOf(definition, component.props.query, operationOf, catalog) : null;
+  const trail = bindingTrail(definition, component.props[component.type === "badge" ? "text" : "value"], operationOf, catalog, typeof component.props.title === "string" ? component.props.title : undefined)
+    ?? (countedSource ? [countedSource.name, "Kayıt sayısı"] : null);
+  const bound = !state.source && trail ? <div className="cpanel-bound" data-part="bound-source"><b>Veri kaynağı</b><span>{trail.join(" › ")}</span></div> : null;
   const what = <>
     <div className="cpanel-seg" role="group" aria-label="Tür">{KINDS.map(([value, label]) =>
       <button type="button" key={value} className={state.kind === value ? "on" : ""} aria-pressed={state.kind === value} disabled={disabled}
         onClick={() => switchKind(value)}>{label}</button>)}</div>
     <div className="cpanel-q">Ne gösterilsin?</div>
+    {bound}
     {catalogStatus === "loading" ? <p className="cpanel-note">Katalog yükleniyor…</p>
       : catalogStatus === "failed" ? <p className="cpanel-warn">Katalog okunamadı.</p>
-        : !catalog && !state.source ? <p className="cpanel-note">Etkin katalog sürümü yok; gösterge için yazılımcıdan bir veri kaynağı isteyin.</p>
+        : !catalog && !state.source ? (bound ? null : <p className="cpanel-note">Etkin katalog sürümü yok; gösterge için yazılımcıdan bir veri kaynağı isteyin.</p>)
           : <ul className="cpanel-sources" aria-label="Veri kaynakları">{sources.map((item: CatalogDataSource) => {
             const usable = indicatorSourceUsable(item);
             const on = item.code === state.source;
