@@ -49,12 +49,13 @@ import {
   type RecordFormTab,
 } from "./record-form/RecordForm";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
-import { DefinitionEmptyPane, DefinitionLayout } from "./list-page/DefinitionLayout";
+import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
 import { StatusTag } from "./list-page/StatusTag";
 import type { GridExportActions } from "./AdvancedDataGrid";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
+import { ListFooter } from "./list-page/ListFooter";
 import type { MenuCommand, PageCommands } from "./commands/types";
 import { useStockDetailPanelOpen } from "./inventory/components/InventoryStockDetailPanel";
 import SalesDocumentGrid from "./sales/components/SalesDocumentGrid";
@@ -3740,10 +3741,13 @@ export default function ManufacturingPage({
         );
       },
     },
-    delete: {
-      disabledReason: selectedWorkCenter
-        ? "İş merkezi silinemez; durumu Genel sekmesinden değiştirilir."
-        : "Önce bir kayıt seçin",
+    view: { hidden: true },
+    delete: { hidden: true },
+    refresh: { disabledReason: busyReason, run: () => void refresh() },
+    export: {
+      label: "Excel",
+      disabledReason: busyReason,
+      run: () => void workCenterGridExportRef.current?.exportExcel(),
     },
     more: [csvExportCommand(workCenterGridExportRef)],
   };
@@ -3838,36 +3842,24 @@ export default function ManufacturingPage({
           onRefresh={refreshList}
           toolsSlotRef={setWorkCenterToolsSlot}
         >
-          <ListChipGroup
-            label="Durum"
-            value={workCenterStatus}
-            onChange={setWorkCenterStatus}
-            allowClear
-            options={[
-              { value: "Active", label: "Aktif", count: activeWorkCenterCount },
-              {
-                value: "Inactive",
-                label: "Pasif",
-                count: workCenters.length - activeWorkCenterCount,
-              },
-            ]}
-          />
+          <label className="work-center-status-filter">
+            <span>Durum</span>
+            <select
+              aria-label="Durum"
+              value={workCenterStatus}
+              onChange={(event) => setWorkCenterStatus(event.target.value)}
+            >
+              <option value="">Tümü</option>
+              <option value="Active">Aktif</option>
+              <option value="Inactive">Pasif</option>
+            </select>
+          </label>
         </ListToolbar>
           <section
             className="work-center-card work-center-list-card"
             aria-label="Tanımlı iş merkezleri"
           >
-            {workCenters.length === 0 ? (
-              <div className="manufacturing-empty">
-                <Factory size={22} />
-                <b>Henüz iş merkezi tanımlanmamış</b>
-                <span>
-                  Üretim kapasitesini planlamak için önce bir iş merkezi
-                  tanımlayın.
-                </span>
-              </div>
-            ) : (
-              <div className="manufacturing-table-wrap work-center-list-table list-v2-list">
+            <div className="manufacturing-table-wrap work-center-list-table list-v2-list">
                 <AdvancedDataGrid
                   gridId="manufacturing-work-centers"
                   {...screenViewGridDefaults(visibleWorkCenterFields)}
@@ -3875,7 +3867,6 @@ export default function ManufacturingPage({
                   hideSearch
                   enableRowSelection={false}
                   toolbarContainer={workCenterToolsSlot}
-                  hideExport
                   exportActionsRef={workCenterGridExportRef}
                   aria-label="İş merkezi kayıtları"
                   selectable
@@ -3917,8 +3908,33 @@ export default function ManufacturingPage({
                     ))}
                   </tbody>
                 </AdvancedDataGrid>
+            </div>
+            {visibleWorkCenters.length === 0 && (
+              <div className="work-center-empty" role="status">
+                <Factory size={22} aria-hidden="true" />
+                <div className="work-center-empty-copy">
+                  <b>{workCenters.length === 0 ? "Henüz iş merkezi tanımlanmamış" : "Filtreyle eşleşen iş merkezi yok"}</b>
+                  <span>
+                    {workCenters.length === 0
+                      ? "Üretim kapasitesini planlamak için önce bir iş merkezi tanımlayın."
+                      : "Arama veya durum seçimini değiştirip yeniden deneyin."}
+                  </span>
+                </div>
+                {workCenters.length === 0 && (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => void confirmWorkCenterDiscard().then((ok) => ok && startWorkCenterCreate())}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    İş merkezi ekle
+                  </button>
+                )}
               </div>
             )}
+            <ListFooter>
+              <span><span>{workCenters.length.toLocaleString("tr-TR")}</span> <span>iş merkezi</span> · <span>{activeWorkCenterCount.toLocaleString("tr-TR")}</span> <span>aktif</span></span>
+            </ListFooter>
           </section>
             </>
           }
@@ -3950,11 +3966,7 @@ export default function ManufacturingPage({
                   )}
                 </RecordFormPage>
               </section>
-            ) : !selectedWorkCenter ? (
-              <DefinitionEmptyPane>
-                Bir iş merkezi seçin ya da F2 ile yeni iş merkezi ekleyin.
-              </DefinitionEmptyPane>
-            ) : (
+            ) : selectedWorkCenter ? (
           <aside
             className="work-center-card work-center-detail"
             aria-label="Seçili iş merkezi ayrıntısı"
@@ -4795,7 +4807,7 @@ export default function ManufacturingPage({
               </>
             )}
           </aside>
-            )
+            ) : null
           }
         />
       )}

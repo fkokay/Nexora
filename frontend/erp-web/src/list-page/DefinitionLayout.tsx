@@ -42,9 +42,11 @@ export function DefinitionLayout({ list, pane, paneOpen, paneLabel, rootRef, cla
       <div className="nx-def-list" inert={drawer && paneOpen}>
         {list}
       </div>
-      <section className="nx-def-pane" aria-label={paneLabel}>
-        {pane}
-      </section>
+      {pane !== null && pane !== undefined && (
+        <section className="nx-def-pane" aria-label={paneLabel}>
+          {pane}
+        </section>
+      )}
     </div>
   );
 }

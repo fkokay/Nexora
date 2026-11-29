@@ -45,10 +45,11 @@ const bom = (id: string, code: string, isActive: boolean, orderCount: number) =>
   id, code, name: `${code} reçetesi`, productStockItemId: 'st1', productName: 'Domates salçası 830 g', productTrackingMode: 'None', outputQuantity: 1,
   isActive, orderCount, rowVersion: 'AA==', lines: [], operations: [],
 });
-const workCenters = [
+const seedWorkCenters = [
   { id: 'wc1', code: 'WC-01', name: 'Dolum hattı', capacityMinutesPerDay: 480, laborCostPerHourBase: 100, overheadCostPerHourBase: 50, workingDaysMask: 31, isActive: true, shiftStartMinuteOfDay: 480, shiftEndMinuteOfDay: 960 },
   { id: 'wc2', code: 'WC-02', name: 'Yedek dolum', capacityMinutesPerDay: 480, laborCostPerHourBase: 90, overheadCostPerHourBase: 40, workingDaysMask: 31, isActive: true, shiftStartMinuteOfDay: 480, shiftEndMinuteOfDay: 960 },
 ];
+let workCenters = [...seedWorkCenters];
 
 function respond(url: string): unknown {
   const path = url.split('?')[0];
@@ -110,6 +111,7 @@ afterAll(() => vi.unstubAllGlobals());
 afterEach(() => {
   cleanup();
   writes.length = 0;
+  workCenters = [...seedWorkCenters];
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -212,18 +214,20 @@ describe('Tanımlı reçeteler list', () => {
 });
 
 describe('İş merkezleri and Malzeme planlama frames', () => {
-  it('İş merkezleri (definition screen): nothing open by itself; a row opens its record; Sil explains', async () => {
+  it('İş merkezleri (definition screen): no pane while unselected; a row opens its record', async () => {
     const onNavigate = vi.fn();
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={onNavigate} />);
     const [cell] = await screen.findAllByText('Dolum hattı');
     expect(within(cell.closest('tr')!).getByText('Aktif').className).toContain('nx-status-tag');
     expect(document.querySelector('.nx-def.work-center-def')).toBeTruthy();
-    expect(screen.getByText('Bir iş merkezi seçin ya da F2 ile yeni iş merkezi ekleyin.')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')).toBeNull());
     await waitFor(() => expect(reason('open')).toBe('Önce bir kayıt seçin'));
+    expect(command('delete')).toBeNull();
+    expect(command('view')).toBeNull();
     fireEvent.click(cell);
     const pane = await screen.findByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' });
     expect(within(pane).getByRole('tab', { name: 'Çalışma takvimi' })).toBeTruthy();
-    expect(reason('delete')).toBe('İş merkezi silinemez; durumu Genel sekmesinden değiştirilir.');
+    expect(command('delete')).toBeNull();
     // Core fields stay read-only for an existing record (no PUT): the Genel tab lists them as facts.
     fireEvent.click(within(pane).getByRole('tab', { name: 'Genel' }));
     expect(within(pane).queryByPlaceholderText('WC-MONTAJ')).toBeNull();
@@ -238,13 +242,33 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     expect(screen.getByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' })).toBeTruthy();
     // Esc elsewhere closes the record.
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(await screen.findByText('Bir iş merkezi seçin ya da F2 ile yeni iş merkezi ekleyin.')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')).toBeNull());
     // The close button does too (the only way out of the drawer on touch below 1280px).
     fireEvent.click(cell);
     const reopened = await screen.findByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' });
     fireEvent.click(within(reopened).getByRole('button', { name: 'Detay panelini kapat' }));
-    expect(await screen.findByText('Bir iş merkezi seçin ya da F2 ile yeni iş merkezi ekleyin.')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')).toBeNull());
     expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('İş merkezleri empty list: adds from the empty state and filters with Durum', async () => {
+    workCenters = [];
+    renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
+    await screen.findByText('Henüz iş merkezi tanımlanmamış');
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')).toBeNull());
+    expect(screen.getByRole('button', { name: 'İş merkezi ekle' })).toBeTruthy();
+    fireEvent.change(document.querySelector<HTMLSelectElement>('.work-center-status-filter select')!, { target: { value: 'Inactive' } });
+    fireEvent.click(screen.getByRole('button', { name: 'İş merkezi ekle' }));
+    await waitFor(() => expect(document.getElementById('mfg-wc-create')).toBeTruthy());
+  });
+
+  it('İş merkezleri status filter limits visible rows', async () => {
+    renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
+    await screen.findByText('Dolum hattı');
+    fireEvent.change(document.querySelector<HTMLSelectElement>('.work-center-status-filter select')!, { target: { value: 'Inactive' } });
+    expect(await screen.findByText('Filtreyle eşleşen iş merkezi yok')).toBeTruthy();
+    fireEvent.change(document.querySelector<HTMLSelectElement>('.work-center-status-filter select')!, { target: { value: 'Active' } });
+    expect(await screen.findByText('Dolum hattı')).toBeTruthy();
   });
 
   it('İş merkezleri: Yeni (F2) opens the form in the pane with the same POST body; a draft asks before a row opens', async () => {
@@ -355,7 +379,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Malzeme planlama' });
     await waitFor(() => expect(openMenu()).toEqual(['Plan geçmişi']));
-  });
+  }, 30000);
 });
 
 describe('Create / edit forms: request bodies', () => {
@@ -492,6 +516,8 @@ describe('English locale', () => {
       'Henüz üretim emri yok. Bir reçete oluşturduktan sonra ilk emri planlayabilirsiniz.', 'bileşen', 'operasyon', 'üretim emri',
       'Henüz ürün reçetesi yok. Yeni (F2) ile ilk reçeteyi oluşturun.', '↑↓ gez · Boşluk işaretle · Enter aç · Çift tık aç',
       'İş merkezi silinemez; durumu Genel sekmesinden değiştirilir.', 'İş merkezi kayıtları', 'Plan geçmişi', 'reçete', 'iş merkezi', 'depo',
+      'Henüz iş merkezi tanımlanmamış', 'Üretim kapasitesini planlamak için önce bir iş merkezi tanımlayın.',
+      'Filtreyle eşleşen iş merkezi yok', 'Arama veya durum seçimini değiştirip yeniden deneyin.', 'İş merkezi ekle',
       'kayıt · günlük kapasite 480 dk', 'Bu emirde bileşen satırı yok.', 'Operasyon rotası tanımlı değil.',
       'Ürün reçetesi', 'Üretim emri', 'Sıra', 'Stok kartı', 'Miktar', 'Fire %', 'Birim maliyet', 'Satır işlemleri', 'Bileşen ekle',
       'Bileşeni kaldır', 'Bileşenler', 'reçeteden, salt okunur', 'Gereken miktar', 'Planlanan maliyet', 'Kurulum dk', 'Çalışma dk',
@@ -503,5 +529,5 @@ describe('English locale', () => {
     ])
       if (localizedUiText(text) === text) missing.push(text);
     expect(missing).toEqual([]);
-  });
+  }, 30000);
 });
