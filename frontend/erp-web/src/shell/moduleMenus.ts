@@ -116,7 +116,7 @@ export const moduleMenus: ModuleMenu[] = [
   { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card"] },
   { railId: "foreign-trade", title: ["Dış Ticaret", "Foreign trade"], pages: ["foreign-trade", "foreign-trade-case"] },
   { railId: "reports", title: ["Raporlar", "Reports"], pages: ["reports"] },
-  { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["location-definitions", "address-definitions"] },
+  { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["address-definitions"] },
 ];
 
 /**
