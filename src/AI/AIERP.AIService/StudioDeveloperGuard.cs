@@ -7,7 +7,7 @@ namespace AIERP.AIService;
 
 public static class StudioDeveloperGuard
 {
-    private static readonly PathString[] DeveloperPrefixes = ["/studio/projects", "/studio/workspace-requests"];
+    private static readonly PathString[] DeveloperPrefixes = ["/studio/projects", "/studio/workspace-requests", "/studio/test-requests", "/studio/tenant-admins"];
     private static readonly PathString[] MemberPrefixes = ["/studio/requests", "/studio/capabilities", "/studio/modules/active"];
 
     /// <summary>
