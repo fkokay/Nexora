@@ -55,7 +55,10 @@ export function FreeCanvasOverlay(props: FreeCanvasOverlayProps) {
 
   const local = (event: { clientX: number; clientY: number; currentTarget: EventTarget & Element }): Point => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    // Tuval küçültülmüşse (transform: scale) ekran koordinatı belge koordinatına çevrilir.
+    const width = (event.currentTarget as HTMLElement).offsetWidth;
+    const scale = width > 0 && rect.width > 0 ? rect.width / width : 1;
+    return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
   };
   const kindOf = (types: readonly string[]): "item" | "block" | null => {
     if (types.includes(FREE_ITEM_DRAG)) return "item";

@@ -8,7 +8,9 @@ import { DIALOG_SLOT, DIALOGS_SLOT, isGroup } from "./dialogsModel";
 import { DraftInput } from "./DraftInput";
 import { GroupPanel } from "./GroupPanel";
 import { ButtonsPanel } from "./ButtonsPanel";
-import { ComponentPanel, componentDisplayName } from "./ComponentPanel";
+import { ComponentPanel, componentDisplayName, componentTypeName } from "./ComponentPanel";
+import { boundSourceOf } from "./boundSource";
+import { InspectorContext } from "./InspectorShell";
 import { consultantKindOf } from "./consultantPalette";
 import { DeveloperComponentPanel } from "./DeveloperComponentPanel";
 import { FreePanel, freeSelectionOf, type FreePanelProps, type FreeSelection } from "./FreePanel";
@@ -26,6 +28,7 @@ import { CustomFieldsPanel, WindowGridPanel } from "./ExtrasPanels";
 import { BelgePanel, type BelgePanelProps } from "./BelgePanel";
 import { TextPanel } from "./TextPanel";
 import { ListComponentInspector } from "./ListComponentInspector";
+import { FilterBarInspector } from "./FilterBarInspector";
 
 export const SLOT_LABELS: Record<string, string> = {
   indicators: "Göstergeler", filters: "Süzgeç alanı", list: "Liste", actions: "Listenin üstündeki eylemler",
@@ -53,15 +56,60 @@ function ListPagePanel({ list, page, tokens, disabled }: { list: Omit<ListPanelP
   const code = table ? listDataSourceCode(def, table.id) : undefined;
   const source = code ? list.catalog?.dataSources.find((item) => item.code === code) : undefined;
   const columns = stringList(table?.props.columns).length;
+  // Liste katalog öğesine değil sayfa sorgusuna bağlıysa kaynak insan adıyla gösterilir ("Önce ne listeleneceğini seçin" denmez).
+  const bound = !source && table ? boundSourceOf(def, table.props.query, list.operationOf, list.catalog) : null;
   const off = disabled || list.disabled;
   return <div className="cpanel cpanel-list-page">
     <div className="cpanel-head"><DraftInput head label="Sayfa adı" value={page.name} maxLength={80} disabled={off} readOnly={!page.onRename} onCommit={(value) => page.onRename?.(value)}/></div>
-    <section className="cpanel-sec" data-part="what"><h4>Liste</h4>
-      <p className="cpanel-note">{source ? `${source.label} veri kaynağı · ${columns} kolon` : code ? `${code} · Katalogda yok` : LIST_SOURCE_HINT}</p></section>
+    <section className="cpanel-sec" data-part="what"><h4>Ne gösterir</h4>
+      <p className="cpanel-note">{source ? `${source.label} veri kaynağı · ${columns} kolon` : bound ? `${bound.name} veri kaynağı · ${columns} kolon` : code ? `${code} · Katalogda yok` : LIST_SOURCE_HINT}</p></section>
     <CommandsSection def={def} template="list" catalog={list.catalog} pages={page.pages} tokens={tokens.length > 0 ? tokens : fieldTokens(def, list.catalog)}
       paths={page.paths} pageNames={page.pageNames} disabled={off} onChange={list.onChange}/>
     <DialogsSection def={def} catalog={list.catalog} disabled={off} onChange={list.onChange} shownDialog={page.shownDialog} onShowDialog={page.onShowDialog}/>
   </div>;
+}
+
+/** Bağlamsal komut düğmeleri: Liste üstü eylemleri ve yan panel (detay) içindeki düğmeler; göz ile görünür/gizli yapılır. */
+export function contextualCommands(def: ModelDefinition): ModelComponent[] {
+  const found: ModelComponent[] = [];
+  const visit = (component: ModelComponent) => {
+    if (component.type === "button" && component.props.slot !== "rowActions") found.push(component);
+    if (Array.isArray(component.children)) (component.children as ModelComponent[]).forEach((child) => child && typeof child === "object" && visit(child));
+  };
+  def.components.forEach((component) => { if (component.type === "button" || component.props.slot === "detail" || component.props.slot === "actions") visit(component); });
+  return found;
+}
+
+/** İşlem çubuğu bileşen paneli: ortak başlık (tür rozeti, ⋯ menüsü), komut satırları (göz) ve bağlamsal komutlar. */
+function ActionBarInspector({ list, page, tokens, disabled }: { list: Omit<ListPanelProps, "listId">; page: TemplatePageProps; tokens: FieldToken[]; disabled?: boolean }) {
+  const def = list.definition;
+  const off = disabled || list.disabled;
+  const contextual = contextualCommands(def);
+  const setVisible = (id: string, visible: boolean) => {
+    const apply = (components: ModelComponent[]): ModelComponent[] => components.map((component) => {
+      let next = component;
+      if (component.id === id) {
+        const props = { ...component.props };
+        if (visible) delete props.visible; else props.visible = false;
+        next = { ...component, props };
+      }
+      return Array.isArray(next.children) ? { ...next, children: apply(next.children as ModelComponent[]) } : next;
+    });
+    if (!off) list.onChange({ ...def, components: apply(def.components) });
+  };
+  return <ComponentPanel name="" displayName="İşlem çubuğu" namePlaceholder="İşlem çubuğu" nameReadOnly onRename={() => {}}
+    what={<CommandsSection def={def} template="list" catalog={list.catalog} pages={page.pages} tokens={tokens.length > 0 ? tokens : fieldTokens(def, list.catalog)}
+      paths={page.paths} pageNames={page.pageNames} disabled={off} onChange={list.onChange}/>}
+    basicsTitle="Bağlamsal komutlar"
+    basics={contextual.length === 0 ? <p className="cpanel-note">Seçili kayda göre çıkan komut yok.</p>
+      : <ul className="cpanel-filter-fields" data-part="contextual-commands">{contextual.map((button) => {
+        const shown = button.props.visible !== false;
+        const label = typeof button.props.text === "string" && button.props.text.trim() ? button.props.text : "Düğme";
+        return <li key={button.id} className="cpanel-row"><span>{label}</span>
+          <button type="button" className="cpanel-member-remove" aria-label={`${label} ${shown ? "gizle" : "göster"}`} aria-pressed={shown} disabled={off} title={shown ? "Görünür · gizlemek için tıklayın" : "Gizli · göstermek için tıklayın"}
+            onClick={() => setVisible(button.id, !shown)}>{shown ? "◉" : "◌"}</button></li>;
+      })}</ul>}
+    actions={null} appearance={<p className="cpanel-note">Çubuğun görünümü kalıp tarafından belirlenir.</p>}/>;
 }
 
 /** Kalıplı sayfa paneli yalnız kalıplı sayfanın üst düzey bileşenlerinde açılır; kalıpsız sayfada bugünkü sekmeli panel kalır. */
@@ -173,7 +221,14 @@ function StepsInspector({ component, def, disabled, onChange }: {
  * Bileşen adı bağlamalarda kullanıldığından danışman panellerinde salt okunurdur. Ek alanlarda (`above` / `below`) Ad
  * bölümünün altında "Yeri" seçimi vardır; Gösterge yerini kendi panelinde seçer.
  */
-export function TemplateInspector({ component, legacy, list, record, free, belge, page, tokens, disabled, onLeave, onPlace }: {
+export function TemplateInspector(props: TemplateInspectorProps) {
+  const { component, menu } = props;
+  return <InspectorContext.Provider value={{ menu: component ? menu : undefined, typeName: component && componentTypeName(component.type) !== "Bileşen" ? componentTypeName(component.type) : undefined }}>
+    <TemplateInspectorBody {...props}/>
+  </InspectorContext.Provider>;
+}
+
+type TemplateInspectorProps = {
   component: ModelComponent | null; legacy: ReactNode; list: Omit<ListPanelProps, "listId"> | null;
   record?: Omit<RecordPanelProps, "selection"> | null;
   /** Serbest gövdede panelin bilgileri; verilirse bütün seçimler serbest gövdenin panellerine gider. */
@@ -185,14 +240,18 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
   /** Metindeki `{Alan}` ifadeleri ve "Kayıttaki resim" için listenin kolonları (`fieldTokens`). */
   tokens: FieldToken[]; disabled?: boolean;
   onLeave?: ListPanelProps["onLeave"]; onPlace: (slot: "above" | "below") => void;
-}) {
+  /** Başlıktaki ⋯ menüsü (Kopyala, Yukarı/Aşağı taşı, Sil); bileşen seçiliyken gösterilir. */
+  menu?: ReactNode;
+};
+
+function TemplateInspectorBody({ component, legacy, list, record, free, belge, page, tokens, disabled, onLeave, onPlace }: TemplateInspectorProps) {
   // Pencere ve içeriği (5b-2 adım 2) kalıbın parça panellerine girmez; grup (pencerede ya da Liste detayında) Grup panelinde açılır.
   const placed = typeof component?.props.slot === "string" ? component.props.slot : "";
   const inDialog = placed === DIALOG_SLOT || placed === DIALOGS_SLOT;
   if (component && isGroup(component) && (placed === DIALOG_SLOT || placed === "detail")) {
     const def = free?.def ?? record?.def ?? belge?.def ?? list?.definition;
     const onChange = free?.onChange ?? record?.onChange ?? belge?.onChange ?? list?.onChange;
-    if (def && onChange) return <GroupPanel def={def} groupId={component.id} onChange={onChange}
+    if (def && onChange) return <GroupPanel def={def} groupId={component.id} onChange={onChange} tokens={tokens}
       disabled={disabled || free?.disabled || record?.disabled || belge?.disabled || list?.disabled}
       visibility={free?.visibility?.(component.id) ?? record?.visibility?.(component.id) ?? list?.visibility}/>;
   }
@@ -217,6 +276,8 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
     if (!component || BELGE_FOCUS[component.type] || (slot === "actions" && component.type === "button"))
       return <BelgePanel {...belge} focus={component ? BELGE_FOCUS[component.type] ?? null : null} disabled={disabled || belge.disabled}/>;
   }
+  if (page && list && component && isCommandsBar(component) && readPageTemplate(list.definition.template)?.name === "list")
+    return <ActionBarInspector list={list} page={page} tokens={tokens} disabled={disabled}/>;
   if (page && list && readPageTemplate(list.definition.template)?.name === "list" && (!component || isCommandsBar(component)))
     return <ListPagePanel list={list} page={page} tokens={tokens} disabled={disabled}/>;
   if (!component) return null;
@@ -234,7 +295,9 @@ export function TemplateInspector({ component, legacy, list, record, free, belge
   // Liste kalıbındaki bileşenler ortak sağ panel iskeletini ve sözlükteki bölüm yerleşimini kullanır.
   if (list && !record && !belge && !free && readPageTemplate(list.definition.template)?.name === "list"
     && ["actionBar", "filterBar", "dataTable", "contextPanel", "card", "dialog", "editableGrid", "customFieldsBlock"].includes(component.type))
-    return <ListComponentInspector component={component}/>;
+    return component.type === "filterBar"
+      ? <FilterBarInspector component={component} definition={list.definition} catalog={list.catalog} operationOf={list.operationOf} visibility={list.visibility} disabled={disabled || list.disabled} onChange={list.onChange}/>
+      : <ListComponentInspector component={component}/>;
 
   // Danışman panelleri Liste kalıbında (5a) ve Kayıt kartının ek alanlarında (5c Karar 9) açılır; kartın öteki yerlerinde eski panel kalır.
   const kind = list && (!record || extra) ? consultantKindOf(component) : null;

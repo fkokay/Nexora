@@ -14,6 +14,8 @@ type Props = {
   desktopScale?: number;
   topLevelIds: string[];
   selectedId: string | null;
+  /** Seçili veri kaynağını kullanan bileşenler: tuvalde halka ile vurgulanır. */
+  highlightIds?: string[];
   interactive: boolean;
   onSelect: (id: string | null) => void;
   onBlocks?: (blocks: CanvasBlock[]) => void;
@@ -46,6 +48,13 @@ const AUTH_RESEND_MS = 1_000;
 const FALLBACK_MESSAGE = "ERP önizlemesine bağlanılamadı, yerleşik önizleme gösteriliyor.";
 const DEVICE_WIDTH = { desktop: "100%", tablet: "768px", mobile: "375px" } as const;
 const INITIAL_HEIGHT = 600;
+/** Masaüstü tuvalinin doğal genişliği (px); orta alana sığmıyorsa tuval bu genişlikten küçültülür. */
+export const DESKTOP_CANVAS_WIDTH = 1150;
+/** Orta alanın iç genişliğine (dolgu çıkarılmış) sığan ölçek: en çok 1, en az 0,25. Ölçülmemişse (0 ya da geçersiz) 1. */
+export function fitCanvasScale(availableWidth: number): number {
+  if (!Number.isFinite(availableWidth) || availableWidth <= 0) return 1;
+  return Math.min(1, Math.max(0.25, availableWidth / DESKTOP_CANVAS_WIDTH));
+}
 /** Kaplamalı tuvalde ERP sayfasının altındaki boşluk (px). */
 export const OVERLAY_BOTTOM_SPACE = 44;
 
@@ -165,7 +174,8 @@ export default function ErpCanvasFrame(props: Props) {
 
   const localPoint = (event: MouseEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) / (props.device === "desktop" ? props.desktopScale ?? 1 : 1), y: event.clientY - rect.top };
+    const scale = props.device === "desktop" ? props.desktopScale ?? 1 : 1;
+    return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
   };
   // Sekme düğmesi kutuları ("<tabsId>#tab<i>") bileşen değildir: seçilmez, üstüne gelince çizilmez.
   const pickable = blocks.filter((b) => !tabBoxOf(b.id));
@@ -175,9 +185,16 @@ export default function ErpCanvasFrame(props: Props) {
     <div className={className} style={{ left: b.x, top: b.y, width: b.width, height: b.height }} />
   );
 
+  const highlightIds = props.highlightIds ?? [];
+  const desktop = device === "desktop";
+  const scale = desktop ? props.desktopScale ?? 1 : 1;
+  const bottomSpace = props.overlay && !interactive ? OVERLAY_BOTTOM_SPACE : 0;
   return (
     // Kaplama ERP sayfasının altına da denetim koyar ("+ Bölüm ekle"); kırpılmasın diye altta yer açılır.
-    <div className="pd-erp-canvas" style={{ width: device === "desktop" ? "1150px" : DEVICE_WIDTH[device], maxWidth: device === "desktop" ? "none" : undefined, marginLeft: device === "desktop" ? 0 : undefined, transform: device === "desktop" ? `scaleX(${props.desktopScale ?? 1})` : undefined, transformOrigin: "top left", paddingBottom: props.overlay && !interactive ? OVERLAY_BOTTOM_SPACE : undefined }} data-device={device}>
+    // Masaüstünde tuval doğal genişliğinde (1150 px) çizilir ve orta alana sığacak biçimde eşit oranda küçültülür; dış kutu
+    // küçültülmüş boyutu taşır, böylece yatay kaydırma çıkmaz ve yükseklik de ölçeğe uyar.
+    <div className="pd-erp-canvas-fit" data-scale={scale} style={desktop ? { width: DESKTOP_CANVAS_WIDTH * scale, height: (height + bottomSpace) * scale } : undefined}>
+    <div className="pd-erp-canvas" style={{ width: desktop ? `${DESKTOP_CANVAS_WIDTH}px` : DEVICE_WIDTH[device], maxWidth: desktop ? "none" : undefined, marginLeft: desktop ? 0 : undefined, transform: desktop ? `scale(${scale})` : undefined, transformOrigin: "top left", paddingBottom: bottomSpace || undefined }} data-device={device}>
       <iframe
         ref={iframeRef}
         className="pd-erp-canvas-frame"
@@ -202,10 +219,12 @@ export default function ErpCanvasFrame(props: Props) {
         }}
         onMouseLeave={() => setHoverId(null)}
       >
+        {highlightIds.map((id) => { const block = blocks.find((item) => item.id === id); return block ? <div key={id} className="pd-erp-canvas-halo" style={{ left: block.x, top: block.y, width: block.width, height: block.height }} data-halo={id}/> : null; })}
         {hovered && box(hovered, "pd-erp-canvas-hover")}
         {selected && box(selected, "pd-erp-canvas-selected")}
         {!interactive && props.overlay?.({ blocks, showTab })}
       </div>
+    </div>
     </div>
   );
 }

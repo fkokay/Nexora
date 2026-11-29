@@ -107,3 +107,15 @@ input.cpanel-colname{border:1px solid var(--ns-line);border-radius:6px;padding:2
 .cpanel-sec.is-focus { background: #fbfaff; }
 .cpanel-ask { margin: 14px 16px 20px; border: 1px dashed #b9d9d3; background: #e6f6f3; border-radius: 10px; padding: 10px 12px; color: #134e48; }
 .cpanel-ask a { color: #0f766e; font-weight: 600; }
+.cpanel-member-type{margin-left:auto;color:var(--pd-muted,#66758c);font-size:11px}
+.cpanel-steps li[draggable="true"]{cursor:grab}
+.cpanel-steps li[data-dragging]{opacity:.5}
+.cpanel-member-remove{border:0;background:transparent;color:var(--pd-muted,#66758c);cursor:pointer}
+.cpanel-bound{display:grid;gap:2px;padding:7px 9px;border:1px solid var(--pd-line,#dfe5ef);border-radius:8px;background:#fbfbfe;font-size:12px}
+.cpanel-bound b{color:var(--pd-muted,#66758c);font-size:11px;font-weight:600}
+.cpanel-param-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.cpanel-param-list li{display:grid}
+.cpanel-param-list small{color:var(--pd-muted,#66758c)}
+.cpanel-preview{width:100%;border-collapse:collapse;font-size:11px}
+.cpanel-preview th,.cpanel-preview td{padding:3px 4px;border-bottom:1px solid var(--pd-line,#dfe5ef);text-align:left}
+.cpanel-chip.is-more{opacity:.7}

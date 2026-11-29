@@ -48,6 +48,14 @@ const FREE_UNAVAILABLE: Partial<Record<ConsultantKind, string>> = {
   lineTable: "Düzenlenebilir satırlar Belge kalıbıyla gelecek.",
   buttons: "Düğmeleri sayfa panelindeki Eylemler bölümünden ekleyin.",
 };
+/** Kullanılamayan bileşenin kullanılabildiği kalıplar (sol panelde nedenin yanında gösterilir). */
+const AVAILABLE_IN: Partial<Record<ConsultantKind, string>> = { form: "Form → Kayıt kartı", recordSummary: "Kayıt kartı", lineTable: "Belge", sections: "Kayıt kartı ve Serbest" };
+/** Sol paneldeki gerekçe: nedeni ve hangi kalıpta kullanılabildiğini söyler ("sonraki sürümde gelir" gibi belirsiz not yazmaz). */
+export function consultantUnavailableText(kind: ConsultantKind, reason: string): string {
+  const where = AVAILABLE_IN[kind];
+  const generic = reason === NEXT_VERSION;
+  return [generic ? "" : reason, where ? `${where} kalıbında kullanılabilir.` : generic ? "Bu kalıpta kullanılamaz." : ""].filter(Boolean).join(" ");
+}
 export type ConsultantTemplate = "list" | "record" | "free";
 const UNAVAILABLE: Record<ConsultantTemplate, Partial<Record<ConsultantKind, string>>> = { list: LIST_UNAVAILABLE, record: RECORD_UNAVAILABLE, free: FREE_UNAVAILABLE };
 

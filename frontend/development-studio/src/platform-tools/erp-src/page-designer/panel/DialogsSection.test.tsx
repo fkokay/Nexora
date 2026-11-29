@@ -83,7 +83,7 @@ describe("DialogsSection (taslak 12)", () => {
     expect(text).not.toContain("Tam ekran");
     expect(text).not.toContain("Çekmece");
     expect(byLabel<HTMLSelectElement>(host, "Kaydet eylemi").selectedOptions[0].textContent).toBe("Yok (görünüm penceresi)");
-    expect([...host.querySelectorAll("[data-part='dialog-contents'] li")].map((item) => item.textContent?.replace(/[↑↓]/g, ""))).toEqual(["Kayıt özeti", "Durum", "sekmeler"]);
+    expect([...host.querySelectorAll("[data-part='dialog-contents'] li")].map((item) => item.textContent?.replace(/[↑↓]/g, ""))).toEqual(["Kayıt özeti", "Durum", "Sekmeler"]);
     expect(text).toContain("Açan düğmeler: Görüntüle (komut), sayfa bağlantısı orderId");
     act(() => rowOf(host, "Satış siparişi").click());
     expect(onShowDialog).toHaveBeenLastCalledWith(null);
