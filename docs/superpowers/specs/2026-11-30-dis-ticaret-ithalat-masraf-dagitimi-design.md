@@ -158,8 +158,7 @@ Hepsi tenant kapsamlıdır, idempotency/eşzamanlılık kuralları aşağıdadı
   **bilerek uygulanmaz**; tek koruma bu yardımcıdır. Kalan stoka düşen pay, yardımcının `RemainingByWarehouse` sonucuna
   göre depo başına birer `InventoryCostAdjustmentLine` olur; bu nedenle bir mal kabul satırından birden çok düzeltme
   satırı çıkabilir. Düzeltme başlığında yalnızca `PurchaseReceiptId` doldurulur, `StandalonePurchaseReceiptId` boş
-  kalır.
-  tüketilmiş paya düşen tutar `ConsumedBase`'e eklenir. Ayrıştırma hata dönerse (ör. sonradan ters çevrilmiş çıkış)
+  kalır. Tüketilmiş paya düşen tutar `ConsumedBase`'e eklenir. Ayrıştırma hata dönerse (ör. sonradan ters çevrilmiş çıkış)
   dağıtım 409 ile reddedilir ve gerekçe gösterilir.
 - **Yevmiye:** Dağıtım, Aktarılabilir Kaynaklar'da yeni bir kaynak türü olarak listelenir ve diğer stok maliyet
   hareketleri gibi elle aktarılır. Fiş:
