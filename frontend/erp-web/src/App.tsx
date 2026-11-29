@@ -14,7 +14,7 @@ import { useWorkspaceTabs } from "./useWorkspaceTabs";
 import { useWorkspaceGlobalCommands } from "./useWorkspaceGlobalCommands";
 import { useWorkspaceSearch } from "./useWorkspaceSearch";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./service-status.css";
 import "./erp-assistant.css";
 import "./erp-redesign.css";
@@ -167,6 +167,18 @@ function AppContent() {
     import.meta.env.VITE_STUDIO_URL ||
     (import.meta.env.DEV ? "http://localhost:5174/" : "");
   const [token, setToken] = useState(localStorage.getItem(tokenKey) || "");
+  const loadDashboardSummary = useCallback(
+    () => api<ErpDashboardSummary>("/api/dashboard/erp-summary", token),
+    [token],
+  );
+  const loadDashboardExchangeRates = useCallback(
+    () => api<ExchangeRate[]>("/api/finance/exchange-rates", token),
+    [token],
+  );
+  const loadDashboardFinancialAccounts = useCallback(
+    () => api<FinancialAccount[]>("/api/finance/accounts/", token),
+    [token],
+  );
   const [tenant, setTenant] = useState<Tenant | null>(() => {
     try {
       return JSON.parse(localStorage.getItem(activeTenantKey) || "null");
@@ -1001,9 +1013,9 @@ function AppContent() {
         onToggleQuickLink={toggleGlobalQuickMenuPage}
         onSignOut={logout}
         onOpenSettings={() => setPage("settings")}
-        loadSummary={() => api<ErpDashboardSummary>("/api/dashboard/erp-summary", token)}
-        loadExchangeRates={() => api<ExchangeRate[]>("/api/finance/exchange-rates", token)}
-        loadFinancialAccounts={() => api<FinancialAccount[]>("/api/finance/accounts/", token)}
+        loadSummary={loadDashboardSummary}
+        loadExchangeRates={loadDashboardExchangeRates}
+        loadFinancialAccounts={loadDashboardFinancialAccounts}
       />
     );
   return (

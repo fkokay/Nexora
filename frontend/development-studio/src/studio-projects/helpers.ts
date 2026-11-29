@@ -4,12 +4,12 @@ export const maxManualWorkspaceFileBytes = 900 * 1024;
 
 export function projectAccessLabel(level: string) {
   return level === "TenantAdmin"
-    ? "Yönetici"
+    ? "Firma yöneticisi"
     : level === "Maintainer"
-      ? "Bakım sorumlusu"
+      ? "Proje yöneticisi"
       : level === "Contributor"
-        ? "Katılımcı"
-        : "Görüntüleyici";
+        ? "Proje katkıcısı"
+        : "Proje okuyucusu";
 }
 export function deploymentStatusLabel(status: string) {
   switch (status) {
