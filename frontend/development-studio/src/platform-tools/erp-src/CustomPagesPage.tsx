@@ -6,7 +6,7 @@ import {
   RotateCcw, Rows3, Save, SquarePen, ListPlus, Send, Settings2, SlidersHorizontal, Smartphone, Shapes, SquareStack, Table2, Tablet, Tag, TextCursorInput, Trash2, Type, Undo2, X, type LucideIcon,
   Search,
   Plus,
-  ListOrdered, BadgeInfo,
+  ListOrdered, BadgeInfo, MoreHorizontal, Braces,
 } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
 import CustomFormsPage from "./CustomFormsPage";
@@ -26,6 +26,7 @@ import { CodePreviewFrame } from "./page-designer/CodePreviewFrame";
 import { MAX_JAVASCRIPT_LENGTH, type StubHostData } from "./page-designer/codeBridgeStub";
 import { FieldListEditor, InputPicker, isSafeColumnCode, type PickerInput } from "./page-designer/LayoutFields";
 import { actionBarOf, movedButtonIds } from "./page-designer/pageActions";
+import { isRequiredTemplateSlot } from "./page-designer/leftPanelModel";
 import { MAX_DIALOG_IDS, MAX_ROW_ACTIONS, MAX_TABS, addTab, chipText, clampDefaultTab, dialogOwnedIds, headerButtonIds, idList, moveWithinTab, ownedInputIds, parseFieldList, parseTabs, placeInTab, removeFromTabs, renameTab, rowActionIds, tabLocation, tableDetailToggleIds, tabOwnedIds, tabPlacementProblem } from "./page-designer/layoutRefs";
 import { MAX_SEQUENCE_STEPS, SequenceFields, parseSequenceWhen } from "./page-designer/SequenceFields";
 import { RowActionsFields, rowActionOwners as buttonOwnersOf } from "./page-designer/RowActionsFields";
@@ -1211,6 +1212,7 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
   const [queryEditorOpen, setQueryEditorOpen] = useState(false);
   const docks = useDocks();
   const [rightMode, setRightMode] = useState<"inspector" | "history">("inspector");
+  const [componentMenuOpen, setComponentMenuOpen] = useState(false);
   // Tam ekran: Studio menüsü ve üst çubuğu gizlenir, tasarımcı tüm pencereyi kullanır. Tercih tarayıcıda hatırlanır.
   const [fullscreen, setFullscreen] = useState(() => { try { return localStorage.getItem(FULLSCREEN_STORAGE_KEY) === "1"; } catch { return false; } });
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({ rowActions: true, style: false });
@@ -2259,27 +2261,33 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
   };
   // Kalıplı sayfanın listesi (slot "list") silinemez ve kopyalanamaz: kalıpta tam bir liste olmalıdır.
   const isTemplateList = (id: string) => !!readPageTemplate(definitionRef.current.template)
-    && definitionRef.current.components.some((component) => component.id === id && component.props.slot === "list");
+    && definitionRef.current.components.some((component) => component.id === id && isRequiredTemplateSlot(component.type, component.props.slot));
   const removeComponent = (id: string) => {
     if (isTemplateList(id)) return;
     // Kalıplı sayfanın Komutlar çubuğu genel yolla silinmez: komutlar Komutlar bölümünde gizlenir (ayarları korunur).
     const target = definitionRef.current.components.find((component) => component.id === id);
+    if (!target) return;
     if (readPageTemplate(definitionRef.current.template) && target?.type === "actionBar" && target.props.slot === "commands") return;
+    const containingDialog = definitionRef.current.components.find((component) => component.type === "dialog" && idList(component.props.contains, MAX_DIALOG_IDS).includes(id));
+    const confirmText = containingDialog
+      ? `“${summaryOf(target)}” pencere içeriği silinsin mi? Bu içeriği açan bağlı komutlar çalıştığında pencere boş kalır.`
+      : `“${summaryOf(target)}” bileşeni silinsin mi? Geri al ile aynı konuma döndürebilirsiniz.`;
+    if (!window.confirm(confirmText)) return;
     // Kalıplı sayfanın penceresi: açanı varsa silinmez, yoksa yalnız kendi içeriğiyle silinir (Pencereler › Kaldır ile aynı kural).
     const dialog = dialogRemoval(definitionRef.current as unknown as ModelDefinition, id);
     if (dialog.kind === "none") return;
-    if (dialog.kind === "removed") { commit(() => dialog.def as unknown as PageDefinition); setSelectedComponentId((value) => value === id ? null : value); setCanvasDialog((value) => value === id ? null : value); return; }
+    if (dialog.kind === "removed") { commit(() => dialog.def as unknown as PageDefinition); setSelectedComponentId((value) => value === id ? null : value); setCanvasDialog((value) => value === id ? null : value); setNotice("Bileşen silindi."); return; }
     // Kayıt kartının parçaları modelin kuralıyla silinir (eyleme bağlı alan silinmez; özet, sekmeler ve eylem düğmeleri hiç).
     const record = recordRemoval(definitionRef.current as unknown as ModelDefinition, id);
     if (record.kind === "none") return;
     if (record.kind === "blocked") { setError(record.reason); return; }
-    if (record.kind === "removed") { commit(() => record.def as unknown as PageDefinition); setSelectedComponentId((value) => value === id ? null : value); return; }
+    if (record.kind === "removed") { commit(() => record.def as unknown as PageDefinition); setSelectedComponentId((value) => value === id ? null : value); setNotice("Bileşen silindi."); return; }
     // Serbest gövdede bölüm, bileşen ve sayfa eylemi modelin kuralıyla silinir (üyelik geçerli kalır; dolu ya da son bölüm silinmez).
     const free = freeRemoval(definitionRef.current as unknown as ModelDefinition, id);
     if (free.kind === "none") return;
     if (free.kind === "blocked") { setError(free.reason); return; }
-    if (free.kind === "removed") { commit(() => free.def as unknown as PageDefinition); setSelectedComponentId((value) => value === id ? null : value); return; }
-    commit((state) => ({ ...state, components: cardTree.removeComponent(state.components, id).map((component) => { if (component.props.filterInput !== id && !(typeof component.props.filterInput === "string" && component.props.filterInput.startsWith(`${id}.`))) return component; const props = { ...component.props }; delete props.filterInput; delete props.filterValue; return { ...component, props }; }) })); setSelectedComponentId((value) => value === id ? null : value); };
+    if (free.kind === "removed") { commit(() => free.def as unknown as PageDefinition); setSelectedComponentId((value) => value === id ? null : value); setNotice("Bileşen silindi."); return; }
+    commit((state) => ({ ...state, components: cardTree.removeComponent(state.components, id).map((component) => { if (component.props.filterInput !== id && !(typeof component.props.filterInput === "string" && component.props.filterInput.startsWith(`${id}.`))) return component; const props = { ...component.props }; delete props.filterInput; delete props.filterValue; return { ...component, props }; }) })); setSelectedComponentId((value) => value === id ? null : value); setNotice("Bileşen silindi."); };
   const duplicateComponent = (id: string) => {
     const original = cardTree.findComponent(definitionRef.current.components, id);
     if (!original || !canEdit || original.type === "actionBar" || isTemplateList(id) || templateDuplicateBlocked(definitionRef.current as unknown as ModelDefinition, id)) return;
@@ -3371,7 +3379,7 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
   // Katmanlar: üst düzey bileşenler (sırası kök sırasıdır), arkalarından kartların çocukları; kart açılır bir daldır
   // (kart › çocuklar › sekmeler › üyeler). Kartın içindeki bir bileşene tıklamak kart tasarım ekranını açar.
   // Kalıplı sayfada (liste, kayıt, serbest) danışman adı görünür ve ızgara genişliği gösterilmez; kalıpsız sayfa değişmez.
-  const layerOf = (component: PageComponent) => ({ id: component.id, name: component.name, label: summaryOf(component),
+  const layerOf = (component: PageComponent) => ({ id: component.id, name: component.name, label: (() => { const title = summaryOf(component); return title.includes("{{") ? component.name || titleFor(component.type) : title; })(), hidden: component.props.visible === false,
     typeLabel: (pageTemplate ? consultantLayerLabel(component as unknown as ModelComponent) : null) ?? titleFor(component.type),
     span: pageTemplate ? undefined : spanOf(component), icon: iconFor(component.type),
     children: component.type === "tabs" ? parseTabs(component.props.tabs).map((tab) => ({ label: tab.label, ids: tab.ids }))
@@ -4027,12 +4035,12 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
       {current && !canEdit && <div className="pd-message readonly"><Lock size={14}/><span>{systemLocked ? SYSTEM_PAGE_ADMIN_ONLY : current.isPublished && !queryPageLocked ? "Yayımlanmış sürüm salt okunur. Değişiklik yapmak için yeni bir taslak oluşturun." : queryPageLocked ? QUERY_PAGE_ADMIN_ONLY : "Bu taslağı düzenleme yetkiniz yok; yalnızca görüntüleyebilirsiniz."}</span></div>}
       {systemMode && importNotesOpen && importNotes && importNotes.length > 0 && <div className="pd-message info" role="status"><Info size={14}/><span><b>Eski ekrandan aktarım notları</b><ul>{importNotes.map((note, index) => <li key={index}>{note}</li>)}</ul></span><button type="button" aria-label="Kapat" onClick={() => setImportNotesOpen(false)}><X size={14}/></button></div>}
       {error && <div className="pd-message error" role="alert"><span>{error}</span><button type="button" aria-label="Kapat" onClick={() => setError("")}><X size={14}/></button></div>}
-      {notice && !error && <div className="pd-message success" role="status"><span>{notice}{previewHref && notice === blockedPreviewNotice && <> <a href={previewHref} target="_blank" rel="noopener noreferrer" onClick={() => { setPreviewHref(null); setNotice(""); }}>ERP önizlemesini aç</a></>}</span><button type="button" aria-label="Kapat" onClick={() => { setNotice(""); setPreviewHref(null); }}><X size={14}/></button></div>}
+      {notice && !error && <div className="pd-message success" role="status"><span>{notice}{previewHref && notice === blockedPreviewNotice && <> <a href={previewHref} target="_blank" rel="noopener noreferrer" onClick={() => { setPreviewHref(null); setNotice(""); }}>ERP önizlemesini aç</a></>}</span>{notice === "Bileşen silindi." && <button type="button" className="pd-undo-delete" onClick={() => { undo(); setNotice(""); }}>Geri al</button>}<button type="button" aria-label="Kapat" onClick={() => { setNotice(""); setPreviewHref(null); }}><X size={14}/></button></div>}
     </div>}
     {systemMode && current && <SystemPageNewItems items={pendingNewItems} disabled={!canEdit} busy={saving} onAdd={addNewItem} onIgnoreAll={() => void ignoreAllNewItems()}/>}
 
-    <div className={`pd-workspace${docks.workspaceClass}`}>
-      <DockPanel side="left" pinned={docks.pinned.left} collapsed={docks.collapsed.left} onToggleCollapse={() => docks.toggleCollapsed("left")} onTogglePin={() => docks.toggle("left")} rail={[{ label: "Bileşenler", icon: Shapes }, { label: "Katmanlar", icon: Layers }, { label: "Sorgular", icon: Database }]}>
+    <div className={`pd-workspace${docks.workspaceClass}`} style={docks.workspaceStyle}>
+      <DockPanel side="left" width={docks.widths.left} onWidthChange={(width) => docks.setWidth("left", width)} pinned={docks.pinned.left} collapsed={docks.collapsed.left} onToggleCollapse={() => docks.toggleCollapsed("left")} onTogglePin={() => docks.toggle("left")} rail={[{ label: "Bileşenler", icon: Shapes }, { label: "Katmanlar", icon: Layers }, { label: "Veri kaynakları", icon: Database }, { label: "Kullanılabilir veriler", icon: Braces }]}>
       {/* Katmanlar'daki bırakma hedefi yalnız sol paneli yeniden çizer (tuvalde sürüklerken hiç değişmez). */}
       {isRecordPage && !focusOwner ? <RecordFieldList def={recordDef} catalog={recordCatalog} catalogStatus={activeCatalog.status} disabled={!canEdit}
         onDragStartColumn={() => {}} onDragStartBlock={() => {}}
@@ -4059,10 +4067,13 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
         onLayerDragOver={(index, edge) => { const target = dragStore.get().dropTarget; if (target?.index !== index || target.edge !== edge) dragStore.set({ dropTarget: { index, edge } }); }}
         onLayerDrop={(index, event) => dropAt(index, event)} onLayerMove={(index, delta) => isFreePage ? stepFree(definition.components[index]?.id, delta) : moveComponent(index, delta)}
         layerReorderable={!isFreePage} canLayerMove={isFreePage ? (_index, id, delta) => canStepFree(id, delta) : undefined} componentCount={definition.components.length} layerCount={layerItems.length}
-        queries={definition.queries.map((query) => ({ id: query.id, name: query.name, kindLabel: queryKindLabels[query.kind], write: isWriteKind(query.kind), detail: `${querySourceLabel(query)}${queryPreviews[query.id] ? ` · ${queryPreviews[query.id].rowCount.toLocaleString("tr-TR")} satır` : ""}` }))}
+        queries={definition.queries.map((query) => ({ id: query.id, name: query.name, kindLabel: queryKindLabels[query.kind], write: isWriteKind(query.kind), runDebounceMs: query.runDebounceMs, detail: `${querySourceLabel(query)}${queryPreviews[query.id] ? ` · ${queryPreviews[query.id].rowCount.toLocaleString("tr-TR")} satır` : ""}` }))}
         selectedQueryId={selectedQueryId} canAddQuery={queryEditable && definition.queries.length < MAX_QUERIES}
         addQueryTitle={!isAdmin ? "Sorguları yalnız tenant yöneticisi ekleyebilir." : definition.queries.length >= MAX_QUERIES ? `Bir sayfada en fazla ${MAX_QUERIES} sorgu olabilir.` : "Yeni sorgu"}
-        onAddQuery={() => { addQuery(); setQueryEditorOpen(true); }} onOpenQuery={(id) => { setSelectedQueryId(id); setQueryEditorOpen(true); }}/>}</DragSelect>}
+        onAddQuery={() => { addQuery(); setQueryEditorOpen(true); }} onOpenQuery={(id) => { setSelectedQueryId(id); setQueryEditorOpen(true); }}
+        onQueryDebounceChange={(id, value) => updateQuery(id, { runDebounceMs: value }, `query:${id}:runDebounceMs`)}
+        onLayerDelete={removeComponent} layerDeleteBlocked={(id) => isTemplateList(id) ? "Kalıbın zorunlu Liste bileşeni silinemez." : readPageTemplate(definitionRef.current.template) && definitionRef.current.components.some((component) => component.id === id && component.type === "actionBar" && component.props.slot === "commands") ? "Kalıbın İşlem çubuğu zorunludur; komutları ayarlarından düzenleyin." : undefined}
+        onLayerVisibility={(id) => commit((state) => ({ ...state, components: cardTree.updateComponent(state.components, id, (component) => ({ ...component, props: { ...component.props, visible: component.props.visible === false } })) }))}/>}</DragSelect>}
       </DockPanel>
 
       <section className="pd-center" aria-label="Sayfa tuvali">
@@ -4193,7 +4204,7 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
         </div>
       </section>
 
-      <DockPanel side="right" pinned={docks.pinned.right} collapsed={docks.collapsed.right} onToggleCollapse={() => docks.toggleCollapsed("right")} onTogglePin={() => docks.toggle("right")} rail={[{ label: rightMode === "history" ? "Geçmiş" : "Özellikler", icon: rightMode === "history" ? History : Settings2 }]} attentionKey={selectedComponentId}>
+      <DockPanel side="right" width={docks.widths.right} onWidthChange={(width) => docks.setWidth("right", width)} pinned={docks.pinned.right} collapsed={docks.collapsed.right} onToggleCollapse={() => docks.toggleCollapsed("right")} onTogglePin={() => docks.toggle("right")} rail={[{ label: rightMode === "history" ? "Geçmiş" : "Özellikler", icon: rightMode === "history" ? History : Settings2 }]} attentionKey={selectedComponentId}>
       <aside className="pd-right" aria-label={rightMode === "history" ? "Sürüm geçmişi" : "Özellikler"}>
         {rightMode === "history" ? <div className="pd-right-body">
           <div className="pd-right-head"><History size={16}/><div><b>Sürüm geçmişi</b><small>Geri yükleme yayımlanmış sayfada yeni taslak, açık taslakta yeni revizyon oluşturur.</small></div><button type="button" className="pd-icon-button" aria-label="Kapat" onClick={() => setRightMode("inspector")}><X size={15}/></button></div>
@@ -4210,14 +4221,14 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
               <small>{titleFor(selected.type)} · {spanOf(selected)}/12</small>
               {selected.name && nameProblem(selected.name, takenNames({ componentId: selected.id })) && <small className="pd-query-warning">{nameProblem(selected.name, takenNames({ componentId: selected.id }))}</small>}
             </div>
-            {canEdit && <span className="pd-right-actions">
-              <button type="button" className="pd-icon-button" aria-label="Yukarı taşı" title="Yukarı" disabled={selectedCardLocation ? selectedCardLocation.index <= 0 : selectedInFocusOwner ? selectedRefLocation!.index <= 0 : selectedIndex <= 0}
-                onClick={() => selectedCardLocation ? stepInCard(selected.id, -1) : selectedInFocusOwner ? stepInOwner(selected.id, -1) : moveComponent(selectedIndex, -1)}><ArrowUp size={14}/></button>
-              <button type="button" className="pd-icon-button" aria-label="Aşağı taşı" title="Aşağı" disabled={!selectedCardLocation && !selectedInFocusOwner && selectedIndex >= definition.components.length - 1}
-                onClick={() => selectedCardLocation ? stepInCard(selected.id, 1) : selectedInFocusOwner ? stepInOwner(selected.id, 1) : moveComponent(selectedIndex, 1)}><ArrowDown size={14}/></button>
-              <button type="button" className="pd-icon-button" aria-label="Kopyala" title={selected.type === "actionBar" ? "Sayfada yalnız bir İşlem Çubuğu olabilir" : "Kopyala (Ctrl+D)"} disabled={selected.type === "actionBar"} onClick={() => duplicateComponent(selected.id)}><Copy size={14}/></button>
-              <button type="button" className="pd-icon-button danger" aria-label="Sil" title="Sil" onClick={() => removeComponent(selected.id)}><Trash2 size={14}/></button>
-            </span>}
+            {canEdit && <div className="pd-component-menu-wrap"><button type="button" className="pd-icon-button" aria-label="Bileşen eylemleri" aria-haspopup="menu" aria-expanded={componentMenuOpen} onClick={() => setComponentMenuOpen((value) => !value)}><MoreHorizontal size={15}/></button>
+              {componentMenuOpen && <div className="pd-component-menu" role="menu">
+                <button type="button" role="menuitem" disabled={selected.type === "actionBar" || isTemplateList(selected.id) || templateDuplicateBlocked(definition as unknown as ModelDefinition, selected.id)} onClick={() => { setComponentMenuOpen(false); duplicateComponent(selected.id); }}><Copy size={13}/>Kopyala</button>
+                <button type="button" role="menuitem" disabled={selectedCardLocation ? selectedCardLocation.index <= 0 : selectedInFocusOwner ? selectedRefLocation!.index <= 0 : selectedIndex <= 0} onClick={() => { setComponentMenuOpen(false); selectedCardLocation ? stepInCard(selected.id, -1) : selectedInFocusOwner ? stepInOwner(selected.id, -1) : moveComponent(selectedIndex, -1); }}><ArrowUp size={13}/>Yukarı taşı</button>
+                <button type="button" role="menuitem" disabled={selectedCardLocation ? selectedCardLocation.index >= focusMembers.length - 1 : selectedInFocusOwner ? selectedRefLocation!.index >= focusMembers.length - 1 : selectedIndex >= definition.components.length - 1} onClick={() => { setComponentMenuOpen(false); selectedCardLocation ? stepInCard(selected.id, 1) : selectedInFocusOwner ? stepInOwner(selected.id, 1) : moveComponent(selectedIndex, 1); }}><ArrowDown size={13}/>Aşağı taşı</button>
+                <hr/>
+                <button type="button" role="menuitem" className="danger" disabled={!!(isTemplateList(selected.id) || readPageTemplate(definition.template) && selected.type === "actionBar" && selected.props.slot === "commands")} title={isTemplateList(selected.id) ? "Kalıbın zorunlu Liste bileşeni silinemez." : undefined} onClick={() => { setComponentMenuOpen(false); removeComponent(selected.id); }}><Trash2 size={13}/>Sil</button>
+              </div>}</div>}
             <button type="button" className="pd-icon-button" aria-label="Seçimi kaldır" title="Sayfa ayarlarına dön (Esc)" onClick={() => setSelectedComponentId(null)}><X size={15}/></button></div>
           {selectedTabLocation && selectedTabOwner && <div className="pd-tab-location">
             <small>Konum: <button type="button" className="pd-link-button" onClick={() => setSelectedComponentId(selectedTabOwner.id)} title="Sekmeler bileşenini seç">{summaryOf(selectedTabOwner)}</button> › {selectedTabLabel}</small>
