@@ -28,7 +28,7 @@ internal static class SalesInvoiceReads
             ? await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == wid).Select(x => x.Name).SingleOrDefaultAsync(ct) : null;
         var customFields = await (from definition in db.SalesInvoiceCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
             join value in db.SalesInvoiceCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.InvoiceId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-            from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync(ct);
+            from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync(ct);
         var lines = invoice.Lines.OrderBy(x => x.OrderLineNumber).ThenBy(x => x.StockCode)
             .Select((x, index) => new SalesInvoiceDocumentLine(index + 1, x.StockItemId, x.StockCode, x.StockName, x.UnitCode, x.Quantity, x.UnitPrice,
                 x.DiscountPercent, x.VatPercent, x.LineSubtotal, x.DiscountAmount, x.TaxAmount, x.LineTotal)).ToList();

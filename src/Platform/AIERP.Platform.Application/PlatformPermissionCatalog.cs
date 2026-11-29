@@ -41,6 +41,7 @@ public static class PlatformPermissionCatalog
         new("erp.access-control", "/api/access-control", "Tenant permissions and policies"),
         new("erp.custom-forms", "/api/custom-forms", "Tenant dynamic forms and submissions"),
         new("erp.custom-data", "/api/custom-data", "Tenant-defined logical data models and records"),
+        new("custom-field-admin", "/api/custom-field-admin", "Tenant custom field definitions"),
         new("erp.workflows", "/api/workflows", "Tenant workflow definitions, instances and approvals"),
         new("erp.business-rules", "/api/business-rules", "Tenant business rule definitions and evaluation history"),
         new("erp.document-rules", "/api/document-rules", "Consultant rules on document transitions (belge kuralları)"),
@@ -125,7 +126,9 @@ public static class PlatformPermissionCatalog
                 "Create own operational project time entries"))
             .ToArray();
 
-    public static IReadOnlyList<string> ActionsFor(string resourceType) => resourceType == "erp.payroll-compensation"
+    public static IReadOnlyList<string> ActionsFor(string resourceType) => resourceType == "custom-field-admin"
+        ? ["read", "create", "update"]
+        : resourceType == "erp.payroll-compensation"
         ? ["view", "change", "approve"]
         : Actions;
 
@@ -146,6 +149,10 @@ public static class PlatformPermissionCatalog
         var explicitCreateAction = false;
         var explicitExecuteAction = false;
         var explicitReadAction = false;
+        var customFieldAdminUpdate = path.StartsWith("/api/custom-field-admin/", StringComparison.OrdinalIgnoreCase)
+            && (normalizedRoute.Contains("/deactivate", StringComparison.OrdinalIgnoreCase)
+                || normalizedRoute.Contains("/activate", StringComparison.OrdinalIgnoreCase)
+                || normalizedRoute.EndsWith("/order", StringComparison.OrdinalIgnoreCase));
         var stateTransitionAction = false;
         var ownTimeEntryCreate = method.Equals("POST", StringComparison.OrdinalIgnoreCase)
             && path.StartsWith("/api/projects/", StringComparison.OrdinalIgnoreCase)
@@ -344,7 +351,8 @@ public static class PlatformPermissionCatalog
         if (path.StartsWith("/studio/projects", StringComparison.OrdinalIgnoreCase))
             resource = ResolveStudioProjectResource(routePattern);
         if (resource is null) return false;
-        var action = resource.ResourceType == "erp.payroll-compensation"
+        var action = resource.ResourceType == "custom-field-admin" && customFieldAdminUpdate ? "update"
+            : resource.ResourceType == "erp.payroll-compensation"
             ? routePattern.TrimEnd('/').EndsWith("/approve", StringComparison.OrdinalIgnoreCase)
                 || routePattern.TrimEnd('/').EndsWith("/reject", StringComparison.OrdinalIgnoreCase) ? "approve"
                 : routePattern.TrimEnd('/').EndsWith("/employees", StringComparison.OrdinalIgnoreCase) ? "change"

@@ -118,6 +118,8 @@ internal static partial class ErpOperationCatalog
         ["warehouseId"] = "Depo kimliği", ["warehouseCode"] = "Depo kodu", ["warehouseName"] = "Depo adı",
         ["definitionId"] = "Tanım kimliği", ["label"] = "Etiket", ["dataType"] = "Veri türü", ["maxLength"] = "En fazla uzunluk",
         ["definitionVersion"] = "Tanım sürümü", ["isRequired"] = "Zorunlu", ["value"] = "Değer", ["version"] = "Sürüm",
+        ["sortOrder"] = "Sıra", ["defaultValue"] = "Varsayılan değer", ["helpText"] = "Yardım metni",
+        ["optionsJson"] = "Seçenekler", ["options"] = "Seçenekler", ["unmatched"] = "Eşleşmeyen",
         ["q"] = "Arama", ["page"] = "Sayfa", ["pageSize"] = "Sayfa boyutu",
         ["stockItemId"] = "Stok kartı kimliği", ["quantityOnHand"] = "Eldeki miktar", ["belowMinimum"] = "Minimum altında",
         ["reservedQuantity"] = "Rezerve miktar", ["availableQuantity"] = "Kullanılabilir miktar", ["valuationAmountBase"] = "Stok değeri",

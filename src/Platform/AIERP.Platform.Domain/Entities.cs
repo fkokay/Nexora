@@ -742,7 +742,7 @@ public sealed class CrmOpportunity
     public byte[] RowVersion { get; set; } = [];
 }
 
-public sealed class CustomerCustomFieldDefinition
+public sealed class CustomerCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -754,9 +754,13 @@ public sealed class CustomerCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class CustomerCustomFieldDefinitionRevision
+public sealed class CustomerCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -771,6 +775,10 @@ public sealed class CustomerCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class CustomerCustomFieldValue
@@ -1203,9 +1211,9 @@ public sealed class StockItemUnitConversion
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-public enum CustomFieldDataType { Text = 1, Decimal = 2, Date = 3, Boolean = 4 }
+public enum CustomFieldDataType { Text = 1, Decimal = 2, Date = 3, Boolean = 4, Choice = 5 }
 
-public sealed class StockItemCustomFieldDefinition
+public sealed class StockItemCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1217,9 +1225,13 @@ public sealed class StockItemCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class StockItemCustomFieldDefinitionRevision
+public sealed class StockItemCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1234,6 +1246,10 @@ public sealed class StockItemCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class StockItemCustomFieldValue
@@ -1284,7 +1300,7 @@ public sealed class WarehouseLocation
     public byte[] RowVersion { get; set; } = [];
 }
 
-public sealed class WarehouseCustomFieldDefinition
+public sealed class WarehouseCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1296,9 +1312,13 @@ public sealed class WarehouseCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class WarehouseCustomFieldDefinitionRevision
+public sealed class WarehouseCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1313,6 +1333,10 @@ public sealed class WarehouseCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class WarehouseCustomFieldValue
@@ -1473,7 +1497,7 @@ public sealed class PurchaseRequest
     public PurchaseOrder? PurchaseOrder { get; set; }
 }
 
-public sealed class PurchaseRequestCustomFieldDefinition
+public sealed class PurchaseRequestCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1485,9 +1509,13 @@ public sealed class PurchaseRequestCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class PurchaseRequestCustomFieldDefinitionRevision
+public sealed class PurchaseRequestCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1502,6 +1530,10 @@ public sealed class PurchaseRequestCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class PurchaseRequestCustomFieldValue
@@ -1567,7 +1599,7 @@ public sealed class PurchaseSupplierQuote
     public PurchaseOrder? PurchaseOrder { get; set; }
 }
 
-public sealed class PurchaseSupplierQuoteCustomFieldDefinition
+public sealed class PurchaseSupplierQuoteCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1579,9 +1611,13 @@ public sealed class PurchaseSupplierQuoteCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class PurchaseSupplierQuoteCustomFieldDefinitionRevision
+public sealed class PurchaseSupplierQuoteCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1596,6 +1632,10 @@ public sealed class PurchaseSupplierQuoteCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class PurchaseSupplierQuoteCustomFieldValue
@@ -1677,7 +1717,7 @@ public sealed class PurchaseOrder
     public ICollection<PurchaseOrderCustomFieldValueRevision> CustomFieldValueRevisions { get; set; } = new List<PurchaseOrderCustomFieldValueRevision>();
 }
 
-public sealed class PurchaseOrderCustomFieldDefinition
+public sealed class PurchaseOrderCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1689,9 +1729,13 @@ public sealed class PurchaseOrderCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class PurchaseOrderCustomFieldDefinitionRevision
+public sealed class PurchaseOrderCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1706,6 +1750,10 @@ public sealed class PurchaseOrderCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class PurchaseOrderCustomFieldValue
@@ -1873,7 +1921,7 @@ public sealed class PurchaseReceipt
     public ICollection<PurchaseReceiptCustomFieldValueRevision> CustomFieldValueRevisions { get; set; } = new List<PurchaseReceiptCustomFieldValueRevision>();
 }
 
-public sealed class PurchaseReceiptCustomFieldDefinition
+public sealed class PurchaseReceiptCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1885,9 +1933,13 @@ public sealed class PurchaseReceiptCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class PurchaseReceiptCustomFieldDefinitionRevision
+public sealed class PurchaseReceiptCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -1902,6 +1954,10 @@ public sealed class PurchaseReceiptCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class PurchaseReceiptCustomFieldValue
@@ -2253,7 +2309,7 @@ public sealed class SalesQuoteLine
     public int? SourceSalesRequestLineNumber { get; set; }
 }
 
-public sealed class SalesQuoteCustomFieldDefinition
+public sealed class SalesQuoteCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -2265,9 +2321,13 @@ public sealed class SalesQuoteCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class SalesQuoteCustomFieldDefinitionRevision
+public sealed class SalesQuoteCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -2282,6 +2342,10 @@ public sealed class SalesQuoteCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class SalesQuoteCustomFieldValue
@@ -2378,7 +2442,7 @@ public sealed class SalesOrder
     public ICollection<SalesDelivery> Deliveries { get; set; } = new List<SalesDelivery>();
 }
 
-public sealed class SalesOrderCustomFieldDefinition
+public sealed class SalesOrderCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -2390,9 +2454,13 @@ public sealed class SalesOrderCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class SalesOrderCustomFieldDefinitionRevision
+public sealed class SalesOrderCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -2407,6 +2475,10 @@ public sealed class SalesOrderCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class SalesOrderCustomFieldValue
@@ -2432,7 +2504,7 @@ public sealed class SalesOrderCustomFieldValueRevision
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-public sealed class SalesInvoiceCustomFieldDefinition
+public sealed class SalesInvoiceCustomFieldDefinition : ICustomFieldDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -2444,9 +2516,13 @@ public sealed class SalesInvoiceCustomFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
-public sealed class SalesInvoiceCustomFieldDefinitionRevision
+public sealed class SalesInvoiceCustomFieldDefinitionRevision : ICustomFieldRevision
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
@@ -2461,6 +2537,10 @@ public sealed class SalesInvoiceCustomFieldDefinitionRevision
     public string ChangeKind { get; set; } = "";
     public Guid? ChangedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int SortOrder { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? HelpText { get; set; }
+    public string? OptionsJson { get; set; }
 }
 
 public sealed class SalesInvoiceCustomFieldValue
