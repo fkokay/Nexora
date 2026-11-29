@@ -65,7 +65,9 @@ describe("GroupPanel (taslak 12)", () => {
   it("add, remove and move members through dialogsModel", () => {
     const onChange = vi.fn();
     const host = mount(onChange);
-    act(() => host.querySelector<HTMLButtonElement>("button[aria-label='Onaylı yukarı']")!.click());
+    // Sıralama sürükleyerek yapılır; klavyede Alt + ↑/↓ aynı işi görür.
+    const row = [...host.querySelectorAll("[data-part='group-members'] li")].find((item) => item.textContent?.startsWith("Onaylı"))!;
+    act(() => { row.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, bubbles: true })); });
     expect(onChange.mock.lastCall![0]).toEqual({ ...page(), components: moveInGroup(page().components, "durum", "rozetAcik", -1) });
     expect(members(host)).toEqual(["Onaylı", "Taslak", "Zincir metni"]);
     act(() => host.querySelector<HTMLButtonElement>("button[aria-label='Taslak kaldır']")!.click());

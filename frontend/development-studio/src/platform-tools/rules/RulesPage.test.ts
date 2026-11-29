@@ -6,6 +6,11 @@ describe("unified rules page model", () => {
     expect(selectRuleDocument("satis.siparis")).toEqual({ document: "satis.siparis", section: "approval" });
     expect(visibleRuleSections("satis.siparis")).toEqual(["approval", "automatic", "try"]);
   });
+  it("hides the approval tab for documents without an approval endpoint", () => {
+    expect(visibleRuleSections("satis.teklif")).toEqual(["automatic"]);
+    expect(visibleRuleSections("satinalma.talep")).toEqual(["automatic"]);
+    expect(selectRuleDocument("satinalma.siparis")).toEqual({ document: "satinalma.siparis", section: "automatic" });
+  });
   it("keeps document independent events in Genel", () => {
     expect(selectRuleDocument("Genel")).toEqual({ document: "Genel", section: "automatic" });
     expect(visibleRuleSections("Genel")).toEqual(["automatic"]);

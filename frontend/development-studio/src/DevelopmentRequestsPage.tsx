@@ -247,7 +247,7 @@ export function DevelopmentRequestsPage({
               : "Danışmanlardan gelen istekler ve aşamaları"}
           </p>
         </div>
-        {mode === "mine" && (
+        {mode === "mine" && requests.length > 0 && (
           <div className="st-hero-actions">
             <button
               className="ns-btn ns-btn-primary"

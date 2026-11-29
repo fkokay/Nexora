@@ -14,7 +14,7 @@ import type {
 } from "./business-rules/types";
 
 const defaultTrigger = "purchase-request.submitted";
-const operators: Record<string, [string, string][]> = {
+export const operators: Record<string, [string, string][]> = {
   text: [
     ["Equals", "Eşittir"],
     ["NotEquals", "Eşit değildir"],
@@ -43,6 +43,17 @@ const operators: Record<string, [string, string][]> = {
     ["IsNotEmpty", "Dolu"],
   ],
 };
+export function defaultCondition(value: string): Condition {
+  if (value === "sales-quote.accepted")
+    return { field: "grandTotal", operator: "GreaterThan", value: "10000" };
+  if (value === "project.task-completed")
+    return {
+      field: "plannedHours",
+      operator: "GreaterThanOrEqual",
+      value: "8",
+    };
+  return { field: "lineCount", operator: "GreaterThan", value: "5" };
+}
 export default function BusinessRulesPage({
   token,
   role,
@@ -145,17 +156,6 @@ export default function BusinessRulesPage({
       operators[fieldType(field)] ?? operators.text;
   const triggerLabel = (value: string) =>
     visibleTriggers.find((x) => x.code === value)?.label ?? value;
-  function defaultCondition(value: string) {
-    if (value === "sales-quote.accepted")
-      return { field: "grandTotal", operator: "GreaterThan", value: "10000" };
-    if (value === "project.task-completed")
-      return {
-        field: "plannedHours",
-        operator: "GreaterThanOrEqual",
-        value: "8",
-      };
-    return { field: "lineCount", operator: "GreaterThan", value: "5" };
-  }
   function newRule() {
     const first =
       visibleTriggers.find((x) => x.code === defaultTrigger)?.code ??

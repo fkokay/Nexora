@@ -44,7 +44,7 @@ export function ProjectsHeader({
     <>
       <header className="st-hero">
         <div className="st-hero-text">
-          <h1>Projeler</h1>
+          <h1>Firma modülü</h1>
           <p>Yetkilendirilmiş depolar ve erişimler</p>
         </div>
         <div className="st-hero-actions">

@@ -1,7 +1,10 @@
 import { useRef, type ReactNode } from "react";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ShellSearchContext, useListMode } from "./listResponsive";
-import { drawsSomething, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
+import { drawsSomething, isHiddenInput, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
+
+const inputIds = (component: Component) => Array.isArray(component.props?.inputs)
+  ? component.props.inputs.filter((id): id is string => typeof id === "string") : [];
 
 /**
  * Liste kalıbı: ortak kabuk içinde `above` → göstergeler → süzgeçler → [liste | detay paneli] → `below`. Bileşenleri
@@ -26,18 +29,31 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   // `hideOnMobile`: kart kipinde (dar kutu) bileşen çizilmez.
   const visible = <T extends Component>(items: T[]) => (mode === "cards" ? items.filter((item) => item.props?.hideOnMobile !== true) : items);
   const above = visible(layout.above);
+  const inputById = new Map(layout.inputs.map((input) => [input.id, input]));
+  const aboveControls = above.filter((item) => (item.type === "input" && !isHiddenInput(item) && item.props?.visibleWhen !== false)
+    || (item.type === "formCard" && inputIds(item).some((id) => {
+      const input = inputById.get(id);
+      return !!input && !isHiddenInput(input) && input.props?.visibleWhen !== false;
+    })));
+  const aboveControlIds = new Set(aboveControls.map((item) => item.id));
+  const aboveContent = above.filter((item) => item.type === "badge" ? false : !aboveControlIds.has(item.id));
   const indicators = visible(layout.indicators);
   const below = visible(layout.below);
   const titleBadges = above.filter((item) => item.type === "badge");
-  const remainingAbove = above.filter((item) => item.type !== "badge");
+  const remainingAbove = aboveContent;
   const filters = layout.filters && visible([layout.filters]).length > 0 ? layout.filters : null;
+  const aboveControlsWithFilters = aboveControls.length > 0 && !!filters;
   const detail = layout.detail && visible([layout.detail]).length > 0 ? layout.detail : null;
   return <div className="list-template" data-level={templateLevel(layout)}>
     <PageShell title={title} crumbs={[]} count={count} titleAside={titleBadges.length > 0 ? <span className="list-template-title-badges">{titleBadges.map(render)}</span> : undefined} actions={actions} {...commands}>
       {notices}
       {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(render)}</div> : remainingAbove.map(render)}
+      {(aboveControls.length > 0 || (filters && aboveControlsWithFilters)) && <div className="list-template-control-row">
+        {aboveControls.map((item) => <div key={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{render(item)}</div>)}
+        {filters && <div className="list-template-filters">{render(filters)}</div>}
+      </div>}
       {indicators.length > 0 && <div className="list-template-indicators">{indicators.map(render)}</div>}
-      {filters && <div className="list-template-filters">{render(filters)}</div>}
+      {filters && !aboveControlsWithFilters && <div className="list-template-filters">{render(filters)}</div>}
       <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
         <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}>{render(layout.list)}</ListModeContext.Provider></ShellSearchContext.Provider></div>
         {showDetail && detail && <div className="list-template-detail">{render(detail)}</div>}

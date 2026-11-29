@@ -53,6 +53,20 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const T = { timeout: 5000 };
 
 describe('liste kalıbı', () => {
+  it('above girişlerini süzgeç çubuğuyla aynı kompakt satıra alır', async () => {
+    page(baseQueries, [...components,
+      { id: 'tarihKartı', type: 'formCard', props: { slot: 'above', title: 'Tarih aralığı', inputs: ['tarih'] } },
+      { id: 'tarih', type: 'input', name: 'tarih', props: { inputType: 'date', label: 'Başlangıç tarihi' } },
+    ]);
+    const { container } = render(<TenantCustomPage code="p" token="t" />);
+    await screen.findByText('C001', undefined, T);
+    const row = container.querySelector('.list-template-control-row')!;
+    expect(row.querySelector('.list-template-above-control.is-form-card .tenant-page-input')).toBeTruthy();
+    expect(row.querySelector('.list-template-filters .tenant-page-filter-bar')).toBeTruthy();
+    expect([...row.children].map((child) => child.className.split(' ')[0])).toEqual(['list-template-above-control', 'list-template-filters']);
+    expect(container.querySelector('.list-template-above')).toBeNull();
+  });
+
   it('list template renders shell with primary action left and delete right', async () => {
     const { container } = render(<TenantCustomPage code="p" token="t" />);
     await screen.findByText('C001', undefined, T);

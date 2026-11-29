@@ -80,6 +80,8 @@ import {
 import {
   degradedMenu,
   menuFor,
+  sectionTitle,
+  showTopRequestButton,
   roleLabel as menuRoleLabel,
   type StudioMenuRole,
   type StudioSection,
@@ -1146,9 +1148,9 @@ export default function App() {
       .includes(marketplaceQuery.toLocaleLowerCase("tr-TR")),
   );
   const menuItems = degraded ? degradedMenu() : menuFor(activeRole);
-  const sectionTitle =
+  const pageTitle =
     menuItems.find((item) => item.section === activeSection)?.label ||
-    "Ana sayfa";
+    sectionTitle(activeSection);
   const sectionTabs = SECTION_TABS[activeSection];
   const activeToolId =
     activeSection === "menus"
@@ -1315,7 +1317,7 @@ export default function App() {
           <nav className="st-crumb" aria-label="Konum">
             <span>Studio</span>
             <ChevronRight size={14} aria-hidden="true" />
-            <b aria-current="page">{sectionTitle}</b>
+            <b aria-current="page">{pageTitle}</b>
           </nav>
           <div className="st-top-actions">
             {dataLoadFailed || degraded ? (
@@ -1323,7 +1325,7 @@ export default function App() {
             ) : (
               <span className="ns-badge is-success">Studio API bağlı</span>
             )}
-            {canRequest && (
+            {showTopRequestButton(activeSection, canRequest) && (
               <button
                 type="button"
                 className="ns-btn ns-btn-primary ns-btn-sm"
@@ -1701,6 +1703,11 @@ export default function App() {
             </Suspense>
           ) : nativeToolId ? (
             <>
+              {activeSection === "screens" && (
+                <header className="ns-page-head st-page-head st-screens-head">
+                  <h1>{sectionTitle("screens")}</h1>
+                </header>
+              )}
               {sectionTabsBar}
               <div className="studio-native-tool">
                 <Suspense
@@ -1822,13 +1829,13 @@ export default function App() {
             <>
               <header className="ns-page-head st-page-head">
                 <div>
-                  <h1>Yapay zekâ tanımlaması</h1>
+                  <h1>Yapay zekâ</h1>
                   <p>Kurumun AI sağlayıcılarını ve çalışma ayarlarını yönetin.</p>
                 </div>
               </header>
               <iframe
                 className="st-tool-frame"
-                title="Yapay zekâ tanımlaması · Studio"
+                title="Yapay zekâ · Studio"
                 src={platformToolHref("ai-settings")}
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"

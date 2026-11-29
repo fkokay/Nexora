@@ -164,7 +164,8 @@ export function HomePage({ token, role, tenantName, userName, requests, requests
         <small>
           {tenantName} · {roleLabel(role)}
         </small>
-        <h1>{isAdmin ? "Yönetim" : `Merhaba, ${userName}`}</h1>
+        <h1>Ana sayfa</h1>
+        <p>{isAdmin ? "Yönetim özeti" : `Merhaba, ${userName}`}</p>
       </div>
       <div className="st-hero-actions">
         {isConsultant && (
