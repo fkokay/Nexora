@@ -40,6 +40,11 @@ describe('Dönem özeti standart tanımı', { timeout: 30000 }, () => {
     expect(input('baslangic').value).toBe(isoToDisplay(pageDateScope().ayBasi));
     expect(input('bitis').value).toBe(isoToDisplay(today()));
     expect(document.body.textContent).toContain('Her çalıştırma denetim kaydına yazılır');
+    expect(document.body.textContent).toContain('366 takvim günü');
+    expect(document.body.textContent).toContain("Tarih aralığını seçip Çalıştır'a basın; özet sayfa açılınca kendiliğinden çalışmaz.");
+    expect(document.body.textContent).toContain('Dönem');
+    expect(screen.getByRole('button', { name: 'Çalıştır' }).querySelector('svg')).not.toBeNull();
+    expect(document.body.textContent).not.toContain('1 kayıt');
     await h.settle(200);
     expect(runs()).toEqual([]);
     expect(document.body.textContent).not.toContain('Dönem sonu personel');
@@ -56,6 +61,7 @@ describe('Dönem özeti standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(runs()).toHaveLength(1), T);
     expect([query(runs()[0].url).get('from'), query(runs()[0].url).get('to')]).toEqual(['2026-10-01', '2026-10-31']);
     await waitFor(() => expect(document.body.textContent).toContain('Dönem sonu personel'), T);
+    expect(document.body.textContent).not.toContain('1 kayıt');
     const text = () => document.body.textContent ?? '';
     for (const label of ['Puantajı olan personel', 'Çalışılan (dk)', 'Fazla mesai (dk)', 'İzin talebi', 'Talep edilen gün']) {
       expect(text()).toContain(label);
