@@ -56,9 +56,9 @@ jobs:
 
   # .NET tests are sharded to shorten feedback time. Every test runs exactly once:
   #   unit          -> tests/UnitTests project (all tests)
-  #   integration-1..5 -> explicit class lists from tests/IntegrationTests/ci-shards.json
+  #   integration-1..8 -> explicit class lists from tests/IntegrationTests/ci-shards.json
   #                   (greedy-balanced by measured per-class duration)
-  #   integration-6 -> the COMPLEMENT of shards 1-5 (`!~` terms joined with `&`), so new or
+  #   integration-9 -> the COMPLEMENT of shards 1-8 (`!~` terms joined with `&`), so new or
   #                   unlisted test classes can never be missed.
   # To rebalance, edit ci-shards.json only.
   dotnet-tests:
@@ -91,6 +91,15 @@ jobs:
             index: "4"
           - shard: integration-6
             project: tests/IntegrationTests
+            index: "5"
+          - shard: integration-7
+            project: tests/IntegrationTests
+            index: "6"
+          - shard: integration-8
+            project: tests/IntegrationTests
+            index: "7"
+          - shard: integration-9
+            project: tests/IntegrationTests
             index: "rest"
     steps:
       - name: Check out source
@@ -118,12 +127,18 @@ jobs:
           fi
           echo "filter length: ${#f}"
           echo "filter=$f" >> "$GITHUB_OUTPUT"
+      # Parallel project build (independent projects such as AIService, the worker and the SDKs
+      # compile alongside the Infrastructure -> Api chain), then the tests run against it.
+      - name: Build
+        env:
+          TEST_PROJECT: ${{ matrix.project }}
+        run: dotnet build "$TEST_PROJECT" --configuration Release --verbosity minimal
       - name: Test shard
         env:
           TEST_PROJECT: ${{ matrix.project }}
           TEST_FILTER: ${{ steps.filter.outputs.filter }}
         run: |
-          args=(test "$TEST_PROJECT" --configuration Release --verbosity minimal -m:1 --logger "trx;LogFileName=r.trx" --results-directory "$RUNNER_TEMP/trx")
+          args=(test "$TEST_PROJECT" --configuration Release --no-build --verbosity minimal -m:1 --logger "trx;LogFileName=r.trx" --results-directory "$RUNNER_TEMP/trx")
           if [ -n "$TEST_FILTER" ]; then args+=(--filter "$TEST_FILTER"); fi
           dotnet "${args[@]}"
       - name: Upload trx
