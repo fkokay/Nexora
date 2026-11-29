@@ -51,3 +51,22 @@ describe("DevelopmentRequestsPage", () => {
     expect(incoming).toContain('<th scope="col">Proje</th>');
   });
 });
+
+describe("DevelopmentRequestsPage primary actions", () => {
+  const count = (html: string) => html.split("Yazılımcıdan iste</button>").length - 1;
+  it("shows one create button in the header when requests exist", () => {
+    const html = renderToString(
+      <DevelopmentRequestsPage mode="mine" requests={requests} projects={[]} busy={false} onCreate={noop} onEdit={noop} onDelete={noop} />,
+    );
+    expect(count(html)).toBe(1);
+    expect(html).toContain("st-hero-actions");
+  });
+  it("leaves the create action to the empty state when the list is empty", () => {
+    const html = renderToString(
+      <DevelopmentRequestsPage mode="mine" requests={[]} projects={[]} busy={false} onCreate={noop} onEdit={noop} onDelete={noop} />,
+    );
+    expect(count(html)).toBe(1);
+    expect(html).not.toContain("st-hero-actions");
+    expect(html).toContain("İlk talebinizi oluşturun");
+  });
+});
