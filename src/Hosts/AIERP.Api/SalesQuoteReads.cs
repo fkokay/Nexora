@@ -18,7 +18,7 @@ internal static class SalesQuoteReads
             x.EnteredUnitCode, x.ExchangeRateToQuoteCurrency, x.IsVatIncluded, x.SourceSalesRequestLineNumber)).ToList();
         var customFields = await (from definition in db.SalesQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
             join value in db.SalesQuoteCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.QuoteId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-            from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync();
+            from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync();
         return new SalesQuoteView(quote.Id, quote.Code, quote.CustomerId, quote.Customer?.Name ?? quote.ProspectCustomerName ?? "Teklif alıcısı", quote.QuoteDate,
             quote.ValidUntil, quote.CurrencyCode, quote.Status, quote.Notes, quote.Subtotal, quote.DiscountTotal,
             quote.TaxTotal, quote.GrandTotal, quote.CreatedAt, lines, quote.Order is not null, customFields,

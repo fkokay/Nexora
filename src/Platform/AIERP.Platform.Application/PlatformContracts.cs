@@ -130,7 +130,15 @@ public static class CustomerLedgerSides
 }
 public sealed record CustomerCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record CustomerCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label, CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record CustomerCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record CustomerCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record CustomerCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record CustomerCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record CustomerCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -158,7 +166,15 @@ public sealed record StockItemCategoryWriteRequest(string Name);
 public sealed record StockCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record StockCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record StockCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record StockCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record StockCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record StockCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record StockCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -194,7 +210,15 @@ public sealed record WarehouseLocationBalanceView(Guid StockItemId, string Stock
 public sealed record WarehouseCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record WarehouseCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record WarehouseCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record WarehouseCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record WarehouseCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record WarehouseCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record WarehouseCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -284,7 +308,15 @@ public sealed record SalesQuoteWriteRequest(string Code, Guid? CustomerId, DateO
 public sealed record SalesQuoteCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record SalesQuoteCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record SalesQuoteCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record SalesQuoteCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record SalesQuoteCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record SalesQuoteCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record SalesQuoteCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -332,7 +364,15 @@ public sealed record SalesOrderSummary(Guid Id, string Code, Guid? QuoteId, stri
 public sealed record SalesOrderCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record SalesOrderCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record SalesOrderCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record SalesOrderCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record SalesOrderCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record SalesOrderCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record SalesOrderCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -407,7 +447,15 @@ public sealed record SalesInvoiceSummary(Guid Id, string Code, Guid? DeliveryId,
 public sealed record SalesInvoiceCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record SalesInvoiceCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record SalesInvoiceCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record SalesInvoiceCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record SalesInvoiceCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record SalesInvoiceCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record SalesInvoiceCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -554,7 +602,15 @@ public sealed record PurchaseRequestWriteRequest(string Code, DateOnly RequestDa
     string Description, IReadOnlyList<PurchaseRequestLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null);
 public sealed record PurchaseRequestCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record PurchaseRequestCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label, CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record PurchaseRequestCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record PurchaseRequestCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record PurchaseRequestCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record PurchaseRequestCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record PurchaseRequestCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -572,7 +628,15 @@ public sealed record PurchaseSupplierQuoteStandaloneWriteRequest(string Code, Gu
 public sealed record PurchaseSupplierQuoteCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record PurchaseSupplierQuoteCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record PurchaseSupplierQuoteCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record PurchaseSupplierQuoteCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record PurchaseSupplierQuoteCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record PurchaseSupplierQuoteCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record PurchaseSupplierQuoteCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -751,7 +815,15 @@ public sealed record PurchaseOrderSummary(Guid Id, string Code, Guid SupplierId,
 public sealed record PurchaseOrderCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record PurchaseOrderCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record PurchaseOrderCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record PurchaseOrderCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record PurchaseOrderCustomFieldValueRevisionView(Guid Id, Guid DefinitionId, string Code, string Label, string? PreviousValue, string? NewValue, int DefinitionVersion, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record PurchaseOrderCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record PurchaseOrderCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
@@ -789,7 +861,15 @@ public sealed record PurchaseReceiptTrackingAllocationWriteRequest(int OrderLine
 public sealed record PurchaseReceiptCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record PurchaseReceiptCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
-public sealed record PurchaseReceiptCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value);
+public sealed record PurchaseReceiptCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
+{
+    public bool Unmatched => DataType == AIERP.Platform.Domain.CustomFieldDataType.Choice && !string.IsNullOrEmpty(Value) && !IsChoice(Value, OptionsJson);
+    private static bool IsChoice(string value, string? options)
+    {
+        try { return (System.Text.Json.JsonSerializer.Deserialize<string[]>(options ?? "[]") ?? []).Contains(value, StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return false; }
+    }
+}
 public sealed record PurchaseReceiptCustomFieldCreateRequest(string? Code, string? Label, CustomFieldDataType DataType, int MaxLength = 200, bool IsRequired = false);
 public sealed record PurchaseReceiptCustomFieldUpdateRequest(string? Label, int MaxLength, bool? IsRequired = null);
 /// <summary>

@@ -246,6 +246,7 @@ app.Use(async (context, next) =>
 });
 app.UseAuthorization();
 app.MapAccessControlEndpoints();
+app.MapCustomFieldAdminEndpoints();
 app.MapLowCodeCapabilityEndpoints();
 app.MapCustomFormEndpoints();
 app.MapTenantCustomDataEndpoints();
@@ -1167,7 +1168,7 @@ customers.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbCon
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var fields = await db.CustomerCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
-        .OrderBy(x => x.Label).Select(x => new CustomerCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
+        .OrderBy(x => x.SortOrder).ThenBy(x => x.Label).Select(x => new CustomerCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
     return Results.Ok(fields);
 });
 customers.MapPost("/custom-fields", async (CustomerCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -1275,11 +1276,11 @@ customers.MapGet("/{id:guid}/custom-fields", async (Guid id, ClaimsPrincipal pri
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     if (!await db.CustomerAccounts.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Id == id)) return Results.NotFound();
-    var definitions = await db.CustomerCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label).ToListAsync();
+    var definitions = await db.CustomerCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync();
     var values = await db.CustomerCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.CustomerId == id).ToDictionaryAsync(x => x.DefinitionId);
     return Results.Ok(definitions.Select(x => new CustomerCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength,
         values.TryGetValue(x.Id, out var value) && value.DefinitionVersion > 0 ? value.DefinitionVersion : x.Version, x.IsRequired,
-        values.GetValueOrDefault(x.Id)?.Value ?? "")).ToArray());
+        values.GetValueOrDefault(x.Id)?.Value ?? "", x.OptionsJson)).ToArray());
 });
 customers.MapGet("/{id:guid}/custom-fields/{definitionId:guid}/history", async (Guid id, Guid definitionId, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -1304,7 +1305,7 @@ customers.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{revisio
     var revision = await db.CustomerCustomFieldValueRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.CustomerId == id && x.DefinitionId == definitionId && x.Id == revisionId);
     if (revision is null) return Results.NotFound();
     var rawTargetValue = revision.PreviousValue ?? "";
-    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawTargetValue, out var targetValue))
+    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawTargetValue, out var targetValue, definition.OptionsJson))
         return Results.Conflict(new { error = "Geçmiş değer güncel alan tanımıyla uyumlu değil." });
     if (definition.IsRequired && targetValue.Length == 0) return Results.Conflict(new { error = "Zorunlu alanın boş değeri geri yüklenemez." });
     var current = await db.CustomerCustomFieldValues.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.CustomerId == id && x.DefinitionId == definitionId);
@@ -1320,7 +1321,7 @@ customers.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{revisio
     db.CustomerCustomFieldValueRevisions.Add(new CustomerCustomFieldValueRevision { TenantId = tenantId, CustomerId = id, DefinitionId = definitionId, PreviousValue = previousValue, NewValue = targetValue.Length == 0 ? null : targetValue, DefinitionVersion = definition.Version, ChangedByUserId = GetUserId(principal) });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "customer-custom-field.value-restored", Resource = $"{customer.Code}:{definition.Code}" });
     await db.SaveChangesAsync(); await transaction.CommitAsync();
-    return Results.Ok(new CustomerCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, targetValue));
+    return Results.Ok(new CustomerCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, targetValue, definition.OptionsJson));
 });
 customers.MapPut("/{id:guid}/custom-fields", async (Guid id, CustomerCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -1336,7 +1337,7 @@ customers.MapPut("/{id:guid}/custom-fields", async (Guid id, CustomerCustomField
     foreach (var (fieldCode, rawValue) in body.Values)
     {
         var definition = byCode[fieldCode];
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value))
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value, definition.OptionsJson))
             return Results.ValidationProblem(new Dictionary<string, string[]> { [$"values.{fieldCode}"] = [$"'{definition.Label}' alanı değer türü veya uzunluk sınırına uymuyor."] });
         if (value.Length > 0) normalized[definition.Id] = (definition, value);
     }
@@ -1360,7 +1361,7 @@ customers.MapPut("/{id:guid}/custom-fields", async (Guid id, CustomerCustomField
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "customer-custom-field.values-updated", Resource = customer.Code });
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
-    return Results.Ok(definitions.Select(x => new CustomerCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, normalized.GetValueOrDefault(x.Id).Value ?? "")).ToArray());
+    return Results.Ok(definitions.Select(x => new CustomerCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, normalized.GetValueOrDefault(x.Id).Value ?? "", x.OptionsJson)).ToArray());
 });
 customerGroups.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -1527,7 +1528,7 @@ customers.MapPost("/", async (CustomerWriteRequest request, ClaimsPrincipal prin
     foreach (var (fieldCode, rawValue) in requestedValues)
     {
         var definition = definitionsByCode[fieldCode];
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value))
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value, definition.OptionsJson))
             return Results.ValidationProblem(new Dictionary<string, string[]> { [$"customFields.{fieldCode}"] = [$"'{definition.Label}' alanı değer türü veya uzunluk sınırına uymuyor."] });
         if (value.Length > 0) normalizedValues[definition.Id] = (definition, value);
     }
@@ -1621,7 +1622,7 @@ customers.MapPut("/{id:guid}", async (Guid id, CustomerWriteRequest request, Cla
         foreach (var (fieldCode, rawValue) in requestedCustomFields)
         {
             var definition = definitionsByCode[fieldCode];
-            if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value))
+            if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value, definition.OptionsJson))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { [$"customFields.{fieldCode}"] = [$"'{definition.Label}' alanı değer türü veya uzunluk sınırına uymuyor."] });
             if (value.Length > 0) normalizedValues[definition.Id] = (definition, value);
         }
@@ -2159,7 +2160,7 @@ stockItems.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbCo
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var fields = await db.StockItemCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
-        .OrderBy(x => x.Label).Select(x => new StockCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
+        .OrderBy(x => x.SortOrder).ThenBy(x => x.Label).Select(x => new StockCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
     return Results.Ok(fields);
 });
 stockItems.MapPost("/custom-fields", async (StockCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -2283,9 +2284,9 @@ stockItems.MapGet("/{id:guid}/custom-fields", async (Guid id, ClaimsPrincipal pr
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var item = await db.StockItems.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Id == id);
     if (!item) return Results.NotFound();
-    var definitions = await db.StockItemCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label).ToListAsync();
+    var definitions = await db.StockItemCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync();
     var values = await db.StockItemCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.StockItemId == id).ToDictionaryAsync(x => x.DefinitionId, x => x.Value);
-    return Results.Ok(definitions.Select(x => new StockCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, values.GetValueOrDefault(x.Id) ?? "")).ToArray());
+    return Results.Ok(definitions.Select(x => new StockCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, values.GetValueOrDefault(x.Id) ?? "", x.OptionsJson)).ToArray());
 });
 stockItems.MapGet("/{id:guid}/custom-fields/{definitionId:guid}/history", async (Guid id, Guid definitionId, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -2344,7 +2345,7 @@ stockItems.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{revisi
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "stock-custom-field.value-restored", Resource = $"{item.Code}:{definition.Code}:{revision.Id:D}" });
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
-    return Results.Ok(new StockCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, targetValue));
+    return Results.Ok(new StockCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, targetValue, definition.OptionsJson));
 });
 stockItems.MapPut("/{id:guid}/custom-fields", async (Guid id, StockCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -2393,7 +2394,7 @@ stockItems.MapPut("/{id:guid}/custom-fields", async (Guid id, StockCustomFieldVa
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "stock-custom-field.values-updated", Resource = id.ToString("D") });
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
-    var result = definitions.Select(x => new StockCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, normalized.GetValueOrDefault(x.Id).Value ?? "")).ToArray();
+    var result = definitions.Select(x => new StockCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, normalized.GetValueOrDefault(x.Id).Value ?? "", x.OptionsJson)).ToArray();
     return Results.Ok(result);
 });
 
@@ -2467,7 +2468,7 @@ warehouses.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbCo
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var fields = await db.WarehouseCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
-        .OrderBy(x => x.Label).Select(x => new WarehouseCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
+        .OrderBy(x => x.SortOrder).ThenBy(x => x.Label).Select(x => new WarehouseCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
     return Results.Ok(fields);
 });
 warehouses.MapPost("/custom-fields", async (WarehouseCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -2565,8 +2566,8 @@ warehouses.MapGet("/{warehouseId:guid}/custom-fields", async (Guid warehouseId, 
         join value in db.WarehouseCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId)
             on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
         from value in grouped.DefaultIfEmpty()
-        orderby definition.Label
-        select new WarehouseCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync();
+        orderby definition.SortOrder, definition.Label
+        select new WarehouseCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync();
     return Results.Ok(values);
 });
 warehouses.MapPut("/{warehouseId:guid}/custom-fields", async (Guid warehouseId, WarehouseCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -2581,7 +2582,7 @@ warehouses.MapPut("/{warehouseId:guid}/custom-fields", async (Guid warehouseId, 
     if (body.Values is not null) foreach (var pair in body.Values)
     {
         if (!byCode.TryGetValue(pair.Key, out var definition)) { errors[$"values.{pair.Key}"] = ["Alan kodu bu tenant içinde etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
         if (value.Length > 0) normalized[definition.Id] = (definition, value);
     }
     var missing = definitions.FirstOrDefault(x => x.IsRequired && !normalized.ContainsKey(x.Id));
@@ -2602,7 +2603,7 @@ warehouses.MapPut("/{warehouseId:guid}/custom-fields", async (Guid warehouseId, 
     await db.SaveChangesAsync(); await transaction.CommitAsync();
     var result = await (from definition in db.WarehouseCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.WarehouseCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new WarehouseCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync();
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new WarehouseCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync();
     return Results.Ok(result);
 });
 warehouses.MapGet("/{warehouseId:guid}/custom-fields/{definitionId:guid}/history", async (Guid warehouseId, Guid definitionId, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -2624,14 +2625,14 @@ warehouses.MapPost("/{warehouseId:guid}/custom-fields/{definitionId:guid}/histor
     var revision = await db.WarehouseCustomFieldValueRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.DefinitionId == definitionId && x.Id == revisionId);
     if (definition is null || revision is null) return Results.NotFound();
     var target = revision.PreviousValue ?? "";
-    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target) || (definition.IsRequired && target.Length == 0)) return Results.Conflict(new { error = "Önceki değer mevcut tanım veya zorunlulukla uyumlu değil." });
+    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target, definition.OptionsJson) || (definition.IsRequired && target.Length == 0)) return Results.Conflict(new { error = "Önceki değer mevcut tanım veya zorunlulukla uyumlu değil." });
     var current = await db.WarehouseCustomFieldValues.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.DefinitionId == definitionId); var old = current?.Value;
     if (target.Length == 0) { if (current is not null) db.WarehouseCustomFieldValues.Remove(current); }
     else if (current is null) db.WarehouseCustomFieldValues.Add(new WarehouseCustomFieldValue { TenantId = tenantId, WarehouseId = warehouseId, DefinitionId = definitionId, Value = target, DefinitionVersion = definition.Version });
     else { current.Value = target; current.DefinitionVersion = definition.Version; current.UpdatedAt = DateTimeOffset.UtcNow; }
     db.WarehouseCustomFieldValueRevisions.Add(new WarehouseCustomFieldValueRevision { TenantId = tenantId, WarehouseId = warehouseId, DefinitionId = definitionId, PreviousValue = old, NewValue = target.Length == 0 ? null : target, DefinitionVersion = definition.Version, ChangedByUserId = GetUserId(principal) });
     await db.SaveChangesAsync(); await transaction.CommitAsync();
-    return Results.Ok(new WarehouseCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target));
+    return Results.Ok(new WarehouseCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
 warehouses.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -2655,7 +2656,7 @@ warehouses.MapPost("/", async (WarehouseWriteRequest request, ClaimsPrincipal pr
     {
         var definition = definitions.FirstOrDefault(x => string.Equals(x.Code, pair.Key, StringComparison.OrdinalIgnoreCase));
         if (definition is null) { customFieldErrors[$"customFields.{pair.Key}"] = ["Alan kodu bu tenant içinde etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { customFieldErrors[$"customFields.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { customFieldErrors[$"customFields.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
         if (value.Length > 0) normalized[definition.Id] = (definition, value);
     }
     var missing = definitions.FirstOrDefault(x => x.IsRequired && !normalized.ContainsKey(x.Id));
@@ -3384,7 +3385,7 @@ salesQuotes.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, T
 salesQuotes.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var fields = await db.SalesQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label)
+    var fields = await db.SalesQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label)
         .Select(x => new SalesQuoteCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
     return Results.Ok(fields);
 });
@@ -3461,7 +3462,7 @@ salesQuotes.MapGet("/{id:guid}/custom-fields", async (Guid id, ClaimsPrincipal p
     if (!await db.SalesQuotes.AnyAsync(x => x.TenantId == tenantId && x.Id == id)) return Results.NotFound();
     var rows = await (from definition in db.SalesQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.SalesQuoteCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.QuoteId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync();
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync();
     return Results.Ok(rows);
 });
 salesQuotes.MapPut("/{id:guid}/custom-fields", async (Guid id, SalesQuoteCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -3476,7 +3477,7 @@ salesQuotes.MapPut("/{id:guid}/custom-fields", async (Guid id, SalesQuoteCustomF
     {
         var definition = definitions.FirstOrDefault(x => string.Equals(x.Code, pair.Key, StringComparison.OrdinalIgnoreCase));
         if (definition is null) { errors[$"values.{pair.Key}"] = ["Alan kodu bu tenant içinde etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
         if (value.Length > 0) normalized[definition.Id] = (definition, value);
     }
     var missing = definitions.FirstOrDefault(x => x.IsRequired && !normalized.ContainsKey(x.Id)); if (missing is not null) errors[$"values.{missing.Code}"] = [$"'{missing.Label}' alanı zorunludur."];
@@ -3494,7 +3495,7 @@ salesQuotes.MapPut("/{id:guid}/custom-fields", async (Guid id, SalesQuoteCustomF
     await db.SaveChangesAsync(); await tx.CommitAsync();
     return Results.Ok(await (from definition in db.SalesQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.SalesQuoteCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.QuoteId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync());
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync());
 });
 salesQuotes.MapGet("/{id:guid}/custom-fields/{definitionId:guid}/history", async (Guid id, Guid definitionId, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -3514,14 +3515,14 @@ salesQuotes.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{revis
     var definition = await db.SalesQuoteCustomFieldDefinitions.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == definitionId && x.IsActive);
     var revision = await db.SalesQuoteCustomFieldValueRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.QuoteId == id && x.DefinitionId == definitionId && x.Id == revisionId);
     if (definition is null || revision is null) return Results.NotFound(); var target = revision.PreviousValue ?? "";
-    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target) || (definition.IsRequired && target.Length == 0)) return Results.Conflict(new { error = "Önceki değer güncel tanım veya zorunlulukla uyumlu değil." });
+    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target, definition.OptionsJson) || (definition.IsRequired && target.Length == 0)) return Results.Conflict(new { error = "Önceki değer güncel tanım veya zorunlulukla uyumlu değil." });
     var current = await db.SalesQuoteCustomFieldValues.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.QuoteId == id && x.DefinitionId == definitionId); var oldValue = current?.Value;
     if (target.Length == 0) { if (current is not null) db.SalesQuoteCustomFieldValues.Remove(current); }
     else if (current is null) db.SalesQuoteCustomFieldValues.Add(new SalesQuoteCustomFieldValue { TenantId = tenantId, QuoteId = id, DefinitionId = definitionId, Value = target, DefinitionVersion = definition.Version });
     else { current.Value = target; current.DefinitionVersion = definition.Version; current.UpdatedAt = DateTimeOffset.UtcNow; }
     db.SalesQuoteCustomFieldValueRevisions.Add(new SalesQuoteCustomFieldValueRevision { TenantId = tenantId, QuoteId = id, DefinitionId = definitionId, PreviousValue = oldValue, NewValue = target.Length == 0 ? null : target, DefinitionVersion = definition.Version, ChangedByUserId = GetUserId(principal) });
     await db.SaveChangesAsync(); await tx.CommitAsync();
-    return Results.Ok(new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target));
+    return Results.Ok(new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
 salesQuotes.MapGet("/", async (string? q, SalesQuoteStatus? status, DateOnly? dateFrom, DateOnly? dateTo, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
 {
@@ -3635,7 +3636,7 @@ salesQuotes.MapPost("/", async (SalesQuoteWriteRequest request, ClaimsPrincipal 
     {
         var definition = customDefinitions.FirstOrDefault(x => string.Equals(x.Code, pair.Key, StringComparison.OrdinalIgnoreCase));
         if (definition is null) { customFieldErrors[$"customFields.{pair.Key}"] = ["Alan kodu bu tenant içinde etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { customFieldErrors[$"customFields.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { customFieldErrors[$"customFields.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
         if (value.Length > 0) normalizedCustomFields[definition.Id] = (definition, value);
     }
     var missingCustomField = customDefinitions.FirstOrDefault(x => x.IsRequired && !normalizedCustomFields.ContainsKey(x.Id));
@@ -3727,7 +3728,7 @@ salesQuotes.MapPut("/{id:guid}", async (Guid id, SalesQuoteWriteRequest request,
     {
         var definition = definitions.FirstOrDefault(x => string.Equals(x.Code, pair.Key, StringComparison.OrdinalIgnoreCase));
         if (definition is null) { fieldErrors[$"customFields.{pair.Key}"] = ["Alan kodu bu tenant içinde etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { fieldErrors[$"customFields.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { fieldErrors[$"customFields.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
         if (value.Length > 0) normalizedFields[definition.Id] = (definition, value);
     }
     var missingField = definitions.FirstOrDefault(x => x.IsRequired && !normalizedFields.ContainsKey(x.Id));
@@ -3839,7 +3840,7 @@ salesQuotes.MapPost("/{id:guid}/convert-to-order", async (Guid id, ClaimsPrincip
             if (definition.IsRequired) return Results.Conflict(new { error = $"'{definition.Label}' alanı zorunludur. Önce kabul edilen teklife bu alanı ve değeri ekleyin." });
             continue;
         }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, sourceValue, out var normalizedValue))
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, sourceValue, out var normalizedValue, definition.OptionsJson))
             return Results.Conflict(new { error = $"Teklifteki '{definition.Code}' değeri sipariş alanının veri türü veya uzunluk sınırıyla uyumlu değil." });
         copiedOrderFields[definition.Id] = (definition, normalizedValue);
     }
@@ -3876,7 +3877,7 @@ salesOrders.MapSalesOrderAssistantSummaryEndpoint();
 salesOrders.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    return Results.Ok(await db.SalesOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label)
+    return Results.Ok(await db.SalesOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label)
         .Select(x => new SalesOrderCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync());
 });
 salesOrders.MapPost("/custom-fields", async (SalesOrderCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -3947,7 +3948,7 @@ salesOrders.MapGet("/{id:guid}/custom-fields", async (Guid id, ClaimsPrincipal p
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid(); if (!await db.SalesOrders.AnyAsync(x => x.TenantId == tenantId && x.Id == id)) return Results.NotFound();
     var rows = await (from definition in db.SalesOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.SalesOrderCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.OrderId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync();
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync();
     return Results.Ok(rows);
 });
 salesOrders.MapPut("/{id:guid}/custom-fields", async (Guid id, SalesOrderCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -3962,7 +3963,7 @@ salesOrders.MapPut("/{id:guid}/custom-fields", async (Guid id, SalesOrderCustomF
     {
         var definition = definitions.FirstOrDefault(x => string.Equals(x.Code, pair.Key, StringComparison.OrdinalIgnoreCase));
         if (definition is null) { errors[$"values.{pair.Key}"] = ["Alan kodu tenant içinde etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
         if (value.Length > 0) normalized[definition.Id] = (definition, value);
     }
     var missing = definitions.FirstOrDefault(x => x.IsRequired && !normalized.ContainsKey(x.Id)); if (missing is not null) errors[$"values.{missing.Code}"] = [$"'{missing.Label}' alanı zorunludur."];
@@ -3980,7 +3981,7 @@ salesOrders.MapPut("/{id:guid}/custom-fields", async (Guid id, SalesOrderCustomF
     await db.SaveChangesAsync(); await tx.CommitAsync();
     return Results.Ok(await (from definition in db.SalesOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.SalesOrderCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.OrderId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync());
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync());
 });
 salesOrders.MapGet("/{id:guid}/custom-fields/{definitionId:guid}/history", async (Guid id, Guid definitionId, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -3999,13 +4000,13 @@ salesOrders.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{revis
     var definition = await db.SalesOrderCustomFieldDefinitions.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == definitionId && x.IsActive);
     var revision = await db.SalesOrderCustomFieldValueRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.OrderId == id && x.DefinitionId == definitionId && x.Id == revisionId);
     if (definition is null || revision is null) return Results.NotFound(); var target = revision.PreviousValue ?? "";
-    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target) || (definition.IsRequired && target.Length == 0)) return Results.Conflict(new { error = "Önceki değer güncel alan tanımıyla uyumlu değil." });
+    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target, definition.OptionsJson) || (definition.IsRequired && target.Length == 0)) return Results.Conflict(new { error = "Önceki değer güncel alan tanımıyla uyumlu değil." });
     var current = await db.SalesOrderCustomFieldValues.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.OrderId == id && x.DefinitionId == definitionId); var previous = current?.Value;
     if (target.Length == 0) { if (current is not null) db.SalesOrderCustomFieldValues.Remove(current); }
     else if (current is null) db.SalesOrderCustomFieldValues.Add(new SalesOrderCustomFieldValue { TenantId = tenantId, OrderId = id, DefinitionId = definitionId, Value = target, DefinitionVersion = definition.Version });
     else { current.Value = target; current.DefinitionVersion = definition.Version; current.UpdatedAt = DateTimeOffset.UtcNow; }
     db.SalesOrderCustomFieldValueRevisions.Add(new SalesOrderCustomFieldValueRevision { TenantId = tenantId, OrderId = id, DefinitionId = definitionId, PreviousValue = previous, NewValue = target.Length == 0 ? null : target, DefinitionVersion = definition.Version, ChangedByUserId = GetUserId(principal) });
-    await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok(new SalesOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target));
+    await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok(new SalesOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
 salesOrders.MapPost("/{id:guid}/reservations", async (Guid id, SalesOrderReservationWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -4551,7 +4552,7 @@ var salesInvoiceCustomFields = app.MapGroup("/api/sales/invoices").RequireAuthor
 salesInvoiceCustomFields.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    return Results.Ok(await db.SalesInvoiceCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label)
+    return Results.Ok(await db.SalesInvoiceCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label)
         .Select(x => new SalesInvoiceCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync());
 });
 salesInvoiceCustomFields.MapPost("/custom-fields", async (SalesInvoiceCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -4619,7 +4620,7 @@ salesInvoiceCustomFields.MapGet("/{id:guid}/custom-fields", async (Guid id, Clai
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid(); if (!await db.SalesInvoices.AnyAsync(x => x.TenantId == tenantId && x.Id == id)) return Results.NotFound();
     var rows = await (from definition in db.SalesInvoiceCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.SalesInvoiceCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.InvoiceId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync();
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync();
     return Results.Ok(rows);
 });
 salesInvoiceCustomFields.MapPut("/{id:guid}/custom-fields", async (Guid id, SalesInvoiceCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -4634,7 +4635,7 @@ salesInvoiceCustomFields.MapPut("/{id:guid}/custom-fields", async (Guid id, Sale
     {
         var definition = definitions.FirstOrDefault(x => string.Equals(x.Code, pair.Key, StringComparison.OrdinalIgnoreCase));
         if (definition is null) { errors[$"values.{pair.Key}"] = ["Alan kodu tenant içinde etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."]; continue; }
         if (value.Length > 0) normalized[definition.Id] = (definition, value);
     }
     var missing = definitions.FirstOrDefault(x => x.IsRequired && !normalized.ContainsKey(x.Id)); if (missing is not null) errors[$"values.{missing.Code}"] = [$"'{missing.Label}' alanı zorunludur."];
@@ -4652,7 +4653,7 @@ salesInvoiceCustomFields.MapPut("/{id:guid}/custom-fields", async (Guid id, Sale
     await db.SaveChangesAsync(); await tx.CommitAsync();
     return Results.Ok(await (from definition in db.SalesInvoiceCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.SalesInvoiceCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.InvoiceId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync());
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync());
 });
 salesInvoiceCustomFields.MapGet("/{id:guid}/custom-fields/{definitionId:guid}/history", async (Guid id, Guid definitionId, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -4671,13 +4672,13 @@ salesInvoiceCustomFields.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/h
     var definition = await db.SalesInvoiceCustomFieldDefinitions.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == definitionId && x.IsActive);
     var revision = await db.SalesInvoiceCustomFieldValueRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.InvoiceId == id && x.DefinitionId == definitionId && x.Id == revisionId);
     if (definition is null || revision is null) return Results.NotFound(); var target = revision.PreviousValue ?? "";
-    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target) || (definition.IsRequired && target.Length == 0)) return Results.Conflict(new { error = "Önceki değer güncel alan tanımıyla uyumlu değil." });
+    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target, definition.OptionsJson) || (definition.IsRequired && target.Length == 0)) return Results.Conflict(new { error = "Önceki değer güncel alan tanımıyla uyumlu değil." });
     var current = await db.SalesInvoiceCustomFieldValues.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.InvoiceId == id && x.DefinitionId == definitionId); var previous = current?.Value;
     if (target.Length == 0) { if (current is not null) db.SalesInvoiceCustomFieldValues.Remove(current); }
     else if (current is null) db.SalesInvoiceCustomFieldValues.Add(new SalesInvoiceCustomFieldValue { TenantId = tenantId, InvoiceId = id, DefinitionId = definitionId, Value = target, DefinitionVersion = definition.Version });
     else { current.Value = target; current.DefinitionVersion = definition.Version; current.UpdatedAt = DateTimeOffset.UtcNow; }
     db.SalesInvoiceCustomFieldValueRevisions.Add(new SalesInvoiceCustomFieldValueRevision { TenantId = tenantId, InvoiceId = id, DefinitionId = definitionId, PreviousValue = previous, NewValue = target.Length == 0 ? null : target, DefinitionVersion = definition.Version, ChangedByUserId = GetUserId(principal) });
-    await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok(new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target));
+    await db.SaveChangesAsync(); await tx.CommitAsync(); return Results.Ok(new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
 
 var salesInvoices = app.MapGroup("/api/sales/invoices").RequireAuthorization();
@@ -5008,7 +5009,7 @@ salesInvoices.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, Te
         : null;
     var customFields = await (from definition in db.SalesInvoiceCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.SalesInvoiceCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.InvoiceId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync();
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesInvoiceCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync();
         var lines = invoice.Lines.OrderBy(x => x.OrderLineNumber).Select(x => new SalesInvoiceLineView(x.Id, x.OrderLineNumber,
         x.StockCode, x.StockName, x.UnitCode, x.Quantity, x.UnitPrice, x.DiscountPercent, x.VatPercent,
         x.LineSubtotal, x.DiscountAmount, x.TaxAmount, x.LineTotal, x.StockItemId, x.TaxBreakdownJson)).ToList();
@@ -5468,7 +5469,7 @@ purchaseRequests.MapGet("/custom-fields", async (ClaimsPrincipal principal, Tena
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var definitions = await db.PurchaseRequestCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
-        .OrderBy(x => x.Label).Select(x => new PurchaseRequestCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
+        .OrderBy(x => x.SortOrder).ThenBy(x => x.Label).Select(x => new PurchaseRequestCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync();
     return Results.Ok(definitions);
 });
 purchaseRequests.MapPost("/custom-fields", async (PurchaseRequestCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -5569,9 +5570,9 @@ purchaseRequests.MapGet("/{id:guid}/custom-fields", async (Guid id, ClaimsPrinci
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     if (!await db.PurchaseRequests.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Id == id)) return Results.NotFound();
-    var definitions = await db.PurchaseRequestCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label).ToListAsync();
+    var definitions = await db.PurchaseRequestCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync();
     var values = await db.PurchaseRequestCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseRequestId == id).ToDictionaryAsync(x => x.DefinitionId, x => x.Value);
-    return Results.Ok(definitions.Select(x => new PurchaseRequestCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, values.GetValueOrDefault(x.Id) ?? "")).ToArray());
+    return Results.Ok(definitions.Select(x => new PurchaseRequestCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, values.GetValueOrDefault(x.Id) ?? "", x.OptionsJson)).ToArray());
 });
 purchaseRequests.MapPut("/{id:guid}/custom-fields", async (Guid id, PurchaseRequestCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -5590,7 +5591,7 @@ purchaseRequests.MapPut("/{id:guid}/custom-fields", async (Guid id, PurchaseRequ
     foreach (var (code, raw) in body.Values)
     {
         var definition = byCode[code];
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, raw, out var value))
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, raw, out var value, definition.OptionsJson))
             return Results.ValidationProblem(new Dictionary<string, string[]> { [$"values.{code}"] = [$"'{definition.Label}' alanının değeri veri türüne veya sınıra uymuyor."] });
         if (value.Length > 0) normalized[definition.Id] = (definition, value);
     }
@@ -5614,7 +5615,7 @@ purchaseRequests.MapPut("/{id:guid}/custom-fields", async (Guid id, PurchaseRequ
         PurchaseRequestId = id, DefinitionId = definitionId, Value = value.Value, DefinitionVersion = value.Definition.Version });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = actor, Action = "purchase-request-custom-field.values-updated", Resource = request.Code });
     await db.SaveChangesAsync(); await transaction.CommitAsync();
-    return Results.Ok(definitions.Select(x => new PurchaseRequestCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, normalized.GetValueOrDefault(x.Id).Value ?? "")).ToArray());
+    return Results.Ok(definitions.Select(x => new PurchaseRequestCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, normalized.GetValueOrDefault(x.Id).Value ?? "", x.OptionsJson)).ToArray());
 });
 purchaseRequests.MapGet("/{id:guid}/custom-fields/{definitionId:guid}/history", async (Guid id, Guid definitionId, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -5641,7 +5642,7 @@ purchaseRequests.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{
     if (definition is null) return Results.NotFound();
     var revision = await db.PurchaseRequestCustomFieldValueRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.PurchaseRequestId == id && x.DefinitionId == definitionId && x.Id == revisionId);
     if (revision is null) return Results.NotFound();
-    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, revision.PreviousValue, out var target) || (definition.IsRequired && target.Length == 0))
+    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, revision.PreviousValue, out var target, definition.OptionsJson) || (definition.IsRequired && target.Length == 0))
         return Results.Conflict(new { error = "Geçmiş değer güncel alan tanımına uymuyor veya zorunlu alanı boş bırakıyor." });
     var current = await db.PurchaseRequestCustomFieldValues.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.PurchaseRequestId == id && x.DefinitionId == definitionId);
     var previous = current?.Value;
@@ -5652,7 +5653,7 @@ purchaseRequests.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{
     db.PurchaseRequestCustomFieldValueRevisions.Add(new PurchaseRequestCustomFieldValueRevision { TenantId = tenantId, PurchaseRequestId = id, DefinitionId = definitionId, PreviousValue = previous, NewValue = target.Length == 0 ? null : target, DefinitionVersion = definition.Version, ChangedByUserId = actor });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = actor, Action = "purchase-request-custom-field.value-restored", Resource = $"{request.Code}:{definition.Code}:{revision.Id:D}" });
     await db.SaveChangesAsync(); await transaction.CommitAsync();
-    return Results.Ok(new PurchaseRequestCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target));
+    return Results.Ok(new PurchaseRequestCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
 purchaseRequests.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25, string? search = null, string? status = null) =>
 {
@@ -5767,10 +5768,10 @@ purchaseRequests.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal,
         .ToDictionaryAsync(x => x.Id, x => x.DisplayName);
     var lines = request.Lines.OrderBy(x => x.LineNumber)
         .Select(x => new PurchaseRequestLineView(x.LineNumber, x.StockItemId, x.StockCode, x.StockName, x.UnitCode, x.Quantity)).ToList();
-    var definitions = await db.PurchaseRequestCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label).ToListAsync();
+    var definitions = await db.PurchaseRequestCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync();
     var savedValues = await db.PurchaseRequestCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseRequestId == id).ToDictionaryAsync(x => x.DefinitionId, x => x.Value);
     var customFields = definitions.Select(x => new PurchaseRequestCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version,
-        x.IsRequired, savedValues.GetValueOrDefault(x.Id) ?? "")).ToList();
+        x.IsRequired, savedValues.GetValueOrDefault(x.Id) ?? "", x.OptionsJson)).ToList();
     return Results.Ok(new PurchaseRequestView(request.Id, request.Code, request.RequestDate, request.NeededByDate,
         request.Description, request.RequestedByUserId, requesterNames.GetValueOrDefault(request.RequestedByUserId) ?? "Bilinmeyen kullanıcı", request.Status,
         request.ReviewedByUserId, request.ReviewedByUserId is Guid reviewerId ? requesterNames.GetValueOrDefault(reviewerId) : null, request.ReviewNote, request.CreatedAt,
@@ -5803,7 +5804,7 @@ purchaseSupplierQuotes.MapGet("/", async (ClaimsPrincipal principal, TenantDbCon
 purchaseSupplierQuotes.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    return Results.Ok(await db.PurchaseSupplierQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label)
+    return Results.Ok(await db.PurchaseSupplierQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label)
         .Select(x => new PurchaseSupplierQuoteCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync());
 });
 purchaseSupplierQuotes.MapPost("/custom-fields", async (PurchaseSupplierQuoteCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -5858,7 +5859,7 @@ purchaseSupplierQuotes.MapGet("/{quoteId:guid}/custom-fields", async (Guid quote
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid(); if (!await db.PurchaseSupplierQuotes.AnyAsync(x => x.TenantId == tenantId && x.Id == quoteId)) return Results.NotFound();
     return Results.Ok(await (from definition in db.PurchaseSupplierQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.PurchaseSupplierQuoteCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.QuoteId == quoteId) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new PurchaseSupplierQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync());
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new PurchaseSupplierQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync());
 });
 purchaseSupplierQuotes.MapPut("/{quoteId:guid}/custom-fields", async (Guid quoteId, PurchaseSupplierQuoteCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -5872,7 +5873,7 @@ purchaseSupplierQuotes.MapPut("/{quoteId:guid}/custom-fields", async (Guid quote
     {
         var definition = definitions.FirstOrDefault(x => string.Equals(x.Code, pair.Key, StringComparison.OrdinalIgnoreCase));
         if (definition is null) { errors[$"values.{pair.Key}"] = ["Alan kodu etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı geçersiz."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı geçersiz."]; continue; }
         if (value.Length > 0) normalized[definition.Id] = value;
     }
     var missing = definitions.FirstOrDefault(x => x.IsRequired && !normalized.ContainsKey(x.Id)); if (missing is not null) errors[$"values.{missing.Code}"] = [$"'{missing.Label}' alanı zorunludur."];
@@ -5891,7 +5892,7 @@ purchaseSupplierQuotes.MapPut("/{quoteId:guid}/custom-fields", async (Guid quote
     await db.SaveChangesAsync(); await tx.CommitAsync();
     return Results.Ok(await (from definition in db.PurchaseSupplierQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.PurchaseSupplierQuoteCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.QuoteId == quoteId) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new PurchaseSupplierQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync());
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new PurchaseSupplierQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync());
 });
 purchaseRequests.MapGet("/{id:guid}/supplier-quotes", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -5903,7 +5904,7 @@ purchaseRequests.MapGet("/{id:guid}/supplier-quotes", async (Guid id, ClaimsPrin
     var quotes = await db.PurchaseSupplierQuotes.AsNoTracking().Include(x => x.Supplier).Include(x => x.Lines).Include(x => x.CustomFieldValues)
         .Where(x => x.TenantId == tenantId && x.PurchaseRequestId == id)
         .OrderBy(x => x.CreatedAt).ToListAsync();
-    var customFieldDefinitions = await db.PurchaseSupplierQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label).ToListAsync();
+    var customFieldDefinitions = await db.PurchaseSupplierQuoteCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync();
     var currencies = quotes.Select(x => x.CurrencyCode).Where(x => x != tenant.BaseCurrencyCode).Distinct().ToArray();
     var rates = await db.TenantExchangeRates.AsNoTracking().Where(x => x.TenantId == tenantId && currencies.Contains(x.CurrencyCode))
         .OrderBy(x => x.RateDate).ThenBy(x => x.Revision).ToListAsync();
@@ -5921,7 +5922,7 @@ purchaseRequests.MapGet("/{id:guid}/supplier-quotes", async (Guid id, ClaimsPrin
                     l.Quantity, l.UnitPrice, l.DiscountPercent, l.VatPercent, l.LineSubtotal, l.DiscountAmount, l.TaxAmount, l.LineTotal)).ToList(),
             tenant.BaseCurrencyCode, comparable, conversion, applied?.RateDate,
             customFieldDefinitions.Select(field => new PurchaseSupplierQuoteCustomFieldValueView(field.Id, field.Code, field.Label, field.DataType, field.MaxLength, field.Version, field.IsRequired,
-                x.CustomFieldValues.FirstOrDefault(value => value.DefinitionId == field.Id)?.Value ?? "")).ToList());
+                x.CustomFieldValues.FirstOrDefault(value => value.DefinitionId == field.Id)?.Value ?? "", field.OptionsJson)).ToList());
     }).ToList();
     quoteViews = quoteViews.OrderBy(x => x.ComparableGrandTotal is null ? 1 : 0).ThenBy(x => x.ComparableGrandTotal ?? x.GrandTotal).ThenBy(x => x.CreatedAt).ToList();
     return Results.Ok(quoteViews);
@@ -5997,7 +5998,7 @@ purchaseRequests.MapPost("/{id:guid}/supplier-quotes", async (Guid id, PurchaseS
         quote.Lines.OrderBy(x => x.RequestLineNumber).Select(x => new PurchaseSupplierQuoteLineView(x.RequestLineNumber,
             x.StockCode, x.StockName, x.UnitCode, x.Quantity, x.UnitPrice, x.DiscountPercent, x.VatPercent,
             x.LineSubtotal, x.DiscountAmount, x.TaxAmount, x.LineTotal)).ToList(), CustomFields: customFieldDefinitions.Select(field => new PurchaseSupplierQuoteCustomFieldValueView(field.Id,
-                field.Code, field.Label, field.DataType, field.MaxLength, field.Version, field.IsRequired, customFieldValues.GetValueOrDefault(field.Id) ?? "")).ToList()));
+                field.Code, field.Label, field.DataType, field.MaxLength, field.Version, field.IsRequired, customFieldValues.GetValueOrDefault(field.Id) ?? "", field.OptionsJson)).ToList()));
 });
 purchaseRequests.MapPost("/{id:guid}/decision", async (Guid id, PurchaseRequestDecisionRequest decision, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -6170,7 +6171,7 @@ var purchaseReceiptFields = app.MapGroup("/api/purchasing/receipts").RequireAuth
 purchaseReceiptFields.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    return Results.Ok(await db.PurchaseReceiptCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label)
+    return Results.Ok(await db.PurchaseReceiptCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label)
         .Select(x => new PurchaseReceiptCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync());
 });
 purchaseReceiptFields.MapPost("/custom-fields", async (PurchaseReceiptCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -6229,7 +6230,7 @@ purchaseOrders.MapPurchaseOrderAssistantSummaryEndpoint();
 purchaseOrders.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    return Results.Ok(await db.PurchaseOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label)
+    return Results.Ok(await db.PurchaseOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label)
         .Select(x => new PurchaseOrderCustomFieldDefinitionView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, x.IsActive)).ToListAsync());
 });
 purchaseOrders.MapPost("/custom-fields", async (PurchaseOrderCustomFieldCreateRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -6307,7 +6308,7 @@ purchaseOrders.MapGet("/{id:guid}/custom-fields", async (Guid id, ClaimsPrincipa
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid(); if (!await db.PurchaseOrders.AnyAsync(x => x.TenantId == tenantId && x.Id == id)) return Results.NotFound();
     return Results.Ok(await (from definition in db.PurchaseOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.PurchaseOrderCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync());
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync());
 });
 purchaseOrders.MapPut("/{id:guid}/custom-fields", async (Guid id, PurchaseOrderCustomFieldValuesWriteRequest body, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -6319,7 +6320,7 @@ purchaseOrders.MapPut("/{id:guid}/custom-fields", async (Guid id, PurchaseOrderC
     if (body.Values is not null) foreach (var pair in body.Values)
     {
         var definition = definitions.FirstOrDefault(x => string.Equals(x.Code, pair.Key, StringComparison.OrdinalIgnoreCase)); if (definition is null) { errors[$"values.{pair.Key}"] = ["Alan kodu tenant içinde etkin değil."]; continue; }
-        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı tür veya uzunluk sınırına uymuyor."]; continue; }
+        if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson)) { errors[$"values.{pair.Key}"] = [$"'{definition.Label}' alanı tür veya uzunluk sınırına uymuyor."]; continue; }
         if (value.Length > 0) normalized[definition.Id] = (definition, value);
     }
     var missing = definitions.FirstOrDefault(x => x.IsRequired && !normalized.ContainsKey(x.Id)); if (missing is not null) errors[$"values.{missing.Code}"] = [$"'{missing.Label}' alanı zorunludur."];
@@ -6337,7 +6338,7 @@ purchaseOrders.MapPut("/{id:guid}/custom-fields", async (Guid id, PurchaseOrderC
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "purchase-order-custom-fields.updated", Resource = order.Code }); await db.SaveChangesAsync(); await tx.CommitAsync();
     return Results.Ok(await (from definition in db.PurchaseOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.PurchaseOrderCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync());
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync());
 });
 purchaseOrders.MapGet("/{id:guid}/custom-fields/{definitionId:guid}/history", async (Guid id, Guid definitionId, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -6358,7 +6359,7 @@ purchaseOrders.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{re
     var revision = await db.PurchaseOrderCustomFieldValueRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == id && x.DefinitionId == definitionId && x.Id == revisionId);
     if (definition is null || revision is null) return Results.NotFound();
     var target = revision.PreviousValue ?? "";
-    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target) || (definition.IsRequired && target.Length == 0))
+    if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, target, out target, definition.OptionsJson) || (definition.IsRequired && target.Length == 0))
         return Results.Conflict(new { error = "Önceki değer güncel alan tanımıyla uyumlu değil." });
     var current = await db.PurchaseOrderCustomFieldValues.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == id && x.DefinitionId == definitionId);
     var previous = current?.Value;
@@ -6368,7 +6369,7 @@ purchaseOrders.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{re
     db.PurchaseOrderCustomFieldValueRevisions.Add(new PurchaseOrderCustomFieldValueRevision { TenantId = tenantId, PurchaseOrderId = id, DefinitionId = definitionId,
         PreviousValue = previous, NewValue = target.Length == 0 ? null : target, DefinitionVersion = definition.Version, ChangedByUserId = GetUserId(principal) });
     await db.SaveChangesAsync(); await tx.CommitAsync();
-    return Results.Ok(new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target));
+    return Results.Ok(new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
 purchaseOrders.MapPost("/", async (PurchaseOrderWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -6526,7 +6527,7 @@ purchaseOrders.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, T
         return new PurchaseReceiptSummary(x.Id, x.Code, order.Id, order.Code, x.WarehouseId, x.WarehouseName, x.ReceiptDate, x.Status,
             x.Lines.Count, x.CreatedAt, receiptLines).WithPricing(x.CurrencyCode ?? order.CurrencyCode, DeliveryPricingViews.Summary(x.Lines.Select(l => l.Line)));
     }).ToList();
-    var receiptFieldDefinitions = await db.PurchaseReceiptCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.Label).ToListAsync();
+    var receiptFieldDefinitions = await db.PurchaseReceiptCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Label).ToListAsync();
     var receiptFieldValues = await db.PurchaseReceiptCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.Receipt.PurchaseOrderId == id)
         .ToDictionaryAsync(x => (x.ReceiptId, x.DefinitionId), x => x.Value);
     receipts = receipts.Select(r =>
@@ -6537,12 +6538,12 @@ purchaseOrders.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, T
             invoice.InvoiceDate, invoice.DueDate, invoice.CurrencyCode, invoice.Status, invoice.GrandTotal, invoice.Paid,
             PurchaseInvoiceWorkflow.Outstanding(invoice.GrandTotal, invoice.Paid, invoice.Returned), invoice.LineCount, invoice.CreatedAt);
         var fields = receiptFieldDefinitions.Select(field => new PurchaseReceiptCustomFieldValueView(field.Id, field.Code, field.Label, field.DataType, field.MaxLength, field.Version, field.IsRequired,
-            receiptFieldValues.GetValueOrDefault((r.Id, field.Id)) ?? "")).ToList();
+            receiptFieldValues.GetValueOrDefault((r.Id, field.Id)) ?? "", field.OptionsJson)).ToList();
         return r with { Invoice = summary, CustomFields = fields };
     }).ToList();
     var customFields = await (from definition in db.PurchaseOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
         join value in db.PurchaseOrderCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
-        from value in grouped.DefaultIfEmpty() orderby definition.Label select new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value)).ToListAsync();
+        from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync();
     return Results.Ok(new PurchaseOrderView(order.Id, order.Code, order.SupplierId, order.Supplier.Name, order.OrderDate,
         order.CurrencyCode, order.Status, order.Subtotal, order.DiscountTotal, order.TaxTotal, order.GrandTotal, order.Notes,
         order.CreatedAt, lines, receipts, customFields, order.ExpectedReceiptDate, order.TargetWarehouseId));
@@ -6693,7 +6694,7 @@ purchaseOrders.MapPost("/{id:guid}/receipts", async (Guid id, PurchaseReceiptWri
     await transaction.CommitAsync();
     return Results.Created($"/api/purchasing/receipts/{receipt.Id}", new PurchaseReceiptSummary(receipt.Id, receipt.Code, order.Id, order.Code,
         warehouse.Id, warehouse.Name, receipt.ReceiptDate, receipt.Status, receipt.Lines.Count, receipt.CreatedAt, CustomFields: receiptFieldDefinitions.Select(field => new PurchaseReceiptCustomFieldValueView(field.Id,
-            field.Code, field.Label, field.DataType, field.MaxLength, field.Version, field.IsRequired, receiptFieldValues.GetValueOrDefault(field.Id) ?? "")).ToList())
+            field.Code, field.Label, field.DataType, field.MaxLength, field.Version, field.IsRequired, receiptFieldValues.GetValueOrDefault(field.Id) ?? "", field.OptionsJson)).ToList())
         .WithPricing(receipt.CurrencyCode ?? order.CurrencyCode, DeliveryPricingViews.Summary(receipt.Lines)));
 });
 var purchaseReceipts = app.MapGroup("/api/purchasing/receipts").RequireAuthorization();
@@ -8869,7 +8870,7 @@ static bool TryNormalizePurchaseRequestFields(IReadOnlyDictionary<string, string
                 errors[$"customFields.{code}"] = ["Alan kodu bu tenant içinde etkin değil."];
                 continue;
             }
-            if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value))
+            if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, rawValue, out var value, definition.OptionsJson))
             {
                 errors[$"customFields.{code}"] = [$"'{definition.Label}' alanı veri türüne veya uzunluk sınırına uymuyor."];
                 continue;

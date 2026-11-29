@@ -32,7 +32,7 @@ internal static class SalesInvoiceCustomFieldSupport
                     errors[$"customFields.{pair.Key}"] = ["Alan kodu tenant içinde etkin değil."];
                     continue;
                 }
-                if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value))
+                if (!StockCustomFieldValidation.TryNormalize(definition.DataType, definition.MaxLength, pair.Value, out var value, definition.OptionsJson))
                 {
                     errors[$"customFields.{pair.Key}"] = [$"'{definition.Label}' alanı veri türü veya uzunluk sınırına uymuyor."];
                     continue;

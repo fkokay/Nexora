@@ -3136,6 +3136,18 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(x => x.ClrType.Name.Contains("CustomFieldDefinition", StringComparison.Ordinal)))
+        {
+            var sort = entity.FindProperty("SortOrder");
+            if (sort is not null) sort.SetDefaultValue(0);
+            var version = entity.FindProperty("Version");
+            if (version is not null) version.IsConcurrencyToken = true;
+            foreach (var propertyName in new[] { "DefaultValue", "HelpText" })
+            {
+                var property = entity.FindProperty(propertyName);
+                if (property is not null) property.SetMaxLength(500);
+            }
+        }
         // Custom logical data belongs to isolated tenant databases, not the shared platform database.
         modelBuilder.Ignore<TenantCustomDataEntity>();
         modelBuilder.Ignore<TenantCustomDataRecord>();
