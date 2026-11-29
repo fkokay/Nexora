@@ -121,7 +121,7 @@ export function ReleaseDialog({
   const [commitMessage, setCommitMessage] = useState("Onaylı Studio değişikliklerini uygula");
   const [commitConfirmed, setCommitConfirmed] = useState(false);
   const [candidateReviewRequested, setCandidateReviewRequested] = useState(false);
-  const [releaseVersionText, setReleaseVersionText] = useState("1.0.0");
+  const [releaseVersionText, setReleaseVersionText] = useState("");
   const [versionConfirmed, setVersionConfirmed] = useState(false);
   const [packageConfirmed, setPackageConfirmed] = useState(false);
   const [stagingConfirmed, setStagingConfirmed] = useState(false);
@@ -191,7 +191,7 @@ export function ReleaseDialog({
         <p className="muted modal-sub">
           Sürümünüzü hazırlayın, onaylayın ve ERP web uygulamasına yayınlayın.
         </p>
-        {error && <div className="alert">{error}</div>}
+        {error && <div className="alert studio-release-error" role="alert">{error}{/409|conflict/i.test(error) && <button type="button" className="ns-btn ns-btn-sm small-button" disabled={gitStatusLoading} onClick={() => void loadWorkspaceGitStatus(gitStatusWorkspace, true)}>Dosyaları yenile</button>}</div>}
         {gitStatusLoading ? (
           <div className="empty-small">Git durumu okunuyor…</div>
         ) : (
@@ -287,7 +287,7 @@ export function ReleaseDialog({
                       {!clean &&
                         canManage &&
                         workspaceGitStatus.totalChangedFiles > 0 && (
-                          <div className="modal-foot" style={{ display: "grid", gap: 10 }}>
+                          <div className="modal-foot studio-send-review" style={{ display: "grid", gap: 10 }}>
                             <label>Commit mesajı<input className="ns-input" value={commitMessage} onChange={(event) => setCommitMessage(event.target.value)} maxLength={160} /></label>
                             <div><b>Değişiklik özeti</b><small style={{ display: "block" }}>{workspaceGitStatus.files.map((file) => `${file.status}: ${file.path}`).join(" · ")}</small></div>
                             <div><b>Test kanıtı</b><small style={{ display: "block" }}>{releaseTestEvidence ? `${releaseTestEvidence.targetPath} · ${releaseTestEvidence.status} · ${releaseTestEvidence.commitSha.slice(0, 12)}` : "Bu HEAD için henüz test kanıtı yok; commit sonrası eşleşen test otomatik çalıştırılır."}</small></div>
@@ -320,10 +320,17 @@ export function ReleaseDialog({
                           const version = releaseVersions.find((item) => item.releaseCandidateId === candidate.id);
                           const pkg = version && releasePackages.find((item) => item.releaseVersionId === version.id);
                           const done = !!pkg && releaseDeployments.some((item) => item.environment === "Staging" && item.releasePackageId === pkg.id && item.status === "Succeeded");
-                          return <section className="panel" key={`wizard-${candidate.id}`} style={{ margin: "0 0 14px", padding: 14 }}>
+                          const productionApproval = pkg && productionApprovals.find((item) => item.releasePackageId === pkg.id);
+                          return <section className="panel studio-release-wizard" key={`wizard-${candidate.id}`} style={{ margin: "0 0 14px", padding: 14 }}>
                             <b>Yayınla · {version?.version ?? "sürüm adayı"}</b>
                             <p className="muted">Sürüm ata → paket oluştur → staging ortamına kur. Her onay yalnızca kendi adımını başlatır.</p>
-                            {!version && <><label>SemVer<input className="ns-input" value={releaseVersionText} onChange={(event) => setReleaseVersionText(event.target.value)} placeholder="1.2.3" /></label><label><input type="checkbox" checked={versionConfirmed} onChange={(event) => setVersionConfirmed(event.target.checked)} /> Bu sürüm numarasını atamayı onaylıyorum</label></>}
+                            <ol className="studio-release-steps">
+                              <li><small>01</small><b>Sürüm önerisi</b><span>{version?.version ?? "Sürüm numarası bekleniyor"}</span></li>
+                              <li><small>02</small><b>Paket</b><span>{pkg ? "Hazır" : "Paket bekliyor"}</span></li>
+                              <li><small>03</small><b>Staging</b><span>{done ? "Staging hazır" : "Staging bekliyor"}</span></li>
+                              <li><small>04</small><b>Üretim onayı</b><span>{productionApproval?.status ?? (done ? "İnceleme bekliyor" : "Onay bekliyor")}</span></li>
+                            </ol>
+                            {!version && <><label>SemVer<input className="ns-input" value={releaseVersionText} onChange={(event) => setReleaseVersionText(event.target.value)} placeholder="Sürüm numarası" /></label><label><input type="checkbox" checked={versionConfirmed} onChange={(event) => setVersionConfirmed(event.target.checked)} /> Bu sürüm numarasını atamayı onaylıyorum</label></>}
                             {version && !pkg && <label><input type="checkbox" checked={packageConfirmed} onChange={(event) => setPackageConfirmed(event.target.checked)} /> {version.version} için doğrulanmış paketi oluşturmayı onaylıyorum</label>}
                             {pkg && !done && <label><input type="checkbox" checked={stagingConfirmed} onChange={(event) => setStagingConfirmed(event.target.checked)} /> {pkg.version} paketini yerel staging ortamına kurmayı onaylıyorum</label>}
                             {wizardError && <div className="alert" role="alert">Adım {version ? (pkg ? 3 : 2) : 1}: {wizardError}</div>}

@@ -8,7 +8,7 @@ import { confirmDialog } from "../ui/confirmDialog";
 import { updateWorkspaceRoute, maxManualWorkspaceFileBytes, linkedDevelopmentContext } from "./helpers";
 import { WorkspaceCodeEditor } from "../WorkspaceCodeEditor";
 import { DatabaseEngineer } from "../DatabaseEngineer";
-import type { ApprovedHistoryCandidate, ArchitecturePlan, DevelopmentProject, SourceAnalysisResult, StudioKnowledgeAutoRefresh, StudioKnowledgeDocument, WorkspaceFileContent, WorkspaceFileEntry, WorkspaceFileListing, WorkspaceFileSearchResult, WorkspaceRequest, WorkspaceSearchResult } from "./types";
+import type { ApprovedHistoryCandidate, ArchitecturePlan, DevelopmentProject, SourceAnalysisResult, StudioKnowledgeAutoRefresh, StudioKnowledgeDocument, WorkspaceFileContent, WorkspaceFileEntry, WorkspaceFileListing, WorkspaceFileSearchResult, WorkspaceRequest, WorkspaceSearchResult, WorkspaceChanges } from "./types";
 
 export type WorkspaceExplorerProps = {
   /** Başlık çubuğuna eklenen isteğe bağlı öğe (ör. "Yapı taşları | Dosyalar" geçişi). */
@@ -111,6 +111,7 @@ export type WorkspaceExplorerProps = {
   workspaceFileSearchLoading: boolean;
   workspaceFileSearchResult: WorkspaceFileSearchResult | null;
   workspaceProject: DevelopmentProject | null;
+  workspaceChanges: WorkspaceChanges | null;
 };
 
 export function WorkspaceExplorer({
@@ -212,6 +213,7 @@ export function WorkspaceExplorer({
   workspaceFileSearchLoading,
   workspaceFileSearchResult,
   workspaceProject,
+  workspaceChanges,
   headerExtra,
 }: WorkspaceExplorerProps) {
   return (
@@ -322,14 +324,16 @@ export function WorkspaceExplorer({
           <X size={17} />
         </button>
       </header>
-      <nav aria-label="Geliştirme ilerlemesi" className="wx-flow">
+      <nav aria-label="Geliştirme adımları" className="wx-flow">
         {(["Yaz", "Dene", "Gönder", "Yayınla"] as const).map((step, index) => (
-          <div key={step} className={`wx-flow-step${index === 0 ? " is-current" : ""}`}>
-            <span>{index + 1}</span><strong>{step}</strong>
-            <small>{index === 0 ? "Sende" : index === 1 ? "Test kanıtı bekliyor" : index === 2 ? "Maintainer incelemesi" : "Onay bekliyor"}</small>
+          <div key={step} className={`wx-flow-step${index === 0 ? " is-current" : ""}`} aria-current={index === 0 ? "step" : undefined}>
+            <span>{index + 1}</span><strong>{step}</strong><small>{index === 0 ? "Şu an buradasın" : "Bekliyor"}</small>
           </div>
         ))}
       </nav>
+      <section className="wx-request-summary" aria-label="Geliştirme talebi">
+        <div><small>Geliştirme talebi</small><h1>{fileWorkspace.developmentRequestTitle || "Çalışma alanı"}</h1><p>Çalışma alanın hazır. Dosyanı aç ve sıradaki adımı tamamla.</p></div>
+      </section>
       {error && <div className="alert">{error}</div>}
       <nav
         className="studio-vscode-activity-bar"
@@ -619,6 +623,10 @@ export function WorkspaceExplorer({
             </div>
           )}
         </nav>
+        <section className="wx-changed-files" aria-label="Değişen dosyalar">
+          <div><strong>DEĞİŞEN DOSYALAR</strong><span>{workspaceChanges?.changes.filter((change) => change.isCurrent && !change.isRestored).length ?? 0}</span></div>
+          {(workspaceChanges?.changes.filter((change) => change.isCurrent && !change.isRestored) ?? []).map((change) => <button type="button" key={change.id} title={change.path} onClick={() => void loadWorkspaceFile(fileWorkspace, change.path)}><code>{change.path}</code><b>{change.wasCreated ? "A" : "M"}</b></button>)}
+        </section>
         {moduleTemplateFiles.length > 0 &&
           (filePath === "" || filePath === moduleWorkspacePath) && (
             <section className="studio-module-source-loader">
@@ -1193,7 +1201,7 @@ export function WorkspaceExplorer({
                 <kbd>Ctrl Shift F</kbd> Kod içinde ara
               </span>
               <span>
-                <kbd>Ctrl S</kbd> Onayla kaydet
+                <kbd>Ctrl S</kbd> Kaydet
               </span>
             </div>
           </section>
@@ -1230,7 +1238,7 @@ export function WorkspaceExplorer({
           <span title="Yazma yalnız izinli kaynak dosyalarına açık onayla uygulanır. Git iç dizini gizlenir, sembolik bağlantılar izlenmez ve kod çalıştırılmaz.">
             {workspaceProject?.accessLevel === "Viewer"
               ? "Salt okunur"
-              : "İzole çalışma alanı · Onaylı yazma"}
+              : `İzole çalışma alanı · ${workspaceChanges?.changes.filter((change) => change.isCurrent && !change.isRestored).length ?? 0} dosya değişti`}
           </span>
         </div>
         {aiDockOpen && (
