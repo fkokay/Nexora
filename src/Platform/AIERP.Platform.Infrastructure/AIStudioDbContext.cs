@@ -37,7 +37,6 @@ public sealed class AIStudioDbContext(DbContextOptions<AIStudioDbContext> option
         // relationship discovery from Tenant must not add them to the Studio model.
         modelBuilder.Ignore<PayrollEmployeeWorkCalendarOverride>();
         modelBuilder.Ignore<PayrollEmployeeWorkplaceAssignment>();
-        modelBuilder.Ignore<WorkplaceDefinition>();
         modelBuilder.Ignore<PayrollPriorEmployerTaxBaseDeclaration>();
         modelBuilder.Ignore<PayrollWorkplaceCalendar>();
         modelBuilder.Ignore<TenantDatabaseCatalogEntry>();

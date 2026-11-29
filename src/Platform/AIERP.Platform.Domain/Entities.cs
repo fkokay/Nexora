@@ -200,18 +200,6 @@ public sealed class PayrollEmployeeWorkplaceAssignment
     public byte[] RowVersion { get; set; } = [];
 }
 
-/// <summary>A tenant-owned workplace, branch, or factory used as an operational and payroll reference.</summary>
-public sealed class WorkplaceDefinition
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid TenantId { get; set; }
-    public string Code { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Kind { get; set; } = "Workplace";
-    public bool IsActive { get; set; } = true;
-    public byte[] RowVersion { get; set; } = [];
-}
-
 /// <summary>Approved effective-dated weekly and date-exception schedule for a workplace.</summary>
 public sealed class PayrollWorkplaceCalendar
 {

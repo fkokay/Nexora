@@ -21,64 +21,9 @@ public static partial class HumanResourcesEndpoints
         var payrollRules = group.MapGroup("/payroll/rule-sets");
         var payrollCompensation = group.MapGroup("/payroll/compensation");
         var payrollWorkplaceAssignments = group.MapGroup("/payroll/workplace-assignments");
-        var workplaceDefinitions = app.MapGroup("/api/definitions/workplaces").WithTags("Tanımlamalar").RequireAuthorization();
         var payrollWorkplaceCalendars = group.MapGroup("/payroll/workplace-calendars");
         var payrollEmployeeCalendarOverrides = group.MapGroup("/payroll/employee-calendar-overrides");
         var payrollRuns = group.MapGroup("/payroll/runs");
-
-        workplaceDefinitions.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
-        {
-            // Tenant members need to read workplace definitions for related forms and
-            // selectors; keep writes restricted to TenantAdmin below.
-            if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
-            var rows = await db.WorkplaceDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId)
-                .OrderBy(x => x.Kind).ThenBy(x => x.Code)
-                .Select(x => new WorkplaceDefinitionView(x.Id, x.Code, x.Name, x.Kind, x.IsActive, x.RowVersion)).ToListAsync(ct);
-            return Results.Ok(rows);
-        });
-        workplaceDefinitions.MapPost("/", async (WorkplaceDefinitionWriteRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
-        {
-            if (!TryIdentity(user, out var tenantId, out var userId) || !IsTenantAdmin(user)) return Results.Forbid();
-            var errors = ValidateWorkplaceDefinition(request.Code, request.Name, request.Kind);
-            if (errors is not null) return Results.ValidationProblem(errors);
-            var code = request.Code!.Trim().ToUpperInvariant();
-            if (await db.WorkplaceDefinitions.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct))
-                return Results.Conflict(new { error = "Bu kod firma içinde zaten kullanılıyor." });
-            var record = new WorkplaceDefinition { TenantId = tenantId, Code = code, Name = request.Name!.Trim(), Kind = request.Kind! };
-            db.WorkplaceDefinitions.Add(record);
-            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "workplace-definition.created", Resource = $"{record.Kind}/{record.Code}" });
-            await db.SaveChangesAsync(ct);
-            return Results.Created($"/api/definitions/workplaces/{record.Id}", new WorkplaceDefinitionView(record.Id, record.Code, record.Name, record.Kind, record.IsActive, record.RowVersion));
-        });
-        workplaceDefinitions.MapPut("/{id:guid}", async (Guid id, WorkplaceDefinitionUpdateRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
-        {
-            if (!TryIdentity(user, out var tenantId, out var userId) || !IsTenantAdmin(user)) return Results.Forbid();
-            var errors = ValidateWorkplaceDefinition(request.Code, request.Name, request.Kind);
-            if (errors is not null) return Results.ValidationProblem(errors);
-            if (request.RowVersion is not { Length: > 0 }) return Results.ValidationProblem(new Dictionary<string, string[]> { ["rowVersion"] = ["Güncel kayıt sürümü zorunludur."] });
-            var record = await db.WorkplaceDefinitions.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
-            if (record is null) return Results.NotFound();
-            if (!record.RowVersion.SequenceEqual(request.RowVersion)) return Results.Conflict(new { error = "Kayıt başka bir işlemde değiştirildi. Yenileyip tekrar deneyin." });
-            var code = request.Code!.Trim().ToUpperInvariant();
-            if (await db.WorkplaceDefinitions.AnyAsync(x => x.TenantId == tenantId && x.Code == code && x.Id != id, ct))
-                return Results.Conflict(new { error = "Bu kod firma içinde zaten kullanılıyor." });
-            record.Code = code; record.Name = request.Name!.Trim(); record.Kind = request.Kind!;
-            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "workplace-definition.updated", Resource = $"{record.Kind}/{record.Code}" });
-            try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "Kayıt eşzamanlı olarak değiştirildi. Yenileyip tekrar deneyin." }); }
-            return Results.Ok(new WorkplaceDefinitionView(record.Id, record.Code, record.Name, record.Kind, record.IsActive, record.RowVersion));
-        });
-        workplaceDefinitions.MapPost("/{id:guid}/status", async (Guid id, WorkplaceDefinitionStateRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
-        {
-            if (!TryIdentity(user, out var tenantId, out var userId) || !IsTenantAdmin(user)) return Results.Forbid();
-            var record = await db.WorkplaceDefinitions.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
-            if (record is null) return Results.NotFound();
-            if (record.IsActive == request.IsActive) return Results.Conflict(new { error = request.IsActive ? "Tanım zaten etkin." : "Tanım zaten devre dışı." });
-            record.IsActive = request.IsActive;
-            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = request.IsActive ? "workplace-definition.activated" : "workplace-definition.deactivated", Resource = $"{record.Kind}/{record.Code}" });
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new WorkplaceDefinitionView(record.Id, record.Code, record.Name, record.Kind, record.IsActive, record.RowVersion));
-        });
 
         group.MapGet("/period-summary", async (DateOnly? from, DateOnly? to, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
@@ -2240,14 +2185,6 @@ public static partial class HumanResourcesEndpoints
     private static bool IsTenantAdmin(ClaimsPrincipal user) => user.Claims.Any(claim =>
         (claim.Type == "role" || claim.Type == ClaimTypes.Role) &&
         string.Equals(claim.Value, "TenantAdmin", StringComparison.OrdinalIgnoreCase));
-    private static Dictionary<string, string[]>? ValidateWorkplaceDefinition(string? code, string? name, string? kind)
-    {
-        var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(code) || code.Trim().Length > 40 || code.Any(char.IsControl)) errors["code"] = ["Kod 1–40 karakter olmalıdır."];
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 120) errors["name"] = ["Ad 1–120 karakter olmalıdır."];
-        if (kind is not ("Workplace" or "Branch" or "Factory")) errors["kind"] = ["Tanım türü iş yeri, şube veya fabrika olmalıdır."];
-        return errors.Count == 0 ? null : errors;
-    }
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static bool WithinEmployment(EmployeeRecord employee, DateOnly date) =>
         date >= employee.HireDate && (employee.TerminationDate is null || date <= employee.TerminationDate.Value);
@@ -2316,10 +2253,6 @@ public sealed record PayrollPriorEmployerTaxBaseView(Guid Id, Guid EmployeeId, s
     Guid CreatedByUserId, Guid? ApprovedByUserId, DateTimeOffset CreatedAt, DateTimeOffset? ApprovedAt,
     bool CanApprove, string RowVersion);
 public sealed record PayrollEmployeeWorkplaceAssignmentCreateRequest(Guid EmployeeId, string? WorkplaceCode, DateOnly EffectiveFrom);
-public sealed record WorkplaceDefinitionWriteRequest(string? Code, string? Name, string? Kind);
-public sealed record WorkplaceDefinitionUpdateRequest(string? Code, string? Name, string? Kind, byte[]? RowVersion);
-public sealed record WorkplaceDefinitionStateRequest(bool IsActive);
-public sealed record WorkplaceDefinitionView(Guid Id, string Code, string Name, string Kind, bool IsActive, byte[] RowVersion);
 public sealed record PayrollEmployeeWorkplaceAssignmentView(Guid Id, Guid EmployeeId, string Employee, string WorkplaceCode,
     DateOnly EffectiveFrom, int Version, string Status, Guid CreatedByUserId, Guid? ApprovedByUserId,
     DateTimeOffset CreatedAt, DateTimeOffset? ApprovedAt, bool CanApprove, string RowVersion);
