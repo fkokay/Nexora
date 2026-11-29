@@ -3,7 +3,7 @@
   "title": "Stok kartı",
   "description": "Stok kartı oluşturma ve düzenleme: kimlik, stok, fiyat, vergi, lojistik, muhasebe, görsel, birimler, özel alanlar, varyantlar ve reçeteler.",
   "module": "Stok & Depo",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1,"label": "İşlem çubuğu","requires": ["component:kartSekmeleri","query:olustur","query:guncelle","query:birimEkle","query:birimSil","query:ozelKaydet"]},
@@ -79,8 +79,8 @@
     "components": [
       {"id": "komutlar","type": "actionBar","name": "komutlar","props": {"saveSequence": ["olustur","guncelle","ozelKaydet"],"stopOnError": true,"sequenceWhen": ["olustur=kart.rows[0].id == null && olustur.sonuc.id == null","guncelle=kart.rows[0].id != null","ozelKaydet=kart.rows[0].id != null"],"afterSaveAction": "page","afterSavePageCode": "@inventory-stock","afterSaveTarget": "sameTab","afterSaveRefresh": true,"newAction": "page","newPageCode": "@inventory-stock-create","newTarget": "sameTab","saveAndNew": true,"commandWhen": ["saveNew=kart.rows[0].id == null"],"hiddenCommands": ["open","delete","filter","print","export"],"slot": "commands"}},
       {"id": "kartOzeti","type": "recordHeader","name": "kartOzeti","props": {"icon": "box","title": "{{kart.rows[0].name}}","subtitle": "{{kart.rows[0].code}}","fields": ["Kategori={{kart.rows[0].category}}","Ana birim={{kart.rows[0].unitCode}}","Durum={{kart.rows[0].isActive}}"],"slot": "summary"}},
-      {"id": "kartSekmeleri","type": "tabs","name": "kartSekmeleri","props": {"tabs": ["Genel=kimlikKarti,stokKarti","Fiyat ve vergi=fiyatKarti,vergiKarti","Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti","Birimler=birimIzgarasi,birimEkleDugmesi","Varyantlar ve reçeteler=varyantListesi,receteListesi","Özel alanlar=ozelAlanlar"],"tabParam": "tab","slot": "tabs"}},
-      {"id": "kimlikKarti","type": "formCard","name": "kimlikKarti","props": {"title": "Kimlik","columns": 3,"inputs": ["kod","ad","barkod","kategori","takipTuru","anaBirim"],"recordKey": "{{kart.rows[0].id}}","trackChanges": true,"slot": "section"}},
+      {"id": "kartSekmeleri","type": "tabs","name": "kartSekmeleri","props": {"tabs": ["Genel=stokKarti","Fiyat ve vergi=fiyatKarti,vergiKarti","Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti","Birimler=birimIzgarasi,birimEkleDugmesi","Varyantlar ve reçeteler=varyantListesi,receteListesi","Özel alanlar=ozelAlanlar"],"tabParam": "tab","slot": "tabs"}},
+      {"id": "kimlikKarti","type": "formCard","name": "kimlikKarti","props": {"title": "Kimlik","columns": 3,"inputs": ["kod","ad","barkod","kategori","takipTuru","anaBirim"],"recordKey": "{{kart.rows[0].id}}","trackChanges": true,"slot": "head"}},
       {"id": "kod","type": "input","name": "kod","props": {"inputType": "text","label": "Stok kodu","required": true,"maxLength": 64,"upperCase": true,"defaultValue": "{{kart.rows[0].code}}","slot": "field"}},
       {"id": "ad","type": "input","name": "ad","props": {"inputType": "text","label": "Stok adı","required": true,"maxLength": 200,"defaultValue": "{{kart.rows[0].name}}","slot": "field"}},
       {"id": "barkod","type": "input","name": "barkod","props": {"inputType": "text","label": "Barkod","maxLength": 64,"defaultValue": "{{kart.rows[0].barcode}}","slot": "field"}},
@@ -148,5 +148,16 @@
       {"id": "ozelKaydet","name": "ozelKaydet","kind": "update","operation": "stok.kart.ozelAlanKaydet","runOn": "manual","parameters": [{"name": "id","binding": "{{kart.rows[0].id}}","type": "guid"},{"name": "values","binding": "{{ozelAlanlar.degerler}}","type": "map"}]}
     ],
     "template": {"name": "record"}
-  }
+  },
+  "updates": [
+    {
+      "id": "v3-ana-alanlar",
+      "label": "Kimlik alanları sekmelerin üstüne taşındı",
+      "below": 3,
+      "set": [
+        { "component": "kimlikKarti", "prop": "slot", "from": ["section"] },
+        { "component": "kartSekmeleri", "prop": "tabs", "from": [["Genel=kimlikKarti,stokKarti","Fiyat ve vergi=fiyatKarti,vergiKarti","Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti","Birimler=birimIzgarasi,birimEkleDugmesi","Varyantlar ve reçeteler=varyantListesi,receteListesi","Özel alanlar=ozelAlanlar"]] }
+      ]
+    }
+  ]
 }

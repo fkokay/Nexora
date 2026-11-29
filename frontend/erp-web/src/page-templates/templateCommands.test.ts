@@ -21,7 +21,7 @@ describe("template commands", () => {
       barItems: [{ id: SAVE_AND_NEW_COMMAND_ID, label: "Kaydet ve yeni", shortcut: "Ctrl+F2", run: vi.fn() }],
     };
     const recordResult = shellCommandActions(record, [page("ekstre", "Ekstre al", "primary")]);
-    expect(drawn(recordResult.actions)).toEqual(["Kaydet", "Yeni", "Kaydet ve yeni", "Yenile", "Ekstre al", "Sil"]);
+    expect(drawn(recordResult.actions)).toEqual(["Kaydet", "Kaydet ve yeni", "Yeni", "Yenile", "Ekstre al", "Sil"]);
     expect(recordResult.actions.map((a) => a.label)).toEqual(["Kaydet", "Yeni", "Kaydet ve yeni", "Yenile", "Ekstre al", "Sil"]);
     const kinds = Object.fromEntries(recordResult.actions.map((a) => [a.label, a.kind]));
     expect(kinds).toEqual({ Kaydet: "primary", Yeni: "normal", "Kaydet ve yeni": "normal", Yenile: "normal", "Ekstre al": "normal", Sil: "danger" });

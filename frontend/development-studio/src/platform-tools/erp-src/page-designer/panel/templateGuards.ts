@@ -11,8 +11,8 @@ import type { ModelComponent, ModelDefinition } from "./listPanelModel";
 import { fieldRemovalBlocked, removeBlock, removeField, removeSection, sectionRemovalBlocked } from "./recordModel";
 
 export const TEMPLATE_SLOTS = new Set(["indicators", "filters", "list", "actions", "rowActions", "detail", "above", "below", DIALOGS_SLOT, DIALOG_SLOT]);
-export const RECORD_TEMPLATE_SLOTS = new Set(["summary", "actions", "tabs", "section", "field", "lines", "note", "customFields", "above", "below", DIALOGS_SLOT, DIALOG_SLOT]);
-const RECORD_SLOT_TYPES: Record<string, string> = { summary: "recordHeader", tabs: "tabs", actions: "button", section: "formCard", field: "input", lines: "dataTable", note: "text", customFields: "customFieldsBlock" };
+export const RECORD_TEMPLATE_SLOTS = new Set(["summary", "actions", "tabs", "head", "section", "field", "lines", "note", "customFields", "above", "below", DIALOGS_SLOT, DIALOG_SLOT]);
+const RECORD_SLOT_TYPES: Record<string, string> = { summary: "recordHeader", tabs: "tabs", actions: "button", section: "formCard", head: "formCard", field: "input", lines: "dataTable", note: "text", customFields: "customFieldsBlock" };
 export const BELGE_TEMPLATE_SLOTS = new Set(["fields", "lines", "summary", "actions", "above", "below"]);
 const BELGE_SLOT_TYPES: Record<string, string> = { fields: "documentFields", lines: "documentLines", summary: "documentSummary", actions: "button" };
 export const FREE_TEMPLATE_SLOTS = new Set(["actions", "tabs", "block", "item", DIALOGS_SLOT, DIALOG_SLOT]);
@@ -199,7 +199,7 @@ export function recordSelectionOf(def: ModelDefinition, componentId: string | nu
   const slot = typeof component.props.slot === "string" ? component.props.slot : "";
   // Ek alanlar ve pencere parçaları (5b-2 adım 2) kartın parçası değildir: genel silme / kopyalama yolu ve genel panel.
   if (slot === "above" || slot === "below" || slot === DIALOG_SLOT || slot === DIALOGS_SLOT) return null;
-  if (slot === "section" && component.type === "formCard") return { kind: "section", id: component.id };
+  if ((slot === "section" || slot === "head") && component.type === "formCard") return { kind: "section", id: component.id };
   if (slot === "field" && component.type === "input") return { kind: "field", id: component.id };
   if (slot === "lines" && component.type === "dataTable") return { kind: "lines", id: component.id };
   if (slot === "note" && component.type === "text") return { kind: "note", id: component.id };

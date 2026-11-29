@@ -201,3 +201,21 @@
 .page-shell-action { box-sizing: border-box; height: var(--nx-tpl-control-h); min-height: var(--nx-tpl-control-h); }
 #root .app-shell .list-template-control-row :is(input:not([type="checkbox"]):not([type="radio"]), select, button:not(.erp-date-input-toggle)),
 #root .app-shell .list-template-filters :is(input:not([type="checkbox"]):not([type="radio"]), select, button:not(.erp-date-input-toggle)) { box-sizing: border-box; height: var(--nx-tpl-control-h); min-height: var(--nx-tpl-control-h); }
+/* Kayıt kartı görünümü (2026-11-29): sekme bölümü kendi iç boşluğunu taşımaz, sekmeler ve kartlar işlem çubuğuyla aynı
+   sol çizgide başlar; işlem çubuğu beyaz bir şerittir; sekmeler alt çizgili, dolgusuz. */
+.record-template-page .record-template-tabs > .tenant-page-tabs { padding: 0 !important; gap: 14px; }
+.record-template-page .record-template-head { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-bottom: 4px; }
+.record-template-page .record-template-head > .tenant-page-form-card { padding: 16px !important; border-radius: 10px !important; }
+.record-template-page .tenant-page-tabpanel .tenant-page-form-card { padding: 16px !important; border-radius: 10px !important; }
+.record-template-page .tenant-page-tablist { gap: 4px; border-bottom: 1px solid var(--nx-line); }
+.record-template-page .tenant-page-tab, .record-template-page .tenant-page-tab.is-active, .record-template-page .tenant-page-tab:hover {
+  height: 40px; min-height: 40px; padding: 0 14px; border-radius: 0; background: transparent !important; box-shadow: none; font-size: 13px; font-weight: 600;
+}
+.record-template-page .tenant-page-tab { color: var(--nx-muted); border-bottom: 2px solid transparent; }
+.record-template-page .tenant-page-tab:hover { color: var(--nx-text); border-bottom-color: var(--nx-line); }
+.record-template-page .tenant-page-tab.is-active { color: var(--nx-primary-strong, var(--nx-primary)); border-bottom-color: var(--nx-primary); }
+.record-template-page .page-shell-bar { padding: 8px 10px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.page-shell-action { display: inline-flex; align-items: center; gap: 6px; }
+.page-shell-action-icon { flex: 0 0 auto; }
+/* Liste ızgarası pencerenin altına kadar uzar (useFillHeight); satırlar ızgaranın içinde kayar, sayfa kaymaz. */
+.list-template-list[data-fill] .advanced-grid:not(.is-fullscreen) .advanced-grid-scroll { height: var(--list-fill-h); max-height: var(--list-fill-h); }

@@ -27,6 +27,14 @@ describe('recordTemplateModel', () => {
     expect(recordTemplateLevel(layout)).toBe(2);
   });
 
+  it('head formCards sit above the tabs and are not tab blocks', () => {
+    const layout = layoutRecordTemplate([
+      c('t', 'tabs', 'tabs', { tabs: ['Genel=s1'] }), c('k', 'formCard', 'head'), c('s1', 'formCard', 'section'), c('x', 'text', 'head'),
+    ]);
+    expect(layout.head.map((x) => x.id)).toEqual(['k']);
+    expect(layout.tabList[0].blocks.map((x) => x.id)).toEqual(['s1']);
+  });
+
   it('missing tab id is skipped; level 1 without above/below', () => {
     const layout = layoutRecordTemplate([c('t', 'tabs', 'tabs', { tabs: ['Genel=s1,yok', 'Boş='] }), c('s1', 'formCard', 'section')]);
     expect(layout.tabList).toEqual([{ label: 'Genel', blocks: [expect.objectContaining({ id: 's1' })] }, { label: 'Boş', blocks: [] }]);
