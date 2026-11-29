@@ -16,7 +16,7 @@ public sealed class InventoryStockCreateStandardTests
     public void Header_is_preview_version_1()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(5, standard.Version);
+        Assert.Equal(6, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Empty(standard.ScreenViews);
@@ -253,6 +253,20 @@ public sealed class InventoryStockCreateStandardTests
         Assert.Contains(v4["queries"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "kategoriEkle");
         Assert.False(SystemPageUpdates.TryApply(update, current, v4));
         Assert.True(TenantCustomPageSchema.Validate(v4.ToJsonString(), out var error), error);
+    }
+
+    [Fact]
+    public void Category_assignment_update_sets_the_dialog_prop_on_old_copies()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        var old = JsonNode.Parse(SystemPageStandards.Restrict(standard, 5))!.AsObject();
+        var dialog = old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "yeniKategoriPenceresi");
+        var update = Assert.Single(standard.Updates, x => x.Id == "v6-kategori");
+        Assert.True(SystemPageUpdates.TryApply(update, current, old));
+        Assert.Equal("[\"kategori={{yeniKategoriAdi.value}}\"]", dialog["props"]!["assignOnSave"]!.ToJsonString());
+        Assert.True(TenantCustomPageSchema.Validate(old.ToJsonString(), out var error), error);
+        Assert.False(SystemPageUpdates.TryApply(update, current, old));
     }
 
     [Fact]

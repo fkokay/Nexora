@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cari Görüntüleme Taslağı</title>
+<style>
+:root{--s:#fff;--l:#dfe3e9;--ls:#eef1f5;--t:#1b2430;--m:#677385;--p:#1d5fd1;--ps:#e8f0fd;--ok:#1f8a5b;--okb:#e5f5ec;--w:#a76400;--wb:#fff4d6;--b:#c23434;--bb:#fde9e9}
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:var(--t);font:13px/1.45 system-ui,Segoe UI,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}.crumb{color:var(--m);font-size:12px;margin-bottom:12px}.crumb b{color:var(--t)}
+.card{background:var(--s);border:1px solid var(--l);border-radius:10px}.head{display:flex;gap:14px;align-items:center;padding:16px}
+.ico{width:48px;height:48px;border-radius:12px;background:var(--ps);color:var(--p);display:grid;place-items:center;font-weight:800}
+.n{flex:1}.n b{font-size:19px;display:block}.n span{color:var(--m)}.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;margin-left:6px}
+.ok{background:var(--okb);color:var(--ok)}.bad{background:var(--bb);color:var(--b)}.btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border:1px solid var(--l);border-radius:7px;background:var(--s);font-weight:600;font-size:12.5px;margin-left:6px}.btn.pr{background:var(--p);color:#fff;border-color:var(--p)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.kpi{padding:12px 14px}.kpi small{color:var(--m);display:block}.kpi strong{font-size:20px}.kpi em{font-style:normal;color:var(--m);font-size:12px;display:block}
+.bar{height:6px;background:var(--ls);border-radius:9px;margin-top:6px}.bar i{display:block;height:100%;border-radius:9px;background:var(--w)}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--l);margin:6px 0 12px}.tabs span{padding:10px 14px;font-weight:600;color:var(--m);border-bottom:2px solid transparent}.tabs span.on{color:var(--p);border-color:var(--p)}
+.sec{padding:14px 16px;margin-bottom:12px}.sec h3{margin:0 0 10px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{padding:8px 10px;border-bottom:1px solid var(--ls);text-align:left}th{color:var(--m);font-weight:600;font-size:11.5px;background:#f8fafc}.r{text-align:right;font-variant-numeric:tabular-nums}
+.g2{display:grid;grid-template-columns:1.5fr 1fr;gap:12px}.note{background:#fffbea;border:1px dashed #e0c36a;border-radius:8px;padding:10px 12px;margin-bottom:12px;color:#5c4a00}
+.age{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.age div{background:#f6f8fb;border-radius:8px;padding:8px 10px}.age small{color:var(--m);display:block}.age b{font-size:15px}
+</style></head><body><div class="wrap">
+<div class="note"><b>Öneri:</b> Cari kartın <b>görüntüleme</b> ekranı (listeden "Kartı aç" / çift tıklama yerine detay panelinden) ve <b>düzenleme</b> ekranı (bugünkü form, "Düzenle") ayrı. Stok kartı görüntülemesiyle aynı kalıp.</div>
+<div class="crumb">Ana Sayfa › Cari Hesaplar › <b>C-1001 · FATİH KOKAY</b></div>
+<div class="card head"><div class="ico">FK</div><div class="n"><b>FATİH KOKAY <span class="pill ok">Aktif</span><span class="pill bad">Vadesi geçmiş borç</span></b><span>C-1001 · Müşteri &amp; Tedarikçi · Grup: — · Vergi no: — · Döviz: TRY</span></div><span class="btn pr">✎ Düzenle</span><span class="btn">Tahsilat</span><span class="btn">Ekstre yazdır</span><span class="btn">⋯</span></div>
+<div class="kpis">
+<div class="card kpi"><small>Bakiye</small><strong>4.050.000,00</strong><em>TRY · Borç (B)</em></div>
+<div class="card kpi"><small>Vadesi geçmiş</small><strong style="color:var(--b)">6.750,00</strong><em>1 açık fatura · en uzun 11 gün</em></div>
+<div class="card kpi"><small>Açık faturalar</small><strong>3</strong><em>toplam 4.050.000,00 TRY</em></div>
+<div class="card kpi"><small>Risk limiti kullanımı</small><strong>—</strong><em>limit tanımlı değil</em><div class="bar"><i style="width:0"></i></div></div>
+</div>
+<div class="tabs"><span class="on">Özet</span><span>Hareketler (ekstre)</span><span>Vadesi geçmiş</span><span>Açık faturalar</span><span>Adresler</span><span>Özel alanlar</span></div>
+<div class="g2">
+ <div class="card sec"><h3>Son hareketler · tümü "Hareketler" sekmesinde</h3>
+ <table><tr><th>Tarih</th><th>Belge</th><th>Açıklama</th><th class="r">Borç</th><th class="r">Alacak</th><th class="r">Bakiye</th></tr>
+ <tr><td>24.11.2026</td><td>Satış faturası SF-0012</td><td>Mal satışı</td><td class="r">2.400,00</td><td class="r"></td><td class="r">4.050.000,00 B</td></tr>
+ <tr><td>18.11.2026</td><td>Tahsilat TH-0004</td><td>Havale</td><td class="r"></td><td class="r">600,00</td><td class="r">4.047.600,00 B</td></tr></table></div>
+ <div class="card sec"><h3>Vade dağılımı</h3><div class="age"><div><small>Vadesi gelmemiş</small><b>4.043.250</b></div><div><small>1–30 gün</small><b style="color:var(--w)">6.750</b></div><div><small>31–60 gün</small><b>0</b></div><div><small>60+ gün</small><b>0</b></div></div>
+ <h3 style="margin-top:14px">Kart bilgileri</h3><table><tr><td style="color:var(--m)">Vade (gün)</td><td class="r"><b>0</b></td></tr><tr><td style="color:var(--m)">Telefon</td><td class="r"><b>—</b></td></tr><tr><td style="color:var(--m)">Varsayılan adres</td><td class="r"><b>tanımlı değil</b></td></tr></table></div>
+</div>
+<div class="card sec"><h3>Vadesi geçmiş faturalar</h3><table><tr><th>Belge</th><th>Belge tarihi</th><th>Vade</th><th class="r">Gecikme</th><th class="r">Kalan</th></tr><tr><td>SF-0009</td><td>08.11.2026</td><td>18.11.2026</td><td class="r" style="color:var(--b)">11 gün</td><td class="r">6.750,00 TRY</td></tr></table></div>
+</div></body></html>

@@ -158,6 +158,15 @@ afterEach(() => {
 });
 
 describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
+  it('Yeni adres d??mesi Adresler sekme panelinde g?sterilir', async () => {
+    await openCard();
+    goTo('Adresler');
+    const button = await screen.findByRole('button', { name: 'Yeni adres' }, T);
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.contains(button)).toBe(true);
+    expect(document.querySelector('.page-shell-bar')?.contains(button)).toBe(false);
+  });
+
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

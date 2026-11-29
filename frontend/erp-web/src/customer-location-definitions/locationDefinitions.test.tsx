@@ -104,8 +104,10 @@ describe('Adres tanımları', () => {
       fireEvent.click(command('new'));
     });
     const dialog = screen.getByRole('dialog', { name: 'İlçe tanımı' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(apiMock.mock.calls.some(([, , init]) => (init as RequestInit | undefined)?.method)).toBe(false);
   });
 

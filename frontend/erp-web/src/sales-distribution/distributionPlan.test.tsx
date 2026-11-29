@@ -1,12 +1,9 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
 import { CommandProvider } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import SalesDistributionPage from '../SalesDistributionPage';
-
-// Dağıtım planı keeps its plan layout (needs table + selected stock summary); only the frame, bar and colours follow
-// the design language (mockup 06: "Yalnızca çerçeve + çubuk + renkler; düzen aynı kalır").
 
 const need = (n: number, uncovered: number) => ({
   stockItemId: `s${n}`, stockCode: `MAM-100${n}`, stockName: `Ürün ${n}`, unitCode: 'ADET',
@@ -46,13 +43,30 @@ async function renderPage() {
   });
 }
 
-describe('Dağıtım planı frame', () => {
-  it('keeps the plan layout: needs table and the selected stock summary side by side in one card', async () => {
+describe('Dağıtım planı görünümü', () => {
+  it('gridi tam genişlikte tutar ve satır seçilene kadar detay panelini gizler', async () => {
     await renderPage();
     const panel = screen.getByRole('region', { name: 'Stok ihtiyaçları' });
     const workspace = panel.querySelector('.sales-distribution-workspace')!;
     expect(workspace.querySelector('.sales-distribution-table-wrap')).toBeTruthy();
+    // With no selection the card drops its detail column, and the CSS hides its empty aside.
+    expect(document.querySelector('.sales-distribution-grid-card')?.classList.contains('has-selection')).toBe(false);
+    expect(document.querySelector('.sales-distribution-detail')).toBeTruthy();
+    fireEvent.click(panel.querySelector('tbody tr')!);
+    expect(document.querySelector('.sales-distribution-grid-card')?.classList.contains('has-selection')).toBe(true);
     expect(within(workspace as HTMLElement).getByRole('complementary', { name: 'Seçili stok özeti' }).textContent).toContain('Ürün 1');
+  });
+
+  it('toplamları filtrelerin üstünde gösterge kartı olarak gösterir', async () => {
+    await renderPage();
+    const page = document.querySelector('.sales-distribution-page')!;
+    const cards = page.querySelectorAll(':scope > .sales-lv2-facts > div');
+    expect(cards).toHaveLength(2);
+    expect(cards[0].textContent).toContain('Sayfadaki açık talep');
+    expect(cards[0].textContent).toContain('1.600');
+    expect(cards[1].textContent).toContain('Sayfadaki karşılanmamış miktar');
+    expect(cards[1].textContent).toContain('400');
+    expect(page.querySelector('.sales-lv2-facts')!.compareDocumentPosition(page.querySelector('.list-v2-toolbar')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('quantity columns are numeric cells (right-aligned, tabular); a shortfall is marked by its class (warning colour + weight), not a <b>', async () => {
@@ -65,7 +79,6 @@ describe('Dağıtım planı frame', () => {
     const short = first.querySelector('.sales-distribution-short');
     expect(short?.textContent).toBe('400 ADET');
     expect(first.querySelector('td.nx-num b')).toBeNull();
-    // No shortfall: plain value.
     const second = Array.from(table.querySelectorAll('tbody tr'))[1];
     expect(second.querySelector('.sales-distribution-short')).toBeNull();
   });

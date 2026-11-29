@@ -91,6 +91,7 @@ const legacy: Record<string, RouteTarget> = {
   projects: { section: "company-module", tab: "code" },
   "tool-source-workspaces": { section: "company-module", tab: "code" },
   "tool-custom-data": { section: "company-module", tab: "data-models" },
+  "building-blocks": { section: "company-module", tab: "catalog" },
   requests: (role) => ({ section: role === "consultant" ? "my-requests" : "incoming-requests" }),
   adaptation: { section: "screens", tab: "pages" },
   "tool-custom-pages": { section: "screens", tab: "pages" },

@@ -463,6 +463,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Yeni kategori' })).toBeNull(), T);
     await waitFor(() => expect(gets('/api/stock/categories').length).toBeGreaterThan(before), T);
     await waitFor(() => expect(options()).toContain('Hammadde'), T);
+    expect((document.getElementById('page-input-kategori') as HTMLSelectElement).value).toBe('Hammadde');
     // The form stays open with what was typed; no card is saved by the window.
     expect(input('ad').value).toBe('Yarım kalan kart');
     expect(writes().filter((call) => call.url.startsWith('/api/stock/items'))).toEqual([]);

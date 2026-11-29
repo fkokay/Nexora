@@ -552,6 +552,23 @@ public sealed class CustomerSystemPagesTests
     }
 
     [Fact]
+    public void Customer_create_tab_action_is_owned_by_the_adresler_tab_and_updates_older_copies()
+    {
+        var standard = SystemPageStandards.All["customer-create"];
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        var update = Assert.Single(standard.Updates, x => x.Id == "v7-adres");
+        var old = JsonNode.Parse(SystemPageStandards.Restrict(standard, 6))!.AsObject();
+        var button = old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "yeniAdresDugmesi");
+        button["props"]!["slot"] = "actions";
+        Assert.True(TenantCustomPageSchema.Validate(old.ToJsonString(), out var oldError), oldError);
+        Assert.True(SystemPageUpdates.TryApply(update, current, old));
+        Assert.Equal("tabAction", (string)button["props"]!["slot"]!);
+        Assert.Contains("yeniAdresDugmesi", ((string)old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "kartSekmeleri")["props"]!["tabs"]!.AsArray()[4]!).Split('=')[1]);
+        Assert.True(TenantCustomPageSchema.Validate(old.ToJsonString(), out var error), error);
+        Assert.False(SystemPageUpdates.TryApply(update, current, old));
+    }
+
+    [Fact]
     public void Customer_create_v6_brings_choices_masks_and_address_edit_to_a_v5_copy()
     {
         var standard = SystemPageStandards.All["customer-create"];

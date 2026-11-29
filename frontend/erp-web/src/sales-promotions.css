@@ -9,8 +9,8 @@
   #root .list-v2 .nx-def.kmp-def { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 }
 
-/* Search, four status chips and Görünüm share one toolbar line in the list half at 1440: the search gives way first. */
-#root .list-v2 .kmp-def .list-v2-search { flex: 1 1 150px; min-width: 140px; }
+/* The search shares a row with the status chips and grows across the available list width. */
+#root .list-v2 .kmp-def .list-v2-search { flex: 1 1 150px; min-width: 140px; max-width: none; }
 
 /* Definition screen: the compact list card (toolbar above it, footer inside it). */
 #root .sales-promotions-page .kmp-def-grid {
@@ -33,10 +33,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 10px 12px;
-  padding: 16px;
+  min-height: 260px;
+  padding: 24px;
+  text-align: center;
 }
-#root .sales-promotions-page .kmp-empty > div { flex: 1 1 220px; min-width: 0; }
+#root .sales-promotions-page .kmp-empty > div { flex: 0 1 auto; min-width: 0; }
 #root .sales-promotions-page .kmp-empty b { color: var(--nx-text); font-size: 13px; }
 #root .sales-promotions-page .kmp-empty p { margin: 2px 0 0; color: var(--nx-muted); font-size: 12px; }
 #root .sales-promotions-page .kmp-empty-icon {
@@ -48,6 +51,8 @@
   background: var(--nx-primary-soft);
   color: var(--nx-primary);
 }
+#root .sales-promotions-page .kmp-def:not(.is-pane-open) { grid-template-columns: minmax(0, 1fr); }
+#root .sales-promotions-page .kmp-def:not(.is-pane-open) > .nx-def-pane { display: none; }
 
 /* Right-hand form: read-only results and Teklife uygula sit in its cards (no box inside a card). */
 #root .sales-promotions-page .kmp-facts > div:last-child { border-bottom: 0; }

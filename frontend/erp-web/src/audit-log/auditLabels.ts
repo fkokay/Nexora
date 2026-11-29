@@ -227,6 +227,7 @@ const actionVerbs: Record<string, string> = {
 const pageLabels: Record<string, string> = {
   "crm-opportunity-create": "Yeni fırsat",
   "customer-create": "Yeni Cari Kart",
+  "customer-card": "Cari hesap görüntüleme",
   "customers": "Cari Hesaplar",
   "finance-account-create": "Yeni Kasa",
   "finance-journal-voucher-document": "Yevmiye fişi (belge)",

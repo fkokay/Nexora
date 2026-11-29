@@ -1,5 +1,11 @@
 import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { InventoryPageKey, SalesPageKey, ManufacturingPageKey } from './erp-types'
+import type { CustomerPageKey } from './erp-types'
+
+export const customerPageTitles: Record<CustomerPageKey, string> = {
+  customers: 'Cari Hesaplar', 'customer-create': 'Yeni Cari Kart', 'customer-edit': 'Cari Kart Düzenle',
+  'customer-ledger': 'Cari Hesap Hareketleri', 'customer-card': 'Cari hesap görüntüleme',
+}
 
 export const shellText: Record<Locale, Record<string, string>> = {
   tr: { workspace:'ÇALIŞMA ALANI', overview:'Genel Bakış', customers:'Cari Hesaplar', crm:'CRM Fırsatları', manufacturing:'Üretim', inventory:'Stok & Depo', sales:'Satış', purchasing:'Satın Alma', finance:'Finans', management:'YÖNETİM', audit:'İşlem kayıtları', access:'İzin politikaları', integrations:'Entegrasyon kuyruğu', development:'GELİŞTİRME MERKEZİ', requests:'Geliştirme talepleri', assistant:'AI ERP Asistanı', platformTools:'PLATFORM UYARLAMA', settings:'Ayarlar', help:'Yardım merkezi', tenantWorkspace:'Kurumsal çalışma alanı', search:'Hızlı ara', platform:'Platform', signOut:'Oturumu kapat', language:'Dil / Language', recipes:'Ürün reçeteleri', workCenters:'İş merkezleri', orders:'Üretim emirleri', mrp:'Malzeme planlama', studio:'AI Development Studio', modules:'Modül pazaryeri', forms:'Özel formlar', workflows:'İş akışları', rules:'İş kuralları', reports:'Rapor oluşturucu', lists:'Dinamik listeler', menus:'Özel menüler' },

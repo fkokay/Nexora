@@ -95,4 +95,46 @@ describe("useCatalogWorkspace", () => {
     expect(ok).toBe(false);
     expect(hook.loadError).toBe("Bu işlem için yetkiniz yok.");
   });
+
+  it("initializes_an_empty_catalog_through_the_workspace_file_api", async () => {
+    const created = new Map<string, string>();
+    vi.mocked(api).mockImplementation(async (url: string, _token?: string, init?: RequestInit) => {
+      if (init?.method === "POST" && url.endsWith("/apply-code-suggestion")) {
+        const body = JSON.parse(String(init.body)) as { filePath: string; proposedContent: string; createNewFile: boolean };
+        applied.push(body);
+        created.set(body.filePath, body.proposedContent);
+        return { filePath: body.filePath, sha256: `sha-${body.filePath}` } as never;
+      }
+      if (url.includes("/files?path=")) {
+        const query = new URL(url, "http://studio").searchParams;
+        const path = query.get("path") ?? "";
+        if (path === "") return { path, entries: [dir("modules")], nextOffset: null } as never;
+        if (path === "modules") return { path, entries: [dir(R)], nextOffset: null } as never;
+        if (path === R) {
+          const dirs = [...new Set([...created.keys()].map(p => p.slice(0, p.lastIndexOf("/"))))]
+            .filter(p => p.startsWith(`${R}/`));
+          return { path, entries: dirs.map(dir), nextOffset: null } as never;
+        }
+        return { path, entries: [...created.keys()].filter(p => p.slice(0, p.lastIndexOf("/")) === path).map(file), nextOffset: null } as never;
+      }
+      if (url.includes("/file-content?path=")) {
+        const path = decodeURIComponent(url.split("path=")[1]);
+        return { path, content: created.get(path) ?? "", sizeBytes: 0, sha256: `sha-${path}` } as never;
+      }
+      if (url.endsWith("/git-status")) return { branchName: "b", headCommitSha: "h", totalChangedFiles: 0, truncated: false, files: [] } as never;
+      throw new Error(`beklenmeyen ${url}`);
+    });
+    await render(<Probe />);
+    await flush();
+    expect(hook.catalog).toBeNull();
+    let ready = false;
+    await act(async () => { ready = await hook.initialize("crm", "CRM modülü"); });
+    expect(ready).toBe(true);
+    expect(applied.map(item => item.filePath)).toEqual([
+      `${R}/manifest.json`, `${R}/veri/README.md`, `${R}/eylemler/README.md`, `${R}/bilesenler/README.md`,
+    ]);
+    expect(applied.every(item => item.createNewFile === true)).toBe(true);
+    expect(hook.catalog?.root).toBe(R);
+    expect(hook.catalog?.entries).toEqual([]);
+  });
 });

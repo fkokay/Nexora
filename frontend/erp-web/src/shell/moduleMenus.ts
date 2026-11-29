@@ -13,6 +13,7 @@ export type ModuleMenu = { railId: string; title: [tr: string, en: string]; page
 export const SUBROUTE_PARENTS: Record<string, string> = {
   "customer-create": "customers",
   "customer-edit": "customers",
+  "customer-card": "customers",
   "crm-opportunity-create": "crm-opportunities",
   "hr-employee-create": "hr-employees",
   "foreign-trade-case": "foreign-trade",
@@ -76,7 +77,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "customers",
     title: ["Cari Hesaplar", "Customer accounts"],
-    pages: ["customers", "customer-create", "customer-edit", "customer-ledger", "customer-groups", "crm-opportunities", "crm-opportunity-create"],
+    pages: ["customers", "customer-create", "customer-edit", "customer-ledger", "customer-card", "customer-groups", "crm-opportunities", "crm-opportunity-create"],
   },
   {
     railId: "inventory",

@@ -143,7 +143,7 @@ afterEach(() => {
 describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () => {
   it('is a version 2 record-template preview and uses only operations from the catalog fixture', () => {
     expect(standard.stage).toBe('preview');
-    expect(standard.version).toBe(2);
+    expect(standard.version).toBe(3);
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
@@ -177,6 +177,13 @@ describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () 
     await waitFor(() => expect(gets('/api/inventory-tracking/balances').length).toBeGreaterThan(0), T);
     for (const call of gets('/api/inventory-tracking/balances')) expect(new URLSearchParams(call.url.split('?')[1]).get('stockItemId')).toBe(S1);
     expect(writes()).toEqual([]);
+  });
+
+  it('Belge hücresi ilgili kaynak belgeyi açar', async () => {
+    await openCard();
+    fireEvent.click(await tab(/^Hareketler/));
+    fireEvent.click(await screen.findByRole('button', { name: /Satış irsaliyesi SI-0007/ }, T));
+    expect(navigations.at(-1)).toMatchObject({ page: 'sales-delivery-document', params: { id: 'dddddddd-0000-0000-0000-000000000001' } });
   });
 
   it('Özet shows read-only card facts, the depot bars and the last five movements from their own read', async () => {
