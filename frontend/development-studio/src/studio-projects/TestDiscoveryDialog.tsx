@@ -2,6 +2,7 @@
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { Dialog } from "../ui/Dialog";
 import { FlaskConical, X, Folder, CheckCircle2, FileCode, ShieldCheck, Trash2, Sparkles } from "lucide-react";
+import { isRecommendedTestTarget, recommendTestTarget } from "./testTargetRecommendation";
 import type { AITestPlan, DevelopmentProject, SandboxErrorAnalysisResponse, SavedAITestPlan, WorkspaceRequest, WorkspaceTestDiscovery, WorkspaceTestRunStatus } from "./types";
 
 export type TestDiscoveryDialogProps = {
@@ -40,6 +41,7 @@ export type TestDiscoveryDialogProps = {
   testPlanSaveLoading: boolean;
   testPlanSavedId: string | null;
   testRequest: string;
+  changedPaths?: string[];
   workspaceProject: DevelopmentProject | null;
 };
 
@@ -80,12 +82,15 @@ export function TestDiscoveryDialog({
   testPlanSavedId,
   testRequest,
   workspaceProject,
+  changedPaths = [],
 }: TestDiscoveryDialogProps) {
   const [selectedTarget, setSelectedTarget] = useState("");
   const [executionConfirmed, setExecutionConfirmed] = useState(false);
   const [requestNote, setRequestNote] = useState("");
+  const [targetQuery, setTargetQuery] = useState("");
   const selectableTargets = testDiscovery?.targets.filter((target) => target.canTest !== false) ?? [];
-  const selectedTestTarget = selectableTargets.find((target) => target.path === selectedTarget) ?? selectableTargets[0];
+  const recommendedTarget = testDiscovery ? recommendTestTarget(testDiscovery.targets, changedPaths) : undefined;
+  const selectedTestTarget = selectableTargets.find((target) => target.path === selectedTarget) ?? recommendedTarget ?? selectableTargets[0];
   return (
     <Dialog
   onClose={() => { setTestDiscoveryWorkspace(null);
@@ -100,10 +105,8 @@ export function TestDiscoveryDialog({
               <FlaskConical size={23} />
             </span>
             <div>
-              <p className="eyebrow">
-                TEST VE BUILD <i>·</i> GÜVENLİ SANDBOX
-              </p>
-              <h2 id="studio-test-discovery-title">{workspaceProject?.name} / Test ve build hedefleri</h2>
+              <p className="eyebrow">Test ve build</p>
+              <h2 id="studio-test-discovery-title">{workspaceProject?.name} / Testler</h2>
             </div>
           </div>
           <button
@@ -117,16 +120,11 @@ export function TestDiscoveryDialog({
             <X size={19} />
           </button>
         </div>
-        <p className="muted modal-sub">
-          {testDiscoveryWorkspace.branchName} dalındaki proje manifestleri
-          ve test dosyaları incelenir. Keşif salt okunurdur; Maintainer veya
-          TenantAdmin seçilmiş hedefi ayrı onayla yalıtılmış sandbox içinde
-          çalıştırabilir.
-        </p>
-        {error && <div className="alert">{error}</div>}
+        <p className="muted modal-sub">{testDiscoveryWorkspace.branchName} dalındaki test hedefleri görüntüleniyor.</p>
+        {error && <div className="alert wx-test-error" role="alert"><span>{error}</span>{/queue|kuyruk/i.test(error) && testExecution ? <button type="button" className="ns-btn ns-btn-sm small-button" onClick={() => void pollWorkspaceTestRun()}>Test durumunu yenile</button> : /target|hedef/i.test(error) ? <button type="button" className="ns-btn ns-btn-sm small-button" onClick={() => document.getElementById("wx-other-test-targets")?.setAttribute("open", "")}>Hedefleri g?ster</button> : null}</div>}
         {testDiscoveryLoading ? (
           <div className="empty-small">
-            Test ve build hedefleri taranıyor…
+            Testler taranıyor…
           </div>
         ) : (
           testDiscovery && (
@@ -155,97 +153,33 @@ export function TestDiscoveryDialog({
                   <small>
                     {testDiscovery.truncated
                       ? "Güvenlik sınırına ulaşıldı; sonuç kısmi."
-                      : "Manifest okuma sınırı: 64 KiB"}
+                      : "Test hedefleri tarandı"}
                   </small>
                 </div>
               </div>
               {selectableTargets.length > 0 && (
                 <section className="studio-test-run-choice" aria-label="Test çalıştırma">
-                  <label className="ns-field">
-                    <span className="ns-field-label">Test hedefi</span>
-                    <select value={selectedTestTarget?.path ?? ""} onChange={(event) => setSelectedTarget(event.target.value)}>
-                      {selectableTargets.map((target) => <option key={target.path} value={target.path}>{target.ecosystem} · {target.path}</option>)}
-                    </select>
-                  </label>
-                  {workspaceProject?.accessLevel === "Contributor" ? (
-                    <>
-                      <label className="ns-field"><span className="ns-field-label">Maintainer için not</span><textarea value={requestNote} onChange={(event) => setRequestNote(event.target.value)} maxLength={1000} rows={2} /></label>
-                      <button type="button" className="ns-btn ns-btn-primary" disabled={!requestNote.trim()} onClick={() => void requestWorkspaceTest(selectedTestTarget!.path, requestNote)}>Test talep et</button>
-                    </>
-                  ) : (
-                    <>
-                      <label className="check"><input type="checkbox" checked={executionConfirmed} onChange={(event) => setExecutionConfirmed(event.target.checked)} /><span>Seçilen hedefi ağsız ve yalıtılmış sandbox içinde çalıştırmayı onaylıyorum.</span></label>
-                      <button type="button" className="ns-btn ns-btn-primary" disabled={!executionConfirmed || testExecutionLoading} onClick={() => selectedTestTarget && void runWorkspaceTest(selectedTestTarget, true)}>{testExecutionLoading ? "Test sırada veya çalışıyor…" : "Testleri çalıştır"}</button>
-                    </>
-                  )}
+                  {selectedTestTarget && <article className="wx-recommended-target"><small>{selectedTestTarget.path === recommendedTarget?.path ? "Önerilen hedef ? değişikliklerinle eşleşiyor" : "Seçilen hedef"}</small><strong>{selectedTestTarget.path}</strong><button type="button" className="ns-btn ns-btn-primary" disabled={workspaceProject?.accessLevel === "Contributor" ? !requestNote.trim() : !executionConfirmed || testExecutionLoading} onClick={() => workspaceProject?.accessLevel === "Contributor" ? void requestWorkspaceTest(selectedTestTarget.path, requestNote) : void runWorkspaceTest(selectedTestTarget, true)}>{workspaceProject?.accessLevel === "Contributor" ? "Test talep et" : testExecutionLoading ? "Testler sırada…" : "Testleri çalıştır"}</button></article>}
+                  <button type="button" className="wx-target-toggle" onClick={() => document.getElementById("wx-other-test-targets")?.toggleAttribute("open")}>Hedefi değiştir</button>
+                  {workspaceProject?.accessLevel === "Contributor" ? <label className="ns-field"><span className="ns-field-label">Maintainer için not</span><textarea value={requestNote} onChange={(event) => setRequestNote(event.target.value)} maxLength={1000} rows={2} /></label> : <label className="check"><input type="checkbox" checked={executionConfirmed} onChange={(event) => setExecutionConfirmed(event.target.checked)} /><span>Testler ağsız yalıtılmış ortamda çalışır.</span></label>}
+                  <small>{testExecution?.completedAt && testExecution.status === "Passed" ? `Son başarılı test · ${new Date(testExecution.completedAt).toLocaleString("tr-TR")}` : "Son başarılı test kaydı yok"}</small>
                 </section>
               )}
-              <div className="requests-list studio-test-discovery-targets">
-                {testDiscovery.targets.map((target, i) => (
-                  <article
-                    className="request-row expanded studio-test-target-card"
-                    key={`${target.path}-${i}`}
-                  >
-                    <div className="request-symbol">
-                      <FileCode size={17} />
-                    </div>
-                    <div className="request-info">
-                      <b>
-                        {target.ecosystem} · {target.path}
-                      </b>
-                      <small>{target.evidence}</small>
-                      <small>
-                        Öneri: <code>{target.suggestedCommand}</code> ·
-                        yalnızca test keşfi yapıldı
-                      </small>
-                    </div>
-                    {target.canTest !== false &&
-                      ((target.ecosystem === ".NET" &&
-                        target.path.toLowerCase().endsWith(".csproj")) ||
-                        (target.ecosystem === "Node.js" &&
-                          target.path
-                            .toLowerCase()
-                            .endsWith("package.json")) ||
-                        (target.ecosystem === "Python" &&
-                          target.path.toLowerCase().endsWith(".py")) ||
-                        (target.ecosystem === "Go" &&
-                          target.path.toLowerCase().endsWith("_test.go")) ||
-                        (target.ecosystem === "Rust" &&
-                          target.path
-                            .toLowerCase()
-                            .endsWith("cargo.toml"))) &&
-                      (workspaceProject?.accessLevel === "TenantAdmin" ||
-                        workspaceProject?.accessLevel === "Maintainer") && (
-                        <button
-                          className="ns-btn ns-btn-sm small-button"
-                          disabled={testExecutionLoading}
-                          onClick={() => setSelectedTarget(target.path)}
-                        >
-                          {selectedTestTarget?.path === target.path ? "Seçili hedef" : "Hedefi seç"}
-                        </button>
-                      )}
-                    {target.canBuild &&
-                      (workspaceProject?.accessLevel === "TenantAdmin" ||
-                        workspaceProject?.accessLevel === "Maintainer") && (
-                        <button
-                          className="ns-btn ns-btn-sm small-button"
-                          disabled={buildExecutionLoading}
-                          onClick={() => void runWorkspaceBuild(target)}
-                        >
-                          {buildExecutionLoading &&
-                          buildExecutionTarget === target.path
-                            ? "Build çalışıyor…"
-                            : `Yalıtılmış ${target.ecosystem} build çalıştır`}
-                        </button>
-                      )}
-                  </article>
-                ))}
-                {testDiscovery.targets.length === 0 && (
-                  <div className="empty-small">
-                    Desteklenen bir test hedefi bulunamadı.
-                  </div>
-                )}
-              </div>
+              <details id="wx-other-test-targets" className="wx-other-targets"><summary>Diğer hedefler ({testDiscovery.targets.length})</summary>
+                <label className="ns-field"><span className="ns-field-label">Hedef ara</span><input className="ns-input" value={targetQuery} onChange={(event) => setTargetQuery(event.target.value)} /></label>
+                <div className="requests-list studio-test-discovery-targets">
+                  {testDiscovery.targets.filter((target) => `${target.ecosystem} ${target.path}`.toLowerCase().includes(targetQuery.trim().toLowerCase())).map((target, i) => (
+                    <article className="request-row expanded studio-test-target-card" key={`${target.path}-${i}`}>
+                      <div className="request-symbol"><FileCode size={17} /></div>
+                      <div className="request-info"><b>{target.ecosystem} · {target.path}</b><small>{target.evidence}</small><small>Öneri: <code>{target.suggestedCommand}</code></small></div>
+                      {target.canTest !== false && (workspaceProject?.accessLevel === "TenantAdmin" || workspaceProject?.accessLevel === "Maintainer") && <button className="ns-btn ns-btn-sm small-button" disabled={testExecutionLoading} onClick={() => setSelectedTarget(target.path)}>{selectedTestTarget?.path === target.path ? "Seçili hedef" : "Hedefi seç"}</button>}
+                      {target.canBuild && (workspaceProject?.accessLevel === "TenantAdmin" || workspaceProject?.accessLevel === "Maintainer") && <button className="ns-btn ns-btn-sm small-button" disabled={buildExecutionLoading} onClick={() => void runWorkspaceBuild(target)}>{buildExecutionLoading && buildExecutionTarget === target.path ? "Build çalışıyor…" : `Yalıtılmış ${target.ecosystem} build çalıştır`}</button>}
+                      {!isRecommendedTestTarget(target.path) && <small>Öneri dışında</small>}
+                    </article>
+                  ))}
+                  {testDiscovery.targets.filter((target) => `${target.ecosystem} ${target.path}`.toLowerCase().includes(targetQuery.trim().toLowerCase())).length === 0 && <div className="empty-small">Aramanla eşleşen hedef yok.</div>}
+                </div>
+              </details>
               {testExecution && (
                 <section className="panel" style={{ marginTop: 14 }}>
                   <div className="panel-heading">
@@ -671,18 +605,7 @@ export function TestDiscoveryDialog({
             </div>
           </section>
         )}
-        <div className="boundary-note">
-          <ShieldCheck size={17} />
-          <span>
-            <b>Ağsız test sandboxı</b>Test keşfi salt okunur. Test ve .NET
-            build çalıştırma yalnız Maintainer veya TenantAdmin tarafından
-            açık onayla başlatılır; kaynak snapshotını değiştirmez, dış ağa
-            erişmez ve süre/CPU/bellek/PID sınırlarına tabidir. Şimdilik
-            .NET, Python pytest, Node.js yerleşik, standart kütüphane
-            kullanan Go ve bağımlılıksız Rust testleri çalıştırılır; proje
-            paketleri kurulmaz, npm scriptleri çağrılmaz.
-          </span>
-        </div>
+        <div className="boundary-note"><span>Testler yalnızca onaydan sonra ağsız ve yalıtılmış ortamda çalıştırılır.</span></div>
       </Dialog>
   );
 }
