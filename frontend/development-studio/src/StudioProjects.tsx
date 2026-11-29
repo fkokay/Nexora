@@ -31,6 +31,7 @@ import type {
   WorkspaceRequest,
   PendingWorkspaceApproval,
   PendingWorkspaceApprovalsPage,
+  PendingWorkspaceTestApproval,
   WorkspaceFileListing,
   WorkspaceFileSearchResult,
   WorkspaceFileContent,
@@ -127,6 +128,7 @@ export function StudioProjects({
     [pendingApprovals, setPendingApprovals] = useState<
       PendingWorkspaceApproval[]
     >([]),
+    [pendingTestApprovals, setPendingTestApprovals] = useState<PendingWorkspaceTestApproval[]>([]),
     [pendingApprovalsOffset, setPendingApprovalsOffset] = useState(0),
     [pendingApprovalsNextOffset, setPendingApprovalsNextOffset] = useState<
       number | null
@@ -545,6 +547,7 @@ export function StudioProjects({
       setPendingApprovals(page.items);
       setPendingApprovalsOffset(offset);
       setPendingApprovalsNextOffset(page.nextOffset);
+      setPendingTestApprovals(await api<PendingWorkspaceTestApproval[]>("/studio/test-requests/pending", token));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -942,6 +945,17 @@ export function StudioProjects({
     } finally {
       setBusy(false);
     }
+  }
+  async function reviewPendingTestApproval(request: PendingWorkspaceTestApproval, outcome: "Approve" | "Reject", note: string) {
+    if (outcome === "Reject" && !note.trim()) { setError("Test talebini reddetmek için gerekçe yazın."); return; }
+    setBusy(true); setError("");
+    try {
+      await api(`/studio/test-requests/${request.id}/review`, token, { method: "POST", body: JSON.stringify({ outcome, note: note.trim() || null, executionConfirmed: outcome === "Approve" }) });
+      await loadPendingApprovals(pendingApprovalsOffset);
+      setReviewNote("");
+      setNotice(outcome === "Approve" ? `Test onaylandı ve çalıştırıldı: ${request.targetPath}` : "Test talebi gerekçeyle reddedildi.");
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setBusy(false); }
   }
   async function cancelWorkspaceRequest(request: WorkspaceRequest) {
     if (
@@ -2578,7 +2592,7 @@ export function StudioProjects({
       setChangeLoading(false);
     }
   }
-  async function commitApprovedWorkspaceChanges() {
+  async function commitApprovedWorkspaceChanges(message: string, approvalConfirmed: boolean, candidateReviewRequested: boolean) {
     if (
       !workspaceProject ||
       !gitStatusWorkspace ||
@@ -2621,8 +2635,6 @@ export function StudioProjects({
         );
         return;
       }
-      const message = (await promptDialog({ title: "Commit mesajı", label: "Tek satırlık commit mesajı", defaultValue: "Apply approved Studio changes", required: true, hint: "8–160 karakter, tek satır.", confirmLabel: "Devam", tone: "default" }));
-      if (message === null) return;
       if (
         !message.trim() ||
         message.trim().length < 8 ||
@@ -2632,9 +2644,7 @@ export function StudioProjects({
         setError("Commit mesajı tek satır ve 8–160 karakter olmalıdır.");
         return;
       }
-      if (
-        !(await confirmDialog({ title: "Onaylı değişiklikler commit edilsin mi?", message: `Yalnızca şu onaylı dosyalar ${workspaceGitStatus.branchName} dalına commit edilecek. Commit tamamlanınca değişikliklerle eşleşen test hedefi otomatik seçilip yalıtılmış sandbox'ta çalıştırılacak. Uzak depoya push yapılmayacak.\n\n${paths.join("\n")}`, tone: "default", confirmLabel: "Commit et" }))
-      )
+      if (!approvalConfirmed)
         return;
       const result = await api<WorkspaceCommitResult>(
         `/studio/projects/${workspaceProject.id}/workspace-requests/${gitStatusWorkspace.id}/commit-approved-changes`,
@@ -2645,7 +2655,7 @@ export function StudioProjects({
             changeIds: paths.map((path) => latestByPath.get(path)!.id),
             expectedHeadCommitSha: workspaceGitStatus.headCommitSha,
             message: message.trim(),
-            approvalConfirmed: true,
+            approvalConfirmed,
           }),
         },
       );
@@ -2742,6 +2752,14 @@ export function StudioProjects({
           ? `Commit ${result.commitSha.slice(0, 12)} tamamlandı. ${target.path} testi başarılı.`
           : `Commit ${result.commitSha.slice(0, 12)} oluşturuldu; ${target.path} testi ${testStatus.status} durumunda. Ayrıntılar "Test ve build" bölümünde.`,
       );
+      if (testStatus.status === "Passed" && candidateReviewRequested) {
+        await api(
+          `/studio/projects/${workspaceProject.id}/workspace-requests/${gitStatusWorkspace.id}/release-candidates`,
+          token,
+          { method: "POST", body: JSON.stringify({ testJobId: testStatus.jobId }) },
+        );
+        await loadWorkspaceGitStatus(gitStatusWorkspace, true);
+      }
       await loadWorkspaceGitStatus(gitStatusWorkspace);
     } catch (e) {
       const message = (e as Error).message;
@@ -3282,7 +3300,7 @@ export function StudioProjects({
       setReleaseDeploymentLoading(false);
     }
   }
-  async function deployProduction(approval: ProductionApproval) {
+  async function deployProduction(approval: ProductionApproval, deploymentConfirmed: boolean, migrationConfirmed: boolean) {
     if (
       !workspaceProject ||
       releaseDeploymentLoading ||
@@ -3300,14 +3318,7 @@ export function StudioProjects({
             a.completedAt ?? a.createdAt,
           ),
         )[0] ?? null;
-    if (
-      !(await confirmDialog({ title: "Production ortamına kurulsun mu?", message: `${approval.version} sürümü onaylı yerel Docker Compose production ortamına kurulacak. Servis yalnız localhost üzerinden erişilir; production SQL verisi sürümler arasında korunur ve güncelleme öncesi yedeklenir. Dağıtım başlatılsın mı?`, tone: "danger", confirmLabel: "Production'a kur" }))
-    )
-      return;
-    if (
-      !(await confirmDialog({ title: "Veritabanı migration'ları uygulansın mı?", message: "Ayrı migration adımı onaylanıyor. Bekleyen SQL Server şema migration’ları production veritabanına uygulanacak. Başarısız güncellemede Deployer önceki uygulama sürümünü yeniden başlatmayı dener ve Compose başarılı olursa sağlık kontrolü yapar; sonucu yalnız Deployer loglarına yazar. Gerekirse production dağıtım geçmişindeki TenantAdmin geri yükleme kontrolü, o sürüm öncesindeki veritabanı ve uygulama paketini birlikte kurtarır; yedekten sonraki kayıtlar kaybolur. Devam edilsin mi?", tone: "danger", confirmLabel: "Migration'ları uygula" }))
-    )
-      return;
+    if (!deploymentConfirmed || !migrationConfirmed) return;
     setReleaseDeploymentLoading(true);
     setError("");
     setStagingCredentials(null);
@@ -3319,8 +3330,8 @@ export function StudioProjects({
           method: "POST",
           body: JSON.stringify({
             idempotencyKey: approval.id,
-            confirmation: true,
-            migrationConfirmation: true,
+            confirmation: deploymentConfirmed,
+            migrationConfirmation: migrationConfirmed,
             expectedActiveDeploymentId: active?.id ?? null,
           }),
         },
@@ -3422,10 +3433,6 @@ export function StudioProjects({
       setError("Onay talebi gerekçesi boş olamaz.");
       return;
     }
-    if (
-      !(await confirmDialog({ title: "Staging sürümü onaya gönderilsin mi?", message: "Başarılı staging sürümü TenantAdmin bağımsız incelemesine gönderilecek. Canlı üretime dağıtım BAŞLATILMAYACAK. Devam edilsin mi?", tone: "default", confirmLabel: "Onaya gönder" }))
-    )
-      return;
     setReleaseDeploymentLoading(true);
     setError("");
     try {
@@ -4437,17 +4444,19 @@ export function StudioProjects({
         setShowCreate={setShowCreate}
         tenant={tenant}
       />
-      {pendingApprovals.length > 0 && (
+      {(pendingApprovals.length > 0 || pendingTestApprovals.length > 0) && (
         <ApprovalQueueSection
           approvalQueueLoading={approvalQueueLoading}
           busy={busy}
           error={error}
           loadPendingApprovals={loadPendingApprovals}
           pendingApprovals={pendingApprovals}
+          pendingTestApprovals={pendingTestApprovals}
           pendingApprovalsNextOffset={pendingApprovalsNextOffset}
           pendingApprovalsOffset={pendingApprovalsOffset}
           reviewNote={reviewNote}
           reviewPendingApproval={reviewPendingApproval}
+          reviewPendingTestApproval={reviewPendingTestApproval}
           setReviewNote={setReviewNote}
         />
       )}
@@ -4555,6 +4564,10 @@ export function StudioProjects({
           pullRequestReadyLoading={pullRequestReadyLoading}
           releaseCandidateSaving={releaseCandidateSaving}
           releaseCandidates={releaseCandidates}
+          setReleaseVersions={setReleaseVersions}
+          setReleasePackages={setReleasePackages}
+          setReleaseDeployments={setReleaseDeployments}
+          setStagingCredentials={setStagingCredentials}
           releaseDeploymentLoading={releaseDeploymentLoading}
           releaseDeployments={releaseDeployments}
           releasePackageDownloadLoading={releasePackageDownloadLoading}

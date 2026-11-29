@@ -2333,6 +2333,13 @@ app.MapPost("/studio/projects/{projectId:guid}/workspace-requests/{requestId:gui
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/studio/test-requests/{testRequest.Id:D}", new { id = testRequest.Id, projectId, workspaceRequestId = requestId, targetPath = target, note = body.Note.Trim(), status = testRequest.Status });
 }).RequireAuthorization().RequireRateLimiting("workspace-write");
+app.MapGet("/studio/tenant-admins", async (Guid? excludeUserId, ClaimsPrincipal user, PlatformDbContext platformDb, CancellationToken cancellationToken) =>
+{
+    if (!TryScope(user, out var tenantId, out _)) return Results.Forbid();
+    var admins = await platformDb.TenantMemberships.AsNoTracking().Where(x => x.TenantId == tenantId && x.Role == "TenantAdmin" && x.Tenant.IsActive && x.User.IsActive && (excludeUserId == null || x.UserId != excludeUserId))
+        .OrderBy(x => x.User.Email).Select(x => new { userId = x.UserId, email = x.User.Email, role = x.Role }).ToListAsync(cancellationToken);
+    return Results.Ok(admins);
+}).RequireAuthorization();
 app.MapGet("/studio/test-requests/pending", async (ClaimsPrincipal user, AIStudioDbContext db, CancellationToken cancellationToken) =>
 {
     if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
@@ -2344,20 +2351,25 @@ app.MapGet("/studio/test-requests/pending", async (ClaimsPrincipal user, AIStudi
 app.MapPost("/studio/test-requests/{id:guid}/review", async (Guid id, ReviewTestRequest body, ClaimsPrincipal user, AIStudioDbContext db, IHttpClientFactory clients, IConfiguration configuration, CancellationToken cancellationToken) =>
 {
     if (!TryScope(user, out var tenantId, out var userId)) return Results.Forbid();
+    await using var reviewLock = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
     var testRequest = await db.DevelopmentRequests.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id && x.Status == "TestApprovalPending", cancellationToken);
     if (testRequest is null || testRequest.ProjectId is null) return Results.NotFound();
     var project = await db.DevelopmentProjects.AsNoTracking().Include(x => x.AccessGrants).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == testRequest.ProjectId && x.IsActive, cancellationToken);
     if (project is null) return Results.NotFound();
+    if (testRequest.CreatedByUserId == userId) return Results.Forbid();
     if (!CanManageProject(user, project.AccessGrants, userId)) return Results.Forbid();
     if (body.Outcome is not ("Approve" or "Reject")) return Results.BadRequest(new { error = "Approve veya Reject seçin." });
+    if (body.Outcome == "Approve" && !body.ExecutionConfirmed) return Results.BadRequest(new { error = "Testi sandbox içinde çalıştırmak için açık onay gerekli." });
+    if (body.Outcome == "Reject" && (string.IsNullOrWhiteSpace(body.Note) || body.Note.Trim().Length > 1000)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["note"] = ["Ret için en fazla 1000 karakterlik gerekçe gerekli."] });
     using var requestJson = System.Text.Json.JsonDocument.Parse(testRequest.Description);
     var workspaceId = requestJson.RootElement.GetProperty("workspaceRequestId").GetGuid();
     var targetPath = requestJson.RootElement.GetProperty("targetPath").GetString()!;
     if (body.Outcome == "Reject")
     {
         testRequest.Status = "TestRejected";
-        db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.test-request-rejected", Resource = id.ToString() });
+        db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.test-request-rejected", Resource = $"{id}:{body.Note!.Trim()}" });
         await db.SaveChangesAsync(cancellationToken);
+        await reviewLock.CommitAsync(cancellationToken);
         return Results.Ok(new { id, status = testRequest.Status });
     }
     var workspace = await db.DevelopmentWorkspaceRequests.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ProjectId == testRequest.ProjectId && x.Id == workspaceId && x.Status == "Ready", cancellationToken);
@@ -2375,6 +2387,7 @@ app.MapPost("/studio/test-requests/{id:guid}/review", async (Guid id, ReviewTest
     testRequest.Status = "TestApproved";
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "studio.workspace.test-approved-and-started", Resource = $"{id}:{job.JobId}" });
     await db.SaveChangesAsync(cancellationToken);
+    await reviewLock.CommitAsync(cancellationToken);
     return Results.Accepted($"/studio/projects/{testRequest.ProjectId:D}/workspace-requests/{workspaceId:D}/test-runs/{job.JobId:D}", job);
 }).RequireAuthorization().RequireRateLimiting("workspace-write");
 
@@ -6064,7 +6077,7 @@ internal sealed record CreateDatabaseEngineeringPlan(string? Request, IReadOnlyL
 internal sealed record CreateTestPlan(string? Request, bool AISharingConfirmed);
 internal sealed record CreateWorkspaceTestRun(string? TargetPath, bool ExecutionConfirmed);
 internal sealed record CreateWorkspaceTestRequest(string? TargetPath, string? Note);
-internal sealed record ReviewTestRequest(string? Outcome);
+internal sealed record ReviewTestRequest(string? Outcome, string? Note, bool ExecutionConfirmed);
 internal sealed record CreateSandboxErrorAnalysis(string Operation, bool AISharingConfirmed);
 internal sealed record SaveAITestPlan(AITestPlan? Plan);
 internal sealed record CreateStudioConversation(string? Title);
