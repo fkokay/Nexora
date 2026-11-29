@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, ShieldCheck } from "lucide-react";
+import { Activity } from "lucide-react";
 import { authenticatedFetch } from "../erp-src/authApi";
 import DocumentRulesPage from "../document-rules/DocumentRulesPage";
 import { loadRules } from "../document-rules/documentRulesClient";
@@ -106,7 +106,6 @@ export default function RulesPage({ token }: { token: string; role?: string }) {
         <div><span className="rules-kicker">{isGeneral ? "BELGEYE BAĞLI OLMAYAN OLAYLAR" : "BELGE KURALLARI"}</span>
           <h2>{title}</h2>
           <p>{isGeneral ? "Özel formlar, proje görevleri ve doğrudan başlatılan akışlar." : "Belge geçişleri ve bu belgeyle ilgili otomatik işlemler tek yerde."}</p></div>
-        {!isGeneral && selected && <span className="rules-total"><ShieldCheck size={15}/>{documentCount(selectedDocument, rules, documentRules, selected.ruleCount)} yayında</span>}
       </header>
       {error && <p role="alert" className="rules-alert">{error}</p>}
       {!overview && !error && <p role="status" className="rules-loading">Kurallar yükleniyor…</p>}

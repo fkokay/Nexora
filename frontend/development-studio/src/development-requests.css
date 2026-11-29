@@ -37,6 +37,7 @@
 
 /* Liste görünümü */
 .dr-table { min-width: 640px; }
+.dr-table th { color: var(--ns-muted); font-size: var(--ns-text-sm); font-weight: 600; letter-spacing: 0; text-transform: none; }
 .dr-project-cell { min-width: 150px; }
 .dr-project-cell .dr-project > span { overflow-wrap: normal; white-space: nowrap; }
 .dr-table th:last-child,

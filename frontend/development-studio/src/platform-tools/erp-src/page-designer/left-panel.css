@@ -140,5 +140,6 @@
 .pd-left-tabs button em{position:static;min-width:16px;padding:0 4px;border-radius:999px;background:var(--pd-soft,#eef1f6);color:var(--pd-muted);font-size:9.5px;line-height:15px;text-align:center}
 .pd-left-tabs button.is-active em{background:var(--pd-accent-soft);color:var(--pd-accent)}
 .pd-palette-add{margin-left:auto;color:var(--pd-accent);font-size:11px;font-style:normal}
-.pd-palette-group.is-unavailable .pd-palette-item{opacity:.6}
 .pd-palette-add::after{content:"+ ekle"}
+.pd-palette-group.is-unavailable .pd-palette-item{opacity:.6}
+

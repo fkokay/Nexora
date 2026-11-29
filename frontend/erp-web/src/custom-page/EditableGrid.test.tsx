@@ -109,3 +109,19 @@ describe('EditableGrid', () => {
     expect(screen.queryByRole('combobox', { name: 'Konum (satır 2)' })).toBeNull();
   });
 });
+
+describe('EditableGrid built-in columns (K13)', () => {
+  it('list mode has no Durum column and the row-delete column has no visible header text', () => {
+    const state = gridReducer(emptyGridState('k'), { type: 'add' }, { mode: 'list', maxRows: 50 });
+    grid({ mode: 'list', sourceRows: [] }, state);
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual(['Birim *', 'Katsayı *', '']);
+    expect(screen.queryByText('Yeni')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Satırı sil' })).toBeTruthy();
+  });
+
+  it('stage mode keeps the status column', () => {
+    grid();
+    expect(screen.getAllByRole('columnheader')).toHaveLength(4);
+  });
+});

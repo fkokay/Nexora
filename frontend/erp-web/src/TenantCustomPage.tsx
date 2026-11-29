@@ -895,6 +895,11 @@ const BUTTON_ICONS: Record<string, LucideIcon> = { open: Maximize2 };
  * (`description`), başlıktan önceki düğmeler ve `closeInput` verilmişse ✕ (o onay kutusunu kapatır); başlık (`title`);
  * rozet alt bileşenleri etiket satırında; diğer alt bileşenler (ör. sekmeler) gövdede; gövdeden sonraki düğmeler altlıkta.
  */
+/** "A ·  · C" gibi bağlamaları boş çözülmüş " · " ile birleşik metinden boş parçaları atar ("A · C"). */
+export function dropEmptyParts(text: string): string {
+  return text.includes("·") ? text.split("·").map((part) => part.trim()).filter(Boolean).join(" · ") : text;
+}
+
 function DetailPanel({ component, title, code, style, runtime, render, closeInput }: {
   component: ComponentDefinition; title: string; code: string; style: CSSProperties; runtime?: PageRuntime;
   render: (child: ComponentDefinition) => ReactNode; closeInput: string;
@@ -1298,7 +1303,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       return <TenantReportWidget key={component.id} kind="metric" source={props.source} title={title || text || "Gösterge"} description={description} fallbackValue={value} style={style} token={token} {...card} />;
     }
     case "card": case "section": if (component.type === "section" && runtime?.free?.blockIds.has(component.id)) return runtime.free.block(component, title, (member) => renderComponent(member, forms, token, pageCode, runtime));
-      if (component.type === "card" && props.variant === "panel") return <DetailPanel key={component.id} component={component} title={title} code={description} style={style}
+      if (component.type === "card" && props.variant === "panel") return <DetailPanel key={component.id} component={component} title={title} code={dropEmptyParts(description)} style={style}
       runtime={runtime} render={(child) => renderComponent(child, forms, token, pageCode, runtime)} closeInput={textValue(props.closeInput).trim()} />;
       // Kalıplı sayfanın grubu (pencerede ya da Liste detayında): başlık ve açıklama, rozetler ilk satırda, sonra çocuklar
       // kendi sırasıyla, düğmeler en altta bir satırda. Çizilmeyen (koşulu tutmayan) çocuklar için boş satır kalmaz.

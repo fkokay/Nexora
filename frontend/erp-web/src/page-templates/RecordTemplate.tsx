@@ -88,7 +88,7 @@ export function RecordTemplate<C extends Component>({ layout, render, title, cru
     {layout.summary && <RecordSummary>{render(layout.summary)}</RecordSummary>}
   </>;
   return <div className="record-template" data-level={recordTemplateLevel(layout)} data-record-mode={isNew ? "new" : "existing"}>
-    <PageShell variant="record" title={title} crumbs={crumbs} actions={shown} head={head} footer={isNew ? "Yeni kayıt" : undefined} {...commands}>
+    <PageShell variant="record" title={title} crumbs={crumbs} actions={shown} head={head} {...commands}>
       {notices}
       {layout.tabs && <div className="record-template-tabs">{render(layout.tabs)}</div>}
       {layout.below.length > 0 && <div className="record-template-below">{layout.below.map(render)}</div>}

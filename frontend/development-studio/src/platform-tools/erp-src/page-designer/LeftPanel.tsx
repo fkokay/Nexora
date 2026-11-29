@@ -48,6 +48,8 @@ type Props = {
 };
 
 const titles: Record<LeftPanelSection, string> = { components: "Bileşenler", layers: "Katmanlar", queries: "Veri kaynakları", variables: "Kullanılabilir veriler" };
+/** Başlık etkin sekme adını tekrarlamaz: sekme adı kısa ("Bileşen"), başlık sayfanın ne gösterdiğini söyler. */
+const headings: Record<LeftPanelSection, string> = { components: "Palet", layers: "Sayfa yapısı", queries: "Veri kaynakları", variables: "Kullanılabilir veriler" };
 const icons: Record<LeftPanelSection, LucideIcon> = { components: Shapes, layers: Layers, queries: Database, variables: Braces };
 
 /** Studio sol paneli: kalıp paleti, insan adlı katmanlar, veri kaynakları ve kullanılabilir alanlar. */
@@ -64,7 +66,7 @@ export default function LeftPanel(props: Props) {
         const Icon = item.icon;
         return <button type="button" key={item.type} className="pd-palette-item" draggable={props.canEdit && !item.disabled} disabled={!props.canEdit || item.disabled} title={item.title}
           onDragStart={(event) => props.onPaletteDragStart(item.type, event)} onDragEnd={props.onPaletteDragEnd}
-          onClick={() => props.onPaletteAdd(item.type)}><span className="pd-palette-icon"><Icon size={15}/></span><span className="pd-palette-copy"><b>{item.label}</b>{item.disabled && item.title && <small>{item.title}</small>}</span>{!item.disabled && props.paletteHeading && <em className="pd-palette-add" aria-hidden="true"/>}</button>;
+          onClick={() => props.onPaletteAdd(item.type)}><span className="pd-palette-icon"><Icon size={15}/></span><span className="pd-palette-copy"><b>{item.label}</b>{item.disabled && item.title && <small>{item.title}</small>}</span>{!item.disabled && <em className="pd-palette-add" aria-hidden="true"/>}</button>;
       };
       const available = palette.filter((item) => !item.unavailable);
       const unavailable = palette.filter((item) => item.unavailable);
@@ -87,7 +89,7 @@ export default function LeftPanel(props: Props) {
   };
 
   return <aside className="pd-left pd-left-stack" aria-label="Studio sol paneli">
-    <header className="pd-left-title"><b>{titles[activeTab]}</b>{activeTab === "queries" && <button type="button" className="pd-lp-add" aria-label="Yeni veri kaynağı" title={props.addQueryTitle ?? "Yeni veri kaynağı"} disabled={!props.canAddQuery} onClick={props.onAddQuery}><Plus size={14}/></button>}</header>
+    <header className="pd-left-title"><b>{headings[activeTab]}</b>{activeTab === "queries" && <button type="button" className="pd-lp-add" aria-label="Yeni veri kaynağı" title={props.addQueryTitle ?? "Yeni veri kaynağı"} disabled={!props.canAddQuery} onClick={props.onAddQuery}><Plus size={14}/></button>}</header>
     <nav className="pd-left-tabs" aria-label="Sol panel bölümleri">{LEFT_PANEL_SECTIONS.map((section) => { const Icon = icons[section]; return <button key={section} type="button" role="tab" aria-selected={activeTab === section} className={activeTab === section ? "is-active" : ""} onClick={() => setActiveTab(section)} title={titles[section]} aria-label={titles[section]}><Icon size={14}/><span>{LEFT_TAB_LABELS[section]}</span>{counts[section] !== undefined && <em>{counts[section]}</em>}</button>; })}</nav>
     <label className="pd-search pd-lp-search"><Search size={14}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeTab === "queries" ? "Kaynak ara" : activeTab === "layers" ? "Katman ara" : activeTab === "variables" ? "Alan ara" : `${titles[activeTab]} içinde ara`} aria-label={`${titles[activeTab]} içinde ara`}/></label>
     <section className="pd-lp-tab-body" role="tabpanel" aria-label={titles[activeTab]}><div className="pd-lp-body">{body(activeTab)}</div></section>

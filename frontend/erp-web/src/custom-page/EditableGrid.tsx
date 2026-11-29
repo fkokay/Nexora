@@ -48,7 +48,8 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
   const removed = new Set(state.removed);
   const source = mode === "stage" ? sourceRows : [];
   const drafts = mode === "stage" ? state.added : state.rows;
-  const span = shown.length + 2;
+  const statusColumn = mode === "stage"; // Durum ("Silinecek", "Yeni") yalnız kaynak satırlı kipte vardır
+  const span = shown.length + (statusColumn ? 2 : 1);
   let position = 0;
 
   const editCell = (draft: GridDraft, column: GridColumn, n: number, locked: ReadonlySet<string> | undefined): ReactNode => {
@@ -93,7 +94,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
       : error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{error}</span></div>
       : <div className="tenant-page-table-scroll"><table className="tenant-page-grid-table">
         <thead><tr>{shown.map((column) => <th scope="col" key={column.code}>{column.label}{column.rules.required && <b aria-hidden="true"> *</b>}</th>)}
-          <th scope="col"><span className="sr-only">Durum</span></th><th scope="col"><span className="sr-only">İşlem</span></th></tr></thead>
+          {statusColumn && <th scope="col" aria-label="Durum" />}<th scope="col" aria-label="İşlem" /></tr></thead>
         <tbody>
           {fixedRowLabel && <tr className="is-fixed"><td colSpan={span}>{fixedRowLabel}</td></tr>}
           {source.map((row, index) => {
@@ -105,7 +106,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
                 const text = column.inputType === "calc" ? "" : sourceCell(row, column.code);
                 return <td key={column.code}>{(column.inputType === "lookup" && pickerLabel && text ? pickerLabel(column, text) : text) || "—"}</td>;
               })}
-              <td>{isRemoved && <span className="tenant-page-tag tone-danger">Silinecek</span>}</td>
+              {statusColumn && <td>{isRemoved && <span className="tenant-page-tag tone-danger">Silinecek</span>}</td>}
               <td className="tenant-page-grid-actions">{isRemoved
                 ? <button type="button" className="tenant-page-row-action" disabled={disabled} onClick={() => dispatch({ type: "undoRemove", key })}>Geri al</button>
                 : <button type="button" className="tenant-page-row-action" aria-label="Satırı sil" disabled={disabled} onClick={() => dispatch({ type: "remove", key })}>Sil</button>}</td>
@@ -117,7 +118,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
             const locked = lockedFor?.(draft);
             return <tr key={draft.key} className="is-new">
               {shown.map((column) => editCell(draft, column, n, locked))}
-              <td>{mode === "stage" && <span className="tenant-page-tag tone-info">Yeni</span>}</td>
+              {statusColumn && <td><span className="tenant-page-tag tone-info">Yeni</span></td>}
               <td className="tenant-page-grid-actions"><button type="button" className="tenant-page-row-action" aria-label="Satırı sil" disabled={disabled}
                 onClick={() => dispatch({ type: "remove", key: draft.key })}>Sil</button></td>
             </tr>;
@@ -128,7 +129,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
           {shown.map((column, index) => hasTotal(column.code)
             ? <td key={column.code} className="num" data-total={column.code}><span className="sr-only">{column.label} toplamı </span>{formatGridTotal(totals[column.code])}</td>
             : <td key={column.code}>{index === 0 ? "Toplam" : ""}</td>)}
-          <td /><td />
+          {statusColumn && <td />}<td />
         </tr></tfoot>}
       </table></div>}
     {tableError && <p className="tenant-page-input-error" role="alert">{tableError}</p>}

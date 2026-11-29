@@ -168,7 +168,9 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect((screen.getByLabelText("Miktar (satır 1)") as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByLabelText("Stok (satır 1)") as HTMLInputElement).value).toBe("ZYT-01 · ZYT-01 adı");
     expect(screen.getByRole("button", { name: "Kaydet" })).toBeTruthy();
-    expect(screen.getByText("Cari")).toBeTruthy();
+    // Arama alanının etiketi yalnız bir kez çizilir (dış etiket); iç denetim erişilebilir adı aria-label ile alır.
+    expect(screen.getAllByText(/^Cari/)).toHaveLength(1);
+    expect(screen.getByLabelText("Cari")).toBeTruthy();
     expect(within(grid()).queryByText("Sevk edilen")).toBeNull();
   });
 
@@ -385,5 +387,27 @@ describe("Belge kalıbı kurallar (PR 3)", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Onayla" }, T));
     expect((await screen.findByRole("alert", undefined, T)).textContent).toContain("Bu cari grubuna sipariş onaylanamaz.");
+  });
+});
+
+describe("Belge başlığı ve işlem çubuğu (K15, K16)", () => {
+  it("başlık tek yerde: H1 belge kodu + durum rozeti; '(belge)' eki ve ikinci başlık yok", async () => {
+    show({ title: "Satış siparişi (belge)" });
+    await screen.findByText(/SO-7/, undefined, T);
+    const headings = screen.getAllByRole("heading", { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0].textContent).toContain("SO-7");
+    expect(screen.queryByText(/\(belge\)/)).toBeNull();
+    expect(globalThis.document.querySelector(".belge-title")).toBeNull();
+    expect(screen.getAllByTestId("belge-durum")).toHaveLength(1);
+  });
+
+  it("yeni belgede H1 'Yeni sipariş'; Kaydet işlem çubuğunda, durum çiplerinden önce gelir", async () => {
+    show({ orderId: null, title: "Satış siparişi (belge)" });
+    await screen.findByRole("heading", { level: 1, name: /Yeni sipariş/ }, T);
+    const toolbar = screen.getByRole("toolbar", { name: "İşlemler" });
+    expect(within(toolbar).getByRole("button", { name: "Kaydet" })).toBeTruthy();
+    const chain = screen.getByRole("list", { name: "Durum" });
+    expect(toolbar.compareDocumentPosition(chain) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

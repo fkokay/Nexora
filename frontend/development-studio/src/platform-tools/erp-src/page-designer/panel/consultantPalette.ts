@@ -116,7 +116,7 @@ export function consultantKindOf(component: ModelComponent): ConsultantKind | nu
 }
 
 const PART_LABELS: Record<string, string> = {
-  "section/block": "Bölüm", "formCard/section": "Bölüm", "tabs/tabs": "Sekmeler", "recordHeader/summary": "Kayıt özeti", "input/field": "Alan",
+  "section/block": "Bölüm", "formCard/section": "Bölüm", "tabs/tabs": "Sekmeler", "recordHeader/summary": "Kayıt özeti", "input/field": "Alan", "card/detail": "Detay kartı",
 };
 const paletteLabel = (kind: ConsultantKind) => CONSULTANT_PALETTE.find((item) => item.kind === kind)!.label;
 
@@ -129,6 +129,7 @@ export function consultantLayerLabel(component: ModelComponent): string | null {
   const slot = typeof component.props.slot === "string" ? component.props.slot : "";
   const part = PART_LABELS[`${component.type}/${slot}`];
   if (part) return part;
+  if (component.type === "badge") return "Rozet";
   if (component.type === "dataTable") return paletteLabel("list");
   if (component.type === "button") return "Düğme";
   const kind = consultantKindOf(component);

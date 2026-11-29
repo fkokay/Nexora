@@ -383,9 +383,10 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const chain = model.states.filter((s) => !s.terminal);
   const at = chain.findIndex((s) => s.code === status);
 
+  // Başlık tek yerde: kabuğun H1'i (belge kodu ya da "Yeni sipariş") ve yanındaki durum rozeti; "(belge)" eki gösterilmez.
+  const heading = doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle;
+  const statusBadge = <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span>;
   const head = <div className="belge-head">
-    <div className="belge-title"><h2>{doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle}</h2>
-      <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span></div>
     <ol className="belge-chain" aria-label="Durum">
       {chain.map((s, i) => <li key={s.code} className={i < at ? "is-done" : i === at ? "is-current" : ""} aria-current={i === at ? "step" : undefined}>{s.label}</li>)}
     </ol>
@@ -421,7 +422,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       const value = isCustomer ? header.customerId : isSalesperson ? header.salespersonEmployeeId : header.values[code] ?? "";
       const shown = isCustomer ? header.customerLabel : isSalesperson ? header.salespersonLabel : header.values[`${code}Label`] ?? "";
       const picker = pickers[code] ?? { options: [], loading: false };
-      control = <LookupInput inputId={id} label={label} raw={value} options={picker.options} loading={picker.loading} error={picker.error}
+      control = <LookupInput inputId={id} label="" ariaLabel={label} raw={value} options={picker.options} loading={picker.loading} error={picker.error}
         allowClear={!definition.required} disabled={!canEdit} placeholder="Ara…" selected={value ? { value, label: shown || value } : null}
         onSearch={(text) => search(code, definition.optionsOperation!, text)}
         onChange={(next, row, nextLabel) => set(isCustomer
@@ -437,12 +438,13 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       : String(header.values[`${code}Label`] ?? linkId);
     const openLink = () => { if (definition.linkPage && linkId) onOpenDocument?.(definition.linkPage, linkId); };
     if (definition.linkPage && linkId && doc && !canEdit) control = <button type="button" className="belge-field-link" onClick={openLink}>{linkLabel}</button>;
-    return <div className="belge-field" key={code}><label htmlFor={id}>{label}{definition.required && canEdit ? " *" : ""}</label>
+    return <div className="belge-field tenant-page-input" key={code}><label htmlFor={id}>{label}{definition.required && canEdit ? " *" : ""}</label>
       <div className="belge-field-control">{control}{definition.linkPage && canEdit && linkId && <button type="button" className="belge-field-open" aria-label={`${label} kaydını aç`} title="Kaydı aç" onClick={openLink}><ExternalLink size={14} /></button>}</div></div>;
   };
 
   return <div className={`belge-template-page is-${layout.density}`} data-belge-status={status}>
-    <PageShell title={title} crumbs={[model.label]} actions={actions} head={head}>
+    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={statusBadge} crumbs={[]} actions={actions}>
+      {head}
       {message && <div className={`belge-message is-${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.text}</div>}
       {renderExtra && layout.above.length > 0 && renderExtra(layout.above)}
       <Mark id={layout.ids.fields} />
@@ -450,7 +452,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       {definitions.length > 0 && <section className="belge-fields belge-custom-fields" aria-label="Özel alanlar">
         {definitions.map((d) => {
           const id = `belge-ozel-${d.code}`;
-          return <div className="belge-field" key={d.code}><label htmlFor={id}>{d.label}{d.isRequired ? " *" : ""}</label>
+          return <div className="belge-field tenant-page-input" key={d.code}><label htmlFor={id}>{d.label}{d.isRequired ? " *" : ""}</label>
             <input id={id} maxLength={d.maxLength || undefined} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy}
               type={d.dataType === "Date" ? "date" : d.dataType === "Number" || d.dataType === "Decimal" ? "number" : "text"}
               onChange={(e) => { setDirty(true); requestId.current = crypto.randomUUID(); const value = e.target.value; setHeader((h) => ({ ...h, customFields: { ...h.customFields, [d.code]: value } })); }} /></div>;
