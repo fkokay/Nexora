@@ -248,7 +248,7 @@ html[data-theme='dark'] .tenant-page-status-strip.tone-info :is(.tenant-page-sta
 /* Arama kutusu eski `.list-v2-search` gibi esner (240px'ten başlar, en çok 340px). */
 .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell:has(> .tenant-page-input > .list-v2-search) { flex: 1 1 240px; max-width: 340px; }
 /* Son öğe satırın sağına yaslanır (eski satırda liste araçlarının yeri; ör. "Pasif kartları da göster"). */
-/* Yalnız sondaki onay kutusu/aç-kapa sağa yaslanır; seçimler arama ve birbirinin yanında kalır (taslak 21). */
+/* Genel form satırlarında sondaki onay kutusu sağa yaslanır. Süzgeç alanı kendi akışını korur. */
 .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell:last-child:not(:first-child):has(.tenant-page-input-checkbox) { margin-left: auto; }
 /* Yer tutuculu metin girişinin (arama) etiketi görsel olarak gizlenir; erişilebilir ad olarak kalır. */
 .tenant-page-form-card-grid.is-inline .tenant-page-input-text > label:has(input[placeholder]:not([placeholder=""])) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -299,6 +299,7 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 /* Süzgeç alanı (filterBar, taslak 14): form kartının tek satır diziliminin üstüne "Daha fazla süzgeç" paneli, aralık kutuları ve çipler. */
 #root .app-shell .tenant-page-form-card.is-inline.tenant-page-filter-bar { flex-direction: column; align-items: stretch; gap: 10px; width: 100%; min-width: 0; overflow: visible !important; }
 .tenant-page-filter-bar .tenant-page-form-card-grid.is-inline { flex-wrap: wrap; min-width: 0; overflow: visible; }
+.tenant-page-filter-bar .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell:has(.tenant-page-input-checkbox) { margin-left: 0; }
 #root .app-shell .tenant-page-filter-bar .tenant-page-form-card-grid.is-inline > .tenant-page-filter-search { flex: 1 1 180px; min-width: min(100%, 160px); max-width: 340px; }
 #root .app-shell .tenant-page-filter-bar .tenant-page-filter-search label.list-v2-search { width: 100%; max-width: 340px; }
 .tenant-page-filter-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -329,6 +330,9 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 #root .app-shell .tenant-page-filter-bar .tenant-page-filter-range input { box-sizing: border-box; width: 84px; height: 30px; min-height: 30px; margin: 0; padding: 0 7px; border: 1px solid #d8e2ec !important; border-radius: 6px !important; background: var(--erp-color-surface) !important; color: var(--nx-text) !important; font: 400 12.5px var(--nx-font) !important; }
 #root .app-shell .tenant-page-filter-bar .tenant-page-filter-range input[type="date"] { width: 128px; }
 .tenant-page-filter-more-cell { position: relative; }
+.app-shell .tenant-custom-page .tenant-page-filter-clear { display: inline-flex; align-items: center; height: 30px; min-height: 0; padding: 0 10px; border: 1px solid #d8e2ec; border-radius: 6px; color: var(--nx-primary-strong); background: transparent; box-shadow: none; font: 600 12.5px var(--nx-font); cursor: pointer; }
+.app-shell .tenant-custom-page .tenant-page-filter-clear:hover:not(:disabled) { background: var(--nx-primary-soft); }
+.app-shell .tenant-custom-page .tenant-page-filter-clear:disabled { color: var(--nx-muted); cursor: default; opacity: .55; }
 .app-shell .tenant-custom-page .tenant-page-filter-more { display: inline-flex; align-items: center; height: 30px; min-height: 0; padding: 0 10px; border: 1px dashed color-mix(in srgb, var(--nx-muted) 45%, var(--nx-surface)); border-radius: var(--nx-radius-control); color: var(--nx-primary-strong); background: transparent; box-shadow: none; font: 600 12.5px var(--nx-font); white-space: nowrap; cursor: pointer; }
 .app-shell .tenant-custom-page .tenant-page-filter-more:hover, .app-shell .tenant-custom-page .tenant-page-filter-more[aria-expanded="true"] { background: var(--nx-primary-soft); }
 .tenant-page-filter-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; display: grid; gap: 4px; width: 360px; max-width: calc(100vw - 32px); padding: 10px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); box-shadow: 0 10px 30px rgba(15, 27, 45, .14); }

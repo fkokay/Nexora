@@ -22,7 +22,7 @@ using Xunit;
 namespace AIERP.Api.IntegrationTests;
 
 /// <summary>
-/// Proje 4 "Stok Kartları" standard through the <c>/api/system-pages</c> routes, with the real embedded standard set, InMemory
+/// Proje 5 "Stok Kartları" standard through the <c>/api/system-pages</c> routes, with the real embedded standard set, InMemory
 /// stores and the <c>SystemPages:StandardEnabled</c> switch.
 /// </summary>
 public sealed class InventoryStockStandardEndpointTests
@@ -75,7 +75,7 @@ public sealed class InventoryStockStandardEndpointTests
             Assert.Equal("@" + ScreenKey, page.GetProperty("code").GetString());
             Assert.Equal("Stok Kartları", page.GetProperty("name").GetString());
             Assert.Equal("standard", page.GetProperty("source").GetString());
-            Assert.Equal(4, page.GetProperty("standardVersion").GetInt32());
+            Assert.Equal(5, page.GetProperty("standardVersion").GetInt32());
             var definitionJson = page.GetProperty("definitionJson").GetString()!;
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(SystemPageStandards.All[ScreenKey].DefinitionJson), JsonNode.Parse(definitionJson)));
             Assert.DoesNotContain("\"sql\"", definitionJson);
@@ -118,8 +118,7 @@ public sealed class InventoryStockStandardEndpointTests
         var columns = props["columns"]!.AsArray().Select(x => (string)x!).ToArray();
         Assert.Equal(new[]
         {
-            "balance.code", "balance.name", "balance.quantityOnHand", "balance.reservedQuantity", "balance.availableQuantity",
-            "balance.minimumStock", "balance.valuationAmountBase", "balance.unvaluedQuantity", "status"
+            "balance.code", "balance.name", "balance.quantityOnHand", "balance.availableQuantity", "balance.minimumStock", "status"
         }, columns);
         // The rest of the standard is untouched: the movement dialog and its queries come along.
         Assert.Contains("\"hareketPenceresi\"", definitionJson);

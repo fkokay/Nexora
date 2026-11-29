@@ -3704,7 +3704,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           else delete values[key];
           return { ...current, values };
         }),
-        onClearAll: () => update((current) => ({ ...current, values: Object.fromEntries(model.filters.filter((filter) => filter.defaultFirst).map((filter) => [filter.key, ""])) })),
+        onClearAll: () => update(() => ({ search: "", values: Object.fromEntries(model.filters.filter((filter) => filter.defaultFirst).map((filter) => [filter.key, ""])) })),
       };
     },
     filterBarTarget: (target) => {
