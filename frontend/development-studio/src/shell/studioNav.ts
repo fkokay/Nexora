@@ -42,6 +42,16 @@ const menus: Record<StudioMenuRole, StudioSection[]> = {
   admin: ["home", "people", "marketplace", "connections", "ai", "publications"],
 };
 
+/** Kenar çubuğu etiketi, konum yolu ve sayfa başlığı (H1) aynı metni kullanır. */
+export function sectionTitle(section: StudioSection): string {
+  return items[section].label;
+}
+
+/** Üst çubuktaki "Yazılımcıdan iste": sayfa başlığında kendi eylemi olan Taleplerim'de gizlenir. */
+export function showTopRequestButton(section: StudioSection, canRequest: boolean): boolean {
+  return canRequest && section !== "my-requests";
+}
+
 export function menuFor(role: StudioMenuRole): NavItem[] {
   return menus[role].map((section) => items[section]);
 }

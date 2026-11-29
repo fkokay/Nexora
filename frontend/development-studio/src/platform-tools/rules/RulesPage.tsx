@@ -1,120 +1,136 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileText, Layers3, ShieldCheck, Workflow } from "lucide-react";
+import { Activity, ShieldCheck } from "lucide-react";
 import { authenticatedFetch } from "../erp-src/authApi";
 import DocumentRulesPage from "../document-rules/DocumentRulesPage";
-import BusinessRulesPage from "../erp-src/BusinessRulesPage";
-import WorkflowPage from "../erp-src/WorkflowPage";
+import { loadRules } from "../document-rules/documentRulesClient";
+import type { Rule, Trigger } from "../erp-src/business-rules/types";
+import type { WorkflowDefinition } from "../erp-src/workflows/types";
+import AutomaticRules, { type RulesData } from "./AutomaticRules";
+import { DocumentList } from "./RuleRows";
+import { apiRequest } from "./rulesApi";
+import {
+  GENERAL,
+  NO_APPROVAL_NOTE,
+  documentCount,
+  documentHasDraft,
+  editDisabled,
+  hasApprovalEndpoint,
+  liveStatusText,
+  selectRuleDocument,
+  triggersForDocument,
+  visibleRuleSections,
+  type DocumentRuleState,
+  type DocumentSummary,
+  type RuleSection,
+} from "./rulesModel";
 import "./rules.css";
 
-type DocumentSummary = { document: string; label: string; ruleCount: number };
+export { editDisabled, selectRuleDocument, triggersForDocument, visibleRuleSections };
+
 type Capabilities = Record<string, { read: boolean; write: boolean; execute: boolean }>;
 type Overview = { documents: DocumentSummary[]; capabilities: Capabilities };
-type RuleSection = "approval" | "automatic" | "try";
 
-export function visibleRuleSections(document: string): RuleSection[] {
-  return document === "Genel" ? ["automatic"] : ["approval", "automatic", "try"];
-}
-export function editDisabled(canWrite: boolean): boolean { return !canWrite; }
-export function selectRuleDocument(document: string): { document: string; section: RuleSection } {
-  return { document, section: document === "Genel" ? "automatic" : "approval" };
-}
-export function triggersForDocument(document: string): string[] {
-  if (document === "Genel") return ["project.task-completed", "custom-form.submitted"];
-  const mapping: Record<string, string[]> = {
-    "satis.teklif": ["sales-quote.accepted"],
-    "satinalma.siparis": ["purchase-order.created"],
-    "satinalma.talep": ["purchase-request.submitted"],
-  };
-  return mapping[document] ?? [];
-}
-
-export default function RulesPage({ token, role }: { token: string; role: string }) {
+export default function RulesPage({ token }: { token: string; role?: string }) {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [rules, setRules] = useState<Rule[]>([]);
+  const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([]);
+  const [catalog, setCatalog] = useState<Trigger[]>([]);
+  const [documentRules, setDocumentRules] = useState<DocumentRuleState | null>(null);
   const [selectedDocument, setSelectedDocument] = useState("satis.siparis");
   const [section, setSection] = useState<RuleSection>("approval");
   const [error, setError] = useState("");
-  const load = useCallback(async () => {
-    const response = await authenticatedFetch("/api/rules/overview", token);
-    if (!response.ok) throw new Error("Kurallar özeti yüklenemedi.");
-    setOverview((await response.json()) as Overview);
+
+  const caps = overview?.capabilities;
+  const canReadRules = !!caps?.businessRules?.read;
+  const canReadWorkflows = !!caps?.workflows?.read;
+  const canReadDocumentRules = !!caps?.documentRules?.read;
+
+  const reloadData = useCallback(async (): Promise<RulesData> => {
+    const [nextRules, nextWorkflows] = await Promise.all([
+      canReadRules ? apiRequest<Rule[]>(token, "/api/business-rules/") : Promise.resolve([] as Rule[]),
+      canReadWorkflows ? apiRequest<WorkflowDefinition[]>(token, "/api/workflows/definitions") : Promise.resolve([] as WorkflowDefinition[]),
+    ]);
+    setRules(nextRules);
+    setWorkflows(nextWorkflows);
+    return { rules: nextRules, workflows: nextWorkflows };
+  }, [token, canReadRules, canReadWorkflows]);
+  const reloadDocumentRules = useCallback(async () => {
+    if (!canReadDocumentRules) return setDocumentRules(null);
+    try {
+      const view = await loadRules(token);
+      setDocumentRules({ published: (view.published?.rules ?? []).filter((rule) => rule.enabled).length, draft: !!view.draft });
+    } catch { setDocumentRules(null); }
+  }, [token, canReadDocumentRules]);
+
+  useEffect(() => {
+    void (async () => {
+      const response = await authenticatedFetch("/api/rules/overview", token);
+      if (!response.ok) throw new Error("Kurallar özeti yüklenemedi.");
+      setOverview((await response.json()) as Overview);
+    })().catch((failure) => setError((failure as Error).message));
   }, [token]);
-  useEffect(() => { void load().catch((failure) => setError((failure as Error).message)); }, [load]);
+  useEffect(() => {
+    if (!overview) return;
+    void reloadData().catch((failure) => setError((failure as Error).message));
+    if (canReadRules) apiRequest<Trigger[]>(token, "/api/business-rules/catalog").then(setCatalog).catch(() => setCatalog([]));
+  }, [overview, reloadData, canReadRules, token]);
+  // Onay sekmesinde yapılan taslak/yayın değişikliği sol listeye ve üst özete yansısın.
+  useEffect(() => { if (overview) void reloadDocumentRules(); }, [overview, section, reloadDocumentRules]);
+
   const docs = overview?.documents ?? [];
   const selected = docs.find((item) => item.document === selectedDocument);
-  const isGeneral = selectedDocument === "Genel";
-  const hasApprovalRules = selectedDocument === "satis.siparis";
-  const documentTriggers = triggersForDocument(selectedDocument);
+  const isGeneral = selectedDocument === GENERAL;
+  const approvalAvailable = hasApprovalEndpoint(selectedDocument);
   const activeSection = visibleRuleSections(selectedDocument).includes(section) ? section : "automatic";
-  const canReadRules = !!overview?.capabilities.businessRules?.read;
-  const canReadDocumentRules = !!overview?.capabilities.documentRules?.read;
-  const canWriteRules = !!overview?.capabilities.businessRules?.write;
-  const canExecuteRules = !!overview?.capabilities.businessRules?.execute;
-  const canReadWorkflows = !!overview?.capabilities.workflows?.read;
-  const canWriteWorkflows = !!overview?.capabilities.workflows?.write;
-  const canExecuteWorkflows = !!overview?.capabilities.workflows?.execute;
-  const readReason = "İş kurallarını görmek için iş kuralları okuma izni gerekir.";
-  const writeReason = "Düzenleme için iş kuralları oluşturma veya güncelleme izni gerekir.";
+  const canWriteRules = !!caps?.businessRules?.write;
+  const canExecuteRules = !!caps?.businessRules?.execute;
+  const canWriteWorkflows = !!caps?.workflows?.write;
+  const canExecuteWorkflows = !!caps?.workflows?.execute;
+  const sections = visibleRuleSections(selectedDocument);
+  const title = isGeneral ? GENERAL : selected?.label ?? "Kurallar";
+
+  function choose(document: string) {
+    const next = selectRuleDocument(document);
+    setSelectedDocument(next.document);
+    setSection(next.section);
+  }
 
   return <main className="rules-page" aria-label="Kurallar">
     <aside className="rules-sidebar">
       <header><span>KURAL KATALOĞU</span><h1>Kurallar</h1></header>
-      <nav aria-label="Belgeler">
-        <div className="rules-nav-label">BELGELER</div>
-        {docs.map((item) => <button type="button" key={item.document}
-          className={selectedDocument === item.document ? "selected" : ""}
-          onClick={() => { const next = selectRuleDocument(item.document); setSelectedDocument(next.document); setSection(next.section); }}>
-          <FileText size={16} aria-hidden="true"/><span>{item.label}</span><b>{item.ruleCount}</b>
-        </button>)}
-        <div className="rules-general">
-          <button type="button" className={isGeneral ? "selected" : ""}
-            onClick={() => { const next = selectRuleDocument("Genel"); setSelectedDocument(next.document); setSection(next.section); }}>
-            <Layers3 size={16} aria-hidden="true"/><span>Genel</span>
-          </button>
-        </div>
-      </nav>
+      <DocumentList selected={selectedDocument} onSelect={choose}
+        items={docs.map((item) => ({ ...item, count: documentCount(item.document, rules, documentRules, item.ruleCount), hasDraft: documentHasDraft(item.document, rules, documentRules) }))} />
     </aside>
     <section className="rules-content">
       <header className="rules-heading">
         <div><span className="rules-kicker">{isGeneral ? "BELGEYE BAĞLI OLMAYAN OLAYLAR" : "BELGE KURALLARI"}</span>
-          <h2>{isGeneral ? "Genel" : selected?.label ?? "Kurallar"}</h2>
-          <p>{isGeneral ? "Özel formlar, proje görevleri ve doğrudan başlatılan akışlar." : "Onay adımları ve bu belgeyle ilişkili otomatik kurallar."}</p></div>
-        {!isGeneral && selected && <span className="rules-total"><ShieldCheck size={15}/>{selected.ruleCount} kural</span>}
+          <h2>{title}</h2>
+          <p>{isGeneral ? "Özel formlar, proje görevleri ve doğrudan başlatılan akışlar." : "Belge geçişleri ve bu belgeyle ilgili otomatik işlemler tek yerde."}</p></div>
+        {!isGeneral && selected && <span className="rules-total"><ShieldCheck size={15}/>{documentCount(selectedDocument, rules, documentRules, selected.ruleCount)} yayında</span>}
       </header>
       {error && <p role="alert" className="rules-alert">{error}</p>}
       {!overview && !error && <p role="status" className="rules-loading">Kurallar yükleniyor…</p>}
       {overview && <>
-        <nav className="rules-tabs" aria-label="Kural türü">
-          {visibleRuleSections(selectedDocument).map((id) => <button type="button" key={id}
+        <section className="rules-live" aria-label="Şu an çalışan">
+          <Activity size={16} aria-hidden="true"/><div><b>Şu an çalışan</b><p>{liveStatusText(selectedDocument, rules, documentRules)}</p></div>
+        </section>
+        {sections.length > 1 && <nav className="rules-tabs" aria-label="Kural türü">
+          {sections.map((id) => <button type="button" key={id}
             aria-current={activeSection === id ? "page" : undefined} className={activeSection === id ? "active" : ""}
             onClick={() => setSection(id)}>{id === "approval" ? "Onay" : id === "automatic" ? "Otomatik kurallar" : "Dene"}</button>)}
-        </nav>
-        {activeSection === "approval" && !isGeneral && (hasApprovalRules && !canReadDocumentRules
+        </nav>}
+        {!approvalAvailable && !isGeneral && <p className="rules-reason rules-no-approval">{NO_APPROVAL_NOTE}</p>}
+        {activeSection === "approval" && approvalAvailable && (!canReadDocumentRules
           ? <p className="rules-reason">Belge onay kurallarını görmek için belge kuralları okuma izni gerekir.</p>
-          : hasApprovalRules
-            ? <DocumentRulesPage token={token} canEdit={!editDisabled(!!overview.capabilities.documentRules?.write)} canPublish={!!overview.capabilities.documentRules?.execute} embedded />
-          : <p className="rules-reason">Bu belge için henüz Onay kuralları uç noktası bulunmuyor.</p>)}
-        {activeSection === "try" && !isGeneral && (hasApprovalRules && !canReadDocumentRules
+          : <DocumentRulesPage token={token} canEdit={!editDisabled(!!caps?.documentRules?.write)} canPublish={!!caps?.documentRules?.execute} embedded />)}
+        {activeSection === "try" && approvalAvailable && (!canReadDocumentRules
           ? <p className="rules-reason">Dene bölümü için belge kuralları okuma izni gerekir.</p>
-          : hasApprovalRules
-          ? <DocumentRulesPage token={token} canEdit={false} canExecute={!!overview.capabilities.documentRules?.execute} embedded tryOnly />
-          : <p className="rules-reason">Bu belge için denenebilir bir Onay kuralı tanımlanmamış.</p>)}
-        {activeSection === "automatic" && <div className="rules-automation">
-          <section className="rules-panel">
-            <header><div><Workflow size={17}/><h3>Otomatik kurallar</h3></div>
-            {(!canWriteRules || !canExecuteRules) && <span title={!canWriteRules ? writeReason : "Yayınlama için iş kuralları yürütme izni gerekir."}
-              aria-label={!canWriteRules ? writeReason : "Yayınlama için iş kuralları yürütme izni gerekir."}>Salt okunur</span>}</header>
-            {!canReadRules ? <p className="rules-reason">{readReason}</p> : documentTriggers.length === 0
-              ? <p className="rules-reason">Bu belgeye bağlı otomatik olay kuralı yok.</p>
-              : <BusinessRulesPage token={token} role={canWriteRules && canExecuteRules ? role : "TenantUser"} triggerFilter={documentTriggers} />}
-          </section>
-          <section className="rules-panel workflow-panel">
-            <header><div><Workflow size={17}/><h3>Bağlı iş akışları</h3></div>
-              {(!canWriteWorkflows || !canExecuteWorkflows) && <span title={!canWriteWorkflows ? "Akış düzenleme için iş akışları güncelleme izni gerekir." : "Yayınlama için iş akışları yürütme izni gerekir."}
-                aria-label={!canWriteWorkflows ? "Akış düzenleme için iş akışları güncelleme izni gerekir." : "Yayınlama için iş akışları yürütme izni gerekir."}>Salt okunur</span>}</header>
-            {!canReadWorkflows ? <p className="rules-reason">İş akışlarını görmek için iş akışları okuma izni gerekir.</p>
-              : <WorkflowPage token={token} role={canWriteWorkflows && canExecuteWorkflows ? role : "TenantUser"} />}
-          </section>
-        </div>}
+          : <DocumentRulesPage token={token} canEdit={false} canExecute={!!caps?.documentRules?.execute} embedded tryOnly />)}
+        {activeSection === "automatic" && (!canReadRules
+          ? <p className="rules-reason">İş kurallarını görmek için iş kuralları okuma izni gerekir.</p>
+          : <AutomaticRules key={selectedDocument} token={token} document={selectedDocument} rules={rules} workflows={workflows} catalog={catalog}
+              canWrite={canWriteRules} canPublish={canExecuteRules} canWriteWorkflows={canWriteWorkflows && canReadWorkflows} canPublishWorkflows={canExecuteWorkflows}
+              reload={reloadData} />)}
       </>}
     </section>
   </main>;

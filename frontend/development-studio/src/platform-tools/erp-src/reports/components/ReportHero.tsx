@@ -15,7 +15,7 @@ export function ReportHero({ isList }: Props) {
             ? tx("TENANT UYARLAMA", "TENANT CUSTOMIZATION")
             : tx("TENANT ANALİTİĞİ", "TENANT ANALYTICS")}
         </p>
-        <h1>
+        <h1 aria-level={2}>
           {isList
             ? tx("Dinamik liste oluşturucu", "Dynamic list builder")
             : tx("Rapor oluşturucu", "Report builder")}

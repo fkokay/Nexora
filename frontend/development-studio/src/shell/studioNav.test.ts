@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { degradedMenu, menuFor, menuRolesFromApi, resolveDegradedRoute, resolveRoute, roleLabel, type StudioSection } from "./studioNav";
+import { degradedMenu, menuFor, sectionTitle, showTopRequestButton, menuRolesFromApi, resolveDegradedRoute, resolveRoute, roleLabel, type StudioSection } from "./studioNav";
 
 describe("menuFor", () => {
   it("lists the consultant menu", () => {
@@ -106,4 +106,17 @@ describe("degraded menu", () => {
       expect(resolveDegradedRoute(hash)).toEqual({ role: "consultant", route: { section: "home" } });
     },
   );
+});
+
+describe("section titles", () => {
+  it("uses the sidebar label as the single page title for every section", () => {
+    for (const role of ["consultant", "developer", "admin"] as const) {
+      for (const item of menuFor(role)) expect(sectionTitle(item.section)).toBe(item.label);
+    }
+  });
+  it("shows the top bar request button except on Taleplerim, which has its own header action", () => {
+    expect(showTopRequestButton("home", true)).toBe(true);
+    expect(showTopRequestButton("my-requests", true)).toBe(false);
+    expect(showTopRequestButton("home", false)).toBe(false);
+  });
 });
