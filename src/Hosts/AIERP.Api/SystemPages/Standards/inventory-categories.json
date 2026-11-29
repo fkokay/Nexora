@@ -1,0 +1,46 @@
+{
+  "screenKey": "inventory-categories",
+  "title": "Kategoriler",
+  "description": "Stok kartı kategorileri: yeni kategori, pasife alma ve yeniden etkinleştirme. Kategori silinmez.",
+  "module": "Stok & Depo",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:yeniKategoriDugmesi", "component:suzgec", "component:liste"]},
+    "component:suzgec": {"since": 1, "label": "Süzgeç alanı (arama, durum)", "requires": ["component:liste"]},
+    "component:silmeNotu": {"since": 1, "label": "Kategori silinmez notu"},
+    "component:liste": {"since": 1, "label": "Kategori listesi", "requires": ["query:kategoriler", "component:pasifeAlDugmesi", "component:etkinlestirDugmesi"]},
+    "component:yeniKategoriDugmesi": {"since": 1, "label": "Yeni kategori komutu", "requires": ["component:yeniKategoriPenceresi"]},
+    "component:pasifeAlDugmesi": {"since": 1, "label": "Pasife al satır eylemi", "requires": ["query:pasifeAl", "component:liste"]},
+    "component:etkinlestirDugmesi": {"since": 1, "label": "Etkinleştir satır eylemi", "requires": ["query:aktifEt", "component:liste"]},
+    "component:yeniKategoriPenceresi": {"since": 1, "label": "Yeni kategori penceresi", "requires": ["component:yeniKategoriFormu", "query:ekle", "query:kategoriler"]},
+    "component:yeniKategoriFormu": {"since": 1, "label": "Yeni kategori formu", "requires": ["component:yeniKategoriAdi"]},
+    "component:yeniKategoriAdi": {"since": 1, "label": "Alan: Kategori adı"},
+    "query:kategoriler": {"since": 1, "label": "Stok kategorileri"},
+    "query:ekle": {"since": 1, "label": "Kategori ekle", "requires": ["component:yeniKategoriAdi"]},
+    "query:pasifeAl": {"since": 1, "label": "Kategoriyi pasife al", "requires": ["component:liste"]},
+    "query:aktifEt": {"since": 1, "label": "Kategoriyi etkinleştir (aynı adla ekle)", "requires": ["component:liste"]}
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "template": {"name": "list"},
+    "components": [
+      {"id": "komutlar", "type": "actionBar", "name": "komutlar", "props": {"newButton": "yeniKategoriDugmesi", "focusInput": "suzgec", "exportTable": "liste", "titleCount": "{{kategoriler.rowCount}}", "hiddenCommands": ["open", "save", "delete", "print"], "slot": "commands"}},
+      {"id": "yeniKategoriDugmesi", "type": "button", "name": "yeniKategoriDugmesi", "props": {"text": "Yeni kategori", "actionType": "openDialog", "dialogId": "yeniKategoriPenceresi", "disabledWhen": "kullanici.rol != 'TenantAdmin'", "disabledReason": "Kategorileri yalnız firma yöneticisi değiştirebilir.", "slot": "actions"}},
+      {"id": "suzgec", "type": "filterBar", "name": "suzgec", "props": {"table": "liste", "search": true, "searchPlaceholder": "Kategori adıyla ara", "searchColumns": ["name"], "filters": ["isActive|select|row||Durum"], "slot": "filters"}},
+      {"id": "silmeNotu", "type": "alert", "name": "silmeNotu", "props": {"variant": "info", "text": "Kategori silinmez: pasife alınan kategori mevcut kartlarda kalır, kart formundaki seçicide çıkmaz.", "slot": "above"}},
+      {"id": "liste", "type": "dataTable", "name": "liste", "props": {"title": "Kategoriler", "query": "kategoriler", "columns": ["name", "isActive", "createdAt"], "columnLabels": ["name=Kategori", "isActive=Durum", "createdAt=Oluşturulma"], "columnFormats": ["isActive=status", "createdAt=date"], "valueLabels": ["isActive:true=Etkin", "isActive:false=Pasif"], "toneMap": ["Etkin=success", "Pasif=info"], "rowActions": ["pasifeAlDugmesi", "etkinlestirDugmesi"], "emptyText": "Henüz kategori tanımlanmamış.", "slot": "list"}},
+      {"id": "pasifeAlDugmesi", "type": "button", "name": "pasifeAlDugmesi", "props": {"text": "Pasife al", "actionType": "query", "queryId": "pasifeAl", "confirmEnabled": true, "confirmText": "“{{liste.seciliSatir.name}}” pasife alınsın mı? Kategori kartlarda kalır, kart formundaki seçicide çıkmaz.", "successMessage": "Kategori pasife alındı.", "refreshQueries": ["kategoriler"], "visibleWhen": "liste.seciliSatir.isActive == true", "disabledWhen": "kullanici.rol != 'TenantAdmin'", "disabledReason": "Kategorileri yalnız firma yöneticisi değiştirebilir.", "slot": "rowActions"}},
+      {"id": "etkinlestirDugmesi", "type": "button", "name": "etkinlestirDugmesi", "props": {"text": "Etkinleştir", "actionType": "query", "queryId": "aktifEt", "confirmEnabled": true, "confirmText": "“{{liste.seciliSatir.name}}” yeniden etkinleştirilsin mi?", "successMessage": "Kategori etkinleştirildi.", "refreshQueries": ["kategoriler"], "visibleWhen": "liste.seciliSatir.isActive == false", "disabledWhen": "kullanici.rol != 'TenantAdmin'", "disabledReason": "Kategorileri yalnız firma yöneticisi değiştirebilir.", "slot": "rowActions"}},
+      {"id": "yeniKategoriPenceresi", "type": "dialog", "name": "yeniKategoriPenceresi", "props": {"presentation": "dialog", "size": "sm", "title": "Yeni kategori", "contains": ["yeniKategoriFormu"], "saveQuery": "ekle", "saveLabel": "Kaydet", "closeOnSave": true, "resetOnOpen": true, "refreshQueries": ["kategoriler"], "slot": "dialogs"}},
+      {"id": "yeniKategoriFormu", "type": "formCard", "name": "yeniKategoriFormu", "props": {"columns": 1, "inputs": ["yeniKategoriAdi"], "slot": "dialog"}},
+      {"id": "yeniKategoriAdi", "type": "input", "name": "yeniKategoriAdi", "props": {"inputType": "text", "label": "Kategori adı", "required": true, "maxLength": 120, "placeholder": "Hammadde, Yarı mamul…", "slot": "dialog"}}
+    ],
+    "queries": [
+      {"id": "kategoriler", "name": "kategoriler", "kind": "read", "operation": "stok.kategoriler", "runOn": "load", "parameters": []},
+      {"id": "ekle", "name": "ekle", "kind": "insert", "operation": "stok.kategori.ekle", "runOn": "manual", "parameters": [{"name": "name", "binding": "{{yeniKategoriAdi.value}}", "type": "text"}]},
+      {"id": "pasifeAl", "name": "pasifeAl", "kind": "update", "operation": "stok.kategori.pasifeAl", "runOn": "manual", "parameters": [{"name": "id", "binding": "{{liste.seciliSatir.id}}", "type": "guid"}]},
+      {"id": "aktifEt", "name": "aktifEt", "kind": "insert", "operation": "stok.kategori.ekle", "runOn": "manual", "parameters": [{"name": "name", "binding": "{{liste.seciliSatir.name}}", "type": "text"}]}
+    ]
+  }
+}

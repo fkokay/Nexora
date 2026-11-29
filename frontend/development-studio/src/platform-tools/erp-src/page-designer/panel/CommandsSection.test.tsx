@@ -137,10 +137,12 @@ describe("CommandsSection", () => {
     expect(eyeOf(host, "Yenile").getAttribute("aria-label")).toBe("Gizle");
     expect(eyeOf(host, "Yazdır").getAttribute("aria-label")).toBe("Göster");
     expect(host.textContent).not.toContain(COMMANDS_NO_BAR);
-    // Başlıkta kayıt sayısı çubuğu kurar ama komut getirmez.
+    // Çubuksuz listede sayı (listenin kendi sayısı) açıktır; kapatmak çubuğu kurar ama komut getirmez.
     const count = mount(barless, "list");
-    act(() => count.host.querySelector<HTMLInputElement>('input[aria-label="Başlıkta kayıt sayısı"]')!.click());
-    expect(commandsBar(count.last())!.props.titleCount).toBe("{{cariler.meta.totalCount}}");
+    const countSwitch = count.host.querySelector<HTMLInputElement>('input[aria-label="Başlıkta kayıt sayısı"]')!;
+    expect(countSwitch.checked).toBe(true);
+    act(() => countSwitch.click());
+    expect(commandsBar(count.last())!.props.titleCount).toBe("off");
     for (const id of ["new", "open", "save", "delete", "refresh", "filter", "print", "export"] as const) expect(commandShown(count.last(), id), id).toBe(false);
   });
 
@@ -289,7 +291,8 @@ describe("CommandsSection", () => {
     const count = host.querySelector<HTMLInputElement>('input[aria-label="Başlıkta kayıt sayısı"]')!;
     expect(count.checked).toBe(true);
     act(() => count.click());
-    expect(commandsBar(last())!.props.titleCount).toBeUndefined();
+    expect(commandsBar(last())!.props.titleCount).toBe("off");
+    expect((host.querySelector<HTMLInputElement>('input[aria-label="Başlıkta kayıt sayısı"]'))!.checked).toBe(false);
     openRow(host, "Kaydet");
     expect(rowOf(host, "Kaydet").textContent).toContain("Liste sayfası kaydetmez; Kaydet çubukta yoktur.");
     // Odak alanı temizlenebilir.

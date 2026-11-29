@@ -437,12 +437,14 @@ function listQueryName(def: ModelDefinition): string | null {
   const query = table ? queryById(def, text(table.props.query)) : undefined;
   return query ? query.name : null;
 }
+/** Başlıkta kayıt sayısını kapatan değer: yazılmazsa ERP listenin kendi sayısını gösterir (anahtar açık), kapatmak için açıkça "off" yazılır. */
+export const TITLE_COUNT_OFF = "off";
 export function titleCountOn(def: ModelDefinition): boolean {
-  return text(barProps(def).titleCount) !== "";
+  return text(barProps(def).titleCount) !== TITLE_COUNT_OFF;
 }
 /** Başlıkta kayıt sayısı: sunucudaki toplam (`{{<liste sorgusu>.meta.totalCount}}`). Kayıt kartında ya da listesiz sayfada açılmaz. */
 export function setTitleCount<D extends ModelDefinition>(def: D, on: boolean): D {
-  if (!on) return patchExistingBar(def, { titleCount: undefined });
+  if (!on) return isRecordPage(def) ? def : patchBar(def, { titleCount: TITLE_COUNT_OFF });
   const name = isRecordPage(def) ? null : listQueryName(def);
   return name ? patchBar(def, { titleCount: `{{${name}.meta.totalCount}}` }) : def;
 }

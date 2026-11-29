@@ -397,11 +397,14 @@ describe("commands model", () => {
 
   it("titleCount uses the list query total", () => {
     const list = listPage();
-    expect(titleCountOn(list)).toBe(false);
+    // Yazılmamış sayı ERP'de listenin kendi sayısıdır: anahtar açık görünür.
+    expect(titleCountOn(list)).toBe(true);
     const on = setTitleCount(list, true);
     expect(barOf(on).props.titleCount).toBe("{{cariler.meta.totalCount}}");
     expect(titleCountOn(on)).toBe(true);
-    expect(barOf(setTitleCount(on, false)).props).toEqual({ slot: "commands", hiddenCommands: LIST_ALL });
+    const off = setTitleCount(on, false);
+    expect(barOf(off).props).toEqual({ slot: "commands", hiddenCommands: LIST_ALL, titleCount: "off" });
+    expect(titleCountOn(off)).toBe(false);
     const record = studioRecord();
     expect(setTitleCount(record, true)).toBe(record);
     const free = deepFreeze(newFreeTemplateDefinition() as unknown as ModelDefinition);

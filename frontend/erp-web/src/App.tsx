@@ -383,7 +383,8 @@ function AppContent() {
         label: locale === "en" ? "New opportunity" : "Yeni fırsat",
         description: "Cari",
       },
-      ...Object.keys(inventoryPageTitles).map((key) => ({
+      // The card view opens with a record id from Stok Kartları; it is not a launchable screen on its own.
+      ...Object.keys(inventoryPageTitles).filter((key) => key !== "inventory-stock-card").map((key) => ({
         page: key,
         label: inventoryPageTitle(key as InventoryPageKey, locale),
         description: tx("inventory"),
@@ -712,6 +713,8 @@ function AppContent() {
       "manufacturing-mrp": "Malzeme Planlama",
       "inventory-stock": "Stok Kartları",
       "inventory-stock-create": "Yeni stok kartı",
+      "inventory-categories": "Kategoriler",
+      "inventory-stock-card": "Stok kartı görüntüleme",
       "inventory-warehouses": "Depo Yönetimi",
       "sales-quotes": "Satış Teklifleri",
       "sales-quote-create": "Yeni Teklif",

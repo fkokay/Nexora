@@ -63,6 +63,40 @@ public sealed class InventoryTrackingInquiryIntegrationTests
     }
 
     [Fact]
+    public async Task Stock_item_filter_returns_only_that_cards_lots_and_never_another_tenants()
+    {
+        // stok.kart.lotSeriBakiyeleri (stock card view, Lot / seri tab): the same balances filtered by stockItemId.
+        await using var app = await StartApplicationAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        Guid lotItemId, serialItemId, otherTenantItemId;
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            lotItemId = await db.StockItems.Where(x => x.Code == "ITEM-LOT").Select(x => x.Id).SingleAsync();
+            serialItemId = await db.StockItems.Where(x => x.Code == "ITEM-SERIAL").Select(x => x.Id).SingleAsync();
+            otherTenantItemId = await db.StockItems.Where(x => x.Code == "ITEM-OTHER").Select(x => x.Id).SingleAsync();
+        }
+
+        async Task<string[]> CodesAsync(string query)
+        {
+            using var response = await client.GetAsync("/api/inventory-tracking/balances?" + query);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var items = json.RootElement.GetProperty("items").EnumerateArray().ToArray();
+            Assert.Equal(items.Length, json.RootElement.GetProperty("totalCount").GetInt32());
+            return items.Select(x => x.GetProperty("trackingCode").GetString()!).ToArray();
+        }
+
+        Assert.Equal(new[] { "LOT-A" }, await CodesAsync($"stockItemId={lotItemId}"));
+        Assert.Equal(new[] { "SN-A" }, await CodesAsync($"stockItemId={serialItemId}"));
+        // Combined with the other filters: the card's lots in a mode it does not use is empty.
+        Assert.Empty(await CodesAsync($"stockItemId={lotItemId}&trackingMode=Serial"));
+        // Another tenant's card id finds nothing, even though that card has a serial balance in its own tenant.
+        Assert.Empty(await CodesAsync($"stockItemId={otherTenantItemId}"));
+    }
+
+    [Fact]
     public async Task Genealogy_uses_persisted_sources_and_never_returns_another_tenants_events()
     {
         await using var app = await StartApplicationAsync();

@@ -61,6 +61,8 @@ export function RecordLines({ title, isNew, render }: { title: string; isNew: bo
   </div>;
 }
 
+const drawnNode = (node: ReactNode) => node !== null && node !== undefined && node !== false;
+
 /** Özetin dar kutu eşiği: ≤ 480 px'te değerler başlığın altına iner (taslak 08, telefon). CSS'teki `@container` kuralıyla aynı. */
 export const SUMMARY_NARROW = 480;
 
@@ -83,9 +85,14 @@ export function RecordTemplate<C extends Component>({ layout, render, title, cru
   commands?: ShellCommandsProps;
 }) {
   const shown = isNew ? actions.filter((action) => action.kind !== "danger") : actions;
+  // `above` göstergeleri (metric) alt alta değil, Liste kalıbının gösterge satırı gibi yan yana bir ızgarada (taslak 25); diğer
+  // `above` bileşenleri (rozet, uyarı) yerinde kalır. Gizli göstergeler çizilmez, hepsi gizliyse ızgara da çıkmaz.
+  const above = layout.above.filter((component) => component.type !== "metric").map(render).filter(drawnNode);
+  const indicators = layout.above.filter((component) => component.type === "metric").map(render).filter(drawnNode);
   const head = <>
     {layout.summary && <RecordSummary>{render(layout.summary)}</RecordSummary>}
-    {layout.above.length > 0 && <div className="record-template-above">{layout.above.map(render)}</div>}
+    {above.length > 0 && <div className="record-template-above">{above}</div>}
+    {indicators.length > 0 && <div className="record-template-indicators list-template-indicators">{indicators}</div>}
   </>;
   return <div className="record-template" data-level={recordTemplateLevel(layout)} data-record-mode={isNew ? "new" : "existing"}>
     <PageShell variant="record" title={title} crumbs={crumbs} actions={shown} head={head} {...commands}>

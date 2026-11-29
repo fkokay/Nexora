@@ -74,7 +74,7 @@ export function DialogsSection(props: DialogsSectionProps) {
     <div className="cpanel-chips" role="list" aria-label="Pencereler">{dialogs.map((dialog) => {
       const on = dialog.id === selected?.id;
       return <div role="listitem" key={dialog.id}><button type="button" data-part="dialog-row" className={`cpanel-chip${on ? " on" : ""}`} aria-pressed={on}
-        onClick={() => select(on ? null : dialog.id)}>{dialogTitle(dialog, tokens)}<small>{` ${sizeLabel(dialog.props.size)} · ${isForm(dialog) ? "form" : "görünüm"}`}</small></button></div>;
+        onClick={() => select(on ? null : dialog.id)}><span className="cpanel-dialog-title" title={dialogTitle(dialog, tokens)}>{dialogTitle(dialog, tokens)}</span><small>{` ${sizeLabel(dialog.props.size)} · ${isForm(dialog) ? "form" : "görünüm"}`}</small></button></div>;
     })}</div>
     <button type="button" className="cpanel-btn" disabled={disabled} onClick={() => {
       if (disabled) return;

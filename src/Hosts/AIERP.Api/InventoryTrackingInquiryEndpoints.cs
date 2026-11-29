@@ -10,7 +10,7 @@ public static class InventoryTrackingInquiryEndpoints
         var group = app.MapGroup("/api/inventory-tracking").WithTags("Inventory lot and serial traceability").RequireAuthorization();
 
         group.MapGet("/balances", async (string? q, Guid? warehouseId, InventoryTrackingMode? trackingMode, int? page, int? pageSize,
-            ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+            Guid? stockItemId, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
             if (trackingMode is not null and not (InventoryTrackingMode.Lot or InventoryTrackingMode.Serial))
@@ -31,6 +31,8 @@ public static class InventoryTrackingInquiryEndpoints
                          select new { trace, movement, item, warehouse };
 
             if (warehouseId is { } selectedWarehouse) traced = traced.Where(x => x.movement.WarehouseId == selectedWarehouse);
+            // stok.kart.lotSeriBakiyeleri: one stock card's lots / serials (the stock card view page).
+            if (stockItemId is { } selectedItem) traced = traced.Where(x => x.trace.StockItemId == selectedItem);
             if (trackingMode is { } selectedMode) traced = traced.Where(x => x.trace.TrackingMode == selectedMode);
             if (!string.IsNullOrEmpty(search)) traced = traced.Where(x => x.trace.TrackingCode.Contains(search)
                 || x.item.Code.Contains(search) || x.item.Name.Contains(search)

@@ -17,6 +17,7 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "hr-employee-create": "hr-employees",
   "foreign-trade-case": "foreign-trade",
   "inventory-stock-create": "inventory-stock",
+  "inventory-stock-card": "inventory-stock",
   "sales-quote-create": "sales-quotes",
   "sales-order-create": "sales-orders",
   "sales-order-document": "sales-orders",

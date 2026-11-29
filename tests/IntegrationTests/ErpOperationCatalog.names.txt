@@ -320,12 +320,15 @@ stok.kart.getir
 stok.kart.guncelle
 stok.kart.hareketleri
 stok.kart.listele
+stok.kart.lotSeriBakiyeleri
 stok.kart.olustur
 stok.kart.ozelAlanDegerleri
 stok.kart.ozelAlanKaydet
 stok.kart.pasifeAl
 stok.kart.sil
 stok.kart.varyantlari
+stok.kategori.ekle
+stok.kategori.pasifeAl
 stok.kategoriler
 stok.maliyet.kayitlari
 stok.maliyet.tersKayit

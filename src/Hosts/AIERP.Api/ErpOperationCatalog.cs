@@ -292,6 +292,12 @@ internal static partial class ErpOperationCatalog
             Read(StockModule, "stok.ozelAlanTanimlari", "Stok özel alan tanımları", "/api/stock/items/custom-fields", [],
                 List(Columns<StockCustomFieldDefinitionView>(), null)),
             Read(StockModule, "stok.kategoriler", "Stok kategorileri", "/api/stock/categories", [], List(Columns<StockItemCategoryView>(), null)),
+            // Kategoriler standard: the handlers themselves only accept TenantAdmin. Adding a passive category's name reactivates it;
+            // "pasife al" is the DELETE handler, which only clears IsActive (cards keep their category text).
+            Write(StockModule, "stok.kategori.ekle", "Stok kategorisi ekle", "insert", "POST", "/api/stock/categories",
+                [.. BodyParameters<StockItemCategoryWriteRequest>(sourceBacked: false)], Record(Columns<StockItemCategoryView>()), null, null, requiresTenantAdmin: true),
+            Write(StockModule, "stok.kategori.pasifeAl", "Stok kategorisini pasife al", "update", "DELETE", "/api/stock/categories/{id}", [id], None, null, null,
+                requiresTenantAdmin: true),
         };
         operations.AddRange(BuildStockPilot(id, paging));
         operations.AddRange(BuildStockPilotV1());
@@ -502,6 +508,10 @@ internal static partial class ErpOperationCatalog
         // Lot/serial balances computed from traced movements; the endpoint accepts trackingMode Lot or Serial only.
         yield return Read(StockModule, "stok.izleme.bakiyeler", "Lot / seri bakiyeleri (sayfalı)", "/api/inventory-tracking/balances",
             [Query("q", "text"), Query("warehouseId", "guid"), Query("trackingMode", "text"), .. paging],
+            List(Columns<InventoryTrackingBalanceView>(), "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
+        // One stock card's lots / serials (stock card view page): the same endpoint filtered by the required stockItemId.
+        yield return Read(StockModule, "stok.kart.lotSeriBakiyeleri", "Stok kartının lot / seri bakiyeleri", "/api/inventory-tracking/balances",
+            [new ErpOperationParameter("stockItemId", "query", "guid", true), Query("warehouseId", "guid"), .. paging],
             List(Columns<InventoryTrackingBalanceView>(), "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
     }
 

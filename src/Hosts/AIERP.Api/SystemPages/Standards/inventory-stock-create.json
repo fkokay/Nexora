@@ -3,7 +3,7 @@
   "title": "Stok kartı",
   "description": "Stok kartı oluşturma ve düzenleme: kimlik, stok, fiyat, vergi, lojistik, muhasebe, görsel, birimler, özel alanlar, varyantlar ve reçeteler.",
   "module": "Stok & Depo",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1,"label": "İşlem çubuğu","requires": ["component:kartSekmeleri","query:olustur","query:guncelle","query:birimEkle","query:birimSil","query:ozelKaydet"]},
@@ -84,7 +84,7 @@
       {"id": "kod","type": "input","name": "kod","props": {"inputType": "text","label": "Stok kodu","required": true,"maxLength": 64,"upperCase": true,"defaultValue": "{{kart.rows[0].code}}","slot": "field"}},
       {"id": "ad","type": "input","name": "ad","props": {"inputType": "text","label": "Stok adı","required": true,"maxLength": 200,"defaultValue": "{{kart.rows[0].name}}","slot": "field"}},
       {"id": "barkod","type": "input","name": "barkod","props": {"inputType": "text","label": "Barkod","maxLength": 64,"defaultValue": "{{kart.rows[0].barcode}}","slot": "field"}},
-      {"id": "kategori","type": "input","name": "kategori","props": {"inputType": "select","label": "Kategori","optionsQuery": "kategoriler","optionValueColumn": "name","optionLabelColumn": "name","defaultValue": "{{kart.rows[0].category}}","slot": "field"}},
+      {"id": "kategori","type": "input","name": "kategori","props": {"inputType": "select","label": "Kategori","optionsQuery": "kategoriler","optionValueColumn": "name","optionLabelColumn": "name","optionsWhen": "satir.isActive == true","defaultValue": "{{kart.rows[0].category}}","slot": "field"}},
       {"id": "takipTuru","type": "input","name": "takipTuru","props": {"inputType": "select","label": "Lot / seri takibi","staticOptions": ["None=Yok","Lot=Lot","Serial=Seri"],"defaultValue": "{{kart.rows[0].trackingMode}}","slot": "field"}},
       {"id": "anaBirim","type": "input","name": "anaBirim","props": {"inputType": "text","label": "Ana birim","required": true,"maxLength": 8,"upperCase": true,"defaultValue": "{{kart.rows[0].unitCode}}","slot": "field"}},
       {"id": "stokKarti","type": "formCard","name": "stokKarti","props": {"title": "Stok yönetimi","columns": 3,"inputs": ["minimumStok","maksimumStok","yenidenSiparisNoktasi","emniyetStoku","tedarikSuresi","uretimSuresi"],"recordKey": "{{kart.rows[0].id}}","trackChanges": true,"slot": "section"}},
@@ -158,6 +158,12 @@
         { "component": "kimlikKarti", "prop": "slot", "from": ["section"] },
         { "component": "kartSekmeleri", "prop": "tabs", "from": [["Genel=kimlikKarti,stokKarti","Fiyat ve vergi=fiyatKarti,vergiKarti","Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti","Birimler=birimIzgarasi,birimEkleDugmesi","Varyantlar ve reçeteler=varyantListesi,receteListesi","Özel alanlar=ozelAlanlar"]] }
       ]
+    },
+    {
+      "id": "v4-pasif-kat",
+      "label": "Kategori seçicisi pasif kategorileri göstermez",
+      "below": 4,
+      "set": [{ "component": "kategori", "prop": "optionsWhen", "from": [null] }]
     }
   ]
 }
