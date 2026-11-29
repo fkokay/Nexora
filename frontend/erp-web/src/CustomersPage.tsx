@@ -2118,6 +2118,8 @@ function CustomersPage({
             addressLoaded={customerDetailAddressLoaded}
             balance={list.balance}
             balanceError={list.balanceError}
+            busy={busy}
+            onToggleActive={() => void toggleActive(customer)}
             onTabChange={setCustomerDetailTab}
             onOpen={() => void openEditCustomer(customer)}
             onClose={list.closePanel}
