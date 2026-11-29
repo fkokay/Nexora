@@ -81,6 +81,18 @@ public sealed class TenantCustomPageSchemaListLookTests
     }
 
     [Fact]
+    public void Optional_columns_must_be_a_unique_subset_of_columns_and_leave_one_visible()
+    {
+        Accepted(V2(Table(new { query = "q1", columns = new[] { "a", "b", "c" }, optionalColumns = new[] { "b", "c" } })));
+        Rejected(V2(Table(new { query = "q1", columns = new[] { "a", "b" }, optionalColumns = new[] { "z" } })), "'optionalColumns'");
+        Rejected(V2(Table(new { query = "q1", columns = new[] { "a", "b" }, optionalColumns = new[] { "b", "b" } })), "'optionalColumns'");
+        Rejected(V2(Table(new { query = "q1", columns = new[] { "a", "b" }, optionalColumns = new[] { "a", "b" } })), "'optionalColumns'");
+        Rejected(V2(Table(new { query = "q1", columns = new[] { "a", "b" }, optionalColumns = Array.Empty<string>() })), "'optionalColumns'");
+        Rejected(V2(Table(new { query = "q1", optionalColumns = new[] { "a" } })), "'optionalColumns'");
+        Rejected(V2(new { id = "h1", type = "heading", props = new { text = "x", optionalColumns = new[] { "a" } } }), "'optionalColumns' özelliği bu bileşen türünde kullanılamaz.");
+    }
+
+    [Fact]
     public void Grid_tool_flags_are_booleans_on_data_tables_only()
     {
         Accepted(V2(Table(new { query = "q1", showGridSearch = false, showColumnFilters = false, showColumnChooser = true, showExport = false, showPivot = false })));

@@ -302,7 +302,7 @@ public sealed class HrSystemPagesTests
     {
         var standard = SystemPageStandards.All[key];
         // Kalıba taşınan ekranlar (2. sürüm); kalan ekranlar henüz kalıpsız (1. sürüm).
-        var version = key == "hr-employee-create" ? 3 : key is "hr-employees" or "hr-attendance" or "hr-period-summary" or "hr-leave-requests" ? 2 : 1;
+        var version = key is "hr-employee-create" or "hr-attendance" ? 3 : key is "hr-employees" or "hr-period-summary" or "hr-leave-requests" ? 2 : 1;
         Assert.Equal((version, "preview", title, "İnsan Kaynakları"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since == 1 && x.Label.Length is > 0 and <= 80, x.Key));

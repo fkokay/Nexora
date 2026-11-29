@@ -7,9 +7,9 @@ import { boundSourceOf } from "./boundSource";
 import { fieldLabel } from "../bindingPhrases";
 import {
   DEFAULT_LIST_PAGE_SIZE, actionUsableAt, addListAction, chooseDataSource, dataSourceUsable, findList, labelMap, listDataSourceCode,
-  missingCatalogCodes, newButtonOn, placedActions, removeListAction, rowOpenChoice, rowOpenParamName, rowOpenUsable, searchState, setColumns, setListProps, setPageSize,
+  missingCatalogCodes, newButtonOn, placedActions, removeListAction, rowOpenChoice, rowOpenParamName, rowOpenUsable, searchState, columnVisibility, setColumnVisibility, setColumns, setListProps, setPageSize,
   setNewButton, setRowDoubleClick, setSearch, stringList, withOperationParameters, MAX_LIST_COLUMNS, type ActionPlace, type ModelDefinition, type OperationListStatus,
-  type RowOpenChoice,
+  type ColumnVisibility, type RowOpenChoice,
 } from "./listPanelModel";
 
 export const LIST_EXPORT_NOTE = "“Dışa aktar” açıkken kullanıcı Excel ya da CSV seçebilir, sadece seçili satırları da aktarabilir.";
@@ -25,7 +25,7 @@ const OPEN_CHOICES: [RowOpenChoice, string][] = [["card", "Kartı aç"], ["panel
  * Panelin karşıladığı tablo özellikleri; ötekiler "Eski ayarlar" altında salt okunur görünür ve kayıtta korunur.
  * `hideOnMobile` burada yoktur: sayfanın tek listesi gizlenmez (ERP listeye uygulamaz); eski kayıttaki değer eski ayarlarda görünür.
  */
-const KNOWN = new Set(["slot", "title", "query", "columns", "columnLabels", "showGridSearch", "pageSize", "rowOpenAction", "rowActions", "bulkDeleteQuery",
+const KNOWN = new Set(["slot", "title", "query", "columns", "columnLabels", "optionalColumns", "showGridSearch", "pageSize", "rowOpenAction", "rowActions", "bulkDeleteQuery",
   "showColumnFilters", "showColumnChooser", "showPivot", "showExport", "density", "striped", "emptyText", "visibleWhen"]);
 
 export type ListPanelProps = {
@@ -69,9 +69,8 @@ export function ListPanel(props: ListPanelProps) {
   const ordered = [...columns, ...columnCodes.filter((column) => !columns.includes(column))];
   const labelOf = (column: string) => labels[column] ?? source?.columns.find((item) => item.code === column)?.label ?? bound?.columns.find((item) => item.code === column)?.label ?? fieldLabel(column);
   const full = columns.length >= MAX_LIST_COLUMNS;
-  const toggleColumn = (column: string, on: boolean) => change(on
-    ? setColumns(definition, listId, ordered.filter((item) => item === column || columns.includes(item)), labels[column] ? {} : { [column]: labelOf(column) })
-    : setColumns(definition, listId, columns.filter((item) => item !== column), {}));
+  const visibilityOf = (column: string): ColumnVisibility => columnVisibility(table, column);
+  const setVisibility = (column: string, state: ColumnVisibility) => change(setColumnVisibility(definition, listId, column, state, ordered, labels[column] ? {} : { [column]: labelOf(column) }));
   const dropOn = (target: string) => (event: DragEvent) => {
     event.preventDefault();
     if (!dragging || dragging === target || !columns.includes(dragging) || !columns.includes(target)) return setDragging(null);
@@ -130,7 +129,9 @@ export function ListPanel(props: ListPanelProps) {
         const on = columns.includes(column);
         return <li key={column} draggable={on && !disabled} onDragStart={(event) => { event.dataTransfer.setData("text/plain", column); event.dataTransfer.effectAllowed = "move"; setDragging(column); }} onDragOver={(event) => event.preventDefault()} onDrop={dropOn(column)}>
           <span className="cpanel-grip" aria-hidden="true">⋮⋮</span>
-          <input type="checkbox" checked={on} disabled={disabled || (!on && full)} title={!on && full ? `En fazla ${MAX_LIST_COLUMNS} kolon gösterilir.` : undefined} aria-label={labelOf(column)} onChange={(event) => toggleColumn(column, event.target.checked)}/>
+          <select className="cpanel-colstate" value={visibilityOf(column)} disabled={disabled} aria-label={`${labelOf(column)} görünürlüğü`}
+            onChange={(event) => setVisibility(column, event.target.value as ColumnVisibility)}>
+            <option value="show" disabled={!on && full}>Göster</option><option value="optional" disabled={!on && full}>İsteğe bağlı</option><option value="off">Kaldır</option></select>
           {editing === column
             ? <input className="cpanel-colname" autoFocus defaultValue={labelOf(column)} maxLength={60} aria-label="Kolon başlığı"
                 onBlur={(event) => { setEditing(null); const value = event.target.value.trim(); if (value && value !== labelOf(column)) change(setColumns(definition, listId, columns, { [column]: value })); }}

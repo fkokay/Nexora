@@ -12,10 +12,10 @@ public sealed class InventoryLocationsStandardTests
     private const string Key = "inventory-locations";
 
     [Fact]
-    public void Header_is_preview_version_2_list_template_with_three_screen_views()
+    public void Header_is_preview_version_3_list_template_with_three_screen_views()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((2, "preview", "Raf ve Konumlar"), (standard.Version, standard.Stage, standard.Title));
+        Assert.Equal((3, "preview", "Raf ve Konumlar"), (standard.Version, standard.Stage, standard.Title));
         Assert.Equal("list", (string)Definition()["template"]!["name"]!);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.Equal(1, x.Since));
@@ -37,7 +37,7 @@ public sealed class InventoryLocationsStandardTests
     public void Depot_filter_comes_first_and_hides_the_list_until_chosen()
     {
         var bar = Props("suzgec");
-        Assert.Equal(new[] { "warehouseId|select|row|warehouseId|Depo|depolar:id:code:name|searchable,defaultFirst", "isActive|select|row||Durum" }, Strings(bar["filters"]));
+        Assert.Equal(new[] { "warehouseId|select|row|warehouseId|Depo|depolar:id:code:name|searchable,defaultFirst", "isActive|select|more||Durum" }, Strings(bar["filters"]));
         Assert.Equal(("konumListesi", "filters"), ((string)bar["table"]!, (string)bar["slot"]!));
         Assert.Equal("suzgec.warehouseId == null", (string)Props("depoSecinNotu")["visibleWhen"]!);
         Assert.Equal("suzgec.warehouseId != null", (string)Props("konumListesi")["visibleWhen"]!);

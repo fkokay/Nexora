@@ -1,7 +1,7 @@
 {
   "screenKey": "inventory-tracking", "title": "Lot / Seri İzleme",
   "description": "Depolardaki izlenen lot ve seri numaralarının güncel bakiyesini ve son hareket tarihini bulun.", "module": "Stok & Depo",
-  "version": 2, "stage": "preview",
+  "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": { "since": 1, "label": "İşlem çubuğu", "requires": ["component:suzgec", "component:liste", "query:bakiye"] },
     "component:suresiGecmis": { "since": 1, "label": "Süresi geçmiş sayacı", "requires": ["query:bakiye"] },
@@ -24,7 +24,7 @@
       { "id": "suresiGecmis", "type": "metric", "name": "suresiGecmis", "props": { "title": "Süresi geçmiş", "query": "bakiye", "variant": "danger", "icon": "calendar-x", "description": "bu sayfa", "countWhen": "bakiye.satir.expiryDate < bugun", "slot": "indicators" } },
       { "id": "suresiYaklasan", "type": "metric", "name": "suresiYaklasan", "props": { "title": "30 gün içinde dolacak", "query": "bakiye", "variant": "warning", "icon": "calendar-clock", "description": "bu sayfa", "countWhen": "bakiye.satir.expiryDate >= bugun && bakiye.satir.expiryDate <= bugun + 30", "slot": "indicators" } },
       { "id": "suzgec", "type": "filterBar", "name": "suzgec", "props": { "table": "liste", "search": true, "searchPlaceholder": "Lot/seri kodu, stok veya depo ara", "searchParam": "q", "filters": ["trackingMode|select|row|trackingMode|İz türü", "warehouseId|select|row|warehouseId|Depo|depolar:id:code:name|searchable"], "slot": "filters" } },
-      { "id": "liste", "type": "dataTable", "name": "liste", "props": { "title": "Lot / seri bakiyeleri", "query": "bakiye", "paging": "server", "pageSize": 50, "columns": ["trackingCode", "trackingMode", "stockItemName", "stockItemCode", "warehouseCode", "warehouseName", "quantityOnHand", "expiryDate", "lastMovementDate"], "columnLabels": ["trackingCode=Lot / seri", "trackingMode=İz türü", "stockItemName=Stok", "stockItemCode=Stok kodu", "warehouseCode=Depo kodu", "warehouseName=Depo", "quantityOnHand=Mevcut miktar", "expiryDate=Son kullanma", "lastMovementDate=Son hareket"], "columnUnits": ["quantityOnHand=unitCode"], "columnFormats": ["trackingCode=code", "trackingMode=status", "stockItemCode=code", "warehouseCode=code", "quantityOnHand=number", "expiryDate=date", "lastMovementDate=date"], "valueLabels": ["trackingMode:Lot=Lot", "trackingMode:Serial=Seri"], "toneMap": ["Lot=info"], "emptyText": "Aktif lot veya seri bakiyesi bulunamadı.", "slot": "list" } },
+      { "id": "liste", "type": "dataTable", "name": "liste", "props": { "title": "Lot / seri bakiyeleri", "query": "bakiye", "paging": "server", "pageSize": 50, "columns": ["trackingCode", "trackingMode", "stockItemName", "stockItemCode", "warehouseCode", "warehouseName", "quantityOnHand", "expiryDate", "lastMovementDate"], "optionalColumns": ["warehouseCode", "lastMovementDate"], "columnLabels": ["trackingCode=Lot / seri", "trackingMode=İz türü", "stockItemName=Stok", "stockItemCode=Stok kodu", "warehouseCode=Depo kodu", "warehouseName=Depo", "quantityOnHand=Mevcut miktar", "expiryDate=Son kullanma", "lastMovementDate=Son hareket"], "columnUnits": ["quantityOnHand=unitCode"], "columnFormats": ["trackingCode=code", "trackingMode=status", "stockItemCode=code", "warehouseCode=code", "quantityOnHand=number", "expiryDate=date", "lastMovementDate=date"], "valueLabels": ["trackingMode:Lot=Lot", "trackingMode:Serial=Seri"], "toneMap": ["Lot=info"], "emptyText": "Aktif lot veya seri bakiyesi bulunamadı.", "slot": "list" } },
       { "id": "detayKarti", "type": "card", "name": "detayKarti", "props": { "variant": "panel", "title": "{{liste.seciliSatir.trackingCode}}", "description": "{{liste.seciliSatir.stockItemCode}}", "slot": "detail" },
         "children": [
           { "id": "detayLot", "type": "badge", "name": "detayLot", "props": { "text": "Lot", "variant": "info", "visibleWhen": "liste.seciliSatir.trackingMode == 'Lot'" } },
@@ -43,5 +43,8 @@
       { "id": "depolar", "name": "depolar", "kind": "read", "operation": "depo.listele", "runOn": "load", "parameters": [] }
     ],
     "template": { "name": "list" }
-  }
+  },
+  "updates": [
+    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 3, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+  ]
 }

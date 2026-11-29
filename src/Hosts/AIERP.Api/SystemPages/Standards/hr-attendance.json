@@ -1,7 +1,7 @@
 {
   "screenKey": "hr-attendance", "title": "Puantaj",
   "description": "Günlük çalışma ve fazla mesai sürelerini dakika olarak kaydedin, düzeltin ve onaylayın.", "module": "İnsan Kaynakları",
-  "version": 2, "stage": "preview",
+  "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:liste", "component:kayitDugmesi", "component:duzeltDugmesi", "component:onaylaDugmesi", "query:puantajlar"]},
     "component:kayitDugmesi": {"since": 1, "label": "Puantaj kaydı komutu", "requires": ["component:kayitPenceresi"]},
@@ -61,7 +61,7 @@
       { "id": "suzgec", "type": "filterBar", "name": "suzgec",
         "props": { "table": "liste", "search": true, "searchPlaceholder": "Personel veya not", "searchParam": "q",
                    "filters": ["employeeId|select|row|employeeId|Personel|suzgecPersonelleri:id:fullName:personnelCode|searchable",
-                               "approvalStatus|select|row|approvalStatus|Onay durumu"], "slot": "filters" } },
+                               "approvalStatus|select|more|approvalStatus|Onay durumu"], "slot": "filters" } },
       { "id": "tarihAraligi", "type": "formCard", "name": "tarihAraligi",
         "props": { "title": "Tarih aralığı", "layout": "inline", "inputs": ["baslangicSecimi", "bitisSecimi"], "slot": "above" } },
       { "id": "baslangicSecimi", "type": "input", "name": "baslangicSecimi",
@@ -179,5 +179,8 @@
           { "name": "rowVersion", "binding": "{{liste.seciliSatir.rowVersion}}", "type": "text" } ] }
     ],
     "template": { "name": "list" }
-  }
+  },
+  "updates": [
+    {"id": "suzgec-diger", "label": "Düşük öncelikli süzgeç “Daha fazla süzgeç” içine alındı", "below": 3, "set": [{"component": "suzgec", "prop": "filters", "from": [["employeeId|select|row|employeeId|Personel|suzgecPersonelleri:id:fullName:personnelCode|searchable", "approvalStatus|select|row|approvalStatus|Onay durumu"]]}]}
+  ]
 }

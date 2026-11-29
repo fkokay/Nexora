@@ -3,7 +3,7 @@
   "title": "Satış İrsaliyeleri",
   "description": "Sevk edilen sipariş satırlarını, depoları ve bağlı faturaları izleyin.",
   "module": "Satış & cari",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -498,6 +498,7 @@
             "invoiceCode",
             "invoiceStatus"
           ],
+          "optionalColumns": ["kind", "orderCode", "warehouseName", "lineCount", "pricingState", "invoiceStatus"],
           "columnLabels": [
             "code=İrsaliye no",
             "kind=Tür",
@@ -1119,5 +1120,8 @@
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+  ]
 }

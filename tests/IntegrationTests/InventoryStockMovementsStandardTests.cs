@@ -22,10 +22,10 @@ public sealed class InventoryStockMovementsStandardTests
     private static readonly string[] ViewFields = ["entryDate", "direction", "quantity", "warehouse", "storageLocation", "tracking", "description", "unitCostBase"];
 
     [Fact]
-    public void Header_is_preview_version_2_list_template_on_the_standard_menu()
+    public void Header_is_preview_version_3_list_template_on_the_standard_menu()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((2, "preview"), (standard.Version, standard.Stage));
+        Assert.Equal((3, "preview"), (standard.Version, standard.Stage));
         Assert.Equal("Stok Hareketleri", standard.Title);
         Assert.Equal("Stoku seçin; o stokun depo hareket geçmişi hemen listelenir.", standard.Description);
         Assert.Equal("Stok & Depo", standard.Module);
@@ -60,7 +60,7 @@ public sealed class InventoryStockMovementsStandardTests
         Assert.Equal(new[]
         {
             "stockItemId|select|row|stockItemId|Stok|stokBakiyeleri:balance.stockItemId:balance.name:balance.code|searchable",
-            "warehouseId|select|row|warehouseId|Depo|depolar:id:name:code|searchable"
+            "warehouseId|select|more|warehouseId|Depo|depolar:id:name:code|searchable"
         }, Strings(bar["filters"]));
         Assert.Equal("stok.bakiye.sayfa", (string)Query("stokBakiyeleri")["operation"]!);
         Assert.True(ErpOperationCatalog.TryGet("stok.bakiye.sayfa", out var op));

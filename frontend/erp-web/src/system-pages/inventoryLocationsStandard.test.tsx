@@ -130,7 +130,7 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
-    expect(standard.version).toBe(2);
+    expect(standard.version).toBe(3);
   });
 
   it('opens on the first warehouse and shows the location, active and unlocated-card indicators', async () => {

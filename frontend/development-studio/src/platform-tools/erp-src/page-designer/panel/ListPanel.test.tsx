@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ActiveCatalog } from "../catalogClient";
 import { newListTemplateDefinition } from "../pageTemplates";
 import { LIST_ACTIONS_NOTE, LIST_EXPORT_NOTE, LIST_MISSING_IN_CATALOG, ListPanel } from "./ListPanel";
-import { addListAction, CARD_UNAVAILABLE, chooseDataSource, rowOpenParamName, setListProps, setNewButton, setRowDoubleClick, SOURCE_NEEDS_INPUT, type ModelDefinition } from "./listPanelModel";
+import { addListAction, columnVisibility, findList, setColumnVisibility, setColumns, CARD_UNAVAILABLE, chooseDataSource, rowOpenParamName, setListProps, setNewButton, setRowDoubleClick, SOURCE_NEEDS_INPUT, type ModelDefinition } from "./listPanelModel";
 
 const catalog: ActiveCatalog = {
   version: "1",
@@ -95,5 +95,35 @@ describe("ListPanel", () => {
   });
   it("explains a missing active catalog", () => {
     expect(render(bound, null)).toContain("Etkin katalog sürümü yok");
+  });
+  it("kolon üç durumlu: Göster / İsteğe bağlı / Kaldır, columns ve optionalColumns'a yazılır", () => {
+    const order = ["id", "unvan"];
+    let def = setColumns(bound, "liste", ["id", "unvan"], {});
+    const table = () => findList(def, "liste")!;
+    expect(columnVisibility(table(), "unvan")).toBe("show");
+    def = setColumnVisibility(def, "liste", "unvan", "optional", order);
+    expect(table().props.optionalColumns).toEqual(["unvan"]);
+    expect(columnVisibility(table(), "unvan")).toBe("optional");
+    expect(table().props.columns).toEqual(["id", "unvan"]);
+    // Son görünür kolon isteğe bağlı yapılamaz.
+    expect(setColumnVisibility(def, "liste", "id", "optional", order)).toBe(def);
+    def = setColumnVisibility(def, "liste", "unvan", "off", order);
+    expect(table().props.columns).toEqual(["id"]);
+    expect(table().props.optionalColumns).toBeUndefined();
+    expect(columnVisibility(table(), "unvan")).toBe("off");
+    def = setColumnVisibility(def, "liste", "unvan", "optional", order);
+    expect(table().props.columns).toEqual(["id", "unvan"]);
+    expect(table().props.optionalColumns).toEqual(["unvan"]);
+    // Kolonlar seçimden çıkınca isteğe bağlı listeden de düşer.
+    expect(setColumns(def, "liste", ["id"], {}).components.length).toBeGreaterThan(0);
+    expect(findList(setColumns(def, "liste", ["id"], {}), "liste")!.props.optionalColumns).toBeUndefined();
+  });
+  it("kolon listesi her kolon için üç durumlu seçici çizer", () => {
+    const def = setColumnVisibility(setColumns(bound, "liste", ["id", "unvan"], {}), "liste", "unvan", "optional", ["id", "unvan"]);
+    const html = render(def);
+    expect(html).toContain("Göster");
+    expect(html).toContain("İsteğe bağlı");
+    expect(html).toContain("Kaldır");
+    expect(html).toMatch(/<option value="optional"[^>]*selected|value="optional" selected/);
   });
 });

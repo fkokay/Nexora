@@ -240,7 +240,7 @@ const managedKeys = new Set(["size", "backdropClose", "text", "title", "label", 
   "gridMode", "sourceQuery", "rowKey", "gridColumns", "maxRows", "addLabel", "fixedRowLabel", "matrixCode", "matrixName",
   "definitionsQuery", "valuesQuery", "contains", "presentation", "saveLabel", "closeOnSave", "resetOnOpen", "height", "fit", "recordKey", "trackChanges",
   // Proje 4: form kartının tek satır (süzgeç) dizilimi, koşullu genişlik ve değer etiketleri.
-  "layout", "widthWhen", "valueLabels", "columnLabels", "columnUnits",
+  "layout", "widthWhen", "valueLabels", "columnLabels", "columnUnits", "optionalColumns",
   // Alt proje 5c: serbest gövdenin bölüm üyeleri (bölüm panelinde ve bileşenin "Bölüm" seçiminde düzenlenir).
   "members",
   // İşlem Çubuğu Yeni / Aç / kayıttan sonra düğmeleri ve sayfa başlığı olan başlık.

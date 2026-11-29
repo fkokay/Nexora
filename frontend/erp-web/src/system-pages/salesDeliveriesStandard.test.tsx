@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './salesDeliveriesOperations.fixture.json';
 import { T, page, query, salesHarness } from './salesStandardHarness';
+import { showAllGridColumns } from './gridShowAll';
 
 // "Satış İrsaliyeleri" standart tanımı (sales-deliveries.json): siparişten irsaliyeler ve diğer satış irsaliyeleri tek listede (karar 2).
 // Taslak 20: listede Tutar ve fiyat durumu; belgede satır fiyatı, Bedelsiz satır ve bedelsiz/fiyatsız satır notu.
@@ -62,6 +63,7 @@ function respond(url: string, method: string): unknown {
 }
 
 const h = salesHarness(KEY, api, catalog, respond);
+showAllGridColumns();
 beforeEach(() => { api.mockReset(); localStorage.clear(); h.listen(); });
 afterEach(() => { h.reset(); cleanup(); });
 
@@ -74,7 +76,7 @@ const openDelivery = async (code: string) => {
 
 describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
   it('is a v3 preview standard with the customer column and catalog-backed queries', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 3, stage: 'preview' });
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 4, stage: 'preview' });
     expect(h.standard.definition.components.find((component) => component.id === 'liste')?.props?.columns).toContain('customerName');
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

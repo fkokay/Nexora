@@ -1,7 +1,7 @@
 {
   "screenKey": "inventory-stock-movements", "title": "Stok Hareketleri",
   "description": "Stoku seçin; o stokun depo hareket geçmişi hemen listelenir.", "module": "Stok & Depo",
-  "version": 2, "stage": "preview",
+  "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": { "since": 1, "label": "İşlem çubuğu", "requires": ["component:liste", "query:gecmis"] },
     "component:mevcutGostergesi": { "since": 1, "label": "Mevcut miktar göstergesi", "requires": ["query:stokOzeti", "component:suzgec"] },
@@ -39,7 +39,7 @@
       { "id": "suzgec", "type": "filterBar", "name": "suzgec",
         "props": { "table": "liste",
                    "filters": ["stockItemId|select|row|stockItemId|Stok|stokBakiyeleri:balance.stockItemId:balance.name:balance.code|searchable",
-                               "warehouseId|select|row|warehouseId|Depo|depolar:id:name:code|searchable"],
+                               "warehouseId|select|more|warehouseId|Depo|depolar:id:name:code|searchable"],
                    "slot": "filters" } },
       { "id": "secimIpucu", "type": "alert", "name": "secimIpucu",
         "props": { "title": "Stok seçin", "variant": "info", "text": "Hareketleri görmek için yukarıdan bir stok seçin.",
@@ -50,6 +50,7 @@
                    "visibleWhen": "suzgec.stockItemId != null",
                    "columns": ["entryDate", "direction", "isReversal", "displayQuantity", "warehouseCode", "storageLocationCode",
                                "trackingText", "description"],
+                   "optionalColumns": ["isReversal", "storageLocationCode", "trackingText"],
                    "columnLabels": ["entryDate=Tarih", "direction=Yön", "isReversal=Ters kayıt", "displayQuantity=Miktar",
                                     "warehouseCode=Depo", "storageLocationCode=Konum", "trackingText=Lot / seri",
                                     "description=Açıklama", "unitCostBase=Birim maliyet"],
@@ -90,5 +91,8 @@
           { "name": "reason", "binding": "{{tersKayitDugmesi.yanit}}", "type": "text" } ] }
     ],
     "template": { "name": "list" }
-  }
+  },
+  "updates": [
+    {"id": "sutun-suzgec", "label": "İkincil sütunlar ve süzgeçler sadeleştirildi", "below": 3, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}, {"component": "suzgec", "prop": "filters", "from": [["stockItemId|select|row|stockItemId|Stok|stokBakiyeleri:balance.stockItemId:balance.name:balance.code|searchable", "warehouseId|select|row|warehouseId|Depo|depolar:id:name:code|searchable"]]}]}
+  ]
 }

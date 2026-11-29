@@ -319,7 +319,33 @@ export function setColumns<D extends ModelDefinition>(def: D, listId: string, co
   const chosen = columns.slice(0, MAX_LIST_COLUMNS);
   const merged = { ...labelMap(table.props.columnLabels), ...labels };
   const columnLabels = chosen.filter((code) => merged[code] !== undefined).map((code) => `${code}=${safeLabel(merged[code], code)}`);
-  return setListProps(def, listId, { columns: chosen, columnLabels: columnLabels.length > 0 ? columnLabels : undefined });
+  // İsteğe bağlı sütunlar `columns` içinden seçilmiş kalır; seçimden çıkan sütun isteğe bağlı listesinden de düşer.
+  const optional = stringList(table.props.optionalColumns).filter((code) => chosen.includes(code));
+  return setListProps(def, listId, { columns: chosen, columnLabels: columnLabels.length > 0 ? columnLabels : undefined, optionalColumns: optional.length > 0 ? optional : undefined });
+}
+
+export type ColumnVisibility = "show" | "optional" | "off";
+/** Kolonun üç durumu: Göster (varsayılan görünür), İsteğe bağlı (`optionalColumns`; ızgaranın Sütunlar seçicisinden açılır), Kaldır. */
+export function columnVisibility(table: { props: Record<string, unknown> }, column: string): ColumnVisibility {
+  if (!stringList(table.props.columns).includes(column)) return "off";
+  return stringList(table.props.optionalColumns).includes(column) ? "optional" : "show";
+}
+
+/**
+ * Kolonun durumunu değiştirir. `order` gösterilebilecek tüm kolonların sırasıdır (yeni eklenen kolon bu sırada araya girer).
+ * Sunucu kuralı: en az bir kolon varsayılan görünür kalmalıdır; son görünür kolon isteğe bağlıya çevrilemez.
+ */
+export function setColumnVisibility<D extends ModelDefinition>(def: D, listId: string, column: string, state: ColumnVisibility, order: string[], labels: Record<string, string> = {}): D {
+  const table = findList(def, listId);
+  if (!table) return def;
+  const columns = stringList(table.props.columns);
+  const optional = stringList(table.props.optionalColumns).filter((code) => columns.includes(code));
+  if (state === "optional" && columns.filter((code) => code !== column && !optional.includes(code)).length === 0) return def;
+  const nextColumns = state === "off" ? columns.filter((code) => code !== column)
+    : columns.includes(column) ? columns : order.filter((code) => code === column || columns.includes(code));
+  const nextOptional = state === "optional" ? [...optional.filter((code) => code !== column), column] : optional.filter((code) => code !== column);
+  const merged = setColumns(def, listId, nextColumns, labels);
+  return setListProps(merged, listId, { optionalColumns: nextOptional.filter((code) => nextColumns.includes(code)).length > 0 ? nextOptional.filter((code) => nextColumns.includes(code)) : undefined });
 }
 
 /**

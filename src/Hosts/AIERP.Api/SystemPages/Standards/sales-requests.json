@@ -3,7 +3,7 @@
   "title": "Satınalma talepleri",
   "description": "İhtiyaçları kaydedin, onayları ve tedarikçi tekliflerini takip edin.",
   "module": "Satın Alma",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:siparisiAcDugmesi": {
@@ -801,6 +801,7 @@
             "quoteCount",
             "status"
           ],
+          "optionalColumns": ["neededByDays", "quoteCount"],
           "columnLabels": [
             "code=Talep no",
             "description=Açıklama",
@@ -2290,5 +2291,8 @@
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+  ]
 }

@@ -51,6 +51,14 @@ internal static class SystemPageMerge
                 props["columnFormats"] = Filter(formats, x => !hiddenColumns.Contains(x.Split('=', 2)[0]));
             if (props["totals"] is JsonArray totals)
                 props["totals"] = Filter(totals, x => !hiddenColumns.Contains(x));
+            // Optional columns stay a subset of the visible columns, and at least one column stays visible by default.
+            if (props["optionalColumns"] is JsonArray optional)
+            {
+                var keptOptional = Filter(optional, x => !hiddenColumns.Contains(x));
+                var remainingNames = remaining.Select(x => x?.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+                if (keptOptional.Count == 0 || remainingNames.All(x => x is null || keptOptional.Any(k => k?.GetValue<string>() == x))) props.Remove("optionalColumns");
+                else props["optionalColumns"] = keptOptional;
+            }
         }
         return new SystemPageImportResult(definition.ToJsonString(), notes);
     }
