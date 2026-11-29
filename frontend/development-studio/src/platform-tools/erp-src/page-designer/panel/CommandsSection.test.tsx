@@ -281,7 +281,8 @@ describe("CommandsSection", () => {
     for (const component of [null, listPage.components.find((item) => item.id === "komutlar")!]) {
       const html = renderToString(<TemplateInspector component={component} legacy={<i>BUGUNKU</i>} list={list} page={page} tokens={[]} onPlace={() => {}}/>);
       expect(html).not.toContain("BUGUNKU");
-      inOrder(html, ["Cari hesaplar", "Liste", "Cariler veri kaynağı · 2 kolon", "Komutlar", "Düzenle · Görüntüle", "Filtre", "Excel", "Diğer menüsü",
+      // Sayfa seçiliyken sayfa paneli; İşlem çubuğu seçiliyken bileşen paneli (sayfa adı ve kaynak özeti yok, komutlar aynı).
+      inOrder(html, [...(component ? ["İşlem çubuğu"] : ["Cari hesaplar", "Ne gösterir", "Cariler veri kaynağı · 2 kolon"]), "Komutlar", "Düzenle · Görüntüle", "Filtre", "Excel", "Diğer menüsü",
         "1 düğme · Yeni teklif", "Başlıkta kayıt sayısı"]);
     }
     const { host, last } = mount(listPage, "list");

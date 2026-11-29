@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { fromConsultantText, toConsultantText, type FieldToken } from "./consultantText";
 import { addToGroup, groupAddableTypes, isGroup, moveInGroup, removeFromGroup } from "./dialogsModel";
 import { DraftInput } from "./DraftInput";
 import type { ModelComponent, ModelDefinition } from "./listPanelModel";
@@ -13,13 +14,27 @@ const MAX_TITLE = 120;
 const MAX_DESCRIPTION = 300;
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
-const memberLabel = (child: ModelComponent) => text(child.props.text) || text(child.props.title) || text(child.props.label) || child.name || child.id;
+const typeLabel = (type: string) => CHILD_LABELS.find(([value]) => value === type)?.[1] ?? "Bileşen";
+
+/** Bağlama içeren metni insan diline çevirir: tek alansa "Seçili satırdan: Stok adı", karışıksa `{Stok adı}` gösterimi; tanınmayan bağlama gösterilmez. */
+export function humanText(stored: string, tokens: FieldToken[]): string {
+  if (!stored.includes("{{")) return stored;
+  const { text: shown, unknown } = toConsultantText(stored, tokens);
+  if (unknown) return "";
+  const single = /^\{([^{}]+)\}$/.exec(shown);
+  return single ? `Seçili satırdan: ${single[1]}` : shown;
+}
+/** Üyenin görünen adı: metin, başlık ya da etiket (bağlamalar insan diline çevrilir); yoksa türün adı. İç ad ve kimlik gösterilmez. */
+export const memberLabel = (child: ModelComponent, tokens: FieldToken[] = []) =>
+  [child.props.text, child.props.title, child.props.label].map((value) => humanText(text(value), tokens)).find((value) => value !== "") || typeLabel(child.type);
 
 /**
  * Grup paneli (taslak 12): kalıplı sayfada pencere içeriğindeki ya da Liste detayındaki `section` / `card` + `children`. Başlık,
  * açıklama, "Ne zaman görünsün" (çağıranın koşul düzenleyicisi) ve üyeler (ekle / çıkar / sırala; yalnız izinli türler, tek kat).
  */
-export function GroupPanel({ def, groupId, disabled, onChange, visibility }: {
+export function GroupPanel({ def, groupId, disabled, onChange, visibility, tokens = [] }: {
+  /** Metindeki alan bağlamalarını insan adına çeviren kolonlar (`fieldTokens`). */
+  tokens?: FieldToken[];
   def: ModelDefinition; groupId: string; disabled?: boolean; onChange: (next: ModelDefinition) => void;
   /** Grubun `visibleWhen` düzenleyicisi; verilmezse yalnız "Her zaman". */
   visibility?: ReactNode;
@@ -33,22 +48,37 @@ export function GroupPanel({ def, groupId, disabled, onChange, visibility }: {
     if (value.trim()) props[key] = value; else delete props[key];
     change(def.components.map((component) => component === group ? { ...component, props } : component));
   };
+  const [dragId, setDragId] = useState<string | null>(null);
   const title = text(group.props.title);
+  const shownTitle = toConsultantText(title, tokens);
+  const description = text(group.props.description);
+  const shownDescription = toConsultantText(description, tokens);
+  const move = (id: string, to: number) => {
+    const from = children.findIndex((child) => child.id === id);
+    if (from < 0 || to < 0 || to >= children.length || from === to) return;
+    let next = def.components;
+    for (let step = 0; step < Math.abs(to - from); step++) next = moveInGroup(next, groupId, id, to > from ? 1 : -1);
+    change(next);
+  };
   return <div className="cpanel cpanel-group">
-    <section className="cpanel-sec" data-part="group"><h4>{title ? `Grup · ${title}` : "Grup"}</h4>
-      <DraftInput label="Başlık" value={title} maxLength={MAX_TITLE} disabled={disabled} onCommit={(value) => patch("title", value)}/>
-      <DraftInput label="Açıklama" value={text(group.props.description)} maxLength={MAX_DESCRIPTION} disabled={disabled} onCommit={(value) => patch("description", value)}/>
+    <section className="cpanel-sec" data-part="group"><h4>{humanText(title, tokens) ? `Grup · ${humanText(title, tokens)}` : "Grup"}</h4>
+      <DraftInput label="Başlık" value={shownTitle.unknown ? "" : shownTitle.text} maxLength={MAX_TITLE} disabled={disabled} onCommit={(value) => patch("title", fromConsultantText(value, tokens, title))}/>
+      {humanText(title, tokens).startsWith("Seçili satırdan") && <small className="cpanel-note">{humanText(title, tokens)}</small>}
+      <DraftInput label="Açıklama" value={shownDescription.unknown ? "" : shownDescription.text} maxLength={MAX_DESCRIPTION} disabled={disabled} onCommit={(value) => patch("description", fromConsultantText(value, tokens, description))}/>
+      {humanText(description, tokens).startsWith("Seçili satırdan") && <small className="cpanel-note">{humanText(description, tokens)}</small>}
       <div className="cpanel-q">Ne zaman görünsün</div>
       {visibility ?? <div className="cpanel-seg"><button type="button" className="on" disabled>Her zaman</button></div>}
       <div className="cpanel-q">Üyeler</div>
-      <ol className="cpanel-steps" data-part="group-members">{children.map((child, index) => {
-        const label = memberLabel(child);
-        return <li key={child.id} className="cpanel-row"><span>{label}</span>
-          <span className="cpanel-seg">
-            <button type="button" aria-label={`${label} yukarı`} disabled={disabled || index === 0} onClick={() => change(moveInGroup(def.components, groupId, child.id, -1))}>↑</button>
-            <button type="button" aria-label={`${label} aşağı`} disabled={disabled || index === children.length - 1} onClick={() => change(moveInGroup(def.components, groupId, child.id, 1))}>↓</button>
-            <button type="button" aria-label={`${label} kaldır`} disabled={disabled} onClick={() => change(removeFromGroup(def.components, groupId, child.id))}>✕</button>
-          </span></li>;
+      <ol className="cpanel-steps" data-part="group-members" aria-label="Üyeler · sürükleyip sıralayın">{children.map((child, index) => {
+        const label = memberLabel(child, tokens);
+        return <li key={child.id} className="cpanel-row" draggable={!disabled} data-dragging={dragId === child.id || undefined}
+          onDragStart={(event) => { setDragId(child.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", child.id); }}
+          onDragOver={(event) => { if (dragId) event.preventDefault(); }}
+          onDrop={(event) => { event.preventDefault(); if (dragId) move(dragId, index); setDragId(null); }}
+          onDragEnd={() => setDragId(null)}
+          onKeyDown={(event) => { if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); move(child.id, index + (event.key === "ArrowUp" ? -1 : 1)); } }}>
+          <span title="Sürükleyerek sıralayın (Alt + ↑/↓)">{label}</span><small className="cpanel-member-type">{typeLabel(child.type)}</small>
+          <button type="button" className="cpanel-member-remove" aria-label={`${label} kaldır`} title="Gruptan çıkar" disabled={disabled} onClick={() => change(removeFromGroup(def.components, groupId, child.id))}>✕</button></li>;
       })}</ol>
       <select className="cpanel-add" aria-label="Üye ekle" value="" disabled={disabled}
         onChange={(event) => { if (event.target.value) change(addToGroup(def.components, groupId, event.target.value, def.queries)); }}>

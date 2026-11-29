@@ -268,7 +268,9 @@ describe("CustomPagesPage on a free page with the ERP canvas", { timeout: 30_000
     const layers = host.querySelector(".pd-layer-tree");
     expect(layers).not.toBeNull();
     const kinds = [...layers!.querySelectorAll(".pd-layer-open small")].map((small) => small.textContent);
-    expect(kinds).toContain("Sekmeler");
+    // Ad ile tür aynıysa alt satırda tekrarlanmaz: "Sekmeler" ad olarak görünür.
+    expect([...layers!.querySelectorAll(".pd-layer-open b")].map((name) => name.textContent)).toContain("Sekmeler");
+    expect(kinds).not.toContain("Sekmeler");
     expect(kinds).toContain("Genel · Bölüm");
     expect(kinds.some((kind) => kind?.endsWith("Metin"))).toBe(true);
     expect(layers!.textContent).not.toContain("/12");
