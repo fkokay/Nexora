@@ -15,7 +15,7 @@ import { formatCell, parseColumnFormats } from "./page-designer/cellFormat";
 import { ActionBarPreview, AlertPreview, BadgePreview, ContextPanelPreview, CustomFieldsPreview, DialogPreview, EditableGridPreview, FacetGroupPreview, FacetPanelPreview, FilterChipsPreview, FormCardPreview, GridPreview, ImagePreview, LookupPreview, MetricPreview, TabsCanvas, TabsPreview, toneOf, type FacetPreviewGroup, FilterBarPreview, RecordHeaderPreview, StepsPreview } from "./page-designer/CanvasPreviews";
 import { IconSelect, ToneMapEditor, ToneSelect, sanitizeSafeValue } from "./page-designer/DesignLanguageFields";
 import BindingInput, { type BindingSuggestion } from "./page-designer/BindingInput";
-import QueriesPanel, { MAX_QUERIES, catalogReference, NAME_PATTERN, isOperationQuery, isWriteKind, nameProblem, queryKindLabels, querySourceLabel, syncParameters, type PageQuery, type QueryParameterType, type QueryPreview } from "./page-designer/QueriesPanel";
+import QueriesPanel, { MAX_QUERIES, catalogReference, NAME_PATTERN, isOperationQuery, isWriteKind, nameProblem, queryKindLabels, syncParameters, type PageQuery, type QueryParameterType, type QueryPreview } from "./page-designer/QueriesPanel";
 import { componentOperation, loadCatalogRefs, type CatalogRefs } from "./page-designer/catalogItems";
 import { ERP_WRITE_PREVIEW_BLOCKED, buildReadRequest, collectionParameterFor, collectionRoot, findOperation, loadErpOperations, mapReadResult, unboundRequiredParameter, wireParameters, type ErpCatalog, type ErpOperation } from "./page-designer/erpOperations";
 import type { SqlSchemaTable } from "./page-designer/SqlQueryEditor";
@@ -36,11 +36,17 @@ import { BarCommandFields } from "./page-designer/BarCommandFields";
 import { BAR_COMMAND_PROPS, barBound, barCommandProblem, barCsvExport, migrateBarButtons, patchBarCommands } from "./page-designer/barCommands";
 import { linkProblem, NavigationFields, NAVIGATION_ACTION_TYPES, NAVIGATION_PROPS, type ScreenOption } from "./page-designer/NavigationFields";
 import { EditableGridFields } from "./page-designer/EditableGridFields";
-import { RUN_ON_TYPES, runOnProblem } from "./page-designer/queryRunOn";
+import { RUN_ON_TYPES, runOnProblem, runOnSummary } from "./page-designer/queryRunOn";
 import { calcColumnProblem } from "./page-designer/gridRowSources";
 import { GRID_ENGINE_PROPS, MAX_LOCK_RULES, lockRuleProblem } from "./page-designer/gridEngine";
 import { CustomFieldsBlockFields } from "./page-designer/CustomFieldsBlockFields";
 import { DialogFields, sequencePatch } from "./page-designer/DialogFields";
+import { isHiddenComponent, layerLabelOf, layerSectionOf } from "./page-designer/layerLabels";
+import { SourceDetailPanel, type SourceDetail } from "./page-designer/SourceDetailPanel";
+import { sourceUserIds } from "./page-designer/sourceUsage";
+import { sourceDetail as sourceDetailText, sourceName, type SourceEntry } from "./page-designer/sourcesModel";
+import { bindingPhrase, fieldLabel } from "./page-designer/bindingPhrases";
+import { ComponentMenu } from "./page-designer/panel/ComponentMenu";
 import LeftPanel from "./page-designer/LeftPanel";
 import DockPanel, { useDocks } from "./page-designer/DockPanel";
 import NewPageDialog, { type NewPageResult } from "./page-designer/NewPageDialog";
@@ -55,7 +61,7 @@ import { CountWhenField } from "./page-designer/CountWhenField";
 import { ConditionFields } from "./page-designer/ConditionFields";
 import { TabsFields, cleanTabLabel, tabsValue, type TabEntry } from "./page-designer/TabsFields";
 import { CanvasGrid, type CanvasBlock } from "./page-designer/CanvasGrid";
-import ErpCanvasFrame, { type CanvasTenant } from "./page-designer/ErpCanvasFrame";
+import ErpCanvasFrame, { fitCanvasScale, type CanvasTenant } from "./page-designer/ErpCanvasFrame";
 import { loadCatalog, type ActiveCatalog } from "./page-designer/catalogClient";
 import { definitionNeedsAdmin } from "./page-designer/queryPageLock";
 import { TEMPLATE_CANVAS_FALLBACK, TemplateInspector, usesTemplateInspector } from "./page-designer/panel/TemplateInspector";
@@ -77,7 +83,7 @@ import * as cardTree from "./page-designer/cardChildren";
 import * as refTree from "./page-designer/refOwners";
 import { DragSelect, createDragStore } from "./page-designer/dragStore";
 import * as freeModel from "./page-designer/panel/freeModel";
-import { CONSULTANT_PALETTE, consultantAvailability, consultantDescription, consultantKindFromKey, consultantLayerLabel, consultantPaletteKey, createConsultantComponent, isCreatableKind, type ConsultantKind, type ConsultantTemplate } from "./page-designer/panel/consultantPalette";
+import { CONSULTANT_PALETTE, consultantAvailability, consultantDescription, consultantUnavailableText, consultantKindFromKey, consultantLayerLabel, consultantPaletteKey, createConsultantComponent, isCreatableKind, type ConsultantKind, type ConsultantTemplate } from "./page-designer/panel/consultantPalette";
 import { pruneComponentSettings } from "./page-designer/panel/developerComponentModel";
 import SystemPageNewItems, { addStandardItems, standardItemBundle, standardItemId, type StandardNewItem, type StandardNewItems } from "./page-designer/SystemPageNewItems";
 import { DEFAULT_PAGE_SIZE, MAX_FOOTER_META, MAX_PAGE_SIZE, MIN_PAGE_SIZE, PAGING_PROPS, isPagedTable, pageBinding, pageSizeBinding, pagedTableProblem, pagingParams, pagingSourceProblem, stripPagingProps, supportsServerPaging, tableSearchInputIds, withPagingBindings, withoutPagingBindings } from "./page-designer/paging";
@@ -183,7 +189,7 @@ function findPaletteItem(key: string, template: ConsultantTemplate, catalog: Act
 /** Kalıplı sayfanın sol paneli: 11 danışman öğesi, gruplanmaz; hazır olmayanlar soluk ve gerekçeli. */
 const consultantPaletteEntries = (template: ConsultantTemplate, catalog: ActiveCatalog | null) => CONSULTANT_PALETTE.map((item) => {
   const availability = consultantAvailability(item.kind, template, catalog);
-  return { type: consultantPaletteKey(item.kind), label: item.label, group: "Bileşenler", icon: item.icon, disabled: !availability.available, title: availability.available ? consultantDescription(item.kind, template) : availability.reason };
+  return { type: consultantPaletteKey(item.kind), label: item.label, group: "Bileşenler", icon: item.icon, disabled: !availability.available, unavailable: !availability.available, title: availability.available ? consultantDescription(item.kind, template) : consultantUnavailableText(item.kind, availability.reason) };
 });
 const blockedPreviewNotice = "Tarayıcı yeni pencereyi engelledi; önizleme hazır.";
 const contentFields: Record<ComponentType, FieldSpec[]> = {
@@ -960,6 +966,7 @@ const sessionUser = (token: string, role: string) => {
 const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** Bağlama yoluna eklenebilen sütun kodu: tek ad ya da düzleştirilmiş "nesne.alan" adları. */
 const columnPath = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
+const cellValue = (value: unknown) => value == null ? "—" : typeof value === "number" ? value.toLocaleString("tr-TR") : typeof value === "object" ? "…" : String(value);
 const titleFor = (type: ComponentType) => palette.find((item) => item.type === type)?.label ?? type;
 const iconFor = (type: ComponentType) => palette.find((item) => item.type === type)?.icon ?? LayoutTemplate;
 const defaultSpan = (type: ComponentType) => type === "metric" || type === "image" ? 3 : type === "editableGrid" || type === "customFieldsBlock" || type === "dialog" || type === "formCard" || type === "filterChips" || type === "filterBar" || type === "actionBar" || type === "tabs" || type === "steps" || type === "recordHeader" ? 12 : type === "contextPanel" ? 4 : type === "facetPanel" ? 3 : type === "heading" || type === "text" || type === "label" || type === "divider" || type === "spacer" ? 12 : 6;
@@ -1197,17 +1204,22 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
   const [showCondOff, setShowCondOff] = useState(false);
   const [device, setDevice] = useState<Device>("desktop");
   const [desktopCanvasScale, setDesktopCanvasScale] = useState(1);
-  const canvasViewportRef = useRef<HTMLDivElement | null>(null);
+  // Tuval kaydırma alanı sayfa yüklenince ortaya çıkar; öğe state'te tutulur ki ölçüm o zaman başlasın (ref ile yalnız ilk çizimde denenirdi).
+  const [canvasViewport, setCanvasViewport] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
-    const element = canvasViewportRef.current;
+    const element = canvasViewport;
     if (!element) return;
-    const measure = () => setDesktopCanvasScale(Math.min(1, Math.max(0.25, (element.clientWidth - 36) / 1150)));
+    const measure = () => {
+      const style = getComputedStyle(element);
+      const inner = element.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      setDesktopCanvasScale(fitCanvasScale(inner));
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [canvasViewport]);
   const [newPageDialog, setNewPageDialog] = useState<"create" | "template" | null>(null);
   const [queryEditorOpen, setQueryEditorOpen] = useState(false);
   const docks = useDocks();
@@ -1221,6 +1233,9 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
   const [erpCatalog, setErpCatalog] = useState<ErpCatalog>({ status: "loading" });
   const [catalogRefs, setCatalogRefs] = useState<CatalogRefs>({ status: "loading" });
   const [selectedQueryId, setSelectedQueryId] = useState<string | null>(null);
+  // Sol paneldeki Kaynak seçimi sağ panelde "Kaynak ayrıntısı"nı açar; bileşen seçilince kapanır.
+  const [sourceDetailId, setSourceDetailId] = useState<string | null>(null);
+  useEffect(() => { if (selectedComponentId) setSourceDetailId(null); }, [selectedComponentId]);
   // İşlem Çubuğunda "Kaydet dizisi" seçildi ama henüz adım eklenmedi (boş dizi özelliği kaydedilmez).
   const [barSaveChoice, setBarSaveChoice] = useState<{ id: string; mode: "query" | "sequence" } | null>(null);
   const [sqlSchema, setSqlSchema] = useState<SqlSchemaTable[]>([]);
@@ -1944,7 +1959,10 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
       // ERP tuvali: bloklar iframe belgesinin koordinatlarındadır; konum yalnız üst düzey bileşenler arasında hesaplanır.
       const frame = (event.currentTarget as HTMLElement).querySelector(".pd-erp-canvas");
       if (!frame) return;
-      const at = dropIndex(erpBlocks.current, definitionRef.current.components.map((component) => component.id), event.clientY - frame.getBoundingClientRect().top);
+      const frameRect = frame.getBoundingClientRect();
+      const frameWidth = (frame as HTMLElement).offsetWidth;
+      const frameScale = frameWidth > 0 && frameRect.width > 0 ? frameRect.width / frameWidth : 1;
+      const at = dropIndex(erpBlocks.current, definitionRef.current.components.map((component) => component.id), (event.clientY - frameRect.top) / frameScale);
       if (dragStore.get().canvasDrop !== at) dragStore.set({ canvasDrop: at });
       return;
     }
@@ -3379,8 +3397,19 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
   // Katmanlar: üst düzey bileşenler (sırası kök sırasıdır), arkalarından kartların çocukları; kart açılır bir daldır
   // (kart › çocuklar › sekmeler › üyeler). Kartın içindeki bir bileşene tıklamak kart tasarım ekranını açar.
   // Kalıplı sayfada (liste, kayıt, serbest) danışman adı görünür ve ızgara genişliği gösterilmez; kalıpsız sayfa değişmez.
-  const layerOf = (component: PageComponent) => ({ id: component.id, name: component.name, label: (() => { const title = summaryOf(component); return title.includes("{{") ? component.name || titleFor(component.type) : title; })(), hidden: component.props.visible === false,
-    typeLabel: (pageTemplate ? consultantLayerLabel(component as unknown as ModelComponent) : null) ?? titleFor(component.type),
+  const layerTokens = fieldTokens(definition as unknown as ModelDefinition, activeCatalog.catalog);
+  const layerTypeName = (component: PageComponent) => (pageTemplate ? consultantLayerLabel(component as unknown as ModelComponent) : null) ?? titleFor(component.type);
+  const layerDetailOf = (component: PageComponent): string | undefined => {
+    if (component.type === "actionBar") return "Eylem alanı";
+    if (component.type === "filterBar") { const n = Array.isArray(component.props.filters) ? component.props.filters.length : 0; return n > 0 ? `${n} alan` : undefined; }
+    if (component.type === "dataTable") return "Liste · tablo";
+    if (component.props.slot === "detail" && cardTree.isCardType(component.type)) return `Detay grubu · ${childComponentsOf(component).length} üye`;
+    return undefined;
+  };
+  const layerOf = (component: PageComponent) => ({ id: component.id, name: component.name, label: layerLabelOf(component, layerTypeName(component), layerTokens), hidden: isHiddenComponent(component),
+    typeLabel: layerTypeName(component),
+    section: pageTemplate ? layerSectionOf(component.type) : undefined,
+    detail: pageTemplate ? layerDetailOf(component) : undefined,
     span: pageTemplate ? undefined : spanOf(component), icon: iconFor(component.type),
     children: component.type === "tabs" ? parseTabs(component.props.tabs).map((tab) => ({ label: tab.label, ids: tab.ids }))
       : component.type === "dialog" ? [{ label: component.props.presentation === "drawer" ? "çekmece" : "pencere", ids: idList(component.props.contains, MAX_DIALOG_IDS) }]
@@ -3397,6 +3426,43 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
     if (ownerId) setFocusId(ownerId); else if (id !== focusId) setFocusId(null);
     setSelectedComponentId(id);
   };
+  const catalogLabelOf = (query: PageQuery) => {
+    const code = catalogReference(query);
+    return code ? [...(activeCatalog.catalog?.dataSources ?? []), ...(activeCatalog.catalog?.actions ?? [])].find((item) => item.code === code)?.label : undefined;
+  };
+  const operationOfQuery = (query: PageQuery) => isOperationQuery(query) ? findOperation(erpCatalog, query.operation) : undefined;
+  const sourceUsersOf = (query: PageQuery) => sourceUserIds([...definition.components, ...definition.components.flatMap((component) => cardTree.isCardType(component.type) ? childComponentsOf(component) : [])] as never, query)
+    .map((id) => ({ id, label: layerItems.find((item) => item.id === id)?.label ?? "Bileşen" }));
+  const sourceEntries: SourceEntry[] = definition.queries.map((query) => {
+    const op = operationOfQuery(query);
+    const write = isWriteKind(query.kind);
+    const paged = !!op?.parameters.some((parameter) => /^page(number)?$/i.test(parameter.name));
+    return { id: query.id, write, usedBy: sourceUsersOf(query),
+      name: sourceName({ operationLabel: op?.label, catalogLabel: catalogLabelOf(query), sql: !op && catalogReference(query) === undefined, write }),
+      detail: sourceDetailText({ shape: op?.result.shape, columns: op?.result.columns.length || queryPreviews[query.id]?.columns.length, paged, write }) };
+  });
+  const sourceDetailModel = (): SourceDetail | null => {
+    const query = definition.queries.find((item) => item.id === sourceDetailId);
+    const entry = sourceEntries.find((item) => item.id === sourceDetailId);
+    if (!query || !entry) return null;
+    const op = operationOfQuery(query);
+    const preview = queryPreviews[query.id];
+    const labelOfColumn = (code: string) => op?.result.columns.find((column) => column.code === code)?.label || preview?.columns.find((column) => column.code === code)?.label;
+    const columns = (op?.result.columns ?? preview?.columns ?? []).map((column) => column.label || fieldLabel(column.code));
+    const shown = (preview?.columns ?? []).slice(0, 3);
+    return { name: entry.name, write: entry.write, detail: entry.detail, columns, runText: runOnSummary(query.runOn), users: entry.usedBy,
+      parameters: query.parameters.map((parameter) => ({ label: fieldLabel(parameter.name), required: !!op?.parameters.find((item) => item.name.toLowerCase() === parameter.name.toLowerCase())?.required,
+        from: bindingPhrase(parameter.binding, labelOfColumn) })),
+      preview: shown.length > 0 && preview ? { columns: shown.map((column) => column.label || fieldLabel(column.code)), rows: preview.rows.slice(0, 3).map((row) => shown.map((column) => cellValue(row[column.code]))) } : undefined,
+      advanced: { operation: query.operation || catalogReference(query), parameterNames: query.parameters.map((parameter) => parameter.name), debounceMs: query.runDebounceMs } };
+  };
+  const sourceDetailNode = (() => {
+    const model = rightMode === "inspector" ? sourceDetailModel() : null;
+    return model ? <div className="pd-right-body"><SourceDetailPanel source={model} canEdit={queryEditable}
+      onSelectUser={(id) => { setSourceDetailId(null); selectFromLayers(id); }} onEdit={() => { setSelectedQueryId(sourceDetailId); setQueryEditorOpen(true); }} onClose={() => setSourceDetailId(null)}
+      onDebounce={(value) => sourceDetailId && updateQuery(sourceDetailId, { runDebounceMs: value }, `query:${sourceDetailId}:runDebounceMs`)}/></div> : null;
+  })();
+  const highlightIds = sourceDetailNode && sourceDetailId ? sourceEntries.find((entry) => entry.id === sourceDetailId)?.usedBy.map((user) => user.id) ?? [] : [];
   const status = current?.isPublished ? { label: "Yayında", tone: "published" } : current ? { label: "Taslak", tone: "draft" } : { label: "Yeni", tone: "new" };
   const settingsOpen = !!selected && settingsId === selected.id;
   const toggleSection = (key: string) => setCollapsed((value) => ({ ...value, [key]: !value[key] }));
@@ -3457,7 +3523,7 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
     bindingSuggestions.push({ path: `${query.name}.rows`, detail: "Sorgu satırları", group: "Sorgular" }, { path: `${query.name}.rowCount`, detail: "Satır sayısı", group: "Sorgular" },
       { path: `${query.name}.satirSayisi`, detail: "Satır sayısı (sayfalı işlemde toplam kayıt)", group: "Sorgular" });
     // Düzleştirilmiş işlemlerin sütun kodları noktalıdır ("balance.code"); bağlama iç nesne üzerinden aynı değere çözülür.
-    for (const column of queryColumns(query.id)) if (columnPath.test(column.code)) bindingSuggestions.push({ path: `${query.name}.rows[0].${column.code}`, detail: `İlk satır · ${column.dataType}`, group: "Sorgular" });
+    for (const column of queryColumns(query.id)) if (columnPath.test(column.code)) bindingSuggestions.push({ path: `${query.name}.rows[0].${column.code}`, detail: `İlk satır · ${column.dataType}`, group: "Sorgular", ...(column.label ? { label: column.label } : {}) });
     const op = isOperationQuery(query) ? findOperation(erpCatalog, query.operation) : undefined;
     for (const key of op?.result.metaPaths ?? []) if (identifier.test(key))
       bindingSuggestions.push({ path: `${query.name}.meta.${key}`, detail: `Üst bilgi${queryPreviews[query.id]?.meta?.[key] != null ? ` (şu an ${String(queryPreviews[query.id]?.meta?.[key])})` : ""}`, group: "Sorgular" });
@@ -3504,10 +3570,10 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
     if (component.type === "button" && typeof component.props.promptLabel === "string" && component.props.promptLabel !== "")
       bindingSuggestions.push({ path: `${component.name}.yanit`, detail: "Düğmenin sorduğu gerekçenin yanıtı (yalnız o çalıştırmada)", group: "Düğmeler" });
   }
-  bindingSuggestions.push({ path: "kullanici.id", detail: "Oturumdaki kullanıcı kimliği", group: "Oturum" }, { path: "kullanici.ad", detail: "Oturumdaki kullanıcı adı", group: "Oturum" },
-    { path: "kullanici.rol", detail: "Oturumdaki kullanıcının rolü", group: "Oturum" }, { path: "bugun", detail: "Bugünün tarihi (YYYY-AA-GG)", group: "Oturum" },
-    { path: "tarih.ayBasi", detail: "Bu ayın ilk günü (YYYY-AA-GG)", group: "Oturum" }, { path: "tarih.yilBasi", detail: "Bu yılın ilk günü (YYYY-AA-GG)", group: "Oturum" },
-    { path: "tarih.ucAyOnce", detail: "Son 3 ayın başı: iki ay önceki ayın ilk günü (YYYY-AA-GG)", group: "Oturum" });
+  bindingSuggestions.push({ path: "kullanici.id", label: "Kullanıcı kimliği", detail: "Oturumdaki kullanıcı kimliği", group: "Oturum" }, { path: "kullanici.ad", label: "Kullanıcı adı", detail: "Oturumdaki kullanıcı adı", group: "Oturum" },
+    { path: "kullanici.rol", label: "Kullanıcı rolü", detail: "Oturumdaki kullanıcının rolü", group: "Oturum" }, { path: "bugun", label: "Bugün", detail: "Bugünün tarihi (YYYY-AA-GG)", group: "Oturum" },
+    { path: "tarih.ayBasi", label: "Ay başı", detail: "Bu ayın ilk günü (YYYY-AA-GG)", group: "Oturum" }, { path: "tarih.yilBasi", label: "Yıl başı", detail: "Bu yılın ilk günü (YYYY-AA-GG)", group: "Oturum" },
+    { path: "tarih.ucAyOnce", label: "Üç ay önce", detail: "Son 3 ayın başı: iki ay önceki ayın ilk günü (YYYY-AA-GG)", group: "Oturum" });
   // {{sayfa.parametre.x}}: bu sayfa "Sayfa aç" eylemiyle açılınca verilen parametreler; tanımda geçen adlar önerilir.
   // Listelerin "Sayfa parametresiyle aç" adları da bu sayfanın parametreleridir.
   const openParams = definition.components.flatMap((component) => component.type === "dataTable" && typeof component.props.openParam === "string" && OPEN_PARAM_NAME.test(component.props.openParam) ? [component.props.openParam] : []);
@@ -4045,7 +4111,7 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
       {isRecordPage && !focusOwner ? <RecordFieldList def={recordDef} catalog={recordCatalog} catalogStatus={activeCatalog.status} disabled={!canEdit}
         onDragStartColumn={() => {}} onDragStartBlock={() => {}}
         onAddColumn={addRecordColumn} onAddBlock={addRecordBlock} onAskDeveloper={askDeveloper}/>
-      : <DragSelect store={dragStore} select={(state) => state.dropTarget}>{(dropTarget) => <LeftPanel canEdit={canEdit} paletteGroups={pageTemplate ? ["Bileşenler"] : paletteGroups}
+      : <DragSelect store={dragStore} select={(state) => state.dropTarget}>{(dropTarget) => <LeftPanel canEdit={canEdit} paletteGroups={pageTemplate ? ["Bileşenler"] : paletteGroups} paletteHeading={pageTemplate ? ({ list: "Liste kalıbı", record: "Kayıt kartı kalıbı", free: "Serbest kalıp" } as Record<string, string>)[consultantTemplateOf(pageTemplate.name)] : undefined}
         variables={<VariablesPanel embedded suggestions={bindingSuggestions} disabled={!canEdit}/>} variableCount={bindingSuggestions.length}
         palette={pageTemplate ? consultantPaletteEntries(consultantTemplateOf(pageTemplate.name), activeCatalog.catalog) : palette.filter((item) => !focusOwner || (focusCard ? cardTree.canBeCardChild(item.type) : refTree.canOwnType(focusOwner.type as refTree.RefOwnerType, item.type))).map((item) => { const taken = item.type === "actionBar" && !!actionBarOf(definition.components); return { type: item.type, label: item.label, group: item.group, icon: item.icon, disabled: taken, title: taken ? "Sayfada zaten bir İşlem Çubuğu var" : undefined }; })}
         onPaletteDragStart={(type, event) => { event.dataTransfer.setData("application/x-nexora-component", type); event.dataTransfer.effectAllowed = "copy"; dragStore.set({ dragging: type }); }}
@@ -4067,11 +4133,10 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
         onLayerDragOver={(index, edge) => { const target = dragStore.get().dropTarget; if (target?.index !== index || target.edge !== edge) dragStore.set({ dropTarget: { index, edge } }); }}
         onLayerDrop={(index, event) => dropAt(index, event)} onLayerMove={(index, delta) => isFreePage ? stepFree(definition.components[index]?.id, delta) : moveComponent(index, delta)}
         layerReorderable={!isFreePage} canLayerMove={isFreePage ? (_index, id, delta) => canStepFree(id, delta) : undefined} componentCount={definition.components.length} layerCount={layerItems.length}
-        queries={definition.queries.map((query) => ({ id: query.id, name: query.name, kindLabel: queryKindLabels[query.kind], write: isWriteKind(query.kind), runDebounceMs: query.runDebounceMs, detail: `${querySourceLabel(query)}${queryPreviews[query.id] ? ` · ${queryPreviews[query.id].rowCount.toLocaleString("tr-TR")} satır` : ""}` }))}
+        queries={sourceEntries}
         selectedQueryId={selectedQueryId} canAddQuery={queryEditable && definition.queries.length < MAX_QUERIES}
         addQueryTitle={!isAdmin ? "Sorguları yalnız tenant yöneticisi ekleyebilir." : definition.queries.length >= MAX_QUERIES ? `Bir sayfada en fazla ${MAX_QUERIES} sorgu olabilir.` : "Yeni sorgu"}
-        onAddQuery={() => { addQuery(); setQueryEditorOpen(true); }} onOpenQuery={(id) => { setSelectedQueryId(id); setQueryEditorOpen(true); }}
-        onQueryDebounceChange={(id, value) => updateQuery(id, { runDebounceMs: value }, `query:${id}:runDebounceMs`)}
+        onAddQuery={() => { addQuery(); setQueryEditorOpen(true); }} onOpenQuery={(id) => { setSelectedQueryId(id); setSelectedComponentId(null); setSourceDetailId(id); }}
         onLayerDelete={removeComponent} layerDeleteBlocked={(id) => isTemplateList(id) ? "Kalıbın zorunlu Liste bileşeni silinemez." : readPageTemplate(definitionRef.current.template) && definitionRef.current.components.some((component) => component.id === id && component.type === "actionBar" && component.props.slot === "commands") ? "Kalıbın İşlem çubuğu zorunludur; komutları ayarlarından düzenleyin." : undefined}
         onLayerVisibility={(id) => commit((state) => ({ ...state, components: cardTree.updateComponent(state.components, id, (component) => ({ ...component, props: { ...component.props, visible: component.props.visible === false } })) }))}/>}</DragSelect>}
       </DockPanel>
@@ -4090,10 +4155,10 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
             {BELGE_PREVIEW_STATES.map((state) => <button type="button" key={state.code} className={`pd-button ${belgePreviewState === state.code ? "active" : ""}`}
               aria-pressed={belgePreviewState === state.code} onClick={() => setBelgePreviewState(state.code)}>{state.label}</button>)}
           </div>}
-          <span className="pd-canvas-meta">{focusOwner ? `${focusMembers.length} ${focusOwner.type === "formCard" || focusOwner.type === "facetPanel" ? "giriş" : "bileşen"} · ${focusKindText(focusOwner.type)} · ` : `${definition.components.length} bileşen · `}{erpCanvas ? "ERP önizlemesi · otomatik yerleşim" : device === "desktop" ? "12 kolon" : device === "tablet" ? "Tablet: bloklar yarım genişlik" : "Mobil: bloklar alt alta"}</span>
+          <span className="pd-canvas-meta">{focusOwner ? `${focusMembers.length} ${focusOwner.type === "formCard" || focusOwner.type === "facetPanel" ? "giriş" : "bileşen"} · ${focusKindText(focusOwner.type)} · ` : `${definition.components.length} bileşen · `}{erpCanvas ? `ERP önizlemesi · otomatik yerleşim${device === "desktop" ? ` · %${Math.round(desktopCanvasScale * 100)}` : ""}` : device === "desktop" ? "12 kolon" : device === "tablet" ? "Tablet: bloklar yarım genişlik" : "Mobil: bloklar alt alta"}</span>
           {!focusOwner && !erpCanvas && condOffCount > 0 && <button type="button" className={`pd-cond-toggle${showCondOff ? " is-on" : ""}`} aria-pressed={showCondOff} title="Örnek veride koşulu tutmayan bileşenler ERP'deki gibi yer kaplamaz" onClick={() => setShowCondOff((value) => !value)}>{condOffCount} koşullu gizli · {showCondOff ? "gizle" : "göster"}</button>}
         </div>
-        <div className="pd-canvas-scroll" ref={canvasViewportRef} onClick={() => setSelectedComponentId(null)}>
+        <div className="pd-canvas-scroll" ref={setCanvasViewport} onClick={() => setSelectedComponentId(null)}>
           {/* Kayıt kartında ve serbest gövdede sürükle-bırak tuvalin kaplamasındadır (RecordCanvasOverlay, FreeCanvasOverlay);
               genel bırakma yolu (bileşen dizisini yeniden dizer) kullanılmaz. */}
           {erpCanvas ? current ? <div className="pd-canvas-scaled"><div className="pd-erp-canvas-host" onClick={(event) => event.stopPropagation()}
@@ -4102,7 +4167,7 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
             {canvasHint && <div className="pd-erp-canvas-hint" role="status">{canvasHint}</div>}
             <ErpCanvasFrame platformOrigin={platformOrigin!} token={token} tenant={tenant!} target={{ previewId: current.id, systemScreenKey }}
               revision={current.revision} device={device} desktopScale={desktopCanvasScale} topLevelIds={definition.components.map((component) => component.id)}
-              selectedId={selectedComponentId} interactive={canvasInteractive} onSelect={setSelectedComponentId} previewState={isBelgePage ? belgePreviewState : null}
+              selectedId={selectedComponentId} highlightIds={highlightIds} interactive={canvasInteractive} onSelect={setSelectedComponentId} previewState={isBelgePage ? belgePreviewState : null}
               onBlocks={(blocks) => { erpBlocks.current = blocks; if (isRecordPage) leaveHiddenRecordTab(shownRecordTab(blocks, recordDef)); }}
               onUnavailable={(reason) => { setCanvasFallback(true); setNotice(reason); }}
               onError={(message) => setCanvasError(message ?? "")}
@@ -4209,7 +4274,12 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
         {rightMode === "history" ? <div className="pd-right-body">
           <div className="pd-right-head"><History size={16}/><div><b>Sürüm geçmişi</b><small>Geri yükleme yayımlanmış sayfada yeni taslak, açık taslakta yeni revizyon oluşturur.</small></div><button type="button" className="pd-icon-button" aria-label="Kapat" onClick={() => setRightMode("inspector")}><X size={15}/></button></div>
           {history.length === 0 ? <p className="pd-empty-note">Bu sayfa için geçmiş sürüm bulunamadı.</p> : <ol className="pd-history">{history.map((revision) => <li key={revision.id}><div><b>#{revision.revision} · {revision.changeKind}</b><small>{new Date(revision.createdAt).toLocaleString("tr-TR")}</small><small>{revision.name}</small></div>{(current?.isPublished ? capabilities?.canCreate : capabilities?.canUpdate) && systemAdmin && <button type="button" className="pd-button small" onClick={() => void restoreRevision(revision.id)} disabled={saving}>Geri yükle</button>}</li>)}</ol>}
-        </div> : selected ? (() => { const legacyInspector = <div className="pd-right-body">
+        </div> : sourceDetailNode && !selected ? sourceDetailNode : selected ? (() => { const menuNode = canEdit ? <ComponentMenu open={componentMenuOpen} onToggle={() => setComponentMenuOpen((value) => !value)} items={[
+          { key: "copy", label: "Kopyala", disabled: selected.type === "actionBar" || isTemplateList(selected.id) || templateDuplicateBlocked(definition as unknown as ModelDefinition, selected.id), onClick: () => { setComponentMenuOpen(false); duplicateComponent(selected.id); } },
+          { key: "up", label: "Yukarı taşı", disabled: selectedCardLocation ? selectedCardLocation.index <= 0 : selectedInFocusOwner ? selectedRefLocation!.index <= 0 : selectedIndex <= 0, onClick: () => { setComponentMenuOpen(false); selectedCardLocation ? stepInCard(selected.id, -1) : selectedInFocusOwner ? stepInOwner(selected.id, -1) : moveComponent(selectedIndex, -1); } },
+          { key: "down", label: "Aşağı taşı", disabled: selectedCardLocation ? selectedCardLocation.index >= focusMembers.length - 1 : selectedInFocusOwner ? selectedRefLocation!.index >= focusMembers.length - 1 : selectedIndex >= definition.components.length - 1, onClick: () => { setComponentMenuOpen(false); selectedCardLocation ? stepInCard(selected.id, 1) : selectedInFocusOwner ? stepInOwner(selected.id, 1) : moveComponent(selectedIndex, 1); } },
+          { key: "delete", label: "Sil", disabled: !!(isTemplateList(selected.id) || readPageTemplate(definition.template) && selected.type === "actionBar" && selected.props.slot === "commands"), title: isTemplateList(selected.id) ? "Kalıbın zorunlu Liste bileşeni silinemez." : undefined, onClick: () => { setComponentMenuOpen(false); removeComponent(selected.id); } },
+        ]}/> : null; const legacyInspector = <div className="pd-right-body">
           <div className="pd-right-head pd-right-head-tools"><SelectedIcon size={16}/>
             <div className="pd-right-title">
               {editingNameId === selected.id
@@ -4729,7 +4799,7 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
         // Danışman panelleri (alt proje 5a) Liste kalıbında Metin, Bilgi kutusu, Gösterge, Görsel ve eylem düğmeleri için açılır.
         const modelDefinition = definition as unknown as ModelDefinition;
         if (!usesTemplateInspector(modelDefinition, selected.id)) return legacyInspector;
-        return <TemplateInspector component={selected} legacy={legacyInspector} disabled={!canEdit} record={recordPanel} free={freePanel} belge={belgePanel} page={listPage}
+        return <TemplateInspector component={selected} legacy={legacyInspector} menu={menuNode} disabled={!canEdit} record={recordPanel} free={freePanel} belge={belgePanel} page={listPage}
           tokens={fieldTokens(modelDefinition, activeCatalog.catalog)}
           onPlace={(slot) => patchComponent(selected.id, { slot })}
           onLeave={(event) => { if (dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Taleplerim ekranına geçilsin mi? Değişiklikler kaybolur.")) event.preventDefault(); }}
