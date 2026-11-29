@@ -98,8 +98,8 @@ public sealed class TenantCustomPageSchemaRecordTemplateTests
     {
         var action = new { id = "act", type = "button", name = "act", props = new { slot = "tabAction", text = "Yeni" } };
         Accepted(Page(Template, [Summary(), Tabs("Genel=b1,act"), Section("b1", "a1"), Field("a1"), action]));
-        Rejected(Page(Template, [Summary(), Tabs("Genel=b1"), Section("b1", "a1"), Field("a1"), action]), "Kayıt kartında her bölüm, satır tablosu ve not tam bir sekmede listelenmelidir.");
-        Rejected(Page(Template, [Summary(), Tabs("Genel=b1,act", "Diğer=act"), Section("b1", "a1"), Field("a1"), action]), "Kayıt kartında her bölüm, satır tablosu ve not tam bir sekmede listelenmelidir.");
+        Rejected(Page(Template, [Summary(), Tabs("Genel=b1"), Section("b1", "a1"), Field("a1"), action]), "Kayıt kartında her bölüm, tablo ve açıklama tam bir sekmede yer almalı.");
+        Rejected(Page(Template, [Summary(), Tabs("Genel=b1,act", "Diğer=act"), Section("b1", "a1"), Field("a1"), action]), "Kayıt kartında her bölüm, tablo ve açıklama tam bir sekmede yer almalı.");
     }
 
     [Fact]
@@ -107,6 +107,7 @@ public sealed class TenantCustomPageSchemaRecordTemplateTests
     {
         var definition = JsonSerializer.Serialize(new
         {
+            schemaVersion = 2,
             components = new[]
             {
                 new { type = "formCard", props = new { slot = "section", recordKey = "{{legacy.rows[0].id}}" } },
@@ -114,8 +115,8 @@ public sealed class TenantCustomPageSchemaRecordTemplateTests
             },
             queries = new[]
             {
-                new { id = "legacy", name = "legacy", parameters = new[] { new { binding = "{{sayfa.parametre.oldId}}" } } },
-                new { id = "kart", name = "kart", parameters = new[] { new { binding = "{{sayfa.parametre.id}}" } } }
+                new { id = "legacy", name = "legacy", kind = "read", operation = "x.getir", runOn = "load", parameters = new[] { new { name = "id", binding = "{{sayfa.parametre.oldId}}", type = "guid" } } },
+                new { id = "kart", name = "kart", kind = "read", operation = "x.getir", runOn = "load", parameters = new[] { new { name = "id", binding = "{{sayfa.parametre.id}}", type = "guid" } } }
             }
         });
         Assert.Equal("id", CustomPageQueryEndpoints.RecordKeyParam(definition));
