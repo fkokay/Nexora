@@ -19,7 +19,7 @@ describe("belge numarası şablonları", () => {
     expect((save as HTMLButtonElement).disabled).toBe(true);
     expect(save.getAttribute("title")).toBe("Değişiklik yok");
 
-    fireEvent.change(screen.getByLabelText("Numara şablonu"), { target: { value: "SAT-{YYYY}-{SEQ:6}" } });
+    fireEvent.change(await screen.findByLabelText(/^Numara şablonu/), { target: { value: "SAT-{YYYY}-{SEQ:6}" } });
     await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
     expect(save.getAttribute("title")).toBeNull();
   });
