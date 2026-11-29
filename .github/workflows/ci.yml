@@ -15,6 +15,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides whether the .NET suite must run. On a pull request whose every changed file is under
+  # frontend/ (except frontend/erp-web/src/system-pages/, which .NET tests read as fixtures) the
+  # shards are skipped and the ".NET tests" summary still passes. Pushes and manual runs always
+  # run everything; if the file list cannot be read, everything runs too.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      dotnet: ${{ steps.scope.outputs.dotnet }}
+    steps:
+      - name: Classify changed files
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          dotnet=true
+          if [ "$EVENT" = "pull_request" ]; then
+            if files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
+              count=$(grep -c . <<< "$files" || true)
+              echo "changed paths: $count"
+              if [ "$count" -gt 0 ] && [ "$count" -lt 3000 ] \
+                 && ! grep -qvE '^frontend/' <<< "$files" \
+                 && ! grep -qE '^frontend/erp-web/src/system-pages/' <<< "$files"; then
+                dotnet=false
+              fi
+            else
+              echo "could not list changed files; running everything"
+            fi
+          fi
+          echo "dotnet=$dotnet"
+          echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
+
   # .NET tests are sharded to shorten feedback time. Every test runs exactly once:
   #   unit          -> tests/UnitTests project (all tests)
   #   integration-1..5 -> explicit class lists from tests/IntegrationTests/ci-shards.json
@@ -26,6 +65,8 @@ jobs:
     name: .NET tests (${{ matrix.shard }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    needs: changes
+    if: ${{ needs.changes.outputs.dotnet == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -93,23 +134,33 @@ jobs:
           path: ${{ runner.temp }}/trx/*.trx
           retention-days: 3
 
-  # Summary check that keeps the historical ".NET tests" name: succeeds only if all shards succeeded.
+  # Summary check that keeps the historical ".NET tests" name: succeeds only if all shards succeeded,
+  # or if change detection succeeded and decided the shards were not needed.
   dotnet-test:
     name: .NET tests
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: dotnet-tests
-    if: ${{ always() }}
+    needs: [changes, dotnet-tests]
+    if: ${{ !cancelled() }}
     steps:
       - name: Require all shards to pass
         env:
           RESULT: ${{ needs.dotnet-tests.result }}
+          CHANGES: ${{ needs.changes.result }}
+          DOTNET: ${{ needs.changes.outputs.dotnet }}
         run: |
-          echo "Shard result: $RESULT"
-          test "$RESULT" = "success"
+          echo "Change detection: $CHANGES (dotnet=$DOTNET), shard result: $RESULT"
+          if [ "$RESULT" = "success" ]; then exit 0; fi
+          if [ "$CHANGES" = "success" ] && [ "$DOTNET" = "false" ] && [ "$RESULT" = "skipped" ]; then
+            echo "Only frontend files changed; .NET suite not needed."
+            exit 0
+          fi
+          exit 1
 
-  frontend-build:
-    name: Frontend build (${{ matrix.app }})
+  # Frontend: type-check/build and the sharded erp-web Vitest suite run in parallel; the
+  # "Frontend build (<app>)" jobs keep the required check names and pass only if both did.
+  frontend-compile:
+    name: Frontend compile (${{ matrix.app }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -136,6 +187,52 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Type-check and build
         run: npm run build
+
+  # erp-web Vitest suite (~235 s on one runner, 73% of it test execution) split across runners.
+  erp-web-tests:
+    name: erp-web tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: frontend/erp-web
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.2
+      - name: Set up Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/erp-web/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
       - name: Unit tests
-        if: matrix.app == 'erp-web'
-        run: npm test
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npx vitest run --shard="$SHARD/3"
+
+  frontend-build:
+    name: Frontend build (${{ matrix.app }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [frontend-compile, erp-web-tests]
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [erp-web, development-studio]
+    steps:
+      - name: Require compile and tests to pass
+        env:
+          APP: ${{ matrix.app }}
+          COMPILE: ${{ needs.frontend-compile.result }}
+          TESTS: ${{ needs.erp-web-tests.result }}
+        run: |
+          echo "compile: $COMPILE, erp-web tests: $TESTS"
+          test "$COMPILE" = "success"
+          if [ "$APP" = "erp-web" ]; then test "$TESTS" = "success"; fi
