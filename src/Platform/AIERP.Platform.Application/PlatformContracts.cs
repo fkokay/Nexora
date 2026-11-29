@@ -260,6 +260,38 @@ public sealed record InventoryTransactionView(Guid Id, DateOnly EntryDate, Inven
     public string? TrackingText => Tracking is { Count: > 0 } tracking
         ? string.Join(", ", tracking.Select(x => $"{x.TrackingCode} ({x.Quantity.ToString("#,##0.###", DisplayCulture)})"))
         : null;
+
+    /// <summary>
+    /// Source document of the movement (e.g. "SalesDelivery", "PurchaseReceipt", "InventoryTransfer"); set by the movement
+    /// history reads, null for manual movements and elsewhere.
+    /// </summary>
+    public string? DocumentType { get; init; }
+
+    /// <summary>Id of the source document (the header, not the line); null with <see cref="DocumentType"/>.</summary>
+    public Guid? DocumentId { get; init; }
+
+    /// <summary>Code (number) of the source document; null with <see cref="DocumentType"/>.</summary>
+    public string? DocumentCode { get; init; }
+
+    /// <summary>The source document as one line, e.g. "Satış irsaliyesi SI-0001"; null without a source document.</summary>
+    public string? DocumentLabel => DocumentType is null ? null : $"{DocumentTypeLabel(DocumentType)} {DocumentCode}".Trim();
+
+    /// <summary>
+    /// The card's quantity in its base unit after this movement, over every movement of the read (all warehouses for the card
+    /// route, the warehouse for the per-warehouse route) in the returned order; set by the movement history reads.
+    /// </summary>
+    public decimal? BalanceAfter { get; init; }
+
+    private static string DocumentTypeLabel(string type) => type switch
+    {
+        "SalesDelivery" or "StandaloneSalesDelivery" => "Satış irsaliyesi",
+        "PurchaseReceipt" or "StandalonePurchaseReceipt" => "Mal kabul",
+        "SalesReturn" => "Satış iadesi",
+        "SupplierReturn" => "Satınalma iadesi",
+        "ManufacturingOrder" => "Üretim emri",
+        "InventoryTransfer" => "Depo transferi",
+        _ => type
+    };
 }
 public sealed record InventoryTransactionWriteRequest(DateOnly EntryDate, InventoryDirection Direction,
     decimal Quantity, string Description, decimal? UnitCostBase = null, string? UnitCode = null,

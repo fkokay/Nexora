@@ -81,11 +81,19 @@ public sealed class ErpOperationCatalogTests
         Assert.Equal(("Miktar", "decimal"), Column(op, "displayQuantity"));
         Assert.Equal(("Birim", "text"), Column(op, "displayUnitCode"));
         Assert.Equal(("Lot / seri", "text"), Column(op, "trackingText"));
+        // Source document and the base-unit balance after the movement (Stok kartı görüntüleme v2: Belge, Bakiye).
+        Assert.Equal(("Belge", "text"), Column(op, "documentLabel"));
+        Assert.Equal(("Belge türü", "text"), Column(op, "documentType"));
+        Assert.Equal(("Belge no", "text"), Column(op, "documentCode"));
+        Assert.Equal("guid", Column(op, "documentId").DataType);
+        Assert.Equal(("Bakiye", "decimal"), Column(op, "balanceAfter"));
+        Assert.Equal(("Ana birim", "text"), Column(op, "baseUnitCode"));
         // The older transaction operations keep their frozen columns: the display members are not constructor parameters.
         foreach (var name in new[] { "stok.kart.hareketleri", "stok.hareket.listele", "stok.hareket.ekle", "stok.hareket.tersKayit" })
         {
             Assert.True(ErpOperationCatalog.TryGet(name, out var older));
-            Assert.DoesNotContain(older.Result.Columns, x => x.Code is "displayQuantity" or "displayUnitCode" or "trackingText" or "baseUnitCode");
+            Assert.DoesNotContain(older.Result.Columns, x => x.Code is "displayQuantity" or "displayUnitCode" or "trackingText" or "baseUnitCode"
+                or "documentType" or "documentId" or "documentCode" or "documentLabel" or "balanceAfter");
             Assert.Equal(codes.Take(older.Result.Columns.Count), older.Result.Columns.Select(x => x.Code));
         }
     }
@@ -123,8 +131,8 @@ public sealed class ErpOperationCatalogTests
     }
 
     /// <summary>
-    /// The display members the history reads add (the routes themselves need SQL Server: InMemory cannot translate their grouped
-    /// lot / serial read, see <c>InventoryStockMovementsSqlAcceptanceTests</c>).
+    /// The display members the history reads add (the routes themselves run in-process in
+    /// <c>InventoryStockCardStandardTests</c> and against SQL Server in <c>InventoryStockMovementsSqlAcceptanceTests</c>).
     /// </summary>
     [Fact]
     public void Movement_view_display_members()
@@ -144,6 +152,10 @@ public sealed class ErpOperationCatalogTests
         Assert.Equal(("ADET", 1250m, "ADET"), (json.GetProperty("baseUnitCode").GetString(), json.GetProperty("displayQuantity").GetDecimal(),
             json.GetProperty("displayUnitCode").GetString()));
         Assert.Equal("LOT-1 (1.000,5), LOT-2 (249,5)", json.GetProperty("trackingText").GetString());
+        // The source document as one line; null without one (manual movements).
+        Assert.Null(view.DocumentLabel);
+        Assert.Equal("Satış irsaliyesi SI-0001", (view with { DocumentType = "SalesDelivery", DocumentCode = "SI-0001" }).DocumentLabel);
+        Assert.Equal("Depo transferi TR-1", (view with { DocumentType = "InventoryTransfer", DocumentCode = "TR-1" }).DocumentLabel);
     }
     // Stok & Depo screen standards (after the stock pilot): paged reads with meta.
     private static readonly string[] StockScreenOperations = ["stok.izleme.bakiyeler", "stok.kart.lotSeriBakiyeleri", "depo.transfer.listele"];

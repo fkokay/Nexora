@@ -48,12 +48,14 @@ let failures: { method: string; url: string; status: number; error: string; exac
 /** Verilirse kart özel alan değerleri okuması bu söz çözülene kadar bekler (kaynak okuması yükleniyor durumu). */
 let valuesGate: Promise<void> | null = null;
 let navigations: WorkspaceOpenRequest[] = [];
+/** Kategoriler okuması (pencereden eklenen kategori sonraki okumada gelir). */
+let categories: { id: string; name: string; isActive: boolean }[] = [];
 const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
 function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
-    if (path === '/api/stock/categories') return [{ id: 'k1', name: 'Kırtasiye' }];
+    if (path === '/api/stock/categories') return categories;
     if (path === '/api/tenant-settings/operations') return { tenantId: 't1', allowNegativeStock: false, updatedByUserId: null, updatedAt: null, rowVersion: 'o1' };
     if (path === '/api/stock/items/custom-fields') {
       return [{ id: 'd1', code: 'RENK', label: 'Renk', dataType: 'Text', maxLength: 40, version: 1, isRequired: false, isActive: true }];
@@ -69,6 +71,11 @@ function respond(url: string, method: string): unknown {
     if (path === '/api/manufacturing/boms') return [{ id: 'b1', code: 'RC-1', name: 'Kalem reçetesi', productStockItemId: S1, productName: 'Kalem', productTrackingMode: 'None', outputQuantity: 1, isActive: true, orderCount: 2, rowVersion: 'b' }];
   } else {
     if (path === '/api/stock/items' && method === 'POST') return { ...card(S2, 'YENI', 'Yeni'), id: NEW };
+    if (path === '/api/stock/categories' && method === 'POST') {
+      const created = { id: `k${categories.length + 1}`, name: 'Hammadde', isActive: true, createdAt: '2026-11-29T00:00:00Z' };
+      categories = [...categories, created];
+      return created;
+    }
     if (path === `/api/stock/items/${S1}` && method === 'PUT') return card(S1, 'KLM', 'Kalem');
     if (/^\/api\/stock\/items\/[^/]+\/units$/.test(path) && method === 'POST') return { id: 'u-new', unitCode: 'PK', factorToBase: 6 };
     if (/^\/api\/stock\/items\/[^/]+\/units\/[^/]+$/.test(path) && method === 'DELETE') return null;
@@ -151,6 +158,7 @@ let definition: Definition = standard.definition;
 beforeEach(() => {
   definition = standard.definition;
   calls = []; failures = []; valuesGate = null; operations = catalog.operations; navigations = []; api.mockReset();
+  categories = [{ id: 'k1', name: 'Kırtasiye', isActive: true }, { id: 'k0', name: 'Eski', isActive: false }];
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
 });
 afterEach(() => {
@@ -434,6 +442,41 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(title()).toBe('Stok kartı'), T);
     fireEvent.click(tab('Özel alanlar'));
     await waitFor(() => expect(renk().value).toBe('Sarı'), T);
+    expect(writes()).toEqual([]);
+  });
+
+  it('Yeni kategori window posts the category and the Kategori select re-reads its options', async () => {
+    await openNew();
+    const options = () => [...(input('kategori') as unknown as HTMLSelectElement).options].map((option) => option.textContent);
+    await waitFor(() => expect(options()).toContain('Kırtasiye'), T);
+    // Pasif kategori seçicide çıkmaz.
+    expect(options()).not.toContain('Eski');
+    expect(options()).not.toContain('Hammadde');
+    const before = gets('/api/stock/categories').length;
+    type('ad', 'Yarım kalan kart');
+    fireEvent.click(screen.getByRole('button', { name: /Yeni kategori/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni kategori' }, T);
+    type('yeniKategoriAdi', 'Hammadde');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(writes()).toHaveLength(1), T);
+    expect(writes()[0]).toEqual({ method: 'POST', url: '/api/stock/categories', body: '{"name":"Hammadde"}' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Yeni kategori' })).toBeNull(), T);
+    await waitFor(() => expect(gets('/api/stock/categories').length).toBeGreaterThan(before), T);
+    await waitFor(() => expect(options()).toContain('Hammadde'), T);
+    // The form stays open with what was typed; no card is saved by the window.
+    expect(input('ad').value).toBe('Yarım kalan kart');
+    expect(writes().filter((call) => call.url.startsWith('/api/stock/items'))).toEqual([]);
+    expect(navigations).toEqual([]);
+  });
+
+  it('Yeni kategori is disabled for a tenant user', async () => {
+    operations = catalog.operations.map((operation) => operation.name === 'stok.kategori.ekle' ? { ...operation, allowed: false } : operation);
+    await openCard(S1, 'TenantUser');
+    const button = await screen.findByRole('button', { name: /Yeni kategori/ }, T);
+    expect(button.hasAttribute('disabled') || button.getAttribute('aria-disabled') === 'true').toBe(true);
+    fireEvent.click(button);
+    await settle(50);
+    expect(screen.queryByRole('dialog', { name: 'Yeni kategori' })).toBeNull();
     expect(writes()).toEqual([]);
   });
 

@@ -133,6 +133,8 @@ internal static partial class ErpOperationCatalog
         ["allowNegativeStock"] = "Negatif stoka izin ver", ["updatedByUserId"] = "Güncelleyen", ["updatedAt"] = "Güncellenme",
         ["status"] = "Durum",
         ["displayQuantity"] = "Miktar", ["displayUnitCode"] = "Birim", ["trackingText"] = "Lot / seri",
+        ["documentType"] = "Belge türü", ["documentCode"] = "Belge no", ["documentLabel"] = "Belge", ["balanceAfter"] = "Bakiye",
+        ["baseUnitCode"] = "Ana birim",
         ["stockItemCode"] = "Stok kodu", ["stockItemName"] = "Stok adı", ["warehouseQuantity"] = "Depo bakiyesi",
         ["locatedQuantity"] = "Konumlandırılmış", ["unlocatedQuantity"] = "Konumu boş", ["asOfDate"] = "Tarih itibarıyla",
         ["kind"] = "Kayıt türü", ["purchaseReceiptId"] = "Mal kabul kimliği", ["totalAmountBase"] = "Toplam tutar",
@@ -411,7 +413,14 @@ internal static partial class ErpOperationCatalog
         var columns = Columns<InventoryTransactionView>()
             .Append(new ErpOperationColumn("displayQuantity", Label("displayQuantity"), "decimal"))
             .Append(new ErpOperationColumn("displayUnitCode", Label("displayUnitCode"), "text"))
-            .Append(new ErpOperationColumn("trackingText", Label("trackingText"), "text")).ToArray();
+            .Append(new ErpOperationColumn("trackingText", Label("trackingText"), "text"))
+            // Source document (null for manual movements) and the base-unit balance after the movement.
+            .Append(new ErpOperationColumn("documentType", Label("documentType"), "text"))
+            .Append(new ErpOperationColumn("documentId", "Belge kimliği", "guid"))
+            .Append(new ErpOperationColumn("documentCode", Label("documentCode"), "text"))
+            .Append(new ErpOperationColumn("documentLabel", Label("documentLabel"), "text"))
+            .Append(new ErpOperationColumn("balanceAfter", Label("balanceAfter"), "decimal"))
+            .Append(new ErpOperationColumn("baseUnitCode", Label("baseUnitCode"), "text")).ToArray();
         return Read(StockModule, "stok.hareket.gecmisi", "Stok hareket geçmişi", "/api/stock/items/{stockItemId}/transactions",
                 [Route("stockItemId"), new ErpOperationParameter("warehouseId", "route", "guid", false), .. paging],
                 List(columns, "items") with { MetaPaths = ["page", "pageSize", "totalCount"] })

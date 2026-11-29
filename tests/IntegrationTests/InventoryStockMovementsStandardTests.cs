@@ -318,6 +318,8 @@ public sealed class InventoryStockMovementsSqlAcceptanceTests
                     rows[0].GetProperty("displayUnitCode").GetString(), rows[0].GetProperty("trackingText").GetString()));
                 Assert.Equal((1.5m, "ADET", JsonValueKind.Null), (rows[1].GetProperty("displayQuantity").GetDecimal(),
                     rows[1].GetProperty("displayUnitCode").GetString(), rows[1].GetProperty("trackingText").ValueKind));
+                // Base-unit balance after each movement (newest first): 24 − 1.5, then −1.5.
+                Assert.Equal(new[] { 22.5m, -1.5m }, rows.Select(x => x.GetProperty("balanceAfter").GetDecimal()));
             }
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/warehouses/{Guid.NewGuid():D}/stock/{item.Id:D}/transactions")).StatusCode);
         }

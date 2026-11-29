@@ -1,9 +1,13 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AIERP.Api;
 using AIERP.Api.IntegrationTests;
+using AIERP.Platform.Domain;
+using AIERP.Platform.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 /// <summary>
@@ -20,10 +24,10 @@ public sealed class InventoryStockCardStandardTests
     public void Header_is_a_preview_record_card_reached_by_navigation_only()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((1, "preview", "Stok kartı görüntüleme", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((2, "preview", "Stok kartı görüntüleme", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.Equal("record", (string)Definition()["template"]!["name"]!);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since == 1 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
         // Opened from the list (Aç / Kartı aç), never a menu row of its own.
         Assert.DoesNotContain(Key, StandardMenuEndpoints.PageKeys);
         Assert.Contains(Key, StandardMenuEndpoints.NavigablePageKeys);
@@ -158,6 +162,140 @@ public sealed class InventoryStockCardStandardTests
         var balanceReads = Queries().Where(x => (string)x["operation"]! is "stok.bakiye.kart" or "stok.kart.depoBakiyeleri" or "stok.hareket.gecmisi" or "stok.kart.lotSeriBakiyeleri")
             .Select(x => (string)x["id"]!);
         Assert.Equal(balanceReads.Order(StringComparer.Ordinal), refresh.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Movement_tables_show_the_source_document_and_the_balance_after_and_v2_brings_older_copies_along()
+    {
+        var history = Props("hareketTablosu");
+        Assert.Equal(new[] { "entryDate", "documentLabel", "direction", "isReversal", "displayQuantity", "balanceAfter", "warehouseCode",
+            "storageLocationCode", "trackingText", "unitCostBase", "description" }, Strings(history["columns"]));
+        var recent = Props("sonHareketTablosu");
+        Assert.Equal(new[] { "entryDate", "documentLabel", "warehouseName", "direction", "displayQuantity", "balanceAfter", "unitCostBase" },
+            Strings(recent["columns"]));
+        foreach (var props in new[] { history, recent })
+        {
+            var labels = Pairs(props["columnLabels"]).ToDictionary(x => x.Key, x => x.Value);
+            Assert.Equal(("Belge", "Bakiye"), (labels["documentLabel"], labels["balanceAfter"]));
+            // The balance is in the card's base unit (the quantity column keeps the entered unit).
+            var units = Pairs(props["columnUnits"]).ToDictionary(x => x.Key, x => x.Value);
+            Assert.Equal(("baseUnitCode", "displayUnitCode"), (units["balanceAfter"], units["displayQuantity"]));
+            Assert.Contains("balanceAfter=number", Strings(props["columnFormats"]));
+        }
+        // A firm copy of version 1 gets the new columns once.
+        var standard = SystemPageStandards.All[Key];
+        var update = Assert.Single(standard.Updates, x => x.Id == "v2-belge-bakiye");
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        var copy = JsonNode.Parse(SystemPageStandards.Restrict(standard, 1))!.AsObject();
+        JsonObject CopyProps(string id) => (JsonObject)copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id)["props"]!;
+        foreach (var set in update.Set) CopyProps(set.Component)[set.Prop] = set.From[0]!.DeepClone();
+        Assert.DoesNotContain("balanceAfter", Strings(CopyProps("hareketTablosu")["columns"]));
+        Assert.True(SystemPageUpdates.TryApply(update, current, copy));
+        Assert.Equal(Strings(history["columns"]), Strings(CopyProps("hareketTablosu")["columns"]));
+        Assert.Equal(Strings(recent["columnUnits"]), Strings(CopyProps("sonHareketTablosu")["columnUnits"]));
+        Assert.False(SystemPageUpdates.TryApply(update, current, copy));
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
+    }
+
+    [Fact]
+    public async Task Movement_history_returns_the_source_document_and_a_paged_running_balance()
+    {
+        var tenantA = ErpOperationCatalogTests.TenantA;
+        var tenantB = ErpOperationCatalogTests.TenantB;
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, platform =>
+        {
+            var other = new Tenant { Id = tenantB, Name = "Tenant B", Slug = "tenant-b", IsActive = true };
+            platform.Tenants.Add(other);
+            platform.TenantDatabaseCatalog.Add(new TenantDatabaseCatalogEntry
+            {
+                TenantId = tenantB, Tenant = other, DatabaseName = $"AIERPTenant_{tenantB:N}", State = TenantDatabaseProvisioningState.Ready
+            });
+            platform.TenantMemberships.Add(new TenantMembership { TenantId = tenantB, UserId = ErpOperationCatalogTests.Admin, Role = "TenantAdmin" });
+        });
+        var item = new StockItem { TenantId = tenantA, Code = "STK-1", Name = "Vida", UnitCode = "ADET", IsActive = true };
+        var main = new Warehouse { TenantId = tenantA, Code = "A", Name = "Ana depo", IsActive = true };
+        var side = new Warehouse { TenantId = tenantA, Code = "B", Name = "Yan depo", IsActive = true };
+        var transfer = new InventoryTransfer { TenantId = tenantA, Code = "TR-0001", FromWarehouseId = main.Id, ToWarehouseId = side.Id, TransferDate = new DateOnly(2026, 11, 2) };
+        var delivery = new SalesDelivery { TenantId = tenantA, Code = "SI-0007", WarehouseId = main.Id, DeliveryDate = new DateOnly(2026, 11, 3) };
+        var deliveryLine = new SalesDeliveryLine { TenantId = tenantA, DeliveryId = delivery.Id, StockItemId = item.Id, StockCode = "STK-1", StockName = "Vida", Quantity = 3 };
+        var at = new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
+        InventoryTransaction Movement(Guid tenant, Warehouse warehouse, int day, InventoryDirection direction, decimal quantity, int minute) => new()
+        {
+            TenantId = tenant, WarehouseId = warehouse.Id, StockItemId = item.Id, EntryDate = new DateOnly(2026, 11, day), Direction = direction,
+            Quantity = quantity, Description = $"Hareket {day}-{minute}", CreatedAt = at.AddMinutes(minute)
+        };
+        // Chronological balances (all warehouses): 10, 15, 10, 7, 9.5. The transfer's two legs share a date (CreatedAt orders them).
+        var opening = Movement(tenantA, main, 1, InventoryDirection.Receipt, 10, 0);
+        var transferIn = Movement(tenantA, side, 2, InventoryDirection.Receipt, 5, 1);
+        transferIn.InventoryTransferId = transfer.Id;
+        var transferOut = Movement(tenantA, main, 2, InventoryDirection.Issue, 5, 2);
+        transferOut.InventoryTransferId = transfer.Id;
+        var shipped = Movement(tenantA, main, 3, InventoryDirection.Issue, 3, 3);
+        shipped.SalesDeliveryLineId = deliveryLine.Id;
+        var manual = Movement(tenantA, side, 4, InventoryDirection.Receipt, 2.5m, 4);
+        // Another firm's row on the same card id never reaches the balance.
+        var foreign = Movement(tenantB, main, 2, InventoryDirection.Receipt, 1000, 5);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.Tenants.AddRange(new Tenant { Id = tenantA, Name = "A", Slug = "tenant-a" }, new Tenant { Id = tenantB, Name = "B", Slug = "tenant-b" });
+            db.StockItems.Add(item);
+            db.Warehouses.AddRange(main, side);
+            db.InventoryTransfers.Add(transfer);
+            db.SalesDeliveries.Add(delivery);
+            db.SalesDeliveryLines.Add(deliveryLine);
+            db.InventoryTransactions.AddRange(manual, shipped, opening, foreign, transferOut, transferIn);
+            await db.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+
+        async Task<(int Total, JsonElement[] Rows)> ReadAsync(string route)
+        {
+            using var response = await client.GetAsync(route);
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"{route} {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            return (body.GetProperty("totalCount").GetInt32(), body.GetProperty("items").EnumerateArray().ToArray());
+        }
+        static string? Text(JsonElement row, string name) => row.GetProperty(name).ValueKind == JsonValueKind.Null ? null : row.GetProperty(name).GetString();
+
+        // Newest first, two per page: every page carries the balance after each of its movements.
+        var expected = new (Guid Id, decimal Balance, string? Label)[]
+        {
+            (manual.Id, 9.5m, null), (shipped.Id, 7m, "Satış irsaliyesi SI-0007"), (transferOut.Id, 10m, "Depo transferi TR-0001"),
+            (transferIn.Id, 15m, "Depo transferi TR-0001"), (opening.Id, 10m, null)
+        };
+        var seen = new List<JsonElement>();
+        for (var page = 1; page <= 3; page++)
+        {
+            var (total, rows) = await ReadAsync($"/api/stock/items/{item.Id:D}/transactions?page={page}&pageSize=2");
+            Assert.Equal(5, total);
+            Assert.Equal(page == 3 ? 1 : 2, rows.Length);
+            seen.AddRange(rows);
+        }
+        Assert.Equal(expected.Select(x => x.Id), seen.Select(x => x.GetProperty("id").GetGuid()));
+        Assert.Equal(expected.Select(x => x.Balance), seen.Select(x => x.GetProperty("balanceAfter").GetDecimal()));
+        Assert.Equal(expected.Select(x => x.Label), seen.Select(x => Text(x, "documentLabel")));
+        Assert.All(seen, row => Assert.Equal("ADET", Text(row, "baseUnitCode")));
+        Assert.Equal(("SalesDelivery", delivery.Id, "SI-0007"), (Text(seen[1], "documentType"), seen[1].GetProperty("documentId").GetGuid(), Text(seen[1], "documentCode")));
+        Assert.Equal(("InventoryTransfer", transfer.Id), (Text(seen[2], "documentType"), seen[2].GetProperty("documentId").GetGuid()));
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (seen[0].GetProperty("documentType").ValueKind, seen[0].GetProperty("documentId").ValueKind));
+        // The rows carry every column the catalog declares for the operation.
+        Assert.True(ErpOperationCatalog.TryGet("stok.hareket.gecmisi", out var operation));
+        Assert.All(operation.Result.Columns, column => Assert.True(seen[0].TryGetProperty(column.Code, out _), column.Code));
+
+        // The per-warehouse route balances that warehouse only: 10 → 5 → 2 in the main warehouse.
+        var (mainTotal, mainRows) = await ReadAsync($"/api/warehouses/{main.Id:D}/stock/{item.Id:D}/transactions?pageSize=10");
+        Assert.Equal(3, mainTotal);
+        Assert.Equal(new[] { 2m, 5m, 10m }, mainRows.Select(x => x.GetProperty("balanceAfter").GetDecimal()));
+        Assert.Equal(new[] { "Satış irsaliyesi SI-0007", "Depo transferi TR-0001", null }, mainRows.Select(x => Text(x, "documentLabel")));
+
+        // Another firm sees nothing of the card.
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantB.ToString("D"));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/stock/items/{item.Id:D}/transactions")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/warehouses/{main.Id:D}/stock/{item.Id:D}/transactions")).StatusCode);
     }
 
     [Fact]
