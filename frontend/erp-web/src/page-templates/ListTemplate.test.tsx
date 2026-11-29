@@ -76,7 +76,8 @@ describe('liste kalıbı', () => {
     expect(container.querySelector('.page-shell-bar-search')).toBeNull();
     const filterChildren = [...filters.querySelector('.list-v2-toolbar')!.children];
     expect(filterChildren[0].className).toContain('tenant-page-filter-search');
-    expect(filterChildren).toHaveLength(2);
+    expect(filterChildren).toHaveLength(3);
+    expect(within(filters as HTMLElement).getByRole('button', { name: 'Temizle' })).toBeTruthy();
     const body = container.querySelector('.page-shell-body')!;
     expect([...body.children].map((child) => child.className)).toEqual(['list-template-indicators', 'list-template-filters', 'list-template-main']);
     expect(container.querySelector('.list-template-list')!.classList.contains('is-striped')).toBe(true);

@@ -12,7 +12,7 @@ import { OPEN_PAGE_EVENT, openWorkspacePage, type WorkspaceOpenRequest } from '.
 import catalog from './inventoryStockOperations.fixture.json';
 import { shellCommand } from './shellCommand';
 
-// Stok Kartları standart tanımı (inventory-stock.json, sürüm 3, Liste kalıbı) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
+// Stok Kartları standart tanımı (inventory-stock.json, sürüm 5, Liste kalıbı) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // `inventoryStockOperations.fixture.json`, ErpOperationCatalog'un bu sayfanın kullandığı işlemlerinin anlık görüntüsüdür
 // (allowed: true); katalog değişirse yeniden üretilmelidir.
 
@@ -120,7 +120,7 @@ function setup(role = 'TenantAdmin') {
     if (endpoint === '/api/system-pages/inventory-stock/published') {
       return {
         id: 'sp', code: '@inventory-stock', name: standard.title, description: null, revision: 1, forms: [],
-        rights: { view: true, insert: true, update: true, delete: true }, screenKey: 'inventory-stock', source: 'standard', standardVersion: 3,
+        rights: { view: true, insert: true, update: true, delete: true }, screenKey: 'inventory-stock', source: 'standard', standardVersion: 5,
         definitionJson: JSON.stringify(standard.definition),
       };
     }
@@ -206,7 +206,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(query(first.url).get('q')).toBeNull();
     await chooseWarehouse();
     await waitFor(() => expect(gets(`/api/warehouses/${W}/balances/page`)).toHaveLength(1), T);
-    fireEvent.click(screen.getByLabelText('Pasif kartları da göster'));
+    fireEvent.click(screen.getByLabelText('Pasifler'));
     await waitFor(() => expect(calls.some((call) => call.url.startsWith(`/api/warehouses/${W}/balances/page`) && query(call.url).get('includeInactive') === 'true')).toBe(true), T);
     // Minimum altı, süzgeç alanının aç/kapa süzgecidir ve sunucuya belowMinimumOnly olarak gider.
     fireEvent.click(screen.getByLabelText('Minimum altı'));
@@ -219,6 +219,24 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     const before = gets('/api/warehouses/balances/page').length;
     fireEvent.change(warehouseSelect(), { target: { value: '' } });
     await waitFor(() => expect(gets('/api/warehouses/balances/page').length).toBeGreaterThan(before), T);
+  });
+
+  it('Temizle arama ve süzgeçleri varsayılana döndürür', async () => {
+    setup();
+    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await chooseWarehouse();
+    fireEvent.click(screen.getByLabelText('Pasifler'));
+    fireEvent.change(input('suzgec'), { target: { value: 'kal' } });
+    const clear = screen.getByRole('button', { name: 'Temizle' });
+    await waitFor(() => expect((clear as HTMLButtonElement).disabled).toBe(false), T);
+    fireEvent.click(clear);
+    await waitFor(() => {
+      expect(warehouseSelect().value).toBe('');
+      expect((screen.getByLabelText('Pasifler') as HTMLInputElement).checked).toBe(false);
+      expect(input('suzgec').value).toBe('');
+      expect((clear as HTMLButtonElement).disabled).toBe(true);
+    }, T);
+    await waitFor(() => expect(gets('/api/warehouses/balances/page').length).toBeGreaterThan(1), T);
   });
 
   it('saklanan süzgeç yalnız aynı firmada geri gelir (seçili depo başka firmaya taşınmaz)', async () => {
@@ -253,7 +271,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     const metric = (title: string) => screen.getByText(title, { selector: '.tenant-metric-label' }).closest('article') as HTMLElement;
     await waitFor(() => expect(metric('Stok değeri').querySelector('strong')?.textContent).toBe('1.234,50'), T);
-    expect(metric('Stok değeri').textContent).toContain('bu sayfa · TRY');
+    expect(metric('Stok değeri').textContent).toContain('TRY · bu sayfa');
     expect(metric('Kullanılabilir').querySelector('strong')?.textContent).toBe('23');
     expect(metric('Kullanılabilir').textContent).toContain('bu sayfa · ADET');
     expect(metric('Minimum altı').querySelector('strong')?.textContent).toBe('1');
@@ -282,28 +300,29 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(within(toolbar).getByPlaceholderText('Kod veya stok adıyla ara')).toBeTruthy();
     expect(toolbar.querySelector('.tenant-page-filter-search')?.nextElementSibling).toBeTruthy();
     expect(within(toolbar).getByLabelText('Depo').tagName).toBe('SELECT');
-    expect(within(toolbar).getByLabelText('Pasif kartları da göster')).toBeTruthy();
+    expect(within(toolbar).getByLabelText('Pasifler')).toBeTruthy();
+    expect((within(toolbar).getByRole('button', { name: 'Temizle' }) as HTMLButtonElement).disabled).toBe(true);
     expect(within(toolbar).getByLabelText('Minimum altı')).toBeTruthy();
     const list = container.querySelector('.tenant-page-data-grid') as HTMLElement;
     expect(list.closest('.list-template-list')).not.toBeNull();
     expect(within(list).queryByRole('button', { name: 'Detay paneli' })).toBeNull();
     expect(Array.from(list.querySelectorAll('th:not(.advanced-grid-select-cell)')).map((th) => th.textContent)).toEqual([
-      'Stok kodu', 'Stok adı', 'Kategori', 'Depo bakiyesi', 'Rezerve', 'Kullanılabilir', 'Minimum', 'Stok değeri', 'Maliyetsiz miktar', 'Durum',
+      'Kod', 'Stok adı', 'Kategori', 'Depo bakiyesi', 'Kullanılabilir', 'Minimum', 'Durum',
     ]);
     const cells = Array.from(listRow('Kalem').querySelectorAll('td:not(.advanced-grid-select-cell)')).map((td) => td.textContent);
-    expect(cells).toEqual(['KLM', 'Kalem', 'Kırtasiye', '5 ADET', '1 ADET', '4 ADET', '10', '25,00 TRY', '0 ADET', 'Minimum altı']);
+    expect(cells).toEqual(['KLM', 'Kalem', 'Kırtasiye', '5 ADET', '4 ADET', '10 ADET', 'Minimum altı']);
 
     // Kart grubu seçim yokken çizilmez, seçilen kartla birlikte açılır.
     expect(container.querySelector('.list-template-detail')).toBeNull();
     await selectCard();
     expect(detail().closest('.list-template-detail')).not.toBeNull();
-    expect(detail().querySelector('.tenant-page-detail-top .nx-code')?.textContent).toBe('KLM');
+    expect(detail().querySelector('.tenant-page-detail-top .nx-code')?.textContent).toBe('KLM · Kırtasiye · ADET');
     expect(within(detail()).getByRole('heading', { level: 3, name: 'Kalem' })).toBeTruthy();
     expect(within(detail()).queryAllByRole('tab')).toEqual([]);
     const stats = Array.from(detail().querySelectorAll('.tenant-page-metric')).map((tile) => tile.querySelector('.tenant-metric-label')?.textContent);
     expect(stats).toEqual(['Depo bakiyesi', 'Kullanılabilir']);
     const facts = Array.from(detail().querySelectorAll('.tenant-page-context-field')).map((field) => field.textContent);
-    expect(facts).toEqual(['Rezerve1 ADET', 'Minimum10', 'Stok değeri25,00 TRY', 'Maliyetsiz miktar0 ADET', 'KategoriKırtasiye', 'BirimADET']);
+    expect(facts).toEqual(['Rezerve1 ADET', 'Minimum10 ADET', 'Stok değeri25,00 TRY', 'Maliyetsiz miktar0 ADET']);
     // Depo dağılımı ve son hareketler tabloları karttan kalktı; hareketler ayrı ekranda.
     expect(gets(`/api/stock/items/${S1}/balances`)).toEqual([]);
     expect(calls.some((call) => call.url.includes('/transactions'))).toBe(false);
@@ -409,7 +428,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     await settle(100);
     expect(listRow('Kalem').getAttribute('aria-current')).toBe('true');
     fireEvent.click(await menuItem(/Hareket gir/));
-    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi · KLM · Merkez' }, T);
+    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi — KLM · Merkez' }, T);
     // Pencere yalnız giriş yapar: geçmiş tablosu, ters kayıt ve lot / seri ızgarası yok.
     expect(within(dialog).queryByText('Hareket 3')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Ters kayıt' })).toBeNull();
@@ -436,7 +455,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(gets(`/api/warehouses/${W}/balances/page`)).toHaveLength(1), T);
     await selectCard('Defter', S2);
     fireEvent.click(await menuItem(/Hareket gir/));
-    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi · DFT · Merkez' }, T);
+    const dialog = await screen.findByRole('dialog', { name: 'Stok hareketi — DFT · Merkez' }, T);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Satır ekle' }));
     fireEvent.change(document.getElementById('page-grid-hareketTakipIzgarasi-yeni-1-trackingCode')!, { target: { value: 'LOT-01' } });
     fireEvent.change(document.getElementById('page-grid-hareketTakipIzgarasi-yeni-1-quantity')!, { target: { value: '2' } });
