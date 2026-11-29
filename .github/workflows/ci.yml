@@ -17,9 +17,9 @@ concurrency:
 jobs:
   # .NET tests are sharded to shorten feedback time. Every test runs exactly once:
   #   unit          -> tests/UnitTests project (all tests)
-  #   integration-1..4 -> explicit class lists from tests/IntegrationTests/ci-shards.json
+  #   integration-1..5 -> explicit class lists from tests/IntegrationTests/ci-shards.json
   #                   (greedy-balanced by measured per-class duration)
-  #   integration-5 -> the COMPLEMENT of shards 1-4 (`!~` terms joined with `&`), so new or
+  #   integration-6 -> the COMPLEMENT of shards 1-5 (`!~` terms joined with `&`), so new or
   #                   unlisted test classes can never be missed.
   # To rebalance, edit ci-shards.json only.
   dotnet-tests:
@@ -46,6 +46,9 @@ jobs:
             project: tests/IntegrationTests
             index: "3"
           - shard: integration-5
+            project: tests/IntegrationTests
+            index: "4"
+          - shard: integration-6
             project: tests/IntegrationTests
             index: "rest"
     steps:
