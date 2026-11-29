@@ -90,6 +90,31 @@ export const LEFT_PANEL_SECTIONS = ["components", "layers", "queries", "variable
 export type LeftPanelSection = (typeof LEFT_PANEL_SECTIONS)[number];
 export type LeftPanelState = { open: Record<LeftPanelSection, boolean>; weights: Record<LeftPanelSection, number> };
 export const LEFT_PANEL_STORAGE_KEY = "nexora.studio.leftPanel";
+export const PANEL_WIDTHS_STORAGE_KEY = "nexora.studio.panelWidths";
+export const MIN_PANEL_WIDTH = 220;
+export const MAX_PANEL_WIDTH = 420;
+export type PanelWidths = { left: number; right: number };
+export const DEFAULT_PANEL_WIDTHS: PanelWidths = { left: 260, right: 320 };
+export function parsePanelWidths(raw: string | null | undefined): PanelWidths {
+  if (!raw) return { ...DEFAULT_PANEL_WIDTHS };
+  try {
+    const value = JSON.parse(raw) as Partial<Record<keyof PanelWidths, unknown>>;
+    const width = (side: keyof PanelWidths) => typeof value?.[side] === "number" && Number.isFinite(value[side])
+      ? Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, value[side] as number)) : DEFAULT_PANEL_WIDTHS[side];
+    return { left: width("left"), right: width("right") };
+  } catch { return { ...DEFAULT_PANEL_WIDTHS }; }
+}
+/** Katman sayacı görünür ağaçta gösterilen her düğümü sayar (sahip dahil). */
+export const layerTreeCount = (nodes: readonly unknown[]) => nodes.length;
+export const isRequiredTemplateSlot = (type: string, slot: unknown) => type === "dataTable" && slot === "list";
+export function removeAtIndex<T>(items: readonly T[], index: number): { items: T[]; removed: T; index: number } | null {
+  if (!Number.isInteger(index) || index < 0 || index >= items.length) return null;
+  return { items: [...items.slice(0, index), ...items.slice(index + 1)], removed: items[index], index };
+}
+export function restoreAtIndex<T>(items: readonly T[], item: T, index: number): T[] {
+  const at = Math.max(0, Math.min(items.length, index));
+  return [...items.slice(0, at), item, ...items.slice(at)];
+}
 export const MIN_SECTION_PX = 64;
 export const defaultLeftPanelState = (): LeftPanelState => ({
   open: { components: true, layers: true, queries: false, variables: false },

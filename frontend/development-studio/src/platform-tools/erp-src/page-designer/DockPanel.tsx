@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Pin, PinOff, type LucideIcon } from "lucide-react";
-import { DOCKS_STORAGE_KEY, parseDockState, type DockSide, type DockState } from "./leftPanelModel";
+import { DEFAULT_PANEL_WIDTHS, DOCKS_STORAGE_KEY, MAX_PANEL_WIDTH, MIN_PANEL_WIDTH, PANEL_WIDTHS_STORAGE_KEY, parseDockState, parsePanelWidths, type DockSide, type DockState, type PanelWidths } from "./leftPanelModel";
 import "./left-panel.css";
 
 /** Sol/sağ yuvanın sabitleme durumu (localStorage `nexora.studio.docks`); değişince tuval genişliği yeniden hesaplanır. */
 const COLLAPSED_STORAGE_KEY = "nexora.studio.designer.panels.collapsed";
 export function useDocks() {
+  const [widths, setWidths] = useState<PanelWidths>(() => { try { return parsePanelWidths(localStorage.getItem(PANEL_WIDTHS_STORAGE_KEY)); } catch { return { ...DEFAULT_PANEL_WIDTHS }; } });
   const [pinned, setPinned] = useState<DockState>(() => { try { return parseDockState(localStorage.getItem(DOCKS_STORAGE_KEY)); } catch { return parseDockState(null); } });
   const [collapsed, setCollapsed] = useState<DockState>(() => { try { return JSON.parse(localStorage.getItem(COLLAPSED_STORAGE_KEY) ?? "{}"); } catch { return { left: false, right: false }; } });
   useEffect(() => {
@@ -14,10 +15,13 @@ export function useDocks() {
     window.dispatchEvent(new Event("resize"));
   }, [pinned]);
   useEffect(() => { try { localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(collapsed)); } catch { /* depolama kapalı olabilir */ } }, [collapsed]);
+  useEffect(() => { try { localStorage.setItem(PANEL_WIDTHS_STORAGE_KEY, JSON.stringify(widths)); } catch { /* depolama kapalı olabilir */ } window.dispatchEvent(new Event("resize")); }, [widths]);
+  const setWidth = useCallback((side: DockSide, value: number) => setWidths((current) => ({ ...current, [side]: Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, value)) })), []);
   const toggle = useCallback((side: DockSide) => setPinned((current) => ({ ...current, [side]: !current[side] })), []);
   const toggleCollapsed = useCallback((side: DockSide) => setCollapsed((current) => ({ ...current, [side]: !current[side] })), []);
   const workspaceClass = `${pinned.left ? "" : " pd-unpin-left"}${pinned.right ? "" : " pd-unpin-right"}${collapsed.left ? " pd-collapse-left" : ""}${collapsed.right ? " pd-collapse-right" : ""}`;
-  return { pinned, collapsed, toggle, toggleCollapsed, workspaceClass };
+  const workspaceStyle = { "--pd-left-width": `${widths.left}px`, "--pd-right-width": `${widths.right}px` } as CSSProperties;
+  return { pinned, collapsed, toggle, toggleCollapsed, workspaceClass, widths, setWidth, workspaceStyle };
 }
 
 export type RailItem = { label: string; icon: LucideIcon };
@@ -32,6 +36,8 @@ type Props = {
   /** Sabitlenmemiş sağ yuvada değişince (ör. seçilen bileşen) raydaki rozet bir kez yanıp söner; yuva kendiliğinden açılmaz. */
   attentionKey?: string | null;
   children: ReactNode;
+  width?: number;
+  onWidthChange?: (width: number) => void;
 };
 
 /**
@@ -39,7 +45,7 @@ type Props = {
  * üzerine gelince ya da tıklayınca panel tuvalin üstüne kayar; işaretçi ayrılınca, Esc'de ya da dışarı tıklanınca gizlenir.
  * Panel içeriği hep bağlı kalır (arama, açık bölümler gibi iç durum kaybolmaz).
  */
-export default function DockPanel({ side, pinned, onTogglePin, collapsed = false, onToggleCollapse, rail, attentionKey, children }: Props) {
+export default function DockPanel({ side, pinned, onTogglePin, collapsed = false, onToggleCollapse, rail, attentionKey, children, width = 260, onWidthChange }: Props) {
   const [open, setOpen] = useState(false);
   const [pulse, setPulse] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -75,6 +81,15 @@ export default function DockPanel({ side, pinned, onTogglePin, collapsed = false
   }, [attentionKey, pinned, open]);
 
   const pinTitle = pinned ? "Sabitlemeyi kaldır" : "Sabitle";
+  const startResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!onWidthChange) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = width;
+    const move = (moveEvent: PointerEvent) => onWidthChange(startWidth + (side === "left" ? moveEvent.clientX - startX : startX - moveEvent.clientX));
+    const end = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+  };
   return <div ref={rootRef} className={`pd-dock pd-dock-${side}${pinned ? " is-pinned" : " is-unpinned"}${showing ? " is-open" : ""}`}
     onMouseEnter={() => { if (!pinned) { if (open) clearTimer(); } }}
     onMouseLeave={() => { if (!pinned) later(() => setOpen(false), 350); }}>
@@ -91,6 +106,7 @@ export default function DockPanel({ side, pinned, onTogglePin, collapsed = false
     </div>}
     <div className="pd-dock-panel" hidden={collapsed || (!pinned && !open) ? true : undefined}>
       <div className="pd-dock-bar">
+        {onWidthChange && <button type="button" className={`pd-panel-resize pd-panel-resize-${side}`} title="Sürükleyerek panel genişliğini ayarla (220–420 px)" aria-label={`${side === "left" ? "Sol" : "Sağ"} panel genişliğini ayarla`} onPointerDown={startResize}><span/></button>}
         {onToggleCollapse && <button type="button" className="pd-dock-collapse" aria-label="Paneli daralt" title="Paneli daralt" onClick={onToggleCollapse}>‹</button>}
         <button type="button" className="pd-dock-pin" aria-pressed={pinned} title={pinTitle} aria-label={pinTitle} onClick={() => { clearTimer(); onTogglePin(); }}>
           {pinned ? <Pin size={13}/> : <PinOff size={13}/>}

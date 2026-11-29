@@ -69,6 +69,7 @@ const saveNow = async () => { await key({ key: "s", ctrlKey: true }); await flus
 
 describe("CustomPagesPage on a record card", () => {
   it("Ctrl+D on a record part does nothing and Delete removes a field through the record model", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     const host = await open();
     expect(host.querySelector(".rfl")).not.toBeNull();
     await addVade(host);
@@ -117,6 +118,7 @@ describe("CustomPagesPage on a record card", () => {
   });
 
   it("Delete on window content removes it and the window's contains drops it", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     catalogComponents.definition = { ...start, components: [...start.components,
       { id: "pencere", type: "dialog", name: "pencere", props: { slot: "dialogs", presentation: "dialog", title: "Not penceresi", contains: ["pencereNotu", "pencereUyari"] } },
       { id: "pencereNotu", type: "text", name: "pencereNotu", props: { slot: "dialog", text: "Pencere notu" } },
