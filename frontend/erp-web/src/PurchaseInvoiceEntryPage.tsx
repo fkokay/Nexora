@@ -625,6 +625,7 @@ export default function PurchaseInvoiceEntryPage({
           // The save issues the invoice (İşlendi): no current step before that.
           statusFlow: <PurchaseCreateInvoiceFlow />,
         }}
+        subtitle={<span>Fatura tarihi {displayDate(invoiceDate)}{dueDate ? ` · Vade ${displayDate(dueDate)}` : ""}</span>}
         aside={
           <DetailContext title="Belge zinciri">
             <DetailChain
@@ -691,6 +692,7 @@ export default function PurchaseInvoiceEntryPage({
               disabled={busy}
             />
           </label>
+          <p className="rf-field">Döviz <b>{selected.currencyCode || "—"}</b></p>
           {dueDate && typeof termDays === "number" && (
             <p className="rf-field pie-create-due">{`Vade ${dueDate} · ${termDays} gün`}</p>
           )}

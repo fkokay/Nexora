@@ -6,6 +6,7 @@ import AsyncStockItemPicker from "../../sales/AsyncStockItemPicker";
 import { LineAddLabel, SALES_FORM_HINTS, SalesFormLines, salesFormTotalRows } from "../../sales/salesDocumentForm";
 import { purchaseCreateOrderTotals } from "../../purchasing/purchaseCreateForms";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
+import { DetailContext, DetailKeyValues, DetailTiles } from "../../document-detail/DocumentDetailLayout";
 import "../../sales/sales-record-forms.css";
 import "../../sales/purchase-order-create.css";
 
@@ -161,6 +162,11 @@ export default function SupplierQuoteCreateForm({ token, onCancel, onCreated }: 
         onCancel={onCancel}
         error={error}
         onDismissError={() => setError("")}
+        subtitle={<>{quoteDate && <span>Teklif tarihi {quoteDate}</span>}{validUntil && <span> · Geçerlilik sonu {validUntil}</span>}</>}
+        aside={supplier ? <DetailContext title="Tedarikçi özeti">
+          <DetailTiles items={[{ label: "Teklif toplamı", value: money(totals.total) }, { label: "Satır", value: lines.length }]} />
+          <DetailKeyValues items={[{ label: "Tedarikçi kodu", value: supplier.code }, { label: "Para birimi", value: currencyCode }]} />
+        </DetailContext> : undefined}
         status={
           <>
             <span>Talep olmadan girilen teklif. Miktar stok kartının temel birimindedir; KDV %{STANDALONE_QUOTE_VAT_PERCENT} uygulanır.</span>

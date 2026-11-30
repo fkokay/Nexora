@@ -3,6 +3,7 @@ import { InvoiceDraftDocumentFields } from "./InvoiceDraftDocumentFields";
 import { InvoiceDraftLineEditor } from "./InvoiceDraftLineEditor";
 import { InvoiceDraftTotals } from "./InvoiceDraftTotals";
 import { RecordFormPage } from "../../record-form/RecordForm";
+import { DetailContext, DetailKeyValues, DetailTiles } from "../../document-detail/DocumentDetailLayout";
 import { SALES_FORM_HINTS } from "../../sales/salesDocumentForm";
 import { SupplierInvoiceDraftFlow } from "../../purchasing/purchaseCreateForms";
 import "../../standalone-supplier-invoice-draft.css";
@@ -31,6 +32,13 @@ export function InvoiceDraftForm(props: InvoiceDraftFormProps) {
         hints: SALES_FORM_HINTS,
       }}
       mode={props.editing ? "edit" : "create"}
+      aside={supplier ? <DetailContext title="Tedarikçi özeti">
+        <DetailTiles items={[
+          { label: "Genel toplam", value: `${(Number(props.draft.grandTotal) || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${props.draft.currencyCode}` },
+          { label: "Satır", value: props.draft.lines.length },
+        ]} />
+        <DetailKeyValues items={[{ label: "Tedarikçi", value: supplier.name }, { label: "Döviz", value: props.draft.currencyCode || "—" }]} />
+      </DetailContext> : undefined}
       busy={props.busy}
       saveLabel={props.editing ? "Taslağı güncelle" : "Taslağı kaydet"}
       formId="standalone-invoice-draft-form"
