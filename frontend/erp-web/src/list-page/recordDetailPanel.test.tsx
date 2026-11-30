@@ -49,4 +49,12 @@ describe("RecordDetailPanel", () => {
       related={[{ label: "Satınalma siparişi", code: "SSP-1" }]} />);
     expect(screen.getByRole("button", { name: /Satınalma siparişi.*SSP-1/ })).toHaveProperty("disabled", true);
   });
+
+  it("supports definition driven layout styling and a panel without a close control", () => {
+    const { container } = render(<RecordDetailPanel ariaLabel="Record" title="Configured record" className="tenant-page-detail"
+      style={{ gridColumn: "span 4" }} showClose={false} onClose={() => {}} />);
+    expect(container.querySelector(".nx-detail")?.className).toContain("tenant-page-detail");
+    expect((container.querySelector(".nx-detail") as HTMLElement).style.gridColumn).toBe("span 4");
+    expect(screen.queryByRole("button", { name: "Detay panelini kapat" })).toBeNull();
+  });
 });
