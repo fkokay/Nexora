@@ -41,10 +41,6 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "manufacturing-order-create": "manufacturing-orders",
   "fixed-asset-create": "fixed-assets",
   "fixed-asset-card": "fixed-assets",
-  "fixed-asset-depreciation-run": "fixed-assets",
-  "fixed-asset-assignments": "fixed-assets",
-  "fixed-asset-depreciation-report": "fixed-assets",
-  "fixed-asset-categories": "fixed-assets",
 };
 
 /** Screens outside every module: home, assistant, settings and platform/customization tools. */
