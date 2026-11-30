@@ -325,7 +325,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(container.querySelector('.list-template-detail')).toBeNull();
     await selectCard();
     expect(detail().closest('.list-template-detail')).not.toBeNull();
-    expect(detail().querySelector('.tenant-page-detail-top .nx-code')?.textContent).toBe('KLM · Kırtasiye · ADET');
+    expect(detail().querySelector('.nx-detail-top .nx-code')?.textContent).toBe('KLM · Kırtasiye · ADET');
     expect(within(detail()).getByRole('heading', { level: 3, name: 'Kalem' })).toBeTruthy();
     expect(within(detail()).queryAllByRole('tab')).toEqual([]);
     const stats = Array.from(detail().querySelectorAll('.tenant-page-metric')).map((tile) => tile.querySelector('.tenant-metric-label')?.textContent);
