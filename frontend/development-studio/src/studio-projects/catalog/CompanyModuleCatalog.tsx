@@ -85,7 +85,12 @@ export function CompanyModuleCatalog({ token, tenant, projects, canDevelop, onOp
       const nested = await Promise.all(listing.entries.map(entry => entry.kind === "Directory" ? read(entry.path) : Promise.resolve(/^uzantilar\//.test(entry.path.slice(root.length + 1)) ? [entry.path] : [])));
       return nested.flat();
     };
-    void read(`${root}/uzantilar`).then(files => { if (live) setExtensions(files); }).catch(() => { if (live) setExtensions([]); });
+    // Olmayan klasör Runner'da 400 döndürür; önce kökte uzantilar klasörü var mı bak, konsolu hatayla doldurma.
+    const load = async (): Promise<string[]> => {
+      const listing = await api<WorkspaceFileListing>(`/studio/projects/${workspace.project.id}/workspace-requests/${workspace.request.id}/files?path=${encodeURIComponent(root)}&offset=0`, token);
+      return listing.entries.some(entry => entry.kind === "Directory" && entry.path === `${root}/uzantilar`) ? read(`${root}/uzantilar`) : [];
+    };
+    void load().then(files => { if (live) setExtensions(files); }).catch(() => { if (live) setExtensions([]); });
     return () => { live = false; };
   }, [workspace, token]);
 
