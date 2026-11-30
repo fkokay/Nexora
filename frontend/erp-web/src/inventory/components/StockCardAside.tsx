@@ -3,6 +3,7 @@ import { api } from "../../erpApi";
 import type { AuditEventPage, InventoryBalance } from "../../erp-types";
 import { RecordFormGroup } from "../../record-form/RecordForm";
 import { stockLevel } from "./InventoryStockGrid";
+import { ArrowRight } from "lucide-react";
 
 const quantity = (value: number) => value.toLocaleString("tr-TR", { maximumFractionDigits: 4 });
 const money = (value: number) =>
@@ -82,6 +83,7 @@ export function StockCardAside({
   createdAt,
   balance,
   scope,
+  onOpenMovements,
 }: {
   token: string;
   role: string;
@@ -91,6 +93,7 @@ export function StockCardAside({
   balance: InventoryBalance | undefined;
   /** Where the balance comes from: the list's warehouse filter. */
   scope: string;
+  onOpenMovements?: () => void;
 }) {
   const history = useStockCardHistory(token, code, createdAt, role === "TenantAdmin");
   const valued = balance ? balance.quantityOnHand - balance.unvaluedQuantity : 0;
@@ -109,15 +112,17 @@ export function StockCardAside({
               <small>Kullanılabilir</small>
               <b className={short ? "inventory-stock-low" : undefined}>{`${quantity(balance.availableQuantity)} ${balance.unitCode}`}</b>
             </div>
-            <div title="Stok değeri / maliyetli miktar">
-              <small>Birim maliyet</small>
-              <b>{unitCost == null ? "—" : `${money(unitCost)} ${balance.baseCurrencyCode}`}</b>
-            </div>
-            <div>
-              <small>Stok değeri</small>
-              <b>{`${money(balance.valuationAmountBase)} ${balance.baseCurrencyCode}`}</b>
-            </div>
           </div>
+        </RecordFormGroup>
+      )}
+      {balance && (
+        <RecordFormGroup title="Değer bilgileri">
+          <dl>
+            <dt>Birim maliyet</dt>
+            <dd>{unitCost == null ? "—" : `${money(unitCost)} ${balance.baseCurrencyCode}`}</dd>
+            <dt>Stok değeri</dt>
+            <dd>{`${money(balance.valuationAmountBase)} ${balance.baseCurrencyCode}`}</dd>
+          </dl>
         </RecordFormGroup>
       )}
       {history && history.length > 0 && (
@@ -129,6 +134,13 @@ export function StockCardAside({
               </li>
             ))}
           </ol>
+        </RecordFormGroup>
+      )}
+      {onOpenMovements && (
+        <RecordFormGroup title="İlgili kayıtlar">
+          <button type="button" className="nx-def-link" onClick={onOpenMovements}>
+            Stok hareketleri <ArrowRight size={14} aria-hidden="true" />
+          </button>
         </RecordFormGroup>
       )}
     </>

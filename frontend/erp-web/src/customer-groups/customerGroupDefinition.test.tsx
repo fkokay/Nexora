@@ -130,6 +130,8 @@ describe('Cari Grupları definition screen', () => {
     expect(command('open')).toBeNull();
     await click(rowOf('KUR'));
     expect(rowOf('KUR').getAttribute('aria-current')).toBe('true');
+    expect(screen.getByText('Ctrl+. bağlam paneli')).toBeTruthy();
+    expect(document.querySelector('.rf-aside')?.textContent).toContain('Cari grubu özeti');
     expect(field(/^Kod/).value).toBe('KUR');
     expect(field(/^Ad/).value).toBe('Kurumsal müşteriler');
     expect(command('save')).toBeTruthy();

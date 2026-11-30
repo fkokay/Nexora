@@ -11,6 +11,7 @@ import "../../inventory-record-forms.css";
 type CreateLocationFormProps = {
   locations: Location[];
   warehouseId: string;
+  warehouse?: { code: string; name: string };
   code: string;
   name: string;
   parentLocationId: string;
@@ -28,6 +29,7 @@ type CreateLocationFormProps = {
 export function CreateLocationForm({
   locations,
   warehouseId,
+  warehouse,
   code,
   name,
   parentLocationId,
@@ -40,12 +42,15 @@ export function CreateLocationForm({
   onCancel,
 }: CreateLocationFormProps) {
   const blocked = !warehouseId || !code.trim() || !name.trim();
+  const goToSection = (id: string) => document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 
   return (
     <section className="inv-rf-embedded">
       <RecordFormPage
         variant="dialog"
+        footerHints={["Ctrl+S kaydet"]}
         title="Konum oluştur"
+        subtitle={<span>{warehouse ? `${warehouse.code} · ${warehouse.name}` : "Depo seçilmedi · Kaydetmek için önce depo seçin"}</span>}
         mode="create"
         busy={busy}
         saveLabel="Konumu kaydet"
@@ -68,7 +73,7 @@ export function CreateLocationForm({
         onCancel={onCancel}
         status={
           <>
-            <span>TenantAdmin yetkisiyle kaydedilir ve audit izi oluşturulur.</span>
+            <span>Depo yöneticisi yetkisiyle kaydedilir ve denetim kaydı oluşturulur.</span>
             {!warehouseId && (
               <span className="rf-status-warning">
                 Konum eklemek için önce depo seçin.
@@ -76,7 +81,10 @@ export function CreateLocationForm({
             )}
           </>
         }
+        aside={<RecordFormGroup title="Depo bilgileri"><dl><dt>Depo</dt><dd>{warehouse ? `${warehouse.code} · ${warehouse.name}` : "—"}</dd></dl></RecordFormGroup>}
       >
+        <nav className="rf-tabs" aria-label="Konum bölümleri"><button type="button" onClick={() => goToSection("create-location-identity")}>Konum kimliği</button></nav>
+        <div id="create-location-identity">
         <RecordFormGroup
           title="Konum Kimliği"
           bodyClassName="rf-identity inv-rf-identity-3"
@@ -124,6 +132,7 @@ export function CreateLocationForm({
             kurabilirsiniz.
           </small>
         </RecordFormGroup>
+        </div>
       </RecordFormPage>
     </section>
   );
@@ -133,6 +142,7 @@ export type LocationEditValues = { code: string; name: string; parentLocationId:
 
 type EditLocationFormProps = {
   editing: Location;
+  warehouse?: { code: string; name: string };
   locations: Location[];
   values: LocationEditValues;
   /** Values the form was opened with: previous values of changed fields. */
@@ -162,6 +172,7 @@ const parentText = (locations: Location[], id: string) => {
 /** Edit form of the selected location, beside the list (the former edit dialog's fields and checks). */
 export function EditLocationForm({
   editing,
+  warehouse,
   locations,
   values,
   baseline,
@@ -172,12 +183,15 @@ export function EditLocationForm({
   onSubmit,
 }: EditLocationFormProps) {
   const set = (patch: Partial<LocationEditValues>) => onChange({ ...values, ...patch });
+  const goToSection = (id: string) => document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   const missing = !values.code.trim() || !values.name.trim();
   return (
     <section className="inv-rf-embedded">
       <RecordFormPage
         variant="dialog"
+        footerHints={["Ctrl+S kaydet"]}
         title={`${editing.code} konumunu düzenle`}
+        subtitle={<><span>{values.name}</span><span className="rf-code">{values.isActive ? "Aktif" : "Pasif"}</span><span>Üst konum: {parentText(locations, values.parentLocationId)}</span></>}
         mode="edit"
         busy={busy}
         saveLabel="Değişiklikleri kaydet"
@@ -199,8 +213,11 @@ export function EditLocationForm({
           onSubmit(event);
         }}
         onCancel={onCancel}
-        status={<span>Güncelleme sürüm denetimiyle ve audit iziyle kaydedilir.</span>}
+        status={<span>Güncelleme sürüm denetimiyle ve denetim kaydıyla kaydedilir.</span>}
+        aside={<RecordFormGroup title="Konum özeti"><dl><dt>Depo</dt><dd>{warehouse ? `${warehouse.code} · ${warehouse.name}` : "—"}</dd><dt>Üst konum</dt><dd>{parentText(locations, values.parentLocationId)}</dd></dl></RecordFormGroup>}
       >
+        <nav className="rf-tabs" aria-label="Konum bölümleri"><button type="button" onClick={() => goToSection("edit-location-identity")}>Konum kimliği</button><button type="button" onClick={() => goToSection("edit-location-placement")}>Yerleşim ve durum</button></nav>
+        <div id="edit-location-identity">
         <RecordFormGroup title="Konum Kimliği" bodyClassName="rf-pair">
           <RecordFieldChange changed={values.code.trim() !== baseline.code} previous={baseline.code}>
             <label>
@@ -227,6 +244,8 @@ export function EditLocationForm({
             </label>
           </RecordFieldChange>
         </RecordFormGroup>
+        </div>
+        <div id="edit-location-placement">
         <RecordFormGroup title="Yerleşim ve Durum" bodyClassName="rf-pair">
           <RecordFieldChange
             changed={values.parentLocationId !== baseline.parentLocationId}
@@ -253,6 +272,7 @@ export function EditLocationForm({
             </label>
           </RecordFieldChange>
         </RecordFormGroup>
+        </div>
       </RecordFormPage>
     </section>
   );

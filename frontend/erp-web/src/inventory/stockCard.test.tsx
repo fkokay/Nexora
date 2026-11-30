@@ -283,8 +283,9 @@ describe('Stok kartı record screen (mockup 01 record part)', () => {
     const status = within(aside).getByRole('region', { name: 'Stok durumu' });
     expect(status.textContent).toContain('420 ADET');
     expect(status.textContent).toContain('160 ADET');
-    expect(status.textContent).toContain('35,00 TRY');
-    expect(status.textContent).toContain('14.700,00 TRY');
+    expect(within(aside).getByRole('region', { name: 'Değer bilgileri' }).textContent).toContain('35,00 TRY');
+    expect(within(aside).getByRole('region', { name: 'Değer bilgileri' }).textContent).toContain('14.700,00 TRY');
+    expect(within(aside).getByRole('button', { name: 'Stok hareketleri' })).toBeTruthy();
     const history = await within(aside).findByRole('region', { name: 'Geçmiş' });
     await waitFor(() => expect(history.textContent).toContain('Ayşe K.'));
     expect(history.textContent).not.toContain('Ali V.');
@@ -315,6 +316,7 @@ describe('Stok kartı record screen (mockup 01 record part)', () => {
     renderStock('TenantUser', 'inventory-stock-create');
     await waitFor(() => expect(screen.getByPlaceholderText('STK-1001')).toBeTruthy());
     await settle();
+    expect(header().textContent).toContain('Yeni stok kartı');
     expect(header().querySelector('.rf-dirty')).toBeNull();
     expect(within(header()).queryByRole('group', { name: 'Kayıtlar arası gezinme' })).toBeNull();
     expect(form().querySelector('.rf-aside')).toBeNull();

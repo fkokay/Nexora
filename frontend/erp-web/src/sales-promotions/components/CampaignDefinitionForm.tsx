@@ -1,10 +1,12 @@
 import type { FormEvent, ReactNode } from "react";
+import { useState } from "react";
 import { formatAmount, formatDate } from "../../document-detail/DocumentDetailLayout";
-import { RecordFieldChange, RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
+import { RecordFieldChange, RecordFormGroup, RecordFormPage, RecordFormTabs, RequiredMark } from "../../record-form/RecordForm";
 import { campaignState, campaignStateLabels, daysBetween } from "../campaignState";
 import { CampaignStatusTag } from "./CampaignDefinitionList";
 import type { Campaign, Performance, Quote } from "./types";
 import "../../sales/sales-record-forms.css";
+import { DetailContext, DetailKeyValues } from "../../document-detail/DocumentDetailLayout";
 
 export type CampaignDraft = { code: string; name: string; percent: string; from: string; through: string };
 export type CampaignDraftKey = keyof CampaignDraft;
@@ -74,12 +76,13 @@ export function CampaignDefinitionForm(p: Props) {
       control
     );
   const readOnly = !p.admin;
+  const [activeSection, setActiveSection] = useState("identity");
   return (
     <section className="inv-rf-embedded kmp-rf-embedded">
       <RecordFormPage
         variant="dialog"
         className="sales-rf"
-        title={edit && c ? c.name : "Kampanya oluştur"}
+        title="Satış kampanyası"
         subtitle={
           edit && c ? (
             <>
@@ -88,6 +91,20 @@ export function CampaignDefinitionForm(p: Props) {
             </>
           ) : undefined
         }
+        aside={edit && c ? <>
+          <DetailContext title="Performans">
+            <DetailKeyValues items={[
+              { label: "Durum", value: campaignStateLabels[campaignState(c, p.today)] },
+              { label: "İndirim", value: `%${c.discountPercent.toLocaleString("tr-TR")}` },
+              { label: "Başlangıç", value: formatDate(c.effectiveFrom) },
+              { label: "Bitiş", value: formatDate(c.effectiveThrough) },
+              { label: "Uygulanan teklif", value: p.performance?.appliedQuotes ?? "—" },
+              { label: "Bağlı sipariş", value: p.performance?.linkedOrders ?? "—" },
+            ]} />
+          </DetailContext>
+          <CampaignResults campaign={c} performance={p.performance} today={p.today} />
+          <CampaignApply campaign={c} quotes={p.quotes} today={p.today} busy={p.busy} quoteId={p.quoteId} selectId={p.applySelectId} onQuoteChange={p.onQuoteChange} onApply={p.onApply} />
+        </> : undefined}
         mode={p.mode}
         busy={p.busy}
         saveLabel={edit ? "Değişiklikleri kaydet" : "Kampanya oluştur"}
@@ -98,6 +115,7 @@ export function CampaignDefinitionForm(p: Props) {
         onCancel={p.onCancel}
         error={p.error}
         onDismissError={p.onDismissError}
+        footerHints={["Ctrl+S kaydet", "Esc kapat"]}
         status={
           <>
             <span>İndirim tutarları sunucuda hesaplanır.</span>
@@ -105,7 +123,8 @@ export function CampaignDefinitionForm(p: Props) {
           </>
         }
       >
-        <RecordFormGroup title="Kampanya Kimliği" bodyClassName="rf-identity sales-rf-identity-2">
+        <RecordFormTabs tabs={[{ key: "identity", label: "Kampanya kimliği" }, { key: "validity", label: "İndirim ve geçerlilik" }]} active={activeSection} onChange={setActiveSection} label="Kampanya bölümleri">
+        {activeSection === "identity" && <RecordFormGroup title="Kampanya Kimliği" bodyClassName="rf-identity sales-rf-identity-2">
           {wrap(
             "code",
             p.baseline?.code,
@@ -140,8 +159,8 @@ export function CampaignDefinitionForm(p: Props) {
               />
             </label>,
           )}
-        </RecordFormGroup>
-        <RecordFormGroup title="İndirim ve Geçerlilik" bodyClassName="sales-rf-triple">
+        </RecordFormGroup>}
+        {activeSection === "validity" && <RecordFormGroup title="İndirim ve Geçerlilik" bodyClassName="sales-rf-triple">
           {wrap(
             "percent",
             p.baseline ? `%${Number(p.baseline.percent).toLocaleString("tr-TR")}` : null,
@@ -188,20 +207,8 @@ export function CampaignDefinitionForm(p: Props) {
               />
             </label>,
           )}
-        </RecordFormGroup>
-        {edit && c && <CampaignResults campaign={c} performance={p.performance} today={p.today} />}
-        {edit && c && (
-          <CampaignApply
-            campaign={c}
-            quotes={p.quotes}
-            today={p.today}
-            busy={p.busy}
-            quoteId={p.quoteId}
-            selectId={p.applySelectId}
-            onQuoteChange={p.onQuoteChange}
-            onApply={p.onApply}
-          />
-        )}
+        </RecordFormGroup>}
+        </RecordFormTabs>
       </RecordFormPage>
     </section>
   );

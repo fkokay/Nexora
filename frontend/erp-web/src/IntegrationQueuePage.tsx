@@ -19,6 +19,7 @@ import {
 } from "./record-form/RecordForm";
 import "./platform-record-forms.css";
 import { ListPageHeader } from "./list-page/ListPageHeader";
+import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 
 type EDocumentSubmission = {
   operationId: string;
@@ -696,6 +697,7 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
     data?.items.find((item) => item.operationId === selectedOperationId) ??
     data?.items[0] ??
     null;
+  const selectedSourceDocument = sourceDocuments.find((item) => item.id === documentId) ?? null;
   return (
     <div className="integration-queue-page list-v2">
       <ListPageHeader
@@ -734,12 +736,29 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
         <RecordFormPage
           variant="dialog"
           className="prf-flush prf-edoc"
-          title={tr("E-belge gönderim taslağı", "E-document submission draft")}
+          title={tr(`${documentTypeLabel(documentType)} gönderim taslağı`, `${documentTypeLabel(documentType)} submission draft`)}
           mode="create"
+          subtitle={selectedSourceDocument ? `${selectedSourceDocument.number} · ${selectedSourceDocument.counterpartyName}` : tr("Belge seçilmedi", "No document selected")}
           busy={submitting}
           saveLabel={tr("Onay için taslak oluştur", "Create draft for approval")}
           onSubmit={(event) => void prepareSubmission(event)}
           onCancel={() => setNewSubmissionOpen(false)}
+          asideMode="always"
+          aside={selectedSourceDocument ? <RecordDetailPanel
+            ariaLabel={tr("Gönderilecek belge özeti", "Source document summary")}
+            title={selectedSourceDocument.counterpartyName}
+            code={selectedSourceDocument.number}
+            kind={documentTypeLabel(documentType)}
+            metrics={[{ label: tr("Belge toplamı", "Document total"), value: selectedSourceDocument.total.toLocaleString(locale(), { minimumFractionDigits: 2 }), unit: selectedSourceDocument.currencyCode }]}
+            facts={[
+              { label: tr("Düzenleme tarihi", "Issue date"), value: new Date(selectedSourceDocument.issueDate).toLocaleDateString(locale()) },
+              { label: tr("Durum", "Status"), value: selectedSourceDocument.status },
+              { label: tr("Para birimi", "Currency"), value: selectedSourceDocument.currencyCode },
+            ]}
+            onClose={() => undefined}
+            showClose={false}
+          /> : undefined}
+          footerHints={[tr("Ctrl+S taslak oluştur · Esc kapat", "Ctrl+S create draft · Esc close")]}
           onReset={() => {
             setDocumentId("");
             setSourcePreview(null);

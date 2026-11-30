@@ -11,6 +11,7 @@ import {
 import { useState, type ReactNode } from "react";
 import type { Field, Form, Submission } from "../types";
 import { getDefaultFieldValues, groupFieldsBySection, isFieldRequired, isFieldVisible } from "../types";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 type Props = {
   forms: Form[];
@@ -61,6 +62,8 @@ export function CustomFormsCatalog({
   control,
 }: Props) {
   const [valuesByForm, setValuesByForm] = useState<Record<string, Record<string, string>>>({});
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [activeInspectorTab, setActiveInspectorTab] = useState("summary");
   const drafts = forms.filter((form) => form.status === "Draft");
   const valuesKey = (form: Form) => `${form.id}:${form.version}`;
   const valuesFor = (form: Form) => valuesByForm[valuesKey(form)] ?? getDefaultFieldValues(form.fields);
@@ -130,7 +133,7 @@ export function CustomFormsCatalog({
                     type="button"
                     className="secondary"
                     aria-pressed={catalogSelection?.id === form.id}
-                    onClick={() => onSelect(form)}
+                    onClick={() => { onSelect(form); setInspectorOpen(true); setActiveInspectorTab("summary"); }}
                   >
                     Ayrıntı
                   </button>
@@ -138,6 +141,8 @@ export function CustomFormsCatalog({
                     className="primary"
                     onClick={() => {
                       onSelect(form);
+                      setInspectorOpen(true);
+                      setActiveInspectorTab("summary");
                       const key = valuesKey(form);
                       setValuesByForm((current) => current[key] ? current : ({
                           ...current,
@@ -187,47 +192,37 @@ export function CustomFormsCatalog({
           </div>
         )}
       </section>
-      {catalogSelection && (
-        <aside
+      {catalogSelection && inspectorOpen && (() => {
+        const formSubmissions = submissions.filter((item) => item.formId === catalogSelection.id);
+        const requiredCount = catalogSelection.fields.filter((field) => field.isRequired || field.requiredWhenFieldCode).length;
+        return <RecordDetailPanel
           className="forms-record-inspector"
-          aria-label="Seçili form ayrıntısı"
+          ariaLabel="Seçili form ayrıntısı"
+          code={catalogSelection.code}
+          kind="Yayımlanmış form"
+          title={catalogSelection.name}
+          tags={<><span className="nx-detail-tag is-ok">Yayımlandı</span><span className="nx-detail-tag is-info">Sürüm {catalogSelection.version}</span></>}
+          metrics={[
+            { label: "Alan sayısı", value: catalogSelection.fields.length, unit: "adet" },
+            { label: "Form yanıtı", value: formSubmissions.length, unit: "kayıt" },
+          ]}
+          tabs={[{ id: "summary", label: "Özet" }, { id: "fields", label: "Alanlar" }]}
+          activeTab={activeInspectorTab}
+          onTabChange={setActiveInspectorTab}
+          facts={activeInspectorTab === "summary" ? [
+            { label: "Son değişiklik", value: new Date(catalogSelection.updatedAt).toLocaleDateString("tr-TR") },
+            { label: "Gerekli alan", value: requiredCount },
+            { label: "Durum", value: catalogSelection.status === "Published" ? "Etkin" : catalogSelection.status },
+          ] : []}
+          relatedLabel="İlgili kayıtlar"
+          related={[
+            { label: "Form yanıtları", code: String(formSubmissions.length), onClick: () => document.getElementById("custom-form-submissions")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+            { label: "Sürüm geçmişi", code: `v${catalogSelection.version}`, onClick: canReadHistory ? () => onOpenHistory(catalogSelection) : undefined },
+          ]}
+          note={catalogSelection.description || undefined}
+          onClose={() => setInspectorOpen(false)}
         >
-          <div>
-            <p className="eyebrow">SEÇİLİ FORM · v{catalogSelection.version}</p>
-            <h2>{catalogSelection.name}</h2>
-            <p>{catalogSelection.description || "Açıklama eklenmemiş."}</p>
-          </div>
-          <dl>
-            <div>
-              <dt>Form kodu</dt>
-              <dd>
-                <code>{catalogSelection.code}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>Yayınlandı</dt>
-              <dd>
-                {new Date(catalogSelection.updatedAt).toLocaleDateString(
-                  "tr-TR",
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Alan sayısı</dt>
-              <dd>{catalogSelection.fields.length}</dd>
-            </div>
-            <div>
-              <dt>Gerekli alan</dt>
-              <dd>
-                {
-                  catalogSelection.fields.filter((field) => field.isRequired || field.requiredWhenFieldCode)
-                    .length
-                }
-              </dd>
-            </div>
-          </dl>
-          <div className="forms-inspector-fields">
-            <b>Form yapısı</b>
+          {activeInspectorTab === "fields" && <div className="forms-inspector-fields">
             {catalogSelection.fields.map((field, index) => (
               <span key={field.code}>
                 <i>{String(index + 1).padStart(2, "0")}</i>
@@ -239,9 +234,9 @@ export function CustomFormsCatalog({
                 </small>
               </span>
             ))}
-          </div>
-        </aside>
-      )}
+          </div>}
+        </RecordDetailPanel>;
+      })()}
       {canManageDrafts && (
         <section className="forms-section">
           <div className="section-heading">
@@ -335,7 +330,7 @@ export function CustomFormsCatalog({
           </div>
         </section>
       )}
-      <section className="forms-section submissions-section">
+      <section className="forms-section submissions-section" id="custom-form-submissions">
         <div className="section-heading">
           <div>
             <p className="eyebrow">YANITLAR</p>

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import AdvancedDataGrid from "../AdvancedDataGrid";
 import { screenViewGridDefaults } from "../screenViewGridLayout";
-import { DetailTabs, DetailTiles } from "../document-detail/DocumentDetailLayout";
+import { DetailContext, DetailKeyValues, DetailTabs, DetailTiles } from "../document-detail/DocumentDetailLayout";
 import { DocumentSurface } from "../document-page/DocumentSurface";
 import { PageCommandsSlot, documentOpenCommands } from "../commands/PageCommandsSlot";
 import type { MenuCommand, PageCommands } from "../commands/types";
@@ -99,6 +99,7 @@ export default function BudgetDetail({
         </span>
       }
       onClose={onClose}
+      aside={<DetailContext title="Senaryo bağlamı" hint={plan.name}><DetailKeyValues items={[{ label: "Mali yıl", value: String(plan.fiscalYear) }, { label: "Durum", value: approved ? "Onaylı" : "Taslak" }, { label: "Döviz", value: plan.currencyCode }, { label: "Bütçe planı", value: money(plan.plannedTotal, plan.currencyCode) }, { label: "Yevmiye gerçekleşeni", value: money(plan.actualTotal, baseCurrency || plan.currencyCode) }, { label: "Satır sayısı", value: String(selected.lines.length) }]} /><div className="dd-context-links"><button type="button" onClick={() => setTab("accounts")}>Hesap bazında görünüm</button><button type="button" onClick={() => setTab("monthly")}>Aylık karşılaştırma</button></div></DetailContext>}
       hints={["Alt+İ işlemler"]}
       footerStatus={
         <span>

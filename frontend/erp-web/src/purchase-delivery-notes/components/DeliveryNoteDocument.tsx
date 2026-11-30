@@ -5,7 +5,9 @@ import { DocumentSurface } from "../../document-page/DocumentSurface";
 import {
   DetailChain,
   DetailContext,
+  DetailKeyValues,
   DetailInfoGrid,
+  DetailTiles,
   DetailLinesHead,
   formatDate,
   formatQuantity,
@@ -45,15 +47,24 @@ export function DeliveryNoteDocument({
       meta={<span>{formatDate(note.documentDate)}</span>}
       onClose={onClose}
       aside={
-        <DetailContext title="Belge zinciri">
-          <DetailChain
-            items={[
+        <>
+          <DetailContext title="Belge zinciri">
+            <DetailChain
+              items={[
               { key: "order", code: note.purchaseOrderCode, label: "Satınalma siparişi" },
               { key: "self", code: note.documentNumber, label: "Bu irsaliye", kind: "Tedarikçi irsaliyesi", current: true, status: deliveryNoteLinkStatus(note) },
               ...(note.purchaseReceiptCode ? [{ key: "receipt", code: note.purchaseReceiptCode, label: "Mal kabul" }] : []),
-            ]}
-          />
-        </DetailContext>
+              ]}
+            />
+          </DetailContext>
+          <DetailContext title="Tedarikçi ve tutar özeti">
+            <DetailTiles items={[
+              { label: "Satır", value: loading ? note.lineCount : lines.length },
+              ...(note.pricedGrandTotal != null ? [{ label: "Fiyatlı toplam", value: `${note.pricedGrandTotal.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${note.currencyCode ?? ""}`.trim() }] : []),
+            ]} />
+            <DetailKeyValues items={[{ label: "Tedarikçi", value: note.supplierName }]} />
+          </DetailContext>
+        </>
       }
       hints={SALES_DETAIL_HINTS}
       footerStatus={<SalesFooterStatus lines={loading ? note.lineCount : lines.length} />}
@@ -62,9 +73,10 @@ export function DeliveryNoteDocument({
         <DetailInfoGrid
           label="İrsaliye bilgileri"
           items={[
-            { label: "Satınalma siparişi", value: note.purchaseOrderCode },
             { label: "Tedarikçi", value: note.supplierName },
             { label: "Belge tarihi", value: formatDate(note.documentDate) },
+            ...(note.currencyCode ? [{ label: "Döviz", value: note.currencyCode }] : []),
+            { label: "Satınalma siparişi", value: note.purchaseOrderCode },
             { label: "Mal kabul", value: note.purchaseReceiptCode ?? "Bağlantısı yok" },
             ...(note.pricingState && note.pricingState !== "Priced"
               ? [{ label: "Fiyat durumu", value: <PricingStateTag state={note.pricingState} /> }]

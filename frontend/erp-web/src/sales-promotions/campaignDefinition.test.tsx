@@ -144,7 +144,14 @@ const listRegion = () => document.querySelector<HTMLElement>('.nx-def-list .adva
 const listRows = () => within(listRegion()).getAllByRole('row').slice(1);
 const rowOf = (code: string) => listRows().find((row) => row.textContent?.includes(code))!;
 const pane = () => document.querySelector<HTMLElement>('.nx-def-pane')!;
-const field = (label: RegExp) => within(pane()).getByLabelText(label) as HTMLInputElement;
+const field = (label: RegExp) => {
+  const targetTab = /İndirim yüzdesi|Başlangıç tarihi|Bitiş tarihi/.test(String(label)) ? 'İndirim ve geçerlilik' : 'Kampanya kimliği';
+  if (/Kampanya kodu|Kampanya adı|İndirim yüzdesi|Başlangıç tarihi|Bitiş tarihi/.test(String(label))) {
+    const tab = within(pane()).getByRole('button', { name: targetTab });
+    if (tab.getAttribute('aria-current') !== 'page') act(() => fireEvent.click(tab));
+  }
+  return within(pane()).getByLabelText(label) as HTMLInputElement;
+};
 const calls = (method: string, pattern: RegExp) =>
   fetchMock.mock.calls.filter(([url, , init]) => (init?.method ?? 'GET') === method && pattern.test(String(url).split('?')[0]));
 const bodyOf = (call: unknown[]) => JSON.parse(String((call[2] as RequestInit).body));
@@ -159,6 +166,9 @@ async function ctrlS() {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 's', ctrlKey: true });
   });
   await settle();
+}
+function openContext() {
+  fireEvent.keyDown(document.body, { key: '.', ctrlKey: true });
 }
 
 describe('Kampanyalar definition screen', () => {
@@ -234,6 +244,7 @@ describe('Kampanyalar definition screen', () => {
     // No row is opened by itself.
     expect(listRows().some((row) => row.getAttribute('aria-current') === 'true')).toBe(false);
     await select('KMP-KIS');
+    openContext();
     expect(rowOf('KMP-KIS').getAttribute('aria-current')).toBe('true');
     expect(field(/^Kampanya kodu/).value).toBe('KMP-KIS');
     expect(field(/^Kampanya adı/).value).toBe('Kış kampanyası');
@@ -241,10 +252,10 @@ describe('Kampanyalar definition screen', () => {
     expect(field(/^Başlangıç tarihi/).value).toBe(day(-10));
     expect(field(/^Bitiş tarihi/).value).toBe(day(40));
     // The former Özet / Performans facts stay, read-only, under the form.
-    const performance = within(pane()).getByRole('region', { name: 'Performans' });
+    const performance = within(pane()).getAllByRole('region', { name: 'Performans', hidden: true }).find((region) => region.classList.contains('rf-group'))!;
     expect(performance.textContent).toContain('Uygulanan teklif');
-    expect(performance.textContent).toContain('Dönüşüm');
-    expect(performance.textContent).toContain('%50');
+    expect(within(pane()).getByText('Dönüşüm')).toBeTruthy();
+    expect(within(pane()).getByText('%50')).toBeTruthy();
     expect(enabled('save')).toBe(false);
     expect((commandReason(command('save')) ?? '')).toBe('Kaydedilecek değişiklik yok');
   });
@@ -345,7 +356,7 @@ describe('Kampanyalar definition screen', () => {
       fireEvent.keyDown(document.body, { key: 'F2' });
     });
     await settle();
-    expect(within(pane()).getByRole('heading', { name: 'Kampanya oluştur' })).toBeTruthy();
+    expect(within(pane()).getByRole('heading', { name: 'Satış kampanyası' })).toBeTruthy();
     expect(field(/^İndirim yüzdesi/).value).toBe('10');
     expect(field(/^Başlangıç tarihi/).value).toBe(today);
     expect(field(/^Bitiş tarihi/).value).toBe(day(30));
@@ -440,6 +451,7 @@ describe('Kampanyalar definition screen', () => {
     expect(command('new')).toBeNull();
     expect(command('delete')).toBeNull();
     await select('KMP-KIS');
+    openContext();
     expect(field(/^Kampanya adı/).disabled).toBe(true);
     expect(field(/^Kampanya kodu/).disabled).toBe(true);
     expect(enabled('save')).toBe(false);
@@ -465,6 +477,7 @@ describe('Kampanyalar definition screen', () => {
     renderPage();
     await settle();
     await select('KMP-YIL');
+    openContext();
     const item = menuItems().find((node) => node.textContent?.trim().startsWith('Teklife uygula'))!;
     expect(item.getAttribute('aria-disabled') ?? String((item as HTMLButtonElement).disabled)).toMatch(/true/);
     fireEvent.click(command('more')!);
@@ -488,7 +501,7 @@ describe('Kampanyalar definition screen', () => {
       fireEvent.keyDown(document.body, { key: 'F2' });
     });
     await settle();
-    expect(within(pane()).getByRole('heading', { name: 'Kampanya oluştur' })).toBeTruthy();
+    expect(within(pane()).getByRole('heading', { name: 'Satış kampanyası' })).toBeTruthy();
   });
 
   it('a save refused by the server keeps the changes and shows its message', async () => {

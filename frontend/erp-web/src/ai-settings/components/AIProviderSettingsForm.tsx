@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import type { AIProviderSettings } from "./aiSettingsPresentation";
 import { RecordFormGroup, RecordFormPage } from "../../record-form/RecordForm";
 import "../../platform-record-forms.css";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import {
   formatOpenAiUsdPrice,
   OPENAI_GPT6_COMPARISON,
@@ -340,13 +341,27 @@ export default function AIProviderSettingsForm(props: Props) {
     <RecordFormPage
       variant="dialog"
       className="prf-flush prf-no-cancel prf-two"
-      title="Sağlayıcı ayarları"
+      title="Yapay zekâ sağlayıcı ayarları"
       mode="edit"
+      subtitle={<><span>{provider}</span> · <span>{settings.provider === provider ? "Etkin" : "Kaydedilmedi"}</span></>}
       busy={busy}
       saveLabel="Ayarları kaydet"
       formId="ai-provider-settings-form"
       onSubmit={onSave}
       onCancel={() => undefined}
+      asideMode="always"
+      aside={<RecordDetailPanel
+        ariaLabel="Sağlayıcı özeti"
+        title={provider}
+        kind="Yapay zekâ sağlayıcısı"
+        metrics={[{ label: "Seçili model", value: provider === "OpenAI" ? openAIModel || "—" : nvidiaModel || "—" }]}
+        facts={[
+          { label: "Bağlantı durumu", value: settings.provider === provider ? "Etkin" : "Kaydedilmedi" },
+          { label: "Erişim anahtarı", value: provider === "OpenAI" ? (settings.openAIKeyConfigured ? "Yapılandırıldı" : "Yapılandırılmadı") : (settings.nvidiaKeyConfigured ? "Yapılandırıldı" : "Yapılandırılmadı") },
+        ]}
+        onClose={() => undefined}
+        showClose={false}
+      />}
       status={
         <>
           <span>

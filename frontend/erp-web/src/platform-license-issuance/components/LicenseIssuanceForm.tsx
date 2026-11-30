@@ -13,6 +13,7 @@ import {
   RequiredMark,
 } from "../../record-form/RecordForm";
 import "../../platform-record-forms.css";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 type Props = {
   issuer: LicenseIssuer | null;
@@ -88,6 +89,7 @@ export function LicenseIssuanceForm({
           className="prf-embedded prf-no-cancel prf-three"
           title="Lisans bilgileri"
           mode="create"
+          subtitle={`${selectedTenant ? `${selectedTenant.name} · ${selectedTenant.slug}` : "Firma seçilmedi"} · ${issuer?.ready ? `İmzalayıcı ${issuer.keyId}` : "İmzalayıcı hazır değil"}`}
           busy={busy}
           saveLabel="Lisans kodu üret"
           onSubmit={(event) => {
@@ -98,6 +100,23 @@ export function LicenseIssuanceForm({
             onSubmit(event as FormEvent<HTMLFormElement>);
           }}
           onCancel={() => undefined}
+          asideMode="always"
+          aside={<RecordDetailPanel
+            ariaLabel="Lisans düzenleme özeti"
+            title={selectedTenant?.name || "Firma seçilmedi"}
+            code={selectedTenant?.slug}
+            kind="Lisans"
+            metrics={[{ label: "İmzalayıcı", value: issuer?.ready ? "Hazır" : "Hazır değil" }]}
+            facts={[
+              { label: "Firma", value: selectedTenant?.name || "—" },
+              { label: "Kısa ad", value: selectedTenant?.slug || "—" },
+              { label: "Paket", value: tier || "—" },
+              { label: "Bitiş tarihi", value: expiresOn || "—" },
+              { label: "İmzalayıcı anahtarı", value: issuer?.keyId || "—" },
+            ]}
+            onClose={() => undefined}
+            showClose={false}
+          />}
           status={
             <>
               <span>Firma seçin, paket ve bitiş tarihini belirleyin.</span>
@@ -114,7 +133,7 @@ export function LicenseIssuanceForm({
             </>
           }
         >
-          <RecordFormGroup title="Lisans Kimliği" bodyClassName="rf-identity">
+          <RecordFormGroup title="Firma" bodyClassName="rf-identity">
             <div className="platform-license-company-field prf-field">
               <span
                 className="platform-license-field-label"
@@ -199,6 +218,8 @@ export function LicenseIssuanceForm({
               </div>
               <small>Hazırlığı tamamlanmış firmalar listelenir.</small>
             </div>
+          </RecordFormGroup>
+          <RecordFormGroup title="Lisans kapsamı">
               <label>
                 Lisans paketi
                 <select

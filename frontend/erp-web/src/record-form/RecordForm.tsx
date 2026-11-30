@@ -100,8 +100,12 @@ export type RecordFormPageProps = {
   dirty?: boolean | number;
   /** Context panel on the right (cards); open while the form is at least 1100px wide, Ctrl+. shows / hides it. */
   aside?: ReactNode;
+  /** Keep a supplied context panel visible in a compact dialog or panel. Defaults to the responsive page behavior. */
+  asideMode?: "responsive" | "always";
   /** "dialog" fits the same structure inside an existing modal: tighter padding, no full-height stretch. */
   variant?: "page" | "dialog";
+  /** Optional shortcuts for embedded definition forms that keep dialog chrome but need their host's footer keys. */
+  footerHints?: string[];
   /** Document chrome (page variant): the document screen's header instead of the record header. */
   document?: RecordFormDocument;
   /**
@@ -147,7 +151,9 @@ export function RecordFormPage({
   recordNav,
   dirty,
   aside,
+  asideMode = "responsive",
   variant = "page",
+  footerHints,
   document: documentChrome,
   commandsActive = true,
   ownSave = false,
@@ -338,8 +344,8 @@ export function RecordFormPage({
   }, [hasAside]);
   const [asideOverride, setAsideOverride] = useState<boolean | null>(null);
   useEffect(() => setAsideOverride(null), [roomy]);
-  const asideOpen = asideOverride ?? roomy;
-  useWindowKeyDown(hasAside, (event) => {
+  const asideOpen = asideMode === "always" ? true : asideOverride ?? roomy;
+  useWindowKeyDown(hasAside && asideMode !== "always", (event) => {
     if (event.key !== "." || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.defaultPrevented) return;
     if (!ownsKeys()) return;
     event.preventDefault();
@@ -360,10 +366,10 @@ export function RecordFormPage({
         ...(documentChrome?.hints ?? []),
         undo?.run && !undo.disabledReason ? "Ctrl+Z geri al" : null,
         recordNav ? "PgUp/PgDn önceki/sonraki kayıt" : null,
-        hasAside ? "Ctrl+. bağlam paneli" : null,
+        hasAside && asideMode !== "always" ? "Ctrl+. bağlam paneli" : null,
         escapeEnabled ? "Esc kapat" : null,
       ].filter((hint): hint is string => !!hint)
-    : [];
+    : variant === "dialog" ? (footerHints ?? []) : [];
 
   const modeBadge = viewOnly ? "GÖRÜNTÜLEME" : mode === "edit" ? "DÜZENLEME" : "YENİ KAYIT";
   // Right side of the header: change note, record navigation, the form's own buttons (no bar), Vazgeç.

@@ -2,6 +2,7 @@ import type { FormEvent, ReactNode } from "react";
 import { RecordFormPage } from "../../record-form/RecordForm";
 import "../../purchasing-record-forms.css";
 import type { OrderDetail } from "../types";
+import { DetailContext, DetailKeyValues, DetailTiles } from "../../document-detail/DocumentDetailLayout";
 
 /**
  * Delivery note create view (document create look, mockup 02 "düzenleniyor"): the order context, the note's identity
@@ -11,6 +12,7 @@ import type { OrderDetail } from "../types";
 export function DeliveryNoteCreateView({
   detail,
   documentNumber,
+  documentDate,
   busy,
   error,
   notice,
@@ -22,6 +24,7 @@ export function DeliveryNoteCreateView({
 }: {
   detail: OrderDetail | null;
   documentNumber: string;
+  documentDate: string;
   busy: boolean;
   error: string;
   notice: string;
@@ -45,6 +48,11 @@ export function DeliveryNoteCreateView({
         code: documentNumber.trim() || undefined,
         party: detail?.supplierName,
       }}
+      subtitle={detail ? <span>Belge tarihi {documentDate}</span> : undefined}
+      aside={detail ? <DetailContext title="Sipariş özeti">
+        <DetailTiles items={[{ label: "Satır", value: detail.lineCount }, { label: "Sipariş tarihi", value: detail.orderDate }]} />
+        <DetailKeyValues items={[{ label: "Tedarikçi", value: detail.supplierName }, { label: "Sipariş", value: detail.code }]} />
+      </DetailContext> : undefined}
       onSubmit={onSubmit}
       onCancel={onCancel}
       error={error}

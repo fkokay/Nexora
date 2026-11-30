@@ -1,6 +1,7 @@
 import { type FormEvent } from "react";
 import type { BuiltInScreenLayoutField } from "../../erp-types";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
+import { StatusTag } from "../../list-page/StatusTag";
 import "../../purchasing-record-forms.css";
 
 export const defaultProvinceFields: BuiltInScreenLayoutField[] = [
@@ -21,6 +22,8 @@ type ProvinceFormProps = {
   onActiveChange: (value: boolean) => void;
   onSubmit: (event: FormEvent) => void;
   onCancel: () => void;
+  districtCount?: number;
+  onOpenDistricts?: () => void;
 };
 
 export function ProvinceForm({
@@ -34,11 +37,15 @@ export function ProvinceForm({
   onActiveChange,
   onSubmit,
   onCancel,
+  districtCount,
+  onOpenDistricts,
 }: ProvinceFormProps) {
   return (
     <RecordFormPage
       variant="dialog"
-      title={editingId ? "İli düzenle" : "Yeni il"}
+      footerHints={["Ctrl+. bağlam paneli"]}
+      title={editingId ? name || "İli düzenle" : "Yeni il"}
+      subtitle={editingId ? <><span className="rf-code">İl kaydı</span><StatusTag tone={active ? "ok" : "off"}>{active ? "Aktif" : "Pasif"}</StatusTag></> : <span>İl tanımı</span>}
       mode={editingId ? "edit" : "create"}
       busy={busy}
       saveLabel={editingId ? "Kaydet" : "İl ekle"}
@@ -46,11 +53,8 @@ export function ProvinceForm({
       onCancel={onCancel}
       error={error}
       onDismissError={onDismissError}
-      status={
-        <span>
-          Pasif iller ve ilçeleri yeni adres seçimlerinde gösterilmez.
-        </span>
-      }
+      status={<span>Pasif iller ve ilçeleri yeni adres seçimlerinde gösterilmez.</span>}
+      aside={<><RecordFormGroup title="İl özeti"><dl className="rf-context-facts"><div><dt>Durum</dt><dd>{active ? "Aktif" : "Pasif"}</dd></div><div><dt>İlçe sayısı</dt><dd>{districtCount ?? "—"}</dd></div></dl></RecordFormGroup><RecordFormGroup title="İlgili kayıtlar"><div className="rf-context-related"><button type="button" onClick={onOpenDistricts} disabled={!editingId || !onOpenDistricts}>Bu ilin ilçeleri <span className="rf-context-arrow" aria-hidden="true">›</span></button></div></RecordFormGroup></>}
     >
       <RecordFormGroup title="İl Kimliği" bodyClassName="rf-identity">
         <label>

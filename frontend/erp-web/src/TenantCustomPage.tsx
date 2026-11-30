@@ -7,6 +7,7 @@ import { JournalVoucherTemplate } from "./page-templates/JournalVoucherTemplate"
 import { BELGE_PARTS, layoutDocumentTemplate } from "./page-templates/documentTemplateModel";
 import { commandsBarOf, hasListSlot, layoutListTemplate } from "./page-templates/listTemplateModel";
 import { ListTemplate } from "./page-templates/ListTemplate";
+import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import type { ShellAction, ShellCommandsProps } from "./page-templates/PageShell";
 import { shellCommandActions, templateBarProps } from "./page-templates/templateCommands";
 import { hasRecordSlot, layoutRecordTemplate, recordKeyParam } from "./page-templates/recordTemplateModel";
@@ -14,7 +15,7 @@ import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/Rec
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import TenantReportWidget from "./TenantReportWidget";
 import { MetricCard } from "./custom-page/MetricCard";
@@ -934,23 +935,18 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
     else body.push(render(child));
   }
   const canClose = !!runtime && !!closeInput && closeInput in runtime.inputById;
-  return <aside className="tenant-page-detail" style={style} aria-label={title || undefined}>
-    <div className="tenant-page-detail-head">
-      <div className="tenant-page-detail-top">
-        <span className="nx-code">{code}</span>
-        <span className="tenant-page-detail-actions">
-          {head}
-          {canClose && <button type="button" className="tenant-page-detail-close" aria-label="Detay panelini kapat" onClick={() => runtime!.setInput(closeInput, false)}>
-            <X size={15} aria-hidden="true" />
-          </button>}
-        </span>
-      </div>
-      {title && <h3>{title}</h3>}
-      {tags.some(Boolean) && <div className="tenant-page-detail-labels">{tags}</div>}
-    </div>
-    <div className="tenant-page-detail-body">{body}</div>
-    {foot.some(Boolean) && <div className="tenant-page-detail-foot">{foot}</div>}
-  </aside>;
+  return <RecordDetailPanel
+    ariaLabel={title || "Kayıt ayrıntısı"}
+    className="tenant-page-detail"
+    code={code || undefined}
+    kind={textValue(component.props?.kind) || undefined}
+    title={title}
+    tags={tags.some(Boolean) ? tags : undefined}
+    showClose={canClose}
+    onClose={() => { if (canClose) runtime!.setInput(closeInput, false); }}
+    style={style}>
+    {[...head, ...body, ...foot]}
+  </RecordDetailPanel>;
 }
 
 /** Durum şeridi (simgeli uyarı) simgeleri; sunucudaki AlertIcons ile aynı küme. */

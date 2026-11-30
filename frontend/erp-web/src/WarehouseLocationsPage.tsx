@@ -677,6 +677,7 @@ export default function WarehouseLocationsPage({
       <CreateLocationForm
         locations={locations}
         warehouseId={warehouseId}
+        warehouse={warehouses.find((row) => row.id === warehouseId)}
         code={code}
         name={name}
         parentLocationId={parentLocationId}
@@ -692,6 +693,7 @@ export default function WarehouseLocationsPage({
       <>
         <EditLocationForm
           editing={selected}
+          warehouse={warehouses.find((row) => row.id === warehouseId)}
           formId={editFormId}
           locations={locations}
           values={editValues}
