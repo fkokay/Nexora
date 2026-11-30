@@ -27,6 +27,23 @@ public static class ManufacturingEndpoints
         return plannedDate > today ? plannedDate : today;
     }
 
+    private static decimal? Percent(decimal numerator, decimal denominator) => denominator == 0m ? null : decimal.Round(numerator * 100m / denominator, 2);
+    private static decimal? Oee(decimal operating, decimal available, decimal planned, decimal good, decimal scrap)
+    {
+        if (available == 0m || operating == 0m || good + scrap == 0m) return null;
+        var availability = operating * 100m / available;
+        var performance = Math.Min(planned * 100m / operating, 100m);
+        var quality = good * 100m / (good + scrap);
+        return decimal.Round(availability * performance * quality / 10000m, 2);
+    }
+    private static OeeTotalsView AggregateOee(IReadOnlyList<OeeWorkCenterView> rows)
+    {
+        var available = rows.Sum(x => x.AvailableMinutes); var operating = rows.Sum(x => x.OperatingMinutes); var planned = rows.Sum(x => x.PlannedMinutes);
+        var good = rows.Sum(x => x.GoodQuantity); var scrap = rows.Sum(x => x.ScrapQuantity);
+        return new OeeTotalsView(available, operating, planned, good, scrap, Percent(operating, available), Percent(planned, operating),
+            Percent(good, good + scrap), Oee(operating, available, planned, good, scrap), rows.Sum(x => x.CompletedOperationCount), rows.Sum(x => x.OrderCount));
+    }
+
     private static bool HasOverlappingRotations(IReadOnlyList<WorkCenterShiftRotationWriteRequest> rotations)
     {
         var ordered = rotations.OrderBy(x => x.EffectiveFromDate).ToArray();
@@ -151,6 +168,71 @@ public static class ManufacturingEndpoints
                     return new CapacityLoadDayView(day, capacity, allocated, capacity == 0 ? null : decimal.Round(allocated * 100m / capacity, 2));
                 }).ToArray())).ToArray();
             return Results.Ok(new CapacityLoadView(start, end, centerViews, allocations));
+        });
+
+        group.MapGet("/oee", async (DateOnly? from, DateOnly? to, Guid? workCenterId, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
+            var today = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
+            var end = to ?? today;
+            var start = from ?? end.AddDays(-29);
+            if (end < start || end.DayNumber - start.DayNumber >= 366)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["Tarih aralığı en fazla 366 gün olmalıdır."] });
+
+            var centers = await db.ManufacturingWorkCenters.AsNoTracking()
+                .Where(x => x.TenantId == tenantId && (workCenterId == null || x.Id == workCenterId))
+                .OrderBy(x => x.Code).ToListAsync(ct);
+            var centerIds = centers.Select(x => x.Id).ToArray();
+            var overrides = await db.ManufacturingWorkCenterCapacityOverrides.AsNoTracking()
+                .Where(x => x.TenantId == tenantId && centerIds.Contains(x.WorkCenterId) && x.WorkDate >= start && x.WorkDate <= end)
+                .ToDictionaryAsync(x => (x.WorkCenterId, x.WorkDate), x => x.CapacityMinutes, ct);
+            var annual = await db.ManufacturingWorkCenterAnnualCapacityRules.AsNoTracking().Where(x => x.TenantId == tenantId && centerIds.Contains(x.WorkCenterId))
+                .ToDictionaryAsync(x => (x.WorkCenterId, x.Month, x.Day), x => x.CapacityMinutes, ct);
+            var rotations = await db.ManufacturingWorkCenterShiftRotations.AsNoTracking()
+                .Where(x => x.TenantId == tenantId && centerIds.Contains(x.WorkCenterId) && x.EffectiveFromDate <= end && (x.EffectiveToDate == null || x.EffectiveToDate >= start))
+                .Include(x => x.Days).ToListAsync(ct);
+            var days = Enumerable.Range(0, end.DayNumber - start.DayNumber + 1).Select(i => start.AddDays(i)).ToArray();
+            var availableByCenterDay = new Dictionary<(Guid CenterId, DateOnly Day), int>();
+            foreach (var center in centers)
+            foreach (var day in days)
+            {
+                var rotation = rotations.Where(x => x.WorkCenterId == center.Id && x.EffectiveFromDate <= day && (x.EffectiveToDate == null || x.EffectiveToDate >= day))
+                    .OrderByDescending(x => x.EffectiveFromDate).FirstOrDefault();
+                var rotationDay = rotation is null || rotation.Days.Count == 0 ? null : rotation.Days.SingleOrDefault(x => x.DayIndex == (day.DayNumber - rotation.EffectiveFromDate.DayNumber) % rotation.Days.Count);
+                int? dateOverride = overrides.TryGetValue((center.Id, day), out var overrideMinutes) ? overrideMinutes : null;
+                int? annualRule = annual.TryGetValue((center.Id, day.Month, day.Day), out var annualMinutes) ? annualMinutes : null;
+                availableByCenterDay[(center.Id, day)] = EffectiveDailyCapacity(center, day, dateOverride, annualRule, rotation, rotationDay);
+            }
+
+            var rawOperations = await (from op in db.ManufacturingOrderOperations.AsNoTracking()
+                join order in db.ManufacturingOrders.AsNoTracking() on new { op.TenantId, Id = op.ManufacturingOrderId } equals new { order.TenantId, Id = order.Id }
+                where op.TenantId == tenantId && centerIds.Contains(op.WorkCenterId) && op.Status == ManufacturingOperationStatus.Completed && op.CompletedAt != null
+                select new { op.WorkCenterId, op.ManufacturingOrderId, op.CompletedAt, op.ActualSetupMinutes, op.ActualRunMinutes, op.SetupMinutes, op.RunMinutes, op.SequenceSetupMinutes,
+                    OrderCompleted = order.Status == ManufacturingOrderStatus.Completed, order.ActualGoodQuantity, order.ScrapQuantity }).ToListAsync(ct);
+            var operations = rawOperations.Select(x => new { x.WorkCenterId, x.ManufacturingOrderId, Day = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(x.CompletedAt!.Value),
+                Operating = (x.ActualSetupMinutes ?? 0m) + (x.ActualRunMinutes ?? 0m), Planned = x.SetupMinutes + x.RunMinutes + x.SequenceSetupMinutes,
+                x.OrderCompleted, x.ActualGoodQuantity, x.ScrapQuantity }).Where(x => x.Day >= start && x.Day <= end).ToArray();
+            var rows = centers.Select(center =>
+            {
+                var ops = operations.Where(x => x.WorkCenterId == center.Id).ToArray();
+                var completedOrders = ops.Where(x => x.OrderCompleted).GroupBy(x => x.ManufacturingOrderId).Select(x => x.First()).ToArray();
+                var operating = ops.Sum(x => x.Operating); var planned = ops.Sum(x => x.Planned);
+                var good = completedOrders.Sum(x => x.ActualGoodQuantity ?? 0m); var scrap = completedOrders.Sum(x => x.ScrapQuantity ?? 0m);
+                var available = days.Sum(day => availableByCenterDay[(center.Id, day)]);
+                return new OeeWorkCenterView(center.Id, center.Code, center.Name, center.IsActive, available, operating, planned, good, scrap,
+                    Percent(operating, available), Percent(planned, operating), Percent(good, good + scrap), Oee(operating, available, planned, good, scrap), ops.Length, completedOrders.Length);
+            }).ToArray();
+            var total = AggregateOee(rows);
+            var daily = days.Select(day =>
+            {
+                var dayOps = operations.Where(x => x.Day == day && (workCenterId == null || x.WorkCenterId == workCenterId)).ToArray();
+                var available = centers.Where(c => workCenterId == null || c.Id == workCenterId).Sum(c => availableByCenterDay[(c.Id, day)]);
+                var operating = dayOps.Sum(x => x.Operating); var planned = dayOps.Sum(x => x.Planned);
+                var good = dayOps.Where(x => x.OrderCompleted).GroupBy(x => (x.WorkCenterId, x.ManufacturingOrderId)).Select(x => x.First()).Sum(x => x.ActualGoodQuantity ?? 0m);
+                var scrap = dayOps.Where(x => x.OrderCompleted).GroupBy(x => (x.WorkCenterId, x.ManufacturingOrderId)).Select(x => x.First()).Sum(x => x.ScrapQuantity ?? 0m);
+                return new OeeDailyView(day, available, operating, planned, Oee(operating, available, planned, good, scrap), dayOps.Length);
+            }).ToArray();
+            return Results.Ok(new ManufacturingOeeView(start, end, rows, total, daily));
         });
 
         group.MapGet("/operations", async (Guid? workCenterId, string? status, DateOnly? from, DateOnly? to,
@@ -1989,6 +2071,13 @@ public sealed record WorkCenterWriteRequest(string? Code, string? Name, int Capa
     decimal OverheadCostPerHourBase, int? WorkingDaysMask = null, int? ShiftStartMinuteOfDay = null, int? ShiftEndMinuteOfDay = null);
 public sealed record WorkCenterUpdateRequest(string? Code, string? Name, int CapacityMinutesPerDay, decimal LaborCostPerHourBase, decimal OverheadCostPerHourBase);
 public sealed record CapacityLoadView(DateOnly From, DateOnly To, IReadOnlyList<CapacityLoadWorkCenterView> WorkCenters, IReadOnlyList<CapacityLoadAllocationView> Allocations);
+public sealed record ManufacturingOeeView(DateOnly From, DateOnly To, IReadOnlyList<OeeWorkCenterView> WorkCenters, OeeTotalsView Total, IReadOnlyList<OeeDailyView> Daily);
+public sealed record OeeWorkCenterView(Guid Id, string Code, string Name, bool IsActive, int AvailableMinutes, decimal OperatingMinutes, decimal PlannedMinutes,
+    decimal GoodQuantity, decimal ScrapQuantity, decimal? AvailabilityPercent, decimal? PerformancePercent, decimal? QualityPercent, decimal? OeePercent,
+    int CompletedOperationCount, int OrderCount);
+public sealed record OeeTotalsView(int AvailableMinutes, decimal OperatingMinutes, decimal PlannedMinutes, decimal GoodQuantity, decimal ScrapQuantity,
+    decimal? AvailabilityPercent, decimal? PerformancePercent, decimal? QualityPercent, decimal? OeePercent, int CompletedOperationCount, int OrderCount);
+public sealed record OeeDailyView(DateOnly Date, int AvailableMinutes, decimal OperatingMinutes, decimal PlannedMinutes, decimal? OeePercent, int CompletedOperationCount);
 public sealed record CapacityLoadWorkCenterView(Guid Id, string Code, string Name, bool IsActive, IReadOnlyList<CapacityLoadDayView> Days);
 public sealed record CapacityLoadDayView(DateOnly Date, int AvailableMinutes, decimal AllocatedMinutes, decimal? UtilizationPercent);
 public sealed record CapacityLoadAllocationView(DateOnly Date, Guid WorkCenterId, decimal Minutes, int StartMinuteOfDay, int EndMinuteOfDay,

@@ -83,6 +83,9 @@ internal static partial class ErpOperationCatalog
         yield return Read(ManufacturingModule, "uretim.kapasite.yukleme", "Kapasite yükünü görüntüle", "/api/manufacturing/capacity-load",
             [Query("from", "date"), Query("to", "date"), Query("workCenterId", "guid")],
             Record(Cols("from:date", "to:date", "workCenters:json", "allocations:json")));
+        yield return Read(ManufacturingModule, "uretim.verimlilik.oee", "Verimlilik (OEE) raporunu görüntüle", "/api/manufacturing/oee",
+            [Query("from", "date"), Query("to", "date"), Query("workCenterId", "guid")],
+            Record(Cols("from:date", "to:date", "workCenters:json", "total:json", "daily:json")));
         yield return Read(ManufacturingModule, "uretim.operasyon.kuyruk", "Üretim operasyon kuyruğu", "/api/manufacturing/operations",
             [Query("workCenterId", "guid"), Query("status", "text"), Query("from", "date"), Query("to", "date")],
             List(Columns<ManufacturingOperationQueueRow>(), null));
@@ -153,6 +156,9 @@ internal static partial class ErpOperationCatalog
         // Kapasite yükleme
         new("from", "Başlangıç tarihi"), new("to", "Bitiş tarihi"), new("workCenters", "İş merkezleri"), new("allocations", "Kapasite tahsisleri"),
         new("capacityMinutesPerDay", "Günlük kapasite (dk)"), new("workingDaysMask", "Çalışma günleri"),
+        new("total", "Toplam"), new("daily", "Günlük veriler"), new("availableMinutes", "Kullanılabilir dk"), new("operatingMinutes", "Çalışma dk"), new("plannedMinutes", "Planlanan dk"),
+        new("goodQuantity", "İyi miktar"), new("availabilityPercent", "Kullanılabilirlik %"), new("performancePercent", "Performans %"),
+        new("qualityPercent", "Kalite %"), new("oeePercent", "OEE %"),
         new("shiftStartMinuteOfDay", "Vardiya başlangıcı"), new("shiftEndMinuteOfDay", "Vardiya bitişi"),
         // Üretim emri
         new("billOfMaterialId", "Reçete kimliği"), new("billOfMaterialName", "Reçete"), new("sourceSalesOrderId", "Kaynak sipariş kimliği"),

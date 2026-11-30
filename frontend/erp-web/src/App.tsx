@@ -717,6 +717,7 @@ function AppContent() {
       "manufacturing-capacity": "Kapasite yükleme",
       "manufacturing-quality": "Kalite kontrol",
       "manufacturing-completions": "Üretim bildirimleri",
+      "manufacturing-oee": "Verimlilik (OEE)",
       "inventory-stock": "Stok Kartları",
       "inventory-stock-create": "Yeni stok kartı",
       "inventory-categories": "Kategoriler",

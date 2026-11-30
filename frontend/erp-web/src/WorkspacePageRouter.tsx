@@ -50,6 +50,7 @@ const ManufacturingMrpPage = lazy(() => import("./ManufacturingMrpPage"));
 const ManufacturingCapacityPage = lazy(() => import("./ManufacturingCapacityPage"));
 const ManufacturingOperationsPage = lazy(() => import("./ManufacturingOperationsPage"));
 const ManufacturingCompletionsPage = lazy(() => import("./ManufacturingCompletionsPage"));
+const ManufacturingOeePage = lazy(() => import("./ManufacturingOeePage"));
 const ManufacturingCostVariancePage = lazy(
   () => import("./ManufacturingCostVariancePage"),
 );
@@ -381,6 +382,7 @@ function LegacyPageRouter({
     return <ManufacturingCompletionsPage token={token} onNavigate={onNavigate} />;
   if (page === "manufacturing-quality")
     return <ManufacturingQualityPage token={token} />;
+  if (page === "manufacturing-oee") return <ManufacturingOeePage token={token} />;
   if (page === "modules")
     return (
       <ModuleMarketplacePage

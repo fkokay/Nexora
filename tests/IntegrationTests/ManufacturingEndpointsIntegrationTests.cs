@@ -125,6 +125,49 @@ public sealed class ManufacturingEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Oee_report_uses_completed_actuals_capacity_and_tenant_scope_and_rejects_over_366_days()
+    {
+        await using var app = await StartAsync(); using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var centerId = await CreateWorkCenterAsync(client, "WC-OEE", 480, 127);
+        var today = TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
+        var orderId = await CreateScheduledOrderAsync(client, "MO-OEE", centerId, 10m, 30m, today);
+        using var order = JsonDocument.Parse(await (await client.GetAsync($"/api/manufacturing/orders/{orderId}")).Content.ReadAsStringAsync());
+        var operationId = order.RootElement.GetProperty("operations")[0].GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/schedule", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/release", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/operations/{operationId}/start", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/operations/{operationId}/complete", new { actualSetupMinutes = 20m, actualRunMinutes = 40m, performedByEmployeeId = OperationPerformerId, actualEnergyQuantityKwh = 0m, actualEnergyCostPerKwhBase = 0m })).StatusCode);
+        await using (var seed = app.Services.CreateAsyncScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.InventoryTransactions.Add(new InventoryTransaction { TenantId = TenantA, WarehouseId = WarehouseId, StockItemId = ComponentId,
+                EntryDate = today, Direction = InventoryDirection.Receipt, Quantity = 10m, UnitCostBase = 2m, Description = "OEE test stock" });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/complete", new { actualGoodQuantity = 0.9m, scrapQuantity = 0.1m, scrapReason = "Yüzey hatası" })).StatusCode);
+        using var response = JsonDocument.Parse(await (await client.GetAsync($"/api/manufacturing/oee?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).Content.ReadAsStringAsync());
+        var center = response.RootElement.GetProperty("workCenters").EnumerateArray().Single();
+        Assert.Equal(480, center.GetProperty("availableMinutes").GetInt32());
+        Assert.Equal(60m, center.GetProperty("operatingMinutes").GetDecimal());
+        Assert.Equal(40m, center.GetProperty("plannedMinutes").GetDecimal());
+        Assert.Equal(0.9m, center.GetProperty("goodQuantity").GetDecimal());
+        Assert.Equal(0.1m, center.GetProperty("scrapQuantity").GetDecimal());
+        Assert.Equal(12.5m, center.GetProperty("availabilityPercent").GetDecimal());
+        Assert.Equal(66.67m, center.GetProperty("performancePercent").GetDecimal());
+        Assert.Equal(90m, center.GetProperty("qualityPercent").GetDecimal());
+        Assert.Equal(7.5m, center.GetProperty("oeePercent").GetDecimal());
+        Assert.Equal(1, center.GetProperty("completedOperationCount").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/manufacturing/oee?from={today.AddDays(-366):yyyy-MM-dd}&to={today:yyyy-MM-dd}")).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        await CreateWorkCenterAsync(client, "WC-OEE-OTHER", 240, 127);
+        using var otherTenant = JsonDocument.Parse(await (await client.GetAsync($"/api/manufacturing/oee?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).Content.ReadAsStringAsync());
+        var otherCenters = otherTenant.RootElement.GetProperty("workCenters").EnumerateArray().ToArray();
+        Assert.Single(otherCenters);
+        Assert.Equal("WC-OEE-OTHER", otherCenters[0].GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Work_center_deactivation_rejects_open_order_and_activation_restores_state()
     {
         await using var app = await StartAsync(); using var client = app.GetTestClient(); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());

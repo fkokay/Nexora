@@ -25,7 +25,7 @@ internal static class TenantScreenViewEndpoints
         "hr-payroll-rule-sets", "hr-tax-declarations", "hr-workplace-assignments", "hr-workplace-calendars", "integration-operations",
         "inventory-movement-history", "inventory-stock", "inventory-stock-movements", "inventory-trace-balances",
         "inventory-transfers", "inventory-warehouse-locations", "inventory-warehouse-reconciliation", "inventory-warehouses",
-        "manufacturing-cost-variance", "manufacturing-quality", "manufacturing-mrp-lines", "manufacturing-orders", "manufacturing-recipes",
+        "manufacturing-cost-variance", "manufacturing-quality", "manufacturing-oee", "manufacturing-mrp-lines", "manufacturing-orders", "manufacturing-recipes",
         "manufacturing-work-centers", "operational-project-tasks", "operational-project-time-entries",
         "operational-projects", "payment-instruments", "purchase-delivery-note-lines", "purchase-delivery-notes",
         "purchase-delivery-order-lines", "purchase-invoice-receipt-selection", "purchase-invoices", "purchase-order-delivery-notes",
@@ -125,6 +125,13 @@ internal static class TenantScreenViewEndpoints
     private static readonly ScreenViewField[] ManufacturingCostVarianceScreenFields =
     [
         new("orderCode", "Üretim emri", true), new("plannedDate", "Plan tarihi", true), new("status", "Durum", true), new("plannedQuantity", "Miktar", true), new("plannedMaterial", "Planlanan malzeme", true), new("actualMaterial", "Fiilî malzeme", true), new("plannedConversion", "Planlanan dönüşüm", true), new("actualConversion", "Fiilî dönüşüm", true), new("conversionVariance", "Dönüşüm farkı", true), new("actualTotalCost", "Fiilî toplam", true), new("totalVariance", "Toplam fark", true), new("plannedLabor", "Planlanan işçilik", false), new("actualLabor", "Fiilî işçilik", false)
+    ];
+    private static readonly ScreenViewField[] ManufacturingOeeScreenFields =
+    [
+        new("workCenter", "İş merkezi", true), new("availableMinutes", "Kullanılabilir dk", true), new("operatingMinutes", "Çalışma dk", true),
+        new("plannedMinutes", "Planlanan dk", true), new("goodQuantity", "İyi miktar", true), new("scrapQuantity", "Fire", true),
+        new("availabilityPercent", "Kullanılabilirlik %", true), new("performancePercent", "Performans %", true),
+        new("qualityPercent", "Kalite %", true), new("oeePercent", "OEE %", true), new("completedOperationCount", "Tamamlanan operasyon", true)
     ];
     private static readonly ScreenViewField[] FinanceCreditExposureFacilitiesScreenFields =
     [
@@ -661,6 +668,7 @@ internal static class TenantScreenViewEndpoints
             new ScreenViewCatalog("customer-provinces", "Müşteri il tanımları", CustomerProvincesScreenFields),
             new ScreenViewCatalog("customer-districts", "Müşteri ilçe tanımları", CustomerDistrictsScreenFields),
             new ScreenViewCatalog("manufacturing-recipes", "Ürün reçeteleri", ManufacturingRecipesScreenFields),
+            new ScreenViewCatalog("manufacturing-oee", "Verimlilik (OEE)", ManufacturingOeeScreenFields),
             new ScreenViewCatalog("manufacturing-cost-variance", "Üretim maliyet farkı", ManufacturingCostVarianceScreenFields),
             new ScreenViewCatalog("finance-credit-exposure-facilities", "Kredi bazında maruziyet", FinanceCreditExposureFacilitiesScreenFields),
             new ScreenViewCatalog("integration-operations", "Entegrasyon işlem geçmişi", IntegrationOperationsScreenFields),
@@ -1022,6 +1030,11 @@ internal static class TenantScreenViewEndpoints
         if (string.Equals(key, "manufacturing-cost-variance", StringComparison.OrdinalIgnoreCase))
         {
             catalog = new ScreenViewCatalog("manufacturing-cost-variance", "Üretim maliyet farkı", ManufacturingCostVarianceScreenFields);
+            return true;
+        }
+        if (string.Equals(key, "manufacturing-oee", StringComparison.OrdinalIgnoreCase))
+        {
+            catalog = new ScreenViewCatalog("manufacturing-oee", "Verimlilik (OEE)", ManufacturingOeeScreenFields);
             return true;
         }
         if (string.Equals(key, "finance-credit-exposure-facilities", StringComparison.OrdinalIgnoreCase))
