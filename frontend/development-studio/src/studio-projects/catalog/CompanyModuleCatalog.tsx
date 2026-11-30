@@ -24,6 +24,10 @@ function moduleCode(request: WorkspaceRequest | null) {
   return `firma.${slug || "modulu"}`;
 }
 
+function moduleDisplayName(request: WorkspaceRequest | null) {
+  return /\bModül adı:\s*([^\r\n]+)/i.exec(request?.developmentRequestDescription ?? "")?.[1]?.trim() || request?.developmentRequestTitle?.trim() || moduleCode(request);
+}
+
 function latestReady(items: WorkspaceRequest[]) {
   return [...items].filter(item => item.status === "Ready").sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
 }
@@ -42,6 +46,7 @@ export function CompanyModuleCatalog({ token, tenant, projects, canDevelop, onOp
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [initializing, setInitializing] = useState(false);
   const [extensions, setExtensions] = useState<string[]>([]);
   const [selected, setSelected] = useState("");
 
@@ -87,7 +92,13 @@ export function CompanyModuleCatalog({ token, tenant, projects, canDevelop, onOp
     };
     // Olmayan klasör Runner'da 400 döndürür; önce kökte uzantilar klasörü var mı bak, konsolu hatayla doldurma.
     const load = async (): Promise<string[]> => {
-      const listing = await api<WorkspaceFileListing>(`/studio/projects/${workspace.project.id}/workspace-requests/${workspace.request.id}/files?path=${encodeURIComponent(root)}&offset=0`, token);
+      const list = (path: string) => api<WorkspaceFileListing>(`/studio/projects/${workspace.project.id}/workspace-requests/${workspace.request.id}/files?path=${encodeURIComponent(path)}&offset=0`, token);
+      // Modül henüz başlatılmadıysa kök klasör de yoktur; önce modules klasöründe kökü ara.
+      const top = await list("");
+      if (!top.entries.some(entry => entry.kind === "Directory" && entry.path === "modules")) return [];
+      const modules = await list("modules");
+      if (!modules?.entries.some(entry => entry.kind === "Directory" && entry.path === root)) return [];
+      const listing = await list(root);
       return listing.entries.some(entry => entry.kind === "Directory" && entry.path === `${root}/uzantilar`) ? read(`${root}/uzantilar`) : [];
     };
     void load().then(files => { if (live) setExtensions(files); }).catch(() => { if (live) setExtensions([]); });
@@ -130,6 +141,16 @@ export function CompanyModuleCatalog({ token, tenant, projects, canDevelop, onOp
     ? request.requestedByUserId
     : null;
   const changedCount = catalog?.changedPaths.length ?? 0;
+  const initializeModule = async () => {
+    if (!workspace) return;
+    setInitializing(true);
+    setError("");
+    try {
+      await catalogWorkspace.initialize(code, moduleDisplayName(workspace.request));
+    } catch (cause) {
+      setError((cause as Error).message || "Firma modülü başlatılamadı.");
+    } finally { setInitializing(false); }
+  };
 
   return (
     <main className="sp-cmc" aria-label="Firma modülü yapı taşları">
@@ -144,6 +165,8 @@ export function CompanyModuleCatalog({ token, tenant, projects, canDevelop, onOp
       {error && <div className="alert" role="alert">{error}</div>}
       {loading || (workspace && catalogWorkspace.loading) ? <div className="st-loading" role="status">Yapı taşları yükleniyor…</div> : workspace && catalog ? (
         <CatalogWorkbench root={catalog.root} entries={catalog.entries} errors={catalog.errors} changedPaths={catalog.changedPaths} fileShas={catalog.fileShas} version={catalog.version} canEdit={workspace.project.accessLevel !== "Viewer"} canDevelop={canDevelop} token={token} writeFiles={catalogWorkspace.writeFiles} onPublish={() => { void catalogWorkspace.refresh().then(ok => ok && setReleaseOpen(true)); }} showToolbar={false} extensionFiles={extensions}/>
+      ) : workspace && !catalogWorkspace.loadError ? (
+        <section className="sp-cmc-empty"><CatalogEmptyState canEdit={workspace.project.accessLevel !== "Viewer"} loading={initializing} onInitialize={() => void initializeModule()} /></section>
       ) : noActiveCatalog ? (
         <section className="sp-cmc-empty"><CatalogEmptyState canEdit canInitialize={false} loading={false} onInitialize={() => projects[0] && onOpenWorkspaceFlow(projects[0])} /></section>
       ) : active ? (
