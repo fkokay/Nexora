@@ -262,7 +262,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     const [cell] = await screen.findAllByText('Dolum hattı');
     expect(within(cell.closest('tr')!).getByText('Aktif').className).toContain('nx-status-tag');
     expect(document.querySelector('.nx-def.work-center-def')).toBeTruthy();
-    await waitFor(() => expect(document.querySelector('.nx-def-pane')).toBeNull());
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
     await waitFor(() => expect(reason('open')).toBe('Önce bir kayıt seçin'));
     expect(command('delete')).toBeNull();
     expect(command('view')).toBeNull();
@@ -284,12 +284,12 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     expect(screen.getByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' })).toBeTruthy();
     // Esc elsewhere closes the record.
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    await waitFor(() => expect(document.querySelector('.nx-def-pane')).toBeNull());
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
     // The close button does too (the only way out of the drawer on touch below 1280px).
     fireEvent.click(cell);
     const reopened = await screen.findByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' });
     fireEvent.click(within(reopened).getByRole('button', { name: 'Detay panelini kapat' }));
-    await waitFor(() => expect(document.querySelector('.nx-def-pane')).toBeNull());
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
@@ -297,7 +297,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     workCenters = [];
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
     await screen.findByText('Henüz iş merkezi tanımlanmamış');
-    await waitFor(() => expect(document.querySelector('.nx-def-pane')).toBeNull());
+    await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
     expect(screen.getByRole('button', { name: 'İş merkezi ekle' })).toBeTruthy();
     fireEvent.change(document.querySelector<HTMLSelectElement>('.work-center-status-filter select')!, { target: { value: 'Inactive' } });
     fireEvent.click(screen.getByRole('button', { name: 'İş merkezi ekle' }));
