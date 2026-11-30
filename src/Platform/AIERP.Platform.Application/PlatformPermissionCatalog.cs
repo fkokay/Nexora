@@ -443,7 +443,7 @@ public static class PlatformPermissionCatalog
     private static bool IsExecutionRoute(string routePattern)
     {
         var route = routePattern.TrimEnd('/').ToLowerInvariant();
-        var operationSegments = new[] { "post", "approve", "reject", "cancel", "review", "provision", "deploy", "restore", "reverse", "void", "publish",
+        var operationSegments = new[] { "post", "approve", "reject", "cancel", "review", "provision", "deploy", "restore", "reverse", "void", "publish", "cost-links", "unlink", "cost-distributions",
             "package", "version", "publish-pull-request", "pull-request-draft", "working-branch", "commit-approved-changes",
             "apply-code-suggestion", "multi-file-code-suggestion", "code-suggestion", "source-analysis", "test-plan",
             "architecture-plan", "code-review", "sandbox-error-analysis", "revalue", "reconcile", "convert", "close", "release",

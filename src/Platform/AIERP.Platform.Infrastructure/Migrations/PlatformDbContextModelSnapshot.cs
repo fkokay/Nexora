@@ -10257,6 +10257,9 @@ namespace AIERP.Platform.Infrastructure.Migrations
                     b.Property<DateOnly>("EntryDate")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("ForeignTradeCostDistributionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -10278,6 +10281,8 @@ namespace AIERP.Platform.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "ForeignTradeCostDistributionId");
 
                     b.HasIndex("TenantId", "PurchaseReceiptId");
 

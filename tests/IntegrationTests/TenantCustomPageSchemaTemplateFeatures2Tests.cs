@@ -68,6 +68,12 @@ public sealed class TenantCustomPageSchemaTemplateFeatures2Tests
         Accepted(Page("free", [C("blok", "section", "block", P(("title", "B"), ("members", Array.Empty<string>()))), .. WindowWithRowTable("rowActions")]));
 
     [Fact]
+    public void Record_tab_table_accepts_row_action_in_rowActions_slot() =>
+        Accepted(Page("record", [.. RecordBase(PickerInputs(), "Genel=b1,sekmeTablosu"),
+            C("sekmeTablosu", "dataTable", "lines", P(("query", "kalemler"), ("rowActions", new[] { "kaldir" }))),
+            C("kaldir", "button", "rowActions", P(("label", "Kaldır"), ("actionType", "query"), ("queryId", "kalemler")))]));
+
+    [Fact]
     public void Row_action_button_not_wired_to_a_window_table_is_rejected() =>
         Rejected(Page("record", [.. RecordBase(PickerInputs()), C("yalniz", "button", "rowActions", P(("label", "X"), ("actionType", "query"), ("queryId", "kalemler")))]),
             SatirEylemYeri("yalniz"));

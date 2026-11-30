@@ -14,7 +14,7 @@ public static class JournalReversalRules
     public static readonly IReadOnlySet<string> ReversibleSourceTypes = new HashSet<string>(StringComparer.Ordinal)
     {
         ManualSourceType, "SalesInvoice", "PurchaseInvoice", "StandaloneInvoiceDraft", "PurchaseReceipt", "SalesDelivery", "SalesReturn",
-        "SupplierReturn", "CustomerCollection", "SupplierPayment", "FxRevaluation", "InventoryCostAdjustment"
+        "SupplierReturn", "CustomerCollection", "SupplierPayment", "FxRevaluation", "InventoryCostAdjustment", "ForeignTradeCostDistribution"
     };
 
     private static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -23,7 +23,7 @@ public static class JournalReversalRules
         ["PurchaseInvoice"] = "Alış faturası", ["StandaloneInvoiceDraft"] = "Serbest fatura", ["PurchaseReceipt"] = "Mal kabul",
         ["SalesDelivery"] = "Satış irsaliyesi", ["SalesReturn"] = "Satış iadesi", ["SupplierReturn"] = "Alış iadesi",
         ["CustomerCollection"] = "Tahsilat", ["SupplierPayment"] = "Tedarikçi ödemesi", ["FxRevaluation"] = "Kur değerleme",
-        ["InventoryCostAdjustment"] = "Stok maliyet düzeltmesi", ["FiscalYearClose"] = "Dönem kapanışı", ["FiscalYearOpening"] = "Dönem açılışı",
+        ["InventoryCostAdjustment"] = "Stok maliyet düzeltmesi", ["ForeignTradeCostDistribution"] = "Dış ticaret masraf dağıtımı", ["FiscalYearClose"] = "Dönem kapanışı", ["FiscalYearOpening"] = "Dönem açılışı",
         ["PaymentInstrumentEvent"] = "Çek / senet", ["FixedAssetAcquisition"] = "Sabit kıymet edinimi",
         ["FixedAssetDepreciation"] = "Amortisman", ["FixedAssetDisposal"] = "Sabit kıymet çıkışı",
         ["CreditFacilityInterestAccrual"] = "Kredi faiz tahakkuku", ["CreditFacilityMovementReversal"] = "Kredi hareketi ters kaydı"

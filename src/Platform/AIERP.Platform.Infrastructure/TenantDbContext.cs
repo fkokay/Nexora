@@ -28,6 +28,9 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     public DbSet<OperationalProjectTimeEntry> OperationalProjectTimeEntries => Set<OperationalProjectTimeEntry>();
     public DbSet<PurchaseInvoiceDraft> PurchaseInvoiceDrafts => Set<PurchaseInvoiceDraft>();
     public DbSet<PurchaseInvoiceDraftLine> PurchaseInvoiceDraftLines => Set<PurchaseInvoiceDraftLine>();
+    public DbSet<ForeignTradeCostLine> ForeignTradeCostLines => Set<ForeignTradeCostLine>();
+    public DbSet<ForeignTradeCostDistribution> ForeignTradeCostDistributions => Set<ForeignTradeCostDistribution>();
+    public DbSet<ForeignTradeCostDistributionItem> ForeignTradeCostDistributionItems => Set<ForeignTradeCostDistributionItem>();
     public DbSet<DirectCashBudgetPlan> DirectCashBudgetPlans => Set<DirectCashBudgetPlan>();
     public DbSet<DirectCashBudgetLine> DirectCashBudgetLines => Set<DirectCashBudgetLine>();
     public DbSet<AccountingRuleProfile> AccountingRuleProfiles => Set<AccountingRuleProfile>();
@@ -39,6 +42,12 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<InventoryCostAdjustment>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ForeignTradeCostDistributionId });
+            e.HasOne<ForeignTradeCostDistribution>().WithMany().HasForeignKey(x => new { x.TenantId, x.ForeignTradeCostDistributionId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        });
         foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(x => x.ClrType.Name.Contains("CustomFieldDefinition", StringComparison.Ordinal)))
         {
             var sort = entity.FindProperty("SortOrder");
@@ -467,6 +476,43 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
             e.HasOne<PurchaseReceipt>().WithMany().HasForeignKey(x => new { x.TenantId, x.PurchaseReceiptId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<SalesDelivery>().WithMany().HasForeignKey(x => new { x.TenantId, x.SalesDeliveryId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<ForeignTradeCostLine>(e =>
+        {
+            e.ToTable("ForeignTradeCostLines", t =>
+            {
+                t.HasCheckConstraint("CK_ForeignTradeCostLines_AmountBase", "[AmountBase] > 0");
+                t.HasCheckConstraint("CK_ForeignTradeCostLines_CostType", "[CostType] IN (1,2,3,4,5,9)");
+            });
+            e.HasKey(x => x.Id); e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.PurchaseInvoiceDraftLineId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.ForeignTradeCaseId });
+            e.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
+            e.Property(x => x.AmountTransaction).HasPrecision(18, 2); e.Property(x => x.ExchangeRate).HasPrecision(18, 6); e.Property(x => x.AmountBase).HasPrecision(18, 2);
+            e.HasOne<ForeignTradeCase>().WithMany().HasForeignKey(x => new { x.TenantId, x.ForeignTradeCaseId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PurchaseInvoiceDraft>().WithMany().HasForeignKey(x => new { x.TenantId, x.PurchaseInvoiceDraftId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PurchaseInvoiceDraftLine>().WithMany().HasForeignKey(x => new { x.TenantId, x.PurchaseInvoiceDraftLineId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CustomerAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.SupplierId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LedgerAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ExpenseAccountId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ForeignTradeCostDistribution>(e =>
+        {
+            e.ToTable("ForeignTradeCostDistributions", t => t.HasCheckConstraint("CK_ForeignTradeCostDistributions_Total", "[TotalBase] = [CapitalizedBase] + [ConsumedBase]"));
+            e.HasKey(x => x.Id); e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.ForeignTradeCaseId, x.RequestId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.ReversalOfId }).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
+            e.Property(x => x.Code).HasMaxLength(48).IsRequired(); e.Property(x => x.Description).HasMaxLength(240).IsRequired();
+            e.Property(x => x.AllocationMethod).HasConversion<int>(); e.Property(x => x.TotalBase).HasPrecision(18, 2); e.Property(x => x.CapitalizedBase).HasPrecision(18, 2); e.Property(x => x.ConsumedBase).HasPrecision(18, 2);
+            e.HasOne<ForeignTradeCase>().WithMany().HasForeignKey(x => new { x.TenantId, x.ForeignTradeCaseId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ForeignTradeCostDistribution>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReversalOfId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<InventoryCostAdjustment>().WithMany().HasForeignKey(x => new { x.TenantId, x.InventoryCostAdjustmentId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ForeignTradeCostDistributionItem>(e =>
+        {
+            e.ToTable("ForeignTradeCostDistributionItems"); e.HasKey(x => x.Id); e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.CostLineId }); e.Property(x => x.AmountBase).HasPrecision(18, 2);
+            e.HasOne<ForeignTradeCostDistribution>().WithMany(x => x.Items).HasForeignKey(x => new { x.TenantId, x.DistributionId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ForeignTradeCostLine>().WithMany().HasForeignKey(x => new { x.TenantId, x.CostLineId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<OperationalProject>(e =>
         {
             e.ToTable("OperationalProjects", table =>
@@ -543,6 +589,7 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
             e.Property(x => x.InvoiceNumber).HasMaxLength(100).IsRequired();
             e.Property(x => x.NormalizedInvoiceNumber).HasMaxLength(100).IsRequired();
             e.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
+            e.Property(x => x.ExchangeRate).HasPrecision(18, 6);
             e.Property(x => x.Notes).HasMaxLength(1000);
             e.Property(x => x.Subtotal).HasPrecision(18, 2);
             e.Property(x => x.DiscountTotal).HasPrecision(18, 2);

@@ -68,6 +68,14 @@ disTicaret.dosya.sevkEt
 disTicaret.dosya.stokBelgeleri
 disTicaret.dosya.stokBelgesiBagla
 disTicaret.dosya.varisKaydet
+disTicaret.masraf.adaylari
+disTicaret.masraf.bagKaldir
+disTicaret.masraf.bagla
+disTicaret.masraf.dagit
+disTicaret.masraf.dagitimlari
+disTicaret.masraf.dosyaGetir
+disTicaret.masraf.satirlari
+disTicaret.masraf.tersKayit
 disTicaret.siparis.ihracatSecenekleri
 disTicaret.siparis.ithalatSecenekleri
 duranVarlik.alisFaturalari

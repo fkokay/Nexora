@@ -1594,6 +1594,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.HasIndex(x => new { x.TenantId, x.PurchaseReceiptId });
             e.HasIndex(x => new { x.TenantId, x.StandalonePurchaseReceiptId });
             e.HasIndex(x => new { x.TenantId, x.PurchaseInvoiceDraftId });
+            e.HasIndex(x => new { x.TenantId, x.ForeignTradeCostDistributionId });
             e.HasIndex(x => new { x.TenantId, x.ReversalOfId }).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
             e.Property(x => x.Code).HasMaxLength(48);
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(24);

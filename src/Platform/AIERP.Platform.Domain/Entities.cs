@@ -1447,6 +1447,7 @@ public sealed class InventoryCostAdjustment
     public Guid? PurchaseReceiptId { get; set; }
     public Guid? StandalonePurchaseReceiptId { get; set; }
     public Guid? PurchaseInvoiceDraftId { get; set; }
+    public Guid? ForeignTradeCostDistributionId { get; set; }
     public string Description { get; set; } = "";
     public Guid? ReversalOfId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
