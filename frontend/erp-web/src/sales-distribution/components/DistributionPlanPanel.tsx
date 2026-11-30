@@ -166,7 +166,7 @@ function SelectedStockDetail({ selected }: { selected: Need | null }) {
   const quantity = (value: number) => `${value.toLocaleString("tr-TR")} ${selected.unitCode}`;
   return <RecordDetailPanel
     className="sales-distribution-detail"
-    ariaLabel={"Stok ihtiya\u00e7 \u00f6zeti"}
+    ariaLabel={"Se\u00e7ili stok \u00f6zeti"}
     code={selected.stockCode}
     kind={`Stok kart\u0131 \u00b7 ${selected.unitCode}`}
     title={selected.stockName}
