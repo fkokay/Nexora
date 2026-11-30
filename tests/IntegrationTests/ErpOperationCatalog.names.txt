@@ -73,6 +73,12 @@ disTicaret.siparis.ithalatSecenekleri
 duranVarlik.alisFaturalari
 duranVarlik.amortisman.kaydet
 duranVarlik.amortisman.plani
+duranVarlik.amortisman.topluAtlanan
+duranVarlik.amortisman.topluDetay
+duranVarlik.amortisman.topluGecmis
+duranVarlik.amortisman.topluKaydet
+duranVarlik.amortisman.topluKayitli
+duranVarlik.amortisman.topluOnizleme
 duranVarlik.edinim.muhasebe
 duranVarlik.edinim.yevmiyele
 duranVarlik.eldenCikarma.kaydet

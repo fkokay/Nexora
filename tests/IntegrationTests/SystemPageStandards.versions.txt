@@ -13,6 +13,7 @@ finance-ledger-chart=2
 finance-trial-balance=3
 fixed-asset-card=2
 fixed-asset-create=3
+fixed-asset-depreciation-run=1
 fixed-assets=2
 foreign-trade=4
 foreign-trade-case=3
