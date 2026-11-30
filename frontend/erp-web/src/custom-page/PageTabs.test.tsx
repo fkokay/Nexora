@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasTabsContext } from '../designer-canvas/anchorContext';
 import { boundTab, PageTabs } from './PageTabs';
 
@@ -43,6 +43,15 @@ describe('PageTabs', () => {
     fireEvent.keyDown(tabButtons[2], { key: 'Home' });
     expect(tabButtons[0].getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(tabButtons[0]);
+  });
+
+
+  it('reports the active tab label when clicked', async () => {
+    const onActiveChange = vi.fn();
+    setup({ onActiveChange });
+    await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith('Genel'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Ayrıntı' }));
+    await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith('Ayrıntı'));
   });
 
   it('shows error badge', () => {

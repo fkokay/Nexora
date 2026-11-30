@@ -16,8 +16,8 @@ export function FormCard({ title, columns, children, style, meta, inline = false
   wideCells?: readonly boolean[];
   /** Bütün alanları salt okunur (görüntüleme kartı): `is-readonly`, alanlar düz değer gibi çizilir. */
   readOnly?: boolean }) {
-  return <section className={`tenant-page-block tenant-page-form-card${inline ? " is-inline list-v2" : ""}${readOnly ? " is-readonly" : ""}`} style={style} aria-label={inline && title ? title : undefined}>
-    {title && !inline && <h3>{title}</h3>}
+  return <section className={`tenant-page-block tenant-page-form-card${inline ? " is-inline list-v2" : ""}${readOnly ? " is-readonly" : ""}`} style={style}>
+    {title && <h3>{title}</h3>}
     {meta && <span className="tenant-page-form-card-meta" role="status">{meta}</span>}
     <div className={inline ? "tenant-page-form-card-grid is-inline list-v2-toolbar" : `tenant-page-form-card-grid is-cols-${columns}`}>
       {Children.map(children, (child, index) => child == null || child === false ? null : <div className={`tenant-page-form-card-cell${wideCells?.[index] ? " is-wide" : ""}`}>{child}</div>)}
