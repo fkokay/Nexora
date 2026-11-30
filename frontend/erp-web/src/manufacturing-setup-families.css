@@ -11,3 +11,5 @@
 .setup-family-form label { display: grid; gap: 6px; color: var(--nx-muted); font-size: 13px; }
 .setup-family-form input { min-height: 38px; padding: 8px 10px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control); background: var(--nx-surface); color: var(--nx-text); }
 @media (max-width: 1279px) { .setup-family-definition { grid-template-columns: minmax(0, 1fr); } .setup-family-definition:not(.is-pane-open) > .nx-def-pane { display: none; } }
+#root .list-v2 .nx-def.setup-family-definition:not(.is-pane-open) { grid-template-columns: minmax(0, 1fr); }
+#root .list-v2 .nx-def.setup-family-definition:not(.is-pane-open) > .nx-def-pane { display: none; }
