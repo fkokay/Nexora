@@ -1,0 +1,551 @@
+{
+  "screenKey": "fixed-asset-categories",
+  "title": "Duran varlık kategorileri",
+  "description": "Kategori varsayılanlarını tanımlayın ve kullanım sayılarını izleyin.",
+  "module": "Duran Varlık",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:suzgec": {
+      "since": 1,
+      "label": "Kategori süzgeçleri",
+      "requires": []
+    },
+    "component:liste": {
+      "since": 1,
+      "label": "Duran varlık kategorileri",
+      "requires": [
+        "query:kategoriler",
+        "component:suzgec",
+        "component:pasiflestir"
+      ]
+    },
+    "component:yeni": {
+      "since": 1,
+      "label": "Yeni kategori düğmesi",
+      "requires": [
+        "component:yeniDialog"
+      ]
+    },
+    "component:duzenle": {
+      "since": 1,
+      "label": "Kategori düzenleme düğmesi",
+      "requires": [
+        "component:duzenleDialog",
+        "component:liste"
+      ]
+    },
+    "component:pasiflestir": {
+      "since": 1,
+      "label": "Kategoriyi pasifleştir",
+      "requires": [
+        "query:pasifeAl",
+        "component:liste"
+      ]
+    },
+    "component:yeniDialog": {
+      "since": 1,
+      "label": "Yeni kategori penceresi",
+      "requires": [
+        "component:yeniForm",
+        "query:olustur"
+      ]
+    },
+    "component:yeniForm": {
+      "since": 1,
+      "label": "Yeni kategori formu",
+      "requires": []
+    },
+    "component:yeniKod": {
+      "since": 1,
+      "label": "Yeni kategori kodu",
+      "requires": []
+    },
+    "component:yeniAd": {
+      "since": 1,
+      "label": "Yeni kategori adı",
+      "requires": []
+    },
+    "component:yeniOmur": {
+      "since": 1,
+      "label": "Yeni varsayılan faydalı ömür",
+      "requires": []
+    },
+    "component:yeniKalinti": {
+      "since": 1,
+      "label": "Yeni varsayılan kalıntı değer",
+      "requires": []
+    },
+    "component:yeniVuk": {
+      "since": 1,
+      "label": "Yeni varsayılan VUK kodu",
+      "requires": []
+    },
+    "component:duzenleDialog": {
+      "since": 1,
+      "label": "Kategori düzenleme penceresi",
+      "requires": [
+        "component:duzenleForm",
+        "query:guncelle"
+      ]
+    },
+    "component:duzenleForm": {
+      "since": 1,
+      "label": "Kategori düzenleme formu",
+      "requires": []
+    },
+    "component:duzenleKod": {
+      "since": 1,
+      "label": "Değiştirilemeyen kategori kodu",
+      "requires": []
+    },
+    "component:duzenleAd": {
+      "since": 1,
+      "label": "Kategori adı",
+      "requires": []
+    },
+    "component:duzenleOmur": {
+      "since": 1,
+      "label": "Varsayılan faydalı ömür",
+      "requires": []
+    },
+    "component:duzenleKalinti": {
+      "since": 1,
+      "label": "Varsayılan kalıntı değer",
+      "requires": []
+    },
+    "component:duzenleVuk": {
+      "since": 1,
+      "label": "Varsayılan VUK kodu",
+      "requires": []
+    },
+    "query:kategoriler": {
+      "since": 1,
+      "label": "Kategorileri listele"
+    },
+    "query:olustur": {
+      "since": 1,
+      "label": "Kategori oluştur"
+    },
+    "query:guncelle": {
+      "since": 1,
+      "label": "Kategoriyi güncelle"
+    },
+    "query:pasifeAl": {
+      "since": 1,
+      "label": "Kategoriyi pasifleştir"
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "suzgec",
+        "type": "filterBar",
+        "name": "suzgec",
+        "props": {
+          "table": "liste",
+          "search": true,
+          "searchPlaceholder": "Kod veya kategori adıyla ara",
+          "searchColumns": [
+            "code",
+            "name"
+          ],
+          "filters": [
+            "isActive|select|row||Durum"
+          ],
+          "slot": "filters"
+        }
+      },
+      {
+        "id": "liste",
+        "type": "dataTable",
+        "name": "liste",
+        "props": {
+          "query": "kategoriler",
+          "columns": [
+            "code",
+            "name",
+            "defaultUsefulLifeMonths",
+            "defaultResidualPercent",
+            "defaultVukUsefulLifeCode",
+            "assetCount",
+            "isActive"
+          ],
+          "columnLabels": [
+            "code=Kod",
+            "name=Ad",
+            "defaultUsefulLifeMonths=Faydalı ömür (ay)",
+            "defaultResidualPercent=Kılıntı değer %",
+            "defaultVukUsefulLifeCode=VUK kodu",
+            "assetCount=Kıymet sayısı",
+            "isActive=Durum"
+          ],
+          "columnFormats": [
+            "defaultResidualPercent=number",
+            "isActive=status"
+          ],
+          "valueLabels": [
+            "isActive:true=Etkin",
+            "isActive:false=Pasif"
+          ],
+          "toneMap": [
+            "Etkin=success",
+            "Pasif=info"
+          ],
+          "rowActions": [
+            "pasiflestir"
+          ],
+          "slot": "list"
+        }
+      },
+      {
+        "id": "yeni",
+        "type": "button",
+        "name": "yeni",
+        "props": {
+          "text": "Yeni kategori",
+          "actionType": "openDialog",
+          "dialogId": "yeniDialog",
+          "disabledWhen": "kullanici.rol != 'TenantAdmin'",
+          "disabledReason": "Kategorileri yalnız firma yöneticisi değiştirebilir.",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "duzenle",
+        "type": "button",
+        "name": "duzenle",
+        "props": {
+          "text": "Düzenle",
+          "actionType": "openDialog",
+          "dialogId": "duzenleDialog",
+          "disabledWhen": "liste.seciliSatir.id == null",
+          "disabledReason": "Önce bir kategori seçin.",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "pasiflestir",
+        "type": "button",
+        "name": "pasiflestir",
+        "props": {
+          "text": "Pasifleştir",
+          "actionType": "query",
+          "queryId": "pasifeAl",
+          "confirmEnabled": true,
+          "confirmText": "“{{liste.seciliSatir.name}}” kategorisi pasifleştirilsin mi?",
+          "successMessage": "Kategori pasifleştirildi.",
+          "refreshQueries": [
+            "kategoriler"
+          ],
+          "visibleWhen": "liste.seciliSatir.isActive == true",
+          "disabledWhen": "kullanici.rol != 'TenantAdmin'",
+          "disabledReason": "Kategorileri yalnız firma yöneticisi değiştirebilir.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "yeniDialog",
+        "type": "dialog",
+        "name": "yeniDialog",
+        "props": {
+          "presentation": "dialog",
+          "size": "sm",
+          "title": "Yeni kategori",
+          "contains": [
+            "yeniForm"
+          ],
+          "saveQuery": "olustur",
+          "saveLabel": "Kaydet",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "kategoriler"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "yeniForm",
+        "type": "formCard",
+        "name": "yeniForm",
+        "props": {
+          "columns": 2,
+          "inputs": [
+            "yeniKod",
+            "yeniAd",
+            "yeniOmur",
+            "yeniKalinti",
+            "yeniVuk"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniKod",
+        "type": "input",
+        "name": "yeniKod",
+        "props": {
+          "inputType": "text",
+          "label": "Kod",
+          "required": true,
+          "maxLength": 40,
+          "upperCase": true,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniAd",
+        "type": "input",
+        "name": "yeniAd",
+        "props": {
+          "inputType": "text",
+          "label": "Ad",
+          "required": true,
+          "maxLength": 120,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniOmur",
+        "type": "input",
+        "name": "yeniOmur",
+        "props": {
+          "inputType": "number",
+          "label": "Varsayılan faydalı ömür (ay)",
+          "required": true,
+          "min": 1,
+          "max": 1200,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniKalinti",
+        "type": "input",
+        "name": "yeniKalinti",
+        "props": {
+          "inputType": "number",
+          "label": "Varsayılan kalıntı değer %",
+          "required": true,
+          "min": 0,
+          "max": 99.99,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniVuk",
+        "type": "input",
+        "name": "yeniVuk",
+        "props": {
+          "inputType": "text",
+          "label": "Varsayılan VUK kodu",
+          "maxLength": 40,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleDialog",
+        "type": "dialog",
+        "name": "duzenleDialog",
+        "props": {
+          "presentation": "dialog",
+          "size": "sm",
+          "title": "Kategoriyi düzenle · {{liste.seciliSatir.code}}",
+          "contains": [
+            "duzenleForm"
+          ],
+          "saveQuery": "guncelle",
+          "saveLabel": "Kaydet",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "kategoriler"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "duzenleForm",
+        "type": "formCard",
+        "name": "duzenleForm",
+        "props": {
+          "columns": 2,
+          "inputs": [
+            "duzenleKod",
+            "duzenleAd",
+            "duzenleOmur",
+            "duzenleKalinti",
+            "duzenleVuk"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleKod",
+        "type": "input",
+        "name": "duzenleKod",
+        "props": {
+          "inputType": "text",
+          "label": "Kod",
+          "readOnly": true,
+          "defaultValue": "{{liste.seciliSatir.code}}",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleAd",
+        "type": "input",
+        "name": "duzenleAd",
+        "props": {
+          "inputType": "text",
+          "label": "Ad",
+          "required": true,
+          "maxLength": 120,
+          "defaultValue": "{{liste.seciliSatir.name}}",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleOmur",
+        "type": "input",
+        "name": "duzenleOmur",
+        "props": {
+          "inputType": "number",
+          "label": "Varsayılan faydalı ömür (ay)",
+          "required": true,
+          "min": 1,
+          "max": 1200,
+          "defaultValue": "{{liste.seciliSatir.defaultUsefulLifeMonths}}",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleKalinti",
+        "type": "input",
+        "name": "duzenleKalinti",
+        "props": {
+          "inputType": "number",
+          "label": "Varsayılan kalıntı değer %",
+          "required": true,
+          "min": 0,
+          "max": 99.99,
+          "defaultValue": "{{liste.seciliSatir.defaultResidualPercent}}",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleVuk",
+        "type": "input",
+        "name": "duzenleVuk",
+        "props": {
+          "inputType": "text",
+          "label": "Varsayılan VUK kodu",
+          "maxLength": 40,
+          "defaultValue": "{{liste.seciliSatir.defaultVukUsefulLifeCode}}",
+          "slot": "dialog"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "kategoriler",
+        "name": "kategoriler",
+        "kind": "read",
+        "operation": "duranVarlik.kategori.listele",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
+        "id": "olustur",
+        "name": "olustur",
+        "kind": "insert",
+        "operation": "duranVarlik.kategori.olustur",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "code",
+            "binding": "{{yeniKod.value}}",
+            "type": "text"
+          },
+          {
+            "name": "name",
+            "binding": "{{yeniAd.value}}",
+            "type": "text"
+          },
+          {
+            "name": "defaultUsefulLifeMonths",
+            "binding": "{{yeniOmur.value}}",
+            "type": "int"
+          },
+          {
+            "name": "defaultResidualPercent",
+            "binding": "{{yeniKalinti.value}}",
+            "type": "decimal"
+          },
+          {
+            "name": "defaultVukUsefulLifeCode",
+            "binding": "{{yeniVuk.value}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "guncelle",
+        "name": "guncelle",
+        "kind": "update",
+        "operation": "duranVarlik.kategori.guncelle",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "name",
+            "binding": "{{duzenleAd.value}}",
+            "type": "text"
+          },
+          {
+            "name": "defaultUsefulLifeMonths",
+            "binding": "{{duzenleOmur.value}}",
+            "type": "int"
+          },
+          {
+            "name": "defaultResidualPercent",
+            "binding": "{{duzenleKalinti.value}}",
+            "type": "decimal"
+          },
+          {
+            "name": "defaultVukUsefulLifeCode",
+            "binding": "{{duzenleVuk.value}}",
+            "type": "text"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{liste.seciliSatir.rowVersion}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "pasifeAl",
+        "name": "pasifeAl",
+        "kind": "update",
+        "operation": "duranVarlik.kategori.pasiflestir",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "list"
+    }
+  }
+}

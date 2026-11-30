@@ -19,7 +19,7 @@ internal static partial class TenantCustomPageSchema
     private const int MaxQueryParameters = 20;
     private static readonly HashSet<string> ComponentTypes = new(StringComparer.Ordinal)
     { "heading", "text", "metric", "card", "section", "divider", "spacer", "button", "dataTable", "form", "code", "alert", "badge", "list", "progress" };
-    private static readonly HashSet<string> ComponentTypesV2 = new(ComponentTypes, StringComparer.Ordinal) { "label", "input", "formCard", "contextPanel", "filterChips", "facetPanel", "actionBar", "tabs", "editableGrid", "customFieldsBlock", "dialog", "image", "filterBar", "steps", "recordHeader" };
+    private static readonly HashSet<string> ComponentTypesV2 = new(ComponentTypes, StringComparer.Ordinal) { "label", "input", "formCard", "contextPanel", "filterChips", "facetPanel", "actionBar", "tabs", "editableGrid", "customFieldsBlock", "dialog", "image", "filterBar", "steps", "recordHeader", "weeklySchedule", "dateOverrides" };
     private static readonly HashSet<string> RootKeys = new(StringComparer.Ordinal) { "schemaVersion", "components" };
     private static readonly HashSet<string> RootKeysV2 = new(StringComparer.Ordinal) { "schemaVersion", "components", "queries", "template" };
     private static readonly HashSet<string> ComponentKeys = new(StringComparer.Ordinal) { "id", "type", "props", "children" };
@@ -41,7 +41,7 @@ internal static partial class TenantCustomPageSchema
       "paging", "pageParam", "pageSizeParam", "pageSize", "searchInput", "footerMeta",
       "upperCase", "min", "max", "step", "maxLength", "pattern", "patternMessage",
       // Proje 2 Faz B: save sequences, row actions, editable grids, custom fields, dialogs, images and change tracking.
-      "saveSequence", "stopOnError", "sequenceWhen", "rowActions", "emptyText", "idleText", "limit", "promptLabel", "promptRequired", "dialogId", "assignOnSave", "cellLinks",
+      "saveSequence", "stopOnError", "sequenceWhen", "selectableRows", "selectionFields", "selectionValueInput", "selectionValueField", "tabVisibleWhen", "rowActions", "emptyText", "idleText", "limit", "promptLabel", "promptRequired", "dialogId", "assignOnSave", "cellLinks",
       "gridMode", "sourceQuery", "rowKey", "gridColumns", "maxRows", "addLabel", "fixedRowLabel", "matrixCode", "matrixName",
       "definitionsQuery", "valuesQuery", "contains", "presentation", "saveLabel", "closeOnSave", "resetOnOpen", "backdropClose", "height", "fit",
       "recordKey", "trackChanges",
@@ -56,7 +56,7 @@ internal static partial class TenantCustomPageSchema
       // Gelişmiş tablo araçları (yoksa açık): arama, sütun süzgeçleri, sütun seçici, dışa aktarma, pivot.
       "showGridSearch", "showColumnFilters", "showColumnChooser", "showExport", "showPivot",
       // Legacy list export (yoksa açık): grid CSV button, "Excel (seçilenler)" bulk action; actionBar İşlemler › CSV.
-      "showCsv", "showSelectedExport", "exportCsv",
+      "showCsv", "showSelectedExport", "exportCsv", "controlInput", "weeklyInput", "mode",
       // dataTable: `columns` içinde olup varsayılan gizli sütunlar (kullanıcı Sütunlar seçicisinden açar).
       "optionalColumns",
       // Legacy list header: record count next to the page title (actionBar), e.g. "{{liste.meta.totalCount}}".
@@ -298,6 +298,8 @@ internal static partial class TenantCustomPageSchema
         public List<(string OwnerId, List<string> Steps)> PendingSequences { get; } = [];
         /// <summary>editableGrid components by name.</summary>
         public Dictionary<string, GridInfo> GridModesByName { get; } = new(StringComparer.Ordinal);
+        /// <summary>Selectable dataTables by name: the row fields (selectionFields + selectionValueField) a <c>{{table.seciliSatirler}}</c> list sends.</summary>
+        public Dictionary<string, HashSet<string>> SelectableTablesByName { get; } = new(StringComparer.Ordinal);
         /// <summary>Names of customFieldsBlock components.</summary>
         /// <summary>Custom fields block name → its <c>valuesQuery</c> id (null when the block has none).</summary>
         public Dictionary<string, string?> CustomFieldBlocks { get; } = new(StringComparer.Ordinal);
@@ -633,7 +635,7 @@ internal static partial class TenantCustomPageSchema
         return true;
     }
 
-    private static readonly Regex CollectionBindingPath = new(@"^([A-Za-z_][A-Za-z0-9_]{0,63})\.(satirlar|degerler)$", RegexOptions.CultureInvariant);
+    private static readonly Regex CollectionBindingPath = new(@"^([A-Za-z_][A-Za-z0-9_]{0,63})\.(satirlar|seciliSatirler|degerler)$", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// A list parameter binds exactly <c>{{grid.satirlar}}</c> and a map parameter exactly <c>{{blok.degerler}}</c>;
@@ -641,9 +643,9 @@ internal static partial class TenantCustomPageSchema
     /// </summary>
     private static bool RecordCollectionBinding(string name, PageQueryParameter parameter, Context context, out string? error)
     {
-        var segment = parameter.Type == "list" ? "satirlar" : "degerler";
         var match = TenantCustomPageQueries.TryParseBinding(parameter.Binding, out var path) ? CollectionBindingPath.Match(path) : Match.Empty;
-        if (!match.Success || match.Groups[2].Value != segment || !TenantCustomPageQueries.IsValidName(match.Groups[1].Value))
+        var segmentOk = parameter.Type == "list" ? match.Groups[2].Value is "satirlar" or "seciliSatirler" : match.Groups[2].Value == "degerler";
+        if (!match.Success || !segmentOk || !TenantCustomPageQueries.IsValidName(match.Groups[1].Value))
         {
             error = parameter.Type == "list"
                 ? $"'{name}' sorgusundaki '{parameter.Name}' parametresi {{{{<ızgara>.satirlar}}}} biçiminde bağlanmalıdır."
@@ -1979,6 +1981,7 @@ internal static partial class TenantCustomPageSchema
         ["columnOptionsWhen"] = ["editableGrid"], ["columnStaticOptions"] = ["editableGrid"],
         ["autoId"] = ["input"], ["optionsWhen"] = ["input"], ["clearsOnChange"] = ["input"],
         ["openParam"] = ["dataTable"], ["legacyScreen"] = ["button"], ["bulkDeleteQuery"] = ["dataTable"], ["detailToggleInput"] = ["dataTable"],
+        ["selectableRows"] = ["dataTable"], ["tabVisibleWhen"] = ["tabs"], ["selectionFields"] = ["dataTable"], ["selectionValueInput"] = ["dataTable"], ["selectionValueField"] = ["dataTable"],
         ["fillQuery"] = ["editableGrid"], ["fillColumns"] = ["editableGrid"], ["skipWhenZero"] = ["editableGrid"],
         ["lookupFills"] = ["editableGrid"], ["formulas"] = ["editableGrid"], ["rowNumberColumn"] = ["editableGrid"],
         ["lockColumnsWhen"] = ["editableGrid"], ["readOnly"] = ["input"], ["mask"] = ["input"]
@@ -2039,6 +2042,39 @@ internal static partial class TenantCustomPageSchema
             { error = $"'{prop.Name}' doğru ya da yanlış olmalıdır."; return false; }
             if (prop.Name == "slot" && prop.Value.ValueKind != JsonValueKind.String)
             { error = "'slot' bir metin olmalıdır."; return false; }
+        }
+        if (props.TryGetProperty("selectableRows", out var selectableRows) && !IsBool(selectableRows))
+            return Fail("'selectableRows' true veya false olmalıdır.", out error);
+        if (props.TryGetProperty("tabVisibleWhen", out var tabVisibleWhen))
+        {
+            if (tabVisibleWhen.ValueKind != JsonValueKind.Array || tabVisibleWhen.GetArrayLength() is < 1 or > 8)
+                return Fail("'tabVisibleWhen' 1–8 adet sekmeAdı=koşul öğesi içermelidir.", out error);
+            foreach (var item in tabVisibleWhen.EnumerateArray())
+            {
+                var text = item.ValueKind == JsonValueKind.String ? item.GetString()! : "";
+                var separator = text.IndexOf('=');
+                if (separator <= 0 || separator > 64 || string.IsNullOrWhiteSpace(text[..separator]))
+                    return Fail("'tabVisibleWhen' öğeleri sekmeAdı=koşul biçiminde olmalıdır.", out error);
+                if (!PageConditionExpression.TryParse(text[(separator + 1)..].Trim(), out var roots, out var reason))
+                    return Fail($"'tabVisibleWhen' koşulu geçersiz: {reason}", out error);
+                context.PendingConditionRoots.Add(("tabVisibleWhen", roots));
+            }
+        }
+        if (typeText == "dataTable")
+        {
+            if (props.TryGetProperty("selectionFields", out var selectionFields)
+                && (selectionFields.ValueKind != JsonValueKind.Array || selectionFields.GetArrayLength() is < 1 or > 20
+                    || selectionFields.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString()) || x.GetString()!.Length > 128)
+                    || selectionFields.EnumerateArray().Select(x => x.GetString()).Distinct(StringComparer.Ordinal).Count() != selectionFields.GetArrayLength()))
+                return Fail("'selectionFields' boş olmayan, benzersiz sütun kodlarından oluşmalıdır.", out error);
+            var hasSelectionValueInput = props.TryGetProperty("selectionValueInput", out var selectionValueInput);
+            var hasSelectionValueField = props.TryGetProperty("selectionValueField", out var selectionValueField);
+            if (hasSelectionValueInput != hasSelectionValueField
+                || hasSelectionValueInput && (selectionValueInput.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(selectionValueInput.GetString()) || selectionValueInput.GetString()!.Length > 64
+                    || selectionValueField.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(selectionValueField.GetString()) || selectionValueField.GetString()!.Length > 128))
+                return Fail("'selectionValueInput' ve 'selectionValueField' birlikte geçerli metin olmalıdır.", out error);
+            if (name is not null && props.TryGetProperty("selectableRows", out var selectable) && selectable.ValueKind == JsonValueKind.True && props.TryGetProperty("selectionFields", out var sentFields))
+                context.SelectableTablesByName[name] = [.. sentFields.EnumerateArray().Select(x => x.GetString()!), .. hasSelectionValueField ? new[] { selectionValueField.GetString()! } : []];
         }
         return typeText switch
         {
@@ -2837,8 +2873,23 @@ internal static partial class TenantCustomPageSchema
     private static bool ResolveCollectionBindings(Context context, out string? error)
     {
         error = null;
-        foreach (var (queryName, parameterName, kind, root, _) in context.PendingCollectionBindings)
+        foreach (var (queryName, parameterName, kind, root, path) in context.PendingCollectionBindings)
         {
+            if (path.EndsWith(".seciliSatirler", StringComparison.Ordinal))
+            {
+                if (kind != "list" || !context.SelectableTablesByName.TryGetValue(root, out var sentFields))
+                    return Fail($"'{queryName}' sorgusundaki '{parameterName}' parametresi satır seçimli (selectableRows, selectionFields) bir tabloya bağlanmalıdır.", out error);
+                var selectedQuery = context.QueryById.Values.First(x => x.Name == queryName);
+                var selectedItems = context.ComponentOperation(selectedQuery) is { } selectedOperationName && context.Lookup(selectedOperationName, out var selectedOperation)
+                    ? selectedOperation.Parameters.FirstOrDefault(x => x.Name == parameterName)?.Items ?? [] : [];
+                foreach (var field in sentFields)
+                    if (!selectedItems.Any(x => x.Code == field))
+                        return Fail($"'{root}' tablosunun seçimle gönderdiği '{field}' alanı '{parameterName}' parametresinin alanlarında yok.", out error);
+                foreach (var required in selectedItems.Where(x => x.Required))
+                    if (!sentFields.Contains(required.Code))
+                        return Fail($"'{parameterName}' parametresinin zorunlu '{required.Code}' alanı '{root}' tablosunun seçiminde gönderilmiyor.", out error);
+                continue;
+            }
             if (kind == "map")
             {
                 if (!context.CustomFieldBlocks.TryGetValue(root, out var valuesQueryId))
@@ -2948,7 +2999,7 @@ internal static partial class TenantCustomPageSchema
     }
     /// <summary>Props holding condition text (or, for sequenceWhen, "query=condition" items); validated by the condition parser.</summary>
     private static readonly HashSet<string> ConditionTextProps = new(StringComparer.Ordinal)
-    { "visibleWhen", "disabledWhen", "requiredWhen", "defaultWhen", "widthWhen", "sequenceWhen", "countWhen", "activeWhen", "optionsWhen", "columnOptionsWhen", "lockColumnsWhen", "badgeVisibleWhen" };
+    { "visibleWhen", "disabledWhen", "requiredWhen", "defaultWhen", "widthWhen", "sequenceWhen", "countWhen", "activeWhen", "optionsWhen", "columnOptionsWhen", "lockColumnsWhen", "tabVisibleWhen", "badgeVisibleWhen" };
 
     /// <summary>
     /// <see cref="SafeValue"/> for condition text: the ordering operators (&lt;, &lt;=, &gt;, &gt;=) are allowed outside quoted

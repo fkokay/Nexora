@@ -2,6 +2,20 @@ namespace AIERP.Platform.Domain;
 
 public enum FixedAssetStatus { Active = 1, Disposed = 2 }
 
+public sealed class FixedAssetCategory
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int DefaultUsefulLifeMonths { get; set; }
+    public decimal DefaultResidualPercent { get; set; }
+    public string? DefaultVukUsefulLifeCode { get; set; }
+    public bool IsActive { get; set; } = true;
+    public byte[] RowVersion { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>Book asset record with an optional immutable accountant-confirmed tax-depreciation profile snapshot.</summary>
 public sealed class FixedAsset
 {
@@ -10,6 +24,7 @@ public sealed class FixedAsset
     public string AssetCode { get; set; } = "";
     public string Name { get; set; } = "";
     public string? Category { get; set; }
+    public Guid? CategoryId { get; set; }
     public DateOnly AcquisitionDate { get; set; }
     public DateOnly InServiceDate { get; set; }
     public decimal AcquisitionCostBase { get; set; }

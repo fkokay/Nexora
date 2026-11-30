@@ -71,6 +71,8 @@ public static class TenantDocumentNumbering
         public const string InventoryRevaluationReversal = "InventoryRevaluationReversal";
         public const string LandedCost = "LandedCost";
         public const string LandedCostReversal = "LandedCostReversal";
+        public const string ForeignTradeCostDistribution = "ForeignTradeCostDistribution";
+        public const string ForeignTradeCostDistributionReversal = "ForeignTradeCostDistributionReversal";
         public const string InvoiceCostDifference = "InvoiceCostDifference";
         public const string BankStatement = "BankStatement";
         public const string CrmOpportunity = "CrmOpportunity";
@@ -131,6 +133,7 @@ public static class TenantDocumentNumbering
         Internal.InventoryTransfer => "TR-{YYYY}-{SEQ:6}", Internal.FinancialTransfer => "TR-{YYYY}-{SEQ:6}",
         Internal.InventoryRevaluation => "RV-{YYYY}-{SEQ:6}", Internal.InventoryRevaluationReversal => "RVX-{YYYY}-{SEQ:6}",
         Internal.LandedCost => "LC-{YYYY}-{SEQ:6}", Internal.LandedCostReversal => "LCV-{YYYY}-{SEQ:6}",
+        Internal.ForeignTradeCostDistribution => "FTC-{YYYY}-{SEQ:6}", Internal.ForeignTradeCostDistributionReversal => "FTCV-{YYYY}-{SEQ:6}",
         Internal.InvoiceCostDifference => "IC-{YYYY}-{SEQ:6}",
         Internal.BankStatement => "BS-{YYYY}-{SEQ:6}",
         Internal.CrmOpportunity => "FRS-{YYYY}-{SEQ:6}",

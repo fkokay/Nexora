@@ -56,6 +56,8 @@ export type DataTableGridProps = {
   /** `columns` içinde olup varsayılan olarak gizli sütunlar; kullanıcı Sütunlar seçicisinden açar, kayıtlı seçimi üstündür. */
   optionalColumns?: string[];
   selected?: Record<string, unknown> | null; onSelect?: (row: Record<string, unknown> | null, options?: { user?: boolean }) => void;
+  /** Optional checked-row binding for operations that accept a list. */
+  onSelectedRowsChange?: (rows: Record<string, unknown>[]) => void;
   /** Satırı aç (çift tıklama veya Enter); verilmezse Enter yalnız seçimi değiştirir. */
   onOpenRow?: (row: Record<string, unknown>) => void;
   formats?: Record<string, ColumnFormat>; toneMap?: { key: string; tone: Tone }[]; totals?: string[]; density?: "dense" | "comfort";
@@ -99,7 +101,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, rowActions = [], bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, rowActions = [], bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
@@ -251,6 +253,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                 externalPagination={!!paging} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!tools.pivot}
                 bulkActions={bulkActions} exportActionsRef={exportRef} toolbarToggles={toolbarToggles}
+                onSelectionChange={onSelectedRowsChange ? (keys) => onSelectedRowsChange(keys.map(keyIndex).map((index) => drawn[index]).filter((row): row is Record<string, unknown> => !!row)) : undefined}
                 currentRowKey={currentRowKey} onCurrentRowChange={onCurrentRowChange}>
                 <thead><tr>
                   {visible.map((column) => <th key={column.code} className={isRightAligned(formats[column.code], column.dataType) ? "nx-num" : undefined}>{column.label || column.code}</th>)}

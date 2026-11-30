@@ -3,8 +3,9 @@ namespace AIERP.Api;
 // İnsan Kaynakları system pages (taslak 25): Personel, Personel kartı, İzin talepleri, Puantaj and Dönem özeti. Kept in its own
 // partial file so other modules' catalog changes do not collide. No static fields here (see ErpOperationCatalog.Purchasing.cs):
 // the label block is a method; its map (HrLabels) lives in the main file next to the other module blocks.
-// No operation is offered for compensation, payroll, rule set or calendar endpoints (KVKK, taslak 25 decision 8): ik.* is
-// visible in every tenant's Studio catalog and salary data must not be bindable on tenant pages.
+// KVKK, taslak 25 karar 8, 2026-11-30 kullanıcı onayıyla takvim verisi açıldı: işyeri takvimleri, işyeri atamaları ve kişisel
+// takvim istisnaları yalnızca tenant admin erişimiyle Studio kataloğuna açılır. Ücret, bordro çalıştırmaları ve kural kümeleri
+// Studio dışında kalır.
 internal static partial class ErpOperationCatalog
 {
     private const string HumanResourcesModule = "İnsan Kaynakları";
@@ -18,6 +19,11 @@ internal static partial class ErpOperationCatalog
         new("endDate", "Bitiş"), new("requestedDays", "Talep edilen gün"), new("note", "Not"), new("requestedByUserId", "Talep eden"),
         new("reviewedByUserId", "Değerlendiren"), new("reviewedAt", "Değerlendirme zamanı"), new("reviewNote", "Değerlendirme notu"),
         new("canCancel", "İptal edilebilir"), new("canReview", "Onaylanabilir"), new("approve", "Onay"),
+        new("weeklyTotalMinutes", "Haftalık toplam dakika"), new("weeklyTotalLabel", "Haftalık toplam"), new("isLatestApproved", "En güncel onaylı"),
+        new("statusLabel", "Durum etiketi"), new("pendingCount", "Onay bekleyen"),
+        new("workplaceCode", "İşyeri kodu"), new("effectiveFrom", "Yürürlük başlangıcı"), new("weeklyMinutesJson", "Haftalık çizelge"),
+        new("dateOverridesJson", "Tarih istisnaları"), new("policyReference", "Politika referansı"), new("createdByUserId", "Oluşturan"),
+        new("missingWorkplaceCodes", "Takvimi olmayan işyeri kodları"),
         new("workDate", "İş günü"), new("workedMinutes", "Çalışılan (dk)"), new("overtimeMinutes", "Fazla mesai (dk)"),
         new("recordedByUserId", "Kaydeden"), new("approvalStatus", "Onay durumu"), new("approvedByUserId", "Onaylayan"),
         new("approvedAt", "Onay zamanı"), new("canApprove", "Onaylanabilir"), new("requestCount", "Talep sayısı"),
@@ -51,6 +57,51 @@ internal static partial class ErpOperationCatalog
         var employeeColumns = Columns<EmployeeView>();
         var leaveColumns = Columns<LeaveView>();
         var attendanceColumns = Columns<AttendanceView>();
+
+        // ---- İşyeri ve takvim (tenant admin only; payroll schedule configuration) ----
+        const string workplaceCalendars = "/api/hr/payroll/workplace-calendars";
+        const string workplaceAssignments = "/api/hr/payroll/workplace-assignments";
+        const string employeeCalendarOverrides = "/api/hr/payroll/employee-calendar-overrides";
+        var decisionVersion = new ErpOperationParameter("rowVersion", "body", "text", true);
+        var workplaceCalendarColumns = Columns<PayrollWorkplaceCalendarView>().Concat(new[] {
+            new ErpOperationColumn("weeklyTotalMinutes", Label("weeklyTotalMinutes"), "int"),
+            new ErpOperationColumn("weeklyTotalLabel", Label("weeklyTotalLabel"), "text"),
+            new ErpOperationColumn("isLatestApproved", Label("isLatestApproved"), "bool"),
+            new ErpOperationColumn("statusLabel", Label("statusLabel"), "text"),
+            new ErpOperationColumn("activeCount", "Yürürlükte takvim", "int"),
+            new ErpOperationColumn("pendingCount", Label("pendingCount"), "int"),
+            new ErpOperationColumn("missingWorkplaceCodes", Label("missingWorkplaceCodes"), "text")
+        }).ToArray();
+        var workplaceAssignmentColumns = Columns<PayrollEmployeeWorkplaceAssignmentView>();
+        var employeeOverrideColumns = Columns<PayrollEmployeeCalendarOverrideView>();
+        yield return Read(HumanResourcesModule, "ik.isyeriTakvimi.listele", "İşyeri takvimlerini listele", workplaceCalendars,
+            [], List(workplaceCalendarColumns, "items") with { MetaPaths = [.. meta, "activeCount", "pendingCount", "missingWorkplaceCodes"] }) with { RequiresTenantAdmin = true };
+        yield return Write(HumanResourcesModule, "ik.isyeriTakvimi.olustur", "İşyeri takvimi oluştur", "insert", "POST", workplaceCalendars,
+            [new("workplaceCode", "body", "text", true), new("effectiveFrom", "body", "date", true),
+             new("weeklyMinutesJson", "body", "text", true), new("dateOverridesJson", "body", "text", true),
+             new("policyReference", "body", "text", true)], Record(Cols("id:guid", "version:int", "status:text")), null, null,
+            requiresTenantAdmin: true);
+        foreach (var decision in new[] { (Suffix: "onayla", Label: "İşyeri takvimini onayla", Action: "approve"), (Suffix: "reddet", Label: "İşyeri takvimini reddet", Action: "reject") })
+            yield return Write(HumanResourcesModule, $"ik.isyeriTakvimi.{decision.Suffix}", decision.Label, "update", "POST", workplaceCalendars + "/{id}/" + decision.Action,
+                [id, decisionVersion], Record(Cols("id:guid", "status:text")), null, null, requiresTenantAdmin: true);
+        yield return Read(HumanResourcesModule, "ik.personelIsyeriAtamasi.listele", "Personel işyeri atamalarını listele", workplaceAssignments,
+            [], List(workplaceAssignmentColumns, null) with { MetaPaths = [] }) with { RequiresTenantAdmin = true };
+        yield return Write(HumanResourcesModule, "ik.personelIsyeriAtamasi.olustur", "Personel işyeri ataması oluştur", "insert", "POST", workplaceAssignments,
+            [new("employeeId", "body", "guid", true), new("workplaceCode", "body", "text", true), new("effectiveFrom", "body", "date", true)],
+            Record(Cols("id:guid", "version:int", "status:text")), null, null, requiresTenantAdmin: true);
+        foreach (var decision in new[] { (Suffix: "onayla", Label: "Personel işyeri atamasını onayla", Action: "approve"), (Suffix: "reddet", Label: "Personel işyeri atamasını reddet", Action: "reject") })
+            yield return Write(HumanResourcesModule, $"ik.personelIsyeriAtamasi.{decision.Suffix}", decision.Label, "update", "POST", workplaceAssignments + "/{id}/" + decision.Action,
+                [id, decisionVersion], Record(Cols("id:guid", "status:text")), null, null, requiresTenantAdmin: true);
+        yield return Read(HumanResourcesModule, "ik.kisiselTakvimIstisnasi.listele", "Kişisel takvim istisnalarını listele", employeeCalendarOverrides,
+            [Query("employeeId", "guid")], List(employeeOverrideColumns, null) with { MetaPaths = [] }) with { RequiresTenantAdmin = true };
+        yield return Write(HumanResourcesModule, "ik.kisiselTakvimIstisnasi.olustur", "Kişisel takvim istisnası oluştur", "insert", "POST", employeeCalendarOverrides,
+            [new("employeeId", "body", "guid", true), new("effectiveFrom", "body", "date", true),
+             new("weeklyMinutesJson", "body", "text", true), new("dateOverridesJson", "body", "text", true),
+             new("policyReference", "body", "text", true)], Record(Cols("id:guid", "version:int", "status:text")), null, null,
+            requiresTenantAdmin: true);
+        foreach (var decision in new[] { (Suffix: "onayla", Label: "Kişisel takvim istisnasını onayla", Action: "approve"), (Suffix: "reddet", Label: "Kişisel takvim istisnasını reddet", Action: "reject") })
+            yield return Write(HumanResourcesModule, $"ik.kisiselTakvimIstisnasi.{decision.Suffix}", decision.Label, "update", "POST", employeeCalendarOverrides + "/{id}/" + decision.Action,
+                [id, decisionVersion], Record(Cols("id:guid", "status:text")), null, null, requiresTenantAdmin: true);
 
         // ---- Personel ----
         yield return Read(HumanResourcesModule, "ik.personel.listele", "Personeli listele", employees,

@@ -29,16 +29,27 @@ public sealed class HrSystemPagesTests
     [
         "ik.personel.listele", "ik.personel.getir", "ik.personel.olustur", "ik.personel.guncelle",
         "ik.izin.listele", "ik.izin.talepEt", "ik.izin.onayla", "ik.izin.reddet", "ik.izin.iptal",
-        "ik.puantaj.listele", "ik.puantaj.getir", "ik.puantaj.kaydet", "ik.puantaj.duzelt", "ik.puantaj.onayla", "ik.donemOzeti"
+        "ik.puantaj.listele", "ik.puantaj.getir", "ik.puantaj.kaydet", "ik.puantaj.duzelt", "ik.puantaj.onayla", "ik.donemOzeti",
+        "ik.isyeriTakvimi.listele", "ik.isyeriTakvimi.olustur", "ik.isyeriTakvimi.onayla", "ik.isyeriTakvimi.reddet",
+        "ik.personelIsyeriAtamasi.listele", "ik.personelIsyeriAtamasi.olustur", "ik.personelIsyeriAtamasi.onayla", "ik.personelIsyeriAtamasi.reddet",
+        "ik.kisiselTakvimIstisnasi.listele", "ik.kisiselTakvimIstisnasi.olustur", "ik.kisiselTakvimIstisnasi.onayla", "ik.kisiselTakvimIstisnasi.reddet"
     ];
 
     private static readonly string[] AdminOnly =
     [
         "ik.personel.olustur", "ik.personel.guncelle", "ik.izin.onayla", "ik.izin.reddet", "ik.puantaj.kaydet", "ik.puantaj.duzelt",
-        "ik.puantaj.onayla", "ik.donemOzeti"
+        "ik.puantaj.onayla", "ik.donemOzeti", "ik.isyeriTakvimi.listele", "ik.isyeriTakvimi.olustur", "ik.isyeriTakvimi.onayla", "ik.isyeriTakvimi.reddet",
+        "ik.personelIsyeriAtamasi.listele", "ik.personelIsyeriAtamasi.olustur", "ik.personelIsyeriAtamasi.onayla", "ik.personelIsyeriAtamasi.reddet",
+        "ik.kisiselTakvimIstisnasi.listele", "ik.kisiselTakvimIstisnasi.olustur", "ik.kisiselTakvimIstisnasi.onayla", "ik.kisiselTakvimIstisnasi.reddet"
     ];
+    private static readonly HashSet<string> CalendarOperationsAllowedInStudio = new(StringComparer.Ordinal)
+    {
+        "ik.isyeriTakvimi.listele", "ik.isyeriTakvimi.olustur", "ik.isyeriTakvimi.onayla", "ik.isyeriTakvimi.reddet",
+        "ik.personelIsyeriAtamasi.listele", "ik.personelIsyeriAtamasi.olustur", "ik.personelIsyeriAtamasi.onayla", "ik.personelIsyeriAtamasi.reddet",
+        "ik.kisiselTakvimIstisnasi.listele", "ik.kisiselTakvimIstisnasi.olustur", "ik.kisiselTakvimIstisnasi.onayla", "ik.kisiselTakvimIstisnasi.reddet"
+    };
 
-    private static readonly string[] Keys = ["hr-employees", "hr-employee-create", "hr-leave-requests", "hr-attendance", "hr-period-summary"];
+    private static readonly string[] Keys = ["hr-employees", "hr-employee-create", "hr-leave-requests", "hr-attendance", "hr-period-summary", "hr-workplace-calendar"];
 
     // ---- Catalog ----
 
@@ -54,8 +65,10 @@ public sealed class HrSystemPagesTests
             Assert.Null(ErpOperationCatalog.ParameterShapeError(op));
             Assert.All(op.Result.Columns, x => Assert.False(string.IsNullOrWhiteSpace(x.Label), $"{name}.{x.Code}"));
         }
-        // No operation for compensation / payroll / rule set / calendar endpoints (KVKK).
-        Assert.DoesNotContain(ErpOperationCatalog.All, x => x.Route.StartsWith("/api/hr/payroll", StringComparison.Ordinal));
+        // KVKK excludes compensation and payroll run/rule-set data from Studio. Work calendars are scheduling data,
+        // not salary data, and their routes are limited to tenant administrators.
+        Assert.DoesNotContain(ErpOperationCatalog.All, x => x.Route.StartsWith("/api/hr/payroll", StringComparison.Ordinal)
+            && !CalendarOperationsAllowedInStudio.Contains(x.Name));
 
         var employees = Op("ik.personel.listele");
         Assert.Equal(("GET", "/api/hr/employees", "list", "items"), (employees.Method, employees.Route, employees.Result.Shape, employees.Result.RowsPath));
@@ -306,6 +319,7 @@ public sealed class HrSystemPagesTests
     [InlineData("hr-leave-requests", "İzin talepleri")]
     [InlineData("hr-attendance", "Puantaj")]
     [InlineData("hr-period-summary", "Dönem özeti")]
+    [InlineData("hr-workplace-calendar", "İşyeri ve takvim")]
     public void Standard_is_preview_and_uses_hr_operations(string key, string title)
     {
         var standard = SystemPageStandards.All[key];
@@ -317,9 +331,14 @@ public sealed class HrSystemPagesTests
         var queries = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().ToArray();
         Assert.All(queries, query => Assert.True(((string)query["operation"]!).StartsWith("ik.", StringComparison.Ordinal)
             && ErpOperationCatalog.TryGet((string)query["operation"]!, out var op) && !op.Deprecated, (string)query["id"]!));
-        // The lists answer with the envelope only when paged: every list query binds page or pageSize.
+        // Client-side calendar lists omit paging; operations that declare paging still bind it.
         foreach (var query in queries.Where(x => ((string)x["operation"]!).EndsWith(".listele", StringComparison.Ordinal)))
-            Assert.Contains(query["parameters"]!.AsArray().OfType<JsonObject>(), x => (string)x["name"]! is "page" or "pageSize");
+        {
+            var operation = Op((string)query["operation"]!);
+            var declaresPaging = operation.Parameters.Any(x => x.Name is "page" or "pageSize");
+            Assert.Equal(declaresPaging, (query["parameters"]?.AsArray() ?? new JsonArray()).OfType<JsonObject>()
+                .Any(x => (string)x["name"]! is "page" or "pageSize"));
+        }
     }
 
     [Fact]
@@ -447,6 +466,7 @@ public sealed class HrSystemPagesTests
     [InlineData("hr-leave-requests", "hrLeaveRequestsOperations.fixture.json")]
     [InlineData("hr-attendance", "hrAttendanceOperations.fixture.json")]
     [InlineData("hr-period-summary", "hrPeriodSummaryOperations.fixture.json")]
+    [InlineData("hr-workplace-calendar", "hrWorkplaceCalendarOperations.fixture.json")]
     public async Task Frontend_fixture_matches_catalog(string key, string fixtureFile)
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();

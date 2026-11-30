@@ -171,10 +171,16 @@ public static class FixedAssetEndpoints
                 if (linkedSupplierId is null || request.SupplierAccountId is { } requestedSupplier && requestedSupplier != linkedSupplierId)
                     return Results.ValidationProblem(new Dictionary<string, string[]> { ["purchaseInvoiceId"] = ["Aynı tenantta, seçili tedarikçiye ait etkin alış faturası bulunamadı."] });
             }
+            FixedAssetCategory? selectedCategory = null;
+            if (request.CategoryId is { } categoryId)
+            {
+                selectedCategory = await db.FixedAssetCategories.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == categoryId && x.IsActive, ct);
+                if (selectedCategory is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["categoryId"] = ["Etkin kategori bulunamadı."] });
+            }
             var supplierAccountId = request.SupplierAccountId ?? linkedSupplierId;
             if (supplierAccountId is { } supplierId && !await db.CustomerAccounts.AnyAsync(x => x.TenantId == tenantId && x.Id == supplierId && x.IsActive && (x.Type == CounterpartyType.Supplier || x.Type == CounterpartyType.Both), ct))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["supplierAccountId"] = ["Etkin tedarikçi hesabı bulunamadı."] });
-            var asset = new FixedAsset { TenantId = tenantId, AssetCode = code!, Name = name!, Category = Clean(request.Category),
+            var asset = new FixedAsset { TenantId = tenantId, AssetCode = code!, Name = name!, Category = selectedCategory?.Name ?? Clean(request.Category), CategoryId = selectedCategory?.Id,
                 AcquisitionDate = request.AcquisitionDate, InServiceDate = request.InServiceDate,
                 AcquisitionCostBase = decimal.Round(request.AcquisitionCostBase, 2, MidpointRounding.AwayFromZero),
                 ResidualValueBase = decimal.Round(request.ResidualValueBase, 2, MidpointRounding.AwayFromZero),
@@ -791,7 +797,7 @@ public sealed record FixedAssetCreateRequest(string? AssetCode, string? Name, st
     string? VukUsefulLifeCode = null, string? VukUsefulLifeDescription = null, int? VukUsefulLifeTableYear = null,
     int? VukUsefulLifeCommuniqueNumber = null, int? VukUsefulLifeMonths = null, decimal? VukNormalDepreciationRatePercent = null,
     DateOnly? VukTaxDepreciationStartDate = null,
-    Guid? SupplierAccountId = null, string? SourceReference = null, Guid? PurchaseInvoiceId = null);
+    Guid? SupplierAccountId = null, string? SourceReference = null, Guid? PurchaseInvoiceId = null, Guid? CategoryId = null);
 public sealed record FixedAssetView(Guid Id, string AssetCode, string Name, string? Category, DateOnly AcquisitionDate,
     DateOnly InServiceDate, decimal AcquisitionCostBase, decimal ResidualValueBase, int UsefulLifeMonths,
     decimal AccumulatedDepreciationBase, string Status, Guid? SupplierAccountId, string? SourceReference, Guid? PurchaseInvoiceId, string RowVersion,

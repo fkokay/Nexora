@@ -217,6 +217,13 @@ internal static partial class ErpOperationCatalog
     /// <summary>Dış Ticaret: dış ticaret dosyaları ve dosya kartı.</summary>
     private static readonly IReadOnlyDictionary<string, string> ForeignTradeLabels = ModuleLabels("Dış Ticaret", new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["exchangeRate"] = "Kur", ["isReversed"] = "Ters kaydı yapıldı",
+        ["lineNumber"] = "Satır no", ["lines"] = "Masraf satırları", ["distributions"] = "Dağıtımlar", ["costLineId"] = "Masraf satırı kimliği",
+        ["distributionId"] = "Da\u011f\u0131t\u0131m kimli\u011fi", ["requestId"] = "\u0130stek kimli\u011fi",
+        ["invoiceLineId"] = "Fatura sat\u0131r\u0131 kimli\u011fi", ["invoiceId"] = "Fatura kimli\u011fi", ["invoiceNumber"] = "Fatura no", ["invoiceDate"] = "Fatura tarihi",
+        ["supplierId"] = "Cari kimli\u011fi", ["supplierName"] = "Cari", ["expenseAccountName"] = "Gider hesab\u0131", ["costType"] = "Masraf t\u00fcr\u00fc",
+        ["amountTransaction"] = "D\u00f6viz tutar\u0131", ["totalBase"] = "Toplam tutar", ["capitalizedBase"] = "Stoka eklenen", ["consumedBase"] = "T\u00fcketilen",
+        ["distributedBase"] = "Da\u011f\u0131t\u0131lan", ["pendingBase"] = "Bekleyen", ["canDistribute"] = "Da\u011f\u0131t\u0131labilir", ["distributeBlockedReason"] = "Da\u011f\u0131t\u0131m engeli",
         ["salesOrderId"] = "Satış siparişi kimliği", ["referenceCode"] = "Dış ticaret referansı", ["originCountryCode"] = "Çıkış ülkesi",
         ["destinationCountryCode"] = "Varış ülkesi", ["incotermsCode"] = "Incoterms", ["harmonizedSystemCode"] = "HS kodu",
         ["transportMode"] = "Taşıma", ["carrierReference"] = "Taşıyıcı / takip", ["customsReference"] = "Gümrük referansı",

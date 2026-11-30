@@ -1,0 +1,307 @@
+{
+  "screenKey": "fixed-asset-assignments",
+  "title": "Zimmet listesi",
+  "description": "Duran varlık zimmetlerini, iadeleri ve açık zimmet durumlarını izleyin.",
+  "module": "Duran Varlık",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:suzgec": {
+      "since": 1,
+      "label": "Zimmet arama ve filtreleri",
+      "requires": []
+    },
+    "component:ozetAcik": {
+      "since": 1,
+      "label": "Açık zimmet sayısı",
+      "requires": []
+    },
+    "component:ozetNet": {
+      "since": 1,
+      "label": "Zimmetteki net defter",
+      "requires": []
+    },
+    "component:ozetZimmetsiz": {
+      "since": 1,
+      "label": "Zimmetsiz etkin kıymet",
+      "requires": []
+    },
+    "component:ozetAyrilan": {
+      "since": 1,
+      "label": "Ayrılan personelde açık zimmet",
+      "requires": []
+    },
+    "component:liste": {
+      "since": 1,
+      "label": "Zimmet kayıtları",
+      "requires": [
+        "query:zimmetler",
+        "component:suzgec",
+        "component:iadeAl",
+        "component:kiymetKarti"
+      ]
+    },
+    "component:iadeAl": {
+      "since": 1,
+      "label": "Seçili açık zimmeti iade al",
+      "requires": [
+        "query:iade"
+      ]
+    },
+    "component:kiymetKarti": {
+      "since": 1,
+      "label": "Kıymet kartını aç",
+      "requires": [
+        "component:liste"
+      ]
+    },
+    "query:zimmetler": {
+      "since": 1,
+      "label": "Zimmetleri listele"
+    },
+    "query:ozet": {
+      "since": 1,
+      "label": "Zimmet özetini getir"
+    },
+    "query:iade": {
+      "since": 1,
+      "label": "Zimmeti iade al"
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "suzgec",
+        "type": "filterBar",
+        "name": "suzgec",
+        "props": {
+          "table": "liste",
+          "search": true,
+          "searchPlaceholder": "Personel, kıymet veya konum",
+          "searchParam": "q",
+          "filters": [
+            "status|select|row|status|Durum",
+            "department|select|row|department|Departman"
+          ],
+          "slot": "filters"
+        }
+      },
+      {
+        "id": "ozetAcik",
+        "type": "metric",
+        "name": "ozetAcik",
+        "props": {
+          "title": "Açık zimmet",
+          "value": "{{ozet.meta.openCount}}",
+          "format": "number",
+          "description": "{{ozet.meta.distinctEmployeeCount}} personel",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "ozetNet",
+        "type": "metric",
+        "name": "ozetNet",
+        "props": {
+          "title": "Zimmetteki net defter",
+          "value": "{{ozet.meta.openNetBookValueBase}}",
+          "format": "money",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "ozetZimmetsiz",
+        "type": "metric",
+        "name": "ozetZimmetsiz",
+        "props": {
+          "title": "Zimmetsiz etkin kıymet",
+          "value": "{{ozet.meta.activeAssetsWithoutOpenAssignment}}",
+          "format": "number",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "ozetAyrilan",
+        "type": "metric",
+        "name": "ozetAyrilan",
+        "props": {
+          "title": "Ayrılan personelde",
+          "value": "{{ozet.meta.terminatedEmployeeOpenAssignmentCount}}",
+          "format": "number",
+          "variant": "warning",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "liste",
+        "type": "dataTable",
+        "name": "liste",
+        "props": {
+          "query": "zimmetler",
+          "columns": [
+            "personnelCode",
+            "employeeName",
+            "department",
+            "employmentStatus",
+            "assetCode",
+            "assetName",
+            "category",
+            "assignedDate",
+            "returnedDate",
+            "location",
+            "netBookValueBase"
+          ],
+          "columnLabels": [
+            "personnelCode=Personel kodu",
+            "employeeName=Personel",
+            "department=Departman",
+            "employmentStatus=İstihdam",
+            "assetCode=Kıymet kodu",
+            "assetName=Kıymet",
+            "category=Kategori",
+            "assignedDate=Teslim",
+            "returnedDate=İade",
+            "location=Konum",
+            "netBookValueBase=Net defter"
+          ],
+          "columnFormats": [
+            "assignedDate=date",
+            "returnedDate=date",
+            "netBookValueBase=money"
+          ],
+          "valueLabels": [
+            "employmentStatus:Active=Çalışıyor",
+            "employmentStatus:Terminated=Ayrıldı",
+            "returnedDate:null=Açık",
+            "returnedDate:notnull=İade edildi"
+          ],
+          "toneMap": [
+            "Açık=warning",
+            "İade edildi=success",
+            "Ayrıldı=danger"
+          ],
+          "paging": "server",
+          "pageSize": 25,
+          "rowActions": [
+            "iadeAl"
+          ],
+          "slot": "list"
+        }
+      },
+      {
+        "id": "iadeAl",
+        "type": "button",
+        "name": "iadeAl",
+        "props": {
+          "text": "İade al",
+          "actionType": "query",
+          "queryId": "iade",
+          "confirmEnabled": true,
+          "confirmText": "{{liste.seciliSatir.assetCode}} kıymeti için açık zimmet iade alınsın mı?",
+          "successMessage": "Zimmet iade alındı.",
+          "refreshQueries": [
+            "zimmetler",
+            "ozet"
+          ],
+          "visibleWhen": "liste.seciliSatir.assignmentId != null",
+          "disabledWhen": "liste.seciliSatir.returnedDate != null",
+          "disabledReason": "Bu zimmet zaten iade edilmiş.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "kiymetKarti",
+        "type": "button",
+        "name": "kiymetKarti",
+        "props": {
+          "text": "Kıymet kartı",
+          "actionType": "page",
+          "pageCode": "@fixed-asset-card",
+          "target": "newTab",
+          "params": [
+            "assetId={{liste.seciliSatir.assetId}}"
+          ],
+          "visibleWhen": "liste.seciliSatir.assetId != null",
+          "slot": "actions"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "zimmetler",
+        "name": "zimmetler",
+        "kind": "read",
+        "operation": "duranVarlik.zimmet.liste",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "status",
+            "binding": "{{suzgec.status}}",
+            "type": "text"
+          },
+          {
+            "name": "q",
+            "binding": "{{suzgec.q}}",
+            "type": "text"
+          },
+          {
+            "name": "department",
+            "binding": "{{suzgec.department}}",
+            "type": "text"
+          },
+          {
+            "name": "page",
+            "binding": "{{liste.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{liste.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "ozet",
+        "name": "ozet",
+        "kind": "read",
+        "operation": "duranVarlik.zimmet.ozet",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
+        "id": "iade",
+        "name": "iade",
+        "kind": "update",
+        "operation": "duranVarlik.zimmet.iadeAl",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.assetId}}",
+            "type": "guid"
+          },
+          {
+            "name": "assignmentId",
+            "binding": "{{liste.seciliSatir.assignmentId}}",
+            "type": "guid"
+          },
+          {
+            "name": "returnedDate",
+            "binding": "{{bugun}}",
+            "type": "date"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{liste.seciliSatir.rowVersion}}",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "list"
+    }
+  }
+}

@@ -74,7 +74,8 @@ type LedgerTransferSourceType =
   | "CustomerCollection"
   | "SupplierPayment"
   | "FxRevaluation"
-  | "InventoryCostAdjustment";
+  | "InventoryCostAdjustment"
+  | "ForeignTradeCostDistribution";
 
 type TransferSourceRow = {
   sourceType: LedgerTransferSourceType;
@@ -94,6 +95,7 @@ const transferSourceTypeOrder: LedgerTransferSourceType[] = [
   "SupplierPayment",
   "FxRevaluation",
   "InventoryCostAdjustment",
+  "ForeignTradeCostDistribution",
 ];
 const transferSourceTypeTitles: Record<LedgerTransferSourceType, string> = {
   SalesInvoice: "Satış faturası",
@@ -106,6 +108,7 @@ const transferSourceTypeTitles: Record<LedgerTransferSourceType, string> = {
   SupplierPayment: "Tedarikçi ödemesi",
   FxRevaluation: "Kur değerleme",
   InventoryCostAdjustment: "Stok maliyeti",
+  ForeignTradeCostDistribution: "Dış ticaret masraf dağıtımı",
 };
 /** Dry run of POST /api/finance/general-ledger/transfer (same line-building logic, nothing persisted). */
 type JournalTransferPreview = {
@@ -183,6 +186,7 @@ export default function GeneralLedgerPage({
     supplierPayments: LedgerSource[];
     fxRevaluations: LedgerSource[];
     inventoryAdjustments: LedgerSource[];
+    foreignTradeCostDistributions: LedgerSource[];
   }>({
     salesInvoices: [],
     salesDeliveries: [],
@@ -194,6 +198,7 @@ export default function GeneralLedgerPage({
     supplierPayments: [],
     fxRevaluations: [],
     inventoryAdjustments: [],
+    foreignTradeCostDistributions: [],
   });
   const [selectedTransferKeys, setSelectedTransferKeys] = useState<Set<string>>(
     () => new Set(),
@@ -819,13 +824,14 @@ export default function GeneralLedgerPage({
     ...sources.supplierPayments.map((source) => ({ sourceType: "SupplierPayment" as const, title: "Tedarikçi ödemesi", source })),
     ...sources.fxRevaluations.map((source) => ({ sourceType: "FxRevaluation" as const, title: "Kur değerleme", source })),
     ...sources.inventoryAdjustments.map((source) => ({ sourceType: "InventoryCostAdjustment" as const, title: `Stok · ${source.kind || ""}`, source })),
+    ...(sources.foreignTradeCostDistributions ?? []).map((source) => ({ sourceType: "ForeignTradeCostDistribution" as const, title: "Dış ticaret masraf dağıtımı", source })),
   ].map((row) => ({ ...row, key: `${row.sourceType}-${row.source.id}` }));
   const transferCurrencyOf = (source: LedgerSource) =>
     source.currencyCode || sources.baseCurrencyCode || "";
   const isTransferReady = (source: LedgerSource) =>
-    source.amount > 0 && missingFor(source).length === 0;
+    Math.abs(source.amount) > 0 && missingFor(source).length === 0;
   const isTransferMappingMissing = (source: LedgerSource) =>
-    source.amount > 0 && missingFor(source).length > 0;
+    Math.abs(source.amount) > 0 && missingFor(source).length > 0;
   const searchedTransferSourceRows = transferSourceRows.filter(({ title, source }) => {
     const query = transferSourceSearch.trim().toLocaleLowerCase("tr-TR");
     return !query || [title, source.code, source.description, source.entryDate, source.currencyCode]

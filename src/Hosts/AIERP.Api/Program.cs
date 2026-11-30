@@ -272,6 +272,7 @@ app.MapManufacturingEndpoints();
 app.MapHumanResourcesEndpoints();
 app.MapPayrollVoucherDraftEndpoints();
 app.MapFixedAssetEndpoints();
+app.MapFixedAssetRegisterEndpoints();
 app.MapFixedAssetDepreciationRunEndpoints();
 app.MapTenantOperationalSettingsEndpoints();
 app.MapTenantCompanyProfileEndpoints();
@@ -6883,6 +6884,10 @@ purchaseReceipts.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     if (await db.InventoryCostAdjustments.AnyAsync(x => x.TenantId == tenantId && x.PurchaseReceiptId == receipt.Id && x.Kind == InventoryCostAdjustmentKind.LandedCost
         && !db.InventoryCostAdjustments.Any(reversal => reversal.TenantId == tenantId && reversal.ReversalOfId == x.Id)))
         return Results.Conflict(new { error = "Mal kabul önce bağlı ek maliyetler ters kayıtla iptal edilmelidir." });
+    if (await db.Set<ForeignTradeCase>().AnyAsync(c => c.TenantId == tenantId && c.PurchaseReceiptId == receipt.Id
+        && db.ForeignTradeCostDistributions.Any(d => d.TenantId == tenantId && d.ForeignTradeCaseId == c.Id && d.ReversalOfId == null
+            && !db.ForeignTradeCostDistributions.Any(r => r.TenantId == tenantId && r.ReversalOfId == d.Id))))
+        return Results.Conflict(new { error = "Mal kabul önce dış ticaret masraf dağıtımları ters kayıtla iptal edilmelidir." });
     var lines = await db.PurchaseReceiptLines.Where(x => x.TenantId == tenantId && x.ReceiptId == id).OrderBy(x => x.Id).ToListAsync();
     var movements = new List<InventoryTransaction>();
     foreach (var line in lines)
@@ -7975,7 +7980,7 @@ generalLedger.MapGet("/sources", async (ClaimsPrincipal principal, TenantDbConte
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var tenantBaseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleAsync();
     var transferred = await db.JournalEntries.AsNoTracking().Where(x => x.TenantId == tenantId
-            && (x.SourceType == "FxRevaluation" || x.SourceType == "InventoryCostAdjustment"))
+            && (x.SourceType == "FxRevaluation" || x.SourceType == "InventoryCostAdjustment" || x.SourceType == "ForeignTradeCostDistribution"))
         .Select(x => new { x.SourceType, x.SourceId }).ToListAsync();
     var fxDone = transferred.Where(x => x.SourceType == "FxRevaluation").Select(x => x.SourceId).ToHashSet();
     var inventoryDone = transferred.Where(x => x.SourceType == "InventoryCostAdjustment").Select(x => x.SourceId).ToHashSet();
@@ -8126,8 +8131,13 @@ generalLedger.MapGet("/sources", async (ClaimsPrincipal principal, TenantDbConte
     var fx = await db.FxRevaluationVouchers.AsNoTracking().Where(x => x.TenantId == tenantId && !fxDone.Contains(x.Id))
         .OrderByDescending(x => x.AsOfDate).Take(200).Include(x => x.Lines).ToListAsync();
     var inventory = await db.InventoryCostAdjustments.AsNoTracking().Where(x => x.TenantId == tenantId
-            && x.PurchaseInvoiceDraftId == null && !inventoryDone.Contains(x.Id))
+            && x.PurchaseInvoiceDraftId == null && x.ForeignTradeCostDistributionId == null && !inventoryDone.Contains(x.Id))
         .OrderByDescending(x => x.EntryDate).Take(200).Include(x => x.Lines).ToListAsync();
+    var foreignTradeDistributionDone = transferred.Where(t => t.SourceType == "ForeignTradeCostDistribution").Select(t => t.SourceId).ToHashSet();
+    var foreignTradeCostDistributions = await db.ForeignTradeCostDistributions.AsNoTracking().Where(x => x.TenantId == tenantId && !foreignTradeDistributionDone.Contains(x.Id))
+        .OrderByDescending(x => x.EntryDate).Take(200).Select(x => new { x.Id, x.Code, x.EntryDate, x.TotalBase, x.Description, x.ForeignTradeCaseId }).ToListAsync();
+    var foreignTradeCaseIds = foreignTradeCostDistributions.Select(x => x.ForeignTradeCaseId).Distinct().ToArray();
+    var foreignTradeCases = await db.Set<ForeignTradeCase>().AsNoTracking().Where(x => x.TenantId == tenantId && foreignTradeCaseIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.ReferenceCode);
     return Results.Ok(new
     {
         baseCurrencyCode = tenantBaseCurrency,
@@ -8149,7 +8159,10 @@ generalLedger.MapGet("/sources", async (ClaimsPrincipal principal, TenantDbConte
         inventoryAdjustments = inventory.Select(x => new { id = x.Id, code = x.Code, entryDate = x.EntryDate, amount = x.Lines.Sum(l => Math.Abs(l.AmountBase)),
                 kind = x.Kind.ToString(), description = x.Description, requiredMappings = new[] { LedgerMappingKeys.InventoryAsset,
                     x.Kind == InventoryCostAdjustmentKind.LandedCost ? LedgerMappingKeys.InventoryLandedCostOffset
-                    : x.Kind == InventoryCostAdjustmentKind.Reversal ? LedgerMappingKeys.InventoryReversalOffset : LedgerMappingKeys.InventoryRevaluationOffset } })
+                    : x.Kind == InventoryCostAdjustmentKind.Reversal ? LedgerMappingKeys.InventoryReversalOffset : LedgerMappingKeys.InventoryRevaluationOffset } }),
+        foreignTradeCostDistributions = foreignTradeCostDistributions.Select(x => new { id = x.Id, code = x.Code, entryDate = x.EntryDate, amount = x.TotalBase,
+            description = $"{foreignTradeCases.GetValueOrDefault(x.ForeignTradeCaseId, "Dış ticaret dosyası")} · {x.Description}",
+            requiredMappings = new[] { LedgerMappingKeys.InventoryAsset, LedgerMappingKeys.SalesCost } })
     });
 });
 generalLedger.MapPut("/mappings/{mappingKey}", async (string mappingKey, LedgerMappingWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>

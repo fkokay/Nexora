@@ -56,6 +56,8 @@ import { downloadCsv, downloadXlsx } from "./general-ledger/ledgerReportUtils";
 import { confirmDialog, promptDialog } from "./confirmDialog";
 import { confirmStartNew } from "./commands/PageCommandsSlot";
 import { EditableGrid, type GridPicker } from "./custom-page/EditableGrid";
+import { WeeklySchedule } from "./custom-page/WeeklySchedule";
+import { DateOverrides } from "./custom-page/DateOverrides";
 import { gridColumnTotals, parseGridTotals } from "./custom-page/gridTotals";
 import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries, withRowKeys, type PreviewPlan } from "./custom-page/previewQueries";
 import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS } from "./custom-page/DataTableGrid";
@@ -124,6 +126,7 @@ type PageRuntime = {
   /** Seçim girişinin seçenek sorgusu durumu, `optionsWhen` ile süzülmüş (geçerli değerin satırı kalır). */
   inputOptions: (component: ComponentDefinition) => QueryState | undefined;
   selections: Record<string, Record<string, unknown> | null>;
+  selectMany: (tableName: string, rows: Record<string, unknown>[]) => void;
   /** Liste kalıbında arama kutusu kabuğa taşınan süzgeç alanları (alan aramasız çizilir). */
   /**
    * Kayıt kartı kalıbı (yalnız `template: record`): yeni kayıt kipi, sekmede çizilen bloklar (bölüm / satır tablosu / not) ve
@@ -351,7 +354,8 @@ function buttonActionOf(props: Record<string, unknown>, queryById: Record<string
     if (steps.length === 0 || steps.some((query) => !query || query.kind === "read")) return null;
     return { type: "sequence", rights: [...new Set(steps.map((query) => query!.kind))] };
   }
-  if (props.actionType === "openDialog") return typeof props.dialogId === "string" && dialogIds.has(props.dialogId) ? { type: "openDialog", rights: ["view"] } : null;
+  if (props.actionType === "openDialog") return typeof props.dialogId === "string" && dialogIds.has(props.dialogId)
+    && (props.assignments === undefined || assignmentsValid(props.assignments, inputIds)) ? { type: "openDialog", rights: ["view"] } : null;
   // Giriş ataması yalnız sayfa durumunu değiştirir (veri yazmaz): her ataması sayfadaki bir girişe gitmeli.
   if (props.actionType === "setInput") return assignmentsValid(props.assignments, inputIds) ? { type: "setInput", rights: ["view"] } : null;
   // Gezinme (bağlantı, ERP ekranı, sayfa) veri yazmaz; hedef tıklamada kapsamla çözülür ve yeniden doğrulanır.
@@ -736,7 +740,7 @@ async function runButtonClick(component: ComponentDefinition, props: Record<stri
   const refreshIds = stringList(props.refreshQueries);
   const bound = (key: string) => interpolate(textValue(props[key]), runtime.scope).trim();
   setFeedback(null);
-  if (action.type === "openDialog") { runtime.openDialog(props.dialogId as string, opener); return; }
+  if (action.type === "openDialog") { runtime.openDialog(props.dialogId as string, opener); if (Array.isArray(props.assignments)) runtime.applyAssignments(props, {}); return; }
   if (action.type === "setInput") { runtime.applyAssignments(component.props ?? {}, {}); return; }
   if (action.type === "navigate") {
     if (inFlight.current) return;
@@ -1505,7 +1509,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     }
     case "tabs": {
       if (!runtime) return null;
-      const tabs = parseTabs(props.tabs).map((tab) => boundTab(tab, runtime.scope));
+      const tabVisibility = new Map(idList(props.tabVisibleWhen, 8).flatMap((item) => {
+        const separator = item.indexOf("=");
+        return separator > 0 ? [[item.slice(0, separator).trim(), item.slice(separator + 1).trim()] as const] : [];
+      }));
+      const tabs = parseTabs(props.tabs).filter((tab) => !tabVisibility.has(tab.label) || conditionHolds(tabVisibility.get(tab.label), runtime.scope, true))
+        .map((tab) => boundTab(tab, runtime.scope));
       const defaultTab = typeof props.defaultTab === "number" ? props.defaultTab : 0;
       // `tabParam`: sayfa parametresi (ör. "tab=Adresler" ya da "tab=4") açılış sekmesini seçer; eşleşmezse `defaultTab`.
       const requested = typeof props.tabParam === "string" ? displayText(resolvePath(runtime.scope, `sayfa.parametre.${props.tabParam}`)) : "";
@@ -1600,7 +1609,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }] : undefined;
         return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={title || "Kayıtlar"} description={description} style={style}
           formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} positiveToneColumns={idList(props.positiveToneColumns, 20)} totals={totals} density={props.density === "comfort" ? "comfort" : "dense"}
-          selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined} paging={paging}
+          selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined}
+          onSelectedRowsChange={props.selectableRows === true && tableName ? (rows) => {
+            const fields = Array.isArray(props.selectionFields) ? props.selectionFields.filter((field): field is string => typeof field === "string") : [];
+            const selectedRows = rows.map((row) => Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]])));
+            runtime.selectMany(tableName, selectedRows);
+          } : undefined} paging={paging}
           rowActions={rowActions} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
@@ -1712,6 +1726,22 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const current = Number(props.value) || 0;
       const progress = Math.max(0, Math.min(100, total === null ? current : Math.round((current / total) * 100)));
       return <section key={component.id} className="tenant-page-block tenant-page-progress" style={style}><div><strong>{title || "İlerleme"}</strong><span>{progress}%</span></div><progress max={100} value={progress} aria-label={title || "İlerleme"} />{total !== null && <small className="tenant-progress-total">{`${current} / ${total}`}</small>}</section>;
+    }
+    case "weeklySchedule": {
+      if (!runtime) return null;
+      const control = typeof props.controlInput === "string" ? runtime.inputById[props.controlInput] : undefined;
+      const raw = control ? runtime.inputValues[control.id] : props.value;
+      return <WeeklySchedule key={component.id} value={textValue(raw)} mode={props.mode === "edit" ? "edit" : "display"}
+        onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
+    }
+    case "dateOverrides": {
+      if (!runtime) return null;
+      const control = typeof props.controlInput === "string" ? runtime.inputById[props.controlInput] : undefined;
+      const weekly = typeof props.weeklyInput === "string" ? runtime.inputById[props.weeklyInput] : undefined;
+      const raw = control ? runtime.inputValues[control.id] : props.value;
+      const weeklyRaw = weekly ? runtime.inputValues[weekly.id] : "{}";
+      return <DateOverrides key={component.id} value={textValue(raw)} weeklyValue={textValue(weeklyRaw)} mode={props.mode === "edit" ? "edit" : "display"}
+        onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
     }
     default: return null;
   }
@@ -1939,6 +1969,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     if (!actionAllowed(action, latest.current.rights) || operationBlocked(action, latest.current)) return;
     if (action?.type === "openDialog") {
       latest.current.openDialog(props.dialogId as string, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      if (Array.isArray(props.assignments)) latest.current.applyAssignments(props, {});
       return;
     }
     if (action?.type === "setInput") { onStatus(null); latest.current.applyAssignments(component.props ?? {}, {}); return; }
@@ -2169,6 +2200,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const touchedRef = useRef(touched);
   touchedRef.current = touched;
   const [selections, setSelections] = useState<Record<string, Record<string, unknown> | null>>({});
+  const [multiSelections, setMultiSelections] = useState<Record<string, Record<string, unknown>[]>>({});
   const selectionsRef = useRef(selections);
   selectionsRef.current = selections;
   const [actionStatus, setActionStatus] = useState<ActionStatus | null>(initialStatus);
@@ -2430,7 +2462,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const counted: PageScope = {};
     for (const [name, state] of Object.entries(states)) counted[name] = { ...state, satirSayisi: state.rowCount };
     const base: PageScope = { kullanici: user, bugun: localToday(), tarih: pageDateScope(), [COUNTS_ROOT]: counts, ...counted, sayfa: { parametre: pageParams, genislik: pageWidth, genis: pageWidth >= WIDE_PAGE } };
-    for (const [name, row] of Object.entries(selections)) base[name] = { seciliSatir: row };
+    for (const [name, row] of Object.entries(selections)) base[name] = { seciliSatir: row, seciliSatirler: multiSelections[name] ?? [] };
+    for (const table of flat.filter((item) => item.type === "dataTable" && item.name && item.props?.selectableRows === true)) {
+      base[table.name!] = { ...(base[table.name!] as Record<string, unknown> ?? {}), seciliSatir: selections[table.name!] ?? null, seciliSatirler: multiSelections[table.name!] ?? [] };
+    }
     for (const dialog of Object.values(dialogById)) if (dialog.name) base[dialog.name] = { acik: dialogs[dialog.id] === true };
     // Süzgeç alanı değerleri (`{{<ad>.<parametre>}}`): parametreli süzgeç sorguyu yeniden çalıştırır, sayfalı liste 1. sayfaya döner.
     for (const filterBar of filterBars) {
@@ -2438,7 +2473,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       if (model) base[filterBar.name!] = filterScope(model.filters, model.values, model.searchParam);
     }
     // Sayfalı listenin kapsamı seçimden önce de vardır (ilk istek sayfa 1 ile gider); kesin sayfa girişlerden sonra çözülür.
-    for (const table of pagedTables) base[table.name!] = { seciliSatir: selections[table.name!] ?? null, sayfa: tablePages[table.name!]?.page ?? 1, sayfaBoyutu: 25 };
+    for (const table of pagedTables) base[table.name!] = { seciliSatir: selections[table.name!] ?? null, seciliSatirler: multiSelections[table.name!] ?? [], sayfa: tablePages[table.name!]?.page ?? 1, sayfaBoyutu: 25 };
     for (const input of inputs) {
       if (input.name && input.id in touched) base[input.name] = inputScope(input, touched[input.id], states);
     }
@@ -2478,7 +2513,20 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     for (const table of pagedTables) {
       const info = tablePageInfo(table, scope, raw);
       pages[table.name!] = info;
-      scope[table.name!] = { seciliSatir: selections[table.name!] ?? null, sayfa: info.page, sayfaBoyutu: info.pageSize };
+      scope[table.name!] = { seciliSatir: selections[table.name!] ?? null, seciliSatirler: multiSelections[table.name!] ?? [], sayfa: info.page, sayfaBoyutu: info.pageSize };
+    }
+    // Project selected rows after every scope builder, so bindings always see the current input value.
+    for (const table of flat.filter((item) => item.type === "dataTable" && item.name && item.props?.selectableRows === true)) {
+      const fields = Array.isArray(table.props?.selectionFields)
+        ? table.props.selectionFields.filter((field): field is string => typeof field === "string") : [];
+      const valueInputId = typeof table.props?.selectionValueInput === "string" ? table.props.selectionValueInput : "";
+      const valueField = typeof table.props?.selectionValueField === "string" ? table.props.selectionValueField : "";
+      const selectedRows = (multiSelections[table.name!] ?? []).map((row) => {
+        const selected = Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]]));
+        if (valueInputId && valueField && valueInputId in raw) selected[valueField] = raw[valueInputId];
+        return selected;
+      });
+      scope[table.name!] = { ...(scope[table.name!] as Record<string, unknown> ?? {}), seciliSatirler: selectedRows };
     }
     return { scope, raw, pages, defaults };
   };
@@ -3845,7 +3893,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // sekmeye geçmek): ileti ve sekme işareti ancak değişiklikten ya da eylem denemesinden (validateFor) sonra görünür.
     blurInput: (componentId) => { if (componentId in touchedRef.current) storeMessage(componentId, inputMessage(componentId, inputValues[componentId])); },
     tabOwned, topLevelById, ancestorsOf,
-    selections, select,
+    selections, select, selectMany: (tableName, rows) => setMultiSelections((current) => current[tableName]?.length === rows.length && current[tableName]?.every((row, index) => {
+      const next = rows[index];
+      const keys = Object.keys(row);
+      return keys.length === Object.keys(next).length && keys.every((key) => Object.is(row[key], next[key]));
+    }) ? current : { ...current, [tableName]: rows }),
     queryById, inputErrors, ownedInputs, inputById, tableById, rights, rerun, isPreview,
     writeFor, events, codeHost,
     movedButtons, writeLock, actionStatus,

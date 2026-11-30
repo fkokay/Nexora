@@ -114,7 +114,7 @@ public sealed class TenantCustomPageSchemaFreeTemplateTests
         var form = new { id = "f1", type = "formCard", name = "f1", props = new { slot = "item", inputs = new[] { "a1" } } };
         var input = new { id = "a1", type = "input", name = "a1", props = new { slot = "item", label = "Ad" } };
         Rejected(Page(Template, [Block("b1", ["f1"]), form, input]),
-            "'item' yerine 'formCard' bileşeni konamaz; bu yere yalnız 'heading, text, label, section, alert, card, list, metric, progress, badge, image, dataTable' konabilir.");
+            "'item' yerine 'formCard' bileşeni konamaz; bu yere yalnız 'heading, text, label, section, alert, card, list, metric, progress, badge, image, dataTable, weeklySchedule, dateOverrides' konabilir.");
     }
 
     [Fact]
