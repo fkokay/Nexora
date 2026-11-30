@@ -183,8 +183,6 @@ export default function ScreenViewPreview({
                                     ? ["Örnek İl A", "Örnek İl B"]
                                     : screenKey === "customer-districts"
                                     ? ["Örnek İlçe Merkez", "Örnek İlçe Sahil"]
-                                    : screenKey === "operational-definitions"
-                                    ? ["IY-001", "SB-002"]
                                     : screenKey === "manufacturing-recipes"
                                     ? ["REC-001", "REC-002"]
                                     : screenKey === "manufacturing-cost-variance"

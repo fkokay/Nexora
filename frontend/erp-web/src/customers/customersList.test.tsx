@@ -196,7 +196,7 @@ describe('Cari Hesaplar list', () => {
     fireEvent.click(row('C-c1'));
     await waitFor(() => expect(row('C-c1').getAttribute('aria-current')).toBe('true'));
     expect(menuItems()).toEqual([
-      'Yeni sipariş', 'Yeni teklif', 'Yeni irsaliye', 'Yeni fatura', 'Cari mutabakatı', 'Adresler', 'Özel alanlar',
+      'Yeni sipariş', 'Yeni teklif', 'Yeni irsaliye', 'Yeni fatura', 'Cari hareketleri', 'Adresler', 'Özel alanlar',
       'Satış faturaları', 'Pasife al', 'Gruplar', 'CSV / Excel içe aktar', 'CSV olarak dışa aktar',
     ]);
     cleanup();
@@ -263,14 +263,14 @@ describe('Cari Hesaplar list', () => {
     fireEvent.click(row('C-c1'));
     await waitFor(() => expect(panel()!.textContent).toContain('186.242,00 TRY'));
     const p = within(panel()!);
-    expect(p.getByText('B').getAttribute('title')).toBe('Borç bakiyesi');
+    expect(p.getByText('Borç')).toBeTruthy();
     expect(panel()!.textContent).toContain('400.000,00 TRY');
     expect(panel()!.textContent).toContain('%46,6');
     expect(p.getByText('e-Fatura').className).toContain('is-ok');
     expect(p.getByRole('tab', { name: 'Genel Bilgiler' })).toBeTruthy();
     expect(p.getByRole('tab', { name: 'İletişim' })).toBeTruthy();
     expect(fetched('/api/customers/c1/balance')).toBe(1);
-    expect(panel()!.textContent).toContain('cari dövizi; farklı dövizli hareketler ayrıştırılmaz');
+    expect(panel()!.textContent).toContain('Bakiye cari döviziyle gösterilir; farklı dövizli hareketler ayrıştırılmaz.');
   });
 });
 

@@ -3888,6 +3888,8 @@ salesQuotes.MapPost("/{id:guid}/convert-to-order", async (Guid id, ClaimsPrincip
         db.SalesOrderCustomFieldValueRevisions.Add(new SalesOrderCustomFieldValueRevision { TenantId = tenantId, OrderId = order.Id, DefinitionId = field.Definition.Id, NewValue = field.Value, DefinitionVersion = field.Definition.Version, ChangedByUserId = GetUserId(principal) });
     }
     db.SalesOrders.Add(order);
+    if (GetUserId(principal) is { } orderCreatorId)
+        await BusinessRuleEndpoints.ApplySalesOrderRulesAsync(db, order, orderCreatorId, TenantBusinessRuleEngine.SalesOrderCreated, ct);
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-order.created-from-quote", Resource = orderCode });
     try { await db.SaveChangesAsync(); }
     catch (DbUpdateException ex) when (IsUniqueViolation(ex)) { return Results.Conflict(new { error = "Bu teklif daha önce satış siparişine dönüştürüldü." }); }
@@ -5772,7 +5774,8 @@ purchaseRequests.MapPost("/", async (PurchaseRequestWriteRequest request, Claims
             DefinitionVersion = value.Definition.Version, ChangedByUserId = userId });
     }
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "purchase-request.submitted", Resource = purchaseRequest.Code });
-    await BusinessRuleEndpoints.ApplyPurchaseRequestRulesAsync(db, purchaseRequest, ct);
+    var requestRuleOutcome = await BusinessRuleEndpoints.ApplyPurchaseRequestRulesAsync(db, purchaseRequest, ct);
+    if (requestRuleOutcome.Blocks.Count > 0) return Results.Conflict(new { error = requestRuleOutcome.Blocks[0].Message, code = "blocked" });
     try { await db.SaveChangesAsync(); }
     catch (DbUpdateException ex) when (IsUniqueViolation(ex)) { return Results.Conflict(new { error = "Bu talep numarası bu firmada zaten kullanılıyor." }); }
     await transaction.CommitAsync();
@@ -6178,7 +6181,12 @@ purchaseRequests.MapPost("/{id:guid}/order", async (Guid id, PurchaseRequestOrde
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "purchase-supplier-quote.not-selected", Resource = quote.Code });
         }
     }
-    if (await BusinessRuleEndpoints.ApplyPurchaseOrderCreatedRulesAsync(db, order, userId.Value, ct))
+    var documentRuleOutcome = await BusinessRuleEndpoints.ApplyPurchaseOrderDocumentRulesAsync(db, order, userId.Value, ct);
+    if (documentRuleOutcome.Blocks.Count > 0)
+        return Results.Conflict(new { error = documentRuleOutcome.Blocks[0].Message, code = "blocked" });
+    if (documentRuleOutcome.Approvals.Count > 0)
+        order.Status = PurchaseOrderStatus.PendingApproval;
+    if (documentRuleOutcome.Approvals.Count == 0 && await BusinessRuleEndpoints.ApplyPurchaseOrderCreatedRulesAsync(db, order, userId.Value, ct))
         order.Status = PurchaseOrderStatus.PendingApproval;
     db.PurchaseOrders.Add(order);
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "purchase-order.created-from-request", Resource = $"{order.Code}:{request.Code}" });
@@ -9045,12 +9053,30 @@ static async Task<IResult> UpdateSalesQuoteStatusAsync(Guid id, SalesQuoteStatus
         quote.CustomerId = customer.Id;
         quote.Customer = customer;
     }
-    quote.Status = target;
-    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = actorUserId, Action = target == SalesQuoteStatus.Accepted ? "sales-quote.accepted" : "sales-quote.rejected", Resource = quote.Code });
+    var rulesPending = false;
+    if (target == SalesQuoteStatus.Accepted)
+    {
+        var lineCountForRules = await db.SalesQuoteLines.CountAsync(x => x.TenantId == tenantId && x.QuoteId == quote.Id, ct);
+        var facts = new Dictionary<string, object?> { ["grandTotal"] = quote.GrandTotal, ["lineCount"] = (decimal)lineCountForRules,
+            ["customerId"] = quote.CustomerId?.ToString("D"), ["currency"] = quote.CurrencyCode, ["quoteDate"] = quote.QuoteDate, ["validUntil"] = quote.ValidUntil };
+        var outcome = await DocumentRuleEndpoints.EvaluatePublishedAsync(db, tenantId, "satis.teklif", "kabul", facts, ct);
+        if (outcome.Blocks.Count > 0) return Results.Conflict(new { error = outcome.Blocks[0].Message, code = "blocked" });
+        foreach (var warning in outcome.Warnings)
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = actorUserId, Action = "document-rule.warned", Resource = $"{quote.Code}:{warning.Code}:{warning.Message}" });
+        if (outcome.Approvals.Count > 0)
+        {
+            if (outcome.Approvals.Any(rule => rule.ApproverUserIds.All(person => person == actorUserId)))
+                return Results.Conflict(new { error = "Teklifi kabul eden kullanıcı tek başına kendi onayını veremez.", code = "noApprover" });
+            await DocumentRuleApprovalWorkflow.StartAsync(db, tenantId, "satis.teklif", "SalesQuote", quote.Code, quote.Id, outcome.Approvals, actorUserId!.Value, ct);
+            rulesPending = true;
+        }
+    }
+    quote.Status = rulesPending ? SalesQuoteStatus.PendingApproval : target;
+    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = actorUserId, Action = rulesPending ? "sales-quote.approval-requested" : target == SalesQuoteStatus.Accepted ? "sales-quote.accepted" : "sales-quote.rejected", Resource = quote.Code });
     // İşlem günlüğü of the quote's Belge page (satis.teklif): one row per status change, saved with it.
     DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.SalesQuote, quote.Id, target == SalesQuoteStatus.Accepted ? "kabulEt" : "reddet",
-        target == SalesQuoteStatus.Accepted ? "Kabul edildi" : "Reddedildi", "core", "done", null, actorUserId);
-    if (target == SalesQuoteStatus.Accepted)
+        rulesPending ? "Onay bekleniyor" : target == SalesQuoteStatus.Accepted ? "Kabul edildi" : "Reddedildi", rulesPending ? "rule" : "core", rulesPending ? "waiting" : "done", null, actorUserId);
+    if (target == SalesQuoteStatus.Accepted && !rulesPending)
         await BusinessRuleEndpoints.ApplySalesQuoteAcceptedRulesAsync(db, quote, actorUserId!.Value, ct);
     await db.SaveChangesAsync(); await transaction.CommitAsync();
     var customerName = await db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == quote.CustomerId).Select(x => x.Name).SingleAsync();

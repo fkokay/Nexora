@@ -31,7 +31,7 @@ export const workbenchRailItems = [
   { id: "reports", page: "reports", label: ["Raporlar", "Reports"], icon: BarChart3 },
   // id stays "modules" so saved rail order/visibility preferences keep matching; the module marketplace
   // remains reachable from the top bar. Definition pages are TenantAdmin-only, so the item is too.
-  { id: "modules", page: "location-definitions", label: ["Tanımlar", "Definitions"], icon: Boxes, adminOnly: true },
+  { id: "modules", page: "address-definitions", label: ["Tanımlar", "Definitions"], icon: Boxes, adminOnly: true },
 ];
 
 export type WorkbenchRailItem = (typeof workbenchRailItems)[number];

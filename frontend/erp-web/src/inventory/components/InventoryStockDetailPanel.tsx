@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Maximize2, X } from "lucide-react";
 import { api } from "../../erpApi";
 import type { InventoryBalance, InventoryMovement, StockItem, Warehouse } from "../../erp-types";
 import { openModals } from "../../commands/CommandProvider";
 import { useWindowKeyDown } from "../../record-form/recordFormKeys";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import { StatusTag } from "../../list-page/StatusTag";
 import { stockLevel, stockListStatus } from "./InventoryStockGrid";
 import "../inventory-list-v2.css";
@@ -199,10 +199,22 @@ export function InventoryStockDetailPanel({
     { id: "movements", label: "Hareketler" },
   ];
   return (
-    <aside
+    <RecordDetailPanel
       ref={rootRef}
       className="inventory-stock-detail"
-      aria-label="Stok kartı özeti"
+      ariaLabel="Stok kartı özeti"
+      code={balance.code}
+      kind="Stok kartı"
+      title={balance.name}
+      tags={<>
+        <StatusTag tone={status.tone}>{status.label === "Minimum altı" && shortage > 0 ? <><span>Minimum altı</span> · <span>{quantity(shortage)}</span> <span>eksik</span></> : status.label}</StatusTag>
+        {status.label !== "Minimum altı" && shortage > 0 && <StatusTag tone="warn"><span>{quantity(shortage)}</span> <span>eksik</span></StatusTag>}
+        {stock?.trackingMode === "Lot" && <StatusTag tone="off">Lot takipli</StatusTag>}
+        {stock?.trackingMode === "Serial" && <StatusTag tone="off">Seri no takipli</StatusTag>}
+      </>}
+      onOpen={onOpen}
+      openDisabled={busy || !stock}
+      onClose={onClose}
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !isDrawer() || event.defaultPrevented) return;
@@ -211,108 +223,28 @@ export function InventoryStockDetailPanel({
         returnFocus.current?.focus();
         onClose();
       }}
+      tabs={tabs}
+      activeTab={tab}
+      onTabChange={(id) => onTabChange(id as StockDetailTab)}
+      metrics={[
+        { label: "Depo bakiyesi", value: quantity(balance.quantityOnHand), unit: balance.unitCode },
+        { label: "Kullanılabilir", value: quantity(balance.availableQuantity), unit: balance.unitCode, tone: shortage > 0 ? "warn" : undefined },
+      ]}
+      facts={tab === "summary" ? [
+        { label: "Rezerve", value: <>{quantity(balance.reservedQuantity)} {balance.unitCode}</> },
+        { label: "Minimum", value: <>{quantity(balance.minimumStock)} {balance.unitCode}</> },
+        { label: "Stok değeri", value: <>{money(balance.valuationAmountBase)} {balance.baseCurrencyCode}</> },
+        { label: "Maliyetsiz miktar", value: <>{quantity(balance.unvaluedQuantity)} {balance.unitCode}</> },
+        { label: "Kategori", value: stock?.category },
+        { label: "Birim", value: balance.unitCode },
+      ] : []}
+      related={tab === "summary" ? [{ label: "Stok hareketleri", onClick: onMovements, disabled: busy || !!movementsDisabledReason, title: movementsDisabledReason }] : []}
+      danger={onDeactivate ? { label: "Devre dışı bırak", onClick: onDeactivate, disabled: busy || !stock } : undefined}
+      error={loadError || undefined}
     >
-      <div className="inventory-stock-detail-head">
-        <div className="inventory-stock-detail-top">
-          <span className="nx-code">{balance.code}</span>
-          <span className="inventory-stock-detail-actions">
-            <button type="button" className="inventory-stock-detail-open" onClick={onOpen} disabled={busy || !stock}>
-              <Maximize2 size={13} aria-hidden="true" />
-              <span>Aç</span>
-              <kbd>Enter</kbd>
-            </button>
-            <button type="button" className="inventory-stock-detail-close" aria-label="Detay panelini kapat" title="Detay panelini kapat (Ctrl+.)" onClick={onClose}>
-              <X size={15} aria-hidden="true" />
-            </button>
-          </span>
-        </div>
-        <h3>{balance.name}</h3>
-        <div className="inventory-stock-detail-labels">
-          <StatusTag tone={status.tone}>
-            {status.label === "Minimum altı" && shortage > 0 ? (
-              <>
-                <span>Minimum altı</span> · <span>{quantity(shortage)}</span> <span>eksik</span>
-              </>
-            ) : (
-              status.label
-            )}
-          </StatusTag>
-          {status.label !== "Minimum altı" && shortage > 0 && (
-            <StatusTag tone="warn">
-              <span>{quantity(shortage)}</span> <span>eksik</span>
-            </StatusTag>
-          )}
-          {stock?.trackingMode === "Lot" && <StatusTag tone="off">Lot takipli</StatusTag>}
-          {stock?.trackingMode === "Serial" && <StatusTag tone="off">Seri no takipli</StatusTag>}
-        </div>
-      </div>
-      <div className="inventory-stock-detail-tabs" role="tablist" aria-label="Stok kartı özeti">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={tab === item.id ? "is-active" : undefined}
-            onClick={() => onTabChange(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
       <div className="inventory-stock-detail-body" role="tabpanel">
-        {loadError && <p className="inventory-stock-detail-error">{loadError}</p>}
         {tab === "summary" && (
           <>
-            <div className="inventory-stock-detail-stats">
-              <div>
-                <small>Depo bakiyesi</small>
-                <b>{quantity(balance.quantityOnHand)}</b>
-              </div>
-              <div>
-                <small>Kullanılabilir</small>
-                <b className={shortage > 0 ? "is-low" : undefined}>{quantity(balance.availableQuantity)}</b>
-              </div>
-              <div>
-                <small>Rezerve</small>
-                <b>{quantity(balance.reservedQuantity)}</b>
-              </div>
-              <div>
-                <small>Minimum</small>
-                <b>{quantity(balance.minimumStock)}</b>
-              </div>
-            </div>
-            <dl className="inventory-stock-detail-facts">
-              <div>
-                <dt>Stok değeri</dt>
-                <dd>
-                  {money(balance.valuationAmountBase)} {balance.baseCurrencyCode}
-                </dd>
-              </div>
-              <div>
-                <dt>Maliyetsiz miktar</dt>
-                <dd>
-                  {quantity(balance.unvaluedQuantity)} {balance.unitCode}
-                </dd>
-              </div>
-              <div>
-                <dt>Kategori</dt>
-                <dd>{stock?.category || "—"}</dd>
-              </div>
-              <div>
-                <dt>Birim</dt>
-                <dd>{balance.unitCode}</dd>
-              </div>
-            </dl>
-            <button
-              type="button"
-              className="secondary inventory-stock-detail-action"
-              disabled={busy || !!movementsDisabledReason}
-              title={movementsDisabledReason}
-              onClick={onMovements}
-            >
-              Hareketler / ekle
-            </button>
           </>
         )}
         {tab === "warehouses" && (
@@ -368,13 +300,6 @@ export function InventoryStockDetailPanel({
           </div>
         )}
       </div>
-      {onDeactivate && (
-        <div className="inventory-stock-detail-foot">
-          <button type="button" className="is-danger" disabled={busy || !stock} onClick={onDeactivate}>
-            Devre dışı bırak
-          </button>
-        </div>
-      )}
-    </aside>
+    </RecordDetailPanel>
   );
 }
