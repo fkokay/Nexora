@@ -344,6 +344,7 @@ stok.maliyet.kayitlari
 stok.maliyet.tersKayit
 stok.maliyet.yenidenDegerle
 stok.ozelAlanTanimlari
+uretim.bildirim.listele
 uretim.emir.bilesenleri
 uretim.emir.cizelgele
 uretim.emir.getir
@@ -361,6 +362,7 @@ uretim.isMerkezi.pasifeAl
 uretim.isMerkezi.tumunuListele
 uretim.kapasite.yukleme
 uretim.maliyetAnalizi
+uretim.operasyon.kuyruk
 uretim.operatorler
 uretim.recete.belge
 uretim.recete.bilesenleri

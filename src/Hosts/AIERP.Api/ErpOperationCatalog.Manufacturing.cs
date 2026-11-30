@@ -82,6 +82,12 @@ internal static partial class ErpOperationCatalog
         yield return Read(ManufacturingModule, "uretim.kapasite.yukleme", "Kapasite yükünü görüntüle", "/api/manufacturing/capacity-load",
             [Query("from", "date"), Query("to", "date"), Query("workCenterId", "guid")],
             Record(Cols("from:date", "to:date", "workCenters:json", "allocations:json")));
+        yield return Read(ManufacturingModule, "uretim.operasyon.kuyruk", "Üretim operasyon kuyruğu", "/api/manufacturing/operations",
+            [Query("workCenterId", "guid"), Query("status", "text"), Query("from", "date"), Query("to", "date")],
+            List(Columns<ManufacturingOperationQueueRow>(), null));
+        yield return Read(ManufacturingModule, "uretim.bildirim.listele", "Üretim bildirimlerini listele", "/api/manufacturing/completions",
+            [Query("from", "date"), Query("to", "date"), Query("q", "text"), Query("onlyScrap", "bool"), .. paging],
+            List(Columns<ManufacturingCompletionRow>(), "items") with { MetaPaths = ["page", "pageSize", "totalCount", "orderCount", "totalGoodQuantity", "totalScrapQuantity", "scrapRatePercent", "scrapReasons"] });
         yield return Write(ManufacturingModule, "uretim.isMerkezi.guncelle", "İş merkezini güncelle", "update", "PUT", workCenters + "/{id}",
             [id, .. BodyParameters<WorkCenterUpdateRequest>(sourceBacked: false)], Record(Columns<WorkCenterView>()), null, null);
         yield return Write(ManufacturingModule, "uretim.isMerkezi.pasifeAl", "İş merkezini pasife al", "update", "POST", workCenters + "/{id}/deactivate", [id], None, null, null);
@@ -145,6 +151,11 @@ internal static partial class ErpOperationCatalog
         new("actualEnergyCostBase", "Fiili enerji maliyeti"), new("actualCostBase", "Fiili maliyet"),
         new("performedByEmployeeId", "Operatör kimliği"), new("performedByEmployeeName", "Operatör"), new("startedAt", "Başlama"),
         new("scheduledStartSecondOfDay", "Başlangıç saniyesi"), new("scheduledEndSecondOfDay", "Bitiş saniyesi"),
+        new("orderId", "Emir kimliği"), new("orderStatus", "Emir durumu"), new("canStart", "Başlatılabilir"), new("startBlockedReason", "Başlatma nedeni"),
+        new("startMinuteOfDay", "Başlangıç dakikası"), new("endMinuteOfDay", "Bitiş dakikası"), new("operatorName", "Operatör"),
+        new("scrapRatePercent", "Fire oranı %"),
+        new("totalGoodQuantity", "Toplam iyi miktar"), new("totalScrapQuantity", "Toplam fire"), new("scrapReasons", "Fire nedenleri"),
+        new("items", "Kayıtlar"),
         // Bileşen satırı (emir ve reçete)
         new("componentStockItemId", "Bileşen stok kartı"), new("componentCode", "Bileşen kodu"), new("componentName", "Bileşen"),
         new("requiredQuantity", "Gereken miktar"), new("standardUnitCostBaseSnapshot", "Birim maliyet (emir anı)"),
