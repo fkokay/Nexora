@@ -4,6 +4,8 @@ import { screenViewGridDefaults } from "../../screenViewGridLayout";
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
 import {
   DetailInfoGrid,
+  DetailContext,
+  DetailKeyValues,
   DetailTabs,
   DetailTiles,
   formatDate,
@@ -220,6 +222,7 @@ export function CreditFacilityDetail({
         }
         onClose={onClose}
         hints={["Alt+İ işlemler"]}
+        aside={<DetailContext title="Kredi bağlamı" hint={f.code}><DetailKeyValues items={[{ label: "Açık anapara", value: money(f.outstandingPrincipal, f.currencyCode) }, { label: "Açık taksit", value: money(f.openScheduleTotal, f.currencyCode) }, { label: "Teminat", value: String(securityCount) }]} /><div className="dd-context-links"><button type="button" onClick={() => onTabChange("movements")}>Kredi hareketlerini aç</button><button type="button" onClick={() => onTabChange("securities")}>Teminat kayıtlarını aç</button></div></DetailContext>}
         footerStatus={
           <span>
             <span>Açık anapara</span> <b>{money(f.outstandingPrincipal, f.currencyCode)}</b>

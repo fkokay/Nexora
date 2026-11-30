@@ -58,6 +58,7 @@ export function CreditFacilitySetup(props: Props) {
   const view = props.view || "list";
   const showFacility = view === "facility",
     showSchedule = view === "schedule";
+  const selectedFacility = activeFacilities.find((item) => item.id === props.facilityId);
   const backToList = () =>
     props.onNavigate?.("finance-credit-facilities", "Krediler & Finansman");
   return (
@@ -65,6 +66,7 @@ export function CreditFacilitySetup(props: Props) {
       {showFacility && (
           <RecordFormPage
             title="Yeni kredi / limit"
+            subtitle={<span className="rf-code">{[props.code, props.lender, props.kind].filter(Boolean).join(" · ") || "Kredi bilgileri giriliyor"}</span>}
             mode="create"
             busy={busy}
             saveLabel="Krediyi oluştur"
@@ -237,7 +239,9 @@ export function CreditFacilitySetup(props: Props) {
             confirmCancel
             error={props.error}
             onDismissError={props.onDismissError}
+            subtitle={<span className="rf-code">{selectedFacility ? `${selectedFacility.code} · ${selectedFacility.currencyCode} · ${props.dueDate || "Vade tarihi seçilmedi"}` : "Kredi seçilmedi"}</span>}
             status={<span>Plan satırı muhasebe kaydı oluşturmaz.</span>}
+            aside={selectedFacility ? <aside className="fin-rf-context" aria-label="Kredi bağlamı"><h3>Kredi özeti</h3><dl><div><dt>Açık anapara</dt><dd>{selectedFacility.outstandingPrincipal.toLocaleString("tr-TR", { style: "currency", currency: selectedFacility.currencyCode })}</dd></div><div><dt>Vade</dt><dd>{selectedFacility.maturityDate || "—"}</dd></div></dl><button type="button" className="fin-rf-link" onClick={backToList}>Kredi ayrıntılarına git</button></aside> : undefined}
           >
             <p className="fin-rf-hint">
               Planlanan anapara, faiz ve ücretler nakit tahmininde ödeme olarak
@@ -334,6 +338,7 @@ export function CreditFacilitySetup(props: Props) {
                 />
               </label>
             </RecordFormGroup>
+            <div className="fin-rf-summary" aria-live="polite"><span>Toplam taksit</span><strong>{(Number(props.principal || 0) + Number(props.interest || 0) + Number(props.fee || 0)).toLocaleString("tr-TR", { style: "currency", currency: selectedFacility?.currencyCode ?? "TRY" })}</strong></div>
           </RecordFormPage>
       )}
     </>

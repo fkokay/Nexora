@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import type { FinancialAccount, FinancialAccountDetail, FinancialMovement } from "../../erp-types";
+import type { BankStatement, FinancialAccount, FinancialAccountDetail, FinancialMovement } from "../../erp-types";
 import { DocumentSurface } from "../../document-page/DocumentSurface";
 import { DetailInfoGrid, DetailLinesHead, DetailTiles } from "../../document-detail/DocumentDetailLayout";
 import { PageCommandsSlot, documentOpenCommands } from "../../commands/PageCommandsSlot";
@@ -43,6 +43,8 @@ type Props = {
   onCategoryChange: (item: FinancialMovement, category: CashFlowCategory) => void;
   /** The movement / transfer form (a drawer over the statement). */
   drawer?: ReactNode;
+  statements?: BankStatement[];
+  onOpenStatement?: (id: string) => void;
 };
 
 /**
@@ -73,6 +75,8 @@ export function FinanceAccountStatement({
   onVoidTransfer,
   onCategoryChange,
   drawer,
+  statements = [],
+  onOpenStatement,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
@@ -148,6 +152,7 @@ export function FinanceAccountStatement({
         status={detail.isActive ? { label: "Aktif", tone: "success" } : { label: "Pasif", tone: "neutral" }}
         meta={<span>{detail.currencyCode}</span>}
         onClose={onClose}
+        aside={<section className="fin-rf-context" aria-label="İlgili banka ekstreleri"><h3>İlgili ekstreler</h3>{statements.filter((statement) => statement.accountId === detail.id).slice(0, 5).map((statement) => <button key={statement.id} type="button" className="fin-rf-link" disabled={!onOpenStatement} onClick={() => onOpenStatement?.(statement.id)}>{statement.code} · {date(statement.startDate)} – {date(statement.endDate)}</button>)}{!statements.some((statement) => statement.accountId === detail.id) && <p>İlgili ekstre bulunmuyor.</p>}</section>}
         hints={["Alt+İ işlemler"]}
         footerStatus={
           <span>

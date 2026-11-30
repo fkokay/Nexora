@@ -1211,6 +1211,10 @@ function FinancePage({
             setUnmatchedBook([]);
             setLineMatches({});
           }}
+          onOpenAccount={() => {
+            const account = accounts.find((item) => item.id === statementDetail.accountId);
+            if (account) void showDetail(account, 1);
+          }}
           onRefresh={() => void loadStatement(statementDetail.id)}
           onImport={() => setStatementImportOpen(true)}
           onAutoMatch={() => void autoMatch()}
@@ -1241,6 +1245,7 @@ function FinancePage({
           <RecordFormPage
             variant="dialog"
             title="Banka ekstresi içe aktar"
+            subtitle={<span>{accounts.find((account) => account.id === statementAccountId)?.name ?? "Banka hesabı seçilmedi"} · {periodStart} – {periodEnd}</span>}
             mode="create"
             busy={busy}
             saveLabel="Ekstreyi aktar"
@@ -1263,6 +1268,7 @@ function FinancePage({
                   : "CSV başlıkları date, amount, description; reference ve externalId alanları isteğe bağlıdır."}
               </span>
             }
+            aside={statementAccountId ? <aside className="fin-rf-context" aria-label="Banka hesabı bağlamı"><h3>Seçilen banka hesabı</h3><dl><div><dt>Hesap</dt><dd>{accounts.find((account) => account.id === statementAccountId)?.code ?? "—"} · {accounts.find((account) => account.id === statementAccountId)?.name ?? "—"}</dd></div><div><dt>Döviz</dt><dd>{accounts.find((account) => account.id === statementAccountId)?.currencyCode ?? "—"}</dd></div><div><dt>Bakiye</dt><dd>{accounts.find((account) => account.id === statementAccountId)?.balance.toLocaleString("tr-TR") ?? "—"}</dd></div></dl></aside> : undefined}
           >
             <div className="fin-rf-bar">
               <p className="fin-rf-hint">
@@ -1370,6 +1376,7 @@ function FinancePage({
                 />
               </label>
             </RecordFormGroup>
+            {statementLines.length > 0 && <section className="dd-box" aria-label="İçe alınacak satırlar"><h3>İçe alınacak satırlar</h3><div className="ledger-list"><table className="customer-table"><thead><tr><th>Tarih</th><th>Açıklama</th><th className="nx-num">Giriş</th><th className="nx-num">Çıkış</th></tr></thead><tbody>{statementLines.slice(0, 8).map((line, index) => <tr key={`${line.transactionDate}-${index}`}><td>{line.transactionDate}</td><td>{line.description || "—"}</td><td className="nx-num">{line.signedAmount > 0 ? line.signedAmount.toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : "—"}</td><td className="nx-num">{line.signedAmount < 0 ? Math.abs(line.signedAmount).toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : "—"}</td></tr>)}</tbody></table></div><div className="fin-rf-summary"><span>{statementLines.length} satır · Giriş {statementLines.filter((line) => line.signedAmount > 0).reduce((sum, line) => sum + line.signedAmount, 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} · Çıkış {Math.abs(statementLines.filter((line) => line.signedAmount < 0).reduce((sum, line) => sum + line.signedAmount, 0)).toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</span><strong>Net {statementLines.reduce((sum, line) => sum + line.signedAmount, 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</strong></div></section>}
           </RecordFormPage>
         )}
       </dialog>
@@ -1649,6 +1656,8 @@ function FinancePage({
             )}
             </DetailDrawer>
           }
+          statements={statements}
+          onOpenStatement={(id) => void loadStatement(id)}
         />
       )}
     </div>

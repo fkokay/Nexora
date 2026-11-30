@@ -8,7 +8,7 @@ import type {
 import { FinanceStudioGrid } from "../../FinanceStudioGrid";
 import { financeGridDefaults } from "../../financeCatalog";
 import { DocumentSurface } from "../../document-page/DocumentSurface";
-import { DetailInfoGrid, DetailLinesHead, DetailTabs, DetailTiles, formatDate } from "../../document-detail/DocumentDetailLayout";
+import { DetailContext, DetailInfoGrid, DetailKeyValues, DetailLinesHead, DetailTabs, DetailTiles, formatDate } from "../../document-detail/DocumentDetailLayout";
 import { PageCommandsSlot, documentOpenCommands } from "../../commands/PageCommandsSlot";
 import type { MenuCommand, PageCommands } from "../../commands/types";
 import { StatusTag } from "../../list-page/StatusTag";
@@ -27,6 +27,7 @@ type Props = {
   notice?: string;
   onDismissNotice?: () => void;
   onClose: () => void;
+  onOpenAccount?: () => void;
   onRefresh: () => void;
   onImport: () => void;
   onAutoMatch: () => void;
@@ -64,6 +65,7 @@ export function BankStatementDetailPanel({
   notice = "",
   onDismissNotice,
   onClose,
+  onOpenAccount,
   onRefresh,
   onImport,
   onAutoMatch,
@@ -155,6 +157,7 @@ export function BankStatementDetailPanel({
           </span>
         }
         onClose={onClose}
+        aside={<DetailContext title="Belge zinciri" hint={statement.code}><DetailKeyValues items={[{ label: "Banka hesabı", value: statement.accountName }, { label: "Dönem", value: `${formatDate(statement.startDate)} – ${formatDate(statement.endDate)}` }, { label: "Durum", value: open ? "Bekliyor" : "Mutabık" }]} />{onOpenAccount && <button type="button" className="fin-rf-link" onClick={onOpenAccount}>Banka hesabı ekstresini aç</button>}</DetailContext>}
         hints={["Alt+İ işlemler"]}
         footerStatus={
           <span>
