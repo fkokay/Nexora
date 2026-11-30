@@ -299,7 +299,7 @@ describe('Cari kartı (kayıt formu v3)', () => {
     );
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Cari c1' })).toBeTruthy());
     const head = screen.getByRole('heading', { name: 'Cari c1' }).closest<HTMLElement>('.record-form')!;
-    expect(within(head).getByText('C-c1').className).toContain('rf-code');
+    expect(head.querySelector('.rf-code')?.textContent).toBe('C-c1');
     expect(within(head).getAllByText('Aktif')[0].className).toContain('nx-status-tag');
     expect(head.textContent).toContain('Toptan · Vade 30 gün · TRY · Vergi no 1234567890');
   });

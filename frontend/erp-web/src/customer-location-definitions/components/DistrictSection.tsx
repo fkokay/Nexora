@@ -7,6 +7,7 @@ import type {
   TurkeyDistrictOption,
 } from "../../erp-types";
 import { LocationStatusTag } from "./LocationStatusTag";
+import { StatusTag } from "../../list-page/StatusTag";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
 import "../../purchasing-record-forms.css";
 
@@ -31,6 +32,7 @@ type DistrictFormProps = {
   onActiveChange: (value: boolean) => void;
   onSubmit: (event: FormEvent) => void;
   onCancel: () => void;
+  onOpenProvince?: (provinceId: number) => void;
 };
 
 export function DistrictForm({
@@ -47,12 +49,16 @@ export function DistrictForm({
   onActiveChange,
   onSubmit,
   onCancel,
+  onOpenProvince,
 }: DistrictFormProps) {
+  const selectedProvince = provinces.find((item) => String(item.id) === provinceId);
   return (
     <RecordFormPage
       variant="dialog"
+      footerHints={["Ctrl+. bağlam paneli"]}
       className={provinces.length === 0 ? "prf-save-blocked" : undefined}
-      title={editingId ? "İlçeyi düzenle" : "Yeni ilçe"}
+      title={editingId ? name || "İlçeyi düzenle" : "Yeni ilçe"}
+      subtitle={<><span>{selectedProvince?.name || "İl seçilmedi"}</span><StatusTag tone={active ? "ok" : "off"}>{active ? "Aktif" : "Pasif"}</StatusTag></>}
       mode={editingId ? "edit" : "create"}
       busy={busy}
       saveLabel={editingId ? "Kaydet" : "İlçe ekle"}
@@ -60,11 +66,8 @@ export function DistrictForm({
       onCancel={onCancel}
       error={error}
       onDismissError={onDismissError}
-      status={
-        <span>
-          Pasif ilçeler yeni adres seçimlerinde gösterilmez.
-        </span>
-      }
+      status={<span>Pasif ilçeler yeni adres seçimlerinde gösterilmez.</span>}
+      aside={<><RecordFormGroup title="Bağlı il"><dl className="rf-context-facts"><div><dt>İl adı</dt><dd>{selectedProvince?.name || "—"}</dd></div><div><dt>İl durumu</dt><dd>{selectedProvince ? selectedProvince.isActive ? "Aktif" : "Pasif" : "—"}</dd></div><div><dt>İlçe durumu</dt><dd>{active ? "Aktif" : "Pasif"}</dd></div></dl></RecordFormGroup><RecordFormGroup title="İlgili kayıtlar"><div className="rf-context-related"><button type="button" disabled={!selectedProvince || !onOpenProvince} onClick={() => selectedProvince && onOpenProvince?.(selectedProvince.id)}>Bağlı ili görüntüle <span className="rf-context-arrow" aria-hidden="true">›</span></button></div></RecordFormGroup></>}
     >
       <RecordFormGroup title="İlçe Kimliği" bodyClassName="rf-identity">
         <label>

@@ -93,6 +93,8 @@
 #root .app-shell .customer-ledger-modal .ledger-list th.nx-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #root .app-shell .customer-ledger-modal .row-action { height: 26px; min-height: 0; padding: 0 8px; border-radius: var(--nx-radius-control); font-size: 12px; }
 #root .app-shell .customer-ledger-modal .address-list { border: 0; background: transparent; }
+#root .customer-fields-modal .rf-custom-fields-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 14px; }
+#root .customer-fields-modal .rf-custom-fields-grid .rf-field > label { display: grid; gap: 5px; }
 
 /* Gruplar: a flat list (code · name · status, actions on the right) above the embedded record form. */
 #root .app-shell .group-modal .group-list { display: flex; flex-direction: column; gap: 0; margin: 0; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-card); overflow: hidden; }

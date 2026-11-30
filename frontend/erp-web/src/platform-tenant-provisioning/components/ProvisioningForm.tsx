@@ -6,6 +6,7 @@ import {
   RequiredMark,
 } from "../../record-form/RecordForm";
 import "../../platform-record-forms.css";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 type Props = {
   form: ProvisioningRequest;
@@ -28,10 +29,27 @@ export default function ProvisioningForm({
       className="prf-embedded prf-no-cancel prf-three"
       title="Firma bilgileri"
       mode="create"
+      subtitle={`${form.slug || "Yeni firma"} · Oluşturma formu`}
       busy={busy}
       saveLabel="Firma oluştur"
       onSubmit={(event) => onSubmit(event as FormEvent<HTMLFormElement>)}
       onCancel={() => undefined}
+      asideMode="always"
+      aside={<RecordDetailPanel
+        ariaLabel="Firma sağlama özeti"
+        title={form.name || "Yeni firma"}
+        code={form.slug || undefined}
+        kind="Firma"
+        metrics={[{ label: "Form", value: "Yeni firma" }]}
+        facts={[
+          { label: "Firma kısa adı", value: form.slug || "—" },
+          { label: "Temel para birimi", value: form.baseCurrencyCode || "—" },
+          { label: "Firma yöneticisi", value: form.adminDisplayName || "—" },
+          { label: "Yönetici e-posta", value: form.adminEmail || "—" },
+        ]}
+        onClose={() => undefined}
+        showClose={false}
+      />}
       error={error}
       status={
         <span>

@@ -26,6 +26,7 @@ internal static partial class ErpOperationCatalog
         const string boms = "/api/manufacturing/boms";
         const string bom = boms + "/{id}";
         const string workCenters = "/api/manufacturing/work-centers";
+        const string setupFamilies = "/api/manufacturing/setup-families";
         var id = Route("id");
         var operationId = Route("operationId");
         static ErpOperationColumn Col(string code, string type) => new(code, Label(code), type);
@@ -82,6 +83,12 @@ internal static partial class ErpOperationCatalog
         yield return Read(ManufacturingModule, "uretim.kapasite.yukleme", "Kapasite yükünü görüntüle", "/api/manufacturing/capacity-load",
             [Query("from", "date"), Query("to", "date"), Query("workCenterId", "guid")],
             Record(Cols("from:date", "to:date", "workCenters:json", "allocations:json")));
+        yield return Read(ManufacturingModule, "uretim.operasyon.kuyruk", "Üretim operasyon kuyruğu", "/api/manufacturing/operations",
+            [Query("workCenterId", "guid"), Query("status", "text"), Query("from", "date"), Query("to", "date")],
+            List(Columns<ManufacturingOperationQueueRow>(), null));
+        yield return Read(ManufacturingModule, "uretim.bildirim.listele", "Üretim bildirimlerini listele", "/api/manufacturing/completions",
+            [Query("from", "date"), Query("to", "date"), Query("q", "text"), Query("onlyScrap", "bool"), .. paging],
+            List(Columns<ManufacturingCompletionRow>(), "items") with { MetaPaths = ["page", "pageSize", "totalCount", "orderCount", "totalGoodQuantity", "totalScrapQuantity", "scrapRatePercent", "scrapReasons"] });
         yield return Write(ManufacturingModule, "uretim.isMerkezi.guncelle", "İş merkezini güncelle", "update", "PUT", workCenters + "/{id}",
             [id, .. BodyParameters<WorkCenterUpdateRequest>(sourceBacked: false)], Record(Columns<WorkCenterView>()), null, null);
         yield return Write(ManufacturingModule, "uretim.isMerkezi.pasifeAl", "İş merkezini pasife al", "update", "POST", workCenters + "/{id}/deactivate", [id], None, null, null);
@@ -101,6 +108,16 @@ internal static partial class ErpOperationCatalog
         yield return Write(ManufacturingModule, "uretim.recete.pasifeAl", "Ürün reçetesini pasife al", "update", "POST", bom + "/deactivate",
             [id], None, null, null);
 
+        yield return Read(ManufacturingModule, "uretim.kurulumAilesi.listele", "Kurulum ailelerini listele", setupFamilies,
+            [Query("q", "text"), Query("isActive", "bool")], List(Cols("id:guid", "code:text", "name:text", "isActive:bool", "recipeOperationCount:int", "ruleCount:int"), null));
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.olustur", "Kurulum ailesi oluştur", "insert", "POST", setupFamilies,
+            BodyParameters<SetupFamilyCreateRequest>(sourceBacked: false), Record(Cols("id:guid", "code:text", "name:text", "isActive:bool")), null, null);
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.guncelle", "Kurulum ailesini güncelle", "update", "PUT", setupFamilies + "/{id}",
+            [id, .. BodyParameters<SetupFamilyUpdateRequest>(sourceBacked: false)], Record(Cols("id:guid", "code:text", "name:text", "isActive:bool")), null, null);
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.pasifeAl", "Kurulum ailesini pasife al", "update", "POST", setupFamilies + "/{id}/deactivate", [id], None, null, null);
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.etkinlestir", "Kurulum ailesini etkinleştir", "update", "POST", setupFamilies + "/{id}/activate", [id], None, null, null);
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.sil", "Kurulum ailesini sil", "delete", "DELETE", setupFamilies + "/{id}", [id], None, null, null);
+
         // ---- Maliyet analizi ----
         // The handler also requires the TenantAdmin or TenantUser role and the manufacturingOrders report source right; the
         // catalog resolves only the route permission, so a page shows the server's 403 for anyone else.
@@ -116,6 +133,7 @@ internal static partial class ErpOperationCatalog
     /// <summary>Üretim label codes (only codes the shared dictionary does not already define).</summary>
     private static KeyValuePair<string, string>[] ManufacturingLabels() =>
     [
+        new("recipeOperationCount", "Kullanıldığı reçete operasyonu"), new("ruleCount", "Kural sayısı"),
         // Kapasite yükleme
         new("from", "Başlangıç tarihi"), new("to", "Bitiş tarihi"), new("workCenters", "İş merkezleri"), new("allocations", "Kapasite tahsisleri"),
         new("capacityMinutesPerDay", "Günlük kapasite (dk)"), new("workingDaysMask", "Çalışma günleri"),
@@ -145,6 +163,11 @@ internal static partial class ErpOperationCatalog
         new("actualEnergyCostBase", "Fiili enerji maliyeti"), new("actualCostBase", "Fiili maliyet"),
         new("performedByEmployeeId", "Operatör kimliği"), new("performedByEmployeeName", "Operatör"), new("startedAt", "Başlama"),
         new("scheduledStartSecondOfDay", "Başlangıç saniyesi"), new("scheduledEndSecondOfDay", "Bitiş saniyesi"),
+        new("orderId", "Emir kimliği"), new("orderStatus", "Emir durumu"), new("canStart", "Başlatılabilir"), new("startBlockedReason", "Başlatma nedeni"),
+        new("startMinuteOfDay", "Başlangıç dakikası"), new("endMinuteOfDay", "Bitiş dakikası"), new("operatorName", "Operatör"),
+        new("scrapRatePercent", "Fire oranı %"),
+        new("totalGoodQuantity", "Toplam iyi miktar"), new("totalScrapQuantity", "Toplam fire"), new("scrapReasons", "Fire nedenleri"),
+        new("items", "Kayıtlar"),
         // Bileşen satırı (emir ve reçete)
         new("componentStockItemId", "Bileşen stok kartı"), new("componentCode", "Bileşen kodu"), new("componentName", "Bileşen"),
         new("requiredQuantity", "Gereken miktar"), new("standardUnitCostBaseSnapshot", "Birim maliyet (emir anı)"),

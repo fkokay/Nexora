@@ -50,11 +50,11 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function renderPage() {
+function renderPage(initialCreate = false) {
   render(
     <CommandProvider>
       <ActionBar locale="tr" />
-      <KeepAliveViews activeKey="v" openKeys={['v']}><CrmOpportunitiesPage token="t" onNavigate={vi.fn()} /></KeepAliveViews>
+      <KeepAliveViews activeKey="v" openKeys={['v']}><CrmOpportunitiesPage token="t" initialCreate={initialCreate} onNavigate={vi.fn()} /></KeepAliveViews>
       <ConfirmDialogHost />
     </CommandProvider>,
   );
@@ -78,6 +78,16 @@ function menuItems() {
 }
 
 describe('CRM Fırsatları list', () => {
+  it('the create form keeps save-and-new and clear reachable from the action bar', async () => {
+    renderPage(true);
+    await settle();
+    expect(document.querySelector('.crm-opp-rf')).not.toBeNull();
+    expect(command('record-form-save-and-new')).toBeTruthy();
+    expect(command('record-form-reset')).toBeTruthy();
+    expect(command('save')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Yeni fırsat' })).toBeTruthy();
+  });
+
   it('list type: cards, stage tags, numbers, no İşlem column, Yeni on the bar', async () => {
     renderPage();
     await settle();

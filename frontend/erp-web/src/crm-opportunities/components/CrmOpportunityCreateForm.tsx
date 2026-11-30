@@ -50,6 +50,9 @@ type Props = {
   notes: string;
   busy: boolean;
   onClose: () => void;
+  onSaveIntent?: (stayForNext: boolean) => void;
+  onReset?: () => void;
+  onOpenCustomer?: (customerId: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCodeChange: (value: string) => void;
   onNameChange: (value: string) => void;
@@ -82,6 +85,9 @@ export function CrmOpportunityCreateForm({
   notes,
   busy,
   onClose,
+  onSaveIntent,
+  onReset,
+  onOpenCustomer,
   onSubmit,
   onCodeChange,
   onNameChange,
@@ -100,6 +106,7 @@ export function CrmOpportunityCreateForm({
     Number.isFinite(amount) && Number.isFinite(percent)
       ? (amount * Math.min(100, Math.max(0, percent))) / 100
       : 0;
+  const hasWeightedValue = value.trim() !== "" && probability.trim() !== "" && Number.isFinite(amount) && Number.isFinite(percent);
 
   return (
     <RecordFormPage
@@ -117,6 +124,8 @@ export function CrmOpportunityCreateForm({
       mode={mode}
       busy={busy}
       saveLabel={mode === "edit" ? "Değişiklikleri kaydet" : "Fırsat oluştur"}
+      onSaveIntent={mode === "create" ? onSaveIntent : undefined}
+      onReset={mode === "create" ? onReset : undefined}
       formId="crm-opportunity-form"
       onSubmit={(event) => onSubmit(event as FormEvent<HTMLFormElement>)}
       onCancel={onClose}
@@ -127,15 +136,15 @@ export function CrmOpportunityCreateForm({
       }
       aside={
         <>
-          <RecordFormGroup title="Ağırlıklı değer" hint="tahmini tutar × olasılık">
+          <RecordFormGroup title="Tahmin özeti" hint="Tahmini tutar ve olasılığa göre">
             <output className="crm-opp-weighted" aria-live="polite">
-              {formatWeightedValue(weighted, currency)}
+              {hasWeightedValue ? formatWeightedValue(weighted, currency) : "—"}
             </output>
           </RecordFormGroup>
-          <p className="crm-opp-tip">
-            Fırsatı müşteri carisine bağlayın; kapanış ve sonraki takip tarihini
-            planlayın.
-          </p>
+          {(selectedCustomer || editing?.customerId) && <RecordFormGroup title="Seçili cari">
+            <dl className="rf-context-facts"><div><dt>Cari kodu</dt><dd>{selectedCustomer?.code || "—"}</dd></div><div><dt>Cari unvanı</dt><dd>{selectedCustomer?.name || selectedCustomerName || "—"}</dd></div><div><dt>Cari türü</dt><dd>{selectedCustomer ? ({ Customer: "Müşteri", Supplier: "Tedarikçi", Both: "Müşteri ve tedarikçi", Dealer: "Bayi", Employee: "Personel" } as Record<string, string>)[selectedCustomer.type] || "—" : "—"}</dd></div><div><dt>Durum</dt><dd>{selectedCustomer ? selectedCustomer.isActive ? "Aktif" : "Pasif" : "—"}</dd></div></dl>
+            <div className="rf-context-related"><h3>İlgili kayıtlar</h3><button type="button" onClick={() => onOpenCustomer?.(selectedCustomer?.id || editing?.customerId || "")} disabled={!onOpenCustomer}>Cari kartını aç <span className="rf-context-arrow" aria-hidden="true">›</span></button></div>
+          </RecordFormGroup>}
         </>
       }
     >

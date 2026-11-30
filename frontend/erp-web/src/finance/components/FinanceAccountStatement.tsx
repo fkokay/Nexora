@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import type { FinancialAccount, FinancialAccountDetail, FinancialMovement } from "../../erp-types";
+import type { BankStatement, FinancialAccount, FinancialAccountDetail, FinancialMovement } from "../../erp-types";
 import { DocumentSurface } from "../../document-page/DocumentSurface";
-import { DetailInfoGrid, DetailLinesHead, DetailTiles } from "../../document-detail/DocumentDetailLayout";
+import { DetailContext, DetailInfoGrid, DetailKeyValues, DetailLinesHead, DetailTabs, DetailTiles } from "../../document-detail/DocumentDetailLayout";
 import { PageCommandsSlot, documentOpenCommands } from "../../commands/PageCommandsSlot";
 import type { MenuCommand, PageCommands } from "../../commands/types";
 import { FinanceStudioGrid } from "../../FinanceStudioGrid";
@@ -43,6 +43,8 @@ type Props = {
   onCategoryChange: (item: FinancialMovement, category: CashFlowCategory) => void;
   /** The movement / transfer form (a drawer over the statement). */
   drawer?: ReactNode;
+  statements?: BankStatement[];
+  onOpenStatement?: (id: string) => void;
 };
 
 /**
@@ -73,8 +75,11 @@ export function FinanceAccountStatement({
   onVoidTransfer,
   onCategoryChange,
   drawer,
+  statements = [],
+  onOpenStatement,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [section, setSection] = useState<"account" | "movements">("movements");
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const kindLabel = detail.type === "Cash" ? "Kasa" : "Banka";
   const rows = detail.transactions;
@@ -148,6 +153,7 @@ export function FinanceAccountStatement({
         status={detail.isActive ? { label: "Aktif", tone: "success" } : { label: "Pasif", tone: "neutral" }}
         meta={<span>{detail.currencyCode}</span>}
         onClose={onClose}
+        aside={<><DetailContext title="İlgili kayıtlar" hint={detail.code}><DetailKeyValues items={[{ label: "Hesap", value: detail.name }, { label: "Tür", value: kindLabel }, { label: "Döviz", value: detail.currencyCode }, { label: "Bakiye", value: accountMoney(detail.balance, detail.currencyCode) }]} /></DetailContext><DetailContext title="Banka ekstreleri">{statements.filter((statement) => statement.accountId === detail.id).slice(0, 5).map((statement) => <button key={statement.id} type="button" className="fin-rf-link" disabled={!onOpenStatement} onClick={() => onOpenStatement?.(statement.id)}>{statement.code} · {date(statement.startDate)} – {date(statement.endDate)}</button>)}{!statements.some((statement) => statement.accountId === detail.id) && <p>İlgili ekstre bulunmuyor.</p>}</DetailContext></>}
         hints={["Alt+İ işlemler"]}
         footerStatus={
           <span>
@@ -180,7 +186,8 @@ export function FinanceAccountStatement({
             { label: "Çıkış", value: accountMoney(outflow, detail.currencyCode), hint: <span>bu sayfa</span> },
           ]}
         />
-        <div className="dd-box">
+        <DetailTabs label="Hesap bölümleri" value={section} onChange={setSection} tabs={[{ key: "account", label: "Hesap bilgileri" }, { key: "movements", label: "Hareketler", count: detail.transactionTotalCount }]} />
+        {section === "account" && <div className="dd-box">
           <DetailInfoGrid
             label="Hesap bilgileri"
             items={[
@@ -190,8 +197,8 @@ export function FinanceAccountStatement({
               { label: "Döviz", value: detail.currencyCode },
             ]}
           />
-        </div>
-        <div className="dd-box">
+        </div>}
+        {section === "movements" && <div className="dd-box">
           <div className="fin-acc-lines-head">
             <DetailLinesHead
               title="Hareketler"
@@ -293,7 +300,7 @@ export function FinanceAccountStatement({
               onPageChange={onPage}
             />
           </div>
-        </div>
+        </div>}
         {drawer}
       </DocumentSurface>
     </>

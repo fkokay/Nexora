@@ -1,7 +1,9 @@
+import { useState } from "react";
 import type { Facility } from "../types";
 import {
   RecordFormGroup,
   RecordFormPage,
+  RecordFormTabs,
   RequiredMark,
 } from "../../record-form/RecordForm";
 import "../../finance-record-forms.css";
@@ -53,11 +55,13 @@ type Props = {
 };
 
 export function CreditFacilitySetup(props: Props) {
+  const [facilitySection, setFacilitySection] = useState("identity");
   if (!props.isAdmin) return null;
   const { busy, activeFacilities } = props;
   const view = props.view || "list";
   const showFacility = view === "facility",
     showSchedule = view === "schedule";
+  const selectedFacility = activeFacilities.find((item) => item.id === props.facilityId);
   const backToList = () =>
     props.onNavigate?.("finance-credit-facilities", "Krediler & Finansman");
   return (
@@ -65,6 +69,7 @@ export function CreditFacilitySetup(props: Props) {
       {showFacility && (
           <RecordFormPage
             title="Yeni kredi / limit"
+            subtitle={<span className="rf-code">{[props.code, props.lender, props.kind].filter(Boolean).join(" · ") || "Kredi bilgileri giriliyor"}</span>}
             mode="create"
             busy={busy}
             saveLabel="Krediyi oluştur"
@@ -80,7 +85,8 @@ export function CreditFacilitySetup(props: Props) {
             <p className="fin-rf-hint">
               Finansman sözleşmesini ve onaylı limit bilgilerini tanımlayın.
             </p>
-            <RecordFormGroup title="Kredi Kimliği" bodyClassName="rf-identity">
+            <RecordFormTabs tabs={[{ key: "identity", label: "Kimlik" }, { key: "limit", label: "Limit ve faiz" }, { key: "maturity", label: "Vade" }, { key: "notes", label: "Not" }]} active={facilitySection} onChange={setFacilitySection} label="Kredi bölümleri">
+            <div data-rf-section="identity" hidden={facilitySection !== "identity"}><RecordFormGroup title="Kredi Kimliği" bodyClassName="rf-identity">
               <label>
                 <span>
                   Kod
@@ -136,9 +142,8 @@ export function CreditFacilitySetup(props: Props) {
                   required
                 />
               </label>
-            </RecordFormGroup>
-            <div className="rf-columns">
-              <RecordFormGroup title="Limit ve Faiz">
+            </RecordFormGroup></div>
+            <div data-rf-section="limit" hidden={facilitySection !== "limit"}><RecordFormGroup title="Limit ve Faiz">
                 <div className="rf-pair">
                   <label>
                     <span>
@@ -172,8 +177,8 @@ export function CreditFacilitySetup(props: Props) {
                     />
                   </label>
                 </div>
-              </RecordFormGroup>
-              <RecordFormGroup title="Vade">
+              </RecordFormGroup></div>
+            <div data-rf-section="maturity" hidden={facilitySection !== "maturity"}><RecordFormGroup title="Vade">
                 <div className="rf-pair">
                   <label>
                     <span>
@@ -202,9 +207,8 @@ export function CreditFacilitySetup(props: Props) {
                     />
                   </label>
                 </div>
-              </RecordFormGroup>
-              <div className="rf-columns-wide">
-                <RecordFormGroup title="Not">
+              </RecordFormGroup></div>
+            <div data-rf-section="notes" hidden={facilitySection !== "notes"}><RecordFormGroup title="Not">
                   <label>
                     Not
                     <textarea
@@ -215,9 +219,8 @@ export function CreditFacilitySetup(props: Props) {
                       maxLength={1000}
                     />
                   </label>
-                </RecordFormGroup>
-              </div>
-            </div>
+            </RecordFormGroup></div>
+            </RecordFormTabs>
           </RecordFormPage>
       )}
       {showSchedule && (
@@ -237,7 +240,9 @@ export function CreditFacilitySetup(props: Props) {
             confirmCancel
             error={props.error}
             onDismissError={props.onDismissError}
+            subtitle={<span className="rf-code">{selectedFacility ? `${selectedFacility.code} · ${selectedFacility.currencyCode} · ${props.dueDate || "Vade tarihi seçilmedi"}` : "Kredi seçilmedi"}</span>}
             status={<span>Plan satırı muhasebe kaydı oluşturmaz.</span>}
+            aside={selectedFacility ? <aside className="fin-rf-context" aria-label="Kredi bağlamı"><h3>Kredi özeti</h3><dl><div><dt>Açık anapara</dt><dd>{selectedFacility.outstandingPrincipal.toLocaleString("tr-TR", { style: "currency", currency: selectedFacility.currencyCode })}</dd></div><div><dt>Vade</dt><dd>{selectedFacility.maturityDate || "—"}</dd></div></dl><button type="button" className="fin-rf-link" onClick={backToList}>Kredi ayrıntılarına git</button></aside> : undefined}
           >
             <p className="fin-rf-hint">
               Planlanan anapara, faiz ve ücretler nakit tahmininde ödeme olarak
@@ -334,6 +339,7 @@ export function CreditFacilitySetup(props: Props) {
                 />
               </label>
             </RecordFormGroup>
+            <div className="fin-rf-summary" aria-live="polite"><span>Toplam taksit</span><strong>{(Number(props.principal || 0) + Number(props.interest || 0) + Number(props.fee || 0)).toLocaleString("tr-TR", { style: "currency", currency: selectedFacility?.currencyCode ?? "TRY" })}</strong></div>
           </RecordFormPage>
       )}
     </>

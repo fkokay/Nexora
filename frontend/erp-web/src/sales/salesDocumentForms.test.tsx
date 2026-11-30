@@ -526,7 +526,7 @@ describe('Belge ekranı görünümü', () => {
     ]);
     // Notes sit left of the totals in the lines card's bottom band.
     expect(screen.getByLabelText('Teklif toplamları').closest('.dd-lines-footer')!.querySelector('textarea')).not.toBeNull();
-    expect(footKeys()).toEqual(['Tab sonraki alan', 'Ctrl+S kaydet', 'Ctrl+Shift+Enter satır ekle', 'Esc kapat']);
+    expect(footKeys()).toEqual(['Tab sonraki alan', 'Ctrl+S kaydet', 'Ctrl+Shift+Enter satır ekle', 'Ctrl+. bağlam paneli', 'Esc kapat']);
     // Nothing in İşlemler (no Kaydet ve Yeni / Temizle on this form), so no Alt+İ hint.
     expect(openMenu()).toEqual([]);
   });
@@ -579,7 +579,7 @@ describe('Belge ekranı görünümü', () => {
     expect(Array.from(grid.querySelectorAll('thead th')).map((th) => th.textContent)).toEqual(
       ['#', 'Stok kartı', 'Miktar', 'Birim', 'Bedelsiz', 'Birim fiyat', 'İsk. %', 'KDV %', 'Tutar', 'KDV dahil'],
     );
-    expect(form().querySelector('.dd-totals')).toBeNull();
+    expect(totalsOf('İrsaliye toplamları')).toEqual([['Genel toplam', '0,00']]);
   });
 
   it('invoice create: Kesildi not current before save (the save issues it), totals as today', async () => {
@@ -588,7 +588,7 @@ describe('Belge ekranı görünümü', () => {
     await settle();
     expectKitChrome('Satış faturası');
     expect(openMenu()).toEqual([]);
-    expect(footKeys()).toEqual(['Tab sonraki alan', 'Ctrl+S kaydet', 'Ctrl+Shift+Enter satır ekle', 'Esc kapat']);
+    expect(footKeys()).toEqual(['Tab sonraki alan', 'Ctrl+S kaydet', 'Ctrl+Shift+Enter satır ekle', 'Ctrl+. bağlam paneli', 'Esc kapat']);
     expect(flowSteps()).toEqual(['Kesildi']);
     expect(head().querySelector('[aria-current]')).toBeNull();
     await pick('Müşteri seçin', /Acme/);

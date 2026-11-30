@@ -20,6 +20,7 @@ import {
   DetailDrawer,
   DetailKeyValues,
   DetailInfoGrid,
+  DetailTiles,
   DetailLinesFooter,
   DetailLinesHead,
   DetailSection,
@@ -510,6 +511,10 @@ export function PurchaseInvoiceModal({
               />
             </DetailContext>
             <DetailContext title="Tedarikçi">
+              <DetailTiles items={[
+                { label: "Fatura toplamı", value: money(invoice.grandTotal) },
+                { label: "Kalan", value: money(invoice.outstandingAmount), tone: invoice.outstandingAmount > 0 ? "warning" : "success" },
+              ]} />
               <DetailKeyValues items={[{ label: "Unvan", value: invoice.supplierName }]} />
             </DetailContext>
           </>
@@ -544,8 +549,10 @@ export function PurchaseInvoiceModal({
               <DetailInfoGrid
                 label="Fatura bilgileri"
                 items={[
+                  { label: "Tedarikçi", value: invoice.supplierName },
                   { label: "Fatura tarihi", value: formatDate(invoice.invoiceDate) },
                   { label: "Vade", value: formatDate(invoice.dueDate) },
+                  { label: "Döviz", value: invoice.currencyCode || "—" },
                   { label: "Sipariş", value: invoice.purchaseOrderCode || "—" },
                   {
                     label: "Mal kabul",

@@ -162,8 +162,9 @@ describe('Depo Yönetimi standart tanımı', { timeout: 30000 }, () => {
     await pick('Merkez');
     expect(document.querySelector('.list-template-detail')).not.toBeNull();
     await waitFor(() => expect(gets(`/api/warehouses/${W1}/locations`)).toHaveLength(1), T);
-    const metric = within(detail()).getByText('Konum sayısı', { selector: '.tenant-metric-label' }).closest('article') as HTMLElement;
-    await waitFor(() => expect(metric.querySelector('strong')?.textContent).toBe('1'), T);
+    const metric = detail().querySelector('.nx-detail-metric') as HTMLElement;
+    expect(metric.querySelector('small')?.textContent).toBe('Konum sayısı');
+    await waitFor(() => expect(metric.querySelector('b')?.textContent).toBe('1'), T);
     await pick('Eski depo');
     expect(within(detail()).getByText('Devre dışı depoda hareket girilemez.')).toBeTruthy();
   });

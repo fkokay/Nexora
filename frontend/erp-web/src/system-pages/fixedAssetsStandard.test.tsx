@@ -110,7 +110,7 @@ const command = (id: string) => {
 };
 const filters = () => screen.getByRole('region', { name: 'Süzgeçler' });
 const detail = () => document.querySelector('.list-template-detail') as HTMLElement;
-const detailButton = (name: string) => within(detail()).queryByRole('button', { name });
+const detailButton = (name: string | RegExp) => within(detail()).queryByRole('button', { name });
 const ready = (id: string) => waitFor(() => expect(command(id).getAttribute('aria-disabled')).not.toBe('true'), T);
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
@@ -196,14 +196,15 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
   it('kart grubu: Sil ve Eski ekranda aç yok; amortisman, elden çıkarma ve Zimmetle yalnız etkin kıymette', async () => {
     setup();
     await select('CNC tezgâhı');
-    for (const name of ['Kıymet kartını aç', 'Amortismanı kaydet', 'Elden çıkar', 'Zimmetle']) await waitFor(() => expect(detailButton(name)).not.toBeNull(), T);
+    await waitFor(() => expect(detailButton(/^Aç/)).not.toBeNull(), T);
+    for (const name of ['Amortismanı kaydet', 'Elden çıkar', 'Zimmetle']) await waitFor(() => expect(detailButton(name)).not.toBeNull(), T);
     expect(screen.queryByRole('button', { name: /^Sil/ })).toBeNull();
     expect(screen.queryByText('Eski ekranda aç')).toBeNull();
     await select('Eski forklift');
     await waitFor(() => expect(detailButton('Amortismanı kaydet')).toBeNull(), T);
     expect(detailButton('Elden çıkar')).toBeNull();
     expect(detailButton('Zimmetle')).toBeNull();
-    expect(detailButton('Kıymet kartını aç')).not.toBeNull();
+    expect(detailButton(/^Aç/)).not.toBeNull();
   });
 
   it('Zimmetle opens the legacy fixed asset screen (no assignment write in v1)', async () => {

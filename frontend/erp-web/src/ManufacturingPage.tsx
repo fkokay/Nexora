@@ -23,6 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { DetailLinesHead } from "./document-detail/DocumentDetailLayout";
+import { DocumentStatusFlow } from "./document-page/DocumentStatusFlow";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import ManufacturingPageHeader from "./manufacturing/components/ManufacturingPageHeader";
@@ -152,6 +153,7 @@ type SetupRule = {
   setupMinutes: number;
   isTransitionAllowed: boolean;
 };
+type SetupFamilyOption = { code: string; name: string; isActive: boolean };
 type MrpLine = {
   stockItemId: string;
   stockCode: string;
@@ -297,10 +299,16 @@ const manufacturingSections: Record<
     description:
       "Talebi, mevcut stok ve tedarikle karşılaştırıp üretim önerilerini hazırlayın.",
   },
+  "manufacturing-operations": { title: "Operasyon kuyruğu", description: "Serbest bırakılmış üretim emirlerinin operasyonlarını izleyin." },
+  "manufacturing-setup-families": {
+    title: "Kurulum aileleri",
+    description: "Rota operasyonlarında ve kurulum geçiş kurallarında kullanılan kurulum ailelerini tanımlayın.",
+  },
   "manufacturing-capacity": {
     title: "Kapasite yükleme",
     description: "İş merkezlerinin günlük kullanılabilir ve tahsis edilmiş kapasitesini inceleyin.",
   },
+  "manufacturing-completions": { title: "Üretim bildirimleri", description: "Tamamlanan üretim emirlerinin iyi miktar ve fire kayıtlarını izleyin." },
   "manufacturing-cost-variance": {
     title: "Maliyet analizi",
     description:
@@ -512,6 +520,7 @@ export default function ManufacturingPage({
     [rotationEnd, setRotationEnd] = useState("16:00"),
     [rotationCapacity, setRotationCapacity] = useState("480"),
     [rotationNote, setRotationNote] = useState("");
+  const [setupFamilies, setSetupFamilies] = useState<SetupFamilyOption[]>([]);
   const [setupRules, setSetupRules] = useState<SetupRule[]>([]),
     [setupRulesReady, setSetupRulesReady] = useState(false);
   const [orderCode, setOrderCode] = useState(""),
@@ -1066,6 +1075,14 @@ export default function ManufacturingPage({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+  useEffect(() => {
+    let active = true;
+    void request<SetupFamilyOption[]>("/api/manufacturing/setup-families?isActive=true")
+      .then((families) => { if (active) setSetupFamilies(families); })
+      .catch(() => { if (active) setSetupFamilies([]); });
+    return () => { active = false; };
+  }, [request]);
+
   useEffect(() => {
     if (section !== "manufacturing-work-centers" || !calendarCenterId) return;
     let active = true;
@@ -2948,8 +2965,8 @@ export default function ManufacturingPage({
                             <div className="mfg-rf-op-details">
                               <label>
                                 Kurulum ailesi
-                                <input
-                                  title="Benzer kurulum gerektiren ürünleri aynı aile koduyla gruplayın; harf, rakam, nokta, alt çizgi ve tire kullanın. Örnek: BOYA-ACIK"
+                                <select
+                                  title="Kurulum ailesi seçin"
                                   value={operation.setupFamilyCode}
                                   onChange={(e) =>
                                     updateBomOperation(index, (x) => ({
@@ -2957,9 +2974,11 @@ export default function ManufacturingPage({
                                       setupFamilyCode: e.target.value,
                                     }))
                                   }
-                                  placeholder="Kurulum ailesi"
-                                  maxLength={48}
-                                />
+                                >
+                                  <option value="">Aile seçin</option>
+                                  {operation.setupFamilyCode && !setupFamilies.some(f => f.code === operation.setupFamilyCode) && <option value={operation.setupFamilyCode}>{operation.setupFamilyCode} (tanımsız / pasif)</option>}
+                                  {setupFamilies.filter(f => f.isActive).map(f => <option key={f.code} value={f.code}>{f.code} · {f.name}</option>)}
+                                </select>
                               </label>
                               <label>
                                 Enerji (kWh/birim)
@@ -3214,6 +3233,7 @@ export default function ManufacturingPage({
             type: "Üretim emri",
             code: orderCode.trim() || undefined,
             party: orderBom?.productName,
+            statusFlow: <DocumentStatusFlow steps={[{ key: "Open", label: "Açık" }, { key: "Fulfilled", label: "Tamamlandı" }]} label="Üretim emri durum akışı" />,
           }}
           mode="create"
           busy={busy}
@@ -4115,9 +4135,8 @@ export default function ManufacturingPage({
                             >
                               <label>
                                 Önceki aile
-                                <input
+                                <select
                                   value={rule.fromSetupFamilyCode}
-                                  maxLength={48}
                                   onChange={(e) =>
                                     setSetupRules((rows) =>
                                       rows.map((x, i) =>
@@ -4130,13 +4149,16 @@ export default function ManufacturingPage({
                                       ),
                                     )
                                   }
-                                />
+                                >
+                                  <option value="">Genel</option>
+                                  {rule.fromSetupFamilyCode && !setupFamilies.some(f => f.code === rule.fromSetupFamilyCode) && <option value={rule.fromSetupFamilyCode}>{rule.fromSetupFamilyCode} (tanımsız / pasif)</option>}
+                                  {setupFamilies.filter(f => f.isActive).map(f => <option key={f.code} value={f.code}>{f.code} · {f.name}</option>)}
+                                </select>
                               </label>
                               <label>
                                 Sonraki aile
-                                <input
+                                <select
                                   value={rule.toSetupFamilyCode}
-                                  maxLength={48}
                                   onChange={(e) =>
                                     setSetupRules((rows) =>
                                       rows.map((x, i) =>
@@ -4146,7 +4168,11 @@ export default function ManufacturingPage({
                                       ),
                                     )
                                   }
-                                />
+                                >
+                                  <option value="">Genel</option>
+                                  {rule.toSetupFamilyCode && !setupFamilies.some(f => f.code === rule.toSetupFamilyCode) && <option value={rule.toSetupFamilyCode}>{rule.toSetupFamilyCode} (tanımsız / pasif)</option>}
+                                  {setupFamilies.filter(f => f.isActive).map(f => <option key={f.code} value={f.code}>{f.code} · {f.name}</option>)}
+                                </select>
                               </label>
                               <label>
                                 Geçiş dk

@@ -54,6 +54,7 @@ let workCenters = [...seedWorkCenters];
 
 function respond(url: string): unknown {
   const path = url.split('?')[0];
+  if (path === '/api/manufacturing/setup-families') return ['A', 'B', 'C'].map(code => ({ code, name: code, isActive: true }));
   if (path === '/api/manufacturing/orders/') return { items: orders, page: 1, pageSize: 25, totalCount: orders.length, openOrderCount: 23 };
   if (path === '/api/manufacturing/boms/')
     return [
@@ -381,7 +382,9 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     // The row is keyed by its family codes, so it is looked up again after each change.
     const ruleInput = (index: number) => {
       const ruleRows = pane.querySelectorAll<HTMLElement>('.calendar-override-row');
-      return ruleRows[ruleRows.length - 1].querySelectorAll<HTMLInputElement>('input')[index];
+      return index < 2
+        ? ruleRows[ruleRows.length - 1].querySelectorAll<HTMLSelectElement>('select')[index]
+        : ruleRows[ruleRows.length - 1].querySelectorAll<HTMLInputElement>('input')[0];
     };
     fireEvent.change(ruleInput(0), { target: { value: 'A' } });
     fireEvent.change(ruleInput(1), { target: { value: 'B' } });

@@ -1023,6 +1023,17 @@ public sealed class ManufacturingSetupTransitionRule
     public bool IsTransitionAllowed { get; set; } = true;
 }
 
+public sealed class ManufacturingSetupFamily
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public byte[] RowVersion { get; set; } = [];
+}
+
 public sealed class BillOfMaterialOperation
 {
     public Guid Id { get; set; } = Guid.NewGuid();

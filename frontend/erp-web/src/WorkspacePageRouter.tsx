@@ -39,6 +39,7 @@ const ManufacturingRecipesPage = lazy(
 const ManufacturingWorkCentersPage = lazy(
   () => import("./ManufacturingWorkCentersPage"),
 );
+const ManufacturingSetupFamiliesPage = lazy(() => import("./ManufacturingSetupFamiliesPage"));
 const ManufacturingWorkCenterCreatePage = lazy(
   () => import("./ManufacturingWorkCenterCreatePage"),
 );
@@ -46,6 +47,8 @@ const ManufacturingOrdersPage = lazy(() => import("./ManufacturingOrdersPage"));
 const ManufacturingOrderCreatePage = lazy(() => import("./ManufacturingOrderCreatePage"));
 const ManufacturingMrpPage = lazy(() => import("./ManufacturingMrpPage"));
 const ManufacturingCapacityPage = lazy(() => import("./ManufacturingCapacityPage"));
+const ManufacturingOperationsPage = lazy(() => import("./ManufacturingOperationsPage"));
+const ManufacturingCompletionsPage = lazy(() => import("./ManufacturingCompletionsPage"));
 const ManufacturingCostVariancePage = lazy(
   () => import("./ManufacturingCostVariancePage"),
 );
@@ -359,16 +362,22 @@ function LegacyPageRouter({
     return <LegacyDocumentCard onNavigate={onNavigate} documentKey="manufacturing-recipe-document" noun="Reçete" openKey="manufacturing-recipes" openParam="id" createKey="manufacturing-recipe-document" />;
   if (page === "manufacturing-work-centers")
     return <ManufacturingWorkCentersPage {...manufacturingPageProps} />;
+  if (page === "manufacturing-setup-families")
+    return <ManufacturingSetupFamiliesPage token={token} />;
   if (page === "manufacturing-work-center-create")
     return <ManufacturingWorkCenterCreatePage {...manufacturingPageProps} />;
   if (page === "manufacturing-orders")
     return <ManufacturingOrdersPage {...manufacturingPageProps} />;
+  if (page === "manufacturing-operations")
+    return <ManufacturingOperationsPage token={token} onNavigate={onNavigate} />;
   if (page === "manufacturing-order-create")
     return <ManufacturingOrderCreatePage {...manufacturingPageProps} />;
   if (page === "manufacturing-mrp")
     return <ManufacturingMrpPage {...manufacturingPageProps} />;
   if (page === "manufacturing-capacity")
     return <ManufacturingCapacityPage token={token} onNavigate={onNavigate} />;
+  if (page === "manufacturing-completions")
+    return <ManufacturingCompletionsPage token={token} onNavigate={onNavigate} />;
   if (page === "modules")
     return (
       <ModuleMarketplacePage

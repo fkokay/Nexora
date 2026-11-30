@@ -75,6 +75,9 @@ type Warehouse = AppTypes.Warehouse;
 type WarehouseCustomFieldDefinition = AppTypes.WarehouseCustomFieldDefinition;
 type WarehouseLocationOption = AppTypes.WarehouseLocationOption;
 
+const stockFieldTypeLabel = (type: StockCustomFieldDefinition["dataType"]) =>
+  type === "Text" ? "Metin" : type === "Decimal" ? "Ondalık sayı" : type === "Date" ? "Tarih" : "Evet/Hayır";
+
 export function InventoryPage({
   token,
   role,
@@ -2286,6 +2289,17 @@ export function InventoryPage({
   const transferReady =
     !!transferTo &&
     Object.values(transferQuantities).some((x) => Number(x) > 0);
+  const transferQuantitySummary = transferSelectedItems.reduce<Record<string, number>>((summary, id) => {
+    const item = items.find((row) => row.id === id);
+    const unitCode = enteredTransferUnits[id] || item?.unitCode;
+    const quantity = Number(transferQuantities[id] || 0);
+    if (unitCode && quantity > 0) summary[unitCode] = (summary[unitCode] ?? 0) + quantity;
+    return summary;
+  }, {});
+  const transferQuantityText = Object.entries(transferQuantitySummary)
+    .map(([unit, quantity]) => `${quantity.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} ${unit}`)
+    .join(" · ") || "—";
+  const goToRecordSection = (id: string) => document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   function renderStockScreenCell(
     field: BuiltInScreenLayoutField,
     item: InventoryBalance,
@@ -2818,7 +2832,9 @@ export function InventoryPage({
             <span id={`${dialogId}-custom-field-values`} hidden>{customFieldItem.code} · {customFieldItem.name}</span>
                 <RecordFormPage
                   variant="dialog"
+                  footerHints={["Ctrl+S kaydet"]}
                   title={`${customFieldItem.code} · ${customFieldItem.name}`}
+                  subtitle={<span>Stok özel alan değerlerini düzenle</span>}
                   mode="edit"
                   busy={customFieldBusy}
                   saveLabel="Değerleri kaydet"
@@ -2826,8 +2842,10 @@ export function InventoryPage({
                   onCancel={() => setCustomFieldItem(null)}
                   error={error}
                   onDismissError={() => setError("")}
-                  status={<span>Değerler tenant kapsamlıdır.</span>}
+                  status={<span>Değerler firma kapsamlıdır.</span>}
+                  aside={<RecordFormGroup title="İlgili kayıtlar"><dl><dt>Stok kartı</dt><dd>{customFieldItem.code} · {customFieldItem.name}</dd><dt>Kapsam</dt><dd>Tenant</dd></dl></RecordFormGroup>}
                 >
+                  <RecordFormTabs tabs={[{ key: "values", label: "Özel alan değerleri" }]} active="values" onChange={() => {}} label="Stok özel alan bölümleri">
                   <RecordFormGroup title="Stok Özel Alan Değerleri">
                     <small>
                       Bu alan tanımları yalnız seçili firmaya aittir. Değerler veri
@@ -2837,13 +2855,13 @@ export function InventoryPage({
                     {customFieldBusy && !customFieldDefinitions.length ? (
                       <div className="empty-small">Özel alanlar yükleniyor…</div>
                     ) : (
-                      <div className="requests-list">
+                      <div className="inv-custom-fields">
                         {customFieldDefinitions.map((field) => (
                           <article
-                            className="request-row expanded"
+                            className="inv-custom-field-editor"
                             key={field.id}
                           >
-                            <div className="request-info">
+                            <div>
                               <label>
                                 <span>
                                   {field.label}
@@ -2894,12 +2912,12 @@ export function InventoryPage({
                                   />
                                 )}
                                 <small>
-                                  ({field.code} · {field.dataType} · v
-                                  {field.version}
+                                  ({field.code} · Tür: {stockFieldTypeLabel(field.dataType)} · Sürüm {field.version}
                                   {field.isRequired ? " · zorunlu" : ""})
                                 </small>
                               </label>
                             </div>
+                            <div className="inv-field-history-actions" aria-label={`${field.label} için geçmiş işlemleri`}>
                             <button
                               type="button"
                               className="row-action"
@@ -2907,6 +2925,7 @@ export function InventoryPage({
                               onClick={() =>
                                 void loadCustomFieldValueHistory(field)
                               }
+                              aria-label={`${field.label}: değer geçmişini görüntüle`}
                             >
                               Değer geçmişi
                             </button>
@@ -2917,6 +2936,7 @@ export function InventoryPage({
                                   className="row-action"
                                   disabled={customFieldBusy}
                                   onClick={() => void editCustomField(field)}
+                                  aria-label={`${field.label}: alan tanımını düzenle`}
                                 >
                                   Tanımı düzenle
                                 </button>{" "}
@@ -2927,6 +2947,7 @@ export function InventoryPage({
                                   onClick={() =>
                                     void loadCustomFieldHistory(field)
                                   }
+                                  aria-label={`${field.label}: sürüm geçmişini görüntüle`}
                                 >
                                   Sürüm geçmişi
                                 </button>{" "}
@@ -2938,22 +2959,25 @@ export function InventoryPage({
                                     onClick={() =>
                                       void deactivateCustomField(field)
                                     }
+                                    aria-label={`${field.label}: alanı devre dışı bırak`}
                                   >
                                     Alanı devre dışı bırak
                                   </button>
                                 )}
                               </div>
                             )}
+                            </div>
                           </article>
                         ))}
                         {customFieldDefinitions.length === 0 && (
                           <div className="empty-small">
-                            Bu tenant için henüz stok özel alanı yok.
+                            Bu firma için henüz stok özel alanı yok.
                           </div>
                         )}
                       </div>
                     )}
                   </RecordFormGroup>
+                  </RecordFormTabs>
                 </RecordFormPage>
                 {customFieldValueHistoryDefinition && (
                   <section className="panel" style={{ marginTop: 14 }}>
@@ -2964,7 +2988,7 @@ export function InventoryPage({
                           geçmişi
                         </b>
                         <small>
-                          Son 50 değişiklik; eski ve yeni değerler tenant
+                          Son 50 değişiklik; eski ve yeni değerler firma
                           kapsamında tutulur.
                         </small>
                       </div>
@@ -3082,7 +3106,7 @@ export function InventoryPage({
                       <div>
                         <b>Yeni özel alan</b>
                         <small>
-                          Tanım sürüm 1 olarak eklenir; kodu tenant içinde
+                          Tanım sürüm 1 olarak eklenir; kodu firma içinde
                           yeniden kullanılamaz.
                         </small>
                       </div>
@@ -3183,14 +3207,14 @@ export function InventoryPage({
           mode={editingItem ? "edit" : "create"}
           media={<StockCardImage url={editingItem?.productImageUrl} />}
           subtitle={
-            editingItem && (
+            editingItem ? (
               <>
                 <span className="rf-code">{editingItem.code}</span>
                 <StatusTag tone={editingItem.isActive ? "ok" : "off"}>{editingItem.isActive ? "Aktif" : "Pasif"}</StatusTag>
                 {editingBalance?.belowMinimum && <StatusTag tone="bad">Minimum altı</StatusTag>}
                 {stockCardSummary(editingItem) && <span>{stockCardSummary(editingItem)}</span>}
               </>
-            )
+            ) : <span>Yeni stok kartı · kod ve ürün bilgileri</span>
           }
           dirty={itemDirty}
           recordNav={itemRecordNav}
@@ -3203,6 +3227,7 @@ export function InventoryPage({
                 createdAt={editingItem.createdAt}
                 balance={editingBalance}
                 scope={warehouseId ? (warehouses.find((row) => row.id === warehouseId)?.name ?? "seçili depo") : "tüm depolar"}
+              onOpenMovements={editingBalance ? () => void openMovements(editingBalance) : undefined}
               />
             ) : undefined
           }
@@ -3697,7 +3722,9 @@ export function InventoryPage({
             <span id={`${dialogId}-transfer`} hidden>Depolar arası transfer</span>
             <RecordFormPage
               variant="dialog"
+              footerHints={["Ctrl+S kaydet"]}
               title="Depolar arası transfer"
+              subtitle={<span>{transferFrom && transferTo ? `${warehouses.find((row) => row.id === transferFrom)?.code ?? "—"} · ${warehouses.find((row) => row.id === transferFrom)?.name ?? "Kaynak depo"} → ${warehouses.find((row) => row.id === transferTo)?.code ?? "—"} · ${warehouses.find((row) => row.id === transferTo)?.name ?? "Hedef depo"}` : "Kaynak ve hedef depoyu seçin"}</span>}
               mode="create"
               busy={busy}
               saveLabel="Transferi kaydet"
@@ -3717,20 +3744,18 @@ export function InventoryPage({
               onDismissError={() => setError("")}
               status={
                 <>
-                  <span>
-                    Kalem: <b>{transferSelectedItems.length} / 100</b>
-                  </span>
+                  <span>Kalem: <b>{transferSelectedItems.length} / 100</b> · Toplam miktar: <b>{transferQuantityText}</b></span>
                   {!transferReady && (
                     <span className="rf-status-warning">
                       Kaydetmek için hedef depo seçin ve en az bir kaleme miktar girin.
                     </span>
                   )}
-                  <span className="rf-status-end">
-                    Kaynak depo bakiyesi API tarafından kilit altında doğrulanır.
-                  </span>
                 </>
               }
+              aside={<RecordFormGroup title="Transfer özeti"><dl><dt>Kaynak depo</dt><dd>{transferFrom ? `${warehouses.find((row) => row.id === transferFrom)?.code} · ${warehouses.find((row) => row.id === transferFrom)?.name}` : "—"}</dd><dt>Hedef depo</dt><dd>{transferTo ? `${warehouses.find((row) => row.id === transferTo)?.code} · ${warehouses.find((row) => row.id === transferTo)?.name}` : "—"}</dd><dt>Kalem sayısı</dt><dd>{transferSelectedItems.length} / 100</dd><dt>Toplam miktar</dt><dd>{transferQuantityText}</dd></dl><small>Kaynak depo bakiyesi kaydetme sırasında doğrulanır.</small></RecordFormGroup>}
             >
+              <nav className="rf-tabs" aria-label="Transfer bölümleri"><button type="button" onClick={() => goToRecordSection("transfer-document-info")}>Belge bilgileri</button><button type="button" onClick={() => goToRecordSection("transfer-document-lines")}>Transfer kalemleri</button></nav>
+              <div id="transfer-document-info">
               <RecordFormGroup
                 title="Transfer Bilgileri"
                 bodyClassName="rf-identity inv-rf-identity-3"
@@ -3801,7 +3826,9 @@ export function InventoryPage({
                   Aynı stok kalemi bir kez girilebilir.
                 </small>
               </RecordFormGroup>
-              <RecordFormGroup title="Transfer Kalemleri">
+              </div>
+              <div id="transfer-document-lines">
+              <RecordFormGroup title="Transfer Kalemleri" hint={`${transferSelectedItems.length} / 100 kalem · ${transferQuantityText}`}>
                 <label className="inv-rf-line-picker">
                   Stok kartı
                   <SearchableRecordPicker
@@ -3985,6 +4012,7 @@ export function InventoryPage({
                   </table>
                 </div>
               </RecordFormGroup>
+              </div>
             </RecordFormPage>
           </div>
         </div>
@@ -4032,7 +4060,7 @@ export function InventoryPage({
                       <span className="inv-modal-row-text">
                         <b>{field.label}</b>
                         <small>
-                          <code>{field.code}</code> · {field.dataType}
+                          <code>{field.code}</code> · {stockFieldTypeLabel(field.dataType)}
                           {field.dataType === "Text"
                             ? ` · en fazla ${field.maxLength} karakter`
                             : ""}
@@ -4111,7 +4139,7 @@ export function InventoryPage({
                         maxLength={40}
                         placeholder="DEPO_BOLGE"
                       />
-                      <small>Alan kodu tenant içinde yeniden kullanılamaz.</small>
+                      <small>Alan kodu firma içinde yeniden kullanılamaz.</small>
                     </label>
                     <label>
                       <span>Veri türü</span>
@@ -4217,7 +4245,9 @@ export function InventoryPage({
               </span>
               <RecordFormPage
                 variant="dialog"
+                footerHints={["Ctrl+S kaydet"]}
                 title={`${movementItem.code} · ${movementItem.name}`}
+                subtitle={<span>{movementDirection === "Receipt" ? "Giriş" : "Çıkış"} · {entryDate || "Tarih seçilmedi"} · {activeWarehouse ? `${activeWarehouse.code} · ${activeWarehouse.name}` : "Depo seçilmedi"}</span>}
                 mode="create"
                 busy={busy}
                 saveLabel="Hareket ekle"
@@ -4225,13 +4255,16 @@ export function InventoryPage({
                 onCancel={() => setMovementItem(null)}
                 error={error}
                 onDismissError={() => setError("")}
+                aside={<><RecordFormGroup title="Stok durumu"><div className="inv-card-tiles"><div><small>Bakiye</small><b>{movementItem.quantityOnHand.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} {movementItem.unitCode}</b></div><div><small>Minimum stok</small><b>{movementItem.minimumStock.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} {movementItem.unitCode}</b></div></div></RecordFormGroup><RecordFormGroup title="Depo bağlamı"><dl><dt>Depo</dt><dd>{activeWarehouse ? `${activeWarehouse.code} · ${activeWarehouse.name}` : "—"}</dd><dt>Hareket tarihi</dt><dd>{entryDate || "—"}</dd></dl></RecordFormGroup></>}
                 status={
                   <span>
-                    Giriş maliyetini tenant baz para biriminde girin. Maliyetsiz
+                    Giriş maliyetini firmanın baz para biriminde girin. Maliyetsiz
                     stok ayrı gösterilir; iptal ters kayıtla yapılır.
                   </span>
                 }
               >
+                <nav className="rf-tabs" aria-label="Stok hareketi bölümleri"><button type="button" onClick={() => goToRecordSection("stock-movement-core")}>Hareket bilgileri</button><button type="button" onClick={() => goToRecordSection("stock-movement-details")}>Açıklama ve konum</button>{(movementDirection === "Receipt" || items.find((x) => x.id === movementItem.stockItemId)?.trackingMode !== "None") && <button type="button" onClick={() => goToRecordSection("stock-movement-tracking")}>Maliyet ve izleme</button>}</nav>
+                <div id="stock-movement-core">
                 <RecordFormGroup
                   title="Stok Hareketi"
                   bodyClassName="rf-identity inv-rf-identity-even"
@@ -4295,7 +4328,9 @@ export function InventoryPage({
                     />
                   </label>
                 </RecordFormGroup>
+                </div>
                 <div className="rf-columns">
+                  <div id="stock-movement-details">
                   <RecordFormGroup title="Açıklama ve Konum">
                     <label>
                       <span>Açıklama <RequiredMark /></span>
@@ -4325,10 +4360,12 @@ export function InventoryPage({
                       </label>
                     )}
                   </RecordFormGroup>
+                  </div>
                   {(movementDirection === "Receipt" ||
                     items.find((x) => x.id === movementItem.stockItemId)
                       ?.trackingMode !== "None") && (
-                    <RecordFormGroup title="Maliyet ve İzleme">
+                    <div id="stock-movement-tracking">
+                    <RecordFormGroup title="Maliyet ve İzleme" hint={movementDirection === "Receipt" ? "Giriş maliyeti ve stok kartı lot/seri takibine göre alanlar" : "Stok kartı lot/seri takibine göre alanlar"}>
                       {movementDirection === "Receipt" && (
                         <label>
                           Birim maliyet · {movementItem.baseCurrencyCode}
@@ -4371,6 +4408,7 @@ export function InventoryPage({
                         </>
                       )}
                     </RecordFormGroup>
+                    </div>
                   )}
                 </div>
               </RecordFormPage>

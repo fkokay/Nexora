@@ -228,11 +228,25 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(info()).toContain('1234567890'), T);
     expect(info()).toContain('Vade (gün)');
     expect(info()).toContain('0 332 000 00 00');
-    // Detay panelindeki göstergenin açıklaması (small) CSS ile gizlidir: yön tutarın kendisinde (strong) görünür.
-    await waitFor(() => expect([...document.querySelectorAll('.tenant-page-detail .tenant-page-metric strong')].map((node) => node.textContent))
-      .toContain('186.242,00 TRY B'), T);
+    const metrics = () => [...document.querySelectorAll('.tenant-page-detail .nx-detail-metric')];
+    await waitFor(() => expect(metrics().map((metric) => metric.querySelector('small')?.textContent)).toEqual(['Bakiye', 'Limit kullanımı %']), T);
+    expect(metrics()[0].querySelector('b')?.textContent).toBe('186.242,00 TRY');
+    expect(metrics()[0].querySelector('.nx-detail-subline')?.textContent).toBe('Borç');
+    expect(document.querySelector('.tenant-page-detail .nx-detail-metrics')?.classList.contains('nx-detail-metrics-two')).toBe(true);
+    expect(document.querySelector('.tenant-page-detail .tenant-page-button.primary, .tenant-page-detail .tenant-page-button.is-primary')).toBeNull();
     expect(document.body.textContent).toContain('Limit kullanımı %');
     await waitFor(() => expect(document.body.textContent).toContain('Merkez · Feritpaşa Mah. · Selçuklu / Konya'), T);
+  });
+
+  it('header Aç opens the selected customer card through the standard navigation action', async () => {
+    setup();
+    await select('FATİH KOKAY', C1);
+    fireEvent.click(within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: /Aç/ }));
+    await waitFor(() => expect(navigations).toHaveLength(1), T);
+    expect(navigations[0]).toMatchObject({ page: 'customer-card', params: { id: C1 } });
+    fireEvent.keyDown(document.querySelector('.tenant-page-detail') as HTMLElement, { key: 'Enter' });
+    await waitFor(() => expect(navigations).toHaveLength(2), T);
+    expect(navigations[1]).toMatchObject({ page: 'customer-card', params: { id: C1 } });
   });
 
   it('Sil asks first, then DELETEs the selected card', async () => {

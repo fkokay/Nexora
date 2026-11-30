@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import type { AuditRetentionPolicy } from "../types";
 import {
   RecordFormGroup,
@@ -36,12 +37,27 @@ export function AuditRetentionSettings({
     <RecordFormPage
       variant="dialog"
       className="prf-embedded prf-no-cancel prf-two"
-      title="Audit kayıtlarının saklanması"
+      title="Denetim kayıtlarının saklanması"
       mode="edit"
+      subtitle={retention ? `${retention.retentionDays} gün · ${retention.lastPurgeAt ? "Temizlik çalıştı" : "Henüz temizlik yok"}` : undefined}
       busy={busy}
       saveLabel="Politikayı kaydet"
       onSubmit={onSubmit}
       onCancel={() => undefined}
+      asideMode="always"
+      aside={retention ? <RecordDetailPanel
+        ariaLabel="Saklama politikası özeti"
+        title="Saklama politikası"
+        kind="Denetim kayıtları"
+        metrics={[{ label: "Saklama süresi", value: retention.retentionDays, unit: "gün" }]}
+        facts={[
+          { label: "En kısa süre", value: `${minimumDays} gün` },
+          { label: "En uzun süre", value: `${maximumDays} gün` },
+          { label: "Son temizlik", value: retention.lastPurgeAt ? new Date(retention.lastPurgeAt).toLocaleString("tr-TR") : "—" },
+        ]}
+        onClose={() => undefined}
+        showClose={false}
+      /> : undefined}
       error={error}
       onDismissError={onClearError}
       status={

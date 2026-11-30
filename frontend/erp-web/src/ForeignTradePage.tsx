@@ -19,6 +19,7 @@ import "./finance-record-forms.css";
 import "./foreign-trade/foreign-trade-list-v2.css";
 import "./sales/sales-list-v2.css";
 import { ListPageHeader } from "./list-page/ListPageHeader";
+import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import { ForeignTradeFilters } from "./foreign-trade/components/ForeignTradeFilters";
 import {
   ForeignTradeGrid,
@@ -789,6 +790,26 @@ export default function ForeignTradePage({
                   )}
                 </>
               }
+              asideMode="always"
+              aside={
+                <RecordDetailPanel
+                  ariaLabel={tr("Bağlı sipariş özeti", "Linked order summary")}
+                  title={selectedOrder?.counterpartyName || tr("Sipariş özeti", "Order summary")}
+                  code={selectedOrder?.code}
+                  kind={selectedOrder ? directionLabel(selectedOrder.direction) : undefined}
+                  metrics={selectedOrder ? [{ label: tr("Sipariş toplamı", "Order total"), value: selectedOrder.grandTotal.toLocaleString(locale(), { minimumFractionDigits: 2 }), unit: selectedOrder.currencyCode }] : []}
+                  facts={[
+                    { label: tr("Cari", "Account"), value: selectedOrder?.counterpartyName },
+                    { label: tr("Sipariş tarihi", "Order date"), value: selectedOrder?.orderDate },
+                    { label: tr("Para birimi", "Currency"), value: selectedOrder?.currencyCode },
+                    { label: tr("Beyan değeri", "Declared value"), value: draft.declaredValue ? `${Number(draft.declaredValue).toLocaleString(locale(), { minimumFractionDigits: 2 })} ${selectedOrder?.currencyCode || ""}` : undefined },
+                    { label: tr("Planlanan sevkiyat", "Planned shipment"), value: draft.plannedShipDate },
+                    { label: tr("Planlanan varış", "Planned arrival"), value: draft.plannedArrivalDate },
+                  ]}
+                  showClose={false}
+                  onClose={() => undefined}
+                />
+              }
             >
               {!editingId &&
                 !orders.some(
@@ -924,7 +945,7 @@ export default function ForeignTradePage({
                   </small>
                 </label>
                 <label>
-                  Incoterms 2020
+                  {tr("Incoterms 2020 teslim şekli", "Incoterms 2020 delivery term")}
                   <select
                     value={draft.incotermsCode}
                     onChange={(e) =>
@@ -936,9 +957,12 @@ export default function ForeignTradePage({
                       <option key={code}>{code}</option>
                     ))}
                   </select>
+                  <small className="foreign-trade-field-hint">
+                    {tr("Uluslararası teslim ve masraf paylaşımı kuralı", "International delivery and cost allocation rule")}
+                  </small>
                 </label>
                 <label>
-                  {tr("HS kodu", "HS code")}
+                  {tr("HS (Armonize Sistem) kodu", "HS (Harmonized System) code")}
                   <input
                     className="rf-mono"
                     inputMode="decimal"

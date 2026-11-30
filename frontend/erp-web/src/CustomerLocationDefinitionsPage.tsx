@@ -416,6 +416,11 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
                 onActiveChange={setProvinceActive}
                 onSubmit={saveProvince}
                 onCancel={closeDialog}
+                districtCount={provinceEditingId == null ? undefined : definitions.districts.filter((item) => item.provinceId === provinceEditingId).length}
+                onOpenDistricts={() => {
+                  if (provinceEditingId != null) setSelectedProvinceId(provinceEditingId);
+                  closeDialog();
+                }}
               />
             ) : (
               <DistrictForm
@@ -432,6 +437,10 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
                 onActiveChange={setDistrictActive}
                 onSubmit={saveDistrict}
                 onCancel={closeDialog}
+                onOpenProvince={(id) => {
+                  setSelectedProvinceId(id);
+                  closeDialog();
+                }}
               />
             )}
           </div>

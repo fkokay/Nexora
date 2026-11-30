@@ -73,6 +73,7 @@ function locationTree(rows: WarehouseLocationOption[]) {
 /** Right-hand form of the Depolar definition screen: identity, custom fields and (edit) the warehouse's locations. */
 export function WarehouseDefinitionForm(p: Props) {
   const edit = p.mode === "edit";
+  const goToSection = (id: string) => document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   const readOnlyCustom = edit && p.current?.isActive === false;
   const set = (patch: Partial<WarehouseDraft>) => p.onChange({ ...p.draft, ...patch });
   // Create sends the custom values with the new warehouse (the browser checks required ones). In edit, a required
@@ -94,6 +95,7 @@ export function WarehouseDefinitionForm(p: Props) {
     <section className="inv-rf-embedded">
       <RecordFormPage
         variant="dialog"
+        footerHints={["Ctrl+S kaydet"]}
         title={edit && p.current ? p.current.name : "Yeni depo"}
         subtitle={
           edit && p.current ? (
@@ -101,7 +103,7 @@ export function WarehouseDefinitionForm(p: Props) {
               <span className="rf-code">{p.current.code}</span>
               <StatusTag tone={p.current.isActive ? "ok" : "off"}>{p.current.isActive ? "Aktif" : "Pasif"}</StatusTag>
             </>
-          ) : undefined
+          ) : <span><span className="rf-code">{p.draft.code || "Kod girilmedi"}</span> · {p.draft.name || "Yeni depo"}</span>
         }
         mode={p.mode}
         busy={p.busy}
@@ -122,7 +124,14 @@ export function WarehouseDefinitionForm(p: Props) {
             {p.notice && <span className="rf-status-notice">{p.notice}</span>}
           </>
         }
+        aside={<RecordFormGroup title="Depo özeti"><dl><dt>Depo</dt><dd>{edit && p.current ? `${p.current.code} · ${p.current.name}` : p.draft.code || p.draft.name ? `${p.draft.code || "—"} · ${p.draft.name || "—"}` : "—"}</dd><dt>Durum</dt><dd>{edit && p.current ? (p.current.isActive ? "Aktif" : "Pasif") : "Yeni kayıt"}</dd><dt>Lokasyon sayısı</dt><dd>{edit ? p.locations.length : "—"}</dd></dl></RecordFormGroup>}
       >
+        <nav className="rf-tabs" aria-label="Depo bölümleri">
+          <button type="button" onClick={() => goToSection("warehouse-identity")}>Depo kimliği</button>
+          {(p.fields.length > 0 || (edit && !p.fieldsLoading)) && <button type="button" onClick={() => goToSection("warehouse-custom-fields")}>Özel alanlar</button>}
+          {edit && <button type="button" onClick={() => goToSection("warehouse-locations")}>Lokasyonlar</button>}
+        </nav>
+        <div id="warehouse-identity">
         <RecordFormGroup title="Depo Kimliği" bodyClassName="rf-pair">
           {wrap(
             changed("code"),
@@ -145,7 +154,9 @@ export function WarehouseDefinitionForm(p: Props) {
             </label>,
           )}
         </RecordFormGroup>
+        </div>
         {(p.fields.length > 0 || (edit && !p.fieldsLoading)) && (
+          <div id="warehouse-custom-fields">
           <RecordFormGroup title="Depo Özel Alanları">
             <small>
               {edit
@@ -204,14 +215,16 @@ export function WarehouseDefinitionForm(p: Props) {
             </div>
             {p.fields.length === 0 && <div className="empty-small">Henüz depo özel alanı tanımlanmadı.</div>}
           </RecordFormGroup>
+          </div>
         )}
         {edit && p.fieldsLoading && <small className="inv-def-loading">Özel alanlar yükleniyor…</small>}
         {edit && (
+          <div id="warehouse-locations">
           <RecordFormGroup
             title="Lokasyonlar"
             hint={
               p.onManageLocations ? (
-                <button type="button" className="nx-def-link" onClick={p.onManageLocations}>
+                <button type="button" className="nx-def-link" aria-label="Depodaki tüm lokasyonları yönet" title="Depodaki tüm lokasyonları yönet" onClick={p.onManageLocations}>
                   <span>{p.locations.length}</span> · <span>Tümünü yönet ›</span>
                 </button>
               ) : (
@@ -255,12 +268,13 @@ export function WarehouseDefinitionForm(p: Props) {
             )}
             {p.onAddLocation && (
               <div className="nx-def-subtable-foot">
-                <button type="button" className="nx-def-link" onClick={p.onAddLocation}>
+                <button type="button" className="nx-def-link" aria-label="Lokasyon ekle: bu depoya" title="Bu depoya lokasyon ekle" onClick={p.onAddLocation}>
                   <Plus size={14} aria-hidden="true" /> Lokasyon ekle
                 </button>
               </div>
             )}
           </RecordFormGroup>
+          </div>
         )}
       </RecordFormPage>
     </section>

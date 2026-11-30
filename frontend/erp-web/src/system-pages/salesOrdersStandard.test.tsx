@@ -96,6 +96,9 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
     h.setup();
     const opened = await openOrder('S-1');
     expect(opened.textContent).toContain('20.11.2026');
+    const bodyButtons = [...opened.querySelectorAll<HTMLButtonElement>('.tenant-page-dialog-body .tenant-page-button')];
+    expect(bodyButtons.length).toBeGreaterThan(0);
+    expect(bodyButtons.every((button) => button.classList.contains('is-secondary') && !button.classList.contains('primary'))).toBe(true);
     await waitFor(() => expect(opened.textContent).toContain('STK-1'), T);
     expect(opened.textContent).toContain('Teklif T-1');
     await waitFor(() => expect(h.gets('/api/sales/deliveries').length).toBeGreaterThan(0), T);

@@ -43,6 +43,9 @@ export default function DirectCashBudgetEditor({
 }: Props) {
   const saveBlocked =
     busy || !name.trim() || !/^[A-Z]{3}$/.test(currency) || lines.length === 0;
+  const inflow = lines.filter((line) => line.direction === "Inflow").reduce((sum, line) => sum + Number(line.amount || 0), 0);
+  const outflow = lines.filter((line) => line.direction === "Outflow").reduce((sum, line) => sum + Number(line.amount || 0), 0);
+  const formatTotal = (value: number) => { try { return new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(value); } catch { return `${value.toLocaleString("tr-TR")} ${currency}`; } };
   return (
     <section
       className="panel direct-cash-budget-editor fin-rf-host"
@@ -51,6 +54,7 @@ export default function DirectCashBudgetEditor({
       <RecordFormPage
         variant="dialog"
         title={selected ? "Taslağı düzenle" : "Yeni taslak"}
+        subtitle={<span className="rf-code">{(selected?.name ?? name) || "Plan adı girilmedi"} · {selected?.fiscalYear ?? year} · {currency}</span>}
         mode={selected ? "edit" : "create"}
         busy={busy}
         saveLabel={selected ? "Taslağı kaydet" : "Taslak oluştur"}
@@ -233,6 +237,7 @@ export default function DirectCashBudgetEditor({
             ))}
           </div>
         </RecordFormGroup>
+        <div className="fin-rf-summary" aria-live="polite"><span>Tahsilat {formatTotal(inflow)} · Ödeme {formatTotal(outflow)}</span><strong>Net nakit {formatTotal(inflow - outflow)}</strong></div>
       </RecordFormPage>
     </section>
   );
