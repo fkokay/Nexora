@@ -209,8 +209,8 @@ satinalma.irsaliye.satirlari
 satinalma.irsaliye.siparisIrsaliyeleri
 satinalma.irsaliye.siparisSatirlari
 satinalma.malKabul.ekMaliyetDagit
-satinalma.malKabul.ekMaliyetler
 satinalma.malKabul.ekMaliyetTersKayit
+satinalma.malKabul.ekMaliyetler
 satinalma.malKabul.faturala
 satinalma.malKabul.getir
 satinalma.malKabul.iptal
@@ -282,8 +282,8 @@ satis.siparis.guncelle
 satis.siparis.hesapla
 satis.siparis.hesaplaVergileri
 satis.siparis.iptal
-satis.siparis.irsaliyeleri
 satis.siparis.irsaliyeOlustur
+satis.siparis.irsaliyeleri
 satis.siparis.kalemleri
 satis.siparis.listele
 satis.siparis.olustur
@@ -323,8 +323,8 @@ stok.hareket.tersKayit
 stok.izleme.bakiyeler
 stok.kart.aktifEt
 stok.kart.birimEkle
-stok.kart.birimleri
 stok.kart.birimSil
+stok.kart.birimleri
 stok.kart.depoBakiyeleri
 stok.kart.getir
 stok.kart.guncelle
@@ -352,8 +352,8 @@ uretim.emir.iptal
 uretim.emir.listele
 uretim.emir.olustur
 uretim.emir.operasyonBaslat
-uretim.emir.operasyonlari
 uretim.emir.operasyonTamamla
+uretim.emir.operasyonlari
 uretim.emir.serbestBirak
 uretim.emir.tamamla
 uretim.isMerkezi.etkinlestir

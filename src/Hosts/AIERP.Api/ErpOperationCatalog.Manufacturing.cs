@@ -149,6 +149,7 @@ internal static partial class ErpOperationCatalog
     private static KeyValuePair<string, string>[] ManufacturingLabels() =>
     [
         new("recipeOperationCount", "Kullanıldığı reçete operasyonu"), new("ruleCount", "Kural sayısı"),
+        new("notes", "Not"),
         // Kapasite yükleme
         new("from", "Başlangıç tarihi"), new("to", "Bitiş tarihi"), new("workCenters", "İş merkezleri"), new("allocations", "Kapasite tahsisleri"),
         new("capacityMinutesPerDay", "Günlük kapasite (dk)"), new("workingDaysMask", "Çalışma günleri"),
