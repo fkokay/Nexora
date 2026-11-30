@@ -820,8 +820,6 @@ public static class ManufacturingEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["operations"] = ["Operasyon sırası benzersiz olmalı; makine listesi tercih edilen merkezi içermeli (en fazla 20 makine); bekleme 0–365 gün olmalı; süreler negatif olamaz ve en az bir süre pozitif olmalıdır (en fazla 50 operasyon)."] });
             var invalidSetupFamily = await FindInvalidSetupFamilyAsync(db, tenantId, operations.Select(x => x.SetupFamilyCode), ct);
             if (invalidSetupFamily is not null) return Results.BadRequest(new { error = $"Kurulum ailesi '{invalidSetupFamily}' tanımlı değil veya pasif." });
-            var invalidSetupFamily = await FindInvalidSetupFamilyAsync(db, tenantId, operations.Select(x => x.SetupFamilyCode), ct);
-            if (invalidSetupFamily is not null) return Results.BadRequest(new { error = $"Kurulum ailesi '{invalidSetupFamily}' tanımlı değil veya pasif." });
             var workCenterIds = operations.SelectMany(x => GetEligibleWorkCenterIds(x)).Distinct().ToArray();
             var activeCenters = await db.ManufacturingWorkCenters.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive && workCenterIds.Contains(x.Id)).ToListAsync(ct);
             if (activeCenters.Count != workCenterIds.Length)
@@ -880,6 +878,8 @@ public static class ManufacturingEndpoints
                         (x.EligibleWorkCenterIds.Distinct().Count() != x.EligibleWorkCenterIds.Count || !x.EligibleWorkCenterIds.Contains(x.WorkCenterId))) ||
                     x.SetupMinutes + x.RunMinutesPerOutputUnit <= 0m) || operations.Select(x => x.Sequence).Distinct().Count() != operations.Count)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["operations"] = ["Operasyon sırası benzersiz olmalı; makine listesi tercih edilen merkezi içermeli (en fazla 20 makine); bekleme 0–365 gün olmalı; süreler negatif olamaz ve en az bir süre pozitif olmalıdır (en fazla 50 operasyon)."] });
+            var invalidSetupFamily = await FindInvalidSetupFamilyAsync(db, tenantId, operations.Select(x => x.SetupFamilyCode), ct);
+            if (invalidSetupFamily is not null) return Results.BadRequest(new { error = $"Kurulum ailesi '{invalidSetupFamily}' tanımlı değil veya pasif." });
             var workCenterIds = operations.SelectMany(x => GetEligibleWorkCenterIds(x)).Distinct().ToArray();
             var activeCenters = await db.ManufacturingWorkCenters.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive && workCenterIds.Contains(x.Id)).ToListAsync(ct);
             if (activeCenters.Count != workCenterIds.Length) return Results.ValidationProblem(new Dictionary<string, string[]> { ["operations"] = ["Operasyonlardan biri için aktif iş merkezi bulunamadı."] });

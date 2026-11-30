@@ -41,7 +41,7 @@ public sealed class ManufacturingEndpointsIntegrationTests
         var badRules = await client.PutAsJsonAsync($"/api/manufacturing/work-centers/{centerId}/setup-rules", new
         { rules = new[] { new { fromSetupFamilyCode = "A", toSetupFamilyCode = "B", setupMinutes = 10m, isTransitionAllowed = true } } });
         Assert.Equal(HttpStatusCode.BadRequest, badRules.StatusCode);
-        Assert.Contains("Kurulum ailes 'A' tanımlı değil veya pasif.", await badRules.Content.ReadAsStringAsync());
+        Assert.Contains("Kurulum ailesi 'A' tanımlı değil veya pasif.", await badRules.Content.ReadAsStringAsync());
         var passiveRecipe = await client.PostAsJsonAsync("/api/manufacturing/boms/", new
         {
             code = "BOM-PASSIVE-FAMILY", name = "Passive family", productStockItemId = ProductId, outputQuantity = 1m,
@@ -49,7 +49,7 @@ public sealed class ManufacturingEndpointsIntegrationTests
             operations = new[] { new { sequence = 1, workCenterId = centerId, setupMinutes = 0m, runMinutesPerOutputUnit = 1m, setupFamilyCode = "A" } }
         });
         Assert.Equal(HttpStatusCode.BadRequest, passiveRecipe.StatusCode);
-        Assert.Contains("Kurulum ailes 'A' tanımlı değil veya pasif.", await passiveRecipe.Content.ReadAsStringAsync());
+        Assert.Contains("Kurulum ailesi 'A' tanımlı değil veya pasif.", await passiveRecipe.Content.ReadAsStringAsync());
     }
 
     [Fact]
