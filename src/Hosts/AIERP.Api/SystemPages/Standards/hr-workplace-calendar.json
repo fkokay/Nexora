@@ -1,0 +1,1354 @@
+{
+  "screenKey": "hr-workplace-calendar",
+  "title": "İşyeri ve takvim",
+  "description": "Çalışma takvimlerini, personel işyeri atamalarını ve kişisel istisnaları yönetin.",
+  "module": "İnsan Kaynakları",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:commands": {
+      "since": 1,
+      "label": "İşlem çubuğu",
+      "requires": [
+        "component:calendarList"
+      ]
+    },
+    "component:newButton": {
+      "since": 1,
+      "label": "Yeni takvim",
+      "requires": [
+        "component:createDialog"
+      ]
+    },
+    "component:copyButton": {
+      "since": 1,
+      "label": "Sürümden kopyala",
+      "requires": [
+        "component:createDialog"
+      ]
+    },
+    "component:approveButton": {
+      "since": 1,
+      "label": "Onayla",
+      "requires": [
+        "query:approveCalendar"
+      ]
+    },
+    "component:rejectButton": {
+      "since": 1,
+      "label": "Reddet",
+      "requires": [
+        "query:rejectCalendar"
+      ]
+    },
+    "component:tabs": {
+      "since": 1,
+      "label": "İK takvim sekmeleri",
+      "requires": [
+        "component:calendarList",
+        "component:assignmentList",
+        "component:overrideList"
+      ]
+    },
+    "component:calendarList": {
+      "since": 1,
+      "label": "Çalışma takvimleri",
+      "requires": [
+        "query:calendars"
+      ]
+    },
+    "component:assignmentList": {
+      "since": 1,
+      "label": "Personel atamaları",
+      "requires": [
+        "query:assignments"
+      ]
+    },
+    "component:overrideList": {
+      "since": 1,
+      "label": "Kişisel istisnalar",
+      "requires": [
+        "query:overrides"
+      ]
+    },
+    "component:createDialog": {
+      "since": 1,
+      "label": "Yeni çalışma takvimi",
+      "requires": [
+        "query:createCalendar"
+      ]
+    },
+    "query:calendars": {
+      "since": 1,
+      "label": "Çalışma takvimlerini listele"
+    },
+    "query:assignments": {
+      "since": 1,
+      "label": "Personel atamalarını listele"
+    },
+    "query:overrides": {
+      "since": 1,
+      "label": "Kişisel istisnaları listele"
+    },
+    "query:createCalendar": {
+      "since": 1,
+      "label": "Çalışma takvimi oluştur"
+    },
+    "query:approveCalendar": {
+      "since": 1,
+      "label": "Çalışma takvimini onayla"
+    },
+    "query:rejectCalendar": {
+      "since": 1,
+      "label": "Çalışma takvimini reddet"
+    },
+    "component:activeMetric": {
+      "since": 1,
+      "label": "Yürürlükte takvim sayısı"
+    },
+    "component:pendingMetric": {
+      "since": 1,
+      "label": "Onay bekleyen takvim sayısı"
+    },
+    "component:missingMetric": {
+      "since": 1,
+      "label": "Takvimi olmayan işyeri kodları"
+    },
+    "component:createForm": {
+      "since": 1,
+      "label": "Çalışma takvimi bilgileri"
+    },
+    "component:workplaceCode": {
+      "since": 1,
+      "label": "İşyeri kodu"
+    },
+    "component:effectiveFrom": {
+      "since": 1,
+      "label": "Yürürlük başlangıcı"
+    },
+    "component:policyReference": {
+      "since": 1,
+      "label": "Politika referansı"
+    },
+    "component:weeklyInput": {
+      "since": 1,
+      "label": "Haftalık dakika değeri"
+    },
+    "component:weeklyEdit": {
+      "since": 1,
+      "label": "Haftalık çalışma saati düzenleyicisi"
+    },
+    "component:dateOverrideInput": {
+      "since": 1,
+      "label": "Tarih istisnaları değeri"
+    },
+    "component:dateOverrideEdit": {
+      "since": 1,
+      "label": "dateOverrideEdit"
+    },
+    "component:copyPrevious": {
+      "since": 1,
+      "label": "Önceki sürümden al"
+    },
+    "component:newAssignmentButton": {
+      "since": 1,
+      "label": "Yeni atama"
+    },
+    "component:newOverrideButton": {
+      "since": 1,
+      "label": "Yeni kişisel istisna"
+    },
+    "component:assignmentApprove": {
+      "since": 1,
+      "label": "Onayla"
+    },
+    "component:assignmentReject": {
+      "since": 1,
+      "label": "Reddet"
+    },
+    "component:overrideApprove": {
+      "since": 1,
+      "label": "Onayla"
+    },
+    "component:overrideReject": {
+      "since": 1,
+      "label": "Reddet"
+    },
+    "component:assignmentDialog": {
+      "since": 1,
+      "label": "Yeni personel ataması"
+    },
+    "component:assignmentForm": {
+      "since": 1,
+      "label": "Atama bilgileri"
+    },
+    "component:assignmentEmployee": {
+      "since": 1,
+      "label": "Personel"
+    },
+    "component:assignmentWorkplace": {
+      "since": 1,
+      "label": "İşyeri kodu"
+    },
+    "component:assignmentEffectiveFrom": {
+      "since": 1,
+      "label": "Yürürlük başlangıcı"
+    },
+    "component:overrideDialog": {
+      "since": 1,
+      "label": "Yeni kişisel istisna"
+    },
+    "component:overrideForm": {
+      "since": 1,
+      "label": "İstisna bilgileri"
+    },
+    "component:overrideEmployee": {
+      "since": 1,
+      "label": "Personel"
+    },
+    "component:overrideEffectiveFrom": {
+      "since": 1,
+      "label": "Yürürlük başlangıcı"
+    },
+    "component:overridePolicyReference": {
+      "since": 1,
+      "label": "Politika referansı"
+    },
+    "component:overrideWeeklyInput": {
+      "since": 1,
+      "label": "Haftalık dakika"
+    },
+    "component:overrideDateInput": {
+      "since": 1,
+      "label": "Tarih istisnaları"
+    },
+    "component:overrideWeeklyEdit": {
+      "since": 1,
+      "label": "overrideWeeklyEdit"
+    },
+    "component:overrideDateEdit": {
+      "since": 1,
+      "label": "overrideDateEdit"
+    },
+    "query:employees": {
+      "since": 1,
+      "label": "employees"
+    },
+    "query:createAssignment": {
+      "since": 1,
+      "label": "createAssignment"
+    },
+    "query:approveAssignment": {
+      "since": 1,
+      "label": "approveAssignment"
+    },
+    "query:rejectAssignment": {
+      "since": 1,
+      "label": "rejectAssignment"
+    },
+    "query:approveOverride": {
+      "since": 1,
+      "label": "approveOverride"
+    },
+    "query:rejectOverride": {
+      "since": 1,
+      "label": "rejectOverride"
+    },
+    "query:createOverride": {
+      "since": 1,
+      "label": "createOverride"
+    },
+    "component:calendarOwnNote": {
+      "since": 1,
+      "label": "Kendi kaydı onaylama notu"
+    },
+    "component:calendarBlock": {
+      "since": 1,
+      "label": "Çalışma takvimleri bölümü"
+    },
+    "component:assignmentBlock": {
+      "since": 1,
+      "label": "Personel atamaları bölümü"
+    },
+    "component:overrideBlock": {
+      "since": 1,
+      "label": "Kişisel istisnalar bölümü"
+    },
+    "component:overrideCopyPrevious": {
+      "since": 1,
+      "label": "Önceki kişisel istisnadan al"
+    },
+    "component:calendarSelected": {
+      "since": 1,
+      "label": "Seçili takvim"
+    },
+    "component:overrideSelected": {
+      "since": 1,
+      "label": "Seçili kişisel istisna"
+    },
+    "component:calendarSelectedWeekly": {
+      "since": 1,
+      "label": "Haftalık çizelge",
+      "requires": [
+        "component:calendarSelected"
+      ]
+    },
+    "component:calendarSelectedExceptions": {
+      "since": 1,
+      "label": "Tarih istisnaları",
+      "requires": [
+        "component:calendarSelected"
+      ]
+    },
+    "component:overrideSelectedWeekly": {
+      "since": 1,
+      "label": "Haftalık çizelge",
+      "requires": [
+        "component:overrideSelected"
+      ]
+    },
+    "component:overrideSelectedExceptions": {
+      "since": 1,
+      "label": "Tarih istisnaları",
+      "requires": [
+        "component:overrideSelected"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "commands",
+        "type": "actionBar",
+        "props": {
+          "hiddenCommands": [
+            "open",
+            "save",
+            "delete",
+            "print"
+          ],
+          "slot": "commands",
+          "exportTable": "calendarList",
+          "moreButtons": [
+            "assignmentApprove",
+            "assignmentReject",
+            "overrideApprove",
+            "overrideReject"
+          ],
+          "newButton": "newButton"
+        },
+        "name": "commands"
+      },
+      {
+        "id": "newButton",
+        "type": "button",
+        "props": {
+          "text": "Yeni takvim",
+          "icon": "plus",
+          "actionType": "openDialog",
+          "dialogId": "createDialog",
+          "slot": "actions"
+        },
+        "name": "newButton"
+      },
+      {
+        "id": "copyButton",
+        "type": "button",
+        "props": {
+          "text": "Sürümden kopyala",
+          "icon": "copy",
+          "actionType": "openDialog",
+          "dialogId": "createDialog",
+          "slot": "actions"
+        },
+        "name": "copyButton"
+      },
+      {
+        "id": "approveButton",
+        "type": "button",
+        "props": {
+          "text": "Onayla",
+          "icon": "check",
+          "actionType": "query",
+          "queryId": "approveCalendar",
+          "disabledWhen": "calendarList.seciliSatir.canApprove != true",
+          "slot": "actions",
+          "visibleWhen": "calendarList.seciliSatir.status == 'PendingApproval'"
+        },
+        "name": "approveButton"
+      },
+      {
+        "id": "rejectButton",
+        "type": "button",
+        "props": {
+          "text": "Reddet",
+          "icon": "x",
+          "actionType": "query",
+          "queryId": "rejectCalendar",
+          "disabledWhen": "calendarList.seciliSatir.canApprove != true",
+          "slot": "actions",
+          "visibleWhen": "calendarList.seciliSatir.status == 'PendingApproval'"
+        },
+        "name": "rejectButton"
+      },
+      {
+        "id": "activeMetric",
+        "type": "metric",
+        "props": {
+          "label": "Yürürlükte",
+          "value": "{{calendars.meta.activeCount}}",
+          "variant": "success",
+          "slot": "item"
+        },
+        "name": "activeMetric"
+      },
+      {
+        "id": "pendingMetric",
+        "type": "metric",
+        "props": {
+          "label": "Onay bekleyen",
+          "value": "{{calendars.meta.pendingCount}}",
+          "variant": "warning",
+          "slot": "item"
+        },
+        "name": "pendingMetric"
+      },
+      {
+        "id": "missingMetric",
+        "type": "metric",
+        "props": {
+          "label": "Takvimi olmayan işyeri",
+          "value": "{{calendars.meta.missingWorkplaceCodes}}",
+          "description": "Onaylı ataması olan ancak onaylı takvimi bulunmayan kodlar",
+          "variant": "danger",
+          "slot": "item"
+        },
+        "name": "missingMetric"
+      },
+      {
+        "id": "calendarList",
+        "type": "dataTable",
+        "props": {
+          "title": "Çalışma takvimleri",
+          "query": "calendars",
+          "columns": [
+            "workplaceCode",
+            "effectiveFrom",
+            "version",
+            "weeklyTotalLabel",
+            "statusLabel"
+          ],
+          "columnLabels": [
+            "workplaceCode=İşyeri",
+            "effectiveFrom=Yürürlük",
+            "version=Sürüm",
+            "weeklyTotalLabel=Haftalık",
+            "statusLabel=Durum"
+          ],
+          "columnFormats": [
+            "effectiveFrom=date",
+            "statusLabel=status"
+          ],
+          "toneMap": [
+            "Onay bekliyor=warning",
+            "Yürürlükte=success",
+            "Eski sürüm=info",
+            "Reddedildi=danger"
+          ],
+          "slot": "item"
+        },
+        "name": "calendarList"
+      },
+      {
+        "id": "tabs",
+        "type": "tabs",
+        "props": {
+          "tabs": [
+            "Çalışma takvimleri=calendarBlock",
+            "Personel atamaları=assignmentBlock",
+            "Kişisel istisnalar=overrideBlock"
+          ],
+          "defaultTab": 0,
+          "slot": "tabs"
+        },
+        "name": "tabs"
+      },
+      {
+        "id": "assignmentList",
+        "type": "dataTable",
+        "props": {
+          "title": "Personel atamaları",
+          "query": "assignments",
+          "columns": [
+            "employee",
+            "workplaceCode",
+            "effectiveFrom",
+            "version",
+            "status"
+          ],
+          "columnLabels": [
+            "employee=Personel",
+            "workplaceCode=İşyeri",
+            "effectiveFrom=Yürürlük",
+            "version=Sürüm",
+            "status=Durum"
+          ],
+          "columnFormats": [
+            "effectiveFrom=date",
+            "status=status"
+          ],
+          "slot": "item",
+          "valueLabels": [
+            "status:PendingApproval=Onay bekliyor",
+            "status:Approved=Onaylandı",
+            "status:Rejected=Reddedildi"
+          ],
+          "toneMap": [
+            "Onay bekliyor=warning",
+            "Onaylandı=success",
+            "Reddedildi=danger"
+          ]
+        },
+        "name": "assignmentList"
+      },
+      {
+        "id": "overrideList",
+        "type": "dataTable",
+        "props": {
+          "title": "Kişisel istisnalar",
+          "query": "overrides",
+          "columns": [
+            "employee",
+            "effectiveFrom",
+            "version",
+            "status"
+          ],
+          "columnLabels": [
+            "employee=Personel",
+            "effectiveFrom=Yürürlük",
+            "version=Sürüm",
+            "status=Durum"
+          ],
+          "columnFormats": [
+            "effectiveFrom=date",
+            "status=status"
+          ],
+          "slot": "item",
+          "valueLabels": [
+            "status:PendingApproval=Onay bekliyor",
+            "status:Approved=Onaylandı",
+            "status:Rejected=Reddedildi"
+          ],
+          "toneMap": [
+            "Onay bekliyor=warning",
+            "Onaylandı=success",
+            "Reddedildi=danger"
+          ]
+        },
+        "name": "overrideList"
+      },
+      {
+        "id": "calendarSelected",
+        "type": "heading",
+        "name": "calendarSelected",
+        "props": {
+          "text": "{{calendarList.seciliSatir.workplaceCode}} · sürüm {{calendarList.seciliSatir.version}} · {{calendarList.seciliSatir.effectiveFrom}} · Politika: {{calendarList.seciliSatir.policyReference}}",
+          "visibleWhen": "calendarList.seciliSatir.id != null",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "calendarSelectedWeekly",
+        "type": "weeklySchedule",
+        "name": "calendarSelectedWeekly",
+        "props": {
+          "value": "{{calendarList.seciliSatir.weeklyMinutesJson}}",
+          "visibleWhen": "calendarList.seciliSatir.id != null",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "calendarSelectedExceptions",
+        "type": "dateOverrides",
+        "name": "calendarSelectedExceptions",
+        "props": {
+          "value": "{{calendarList.seciliSatir.dateOverridesJson}}",
+          "visibleWhen": "calendarList.seciliSatir.id != null",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "calendarOwnNote",
+        "type": "text",
+        "name": "calendarOwnNote",
+        "props": {
+          "text": "Kendi kaydınızı onaylayamazsınız.",
+          "visibleWhen": "calendarList.seciliSatir.status == 'PendingApproval' && calendarList.seciliSatir.canApprove != true",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "overrideSelected",
+        "type": "heading",
+        "name": "overrideSelected",
+        "props": {
+          "text": "{{overrideList.seciliSatir.employee}} · sürüm {{overrideList.seciliSatir.version}} · {{overrideList.seciliSatir.effectiveFrom}} · Politika: {{overrideList.seciliSatir.policyReference}}",
+          "visibleWhen": "overrideList.seciliSatir.id != null",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "overrideSelectedWeekly",
+        "type": "weeklySchedule",
+        "name": "overrideSelectedWeekly",
+        "props": {
+          "value": "{{overrideList.seciliSatir.weeklyMinutesJson}}",
+          "visibleWhen": "overrideList.seciliSatir.id != null",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "overrideSelectedExceptions",
+        "type": "dateOverrides",
+        "name": "overrideSelectedExceptions",
+        "props": {
+          "value": "{{overrideList.seciliSatir.dateOverridesJson}}",
+          "visibleWhen": "overrideList.seciliSatir.id != null",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "calendarBlock",
+        "type": "section",
+        "name": "calendarBlock",
+        "props": {
+          "title": "Çalışma takvimleri",
+          "members": [
+            "activeMetric",
+            "pendingMetric",
+            "missingMetric",
+            "calendarList",
+            "calendarSelected",
+            "calendarSelectedWeekly",
+            "calendarSelectedExceptions",
+            "calendarOwnNote"
+          ],
+          "slot": "block"
+        }
+      },
+      {
+        "id": "assignmentBlock",
+        "type": "section",
+        "name": "assignmentBlock",
+        "props": {
+          "title": "Personel atamaları",
+          "members": [
+            "assignmentList"
+          ],
+          "slot": "block"
+        }
+      },
+      {
+        "id": "overrideBlock",
+        "type": "section",
+        "name": "overrideBlock",
+        "props": {
+          "title": "Kişisel istisnalar",
+          "members": [
+            "overrideList",
+            "overrideSelected",
+            "overrideSelectedWeekly",
+            "overrideSelectedExceptions"
+          ],
+          "slot": "block"
+        }
+      },
+      {
+        "id": "createDialog",
+        "type": "dialog",
+        "props": {
+          "presentation": "dialog",
+          "size": "lg",
+          "title": "Yeni çalışma takvimi",
+          "contains": [
+            "createForm",
+            "weeklyEdit",
+            "dateOverrideEdit",
+            "copyPrevious"
+          ],
+          "saveQuery": "createCalendar",
+          "saveLabel": "Kaydet ve onaya gönder",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "calendars"
+          ],
+          "slot": "dialogs"
+        },
+        "name": "createDialog"
+      },
+      {
+        "id": "createForm",
+        "type": "formCard",
+        "props": {
+          "title": "Takvim bilgileri",
+          "columns": 2,
+          "inputs": [
+            "workplaceCode",
+            "effectiveFrom",
+            "policyReference",
+            "weeklyInput",
+            "dateOverrideInput"
+          ],
+          "slot": "dialog"
+        },
+        "name": "createForm"
+      },
+      {
+        "id": "workplaceCode",
+        "type": "input",
+        "props": {
+          "inputType": "text",
+          "label": "İşyeri",
+          "required": true,
+          "maxLength": 40,
+          "upperCase": true,
+          "slot": "dialog",
+          "defaultValue": ""
+        },
+        "name": "workplaceCode"
+      },
+      {
+        "id": "effectiveFrom",
+        "type": "input",
+        "props": {
+          "inputType": "date",
+          "label": "Yürürlük başlangıcı",
+          "required": true,
+          "slot": "dialog"
+        },
+        "name": "effectiveFrom"
+      },
+      {
+        "id": "policyReference",
+        "type": "input",
+        "props": {
+          "inputType": "text",
+          "label": "Politika referansı",
+          "required": true,
+          "maxLength": 200,
+          "slot": "dialog",
+          "defaultValue": ""
+        },
+        "name": "policyReference"
+      },
+      {
+        "id": "weeklyInput",
+        "type": "input",
+        "props": {
+          "inputType": "text",
+          "hidden": true,
+          "defaultValue": "{\"Monday\":540,\"Tuesday\":540,\"Wednesday\":540,\"Thursday\":540,\"Friday\":540,\"Saturday\":0,\"Sunday\":0}",
+          "slot": "dialog"
+        },
+        "name": "weeklyInput"
+      },
+      {
+        "id": "dateOverrideInput",
+        "type": "input",
+        "props": {
+          "inputType": "text",
+          "hidden": true,
+          "defaultValue": "[]",
+          "slot": "dialog"
+        },
+        "name": "dateOverrideInput"
+      },
+      {
+        "id": "weeklyEdit",
+        "type": "weeklySchedule",
+        "props": {
+          "mode": "edit",
+          "controlInput": "weeklyInput",
+          "slot": "dialog"
+        },
+        "name": "weeklyEdit"
+      },
+      {
+        "id": "dateOverrideEdit",
+        "type": "dateOverrides",
+        "name": "dateOverrideEdit",
+        "props": {
+          "mode": "edit",
+          "controlInput": "dateOverrideInput",
+          "weeklyInput": "weeklyInput",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "copyPrevious",
+        "type": "button",
+        "name": "copyPrevious",
+        "props": {
+          "text": "Önceki sürümden al",
+          "actionType": "setInput",
+          "assignments": [
+            "workplaceCode={{calendarList.seciliSatir.workplaceCode}}",
+            "weeklyInput={{calendarList.seciliSatir.weeklyMinutesJson}}",
+            "dateOverrideInput={{calendarList.seciliSatir.dateOverridesJson}}",
+            "policyReference={{calendarList.seciliSatir.policyReference}}"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "newAssignmentButton",
+        "type": "button",
+        "name": "newAssignmentButton",
+        "props": {
+          "text": "Yeni atama",
+          "icon": "plus",
+          "actionType": "openDialog",
+          "dialogId": "assignmentDialog",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "newOverrideButton",
+        "type": "button",
+        "name": "newOverrideButton",
+        "props": {
+          "text": "Yeni kişisel istisna",
+          "icon": "plus",
+          "actionType": "openDialog",
+          "dialogId": "overrideDialog",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "assignmentApprove",
+        "type": "button",
+        "name": "assignmentApprove",
+        "props": {
+          "text": "Onayla",
+          "actionType": "query",
+          "queryId": "approveAssignment",
+          "disabledWhen": "assignmentList.seciliSatir.canApprove != true",
+          "visibleWhen": "assignmentList.seciliSatir.status == 'PendingApproval'",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "assignmentReject",
+        "type": "button",
+        "name": "assignmentReject",
+        "props": {
+          "text": "Reddet",
+          "actionType": "query",
+          "queryId": "rejectAssignment",
+          "disabledWhen": "assignmentList.seciliSatir.canApprove != true",
+          "visibleWhen": "assignmentList.seciliSatir.status == 'PendingApproval'",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "overrideApprove",
+        "type": "button",
+        "name": "overrideApprove",
+        "props": {
+          "text": "Onayla",
+          "actionType": "query",
+          "queryId": "approveOverride",
+          "disabledWhen": "overrideList.seciliSatir.canApprove != true",
+          "visibleWhen": "overrideList.seciliSatir.status == 'PendingApproval'",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "overrideReject",
+        "type": "button",
+        "name": "overrideReject",
+        "props": {
+          "text": "Reddet",
+          "actionType": "query",
+          "queryId": "rejectOverride",
+          "disabledWhen": "overrideList.seciliSatir.canApprove != true",
+          "visibleWhen": "overrideList.seciliSatir.status == 'PendingApproval'",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "assignmentDialog",
+        "type": "dialog",
+        "name": "assignmentDialog",
+        "props": {
+          "presentation": "dialog",
+          "size": "md",
+          "title": "Yeni personel ataması",
+          "contains": [
+            "assignmentForm"
+          ],
+          "saveQuery": "createAssignment",
+          "saveLabel": "Kaydet ve onaya gönder",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "assignments"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "assignmentForm",
+        "type": "formCard",
+        "name": "assignmentForm",
+        "props": {
+          "title": "Atama bilgileri",
+          "columns": 2,
+          "inputs": [
+            "assignmentEmployee",
+            "assignmentWorkplace",
+            "assignmentEffectiveFrom"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "assignmentEmployee",
+        "type": "input",
+        "name": "assignmentEmployee",
+        "props": {
+          "inputType": "lookup",
+          "label": "Personel",
+          "required": true,
+          "optionsQuery": "employees",
+          "optionValueColumn": "id",
+          "optionLabelColumn": "fullName",
+          "optionDescriptionColumn": "personnelCode",
+          "minChars": 0,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "assignmentWorkplace",
+        "type": "input",
+        "name": "assignmentWorkplace",
+        "props": {
+          "inputType": "text",
+          "label": "İşyeri kodu",
+          "slot": "dialog",
+          "required": true,
+          "maxLength": 40,
+          "upperCase": true
+        }
+      },
+      {
+        "id": "assignmentEffectiveFrom",
+        "type": "input",
+        "name": "assignmentEffectiveFrom",
+        "props": {
+          "inputType": "date",
+          "label": "Yürürlük başlangıcı",
+          "slot": "dialog",
+          "required": true
+        }
+      },
+      {
+        "id": "overrideDialog",
+        "type": "dialog",
+        "name": "overrideDialog",
+        "props": {
+          "presentation": "dialog",
+          "size": "lg",
+          "title": "Yeni kişisel istisna",
+          "contains": [
+            "overrideForm",
+            "overrideWeeklyEdit",
+            "overrideDateEdit",
+            "overrideCopyPrevious"
+          ],
+          "saveQuery": "createOverride",
+          "saveLabel": "Kaydet ve onaya gönder",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "overrides"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "overrideForm",
+        "type": "formCard",
+        "name": "overrideForm",
+        "props": {
+          "title": "İstisna bilgileri",
+          "columns": 2,
+          "inputs": [
+            "overrideEmployee",
+            "overrideEffectiveFrom",
+            "overridePolicyReference",
+            "overrideWeeklyInput",
+            "overrideDateInput"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "overrideEmployee",
+        "type": "input",
+        "name": "overrideEmployee",
+        "props": {
+          "inputType": "lookup",
+          "label": "Personel",
+          "required": true,
+          "optionsQuery": "employees",
+          "optionValueColumn": "id",
+          "optionLabelColumn": "fullName",
+          "optionDescriptionColumn": "personnelCode",
+          "minChars": 0,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "overrideEffectiveFrom",
+        "type": "input",
+        "name": "overrideEffectiveFrom",
+        "props": {
+          "inputType": "date",
+          "label": "Yürürlük başlangıcı",
+          "slot": "dialog",
+          "required": true
+        }
+      },
+      {
+        "id": "overridePolicyReference",
+        "type": "input",
+        "name": "overridePolicyReference",
+        "props": {
+          "inputType": "text",
+          "label": "Politika referansı",
+          "slot": "dialog",
+          "required": true,
+          "maxLength": 200
+        }
+      },
+      {
+        "id": "overrideWeeklyInput",
+        "type": "input",
+        "name": "overrideWeeklyInput",
+        "props": {
+          "inputType": "text",
+          "label": "Haftalık dakika",
+          "slot": "dialog",
+          "hidden": true,
+          "defaultValue": "{\"Monday\":540,\"Tuesday\":540,\"Wednesday\":540,\"Thursday\":540,\"Friday\":540,\"Saturday\":0,\"Sunday\":0}"
+        }
+      },
+      {
+        "id": "overrideDateInput",
+        "type": "input",
+        "name": "overrideDateInput",
+        "props": {
+          "inputType": "text",
+          "label": "Tarih istisnaları",
+          "slot": "dialog",
+          "hidden": true,
+          "defaultValue": "[]"
+        }
+      },
+      {
+        "id": "overrideCopyPrevious",
+        "type": "button",
+        "name": "overrideCopyPrevious",
+        "props": {
+          "text": "Önceki sürümden al",
+          "actionType": "setInput",
+          "assignments": [
+            "overrideEmployee={{overrideList.seciliSatir.employeeId}}",
+            "overrideWeeklyInput={{overrideList.seciliSatir.weeklyMinutesJson}}",
+            "overrideDateInput={{overrideList.seciliSatir.dateOverridesJson}}",
+            "overridePolicyReference={{overrideList.seciliSatir.policyReference}}"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "overrideWeeklyEdit",
+        "type": "weeklySchedule",
+        "name": "overrideWeeklyEdit",
+        "props": {
+          "mode": "edit",
+          "controlInput": "overrideWeeklyInput",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "overrideDateEdit",
+        "type": "dateOverrides",
+        "name": "overrideDateEdit",
+        "props": {
+          "mode": "edit",
+          "controlInput": "overrideDateInput",
+          "weeklyInput": "overrideWeeklyInput",
+          "slot": "dialog"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "calendars",
+        "name": "calendars",
+        "kind": "read",
+        "operation": "ik.isyeriTakvimi.listele",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
+        "id": "assignments",
+        "name": "assignments",
+        "kind": "read",
+        "operation": "ik.personelIsyeriAtamasi.listele",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
+        "id": "overrides",
+        "name": "overrides",
+        "kind": "read",
+        "operation": "ik.kisiselTakvimIstisnasi.listele",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
+        "id": "createCalendar",
+        "name": "createCalendar",
+        "kind": "insert",
+        "operation": "ik.isyeriTakvimi.olustur",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "workplaceCode",
+            "binding": "{{workplaceCode.value}}",
+            "type": "text"
+          },
+          {
+            "name": "effectiveFrom",
+            "binding": "{{effectiveFrom.value}}",
+            "type": "date"
+          },
+          {
+            "name": "policyReference",
+            "binding": "{{policyReference.value}}",
+            "type": "text"
+          },
+          {
+            "name": "weeklyMinutesJson",
+            "binding": "{{weeklyInput.value}}",
+            "type": "text"
+          },
+          {
+            "name": "dateOverridesJson",
+            "binding": "{{dateOverrideInput.value}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "approveCalendar",
+        "name": "approveCalendar",
+        "kind": "update",
+        "operation": "ik.isyeriTakvimi.onayla",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{calendarList.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{calendarList.seciliSatir.rowVersion}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "rejectCalendar",
+        "name": "rejectCalendar",
+        "kind": "update",
+        "operation": "ik.isyeriTakvimi.reddet",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{calendarList.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{calendarList.seciliSatir.rowVersion}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "employees",
+        "name": "employees",
+        "kind": "read",
+        "operation": "ik.personel.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "page",
+            "binding": "{{assignmentEmployee.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{assignmentEmployee.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "createAssignment",
+        "name": "createAssignment",
+        "kind": "insert",
+        "operation": "ik.personelIsyeriAtamasi.olustur",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "binding": "{{assignmentEmployee.value}}",
+            "type": "guid"
+          },
+          {
+            "name": "workplaceCode",
+            "binding": "{{assignmentWorkplace.value}}",
+            "type": "text"
+          },
+          {
+            "name": "effectiveFrom",
+            "binding": "{{assignmentEffectiveFrom.value}}",
+            "type": "date"
+          }
+        ]
+      },
+      {
+        "id": "approveAssignment",
+        "name": "approveAssignment",
+        "kind": "update",
+        "operation": "ik.personelIsyeriAtamasi.onayla",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{assignmentList.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{assignmentList.seciliSatir.rowVersion}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "rejectAssignment",
+        "name": "rejectAssignment",
+        "kind": "update",
+        "operation": "ik.personelIsyeriAtamasi.reddet",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{assignmentList.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{assignmentList.seciliSatir.rowVersion}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "approveOverride",
+        "name": "approveOverride",
+        "kind": "update",
+        "operation": "ik.kisiselTakvimIstisnasi.onayla",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{overrideList.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{overrideList.seciliSatir.rowVersion}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "rejectOverride",
+        "name": "rejectOverride",
+        "kind": "update",
+        "operation": "ik.kisiselTakvimIstisnasi.reddet",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{overrideList.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{overrideList.seciliSatir.rowVersion}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "createOverride",
+        "name": "createOverride",
+        "kind": "insert",
+        "operation": "ik.kisiselTakvimIstisnasi.olustur",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "binding": "{{overrideEmployee.value}}",
+            "type": "guid"
+          },
+          {
+            "name": "effectiveFrom",
+            "binding": "{{overrideEffectiveFrom.value}}",
+            "type": "date"
+          },
+          {
+            "name": "policyReference",
+            "binding": "{{overridePolicyReference.value}}",
+            "type": "text"
+          },
+          {
+            "name": "weeklyMinutesJson",
+            "binding": "{{overrideWeeklyInput.value}}",
+            "type": "text"
+          },
+          {
+            "name": "dateOverridesJson",
+            "binding": "{{overrideDateInput.value}}",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "free"
+    }
+  }
+}

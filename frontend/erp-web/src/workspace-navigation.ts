@@ -68,6 +68,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'hr-leave-requests': { tr: 'İzin talepleri', en: 'Leave requests' },
   'hr-attendance': { tr: 'Puantaj', en: 'Attendance' },
   'hr-period-summary': { tr: 'Dönem özeti', en: 'Period summary' },
+  'hr-workplace-calendar': { tr: 'İşyeri ve takvim', en: 'Workplace and calendar' },
   'foreign-trade-case': { tr: 'Yeni dış ticaret dosyası', en: 'New foreign trade case' },
   'finance-account-create': { tr: 'Yeni Kasa', en: 'New cash account' },
   'fixed-assets': { tr: 'Duran Varlıklar', en: 'Fixed assets' },

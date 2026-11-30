@@ -729,7 +729,7 @@ export default function HumanResourcesPage({
   role: string;
   locale?: "tr" | "en";
   /** Opening tab; the hr-* system page keys open their own tab when they render this legacy screen. */
-  initialSection?: "employees" | "leave" | "attendance" | "report" | "rules";
+  initialSection?: "employees" | "leave" | "attendance" | "report" | "rules" | "calendar";
   onNavigate?: (page: string) => void;
   /** Sekme anahtarı (`hr-employee-create`): sistem personel listesinin `employeeId` sayfa parametresi o personeli açar. */
   recordParamPage?: string;

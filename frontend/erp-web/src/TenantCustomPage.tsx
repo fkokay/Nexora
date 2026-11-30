@@ -56,6 +56,8 @@ import { downloadCsv, downloadXlsx } from "./general-ledger/ledgerReportUtils";
 import { confirmDialog, promptDialog } from "./confirmDialog";
 import { confirmStartNew } from "./commands/PageCommandsSlot";
 import { EditableGrid, type GridPicker } from "./custom-page/EditableGrid";
+import { WeeklySchedule } from "./custom-page/WeeklySchedule";
+import { DateOverrides } from "./custom-page/DateOverrides";
 import { gridColumnTotals, parseGridTotals } from "./custom-page/gridTotals";
 import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries, withRowKeys, type PreviewPlan } from "./custom-page/previewQueries";
 import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS } from "./custom-page/DataTableGrid";
@@ -352,7 +354,8 @@ function buttonActionOf(props: Record<string, unknown>, queryById: Record<string
     if (steps.length === 0 || steps.some((query) => !query || query.kind === "read")) return null;
     return { type: "sequence", rights: [...new Set(steps.map((query) => query!.kind))] };
   }
-  if (props.actionType === "openDialog") return typeof props.dialogId === "string" && dialogIds.has(props.dialogId) ? { type: "openDialog", rights: ["view"] } : null;
+  if (props.actionType === "openDialog") return typeof props.dialogId === "string" && dialogIds.has(props.dialogId)
+    && (props.assignments === undefined || assignmentsValid(props.assignments, inputIds)) ? { type: "openDialog", rights: ["view"] } : null;
   // Giriş ataması yalnız sayfa durumunu değiştirir (veri yazmaz): her ataması sayfadaki bir girişe gitmeli.
   if (props.actionType === "setInput") return assignmentsValid(props.assignments, inputIds) ? { type: "setInput", rights: ["view"] } : null;
   // Gezinme (bağlantı, ERP ekranı, sayfa) veri yazmaz; hedef tıklamada kapsamla çözülür ve yeniden doğrulanır.
@@ -737,7 +740,7 @@ async function runButtonClick(component: ComponentDefinition, props: Record<stri
   const refreshIds = stringList(props.refreshQueries);
   const bound = (key: string) => interpolate(textValue(props[key]), runtime.scope).trim();
   setFeedback(null);
-  if (action.type === "openDialog") { runtime.openDialog(props.dialogId as string, opener); return; }
+  if (action.type === "openDialog") { runtime.openDialog(props.dialogId as string, opener); if (Array.isArray(props.assignments)) runtime.applyAssignments(props, {}); return; }
   if (action.type === "setInput") { runtime.applyAssignments(component.props ?? {}, {}); return; }
   if (action.type === "navigate") {
     if (inFlight.current) return;
@@ -1703,6 +1706,22 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const progress = Math.max(0, Math.min(100, total === null ? current : Math.round((current / total) * 100)));
       return <section key={component.id} className="tenant-page-block tenant-page-progress" style={style}><div><strong>{title || "İlerleme"}</strong><span>{progress}%</span></div><progress max={100} value={progress} aria-label={title || "İlerleme"} />{total !== null && <small className="tenant-progress-total">{`${current} / ${total}`}</small>}</section>;
     }
+    case "weeklySchedule": {
+      if (!runtime) return null;
+      const control = typeof props.controlInput === "string" ? runtime.inputById[props.controlInput] : undefined;
+      const raw = control ? runtime.inputValues[control.id] : props.value;
+      return <WeeklySchedule key={component.id} value={textValue(raw)} mode={props.mode === "edit" ? "edit" : "display"}
+        onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
+    }
+    case "dateOverrides": {
+      if (!runtime) return null;
+      const control = typeof props.controlInput === "string" ? runtime.inputById[props.controlInput] : undefined;
+      const weekly = typeof props.weeklyInput === "string" ? runtime.inputById[props.weeklyInput] : undefined;
+      const raw = control ? runtime.inputValues[control.id] : props.value;
+      const weeklyRaw = weekly ? runtime.inputValues[weekly.id] : "{}";
+      return <DateOverrides key={component.id} value={textValue(raw)} weeklyValue={textValue(weeklyRaw)} mode={props.mode === "edit" ? "edit" : "display"}
+        onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
+    }
     default: return null;
   }
 }
@@ -1929,6 +1948,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     if (!actionAllowed(action, latest.current.rights) || operationBlocked(action, latest.current)) return;
     if (action?.type === "openDialog") {
       latest.current.openDialog(props.dialogId as string, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      if (Array.isArray(props.assignments)) latest.current.applyAssignments(props, {});
       return;
     }
     if (action?.type === "setInput") { onStatus(null); latest.current.applyAssignments(component.props ?? {}, {}); return; }
