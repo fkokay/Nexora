@@ -336,7 +336,9 @@ public sealed class ManufacturingSystemPagesTests
         Assert.Contains("manufacturing-completions", StandardMenuEndpoints.PageKeys);
         Assert.Contains("manufacturing-completions", StandardMenuEndpoints.NavigablePageKeys);
         Assert.Contains("manufacturing-quality", StandardMenuEndpoints.PageKeys);
-        Assert.Contains("manufacturing-quality", StandardMenuEndpoints.NavigablePageKeys);, "uretim.verimlilik.oee"
+        Assert.Contains("manufacturing-quality", StandardMenuEndpoints.NavigablePageKeys);
+        Assert.Contains("manufacturing-oee", StandardMenuEndpoints.PageKeys);
+        Assert.Contains("manufacturing-oee", StandardMenuEndpoints.NavigablePageKeys);
     }
 
     // ---- Standards ----
