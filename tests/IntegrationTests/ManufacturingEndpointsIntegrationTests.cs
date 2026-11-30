@@ -95,7 +95,7 @@ public sealed class ManufacturingEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/schedule", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/release", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/operations/{operationId}/start", new { })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/operations/{operationId}/complete", new { actualSetupMinutes = 20m, actualRunMinutes = 40m })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/operations/{operationId}/complete", new { actualSetupMinutes = 20m, actualRunMinutes = 40m, performedByEmployeeId = OperationPerformerId, actualEnergyQuantityKwh = 0m, actualEnergyCostPerKwhBase = 0m })).StatusCode);
         await using (var seed = app.Services.CreateAsyncScope())
         {
             var db = seed.ServiceProvider.GetRequiredService<TenantDbContext>();
@@ -103,7 +103,7 @@ public sealed class ManufacturingEndpointsIntegrationTests
                 EntryDate = today, Direction = InventoryDirection.Receipt, Quantity = 10m, UnitCostBase = 2m, Description = "OEE test stock" });
             await db.SaveChangesAsync();
         }
-        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/complete", new { actualGoodQuantity = 0.9m, scrapQuantity = 0.1m })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/complete", new { actualGoodQuantity = 0.9m, scrapQuantity = 0.1m, scrapReason = "Yüzey hatası" })).StatusCode);
         using var response = JsonDocument.Parse(await (await client.GetAsync($"/api/manufacturing/oee?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).Content.ReadAsStringAsync());
         var center = response.RootElement.GetProperty("workCenters").EnumerateArray().Single();
         Assert.Equal(480, center.GetProperty("availableMinutes").GetInt32());
