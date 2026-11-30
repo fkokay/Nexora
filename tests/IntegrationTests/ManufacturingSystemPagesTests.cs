@@ -291,17 +291,17 @@ public sealed class ManufacturingSystemPagesTests
         {
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
             var orderId = db.ManufacturingOrders.Where(o => o.TenantId == ErpOperationCatalogTests.TenantA && o.Code == "MO-2").Select(o => o.Id).Single();
-            var first = db.ManufacturingOrderOperations.Single(x => x.TenantId == ErpOperationCatalogTests.TenantA && x.ManufacturingOrderId == orderId && x.Sequence == 10);
-            first.Status = ManufacturingOperationStatus.Planned;
+            foreach (var op in db.ManufacturingOrderOperations.Where(x => x.TenantId == ErpOperationCatalogTests.TenantA && x.ManufacturingOrderId == orderId))
+                op.Status = ManufacturingOperationStatus.Planned;
             await db.SaveChangesAsync();
         }
         using var client = AdminClient(factory);
         var rows = (await client.GetFromJsonAsync<JsonElement>("/api/manufacturing/operations")).EnumerateArray().ToArray();
-        Assert.Single(rows);
-        Assert.Equal("MO-2", Str(rows[0], "orderCode"));
-        Assert.Equal("InProgress", Str(rows[0], "status"));
-        Assert.False(Bool(rows[0], "canStart"));
-        Assert.Contains("Önceki rota operasyonları", Str(rows[0], "startBlockedReason"));
+        Assert.All(rows, x => Assert.Equal("Released", Str(x, "orderStatus")));
+        var second = rows.Single(x => Str(x, "orderCode") == "MO-2" && x.GetProperty("sequence").GetInt32() == 20);
+        Assert.Equal("Planned", Str(second, "status"));
+        Assert.False(Bool(second, "canStart"));
+        Assert.Contains("Önceki rota operasyonları", Str(second, "startBlockedReason"));
         Assert.DoesNotContain(rows, x => Str(x, "orderCode") == "MO-B");
     }
 
