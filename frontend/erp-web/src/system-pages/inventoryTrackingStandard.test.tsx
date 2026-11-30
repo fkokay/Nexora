@@ -172,8 +172,9 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     expect(Array.from(panel.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual(['Son kullanma', 'Stok', 'Depo kodu', 'Depo', 'Son hareket']);
     expect(Array.from(panel.querySelectorAll('dd')).map((dd) => dd.textContent)).toEqual(['—', 'Telefon', 'MRK', 'Merkez', '01.11.2026']);
     expect(within(detail()).getByText('Bu ekran salt okunurdur. Stok hareketleri ilgili stok ve ambar ekranından yönetilir.')).toBeTruthy();
-    const metric = within(detail()).getByText('Mevcut miktar', { selector: '.tenant-metric-label' }).closest('article') as HTMLElement;
-    expect(metric.querySelector('strong')?.textContent).toBe('1');
+    const metric = detail().querySelector('.nx-detail-metric') as HTMLElement;
+    expect(metric.querySelector('small')?.textContent).toBe('Mevcut miktar');
+    expect(metric.querySelector('b')?.textContent).toBe('1');
     expect(metric.textContent).toContain('ADET');
   });
 

@@ -23,6 +23,10 @@ const queries = [
 ];
 const components = [
   { id: 'liste_t', type: 'dataTable', name: 'liste', props: { slot: 'list', query: 'siparisler', title: 'Siparişler', columns: ['code'] } },
+  { id: 'detay', type: 'card', props: { slot: 'detail', variant: 'panel', title: '{{liste.seciliSatir.code}}', description: '{{liste.seciliSatir.id}}' }, children: [
+    { id: 'borc', type: 'metric', props: { title: 'Bakiye', value: '{{liste.seciliSatir.id}} B', format: 'money', description: 'B: borç, A: alacak bakiyesi' } },
+    { id: 'adet', type: 'metric', props: { title: 'Adet', value: '{{liste.seciliSatir.id}}', format: 'number', description: 'ADET' } },
+  ] },
   { id: 'acDugmesi', type: 'button', props: { slot: 'actions', text: 'Pencereyi aç', actionType: 'openDialog', dialogId: 'pen' } },
   { id: 'pen', type: 'dialog', props: { slot: 'dialogs', presentation: 'dialog', size: 'md', title: 'Sipariş', saveQuery: 'kaydet', contains: ['metin', 'penDugme', 'penGizli', 'sek', 'grupAcik', 'ozet', 'grupKapali'] } },
   { id: 'ozet', type: 'recordHeader', props: { slot: 'dialog', title: 'Özet başlığı' } },
@@ -95,6 +99,17 @@ const footerButtons = (dialog: HTMLElement) => [...dialog.querySelectorAll('.ten
 const groupOf = (dialog: HTMLElement) => within(dialog).getByRole('heading', { name: 'Durum' }).closest('section')!;
 
 describe('kalıplı pencere ve grup iskeleti', () => {
+  it('template detail uses compact side-by-side metrics and spells out the balance side', async () => {
+    await openDialog(templated);
+    const panel = document.querySelector('.nx-detail') as HTMLElement;
+    const metrics = [...panel.querySelectorAll('.nx-detail-metric')];
+    expect(metrics.map((metric) => metric.querySelector('small')?.textContent)).toEqual(['Bakiye', 'Adet']);
+    expect(panel.querySelector('.nx-detail-metrics-two')).toBeTruthy();
+    expect(metrics[0].querySelector('b')?.textContent).toBe('1,00');
+    expect(metrics[0].querySelector('.nx-detail-subline')?.textContent).toBe('Borç');
+    expect(panel.querySelector('.tenant-page-button.primary, .tenant-page-button.is-primary')).toBeNull();
+  });
+
   it('templated dialog: summary first, contents in order, tabs last, its buttons left of Kaydet', async () => {
     const dialog = await openDialog(templated);
     expect(orderOf(bodyOf(dialog), ['Sekme metni', 'Durum', 'Ara metin', 'Özet başlığı'])).toEqual(['Özet başlığı', 'Ara metin', 'Durum', 'Sekme metni']);
