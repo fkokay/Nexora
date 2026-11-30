@@ -176,6 +176,10 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     expect(metric.querySelector('small')?.textContent).toBe('Mevcut miktar');
     expect(metric.querySelector('b')?.textContent).toBe('1');
     expect(metric.textContent).toContain('ADET');
+    fireEvent.click(within(detail()).getByRole('button', { name: 'Detay panelini kapat' }));
+    await waitFor(() => expect(document.querySelector('.list-template-detail')).toBeNull(), T);
+    await pick('SN-1');
+    expect(detail().closest('.list-template-detail')).not.toBeNull();
   });
 
   it('detail panel marks expired and soon-to-expire lots against today (30 days)', async () => {
