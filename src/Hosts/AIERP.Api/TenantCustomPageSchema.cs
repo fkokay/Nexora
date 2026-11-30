@@ -56,7 +56,7 @@ internal static partial class TenantCustomPageSchema
       // Gelişmiş tablo araçları (yoksa açık): arama, sütun süzgeçleri, sütun seçici, dışa aktarma, pivot.
       "showGridSearch", "showColumnFilters", "showColumnChooser", "showExport", "showPivot",
       // Legacy list export (yoksa açık): grid CSV button, "Excel (seçilenler)" bulk action; actionBar İşlemler › CSV.
-      "showCsv", "showSelectedExport", "exportCsv", "controlInput", "mode",
+      "showCsv", "showSelectedExport", "exportCsv", "controlInput", "weeklyInput", "mode",
       // dataTable: `columns` içinde olup varsayılan gizli sütunlar (kullanıcı Sütunlar seçicisinden açar).
       "optionalColumns",
       // Legacy list header: record count next to the page title (actionBar), e.g. "{{liste.meta.totalCount}}".

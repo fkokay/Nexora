@@ -85,13 +85,6 @@
         "component:calendarList"
       ]
     },
-    "component:weekly": {
-      "since": 1,
-      "label": "Haftalık çalışma görseli",
-      "requires": [
-        "component:calendarList"
-      ]
-    },
     "component:createDialog": {
       "since": 1,
       "label": "Yeni çalışma takvimi",
@@ -134,10 +127,6 @@
     "component:missingMetric": {
       "since": 1,
       "label": "Takvimi olmayan işyeri kodları"
-    },
-    "component:ownNote": {
-      "since": 1,
-      "label": "Kendi kaydını onaylayamama notu"
     },
     "component:createForm": {
       "since": 1,
@@ -326,13 +315,7 @@
           "icon": "copy",
           "actionType": "openDialog",
           "dialogId": "createDialog",
-          "slot": "actions",
-          "assignments": [
-            "workplaceCode={{calendarList.seciliSatir.workplaceCode}}",
-            "weeklyInput={{calendarList.seciliSatir.weeklyMinutesJson}}",
-            "dateOverrideInput={{calendarList.seciliSatir.dateOverridesJson}}",
-            "policyReference={{calendarList.seciliSatir.policyReference}}"
-          ]
+          "slot": "actions"
         },
         "name": "copyButton"
       },
@@ -368,8 +351,8 @@
         "props": {
           "table": "calendarList",
           "filters": [
-            "workplaceCode|select|row|workplaceCode|İşyeri",
-            "status|select|row|status|Durum"
+            "workplaceCode|select|row||İşyeri",
+            "status|select|row||Durum"
           ],
           "slot": "filters"
         },
@@ -381,7 +364,7 @@
         "props": {
           "label": "Yürürlükte",
           "value": "{{calendars.rows[0].activeCount}}",
-          "tone": "success",
+          "variant": "success",
           "slot": "indicators"
         },
         "name": "activeMetric"
@@ -392,7 +375,7 @@
         "props": {
           "label": "Onay bekleyen",
           "value": "{{calendars.rows[0].pendingCount}}",
-          "tone": "warning",
+          "variant": "warning",
           "slot": "indicators"
         },
         "name": "pendingMetric"
@@ -404,7 +387,7 @@
           "label": "Takvimi olmayan işyeri",
           "value": "{{calendars.rows[0].missingWorkplaceCodes}}",
           "description": "Onaylı ataması olan ancak onaylı takvimi bulunmayan kodlar",
-          "tone": "danger",
+          "variant": "danger",
           "slot": "indicators"
         },
         "name": "missingMetric"
@@ -415,6 +398,8 @@
         "props": {
           "title": "Çalışma takvimleri",
           "query": "calendars",
+          "paging": "server",
+          "pageSize": 50,
           "columns": [
             "workplaceCode",
             "effectiveFrom",
@@ -435,7 +420,7 @@
           "toneMap": [
             "Onay bekliyor=warning",
             "Yürürlükte=success",
-            "Eski sürüm=neutral",
+            "Eski sürüm=info",
             "Reddedildi=danger"
           ],
           "slot": "list"
@@ -457,7 +442,8 @@
             "type": "weeklySchedule",
             "props": {
               "value": "{{calendarList.seciliSatir.weeklyMinutesJson}}"
-            }
+            },
+            "name": "weekly"
           },
           {
             "id": "ownNote",
@@ -465,7 +451,8 @@
             "props": {
               "text": "Oluşturan: {{calendarList.seciliSatir.createdByUserId}} · kendi kaydını onaylayamaz",
               "visibleWhen": "calendarList.seciliSatir.canApprove != true"
-            }
+            },
+            "name": "ownNote"
           },
           {
             "id": "detailExceptions",
@@ -507,6 +494,8 @@
         "props": {
           "title": "Personel atamaları",
           "query": "assignments",
+          "paging": "server",
+          "pageSize": 50,
           "columns": [
             "employee",
             "workplaceCode",
@@ -534,6 +523,8 @@
         "props": {
           "title": "Kişisel istisnalar",
           "query": "overrides",
+          "paging": "server",
+          "pageSize": 50,
           "columns": [
             "employee",
             "effectiveFrom",
@@ -588,7 +579,6 @@
             "effectiveFrom",
             "policyReference",
             "weeklyInput",
-            "dateOverrideInput",
             "dateOverrideInput"
           ],
           "slot": "dialog"
@@ -976,7 +966,18 @@
         "kind": "read",
         "operation": "ik.isyeriTakvimi.listele",
         "runOn": "load",
-        "parameters": []
+        "parameters": [
+          {
+            "name": "page",
+            "binding": "{{calendarList.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{calendarList.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
       },
       {
         "id": "assignments",
@@ -984,7 +985,18 @@
         "kind": "read",
         "operation": "ik.personelIsyeriAtamasi.listele",
         "runOn": "load",
-        "parameters": []
+        "parameters": [
+          {
+            "name": "page",
+            "binding": "{{assignmentList.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{assignmentList.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
       },
       {
         "id": "overrides",
@@ -992,7 +1004,18 @@
         "kind": "read",
         "operation": "ik.kisiselTakvimIstisnasi.listele",
         "runOn": "load",
-        "parameters": []
+        "parameters": [
+          {
+            "name": "page",
+            "binding": "{{overrideList.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{overrideList.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
       },
       {
         "id": "createCalendar",
@@ -1075,12 +1098,12 @@
         "parameters": [
           {
             "name": "page",
-            "binding": "1",
+            "binding": "{{assignmentEmployee.sayfa}}",
             "type": "int"
           },
           {
             "name": "pageSize",
-            "binding": "500",
+            "binding": "{{assignmentEmployee.sayfaBoyutu}}",
             "type": "int"
           }
         ]

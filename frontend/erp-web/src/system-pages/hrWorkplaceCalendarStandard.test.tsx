@@ -16,10 +16,10 @@ const assignment = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1', employeeId: 'ee
 const personalOverride = { id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1', employeeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', employee: 'Ayşe Yılmaz', effectiveFrom: '2026-11-01', version: 1,
   weeklyMinutesJson: '{"Monday":480,"Tuesday":480,"Wednesday":480,"Thursday":480,"Friday":480,"Saturday":0,"Sunday":0}', dateOverridesJson: '[]', policyReference: 'K-1', status: 'PendingApproval', rowVersion: 'AwQF', canApprove: true };
 const respond = (path: string, method: string) => {
-  const route = path.replace(/\/$/, '');
-  if (method === 'GET' && route === '/api/hr/payroll/workplace-calendars') return [calendar];
-  if (method === 'GET' && route === '/api/hr/payroll/workplace-assignments') return [assignment];
-  if (method === 'GET' && route === '/api/hr/payroll/employee-calendar-overrides') return [personalOverride];
+  const route = path.split('?')[0].replace(/\/$/, '');
+  if (method === 'GET' && route === '/api/hr/payroll/workplace-calendars') return { items: [calendar], page: 1, pageSize: 50, totalCount: 1 };
+  if (method === 'GET' && route === '/api/hr/payroll/workplace-assignments') return { items: [assignment], page: 1, pageSize: 50, totalCount: 1 };
+  if (method === 'GET' && route === '/api/hr/payroll/employee-calendar-overrides') return { items: [personalOverride], page: 1, pageSize: 50, totalCount: 1 };
   if (method === 'GET' && route === '/api/hr/employees') return { items: [{ id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', fullName: 'Ayşe Yılmaz', personnelCode: 'P-01' }], page: 1, pageSize: 500, totalCount: 1 };
   if (method === 'POST') return { id: 'new', status: 'PendingApproval' };
   return undefined;
@@ -43,7 +43,7 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
 
   it('keeps own records from approval actions', async () => {
     h.setup((path, method) => method === 'GET' && path.replace(/\/$/, '') === '/api/hr/payroll/workplace-calendars'
-      ? [{ ...calendar, canApprove: false }] : respond(path, method));
+      ? { items: [{ ...calendar, canApprove: false }], page: 1, pageSize: 50, totalCount: 1 } : respond(path, method));
     await waitForCalendars();
     await h.select('IST');
     const approve = screen.getByRole('button', { name: 'Onayla' });
@@ -93,6 +93,7 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     await h.select('IST');
     fireEvent.click(screen.getByRole('button', { name: 'Sürümden kopyala' }));
     const dialog = await screen.findByRole('dialog', { name: 'Yeni çalışma takvimi' }, T);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Önceki sürümden al' }));
     expect((document.getElementById('page-input-workplaceCode') as HTMLInputElement).value).toBe('IST');
     expect((document.getElementById('page-input-policyReference') as HTMLInputElement).value).toBe('IK-2026');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hafta içi 09:00 doldur' }));
@@ -156,7 +157,7 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     h.after();
     h.before();
     h.setup((path, method) => method === 'GET' && path.replace(/\/$/, '') === '/api/hr/payroll/workplace-assignments'
-      ? [{ ...assignment, canApprove: false }] : respond(path, method));
+      ? { items: [{ ...assignment, canApprove: false }], page: 1, pageSize: 50, totalCount: 1 } : respond(path, method));
     await waitForCalendars();
     fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
     await h.select('Ayşe Yılmaz');

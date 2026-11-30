@@ -59,8 +59,12 @@ public sealed class HrSystemPagesTests
             Assert.Null(ErpOperationCatalog.ParameterShapeError(op));
             Assert.All(op.Result.Columns, x => Assert.False(string.IsNullOrWhiteSpace(x.Label), $"{name}.{x.Code}"));
         }
-        // No operation for compensation / payroll / rule set / calendar endpoints (KVKK).
-        Assert.DoesNotContain(ErpOperationCatalog.All, x => x.Route.StartsWith("/api/hr/payroll", StringComparison.Ordinal));
+        // KVKK excludes compensation and payroll run/rule-set data from Studio. Work calendars are scheduling data,
+        // not salary data, and their routes are limited to tenant administrators.
+        Assert.DoesNotContain(ErpOperationCatalog.All, x => x.Route.StartsWith("/api/hr/payroll", StringComparison.Ordinal)
+            && !x.Name.StartsWith("ik.isyeriTakvimi.", StringComparison.Ordinal)
+            && !x.Name.StartsWith("ik.personelIsyeriAtamasi.", StringComparison.Ordinal)
+            && !x.Name.StartsWith("ik.kisiselTakvimIstisnasi.", StringComparison.Ordinal));
 
         var employees = Op("ik.personel.listele");
         Assert.Equal(("GET", "/api/hr/employees", "list", "items"), (employees.Method, employees.Route, employees.Result.Shape, employees.Result.RowsPath));
@@ -453,6 +457,7 @@ public sealed class HrSystemPagesTests
     [InlineData("hr-leave-requests", "hrLeaveRequestsOperations.fixture.json")]
     [InlineData("hr-attendance", "hrAttendanceOperations.fixture.json")]
     [InlineData("hr-period-summary", "hrPeriodSummaryOperations.fixture.json")]
+    [InlineData("hr-workplace-calendar", "hrWorkplaceCalendarOperations.fixture.json")]
     public async Task Frontend_fixture_matches_catalog(string key, string fixtureFile)
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
