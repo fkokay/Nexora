@@ -36,7 +36,8 @@ public sealed class ManufacturingSystemPagesTests
         "uretim.emir.cizelgele", "uretim.emir.serbestBirak", "uretim.emir.operasyonBaslat", "uretim.emir.operasyonTamamla", "uretim.emir.tamamla",
         "uretim.emir.iptal", "uretim.operatorler", "uretim.isMerkezi.tumunuListele", "uretim.recete.belge", "uretim.recete.tumunuListele", "uretim.recete.getir", "uretim.recete.bilesenleri",
         "uretim.recete.sil", "uretim.recete.etkinlestir", "uretim.recete.pasifeAl", "uretim.recete.guncelle", "uretim.recete.olustur", "uretim.maliyetAnalizi",
-        "uretim.isMerkezi.guncelle", "uretim.isMerkezi.pasifeAl", "uretim.isMerkezi.etkinlestir", "uretim.kapasite.yukleme"
+        "uretim.isMerkezi.guncelle", "uretim.isMerkezi.pasifeAl", "uretim.isMerkezi.etkinlestir", "uretim.kapasite.yukleme",
+        "uretim.operasyon.kuyruk", "uretim.bildirim.listele"
     ];
 
     internal static bool IsNewOperation(string name) => NewOperations.Contains(name, StringComparer.Ordinal);
@@ -45,7 +46,7 @@ public sealed class ManufacturingSystemPagesTests
     [
         "uretim.emir.listele", "uretim.emir.getir", "uretim.emir.operasyonlari", "uretim.emir.bilesenleri", "uretim.operatorler",
         "uretim.recete.tumunuListele", "uretim.recete.getir", "uretim.recete.belge", "uretim.recete.bilesenleri", "uretim.isMerkezi.tumunuListele",
-        "uretim.kapasite.yukleme"
+        "uretim.kapasite.yukleme", "uretim.operasyon.kuyruk", "uretim.bildirim.listele"
     ];
 
     // ---- Catalog ----
@@ -53,7 +54,7 @@ public sealed class ManufacturingSystemPagesTests
     [Fact]
     public void Catalog_declares_every_manufacturing_operation_in_the_manufacturing_module()
     {
-        Assert.Equal(27, NewOperations.Length);
+        Assert.Equal(29, NewOperations.Length);
         Assert.Equal(NewOperations.Append("uretim.recete.listele").Order(StringComparer.Ordinal),
             ErpOperationCatalog.All.Where(x => x.Name.StartsWith("uretim.", StringComparison.Ordinal)).Select(x => x.Name).Order(StringComparer.Ordinal));
         foreach (var name in NewOperations)
@@ -282,12 +283,54 @@ public sealed class ManufacturingSystemPagesTests
     }
 
     [Fact]
+    public async Task Operation_queue_defaults_to_released_orders_and_explains_incomplete_predecessors()
+    {
+        await using var factory = await SeededFactoryAsync();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var orderId = db.ManufacturingOrders.Where(o => o.TenantId == ErpOperationCatalogTests.TenantA && o.Code == "MO-2").Select(o => o.Id).Single();
+            var first = db.ManufacturingOrderOperations.Single(x => x.TenantId == ErpOperationCatalogTests.TenantA && x.ManufacturingOrderId == orderId && x.Sequence == 10);
+            first.Status = ManufacturingOperationStatus.Planned;
+            await db.SaveChangesAsync();
+        }
+        using var client = AdminClient(factory);
+        var rows = (await client.GetFromJsonAsync<JsonElement>("/api/manufacturing/operations")).EnumerateArray().ToArray();
+        Assert.Single(rows);
+        Assert.Equal("MO-2", Str(rows[0], "orderCode"));
+        Assert.Equal("InProgress", Str(rows[0], "status"));
+        Assert.False(Bool(rows[0], "canStart"));
+        Assert.Contains("Önceki rota operasyonları", Str(rows[0], "startBlockedReason"));
+        Assert.DoesNotContain(rows, x => Str(x, "orderCode") == "MO-B");
+    }
+
+    [Fact]
+    public async Task Completion_report_calculates_scrap_rate_totals_and_only_scrap_filter()
+    {
+        await using var factory = await SeededFactoryAsync();
+        using var client = AdminClient(factory);
+        var today = TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
+        var report = await client.GetFromJsonAsync<JsonElement>($"/api/manufacturing/completions?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}&page=1&pageSize=25");
+        Assert.Equal(1, Int(report, "totalCount"));
+        Assert.Equal(12.5m, Dec(report.GetProperty("items")[0], "scrapRatePercent"));
+        Assert.Equal((35m, 5m), (Dec(report, "totalGoodQuantity"), Dec(report, "totalScrapQuantity")));
+        Assert.Equal(1, report.GetProperty("scrapReasons").GetArrayLength());
+        var scrapOnly = await client.GetFromJsonAsync<JsonElement>($"/api/manufacturing/completions?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}&onlyScrap=true");
+        Assert.Equal(1, Int(scrapOnly, "totalCount"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/manufacturing/completions?from={today.AddDays(-367):yyyy-MM-dd}&to={today:yyyy-MM-dd}")).StatusCode);
+    }
+
+    [Fact]
     public void Standard_menu_lists_the_new_order_screen()
     {
         Assert.Contains("manufacturing-order-create", StandardMenuEndpoints.PageKeys);
         Assert.Contains("manufacturing-order-create", StandardMenuEndpoints.NavigablePageKeys);
         Assert.Contains("manufacturing-capacity", StandardMenuEndpoints.PageKeys);
         Assert.Contains("manufacturing-capacity", StandardMenuEndpoints.NavigablePageKeys);
+        Assert.Contains("manufacturing-operations", StandardMenuEndpoints.PageKeys);
+        Assert.Contains("manufacturing-operations", StandardMenuEndpoints.NavigablePageKeys);
+        Assert.Contains("manufacturing-completions", StandardMenuEndpoints.PageKeys);
+        Assert.Contains("manufacturing-completions", StandardMenuEndpoints.NavigablePageKeys);
     }
 
     // ---- Standards ----
@@ -503,7 +546,11 @@ public sealed class ManufacturingSystemPagesTests
             IEnumerable<ManufacturingOrderOperation> operations, Guid? tenantId = null) => new()
         {
             TenantId = tenantId ?? a, Code = code, BillOfMaterialId = ActiveBom, WarehouseId = Warehouse, PlannedQuantity = 40m, Status = status,
-            PlannedDate = today.AddDays(dayOffset), Lines = lines.ToList(), Operations = operations.ToList()
+            PlannedDate = today.AddDays(dayOffset), Lines = lines.ToList(), Operations = operations.ToList(),
+            CompletedAt = status == ManufacturingOrderStatus.Completed ? DateTimeOffset.UtcNow : null,
+            ActualGoodQuantity = status == ManufacturingOrderStatus.Completed ? 35m : null,
+            ScrapQuantity = status == ManufacturingOrderStatus.Completed ? 5m : null,
+            ScrapReason = status == ManufacturingOrderStatus.Completed ? "Kalite hatası" : null
         };
         var released = Order("MO-2", ManufacturingOrderStatus.Released, -2, [Line(20m)],
             [Op(10, 5m, ManufacturingOperationStatus.Completed, true, 12.5m), Op(20, 6m, ManufacturingOperationStatus.InProgress, true)]);

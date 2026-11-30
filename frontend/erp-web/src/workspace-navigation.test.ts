@@ -9,6 +9,10 @@ describe('knownPageTitle', () => {
     expect(knownPageTitle('no-such-page', 'tr')).toBeUndefined();
     expect(knownPageTitle('manufacturing-capacity', 'tr')).toBe('Kapasite yükleme');
     expect(knownPageTitle('manufacturing-capacity', 'en')).toBe('Capacity load');
+    expect(knownPageTitle('manufacturing-operations', 'tr')).toBe('Operasyon kuyruğu');
+    expect(knownPageTitle('manufacturing-operations', 'en')).toBe('Operation queue');
+    expect(knownPageTitle('manufacturing-completions', 'tr')).toBe('Üretim bildirimleri');
+    expect(knownPageTitle('manufacturing-completions', 'en')).toBe('Production confirmations');
   });
 });
 
