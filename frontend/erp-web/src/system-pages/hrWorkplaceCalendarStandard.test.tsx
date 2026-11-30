@@ -11,15 +11,15 @@ const waitForCalendars = () => waitFor(() => expect(h.gets('/api/hr/payroll/work
 const calendar = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', workplaceCode: 'IST', effectiveFrom: '2026-01-01', version: 2,
   weeklyMinutesJson: '{"Monday":540,"Tuesday":540,"Wednesday":540,"Thursday":540,"Friday":540,"Saturday":0,"Sunday":0}',
   dateOverridesJson: '[{"date":"2026-12-24","expectedMinutes":240,"note":"Yarım gün"}]', policyReference: 'IK-2026', status: 'PendingApproval', statusLabel: 'Onay bekliyor', weeklyTotalMinutes: 2700,
-  weeklyTotalLabel: '45 sa', activeCount: 2, pendingCount: 1, missingWorkplaceCodes: 'IZM', createdByUserId: 'u2', rowVersion: 'AQID', canApprove: true };
+  weeklyTotalLabel: '45 sa', activeCount: 2, pendingCount: 1, missingWorkplaceCodes: 'IZM', createdByUserId: 'dddddddd-dddd-dddd-dddd-dddddddddddd', rowVersion: 'AQID', canApprove: true };
 const assignment = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1', employeeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', employee: 'Ayşe Yılmaz', workplaceCode: 'ANK', effectiveFrom: '2026-11-01', version: 1, status: 'PendingApproval', rowVersion: 'AgME', canApprove: true };
 const personalOverride = { id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1', employeeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', employee: 'Ayşe Yılmaz', effectiveFrom: '2026-11-01', version: 1,
   weeklyMinutesJson: '{"Monday":480,"Tuesday":480,"Wednesday":480,"Thursday":480,"Friday":480,"Saturday":0,"Sunday":0}', dateOverridesJson: '[]', policyReference: 'K-1', status: 'PendingApproval', rowVersion: 'AwQF', canApprove: true };
 const respond = (path: string, method: string) => {
   const route = path.split('?')[0].replace(/\/$/, '');
-  if (method === 'GET' && route === '/api/hr/payroll/workplace-calendars') return { items: [calendar], page: 1, pageSize: 50, totalCount: 1 };
-  if (method === 'GET' && route === '/api/hr/payroll/workplace-assignments') return { items: [assignment], page: 1, pageSize: 50, totalCount: 1 };
-  if (method === 'GET' && route === '/api/hr/payroll/employee-calendar-overrides') return { items: [personalOverride], page: 1, pageSize: 50, totalCount: 1 };
+  if (method === 'GET' && route === '/api/hr/payroll/workplace-calendars') return { items: [calendar], totalCount: 1, activeCount: 2, pendingCount: 1, missingWorkplaceCodes: 'IZM' };
+  if (method === 'GET' && route === '/api/hr/payroll/workplace-assignments') return [assignment];
+  if (method === 'GET' && route === '/api/hr/payroll/employee-calendar-overrides') return [personalOverride];
   if (method === 'GET' && route === '/api/hr/employees') return { items: [{ id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', fullName: 'Ayşe Yılmaz', personnelCode: 'P-01' }], page: 1, pageSize: 500, totalCount: 1 };
   if (method === 'POST') return { id: 'new', status: 'PendingApproval' };
   return undefined;
@@ -36,19 +36,30 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     await h.select('IST');
     for (const tab of ['Çalışma takvimleri', 'Personel atamaları', 'Kişisel istisnalar']) expect(document.body.textContent).toContain(tab);
     expect(document.body.textContent).toContain('Onay bekliyor');
-    expect(document.body.textContent).toContain('Pzt');
-    expect(document.body.textContent).toContain('Toplam 45 sa');
+    const weekly = document.querySelector('section.tenant-weekly-schedule[aria-label="Haftalık çalışma saatleri"]');
+    expect(weekly?.textContent).toContain('Pzt');
+    expect(weekly?.textContent).toContain('9 sa');
+    expect(document.body.textContent).not.toContain('{"Monday"');
     expect(document.body.textContent).toContain('Yarım gün');
+  });
+
+  it('shows calendar indicators from query metadata when the list has no rows', async () => {
+    h.setup((path, method) => method === 'GET' && path.replace(/\/$/, '') === '/api/hr/payroll/workplace-calendars'
+      ? { items: [], totalCount: 0, activeCount: 0, pendingCount: 3, missingWorkplaceCodes: 'ANK, IZM' } : respond(path, method));
+    await waitForCalendars();
+    expect(document.body.textContent).toContain('Onay bekleyen3');
+    expect(document.body.textContent).toContain('ANK, IZM');
   });
 
   it('keeps own records from approval actions', async () => {
     h.setup((path, method) => method === 'GET' && path.replace(/\/$/, '') === '/api/hr/payroll/workplace-calendars'
-      ? { items: [{ ...calendar, canApprove: false }], page: 1, pageSize: 50, totalCount: 1 } : respond(path, method));
+      ? { items: [{ ...calendar, canApprove: false }], totalCount: 1, activeCount: 2, pendingCount: 1, missingWorkplaceCodes: 'IZM' } : respond(path, method));
     await waitForCalendars();
     await h.select('IST');
     const approve = screen.getByRole('button', { name: 'Onayla' });
     expect(approve.hasAttribute('disabled') || approve.getAttribute('aria-disabled') === 'true').toBe(true);
-    expect(document.body.textContent).toContain('kendi kaydını onaylayamaz');
+    expect(document.body.textContent).toContain('Kendi kaydınızı onaylayamazsınız.');
+    expect(document.body.textContent).not.toContain('dddddddd-dddd-dddd-dddd-dddddddddddd');
   });
 
   it('creates a calendar with weekly minutes and serialized date overrides', async () => {
@@ -157,7 +168,7 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
     h.after();
     h.before();
     h.setup((path, method) => method === 'GET' && path.replace(/\/$/, '') === '/api/hr/payroll/workplace-assignments'
-      ? { items: [{ ...assignment, canApprove: false }], page: 1, pageSize: 50, totalCount: 1 } : respond(path, method));
+      ? [{ ...assignment, canApprove: false }] : respond(path, method));
     await waitForCalendars();
     fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
     await h.select('Ayşe Yılmaz');

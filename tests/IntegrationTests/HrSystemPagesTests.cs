@@ -42,6 +42,12 @@ public sealed class HrSystemPagesTests
         "ik.personelIsyeriAtamasi.listele", "ik.personelIsyeriAtamasi.olustur", "ik.personelIsyeriAtamasi.onayla", "ik.personelIsyeriAtamasi.reddet",
         "ik.kisiselTakvimIstisnasi.listele", "ik.kisiselTakvimIstisnasi.olustur", "ik.kisiselTakvimIstisnasi.onayla", "ik.kisiselTakvimIstisnasi.reddet"
     ];
+    private static readonly HashSet<string> CalendarOperationsAllowedInStudio = new(StringComparer.Ordinal)
+    {
+        "ik.isyeriTakvimi.listele", "ik.isyeriTakvimi.olustur", "ik.isyeriTakvimi.onayla", "ik.isyeriTakvimi.reddet",
+        "ik.personelIsyeriAtamasi.listele", "ik.personelIsyeriAtamasi.olustur", "ik.personelIsyeriAtamasi.onayla", "ik.personelIsyeriAtamasi.reddet",
+        "ik.kisiselTakvimIstisnasi.listele", "ik.kisiselTakvimIstisnasi.olustur", "ik.kisiselTakvimIstisnasi.onayla", "ik.kisiselTakvimIstisnasi.reddet"
+    };
 
     private static readonly string[] Keys = ["hr-employees", "hr-employee-create", "hr-leave-requests", "hr-attendance", "hr-period-summary", "hr-workplace-calendar"];
 
@@ -62,9 +68,7 @@ public sealed class HrSystemPagesTests
         // KVKK excludes compensation and payroll run/rule-set data from Studio. Work calendars are scheduling data,
         // not salary data, and their routes are limited to tenant administrators.
         Assert.DoesNotContain(ErpOperationCatalog.All, x => x.Route.StartsWith("/api/hr/payroll", StringComparison.Ordinal)
-            && !x.Name.StartsWith("ik.isyeriTakvimi.", StringComparison.Ordinal)
-            && !x.Name.StartsWith("ik.personelIsyeriAtamasi.", StringComparison.Ordinal)
-            && !x.Name.StartsWith("ik.kisiselTakvimIstisnasi.", StringComparison.Ordinal));
+            && !CalendarOperationsAllowedInStudio.Contains(x.Name));
 
         var employees = Op("ik.personel.listele");
         Assert.Equal(("GET", "/api/hr/employees", "list", "items"), (employees.Method, employees.Route, employees.Result.Shape, employees.Result.RowsPath));
@@ -327,9 +331,14 @@ public sealed class HrSystemPagesTests
         var queries = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().ToArray();
         Assert.All(queries, query => Assert.True(((string)query["operation"]!).StartsWith("ik.", StringComparison.Ordinal)
             && ErpOperationCatalog.TryGet((string)query["operation"]!, out var op) && !op.Deprecated, (string)query["id"]!));
-        // The lists answer with the envelope only when paged: every list query binds page or pageSize.
+        // Client-side calendar lists omit paging; operations that declare paging still bind it.
         foreach (var query in queries.Where(x => ((string)x["operation"]!).EndsWith(".listele", StringComparison.Ordinal)))
-            Assert.Contains(query["parameters"]!.AsArray().OfType<JsonObject>(), x => (string)x["name"]! is "page" or "pageSize");
+        {
+            var operation = Op((string)query["operation"]!);
+            var declaresPaging = operation.Parameters.Any(x => x.Name is "page" or "pageSize");
+            Assert.Equal(declaresPaging, (query["parameters"]?.AsArray() ?? new JsonArray()).OfType<JsonObject>()
+                .Any(x => (string)x["name"]! is "page" or "pageSize"));
+        }
     }
 
     [Fact]

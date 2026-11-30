@@ -3,9 +3,9 @@ namespace AIERP.Api;
 // İnsan Kaynakları system pages (taslak 25): Personel, Personel kartı, İzin talepleri, Puantaj and Dönem özeti. Kept in its own
 // partial file so other modules' catalog changes do not collide. No static fields here (see ErpOperationCatalog.Purchasing.cs):
 // the label block is a method; its map (HrLabels) lives in the main file next to the other module blocks.
-// Compensation, payroll runs, and rule set endpoints stay outside Studio (KVKK, taslak 25 decision 8): ik.* is visible in
-// every tenant's Studio catalog and salary data must not be bindable on tenant pages. Workplace and employee work calendars
-// are operational scheduling data, not salary data, and are exposed only to tenant administrators.
+// KVKK, taslak 25 karar 8, 2026-11-30 kullanıcı onayıyla takvim verisi açıldı: işyeri takvimleri, işyeri atamaları ve kişisel
+// takvim istisnaları yalnızca tenant admin erişimiyle Studio kataloğuna açılır. Ücret, bordro çalıştırmaları ve kural kümeleri
+// Studio dışında kalır.
 internal static partial class ErpOperationCatalog
 {
     private const string HumanResourcesModule = "İnsan Kaynakları";
@@ -75,7 +75,7 @@ internal static partial class ErpOperationCatalog
         var workplaceAssignmentColumns = Columns<PayrollEmployeeWorkplaceAssignmentView>();
         var employeeOverrideColumns = Columns<PayrollEmployeeCalendarOverrideView>();
         yield return Read(HumanResourcesModule, "ik.isyeriTakvimi.listele", "İşyeri takvimlerini listele", workplaceCalendars,
-            [.. paging], List(workplaceCalendarColumns, "items") with { MetaPaths = meta }) with { RequiresTenantAdmin = true };
+            [], List(workplaceCalendarColumns, "items") with { MetaPaths = [.. meta, "activeCount", "pendingCount", "missingWorkplaceCodes"] }) with { RequiresTenantAdmin = true };
         yield return Write(HumanResourcesModule, "ik.isyeriTakvimi.olustur", "İşyeri takvimi oluştur", "insert", "POST", workplaceCalendars,
             [new("workplaceCode", "body", "text", true), new("effectiveFrom", "body", "date", true),
              new("weeklyMinutesJson", "body", "text", true), new("dateOverridesJson", "body", "text", true),
@@ -85,7 +85,7 @@ internal static partial class ErpOperationCatalog
             yield return Write(HumanResourcesModule, $"ik.isyeriTakvimi.{decision.Suffix}", decision.Label, "update", "POST", workplaceCalendars + "/{id}/" + decision.Action,
                 [id, decisionVersion], Record(Cols("id:guid", "status:text")), null, null, requiresTenantAdmin: true);
         yield return Read(HumanResourcesModule, "ik.personelIsyeriAtamasi.listele", "Personel işyeri atamalarını listele", workplaceAssignments,
-            [.. paging], List(workplaceAssignmentColumns, "items") with { MetaPaths = meta }) with { RequiresTenantAdmin = true };
+            [], List(workplaceAssignmentColumns, null) with { MetaPaths = [] }) with { RequiresTenantAdmin = true };
         yield return Write(HumanResourcesModule, "ik.personelIsyeriAtamasi.olustur", "Personel işyeri ataması oluştur", "insert", "POST", workplaceAssignments,
             [new("employeeId", "body", "guid", true), new("workplaceCode", "body", "text", true), new("effectiveFrom", "body", "date", true)],
             Record(Cols("id:guid", "version:int", "status:text")), null, null, requiresTenantAdmin: true);
@@ -93,7 +93,7 @@ internal static partial class ErpOperationCatalog
             yield return Write(HumanResourcesModule, $"ik.personelIsyeriAtamasi.{decision.Suffix}", decision.Label, "update", "POST", workplaceAssignments + "/{id}/" + decision.Action,
                 [id, decisionVersion], Record(Cols("id:guid", "status:text")), null, null, requiresTenantAdmin: true);
         yield return Read(HumanResourcesModule, "ik.kisiselTakvimIstisnasi.listele", "Kişisel takvim istisnalarını listele", employeeCalendarOverrides,
-            [Query("employeeId", "guid"), .. paging], List(employeeOverrideColumns, "items") with { MetaPaths = meta }) with { RequiresTenantAdmin = true };
+            [Query("employeeId", "guid")], List(employeeOverrideColumns, null) with { MetaPaths = [] }) with { RequiresTenantAdmin = true };
         yield return Write(HumanResourcesModule, "ik.kisiselTakvimIstisnasi.olustur", "Kişisel takvim istisnası oluştur", "insert", "POST", employeeCalendarOverrides,
             [new("employeeId", "body", "guid", true), new("effectiveFrom", "body", "date", true),
              new("weeklyMinutesJson", "body", "text", true), new("dateOverridesJson", "body", "text", true),

@@ -254,7 +254,7 @@ internal static class PageTemplateRules
         private const string UnknownDocument = "Belge kalıbı bilinen bir belge ister (ör. \"satis.siparis\").";
     private const string MaxLabelLength = "Belge etiketleri en fazla 60 karakter olabilir.";
     private static readonly string[] FreeItemTypes =
-        ["heading", "text", "label", "section", "alert", "card", "list", "metric", "progress", "badge", "image", "dataTable"];
+        ["heading", "text", "label", "section", "alert", "card", "list", "metric", "progress", "badge", "image", "dataTable", "weeklySchedule", "dateOverrides"];
 
     private static readonly Dictionary<string, string> FreeSlotTypes = new(StringComparer.Ordinal)
     {

@@ -866,7 +866,7 @@ public static partial class HumanResourcesEndpoints
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId,
                 Action = "hr.payroll-workplace-calendar.list-viewed", Resource = $"rows:{resultRows.Count}" });
             await db.SaveChangesAsync(ct);
-            return paging is { } envelope ? Results.Ok(new HrPage<PayrollWorkplaceCalendarView>(resultRows, envelope.Page, envelope.PageSize, totalCount)) : Results.Ok(rows);
+            return Results.Ok(new HrWorkplaceCalendarPage(resultRows, paging?.Page, paging?.PageSize, totalCount, activeCount, pendingCount, missingCodes));
         });
 
         payrollWorkplaceCalendars.MapPost("/", async (PayrollWorkplaceCalendarCreateRequest request,
@@ -2251,6 +2251,8 @@ public sealed record EmployeeView(Guid Id, string PersonnelCode, string FullName
     string? EmploymentCategory, string? WorkEmail, DateOnly HireDate, DateOnly? TerminationDate, string Status, Guid? UserId, string RowVersion);
 /// <summary>Paged HR list response (only when the request asks for <c>page</c> or <c>pageSize</c>).</summary>
 public sealed record HrPage<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
+public sealed record HrWorkplaceCalendarPage(IReadOnlyList<PayrollWorkplaceCalendarView> Items, int? Page, int? PageSize,
+    int TotalCount, int ActiveCount, int PendingCount, string MissingWorkplaceCodes);
 /// <summary><c>RequestedDays</c> null: the server writes the inclusive calendar days of the range.</summary>
 public sealed record LeaveCreateRequest(Guid EmployeeId, string? LeaveType, DateOnly StartDate, DateOnly EndDate, decimal? RequestedDays = null, string? Note = null);
 public sealed record LeaveReviewRequest(bool Approve, string? Note, string? RowVersion);
