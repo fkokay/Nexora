@@ -12,6 +12,7 @@ import type {
   Trigger,
   Workflow,
 } from "./business-rules/types";
+import { triggerCodeLabel } from "./business-rules/operatorLabels";
 
 const defaultTrigger = "purchase-request.submitted";
 export const operators: Record<string, [string, string][]> = {
@@ -155,7 +156,7 @@ export default function BusinessRulesPage({
     operatorsFor = (field: string) =>
       operators[fieldType(field)] ?? operators.text;
   const triggerLabel = (value: string) =>
-    visibleTriggers.find((x) => x.code === value)?.label ?? value;
+    visibleTriggers.find((x) => x.code === value)?.label ?? triggerCodeLabel(value);
   function newRule() {
     const first =
       visibleTriggers.find((x) => x.code === defaultTrigger)?.code ??

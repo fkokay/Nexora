@@ -94,9 +94,6 @@ const SupplierInvoiceDraftsPage = lazy(
   () => import("./SupplierInvoiceDraftsPage"),
 );
 const OperationalProjectsPage = lazy(() => import("./OperationalProjectsPage"));
-const OperationalDefinitionsPage = lazy(
-  () => import("./OperationalDefinitionsPage"),
-);
 const InventoryStockPage = lazy(() => import("./InventoryStockPage"));
 const InventoryCostPage = lazy(() => import("./InventoryCostPage"));
 const InventoryWarehousesPage = lazy(() => import("./InventoryWarehousesPage"));
@@ -600,14 +597,6 @@ function LegacyPageRouter({
         token={token}
         role={tenant.role}
         view="security-create"
-        onNavigate={onNavigate}
-      />
-    );
-  if (page === "location-definitions" && tenant.role === "TenantAdmin")
-    return (
-      <OperationalDefinitionsPage
-        token={token}
-        locale={locale}
         onNavigate={onNavigate}
       />
     );

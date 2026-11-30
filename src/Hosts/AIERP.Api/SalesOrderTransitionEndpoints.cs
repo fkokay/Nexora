@@ -97,6 +97,8 @@ internal static class SalesOrderTransitionEndpoints
                 order.Status = SalesOrderStatus.Open;
                 DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.SalesOrder, id, transition, "Onaylandı", "core", "done", null, userId, request.RequestId);
                 db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "sales-order.approved", Resource = order.Code });
+                if (userId is { } approverId)
+                    await BusinessRuleEndpoints.ApplySalesOrderRulesAsync(db, order, approverId, TenantBusinessRuleEngine.SalesOrderApproved, ct);
                 break;
             case Unapprove:
                 var hasReservations = await db.SalesOrderReservations.AnyAsync(x => x.TenantId == tenantId && x.OrderId == id, ct);

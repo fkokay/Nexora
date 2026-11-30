@@ -282,12 +282,6 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
 
   // Yeni adds a district to the selected province; the province commands are in İşlemler and the panel heads.
   const commands: PageCommands = {
-    new: {
-      primary: true,
-      disabledReason: selectedProvince ? undefined : "Önce bir il seçin",
-      run: openNewDistrict,
-    },
-    delete: { disabledReason: "Tanımlar silinmez; pasife alın" },
     more: [
       { id: "location-new-province", label: "Yeni il", run: openNewProvince },
       {

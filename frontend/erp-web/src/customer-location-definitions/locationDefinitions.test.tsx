@@ -98,11 +98,11 @@ describe('Adres tanımları', () => {
     expect(screen.getByText('İlçe tanımı oluşturuldu.')).toBeTruthy();
   });
 
-  it('Vazgeç closes the dialog without saving; the bar’s Yeni opens a district for the selected province', async () => {
+  it('keeps district creation in the panel and removes the page’s no-op generic commands', async () => {
     await renderPage();
-    await act(async () => {
-      fireEvent.click(command('new'));
-    });
+    expect(command('new')).toBeFalsy();
+    expect(command('delete')).toBeFalsy();
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni ilçe' }));
     const dialog = screen.getByRole('dialog', { name: 'İlçe tanımı' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
     expect(screen.queryByRole('dialog')).toBeNull();
