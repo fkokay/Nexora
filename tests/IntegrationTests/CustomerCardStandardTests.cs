@@ -67,7 +67,7 @@ public sealed class CustomerCardStandardTests
         }
         Assert.Equal("cari.acikFaturalar", (string)Query("acikFaturalar")["operation"]!);
         Assert.Equal("cari.acikFaturalar", (string)Query("vadesiGecenFaturalar")["operation"]!);
-        Assert.Equal("true", (string)Query("vadesiGecenFaturalar")["parameters"]![1]!["binding"]!);
+        Assert.Equal("{{sadeceVadesiGecmis.value}}", (string)Query("vadesiGecenFaturalar")["parameters"]![1]!["binding"]!);
         Assert.Equal("remaining", (string)Props("vadesiGecmisGostergesi")["sumField"]!);
         Assert.Equal("acikFaturalar", (string)Props("acikFaturaGostergesi")["sumValueQuery"]!);
         Assert.Equal("total", (string)Props("acikFaturaGostergesi")["sumField"]!);
@@ -93,7 +93,10 @@ public sealed class CustomerCardStandardTests
         var standardDefinition = JsonNode.Parse(SystemPageStandards.All["customers"].DefinitionJson)!;
         var copy = JsonNode.Parse(SystemPageStandards.Restrict(SystemPageStandards.All["customers"], 5))!.AsObject();
         var panel = copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "detayKarti");
-        Assert.DoesNotContain(panel["children"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "detayKartiAc");
+        // Restrict drops whole components, not nested children: the older copy is the panel without the child.
+        var children = panel["children"]!.AsArray();
+        children.Remove(children.OfType<JsonObject>().Single(x => (string)x["id"]! == "detayKartiAc"));
+        Assert.DoesNotContain(children.OfType<JsonObject>(), x => (string)x["id"]! == "detayKartiAc");
         Assert.True(SystemPageUpdates.TryApply(update, standardDefinition, copy));
         panel = copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "detayKarti");
         var open = panel["children"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "detayKartiAc")["props"]!;

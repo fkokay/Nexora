@@ -9,7 +9,7 @@ public sealed class PurchasingQuoteCreateStandardUpdateTests
     [Fact]
     public void Existing_v2_quote_page_gets_new_quote_command_once_and_the_result_validates()
     {
-        var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "SystemPageCopies", "sales-purchase-quotes-v2.json");
+        var fixturePath = Path.Combine(AppContext.BaseDirectory, "SystemPageCopies", "sales-purchase-quotes-v2.json");
         var oldEnvelope = JsonNode.Parse(File.ReadAllText(fixturePath))!;
         var copy = oldEnvelope["definition"]!.DeepClone().AsObject();
         Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var oldError), oldError);

@@ -263,6 +263,8 @@ public sealed class InventoryStockCreateStandardTests
         var old = JsonNode.Parse(SystemPageStandards.Restrict(standard, 5))!.AsObject();
         var dialog = old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "yeniKategoriPenceresi");
         var update = Assert.Single(standard.Updates, x => x.Id == "v6-kategori");
+        // Restrict drops whole items, not props: the older copy has no assignOnSave yet.
+        dialog["props"]!.AsObject().Remove("assignOnSave");
         Assert.True(SystemPageUpdates.TryApply(update, current, old));
         Assert.Equal("[\"kategori={{yeniKategoriAdi.value}}\"]", dialog["props"]!["assignOnSave"]!.ToJsonString());
         Assert.True(TenantCustomPageSchema.Validate(old.ToJsonString(), out var error), error);

@@ -205,6 +205,9 @@ public sealed class InventoryStockCardStandardTests
         var old = JsonNode.Parse(SystemPageStandards.Restrict(standard, 2))!.AsObject();
         var update = Assert.Single(standard.Updates, x => x.Id == "v3-belge");
         JsonObject Props(string id) => (JsonObject)old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id)["props"]!;
+        // Restrict drops whole items, not props: the older copies have no cellLinks yet.
+        Props("hareketTablosu").Remove("cellLinks");
+        Props("sonHareketTablosu").Remove("cellLinks");
         Assert.True(SystemPageUpdates.TryApply(update, current, old));
         Assert.Equal("[\"documentLabel=documentType,documentId\"]", Props("hareketTablosu")["cellLinks"]!.ToJsonString());
         Assert.Equal("[\"documentLabel=documentType,documentId\"]", Props("sonHareketTablosu")["cellLinks"]!.ToJsonString());

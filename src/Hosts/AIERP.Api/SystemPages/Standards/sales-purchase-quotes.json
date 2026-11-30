@@ -147,49 +147,57 @@
     },
     "component:yeniTeklifTalepBilgisi": {
       "since": 3,
-      "label": "Yeni teklif formu"
+      "label": "Yeni teklif formu",
+      "requires": ["component:yeniTeklifPenceresi", "component:yeniTeklifTalep"]
     },
     "component:yeniTeklifTalep": {
       "since": 3,
       "label": "Onaylı satınalma talebi seçimi",
-      "requires": [
+      "requires": ["component:yeniTeklifTalepBilgisi", 
         "query:yeniTeklifTalepleri"
       ]
     },
     "component:yeniTeklifBilgileri": {
       "since": 3,
-      "label": "Yeni teklif formu"
+      "label": "Yeni teklif formu",
+      "requires": ["component:yeniTeklifPenceresi", "component:yeniTeklifTedarikci", "component:yeniTeklifNo", "component:yeniTeklifTarihi", "component:yeniTeklifGecerlilik", "component:yeniTeklifNotlari"]
     },
     "component:yeniTeklifKalemleri": {
       "since": 3,
       "label": "Yeni teklif formu",
-      "requires": [
+      "requires": ["component:yeniTeklifPenceresi", 
         "query:yeniTeklifKalemler"
       ]
     },
     "component:yeniTeklifToplami": {
       "since": 3,
-      "label": "Yeni teklif formu"
+      "label": "Yeni teklif formu",
+      "requires": ["component:yeniTeklifPenceresi"]
     },
     "component:yeniTeklifNo": {
       "since": 3,
-      "label": "Yeni teklif formu"
+      "label": "Yeni teklif formu",
+      "requires": ["component:yeniTeklifBilgileri"]
     },
     "component:yeniTeklifTarihi": {
       "since": 3,
-      "label": "Yeni teklif formu"
+      "label": "Yeni teklif formu",
+      "requires": ["component:yeniTeklifBilgileri"]
     },
     "component:yeniTeklifTedarikci": {
       "since": 3,
-      "label": "Yeni teklif formu"
+      "label": "Yeni teklif formu",
+      "requires": ["component:yeniTeklifBilgileri", "query:yeniTeklifTedarikcileri"]
     },
     "component:yeniTeklifGecerlilik": {
       "since": 3,
-      "label": "Yeni teklif formu"
+      "label": "Yeni teklif formu",
+      "requires": ["component:yeniTeklifBilgileri"]
     },
     "component:yeniTeklifNotlari": {
       "since": 3,
-      "label": "Yeni teklif formu"
+      "label": "Yeni teklif formu",
+      "requires": ["component:yeniTeklifBilgileri"]
     },
     "query:yeniTeklifTalepleri": {
       "since": 3,

@@ -99,7 +99,7 @@ public sealed class TenantCustomPageSchemaRecordTemplateTests
         var action = new { id = "act", type = "button", name = "act", props = new { slot = "tabAction", text = "Yeni" } };
         Accepted(Page(Template, [Summary(), Tabs("Genel=b1,act"), Section("b1", "a1"), Field("a1"), action]));
         Rejected(Page(Template, [Summary(), Tabs("Genel=b1"), Section("b1", "a1"), Field("a1"), action]), "Kayıt kartında her bölüm, tablo ve açıklama tam bir sekmede yer almalı.");
-        Rejected(Page(Template, [Summary(), Tabs("Genel=b1,act", "Diğer=act"), Section("b1", "a1"), Field("a1"), action]), "Kayıt kartında her bölüm, tablo ve açıklama tam bir sekmede yer almalı.");
+        Rejected(Page(Template, [Summary(), Tabs("Genel=b1,act", "Diğer=act"), Section("b1", "a1"), Field("a1"), action]), "'act' birden fazla sekmede veya yerleşimde kullanılamaz.");
     }
 
     [Fact]

@@ -30,7 +30,7 @@ public sealed class CustomerSystemPagesTests
         "cari.listele", "cari.getir", "cari.olustur", "cari.guncelle", "cari.pasifeAl", "cari.aktifEt", "cari.bakiye", "cari.adresleri",
         "cari.anaFirmaSecenekleri", "cari.gruplar", "cari.ozelAlanTanimlari", "cari.ozelAlanDegerleri", "cari.ozelAlanKaydet", "cari.iller",
         "cari.ilceler", "cari.adres.ekle", "cari.adres.guncelle", "cari.adres.pasifeAl", "cari.adres.aktifEt", "cari.ekstre", "cari.sayaclar",
-        "cari.dovizler", "cari.fiyatListeleri"
+        "cari.dovizler", "cari.fiyatListeleri", "cari.acikFaturalar"
     ];
 
     private static readonly string[] AddressParameters =
@@ -541,12 +541,12 @@ public sealed class CustomerSystemPagesTests
     {
         // Ana alanlar sekmede değil, sekmelerin üstündeki ayrı kartta (head) çizilir.
         HeadSlotUpdateAssertions.MovesSectionToHead("customer-create", "v5-ana-alanlar", "kimlikKarti", "kartSekmeleri",
-            new[] { "Genel=kimlikKarti,vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "Özel alanlar=ozelAlanlar", "Adresler=adresTablosu" });
+            new[] { "Genel=kimlikKarti,vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "Özel alanlar=ozelAlanlar", "Adresler=adresTablosu,yeniAdresDugmesi" });
         // Özel alanlar sekmesinden (v3) önceki bir kopya ne eski ne yeni sekme listesini taşır: güncelleme ona dokunmaz.
         var standard = SystemPageStandards.All["customer-create"];
         var update = Assert.Single(standard.Updates, x => x.Id == "v5-ana-alanlar");
         var v2 = HeadSlotUpdateAssertions.OldCopy(SystemPageStandards.Restrict(standard, 2), "kimlikKarti", "kartSekmeleri",
-            ["Genel=kimlikKarti,vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "Adresler=adresTablosu"]);
+            ["Genel=kimlikKarti,vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "Adresler=adresTablosu,yeniAdresDugmesi"]);
         Assert.True(TenantCustomPageSchema.Validate(v2.ToJsonString(), out var v2Error), v2Error);
         Assert.False(SystemPageUpdates.TryApply(update, JsonNode.Parse(standard.DefinitionJson)!, v2));
     }
@@ -629,8 +629,8 @@ public sealed class CustomerSystemPagesTests
 
     [Theory]
     // Satış & cari 1. dalga: customers v3 (Liste), customer-create v2 (Kayıt kartı), customer-ledger v3 (Liste) kalıplarına çizildi.
-    [InlineData("customers", "Cari Hesaplar", 5)]
-    [InlineData("customer-create", "Yeni Cari Kart", 6)]
+    [InlineData("customers", "Cari Hesaplar", 6)]
+    [InlineData("customer-create", "Yeni Cari Kart", 7)]
     [InlineData("customer-ledger", "Cari Hesap Hareketleri", 3)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {
@@ -712,7 +712,7 @@ public sealed class CustomerSystemPagesTests
         Assert.Null(Binding("customer-create", "guncelle", "customFields"));
         Assert.Equal("{{ozelAlanlar.degerler}}", Binding("customer-create", "ozelKaydet", "values"));
         Assert.Equal(new[] { "Genel=vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti",
-            "Finans ve vergi=finansKarti,muhasebeKarti", "Özel alanlar=ozelAlanlar", "Adresler=adresTablosu" }, Strings(Props("customer-create", "kartSekmeleri")["tabs"]));
+            "Finans ve vergi=finansKarti,muhasebeKarti", "Özel alanlar=ozelAlanlar", "Adresler=adresTablosu,yeniAdresDugmesi" }, Strings(Props("customer-create", "kartSekmeleri")["tabs"]));
         Assert.Equal(("lines", "dialogs"), ((string)Props("customer-create", "adresTablosu")["slot"]!, (string)Props("customer-create", "yeniAdresPenceresi")["slot"]!));
         Assert.Equal(new[] { "adresPasifeAl", "adresAktifEt", "adresDuzenle" }, Strings(Props("customer-create", "adresTablosu")["rowActions"]));
         Assert.Equal("{{adresTablosu.seciliSatir.id}}", Binding("customer-create", "adresPasifeAlSorgusu", "addressId"));
