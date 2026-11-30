@@ -1,0 +1,249 @@
+{
+  "screenKey": "fixed-asset-depreciation-report",
+  "title": "Amortisman raporu",
+  "description": "Kaydedilmiş amortismanları dönem ve kategori bazında inceleyin.",
+  "module": "Duran Varlık",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:donem": {
+      "since": 1,
+      "label": "Rapor dönemi"
+    },
+    "component:bitis": {
+      "since": 1,
+      "label": "Bitiş dönemi"
+    },
+    "component:defter": {
+      "since": 1,
+      "label": "Amortisman defteri"
+    },
+    "component:kategori": {
+      "since": 1,
+      "label": "Kategori filtresi"
+    },
+    "component:eldenCikarilan": {
+      "since": 1,
+      "label": "Elden çıkarılanları göster"
+    },
+    "component:sonuc": {
+      "since": 1,
+      "label": "Amortisman raporu",
+      "requires": [
+        "query:rapor"
+      ]
+    },
+    "component:raporYenile": {
+      "since": 1,
+      "label": "Raporu yenile",
+      "requires": [
+        "query:rapor"
+      ]
+    },
+    "component:parametreDialog": {
+      "since": 1,
+      "label": "Rapor parametreleri",
+      "requires": [
+        "component:donem",
+        "component:bitis",
+        "component:defter",
+        "component:kategori",
+        "component:eldenCikarilan"
+      ]
+    },
+    "component:parametreAc": {
+      "since": 1,
+      "label": "Rapor parametrelerini aç",
+      "requires": [
+        "component:parametreDialog"
+      ]
+    },
+    "query:rapor": {
+      "since": 1,
+      "label": "Amortisman raporunu getir",
+      "requires": [
+        "component:donem",
+        "component:defter",
+        "component:kategori",
+        "component:eldenCikarilan"
+      ]
+    },
+    "component:raporBlok": {
+      "since": 1,
+      "label": "Amortisman rapor bölümü",
+      "requires": [
+        "component:sonuc"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "donem",
+        "type": "input",
+        "name": "donem",
+        "props": {
+          "inputType": "date",
+          "label": "Başlangıç dönemi (ayın ilk günü)",
+          "slot": "dialog",
+          "required": true
+        }
+      },
+      {
+        "id": "bitis",
+        "type": "input",
+        "name": "bitis",
+        "props": {
+          "inputType": "date",
+          "label": "Bitiş dönemi (ayın ilk günü)",
+          "slot": "dialog",
+          "required": true
+        }
+      },
+      {
+        "id": "defter",
+        "type": "input",
+        "name": "defter",
+        "props": {
+          "inputType": "text",
+          "label": "Defter (accounting, tax, both)",
+          "defaultValue": "accounting",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "kategori",
+        "type": "input",
+        "name": "kategori",
+        "props": {
+          "inputType": "text",
+          "label": "Kategori",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "eldenCikarilan",
+        "type": "input",
+        "name": "eldenCikarilan",
+        "props": {
+          "inputType": "checkbox",
+          "label": "Elden çıkarılanları göster",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "parametreDialog",
+        "type": "dialog",
+        "name": "parametreDialog",
+        "props": {
+          "presentation": "dialog",
+          "title": "Rapor parametreleri",
+          "contains": [
+            "donem",
+            "bitis",
+            "defter",
+            "kategori",
+            "eldenCikarilan"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "sonuc",
+        "type": "dataTable",
+        "name": "sonuc",
+        "props": {
+          "query": "rapor",
+          "columns": [
+            "groups",
+            "totals",
+            "pendingCurrentMonthAssetCount"
+          ],
+          "columnLabels": [
+            "groups=Kategori grupları",
+            "totals=Genel toplam",
+            "pendingCurrentMonthAssetCount=Bu ay bekleyen kıymet"
+          ],
+          "slot": "item"
+        }
+      },
+      {
+        "id": "raporYenile",
+        "type": "button",
+        "name": "raporYenile",
+        "props": {
+          "text": "Yenile",
+          "actionType": "query",
+          "queryId": "rapor",
+          "slot": "actions",
+          "disabledWhen": "donem.value == null || bitis.value == null",
+          "disabledReason": "Başlangıç ve bitiş aylarını seçin."
+        }
+      },
+      {
+        "id": "parametreAc",
+        "type": "button",
+        "name": "parametreAc",
+        "props": {
+          "text": "Parametreler",
+          "actionType": "openDialog",
+          "dialogId": "parametreDialog",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "raporBlok",
+        "type": "section",
+        "name": "raporBlok",
+        "props": {
+          "title": "Amortisman raporu",
+          "columns": 1,
+          "members": [
+            "sonuc"
+          ],
+          "slot": "block"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "rapor",
+        "name": "rapor",
+        "kind": "read",
+        "operation": "duranVarlik.amortisman.rapor",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "from",
+            "binding": "{{donem.value}}",
+            "type": "date"
+          },
+          {
+            "name": "to",
+            "binding": "{{bitis.value}}",
+            "type": "date"
+          },
+          {
+            "name": "book",
+            "binding": "{{defter.value}}",
+            "type": "text"
+          },
+          {
+            "name": "category",
+            "binding": "{{kategori.value}}",
+            "type": "text"
+          },
+          {
+            "name": "includeDisposed",
+            "binding": "{{eldenCikarilan.value}}",
+            "type": "bool"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "free"
+    }
+  }
+}
