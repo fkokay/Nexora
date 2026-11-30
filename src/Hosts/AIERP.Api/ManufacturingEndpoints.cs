@@ -85,6 +85,93 @@ public static class ManufacturingEndpoints
             return Results.Ok(new CapacityLoadView(start, end, centerViews, allocations));
         });
 
+        group.MapGet("/operations", async (Guid? workCenterId, string? status, DateOnly? from, DateOnly? to,
+            ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
+            var today = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
+            var rangeStart = from ?? (to is { } onlyTo ? onlyTo.AddDays(-61) : null);
+            var rangeEnd = to ?? (from is { } onlyFrom ? onlyFrom.AddDays(61) : null);
+            if (rangeStart is { } queueFrom && rangeEnd is { } queueTo && (queueTo < queueFrom || queueTo.DayNumber - queueFrom.DayNumber >= 62))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["Tarih aralığı en fazla 62 gün olmalıdır."] });
+            if (status is not null && status is not ("Planned" or "InProgress" or "Completed"))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Durum Planned, InProgress veya Completed olmalıdır."] });
+            var query = from op in db.ManufacturingOrderOperations.AsNoTracking()
+                join order in db.ManufacturingOrders.AsNoTracking() on new { op.TenantId, Id = op.ManufacturingOrderId } equals new { order.TenantId, Id = order.Id }
+                join bom in db.BillOfMaterials.AsNoTracking() on new { order.TenantId, Id = order.BillOfMaterialId } equals new { bom.TenantId, Id = bom.Id }
+                join product in db.StockItems.AsNoTracking() on new { bom.TenantId, Id = bom.ProductStockItemId } equals new { product.TenantId, Id = product.Id }
+                where op.TenantId == tenantId && order.Status == ManufacturingOrderStatus.Released &&
+                    (status == null ? op.Status == ManufacturingOperationStatus.Planned || op.Status == ManufacturingOperationStatus.InProgress : op.Status.ToString() == status) &&
+                    (workCenterId == null || op.WorkCenterId == workCenterId) && op.ScheduledStartDate != null &&
+                    (rangeStart == null || op.ScheduledStartDate >= rangeStart) && (rangeEnd == null || op.ScheduledStartDate <= rangeEnd)
+                select new { op, order, product };
+            var rows = await query.OrderBy(x => x.op.ScheduledStartDate).ThenBy(x => x.op.WorkCenterCodeSnapshot)
+                .ThenBy(x => x.order.Code).ThenBy(x => x.op.Sequence).Take(500).ToListAsync(ct);
+            var result = new List<ManufacturingOperationQueueRow>(rows.Count);
+            foreach (var row in rows)
+            {
+                var predecessor = await db.ManufacturingOrderOperations.AsNoTracking().Where(x => x.TenantId == tenantId &&
+                    x.ManufacturingOrderId == row.order.Id && x.Sequence < row.op.Sequence).OrderByDescending(x => x.Sequence)
+                    .Select(x => new { x.Status, x.CompletedAt }).FirstOrDefaultAsync(ct);
+                var predecessorsComplete = !await db.ManufacturingOrderOperations.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.ManufacturingOrderId == row.order.Id &&
+                    x.Sequence < row.op.Sequence && x.Status != ManufacturingOperationStatus.Completed, ct);
+                var reason = OperationStartBlockedReason(row.order.Status, row.op, predecessorsComplete, predecessor?.Status ?? ManufacturingOperationStatus.Completed,
+                    predecessor?.CompletedAt, today);
+                var employee = row.op.PerformedByEmployeeId is { } employeeId
+                    ? await db.EmployeeRecords.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == employeeId).Select(x => x.FullName).FirstOrDefaultAsync(ct)
+                    : null;
+                result.Add(new(row.op.Id, row.order.Id, row.order.Code, row.order.Status.ToString(), row.product.Code, row.product.Name,
+                    row.order.PlannedQuantity, row.op.Sequence, row.op.WorkCenterId, row.op.WorkCenterCodeSnapshot, row.op.WorkCenterNameSnapshot,
+                    row.op.Status.ToString(), row.op.ScheduledStartDate, row.op.ScheduledStartMinuteOfDay, row.op.ScheduledEndDate,
+                    row.op.ScheduledEndMinuteOfDay, row.op.SetupMinutes, row.op.RunMinutes, row.op.ActualSetupMinutes, row.op.ActualRunMinutes,
+                    row.op.StartedAt, row.op.CompletedAt, employee, reason is null, row.op.Status == ManufacturingOperationStatus.InProgress, reason));
+            }
+            return Results.Ok(result);
+        });
+
+        group.MapGet("/completions", async (DateOnly? from, DateOnly? to, string? q, bool? onlyScrap, int? page, int? pageSize,
+            ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
+            var today = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
+            var start = from ?? today.AddDays(-29); var end = to ?? today;
+            var pageNo = page is null or 0 ? 1 : page.Value;
+            var size = pageSize is null or 0 ? 25 : pageSize.Value;
+            if (end < start || end.DayNumber - start.DayNumber >= 366)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["Tarih aralığı en fazla 366 gün olmalıdır."] });
+            if (pageNo < 1 || size is < 1 or > 200)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["pageSize"] = ["Sayfa 1'den başlamalı, sayfa boyutu 1–200 olmalıdır."] });
+            var query = from order in db.ManufacturingOrders.AsNoTracking()
+                join bom in db.BillOfMaterials.AsNoTracking() on new { order.TenantId, Id = order.BillOfMaterialId } equals new { bom.TenantId, Id = bom.Id }
+                join product in db.StockItems.AsNoTracking() on new { bom.TenantId, Id = bom.ProductStockItemId } equals new { product.TenantId, Id = product.Id }
+                join warehouse in db.Warehouses.AsNoTracking() on new { order.TenantId, Id = order.WarehouseId } equals new { warehouse.TenantId, Id = warehouse.Id }
+                where order.TenantId == tenantId && order.Status == ManufacturingOrderStatus.Completed && order.CompletedAt != null
+                select new { order, product, warehouse };
+            var search = q?.Trim();
+            if (!string.IsNullOrEmpty(search)) query = query.Where(x => x.order.Code.Contains(search) || x.product.Code.Contains(search) || x.product.Name.Contains(search));
+            var candidates = await query.OrderByDescending(x => x.order.CompletedAt).ToListAsync(ct);
+            var rows = new List<ManufacturingCompletionRow>();
+            foreach (var x in candidates)
+            {
+                if (AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(x.order.CompletedAt!.Value) < start || AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(x.order.CompletedAt.Value) > end) continue;
+                if (onlyScrap == true && (x.order.ScrapQuantity ?? 0m) <= 0m) continue;
+                var movements = await db.InventoryTransactions.AsNoTracking().Where(m => m.TenantId == tenantId && m.ManufacturingOrderId == x.order.Id && m.Direction == InventoryDirection.Receipt).ToListAsync(ct);
+                var totalCost = movements.Count > 0 && movements.All(m => m.UnitCostBase != null)
+                    ? movements.Sum(m => m.Quantity * m.UnitCostBase!.Value) : (decimal?)null;
+                var good = x.order.ActualGoodQuantity ?? 0m; var scrap = x.order.ScrapQuantity ?? 0m;
+                rows.Add(new(x.order.Id, x.order.Code, x.order.CompletedAt.Value, x.product.Code, x.product.Name, x.warehouse.Name,
+                    x.order.PlannedQuantity, good, scrap, x.order.PlannedQuantity == 0 ? 0m : decimal.Round(scrap * 100m / x.order.PlannedQuantity, 2),
+                    x.order.ScrapReason, totalCost, totalCost is null || good == 0 ? null : decimal.Round(totalCost.Value / good, 8)));
+            }
+            var reasons = rows.Where(x => x.ScrapQuantity > 0).GroupBy(x => x.ScrapReason ?? "Belirtilmedi")
+                .Select(g => new { reason = g.Key, orderCount = g.Count(), scrapQuantity = g.Sum(x => x.ScrapQuantity) })
+                .OrderByDescending(x => x.scrapQuantity).ThenBy(x => x.reason).Take(10).ToArray();
+            var totalCount = rows.Count; var totalGood = rows.Sum(x => x.ActualGoodQuantity); var totalScrap = rows.Sum(x => x.ScrapQuantity);
+            return Results.Ok(new { items = rows.Skip((pageNo - 1) * size).Take(size), page = pageNo, pageSize = size, totalCount,
+                orderCount = totalCount, totalGoodQuantity = totalGood, totalScrapQuantity = totalScrap,
+                scrapRatePercent = rows.Sum(x => x.PlannedQuantity) == 0 ? 0m : decimal.Round(totalScrap * 100m / rows.Sum(x => x.PlannedQuantity), 2), scrapReasons = reasons });
+        });
+
         workCenters.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
@@ -1213,29 +1300,15 @@ public static class ManufacturingEndpoints
             await using var transaction = await BeginMutationAsync(db, ct);
             var order = await LockOrderAsync(db, tenantId, id, ct);
             if (order is null) return Results.NotFound();
-            if (order.Status != ManufacturingOrderStatus.Released) return Results.Conflict(new { error = "Operasyon yalnız serbest bırakılmış üretim emrinde başlatılabilir." });
             var operation = await db.ManufacturingOrderOperations.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ManufacturingOrderId == id && x.Id == operationId, ct);
             if (operation is null) return Results.NotFound();
-            if (operation.Status != ManufacturingOperationStatus.Planned || operation.ScheduledStartDate is null)
-                return Results.Conflict(new { error = "Operasyon çizelgelenmemiş veya daha önce başlatılmış." });
-            if (AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow) < operation.ScheduledStartDate.Value)
-                return Results.Conflict(new { error = "Operasyon planlanan başlangıç tarihinden önce başlatılamaz." });
-            if (await db.ManufacturingOrderOperations.AnyAsync(x => x.TenantId == tenantId && x.ManufacturingOrderId == id && x.Sequence < operation.Sequence &&
-                    x.Status != ManufacturingOperationStatus.Completed, ct))
-                return Results.Conflict(new { error = "Önceki rota operasyonları tamamlanmadan bu operasyon başlatılamaz." });
-            if (operation.MinimumWaitDaysAfterPrevious > 0)
-            {
-                var previousOperation = await db.ManufacturingOrderOperations.AsNoTracking()
-                    .Where(x => x.TenantId == tenantId && x.ManufacturingOrderId == id && x.Sequence < operation.Sequence)
-                    .OrderByDescending(x => x.Sequence).Select(x => new { x.CompletedAt }).FirstOrDefaultAsync(ct);
-                if (previousOperation?.CompletedAt is { } previousCompletedAt)
-                {
-                    var earliestStartDate = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(previousCompletedAt)
-                        .AddDays(operation.MinimumWaitDaysAfterPrevious + 1);
-                    if (AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow) < earliestStartDate)
-                        return Results.Conflict(new { error = $"Önceki operasyon sonrası en az {operation.MinimumWaitDaysAfterPrevious} takvim günü beklenmeli; bu operasyon {earliestStartDate:yyyy-MM-dd} tarihinde başlatılabilir." });
-                }
-            }
+            var previous = await db.ManufacturingOrderOperations.AsNoTracking().Where(x => x.TenantId == tenantId && x.ManufacturingOrderId == id && x.Sequence < operation.Sequence)
+                .OrderByDescending(x => x.Sequence).Select(x => new { x.Status, x.CompletedAt }).FirstOrDefaultAsync(ct);
+            var predecessorsComplete = !await db.ManufacturingOrderOperations.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.ManufacturingOrderId == id &&
+                x.Sequence < operation.Sequence && x.Status != ManufacturingOperationStatus.Completed, ct);
+            var blocked = OperationStartBlockedReason(order.Status, operation, predecessorsComplete, previous?.Status ?? ManufacturingOperationStatus.Completed, previous?.CompletedAt,
+                AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow));
+            if (blocked is not null) return Results.Conflict(new { error = blocked });
             operation.Status = ManufacturingOperationStatus.InProgress; operation.StartedAt = DateTimeOffset.UtcNow;
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "manufacturing.operation.started", Resource = $"{order.Code}/{operation.Sequence}" });
             await db.SaveChangesAsync(ct); if (transaction is not null) await transaction.CommitAsync(ct);
@@ -1475,6 +1548,23 @@ public static class ManufacturingEndpoints
         var hasTenant = Guid.TryParse(user.FindFirstValue("tenant_id"), out tenantId);
         var hasUser = Guid.TryParse(user.FindFirstValue("sub"), out userId);
         return hasTenant && hasUser;
+    }
+
+    internal static string? OperationStartBlockedReason(ManufacturingOrderStatus orderStatus, ManufacturingOrderOperation operation, bool predecessorsComplete,
+        ManufacturingOperationStatus previousStatus, DateTimeOffset? previousCompletedAt, DateOnly today)
+    {
+        if (orderStatus != ManufacturingOrderStatus.Released) return "Operasyon yalnız serbest bırakılmış üretim emrinde başlatılabilir.";
+        if (operation.Status != ManufacturingOperationStatus.Planned || operation.ScheduledStartDate is null)
+            return "Operasyon çizelgelenmemiş veya daha önce başlatılmış.";
+        if (today < operation.ScheduledStartDate.Value) return "Operasyon planlanan başlangıç tarihinden önce başlatılamaz.";
+        if (!predecessorsComplete) return "Önceki rota operasyonları tamamlanmadan bu operasyon başlatılamaz.";
+        if (operation.MinimumWaitDaysAfterPrevious > 0 && previousCompletedAt is { } completed)
+        {
+            var earliestStartDate = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(completed).AddDays(operation.MinimumWaitDaysAfterPrevious + 1);
+            if (today < earliestStartDate)
+                return $"Önceki operasyon sonrası en az {operation.MinimumWaitDaysAfterPrevious} takvim günü beklenmeli; bu operasyon {earliestStartDate:yyyy-MM-dd} tarihinde başlatılabilir.";
+        }
+        return null;
     }
     private static List<MrpConversionResult> ReadMrpConversionState(string json) =>
         string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<List<MrpConversionResult>>(json) ?? [];
@@ -1902,6 +1992,14 @@ public sealed record ManufacturingCompleteRequest(IReadOnlyList<InventoryTrackin
     decimal? ActualGoodQuantity = null, decimal ScrapQuantity = 0m, string? ScrapReason = null);
 public sealed record ManufacturingOperationCompleteRequest(decimal ActualSetupMinutes, decimal ActualRunMinutes, Guid PerformedByEmployeeId,
     decimal ActualEnergyQuantityKwh = 0m, decimal ActualEnergyCostPerKwhBase = 0m);
+public sealed record ManufacturingOperationQueueRow(Guid Id, Guid OrderId, string OrderCode, string OrderStatus, string ProductCode, string ProductName,
+    decimal PlannedQuantity, int Sequence, Guid WorkCenterId, string WorkCenterCode, string WorkCenterName, string Status,
+    DateOnly? ScheduledStartDate, int? ScheduledStartMinuteOfDay, DateOnly? ScheduledEndDate, int? ScheduledEndMinuteOfDay,
+    decimal SetupMinutes, decimal RunMinutes, decimal? ActualSetupMinutes, decimal? ActualRunMinutes, DateTimeOffset? StartedAt,
+    DateTimeOffset? CompletedAt, string? OperatorName, bool CanStart, bool CanComplete, string? StartBlockedReason);
+public sealed record ManufacturingCompletionRow(Guid Id, string OrderCode, DateTimeOffset CompletedAt, string ProductCode, string ProductName,
+    string WarehouseName, decimal PlannedQuantity, decimal ActualGoodQuantity, decimal ScrapQuantity, decimal ScrapRatePercent,
+    string? ScrapReason, decimal? ActualTotalCostBase, decimal? UnitCostBase);
 public sealed record MrpDemandRequest(Guid StockItemId, decimal Quantity, DateOnly? RequiredByDate = null);
 public sealed record MrpPlanRequest(Guid WarehouseId, IReadOnlyList<MrpDemandRequest>? Demand = null, bool IncludeOpenSalesOrders = true, DateOnly? PlanDate = null);
 public sealed record MrpPlanConvertLineRequest(int LineIndex, Guid? BillOfMaterialId = null);

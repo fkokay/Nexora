@@ -298,10 +298,12 @@ const manufacturingSections: Record<
     description:
       "Talebi, mevcut stok ve tedarikle karşılaştırıp üretim önerilerini hazırlayın.",
   },
+  "manufacturing-operations": { title: "Operasyon kuyruğu", description: "Serbest bırakılmış üretim emirlerinin operasyonlarını izleyin." },
   "manufacturing-capacity": {
     title: "Kapasite yükleme",
     description: "İş merkezlerinin günlük kullanılabilir ve tahsis edilmiş kapasitesini inceleyin.",
   },
+  "manufacturing-completions": { title: "Üretim bildirimleri", description: "Tamamlanan üretim emirlerinin iyi miktar ve fire kayıtlarını izleyin." },
   "manufacturing-cost-variance": {
     title: "Maliyet analizi",
     description:
