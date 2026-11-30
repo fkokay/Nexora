@@ -15,6 +15,8 @@ const operators = { number: ["GreaterThan", "Equals"], text: ["Equals", "Contain
 const people = [{ id: "m", displayName: "Mehmet Demir" }];
 const rule = { code: "kural1", order: 1, enabled: true, always: false, field: "grandTotal", op: "GreaterThan", value: "100000", action: "approval", approverUserIds: ["m"], message: null };
 const view = (draftRules: unknown[] | null, publishedRules: unknown[] | null = null) => ({
+  document: "satis.siparis", transition: "onayla", chain: [{ kind: "state", label: "Taslak" }, { kind: "transition", label: "Onayla" }, { kind: "state", label: "Onaylı" }],
+  coreChecks: [], sampleFieldCodes: fields.map((field) => field.code),
   fields, operators,
   published: publishedRules ? { version: 1, status: "Published", rules: publishedRules, updatedAt: "2026-11-26T09:00:00Z", publishedAt: "2026-11-26T09:00:00Z" } : null,
   draft: draftRules ? { version: 2, status: "Draft", rules: draftRules, updatedAt: "2026-11-26T10:00:00Z", publishedAt: null } : null,
@@ -37,6 +39,9 @@ beforeEach(() => {
     if (url.endsWith("/people")) return json(people);
     if (url === "/api/finance/currency") return json({ baseCurrencyCode: "EUR" });
     if (url.startsWith("/api/sales/orders?")) return json({ items: [{ id: "order-guid-1", code: "SIP-001", customerName: "Örnek Cari", currencyCode: "EUR", grandTotal: 1250 }] });
+    if (url.endsWith("/satis.teklif/kabul") && method === "GET") return json({ ...view(null), document: "satis.teklif", transition: "kabul",
+      chain: [{ kind: "state", label: "Gönderildi" }, { kind: "transition", label: "Kabul" }, { kind: "state", label: "Onay bekliyor" }, { kind: "state", label: "Kabul edildi" }],
+      coreChecks: [{ title: "Teklif geçerlilik tarihi", note: "Süresi geçen teklifler kabul edilemez", outcome: "done" }] });
     if (url.endsWith("/onayla") && method === "GET") return rulesStatus === 200 ? json(view(null, [rule])) : json({}, rulesStatus);
     if (url.endsWith("/draft")) return json(view((body as { rules: unknown[] }).rules, [rule]));
     if (url.endsWith("/publish")) return json(view(null, [rule]));
@@ -122,6 +127,29 @@ describe("Kurallar ekranı (taslak 10)", () => {
     expect(el.querySelector(".dr-tr")?.textContent).toContain("Onayla7 adım");
     expect(el.querySelectorAll(".dr-main .dr-step")).toHaveLength(6);
     expect(el.querySelectorAll(".dr-main .dr-rule")).toHaveLength(1);
+  });
+
+  it("switching documents clears the old chain and uses teklif and Kabul copy", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<DocumentRulesPage token="t"/>); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(host.textContent).toContain("Taslak");
+    expect(host.textContent).toContain("Sevk et");
+
+    await act(async () => { root!.render(<DocumentRulesPage token="t" document="satis.teklif" transition="kabul"/>); });
+    expect(host.textContent).not.toContain("Sevk et");
+    expect(host.textContent).not.toContain("Faturalandı");
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(host.textContent).toContain("Gönderildi");
+    expect(host.textContent).toContain("Kabul edildi");
+    expect(host.textContent).not.toContain("Sevk et");
+    expect(host.textContent).not.toContain("Faturalandı");
+    expect(host.textContent).toContain("“Kabul” denince");
+    expect(host.textContent).toContain("Biri engellerse teklif kabul edilmez");
+    expect(host.textContent).toContain("Kural yok: teklifi kaydeden kendisi kabul eder.");
+    expect(host.textContent).toContain("Kabul'e basan");
   });
 
   it("öteki geçişlerde yalnız modülün adımları görünür", async () => {
