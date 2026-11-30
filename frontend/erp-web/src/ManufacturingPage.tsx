@@ -21,7 +21,6 @@ import {
   Info,
   Plus,
   Trash2,
-  X,
 } from "lucide-react";
 import { DetailLinesHead } from "./document-detail/DocumentDetailLayout";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
@@ -52,6 +51,7 @@ import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
 import { DefinitionEmptyPane, DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
 import { StatusTag } from "./list-page/StatusTag";
+import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import type { GridExportActions } from "./AdvancedDataGrid";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
@@ -2355,8 +2355,7 @@ export default function ManufacturingPage({
           order={selectedOrder}
           recipeTitle={orderRecipeTitle(selectedOrder)}
           unitCode={orderUnitCode(selectedOrder)}
-          busy={busy}
-          onStep={(step) => runOrderStep(selectedOrder, step)}
+          onOpen={() => openOrderPanel(selectedOrder.id)}
           route={orderRoute}
           onClose={orderPanel.close}
           takeFocus={orderPanel.takeFocus}
@@ -3955,59 +3954,31 @@ export default function ManufacturingPage({
                 Bir iş merkezi seçin ya da F2 ile yeni iş merkezi ekleyin.
               </DefinitionEmptyPane>
             ) : (
-          <aside
-            className="work-center-card work-center-detail"
-            aria-label="Seçili iş merkezi ayrıntısı"
-          >
-            {!selectedWorkCenter ? (
+          <RecordDetailPanel
+            className="mfg-work-center-detail"
+            ariaLabel="Seçili iş merkezi ayrıntısı"
+            code={selectedWorkCenter.code}
+            kind="İş merkezi"
+            title={selectedWorkCenter.name}
+            tags={<StatusTag tone={selectedWorkCenter.isActive ? "ok" : "off"}>{selectedWorkCenter.isActive ? "Etkin" : "Devre dışı"}</StatusTag>}
+            metrics={[
+              { label: "Günlük kapasite", value: selectedWorkCenter.capacityMinutesPerDay.toLocaleString("tr-TR"), unit: "dakika" },
+              { label: "Saatlik işçilik", value: selectedWorkCenter.laborCostPerHourBase.toLocaleString("tr-TR"), unit: "TRY" },
+            ]}
+            tabs={[["calendar", "Çalışma takvimi"], ["general", "Genel"], ["exceptions", "İstisnalar"]].map(([id, label]) => ({ id, label }))}
+            activeTab={workCenterTab}
+            onTabChange={(id) => setWorkCenterTab(id as typeof workCenterTab)}
+            facts={[
+              { label: "Genel gider / saat", value: `${selectedWorkCenter.overheadCostPerHourBase.toLocaleString("tr-TR")} TRY` },
+              { label: "Vardiya", value: `${minuteOfDayLabel(selectedWorkCenter.shiftStartMinuteOfDay)} – ${minuteOfDayLabel(selectedWorkCenter.shiftEndMinuteOfDay)}` },
+            ]}
+            onClose={() => void closeWorkCenterPane()}
+          >            {!selectedWorkCenter ? (
               <div className="manufacturing-empty" role="status">
                 Çalışma takvimi ayarları için önce bir iş merkezi tanımlayın.
               </div>
             ) : (
               <>
-                <div className="list-v2-detail-head">
-                  <div>
-                    <span className="list-v2-kind">İş merkezi</span>
-                    <h2>{selectedWorkCenter.name}</h2>
-                    <small className="work-center-detail-code">
-                      {selectedWorkCenter.code}
-                    </small>
-                  </div>
-                  {/* Below 1280px the record is a drawer over an inert list: this (or Esc) closes it. */}
-                  <button
-                    type="button"
-                    className="work-center-detail-close"
-                    aria-label="Detay panelini kapat"
-                    title="Detay panelini kapat"
-                    onClick={() => void closeWorkCenterPane()}
-                  >
-                    <X size={15} aria-hidden="true" />
-                  </button>
-                </div>
-                <div
-                  className="list-v2-tabs"
-                  role="tablist"
-                  aria-label="İş merkezi ayrıntı sekmeleri"
-                >
-                  {(
-                    [
-                      ["calendar", "Çalışma takvimi"],
-                      ["general", "Genel"],
-                      ["exceptions", "İstisnalar"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      aria-selected={workCenterTab === key}
-                      className={workCenterTab === key ? "is-active" : ""}
-                      onClick={() => setWorkCenterTab(key)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
                 {workCenterTab === "general" ? (
                   <div className="work-center-tab-body">
                     <dl className="list-v2-facts">
@@ -4794,7 +4765,7 @@ export default function ManufacturingPage({
                 )}
               </>
             )}
-          </aside>
+          </RecordDetailPanel>
             )
           }
         />

@@ -1,12 +1,7 @@
 import type { KeyboardEvent, MouseEvent, MutableRefObject, ReactNode } from "react";
-import { X } from "lucide-react";
 import type { GridExportActions } from "../AdvancedDataGrid";
 import { ListFooter } from "../list-page/ListFooter";
-import {
-  SalesPanelFacts,
-  SalesPanelSection,
-} from "../sales/components/SalesListDetailPanel";
-import "../sales/sales-list-v2.css";
+import { RecordDetailPanel } from "../list-page/RecordDetailPanel";
 
 /**
  * Props that turn an İK AdvancedDataGrid into the list type (same as Satış / Üretim): checkbox column, a page-owned
@@ -104,27 +99,15 @@ type PanelProps = {
 };
 
 /** Right-hand panel of an İK list (Satış panel frame): the current row's summary from the list data. */
-export function HrRecordPanel({ label, code, title, tags, facts, note, onClose, closeLabel }: PanelProps) {
-  return (
-    <aside className="sales-ld hr-ld" aria-label={label} tabIndex={-1}>
-      <div className="sales-ld-head">
-        <div className="sales-ld-top">
-          <span className="nx-code">{code ?? ""}</span>
-          <span className="sales-ld-actions">
-            <button type="button" className="sales-ld-close" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
-              <X size={15} aria-hidden="true" />
-            </button>
-          </span>
-        </div>
-        <h3>{title || "—"}</h3>
-        {tags && <div className="sales-ld-labels">{tags}</div>}
-      </div>
-      <div className="sales-ld-body">
-        <SalesPanelSection title={label}>
-          <SalesPanelFacts items={facts} />
-        </SalesPanelSection>
-        {note && <p className="sales-ld-muted">{note}</p>}
-      </div>
-    </aside>
-  );
+export function HrRecordPanel({ label, code, title, tags, facts, note, onClose }: PanelProps) {
+  return <RecordDetailPanel
+    ariaLabel={label}
+    code={code}
+    kind="Personel kaydı"
+    title={title || "—"}
+    tags={tags}
+    facts={facts}
+    note={note}
+    onClose={onClose}
+  />;
 }
