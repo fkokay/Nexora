@@ -1493,8 +1493,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} totals={totals} density={props.density === "comfort" ? "comfort" : "dense"}
           selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined}
           onSelectedRowsChange={props.selectableRows === true && tableName ? (rows) => {
-            const typeInput = typeof props.selectionValueInput === "string" ? runtime.inputById[props.selectionValueInput] : undefined;
-            const selectedRows = rows.map((row) => ({ invoiceLineId: row.invoiceLineId, costType: typeInput ? runtime.inputValues[typeInput.id] : undefined }));
+            const fields = Array.isArray(props.selectionFields) ? props.selectionFields.filter((field): field is string => typeof field === "string") : [];
+            const selectedRows = rows.map((row) => Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]])));
             runtime.selectMany(tableName, selectedRows);
           } : undefined} paging={paging}
           rowActions={rowActions} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
@@ -2377,6 +2377,19 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       const info = tablePageInfo(table, scope, raw);
       pages[table.name!] = info;
       scope[table.name!] = { seciliSatir: selections[table.name!] ?? null, seciliSatirler: multiSelections[table.name!] ?? [], sayfa: info.page, sayfaBoyutu: info.pageSize };
+    }
+    // Project selected rows after every scope builder, so bindings always see the current input value.
+    for (const table of flat.filter((item) => item.type === "dataTable" && item.name && item.props?.selectableRows === true)) {
+      const fields = Array.isArray(table.props?.selectionFields)
+        ? table.props.selectionFields.filter((field): field is string => typeof field === "string") : [];
+      const valueInputId = typeof table.props?.selectionValueInput === "string" ? table.props.selectionValueInput : "";
+      const valueField = typeof table.props?.selectionValueField === "string" ? table.props.selectionValueField : "";
+      const selectedRows = (multiSelections[table.name!] ?? []).map((row) => {
+        const selected = Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]]));
+        if (valueInputId && valueField && valueInputId in raw) selected[valueField] = raw[valueInputId];
+        return selected;
+      });
+      scope[table.name!] = { ...(scope[table.name!] as Record<string, unknown> ?? {}), seciliSatirler: selectedRows };
     }
     return { scope, raw, pages, defaults };
   };
@@ -3737,7 +3750,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // sekmeye geçmek): ileti ve sekme işareti ancak değişiklikten ya da eylem denemesinden (validateFor) sonra görünür.
     blurInput: (componentId) => { if (componentId in touchedRef.current) storeMessage(componentId, inputMessage(componentId, inputValues[componentId])); },
     tabOwned, topLevelById, ancestorsOf,
-    selections, select, selectMany: (tableName, rows) => setMultiSelections((current) => current[tableName]?.length === rows.length && current[tableName]?.every((row, index) => row.invoiceLineId === rows[index].invoiceLineId && row.costType === rows[index].costType) ? current : { ...current, [tableName]: rows }),
+    selections, select, selectMany: (tableName, rows) => setMultiSelections((current) => current[tableName]?.length === rows.length && current[tableName]?.every((row, index) => {
+      const next = rows[index];
+      const keys = Object.keys(row);
+      return keys.length === Object.keys(next).length && keys.every((key) => Object.is(row[key], next[key]));
+    }) ? current : { ...current, [tableName]: rows }),
     queryById, inputErrors, ownedInputs, inputById, tableById, rights, rerun, isPreview,
     writeFor, events, codeHost,
     movedButtons, writeLock, actionStatus,

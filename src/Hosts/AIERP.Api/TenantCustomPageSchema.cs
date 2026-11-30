@@ -1952,6 +1952,7 @@ internal static partial class TenantCustomPageSchema
         ["columnOptionsWhen"] = ["editableGrid"], ["columnStaticOptions"] = ["editableGrid"],
         ["autoId"] = ["input"], ["optionsWhen"] = ["input"], ["clearsOnChange"] = ["input"],
         ["openParam"] = ["dataTable"], ["legacyScreen"] = ["button"], ["bulkDeleteQuery"] = ["dataTable"], ["detailToggleInput"] = ["dataTable"],
+        ["selectionFields"] = ["dataTable"], ["selectionValueInput"] = ["dataTable"], ["selectionValueField"] = ["dataTable"],
         ["fillQuery"] = ["editableGrid"], ["fillColumns"] = ["editableGrid"], ["skipWhenZero"] = ["editableGrid"],
         ["lookupFills"] = ["editableGrid"], ["formulas"] = ["editableGrid"], ["rowNumberColumn"] = ["editableGrid"],
         ["lockColumnsWhen"] = ["editableGrid"], ["readOnly"] = ["input"], ["mask"] = ["input"]
@@ -2011,6 +2012,20 @@ internal static partial class TenantCustomPageSchema
             { error = $"'{prop.Name}' doğru ya da yanlış olmalıdır."; return false; }
             if (prop.Name == "slot" && prop.Value.ValueKind != JsonValueKind.String)
             { error = "'slot' bir metin olmalıdır."; return false; }
+        }
+        if (typeText == "dataTable")
+        {
+            if (props.TryGetProperty("selectionFields", out var selectionFields)
+                && (selectionFields.ValueKind != JsonValueKind.Array || selectionFields.GetArrayLength() is < 1 or > 20
+                    || selectionFields.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString()) || x.GetString()!.Length > 128)
+                    || selectionFields.EnumerateArray().Select(x => x.GetString()).Distinct(StringComparer.Ordinal).Count() != selectionFields.GetArrayLength()))
+                return Fail("'selectionFields' boş olmayan, benzersiz sütun kodlarından oluşmalıdır.", out error);
+            var hasSelectionValueInput = props.TryGetProperty("selectionValueInput", out var selectionValueInput);
+            var hasSelectionValueField = props.TryGetProperty("selectionValueField", out var selectionValueField);
+            if (hasSelectionValueInput != hasSelectionValueField
+                || hasSelectionValueInput && (selectionValueInput.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(selectionValueInput.GetString()) || selectionValueInput.GetString()!.Length > 64
+                    || selectionValueField.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(selectionValueField.GetString()) || selectionValueField.GetString()!.Length > 128))
+                return Fail("'selectionValueInput' ve 'selectionValueField' birlikte geçerli metin olmalıdır.", out error);
         }
         return typeText switch
         {

@@ -69,23 +69,34 @@ const costCandidates = [{ invoiceLineId: COST_LINE, invoiceId: '88888888-0000-00
 const costsView = { lines: [{ id: COST_LINE, costType: 'Freight', supplierId: costCandidates[0].supplierId, supplierName: 'ABC Lojistik', invoiceId: costCandidates[0].invoiceId, invoiceNumber: 'AF-2026-031', invoiceDate: '2026-11-10', description: 'Hamburg–Mersin navlun', currencyCode: 'TRY', amountTransaction: 42500, exchangeRate: 1, amountBase: 42500, status: 'Pending', distributionId: null }], distributions: [{ id: COST_DIST, code: 'EKM-0012', entryDate: '2026-11-12', allocationMethod: 'Value', totalBase: 42500, capitalizedBase: 42500, consumedBase: 0, reversalOfId: null, isReversed: false, description: 'İthalat masraf dağıtımı' }], totalBase: 42500, distributedBase: 0, pendingBase: 42500, canDistribute: true, distributeBlockedReason: null };
 
 const costOps = [
-  ['disTicaret.masraf.dosyaGetir', 'GET', '/api/foreign-trade/cases/{id}/costs', 'list', 'lines', ['id']],
+  ['disTicaret.masraf.dosyaGetir', 'GET', '/api/foreign-trade/cases/{id}/costs', 'record', null, ['id']],
   ['disTicaret.masraf.satirlari', 'GET', '/api/foreign-trade/cases/{id}/costs', 'list', 'lines', ['id']],
   ['disTicaret.masraf.dagitimlari', 'GET', '/api/foreign-trade/cases/{id}/costs', 'list', 'distributions', ['id']],
-  ['disTicaret.masraf.adaylari', 'GET', '/api/foreign-trade/cost-candidates', 'list', null, ['q']],
+  ['disTicaret.masraf.adaylari', 'GET', '/api/foreign-trade/cost-candidates', 'list', null, ['supplierId', 'q']],
   ['disTicaret.masraf.bagla', 'POST', '/api/foreign-trade/cases/{id}/cost-links', 'record', null, ['id', 'lines']],
   ['disTicaret.masraf.bagKaldir', 'POST', '/api/foreign-trade/cases/{id}/cost-links/{costLineId}/unlink', 'record', null, ['id', 'costLineId']],
   ['disTicaret.masraf.dagit', 'POST', '/api/foreign-trade/cases/{id}/cost-distributions', 'record', null, ['id', 'requestId', 'entryDate', 'allocationMethod', 'description']],
   ['disTicaret.masraf.tersKayit', 'POST', '/api/foreign-trade/cases/{id}/cost-distributions/{distributionId}/reverse', 'record', null, ['id', 'distributionId', 'reason']],
-].map(([name, method, route, shape, rowsPath, params]) => ({ name, label: String(name), module: 'Dış Ticaret', kind: method === 'GET' ? 'read' : 'write', pageKind: method === 'GET' ? 'read' : 'update', method, route,
-  parameters: (params as string[]).map((p) => ({ name: p, in: (route as string).includes(`{${p}}`) ? 'route' : method === 'GET' ? 'query' : 'body', type: p === 'lines' ? 'list' : p === 'id' || p.endsWith('Id') || p === 'requestId' ? 'guid' : p === 'entryDate' ? 'date' : 'text', required: false, items: p === 'lines' ? [{ code: 'invoiceLineId', label: 'Fatura satırı', dataType: 'guid', required: true }, { code: 'costType', label: 'Masraf türü', dataType: 'text', required: true }] : null })),
-  result: { shape, rowsPath, columns: (name === 'disTicaret.masraf.adaylari' ? [
-    ['invoiceLineId', 'Fatura satırı', 'guid'], ['invoiceDate', 'Tarih', 'date'], ['invoiceNumber', 'Fatura', 'text'], ['supplierName', 'Cari', 'text'], ['description', 'Açıklama', 'text'], ['amountTransaction', 'Tutar', 'decimal'], ['currencyCode', 'Döviz', 'text'], ['expenseAccountName', 'Gider hesabı', 'text'],
+].map(([name, method, route, shape, rowsPath, params]) => {
+  const columns = name === 'disTicaret.masraf.adaylari' ? [
+    ['invoiceLineId', 'Invoice line ID', 'guid'], ['invoiceId', 'Invoice ID', 'guid'], ['invoiceNumber', 'Invoice number', 'text'], ['invoiceDate', 'Invoice date', 'date'],
+    ['supplierId', 'Supplier ID', 'guid'], ['supplierName', 'Supplier', 'text'], ['lineNumber', 'Sat\u0131r', 'int'], ['description', 'A\u00e7\u0131klama', 'text'],
+    ['currencyCode', 'D\u00f6viz', 'text'], ['amountTransaction', 'Transaction amount', 'decimal'], ['expenseAccountName', 'Expense account', 'text'],
+  ] : name === 'disTicaret.masraf.satirlari' ? [
+    ['id', 'Kimlik', 'guid'], ['costType', 'Cost type', 'text'], ['supplierId', 'Supplier ID', 'guid'], ['supplierName', 'Supplier', 'text'], ['invoiceId', 'Invoice ID', 'guid'],
+    ['invoiceNumber', 'Invoice number', 'text'], ['invoiceDate', 'Invoice date', 'date'], ['description', 'A\u00e7\u0131klama', 'text'], ['currencyCode', 'D\u00f6viz', 'text'],
+    ['amountTransaction', 'Transaction amount', 'decimal'], ['exchangeRate', 'Kur', 'decimal'], ['amountBase', 'Tutar', 'decimal'], ['status', 'Durum', 'text'], ['distributionId', 'Distribution ID', 'guid'],
   ] : name === 'disTicaret.masraf.dagitimlari' ? [
-    ['id', 'Kimlik', 'guid'], ['code', 'Dağıtım', 'text'], ['entryDate', 'Tarih', 'date'], ['allocationMethod', 'Yöntem', 'text'], ['totalBase', 'Tutar', 'decimal'], ['capitalizedBase', 'Stoka eklenen', 'decimal'], ['consumedBase', 'Tüketilen', 'decimal'], ['description', 'Açıklama', 'text'], ['isReversed', 'Ters kayıt', 'bool'],
-  ] : name === 'disTicaret.masraf.satirlari' || name === 'disTicaret.masraf.dosyaGetir' ? [
-    ['id', 'Kimlik', 'guid'], ['costType', 'Tür', 'text'], ['supplierName', 'Cari', 'text'], ['invoiceNumber', 'Fatura', 'text'], ['description', 'Satır açıklaması', 'text'], ['amountBase', 'Tutar (TL)', 'decimal'], ['status', 'Durum', 'text'], ['currencyCode', 'Döviz', 'text'], ['amountTransaction', 'Döviz tutarı', 'decimal'], ['exchangeRate', 'Kur', 'decimal'],
-  ] : []).map(([code, label, dataType]) => ({ code, label, dataType })), flatten: [], metaPaths: shape === 'record' ? [] : ['totalBase', 'distributedBase', 'pendingBase', 'canDistribute', 'distributeBlockedReason'] }, sourceOperation: null, fixedBody: null, since: '2026-11-30', deprecated: false, allowed: true, routeVariants: [], bodyMap: null }));
+    ['id', 'Kimlik', 'guid'], ['code', 'Kod', 'text'], ['entryDate', 'Hareket tarihi', 'date'], ['allocationMethod', 'Da\u011f\u0131t\u0131m y\u00f6ntemi', 'text'],
+    ['totalBase', 'Total base amount', 'decimal'], ['capitalizedBase', 'Capitalized amount', 'decimal'], ['consumedBase', 'Consumed amount', 'decimal'],
+    ['reversalOfId', 'Reversal of ID', 'guid'], ['isReversed', 'Ters \u00e7evrildi', 'bool'], ['description', 'A\u00e7\u0131klama', 'text'],
+  ] : ['totalBase', 'distributedBase', 'pendingBase', 'canDistribute', 'distributeBlockedReason'].map((code) => [code, code, code === 'canDistribute' ? 'bool' : code === 'distributeBlockedReason' ? 'text' : 'decimal']);
+  return { name, label: String(name), module: 'D\u0131\u015f Ticaret', kind: method === 'GET' ? 'read' : 'write', pageKind: method === 'GET' ? 'read' : name === 'disTicaret.masraf.dagit' || name === 'disTicaret.masraf.tersKayit' ? 'insert' : 'update', method, route,
+    parameters: (params as string[]).map((p) => ({ name: p, in: (route as string).includes(`{${p}}`) ? 'route' : method === 'GET' ? 'query' : 'body', type: p === 'lines' ? 'list' : p === 'id' || p.endsWith('Id') || p === 'requestId' ? 'guid' : p === 'entryDate' ? 'date' : 'text', required: false, items: p === 'lines' ? [{ code: 'invoiceLineId', label: 'Invoice line ID', dataType: 'guid', required: true }, { code: 'costType', label: 'Cost type', dataType: 'text', required: true }] : null })),
+    result: { shape, rowsPath, columns: columns.map(([code, label, dataType]) => ({ code, label, dataType })), flatten: [],
+      metaPaths: name === 'disTicaret.masraf.dosyaGetir' ? ['totalBase', 'distributedBase', 'pendingBase', 'canDistribute', 'distributeBlockedReason'] : [] },
+    sourceOperation: null, fixedBody: null, since: '2026-11-30', deprecated: false, allowed: true, routeVariants: [], bodyMap: null };
+});
 
 function setup(params: Record<string, string> = {}) {
   setPageParams(KEY, params);
@@ -290,13 +301,13 @@ describe('Dış ticaret dosyası standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Fatura satırı bağla' }, T));
     await waitFor(() => expect(calls.some((call) => call.url.startsWith('/api/foreign-trade/cost-candidates'))).toBe(true), T);
     await screen.findByText('AF-2026-031', {}, T);
-    fireEvent.change(input('masrafTuru'), { target: { value: 'Freight' } });
     const row = screen.getByText('AF-2026-031').closest('tr')!;
     fireEvent.click(within(row).getByRole('checkbox'));
+    fireEvent.change(input('masrafTuru'), { target: { value: 'Insurance' } });
     fireEvent.click(screen.getByRole('button', { name: 'Bağla' }));
     await waitFor(() => expect(writes().some((call) => call.url.includes('/cost-links') && call.url.endsWith('/cost-links'))).toBe(true), T);
     const request = writes().find((call) => call.url.endsWith('/cost-links'))!;
-    expect(JSON.parse(request.body!)).toMatchObject({ lines: [{ invoiceLineId: COST_LINE, costType: 'Freight' }] });
+    expect(JSON.parse(request.body!)).toMatchObject({ lines: [{ invoiceLineId: COST_LINE, costType: 'Insurance' }] });
   });
 
   it('sends requestId, entry date and allocation method, and explains a blocked distribution', async () => {
