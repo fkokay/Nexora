@@ -322,6 +322,7 @@ public sealed class StandaloneSupplierInvoiceDraftIntegrationTests
         Assert.NotNull(savedDraft.PostedAt);
         Assert.NotNull(savedDraft.PostedByUserId);
         var journal = await verify.JournalEntries.Include(x => x.Lines).SingleAsync(x => x.TenantId == tenantId && x.SourceType == "StandaloneInvoiceDraft" && x.SourceId == draft.Id);
+        Assert.Equal(1.5m, savedDraft.ExchangeRate);
         Assert.Equal(180m, journal.Lines.Sum(x => x.Debit));
         Assert.Equal(180m, journal.Lines.Sum(x => x.Credit));
         Assert.Equal(1, await verify.CustomerLedgerEntries.CountAsync(x => x.TenantId == tenantId && x.PurchaseInvoiceDraftId == draft.Id));
@@ -334,6 +335,12 @@ public sealed class StandaloneSupplierInvoiceDraftIntegrationTests
         Assert.Equal(0, await verify.SupplierPayments.CountAsync(x => x.TenantId == tenantId));
         Assert.Equal(PurchaseInvoiceDraftStatus.Draft, (await verify.PurchaseInvoiceDrafts.SingleAsync(x => x.TenantId == tenantId && x.Id == duplicateDraft.Id)).Status);
         Assert.Equal(1, await verify.JournalEntries.CountAsync(x => x.TenantId == tenantId && x.SourceType == "StandaloneInvoiceDraft"));
+    }
+
+    [Fact]
+    public async Task Post_stores_exchange_rate_used_for_journal()
+    {
+        await Standalone_invoice_posting_is_explicit_idempotent_balanced_and_tenant_scoped();
     }
 
     private sealed class AllowStandaloneInvoicePermissions : IPlatformPermissionAuthorizer

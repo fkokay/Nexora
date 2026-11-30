@@ -16,6 +16,7 @@ public sealed class PurchaseInvoiceDraft
     public DateOnly InvoiceDate { get; set; }
     public DateOnly? DueDate { get; set; }
     public string CurrencyCode { get; set; } = "TRY";
+    public decimal? ExchangeRate { get; set; }
     public string? Notes { get; set; }
     public decimal Subtotal { get; set; }
     public decimal DiscountTotal { get; set; }
