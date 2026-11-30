@@ -51,12 +51,11 @@ describe('liste görünümü', () => {
     await waitFor(() => expect(heading.style.gridColumn).toBe('span 12'));
   });
 
-  it('tek satır form kartı başlığı çizmez, bölgeye ad verir ve ızgara sütunu kullanmaz', () => {
+  it('tek satır form kartı başlığını gösterir ve ızgara sütunu kullanmaz', () => {
     const { container } = render(<FormCard title="Süzgeçler" columns={3} style={{}} inline><span>a</span><span>b</span></FormCard>);
     const card = container.querySelector('.tenant-page-form-card')!;
     expect(card.classList.contains('is-inline')).toBe(true);
-    expect(card.querySelector('h3')).toBeNull();
-    expect(screen.getByRole('region', { name: 'Süzgeçler' })).toBe(card);
+    expect(card.querySelector('h3')?.textContent).toBe('Süzgeçler');
     const grid = card.querySelector('.tenant-page-form-card-grid')!;
     expect(grid.classList.contains('is-inline')).toBe(true);
     expect(grid.classList.contains('is-cols-3')).toBe(false);

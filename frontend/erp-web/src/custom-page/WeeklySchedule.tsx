@@ -20,15 +20,16 @@ export function WeeklySchedule({ value, mode = "display", onChange, style }: {
 }) {
   const minutes = parse(value);
   const total = Object.values(minutes).reduce((sum, n) => sum + n, 0);
-  if (mode === "edit") return <section className="tenant-weekly-schedule-edit" style={style} aria-label="Haftalık çalışma saatleri">
+  if (mode === "edit") return <section className="tenant-page-block tenant-weekly-schedule-edit" style={style} aria-label="Haftalık çalışma saatleri">
+    <h3>Haftalık çalışma saatleri</h3>
     <div className="tenant-weekly-schedule-days">{WEEK_DAYS.map(([key, label]) => <label key={key}>{label}
       <input type="time" aria-label={label} value={clock(minutes[key])} onChange={(event) => {
         const [hour, minute] = event.target.value.split(":").map(Number);
         onChange?.(JSON.stringify({ ...minutes, [key]: hour * 60 + minute }));
       }} />
     </label>)}</div>
-    <div className="tenant-weekly-schedule-shortcuts"><button type="button" onClick={() => onChange?.(JSON.stringify(Object.fromEntries(WEEK_DAYS.map(([key], i) => [key, i < 5 ? 540 : 0]))))}>Hafta içi 09:00 doldur</button></div>
-    <strong>Toplam {hours(total)}</strong>
+    <div className="tenant-weekly-schedule-shortcuts"><button type="button" className="tenant-page-button is-secondary" onClick={() => onChange?.(JSON.stringify(Object.fromEntries(WEEK_DAYS.map(([key], i) => [key, i < 5 ? 540 : 0]))))}>Hafta içi 09:00 doldur</button></div>
+    <footer className="tenant-weekly-schedule-footer"><strong>Toplam {hours(total)}</strong></footer>
   </section>;
   const max = Math.max(1, ...Object.values(minutes));
   return <section className="tenant-weekly-schedule" style={style} aria-label="Haftalık çalışma saatleri">

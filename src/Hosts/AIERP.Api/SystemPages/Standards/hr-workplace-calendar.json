@@ -348,7 +348,8 @@
           "icon": "plus",
           "actionType": "openDialog",
           "dialogId": "createDialog",
-          "slot": "actions"
+          "slot": "actions",
+          "visibleWhen": "tabs.aktifSekme == 'Çalışma takvimleri'"
         },
         "name": "newButton"
       },
@@ -360,7 +361,8 @@
           "icon": "copy",
           "actionType": "openDialog",
           "dialogId": "createDialog",
-          "slot": "actions"
+          "slot": "actions",
+          "visibleWhen": "tabs.aktifSekme == 'Çalışma takvimleri'"
         },
         "name": "copyButton"
       },
@@ -374,7 +376,7 @@
           "queryId": "approveCalendar",
           "disabledWhen": "calendarList.seciliSatir.canApprove != true",
           "slot": "actions",
-          "visibleWhen": "calendarList.seciliSatir.status == 'PendingApproval'"
+          "visibleWhen": "tabs.aktifSekme == 'Çalışma takvimleri' && calendarList.seciliSatir.status == 'PendingApproval'"
         },
         "name": "approveButton"
       },
@@ -388,7 +390,7 @@
           "queryId": "rejectCalendar",
           "disabledWhen": "calendarList.seciliSatir.canApprove != true",
           "slot": "actions",
-          "visibleWhen": "calendarList.seciliSatir.status == 'PendingApproval'"
+          "visibleWhen": "tabs.aktifSekme == 'Çalışma takvimleri' && calendarList.seciliSatir.status == 'PendingApproval'"
         },
         "name": "rejectButton"
       },
@@ -811,7 +813,8 @@
           "icon": "plus",
           "actionType": "openDialog",
           "dialogId": "assignmentDialog",
-          "slot": "actions"
+          "slot": "actions",
+          "visibleWhen": "tabs.aktifSekme == 'Personel atamaları'"
         }
       },
       {
@@ -823,7 +826,8 @@
           "icon": "plus",
           "actionType": "openDialog",
           "dialogId": "overrideDialog",
-          "slot": "actions"
+          "slot": "actions",
+          "visibleWhen": "tabs.aktifSekme == 'Kişisel istisnalar'"
         }
       },
       {
@@ -835,7 +839,7 @@
           "actionType": "query",
           "queryId": "approveAssignment",
           "disabledWhen": "assignmentList.seciliSatir.canApprove != true",
-          "visibleWhen": "assignmentList.seciliSatir.status == 'PendingApproval'",
+          "visibleWhen": "tabs.aktifSekme == 'Personel atamaları' && assignmentList.seciliSatir.status == 'PendingApproval'",
           "slot": "actions"
         }
       },
@@ -848,7 +852,7 @@
           "actionType": "query",
           "queryId": "rejectAssignment",
           "disabledWhen": "assignmentList.seciliSatir.canApprove != true",
-          "visibleWhen": "assignmentList.seciliSatir.status == 'PendingApproval'",
+          "visibleWhen": "tabs.aktifSekme == 'Personel atamaları' && assignmentList.seciliSatir.status == 'PendingApproval'",
           "slot": "actions"
         }
       },
@@ -861,7 +865,7 @@
           "actionType": "query",
           "queryId": "approveOverride",
           "disabledWhen": "overrideList.seciliSatir.canApprove != true",
-          "visibleWhen": "overrideList.seciliSatir.status == 'PendingApproval'",
+          "visibleWhen": "tabs.aktifSekme == 'Kişisel istisnalar' && overrideList.seciliSatir.status == 'PendingApproval'",
           "slot": "actions"
         }
       },
@@ -874,7 +878,7 @@
           "actionType": "query",
           "queryId": "rejectOverride",
           "disabledWhen": "overrideList.seciliSatir.canApprove != true",
-          "visibleWhen": "overrideList.seciliSatir.status == 'PendingApproval'",
+          "visibleWhen": "tabs.aktifSekme == 'Kişisel istisnalar' && overrideList.seciliSatir.status == 'PendingApproval'",
           "slot": "actions"
         }
       },

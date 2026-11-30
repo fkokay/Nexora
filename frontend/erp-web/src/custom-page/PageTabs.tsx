@@ -26,13 +26,15 @@ export function boundTab(tab: { label: string; ids: string[] }, scope: PageScope
  * etkin olmayan paneller `hidden` taşır. `jumpTo.signal` değişince o sekme etkinleşir ve içindeki ilk geçersiz denetime
  * odak verilir.
  */
-export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwned, renderActions, errorCounts, jumpTo, style, tabAnchor, activeIndex }: {
+export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwned, renderActions, errorCounts, jumpTo, style, tabAnchor, activeIndex, onActiveChange }: {
   id: string; tabs: PageTab[]; defaultTab: number;
   /**
    * Dışarıdan denetlenen etkin sekme; verilirse kendi durumunu ezer. Tuval bunu değil `CanvasTabsContext`'i kullanır:
    * oradaki `showTab` istekleri olay gibi uygulanır ve kullanıcının tıklaması sekmeyi yine değiştirir.
    */
   activeIndex?: number;
+  /** Etkin sekme etiketini sayfa koşullarına aktarır. */
+  onActiveChange?: (label: string) => void;
   /** Her sekme düğmesinin hemen önüne konan görünmez işaret (Studio tuvali; yalnız Kayıt kartı). */
   tabAnchor?: (index: number) => ReactNode;
   /** Sayfa parametresinin istediği sekme (`tabParam`); `key` değişince (açık tutulan sayfa yeni parametreyle açıldığında) etkinleşir. */
@@ -49,6 +51,7 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
   const handledSignal = useRef(jumpTo?.signal);
   const handledRequest = useRef(requestedTab?.key);
   const handledCanvasSignal = useRef(canvasTab?.signal);
+  const reportedLabel = useRef("");
 
   // Tuval showTab'ı bir olaydır: yeni istek etkin sekmeyi değiştirir, sonraki tıklamalar yine kendi durumunu değiştirir.
   useEffect(() => {
@@ -56,6 +59,13 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
     handledCanvasSignal.current = canvasTab.signal;
     setActive(clamp(canvasTab.index));
   }, [canvasTab?.signal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const label = tabs[current]?.label ?? "";
+    if (label === reportedLabel.current) return;
+    reportedLabel.current = label;
+    onActiveChange?.(label);
+  }, [current, tabs, onActiveChange]);
 
   useEffect(() => {
     if (!requestedTab || requestedTab.key === handledRequest.current) return;

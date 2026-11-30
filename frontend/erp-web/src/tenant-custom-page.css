@@ -53,6 +53,8 @@
 .tenant-page-action { display: flex; align-items: center; }
 .tenant-page-query-action { display: grid; gap: 6px; justify-items: start; }
 .tenant-page-button, .tenant-page-submit { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: var(--nx-control-h); padding: 0 12px; border: 1px solid var(--nx-primary); border-radius: var(--nx-radius-control); color: var(--nx-on-primary); background: var(--nx-primary); font: 600 12.5px var(--nx-font); cursor: pointer; }
+.tenant-page-button.is-secondary { border-color: var(--nx-line); color: var(--nx-text); background: var(--nx-surface); font-weight: 500; }
+.tenant-page-button.is-secondary:hover:not(:disabled) { border-color: var(--nx-line); background: var(--nx-canvas); }
 .tenant-page-button:hover:not(:disabled), .tenant-page-submit:hover:not(:disabled) { background: var(--nx-primary-hover); border-color: var(--nx-primary-hover); }
 .tenant-page-button:focus-visible, .tenant-page-submit:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 2px; }
 .tenant-page-button:disabled { opacity: .38; cursor: not-allowed; }
@@ -147,9 +149,17 @@ html[data-theme='dark'] .tenant-page-status-strip.tone-info :is(.tenant-page-sta
 .tenant-weekly-schedule-day strong { color: var(--nx-text); font-variant-numeric: tabular-nums; }
 .tenant-weekly-schedule-track { display: flex; align-items: end; width: 100%; height: 76px; padding: 3px; border-radius: 5px; background: var(--nx-table-head); }
 .tenant-weekly-schedule-track i { display: block; width: 100%; border-radius: 3px; background: var(--custom-page-accent); }
-.tenant-weekly-schedule > strong, .tenant-weekly-schedule-edit > strong { display: block; margin-top: 10px; }
+.tenant-weekly-schedule > strong { display: block; margin-top: 10px; }
+.tenant-weekly-schedule-edit { display: grid; gap: 10px; }
+.tenant-weekly-schedule-edit h3 { margin: 0; font-size: 13px; font-weight: 650; }
 .tenant-weekly-schedule-edit label { display: grid; gap: 5px; color: var(--nx-muted); font-size: 12px; }
-.tenant-weekly-schedule-edit input { width: 100%; min-width: 0; }
+.tenant-weekly-schedule-edit input, .tenant-date-override-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--nx-control-h); padding: 5px 9px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control); color: var(--nx-text); background: var(--nx-surface); font: 400 12.5px var(--nx-font); }
+.tenant-weekly-schedule-edit input:focus, .tenant-date-override-input:focus { outline: 0; border-color: var(--nx-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-primary) 18%, transparent); }
+.tenant-weekly-schedule-shortcuts { display: flex; justify-content: flex-end; }
+.tenant-weekly-schedule-shortcuts .tenant-page-button, .tenant-page-grid-footer .tenant-page-button { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.tenant-weekly-schedule-footer, .tenant-date-overrides-summary { display: flex; justify-content: flex-end; margin-top: 2px; padding-top: 9px; border-top: 1px solid var(--nx-line-soft); color: var(--nx-muted); font-size: 12px; }
+.tenant-weekly-schedule-footer strong { color: var(--nx-text); }
+.tenant-date-overrides-empty { color: var(--nx-muted); text-align: center !important; padding: 14px !important; }
 @media (max-width: 600px) { .tenant-weekly-schedule-days { gap: 4px; } .tenant-weekly-schedule-track { height: 54px; } }
 
 /* Formlar ve giriş kutuları — kontrol 31px, odakta mavi halka */
@@ -251,7 +261,8 @@ html[data-theme='dark'] .tenant-page-status-strip.tone-info :is(.tenant-page-sta
    ya da `icon` ile düz anahtar düğmesi (eski "Detay paneli"), arama kutusu (lookup) eski depo seçicisi gibi açılır liste.
    Aşağıdaki kurallar yalnız eski sınıfların özel sayfa kabuğunda ezilen yerlerini düzeltir (#root, kabuğun !important kurallarını aşar). */
 /* Kart çerçevesi yok: araç satırı sayfa zemininde durur (kabuğun `[class*='-card']` dolgu kuralı #root ile aşılır). */
-.tenant-page-form-card.is-inline { display: flex; align-items: center; padding: 0 !important; border: 0; background: transparent; box-shadow: none; }
+.tenant-page-form-card.is-inline { display: flex; flex-wrap: wrap; align-items: center; padding: 0 !important; border: 0; background: transparent; box-shadow: none; }
+.tenant-page-form-card.is-inline > h3 { flex: 0 0 100%; }
 #root .app-shell .tenant-page-form-card.is-inline { padding: 0 !important; border: 0 !important; background-color: transparent !important; box-shadow: none !important; }
 /* Izgara ve hücre sınıfları da "-card" içerir; kabuk onlara da yüzey dolgusu (!important) verir. Eski araç satırı gibi
    saydam kalırlar: yalnız denetimlerin kendi çerçevesi görünür. */

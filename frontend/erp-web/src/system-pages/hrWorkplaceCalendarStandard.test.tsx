@@ -115,6 +115,8 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
   it('creates a workplace assignment from an employee lookup', async () => {
     h.setup(respond);
     await waitForCalendars();
+    expect(screen.queryByRole('button', { name: 'Yeni atama' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yeni atama' }));
     const dialog = await screen.findByRole('dialog', { name: 'Yeni personel ataması' }, T);
     expect(h.gets('/api/hr/employees').length).toBeGreaterThan(0);
@@ -133,6 +135,8 @@ describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
   it('creates a personal exception with weekly schedule and note-bearing date exceptions', async () => {
     h.setup(respond);
     await waitForCalendars();
+    expect(screen.queryByRole('button', { name: 'Yeni kişisel istisna' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Kişisel istisnalar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yeni kişisel istisna' }));
     const dialog = await screen.findByRole('dialog', { name: 'Yeni kişisel istisna' }, T);
     fireEvent.click(within(dialog).getByLabelText('Personel'));

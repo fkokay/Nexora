@@ -117,6 +117,7 @@ type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
 type PageRuntime = {
   scope: PageScope;
+  setActiveTabLabel: (label: string) => void;
   states: Record<string, QueryState>;
   queryNames: Record<string, string>;
   inputValues: Record<string, InputRaw>;
@@ -1542,7 +1543,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           const button = runtime.topLevelById[id];
           return button && componentVisible(button, runtime) ? <Anchored key={id} id={id}>{renderPageButton(button, bindProps(button.props ?? {}, runtime.scope), {}, token, pageCode, runtime)}</Anchored> : null;
         })}</div> : null}
-        errorCounts={errorCounts} jumpTo={jumpTo} style={style} tabAnchor={record || runtime.free ? (index) => <AnchorMark id={`${component.id}#tab${index}`} /> : undefined} />;
+        errorCounts={errorCounts} jumpTo={jumpTo} style={style} onActiveChange={props.slot === "tabs" ? runtime.setActiveTabLabel : undefined} tabAnchor={record || runtime.free ? (index) => <AnchorMark id={`${component.id}#tab${index}`} /> : undefined} />;
     }
     case "dataTable": {
       const columns = Array.isArray(props.columns) ? props.columns.filter((column): column is string => typeof column === "string").slice(0, 20) : [];
@@ -2180,6 +2181,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   onRestart?: (status: ActionStatus | null) => void;
 }) {
   // Görüntüleme kipi: başka bir sayfanın Görüntüle komutu bu sayfayı `mode=view` ile açtı (kayıt salt okunur).
+  const [activeTabLabel, setActiveTabLabel] = useState("");
   const readOnly = isV2 && pageParams[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;
   const [touched, setTouched] = useState<Record<string, InputRaw>>({});
   // Sayfa içerik alanının genişliği (`{{sayfa.genislik}}`, px); ölçülemezse 0. Eski liste ekranları detay panelini yalnız
@@ -2461,7 +2463,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // satır sayısı) kapsamdadır; aynı adlı sorgu ya da giriş bunları ezer.
     const counted: PageScope = {};
     for (const [name, state] of Object.entries(states)) counted[name] = { ...state, satirSayisi: state.rowCount };
-    const base: PageScope = { kullanici: user, bugun: localToday(), tarih: pageDateScope(), [COUNTS_ROOT]: counts, ...counted, sayfa: { parametre: pageParams, genislik: pageWidth, genis: pageWidth >= WIDE_PAGE } };
+    const base: PageScope = { kullanici: user, bugun: localToday(), tarih: pageDateScope(), [COUNTS_ROOT]: counts, ...counted, tabs: { aktifSekme: activeTabLabel }, sayfa: { parametre: pageParams, genislik: pageWidth, genis: pageWidth >= WIDE_PAGE } };
     for (const [name, row] of Object.entries(selections)) base[name] = { seciliSatir: row, seciliSatirler: multiSelections[name] ?? [] };
     for (const table of flat.filter((item) => item.type === "dataTable" && item.name && item.props?.selectableRows === true)) {
       base[table.name!] = { ...(base[table.name!] as Record<string, unknown> ?? {}), seciliSatir: selections[table.name!] ?? null, seciliSatirler: multiSelections[table.name!] ?? [] };
@@ -3886,7 +3888,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     unplaced,
     record: recordBlocks,
     free: freeBlocks,
-    scope, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
+    scope, setActiveTabLabel, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
     validationErrors, validateFor, errorJump,
     skipsValidation: (inputId) => !!inputById[inputId] && skipsValidation(inputById[inputId]),
     // Kullanıcının hiç değiştirmediği giriş bulanıklaşınca doğrulanmaz (ör. pencere açılışında odaklanan boş zorunlu alandan

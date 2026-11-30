@@ -29,7 +29,7 @@
 .list-template-above-control { flex: 0 1 auto; min-width: min(100%, 160px); }
 .list-template-above-control > .tenant-page-input { grid-column: auto !important; margin: 0; }
 .list-template-above-control.is-form-card > .tenant-page-form-card { display: contents; }
-.list-template-above-control.is-form-card > .tenant-page-form-card > h3 { display: none; }
+.list-template-above-control.is-form-card > .tenant-page-form-card > h3 { display: block; flex: 0 0 100%; margin: 0 0 8px; }
 .list-template-above-control.is-form-card .tenant-page-form-card-grid { display: flex; flex-wrap: wrap; gap: 10px 12px; }
 .list-template-above-control.is-form-card .tenant-page-form-card-cell { flex: 0 1 auto; min-width: min(100%, 160px); }
 .list-template-control-row > .list-template-filters { flex: 2 1 320px; min-width: min(100%, 320px); }
