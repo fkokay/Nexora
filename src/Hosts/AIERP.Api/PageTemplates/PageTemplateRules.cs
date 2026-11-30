@@ -115,11 +115,11 @@ internal static class PageTemplateRules
 
     /// <summary>The component types a window may hold (top-level, in the <c>dialog</c> slot).</summary>
     internal static readonly IReadOnlySet<string> DialogPartTypes = new HashSet<string>(StringComparer.Ordinal)
-    { "recordHeader", "section", "card", "formCard", "input", "text", "alert", "metric", "button", "dataTable", "tabs", "customFieldsBlock", "editableGrid" };
+    { "recordHeader", "section", "card", "formCard", "input", "text", "alert", "metric", "button", "dataTable", "tabs", "customFieldsBlock", "editableGrid", "weeklySchedule", "dateOverrides" };
 
     /// <summary>The component types a one-level group (<c>section</c>/<c>card</c> + <c>children</c>) may hold.</summary>
     internal static readonly IReadOnlySet<string> GroupChildTypes = new HashSet<string>(StringComparer.Ordinal)
-    { "badge", "heading", "text", "metric", "alert", "button", "formCard", "dataTable", "contextPanel", "tabs" };
+    { "badge", "heading", "text", "metric", "alert", "button", "formCard", "dataTable", "contextPanel", "tabs", "weeklySchedule", "dateOverrides" };
 
     internal const string PencereYeri = "Kalıplı sayfada pencere (dialog) yalnız üst düzeyde, 'dialogs' yerinde durur.";
     internal const string PencereBelge = "Belge kalıbında pencere (dialog) kullanılamaz.";

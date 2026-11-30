@@ -20,6 +20,7 @@ hr-employee-create=4
 hr-employees=2
 hr-leave-requests=2
 hr-period-summary=2
+hr-workplace-calendar=1
 inventory-categories=1
 inventory-cost=2
 inventory-locations=3

@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import catalog from './hrWorkplaceCalendarOperations.fixture.json';
+import { createHarness, T } from './purchasingStandardHarness';
+import { isoToDisplay } from '../custom-page/dateInputModel';
+
+vi.mock('../erpApi', () => ({ api: vi.fn() }));
+const KEY = 'hr-workplace-calendar';
+const h = createHarness(KEY, catalog);
+const waitForCalendars = () => waitFor(() => expect(h.gets('/api/hr/payroll/workplace-calendars').length).toBeGreaterThan(0), T);
+const calendar = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', workplaceCode: 'IST', effectiveFrom: '2026-01-01', version: 2,
+  weeklyMinutesJson: '{"Monday":540,"Tuesday":540,"Wednesday":540,"Thursday":540,"Friday":540,"Saturday":0,"Sunday":0}',
+  dateOverridesJson: '[{"date":"2026-12-24","expectedMinutes":240,"note":"Yarım gün"}]', policyReference: 'IK-2026', status: 'PendingApproval', statusLabel: 'Onay bekliyor', weeklyTotalMinutes: 2700,
+  weeklyTotalLabel: '45 sa', activeCount: 2, pendingCount: 1, missingWorkplaceCodes: 'IZM', createdByUserId: 'u2', rowVersion: 'AQID', canApprove: true };
+const assignment = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1', employeeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', employee: 'Ayşe Yılmaz', workplaceCode: 'ANK', effectiveFrom: '2026-11-01', version: 1, status: 'PendingApproval', rowVersion: 'AgME', canApprove: true };
+const personalOverride = { id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1', employeeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', employee: 'Ayşe Yılmaz', effectiveFrom: '2026-11-01', version: 1,
+  weeklyMinutesJson: '{"Monday":480,"Tuesday":480,"Wednesday":480,"Thursday":480,"Friday":480,"Saturday":0,"Sunday":0}', dateOverridesJson: '[]', policyReference: 'K-1', status: 'PendingApproval', rowVersion: 'AwQF', canApprove: true };
+const respond = (path: string, method: string) => {
+  const route = path.replace(/\/$/, '');
+  if (method === 'GET' && route === '/api/hr/payroll/workplace-calendars') return [calendar];
+  if (method === 'GET' && route === '/api/hr/payroll/workplace-assignments') return [assignment];
+  if (method === 'GET' && route === '/api/hr/payroll/employee-calendar-overrides') return [personalOverride];
+  if (method === 'GET' && route === '/api/hr/employees') return { items: [{ id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', fullName: 'Ayşe Yılmaz', personnelCode: 'P-01' }], page: 1, pageSize: 500, totalCount: 1 };
+  if (method === 'POST') return { id: 'new', status: 'PendingApproval' };
+  return undefined;
+};
+beforeEach(() => h.before());
+afterEach(() => h.after());
+
+describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
+  it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
+
+  it('shows the three tabs, calendar rows, approval state and weekly visual', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    await h.select('IST');
+    for (const tab of ['Çalışma takvimleri', 'Personel atamaları', 'Kişisel istisnalar']) expect(document.body.textContent).toContain(tab);
+    expect(document.body.textContent).toContain('Onay bekliyor');
+    expect(document.body.textContent).toContain('Pzt');
+    expect(document.body.textContent).toContain('Toplam 45 sa');
+    expect(document.body.textContent).toContain('Yarım gün');
+  });
+
+  it('keeps own records from approval actions', async () => {
+    h.setup((path, method) => method === 'GET' && path.replace(/\/$/, '') === '/api/hr/payroll/workplace-calendars'
+      ? [{ ...calendar, canApprove: false }] : respond(path, method));
+    await waitForCalendars();
+    await h.select('IST');
+    const approve = screen.getByRole('button', { name: 'Onayla' });
+    expect(approve.hasAttribute('disabled') || approve.getAttribute('aria-disabled') === 'true').toBe(true);
+    expect(document.body.textContent).toContain('kendi kaydını onaylayamaz');
+  });
+
+  it('creates a calendar with weekly minutes and serialized date overrides', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    await h.select('IST');
+    fireEvent.click(h.command('new'));
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni çalışma takvimi' }, T);
+    fireEvent.change(document.getElementById('page-input-workplaceCode')!, { target: { value: 'ank' } });
+    fireEvent.change(document.getElementById('page-input-effectiveFrom')!, { target: { value: isoToDisplay('2026-12-01') } });
+    fireEvent.change(document.getElementById('page-input-policyReference')!, { target: { value: 'IK-2026' } });
+    fireEvent.change(screen.getByLabelText('Pzt'), { target: { value: '08:30' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet ve onaya gönder' }));
+    await waitFor(() => expect(h.sent('/api/hr/payroll/workplace-calendars').filter((call) => call.method === 'POST')).toHaveLength(1), T);
+    const body = h.bodyOf(h.sent('/api/hr/payroll/workplace-calendars').find((call) => call.method === 'POST')!);
+    expect(body).toMatchObject({ workplaceCode: 'ANK', effectiveFrom: '2026-12-01', policyReference: 'IK-2026', dateOverridesJson: '[]' });
+    expect(JSON.parse(body.weeklyMinutesJson as string)).toMatchObject({ Monday: 510, Tuesday: 540, Sunday: 0 });
+  });
+
+  it('adds an exception row with an explanation note and serializes it on calendar create', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    await h.select('IST');
+    fireEvent.click(h.command('new'));
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni çalışma takvimi' }, T);
+    fireEvent.change(document.getElementById('page-input-workplaceCode')!, { target: { value: 'IST' } });
+    fireEvent.change(document.getElementById('page-input-effectiveFrom')!, { target: { value: isoToDisplay('2026-12-01') } });
+    fireEvent.change(document.getElementById('page-input-policyReference')!, { target: { value: 'IK-2026' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Satır ekle' }));
+    fireEvent.change(within(dialog).getByLabelText('Tarih (satır 1)'), { target: { value: '2026-12-24' } });
+    fireEvent.change(within(dialog).getByLabelText('Açıklama (satır 1)'), { target: { value: 'Yarım gün' } });
+    fireEvent.change(within(dialog).getByLabelText('Süre (satır 1)'), { target: { value: '04:00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet ve onaya gönder' }));
+    await waitFor(() => expect(h.sent('/api/hr/payroll/workplace-calendars').filter((call) => call.method === 'POST')).toHaveLength(1), T);
+    const body = h.bodyOf(h.sent('/api/hr/payroll/workplace-calendars').find((call) => call.method === 'POST')!);
+    expect(JSON.parse(body.dateOverridesJson as string)).toEqual([{ date: '2026-12-24', expectedMinutes: 240, note: 'Yarım gün' }]);
+  });
+
+  it('prefills a new calendar from the selected row and offers the weekday shortcut', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    await h.select('IST');
+    fireEvent.click(screen.getByRole('button', { name: 'Sürümden kopyala' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni çalışma takvimi' }, T);
+    expect((document.getElementById('page-input-workplaceCode') as HTMLInputElement).value).toBe('IST');
+    expect((document.getElementById('page-input-policyReference') as HTMLInputElement).value).toBe('IK-2026');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hafta içi 09:00 doldur' }));
+    expect((screen.getByLabelText('Pzt') as HTMLInputElement).value).toBe('09:00');
+    expect(dialog.textContent).toContain('Haftalık toplam 45 sa · 1 istisna');
+  });
+
+  it('creates a workplace assignment from an employee lookup', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni atama' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni personel ataması' }, T);
+    expect(h.gets('/api/hr/employees').length).toBeGreaterThan(0);
+    const employee = within(dialog).getByLabelText('Personel');
+    fireEvent.click(employee);
+    fireEvent.click(await screen.findByRole('option', { name: /Ayşe Yılmaz/ }, T));
+    fireEvent.change(document.getElementById('page-input-assignmentWorkplace')!, { target: { value: 'ank' } });
+    fireEvent.change(document.getElementById('page-input-assignmentEffectiveFrom')!, { target: { value: '2026-12-01' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet ve onaya gönder' }));
+    await waitFor(() => expect(h.sent('/api/hr/payroll/workplace-assignments').filter((call) => call.method === 'POST')).toHaveLength(1), T);
+    expect(h.bodyOf(h.sent('/api/hr/payroll/workplace-assignments').find((call) => call.method === 'POST')!)).toMatchObject({
+      employeeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', workplaceCode: 'ANK', effectiveFrom: '2026-12-01',
+    });
+  });
+
+  it('creates a personal exception with weekly schedule and note-bearing date exceptions', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni kişisel istisna' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Yeni kişisel istisna' }, T);
+    fireEvent.click(within(dialog).getByLabelText('Personel'));
+    fireEvent.click(await screen.findByRole('option', { name: /Ayşe Yılmaz/ }, T));
+    fireEvent.change(document.getElementById('page-input-overrideEffectiveFrom')!, { target: { value: '2026-12-01' } });
+    fireEvent.change(document.getElementById('page-input-overridePolicyReference')!, { target: { value: 'POL-9' } });
+    fireEvent.change(within(dialog).getByLabelText('Pzt'), { target: { value: '08:00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Satır ekle' }));
+    fireEvent.change(within(dialog).getByLabelText('Tarih (satır 1)'), { target: { value: '2026-12-24' } });
+    fireEvent.change(within(dialog).getByLabelText('Açıklama (satır 1)'), { target: { value: 'Yarım gün' } });
+    fireEvent.change(within(dialog).getByLabelText('Süre (satır 1)'), { target: { value: '04:00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet ve onaya gönder' }));
+    await waitFor(() => expect(h.sent('/api/hr/payroll/employee-calendar-overrides').filter((call) => call.method === 'POST')).toHaveLength(1), T);
+    const body = h.bodyOf(h.sent('/api/hr/payroll/employee-calendar-overrides').find((call) => call.method === 'POST')!);
+    expect(body).toMatchObject({ employeeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1', effectiveFrom: '2026-12-01', policyReference: 'POL-9' });
+    expect(JSON.parse(body.weeklyMinutesJson as string).Monday).toBe(480);
+    expect(JSON.parse(body.dateOverridesJson as string)).toEqual([{ date: '2026-12-24', expectedMinutes: 240, note: 'Yarım gün' }]);
+  });
+
+  it('approves and rejects assignments with RowVersion and blocks own records', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
+    await h.select('Ayşe Yılmaz');
+    const approve = screen.getAllByRole('button', { name: 'Onayla' }).find((button) => !button.hasAttribute('disabled'))!;
+    fireEvent.click(approve);
+    await waitFor(() => expect(h.writes()).toHaveLength(1), T);
+    expect(h.bodyOf(h.writes()[0])).toEqual({ rowVersion: 'AgME' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reddet' }).find((button) => !button.hasAttribute('disabled'))!);
+    await waitFor(() => expect(h.writes()).toHaveLength(2), T);
+    expect(h.bodyOf(h.writes()[1])).toEqual({ rowVersion: 'AgME' });
+
+    h.after();
+    h.before();
+    h.setup((path, method) => method === 'GET' && path.replace(/\/$/, '') === '/api/hr/payroll/workplace-assignments'
+      ? [{ ...assignment, canApprove: false }] : respond(path, method));
+    await waitForCalendars();
+    fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
+    await h.select('Ayşe Yılmaz');
+    const ownApprove = screen.getAllByRole('button', { name: 'Onayla' }).at(-1)!;
+    expect(ownApprove.hasAttribute('disabled') || ownApprove.getAttribute('aria-disabled') === 'true').toBe(true);
+  });
+
+  it('approves and rejects personal exceptions with RowVersion and blocks own records', async () => {
+    h.setup((path, method) => method === 'GET' && path.replace(/\/$/, '') === '/api/hr/payroll/workplace-assignments'
+      ? [] : respond(path, method));
+    await waitForCalendars();
+    fireEvent.click(screen.getByRole('tab', { name: 'Kişisel istisnalar' }));
+    await h.select('Ayşe Yılmaz');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Onayla' }).at(-1)!);
+    await waitFor(() => expect(h.writes()).toHaveLength(1), T);
+    expect(h.bodyOf(h.writes()[0])).toEqual({ rowVersion: 'AwQF' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reddet' }).at(-1)!);
+    await waitFor(() => expect(h.writes()).toHaveLength(2), T);
+    expect(h.bodyOf(h.writes()[1])).toEqual({ rowVersion: 'AwQF' });
+  });
+
+  it('sends the selected row version for approval and rejection', async () => {
+    h.setup(respond);
+    await waitForCalendars();
+    await h.select('IST');
+    fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
+    await waitFor(() => expect(h.writes()).toHaveLength(1), T);
+    const approval = h.writes()[0];
+    expect(approval.url).toContain('/api/hr/payroll/workplace-calendars/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1/approve');
+    expect(h.bodyOf(approval)).toEqual({ rowVersion: 'AQID' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reddet' }));
+    await waitFor(() => expect(h.writes()).toHaveLength(2), T);
+    const rejection = h.writes()[1];
+    expect(rejection.url).toContain('/api/hr/payroll/workplace-calendars/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1/reject');
+    expect(h.bodyOf(rejection)).toEqual({ rowVersion: 'AQID' });
+  });
+});

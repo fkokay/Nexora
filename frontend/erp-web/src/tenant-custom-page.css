@@ -140,6 +140,15 @@ html[data-theme='dark'] .tenant-page-status-strip.tone-info :is(.tenant-page-sta
 .tenant-page-progress progress { display: block; width: 100%; height: 7px; overflow: hidden; border: 0; border-radius: 4px; background: var(--nx-line-soft); accent-color: var(--custom-page-accent); }
 .tenant-page-progress progress::-webkit-progress-bar { border-radius: 4px; background: var(--nx-line-soft); }
 .tenant-page-progress progress::-webkit-progress-value { border-radius: 4px; background: var(--custom-page-accent); }
+.tenant-weekly-schedule-days { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 10px; align-items: end; }
+.tenant-weekly-schedule-day { display: grid; justify-items: center; gap: 6px; color: var(--nx-muted); font-size: 12px; }
+.tenant-weekly-schedule-day strong { color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.tenant-weekly-schedule-track { display: flex; align-items: end; width: 100%; height: 76px; padding: 3px; border-radius: 5px; background: var(--nx-table-head); }
+.tenant-weekly-schedule-track i { display: block; width: 100%; border-radius: 3px; background: var(--custom-page-accent); }
+.tenant-weekly-schedule > strong, .tenant-weekly-schedule-edit > strong { display: block; margin-top: 10px; }
+.tenant-weekly-schedule-edit label { display: grid; gap: 5px; color: var(--nx-muted); font-size: 12px; }
+.tenant-weekly-schedule-edit input { width: 100%; min-width: 0; }
+@media (max-width: 600px) { .tenant-weekly-schedule-days { gap: 4px; } .tenant-weekly-schedule-track { height: 54px; } }
 
 /* Formlar ve giriş kutuları — kontrol 31px, odakta mavi halka */
 .tenant-page-form-wrap { box-sizing: border-box; min-width: 0; border: 1px solid var(--custom-page-line); border-radius: var(--nx-radius-card); background: var(--custom-page-surface); }

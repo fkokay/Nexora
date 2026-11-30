@@ -824,12 +824,37 @@ public static partial class HumanResourcesEndpoints
         payrollWorkplaceCalendars.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryIdentity(user, out var tenantId, out var userId) || !IsTenantAdmin(user)) return Results.Forbid();
-            var rows = await db.PayrollWorkplaceCalendars.AsNoTracking().Where(x => x.TenantId == tenantId)
+            var calendarRows = await db.PayrollWorkplaceCalendars.AsNoTracking().Where(x => x.TenantId == tenantId)
                 .OrderBy(x => x.WorkplaceCode).ThenByDescending(x => x.EffectiveFrom).ThenByDescending(x => x.Version).Take(1000)
                 .Select(x => new PayrollWorkplaceCalendarView(x.Id, x.WorkplaceCode, x.EffectiveFrom, x.Version,
                     x.WeeklyMinutesJson, x.DateOverridesJson, x.PolicyReference, x.Status, x.CreatedByUserId,
                     x.ApprovedByUserId, x.CreatedAt, x.ApprovedAt,
                     x.Status == "PendingApproval" && x.CreatedByUserId != userId, Convert.ToBase64String(x.RowVersion))).ToListAsync(ct);
+            var latestApproved = calendarRows.Where(x => x.Status == "Approved")
+                .GroupBy(x => x.WorkplaceCode, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(x => x.Key, x => x.OrderByDescending(r => r.EffectiveFrom).ThenByDescending(r => r.Version).First().Id, StringComparer.OrdinalIgnoreCase);
+            var assignedCodes = await db.PayrollEmployeeWorkplaceAssignments.AsNoTracking()
+                .Where(x => x.TenantId == tenantId && x.Status == "Approved").Select(x => x.WorkplaceCode).Distinct().ToListAsync(ct);
+            var missingCodes = string.Join(", ", assignedCodes.Where(code => !latestApproved.ContainsKey(code)).Order(StringComparer.OrdinalIgnoreCase));
+            var activeCount = latestApproved.Count;
+            var pendingCount = calendarRows.Count(x => x.Status == "PendingApproval");
+            var rows = calendarRows.Select(x =>
+            {
+                var total = 0;
+                try
+                {
+                    using var weekly = JsonDocument.Parse(x.WeeklyMinutesJson);
+                    total = weekly.RootElement.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out _))
+                        .Sum(p => p.Value.GetInt32());
+                }
+                catch (JsonException) { }
+                var isLatest = latestApproved.TryGetValue(x.WorkplaceCode, out var latestId) && latestId == x.Id;
+                var statusLabel = x.Status == "PendingApproval" ? "Onay bekliyor" : x.Status == "Rejected" ? "Reddedildi" : isLatest ? "Yürürlükte" : "Eski sürüm";
+                var hours = total / 60m;
+                var weeklyLabel = hours.ToString(hours % 1 == 0 ? "0" : "0.#", CultureInfo.GetCultureInfo("tr-TR")) + " sa";
+                return x with { WeeklyTotalMinutes = total, WeeklyTotalLabel = weeklyLabel, IsLatestApproved = isLatest,
+                    StatusLabel = statusLabel, ActiveCount = activeCount, PendingCount = pendingCount, MissingWorkplaceCodes = missingCodes };
+            }).ToList();
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId,
                 Action = "hr.payroll-workplace-calendar.list-viewed", Resource = $"rows:{rows.Count}" });
             await db.SaveChangesAsync(ct);
@@ -2260,7 +2285,16 @@ public sealed record PayrollWorkplaceCalendarCreateRequest(string? WorkplaceCode
     string? WeeklyMinutesJson, string? DateOverridesJson, string? PolicyReference);
 public sealed record PayrollWorkplaceCalendarView(Guid Id, string WorkplaceCode, DateOnly EffectiveFrom, int Version,
     string WeeklyMinutesJson, string DateOverridesJson, string PolicyReference, string Status, Guid CreatedByUserId,
-    Guid? ApprovedByUserId, DateTimeOffset CreatedAt, DateTimeOffset? ApprovedAt, bool CanApprove, string RowVersion);
+    Guid? ApprovedByUserId, DateTimeOffset CreatedAt, DateTimeOffset? ApprovedAt, bool CanApprove, string RowVersion)
+{
+    public int WeeklyTotalMinutes { get; init; }
+    public string WeeklyTotalLabel { get; init; } = "";
+    public bool IsLatestApproved { get; init; }
+    public string StatusLabel { get; init; } = "";
+    public int ActiveCount { get; init; }
+    public int PendingCount { get; init; }
+    public string MissingWorkplaceCodes { get; init; } = "";
+}
 public sealed record PayrollEmployeeCalendarOverrideCreateRequest(Guid EmployeeId, DateOnly EffectiveFrom,
     string? WeeklyMinutesJson, string? DateOverridesJson, string? PolicyReference);
 public sealed record PayrollEmployeeCalendarOverrideView(Guid Id, Guid EmployeeId, string Employee, DateOnly EffectiveFrom,

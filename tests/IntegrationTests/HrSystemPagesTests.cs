@@ -29,16 +29,21 @@ public sealed class HrSystemPagesTests
     [
         "ik.personel.listele", "ik.personel.getir", "ik.personel.olustur", "ik.personel.guncelle",
         "ik.izin.listele", "ik.izin.talepEt", "ik.izin.onayla", "ik.izin.reddet", "ik.izin.iptal",
-        "ik.puantaj.listele", "ik.puantaj.getir", "ik.puantaj.kaydet", "ik.puantaj.duzelt", "ik.puantaj.onayla", "ik.donemOzeti"
+        "ik.puantaj.listele", "ik.puantaj.getir", "ik.puantaj.kaydet", "ik.puantaj.duzelt", "ik.puantaj.onayla", "ik.donemOzeti",
+        "ik.isyeriTakvimi.listele", "ik.isyeriTakvimi.olustur", "ik.isyeriTakvimi.onayla", "ik.isyeriTakvimi.reddet",
+        "ik.personelIsyeriAtamasi.listele", "ik.personelIsyeriAtamasi.olustur", "ik.personelIsyeriAtamasi.onayla", "ik.personelIsyeriAtamasi.reddet",
+        "ik.kisiselTakvimIstisnasi.listele", "ik.kisiselTakvimIstisnasi.olustur", "ik.kisiselTakvimIstisnasi.onayla", "ik.kisiselTakvimIstisnasi.reddet"
     ];
 
     private static readonly string[] AdminOnly =
     [
         "ik.personel.olustur", "ik.personel.guncelle", "ik.izin.onayla", "ik.izin.reddet", "ik.puantaj.kaydet", "ik.puantaj.duzelt",
-        "ik.puantaj.onayla", "ik.donemOzeti"
+        "ik.puantaj.onayla", "ik.donemOzeti", "ik.isyeriTakvimi.listele", "ik.isyeriTakvimi.olustur", "ik.isyeriTakvimi.onayla", "ik.isyeriTakvimi.reddet",
+        "ik.personelIsyeriAtamasi.listele", "ik.personelIsyeriAtamasi.olustur", "ik.personelIsyeriAtamasi.onayla", "ik.personelIsyeriAtamasi.reddet",
+        "ik.kisiselTakvimIstisnasi.listele", "ik.kisiselTakvimIstisnasi.olustur", "ik.kisiselTakvimIstisnasi.onayla", "ik.kisiselTakvimIstisnasi.reddet"
     ];
 
-    private static readonly string[] Keys = ["hr-employees", "hr-employee-create", "hr-leave-requests", "hr-attendance", "hr-period-summary"];
+    private static readonly string[] Keys = ["hr-employees", "hr-employee-create", "hr-leave-requests", "hr-attendance", "hr-period-summary", "hr-workplace-calendar"];
 
     // ---- Catalog ----
 
@@ -306,6 +311,7 @@ public sealed class HrSystemPagesTests
     [InlineData("hr-leave-requests", "İzin talepleri")]
     [InlineData("hr-attendance", "Puantaj")]
     [InlineData("hr-period-summary", "Dönem özeti")]
+    [InlineData("hr-workplace-calendar", "İşyeri ve takvim")]
     public void Standard_is_preview_and_uses_hr_operations(string key, string title)
     {
         var standard = SystemPageStandards.All[key];
