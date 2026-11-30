@@ -24,3 +24,4 @@
 .mcap-empty { display:grid; justify-items:center; gap:8px; padding:48px 16px; border:1px dashed var(--border-color, var(--border)); border-radius:10px; color:var(--text-secondary, var(--text-muted)); }
 .mcap-error { margin:12px 0; padding:10px; color:var(--nx-bad); }
 .mcap-loading { display:block; padding:8px; color:var(--text-secondary, var(--text-muted)); }
+.mcap-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; margin:0 0 12px; }
