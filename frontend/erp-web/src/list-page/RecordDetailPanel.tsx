@@ -12,7 +12,7 @@ export type RecordDetailMetric = {
 };
 export type RecordDetailTab = { id: string; label: string };
 export type RecordDetailFact = { label: string; value?: ReactNode };
-export type RecordDetailRelated = { label: string; code?: string; onClick: () => void; disabled?: boolean; title?: string };
+export type RecordDetailRelated = { label: string; code?: string; onClick?: () => void; disabled?: boolean; title?: string };
 export type RecordDetailPanelProps = {
   ariaLabel: string;
   className?: string;
@@ -67,7 +67,7 @@ export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>
       {error && <div className="nx-detail-error" role="alert">{error}</div>}
       {facts.length > 0 && <dl className="nx-detail-facts">{facts.map((fact, index) => <div key={`${fact.label}-${index}`}><dt>{fact.label}</dt><dd>{fact.value == null || fact.value === "" ? "—" : fact.value}</dd></div>)}</dl>}
       {children}
-      {related.length > 0 && <section className="nx-detail-related"><h4>{relatedLabel ?? "İlgili kayıtlar"}</h4>{related.map((item, index) => <button type="button" key={`${item.label}-${index}`} onClick={item.onClick} disabled={item.disabled} title={item.title}><span>{item.label}</span>{item.code && <span className="nx-detail-related-code nx-code">{item.code}</span>}<span className="nx-detail-chevron" aria-hidden="true">›</span></button>)}</section>}
+      {related.length > 0 && <section className="nx-detail-related"><h4>{relatedLabel ?? "İlgili kayıtlar"}</h4>{related.map((item, index) => <button type="button" key={`${item.label}-${index}`} onClick={item.onClick} disabled={item.disabled || !item.onClick} title={item.title}><span>{item.label}</span>{item.code && <span className="nx-detail-related-code nx-code">{item.code}</span>}<span className="nx-detail-chevron" aria-hidden="true">›</span></button>)}</section>}
       {note != null && <div className="nx-detail-note">{note}</div>}
       {danger && <footer className="nx-detail-foot"><button type="button" className="is-danger" disabled={danger.disabled} onClick={danger.onClick}>{danger.label}</button></footer>}
     </aside>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { PanelRight } from "lucide-react";
 import { StatusTag, type StatusTagTone } from "../../list-page/StatusTag";
-import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
+import { RecordDetailPanel, type RecordDetailFact, type RecordDetailMetric, type RecordDetailRelated } from "../../list-page/RecordDetailPanel";
 import "../sales-list-v2.css";
 
 /** Below this width the open panel is a drawer over the list (see sales-list-v2.css). */
@@ -18,6 +18,10 @@ type Props = {
   /** Party (customer / supplier) as the heading. */
   title: string;
   tags?: ReactNode;
+  metrics?: RecordDetailMetric[];
+  facts?: RecordDetailFact[];
+  relatedLabel?: string;
+  related?: RecordDetailRelated[];
   tabs: SalesPanelTab[];
   tab: string;
   onTabChange: (tab: string) => void;
@@ -43,6 +47,10 @@ export function SalesListDetailPanel({
   code,
   title,
   tags,
+  metrics,
+  facts,
+  relatedLabel,
+  related,
   tabs,
   tab,
   onTabChange,
@@ -72,6 +80,10 @@ export function SalesListDetailPanel({
       code={code}
       title={title || "—"}
       tags={tags}
+      metrics={metrics}
+      facts={facts}
+      relatedLabel={relatedLabel}
+      related={related}
       tabs={tabs}
       activeTab={tab}
       onTabChange={onTabChange}

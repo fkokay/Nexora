@@ -9,6 +9,7 @@ import type {
   SalesQuoteSummary,
 } from "../../erp-types";
 import { StatusTag } from "../../list-page/StatusTag";
+import type { RecordDetailFact, RecordDetailMetric, RecordDetailRelated } from "../../list-page/RecordDetailPanel";
 import type { ReturnDetail, ReturnListItem, ReturnSideConfig } from "../../document-returns/types";
 import { formatRequestQuantity, type SalesRequestDetail, type SalesRequestSummary } from "../../sales-customer-requests/types";
 import { salesListTag, type SalesListKind } from "../salesListStatus";
@@ -47,22 +48,24 @@ function Tag({ kind, status }: { kind: SalesListKind; status: string }) {
 
 type FrameProps<D> = SalesPanelControls<D> & {
   label: string;
+  kind?: ReactNode;
   code: string;
   title: string;
   tags: ReactNode;
   tabs: Array<{ id: string; label: string }>;
   render: (tab: string, detail: D, showTab: (tab: string) => void) => ReactNode;
+  panelSummary?: (detail: D) => { metrics?: RecordDetailMetric[]; facts?: RecordDetailFact[]; related?: RecordDetailRelated[] };
 };
 
 /** Panel with its tab state; the list passes the tabs and renders each tab from the loaded detail (also Satınalma). */
-export function PanelFrame<D>({ label, code, title, tags, tabs, render, detail, error, onOpen, openDisabled, onClose, takeFocus }: FrameProps<D>) {
+export function PanelFrame<D>({ label, kind, code, title, tags, tabs, render, panelSummary, detail, error, onOpen, openDisabled, onClose, takeFocus }: FrameProps<D>) {
   // Kept while the current row changes (the panel stays mounted), like the Stok Kartları panel.
   const [tab, setTab] = useState("summary");
   const active = tabs.some((item) => item.id === tab) ? tab : tabs[0].id;
   return (
     <SalesListDetailPanel
       label={label}
-      kind={label.includes("teklifi") ? "Satış teklifi" : label.includes("siparişi") ? "Satış siparişi" : label.includes("faturası") ? "Satış faturası" : label.includes("irsaliyesi") ? "Satış irsaliyesi" : label.includes("talebi") ? "Satış talebi" : "Satış iadesi"}
+      kind={kind ?? (label.includes("teklifi") ? "Satış teklifi" : label.includes("siparişi") ? "Satış siparişi" : label.includes("faturası") ? "Satış faturası" : label.includes("irsaliyesi") ? "Satış irsaliyesi" : label.includes("talebi") ? "Satış talebi" : "Satış iadesi")}
       code={code}
       title={title}
       tags={tags}
@@ -75,6 +78,8 @@ export function PanelFrame<D>({ label, code, title, tags, tabs, render, detail, 
       takeFocus={takeFocus}
       loading={!detail}
       error={error}
+      relatedLabel="Belge zinciri"
+      {...(detail ? panelSummary?.(detail) : {})}
     >
       {detail && render(active, detail, setTab)}
     </SalesListDetailPanel>

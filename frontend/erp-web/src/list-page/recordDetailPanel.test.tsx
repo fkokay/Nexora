@@ -37,4 +37,10 @@ describe("RecordDetailPanel", () => {
     expect(onDanger).toHaveBeenCalledOnce(); expect(onRelated).toHaveBeenCalledOnce();
     expect(onOpen).toHaveBeenCalledOnce(); expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it("keeps related rows without a navigation handler visibly disabled", () => {
+    render(<RecordDetailPanel ariaLabel="Record" title="Acme" onClose={() => {}}
+      related={[{ label: "Satınalma siparişi", code: "SSP-1" }]} />);
+    expect(screen.getByRole("button", { name: /Satınalma siparişi.*SSP-1/ })).toHaveProperty("disabled", true);
+  });
 });

@@ -3,17 +3,12 @@ import { StatusTag } from "../list-page/StatusTag";
 import { PanelFrame, type SalesPanelControls } from "../sales/components/SalesListPanels";
 import {
   SalesListDetailEmpty,
-  SalesPanelChain,
-  SalesPanelFacts,
   SalesPanelLines,
   SalesPanelLinesPreview,
   SalesPanelRows,
   SalesPanelSection,
-  SalesPanelStats,
   panelMoney,
-  type SalesChainItem,
 } from "../sales/components/SalesListDetailPanel";
-import { salesListTag } from "../sales/salesListStatus";
 import { purchaseInvoiceStatus } from "../document-page/documentStatus";
 import { purchaseInvoiceListTag, purchaseInvoiceOverdueDays } from "./purchaseInvoiceStatus";
 
@@ -63,22 +58,34 @@ export function PurchaseInvoiceListPanel({
         )
       }
       tabs={TABS}
+      kind="Alış faturası"
+      panelSummary={(detail) => ({
+        metrics: [
+          { label: "Genel toplam", value: panelMoney(detail.grandTotal, detail.currencyCode) },
+          { label: "Kalan", value: detail.status === "Posted" ? panelMoney(detail.outstandingAmount, detail.currencyCode) : "—", tone: overdue > 0 ? "bad" : "default" },
+        ],
+        facts: [
+          { label: "Fatura tarihi", value: date(detail.invoiceDate) },
+          { label: "Vade tarihi", value: date(detail.dueDate) },
+          { label: "Ödenen", value: panelMoney(detail.paidAmount, detail.currencyCode) },
+          { label: "KDV", value: panelMoney(detail.taxTotal, detail.currencyCode) },
+        ],
+        related: [
+          ...(row.purchaseOrderCode ? [{ label: "Satınalma siparişi", code: row.purchaseOrderCode, disabled: true }] : []),
+          ...(row.receiptCode ? [{ label: "Mal kabul", code: row.receiptCode, disabled: true }] : []),
+          ...(Array.isArray(detail.payments) && detail.payments.length
+            ? detail.payments.map((payment) => ({ label: "Ödeme", code: payment.code, disabled: true }))
+            : [{ label: "Ödeme", code: "—", disabled: true }]),
+        ],
+      })}
       render={(tab, detail, showTab) => {
         const money = (value: number) => panelMoney(value, detail.currencyCode);
-        // A voided invoice owes nothing; the API still returns its total as outstanding (same as the list cell).
-        const kalan = (invoice: PurchaseInvoiceDetail) => (invoice.status === "Posted" ? money(invoice.outstandingAmount) : "—");
         const lines = (Array.isArray(detail.lines) ? detail.lines : []).map((line) => ({ key: line.id, ...line }));
         if (tab === "lines") return <SalesPanelLines currency={detail.currencyCode} lines={lines} />;
         if (tab === "payments") {
           const payments = Array.isArray(detail.payments) ? detail.payments : [];
           return (
             <>
-              <SalesPanelFacts
-                items={[
-                  { label: "Ödenen", value: money(detail.paidAmount) },
-                  { label: "Kalan", value: kalan(detail) },
-                ]}
-              />
               <SalesPanelSection title="Ödemeler">
                 <SalesPanelRows
                   empty="Henüz ödeme yok."
@@ -103,23 +110,8 @@ export function PurchaseInvoiceListPanel({
             </>
           );
         }
-        const chain: SalesChainItem[] = [];
-        if (row.purchaseOrderCode) chain.push({ key: "order", code: row.purchaseOrderCode, label: "Satınalma siparişi" });
-        if (row.receiptCode) chain.push({ key: "receipt", code: row.receiptCode, label: "Mal kabul" });
-        chain.push({ key: "self", code: row.code, label: "Bu fatura", current: true });
-        for (const item of Array.isArray(detail.returns) ? detail.returns : [])
-          chain.push({ key: `return-${item.id}`, code: item.code, label: "Alış iadesi", status: salesListTag("return", item.status) });
         return (
           <>
-            <SalesPanelStats
-              items={[
-                { label: "Genel toplam", value: money(detail.grandTotal) },
-                { label: "Kalan", value: kalan(detail), tone: overdue > 0 ? "bad" : undefined },
-                { label: "Ödenen", value: money(detail.paidAmount) },
-                { label: "Vade", value: date(detail.dueDate) },
-              ]}
-            />
-            <SalesPanelChain items={chain} />
             <SalesPanelLinesPreview lines={lines} currency={detail.currencyCode} onShowAll={() => showTab("lines")} />
           </>
         );
