@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, CalendarDays, Clock3, RefreshCw } from "lucide-react";
+import { Activity, AlertTriangle, CalendarDays, Clock3 } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
 import { ListPageHeader } from "./list-page/ListPageHeader";
-import { ListToolbar } from "./list-page/ListToolbar";
+import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { ListSummaryCards } from "./list-page/ListSummaryCards";
 import type { SummaryCard } from "./list-page/ListSummaryCards";
 import "./manufacturing-capacity.css";
@@ -58,15 +58,14 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
     { id: "overloaded", label: "Aşırı yüklü gün", value: number(sums.overloaded), icon: AlertTriangle, tone: sums.overloaded ? "bad" : "ok" },
   ];
   const utilizationClass = (percent: number | null) => percent == null ? "is-closed" : percent >= 100 ? "is-danger" : percent >= 70 ? "is-warning" : "is-neutral";
-  return <main className="manufacturing-capacity list-page-v2">
-    <ListPageHeader title="Kapasite yükleme" count={data?.workCenters.length ?? null} countLabel={`iş merkezi · ${dates.length || days} gün`}>
-      <button type="button" className="secondary small-button" onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> Yenile</button>
-    </ListPageHeader>
-    <ListToolbar>
+  return <div className="manufacturing-page manufacturing-workbench list-v2 manufacturing-capacity">
+    <PageCommandsSlot commands={{ refresh: loading ? { disabledReason: "Yükleniyor" } : { run: () => void load() } }} />
+    <ListPageHeader title="Kapasite yükleme" count={data?.workCenters.length ?? null} countLabel={`iş merkezi · ${dates.length || days} gün`} />
+    <div className="mcap-toolbar" role="group" aria-label="Kapasite süzgeçleri">
       <label className="mcap-filter">Başlangıç <input aria-label="Başlangıç tarihi" type="date" value={from} onChange={(e) => setFrom(e.target.value)}/></label>
       <label className="mcap-filter">Gün <select aria-label="Gün sayısı" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7,14,28].map((n)=><option key={n} value={n}>{n} gün</option>)}</select></label>
       <label className="mcap-filter">İş merkezi <select aria-label="İş merkezi" value={centerId} onChange={(e) => setCenterId(e.target.value)}><option value="">Tümü</option>{(data?.workCenters ?? []).map((x)=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label>
-    </ListToolbar>
+    </div>
     {error && <div role="alert" className="mcap-error">{error}</div>}
     <ListSummaryCards cards={cards}/>
     {data && data.workCenters.length === 0 ? <div className="mcap-empty"><p>Önce iş merkezi tanımlayın.</p><button type="button" className="primary small-button" onClick={() => onNavigate("manufacturing-work-centers")}>İş merkezlerine git</button></div> : data && <>
@@ -78,5 +77,5 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
       <section className="mcap-details" aria-label="Günlük tahsisler"><h2>{selected && selectedCenter ? `${selectedCenter.code} · ${selected.date} tahsisleri` : "Tahsis ayrıntıları"}</h2>{selectedAllocations.length ? <div className="mcap-detail-scroll"><table><thead><tr><th>Saat</th><th>Emir</th><th>Mamul</th><th>Operasyon</th><th>Dakika</th><th>Durum</th></tr></thead><tbody>{selectedAllocations.map((x)=><tr key={`${x.orderId}-${x.operationSequence}-${x.startMinuteOfDay}`}><td>{timeLabel(x.startMinuteOfDay)}–{timeLabel(x.endMinuteOfDay)}</td><td><button className="mcap-order-link" onClick={()=>onNavigate("manufacturing-orders")}>{x.orderCode}</button></td><td>{x.productName}</td><td>{x.operationSequence}</td><td>{number(x.minutes)}</td><td>{x.operationStatus}</td></tr>)}</tbody></table></div>:<p>{data.allocations.length ? "Seçili günde çizelgelenmiş operasyon yok." : "Bu aralıkta çizelgelenmiş operasyon yok."}</p>}</section>
     </>}
     {loading && <span className="mcap-loading" role="status">Yükleniyor…</span>}
-  </main>;
+  </div>;
 }

@@ -3906,6 +3906,7 @@ export default function ManufacturingPage({
                   hideSearch
                   enableRowSelection={false}
                   toolbarContainer={workCenterToolsSlot}
+                  hideExport
                   exportActionsRef={workCenterGridExportRef}
                   aria-label="İş merkezi kayıtları"
                   selectable
