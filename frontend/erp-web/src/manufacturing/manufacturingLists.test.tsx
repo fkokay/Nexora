@@ -15,6 +15,7 @@ import ManufacturingRecipeCreatePage from '../ManufacturingRecipeCreatePage';
 import ManufacturingPage from '../ManufacturingPage';
 import { useState } from 'react';
 import ManufacturingMrpPage from '../ManufacturingMrpPage';
+import ManufacturingCapacityPage from '../ManufacturingCapacityPage';
 import { orderNextStep, orderPageFigures, orderStatusTag } from './orderList';
 import type { ManufacturingOrder } from './types';
 import { commandReason } from '../action-bar/commandReason';
@@ -68,6 +69,13 @@ function respond(url: string): unknown {
       },
     ];
   if (path === '/api/manufacturing/work-centers/') return workCenters;
+  if (path.startsWith('/api/manufacturing/capacity-load')) return {
+    from: '2026-11-30', to: '2026-12-02', workCenters: [{ id: 'wc1', code: 'WC-01', name: 'Dolum hattı', isActive: true, days: [
+      { date: '2026-11-30', availableMinutes: 100, allocatedMinutes: 60, utilizationPercent: 60 },
+      { date: '2026-12-01', availableMinutes: 100, allocatedMinutes: 80, utilizationPercent: 80 },
+      { date: '2026-12-02', availableMinutes: 100, allocatedMinutes: 100, utilizationPercent: 100 },
+    ] }], allocations: [{ date: '2026-11-30', workCenterId: 'wc1', minutes: 60, startMinuteOfDay: 480, endMinuteOfDay: 540, orderId: 'o1', orderCode: 'UE-o1', productName: 'Salça', operationSequence: 2, operationStatus: 'Planned' }],
+  };
   if (path.startsWith('/api/manufacturing/work-centers/') && path.endsWith('/calendar'))
     return { workCenterId: 'wc1', workingDaysMask: 31, shiftStartMinuteOfDay: 480, shiftEndMinuteOfDay: 960, capacityOverrides: [], annualCapacityRules: [], shiftRotations: [] };
   if (path.endsWith('/setup-rules')) return [];
@@ -94,6 +102,11 @@ vi.mock('../authApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../authApi')>()),
   authenticatedFetch: vi.fn(async (url: string, _token: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
+    if (method === 'POST' && url.includes('/work-centers/')) {
+      const inactive = url.endsWith('/deactivate'); const active = url.endsWith('/activate');
+      const id = url.split('/').at(-2);
+      if (inactive || active) workCenters = workCenters.map((center) => center.id === id ? { ...center, isActive: active } : center);
+    }
     if (method !== 'GET') writes.push({ method, path: url.split('?')[0], body: init?.body ? JSON.parse(String(init.body)) : null });
     return new Response(JSON.stringify(method === 'POST' && url.split('?')[0] === '/api/manufacturing/work-centers/' ? { id: 'wc-new' } : respond(url)), {
       status: 200,
@@ -214,6 +227,35 @@ describe('Tanımlı reçeteler list', () => {
 });
 
 describe('İş merkezleri and Malzeme planlama frames', () => {
+  it('work center edit sends PUT fields and state command follows the selected record', async () => {
+    renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
+    const [cell] = await screen.findAllByText('Dolum hattı'); fireEvent.click(cell);
+    const pane = await screen.findByRole('complementary', { name: 'Seçili iş merkezi ayrıntısı' });
+    fireEvent.click(within(pane).getByRole('button', { name: 'Düzenle' }));
+    const formTitle = await screen.findByRole('heading', { name: 'İş Merkezini Düzenle' });
+    const form = formTitle.closest('section')!;
+    fireEvent.change(within(form).getByDisplayValue('Dolum hattı'), { target: { value: 'Yeni dolum hattı' } });
+    const nums = Array.from(form.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    fireEvent.change(nums[0], { target: { value: '420' } }); fireEvent.change(nums[1], { target: { value: '120' } }); fireEvent.change(nums[2], { target: { value: '35' } });
+    await act(async () => fireEvent.submit(form.querySelector('form')!));
+    await waitFor(() => expect(writes[0]).toEqual({ method: 'PUT', path: '/api/manufacturing/work-centers/wc1', body: { code: 'WC-01', name: 'Yeni dolum hattı', capacityMinutesPerDay: 420, laborCostPerHourBase: 120, overheadCostPerHourBase: 35 } }));
+    expect(openMenu()).toContain('Pasife al');
+    fireEvent.click(command('more')); fireEvent.click(screen.getByRole('menuitem', { name: 'Pasife al' }));
+    const confirm = await screen.findByRole('alertdialog'); fireEvent.click(within(confirm).getByRole('button', { name: 'Pasife al' }));
+    await waitFor(() => expect(writes[1]).toEqual({ method: 'POST', path: '/api/manufacturing/work-centers/wc1/deactivate', body: null }));
+    await waitFor(() => expect(openMenu()).toContain('Etkinleştir'));
+  });
+
+  it('capacity load fetches, selects a day for detail and maps load bands to cell content', async () => {
+    const onNavigate = vi.fn(); renderScreen(<ManufacturingCapacityPage token="t" onNavigate={onNavigate}/>);
+    const first = await screen.findByRole('button', { name: /WC-01 2026-11-30/ });
+    expect(first.textContent).toContain('60 / 100 dk'); expect(first.className).toContain('is-neutral');
+    const warning = screen.getByRole('button', { name: /WC-01 2026-12-01/ }); expect(warning.textContent).toContain('%80'); expect(warning.className).toContain('is-warning');
+    const danger = screen.getByRole('button', { name: /WC-01 2026-12-02/ }); expect(danger.textContent).toContain('%100'); expect(danger.className).toContain('is-danger');
+    fireEvent.click(first);
+    expect(await screen.findByText('Salça')).toBeTruthy(); expect(screen.getByText('08:00–09:00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'UE-o1' })); expect(onNavigate).toHaveBeenCalledWith('manufacturing-orders');
+  });
   it('İş merkezleri (definition screen): no pane while unselected; a row opens its record', async () => {
     const onNavigate = vi.fn();
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={onNavigate} />);

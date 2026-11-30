@@ -17,6 +17,50 @@ namespace AIERP.Api.IntegrationTests;
 public sealed class ManufacturingEndpointsIntegrationTests
 {
     [Fact]
+    public async Task Work_center_update_state_and_capacity_load_are_tenant_scoped()
+    {
+        await using var app = await StartAsync(); using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var centerId = await CreateWorkCenterAsync(client, "WC-EDIT-LOAD", 480, 127);
+        var update = await client.PutAsJsonAsync($"/api/manufacturing/work-centers/{centerId}", new { code = "WC-EDIT-LOAD", name = "Edited cell", capacityMinutesPerDay = 360, laborCostPerHourBase = 12.5m, overheadCostPerHourBase = 4m });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        using (var updated = JsonDocument.Parse(await update.Content.ReadAsStringAsync()))
+        { Assert.Equal("Edited cell", updated.RootElement.GetProperty("name").GetString()); Assert.Equal(360, updated.RootElement.GetProperty("capacityMinutesPerDay").GetInt32()); }
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/api/manufacturing/work-centers/{centerId}", new { code = "WC-CHANGED", name = "Edited", capacityMinutesPerDay = 360, laborCostPerHourBase = 1m, overheadCostPerHourBase = 0m })).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/api/manufacturing/work-centers/{centerId}", new { name = "No access", capacityMinutesPerDay = 360, laborCostPerHourBase = 1m, overheadCostPerHourBase = 0m })).StatusCode);
+        var hidden = await client.GetAsync($"/api/manufacturing/work-centers/{centerId}/calendar"); Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+        await CreateWorkCenterAsync(client, "WC-OTHER-TENANT", 480, 127);
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var date = TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
+        var orderId = await CreateScheduledOrderAsync(client, "MO-CAPACITY-LOAD", centerId, 0m, 30m, date);
+        var schedule = await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/schedule", new { }); Assert.Equal(HttpStatusCode.OK, schedule.StatusCode);
+        using var scheduled = JsonDocument.Parse(await schedule.Content.ReadAsStringAsync());
+        var scheduledDate = DateOnly.Parse(scheduled.RootElement.GetProperty("operations")[0].GetProperty("capacityDays")[0].GetProperty("date").GetString()!);
+        var load = await client.GetAsync($"/api/manufacturing/capacity-load?from={scheduledDate:yyyy-MM-dd}&to={scheduledDate:yyyy-MM-dd}"); Assert.Equal(HttpStatusCode.OK, load.StatusCode);
+        using var loadJson = JsonDocument.Parse(await load.Content.ReadAsStringAsync());
+        Assert.Single(loadJson.RootElement.GetProperty("workCenters").EnumerateArray());
+        var center = loadJson.RootElement.GetProperty("workCenters").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == centerId);
+        Assert.True(center.GetProperty("days")[0].GetProperty("availableMinutes").GetInt32() > 0);
+        Assert.NotEmpty(loadJson.RootElement.GetProperty("allocations").EnumerateArray());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/manufacturing/capacity-load?from={date:yyyy-MM-dd}&to={date.AddDays(62):yyyy-MM-dd}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Work_center_deactivation_rejects_open_order_and_activation_restores_state()
+    {
+        await using var app = await StartAsync(); using var client = app.GetTestClient(); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var centerId = await CreateWorkCenterAsync(client, "WC-OPEN-DEACT", 480, 127);
+        await CreateScheduledOrderAsync(client, "MO-OPEN-DEACT", centerId, 0m, 30m, TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow));
+        var blocked = await client.PostAsJsonAsync($"/api/manufacturing/work-centers/{centerId}/deactivate", new { });
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode); Assert.Contains("1 açık üretim emri operasyonu", await blocked.Content.ReadAsStringAsync());
+        var idleCenter = await CreateWorkCenterAsync(client, "WC-STATE", 480, 127);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/work-centers/{idleCenter}/deactivate", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/manufacturing/work-centers/{idleCenter}/deactivate", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/work-centers/{idleCenter}/activate", new { })).StatusCode);
+    }
+
+    [Fact]
     public async Task Scheduling_places_subminute_operations_in_seconds_without_overlap()
     {
         await using var app = await StartAsync();

@@ -284,6 +284,8 @@ public sealed class ManufacturingSystemPagesTests
     {
         Assert.Contains("manufacturing-order-create", StandardMenuEndpoints.PageKeys);
         Assert.Contains("manufacturing-order-create", StandardMenuEndpoints.NavigablePageKeys);
+        Assert.Contains("manufacturing-capacity", StandardMenuEndpoints.PageKeys);
+        Assert.Contains("manufacturing-capacity", StandardMenuEndpoints.NavigablePageKeys);
     }
 
     // ---- Standards ----
