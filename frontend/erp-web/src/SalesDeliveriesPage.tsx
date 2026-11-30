@@ -268,6 +268,7 @@ export function SalesDeliveriesScreen({
     };
   }, { subtotal: 0, discount: 0, vat: 0, total: 0, taxableByRate: {} as Record<number, number>, vatByRate: {} as Record<number, number> });
   const deliveryCurrency = detail?.currencyCode ?? detail?.lines.find((line) => line.currencyCode)?.currencyCode ?? "TRY";
+  const invoiceDraftTotal = invoiceLines.reduce((total, line, index) => total + (lineAmounts(detail?.lines[index]?.enteredQuantity ?? detail?.lines[index]?.quantity ?? 0, line)?.total ?? 0), 0);
   const priced = !!detail?.lines.some((line) => line.unitPrice !== null);
   // Price columns also show when every line is Bedelsiz (no priced line).
   const showPrices = priced || !!detail?.lines.some((line) => line.isFreeOfCharge);
@@ -789,13 +790,14 @@ export function SalesDeliveriesScreen({
               <DetailInfoGrid
                 label="İrsaliye bilgileri"
                 items={[
+                  ...(detail.customerName ? [{ label: "Cari", value: detail.customerName }] : []),
+                  { label: "Tarih", value: formatDate(detail.deliveryDate) },
+                  ...(detail.currencyCode ? [{ label: "Döviz", value: detail.currencyCode }] : []),
                   { label: "Bağlı sipariş", value: detail.orderCode || "—" },
-                  ...(detail.customerName ? [{ label: "Müşteri", value: detail.customerName }] : []),
                   ...(detail.pricingState && detail.pricingState !== "Priced"
                     ? [{ label: "Fiyat durumu", value: <PricingStateTag state={detail.pricingState} /> }]
                     : []),
                   { label: "Sevk deposu", value: detail.warehouseName },
-                  { label: "Sevk tarihi", value: formatDate(detail.deliveryDate) },
                   {
                     label: "Fatura durumu",
                     value: detail.hasSalesInvoice ? (detail.invoiceStatus === "Posted" ? "Faturası kesildi" : "Fatura iptal edildi") : "Fatura bekliyor",
@@ -896,7 +898,10 @@ export function SalesDeliveriesScreen({
               <RecordFormPage
                 variant="dialog"
                 className="sales-rf sales-rf-embedded"
-                title="Fatura bilgileri"
+                title="Satış faturası"
+                document={{ type: "Satış faturası", party: detail.customerName || undefined }}
+                aside={<DetailContext title="Belge zinciri"><DetailChain items={[{ key: "delivery", code: detail.code, label: "Satış irsaliyesi", kind: "Satış irsaliyesi", current: true }]} /></DetailContext>}
+                footerHints={["Ctrl+S kaydet", "Esc kapat"]}
                 mode="create"
                 busy={busy}
                 saveLabel="Faturayı oluştur"
@@ -1048,6 +1053,10 @@ export function SalesDeliveriesScreen({
                       irsaliyedeki stok çıkışı tekrarlanmaz. Bedelsiz satır 0 olarak da
                       faturalanabilir; fatura toplamı sıfırdan büyük olmalı.
                     </p>
+                    {missingInvoiceAmounts(invoiceLines) === 0 && <DetailLinesFooter
+                      label="Fatura toplamları"
+                      totals={[{ key: "grand", label: "Genel toplam", value: formatMoneyWithCurrency(invoiceDraftTotal, detail.currencyCode ?? deliveryCurrency), emphasis: "grand" }]}
+                    />}
                     </RecordFormGroup>
                 {renderInvoiceCustomFieldInputs()}
               </RecordFormPage>

@@ -78,10 +78,11 @@ export function ReturnDetailSurface({ detail, config, error, notice, onDismissEr
         <DetailInfoGrid
           label="İade üst bilgileri"
           items={[
-            { label: "İade tarihi", value: formatReturnDate(detail.returnDate) },
+            { label: "Cari", value: detail.partyName || "—" },
+            { label: "Tarih", value: formatReturnDate(detail.returnDate) },
+            { label: "Döviz", value: detail.currencyCode || "—" },
             { label: config.warehouseLabel, value: detail.warehouseName },
             { label: "Kaynak fatura", value: detail.invoiceCode },
-            { label: "Para birimi", value: detail.currencyCode },
           ]}
         />
       </div>

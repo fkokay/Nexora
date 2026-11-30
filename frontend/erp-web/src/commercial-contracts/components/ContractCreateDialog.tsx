@@ -1,10 +1,13 @@
 import type { FormEvent } from "react";
+import { useState } from "react";
 import {
   RecordFormGroup,
   RecordFormPage,
   RequiredMark,
+  RecordFormTabs,
 } from "../../record-form/RecordForm";
 import "../../sales/sales-record-forms.css";
+import { DetailContext, DetailKeyValues } from "../../document-detail/DocumentDetailLayout";
 import type {
   Counterparty,
   CounterpartyPage,
@@ -101,6 +104,7 @@ export default function ContractCreateDialog(props: Props) {
     counterpartyLoading ||
     !counterpartyId ||
     (sourceKind !== "none" && !sourceId);
+  const [activeSection, setActiveSection] = useState("identity");
   return (
     <div
       className="contracts-overlay"
@@ -121,7 +125,7 @@ export default function ContractCreateDialog(props: Props) {
         <RecordFormPage
           variant="dialog"
           className="sales-rf"
-          title={tx("Sözleşme oluştur")}
+          title={`${type === "Sales" ? tx("Satış sözleşmesi") : tx("Satın alma sözleşmesi")} · ${code.trim() || tx("Yeni sözleşme")}`}
           mode="create"
           busy={busy}
           saveLabel={tx("Taslağı oluştur")}
@@ -136,6 +140,15 @@ export default function ContractCreateDialog(props: Props) {
           onCancel={() => setShowCreate(false)}
           error={error}
           onDismissError={() => setError("")}
+          footerHints={["Ctrl+S kaydet", "Esc kapat"]}
+          aside={<>
+            <DetailContext title={tx("Cari Hesap")}>
+              <DetailKeyValues items={[{ label: tx("Unvan"), value: selectedCounterparty?.name || counterpartySearch || "—" }, { label: tx("Döviz"), value: selectedCounterparty?.currencyCode || "—" }]} />
+            </DetailContext>
+            {sourceKind !== "none" && <DetailContext title={tx("Kaynak Belge")}>
+              <DetailKeyValues items={[{ label: tx("Belge"), value: selectedSource?.code || sourceQuery || "—" }, { label: tx("Tür"), value: tx(sourceKind) }, { label: tx("Cari"), value: selectedSource?.counterpartyName || "—" }]} />
+            </DetailContext>}
+          </>}
           status={
             <>
               <span>{tx("Sözleşme taslak olarak oluşturulur.")}</span>
@@ -152,7 +165,13 @@ export default function ContractCreateDialog(props: Props) {
             </>
           }
         >
-          <RecordFormGroup
+          <RecordFormTabs tabs={[
+            { key: "identity", label: tx("Sözleşme kimliği") },
+            { key: "counterparty", label: tx("Cari Hesap") },
+            { key: "source", label: tx("Kaynak Belge") },
+            { key: "validity", label: tx("Geçerlilik") },
+          ]} active={activeSection} onChange={setActiveSection} label={tx("Sözleşme bölümleri")}>
+          {activeSection === "identity" && <RecordFormGroup
             title={tx("Sözleşme Kimliği")}
             bodyClassName="rf-identity sales-rf-identity-3"
           >
@@ -208,8 +227,8 @@ export default function ContractCreateDialog(props: Props) {
               maxLength={3}
             />
           </label>
-          </RecordFormGroup>
-          <div className="sales-rf-two-groups">
+          </RecordFormGroup>}
+          {activeSection === "counterparty" && <div className="sales-rf-two-groups">
           <RecordFormGroup title={tx("Cari Hesap")}>
           <div className="contracts-counterparty-field sales-rf-field">
             <label htmlFor="contract-counterparty-search">
@@ -301,6 +320,8 @@ export default function ContractCreateDialog(props: Props) {
             </div>
           </div>
           </RecordFormGroup>
+          </div>}
+          {activeSection === "source" && <div className="sales-rf-two-groups">
           <RecordFormGroup title={tx("Kaynak Belge")}>
             <label>
               {tx("Kaynak belge türü")}
@@ -437,7 +458,8 @@ export default function ContractCreateDialog(props: Props) {
           </div>
           </RecordFormGroup>
           </div>
-          <RecordFormGroup title={tx("Geçerlilik")} bodyClassName="rf-pair">
+          }
+          {activeSection === "validity" && <RecordFormGroup title={tx("Geçerlilik")} bodyClassName="rf-pair">
             <label>
               <span>
                 {tx("Başlangıç tarihi")} <RequiredMark />
@@ -461,7 +483,8 @@ export default function ContractCreateDialog(props: Props) {
                 required
               />
             </label>
-          </RecordFormGroup>
+          </RecordFormGroup>}
+          </RecordFormTabs>
           <div className="contracts-form-note">
             {tx(
               "Sözleşme taslak olarak oluşturulur. Kaynak belge bağlantısı isteğe bağlıdır; bağlanan belge ile cari ve döviz tutarlılığı API’de yeniden doğrulanır.",

@@ -39,6 +39,7 @@ import { confirmDialog, promptDialog } from "./confirmDialog";
 import {
   RecordFormGroup,
   RecordFormPage,
+  RecordFormTabs,
   RequiredMark,
 } from "./record-form/RecordForm";
 import "./finance-record-forms.css";
@@ -47,6 +48,7 @@ import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
 import { StatusTag } from "./list-page/StatusTag";
 import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
 import { ListFooter } from "./list-page/ListFooter";
+import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import type { PageCommands } from "./commands/types";
 import "./general-ledger/general-ledger-list-v2.css";
@@ -227,6 +229,7 @@ export default function GeneralLedgerPage({
     } | null>(null),
     [accountCreateOpen, setAccountCreateOpen] = useState(false);
   const [newAccountParentId, setNewAccountParentId] = useState("");
+  const [accountFormSection, setAccountFormSection] = useState("identity");
   const stayAfterAccountSave = useRef(false);
   // Hesap planı (definition screen): the open account card has unsaved input.
   const [accountFormDirty, setAccountFormDirty] = useState(false);
@@ -707,6 +710,26 @@ export default function GeneralLedgerPage({
         onReset={editingAccountId ? undefined : () => { resetNewAccountForm(); setNotice(""); }}
         saveDisabledReason={readOnly ? "Hesap planını firma yöneticisi düzenler" : editingAccountId && !accountFormDirty ? "Kaydedilecek değişiklik yok" : undefined}
         dirty={accountFormDirty}
+        asideMode="always"
+        aside={
+          <RecordDetailPanel
+            ariaLabel="Hesap kartı özeti"
+            title={editing?.name ?? (newAccountParent ? "Yeni alt hesap" : "Yeni hesap")}
+            code={editing?.code ?? (newAccountParent ? `${newAccountParent.code}.${code || "001"}` : code || undefined)}
+            kind="Hesap planı"
+            metrics={[{ label: "Durum", value: editing ? (editing.isActive ? "Aktif" : "Pasif") : "Yeni kayıt" }]}
+            facts={[
+              { label: "Hesap türü", value: accountType || "—" },
+              { label: "Finansal tablo sınıfı", value: ledgerStatementLabels[editingAccountId ? editingAccountSection : newAccountSection] || "—" },
+              { label: "Döviz takibi", value: accountCurrency || "—" },
+              { label: "IFRS / UFRS hesap kodu", value: ifrsAccountCode || "—" },
+              { label: "IFRS / UFRS hesap adı", value: ifrsAccountName || "—" },
+            ]}
+            related={editing && onNavigate ? [{ label: "Yevmiye fişleri", code: editing.code, onClick: () => onNavigate("journal-ledger") }] : []}
+            onClose={requestClose}
+            showClose={false}
+          />
+        }
         subtitle={
           editing ? (
             <>
@@ -714,7 +737,7 @@ export default function GeneralLedgerPage({
             </>
           ) : newAccountParent ? (
             <span>{`Üst hesap: ${newAccountParent.code} · ${newAccountParent.name}`}</span>
-          ) : undefined
+          ) : "Yeni hesap planı kaydı"
         }
         error={error}
         onDismissError={() => setError("")}
@@ -727,6 +750,13 @@ export default function GeneralLedgerPage({
       >
         <fieldset className="glch-fieldset" disabled={readOnly} onChange={() => setAccountFormDirty(true)}>
           {summary}
+          <RecordFormTabs
+            tabs={[{ key: "identity", label: "Kimlik" }, { key: "finance", label: "Finansal sınıflandırma" }, { key: "ifrs", label: "IFRS / UFRS raporlama" }]}
+            active={accountFormSection}
+            onChange={setAccountFormSection}
+            label="Hesap kartı bölümleri"
+          >
+          <div data-rf-section="identity" hidden={accountFormSection !== "identity"}>
           <RecordFormGroup title="Hesap Kimliği" bodyClassName="rf-identity">
             {!editingAccountId && <label>Üst hesap<select value={newAccountParentId} onChange={(e) => { const parentId = e.target.value; setNewAccountParentId(parentId); const parent = accounts.find((account) => account.id === parentId && account.isActive); if (parent) setNewAccountSection(parent.statementSection); }}>
                 <option value="">Ana hesap</option>{accounts.filter((account) => account.isActive).slice().sort((a, b) => a.code.localeCompare(b.code, "tr", { numeric: true })).map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}
@@ -734,6 +764,8 @@ export default function GeneralLedgerPage({
             <label><span>{editingAccountId ? "Hesap kodu" : newAccountParent ? "Alt hesap kodu" : "Hesap kodu"}<RequiredMark /></span><input className="rf-must rf-mono" value={editingAccountId ? editingAccountCode : code} onChange={(e) => editingAccountId ? setEditingAccountCode(e.target.value) : setCode(e.target.value)} maxLength={editingAccountId ? 32 : newAccountParent ? Math.max(1, 32 - newAccountParent.code.length - 1) : 32} required placeholder={newAccountParent ? "001" : "Örn. 120"} />{newAccountParent && !editingAccountId && <small>Oluşacak kod: {newAccountParent.code}.{code.trim() || "001"}</small>}</label>
             <label className="rf-span-2"><span>Hesap adı<RequiredMark /></span><input className="rf-must" value={editingAccountId ? editingAccountName : name} onChange={(e) => editingAccountId ? setEditingAccountName(e.target.value) : setName(e.target.value)} maxLength={160} required placeholder="Hesap adı" /></label>
           </RecordFormGroup>
+          </div>
+          <div data-rf-section="finance" hidden={accountFormSection !== "finance"}>
           <RecordFormGroup title="Finansal Sınıflandırma">
             <label>Finansal tablo sınıfı<select value={editingAccountId ? editingAccountSection : newAccountSection} onChange={(e) => editingAccountId ? setEditingAccountSection(e.target.value as LedgerStatementSection) : setNewAccountSection(e.target.value as LedgerStatementSection)}>{Object.entries(ledgerStatementLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label>Hesap tipi<select value={accountType} onChange={(e) => setAccountType(e.target.value)}>{[["Unclassified","Sınıflandırılmamış"],["Asset","Aktif"],["Liability","Pasif"],["Equity","Özkaynak"],["Revenue","Gelir"],["Expense","Gider"],["OffBalanceSheet","Nazım"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -741,12 +773,16 @@ export default function GeneralLedgerPage({
             <label>Döviz takibi<input className="rf-mono" value={accountCurrency} onChange={(e) => setAccountCurrency(e.target.value.toUpperCase())} maxLength={3} placeholder="TRY, USD, EUR" /></label>
             <p className="fin-rf-hint">Hesap sınıfı bilanço ve mali raporlarda kullanılır. Hesap koduna göre otomatik tahmin edilmez.</p>
           </RecordFormGroup>
+          </div>
+          <div data-rf-section="ifrs" hidden={accountFormSection !== "ifrs"}>
           <RecordFormGroup title="IFRS / UFRS Raporlama Eşlemesi">
             <label>IFRS / UFRS hesap kodu<input className="rf-mono" value={ifrsAccountCode} onChange={(e) => setIfrsAccountCode(e.target.value)} maxLength={32} placeholder="Örn. IFRS-AR" /></label>
             <label>IFRS / UFRS hesap adı<input value={ifrsAccountName} onChange={(e) => setIfrsAccountName(e.target.value)} maxLength={160} placeholder="Trade receivables" /></label>
             <label>IFRS / UFRS tablo sınıfı<select value={ifrsStatementSection} onChange={(e) => setIfrsStatementSection(e.target.value as LedgerStatementSection)}>{Object.entries(ledgerStatementLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <p className="fin-rf-hint">Tekdüzen hesabını uluslararası raporlama hesabına bağlayın. Boş bırakılırsa bu hesap IFRS rapor eşlemesine dahil edilmez.</p>
           </RecordFormGroup>
+          </div>
+          </RecordFormTabs>
         </fieldset>
       </RecordFormPage>
     );

@@ -158,6 +158,7 @@ describe('Depolar definition screen', () => {
     expect(rowOf('D1').getAttribute('aria-current')).toBe('true');
     expect(field(/^Depo kodu/).value).toBe('D1');
     expect(field(/^Depo adı/).value).toBe('Ana depo');
+    expect(pane().querySelector('.rf-aside')?.textContent).toContain('Lokasyon sayısı');
     expect(field(/^Bölge/).value).toBe('Marmara');
     expect(calls('GET', /^\/api\/warehouses\/w1\/custom-fields$/)).toHaveLength(1);
     // Lokasyonlar: the warehouse's locations, read-only, with the parent shown as a child row.
@@ -644,6 +645,9 @@ describe('Raf ve Konumlar definition screen', () => {
     await settle();
     await selectLocation('A-01-03');
     expect(within(pane()).getByRole('heading', { name: 'A-01-03 konumunu düzenle' })).toBeTruthy();
+    expect(pane().querySelector('.rf-meta')?.textContent).toContain('Raf A göz 3');
+    expect(within(pane()).getByRole('navigation', { name: 'Konum bölümleri' })).toBeTruthy();
+    expect(pane().querySelector('.rf-aside')?.textContent).toContain('D1 · Ana depo');
     expect(field(/^Konum kodu/).value).toBe('A-01-03');
     expect(field(/^Konum adı/).value).toBe('Raf A göz 3');
     // The location balance stays under the form.
@@ -693,6 +697,7 @@ describe('Raf ve Konumlar definition screen', () => {
     fireEvent.keyDown(document.body, { key: 'F2' });
     await settle();
     expect(within(pane()).getByRole('heading', { name: 'Konum oluştur' })).toBeTruthy();
+    expect(pane().querySelector('.rf-meta')?.textContent).toContain('D1 · Ana depo');
     expect(primary('save')).toBe(true);
     expect(enabled('save')).toBe(false);
     expect((commandReason(command('save')) ?? '')).toBe('Konum kodu ve adı zorunludur.');

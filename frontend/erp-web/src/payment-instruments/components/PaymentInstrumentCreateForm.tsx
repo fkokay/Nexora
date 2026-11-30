@@ -83,6 +83,7 @@ export function PaymentInstrumentCreateForm({
       variant="dialog"
       className="fin-rf-host pi-create-form"
       title="Portföye ekle"
+      subtitle={<span className="rf-code">{[draft.instrumentNumber, draft.counterpartyName, receivable ? "Alınan" : "Verilen"].filter(Boolean).join(" · ")}</span>}
       mode="create"
       busy={busy}
       saveLabel="Portföye ekle"

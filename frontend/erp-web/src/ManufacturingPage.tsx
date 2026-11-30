@@ -23,6 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { DetailLinesHead } from "./document-detail/DocumentDetailLayout";
+import { DocumentStatusFlow } from "./document-page/DocumentStatusFlow";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import ManufacturingPageHeader from "./manufacturing/components/ManufacturingPageHeader";
@@ -3214,6 +3215,7 @@ export default function ManufacturingPage({
             type: "Üretim emri",
             code: orderCode.trim() || undefined,
             party: orderBom?.productName,
+            statusFlow: <DocumentStatusFlow steps={[{ key: "Open", label: "Açık" }, { key: "Fulfilled", label: "Tamamlandı" }]} label="Üretim emri durum akışı" />,
           }}
           mode="create"
           busy={busy}

@@ -4,6 +4,7 @@ import {
   RecordFormPage,
   RequiredMark,
 } from "../../record-form/RecordForm";
+import { DetailContext, DetailKeyValues } from "../../document-detail/DocumentDetailLayout";
 import "../../finance-record-forms.css";
 
 type Props = {
@@ -144,6 +145,7 @@ function RateEntryForm({
       variant="dialog"
       className="fin-rf-no-cancel"
       title="Kur tanımla"
+      subtitle={<span>{code || "Döviz seçilmedi"} · {date || "Tarih seçilmedi"} · {rate ? `1 ${code || "döviz"} = ${rate} ${base}` : "Kur girilmedi"}</span>}
       mode="create"
       busy={busy}
       saveLabel="Kuru kaydet"
@@ -155,6 +157,7 @@ function RateEntryForm({
           oluşturur.
         </span>
       }
+      aside={<DetailContext title="Kur bilgileri" hint={base}><DetailKeyValues items={[{ label: "Döviz", value: code || "—" }, { label: "Tarih", value: date || "—" }, { label: "Kur", value: rate ? `1 ${code} = ${rate} ${base}` : "—" }, { label: "Kaynak / not", value: source || "—" }]} /></DetailContext>}
     >
       <RecordFormGroup title="Kur Bilgileri" bodyClassName="fin-rf-grid-2">
         <label>

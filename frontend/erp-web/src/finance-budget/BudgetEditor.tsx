@@ -58,6 +58,7 @@ export default function BudgetEditor({
       <RecordFormPage
         variant="dialog"
         title={selected ? "Bütçe taslağını düzenle" : "Yeni bütçe taslağı"}
+        subtitle={<span className="rf-code">{[selected?.plan.name ?? name, String(selected?.plan.fiscalYear ?? year), baseCurrency].filter(Boolean).join(" · ")}</span>}
         mode={selected ? "edit" : "create"}
         busy={busy}
         saveLabel={selected ? "Taslağı kaydet" : "Taslak oluştur"}

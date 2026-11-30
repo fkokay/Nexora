@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import type { PermissionDefinition, PermissionMember } from "../../erp-types";
 import { RecordFormGroup, RecordFormPage } from "../../record-form/RecordForm";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import "../../platform-record-forms.css";
 
 const attributeLabel = (value: string) => ({ "resource.status": "Kayıt durumu", "resource.customerId": "Müşteri", "resource.supplierId": "Tedarikçi", "resource.ownerUserId": "Sorumlu kullanıcı" }[value] || value);
@@ -66,6 +67,7 @@ export function PermissionRuleForm({
       className="prf-embedded prf-no-cancel prf-rule"
       title="Politika oluştur"
       mode="create"
+      subtitle={`${permissionCode || "İzin seçilmedi"} · ${effect === "Allow" ? "İzin ver" : "Reddet"}`}
       busy={busy}
       saveLabel="Politikayı kaydet"
       onSubmit={(event) => {
@@ -76,6 +78,22 @@ export function PermissionRuleForm({
         void save(event as FormEvent<HTMLFormElement>);
       }}
       onCancel={() => undefined}
+      asideMode="always"
+      aside={<RecordDetailPanel
+        ariaLabel="Yetki politikası özeti"
+        title={permissionCode || "Yeni politika"}
+        kind="Yetki politikası"
+        metrics={[{ label: "Karar", value: effect === "Allow" ? "İzin ver" : "Reddet" }]}
+        facts={[
+          { label: "Hedef türü", value: subjectType === "Role" ? "Firma rolü" : "Firma kullanıcısı" },
+          { label: "Hedef", value: subjectType === "Role" ? (subjectRole || "—") : (selectableMembers.find((member) => member.userId === subjectUserId)?.displayName || "—") },
+          { label: "Koşul alanı", value: attributeName ? attributeLabel(attributeName) : "—" },
+          { label: "Operatör", value: attributeName ? operator : "—" },
+          { label: "Koşul değeri", value: attributeName ? attributeValue : "—" },
+        ]}
+        onClose={() => undefined}
+        showClose={false}
+      />}
       status={
         <>
           <span>
@@ -184,7 +202,7 @@ export function PermissionRuleForm({
             </select>
           </label>
       </RecordFormGroup>
-      <RecordFormGroup title="Koşul (ABAC)" bodyClassName="rf-custom-grid">
+      <RecordFormGroup title="Kayıt erişim koşulu" bodyClassName="rf-custom-grid">
           <label>
             <span>
               Koşul alanı{" "}

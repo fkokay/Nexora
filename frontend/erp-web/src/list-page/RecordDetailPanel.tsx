@@ -1,4 +1,4 @@
-import { forwardRef, type KeyboardEventHandler, type ReactNode } from "react";
+import { forwardRef, type CSSProperties, type KeyboardEventHandler, type ReactNode } from "react";
 import { Maximize2, X } from "lucide-react";
 import "./list-page-v2.css";
 
@@ -16,6 +16,7 @@ export type RecordDetailRelated = { label: string; code?: string; onClick?: () =
 export type RecordDetailPanelProps = {
   ariaLabel: string;
   className?: string;
+  style?: CSSProperties;
   code?: ReactNode;
   kind?: ReactNode;
   title: ReactNode;
@@ -31,6 +32,7 @@ export type RecordDetailPanelProps = {
   danger?: { label: string; onClick: () => void; disabled?: boolean };
   onOpen?: () => void;
   openDisabled?: boolean;
+  showClose?: boolean;
   onClose: () => void;
   children?: ReactNode;
   error?: ReactNode;
@@ -41,18 +43,18 @@ export type RecordDetailPanelProps = {
 
 /** Shared right-hand summary for list records. Screens supply data and keep ownership of their drawer behavior. */
 export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>(function RecordDetailPanel(
-  { ariaLabel, className, code, kind, title, tags, metrics = [], tabs, activeTab, onTabChange, facts = [], relatedLabel, related = [], note, danger, onOpen, openDisabled, onClose, children, error, emptyMessage, onKeyDown, tabIndex },
+  { ariaLabel, className, style, code, kind, title, tags, metrics = [], tabs, activeTab, onTabChange, facts = [], relatedLabel, related = [], note, danger, onOpen, openDisabled, showClose = true, onClose, children, error, emptyMessage, onKeyDown, tabIndex },
   ref,
 ) {
   return (
-    <aside ref={ref} className={`nx-detail${className ? ` ${className}` : ""}`} aria-label={ariaLabel} tabIndex={tabIndex} onKeyDown={onKeyDown}>
+    <aside ref={ref} className={`nx-detail${className ? ` ${className}` : ""}`} style={style} aria-label={ariaLabel} tabIndex={tabIndex} onKeyDown={onKeyDown}>
       {emptyMessage != null ? <p className="nx-detail-empty">{emptyMessage}</p> : <>
       <header className="nx-detail-head">
         <div className="nx-detail-top">
           <div className="nx-detail-ident">{code != null && <span className="nx-code">{code}</span>}{kind != null && <span className="nx-detail-kind">{kind}</span>}</div>
           <div className="nx-detail-actions">
             {onOpen && <button type="button" className="nx-detail-open" onClick={onOpen} disabled={openDisabled}><Maximize2 size={13} aria-hidden="true" /><span>Aç</span><kbd>Enter</kbd></button>}
-            <button type="button" className="nx-detail-close" aria-label="Detay panelini kapat" title="Detay panelini kapat (Ctrl+.)" onClick={onClose}><X size={15} aria-hidden="true" /></button>
+            {showClose && <button type="button" className="nx-detail-close" aria-label="Detay panelini kapat" title="Detay panelini kapat (Ctrl+.)" onClick={onClose}><X size={15} aria-hidden="true" /></button>}
           </div>
         </div>
         <h3>{title}</h3>

@@ -6,6 +6,7 @@ import {
   RequiredMark,
 } from "../../record-form/RecordForm";
 import "../../platform-record-forms.css";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 type Props = {
   canDesign: boolean;
@@ -60,6 +61,7 @@ export function CustomMenuEditor({
       className={`custom-menu-editor prf-embedded prf-stack${editing ? "" : " prf-no-cancel"}`}
       title={editing ? "Menüyü düzenle" : "Yeni menü öğesi"}
       mode={editing ? "edit" : "create"}
+      subtitle={`${code || "Yeni menü"} · ${editing ? "Düzenleniyor" : "Yeni kayıt"}`}
       busy={busy}
       saveLabel={editing ? "Değişiklikleri kaydet" : "Menü ekle"}
       onSubmit={(event) => {
@@ -71,6 +73,21 @@ export function CustomMenuEditor({
       }}
       onCancel={onReset}
       onReset={onReset}
+      asideMode="always"
+      aside={<RecordDetailPanel
+        ariaLabel="Özel menü öğesi özeti"
+        title={label || "Yeni menü öğesi"}
+        code={code || undefined}
+        kind="Özel menü öğesi"
+        metrics={[{ label: "Menü öğesi", value: editing ? "Düzenleniyor" : "Yeni" }]}
+        facts={[
+          { label: "Hedef sayfa", value: targets.find((target) => target.page === targetPage)?.label || "—" },
+          { label: "Hedef anahtarı", value: targetPage || "—" },
+          { label: "Menü kapasitesi", value: `${entryCount} / 30` },
+        ]}
+        onClose={onReset}
+        showClose={false}
+      />}
       status={
         <>
           <span>Hedef, yetkili ERP sayfa kataloğundan seçilir.</span>

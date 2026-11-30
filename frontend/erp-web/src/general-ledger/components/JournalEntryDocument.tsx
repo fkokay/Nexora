@@ -6,6 +6,8 @@ import {
   DetailInfoGrid,
   DetailLinesFooter,
   DetailLinesHead,
+  DetailTiles,
+  DetailKeyValues,
   type DetailChainItem,
 } from "../../document-detail/DocumentDetailLayout";
 import { journalSourceTypeLabel } from "../sourceTypeLabels";
@@ -75,13 +77,20 @@ export function JournalEntryDocument({ summary, detail, error, reversal, reverse
         )
       }
       onClose={onClose}
-      aside={
-        chain.length > 1 ? (
-          <DetailContext title="Fiş zinciri">
-            <DetailChain items={chain} label="Fiş zinciri" />
-          </DetailContext>
-        ) : undefined
-      }
+      aside={head ? <>
+        <DetailContext title="Fiş özeti">
+          <DetailTiles items={[
+            { label: "Borç toplamı", value: money(detail?.totalDebit ?? 0) },
+            { label: "Alacak toplamı", value: money(detail?.totalCredit ?? 0) },
+          ]} />
+          <DetailKeyValues items={[
+            { label: "Fiş tarihi", value: displayDate(head.entryDate) },
+            { label: "Kaynak", value: journalSourceTypeLabel(head.sourceType) || "—" },
+            { label: "Muhasebe standardı", value: head.accountingBasis || "—" },
+          ]} />
+        </DetailContext>
+        {chain.length > 1 && <DetailContext title="Fiş zinciri"><DetailChain items={chain} label="Fiş zinciri" /></DetailContext>}
+      </> : undefined}
       hints={["Alt+İ işlemler"]}
       footerStatus={
         detail ? (

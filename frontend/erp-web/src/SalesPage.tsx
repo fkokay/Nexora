@@ -2828,7 +2828,8 @@ export function SalesPage({
               statusFlow: <SalesOrderFlow status={directOrderEditId ? "Open" : undefined} />,
               hints: SALES_FORM_HINTS,
             }}
-            title={directOrderEditId ? "Sipariş Düzenleme" : "Yeni Sipariş"}
+            title="Satış siparişi"
+            aside={customerId ? <DetailContext title="Cari"><DetailKeyValues items={[{ label: "Unvan", value: customers.find((x) => x.id === customerId)?.name || "—" }, { label: "Döviz", value: customers.find((x) => x.id === customerId)?.currencyCode || "—" }]} /></DetailContext> : undefined}
             mode={directOrderEditId ? "edit" : "create"}
             busy={busy}
             saveLabel={directOrderEditId ? "Siparişi kaydet" : "Sipariş oluştur"}
@@ -3039,18 +3040,19 @@ export function SalesPage({
               hints: SALES_FORM_HINTS,
             }}
             aside={
-              sourceSalesRequest ? (
-                <DetailContext title="Belge zinciri">
-                  <DetailChain
-                    items={[
-                      { key: "request", code: sourceSalesRequest.code, label: "Satış talebi" },
-                      { key: "self", code: code.trim() || undefined, label: "Bu teklif", kind: "Satış teklifi", current: true },
-                    ]}
-                  />
-                </DetailContext>
-              ) : undefined
+              <>
+                {sourceSalesRequest && <DetailContext title="Belge zinciri">
+                  <DetailChain items={[
+                    { key: "request", code: sourceSalesRequest.code, label: "Satış talebi", onOpen: () => openSalesRequest(sourceSalesRequest.id) },
+                    { key: "self", code: code.trim() || undefined, label: "Bu teklif", kind: "Satış teklifi", current: true },
+                  ]} />
+                </DetailContext>}
+                {(editingQuoteId || revisesQuoteId) && <DetailContext title="Cari">
+                  <DetailKeyValues items={[{ label: "Unvan", value: isProspectQuote ? prospectCustomerName.trim() || "—" : customers.find((x) => x.id === customerId)?.name || "—" }]} />
+                </DetailContext>}
+              </>
             }
-            title={editingQuoteId ? "Teklif Düzenleme" : revisesQuoteId ? "Teklif Revizyonu" : "Yeni Teklif"}
+            title="Satış teklifi"
             mode={editingQuoteId ? "edit" : "create"}
             busy={busy}
             saveLabel={editingQuoteId ? "Değişiklikleri kaydet" : revisesQuoteId ? "Revizyon taslağını oluştur" : "Teklif taslağı oluştur"}
@@ -3420,7 +3422,7 @@ export function SalesPage({
           <DocumentSurface
             variant="detail"
             title="Satış teklifi"
-            eyebrow={`Satış teklifi · Revizyon ${detail.revisionNumber}`}
+            eyebrow="Satış teklifi"
             code={detail.code}
             closeLabel="Geri"
             subtitle={
@@ -3456,6 +3458,9 @@ export function SalesPage({
                       { label: "Plasiyer", value: detail.salespersonName || "—" },
                     ]}
                   />
+                </DetailContext>
+                <DetailContext title="Belge bilgileri">
+                  <DetailKeyValues items={[{ label: "Revizyon", value: detail.revisionNumber }]} />
                 </DetailContext>
               </>
             }
@@ -3493,8 +3498,10 @@ export function SalesPage({
                   <DetailInfoGrid
                     label="Teklif üst bilgileri"
                     items={[
-                      { label: "Teklif tarihi", value: formatDate(detail.quoteDate) },
-                      { label: "Para birimi", value: detail.currencyCode },
+                      { label: "Cari", value: detail.customerName || "—" },
+                      { label: "Tarih", value: formatDate(detail.quoteDate) },
+                      { label: "Geçerlilik tarihi", value: formatDate(detail.validUntil) },
+                      { label: "Döviz", value: detail.currencyCode },
                       { label: "Plasiyer", value: detail.salespersonName || "—" },
                       { label: "Kaynak talep", value: detail.salesRequestCode || "—" },
                     ]}
@@ -10283,9 +10290,10 @@ function SalesOrderModal({
           <DetailInfoGrid
             label="Sipariş üst bilgileri"
             items={[
-              { label: "Sipariş tarihi", value: formatDate(order.orderDate) },
+              { label: "Cari", value: order.customerName },
+              { label: "Tarih", value: formatDate(order.orderDate) },
+              { label: "Döviz", value: order.currencyCode },
               { label: "İstenen teslim tarihi", value: formatDate(order.requestedDeliveryDate) },
-              { label: "Para birimi", value: order.currencyCode },
               { label: "Kaynak teklif", value: order.quoteCode || "—" },
             ]}
           />
@@ -10504,6 +10512,9 @@ function SalesOrderModal({
             variant="dialog"
             className="sales-rf sales-rf-embedded"
             title="Satış irsaliyesi"
+            aside={<DetailContext title="Belge zinciri"><DetailChain items={[
+              { key: "order", code: order.code, label: "Satış siparişi", kind: "Satış siparişi", current: true, status: salesOrderStatus(order.status), onOpen: () => { setPageParams("sales-order-document", { id: order.id }); onNavigate("sales-order-document"); } },
+            ]} /></DetailContext>}
             mode="create"
             busy={busy}
             saveLabel="İrsaliye oluştur"

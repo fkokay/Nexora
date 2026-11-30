@@ -581,6 +581,7 @@ export default function PurchaseDeliveryNotesPage({
         <DeliveryNoteCreateView
           detail={detail}
           documentNumber={documentNumber}
+          documentDate={documentDate}
           busy={busy}
           error={mutationOrderError || error}
           notice={notice}
