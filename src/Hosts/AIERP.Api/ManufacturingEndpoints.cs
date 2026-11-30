@@ -129,17 +129,17 @@ public static class ManufacturingEndpoints
             return Results.Ok(result);
         });
 
-        group.MapGet("/completions", async (DateOnly? from, DateOnly? to, string? q, bool? onlyScrap, int page, int pageSize,
+        group.MapGet("/completions", async (DateOnly? from, DateOnly? to, string? q, bool? onlyScrap, int? page, int? pageSize,
             ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
             var today = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
             var start = from ?? today.AddDays(-29); var end = to ?? today;
-            if (page == 0) page = 1;
-            if (pageSize == 0) pageSize = 25;
+            var pageNo = page is null or 0 ? 1 : page.Value;
+            var size = pageSize is null or 0 ? 25 : pageSize.Value;
             if (end < start || end.DayNumber - start.DayNumber >= 366)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["Tarih aralığı en fazla 366 gün olmalıdır."] });
-            if (page < 1 || pageSize is < 1 or > 200)
+            if (pageNo < 1 || size is < 1 or > 200)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["pageSize"] = ["Sayfa 1'den başlamalı, sayfa boyutu 1–200 olmalıdır."] });
             var query = from order in db.ManufacturingOrders.AsNoTracking()
                 join bom in db.BillOfMaterials.AsNoTracking() on new { order.TenantId, Id = order.BillOfMaterialId } equals new { bom.TenantId, Id = bom.Id }
@@ -167,7 +167,7 @@ public static class ManufacturingEndpoints
                 .Select(g => new { reason = g.Key, orderCount = g.Count(), scrapQuantity = g.Sum(x => x.ScrapQuantity) })
                 .OrderByDescending(x => x.scrapQuantity).ThenBy(x => x.reason).Take(10).ToArray();
             var totalCount = rows.Count; var totalGood = rows.Sum(x => x.ActualGoodQuantity); var totalScrap = rows.Sum(x => x.ScrapQuantity);
-            return Results.Ok(new { items = rows.Skip((page - 1) * pageSize).Take(pageSize), page, pageSize, totalCount,
+            return Results.Ok(new { items = rows.Skip((pageNo - 1) * size).Take(size), page = pageNo, pageSize = size, totalCount,
                 orderCount = totalCount, totalGoodQuantity = totalGood, totalScrapQuantity = totalScrap,
                 scrapRatePercent = rows.Sum(x => x.PlannedQuantity) == 0 ? 0m : decimal.Round(totalScrap * 100m / rows.Sum(x => x.PlannedQuantity), 2), scrapReasons = reasons });
         });
