@@ -615,6 +615,13 @@ internal static partial class ErpOperationCatalog
                 .Append(new ErpOperationColumn("balanceAmount", Label("balanceAmount"), "decimal"))
                 .Append(new ErpOperationColumn("balanceSideCode", Label("balanceSideCode"), "text"))
                 .Append(new ErpOperationColumn("limitUsagePercent", Label("limitUsagePercent"), "decimal")).ToArray()));
+        yield return Read(CustomerModule, "cari.acikFaturalar", "Cari açık faturalar", customerRoute + "/open-invoices",
+            [id, Query("asOfDate", "date"), Query("overdueOnly", "bool")], List([
+                new("documentId", "Belge kimliği", "guid"), new("documentCode", "Belge", "text"),
+                new("documentDate", "Tarih", "date"), new("dueDate", "Vade", "date"), new("total", "Toplam", "decimal"),
+                new("paid", "Ödenen", "decimal"), new("remaining", "Kalan", "decimal"), new("currency", "Döviz", "text"),
+                new("daysOverdue", "Gecikme gün", "int"), new("isOverdue", "Vadesi geçti", "bool")
+            ], null));
         yield return Read(CustomerModule, "cari.sayaclar", "Cari sayaçları", customersRoute + "/counts", [Query("q", "text")],
             Record(Columns<CustomerCounts>()));
         yield return Read(CustomerModule, "cari.adresleri", "Cari adresleri", customerRoute + "/addresses", [id], List(addressColumns, null));

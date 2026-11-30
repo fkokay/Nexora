@@ -247,10 +247,11 @@ export function buildPageCommands(props: Record<string, unknown>, deps: PageActi
   const buttonCommand = (key: "newButton" | "openButton") => {
     const id = str(props[key]);
     if (!id || !deps.buttonLabel(id)) return null;
+    const withNewLabel = (command: CommandSpec): CommandSpec => key === "newButton" ? { ...command, label: deps.buttonLabel(id)! } : command;
     const gate = deps.buttonGate?.(id);
-    if (gate?.hidden) return key === "openButton" ? { disabledReason: NEEDS_SELECTION } : unbound;
-    if (gate?.disabled) return { disabledReason: gate.disabledReason || BUTTON_UNAVAILABLE };
-    return deps.busy ? { disabledReason: BUSY } : { run: () => deps.run.button(id) };
+    if (gate?.hidden) return key === "openButton" ? withNewLabel({ disabledReason: NEEDS_SELECTION }) : unbound;
+    if (gate?.disabled) return withNewLabel({ disabledReason: gate.disabledReason || BUTTON_UNAVAILABLE });
+    return withNewLabel(deps.busy ? { disabledReason: BUSY } : { run: () => deps.run.button(id) });
   };
   // Eski kural: çözülmüş kayıt penceresi (deps.formDialog) Yeni ve Aç'ın önüne geçer.
   const plan = barCommandPlan(props, !!formDialog);

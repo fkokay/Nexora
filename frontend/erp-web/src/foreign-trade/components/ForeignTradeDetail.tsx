@@ -1,6 +1,8 @@
 import { forwardRef } from "react";
 import { AlertTriangle, Globe2, PackageCheck, X } from "lucide-react";
 import { localizedText } from "../../locale";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
+import { StatusTag } from "../../list-page/StatusTag";
 import { advanceCheck, canLinkInventoryDocument, type AdvanceField } from "../advance";
 import {
   tradeStageFlow,
@@ -38,6 +40,8 @@ type Props = {
    */
   inputs: AdvanceInputs;
   onInputsChange: (inputs: AdvanceInputs) => void;
+  onClose?: () => void;
+  onOpen?: () => void;
 };
 
 const tr = (turkish: string, english: string) =>
@@ -87,24 +91,24 @@ export const ForeignTradeDetail = forwardRef<HTMLElement, Props>(function Foreig
   nextStatus,
   locale,
   statusLabel,
-  directionLabel,
   transportLabel,
   notice,
   onDismissNotice,
   inputs,
   onInputsChange,
+  onClose = () => {},
+  onOpen,
 }: Props, ref) {
 
   if (!item)
     return (
-      <aside
+      <RecordDetailPanel
         ref={ref}
-        tabIndex={-1}
         className="foreign-trade-detail"
-        aria-label={tr(
-          "Seçili dış ticaret dosyası",
-          "Selected foreign trade case",
-        )}
+        ariaLabel={tr("Seçili dış ticaret dosyası", "Selected foreign trade case")}
+        title=""
+        emptyMessage={tr("Dosya seçin", "Select a case")}
+        onClose={onClose}
       >
         {notice && (
           <div
@@ -137,7 +141,7 @@ export const ForeignTradeDetail = forwardRef<HTMLElement, Props>(function Foreig
             "Internal operations record; not an official customs declaration.",
           )}
         </p>
-      </aside>
+      </RecordDetailPanel>
     );
 
   const busy = busyId === item.id;
@@ -153,19 +157,24 @@ export const ForeignTradeDetail = forwardRef<HTMLElement, Props>(function Foreig
   const order = orderMap.get(item.purchaseOrderId || item.salesOrderId || "");
 
   return (
-    <aside
+    <RecordDetailPanel
       ref={ref}
-      tabIndex={-1}
       className="foreign-trade-detail"
-      aria-label={tr("Seçili dış ticaret dosyası", "Selected foreign trade case")}
+      code={item.referenceCode}
+      kind={item.direction === "Import" ? tr("İthalat dosyası", "Import case") : tr("İhracat dosyası", "Export case")}
+      title={order?.counterpartyName || tr("Sipariş kaydı", "Order record")}
+      tags={<StatusTag tone={item.status === "Closed" ? "ok" : cancelled ? "off" : "warn"}>{statusLabel(item.status)}</StatusTag>}
+      metrics={[{ label: tr("Dosya tutarı", "Case amount"), value: item.declaredValue.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: item.currencyCode }]}
+      facts={[
+        { label: tr("Menşe", "Origin"), value: item.originCountryCode },
+        { label: tr("Varış", "Destination"), value: item.destinationCountryCode },
+        { label: tr("Tahmini varış", "Planned arrival"), value: item.plannedArrivalDate || "—" },
+        { label: tr("Taşıma şekli", "Transport mode"), value: transportLabel(item.transportMode) },
+      ]}
+      onOpen={onOpen}
+      onClose={onClose}
+      ariaLabel={tr("Seçili dış ticaret dosyası", "Selected foreign trade case")}
     >
-      <header className="foreign-trade-detail-top">
-        <span className="list-v2-kind">
-          {tr("Seçili dosya", "Selected case")} · {directionLabel(item.direction)}
-        </span>
-        <h2>{item.referenceCode}</h2>
-      </header>
-
       {notice && (
         <div
           className={`foreign-trade-panel-notice is-${notice.kind}`}
@@ -213,44 +222,7 @@ export const ForeignTradeDetail = forwardRef<HTMLElement, Props>(function Foreig
         </p>
       </div>
 
-      <dl className="foreign-trade-kv">
-        <div>
-          <dt>{tr("Sipariş", "Order")}</dt>
-          <dd>{order ? `${order.code} · ${order.counterpartyName}` : "—"}</dd>
-        </div>
-        <div>
-          <dt>{tr("Rota", "Route")}</dt>
-          <dd>
-            {item.originCountryCode} → {item.destinationCountryCode} ·{" "}
-            {item.incotermsCode || "—"} · {transportLabel(item.transportMode)}
-          </dd>
-        </div>
-        <div>
-          <dt>{tr("HS kodu", "HS code")}</dt>
-          <dd className="is-mono">{item.harmonizedSystemCode || "—"}</dd>
-        </div>
-        <div>
-          <dt>{tr("Beyan değeri", "Declared value")}</dt>
-          <dd>
-            {item.declaredValue.toLocaleString(locale, {
-              minimumFractionDigits: 2,
-            })}{" "}
-            {item.currencyCode}
-          </dd>
-        </div>
-        <div>
-          <dt>{tr("Taşıyıcı / takip", "Carrier / tracking")}</dt>
-          <dd className={item.carrierReference ? "" : "is-unset"}>
-            {item.carrierReference || "—"}
-          </dd>
-        </div>
-        <div>
-          <dt>{tr("Gümrük referansı", "Customs reference")}</dt>
-          <dd className={item.customsReference ? "" : "is-unset"}>
-            {item.customsReference || tr("Girilmedi", "Not entered")}
-          </dd>
-        </div>
-      </dl>
+
 
       {item.notes && <p className="foreign-trade-detail-notes">{item.notes}</p>}
 
@@ -371,6 +343,6 @@ export const ForeignTradeDetail = forwardRef<HTMLElement, Props>(function Foreig
           "Internal operations record; not an official customs declaration.",
         )}
       </p>
-    </aside>
+    </RecordDetailPanel>
   );
 });

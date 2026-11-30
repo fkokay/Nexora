@@ -2,7 +2,7 @@ import { parseTabs } from "../custom-page/layoutRefs";
 import type { Component } from "./listTemplateModel";
 
 /** Kayıt kartının bir sekmesi: bölüm / satır tablosu / not / özel alan blokları, sekmede listelendiği sırayla. */
-export type RecordTab<C> = { label: string; blocks: C[] };
+export type RecordTab<C> = { label: string; blocks: C[]; actions: C[] };
 
 export type RecordLayout<C extends Component = Component> = {
   summary: C | null; actions: C[]; head: C[]; tabs: C | null; tabList: RecordTab<C>[]; above: C[]; below: C[];
@@ -28,7 +28,7 @@ export function layoutRecordTemplate<C extends Component>(components: C[]): Reco
   for (const component of components) if (BLOCK_TYPES[slotOf(component)] === component.type) blocks.set(component.id, component);
   const tabs = of("tabs", "tabs")[0] ?? null;
   const tabList = tabs
-    ? parseTabs(tabs.props?.tabs).map((tab) => ({ label: tab.label, blocks: tab.ids.flatMap((id) => (blocks.has(id) ? [blocks.get(id)!] : [])) }))
+    ? parseTabs(tabs.props?.tabs).map((tab) => ({ label: tab.label, blocks: tab.ids.flatMap((id) => (blocks.has(id) ? [blocks.get(id)!] : [])), actions: tab.ids.flatMap((id) => components.filter((item) => item.id === id && item.type === "button" && slotOf(item) === "tabAction")) }))
     : [];
   return {
     summary: of("summary", "recordHeader")[0] ?? null,
@@ -49,7 +49,8 @@ export function recordKeyParam(
   components: Component[],
   queries: { id: string; name?: string; parameters?: { name: string; binding?: string }[] }[],
 ): string | null {
-  const section = components.find((component) => slotOf(component) === "section" && component.type === "formCard");
+  const section = components.find((component) => slotOf(component) === "head" && component.type === "formCard")
+    ?? components.find((component) => slotOf(component) === "section" && component.type === "formCard");
   const key = typeof section?.props?.recordKey === "string" ? section.props.recordKey : "";
   const root = /^\s*\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\./.exec(key)?.[1];
   if (!root) return null;

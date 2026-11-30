@@ -22,6 +22,7 @@ export function AuditLogPage({ token }: { token: string }) {
     [to, setTo] = useState(""),
     [page, setPage] = useState(1),
     [selectedAuditId, setSelectedAuditId] = useState<number | null>(null);
+  const [detailOpen, setDetailOpen] = useState(true);
   const [retention, setRetention] = useState<AuditRetentionPolicy | null>(null),
     [retentionDays, setRetentionDays] = useState("365"),
     [retentionBusy, setRetentionBusy] = useState(false),
@@ -141,10 +142,13 @@ export function AuditLogPage({ token }: { token: string }) {
             selectedId={selectedAudit?.id ?? null}
             loading={loading}
             toolbarContainer={gridToolsSlot}
-            onSelect={setSelectedAuditId}
+            onSelect={(id) => {
+              setSelectedAuditId(id);
+              setDetailOpen(true);
+            }}
           />
         </section>
-        {selectedAudit && <AuditEventDetail item={selectedAudit} />}
+        {detailOpen && selectedAudit && <AuditEventDetail item={selectedAudit} onClose={() => setDetailOpen(false)} />}
       </div>
       <div className="table-pagination">
         <span>

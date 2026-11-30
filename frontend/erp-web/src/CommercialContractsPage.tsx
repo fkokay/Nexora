@@ -236,7 +236,7 @@ export default function CommercialContractsPage({
       useState<Counterparty | null>(null),
     [sourcePageData, setSourcePageData] = useState<SourcePage | null>(null),
     [sourceLoading, setSourceLoading] = useState(false);
-  const [selectedId, setSelectedId] = useState(""),
+  const [selectedId, setSelectedId] = useState<string | null>(""),
     [detail, setDetail] = useState<Detail | null>(null),
     [detailLoading, setDetailLoading] = useState(false),
     [tab, setTab] = useState<ContractTab>("summary"),
@@ -396,9 +396,11 @@ export default function CommercialContractsPage({
         .includes(normalizedSearch),
   );
   const selectedContract =
-    visibleContracts.find((item) => item.id === selectedId) ??
-    visibleContracts[0] ??
-    null;
+    selectedId === null
+      ? null
+      : (visibleContracts.find((item) => item.id === selectedId) ??
+        visibleContracts[0] ??
+        null);
   const selectedContractId = selectedContract?.id ?? "";
   // The list row's revision changes after every status change, so it also refreshes the detail.
   const selectedRevision = selectedContract?.revision ?? 0;
@@ -556,6 +558,7 @@ export default function CommercialContractsPage({
         canExport={visibleContracts.length > 0}
         tx={tx}
         onCreate={() => setShowCreate(true)}
+        onRefresh={() => { if (!loading) void load(); }}
         onExportXlsx={() =>
           void downloadXlsx(`${exportName}.xlsx`, tx("Sözleşmeler"), exportRows()).catch(
             () => setError(tx("Dışa aktarma dosyası oluşturulamadı.")),
@@ -611,6 +614,7 @@ export default function CommercialContractsPage({
           if (!loading) void load();
         }}
         onSelect={(contract) => setSelectedId(contract.id)}
+        onClearSelection={() => setSelectedId(null)}
         onTabChange={setTab}
         onTransition={(status) => void transition(status)}
         onClearFilters={() => {

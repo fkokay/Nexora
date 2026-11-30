@@ -37,6 +37,7 @@ describe("template guards (I2, M4)", () => {
   });
 
   it("ensureTemplateSlots uses record slots", () => {
+    expect(RECORD_TEMPLATE_SLOTS.has("tabAction")).toBe(true);
     const base = newRecordTemplateDefinition() as unknown as ModelDefinition;
     const def: ModelDefinition = { ...base, components: [...base.components,
       { id: "bolum", type: "formCard", props: { slot: "section" } }, { id: "not", type: "text", props: { slot: "note" } },

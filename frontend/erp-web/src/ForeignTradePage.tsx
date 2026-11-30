@@ -1138,6 +1138,8 @@ export default function ForeignTradePage({
           onDismissNotice={() => setNotice(null)}
           inputs={advanceInputs}
           onInputsChange={setAdvanceInputs}
+          onClose={() => selectCase(null)}
+          onOpen={() => { if (selectedCase) openCase(selectedCase.id); }}
         />
       </div>
     </div>

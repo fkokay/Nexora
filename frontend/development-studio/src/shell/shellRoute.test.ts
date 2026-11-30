@@ -15,6 +15,11 @@ describe("resolveShellRoute", () => {
     expect(resolveShellRoute("#screens/bogus", "consultant", ["consultant"])).toEqual({ role: "consultant", route: { section: "screens" }, tab: "pages" });
     expect(resolveShellRoute("#company-module", "developer", ["developer"]).tab).toBe("code");
   });
+  it("opens the developer building-blocks tab from its navigation route", () => {
+    expect(resolveShellRoute("#building-blocks", "developer", ["developer"])).toEqual({
+      role: "developer", route: { section: "company-module", tab: "catalog" }, tab: "catalog",
+    });
+  });
   it("drops a tab on untabbed sections", () => {
     expect(resolveShellRoute("#menus/x", "consultant", ["consultant"]).route).toEqual({ section: "menus" });
   });

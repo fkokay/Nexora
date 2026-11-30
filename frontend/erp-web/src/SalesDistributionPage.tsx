@@ -55,7 +55,7 @@ export default function SalesDistributionPage({ token }: Props) {
   const [busy, setBusy] = useState(false);
   const [screenFields, setScreenFields] =
     useState<ScreenField[]>(defaultScreenFields);
-  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+  const [gridToolsHost, setGridToolsHost] = useState<HTMLDivElement | null>(null);
   // The plan has no records to create or delete; Excel is the grid's export, CSV an İşlemler item.
   const gridExportRef = useRef<GridExportActions | null>(null);
   usePageCommands({ more: [csvExportCommand(gridExportRef)] });
@@ -112,7 +112,7 @@ export default function SalesDistributionPage({ token }: Props) {
       setSelectedStockId((current) =>
         result.items.some((item) => item.stockItemId === current)
           ? current
-          : result.items[0]?.stockItemId || "",
+          : "",
       );
     } catch (e) {
       setError((e as Error).message);
@@ -149,6 +149,12 @@ export default function SalesDistributionPage({ token }: Props) {
           {error}
         </div>
       )}
+      {page && (
+        <DistributionSummary
+          totalOpenDemand={totalOpenDemand}
+          totalUncovered={totalUncovered}
+        />
+      )}
       <DistributionFilters
         warehouses={warehouses}
         warehouseId={warehouseId}
@@ -162,27 +168,25 @@ export default function SalesDistributionPage({ token }: Props) {
           setPageNumber(1);
         }}
         onRefresh={() => void load()}
-        toolsSlotRef={setToolsSlot}
       />
-      {page && (
-        <DistributionSummary
-          totalOpenDemand={totalOpenDemand}
-          totalUncovered={totalUncovered}
+      <div className={`sales-distribution-grid-card${selected ? " has-selection" : ""}`}>
+        <div className="sales-distribution-grid-toolbar" aria-label="Izgara araçları">
+          <div className="list-v2-grid-tools" ref={setGridToolsHost} />
+        </div>
+        <DistributionPlanPanel
+          page={page}
+          busy={busy}
+          visibleFields={visibleFields}
+          pageNumber={pageNumber}
+          selectedStockId={selectedStockId}
+          selected={selected}
+          onSelectStock={setSelectedStockId}
+          toolbarContainer={gridToolsHost}
+          exportActionsRef={gridExportRef}
+          onPreviousPage={() => setPageNumber((value) => Math.max(1, value - 1))}
+          onNextPage={() => setPageNumber((value) => value + 1)}
         />
-      )}
-      <DistributionPlanPanel
-        page={page}
-        busy={busy}
-        visibleFields={visibleFields}
-        pageNumber={pageNumber}
-        selectedStockId={selectedStockId}
-        selected={selected}
-        onSelectStock={setSelectedStockId}
-        toolbarContainer={toolsSlot}
-        exportActionsRef={gridExportRef}
-        onPreviousPage={() => setPageNumber((value) => Math.max(1, value - 1))}
-        onNextPage={() => setPageNumber((value) => value + 1)}
-      />
+      </div>
     </main>
   );
 }

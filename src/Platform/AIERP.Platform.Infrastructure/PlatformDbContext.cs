@@ -198,6 +198,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     public DbSet<PayrollRunCalculation> PayrollRunCalculations => Set<PayrollRunCalculation>();
     public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
     public DbSet<FixedAssetDepreciationPosting> FixedAssetDepreciationPostings => Set<FixedAssetDepreciationPosting>();
+    public DbSet<FixedAssetDepreciationRun> FixedAssetDepreciationRuns => Set<FixedAssetDepreciationRun>();
     public DbSet<FixedAssetDisposal> FixedAssetDisposals => Set<FixedAssetDisposal>();
     public DbSet<FixedAssetAssignment> FixedAssetAssignments => Set<FixedAssetAssignment>();
     public DbSet<TenantOperationalSettings> TenantOperationalSettings => Set<TenantOperationalSettings>();
@@ -1155,11 +1156,26 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.HasIndex(x => new { x.TenantId, x.AssetId, x.PeriodStart }).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.JournalEntryId }).IsUnique();
             e.Property(x => x.AmountBase).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.TenantId, x.RunId });
             e.ToTable(t => t.HasCheckConstraint("CK_FixedAssetDepreciationPostings_PeriodAmount", "[PeriodEnd] >= [PeriodStart] AND [AmountBase] > 0"));
             e.HasOne<FixedAsset>().WithMany().HasForeignKey(x => new { x.TenantId, x.AssetId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<JournalEntry>().WithMany().HasForeignKey(x => new { x.TenantId, x.JournalEntryId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FixedAssetDepreciationRun>().WithMany().HasForeignKey(x => new { x.TenantId, Id = x.RunId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<FixedAssetDepreciationRun>(e =>
+        {
+            e.ToTable("FixedAssetDepreciationRuns");
+            e.HasKey(x => x.Id); e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.IdempotencyKey }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.PostedAt });
+            e.Property(x => x.Category).HasMaxLength(80);
+            e.Property(x => x.AmountBase).HasPrecision(18, 2);
+            e.Property(x => x.PostedByDisplayName).HasMaxLength(160).IsRequired();
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<FixedAssetDisposal>(e =>
         {

@@ -755,6 +755,7 @@ html[data-theme='dark'] #root .list-v2 .list-v2-status.is-active {
 /* ---- Shared record detail panel (RecordDetailPanel) ----
    Keep names clear of the shell's suffix selectors; every surface and colour comes from --nx tokens. */
 #root .nx-detail { display: flex; flex-direction: column; min-width: 0; width: 340px; max-width: 100%; padding: 16px; border-left: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); }
+#root .nx-detail-empty { margin: auto 0; color: var(--nx-muted); font-size: 12px; line-height: 1.5; }
 #root .nx-detail-head { display: flex; flex-direction: column; gap: 8px; }
 #root .nx-detail-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #root .nx-detail-ident { display: flex; align-items: center; gap: 8px; min-width: 0; }

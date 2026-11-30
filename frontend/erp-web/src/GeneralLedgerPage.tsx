@@ -788,7 +788,7 @@ export default function GeneralLedgerPage({
     ...sources.supplierPayments.map((source) => ({ sourceType: "SupplierPayment" as const, title: "Tedarikçi ödemesi", source })),
     ...sources.fxRevaluations.map((source) => ({ sourceType: "FxRevaluation" as const, title: "Kur değerleme", source })),
     ...sources.inventoryAdjustments.map((source) => ({ sourceType: "InventoryCostAdjustment" as const, title: `Stok · ${source.kind || ""}`, source })),
-    ...sources.foreignTradeCostDistributions.map((source) => ({ sourceType: "ForeignTradeCostDistribution" as const, title: "Dış ticaret masraf dağıtımı", source })),
+    ...(sources.foreignTradeCostDistributions ?? []).map((source) => ({ sourceType: "ForeignTradeCostDistribution" as const, title: "Dış ticaret masraf dağıtımı", source })),
   ].map((row) => ({ ...row, key: `${row.sourceType}-${row.source.id}` }));
   const transferCurrencyOf = (source: LedgerSource) =>
     source.currencyCode || sources.baseCurrencyCode || "";

@@ -162,6 +162,26 @@ async function ctrlS() {
 }
 
 describe('Kampanyalar definition screen', () => {
+  it('keeps the list full width with no selection and leaves the detail pane empty', async () => {
+    renderPage();
+    await settle();
+    expect(document.querySelector('.kmp-def')?.classList.contains('is-pane-open')).toBe(false);
+    expect(document.querySelector('.kmp-def .nx-def-pane')?.childElementCount).toBe(0);
+    expect(screen.queryByText('Bir kampanya seçin ya da F2 ile yeni kampanya ekleyin.')).toBeNull();
+    expect(screen.getByText(/F2 yeni kampanya/)).toBeTruthy();
+  });
+
+  it('centers the create action in the empty list card and keeps the keyboard hint below it', async () => {
+    campaigns = [];
+    renderPage();
+    await settle();
+    expect(screen.getByText('Henüz kampanya tanımlanmadı.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Kampanya oluştur' })).toBeTruthy();
+    expect(document.querySelector('.kmp-def-grid .kmp-empty')).toBeTruthy();
+    expect(document.querySelector('.kmp-def-grid .nx-list-footer')).toBeTruthy();
+    expect(screen.getByText(/F2 yeni kampanya/)).toBeTruthy();
+  });
+
   it('Excel (seçilenler) exports only the ticked campaigns with the Excel columns', async () => {
     renderPage();
     await settle();
@@ -180,7 +200,7 @@ describe('Kampanyalar definition screen', () => {
     ]);
     expect(xlsx.files[0]).toBe(`kampanyalar-${today}.xlsx`);
     // Ticking does not open a campaign.
-    expect(within(pane()).getByText('Bir kampanya seçin ya da F2 ile yeni kampanya ekleyin.')).toBeTruthy();
+    expect(screen.queryByText('Bir kampanya seçin ya da F2 ile yeni kampanya ekleyin.')).toBeNull();
   });
 
   it('a failed refresh stays at page level; a refused save shows in the form', async () => {
@@ -201,7 +221,9 @@ describe('Kampanyalar definition screen', () => {
   it('lists the campaigns with status tags and loads the selected one into the right-hand form', async () => {
     renderPage();
     await settle();
-    expect(within(pane()).getByText('Bir kampanya seçin ya da F2 ile yeni kampanya ekleyin.')).toBeTruthy();
+    expect(screen.queryByText('Bir kampanya seçin ya da F2 ile yeni kampanya ekleyin.')).toBeNull();
+    expect(document.querySelector('.kmp-def')?.classList.contains('is-pane-open')).toBe(false);
+    expect(document.querySelector('.kmp-def .nx-def-pane')?.childElementCount).toBe(0);
     expect(listRows()).toHaveLength(4);
     // Status tags from today's states: Geçerli ok, Planlanan info, Süresi doldu / Pasif off.
     const tag = (code: string, label: string) => within(rowOf(code)).getByText(label).className;
@@ -331,7 +353,7 @@ describe('Kampanyalar definition screen', () => {
     fireEvent.keyDown(listRegion(), { key: 'Escape' });
     await settle();
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(within(pane()).getByText('Bir kampanya seçin ya da F2 ile yeni kampanya ekleyin.')).toBeTruthy();
+    expect(screen.queryByText('Bir kampanya seçin ya da F2 ile yeni kampanya ekleyin.')).toBeNull();
     // Over a changed form F2 asks first.
     await select('KMP-KIS');
     fireEvent.change(field(/^Kampanya adı/), { target: { value: 'Değişti' } });

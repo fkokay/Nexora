@@ -112,7 +112,7 @@ async function request<T>(
     : ((await response.json()) as T);
 }
 
-export default function SalesPromotionsPage({ token, role, onBack }: Props) {
+export default function SalesPromotionsPage({ token, role }: Props) {
   const admin = role === "TenantAdmin";
   const [campaigns, setCampaigns] = useState<Campaign[]>([]),
     [quotes, setQuotes] = useState<Quote[]>([]);
@@ -423,13 +423,7 @@ export default function SalesPromotionsPage({ token, role, onBack }: Props) {
         description="Tarih aralığına bağlı yüzde indirimleri taslak satış tekliflerine uygulayın."
         count={reportOpen ? (performance?.totalCount ?? null) : campaigns.length}
         countLabel="kampanya"
-      >
-        {onBack && (
-          <button type="button" className="secondary" onClick={onBack}>
-            Satışa dön
-          </button>
-        )}
-      </ListPageHeader>
+      />
       {error && (
         <div className="alert inline-alert" role="alert">
           {error}

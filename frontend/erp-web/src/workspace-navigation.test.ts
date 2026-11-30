@@ -7,6 +7,8 @@ describe('knownPageTitle', () => {
     expect(knownPageTitle('inventory-stock-create', 'tr')).toBe('Yeni stok kartı');
     expect(knownPageTitle('inventory-stock', 'en')).toBe('Stock items');
     expect(knownPageTitle('no-such-page', 'tr')).toBeUndefined();
+    expect(knownPageTitle('manufacturing-capacity', 'tr')).toBe('Kapasite yükleme');
+    expect(knownPageTitle('manufacturing-capacity', 'en')).toBe('Capacity load');
   });
 });
 

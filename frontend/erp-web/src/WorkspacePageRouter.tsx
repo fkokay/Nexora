@@ -45,6 +45,7 @@ const ManufacturingWorkCenterCreatePage = lazy(
 const ManufacturingOrdersPage = lazy(() => import("./ManufacturingOrdersPage"));
 const ManufacturingOrderCreatePage = lazy(() => import("./ManufacturingOrderCreatePage"));
 const ManufacturingMrpPage = lazy(() => import("./ManufacturingMrpPage"));
+const ManufacturingCapacityPage = lazy(() => import("./ManufacturingCapacityPage"));
 const ManufacturingCostVariancePage = lazy(
   () => import("./ManufacturingCostVariancePage"),
 );
@@ -305,6 +306,9 @@ function LegacyPageRouter({
     );
   if (page === "customer-ledger")
     return <CustomerLedgerPage token={token} />;
+  // Cari kart standardı kapalıysa eski cari formu aynı kayıt kimliğiyle açılır.
+  if (page === "customer-card")
+    return <LegacyDocumentCard onNavigate={onNavigate} documentKey="customer-card" noun="Cari kartı" openKey="customer-create" openParam="customerId" createKey="customer-create" />;
   if (page === "crm-opportunities" || page === "crm-opportunity-create")
     return (
       <CrmOpportunitiesPage
@@ -313,8 +317,8 @@ function LegacyPageRouter({
         onNavigate={onNavigate}
       />
     );
-  // The legacy screen has no separate create page or card; both keys open it.
-  if (page === "fixed-assets" || page === "fixed-asset-create" || page === "fixed-asset-card")
+  // The legacy screen has no separate create page, card or batch depreciation page; these keys open it.
+  if (page === "fixed-assets" || page === "fixed-asset-create" || page === "fixed-asset-card" || page === "fixed-asset-depreciation-run")
     return (
       <FixedAssetsPage
         token={token}
@@ -363,6 +367,8 @@ function LegacyPageRouter({
     return <ManufacturingOrderCreatePage {...manufacturingPageProps} />;
   if (page === "manufacturing-mrp")
     return <ManufacturingMrpPage {...manufacturingPageProps} />;
+  if (page === "manufacturing-capacity")
+    return <ManufacturingCapacityPage token={token} onNavigate={onNavigate} />;
   if (page === "modules")
     return (
       <ModuleMarketplacePage

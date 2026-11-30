@@ -13,6 +13,7 @@ export type ModuleMenu = { railId: string; title: [tr: string, en: string]; page
 export const SUBROUTE_PARENTS: Record<string, string> = {
   "customer-create": "customers",
   "customer-edit": "customers",
+  "customer-card": "customers",
   "crm-opportunity-create": "crm-opportunities",
   "hr-employee-create": "hr-employees",
   "foreign-trade-case": "foreign-trade",
@@ -40,6 +41,7 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "manufacturing-order-create": "manufacturing-orders",
   "fixed-asset-create": "fixed-assets",
   "fixed-asset-card": "fixed-assets",
+  "fixed-asset-depreciation-run": "fixed-assets",
 };
 
 /** Screens outside every module: home, assistant, settings and platform/customization tools. */
@@ -76,7 +78,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "customers",
     title: ["Cari Hesaplar", "Customer accounts"],
-    pages: ["customers", "customer-create", "customer-edit", "customer-ledger", "customer-groups", "crm-opportunities", "crm-opportunity-create"],
+    pages: ["customers", "customer-create", "customer-edit", "customer-ledger", "customer-card", "customer-groups", "crm-opportunities", "crm-opportunity-create"],
   },
   {
     railId: "inventory",
@@ -113,7 +115,7 @@ export const moduleMenus: ModuleMenu[] = [
     title: ["İnsan Kaynakları", "Human resources"],
     pages: ["hr-employees", "hr-employee-create", "hr-leave-requests", "hr-attendance", "hr-period-summary", "human-resources"],
   },
-  { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card"] },
+  { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card", "fixed-asset-depreciation-run"] },
   { railId: "foreign-trade", title: ["Dış Ticaret", "Foreign trade"], pages: ["foreign-trade", "foreign-trade-case"] },
   { railId: "reports", title: ["Raporlar", "Reports"], pages: ["reports"] },
   { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["address-definitions"] },

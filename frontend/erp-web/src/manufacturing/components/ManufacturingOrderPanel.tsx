@@ -1,21 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
 import { StatusTag } from "../../list-page/StatusTag";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import {
-  SalesPanelFacts,
   SalesPanelRows,
   SalesPanelSection,
-  SalesPanelStats,
 } from "../../sales/components/SalesListDetailPanel";
 import {
   amountText,
   displayDate,
-  orderActualOperationCost,
-  orderNextStep,
-  orderPlannedCost,
   orderStatusTag,
-  orderStepLabel,
-  type OrderStep,
 } from "../orderList";
 import type { ManufacturingOrder } from "../types";
 import "../../sales/sales-list-v2.css";
@@ -40,8 +33,7 @@ type Props = {
   recipeTitle: string;
   /** Unit of the finished product, from the recipe and stock lists ("" when unknown). */
   unitCode: string;
-  busy: boolean;
-  onStep: (step: OrderStep) => void;
+  onOpen: () => void;
   /** Operations with their start / complete actions and the actual-time entry (owned by the page). */
   route: ReactNode;
   onClose: () => void;
@@ -55,7 +47,7 @@ type Props = {
  * workflow step is offered in Özet, all steps are in İşlemler.
  */
 export const ManufacturingOrderPanel = forwardRef<ManufacturingOrderPanelHandle, Props>(function ManufacturingOrderPanel(
-  { order, recipeTitle, unitCode, busy, onStep, route, onClose, takeFocus },
+  { order, recipeTitle, unitCode, onOpen, route, onClose, takeFocus },
   ref,
 ) {
   const rootRef = useRef<HTMLElement>(null);
@@ -73,14 +65,30 @@ export const ManufacturingOrderPanel = forwardRef<ManufacturingOrderPanelHandle,
     rootRef.current?.focus();
   }, []);
   const tag = orderStatusTag(order.status);
-  const step = orderNextStep(order);
-  const actualCost = orderActualOperationCost(order);
-  const unit = unitCode ? ` ${unitCode}` : "";
   return (
-    <aside
+    <RecordDetailPanel
       ref={rootRef}
-      className="sales-ld mfg-ld"
-      aria-label="Üretim emri özeti"
+      className="mfg-ld"
+      ariaLabel="Üretim emri özeti"
+      code={order.code}
+      kind="Üretim emri"
+      title={recipeTitle}
+      tags={<><StatusTag tone={tag.tone}>{tag.label}</StatusTag><StatusTag tone="off">{order.sourceSalesOrderCode ? "Siparişe özel" : "Stoka üretim"}</StatusTag></>}
+      metrics={[
+        { label: "Planlanan", value: quantity(order.plannedQuantity), unit: unitCode || undefined },
+        { label: "Tamamlanan", value: order.actualGoodQuantity == null ? "—" : quantity(order.actualGoodQuantity), unit: unitCode || undefined },
+      ]}
+      tabs={TABS}
+      activeTab={tab}
+      onTabChange={setTab}
+      facts={tab === "summary" ? [
+        { label: "Plan tarihi", value: displayDate(order.plannedDate) },
+        { label: "Depo", value: order.warehouseName },
+        { label: "Üretim türü", value: order.sourceSalesOrderCode ? `${order.sourceSalesOrderCode} · line ${order.sourceSalesOrderLineNumber}` : "Stoka üretim" },
+      ] : []}
+      note={tab === "summary" ? "Tutarlar firma baz para birimindedir." : undefined}
+      onOpen={onOpen}
+      onClose={onClose}
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -91,83 +99,7 @@ export const ManufacturingOrderPanel = forwardRef<ManufacturingOrderPanelHandle,
         if (isDrawer()) onClose();
       }}
     >
-      <div className="sales-ld-head">
-        <div className="sales-ld-top">
-          <span className="nx-code">{order.code}</span>
-          <span className="sales-ld-actions">
-            <button
-              type="button"
-              className="sales-ld-close"
-              aria-label="Detay panelini kapat"
-              title="Detay panelini kapat (Ctrl+.)"
-              onClick={onClose}
-            >
-              <X size={15} aria-hidden="true" />
-            </button>
-          </span>
-        </div>
-        <h3 title={order.billOfMaterialName}>{recipeTitle}</h3>
-        <div className="sales-ld-labels">
-          <StatusTag tone={tag.tone}>{tag.label}</StatusTag>
-          <StatusTag tone="off">{order.sourceSalesOrderCode ? "Siparişe özel" : "Stoka üretim"}</StatusTag>
-        </div>
-      </div>
-      <div className="sales-ld-tabs" role="tablist" aria-label="Üretim emri özeti">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={tab === item.id ? "is-active" : undefined}
-            onClick={() => setTab(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <div className="sales-ld-body" role="tabpanel">
-        {tab === "summary" && (
-          <>
-            <SalesPanelStats
-              items={[
-                { label: "Planlanan miktar", value: `${quantity(order.plannedQuantity)}${unit}` },
-                {
-                  label: "İyi / fire",
-                  value:
-                    order.actualGoodQuantity === null
-                      ? "—"
-                      : `${quantity(order.actualGoodQuantity)} / ${quantity(order.scrapQuantity ?? 0)}`,
-                },
-                { label: "Planlanan maliyet", value: amountText(orderPlannedCost(order)) },
-                { label: "Fiili işlem maliyeti", value: actualCost === null ? "—" : amountText(actualCost) },
-              ]}
-            />
-            {step && (
-              <div className="mfg-ld-next">
-                <span>Sıradaki adım</span>
-                <button type="button" className="primary" disabled={busy} onClick={() => onStep(step)}>
-                  {orderStepLabel[step]}
-                </button>
-              </div>
-            )}
-            <SalesPanelFacts
-              items={[
-                { label: "Plan tarihi", value: displayDate(order.plannedDate) },
-                { label: "Depo", value: order.warehouseName },
-                {
-                  label: "Üretim türü",
-                  value: order.sourceSalesOrderCode
-                    ? `${order.sourceSalesOrderCode} · satır ${order.sourceSalesOrderLineNumber}`
-                    : "Stoka üretim",
-                },
-                ...(order.scrapReason ? [{ label: "Fire nedeni", value: order.scrapReason }] : []),
-                ...(order.completedAt ? [{ label: "Tamamlanma", value: displayDate(order.completedAt) }] : []),
-              ]}
-            />
-            <p className="sales-ld-muted mfg-ld-note">Tutarlar firma baz para birimindedir.</p>
-          </>
-        )}
+      <div role="tabpanel">
         {tab === "route" && (
           <SalesPanelSection title="Operasyonlar">
             {route}
@@ -193,6 +125,6 @@ export const ManufacturingOrderPanel = forwardRef<ManufacturingOrderPanelHandle,
           </SalesPanelSection>
         )}
       </div>
-    </aside>
+    </RecordDetailPanel>
   );
 });

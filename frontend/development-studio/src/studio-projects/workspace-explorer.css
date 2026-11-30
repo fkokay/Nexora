@@ -53,6 +53,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.wx-branch-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  overflow: hidden;
+  padding: 3px 7px;
+  border: 1px solid var(--ns-code-line);
+  border-radius: var(--ns-radius-xs);
+  background: var(--ns-code-line);
+  color: var(--ns-code-text);
+  font: 500 var(--ns-text-xs) var(--ns-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wx-request-title {
+  min-width: 0;
+  max-width: 300px;
+  overflow: hidden;
+  color: var(--ns-code-muted);
+  font-size: var(--ns-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .wx-title code {
   overflow: hidden;
   max-width: 260px;
