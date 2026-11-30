@@ -830,6 +830,9 @@ function QueryActionButton({ component, props, label, runtime, disabled: conditi
   if (!allowed || !action) return null;
   const query = action.query;
   const write = action.type === "sequence" || (!!query && query.kind !== "read");
+  const buttonText = textValue(props.text ?? props.label);
+  const danger = props.variant === "danger" || (query?.kind === "delete" && write)
+    || /(?:^|\s)(sil|iptal et|pasife al)$/i.test(buttonText.trim());
   const click = (opener: HTMLElement) => {
     if (disabled) return;
     return runButtonClick(component, props, runtime, action, opener, {
@@ -839,7 +842,7 @@ function QueryActionButton({ component, props, label, runtime, disabled: conditi
     });
   };
   return <div className="tenant-page-query-action">
-    <button className={`tenant-page-button${query && write && (query.kind === "delete" || query.kind === "update") ? " is-danger" : ""}`} type="button"
+    <button className={`tenant-page-button is-secondary${danger ? " is-danger" : ""}`} type="button"
       disabled={busy || disabled} title={disabled && disabledReason ? disabledReason : undefined} onClick={(event) => void click(event.currentTarget)}>{busy ? "Çalışıyor…" : label}</button>
     {disabled && disabledReason && <small className="tenant-page-disabled-reason">{disabledReason}</small>}
     {feedback && <p className={`tenant-page-action-feedback is-${feedback.tone}`} role={feedback.tone === "error" ? "alert" : "status"}>{feedback.text}</p>}
@@ -1191,6 +1194,7 @@ function renderPageButton(component: ComponentDefinition, props: Record<string, 
   const disabled = componentDisabled(component, runtime);
   const reason = disabled ? disabledReasonOf(component, props, runtime) : "";
   const workflow = props.actionType === "workflow" && typeof props.workflowId === "string";
+  const danger = props.variant === "danger" || /(?:^|\s)(sil|iptal et|pasife al)$/i.test(text.trim());
   const action = runtime?.buttonAction(component);
   return <div className="tenant-page-action" style={style} key={component.id}>
     {runtime && action && action.type !== "workflow"
@@ -1198,7 +1202,7 @@ function renderPageButton(component: ComponentDefinition, props: Record<string, 
       : workflow && !disabled
         ? <TenantWorkflowAction token={token} workflowId={props.workflowId as string} title={text || title || "İş akışını başlat"} pageCode={pageCode} componentId={component.id} />
         : <>
-          <button className="tenant-page-button" type="button" disabled title={reason || undefined}>{text || title || (workflow ? "İş akışını başlat" : "Eylem")}</button>
+          <button className={`tenant-page-button is-secondary${danger ? " is-danger" : ""}`} type="button" disabled title={reason || undefined}>{text || title || (workflow ? "İş akışını başlat" : "Eylem")}</button>
           {reason && <small className="tenant-page-disabled-reason">{reason}</small>}
         </>}
   </div>;
