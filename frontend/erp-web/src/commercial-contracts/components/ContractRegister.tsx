@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { ListChipGroup } from "../../list-page/ListToolbar";
 import { DetailTabs } from "../../document-detail/DocumentDetailLayout";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import SalesRowActionsMenu from "../../sales/components/SalesRowActionsMenu";
 import {
   dateLabel,
@@ -85,6 +86,7 @@ type Props = {
   onStatusFilterChange: (value: ContractStatus | "") => void;
   onRefresh: () => void;
   onSelect: (contract: Contract) => void;
+  onClearSelection: () => void;
   onTabChange: (tab: ContractTab) => void;
   onTransition: (status: ContractStatus) => void;
   onClearFilters: () => void;
@@ -203,7 +205,7 @@ export default function ContractRegister(props: Props) {
         )}
       </aside>
       {selected ? (
-        <section className="cf-detail" aria-labelledby={`contract-${selected.id}`}>
+        <section className="cf-detail" aria-label={tx("Sözleşme ayrıntısı")}>
           <ContractDetail {...props} contract={selected} />
         </section>
       ) : null}
@@ -260,6 +262,7 @@ function ContractDetail({
   tx,
   onTabChange,
   onTransition,
+  onClearSelection,
 }: Props & { contract: Contract }) {
   // The loaded detail is authoritative once it belongs to the selected contract.
   const ready = detail?.contract.id === listContract.id;
@@ -272,7 +275,16 @@ function ContractDetail({
   const source = sourceLabel(c, tx);
   const open = isOpenStatus(c.status);
   return (
-    <>
+    <RecordDetailPanel ariaLabel={tx("Sözleşme ayrıntısı")} className="cf-detail" code={c.code}
+      kind={c.type === "Sales" ? tx("Satış sözleşmesi") : tx("Satın alma sözleşmesi")} title={c.counterpartyName}
+      tags={<><span>{labels[c.status]}</span>{open && daysBetween(today, c.effectiveThrough) >= 0 && daysBetween(today, c.effectiveThrough) <= ENDING_SOON_DAYS && <span>{tx("Yenileme")} {dateLabel(c.effectiveThrough, en)}</span>}</>}
+      facts={[
+        { label: tx("Başlangıç"), value: dateLabel(c.effectiveFrom, en) },
+        { label: tx("Bitiş"), value: dateLabel(c.effectiveThrough, en) },
+        { label: tx("Karşı taraf"), value: c.counterpartyName },
+        { label: tx("İmza durumu"), value: c.status === "Active" || c.status === "Completed" ? tx("İmzalı") : undefined },
+      ]}
+      onClose={onClearSelection}>
       <header className="cf-detail-head">
         <div className="cf-detail-title">
           <h2 id={`contract-${c.id}`}>{c.code}</h2>
@@ -403,6 +415,6 @@ function ContractDetail({
             </ol>
           ))}
       </div>
-    </>
+    </RecordDetailPanel>
   );
 }

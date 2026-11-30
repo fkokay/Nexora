@@ -14,7 +14,7 @@ import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/Rec
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Info, LayoutTemplate, Maximize2, PanelRight, Search, ShieldAlert, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import TenantReportWidget from "./TenantReportWidget";
 import { MetricCard } from "./custom-page/MetricCard";
@@ -911,7 +911,7 @@ const firstInputOption = (props: Record<string, unknown>, optionsState: QuerySta
 };
 
 /** Düğme simgeleri (`icon`): ör. detay panelinin "Aç" düğmesi. */
-const BUTTON_ICONS: Record<string, LucideIcon> = { open: Maximize2 };
+const BUTTON_ICONS: Record<string, LucideIcon> = { open: Maximize2, play: Play, "refresh-cw": RefreshCw };
 
 /**
  * Kart `variant: "panel"` — eski liste ekranlarının sağ detay paneli (InventoryStockDetailPanel): üst satırda kod
@@ -1515,7 +1515,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={title || "Kayıtlar"} description={description} style={style}
           formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} positiveToneColumns={idList(props.positiveToneColumns, 20)} totals={totals} density={props.density === "comfort" ? "comfort" : "dense"}
           selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined} paging={paging}
-          rowActions={rowActions} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
+          rowActions={rowActions} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
@@ -3879,6 +3879,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       return {
         id: button.id, label: text || (workflowId ? "İş akışını başlat" : "Eylem"),
         kind,
+        icon: BUTTON_ICONS[textValue(props.icon)] ? createElement(BUTTON_ICONS[textValue(props.icon)], { size: 14, "aria-hidden": true }) : undefined,
         disabled, disabledReason: reason || undefined, anchor: <AnchorMark id={button.id} />,
         run: (opener) => {
           if (disabled || !action) return;

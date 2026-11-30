@@ -41,7 +41,7 @@ internal static partial class TenantCustomPageSchema
       "paging", "pageParam", "pageSizeParam", "pageSize", "searchInput", "footerMeta",
       "upperCase", "min", "max", "step", "maxLength", "pattern", "patternMessage",
       // Proje 2 Faz B: save sequences, row actions, editable grids, custom fields, dialogs, images and change tracking.
-      "saveSequence", "stopOnError", "sequenceWhen", "rowActions", "emptyText", "limit", "promptLabel", "promptRequired", "dialogId", "assignOnSave", "cellLinks",
+      "saveSequence", "stopOnError", "sequenceWhen", "rowActions", "emptyText", "idleText", "limit", "promptLabel", "promptRequired", "dialogId", "assignOnSave", "cellLinks",
       "gridMode", "sourceQuery", "rowKey", "gridColumns", "maxRows", "addLabel", "fixedRowLabel", "matrixCode", "matrixName",
       "definitionsQuery", "valuesQuery", "contains", "presentation", "saveLabel", "closeOnSave", "resetOnOpen", "backdropClose", "height", "fit",
       "recordKey", "trackChanges",
@@ -1959,7 +1959,7 @@ internal static partial class TenantCustomPageSchema
     {
         ["saveSequence"] = ["actionBar", "dialog", "button"], ["stopOnError"] = ["actionBar", "dialog", "button"],
         ["sequenceWhen"] = ["actionBar", "dialog", "button"],
-        ["rowActions"] = ["dataTable"], ["emptyText"] = ["dataTable"], ["limit"] = ["dataTable"],
+        ["rowActions"] = ["dataTable"], ["emptyText"] = ["dataTable"], ["idleText"] = ["dataTable"], ["limit"] = ["dataTable"],
         ["promptLabel"] = ["button"], ["promptRequired"] = ["button"], ["dialogId"] = ["button"],
         ["gridMode"] = ["editableGrid"], ["sourceQuery"] = ["editableGrid"], ["rowKey"] = ["editableGrid"], ["gridColumns"] = ["editableGrid"],
         ["maxRows"] = ["editableGrid"], ["addLabel"] = ["editableGrid"], ["fixedRowLabel"] = ["editableGrid"],
@@ -2347,6 +2347,8 @@ internal static partial class TenantCustomPageSchema
         }
         if (props.TryGetProperty("emptyText", out var emptyText) && !IsStaticTextUpTo(emptyText, 120))
             return Fail("'emptyText' en fazla 120 karakterlik metin olmalıdır.", out error);
+        if (props.TryGetProperty("idleText", out var idleText) && !IsStaticTextUpTo(idleText, 120))
+            return Fail("'idleText' en fazla 120 karakterlik metin olmalıdır.", out error);
         if (props.TryGetProperty("limit", out var limit))
         {
             if (props.TryGetProperty("paging", out _)) return Fail("'limit' sunucu sayfalı listede kullanılamaz.", out error);

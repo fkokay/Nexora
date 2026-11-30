@@ -7,6 +7,7 @@ import type {
   TriggerField,
   Workflow,
 } from "../types";
+import { operatorLabel } from "../operatorLabels";
 
 type Props = {
   editing: Rule | null;
@@ -17,6 +18,7 @@ type Props = {
   trigger: string;
   triggerCatalog: Trigger[];
   publishedWorkflows: Workflow[];
+  workflowOptions?: Workflow[];
   selectedTrigger: Trigger | undefined;
   selectedFields: TriggerField[];
   conditions: Condition[];
@@ -44,6 +46,7 @@ export function RuleBuilder({
   trigger,
   triggerCatalog,
   publishedWorkflows,
+  workflowOptions = publishedWorkflows,
   selectedTrigger,
   selectedFields,
   conditions,
@@ -115,13 +118,14 @@ export function RuleBuilder({
         <label>
           Başlatılacak akış
           <select
+            aria-label="Başlatılacak akış"
             value={workflowCode}
             onChange={(event) => onWorkflowChange(event.target.value)}
           >
             <option value="">Akış seçin</option>
-            {publishedWorkflows.map((flow) => (
+            {workflowOptions.map((flow) => (
               <option value={flow.code} key={flow.id}>
-                {flow.name} · v{flow.version}
+                {flow.name} · v{flow.version}{flow.status === "Draft" ? " · Taslak" : ""}
               </option>
             ))}
           </select>
@@ -234,7 +238,7 @@ export function RuleBuilder({
           <b>Örnek:</b>{" "}
           {selectedFields.find((field) => field.code === conditions[0]?.field)
             ?.label ?? "Seçilen alan"}{" "}
-          {conditions[0]?.operator} “{conditions[0]?.value}” ise “
+          {operatorLabel(conditions[0]?.operator ?? "")} “{conditions[0]?.value}” ise “
           {publishedWorkflows.find((flow) => flow.code === workflowCode)
             ?.name || "seçilen iş akışı"}
           ” onayını başlat.

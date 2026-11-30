@@ -55,6 +55,7 @@ function renderRegister(selected: Contract | null = contracts[0]) {
       onStatusFilterChange={noop}
       onRefresh={noop}
       onSelect={noop}
+      onClearSelection={noop}
       onTabChange={noop}
       onTransition={noop}
       onClearFilters={noop}

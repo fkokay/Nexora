@@ -1,45 +1,24 @@
 import type { AuditEvent } from "../types";
 import { auditActionLabel, auditResourceLabel } from "../auditLabels";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
-export function AuditEventDetail({ item }: { item: AuditEvent }) {
+export function AuditEventDetail({ item, onClose }: { item: AuditEvent; onClose: () => void }) {
   return (
-    <aside className="audit-detail-pane">
-      <header className="list-v2-detail-head">
-        <div>
-          <span className="list-v2-kind">DENETİM OLAYI</span>
-          <h2 title={item.action}>{auditActionLabel(item.action)}</h2>
-        </div>
-      </header>
-      <div className="list-v2-detail-meta">
-        <span>{new Date(item.occurredAt).toLocaleString("tr-TR")}</span>
-      </div>
-      <dl className="list-v2-facts">
-        <div>
-          <dt>Kullanıcı</dt>
-          <dd>{item.userDisplayName || "Sistem"}</dd>
-        </div>
-        <div>
-          <dt>Kullanıcı kimliği</dt>
-          <dd>{item.userId || "Sistem olayı"}</dd>
-        </div>
-        <div>
-          <dt>Kaynak</dt>
-          <dd title={item.resource ?? undefined}>{auditResourceLabel(item.resource)}</dd>
-        </div>
-        <div>
-          <dt>İşlem kodu</dt>
-          <dd>{item.action}</dd>
-        </div>
-        <div>
-          <dt>Kaynak kodu</dt>
-          <dd>{item.resource || "Belirtilmemiş"}</dd>
-        </div>
-        <div>
-          <dt>Olay numarası</dt>
-          <dd>{item.id}</dd>
-        </div>
-      </dl>
-      <p>Denetim kayıtları salt okunur ve firma kapsamındadır.</p>
-    </aside>
+    <RecordDetailPanel
+      className="audit-detail-pane"
+      ariaLabel="Denetim kaydı özeti"
+      code={item.id}
+      kind="Denetim olayı"
+      title={auditActionLabel(item.action)}
+      facts={[
+        { label: "Zaman", value: new Date(item.occurredAt).toLocaleString("tr-TR") },
+        { label: "Kullanıcı", value: item.userDisplayName || "Sistem" },
+        { label: "Kaynak", value: auditResourceLabel(item.resource) },
+        { label: "İşlem kodu", value: item.action },
+        { label: "Kaynak kodu", value: item.resource },
+      ]}
+      note="Denetim kaydı salt okunur ve firma kapsamındadır."
+      onClose={onClose}
+    />
   );
 }

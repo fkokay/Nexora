@@ -11,8 +11,6 @@ import "./purchaseRequestList.css";
 import {
   SalesListDetailEmpty,
   SalesListDetailPanel,
-  SalesPanelChain,
-  SalesPanelFacts,
   SalesPanelRows,
   SalesPanelSection,
   panelMoney,
@@ -138,8 +136,6 @@ type QuotesState = PurchaseSupplierQuote[] | "loading" | "error";
 
 type PanelProps = {
   row: PurchaseRequestSummary;
-  /** "N gün" / "N gün geçti" until the need date (null when not shown). */
-  needHint: { text: string; overdue: boolean } | null;
   /** Supplier quotes of an approved / ordered request (the page's quote cache); undefined when the request has none. */
   quotes?: QuotesState;
   /** The page's inline approve / reject controls (null when the user cannot decide). */
@@ -163,7 +159,7 @@ function bestQuote(quotes: PurchaseSupplierQuote[]) {
 }
 
 /** Sağ panel: talep özeti (tarihler, kalem sayısı, karar, bağlı sipariş), karar kontrolleri ve tedarikçi teklifleri. */
-export function PurchaseRequestListPanel({ row, needHint, quotes, decision, onOpen, openDisabled, onOpenOrder, onClose, takeFocus }: PanelProps) {
+export function PurchaseRequestListPanel({ row, quotes, decision, onOpen, openDisabled, onOpenOrder, onClose, takeFocus }: PanelProps) {
   const [tab, setTab] = useState("summary");
   const tabs = quotes ? [{ id: "summary", label: "Özet" }, { id: "quotes", label: "Teklifler" }] : [{ id: "summary", label: "Özet" }];
   const active = tabs.some((item) => item.id === tab) ? tab : "summary";
@@ -173,6 +169,7 @@ export function PurchaseRequestListPanel({ row, needHint, quotes, decision, onOp
   return (
     <SalesListDetailPanel
       label="Satınalma talebi özeti"
+      kind="Satınalma talebi"
       code={row.code}
       title={row.requestedByName}
       tags={<StatusTag tone={tag.tone}>{tag.label}</StatusTag>}
@@ -183,6 +180,20 @@ export function PurchaseRequestListPanel({ row, needHint, quotes, decision, onOp
       openDisabled={openDisabled}
       onClose={onClose}
       takeFocus={takeFocus}
+      metrics={[
+        { label: "Satır", value: row.lineCount, unit: "kalem" },
+        ...(quoteList ? [{ label: "Teklif", value: quoteList.length, unit: "belge" }] : []),
+      ]}
+      facts={[
+        { label: "Talep tarihi", value: date(row.requestDate) },
+        { label: "İhtiyaç tarihi", value: date(row.neededByDate) },
+        ...(row.description ? [{ label: "Açıklama", value: row.description }] : []),
+      ]}
+      relatedLabel="Belge zinciri"
+      related={[
+        ...(quoteList?.length ? [{ label: "Tedarikçi teklifleri", code: `${quoteList.length} kayıt`, onClick: () => setTab("quotes") }] : []),
+        { label: "Satınalma siparişi", code: row.purchaseOrderCode || "—", onClick: row.purchaseOrderId ? onOpenOrder : undefined, disabled: !row.purchaseOrderId },
+      ]}
     >
       {active === "quotes" ? (
         quoteList ? (
@@ -212,51 +223,6 @@ export function PurchaseRequestListPanel({ row, needHint, quotes, decision, onOp
         )
       ) : (
         <>
-          <SalesPanelFacts
-            items={[
-              { label: "Talep tarihi", value: date(row.requestDate) },
-              {
-                label: "İhtiyaç",
-                value: (
-                  <>
-                    <span>{date(row.neededByDate)}</span>
-                    {needHint && (
-                      <>
-                        {" · "}
-                        <span className={needHint.overdue ? "pr-ld-overdue" : undefined}>{needHint.text}</span>
-                      </>
-                    )}
-                  </>
-                ),
-              },
-              { label: "Kalem", value: row.lineCount },
-              ...(row.description ? [{ label: "Açıklama", value: row.description }] : []),
-              ...(row.reviewedByName && row.status !== "Submitted"
-                ? [{ label: row.status === "Rejected" ? "Reddeden" : "Onaylayan", value: row.reviewedByName }]
-                : []),
-              ...(row.reviewNote ? [{ label: "Not", value: row.reviewNote }] : []),
-              ...(row.status === "Ordered"
-                ? [
-                    {
-                      label: "Sipariş",
-                      value: row.purchaseOrderId ? (
-                        <button type="button" className="sales-ld-link" onClick={onOpenOrder}>
-                          {row.purchaseOrderCode || "Siparişi aç"}
-                        </button>
-                      ) : (
-                        row.purchaseOrderCode || "—"
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-          <SalesPanelChain
-            items={[
-              { key: "self", code: row.code, label: "Bu talep", current: true, status: tag },
-              ...(row.purchaseOrderCode ? [{ key: "order", code: row.purchaseOrderCode, label: "Satınalma siparişi", onOpen: row.purchaseOrderId ? onOpenOrder : undefined }] : []),
-            ]}
-          />
           {quotes && (
             <SalesPanelSection title="Teklifler">
               {quoteList ? (

@@ -293,7 +293,7 @@ export default function InventoryTrackingPage({ token }: { token: string }) {
             </ListFooter>
           }
         />
-        <InventoryTrackingDetail balance={selectedBalance} />
+        <InventoryTrackingDetail balance={selectedBalance} onClose={() => setCurrentKey(null)} />
       </div>
       <InventoryTrackingBoundaryNote />
     </div>

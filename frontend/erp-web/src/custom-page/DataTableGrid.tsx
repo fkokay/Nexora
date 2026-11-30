@@ -64,6 +64,8 @@ export type DataTableGridProps = {
   /** `bulkDeleteQuery` bağlıysa İşlemler çubuğunda "Seçilenleri sil". */
   bulkDelete?: BulkDelete;
   emptyText?: string;
+  /** Elle çalışan sorgu henüz çalışmadığında gösterilen ileti. */
+  idleText?: string;
   limit?: number;
   status?: ActionStatus | null;
   /** `detailToggleInput`: ızgara araç çubuğunda, Sütunlar'ın yanında basılı/bırakılmış düğme (ör. "Detay paneli"). */
@@ -97,7 +99,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, rowActions = [], bulkDelete, emptyText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, rowActions = [], bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
@@ -238,7 +240,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}
     {paging?.search && <div className="tenant-page-table-search">{paging.search}</div>}
     {state.error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{state.error}</span></div>
-      : neverRan(state) ? <div className="tenant-report-state" role="status">{emptyText || MANUAL_QUERY_IDLE}</div>
+      : neverRan(state) ? <div className="tenant-report-state" role="status">{idleText || emptyText || MANUAL_QUERY_IDLE}</div>
         : !showGrid ? (mode ? <div className="list-skeleton" role="status"><span className="list-skeleton-text">Yükleniyor…</span>
           {Array.from({ length: 8 }, (_, index) => <div key={index} className="list-skeleton-row" aria-hidden="true" />)}</div>
           : <div className="tenant-report-state" role="status">Yükleniyor…</div>)

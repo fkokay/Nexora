@@ -339,16 +339,16 @@ describe('Satınalma Faturaları list', () => {
     expect(p.getByRole('heading', { name: 'Ege Ambalaj Ltd.' })).toBeTruthy();
     expect(Array.from(panel().querySelectorAll('.nx-status-tag')).map((tag) => tag.textContent)).toEqual(['İşlendi', expect.stringMatching(/^Vadesi geçti · \d+ gün$/)]);
     expect(p.getByText('Genel toplam').nextElementSibling?.textContent).toBe('1.200,00 TRY');
-    expect(p.getByText('Kalan').nextElementSibling?.className).toBe('is-bad');
-    expect(p.getByText('Vade').nextElementSibling?.textContent).toBe('10.01.2020');
-    const chain = Array.from(panel().querySelectorAll('.sales-ld-chain li')).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
-    expect(chain).toEqual(['SA-0007 Satınalma siparişi', 'MK-pi1 Mal kabul', 'AF-pi1 Bu fatura']);
+    expect(p.getByText('Kalan').closest('.nx-detail-metric')?.className).toContain('is-bad');
+    expect(p.getByText('Vade tarihi').nextElementSibling?.textContent).toBe('10.01.2020');
+    const chain = Array.from(panel().querySelectorAll('.nx-detail-related button')).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
+    expect(chain).toEqual(['Satınalma siparişiSA-0007›', 'Mal kabulMK-pi1›', 'Ödeme—›']);
     expect(within(p.getByRole('region', { name: 'Satırlar' })).getByText('Koli 40x30')).toBeTruthy();
     fireEvent.click(row('AF-pi2'));
     await waitFor(() => expect(panel().textContent).toContain('Marmara Kimya'));
     await waitFor(() => expect(p.queryByText('Yükleniyor…')).toBeNull());
     fireEvent.click(within(panel()).getByRole('tab', { name: 'Ödemeler' }));
-    expect(within(panel()).getByText('TO-1')).toBeTruthy();
+    expect(within(panel().querySelector('.sales-ld-body')!).getByText('TO-1')).toBeTruthy();
     expect(within(panel()).getByText('Ödenen').nextElementSibling?.textContent).toBe('400,00 TRY');
   });
 

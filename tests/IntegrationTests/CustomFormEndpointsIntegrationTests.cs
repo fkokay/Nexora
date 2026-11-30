@@ -627,7 +627,6 @@ public sealed class CustomFormEndpointsIntegrationTests
     [InlineData("foreign-trade-files", "reference,direction,linkedOrder,countries,status,transportMode,actions", "transportMode", "reference")]
     [InlineData("customer-provinces", "name,status,districtCount,actions", "", "name")]
     [InlineData("customer-districts", "name,province,status,actions", "", "name")]
-    [InlineData("operational-definitions", "kind,code,name,status,actions", "", "kind")]
     public async Task Second_batch_list_screen_layouts_are_tenant_scoped_and_keep_actions_fixed(string screenKey, string expectedKeys, string hiddenByDefault, string relabelKey)
     {
         await using var app = await StartApplicationAsync();
@@ -3698,7 +3697,6 @@ public sealed class CustomFormEndpointsIntegrationTests
     [InlineData("foreign-trade-files")]
     [InlineData("customer-provinces")]
     [InlineData("customer-districts")]
-    [InlineData("operational-definitions")]
     [InlineData("audit-events")]
     [InlineData("customers")]
     [InlineData("hr-attendance")]

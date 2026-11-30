@@ -134,7 +134,7 @@ const row = (code: string) => within(grid()).getByText(code, { exact: false }).c
 const panel = () => document.querySelector<HTMLElement>('aside.sales-ld')!;
 const togglePanel = () => fireEvent.keyDown(window, { key: '.', ctrlKey: true });
 const tagOf = (tr: HTMLElement) => tr.querySelector<HTMLElement>('.nx-status-tag');
-const chain = () => Array.from(panel().querySelectorAll('.sales-ld-chain li')).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
+const chain = () => Array.from(panel().querySelectorAll('.nx-detail-related button')).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
 const cards = () =>
   Array.from(document.querySelectorAll<HTMLElement>('.nx-summary-item')).map((card) =>
     Array.from(card.querySelectorAll('.nx-summary-text > *')).map((part) => part.textContent?.replace(/\s+/g, ' ').trim()).join(' '),
@@ -186,10 +186,10 @@ describe('Mal kabulleri list', () => {
     await settle();
     togglePanel();
     fireEvent.click(row('MK-1'));
-    await waitFor(() => expect(panel().querySelector('.sales-ld-chain')).not.toBeNull());
+    await waitFor(() => expect(panel().textContent).toContain('Ege Ambalaj'));
     expect(document.querySelector('.doc-surface')).toBeNull();
     expect(apiCalls('/api/purchasing/orders/po1')).toBeGreaterThan(0);
-    expect(chain()).toEqual(['SA-1 Satınalma siparişi', 'MK-1 Bu mal kabul', 'AF-1 Alış faturası']);
+    expect(chain()).toEqual(['Satınalma siparişiSA-1›', 'Alış faturasıAF-1›']);
     const facts = panel().textContent ?? '';
     expect(facts).toContain('Ana depo');
     expect(facts).toContain('AF-1');
@@ -330,8 +330,8 @@ describe('Satınalma İrsaliyeleri', () => {
     await settle();
     togglePanel();
     fireEvent.click(row('IRS-1'));
-    await waitFor(() => expect(panel().querySelector('.sales-ld-chain')).not.toBeNull());
-    expect(chain()).toEqual(['SA-1 Satınalma siparişi', 'IRS-1 Bu irsaliye', 'MK-1 Mal kabul']);
+    await waitFor(() => expect(panel().querySelector('.nx-detail-related')).not.toBeNull());
+    expect(chain()).toEqual(['Satınalma siparişiSA-1›', 'Mal kabulMK-1›']);
     expect(menuItems()).toContain('Siparişi aç');
     fireEvent.doubleClick(row('IRS-1'));
     await waitFor(() => expect(document.querySelector('.doc-surface .dd-box')).not.toBeNull());

@@ -1,21 +1,19 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { JournalEntrySummary, JournalEntryView } from "../../erp-types";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import { StatusTag } from "../../list-page/StatusTag";
 import {
   SalesListDetailEmpty,
-  SalesListDetailPanel,
-  SalesPanelFacts,
   SalesPanelRows,
   SalesPanelSection,
-  SalesPanelStats,
 } from "../../sales/components/SalesListDetailPanel";
 import { journalSourceTone, journalSourceTypeLabel } from "../sourceTypeLabels";
 import { displayDate, formatAmount } from "../ledgerReportUtils";
 import { entryCreatedLabel, entrySourceText, isBalanced } from "../journalEntries";
 
 const TABS = [
+  { id: "summary", label: "Özet" },
   { id: "lines", label: "Satırlar" },
-  { id: "info", label: "Bilgi" },
 ];
 
 type Props = {
@@ -34,14 +32,24 @@ type Props = {
 
 /** Right-hand panel of Yevmiye Defterleri (mockup 09 ".det"): Satırlar (amounts + lines) and Bilgi. */
 export function JournalEntryListPanel({ entry, detail, error, reversal, reversedCode, baseCurrency, onOpen, onClose, takeFocus }: Props) {
-  const [tab, setTab] = useState("lines");
+  const [tab, setTab] = useState("summary");
+  const rootRef = useRef<HTMLElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!takeFocus() || !window.matchMedia?.("(max-width: 1099px)").matches) return;
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    rootRef.current?.focus();
+  }, []);
   const money = (value: number) => `${formatAmount(value)}${baseCurrency ? ` ${baseCurrency}` : ""}`;
   const isReversed = detail ? detail.isReversed : reversal !== null;
   const lines = Array.isArray(detail?.lines) ? detail.lines : [];
   return (
-    <SalesListDetailPanel
-      label="Yevmiye fişi özeti"
+    <RecordDetailPanel
+      ref={rootRef}
+      className="sales-ld"
+      ariaLabel="Yevmiye fişi özeti"
       code={entry.code}
+      kind="Yevmiye fişi"
       title={entry.description}
       tags={
         <>
@@ -52,25 +60,34 @@ export function JournalEntryListPanel({ entry, detail, error, reversal, reversed
         </>
       }
       tabs={TABS}
-      tab={tab}
+      activeTab={tab}
       onTabChange={setTab}
       onOpen={onOpen}
       onClose={onClose}
-      takeFocus={takeFocus}
-      loading={!detail}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !window.matchMedia?.("(max-width: 1099px)").matches || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        returnFocus.current?.focus();
+        onClose();
+      }}
+      metrics={detail ? [
+        { label: "Borç toplamı", value: money(detail.totalDebit) },
+        { label: "Alacak toplamı", value: money(detail.totalCredit) },
+      ] : []}
+      facts={detail ? [
+        { label: "Fiş tarihi", value: displayDate(detail.entryDate) },
+        { label: "Kaynak", value: entrySourceText(detail, reversedCode) },
+        { label: "Açıklama", value: detail.description },
+      ] : []}
       error={error}
+      note={detail ? <>{entryCreatedLabel(detail.createdAt).full} · {detail.accountingBasis || "—"}</> : undefined}
     >
+      {!detail && <p className="nx-detail-note">Yükleniyor…</p>}
       {detail &&
         (tab === "lines" ? (
           <>
-            <SalesPanelStats
-              items={[
-                { label: "Borç", value: money(detail.totalDebit) },
-                { label: "Alacak", value: money(detail.totalCredit) },
-                { label: "Fiş tarihi", value: displayDate(detail.entryDate) },
-                { label: "Satır", value: lines.length },
-              ]}
-            />
             <SalesPanelSection title="Yevmiye satırları">
               <SalesPanelRows
                 empty="Satır yok."
@@ -97,21 +114,12 @@ export function JournalEntryListPanel({ entry, detail, error, reversal, reversed
           </>
         ) : (
           <>
-            <SalesPanelFacts
-              items={[
-                ...(detail.description ? [{ label: "Açıklama", value: detail.description }] : []),
-                { label: "Kaynak belge", value: entrySourceText(detail, reversedCode) },
-                { label: "Standart", value: detail.accountingBasis || "—" },
-                { label: "Kayıt zamanı", value: entryCreatedLabel(detail.createdAt).full },
-                ...(detail.isReversed ? [{ label: "Durum", value: "Ters kaydı var" }] : []),
-              ]}
-            />
             {detail.sourceType !== "Manual" && detail.sourceType !== "ManualReversal" && (
-              <p className="sales-ld-muted">Ters kayıt yalnız manuel fişlerde; kaynaklı fişler kaynak belgeden iptal edilir.</p>
+              <p className="nx-detail-note">Ters kayıt yalnız manuel fişlerde; kaynaklı fişler kaynak belgeden iptal edilir.</p>
             )}
           </>
         ))}
-    </SalesListDetailPanel>
+    </RecordDetailPanel>
   );
 }
 

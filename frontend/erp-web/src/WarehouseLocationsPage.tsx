@@ -662,12 +662,14 @@ export default function WarehouseLocationsPage({
   const balancePanel = (
     <LocationBalancePanel
       selected={selected}
-      locations={locations}
+      warehouse={warehouses.find((row) => row.id === warehouseId)}
       balances={balances}
       visibleFields={visibleBalanceFields}
       loading={balancesLoading}
       error={balanceError}
       compact={mode === "edit"}
+      onOpen={openCurrent}
+      onClose={() => void close()}
     />
   );
   const pane =
