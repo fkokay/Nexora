@@ -13,9 +13,9 @@ type Cell = (row: Record<string, unknown>, code: string) => string;
  *   `toneMap` ile tonlanırsa değer o tonu alır (olumlu "+", hata "−" önekiyle; eski "Son hareketler"); ana metin boşsa
  *   tonlanan etiket yazılır.
  */
-export function CompactList({ variant, state, columns, title, emptyText, limit, cell, toneMap, style }: {
+export function CompactList({ variant, state, columns, title, emptyText, limit, cell, toneMap, style, linkCode, onCellLink }: {
   variant: CompactVariant; state: QueryState; columns: string[]; title: string; emptyText: string; limit?: number;
-  cell: Cell; toneMap: { key: string; tone: Tone }[]; style: CSSProperties;
+  cell: Cell; toneMap: { key: string; tone: Tone }[]; style: CSSProperties; linkCode?: string; onCellLink?: (row: Record<string, unknown>) => void;
 }) {
   const rows = limit ? state.rows.slice(0, limit) : state.rows;
   let body: ReactNode;
@@ -23,7 +23,7 @@ export function CompactList({ variant, state, columns, title, emptyText, limit, 
   else if (state.error) body = <p className="tenant-page-compact-note is-error" role="alert">{state.error}</p>;
   else if (rows.length === 0) body = <p className="tenant-page-compact-note">{emptyText || "Kayıt yok."}</p>;
   else if (variant === "bars") body = <BarRows rows={rows} columns={columns} cell={cell} />;
-  else body = <ListRows rows={rows} columns={columns} cell={cell} toneMap={toneMap} />;
+  else body = <ListRows rows={rows} columns={columns} cell={cell} toneMap={toneMap} linkCode={linkCode} onCellLink={onCellLink} />;
   return <section className={`tenant-page-compact is-${variant}`} style={style}>
     {title && <div className="tenant-page-compact-title">{title}</div>}
     {body}
@@ -50,7 +50,7 @@ function BarRows({ rows, columns, cell }: { rows: Record<string, unknown>[]; col
   })}</>;
 }
 
-function ListRows({ rows, columns, cell, toneMap }: { rows: Record<string, unknown>[]; columns: string[]; cell: Cell; toneMap: { key: string; tone: Tone }[] }) {
+function ListRows({ rows, columns, cell, toneMap, linkCode, onCellLink }: { rows: Record<string, unknown>[]; columns: string[]; cell: Cell; toneMap: { key: string; tone: Tone }[]; linkCode?: string; onCellLink?: (row: Record<string, unknown>) => void }) {
   const [mainCode, ...rest] = columns;
   const valueCode = rest.length > 0 ? rest[rest.length - 1] : undefined;
   const metaCodes = rest.slice(0, -1);
@@ -63,7 +63,8 @@ function ListRows({ rows, columns, cell, toneMap }: { rows: Record<string, unkno
     const plain = meta.filter((item) => !toned || item.code !== toned.code);
     const sign = toned?.tone === "success" ? "+" : toned?.tone === "danger" ? "−" : "";
     return <li key={index}>
-      <span className="tenant-page-compact-main"><span>{mainText}</span>{plain.length > 0 && <small>{plain.map((item) => item.text).join(" · ")}</small>}</span>
+      <span className="tenant-page-compact-main"><span>{mainText}</span>{plain.length > 0 && <small>{plain.map((item) => item.code === linkCode && typeof row.documentId === "string" && onCellLink
+        ? <button key={item.code} type="button" className="tenant-page-cell-link" onClick={() => onCellLink(row)}>{item.text}</button> : <span key={item.code}>{item.text}</span>)}</small>}</span>
       {valueCode && <b className={toned?.tone ? `tone-${toned.tone}` : undefined}>{sign}{cell(row, valueCode)}</b>}
     </li>;
   })}</ul>;

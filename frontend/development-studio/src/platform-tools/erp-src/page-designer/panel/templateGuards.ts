@@ -11,8 +11,8 @@ import type { ModelComponent, ModelDefinition } from "./listPanelModel";
 import { fieldRemovalBlocked, removeBlock, removeField, removeSection, sectionRemovalBlocked } from "./recordModel";
 
 export const TEMPLATE_SLOTS = new Set(["indicators", "filters", "list", "actions", "rowActions", "detail", "above", "below", DIALOGS_SLOT, DIALOG_SLOT]);
-export const RECORD_TEMPLATE_SLOTS = new Set(["summary", "actions", "tabs", "head", "section", "field", "lines", "note", "customFields", "above", "below", DIALOGS_SLOT, DIALOG_SLOT]);
-const RECORD_SLOT_TYPES: Record<string, string> = { summary: "recordHeader", tabs: "tabs", actions: "button", section: "formCard", head: "formCard", field: "input", lines: "dataTable", note: "text", customFields: "customFieldsBlock" };
+export const RECORD_TEMPLATE_SLOTS = new Set(["summary", "actions", "tabAction", "tabs", "head", "section", "field", "lines", "note", "customFields", "above", "below", DIALOGS_SLOT, DIALOG_SLOT]);
+const RECORD_SLOT_TYPES: Record<string, string> = { summary: "recordHeader", tabs: "tabs", actions: "button", tabAction: "button", section: "formCard", head: "formCard", field: "input", lines: "dataTable", note: "text", customFields: "customFieldsBlock" };
 export const BELGE_TEMPLATE_SLOTS = new Set(["fields", "lines", "summary", "actions", "above", "below"]);
 const BELGE_SLOT_TYPES: Record<string, string> = { fields: "documentFields", lines: "documentLines", summary: "documentSummary", actions: "button" };
 export const FREE_TEMPLATE_SLOTS = new Set(["actions", "tabs", "block", "item", DIALOGS_SLOT, DIALOG_SLOT]);

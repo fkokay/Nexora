@@ -306,6 +306,9 @@ function LegacyPageRouter({
     );
   if (page === "customer-ledger")
     return <CustomerLedgerPage token={token} />;
+  // Cari kart standardı kapalıysa eski cari formu aynı kayıt kimliğiyle açılır.
+  if (page === "customer-card")
+    return <LegacyDocumentCard onNavigate={onNavigate} documentKey="customer-card" noun="Cari kartı" openKey="customer-create" openParam="customerId" createKey="customer-create" />;
   if (page === "crm-opportunities" || page === "crm-opportunity-create")
     return (
       <CrmOpportunitiesPage

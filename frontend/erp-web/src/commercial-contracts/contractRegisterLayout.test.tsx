@@ -30,14 +30,14 @@ const contract = (id: string, code: string, status: Contract['status']): Contrac
 
 const contracts = [contract('k1', 'SZ-2026-001', 'Active'), contract('k2', 'SZ-2026-002', 'Suspended')];
 
-function renderRegister() {
+function renderRegister(selected: Contract | null = contracts[0]) {
   const noop = vi.fn();
   return render(
     <ContractRegister
       contracts={contracts}
       visibleContracts={contracts}
-      selected={contracts[0]}
-      detail={{ contract: contracts[0], transitions: [] }}
+      selected={selected}
+      detail={selected ? { contract: selected, transitions: [] } : null}
       detailLoading={false}
       loading={false}
       today="2026-11-18"
@@ -69,7 +69,7 @@ describe('Ticari sözleşmeler layout', () => {
     const { container } = renderRegister();
     const layout = container.querySelector('.cf-layout.ctr-layout');
     expect(layout).not.toBeNull();
-    expect(layout!.querySelector(':scope > .cf-list-column .cf-filters .cf-search')).not.toBeNull();
+    expect(container.querySelector('.ctr-filters .cf-search')).not.toBeNull();
     expect(layout!.querySelectorAll('.cf-items .cf-item')).toHaveLength(2);
     expect(layout!.querySelector('.cf-item.is-selected')?.textContent).toContain('SZ-2026-001');
     expect(layout!.querySelector('.cf-state.is-active')).not.toBeNull();
@@ -78,6 +78,16 @@ describe('Ticari sözleşmeler layout', () => {
     const detail = layout!.querySelector('.cf-detail');
     expect(detail?.querySelector('.cf-detail-head .cf-detail-title h2')?.textContent).toContain('SZ-2026-001');
     expect(detail?.querySelector('.cf-tabbody .cf-info')).not.toBeNull();
+  });
+
+  it('shows the full width list without an empty detail placeholder when nothing is selected', () => {
+    const { container } = renderRegister(null);
+    const layout = container.querySelector('.cf-layout.ctr-layout');
+    expect(layout).not.toBeNull();
+    expect(layout!.classList.contains('has-selection')).toBe(false);
+    expect(layout!.querySelector('.cf-detail')).toBeNull();
+    expect(layout!.querySelector('.cf-list-column')).not.toBeNull();
+    expect(layout!.textContent).not.toContain('Ayrıntıları görmek için soldan bir sözleşme seçin.');
   });
 
   it('the screen stylesheet defines the layout itself, scoped to the contracts page', () => {

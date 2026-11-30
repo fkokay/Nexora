@@ -1,4 +1,4 @@
-import { RefreshCw, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { ListChipGroup } from "../../list-page/ListToolbar";
 import { DetailTabs } from "../../document-detail/DocumentDetailLayout";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
@@ -110,53 +110,22 @@ export default function ContractRegister(props: Props) {
     )
       counts[contract.status] += 1;
   return (
-    <div className="cf-layout ctr-layout">
+    <div className="ctr-register">
+      <div className="cf-filters ctr-filters">
+        <label className="cf-search">
+          <Search size={15} aria-hidden="true" />
+          <input type="search" value={props.search} onChange={(event) => props.onSearchChange(event.target.value)}
+            placeholder={tx("Kod veya cari ara")} aria-label={tx("Sözleşme ara")} />
+        </label>
+        <ListChipGroup label={tx("Tür filtresi")} value={props.typeFilter}
+          onChange={(value) => props.onTypeFilterChange(value as ContractType | "")}
+          options={[{ value: "", label: tx("Tüm türler") }, { value: "Sales", label: tx("Satış") }, { value: "Purchase", label: tx("Satın alma") }]} />
+        <ListChipGroup label={tx("Durum filtresi")} value={props.statusFilter} allowClear
+          onChange={(value) => props.onStatusFilterChange(value as ContractStatus | "")}
+          options={contractStatuses.map((status) => ({ value: status, label: labels[status], count: counts[status] }))} />
+      </div>
+      <div className={`cf-layout ctr-layout${selected ? " has-selection" : ""}`}>
       <aside className="cf-list-column" aria-label={tx("Sözleşme listesi")}>
-        <div className="cf-filters">
-          <div className="cf-search-row">
-            <label className="cf-search">
-              <Search size={15} aria-hidden="true" />
-              <input
-                type="search"
-                value={props.search}
-                onChange={(event) => props.onSearchChange(event.target.value)}
-                placeholder={tx("Kod veya cari ara")}
-                aria-label={tx("Sözleşme ara")}
-              />
-            </label>
-            <button
-              type="button"
-              className="list-v2-icon-button"
-              onClick={props.onRefresh}
-              disabled={props.loading}
-              aria-label={tx("Sözleşmeleri yenile")}
-              title={tx("Yenile")}
-            >
-              <RefreshCw size={15} />
-            </button>
-          </div>
-          <ListChipGroup
-            label={tx("Tür filtresi")}
-            value={props.typeFilter}
-            onChange={(value) => props.onTypeFilterChange(value as ContractType | "")}
-            options={[
-              { value: "", label: tx("Tüm türler") },
-              { value: "Sales", label: tx("Satış") },
-              { value: "Purchase", label: tx("Satın alma") },
-            ]}
-          />
-          <ListChipGroup
-            label={tx("Durum filtresi")}
-            value={props.statusFilter}
-            allowClear
-            onChange={(value) => props.onStatusFilterChange(value as ContractStatus | "")}
-            options={contractStatuses.map((status) => ({
-              value: status,
-              label: labels[status],
-              count: counts[status],
-            }))}
-          />
-        </div>
         {props.loading && contracts.length === 0 ? (
           <div className="cf-empty" role="status" aria-live="polite">
             <span>{tx("Sözleşmeler yükleniyor…")}</span>
@@ -239,13 +208,8 @@ export default function ContractRegister(props: Props) {
         <section className="cf-detail" aria-label={tx("Sözleşme ayrıntısı")}>
           <ContractDetail {...props} contract={selected} />
         </section>
-      ) : (
-        <section className="cf-detail">
-          <p className="ctr-placeholder">
-            {tx("Ayrıntıları görmek için soldan bir sözleşme seçin.")}
-          </p>
-        </section>
-      )}
+      ) : null}
+      </div>
     </div>
   );
 }

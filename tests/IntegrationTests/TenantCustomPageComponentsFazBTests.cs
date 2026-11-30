@@ -577,6 +577,17 @@ public sealed class TenantCustomPageComponentsFazBTests
     }
 
     [Fact]
+    public void Dialog_assign_on_save_accepts_safe_templates_for_existing_inputs()
+    {
+        AssertAccepted(V2([Liste(), HareketEkle()], DialogPage(new
+        {
+            contains = new[] { "i2" }, assignOnSave = new[] { "i2={{liste.seciliSatir.id}}", "i3=Hareket {{bugun}}" }
+        })));
+        AssertRejected(V2([Liste(), HareketEkle()], DialogPage(new { contains = new[] { "i2" }, assignOnSave = new[] { "yok={{liste.seciliSatir.id}}" } })), "sayfada yok: yok");
+        AssertRejected(V2([Liste(), HareketEkle()], DialogPage(new { contains = new[] { "i2" }, assignOnSave = Enumerable.Repeat("i2={{hareketEkle.rows[0].id}}", 11).ToArray() })), "'assignOnSave' 1–10 adet");
+    }
+
+    [Fact]
     public void Rejects_invalid_dialog_size_and_backdrop_close()
     {
         AssertRejected(V2([Liste(), HareketEkle()], DialogPage(new { contains = new[] { "i2" }, size = "xxl" })), "'size' sm, md, lg, xl veya full olmalıdır.");

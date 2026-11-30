@@ -1,4 +1,5 @@
 ayar.negatifStok
+cari.acikFaturalar
 cari.adres.aktifEt
 cari.adres.ekle
 cari.adres.guncelle

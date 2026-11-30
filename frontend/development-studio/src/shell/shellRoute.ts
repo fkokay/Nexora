@@ -10,6 +10,7 @@ export const SECTION_TABS: Partial<Record<StudioSection, (SectionTab & { toolId:
   ],
   "company-module": [
     { id: "code", label: "Kod ve sürümler", toolId: "source-workspaces" },
+    { id: "catalog", label: "Yapı taşları", toolId: "source-workspaces" },
     { id: "data-models", label: "Veri modelleri", toolId: "custom-data" },
   ],
 };

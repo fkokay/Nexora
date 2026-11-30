@@ -211,6 +211,9 @@
 .record-template-page .tenant-page-tab, .record-template-page .tenant-page-tab.is-active, .record-template-page .tenant-page-tab:hover {
   height: 40px; min-height: 40px; padding: 0 14px; border-radius: 0; background: transparent !important; box-shadow: none; font-size: 13px; font-weight: 600;
 }
+.record-template-page .record-tab-actions { display: flex; justify-content: flex-end; gap: 8px; grid-column: 1 / -1; margin: 0 0 4px; }
+.record-template-page .record-tab-actions .tenant-page-button { border-color: var(--nx-line); color: var(--nx-text); background: var(--nx-surface); font-weight: 500; }
+.record-template-page .record-tab-actions .tenant-page-button:hover:not(:disabled) { border-color: var(--nx-primary); background: var(--nx-surface); }
 .record-template-page .tenant-page-tab { color: var(--nx-muted); border-bottom: 2px solid transparent; }
 .record-template-page .tenant-page-tab:hover { color: var(--nx-text); border-bottom-color: var(--nx-line); }
 .record-template-page .tenant-page-tab.is-active { color: var(--nx-primary-strong, var(--nx-primary)); border-bottom-color: var(--nx-primary); }

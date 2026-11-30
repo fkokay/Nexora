@@ -558,6 +558,7 @@ export default function CommercialContractsPage({
         canExport={visibleContracts.length > 0}
         tx={tx}
         onCreate={() => setShowCreate(true)}
+        onRefresh={() => { if (!loading) void load(); }}
         onExportXlsx={() =>
           void downloadXlsx(`${exportName}.xlsx`, tx("Sözleşmeler"), exportRows()).catch(
             () => setError(tx("Dışa aktarma dosyası oluşturulamadı.")),

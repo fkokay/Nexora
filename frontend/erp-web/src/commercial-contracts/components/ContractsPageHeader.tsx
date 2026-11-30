@@ -1,5 +1,4 @@
-import { Download, Plus } from "lucide-react";
-import { ListPageHeader } from "../../list-page/ListPageHeader";
+import { Download, Plus, RefreshCw } from "lucide-react";
 import type { Translate } from "../types";
 
 type Props = {
@@ -9,6 +8,7 @@ type Props = {
   canExport: boolean;
   tx: Translate;
   onCreate: () => void;
+  onRefresh: () => void;
   onExportXlsx: () => void;
   onExportCsv: () => void;
 };
@@ -19,18 +19,30 @@ export default function ContractsPageHeader({
   canExport,
   tx,
   onCreate,
+  onRefresh,
   onExportXlsx,
   onExportCsv,
 }: Props) {
   return (
-    <ListPageHeader
-      title={tx("Ticari sözleşmeler")}
-      description={tx(
-        "Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.",
+    <>
+    <div className="page-heading list-v2-heading">
+      <div className="list-v2-title">
+        <h1 title={tx("Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.")}>{tx("Ticari sözleşmeler")}</h1>
+        {total != null && <span className="list-v2-count"><span>{total.toLocaleString("tr-TR")}</span> <span>{tx("kayıt")}</span></span>}
+      </div>
+    </div>
+    <div className="page-shell-bar" role="toolbar" aria-label={tx("İşlemler")}>
+      <div className="page-shell-bar-left">
+      {canEdit && (
+        <button type="button" className="primary" onClick={onCreate}>
+          <Plus size={17} aria-hidden="true" /> {tx("Yeni sözleşme")}
+        </button>
       )}
-      count={total ?? null}
-      countLabel={tx("kayıt")}
-    >
+      <button type="button" className="secondary" onClick={onRefresh}>
+        <RefreshCw size={15} aria-hidden="true" /> {tx("Yenile")}
+      </button>
+      </div>
+      <div className="page-shell-bar-right">
       <button
         type="button"
         className="secondary"
@@ -49,11 +61,8 @@ export default function ContractsPageHeader({
       >
         <Download size={15} aria-hidden="true" /> CSV
       </button>
-      {canEdit && (
-        <button type="button" className="primary" onClick={onCreate}>
-          <Plus size={17} /> {tx("Yeni sözleşme")}
-        </button>
-      )}
-    </ListPageHeader>
+      </div>
+    </div>
+    </>
   );
 }

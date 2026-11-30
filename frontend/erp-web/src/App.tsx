@@ -716,6 +716,7 @@ function AppContent() {
       "inventory-stock-create": "Yeni stok kartı",
       "inventory-categories": "Kategoriler",
       "inventory-stock-card": "Stok kartı görüntüleme",
+      "customer-card": "Cari hesap görüntüleme",
       "inventory-warehouses": "Depo Yönetimi",
       "sales-quotes": "Satış Teklifleri",
       "sales-quote-create": "Yeni Teklif",

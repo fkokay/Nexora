@@ -19,6 +19,12 @@
 }
 .sp-cw-page-head h2 { margin: 0; font-size: var(--ns-text-md); }
 .sp-cw-page-head code { font-size: var(--ns-text-xs); color: var(--ns-muted); }
+.sp-cw-request-title { overflow: hidden; max-width: 360px; color: var(--ns-muted); font-size: var(--ns-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.sp-cw-empty { width: min(620px, calc(100% - 40px)); margin: auto; padding: 36px; text-align: center; background: var(--ns-surface); border: 1px solid var(--ns-line); border-radius: var(--ns-radius-lg); }
+.sp-cw-empty-mark { display: grid; width: 48px; height: 48px; place-items: center; margin: 0 auto 14px; color: var(--ns-accent); background: var(--ns-accent-soft); border-radius: 14px; }
+.sp-cw-empty h3 { margin: 0 0 8px; }
+.sp-cw-empty p { margin: 0 auto 20px; max-width: 500px; color: var(--ns-muted); line-height: 1.6; }
+.sp-cw-empty small { display: block; margin-top: 10px; color: var(--ns-muted); }
 .sp-cw-page > .sp-cw { flex: 1; min-height: 0; }
 
 .sp-cw-toggle {
@@ -98,6 +104,8 @@
 }
 .sp-cw-item:hover { background: var(--ns-soft); }
 .sp-cw-item.is-active { background: var(--ns-accent-soft); color: var(--ns-accent); font-weight: 600; }
+.sp-cw-extension { cursor: default; font-size: var(--ns-text-xs); }
+.sp-cw-extension button { margin-left: auto; padding: 2px 7px; border: 1px solid var(--ns-line); border-radius: var(--ns-radius-sm); background: var(--ns-surface); color: var(--ns-muted); font: inherit; cursor: not-allowed; }
 .sp-cw-changed {
   width: 7px;
   height: 7px;
