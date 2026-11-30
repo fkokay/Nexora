@@ -36,6 +36,13 @@ public sealed class FinanceSystemPagesTests
         ["finance-accounts", "finance-banks", "finance-account-create", "finance-trial-balance", "finance-ledger-chart",
          "finance-journal-ledger"];
 
+    [Fact]
+    public void Finance_account_identity_moves_to_the_head_slot_for_older_copies()
+    {
+        HeadSlotUpdateAssertions.MovesSectionToHead("finance-account-create", "v4-ana-alanlar", "hesapKarti", "sekmeler",
+            ["Hesap bilgileri=hesapKarti,zorunluNotu,acilisNotu"]);
+    }
+
     // ---- Catalog ----
 
     [Fact]
@@ -467,7 +474,7 @@ public sealed class FinanceSystemPagesTests
     public void Standard_is_preview_version_1_and_uses_finance_operations(string key, string title, string module)
     {
         var standard = SystemPageStandards.All[key];
-        var expectedVersion = key is "finance-accounts" or "finance-banks" ? 2 : key is "finance-trial-balance" or "finance-account-create" ? 3 : key == "finance-journal-ledger" ? 3 : 1;
+        var expectedVersion = key is "finance-accounts" or "finance-banks" ? 2 : key == "finance-account-create" ? 4 : key == "finance-trial-balance" ? 3 : key == "finance-journal-ledger" ? 3 : 1;
         Assert.Equal((expectedVersion, "preview", title, module), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));

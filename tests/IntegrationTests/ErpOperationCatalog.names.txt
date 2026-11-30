@@ -1,4 +1,5 @@
 ayar.negatifStok
+cari.acikFaturalar
 cari.adres.aktifEt
 cari.adres.ekle
 cari.adres.guncelle
@@ -354,7 +355,11 @@ uretim.emir.operasyonTamamla
 uretim.emir.operasyonlari
 uretim.emir.serbestBirak
 uretim.emir.tamamla
+uretim.isMerkezi.etkinlestir
+uretim.isMerkezi.guncelle
+uretim.isMerkezi.pasifeAl
 uretim.isMerkezi.tumunuListele
+uretim.kapasite.yukleme
 uretim.maliyetAnalizi
 uretim.operatorler
 uretim.recete.belge

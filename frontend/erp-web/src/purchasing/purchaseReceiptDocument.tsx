@@ -16,13 +16,10 @@ import { StatusTag } from "../list-page/StatusTag";
 import {
   SalesListDetailEmpty,
   SalesListDetailPanel,
-  SalesPanelChain,
-  SalesPanelFacts,
   SalesPanelRows,
-  type SalesChainItem,
 } from "../sales/components/SalesListDetailPanel";
 import { SALES_DETAIL_HINTS, SalesFooterStatus, SalesLinesMeta } from "../sales/salesDocumentDetail";
-import { formatMoneyWithCurrency, headerTotals, priceDraftFrom, type DeliveryHeaderPricing } from "../delivery-pricing/deliveryPricing";
+import { headerTotals, priceDraftFrom, type DeliveryHeaderPricing } from "../delivery-pricing/deliveryPricing";
 import { FreeTag, PriceHeadCells, PriceReadCells, PricingStateTag, PricingTotalsCards, ReceiptCostTag } from "../delivery-pricing/DeliveryPricingCells";
 
 /*
@@ -97,14 +94,13 @@ export function PurchaseReceiptListPanel({
   const [tab, setTab] = useState("summary");
   const receipt = receiptOfOrder(order, row.id);
   const invoice = receipt?.invoice ?? null;
-  const chain: SalesChainItem[] = [
-    { key: "order", code: row.purchaseOrderCode, label: "Satınalma siparişi" },
-    { key: "self", code: row.code, label: "Bu mal kabul", current: true },
-    ...(invoice ? [{ key: "invoice", code: invoice.code, label: "Alış faturası" }] : []),
-  ];
+  const lines = receipt?.lines ?? [];
+  const units = new Set(lines.map((line) => line.unitCode));
+  const sameUnit = lines.length > 0 && units.size === 1;
   return (
     <SalesListDetailPanel
       label="Mal kabul özeti"
+      kind="Mal kabul"
       code={row.code}
       title={order?.supplierName ?? ""}
       tags={purchaseReceiptTag(row.status)}
@@ -117,6 +113,19 @@ export function PurchaseReceiptListPanel({
       takeFocus={takeFocus}
       loading={!order && !error}
       error={error}
+      metrics={[
+        { label: "Satır", value: row.lineCount, unit: "kalem" },
+        ...(sameUnit ? [{ label: "Miktar", value: formatQuantity(lines.reduce((sum, line) => sum + line.quantity, 0)), unit: lines[0].unitCode }] : []),
+      ]}
+      facts={[
+        { label: "Kabul tarihi", value: formatDate(row.receiptDate) },
+        { label: "Depo", value: row.warehouseName },
+      ]}
+      relatedLabel="Belge zinciri"
+      related={[
+        { label: "Satınalma siparişi", code: row.purchaseOrderCode, disabled: true },
+        ...(invoice ? [{ label: "Alış faturası", code: invoice.code, disabled: true }] : [{ label: "Alış faturası", code: "—", disabled: true }]),
+      ]}
     >
       {order &&
         (tab === "lines" ? (
@@ -131,31 +140,6 @@ export function PurchaseReceiptListPanel({
           />
         ) : (
           <>
-            <SalesPanelFacts
-              items={[
-                { label: "Sipariş", value: <span className="nx-code">{row.purchaseOrderCode}</span> },
-                { label: "Depo", value: row.warehouseName },
-                { label: "Kabul tarihi", value: formatDate(row.receiptDate) },
-                { label: "Satır sayısı", value: row.lineCount },
-                ...(row.pricedGrandTotal !== null && row.pricedGrandTotal !== undefined
-                  ? [{ label: "Tutar", value: formatMoneyWithCurrency(row.pricedGrandTotal, row.currencyCode) }]
-                  : []),
-                ...(row.pricingState && row.pricingState !== "Priced"
-                  ? [{ label: "Fiyat durumu", value: <PricingStateTag state={row.pricingState} /> }]
-                  : []),
-                {
-                  label: "Alış faturası",
-                  value: invoice ? (
-                    <span className="nx-code">{invoice.code}</span>
-                  ) : row.status === "Posted" ? (
-                    "Henüz faturalanmadı"
-                  ) : (
-                    "—"
-                  ),
-                },
-              ]}
-            />
-            <SalesPanelChain items={chain} />
           </>
         ))}
     </SalesListDetailPanel>

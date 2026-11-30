@@ -41,7 +41,7 @@ internal static partial class TenantCustomPageSchema
       "paging", "pageParam", "pageSizeParam", "pageSize", "searchInput", "footerMeta",
       "upperCase", "min", "max", "step", "maxLength", "pattern", "patternMessage",
       // Proje 2 Faz B: save sequences, row actions, editable grids, custom fields, dialogs, images and change tracking.
-      "saveSequence", "stopOnError", "sequenceWhen", "rowActions", "emptyText", "limit", "promptLabel", "promptRequired", "dialogId",
+      "saveSequence", "stopOnError", "sequenceWhen", "rowActions", "emptyText", "idleText", "limit", "promptLabel", "promptRequired", "dialogId", "assignOnSave", "cellLinks",
       "gridMode", "sourceQuery", "rowKey", "gridColumns", "maxRows", "addLabel", "fixedRowLabel", "matrixCode", "matrixName",
       "definitionsQuery", "valuesQuery", "contains", "presentation", "saveLabel", "closeOnSave", "resetOnOpen", "backdropClose", "height", "fit",
       "recordKey", "trackChanges",
@@ -108,7 +108,7 @@ internal static partial class TenantCustomPageSchema
       // Metin girişi maskesi (mask: "iban"): değer boşluksuz büyük harf saklanır, ekranda dörtlü gruplarla gösterilir.
       "mask",
       // Serbest gövde (alt proje 5c): bölümün üye bileşen kimlikleri.
-      "members" };
+      "members", "badgeText", "badgeVisibleWhen", "sumValueQuery", "sumField", "positiveToneColumns" };
     /// <summary>Metin girişi maskeleri (ERP Web inputValidation INPUT_MASKS ile aynı küme).</summary>
     private static readonly string[] InputMasks = ["iban"];
     private const int MaxPropsV1 = 30;
@@ -165,11 +165,11 @@ internal static partial class TenantCustomPageSchema
     /// <summary>v2 properties whose string value may contain <c>{{PATH}}</c> expressions.</summary>
     private static readonly HashSet<string> BindableProps = new(StringComparer.Ordinal)
     { "text", "title", "description", "label", "value", "compareValue", "progressTotal", "placeholder", "defaultValue", "confirmText", "successMessage", "errorMessage", "disabledReason",
-      "promptLabel", "fixedRowLabel", "matrixCode", "matrixName", "recordKey", "href", "queryText", "titleCount", "subtitle", "promptText", "deleteConfirmText" };
+      "promptLabel", "fixedRowLabel", "matrixCode", "matrixName", "recordKey", "href", "queryText", "titleCount", "subtitle", "promptText", "deleteConfirmText", "badgeText" };
     /// <summary>Button query-action messages have tighter limits than other bindable text.</summary>
     private static readonly Dictionary<string, int> MessageLimits = new(StringComparer.Ordinal) { ["confirmText"] = 300, ["successMessage"] = 200, ["errorMessage"] = 200, ["disabledReason"] = 200,
         ["promptLabel"] = 60, ["fixedRowLabel"] = 200, ["matrixCode"] = 200, ["matrixName"] = 200, ["recordKey"] = 200,
-        ["href"] = 1000, ["queryText"] = 200, ["titleCount"] = MaxTitleCountLength, ["subtitle"] = MaxHeaderTextLength, ["promptText"] = 300, ["deleteConfirmText"] = 300 };
+        ["href"] = 1000, ["queryText"] = 200, ["titleCount"] = MaxTitleCountLength, ["subtitle"] = MaxHeaderTextLength, ["promptText"] = 300, ["deleteConfirmText"] = 300, ["badgeText"] = MaxHeaderTextLength };
     /// <summary>Props of a button's query action; meaningful only on buttons.</summary>
     private static readonly HashSet<string> ButtonQueryProps = new(StringComparer.Ordinal) { "queryId", "confirmEnabled", "confirmText", "refreshQueries", "successMessage", "errorMessage" };
     private const int MaxRefreshQueries = 10;
@@ -290,6 +290,8 @@ internal static partial class TenantCustomPageSchema
         public List<string> PendingDialogRefs { get; } = [];
         /// <summary>dialog <c>contains</c> lists; resolved after the tabs.</summary>
         public List<(string DialogId, List<string> Ids)> PendingDialogContains { get; } = [];
+        /// <summary>dialog assignOnSave targets, resolved against input ids after the component loop.</summary>
+        public List<(string DialogId, List<string> InputIds)> PendingDialogAssignments { get; } = [];
         /// <summary>dataTable <c>rowActions</c> lists; resolved after the dialogs.</summary>
         public List<(string TableId, List<string> Ids)> PendingRowActions { get; } = [];
         /// <summary>saveSequence lists by owner component id.</summary>
@@ -766,6 +768,9 @@ internal static partial class TenantCustomPageSchema
                 // Öğeleri {{yol}} şablonu taşıyan listeler; kendi doğrulayıcıları her şablonu SafeBindableText ile denetler.
                 if (context.V2 && (prop.Name is "assignments" or "fieldUnits" || prop.Name == "fields" && typeText == "recordHeader"))
                     continue;
+                // Dialog assignOnSave templates are validated as a bounded list below, then targets resolve after all inputs are visited.
+                if (context.V2 && typeText == "dialog" && prop.Name == "assignOnSave")
+                    continue;
                 // Sekme etiketleri {{yol}} taşıyabilir (ör. "Birimler {{birimler.rowCount}}": sondaki bağlama sekme sayacıdır);
                 // biçimi ValidateTabsProps denetler.
                 if (context.V2 && prop.Name == "tabs" && typeText == "tabs" && prop.Value.ValueKind == JsonValueKind.Array
@@ -888,6 +893,28 @@ internal static partial class TenantCustomPageSchema
             if (props.TryGetProperty(key, out var column)
                 && (typeText != "input" || column.ValueKind != JsonValueKind.String || column.GetString()!.Length is < 1 or > 128))
             { error = $"'{key}' yalnızca giriş bileşeninde 1–128 karakterlik sütun adı olabilir."; return false; }
+        if (props.TryGetProperty("badgeText", out var badgeText)
+            && (typeText != "recordHeader" || badgeText.ValueKind != JsonValueKind.String || badgeText.GetString()!.Length > MaxHeaderTextLength))
+        { error = $"'badgeText' yalnÄ±zca kayÄ±t Ã¶zetinde en fazla {MaxHeaderTextLength} karakterlik metin olabilir."; return false; }
+        if (props.TryGetProperty("badgeVisibleWhen", out var badgeVisibleWhen))
+        {
+            if (typeText != "recordHeader") { error = "'badgeVisibleWhen' yalnÄ±zca kayÄ±t Ã¶zetinde kullanÄ±labilir."; return false; }
+            if (badgeVisibleWhen.ValueKind != JsonValueKind.String)
+            { error = "'badgeVisibleWhen' koÅŸulu metin olmalÄ±dÄ±r."; return false; }
+            if (!PageConditionExpression.TryParse(badgeVisibleWhen.GetString()!, out var roots, out var reason))
+            { error = $"'badgeVisibleWhen' koÅŸulu geÃ§ersiz: {reason}"; return false; }
+            context.PendingConditionRoots.Add(("badgeVisibleWhen", roots));
+        }
+        if (props.TryGetProperty("sumValueQuery", out var sumValueQuery)
+            && (typeText != "metric" || sumValueQuery.ValueKind != JsonValueKind.String || !context.IsReadQuery(sumValueQuery.GetString())))
+        { error = $"'sumValueQuery' yalnÄ±zca gÃ¶stergede ve sayfada tanÄ±mlÄ± bir okuma sorgusu olabilir: {(sumValueQuery.ValueKind == JsonValueKind.String ? sumValueQuery.GetString() : "?")}."; return false; }
+        if (props.TryGetProperty("sumField", out var sumField)
+            && (typeText != "metric" || sumField.ValueKind != JsonValueKind.String || !IsComponentFieldPath(sumField.GetString()!)))
+        { error = "'sumField' yalnÄ±zca gÃ¶stergede kullanÄ±labilir ve kÄ±sa bir alan adÄ±/yolu olmalÄ±dÄ±r."; return false; }
+        if (props.TryGetProperty("positiveToneColumns", out var positiveToneColumns)
+            && (typeText != "dataTable" || positiveToneColumns.ValueKind != JsonValueKind.Array || positiveToneColumns.GetArrayLength() > 20
+                || positiveToneColumns.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || !IsComponentFieldPath(x.GetString()!))))
+        { error = "'positiveToneColumns' yalnÄ±zca veri listesinde kullanÄ±labilir ve en fazla 20 kÄ±sa sÃ¼tun adÄ±/yolu iÃ§ermelidir."; return false; }
         return ValidateDesignLanguageProps(props, typeText, context, out error) && ValidateButtonQueryAction(props, typeText, context, out error)
             && ValidateNavigationAction(props, typeText, out error);
     }
@@ -1932,17 +1959,17 @@ internal static partial class TenantCustomPageSchema
     {
         ["saveSequence"] = ["actionBar", "dialog", "button"], ["stopOnError"] = ["actionBar", "dialog", "button"],
         ["sequenceWhen"] = ["actionBar", "dialog", "button"],
-        ["rowActions"] = ["dataTable"], ["emptyText"] = ["dataTable"], ["limit"] = ["dataTable"],
+        ["rowActions"] = ["dataTable"], ["emptyText"] = ["dataTable"], ["idleText"] = ["dataTable"], ["limit"] = ["dataTable"],
         ["promptLabel"] = ["button"], ["promptRequired"] = ["button"], ["dialogId"] = ["button"],
         ["gridMode"] = ["editableGrid"], ["sourceQuery"] = ["editableGrid"], ["rowKey"] = ["editableGrid"], ["gridColumns"] = ["editableGrid"],
         ["maxRows"] = ["editableGrid"], ["addLabel"] = ["editableGrid"], ["fixedRowLabel"] = ["editableGrid"],
         ["matrixCode"] = ["editableGrid"], ["matrixName"] = ["editableGrid"],
         ["definitionsQuery"] = ["customFieldsBlock"], ["valuesQuery"] = ["customFieldsBlock"],
-        ["contains"] = ["dialog"], ["presentation"] = ["dialog"], ["saveLabel"] = ["dialog"], ["closeOnSave"] = ["dialog"], ["resetOnOpen"] = ["dialog"], ["backdropClose"] = ["dialog"],
+        ["contains"] = ["dialog"], ["presentation"] = ["dialog"], ["saveLabel"] = ["dialog"], ["closeOnSave"] = ["dialog"], ["resetOnOpen"] = ["dialog"], ["backdropClose"] = ["dialog"], ["assignOnSave"] = ["dialog"],
         ["height"] = ["image"], ["fit"] = ["image"],
         ["recordKey"] = ["formCard"], ["trackChanges"] = ["formCard"], ["layout"] = ["formCard"], ["valueLabels"] = ["dataTable"],
         ["closeInput"] = ["card"], ["striped"] = ["dataTable"],
-        ["columnLabels"] = ["dataTable"], ["columnUnits"] = ["dataTable"], ["optionalColumns"] = ["dataTable"], ["pageTitle"] = ["heading"],
+        ["columnLabels"] = ["dataTable"], ["columnUnits"] = ["dataTable"], ["optionalColumns"] = ["dataTable"], ["cellLinks"] = ["dataTable"], ["pageTitle"] = ["heading"],
         ["showGridSearch"] = ["dataTable"], ["showColumnFilters"] = ["dataTable"], ["showColumnChooser"] = ["dataTable"], ["showExport"] = ["dataTable"], ["showPivot"] = ["dataTable"],
         ["showCsv"] = ["dataTable"], ["showSelectedExport"] = ["dataTable"],
         ["search"] = ["filterBar"], ["searchPlaceholder"] = ["filterBar"], ["searchColumns"] = ["filterBar"], ["searchParam"] = ["filterBar"], ["filters"] = ["filterBar"],
@@ -1980,6 +2007,7 @@ internal static partial class TenantCustomPageSchema
     private static readonly Regex WidthWhenItem = new(@"^([1-9]|1[0-2])=(.+)\z", RegexOptions.CultureInvariant | RegexOptions.Singleline, RegexTimeout);
 
     private static bool IsStaticTextUpTo(JsonElement value, int max) => value.ValueKind == JsonValueKind.String && value.GetString()!.Length <= max;
+    private static bool IsComponentFieldPath(string value) => value.Length <= 128 && MatchesText(ComponentFieldPath, value);
 
     /// <summary>A non-empty array of 1–<paramref name="max"/> distinct non-empty strings.</summary>
     private static bool TryReadIds(JsonElement value, int max, out List<string> ids)
@@ -2025,6 +2053,8 @@ internal static partial class TenantCustomPageSchema
                 Fail($"'columnLabels' 1–{MaxColumnMaps} adet kolon=Başlık öğesi içermelidir.", out error),
             "dataTable" when !ValidItems(props, "columnUnits", ColumnUnitItem, MaxColumnMaps) =>
                 Fail($"'columnUnits' 1–{MaxColumnMaps} adet kolon=birimKolonu öğesi içermelidir.", out error),
+            "dataTable" when !ValidItems(props, "cellLinks", ColumnLabelItem, MaxColumnMaps) =>
+                Fail($"'cellLinks' 1–{MaxColumnMaps} adet kolon=alan öğesi içermelidir.", out error),
             "dataTable" when !ValidOptionalColumns(props) =>
                 Fail("'optionalColumns' 'columns' içinden seçilmiş farklı sütunlar içermelidir ve en az bir sütun varsayılan görünür kalmalıdır.", out error),
             "dataTable" => ValidateTableFazBProps(props, id, name, context, out error),
@@ -2154,6 +2184,7 @@ internal static partial class TenantCustomPageSchema
     private const int MaxHeaderLabelLength = 60;
     private static readonly Regex AssignmentTarget = new(@"^[A-Za-z0-9_-]{1,64}\z", RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex OpenParamName = new(@"^[a-z][a-zA-Z0-9]{0,31}\z", RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex ComponentFieldPath = new(@"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){0,7}\z", RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex HeaderFormatItem = new(@"^([^=]{1,60})=(number|money|date|datetime|text)\z", RegexOptions.CultureInvariant, RegexTimeout);
     private const string AssignmentsFormat = "'assignments' 1–8 adet girişKimliği=şablon öğesi içermelidir; şablon en fazla 500 karakterdir ve {{yol}} ifadeleri içerebilir (boş şablon girişi temizler).";
 
@@ -2316,6 +2347,8 @@ internal static partial class TenantCustomPageSchema
         }
         if (props.TryGetProperty("emptyText", out var emptyText) && !IsStaticTextUpTo(emptyText, 120))
             return Fail("'emptyText' en fazla 120 karakterlik metin olmalıdır.", out error);
+        if (props.TryGetProperty("idleText", out var idleText) && !IsStaticTextUpTo(idleText, 120))
+            return Fail("'idleText' en fazla 120 karakterlik metin olmalıdır.", out error);
         if (props.TryGetProperty("limit", out var limit))
         {
             if (props.TryGetProperty("paging", out _)) return Fail("'limit' sunucu sayfalı listede kullanılamaz.", out error);
@@ -2496,8 +2529,31 @@ internal static partial class TenantCustomPageSchema
             return Fail("'size' sm, md, lg, xl veya full olmalıdır.", out error);
         foreach (var key in new[] { "closeOnSave", "resetOnOpen", "backdropClose" })
             if (props.TryGetProperty(key, out var flag) && !IsBool(flag)) { error = $"'{key}' true veya false olmalıdır."; return false; }
+        if (props.TryGetProperty("assignOnSave", out var assignOnSave))
+        {
+            if (!TryReadAssignOnSave(assignOnSave, out var inputIds))
+                return Fail("'assignOnSave' 1–10 adet girdi=şablon öğesi içermelidir.", out error);
+            context.PendingDialogAssignments.Add((id, inputIds));
+        }
         context.PendingDialogContains.Add((id, ids));
         return true;
+    }
+
+    private static bool TryReadAssignOnSave(JsonElement value, out List<string> inputIds)
+    {
+        inputIds = [];
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() is < 1 or > 10) return false;
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String) return false;
+            var text = item.GetString()!;
+            var at = text.IndexOf('=');
+            if (at <= 0 || !MatchesText(AssignmentTarget, text[..at])) return false;
+            var template = text[(at + 1)..];
+            if (template.Length > MaxAssignmentTemplateLength || !SafeBindableText(template)) return false;
+            inputIds.Add(text[..at]);
+        }
+        return inputIds.Distinct(StringComparer.Ordinal).Count() == inputIds.Count;
     }
 
     // ---- Süzgeç alanı (filterBar) ----
@@ -2668,6 +2724,10 @@ internal static partial class TenantCustomPageSchema
                 if (type is "dialog" or "actionBar") return Fail($"Pencere pencere veya İşlem Çubuğu içeremez: {ownedId}", out error);
                 if (!owners.TryAdd(ownedId, dialogId)) return Fail($"'{ownedId}' birden fazla sekmede veya yerleşimde kullanılamaz.", out error);
             }
+        foreach (var (dialogId, inputIds) in context.PendingDialogAssignments)
+            foreach (var inputId in inputIds)
+                if (!context.InputIds.Contains(inputId))
+                    return Fail($"'{dialogId}' bileşeninin 'assignOnSave' listesindeki giriş sayfada yok: {inputId}", out error);
         var menuButtons = context.PendingActionRefs.Where(x => x.Property == "moreButtons").Select(x => x.ComponentId).ToHashSet(StringComparer.Ordinal);
         foreach (var (tableId, ids) in context.PendingRowActions)
             foreach (var buttonId in ids)
@@ -2888,7 +2948,7 @@ internal static partial class TenantCustomPageSchema
     }
     /// <summary>Props holding condition text (or, for sequenceWhen, "query=condition" items); validated by the condition parser.</summary>
     private static readonly HashSet<string> ConditionTextProps = new(StringComparer.Ordinal)
-    { "visibleWhen", "disabledWhen", "requiredWhen", "defaultWhen", "widthWhen", "sequenceWhen", "countWhen", "activeWhen", "optionsWhen", "columnOptionsWhen", "lockColumnsWhen" };
+    { "visibleWhen", "disabledWhen", "requiredWhen", "defaultWhen", "widthWhen", "sequenceWhen", "countWhen", "activeWhen", "optionsWhen", "columnOptionsWhen", "lockColumnsWhen", "badgeVisibleWhen" };
 
     /// <summary>
     /// <see cref="SafeValue"/> for condition text: the ordering operators (&lt;, &lt;=, &gt;, &gt;=) are allowed outside quoted

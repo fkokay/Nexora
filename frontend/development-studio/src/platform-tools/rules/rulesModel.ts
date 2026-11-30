@@ -1,7 +1,8 @@
 import type { Condition, Rule, Trigger, TriggerField, Workflow } from "../erp-src/business-rules/types";
+import { OPERATOR_LABELS } from "../erp-src/business-rules/operatorLabels";
 
 export type RuleSection = "approval" | "automatic" | "try";
-export type DocumentSummary = { document: string; label: string; ruleCount: number };
+export type DocumentSummary = { document: string; label: string; ruleCount: number; approvalTransitions?: { transition: string; label: string }[] };
 
 export const GENERAL = "Genel";
 /** Satış siparişindeki dört yerleşik modül kontrolü (cari risk, stok, geçiş ve yetki denetimleri). */
@@ -9,25 +10,28 @@ export const BUILT_IN_CHECKS = 4;
 export const NO_APPROVAL_NOTE = "Bu belgede onay adımı yok; otomatik kurallar kullanılabilir.";
 
 /** Belge onay kuralı (Onayla geçişi) uç noktası yalnız satış siparişinde var. */
-export function hasApprovalEndpoint(document: string): boolean {
-  return document === "satis.siparis";
+export function hasApprovalEndpoint(document: string, documents: DocumentSummary[] = []): boolean {
+  return (documents.find((item) => item.document === document)?.approvalTransitions?.length ?? (document === "satis.siparis" ? 1 : 0)) > 0;
 }
 
-export function visibleRuleSections(document: string): RuleSection[] {
-  return hasApprovalEndpoint(document) ? ["approval", "automatic", "try"] : ["automatic"];
+export function visibleRuleSections(document: string, documents: DocumentSummary[] = []): RuleSection[] {
+  return hasApprovalEndpoint(document, documents) ? ["approval", "automatic", "try"] : ["automatic"];
 }
 export function editDisabled(canWrite: boolean): boolean { return !canWrite; }
-export function selectRuleDocument(document: string): { document: string; section: RuleSection } {
-  return { document, section: hasApprovalEndpoint(document) ? "approval" : "automatic" };
+export function selectRuleDocument(document: string, documents: DocumentSummary[] = []): { document: string; section: RuleSection } {
+  return { document, section: hasApprovalEndpoint(document, documents) ? "approval" : "automatic" };
 }
-export function triggersForDocument(document: string): string[] {
-  if (document === GENERAL) return ["project.task-completed", "custom-form.submitted"];
-  const mapping: Record<string, string[]> = {
-    "satis.teklif": ["sales-quote.accepted"],
-    "satinalma.siparis": ["purchase-order.created"],
-    "satinalma.talep": ["purchase-request.submitted"],
-  };
-  return mapping[document] ?? [];
+const triggerPrefixes: [string, string][] = [
+  ["sales-order.", "satis.siparis"], ["sales-quote.", "satis.teklif"],
+  ["purchase-order.", "satinalma.siparis"], ["purchase-request.", "satinalma.talep"],
+];
+
+/** Catalog-driven routing keeps newly supported backend events visible automatically. */
+export function triggersForDocument(document: string, catalog: Trigger[] = []): string[] {
+  return catalog.filter((item) => {
+    const target = triggerPrefixes.find(([prefix]) => item.code.startsWith(prefix))?.[1] ?? GENERAL;
+    return target === document;
+  }).map((item) => item.code);
 }
 
 /** Aynı koddaki kural sürümleri tek satırda toplanır: taslak varsa o gösterilir, yayımlı sürüm yine çalışır. */
@@ -55,10 +59,7 @@ export function automaticCounts(rules: Rule[], triggers: string[]): { published:
   return { published: groups.filter((g) => g.published).length, draft: groups.filter((g) => g.draft).length };
 }
 
-const OPERATOR_TEXT: Record<string, string> = {
-  Equals: "=", NotEquals: "≠", GreaterThan: ">", GreaterThanOrEqual: "≥", LessThan: "<", LessThanOrEqual: "≤",
-  Contains: "içerir", IsEmpty: "boş", IsNotEmpty: "dolu", Before: "öncesi", OnOrBefore: "en geç", After: "sonrası", OnOrAfter: "en erken",
-};
+export const OPERATOR_TEXT = OPERATOR_LABELS;
 
 export function conditionsSummary(conditions: Condition[], fields: TriggerField[]): string {
   if (conditions.length === 0) return "koşulsuz";
@@ -87,19 +88,19 @@ export function ruleRowView(group: RuleGroup, catalog: Trigger[], workflows: Pic
 
 export type DocumentRuleState = { published: number; draft: boolean };
 
-export function documentCount(document: string, rules: Rule[], documentRules: DocumentRuleState | null, fallback: number): number {
-  const automatic = automaticCounts(rules, triggersForDocument(document)).published;
+export function documentCount(document: string, rules: Rule[], documentRules: DocumentRuleState | null, fallback: number, catalog: Trigger[] = []): number {
+  const automatic = automaticCounts(rules, triggersForDocument(document, catalog)).published;
   if (hasApprovalEndpoint(document)) return documentRules ? documentRules.published + automatic : fallback;
   return automatic;
 }
 
-export function documentHasDraft(document: string, rules: Rule[], documentRules: DocumentRuleState | null): boolean {
-  return automaticCounts(rules, triggersForDocument(document)).draft > 0 || (hasApprovalEndpoint(document) && !!documentRules?.draft);
+export function documentHasDraft(document: string, rules: Rule[], documentRules: DocumentRuleState | null, catalog: Trigger[] = []): boolean {
+  return automaticCounts(rules, triggersForDocument(document, catalog)).draft > 0 || (hasApprovalEndpoint(document) && !!documentRules?.draft);
 }
 
 /** Sayfanın üstündeki "Şu an çalışan" cümlesi; yalnız mevcut yüklü verilerden hesaplanır. */
-export function liveStatusText(document: string, rules: Rule[], documentRules: DocumentRuleState | null): string {
-  const automatic = automaticCounts(rules, triggersForDocument(document));
+export function liveStatusText(document: string, rules: Rule[], documentRules: DocumentRuleState | null, catalog: Trigger[] = []): string {
+  const automatic = automaticCounts(rules, triggersForDocument(document, catalog));
   if (hasApprovalEndpoint(document)) {
     const published = documentRules?.published ?? 0;
     return [

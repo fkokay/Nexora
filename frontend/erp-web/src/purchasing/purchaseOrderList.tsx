@@ -2,8 +2,7 @@ import { useState, type ReactNode } from "react";
 import { AlertTriangle, CircleDollarSign, Truck } from "lucide-react";
 import type { PurchaseOrderDetail, PurchaseOrderSummary } from "../erp-types";
 import { DocumentStatusFlow, type DocumentFlowStep } from "../document-page/DocumentStatusFlow";
-import { purchaseInvoiceStatus, purchaseOrderStatus, purchaseReceiptStatus } from "../document-page/documentStatus";
-import type { DocumentStatusTone } from "../document-page/DocumentSurface";
+import { purchaseOrderStatus } from "../document-page/documentStatus";
 import { StatusTag, type StatusTagTone } from "../list-page/StatusTag";
 import type { SummaryCard } from "../list-page/ListSummaryCards";
 import { pageAmount, pageAmountHint } from "../sales/components/SalesListFooter";
@@ -11,12 +10,8 @@ import "./purchaseRequestList.css";
 import {
   SalesListDetailEmpty,
   SalesListDetailPanel,
-  SalesPanelChain,
-  SalesPanelFacts,
   SalesPanelRows,
-  SalesPanelStats,
   panelMoney,
-  type SalesChainItem,
 } from "../sales/components/SalesListDetailPanel";
 
 /*
@@ -126,11 +121,6 @@ export const PURCHASE_ORDER_CODE_FIELDS: ReadonlySet<string> = new Set(["code"])
 
 const date = (value: string | null | undefined) => (value ? value.slice(0, 10).split("-").reverse().join(".") : "—");
 const quantity = (value: number) => value.toLocaleString("tr-TR", { maximumFractionDigits: 4 });
-const chainStatus = (status: { label: string; tone: DocumentStatusTone }): { tone: StatusTagTone; label: string } => ({
-  label: status.label,
-  tone: ({ success: "ok", info: "info", warning: "warn", danger: "bad", neutral: "off" } as const)[status.tone],
-});
-
 type PanelProps = {
   row: PurchaseOrderSummary;
   /** The order's detail (the page's order cache); null while loading or after an error. */
@@ -149,11 +139,15 @@ export function PurchaseOrderListPanel({ row, detail, error, overdue, warehouseN
   const [tab, setTab] = useState("summary");
   const tag = purchaseOrderListTag(row.status, overdue);
   const receipts = Array.isArray(detail?.receipts) ? detail.receipts : [];
-  const posted = receipts.filter((receipt) => receipt.status === "Posted");
-  const invoiced = posted.filter((receipt) => receipt.invoice).length;
+  const lines = Array.isArray(detail?.lines) ? detail.lines : [];
+  const sameUnit = lines.length > 0 && new Set(lines.map((line) => line.unitCode)).size === 1;
+  const totalQuantity = sameUnit ? lines.reduce((sum, line) => sum + line.quantity, 0) : 0;
+  const receivedQuantity = sameUnit ? lines.reduce((sum, line) => sum + line.receivedQuantity, 0) : 0;
+  const receivedPercent = totalQuantity > 0 ? Math.round((receivedQuantity / totalQuantity) * 100) : null;
   return (
     <SalesListDetailPanel
       label="Satınalma siparişi özeti"
+      kind="Satınalma siparişi"
       code={row.code}
       title={row.supplierName}
       tags={<StatusTag tone={tag.tone}>{tag.label}</StatusTag>}
@@ -169,6 +163,24 @@ export function PurchaseOrderListPanel({ row, detail, error, overdue, warehouseN
       takeFocus={takeFocus}
       loading={!detail}
       error={error}
+      metrics={detail ? [
+        { label: "Genel toplam", value: panelMoney(detail.grandTotal, detail.currencyCode) },
+        ...(receivedPercent == null ? [] : [{ label: "Teslim alınan", value: `${receivedPercent}%` }]),
+      ] : []}
+      facts={detail ? [
+        { label: "Sipariş tarihi", value: date(row.orderDate) },
+        { label: "İstenen teslim", value: date(row.expectedReceiptDate) },
+        { label: "Depo", value: warehouseName || "—" },
+        { label: "KDV", value: panelMoney(detail.taxTotal, detail.currencyCode) },
+      ] : []}
+      relatedLabel="Belge zinciri"
+      related={[
+        ...receipts.flatMap((receipt) => [
+          { label: "Mal kabul", code: receipt.code, disabled: true },
+          ...(receipt.invoice ? [{ label: "Alış faturası", code: receipt.invoice.code, disabled: true }] : []),
+        ]),
+        ...(receipts.some((receipt) => receipt.status === "Posted" && !receipt.invoice) ? [{ label: "Alış faturası", code: "—", disabled: true }] : []),
+      ]}
     >
       {detail &&
         (tab === "lines" ? (
@@ -187,37 +199,6 @@ export function PurchaseOrderListPanel({ row, detail, error, overdue, warehouseN
           />
         ) : (
           <>
-            <SalesPanelStats
-              items={[
-                { label: "Genel toplam", value: panelMoney(detail.grandTotal, detail.currencyCode) },
-                { label: "Ara toplam", value: panelMoney(detail.subtotal, detail.currencyCode) },
-                { label: "İskonto", value: panelMoney(detail.discountTotal, detail.currencyCode) },
-                { label: "KDV", value: panelMoney(detail.taxTotal, detail.currencyCode) },
-              ]}
-            />
-            <SalesPanelFacts
-              items={[
-                { label: "Sipariş tarihi", value: date(row.orderDate) },
-                {
-                  label: "Beklenen teslim",
-                  value: <span className={overdue ? "po-ld-overdue" : undefined}>{date(row.expectedReceiptDate)}</span>,
-                },
-                { label: "Hedef depo", value: warehouseName || "—" },
-                { label: "Mal kabul", value: posted.length },
-                { label: "Faturalanan", value: `${invoiced} / ${posted.length}` },
-              ]}
-            />
-            <SalesPanelChain
-              items={[
-                { key: "self", code: row.code, label: "Bu sipariş", current: true, status: tag },
-                ...receipts.flatMap((receipt): SalesChainItem[] => [
-                  { key: `receipt-${receipt.id}`, code: receipt.code, label: "Mal kabul", status: chainStatus(purchaseReceiptStatus(receipt.status)) },
-                  ...(receipt.invoice
-                    ? [{ key: `invoice-${receipt.invoice.id}`, code: receipt.invoice.code, label: "Alış faturası", status: chainStatus(purchaseInvoiceStatus(receipt.invoice.status)) }]
-                    : []),
-                ]),
-              ]}
-            />
           </>
         ))}
     </SalesListDetailPanel>

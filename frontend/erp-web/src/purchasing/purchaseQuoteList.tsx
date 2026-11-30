@@ -5,11 +5,8 @@ import type { Quote, QuoteDetail } from "../purchase-supplier-quotes/types";
 import {
   SalesListDetailEmpty,
   SalesListDetailPanel,
-  SalesPanelChain,
-  SalesPanelFacts,
   SalesPanelLines,
   SalesPanelLinesPreview,
-  SalesPanelStats,
   panelMoney,
 } from "../sales/components/SalesListDetailPanel";
 
@@ -48,6 +45,7 @@ export function PurchaseQuoteListPanel({ row, detail, error, onOpen, onClose, ta
   return (
     <SalesListDetailPanel
       label="Satınalma teklifi özeti"
+      kind="Tedarikçi teklifi"
       code={row.code}
       title={row.supplierName}
       tags={<StatusTag tone={tag.tone}>{tag.label}</StatusTag>}
@@ -63,26 +61,22 @@ export function PurchaseQuoteListPanel({ row, detail, error, onOpen, onClose, ta
       takeFocus={takeFocus}
       loading={!detail}
       error={error}
+      relatedLabel="Belge zinciri"
+      metrics={[{ label: "Genel toplam", value: panelMoney(row.grandTotal, row.currencyCode) }]}
+      facts={detail ? [
+        { label: "Teklif tarihi", value: date(row.quoteDate) },
+        { label: "Geçerlilik", value: date(row.validUntil) },
+      ] : []}
+      related={[
+        ...(row.requestCode ? [{ label: "Satınalma talebi", code: row.requestCode, onClick: onOpen }] : []),
+        { label: "Satınalma siparişi", code: "—", disabled: true },
+      ]}
     >
       {detail &&
         (tab === "lines" ? (
           <SalesPanelLines currency={row.currencyCode} lines={lines} />
         ) : (
           <>
-            <SalesPanelStats items={[{ label: "Genel toplam", value: panelMoney(row.grandTotal, row.currencyCode) }]} />
-            <SalesPanelFacts
-              items={[
-                { label: "Teklif tarihi", value: date(row.quoteDate) },
-                { label: "Geçerlilik", value: date(row.validUntil) },
-                ...(detail.notes ? [{ label: "Not", value: detail.notes }] : []),
-              ]}
-            />
-            <SalesPanelChain
-              items={[
-                ...(row.requestCode ? [{ key: "request", code: row.requestCode, label: "Satınalma talebi" }] : []),
-                { key: "self", code: row.code, label: "Bu teklif", current: true, status: tag },
-              ]}
-            />
             <SalesPanelLinesPreview lines={lines} currency={row.currencyCode} onShowAll={() => setTab("lines")} />
           </>
         ))}

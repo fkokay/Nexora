@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, CircleDollarSign } from "lucide-react";
 import type { GridExportActions } from "../../AdvancedDataGrid";
 import type { BuiltInScreenLayoutField, FinancialAccount } from "../../erp-types";
@@ -9,12 +9,10 @@ import { ListSummaryCards, type SummaryCard } from "../../list-page/ListSummaryC
 import { StatusTag } from "../../list-page/StatusTag";
 import SalesDocumentGrid from "../../sales/components/SalesDocumentGrid";
 import { ListFooter } from "../../list-page/ListFooter";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import {
   SalesListDetailEmpty,
-  SalesListDetailPanel,
   SalesListPanelToggle,
-  SalesPanelFacts,
-  SalesPanelStats,
 } from "../../sales/components/SalesListDetailPanel";
 import { useStockDetailPanelOpen } from "../../inventory/components/InventoryStockDetailPanel";
 import { FinanceAccountsToolbar } from "./FinanceAccountsToolbar";
@@ -95,7 +93,14 @@ export function FinanceAccountsList({
   const [negativeOnly, setNegativeOnly] = useState(false);
   const gridExportRef = useRef<GridExportActions | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const detailRef = useRef<HTMLElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const panel = useStockDetailPanelOpen(active, rootRef);
+  useLayoutEffect(() => {
+    if (!panel.takeFocus() || typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 1099px)").matches) return;
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    detailRef.current?.focus();
+  }, [panel.open, active]);
   const noun = kind === "Cash" ? "kasa" : "banka";
 
   const shown = negativeOnly ? accounts.filter((account) => account.balance < 0) : accounts;
@@ -142,38 +147,14 @@ export function FinanceAccountsList({
 
   const selectReason = "Önce bir kayıt seçin";
   const more: MenuCommand[] = [
-    {
-      id: "account-movement",
-      label: "Manuel hareket",
-      disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : !current.isActive ? "Pasif hesaba hareket girilemez" : undefined,
-      run: () => (current ? onNewMovement(current) : undefined),
-    },
-    {
-      id: "account-transfer",
-      label: "Transfer / döviz",
-      disabledReason: !current
-        ? selectReason
-        : busy
-          ? "İşlem sürüyor…"
-          : !current.isActive
-            ? "Pasif hesaptan transfer yapılamaz"
-            : !otherActive(current)
-              ? "Transfer için başka aktif hesap yok"
-              : undefined,
-      run: () => (current ? onNewTransfer(current) : undefined),
-    },
-    {
-      id: "account-status",
-      label: current && !current.isActive ? "Etkinleştir" : "Pasifleştir",
-      disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : undefined,
-      run: () => (current ? onToggle(current) : undefined),
-    },
+    ...(current ? [{ id: "account-status", label: current.isActive ? "Pasifleştir" : "Etkinleştir", disabledReason: busy ? "İşlem sürüyor…" : undefined, run: () => onToggle(current) }] : []),
     csvExportCommand(gridExportRef),
   ];
   const deleteBlock = current ? accountDeleteBlock(current.transactionCount) : selectReason;
   const commands: PageCommands = {
     new: { primary: true, disabledReason: busy ? "İşlem sürüyor…" : undefined, run: onCreate },
     open: {
+      label: "Görüntüle",
       disabledReason: current ? undefined : selectReason,
       run: () => {
         const id = focusedRecordId() ?? current?.id;
@@ -186,12 +167,11 @@ export function FinanceAccountsList({
       run: () => (current ? onDelete(current) : undefined),
     },
     more,
-    barItems: [{
-      id: "account-edit",
-      label: "Düzenle",
-      disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : undefined,
-      run: () => (current ? onEdit(current) : undefined),
-    }],
+    barItems: [
+      { id: "account-edit", label: "Düzenle", disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : undefined, run: () => (current ? onEdit(current) : undefined) },
+      { id: "account-movement", label: "Manuel hareket", disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : !current.isActive ? "Pasif hesaba hareket girilemez" : undefined, run: () => (current ? onNewMovement(current) : undefined) },
+      { id: "account-transfer", label: "Transfer / döviz", disabledReason: !current ? selectReason : busy ? "İşlem sürüyor…" : !current.isActive ? "Pasif hesaptan transfer yapılamaz" : !otherActive(current) ? "Transfer için başka aktif hesap yok" : undefined, run: () => (current ? onNewTransfer(current) : undefined) },
+    ],
   };
 
   const renderCell = (field: BuiltInScreenLayoutField, account: FinancialAccount) => {
@@ -230,38 +210,32 @@ export function FinanceAccountsList({
   const listPanel =
     panel.open && active ? (
       current ? (
-        <SalesListDetailPanel
-          label={`${kind === "Cash" ? "Kasa" : "Banka"} hesabı özeti`}
+        <RecordDetailPanel
+          ref={detailRef}
+          className="sales-ld"
+          ariaLabel={`${kind === "Cash" ? "Kasa" : "Banka"} hesabı`}
           code={current.code}
+          kind={`${current.type === "Cash" ? "Kasa" : "Banka"} · ${current.currencyCode}`}
           title={current.name}
-          tags={
-            <>
-              <StatusTag tone={current.isActive ? "ok" : "off"}>{current.isActive ? "Aktif" : "Pasif"}</StatusTag>
-              <StatusTag tone="off">{current.currencyCode}</StatusTag>
-            </>
-          }
+          tags={<StatusTag tone={current.isActive ? "ok" : "off"}>{current.isActive ? "Aktif" : "Pasif"}</StatusTag>}
+          metrics={[
+            { label: "Güncel bakiye", value: current.balance.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: current.currencyCode, tone: current.balance < 0 ? "bad" : undefined },
+            { label: "Hareket", value: current.transactionCount.toLocaleString("tr-TR"), unit: "kayıt" },
+          ]}
           tabs={[{ id: "summary", label: "Özet" }]}
-          tab="summary"
-          onTabChange={() => {}}
+          activeTab="summary"
+          facts={[{ label: "Hesap türü", value: current.type === "Cash" ? "Kasa" : "Banka" }, { label: "Döviz", value: current.currencyCode }]}
+          relatedLabel="İlgili kayıtlar"
+          related={[{ label: "Ekstre", onClick: () => onOpen(current) }]}
+          danger={current.isActive ? { label: "Pasife al", onClick: () => onToggle(current), disabled: busy } : undefined}
           onOpen={() => onOpen(current)}
           onClose={panel.close}
-          takeFocus={panel.takeFocus}
-        >
-          <SalesPanelStats
-            items={[
-              { label: "Bakiye", value: accountMoney(current.balance, current.currencyCode), tone: current.balance < 0 ? "bad" : undefined },
-              { label: "Hareket", value: current.transactionCount.toLocaleString("tr-TR") },
-            ]}
-          />
-          <SalesPanelFacts
-            items={[
-              { label: "Tür", value: current.type === "Cash" ? "Kasa" : "Banka" },
-              { label: "Döviz", value: current.currencyCode },
-              { label: "Açılış", value: new Date(current.createdAt).toLocaleDateString("tr-TR") },
-            ]}
-          />
-          <p className="sales-ld-muted">Hareketler ve ekstre için Aç (Enter).</p>
-        </SalesListDetailPanel>
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 1099px)").matches || event.defaultPrevented) return;
+            event.preventDefault(); event.stopPropagation(); returnFocus.current?.focus(); panel.close();
+          }}
+        />
       ) : (
         <SalesListDetailEmpty label={`${kind === "Cash" ? "Kasa" : "Banka"} hesabı özeti`} text="Özetini görmek için listeden bir hesap seçin." />
       )

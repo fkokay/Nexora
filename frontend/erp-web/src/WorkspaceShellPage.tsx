@@ -41,7 +41,7 @@ const standardListPages = new Set([
   "customers", "customer-ledger", "customer-groups", "crm-opportunities", "fixed-assets", "human-resources",
   "hr-employees", "hr-leave-requests", "hr-attendance", "hr-period-summary",
   "manufacturing-cost-variance", "manufacturing-recipes", "manufacturing-work-centers",
-  "manufacturing-orders", "manufacturing-mrp", "inventory-tracking", "inventory-stock-movements",
+  "manufacturing-orders", "manufacturing-mrp", "manufacturing-capacity", "inventory-tracking", "inventory-stock-movements",
   "inventory-cost", "inventory-locations", "inventory-stock", "inventory-warehouses", "inventory-transfers",
   "commercial-contracts", "sales-distribution", "sales-promotions", "sales-purchase-delivery-notes",
   "sales-quotes", "sales-requests", "sales-purchase-quotes", "sales-orders", "sales-invoices",
@@ -51,7 +51,7 @@ const standardListPages = new Set([
   "finance-accounts", "finance-banks", "finance-statements", "finance-cash-flow", "finance-fx",
   "finance-ledger", "finance-ledger-chart", "finance-ledger-mappings", "finance-journal-voucher-document",
   "finance-trial-balance", "finance-balance-sheet", "finance-journal-ledger", "finance-transfer-sources", "finance-exposure",
-  "finance-maturities", "finance-credit-facilities", "location-definitions", "address-definitions",
+  "finance-maturities", "finance-credit-facilities", "address-definitions",
   "projects", "foreign-trade", "workflows", "custom-forms", "custom-lists", "custom-menus",
   "business-rules", "screen-views", "access", "audit", "reports", "integrations",
 ]);

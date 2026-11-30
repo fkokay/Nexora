@@ -1,4 +1,5 @@
 import { Check, RotateCcw, Zap } from "lucide-react";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import type { Rule, TriggerField, Workflow } from "../types";
 
 type Props = {
@@ -171,55 +172,15 @@ export function BusinessRuleCatalog({
         )}
       </div>
       {canDesign && selectedRule && (
-        <aside className="rule-inspector" aria-label="Seçili kural ayrıntısı">
-          <div>
-            <p className="eyebrow">
-              SEÇİLİ KURAL ·{" "}
-              {selectedRule.status === "Published" ? "YAYIMLANDI" : "TASLAK"}
-            </p>
-            <h2>{selectedRule.name}</h2>
-            <p>{selectedRule.description || "Açıklama eklenmemiş."}</p>
-          </div>
-          <dl>
-            <div>
-              <dt>Kural kodu</dt>
-              <dd>
-                <code>{selectedRule.code}</code> · v{selectedRule.version}
-              </dd>
-            </div>
-            <div>
-              <dt>Tetikleyici</dt>
-              <dd>{triggerLabel(selectedRule.trigger)}</dd>
-            </div>
-            <div>
-              <dt>Onay akışı</dt>
-              <dd>
-                {publishedWorkflows.find(
-                  (flow) => flow.code === selectedRule.workflowCode,
-                )?.name ?? selectedRule.workflowCode}
-              </dd>
-            </div>
-            <div>
-              <dt>Koşul sayısı</dt>
-              <dd>{selectedRule.conditions.length}</dd>
-            </div>
-          </dl>
-          <div className="rule-inspector-conditions">
-            <b>Koşul özeti</b>
-            {selectedRule.conditions.map((condition, index) => (
-              <span key={`${condition.field}-${index}`}>
-                {fields.find((field) => field.code === condition.field)
-                  ?.label ?? condition.field}{" "}
-                {condition.operator} {condition.value && `“${condition.value}”`}
-              </span>
-            ))}
-          </div>
-          {selectedRule.status === "Draft" && canUpdate && (
-            <button className="secondary" onClick={() => onEdit(selectedRule)}>
-              Taslağı düzenle
-            </button>
-          )}
-        </aside>
+        <RecordDetailPanel ariaLabel="Seçili kural ayrıntısı" className="rule-inspector" code={selectedRule.code}
+          kind="İş kuralı" title={selectedRule.name} tags={<><span>{selectedRule.status === "Published" ? "Yayımlandı" : "Taslak"}</span><span>Sürüm {selectedRule.version}</span></>}
+          metrics={[{ label: "Koşul", value: selectedRule.conditions.length, unit: "adet" }, { label: "Bağlı iş akışı", value: 1, unit: "akış" }]}
+          facts={[
+            { label: "Açıklama", value: selectedRule.description },
+            { label: "Tetikleyici", value: triggerLabel(selectedRule.trigger) },
+            { label: "İş akışı", value: publishedWorkflows.find((flow) => flow.code === selectedRule.workflowCode)?.name ?? selectedRule.workflowCode },
+          ]}
+          onClose={() => onSelect("")} />
       )}
     </>
   );

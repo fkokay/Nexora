@@ -1,5 +1,11 @@
 import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { InventoryPageKey, SalesPageKey, ManufacturingPageKey } from './erp-types'
+import type { CustomerPageKey } from './erp-types'
+
+export const customerPageTitles: Record<CustomerPageKey, string> = {
+  customers: 'Cari Hesaplar', 'customer-create': 'Yeni Cari Kart', 'customer-edit': 'Cari Kart Düzenle',
+  'customer-ledger': 'Cari Hesap Hareketleri', 'customer-card': 'Cari hesap görüntüleme',
+}
 
 export const shellText: Record<Locale, Record<string, string>> = {
   tr: { workspace:'ÇALIŞMA ALANI', overview:'Genel Bakış', customers:'Cari Hesaplar', crm:'CRM Fırsatları', manufacturing:'Üretim', inventory:'Stok & Depo', sales:'Satış', purchasing:'Satın Alma', finance:'Finans', management:'YÖNETİM', audit:'İşlem kayıtları', access:'İzin politikaları', integrations:'Entegrasyon kuyruğu', development:'GELİŞTİRME MERKEZİ', requests:'Geliştirme talepleri', assistant:'AI ERP Asistanı', platformTools:'PLATFORM UYARLAMA', settings:'Ayarlar', help:'Yardım merkezi', tenantWorkspace:'Kurumsal çalışma alanı', search:'Hızlı ara', platform:'Platform', signOut:'Oturumu kapat', language:'Dil / Language', recipes:'Ürün reçeteleri', workCenters:'İş merkezleri', orders:'Üretim emirleri', mrp:'Malzeme planlama', studio:'AI Development Studio', modules:'Modül pazaryeri', forms:'Özel formlar', workflows:'İş akışları', rules:'İş kuralları', reports:'Rapor oluşturucu', lists:'Dinamik listeler', menus:'Özel menüler' },
@@ -14,10 +20,10 @@ const inventoryPageTitlesEn: Record<InventoryPageKey, string> = {
 }
 
 export const manufacturingPageTitles: Record<ManufacturingPageKey, string> = {
-  'manufacturing-recipe-document':'Üretim reçetesi','manufacturing-recipes':'Tanımlı reçeteler', 'manufacturing-work-centers':'İş merkezleri', 'manufacturing-work-center-create':'İş merkezi tanımla', 'manufacturing-orders':'Üretim emirleri', 'manufacturing-order-create':'Yeni üretim emri', 'manufacturing-mrp':'Malzeme planlama', 'manufacturing-cost-variance':'Maliyet analizi'
+  'manufacturing-recipe-document':'Üretim reçetesi','manufacturing-recipes':'Tanımlı reçeteler', 'manufacturing-work-centers':'İş merkezleri', 'manufacturing-work-center-create':'İş merkezi tanımla', 'manufacturing-orders':'Üretim emirleri', 'manufacturing-order-create':'Yeni üretim emri', 'manufacturing-mrp':'Malzeme planlama', 'manufacturing-capacity':'Kapasite yükleme', 'manufacturing-cost-variance':'Maliyet analizi'
 }
 const manufacturingPageTitlesEn: Record<ManufacturingPageKey, string> = {
-  'manufacturing-recipe-document':'Production recipe','manufacturing-recipes':'Defined recipes', 'manufacturing-work-centers':'Work centers', 'manufacturing-work-center-create':'Define work center', 'manufacturing-orders':'Production orders', 'manufacturing-order-create':'New production order', 'manufacturing-mrp':'Material planning', 'manufacturing-cost-variance':'Cost analysis'
+  'manufacturing-recipe-document':'Production recipe','manufacturing-recipes':'Defined recipes', 'manufacturing-work-centers':'Work centers', 'manufacturing-work-center-create':'Define work center', 'manufacturing-orders':'Production orders', 'manufacturing-order-create':'New production order', 'manufacturing-mrp':'Material planning', 'manufacturing-capacity':'Capacity load', 'manufacturing-cost-variance':'Cost analysis'
 }
 
 const salesPageTitles: Record<SalesPageKey, string> = {
@@ -38,7 +44,6 @@ export const purchasingNavigationPages: SalesPageKey[] = ['sales-requests','sale
 const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'finance-journal-voucher-document': { tr: 'Yevmiye Fişi Belgesi', en: 'Journal voucher document' },
   modules: { tr: 'Modül pazaryeri', en: 'Module marketplace' },
-  'location-definitions': { tr: 'İş yeri, şube ve fabrika', en: 'Workplaces, branches and plants' },
   'address-definitions': { tr: 'Adres tanımları', en: 'Address definitions' },
   'customer-groups': { tr: 'Cari Grupları', en: 'Customer groups' },
   'screen-views': { tr: 'Ekran Düzenleri', en: 'Screen layouts' },

@@ -195,6 +195,28 @@ public sealed class DocumentRuleEndpointsTests
         Assert.Equal(["displayName", "id"], first.EnumerateObject().Select(x => x.Name).Order().ToArray());
     }
 
+    [Theory]
+    [InlineData("satinalma.siparis", "onayla")]
+    [InlineData("satinalma.talep", "onayla")]
+    [InlineData("satis.teklif", "kabul")]
+    public async Task Catalog_document_rules_support_draft_publish_try_and_picker(string document, string transition)
+    {
+        await using var factory = new SalesOrderApiFactory();
+        var seed = await factory.SeedAsync();
+        using var client = factory.Client(seed);
+        var route = $"/api/document-rules/{document}/{transition}";
+        using (var draft = await client.PutAsJsonAsync(route + "/draft", new { rules = Array.Empty<object>() }))
+            Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        using (var publish = await client.PostAsJsonAsync(route + "/publish", new { }))
+            Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
+        var view = await SalesOrderApiFactory.ReadJsonAsync(await client.GetAsync(route));
+        Assert.Equal(document, view.GetProperty("document").GetString());
+        Assert.NotEmpty(view.GetProperty("fields").EnumerateArray());
+        var result = await SalesOrderApiFactory.ReadJsonAsync(await client.PostAsJsonAsync(route + "/try", new { facts = new { } }));
+        Assert.Equal("approved", result.GetProperty("result").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/document-rules/{document}/picker")).StatusCode);
+    }
+
     [Fact]
     public async Task Rules_overview_counts_only_this_tenant_and_reports_missing_capabilities()
     {

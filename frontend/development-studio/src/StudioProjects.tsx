@@ -101,8 +101,10 @@ import {
 import { ApprovalQueueSection } from "./studio-projects/ApprovalQueueSection";
 import { WorkspaceExplorer } from "./studio-projects/WorkspaceExplorer";
 import { CatalogWorkbench } from "./studio-projects/catalog/CatalogWorkbench";
+import { CatalogEmptyState } from "./studio-projects/catalog/CatalogEmptyState";
 import { CatalogReleaseDialog } from "./studio-projects/catalog/CatalogReleaseDialog";
 import { useCatalogWorkspace } from "./studio-projects/catalog/catalogWorkspace";
+import { CompanyModuleCatalog } from "./studio-projects/catalog/CompanyModuleCatalog";
 import { confirmDiscardCatalogEdits } from "./studio-projects/catalog/catalogFormModel";
 
 export function StudioProjects({
@@ -113,6 +115,7 @@ export function StudioProjects({
   refreshProjects,
   projectRequestCount,
   canDevelop,
+  initialCatalogView = false,
 }: {
   token: string;
   tenant: Tenant;
@@ -123,6 +126,8 @@ export function StudioProjects({
   projectRequestCount: number;
   /** Katalog önizleme ve sürüm yayını: firma yöneticisi ya da Studio yazılımcısı (bkz. canDevelopCatalog). */
   canDevelop: boolean;
+  /** Studio gezinmesindeki Yapı taşları sekmesi çalışma alanını bu görünümle açar. */
+  initialCatalogView?: boolean;
 }) {
   const [members, setMembers] = useState<ProjectMember[]>([]),
     [pendingApprovals, setPendingApprovals] = useState<
@@ -445,7 +450,16 @@ export function StudioProjects({
       /\bModül kodu:\s*([a-z][a-z0-9]*(?:[.-][a-z0-9]+)*)/i
         .exec(request?.developmentRequestDescription ?? "")?.[1]
         ?.toLowerCase() ?? "";
-    return /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(code) ? code : "";
+    if (/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(code)) return code;
+    const slug = (request?.developmentRequestTitle ?? "firma-modulu")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40)
+      .replace(/-+$/g, "");
+    return `firma.${slug || "modulu"}`;
   };
   const moduleStarterForWorkspace = (request: WorkspaceRequest | null) =>
     /\bModül şablonu:\s*(greeting|price|text-summary)\b/i
@@ -455,6 +469,7 @@ export function StudioProjects({
     /\bModül adı:\s*([^\r\n]+)/i
       .exec(request?.developmentRequestDescription ?? "")?.[1]
       ?.trim() ||
+    request?.developmentRequestTitle?.trim() ||
     moduleCodeForWorkspace(request) ||
     "Yeni modül";
   const moduleWorkspaceCode = moduleCodeForWorkspace(fileWorkspace);
@@ -465,8 +480,21 @@ export function StudioProjects({
     moduleWorkspaceCode,
   );
   const catalog = catalogWorkspace.catalog;
+  const initializeCatalog = async () => {
+    setModuleFilesLoading(true);
+    setError("");
+    try {
+      if (await catalogWorkspace.initialize(moduleWorkspaceCode, moduleDisplayNameForWorkspace(fileWorkspace))) {
+        setExplorerView("catalog");
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setModuleFilesLoading(false);
+    }
+  };
   const [explorerView, setExplorerView] = useState<"files" | "catalog">(
-    "files",
+    initialCatalogView ? "catalog" : "files",
   );
   const [catalogReleaseOpen, setCatalogReleaseOpen] = useState(false);
   // Yapı taşları formunda kaydedilmemiş değişiklik: yeniden okuma ya da görünüm değişimi formu yeniden kurar, önce sorulur.
@@ -474,7 +502,10 @@ export function StudioProjects({
   useEffect(() => {
     if (!catalog) setCatalogReleaseOpen(false);
   }, [catalog]);
-  const catalogToggle = catalog ? (
+  useEffect(() => {
+    if (fileWorkspace && !catalogWorkspace.loading && !catalog && !catalogWorkspace.loadError) setExplorerView("catalog");
+  }, [fileWorkspace?.id, catalogWorkspace.loading, catalog, catalogWorkspace.loadError]);
+  const catalogToggle = fileWorkspace ? (
     <span className="sp-cw-toggle" role="group" aria-label="Görünüm">
       <button
         type="button"
@@ -4436,6 +4467,9 @@ export function StudioProjects({
   );
   return (
     <>
+      {initialCatalogView ? (
+        <CompanyModuleCatalog token={token} tenant={tenant} projects={projects} canDevelop={canDevelop} onOpenWorkspaceFlow={openWorkspace} />
+      ) : <>
       <ProjectsHeader
         busy={busy}
         projectRequestCount={projectRequestCount}
@@ -4802,6 +4836,20 @@ export function StudioProjects({
           workspaceProject={workspaceProject}
         />
       )}
+      {fileWorkspace && explorerView === "catalog" && !catalog && (
+        <div className="sp-cw-page" role="main" aria-labelledby="catalog-workbench-title">
+          <header className="sp-cw-page-head">
+            <h2 id="catalog-workbench-title">Firma modülü</h2>
+            <code>{fileWorkspace.workspaceBranchName ?? fileWorkspace.branchName}</code>
+            <span className="sp-cw-request-title">Talep: {fileWorkspace.developmentRequestTitle}</span>
+            {catalogToggle}
+            <span className="sp-cw-spacer" />
+            <button type="button" className="ns-btn ns-btn-sm ns-btn-ghost" aria-label="Dosya gezginini kapat" onClick={() => void closeWorkspaceFileExplorer()}><X size={17} /></button>
+          </header>
+          {catalogWorkspace.loadError && <div className="alert">{catalogWorkspace.loadError}</div>}
+          {catalogWorkspace.loading ? <div className="st-loading" role="status">Yapı taşları yükleniyor…</div> : !catalogWorkspace.loadError && <CatalogEmptyState canEdit={canEditWorkspace} loading={moduleFilesLoading} onInitialize={() => void initializeCatalog()} />}
+        </div>
+      )}
       {fileWorkspace && catalog && explorerView === "catalog" && (
         <div
           className="sp-cw-page"
@@ -4809,10 +4857,11 @@ export function StudioProjects({
           aria-labelledby="catalog-workbench-title"
         >
           <header className="sp-cw-page-head">
-            <h2 id="catalog-workbench-title">{workspaceProject?.name}</h2>
+            <h2 id="catalog-workbench-title">Firma modülü</h2>
             <code>
               {fileWorkspace.workspaceBranchName ?? fileWorkspace.branchName}
             </code>
+            <span className="sp-cw-request-title">Talep: {fileWorkspace.developmentRequestTitle}</span>
             {catalogToggle}
             <span className="sp-cw-spacer" />
             <button
@@ -5019,6 +5068,7 @@ export function StudioProjects({
           onClose={() => setModuleMappingProject(null)}
         />
       )}
+      </>}
     </>
   );
 }

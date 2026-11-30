@@ -92,7 +92,7 @@ export function useCustomerListScreen(o: Options) {
       { id: "customer-sales-quote", label: "Yeni teklif", disabledReason: salesReason, run: () => o.onSalesAction("sales-quote-create") },
       { id: "customer-sales-delivery", label: "Yeni irsaliye", disabledReason: salesReason, run: () => o.onSalesAction("sales-delivery-create") },
       { id: "customer-sales-invoice", label: "Yeni fatura", disabledReason: salesReason, run: () => o.onSalesAction("sales-invoice-document") },
-      { id: "customer-ledger", label: "Cari mutabakatı", run: () => o.onLedger(current) },
+      { id: "customer-ledger", label: "Cari hareketleri", run: () => o.onLedger(current) },
       { id: "customer-addresses", label: "Adresler", run: () => o.onAddresses(current) },
       { id: "customer-fields", label: "Özel alanlar", run: () => o.onFields(current) },
     );
@@ -199,5 +199,7 @@ export function useCustomerListScreen(o: Options) {
     takeFocus: panel.takeFocus,
     balance: panel.detail,
     balanceError: panel.error,
+    onToggleActive: (customer: CustomerItem) => o.onToggleActive(customer),
+    busy: o.busy,
   };
 }

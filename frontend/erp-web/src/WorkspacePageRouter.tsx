@@ -45,6 +45,7 @@ const ManufacturingWorkCenterCreatePage = lazy(
 const ManufacturingOrdersPage = lazy(() => import("./ManufacturingOrdersPage"));
 const ManufacturingOrderCreatePage = lazy(() => import("./ManufacturingOrderCreatePage"));
 const ManufacturingMrpPage = lazy(() => import("./ManufacturingMrpPage"));
+const ManufacturingCapacityPage = lazy(() => import("./ManufacturingCapacityPage"));
 const ManufacturingCostVariancePage = lazy(
   () => import("./ManufacturingCostVariancePage"),
 );
@@ -94,9 +95,6 @@ const SupplierInvoiceDraftsPage = lazy(
   () => import("./SupplierInvoiceDraftsPage"),
 );
 const OperationalProjectsPage = lazy(() => import("./OperationalProjectsPage"));
-const OperationalDefinitionsPage = lazy(
-  () => import("./OperationalDefinitionsPage"),
-);
 const InventoryStockPage = lazy(() => import("./InventoryStockPage"));
 const InventoryCostPage = lazy(() => import("./InventoryCostPage"));
 const InventoryWarehousesPage = lazy(() => import("./InventoryWarehousesPage"));
@@ -308,6 +306,9 @@ function LegacyPageRouter({
     );
   if (page === "customer-ledger")
     return <CustomerLedgerPage token={token} />;
+  // Cari kart standardı kapalıysa eski cari formu aynı kayıt kimliğiyle açılır.
+  if (page === "customer-card")
+    return <LegacyDocumentCard onNavigate={onNavigate} documentKey="customer-card" noun="Cari kartı" openKey="customer-create" openParam="customerId" createKey="customer-create" />;
   if (page === "crm-opportunities" || page === "crm-opportunity-create")
     return (
       <CrmOpportunitiesPage
@@ -366,6 +367,8 @@ function LegacyPageRouter({
     return <ManufacturingOrderCreatePage {...manufacturingPageProps} />;
   if (page === "manufacturing-mrp")
     return <ManufacturingMrpPage {...manufacturingPageProps} />;
+  if (page === "manufacturing-capacity")
+    return <ManufacturingCapacityPage token={token} onNavigate={onNavigate} />;
   if (page === "modules")
     return (
       <ModuleMarketplacePage
@@ -600,14 +603,6 @@ function LegacyPageRouter({
         token={token}
         role={tenant.role}
         view="security-create"
-        onNavigate={onNavigate}
-      />
-    );
-  if (page === "location-definitions" && tenant.role === "TenantAdmin")
-    return (
-      <OperationalDefinitionsPage
-        token={token}
-        locale={locale}
         onNavigate={onNavigate}
       />
     );

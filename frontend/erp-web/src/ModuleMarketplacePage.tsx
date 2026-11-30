@@ -690,6 +690,7 @@ export default function ModuleMarketplacePage({
               </div>
               <MarketplaceModuleInspector
                 item={selectedModule}
+                onClose={() => setSelectedModuleCode("")}
                 invokePanel={
                   selectedModule?.isActivated ? (
                     <ModuleInvokePanel item={selectedModule} token={token} />

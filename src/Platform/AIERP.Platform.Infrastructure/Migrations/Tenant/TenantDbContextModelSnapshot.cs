@@ -19676,54 +19676,6 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.ToTable("WarehouseLocations");
                 });
 
-            modelBuilder.Entity("AIERP.Platform.Domain.WorkplaceDefinition", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(40)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(20)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("nvarchar(120)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasAlternateKey("TenantId", "Id");
-
-                    b.HasIndex("TenantId", "Code")
-                        .IsUnique();
-
-                    b.ToTable("WorkplaceDefinitions", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_WorkplaceDefinitions_Kind", "[Kind] IN ('Workplace','Branch','Factory')");
-                        });
-                });
-
             modelBuilder.Entity("AIERP.Platform.Domain.AccountingRuleProfile", b =>
                 {
                     b.HasOne("AIERP.Platform.Domain.Tenant", null)
@@ -23213,15 +23165,6 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Navigation("ParentLocation");
 
                     b.Navigation("Warehouse");
-                });
-
-            modelBuilder.Entity("AIERP.Platform.Domain.WorkplaceDefinition", b =>
-                {
-                    b.HasOne("AIERP.Platform.Domain.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("AIERP.Platform.Domain.BankStatement", b =>

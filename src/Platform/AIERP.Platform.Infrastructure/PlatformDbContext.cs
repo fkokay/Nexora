@@ -1445,18 +1445,6 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         });
-        modelBuilder.Entity<WorkplaceDefinition>(e =>
-        {
-            e.ToTable("WorkplaceDefinitions", table => table.HasCheckConstraint("CK_WorkplaceDefinitions_Kind", "[Kind] IN ('Workplace','Branch','Factory')"));
-            e.HasKey(x => x.Id);
-            e.HasAlternateKey(x => new { x.TenantId, x.Id });
-            e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
-            e.Property(x => x.Code).HasMaxLength(40).IsUnicode(false).IsRequired();
-            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
-            e.Property(x => x.Kind).HasMaxLength(20).IsUnicode(false).IsRequired();
-            e.Property(x => x.RowVersion).IsRowVersion();
-            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
-        });
         modelBuilder.Entity<Warehouse>(e =>
         {
             e.HasKey(x => x.Id);
@@ -3190,7 +3178,6 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         modelBuilder.Ignore<PayrollRunSnapshot>();
         modelBuilder.Ignore<PayrollRunCalculation>();
         modelBuilder.Ignore<PayrollEmployeeWorkplaceAssignment>();
-        modelBuilder.Ignore<WorkplaceDefinition>();
         modelBuilder.Ignore<PayrollWorkplaceCalendar>();
         modelBuilder.Ignore<PayrollEmployeeWorkCalendarOverride>();
         // Standalone supplier invoice drafts and their ledger relation live only in

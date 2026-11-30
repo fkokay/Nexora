@@ -3,7 +3,7 @@
   "title": "Stok kartı",
   "description": "Stok kartı oluşturma ve düzenleme: kimlik, stok, fiyat, vergi, lojistik, muhasebe, görsel, birimler, özel alanlar, varyantlar ve reçeteler.",
   "module": "Stok & Depo",
-  "version": 5,
+  "version": 6,
   "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1,"label": "İşlem çubuğu","requires": ["component:kartSekmeleri","query:olustur","query:guncelle","query:birimEkle","query:birimSil","query:ozelKaydet"]},
@@ -137,7 +137,7 @@
       {"id": "yeniBirimKatsayisi","type": "input","name": "yeniBirimKatsayisi","props": {"inputType": "number","label": "Ana birim katsayısı","required": true,"min": 1e-06,"slot": "dialog"}},
       {"id": "negatifStokNotu","type": "alert","name": "negatifStokNotu","props": {"title": "Negatif stok kuralı","variant": "info","text": "İzin ayarı şirket politikasından belirlenir.","visibleWhen": "negatifStok.rows[0].allowNegativeStock != null","slot": "above"}},
       {"id": "yeniKategoriDugmesi","type": "button","name": "yeniKategoriDugmesi","props": {"text": "Yeni kategori","icon": "plus","actionType": "openDialog","dialogId": "yeniKategoriPenceresi","disabledWhen": "kullanici.rol != 'TenantAdmin'","disabledReason": "Kategorileri yalnız firma yöneticisi değiştirebilir.","slot": "actions"}},
-      {"id": "yeniKategoriPenceresi","type": "dialog","name": "yeniKategoriPenceresi","props": {"presentation": "dialog","size": "sm","title": "Yeni kategori","contains": ["yeniKategoriFormu"],"saveQuery": "kategoriEkle","saveLabel": "Kaydet","closeOnSave": true,"resetOnOpen": true,"refreshQueries": ["kategoriler"],"slot": "dialogs"}},
+      {"id": "yeniKategoriPenceresi","type": "dialog","name": "yeniKategoriPenceresi","props": {"presentation": "dialog","size": "sm","title": "Yeni kategori","contains": ["yeniKategoriFormu"],"saveQuery": "kategoriEkle","saveLabel": "Kaydet","closeOnSave": true,"resetOnOpen": true,"refreshQueries": ["kategoriler"],"assignOnSave": ["kategori={{yeniKategoriAdi.value}}"],"slot": "dialogs"}},
       {"id": "yeniKategoriFormu","type": "formCard","name": "yeniKategoriFormu","props": {"columns": 1,"inputs": ["yeniKategoriAdi"],"slot": "dialog"}},
       {"id": "yeniKategoriAdi","type": "input","name": "yeniKategoriAdi","props": {"inputType": "text","label": "Kategori adı","required": true,"maxLength": 120,"placeholder": "Hammadde, Yarı mamul…","slot": "dialog"}}
     ],
@@ -160,6 +160,7 @@
     "template": {"name": "record"}
   },
   "updates": [
+    {"id": "v6-kategori", "label": "Yeni kategori kay\u0131ttan sonra se\u00e7iliyor", "below": 5, "set": [{"component": "yeniKategoriPenceresi", "prop": "assignOnSave", "from": [null]}]},
     {
       "id": "v3-ana-alanlar",
       "label": "Kimlik alanları sekmelerin üstüne taşındı",

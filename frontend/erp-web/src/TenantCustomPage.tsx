@@ -14,7 +14,7 @@ import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/Rec
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Info, LayoutTemplate, Maximize2, PanelRight, Search, ShieldAlert, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import TenantReportWidget from "./TenantReportWidget";
 import { MetricCard } from "./custom-page/MetricCard";
@@ -583,11 +583,12 @@ const MANUAL_QUERY_IDLE = "Bu sorgu elle çalıştırılır.";
 /** Elle çalışan ve henüz hiç çalışmamış sorgu (yükleme sorguları açılışta yüklenme durumuyla başlar). */
 const neverRan = (state: QueryState) => !state.ran && !state.loading && !state.error;
 
-function QueryMetric({ state, title, description, style, count, compareValue, ...card }: { state: QueryState; title: string; description: string; style: CSSProperties; count?: number | null; compareValue?: unknown } & MetricExtras) {
+function QueryMetric({ state, title, description, style, count, sumField, format, compareValue, ...card }: { state: QueryState; title: string; description: string; style: CSSProperties; count?: number | null; sumField?: unknown; format?: unknown; compareValue?: unknown } & MetricExtras) {
   const first = state.columns[0]?.code;
   // `countWhen` varsa değer koşulu sağlayan yüklenmiş satır sayısıdır; yoksa ilk satırın ilk sütunu.
-  const value = count !== undefined ? countText(count) : state.rows.length > 0 && first ? cellText(state.rows[0][first]) : "—";
-  const rawValue = count !== undefined ? count : state.rows.length > 0 && first ? state.rows[0][first] : null;
+  const aggregate = typeof sumField === "string" && sumField ? state.rows.reduce((sum, row) => sum + (typeof row[sumField] === "number" ? row[sumField] as number : 0), 0) : undefined;
+  const value = aggregate !== undefined ? formatCell(aggregate, format === "money" ? "money" : "number") : count !== undefined ? countText(count) : state.rows.length > 0 && first ? cellText(state.rows[0][first]) : "—";
+  const rawValue = aggregate !== undefined ? aggregate : count !== undefined ? count : state.rows.length > 0 && first ? state.rows[0][first] : null;
   const compare = state.loading || state.error ? null : metricCompare(rawValue, compareValue);
   return <MetricCard title={title} description={description} style={style} hasError={!!state.error} compare={compare} {...card}
     value={state.loading ? <strong className="tenant-report-status" role="status">Yükleniyor…</strong> : state.error ? <QueryError message={state.error} />
@@ -785,12 +786,19 @@ async function runButtonClick(component: ComponentDefinition, props: Record<stri
 }
 
 const PLACEHOLDER_PATH = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/;
+const stockDocumentPage = (type: unknown): string | null => ({
+  SalesDelivery: "sales-delivery-document", StandaloneSalesDelivery: "sales-delivery-document",
+  PurchaseReceipt: "sales-purchase-receipts", StandalonePurchaseReceipt: "sales-purchase-receipts",
+  SalesReturn: "sales-purchase-returns", SupplierReturn: "sales-purchase-returns",
+  InventoryTransfer: "inventory-transfer-document", ManufacturingOrder: "manufacturing-order-create",
+} as Record<string, string>)[String(type)] ?? null;
 /**
  * Kayıt kartının anahtar girdisi: ilk bölümün `recordKey`'i (`{{kayit.rows[0].<k>}}`) ile aynı alana bağlı (`defaultValue`)
  * girdi; önce bölümün kendi girdilerinde aranır. Bulunamazsa undefined.
  */
 function recordKeyInput(components: ComponentDefinition[], inputById: Record<string, ComponentDefinition>): ComponentDefinition | undefined {
-  const section = components.find((component) => component.type === "formCard" && component.props?.slot === "section");
+  const section = components.find((component) => component.type === "formCard" && component.props?.slot === "head")
+    ?? components.find((component) => component.type === "formCard" && component.props?.slot === "section");
   const key = PLACEHOLDER_PATH.exec(textValue(section?.props?.recordKey))?.[1];
   if (!section || !key) return undefined;
   const boundToKey = (input: ComponentDefinition | undefined) => !!input && PLACEHOLDER_PATH.exec(textValue(input.props?.defaultValue))?.[1] === key;
@@ -903,7 +911,7 @@ const firstInputOption = (props: Record<string, unknown>, optionsState: QuerySta
 };
 
 /** Düğme simgeleri (`icon`): ör. detay panelinin "Aç" düğmesi. */
-const BUTTON_ICONS: Record<string, LucideIcon> = { open: Maximize2 };
+const BUTTON_ICONS: Record<string, LucideIcon> = { open: Maximize2, play: Play, "refresh-cw": RefreshCw };
 
 /**
  * Kart `variant: "panel"` — eski liste ekranlarının sağ detay paneli (InventoryStockDetailPanel): üst satırda kod
@@ -1306,7 +1314,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     }
     case "metric": {
       const queryName = runtime && typeof props.query === "string" ? runtime.queryNames[props.query] : undefined;
-      const description = runtime ? metricDescription(component.props?.description, props.descriptionFormat, runtime.scope) : textValue(props.description);
+      let description = runtime ? metricDescription(component.props?.description, props.descriptionFormat, runtime.scope) : textValue(props.description);
       const tone = runtime ? (["info", "success", "warning", "danger"] as const).find((name) => name === props.variant) ?? "info" : "info";
       const icon = runtime && typeof props.icon === "string" ? props.icon : undefined;
       const trendState = runtime && typeof props.trendQuery === "string" ? runtime.states[runtime.queryNames[props.trendQuery]] : undefined;
@@ -1326,10 +1334,23 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         : undefined;
       const size: "sm" | "lg" | undefined = props.size === "sm" ? "sm" : props.size === "lg" ? "lg" : undefined;
       const card = { tone, icon, trend, active, onActivate, size };
+      const descriptionSumQuery = runtime && typeof props.descriptionSumQuery === "string" ? runtime.queryNames[props.descriptionSumQuery] : queryName;
+      if (runtime && descriptionSumQuery && typeof props.descriptionSumField === "string" && runtime.states[descriptionSumQuery]) {
+        const total = runtime.states[descriptionSumQuery].rows.reduce((sum, row) => sum + (typeof row[props.descriptionSumField as string] === "number" ? row[props.descriptionSumField as string] as number : 0), 0);
+        description = description.replace("{{sum}}", formatCell(total, props.descriptionSumFormat === "money" ? "money" : "number"));
+      }
       if (runtime && queryName && runtime.states[queryName]) return <QueryMetric key={component.id} state={runtime.states[queryName]} title={title || text || "Gösterge"} description={description} style={style} {...card} compareValue={props.compareValue}
-        count={countRowsWhen(component.props?.countWhen, runtime.states[queryName].rows, queryName, runtime.scope)} />;
+        count={countRowsWhen(component.props?.countWhen, runtime.states[queryName].rows, queryName, runtime.scope)} sumField={props.sumField} format={props.format} />;
       // Değeri bağlama olan (sorgusuz, kaynaksız) v2 gösterge: çözülen değer `format` ile (number/money; diğerleri metin) yazılır.
       const rawValue = component.props?.value;
+      if (runtime && typeof props.sumValueQuery === "string" && typeof props.sumField === "string") {
+        const sourceName = runtime.queryNames[props.sumValueQuery];
+        const source = sourceName ? runtime.states[sourceName] : undefined;
+        if (source) {
+          const total = source.rows.reduce((sum, row) => sum + (typeof row[props.sumField as string] === "number" ? row[props.sumField as string] as number : 0), 0);
+          return <MetricCard key={component.id} title={title || text || "Gösterge"} value={formatCell(total, props.format === "money" ? "money" : "number")} description={description} style={style} {...card} />;
+        }
+      }
       if (runtime && !queryName && !textValue(props.source).trim() && typeof rawValue === "string" && rawValue.includes("{{")) {
         // Değer tek bağlamayla başlayıp metinle sürebilir (ör. "{{b.tutar}} {{b.doviz}} {{b.yon}}" → "4.050.000,00 TRY B"):
         // baştaki bağlama `format` ile yazılır, kalan şablon çözülüp ardına eklenir.
@@ -1393,7 +1414,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       return <RecordHeader key={component.id} icon={textValue(raw.icon) || undefined} style={style} record={runtime.record ? { isNew: runtime.record.isNew } : undefined}
         title={fresh ? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
         subtitle={fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope)}
-        fields={fresh ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined} />;
+        fields={fresh ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
+        badgeText={!fresh && conditionHolds(raw.badgeVisibleWhen, runtime.scope, false) ? textValue(raw.badgeText) : undefined} />;
     }
     case "tabs": {
       if (!runtime) return null;
@@ -1415,11 +1437,16 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         if (!owned || owned.type === "tabs" || owned.type === "actionBar" || owned.type === "dialog") return null;
         if (!record) return renderComponent(owned, forms, token, pageCode, runtime);
         // Kayıt kartı: yalnız bölüm, satır tablosu ve not; tuval işareti sarıcının (iskelet / yer tutucu dahil) önündedir.
+        if (owned.type === "button" && owned.props?.slot === "tabAction") return null;
         if (!record.blockIds.has(id) || !componentVisible(owned, runtime)) return null;
         return <Anchored key={owned.id} id={owned.id}>{record.block(owned, () => renderComponentBody(owned, forms, token, pageCode, runtime))}</Anchored>;
       };
       return <PageTabs key={component.id} id={component.id} tabs={tabs} defaultTab={requestedTab ?? defaultTab}
         requestedTab={requestedTab === null ? null : { tab: requestedTab, key: JSON.stringify(resolvePath(runtime.scope, "sayfa.parametre") ?? null) }} renderOwned={renderOwned}
+        renderActions={(ids) => ids.some((id) => runtime.topLevelById[id]?.props?.slot === "tabAction") ? <div className="record-tab-actions">{ids.filter((id) => runtime.topLevelById[id]?.props?.slot === "tabAction").map((id) => {
+          const button = runtime.topLevelById[id];
+          return button && componentVisible(button, runtime) ? <Anchored key={id} id={id}>{renderPageButton(button, bindProps(button.props ?? {}, runtime.scope), {}, token, pageCode, runtime)}</Anchored> : null;
+        })}</div> : null}
         errorCounts={errorCounts} jumpTo={jumpTo} style={style} tabAnchor={record || runtime.free ? (index) => <AnchorMark id={`${component.id}#tab${index}`} /> : undefined} />;
     }
     case "dataTable": {
@@ -1431,7 +1458,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           // Dar panel görünümleri (eski detay panelinin "Depo dağılımı" ve "Son hareketler" satırları); seçim ve sayfalama yok.
           const cell = compactCell(parseValueLabels(props.valueLabels), parseColumnFormats(props.columnFormats), pairMap(props.columnUnits), displayText);
           return <CompactList key={component.id} variant={props.variant} state={runtime.states[queryName]} columns={columns} title={title}
-            emptyText={textValue(props.emptyText).trim()} limit={tableLimit(props.limit)} cell={cell} toneMap={parseToneMap(props.toneMap)} style={style} />;
+            emptyText={textValue(props.emptyText).trim()} limit={tableLimit(props.limit)} cell={cell} toneMap={parseToneMap(props.toneMap)} style={style}
+            linkCode={stringList(props.cellLinks).find((item) => item.startsWith("documentLabel="))?.slice("documentLabel=".length)}
+            onCellLink={(row) => { const target = stockDocumentPage(row.documentType); if (target && typeof row.documentId === "string") openWorkspacePage({ page: target, params: { id: row.documentId }, replace: false, from: pageCode }); }} />;
         }
         const totals = Array.isArray(props.totals) ? props.totals.filter((code): code is string => typeof code === "string") : [];
         const state = runtime.visibleRows(component, runtime.states[queryName]);
@@ -1484,12 +1513,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
         return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={title || "Kayıtlar"} description={description} style={style}
-          formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} totals={totals} density={props.density === "comfort" ? "comfort" : "dense"}
+          formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} positiveToneColumns={idList(props.positiveToneColumns, 20)} totals={totals} density={props.density === "comfort" ? "comfort" : "dense"}
           selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined} paging={paging}
-          rowActions={rowActions} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
+          rowActions={rowActions} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
-          onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)} />;
+          onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
+          cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
+          onCellLink={(row) => { const target = stockDocumentPage(row.documentType); if (target && typeof row.documentId === "string") openWorkspacePage({ page: target, params: { id: row.documentId }, replace: false, from: pageCode }); }} />;
       }
       return <TenantReportWidget key={component.id} kind="dataTable" source={props.source} columns={columns} title={title || "Kayıtlar"} description={description} style={style} token={token} rowActionsEnabled={props.rowActionsEnabled === true} rowActionWorkflowId={textValue(props.rowActionWorkflowId) || undefined} rowActionLabel={textValue(props.rowActionLabel, "İşlemi başlat")} pageCode={pageCode} componentId={component.id} columnFormats={props.columnFormats} toneMap={props.toneMap} density={props.density} />;
     }
@@ -3045,7 +3076,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     });
     if (result.ok) {
       onStatus({ tone: "success", text: `${text("successMessage") || "İşlem tamamlandı."} (${result.affectedRows} kayıt)` });
-      rerun(stringList(props.refreshQueries));
+      await rerun(stringList(props.refreshQueries));
+      for (const assignment of stringList(props.assignOnSave)) {
+        const match = /^([A-Za-z_][A-Za-z0-9_-]*)=\{\{\s*([^{}]+?)\s*\}\}$/.exec(assignment);
+        if (!match || !inputById[match[1]]) continue;
+        const value = resolvePath(currentScope(), match[2]);
+        if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") setInput(match[1], String(value));
+      }
       onSuccess?.();
     } else if ("error" in result) onStatus({ tone: "error", text: result.error });
   };
@@ -3842,6 +3879,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       return {
         id: button.id, label: text || (workflowId ? "İş akışını başlat" : "Eylem"),
         kind,
+        icon: BUTTON_ICONS[textValue(props.icon)] ? createElement(BUTTON_ICONS[textValue(props.icon)], { size: 14, "aria-hidden": true }) : undefined,
         disabled, disabledReason: reason || undefined, anchor: <AnchorMark id={button.id} />,
         run: (opener) => {
           if (disabled || !action) return;

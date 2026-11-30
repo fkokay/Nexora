@@ -31,10 +31,10 @@ public sealed class PurchasingSystemPagesTests
 
     private static readonly string[] Keys = ["sales-requests", "sales-purchase-quotes", "sales-purchasing", "sales-purchase-delivery-notes"];
 
-    /// <summary>Current version per standard: Satın Alma 2. dalga moved requests, orders and delivery notes to v3.</summary>
+    /// <summary>Current version per standard: quote creation was added as a request-backed dialog.</summary>
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 4, ["sales-purchase-quotes"] = 2, ["sales-purchasing"] = 6, ["sales-purchase-delivery-notes"] = 4,
+        ["sales-requests"] = 4, ["sales-purchase-quotes"] = 3, ["sales-purchasing"] = 6, ["sales-purchase-delivery-notes"] = 4,
     };
 
     /// <summary>Non-purchasing reads a purchasing standard may bind (pickers of the Faz 2 line forms).</summary>
@@ -220,8 +220,7 @@ public sealed class PurchasingSystemPagesTests
         // (PurchasingFaz2SystemPagesTests); of those only the goods receipt carries one (bound to an autoId input above).
         foreach (var name in new[] { "satinalma.talep.onayla", "satinalma.talep.reddet" })
             Assert.DoesNotContain(Op(name).Parameters, x => x.Name == "requestId");
-        Assert.Empty(Queries("sales-purchase-quotes").Where(x => (string)x["kind"]! != "read"));
-        var writes = new[] { "sales-requests", "sales-purchasing" }.SelectMany(Queries).Where(x => (string)x["kind"]! != "read")
+        var writes = new[] { "sales-requests", "sales-purchase-quotes", "sales-purchasing" }.SelectMany(Queries).Where(x => (string)x["kind"]! != "read")
             .Select(x => (string)x["operation"]!).Distinct().Order(StringComparer.Ordinal);
         Assert.Equal(new[] { "satinalma.malKabul.olustur", "satinalma.talep.olustur", "satinalma.talep.onayla", "satinalma.talep.reddet",
             "satinalma.talep.siparisOlustur", "satinalma.talep.teklifKaydet" }, writes);

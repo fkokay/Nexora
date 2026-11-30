@@ -56,6 +56,8 @@
 .tenant-page-button:hover:not(:disabled), .tenant-page-submit:hover:not(:disabled) { background: var(--nx-primary-hover); border-color: var(--nx-primary-hover); }
 .tenant-page-button:focus-visible, .tenant-page-submit:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 2px; }
 .tenant-page-button:disabled { opacity: .38; cursor: not-allowed; }
+.tenant-page-cell-link { border: 0; padding: 0; background: transparent; color: var(--nx-primary); font: inherit; text-decoration: underline; cursor: pointer; }
+.tenant-page-cell-link:hover { color: var(--nx-primary-hover); }
 .tenant-page-submit:disabled { opacity: .6; cursor: wait; }
 .tenant-page-button.is-danger { border-color: var(--nx-bad); background: var(--nx-bad); }
 .tenant-page-action-feedback { margin: 0; font-size: 12px; }

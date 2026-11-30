@@ -51,7 +51,8 @@ export type DataTableGridProps = {
   gridId: string;
   state: QueryState; columns: string[]; title: string; description: string; style: CSSProperties;
   valueLabels?: Record<string, Record<string, string>>;
-  columnLabels?: Record<string, string>; columnUnits?: Record<string, string>;
+  columnLabels?: Record<string, string>; columnUnits?: Record<string, string>; positiveToneColumns?: string[];
+  cellLinks?: string[]; onCellLink?: (row: Record<string, unknown>) => void;
   /** `columns` içinde olup varsayılan olarak gizli sütunlar; kullanıcı Sütunlar seçicisinden açar, kayıtlı seçimi üstündür. */
   optionalColumns?: string[];
   selected?: Record<string, unknown> | null; onSelect?: (row: Record<string, unknown> | null, options?: { user?: boolean }) => void;
@@ -63,6 +64,8 @@ export type DataTableGridProps = {
   /** `bulkDeleteQuery` bağlıysa İşlemler çubuğunda "Seçilenleri sil". */
   bulkDelete?: BulkDelete;
   emptyText?: string;
+  /** Elle çalışan sorgu henüz çalışmadığında gösterilen ileti. */
+  idleText?: string;
   limit?: number;
   status?: ActionStatus | null;
   /** `detailToggleInput`: ızgara araç çubuğunda, Sütunlar'ın yanında basılı/bırakılmış düğme (ör. "Detay paneli"). */
@@ -96,7 +99,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, rowActions = [], bulkDelete, emptyText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, rowActions = [], bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
@@ -179,6 +182,10 @@ export function DataTableGrid({ optionalColumns = [], gridId, state, columns, ti
     const value = labeledCell(valueLabels, column.code, row[column.code], formats[column.code], column.dataType);
     const unit = columnUnits[column.code] ? displayText(row[columnUnits[column.code]]) : "";
     const text = unit && value !== "—" ? `${value} ${unit}` : value;
+    if (positiveToneColumns.includes(column.code) && typeof row[column.code] === "number" && (row[column.code] as number) > 0)
+      return <span className="tenant-page-tag tone-danger">{text}</span>;
+    if (cellLinks.includes(column.code) && typeof row.documentId === "string" && row.documentId && onCellLink)
+      return <button type="button" className="tenant-page-cell-link" onClick={(event) => { event.stopPropagation(); onCellLink(row); }}>{text}</button>;
     if (formats[column.code] !== "status" || text === "—") return text;
     const tone = toneFor(text, toneMap);
     return <span className={`tenant-page-tag${tone ? ` tone-${tone}` : ""}`}>{text}</span>;
@@ -233,7 +240,7 @@ export function DataTableGrid({ optionalColumns = [], gridId, state, columns, ti
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}
     {paging?.search && <div className="tenant-page-table-search">{paging.search}</div>}
     {state.error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{state.error}</span></div>
-      : neverRan(state) ? <div className="tenant-report-state" role="status">{emptyText || MANUAL_QUERY_IDLE}</div>
+      : neverRan(state) ? <div className="tenant-report-state" role="status">{idleText || emptyText || MANUAL_QUERY_IDLE}</div>
         : !showGrid ? (mode ? <div className="list-skeleton" role="status"><span className="list-skeleton-text">Yükleniyor…</span>
           {Array.from({ length: 8 }, (_, index) => <div key={index} className="list-skeleton-row" aria-hidden="true" />)}</div>
           : <div className="tenant-report-state" role="status">Yükleniyor…</div>)
