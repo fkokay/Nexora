@@ -122,10 +122,10 @@ export default function RulesPage({ token }: { token: string; role?: string }) {
         {!approvalAvailable && !isGeneral && <p className="rules-reason rules-no-approval">{NO_APPROVAL_NOTE}</p>}
         {activeSection === "approval" && approvalAvailable && (!canReadDocumentRules
           ? <p className="rules-reason">Belge onay kurallarını görmek için belge kuralları okuma izni gerekir.</p>
-          : <DocumentRulesPage token={token} document={selectedDocument} transition={approvalTransition} canEdit={!editDisabled(!!caps?.documentRules?.write)} canPublish={!!caps?.documentRules?.execute} embedded />)}
+          : <DocumentRulesPage key={`${selectedDocument}/${approvalTransition}`} token={token} document={selectedDocument} transition={approvalTransition} canEdit={!editDisabled(!!caps?.documentRules?.write)} canPublish={!!caps?.documentRules?.execute} embedded />)}
         {activeSection === "try" && approvalAvailable && (!canReadDocumentRules
           ? <p className="rules-reason">Dene bölümü için belge kuralları okuma izni gerekir.</p>
-          : <DocumentRulesPage token={token} document={selectedDocument} transition={approvalTransition} canEdit={false} canExecute={!!caps?.documentRules?.execute} embedded tryOnly />)}
+          : <DocumentRulesPage key={`${selectedDocument}/${approvalTransition}`} token={token} document={selectedDocument} transition={approvalTransition} canEdit={false} canExecute={!!caps?.documentRules?.execute} embedded tryOnly />)}
         {activeSection === "automatic" && (!canReadRules
           ? <p className="rules-reason">İş kurallarını görmek için iş kuralları okuma izni gerekir.</p>
           : <AutomaticRules key={selectedDocument} token={token} document={selectedDocument} rules={rules} workflows={workflows} catalog={catalog}

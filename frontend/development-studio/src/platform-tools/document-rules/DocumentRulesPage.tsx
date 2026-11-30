@@ -29,6 +29,21 @@ const ONAYLA_CORE: ["shield" | "warning", string, string][] = [
   ["shield", "Cari risk limiti", "Açık bakiye + bu sipariş limiti aşarsa engeller"],
   ["warning", "Stok yeterli mi?", "Kullanılabilir miktar azsa uyarır, onaylamayı durdurmaz"],
 ];
+const DOCUMENT_WORDS: Record<string, { noun: string; accusative: string; possessive: string; genitive: string }> = {
+  "satis.siparis": { noun: "sipariş", accusative: "siparişi", possessive: "siparişi", genitive: "siparişin" },
+  "satis.teklif": { noun: "teklif", accusative: "teklifi", possessive: "teklifi", genitive: "teklifin" },
+  "satinalma.siparis": { noun: "satın alma siparişi", accusative: "satın alma siparişini", possessive: "satın alma siparişi", genitive: "satın alma siparişinin" },
+  "satinalma.talep": { noun: "talep", accusative: "talebi", possessive: "talebi", genitive: "talebin" },
+};
+
+function transitionLabelFor(view: RulesView | null, fallback: string): string {
+  return view?.chain?.find((step) => step.kind === "transition")?.label ?? (fallback === "kabul" ? "Kabul" : "Onayla");
+}
+
+function actionVerb(transitionLabel: string): string {
+  return transitionLabel.toLocaleLowerCase("tr-TR") === "kabul" ? "kabul eder" : "onaylar";
+}
+
 function OutcomeIcon({ outcome }: { outcome: string }) {
   const Icon = outcome === "done" ? Check : outcome === "warned" ? AlertTriangle : outcome === "blocked" ? CircleSlash : outcome === "waiting" ? Clock3 : SkipForward;
   return <Icon size={14} aria-hidden="true"/>;
@@ -54,15 +69,22 @@ export default function DocumentRulesPage({ token, document = "satis.siparis", t
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const refresh = useCallback(() => {
-    loadRules(token, document, transition).then((next) => { setView(next); setError(""); }, (failure: { status?: number; message?: string }) => {
-      if (failure.status === 403) setForbidden(true); else setError(failure.message ?? "Kurallar okunamadı.");
+    setView(null);
+    let active = true;
+    loadRules(token, document, transition).then((next) => { if (active) { setView(next); setError(""); } }, (failure: { status?: number; message?: string }) => {
+      if (active) { if (failure.status === 403) setForbidden(true); else setError(failure.message ?? "Kurallar okunamadı."); }
     });
+    return () => { active = false; };
   }, [token, document, transition]);
-  useEffect(() => { refresh(); loadPeople(token).then(setPeople, () => setPeople([])); }, [refresh, token]);
+  useEffect(() => { const cancelLoad = refresh(); loadPeople(token).then(setPeople, () => setPeople([])); return cancelLoad; }, [refresh, token]);
 
   const rules = useMemo(() => [...(view?.draft ?? view?.published)?.rules ?? []].sort((a, b) => a.order - b.order), [view]);
   const fields = view?.fields ?? [];
   const operators = view?.operators ?? {};
+  const words = DOCUMENT_WORDS[document] ?? DOCUMENT_WORDS["satis.siparis"];
+  const transitionLabel = transitionLabelFor(view, transition);
+  const approvedState = view?.chain?.filter((step) => step.kind === "state").at(-1)?.label ?? "Onaylandı";
+  const pendingState = view?.chain?.find((step) => step.kind === "state" && step.label.toLocaleLowerCase("tr-TR").includes("onay bekliyor"))?.label ?? "Onay bekliyor";
 
   const write = async (next: DocumentRule[]) => {
     setBusy(true); setError("");
@@ -127,12 +149,12 @@ export default function DocumentRulesPage({ token, document = "satis.siparis", t
         {current !== "onayla" ? <div className="dr-sec"><h3>{CORE[current].title}</h3><p className="dr-sub">{CORE[current].note}</p>
           {CORE[current].steps.map(([title, note]) => <Step key={title} icon={<ShieldCheck size={16}/>} title={title} note={note} who="Modül" kind="core"/>)}</div>
           : <>
-            <div className="dr-sec"><h3>“Onayla” denince — önce modülün kontrolleri</h3><p className="dr-sub">Biri engellerse sipariş onaylanmaz, kullanıcı nedenini görür.</p>
+            <div className="dr-sec"><h3>“{document === "satis.siparis" ? "Onayla" : transitionLabel}” denince — önce modülün kontrolleri</h3><p className="dr-sub">{document === "satis.siparis" ? "Biri engellerse sipariş onaylanmaz, kullanıcı nedenini görür." : `Biri engellerse ${words.noun} ${actionVerb(transitionLabel) === "kabul eder" ? "kabul edilmez" : "onaylanmaz"}, kullanıcı nedenini görür.`}</p>
               {(view.coreChecks?.length ? view.coreChecks.map((check) => [check.outcome === "warned" ? "warning" : "shield", check.title, check.note] as const) : document === "satis.siparis" ? ONAYLA_CORE : []).map(([icon, title, note]) => <Step key={title} icon={icon === "shield" ? <ShieldCheck size={16}/> : <AlertTriangle size={16}/>} title={title} note={note} who="Modül" kind="core"/>)}</div>
             <div className="dr-sec"><h3>Sonra — senin kuralların</h3>
-              <p className="dr-sub">Tutarlar firmanın ana para birimine, sipariş tarihindeki kurla çevrilerek karşılaştırılır; kur yoksa tutar kuralı tutmaz.</p>
+              <p className="dr-sub">{document === "satis.siparis" ? "Tutarlar firmanın ana para birimine, sipariş tarihindeki kurla çevrilerek karşılaştırılır; kur yoksa tutar kuralı tutmaz." : `Tutarlar firmanın ana para birimine, ${words.genitive} tarihindeki kurla çevrilerek karşılaştırılır; kur yoksa tutar kuralı tutmaz.`}</p>
               <p className="dr-sub">Birden çok kural tutarsa önce <b>Engelle</b>, sonra <b>Onay iste</b>, sonra <b>Uyar</b> değerlendirilir. Birden çok onay kuralı tutarsa onaylar kural sırasıyla tek akışta birleşir.</p>
-              {rules.length === 0 && !editing && <p className="dr-empty">Kural yok: siparişi kaydeden kendisi onaylar.</p>}
+              {rules.length === 0 && !editing && <p className="dr-empty">{document === "satis.siparis" ? "Kural yok: siparişi kaydeden kendisi onaylar." : `Kural yok: ${words.accusative} kaydeden kendisi ${actionVerb(transitionLabel)}.`}</p>}
               <ul className="dr-rules" aria-label="Kurallar">{rules.map((rule, index) => {
                 const text = sentence(rule, fields, people);
                 return <li key={rule.code} className={`dr-rule${rule.enabled ? "" : " is-off"}`}>
@@ -145,24 +167,24 @@ export default function DocumentRulesPage({ token, document = "satis.siparis", t
                     <button type="button" aria-label={`${rule.code} sil`} disabled={busy} onClick={() => void write(removeRule(rules, rule.code))}>✕</button>
                   </span></li>;
               })}</ul>
-              {editing ? <Builder rule={editing.rule} fields={fields} operators={operators} people={people} problem={problem}
+              {editing ? <Builder rule={editing.rule} fields={fields} operators={operators} people={people} document={document} problem={problem}
                 onChange={(rule) => setEditing({ ...editing, rule })} onSave={saveEditing} onCancel={() => setEditing(null)} saving={busy} isNew={!editing.code}/>
                 : <button type="button" className="dr-btn link" disabled={busy} onClick={() => setEditing({ code: null, rule: emptyRule(fields) })}>+ Kural ekle</button>}
-              <p className="dr-order">Hiçbir kural onay istemezse siparişi <b>kaydeden kendisi onaylar</b> ve sipariş doğrudan <b>Onaylı</b> olur. Bir kural onay isterse sipariş <b>Onay bekliyor</b>'a geçer.</p>
+              <p className="dr-order">{document === "satis.siparis" ? <>Hiçbir kural onay istemezse siparişi <b>kaydeden kendisi onaylar</b> ve sipariş doğrudan <b>Onaylı</b> olur. Bir kural onay isterse sipariş <b>Onay bekliyor</b>'a geçer.</> : <>Hiçbir kural {transitionLabel.toLocaleLowerCase("tr-TR")} için onay istemezse {words.accusative} <b>kaydeden kendisi {actionVerb(transitionLabel)}</b> ve {words.noun} doğrudan <b>{approvedState}</b> durumuna geçer. Bir kural onay isterse {words.noun} <b>{pendingState}</b> durumuna geçer.</>}</p>
             </div>
             <div className="dr-sec"><h3>Geçişten sonra</h3><p className="dr-sub">Aynı işlem içinde çalışır.</p>
-              <Step icon={<ShieldCheck size={16}/>} title="Durum Onaylı (ya da Onay bekliyor) olur ve işlem günlüğüne yazılır" note="Kim, ne zaman, hangi kontrol ve kural" who="Modül" kind="core"/>
+              <Step icon={<ShieldCheck size={16}/>} title={document === "satis.siparis" ? "Durum Onaylı (ya da Onay bekliyor) olur ve işlem günlüğüne yazılır" : `Durum ${approvedState} (ya da ${pendingState}) olur ve işlem günlüğüne yazılır`} note="Kim, ne zaman, hangi kontrol ve kural" who="Modül" kind="core"/>
               <Step icon={<CirclePlus size={16}/>} title="Yazılımcı uzantısı yok" note="Burası iş ortağı yazılımcısının kodunun yeri; sonraki projede bağlanır" who="Yazılımcı" kind="ext"/></div>
           </>}
         </fieldset>
       </section>}
-      {tryOnly ? <div className="dr-try dr-try-only">{!canExecute && <p className="dr-note">Dene için belge kuralları yürütme izni gerekir.</p>}<TryPanel token={token} fields={fields} people={people} document={document} transition={transition} sampleCodes={view.sampleFieldCodes ?? fields.map((field) => field.code)} disabled={!canExecute}/></div> : <TryPanel token={token} fields={fields} people={people} document={document} transition={transition} sampleCodes={view.sampleFieldCodes ?? fields.map((field) => field.code)}/>}
+      {tryOnly ? <div className="dr-try dr-try-only">{!canExecute && <p className="dr-note">Dene için belge kuralları yürütme izni gerekir.</p>}<TryPanel token={token} fields={fields} people={people} document={document} transition={transition} transitionLabel={transitionLabel} pendingState={pendingState} sampleCodes={view.sampleFieldCodes ?? fields.map((field) => field.code)} disabled={!canExecute}/></div> : <TryPanel token={token} fields={fields} people={people} document={document} transition={transition} transitionLabel={transitionLabel} pendingState={pendingState} sampleCodes={view.sampleFieldCodes ?? fields.map((field) => field.code)}/>}
     </div>
   </main>;
 }
 
-function Builder({ rule, fields, operators, people, problem, onChange, onSave, onCancel, saving, isNew }: {
-  rule: DocumentRule; fields: RulesView["fields"]; operators: Record<string, string[]>; people: RulePerson[]; problem: string | null;
+function Builder({ rule, fields, operators, people, document, problem, onChange, onSave, onCancel, saving, isNew }: {
+  rule: DocumentRule; fields: RulesView["fields"]; operators: Record<string, string[]>; people: RulePerson[]; document: string; problem: string | null;
   onChange: (rule: DocumentRule) => void; onSave: () => void; onCancel: () => void; saving: boolean; isNew: boolean;
 }) {
   const field = fields.find((f) => f.code === rule.field);
@@ -185,7 +207,7 @@ function Builder({ rule, fields, operators, people, problem, onChange, onSave, o
     <div className="dr-row"><select aria-label="Eylem" value={rule.action} onChange={(e) => set({ action: e.target.value as RuleAction })}>
       {(Object.keys(ACTION_LABELS) as RuleAction[]).map((a) => <option key={a} value={a}>{ACTION_LABELS[a]}</option>)}</select></div>
     {rule.action === "approval"
-      ? <div className="dr-row is-block"><p className="dr-sub">Onaylayacak kişiler (en çok {MAX_APPROVERS}; biri karar verir; siparişi kaydeden kendi siparişine karar veremez)</p>
+      ? <div className="dr-row is-block"><p className="dr-sub">{document === "satis.siparis" ? `Onaylayacak kişiler (en çok ${MAX_APPROVERS}; biri karar verir; siparişi kaydeden kendi siparişine karar veremez)` : `Onaylayacak kişiler (en çok ${MAX_APPROVERS}; biri karar verir; belgeyi kaydeden kendi ${DOCUMENT_WORDS[document]?.possessive ?? "belgesi"} için karar veremez)`}</p>
         <div className="dr-people" role="group" aria-label="Onaylayacak kişiler">{people.map((p) => {
           const on = rule.approverUserIds.includes(p.id);
           return <button type="button" key={p.id} className={`dr-chip${on ? " on" : ""}`} aria-pressed={on}
@@ -199,9 +221,11 @@ function Builder({ rule, fields, operators, people, problem, onChange, onSave, o
   </div>;
 }
 
-function TryPanel({ token, fields, people, document, transition, sampleCodes, disabled = false }: { token: string; fields: RulesView["fields"]; people: RulePerson[]; document: string; transition: string; sampleCodes: string[]; disabled?: boolean }) {
-  const transitionLabel = transition === "kabul" ? "Kabul" : "Onayla";
-  const entityLabel = document === "satis.siparis" ? "sipariş" : document === "satis.teklif" ? "teklif" : document === "satinalma.talep" ? "talep" : "satın alma siparişi";
+function TryPanel({ token, fields, people, document, transition, transitionLabel, pendingState, sampleCodes, disabled = false }: { token: string; fields: RulesView["fields"]; people: RulePerson[]; document: string; transition: string; transitionLabel: string; pendingState: string; sampleCodes: string[]; disabled?: boolean }) {
+  const words = DOCUMENT_WORDS[document] ?? DOCUMENT_WORDS["satis.siparis"];
+  const entityLabel = words.noun;
+  const entityTitle = entityLabel.charAt(0).toLocaleUpperCase("tr-TR") + entityLabel.slice(1);
+  const pressedLabel = transitionLabel === "Kabul" ? "Kabul'e" : "Onayla'ya";
   const [source, setSource] = useState<"sample" | "order">("sample");
   const [facts, setFacts] = useState<Record<string, string>>({ grandTotal: "120000", maxLineDiscount: "5", customerGroup: "Toptan", lineCount: "3", currency: "TRY" });
   const [orders, setOrders] = useState<(SalesOrderOption | DocumentEntityOption)[]>([]);
@@ -234,12 +258,12 @@ function TryPanel({ token, fields, people, document, transition, sampleCodes, di
       <button type="button" className={source === "order" ? "on" : ""} aria-pressed={source === "order"} onClick={() => setSource("order")}>Var olan {entityLabel}</button></div>
     {source === "sample" ? shown.map((f) => <label key={f.code}>{f.label}
       <input type={f.kind === "number" ? "number" : "text"} value={facts[f.code] ?? ""} onChange={(e) => setFacts({ ...facts, [f.code]: e.target.value })}/></label>)
-      : <div className="dr-order-picker"><label>Sipariş ara<input aria-label="Sipariş ara" type="search" value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder="Kod veya cari adı"/></label>
+      : <div className="dr-order-picker"><label>{document === "satis.siparis" ? "Sipariş ara" : `${entityLabel} ara`}<input aria-label={document === "satis.siparis" ? "Sipariş ara" : `${entityLabel} ara`} type="search" value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)} placeholder={document === "satis.siparis" ? "Kod veya cari adı" : "Kod veya ad"}/></label>
         <label>Var olan {entityLabel}<select aria-label={`Var olan ${entityLabel}`} value={orderId} onChange={(e) => setOrderId(e.target.value)}>
-          <option value="">{ordersLoading ? "Siparişler yükleniyor…" : "Sipariş seçin"}</option>
+          <option value="">{document === "satis.siparis" ? ordersLoading ? "Siparişler yükleniyor…" : "Sipariş seçin" : ordersLoading ? `${entityTitle} yükleniyor…` : `${entityTitle} seçin`}</option>
           {matchingOrders.map((order) => <option key={order.id} value={order.id}>{order.code} · {"customerName" in order ? `${order.customerName} · ${new Intl.NumberFormat("tr-TR", { style: "currency", currency: order.currencyCode }).format(order.grandTotal)}` : order.label}</option>)}
-        </select>{!ordersLoading && orders.length > 0 && matchingOrders.length === 0 && <small>Eşleşen sipariş yok.</small>}</label></div>}
-    <label>Onayla'ya basan<select value={actor} onChange={(e) => setActor(e.target.value)}><option value="">Ben</option>
+        </select>{!ordersLoading && orders.length > 0 && matchingOrders.length === 0 && <small>Eşleşen {entityLabel} yok.</small>}</label></div>}
+    <label>{document === "satis.siparis" ? "Onayla'ya basan" : `${pressedLabel} basan`}<select value={actor} onChange={(e) => setActor(e.target.value)}><option value="">Ben</option>
       {people.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
     <button type="button" className="dr-btn primary dr-run" title={disabled ? "Dene için belge kuralları yürütme izni gerekir." : undefined}
       onClick={() => void run()} disabled={disabled || (source === "order" && !orderId.trim())}>“{transitionLabel}” geçişini dene</button>
@@ -248,9 +272,9 @@ function TryPanel({ token, fields, people, document, transition, sampleCodes, di
     {result && <div className="dr-log" aria-label="Dene sonucu">
       <ul>{result.steps.map((step, index) => <li key={index}><span aria-hidden="true"><OutcomeIcon outcome={step.outcome}/></span>
         <span>{step.source === "rule" ? `Kural ${step.step}` : step.step}{step.message ? `: ${step.message}` : ""}</span></li>)}</ul>
-      <p className={`dr-result is-${result.result}`} data-testid="dr-result">{result.result === "blocked" ? "Onaylanmazdı."
-        : result.result === "approval" ? `Onay bekliyor'a geçerdi · karar: ${result.approvers.map((p) => p.displayName).join(" veya ") || "—"}`
-        : "Onaylı olurdu · kaydeden onaylar"}{result.actorExcluded ? " · Onayla'ya basan kendi siparişine karar veremez." : ""}</p>
+      <p className={`dr-result is-${result.result}`} data-testid="dr-result">{result.result === "blocked" ? document === "satis.siparis" ? "Onaylanmazdı." : `${transitionLabel} engellenirdi.`
+        : result.result === "approval" ? document === "satis.siparis" ? `Onay bekliyor'a geçerdi · karar: ${result.approvers.map((p) => p.displayName).join(" veya ") || "—"}` : `${pendingState} durumuna geçerdi · karar: ${result.approvers.map((p) => p.displayName).join(" veya ") || "—"}`
+        : document === "satis.siparis" ? "Onaylı olurdu · kaydeden onaylar" : `${transitionLabel} tamamlanırdı · kaydeden ${actionVerb(transitionLabel)}`}{result.actorExcluded ? ` · ${document === "satis.siparis" ? "Onayla'ya" : pressedLabel} basan kendi ${words.possessive} için karar veremez.` : ""}</p>
       {!result.usedDraft && <p className="dr-note">Taslak yok; yayındaki kurallar denendi.</p>}
     </div>}
   </aside>;
