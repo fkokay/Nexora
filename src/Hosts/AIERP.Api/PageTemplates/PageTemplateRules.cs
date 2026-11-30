@@ -727,10 +727,12 @@ internal static class PageTemplateRules
             if (owners.ContainsKey(id) != (slot == DialogSlot)) return PencereIcerigi(id);
             if (slot == DialogSlot && !DialogPartTypes.Contains(type)) return PencereTuru(type);
         }
-        // Record and free pages have no list body: a rowActions button belongs to a table inside a window.
+        // Record and free pages have no list body: a rowActions button belongs to a table inside a window, or on a Kayıt kartı
+        // to a table in a tab (lines slot).
         if (template != "list")
         {
-            var windowTables = placed.Where(x => x.Type == "dataTable" && owners.ContainsKey(Id(x.Component) ?? "")).ToArray();
+            var windowTables = placed.Where(x => x.Type == "dataTable"
+                && (owners.ContainsKey(Id(x.Component) ?? "") || template == "record" && x.Slot == "lines")).ToArray();
             var wired = windowTables.SelectMany(x => StringArray(x.Component, "rowActions")).ToHashSet(StringComparer.Ordinal);
             foreach (var (component, slot, _) in placed)
                 if (slot == "rowActions" && !wired.Contains(Id(component) ?? "")) return SatirEylemYeri(Id(component) ?? "");

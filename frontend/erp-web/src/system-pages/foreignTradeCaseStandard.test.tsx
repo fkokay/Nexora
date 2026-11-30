@@ -300,8 +300,9 @@ describe('Dış ticaret dosyası standart tanımı', { timeout: 30000 }, () => {
     goTo('Masraflar');
     fireEvent.click(await screen.findByRole('button', { name: 'Fatura satırı bağla' }, T));
     await waitFor(() => expect(calls.some((call) => call.url.startsWith('/api/foreign-trade/cost-candidates'))).toBe(true), T);
-    await screen.findByText('AF-2026-031', {}, T);
-    const row = screen.getByText('AF-2026-031').closest('tr')!;
+    const dialog = await screen.findByRole('dialog', {}, T);
+    await within(dialog).findByText('AF-2026-031', {}, T);
+    const row = within(dialog).getByText('AF-2026-031').closest('tr')!;
     fireEvent.click(within(row).getByRole('checkbox'));
     fireEvent.change(input('masrafTuru'), { target: { value: 'Insurance' } });
     fireEvent.click(screen.getByRole('button', { name: 'Bağla' }));
