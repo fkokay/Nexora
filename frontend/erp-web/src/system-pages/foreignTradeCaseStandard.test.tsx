@@ -27,6 +27,8 @@ const SO = '77777777-0000-0000-0000-000000000001';
 const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role })).replace(/=+$/, '')}.y`;
 
 let status = 'Draft';
+let cardDirection: 'Import' | 'Export' = 'Import';
+let canDistribute = true;
 let importOrders: unknown[] = [];
 let exportOrders: unknown[] = [];
 const order = (orderId: string, code: string, counterpartyName: string) =>
@@ -49,13 +51,41 @@ function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/foreign-trade/orders') return new URLSearchParams(url.split('?')[1] ?? '').get('direction') === 'Import' ? importOrders : exportOrders;
-    if (path === `/api/foreign-trade/cases/${F1}`) return card();
+    if (path === `/api/foreign-trade/cases/${F1}`) return card({ direction: cardDirection });
+    if (path === `/api/foreign-trade/cases/${F1}/costs`) return { ...costsView, canDistribute, distributeBlockedReason: canDistribute ? null : 'Önce stok belgesini bağlayın.' };
+    if (path === '/api/foreign-trade/cost-candidates') return costCandidates;
   } else {
     if (path === '/api/foreign-trade/cases' && method === 'POST') return { ...card(), id: NEW };
     if (path === `/api/foreign-trade/cases/${F1}` && method === 'PUT') return card();
+    if (path === `/api/foreign-trade/cases/${F1}/cost-links` && method === 'POST') return costsView;
+    if (path === `/api/foreign-trade/cases/${F1}/cost-distributions` && method === 'POST') return costsView;
   }
   throw new Error(`unexpected ${method} ${url}`);
 }
+
+const COST_LINE = '88888888-0000-0000-0000-000000000001';
+const COST_DIST = '99999999-0000-0000-0000-000000000001';
+const costCandidates = [{ invoiceLineId: COST_LINE, invoiceId: '88888888-0000-0000-0000-000000000002', invoiceNumber: 'AF-2026-031', invoiceDate: '2026-11-10', supplierId: '88888888-0000-0000-0000-000000000003', supplierName: 'ABC Lojistik', lineNumber: 1, description: 'Hamburg–Mersin navlun', currencyCode: 'TRY', amountTransaction: 42500, expenseAccountName: 'Taşıma giderleri' }];
+const costsView = { lines: [{ id: COST_LINE, costType: 'Freight', supplierId: costCandidates[0].supplierId, supplierName: 'ABC Lojistik', invoiceId: costCandidates[0].invoiceId, invoiceNumber: 'AF-2026-031', invoiceDate: '2026-11-10', description: 'Hamburg–Mersin navlun', currencyCode: 'TRY', amountTransaction: 42500, exchangeRate: 1, amountBase: 42500, status: 'Pending', distributionId: null }], distributions: [{ id: COST_DIST, code: 'EKM-0012', entryDate: '2026-11-12', allocationMethod: 'Value', totalBase: 42500, capitalizedBase: 42500, consumedBase: 0, reversalOfId: null, isReversed: false, description: 'İthalat masraf dağıtımı' }], totalBase: 42500, distributedBase: 0, pendingBase: 42500, canDistribute: true, distributeBlockedReason: null };
+
+const costOps = [
+  ['disTicaret.masraf.dosyaGetir', 'GET', '/api/foreign-trade/cases/{id}/costs', 'list', 'lines', ['id']],
+  ['disTicaret.masraf.satirlari', 'GET', '/api/foreign-trade/cases/{id}/costs', 'list', 'lines', ['id']],
+  ['disTicaret.masraf.dagitimlari', 'GET', '/api/foreign-trade/cases/{id}/costs', 'list', 'distributions', ['id']],
+  ['disTicaret.masraf.adaylari', 'GET', '/api/foreign-trade/cost-candidates', 'list', null, ['q']],
+  ['disTicaret.masraf.bagla', 'POST', '/api/foreign-trade/cases/{id}/cost-links', 'record', null, ['id', 'lines']],
+  ['disTicaret.masraf.bagKaldir', 'POST', '/api/foreign-trade/cases/{id}/cost-links/{costLineId}/unlink', 'record', null, ['id', 'costLineId']],
+  ['disTicaret.masraf.dagit', 'POST', '/api/foreign-trade/cases/{id}/cost-distributions', 'record', null, ['id', 'requestId', 'entryDate', 'allocationMethod', 'description']],
+  ['disTicaret.masraf.tersKayit', 'POST', '/api/foreign-trade/cases/{id}/cost-distributions/{distributionId}/reverse', 'record', null, ['id', 'distributionId', 'reason']],
+].map(([name, method, route, shape, rowsPath, params]) => ({ name, label: String(name), module: 'Dış Ticaret', kind: method === 'GET' ? 'read' : 'write', pageKind: method === 'GET' ? 'read' : 'update', method, route,
+  parameters: (params as string[]).map((p) => ({ name: p, in: (route as string).includes(`{${p}}`) ? 'route' : method === 'GET' ? 'query' : 'body', type: p === 'lines' ? 'list' : p === 'id' || p.endsWith('Id') || p === 'requestId' ? 'guid' : p === 'entryDate' ? 'date' : 'text', required: false, items: p === 'lines' ? [{ code: 'invoiceLineId', label: 'Fatura satırı', dataType: 'guid', required: true }, { code: 'costType', label: 'Masraf türü', dataType: 'text', required: true }] : null })),
+  result: { shape, rowsPath, columns: (name === 'disTicaret.masraf.adaylari' ? [
+    ['invoiceLineId', 'Fatura satırı', 'guid'], ['invoiceDate', 'Tarih', 'date'], ['invoiceNumber', 'Fatura', 'text'], ['supplierName', 'Cari', 'text'], ['description', 'Açıklama', 'text'], ['amountTransaction', 'Tutar', 'decimal'], ['currencyCode', 'Döviz', 'text'], ['expenseAccountName', 'Gider hesabı', 'text'],
+  ] : name === 'disTicaret.masraf.dagitimlari' ? [
+    ['id', 'Kimlik', 'guid'], ['code', 'Dağıtım', 'text'], ['entryDate', 'Tarih', 'date'], ['allocationMethod', 'Yöntem', 'text'], ['totalBase', 'Tutar', 'decimal'], ['capitalizedBase', 'Stoka eklenen', 'decimal'], ['consumedBase', 'Tüketilen', 'decimal'], ['description', 'Açıklama', 'text'], ['isReversed', 'Ters kayıt', 'bool'],
+  ] : name === 'disTicaret.masraf.satirlari' || name === 'disTicaret.masraf.dosyaGetir' ? [
+    ['id', 'Kimlik', 'guid'], ['costType', 'Tür', 'text'], ['supplierName', 'Cari', 'text'], ['invoiceNumber', 'Fatura', 'text'], ['description', 'Satır açıklaması', 'text'], ['amountBase', 'Tutar (TL)', 'decimal'], ['status', 'Durum', 'text'], ['currencyCode', 'Döviz', 'text'], ['amountTransaction', 'Döviz tutarı', 'decimal'], ['exchangeRate', 'Kur', 'decimal'],
+  ] : []).map(([code, label, dataType]) => ({ code, label, dataType })), flatten: [], metaPaths: shape === 'record' ? [] : ['totalBase', 'distributedBase', 'pendingBase', 'canDistribute', 'distributeBlockedReason'] }, sourceOperation: null, fixedBody: null, since: '2026-11-30', deprecated: false, allowed: true, routeVariants: [], bodyMap: null }));
 
 function setup(params: Record<string, string> = {}) {
   setPageParams(KEY, params);
@@ -64,7 +94,7 @@ function setup(params: Record<string, string> = {}) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
         screenKey: KEY, source: 'standard', standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
     }
-    if (endpoint === '/api/custom-pages/erp-operations') return catalog;
+    if (endpoint === '/api/custom-pages/erp-operations') return { ...catalog, operations: [...catalog.operations, ...costOps] };
     const method = init?.method ?? 'GET';
     calls.push({ url: endpoint, method, body: typeof init?.body === 'string' ? init.body : undefined });
     return respond(endpoint, method);
@@ -110,7 +140,7 @@ const fillRoute = () => {
 };
 
 beforeEach(() => {
-  calls = []; navigations = []; status = 'Draft'; api.mockReset(); localStorage.clear();
+  calls = []; navigations = []; status = 'Draft'; cardDirection = 'Import'; canDistribute = true; api.mockReset(); localStorage.clear();
   importOrders = [order(PO, 'PO-001', 'Berlin Makine GmbH')];
   exportOrders = [order(SO, 'SO-001', 'Hamburg Handel')];
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
@@ -124,7 +154,7 @@ afterEach(() => {
 
 describe('Dış ticaret dosyası standart tanımı', { timeout: 30000 }, () => {
   it('uses only operations from the catalog fixture', () => {
-    const names = new Set(catalog.operations.map((operation) => operation.name));
+    const names = new Set([...catalog.operations.map((operation) => operation.name), ...costOps.map((operation) => operation.name)]);
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
 
@@ -240,5 +270,54 @@ describe('Dış ticaret dosyası standart tanımı', { timeout: 30000 }, () => {
     fireEvent.keyDown(window, { key: 's', ctrlKey: true });
     await new Promise((done) => setTimeout(done, 100));
     expect(writes()).toEqual([]);
+  });
+
+  it('shows Masraflar only for a saved import case', async () => {
+    await openCard();
+    expect(screen.getByRole('tab', { name: 'Masraflar' })).toBeTruthy();
+    cardDirection = 'Export';
+    cleanup();
+    await openCard();
+    expect(screen.queryByRole('tab', { name: 'Masraflar' })).toBeNull();
+    cleanup();
+    await openNew({ direction: 'Import' });
+    expect(screen.queryByRole('tab', { name: 'Masraflar' })).toBeNull();
+  });
+
+  it('links checked invoice rows with their expense type', async () => {
+    await openCard();
+    goTo('Masraflar');
+    fireEvent.click(await screen.findByRole('button', { name: 'Fatura satırı bağla' }, T));
+    await waitFor(() => expect(calls.some((call) => call.url.startsWith('/api/foreign-trade/cost-candidates'))).toBe(true), T);
+    await screen.findByText('AF-2026-031', {}, T);
+    fireEvent.change(input('masrafTuru'), { target: { value: 'Freight' } });
+    const row = screen.getByText('AF-2026-031').closest('tr')!;
+    fireEvent.click(within(row).getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Bağla' }));
+    await waitFor(() => expect(writes().some((call) => call.url.includes('/cost-links') && call.url.endsWith('/cost-links'))).toBe(true), T);
+    const request = writes().find((call) => call.url.endsWith('/cost-links'))!;
+    expect(JSON.parse(request.body!)).toMatchObject({ lines: [{ invoiceLineId: COST_LINE, costType: 'Freight' }] });
+  });
+
+  it('sends requestId, entry date and allocation method, and explains a blocked distribution', async () => {
+    await openCard();
+    goTo('Masraflar');
+    fireEvent.click(await screen.findByRole('button', { name: 'Maliyete dağıt' }, T));
+    fireEvent.change(input('dagitimTarihi'), { target: { value: '2026-11-30' } });
+    fireEvent.change(input('dagitimYontemi'), { target: { value: 'Quantity' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Dağıt' }));
+    await waitFor(() => expect(writes().some((call) => call.url.endsWith('/cost-distributions'))).toBe(true), T);
+    const request = writes().find((call) => call.url.endsWith('/cost-distributions'))!;
+    const body = JSON.parse(request.body!);
+    expect(body).toMatchObject({ requestId: expect.any(String), entryDate: '2026-11-30', allocationMethod: 'Quantity' });
+    expect(body.requestId).toMatch(/^[0-9a-f-]{36}$/i);
+
+    cleanup();
+    canDistribute = false;
+    await openCard();
+    goTo('Masraflar');
+    const button = screen.getByRole('button', { name: 'Maliyete dağıt' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute('title')).toContain('Önce stok belgesini bağlayın.');
   });
 });

@@ -9,7 +9,7 @@ Dış ticaret erişimi seçili firma ve üyelik kapsamında denetlenir. `TenantA
 | `erp.foreign-trade.read` | Dış ticaret kayıtlarını, satın alma/satış sipariş seçeneklerini ve işlem yeteneklerini görüntüleme. Ekranı kullanmak için gereklidir. |
 | `erp.foreign-trade.create` | İthalat veya ihracat dosyası açma. Yeni dosya oluşturacak kullanıcıya `read` ile birlikte verin. |
 | `erp.foreign-trade.update` | Taslak veya planlanmış dosyanın temel bilgilerini güncelleme. |
-| `erp.foreign-trade.execute` | Dosya durumunu ilerletme veya taslak/planlanmış dosyayı iptal etme. `read` ile birlikte verin. |
+| `erp.foreign-trade.execute` | Dosya durumunu ilerletme veya taslak/planlanmış dosyayı iptal etme; ithalat dosyasına masraf faturası satırı bağlama, bağı kaldırma, masrafları maliyete dağıtma ve dağıtımı ters kayıtla geri alma. `read` ile birlikte verin. |
 
 ## Firma yöneticisinin yapacağı işlem
 

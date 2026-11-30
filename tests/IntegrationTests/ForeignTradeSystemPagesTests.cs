@@ -264,9 +264,9 @@ public sealed class ForeignTradeSystemPagesTests
     public void Standard_is_preview_version_2_and_uses_catalog_operations(string key, string title)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((key == "foreign-trade" ? 4 : 3, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((4, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since == 1 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Since >= 1 && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
         Assert.All(operations, name => Assert.True(name.StartsWith("disTicaret.", StringComparison.Ordinal)
             && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
@@ -322,7 +322,7 @@ public sealed class ForeignTradeSystemPagesTests
     {
         const string key = "foreign-trade-case";
         Assert.Equal("record", (string)Definition(key)["template"]!["name"]!);
-        Assert.Equal(new[] { "Güzergâh ve teslim=guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti" },
+        Assert.Equal(new[] { "Güzergâh ve teslim=guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti", "Masraflar=masrafSekmesi" },
             Strings(Props(key, "sekmeler")["tabs"]));
         Assert.Equal("{{sayfa.parametre.id}}", Binding(key, "kart", "id"));
         Assert.Equal("{{kart.rows[0].direction}}{{sayfa.parametre.direction}}", (string)Props(key, "yon")["defaultValue"]!);
