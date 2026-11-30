@@ -348,6 +348,7 @@ function Sectioned({
   failWith,
   recordNav,
   aside,
+  asideMode,
   dirty,
   onCancel = () => {},
   confirmCancel,
@@ -360,6 +361,7 @@ function Sectioned({
   failWith?: string;
   recordNav?: RecordFormPageProps['recordNav'];
   aside?: ReactNode;
+  asideMode?: RecordFormPageProps['asideMode'];
   dirty?: boolean | number;
 }) {
   const [active, setActive] = useState('general');
@@ -379,6 +381,7 @@ function Sectioned({
       error={error}
       recordNav={recordNav}
       aside={aside}
+      asideMode={asideMode}
       dirty={dirty}
     >
       <RecordFormGroup title="Kimlik" hint="* zorunlu alan">
@@ -689,6 +692,14 @@ describe('RecordFormPage context panel', () => {
     expect(aside.hidden).toBe(false);
     press('.', { ctrlKey: true });
     expect(aside.hidden).toBe(true);
+  });
+
+  it('keeps an explicitly requested context panel visible in a compact form', () => {
+    formWidth = 720;
+    inView(<Sectioned aside={<p>Stok durumu</p>} asideMode="always" />);
+    const aside = screen.getByText('Stok durumu').closest('aside')!;
+    expect(aside.hidden).toBe(false);
+    expect(document.querySelector('.rf-keys')?.textContent).not.toContain('Ctrl+.');
   });
 
   it('leaves Ctrl+. alone when another handler already took it (defaultPrevented)', () => {
