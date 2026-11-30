@@ -51,6 +51,25 @@ public sealed class FixedAssetDepreciationPosting
     public Guid JournalEntryId { get; set; }
     public Guid PostedByUserId { get; set; }
     public DateTimeOffset PostedAt { get; set; } = DateTimeOffset.UtcNow;
+    public Guid? RunId { get; set; }
+}
+
+/// <summary>Idempotent, atomic batch book-depreciation run.</summary>
+public sealed class FixedAssetDepreciationRun
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public DateOnly Through { get; set; }
+    public bool CatchUp { get; set; }
+    public string? Category { get; set; }
+    public int AssetCount { get; set; }
+    public int PeriodLineCount { get; set; }
+    public decimal AmountBase { get; set; }
+    public Guid IdempotencyKey { get; set; }
+    public Guid PostedByUserId { get; set; }
+    public string PostedByDisplayName { get; set; } = "";
+    public DateTimeOffset PostedAt { get; set; } = DateTimeOffset.UtcNow;
+    public byte[] RowVersion { get; set; } = [];
 }
 
 /// <summary>

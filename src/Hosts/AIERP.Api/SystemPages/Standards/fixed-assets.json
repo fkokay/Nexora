@@ -44,6 +44,20 @@
         "query:ozet"
       ]
     },
+    "component:topluAmortismanDugmesi": {
+      "since": 2,
+      "label": "Toplu dönem amortismanı sayfası bağlantısı",
+      "requires": [
+        "component:liste"
+      ]
+    },
+    "component:buAyTamamLinki": {
+      "since": 2,
+      "label": "Bu ay amortisman kaydedildi durumu",
+      "requires": [
+        "query:ozet"
+      ]
+    },
     "component:suzgec": {
       "since": 1,
       "label": "Süzgeç alanı (arama, durum)",
@@ -234,6 +248,13 @@
         "component:cikarmaAciklamasi",
         "component:cikarmaAnahtari"
       ]
+    },
+    "component:buAyKaydedildiGostergesi": {
+      "since": 2,
+      "label": "Current month depreciation posted indicator",
+      "requires": [
+        "query:ozet"
+      ]
     }
   },
   "screenViews": [
@@ -330,10 +351,27 @@
         "name": "buAyGostergesi",
         "props": {
           "title": "Bu ay amortisman",
-          "value": "{{ozet.rows[0].currentMonthDepreciationEstimateBase}}",
+          "value": "{{ozet.rows[0].pendingDepreciationBase}}",
           "format": "money",
           "icon": "trending-down",
-          "description": "doğrusal tahmin · etkin kıymetler",
+          "description": "{{ozet.rows[0].pendingDepreciationAssetCount}} kıymet bekliyor · Kaydet →",
+          "visibleWhen": "ozet.rows[0].pendingDepreciationAssetCount > 0",
+          "variant": "warning",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "buAyKaydedildiGostergesi",
+        "type": "metric",
+        "name": "buAyKaydedildiGostergesi",
+        "props": {
+          "title": "Bu ay amortisman",
+          "value": "{{ozet.rows[0].pendingDepreciationBase}}",
+          "format": "money",
+          "icon": "check",
+          "description": "{{ozet.rows[0].currentMonthLabel}} kaydedildi",
+          "visibleWhen": "ozet.rows[0].pendingDepreciationAssetCount == 0",
+          "variant": "success",
           "slot": "indicators"
         }
       },
@@ -426,6 +464,31 @@
           ],
           "visibleWhen": "liste.seciliSatir.id != null",
           "slot": "rowActions"
+        }
+      },
+      {
+        "id": "topluAmortismanDugmesi",
+        "type": "button",
+        "name": "topluAmortismanDugmesi",
+        "props": {
+          "text": "Dönem amortismanı…",
+          "actionType": "page",
+          "pageCode": "@fixed-asset-depreciation-run",
+          "target": "newTab",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "buAyTamamLinki",
+        "type": "button",
+        "name": "buAyTamamLinki",
+        "props": {
+          "text": "Kaydet →",
+          "actionType": "page",
+          "pageCode": "@fixed-asset-depreciation-run",
+          "target": "newTab",
+          "visibleWhen": "ozet.rows[0].pendingDepreciationAssetCount > 0",
+          "slot": "actions"
         }
       },
       {

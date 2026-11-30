@@ -65,7 +65,8 @@ function respond(url: string, method: string): unknown {
     }
     if (path === '/api/fixed-assets/summary') {
       return { count: 2, activeCount: 1, disposedCount: 1, acquisitionCostBase: 240000, accumulatedDepreciationBase: 58000, netBookValueBase: 182000,
-        currentMonthDepreciationEstimateBase: 2000 };
+        currentMonthDepreciationEstimateBase: 2000, pendingDepreciationBase: 2000, pendingDepreciationAssetCount: 1,
+        currentMonthPosted: false, currentMonthLabel: 'Kasım' };
     }
     const one = /^\/api\/fixed-assets\/([0-9a-f-]{36})$/.exec(path);
     if (one) return record(one[1]);

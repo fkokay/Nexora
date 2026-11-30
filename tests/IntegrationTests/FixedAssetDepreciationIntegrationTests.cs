@@ -39,6 +39,11 @@ public sealed class FixedAssetDepreciationIntegrationTests
             VukNormalDepreciationRatePercent = 20m,
             VukTaxDepreciationStartDate = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1).AddMonths(-1)
         };
+        var batchAsset = new FixedAsset
+        {
+            TenantId = tenantId, AssetCode = "DEP-BATCH", Name = "Batch test asset", Category = "Makine", AcquisitionDate = new DateOnly(2025, 1, 1),
+            InServiceDate = new DateOnly(2025, 1, 1), AcquisitionCostBase = 1000m, ResidualValueBase = 0m, UsefulLifeMonths = 5
+        };
         var databaseName = $"fixed-asset-depreciation-{Guid.NewGuid():N}";
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -49,6 +54,7 @@ public sealed class FixedAssetDepreciationIntegrationTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapFixedAssetEndpoints();
+        app.MapFixedAssetDepreciationRunEndpoints();
         await app.StartAsync();
 
         Guid expenseId;
@@ -76,7 +82,7 @@ public sealed class FixedAssetDepreciationIntegrationTests
                 new LedgerAccountMapping { TenantId = tenantId, MappingKey = LedgerMappingKeys.FixedAssetAccumulatedDepreciation, AccountId = accumulated.Id },
                 new LedgerAccountMapping { TenantId = tenantId, MappingKey = LedgerMappingKeys.FixedAssetTaxDepreciationExpense, AccountId = taxExpense.Id },
                 new LedgerAccountMapping { TenantId = tenantId, MappingKey = LedgerMappingKeys.FixedAssetTaxAccumulatedDepreciation, AccountId = taxAccumulated.Id });
-            db.FixedAssets.Add(asset);
+            db.FixedAssets.AddRange(asset, batchAsset);
             await db.SaveChangesAsync();
         }
 
@@ -121,6 +127,95 @@ public sealed class FixedAssetDepreciationIntegrationTests
         using var aprilBody = JsonDocument.Parse(await april.Content.ReadAsStringAsync());
         Assert.Equal(333.34m, aprilBody.RootElement.GetProperty("amountBase").GetDecimal());
 
+        using var preview = await client.GetAsync("/api/fixed-assets/depreciation-runs/preview?through=2025-03-01&catchUp=true");
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        using var previewBody = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+        var batchRow = previewBody.RootElement.GetProperty("toPost").EnumerateArray().Single(x => x.GetProperty("assetId").GetGuid() == batchAsset.Id);
+        Assert.Equal(2, batchRow.GetProperty("months").GetInt32());
+        Assert.Equal(400m, batchRow.GetProperty("amountBase").GetDecimal());
+        using var filteredPreview = await client.GetAsync("/api/fixed-assets/depreciation-runs/preview?through=2025-03-01&catchUp=true&category=Taşıt");
+        using var filteredBody = JsonDocument.Parse(await filteredPreview.Content.ReadAsStringAsync());
+        Assert.Empty(filteredBody.RootElement.GetProperty("toPost").EnumerateArray());
+        using var noCatchUp = await client.GetAsync("/api/fixed-assets/depreciation-runs/preview?through=2025-03-01&catchUp=false");
+        using var noCatchUpBody = JsonDocument.Parse(await noCatchUp.Content.ReadAsStringAsync());
+        Assert.Contains(noCatchUpBody.RootElement.GetProperty("skipped").EnumerateArray(), x =>
+            x.GetProperty("assetId").GetGuid() == batchAsset.Id && x.GetProperty("reason").GetString() == "behind");
+        using var invalidThrough = await client.GetAsync("/api/fixed-assets/depreciation-runs/preview?through=2025-03-02");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidThrough.StatusCode);
+        var futureMonth = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1).AddMonths(1);
+        using var futureThrough = await client.GetAsync($"/api/fixed-assets/depreciation-runs/preview?through={futureMonth:yyyy-MM-dd}");
+        Assert.Equal(HttpStatusCode.BadRequest, futureThrough.StatusCode);
+
+        using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var mappings = await db.LedgerAccountMappings.Where(x => x.TenantId == tenantId &&
+                (x.MappingKey == LedgerMappingKeys.FixedAssetDepreciationExpense || x.MappingKey == LedgerMappingKeys.FixedAssetAccumulatedDepreciation)).ToListAsync();
+            db.LedgerAccountMappings.RemoveRange(mappings);
+            await db.SaveChangesAsync();
+        }
+        using (var missingMappings = await client.GetAsync("/api/fixed-assets/depreciation-runs/preview?through=2025-03-01"))
+        using (var missingMappingsBody = JsonDocument.Parse(await missingMappings.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(HttpStatusCode.OK, missingMappings.StatusCode);
+            Assert.False(missingMappingsBody.RootElement.GetProperty("canPost").GetBoolean());
+            Assert.Contains("hesaplar", missingMappingsBody.RootElement.GetProperty("blockingReason").GetString(), StringComparison.OrdinalIgnoreCase);
+        }
+        using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.LedgerAccountMappings.AddRange(
+                new LedgerAccountMapping { TenantId = tenantId, MappingKey = LedgerMappingKeys.FixedAssetDepreciationExpense, AccountId = expenseId },
+                new LedgerAccountMapping { TenantId = tenantId, MappingKey = LedgerMappingKeys.FixedAssetAccumulatedDepreciation, AccountId = accumulatedId });
+            db.JournalEntries.Add(new JournalEntry { TenantId = tenantId, Code = "FY-CLOSE-20250201-20250228", EntryDate = new DateOnly(2025, 2, 28),
+                Description = "Test fiscal close", SourceType = "FiscalYearClose", SourceId = Guid.NewGuid(), CreatedByUserId = userId });
+            await db.SaveChangesAsync();
+        }
+        using (var selectedClosedMonth = await client.GetAsync("/api/fixed-assets/depreciation-runs/preview?through=2025-02-01"))
+        using (var selectedClosedBody = JsonDocument.Parse(await selectedClosedMonth.Content.ReadAsStringAsync()))
+        {
+            Assert.False(selectedClosedBody.RootElement.GetProperty("canPost").GetBoolean());
+            Assert.Contains("kapalı", selectedClosedBody.RootElement.GetProperty("blockingReason").GetString(), StringComparison.OrdinalIgnoreCase);
+        }
+        using (var earlierClosedMonth = await client.GetAsync("/api/fixed-assets/depreciation-runs/preview?through=2025-03-01"))
+        using (var earlierClosedBody = JsonDocument.Parse(await earlierClosedMonth.Content.ReadAsStringAsync()))
+            Assert.Contains(earlierClosedBody.RootElement.GetProperty("skipped").EnumerateArray(), x =>
+                x.GetProperty("assetId").GetGuid() == batchAsset.Id && x.GetProperty("reason").GetString() == "closedPeriod");
+        using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var close = await db.JournalEntries.SingleAsync(x => x.TenantId == tenantId && x.SourceType == "FiscalYearClose");
+            db.JournalEntries.Remove(close);
+            await db.SaveChangesAsync();
+        }
+
+        var idempotencyKey = Guid.NewGuid();
+        var batchRequest = new { through = "2025-03-01", catchUp = true, idempotencyKey };
+        using var batchPost = await client.PostAsJsonAsync("/api/fixed-assets/depreciation-runs", batchRequest);
+        Assert.Equal(HttpStatusCode.Created, batchPost.StatusCode);
+        using var batchBody = JsonDocument.Parse(await batchPost.Content.ReadAsStringAsync());
+        Assert.Equal(2, batchBody.RootElement.GetProperty("journalEntryCodes").GetArrayLength());
+        using var replay = await client.PostAsJsonAsync("/api/fixed-assets/depreciation-runs", batchRequest);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        using var duplicatePeriod = await client.PostAsJsonAsync("/api/fixed-assets/depreciation-runs", new { through = "2025-03-01", catchUp = true, idempotencyKey = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.Conflict, duplicatePeriod.StatusCode);
+        using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            Assert.Equal(2, await db.FixedAssetDepreciationPostings.CountAsync(x => x.AssetId == batchAsset.Id));
+            Assert.Single(await db.FixedAssetDepreciationRuns.ToListAsync());
+            var runId = batchBody.RootElement.GetProperty("id").GetGuid();
+            Assert.Equal(2, await db.JournalEntries.CountAsync(x => x.SourceType == "FixedAssetDepreciation" && x.Code.Contains("-T")));
+            foreach (var batchPosting in await db.FixedAssetDepreciationPostings.Where(x => x.RunId == runId).ToListAsync())
+                Assert.Equal(2, await db.JournalEntryLines.CountAsync(x => x.JournalEntryId == batchPosting.JournalEntryId));
+        }
+        using var afterBatchSingle = await client.PostAsJsonAsync($"/api/fixed-assets/{batchAsset.Id}/depreciation-postings", new { periodStart = "2025-04-01" });
+        Assert.Equal(HttpStatusCode.Created, afterBatchSingle.StatusCode);
+        using var history = await client.GetAsync("/api/fixed-assets/depreciation-runs?page=1&pageSize=10");
+        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        using var historyBody = JsonDocument.Parse(await history.Content.ReadAsStringAsync());
+        Assert.Single(historyBody.RootElement.GetProperty("items").EnumerateArray());
+
         var taxMonth = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
         using var taxPosting = await client.PostAsJsonAsync($"/api/fixed-assets/{asset.Id}/tax-depreciation-postings", new { periodStart = taxMonth.ToString("yyyy-MM-dd") });
         Assert.Equal(HttpStatusCode.Created, taxPosting.StatusCode);
@@ -156,8 +251,10 @@ public sealed class FixedAssetDepreciationIntegrationTests
         Assert.Equal(accumulatedId, journal.Lines.Single(x => x.Credit > 0).AccountId);
         Assert.Equal(1000m, (await verifyDb.FixedAssets.SingleAsync(x => x.Id == asset.Id)).AccumulatedDepreciationBase);
         Assert.True(await verifyDb.AuditEvents.AnyAsync(x => x.TenantId == tenantId && x.Action == "fixed-asset.depreciation-posted"));
+        var assetJournalIds = await verifyDb.FixedAssetDepreciationPostings.Where(x => x.TenantId == tenantId && x.AssetId == asset.Id)
+            .Select(x => x.JournalEntryId).ToArrayAsync();
         var depreciationJournals = await verifyDb.JournalEntries.Include(x => x.Lines)
-            .Where(x => x.TenantId == tenantId && x.SourceType == "FixedAssetDepreciation").ToListAsync();
+            .Where(x => x.TenantId == tenantId && x.SourceType == "FixedAssetDepreciation" && assetJournalIds.Contains(x.Id)).ToListAsync();
         Assert.Equal(3, depreciationJournals.Count);
         Assert.Equal(1000m, depreciationJournals.Sum(x => x.Lines.Sum(line => line.Debit)));
         Assert.Equal(1000m, depreciationJournals.Sum(x => x.Lines.Sum(line => line.Credit)));

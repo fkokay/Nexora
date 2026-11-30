@@ -705,6 +705,7 @@ function AppContent() {
       "fixed-assets": "Sabit Kıymetler",
       "fixed-asset-create": "Yeni edinim",
       "fixed-asset-card": "Kıymet kartı",
+      "fixed-asset-depreciation-run": "Dönem amortismanı",
       "manufacturing-recipe-document": "Üretim Reçetesi",
       "manufacturing-recipes": "Tanımlı Reçeteler",
       "manufacturing-work-centers": "İş Merkezleri",

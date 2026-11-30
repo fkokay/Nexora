@@ -67,6 +67,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'finance-account-create': { tr: 'Yeni Kasa', en: 'New cash account' },
   'fixed-assets': { tr: 'Duran Varlıklar', en: 'Fixed assets' },
   'fixed-asset-card': { tr: 'Kıymet kartı', en: 'Fixed asset card' },
+  'fixed-asset-depreciation-run': { tr: 'Dönem amortismanı', en: 'Period depreciation' },
 }
 
 export function standalonePageTitle(page: string, locale: Locale): string | undefined {

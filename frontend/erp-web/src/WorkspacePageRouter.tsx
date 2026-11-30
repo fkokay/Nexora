@@ -316,8 +316,8 @@ function LegacyPageRouter({
         onNavigate={onNavigate}
       />
     );
-  // The legacy screen has no separate create page or card; both keys open it.
-  if (page === "fixed-assets" || page === "fixed-asset-create" || page === "fixed-asset-card")
+  // The legacy screen has no separate create page, card or batch depreciation page; these keys open it.
+  if (page === "fixed-assets" || page === "fixed-asset-create" || page === "fixed-asset-card" || page === "fixed-asset-depreciation-run")
     return (
       <FixedAssetsPage
         token={token}

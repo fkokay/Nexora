@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Toplu amortisman</title>
+<style>
+:root{--line:#e3e1ee;--mut:#667085;--tx:#1b2430;--pri:#1f5fd1;--pri-soft:#e8f0fd;--ok:#13804b;--ok-bg:#e5f5ec;--off:#55647c;--off-bg:#eef1f7;--dan:#c4321f;--dan-bg:#fdecea;--warn:#9a6700;--warn-bg:#fff6d6}
+*{box-sizing:border-box}body{margin:0;background:#e9ecf1;font-family:"Segoe UI",Inter,system-ui,sans-serif;color:var(--tx);padding:18px;font-size:12.5px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 16px;font-size:13.5px;max-width:1100px;line-height:1.5}
+.lbl{font-size:11px;letter-spacing:.08em;color:var(--mut);font-weight:700;margin:28px 0 8px}
+.note{font-size:12.5px;color:#475467;margin:10px 0 0;max-width:1100px;line-height:1.55}.note li{margin:3px 0}
+.erp{max-width:1150px;background:#f6f8fb;border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+.crumb{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:16px;align-items:center;background:#fff;border:1px solid #dfe5ee;border-radius:8px;padding:7px 14px;font-weight:600;color:#344054;margin-top:8px;flex-wrap:wrap}.bar .pri{background:var(--pri);color:#fff;border-radius:6px;padding:3px 10px}.bar .dis{color:#98a2b3}.bar .r{margin-left:auto;border:1px solid #d8e2ec;border-radius:6px;padding:3px 10px}
+.mets{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.met{background:#fff;border:1px solid #dfe5ee;border-radius:9px;padding:9px 12px;display:flex;gap:10px;align-items:center}
+.ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);font-weight:700}.ic.d{background:var(--warn-bg);color:var(--warn)}.ic.o{background:var(--ok-bg);color:var(--ok)}.ic.g{background:var(--off-bg);color:var(--off)}
+.met span{display:block;color:var(--mut);font-size:11px}.met strong{font-size:15px}.met small{color:var(--mut);font-size:10.5px}.met a{color:var(--pri);font-size:10.5px;font-weight:600;text-decoration:none}
+.met.hl{border-color:#bcd0f5;box-shadow:0 0 0 2px var(--pri-soft)}
+.card{background:#fff;border:1px solid #dfe5ee;border-radius:9px;overflow:hidden}
+table{width:100%;border-collapse:collapse}th{font-size:11px;color:var(--mut);text-align:left;font-weight:700;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e6ebf2;white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid #eef1f6}.code{font-family:Consolas,monospace;white-space:nowrap}.num{text-align:right;white-space:nowrap}
+tr.tot td{background:#f8fafc;font-weight:700}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600}.t-ok{background:var(--ok-bg);color:var(--ok)}.t-off{background:var(--off-bg);color:var(--off)}.t-in{background:var(--pri-soft);color:var(--pri)}.t-w{background:var(--warn-bg);color:var(--warn)}
+.foot{display:flex;justify-content:space-between;padding:8px 12px;color:var(--mut);font-size:11.5px;gap:10px;flex-wrap:wrap}
+.rh{display:flex;justify-content:space-between;align-items:flex-start;margin:6px 0 10px;gap:10px;flex-wrap:wrap}.rh h2{margin:0;font-size:19px}.rh p{margin:4px 0 0;color:var(--mut);max-width:640px}
+.f label{display:block;font-weight:600;font-size:12px;color:#344054;margin-bottom:4px}.f label b{color:var(--dan)}
+.in{height:32px;border:1px solid #d0d8e4;border-radius:7px;background:#fff;display:flex;align-items:center;padding:0 10px}.in.ph{color:#98a2b3}
+.btn{border:1px solid #c9d8f2;background:#fff;color:var(--pri);border-radius:7px;padding:5px 12px;font-weight:600;display:inline-block}.btn.p{background:var(--pri);color:#fff;border-color:var(--pri)}.btn.g{color:#344054;border-color:#d8e2ec}.btn.x{background:#eef1f7;color:#98a2b3;border-color:#e3e7ee}
+.lay{display:grid;grid-template-columns:240px 1fr;gap:10px;align-items:start}
+.par{background:#fff;border:1px solid #dfe5ee;border-radius:9px;padding:12px}.par .f{margin-bottom:12px}.par h5{margin:0 0 10px;font-size:13px}
+.par .hint{color:var(--mut);font-size:11.5px;margin:4px 0 0;line-height:1.45}
+.ck{display:flex;gap:6px;align-items:flex-start;font-weight:600;color:#344054}.ck input{margin-top:2px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #dfe5ee;margin:0 0 10px;flex-wrap:wrap}.tabs span{padding:6px 12px;font-weight:600;color:#475467}.tabs span.on{color:var(--pri);border-bottom:2px solid var(--pri)}.tabs i{font-style:normal;background:#eef1f7;border-radius:999px;padding:0 6px;margin-left:4px;font-size:10.5px}
+.al{border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:12px;line-height:1.5}.al.w{background:var(--warn-bg);color:#6b4a00;border:1px solid #f1dc9a}.al.i{background:var(--pri-soft);color:#1a4aa3;border:1px solid #bcd0f5}.al.d{background:var(--dan-bg);color:#8a2416;border:1px solid #f1c7c0}.al.o{background:var(--ok-bg);color:#0d5c36;border:1px solid #b7e2c9}
+.al a{color:inherit;font-weight:700}
+.menu{position:relative;display:inline-block}.dd{position:absolute;right:0;top:30px;background:#fff;border:1px solid #cfd8e6;border-radius:9px;box-shadow:0 10px 30px rgba(16,24,40,.14);width:250px;padding:5px;z-index:2;font-weight:400}
+.dd div{padding:6px 10px;border-radius:6px;display:flex;justify-content:space-between}.dd div.on{background:var(--pri-soft);color:var(--pri);font-weight:600}.dd div small{color:var(--mut)}.dd hr{border:0;border-top:1px solid #eef1f6;margin:4px 0}
+.shade{background:rgba(27,36,48,.28);border-radius:10px;padding:22px 16px;display:flex;justify-content:center;max-width:1150px}
+.dlg{background:#fff;border:1px solid #cfd8e6;border-radius:12px;box-shadow:0 12px 40px rgba(16,24,40,.22);width:100%;max-width:560px}
+.dlg .h{padding:12px 16px;border-bottom:1px solid #eef1f6;font-weight:700;font-size:14px;display:flex;justify-content:space-between}.dlg .b{padding:12px 16px}.dlg .a{padding:10px 16px;border-top:1px solid #eef1f6;display:flex;gap:8px;justify-content:flex-end}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:0 0 10px}.kv span{color:var(--mut)}.kv b{text-align:right}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1150px;align-items:start}
+.dec{max-width:1150px;display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.d{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:12px 14px}.d b.h{display:block;margin-bottom:4px;font-size:13px}.d p{margin:4px 0;color:#475467;line-height:1.5}.d .rec{color:var(--ok);font-weight:600}
+@media (max-width:820px){.lay,.row2,.dec{grid-template-columns:1fr}.mets{grid-template-columns:1fr 1fr}body{padding:16px}}
+</style></head><body>
+<h1>Duran Varlık → toplu dönem amortismanı (taslak 29)</h1>
+<p class="sub">Bugün amortisman yalnız kıymet kıymet kaydediliyor: 40 kıymetli bir firma her ay 40 pencere açıyor. Bu taslak tek bir <b>Dönem amortismanı</b> sayfası ekliyor. Dönem seçilir, sunucu bütün etkin kıymetler için <b>ön izleme</b> hesaplar (kaydedilecek, atlanacak, zaten kayıtlı), kullanıcı onaylar, tek işlemde yazılır. Kurallar bugünküyle aynı kalır: dönemler kıymet bazında sırayla gider, yalnız bu aya kadar yazılır, kapalı mali döneme fiş girilmez, tutar hesabı tek kıymet ucuyla birebir aynıdır. Yeni olan: toplu çalıştırma ucu, ön izleme ucu ve çalıştırma geçmişi.</p>
+
+<div class="lbl">1 · GİRİŞ · LİSTEDEN İKİ YOL</div>
+<div class="erp">
+  <div class="crumb">Ana sayfa › Duran Varlıklar</div>
+  <div class="bar"><span class="pri">+ Yeni</span><span>Aç</span><span class="dis">Sil</span><span>Yenile</span><span>Excel</span>
+    <span class="r">İşlemler ▾</span></div>
+  <div style="display:flex;justify-content:flex-end"><div class="dd" style="position:static;margin-top:4px">
+      <div class="on">Dönem amortismanı… <small>Alt+D</small></div><hr>
+      <div>Amortismanı kaydet <small>seçili kıymet</small></div><div>Zimmetle</div><div>Elden çıkar</div><hr><div>CSV</div>
+  </div></div>
+  <div class="mets" style="margin-top:10px">
+    <div class="met"><span class="ic">₺</span><div><span>Edinim maliyeti</span><strong>4.286.400,00</strong> <small>tüm kıymetler</small></div></div>
+    <div class="met"><span class="ic">Σ</span><div><span>Birikmiş amortisman</span><strong>1.312.770,00</strong> <small>tüm kıymetler</small></div></div>
+    <div class="met"><span class="ic o">=</span><div><span>Net defter değeri</span><strong>2.973.630,00</strong> <small>maliyet − birikmiş</small></div></div>
+    <div class="met hl"><span class="ic d">↧</span><div><span>Bu ay amortisman</span><strong>38.958,33</strong> <small>4 kıymet bekliyor ·</small> <a href="#">Kaydet →</a></div></div>
+  </div>
+</div>
+<ul class="note">
+  <li><b>İşlemler → Dönem amortismanı…</b> her zaman açık (seçim gerekmez); kıymet seçili değilken de çalışır. Var olan "Amortismanı kaydet" tek kıymet için kalır.</li>
+  <li><b>"Bu ay amortisman" kutusu değişir:</b> bugün doğrusal <i>tahmin</i> gösteriyor. Yeni hâli sunucunun ön izlemesinden gelir: bu ay için yazılmayı bekleyen tutar ve kıymet sayısı. Bekleyen yoksa yeşil "Kasım kaydedildi" yazar, bağlantı kaybolur.</li>
+</ul>
+
+<div class="lbl">2 · DÖNEM AMORTİSMANI SAYFASI · ÖN İZLEME (AÇILIŞ)</div>
+<div class="erp">
+  <div class="crumb">Ana sayfa › Duran Varlıklar › Dönem amortismanı</div>
+  <div class="rh"><div><h2>Dönem amortismanı</h2><p>Seçilen döneme kadar bekleyen amortismanı bütün etkin kıymetler için tek seferde yevmiyeye yazar. Önce ön izlemeyi kontrol edin.</p></div><div><span class="btn g">Kapat</span> <span class="btn g">Yenile</span> <span class="btn p">Amortismanı kaydet (4 kıymet)</span></div></div>
+  <div class="lay">
+    <div class="par"><h5>Parametreler</h5>
+      <div class="f"><label>Şu döneme kadar <b>*</b></label><div class="in">Kasım 2026 ▾</div><p class="hint">Yalnız bu ay ve önceki aylar seçilebilir.</p></div>
+      <div class="f"><label class="ck"><input type="checkbox" checked> Geride kalan ayları da kaydet</label><p class="hint">Kapalıysa yalnız seçilen ayı bekleyen kıymetler yazılır; daha eski ayı eksik olanlar "atlanacak"ta kalır.</p></div>
+      <div class="f"><label>Kategori</label><div class="in ph">Tümü ▾</div></div>
+      <div class="f" style="margin-bottom:0"><label>Fiş açıklaması</label><div class="in ph">Amortisman · 2026-11</div></div>
+    </div>
+    <div>
+      <div class="mets" style="margin-top:0">
+        <div class="met"><span class="ic">✓</span><div><span>Kaydedilecek</span><strong>4 kıymet</strong> <small>6 dönem satırı</small></div></div>
+        <div class="met"><span class="ic">₺</span><div><span>Toplam tutar</span><strong>38.958,33</strong> <small>baz para birimi</small></div></div>
+        <div class="met"><span class="ic d">!</span><div><span>Atlanacak</span><strong>3 kıymet</strong> <small>nedeni listede</small></div></div>
+        <div class="met"><span class="ic g">=</span><div><span>Zaten kayıtlı</span><strong>1 kıymet</strong> <small>Kasım yazılmış</small></div></div>
+      </div>
+      <div class="tabs"><span class="on">Kaydedilecek<i>4</i></span><span>Atlanacak<i>3</i></span><span>Zaten kayıtlı<i>1</i></span></div>
+      <div class="card"><table><thead><tr><th>Kod</th><th>Kıymet</th><th>Kategori</th><th>Dönemler</th><th class="num">Ay</th><th class="num">Tutar</th><th class="num">Sonra net defter</th></tr></thead><tbody>
+        <tr><td class="code">DV-ARAC-01</td><td>Ford Transit kamyonet</td><td>Taşıt</td><td>2026-11</td><td class="num">1</td><td class="num">12.916,67</td><td class="num">772.416,73</td></tr>
+        <tr><td class="code">DV-CNC-02</td><td>CNC torna tezgâhı</td><td>Makine</td><td>2026-11</td><td class="num">1</td><td class="num">8.958,33</td><td class="num">701.374,99</td></tr>
+        <tr><td class="code">DV-FRK-05</td><td>Akülü forklift</td><td>Makine</td><td>2026-09 → 2026-11 <span class="tag t-w">geride</span></td><td class="num">3</td><td class="num">15.750,00</td><td class="num">299.250,00</td></tr>
+        <tr><td class="code">DV-BLG-14</td><td>Dizüstü bilgisayar</td><td>Demirbaş</td><td>2026-11</td><td class="num">1</td><td class="num">1.333,33</td><td class="num">33.866,67</td></tr>
+        <tr class="tot"><td colspan="4">Toplam</td><td class="num">6</td><td class="num">38.958,33</td><td></td></tr>
+      </tbody></table><div class="foot"><span>Satıra çift tık kıymet kartını açar. Tutarlar tek kıymet amortisman planıyla aynı hesaplanır.</span><span>Yazılacak fişler: 2026-09, 2026-10, 2026-11 (3 fiş)</span></div></div>
+    </div>
+  </div>
+</div>
+<ul class="note">
+  <li><b>Ön izleme salt okunurdur</b> ve parametre değişince sunucudan yeniden gelir. Hiçbir şey yazmaz; kayıt yalnız sağ üstteki düğmeyle.</li>
+  <li><b>Geride kalanlar:</b> bir kıymetin Eylül ve Ekim'i yazılmadıysa Kasım tek başına yazılamaz (bugünkü sıra kuralı). Onay kutusu açıkken bu aylar sırayla yazılır; satırda sarı "geride" etiketi çıkar.</li>
+  <li>Kaydedilecek hiç kıymet yoksa düğme nedenli pasif: "Bu döneme kadar kaydedilecek amortisman yok."</li>
+</ul>
+
+<div class="lbl">3 · ATLANACAK SEKMESİ VE ENGELLEYİCİ DURUMLAR</div>
+<div class="erp">
+  <div class="tabs"><span>Kaydedilecek<i>4</i></span><span class="on">Atlanacak<i>3</i></span><span>Zaten kayıtlı<i>1</i></span></div>
+  <div class="card"><table><thead><tr><th>Kod</th><th>Kıymet</th><th>Neden</th><th>Ne yapmalı</th></tr></thead><tbody>
+    <tr><td class="code">DV-FRZ-03</td><td>CNC freze tezgâhı</td><td><span class="tag t-off">Henüz başlamadı</span> İlk dönemi 2026-12</td><td style="color:var(--mut)">Bir şey gerekmez; Aralık'ta listeye girer.</td></tr>
+    <tr><td class="code">DV-MOB-07</td><td>Ofis mobilyası takımı</td><td><span class="tag t-ok">Tamamlandı</span> Amortismana tabi tutar tamamen ayrılmış</td><td style="color:var(--mut)">Bir şey gerekmez.</td></tr>
+    <tr><td class="code">DV-KMP-09</td><td>Vidalı kompresör</td><td><span class="tag t-w">Kapalı dönem</span> Bekleyen 2026-06 kapalı mali dönemde</td><td style="color:var(--mut)">Mali müşavirle görüşün; kapalı döneme fiş yazılmaz.</td></tr>
+  </tbody></table></div>
+  <div class="row2" style="margin-top:12px;max-width:none">
+    <div class="al d" style="margin:0"><b>Hesap eşleştirmesi eksik — kayıt yapılamaz.</b><br>Amortisman gideri ve birikmiş amortisman için farklı, etkin defter hesapları eşlenmelidir. <a href="#">Hesap eşleştirmelerini aç →</a><br><span style="color:var(--mut)">Bu durumda ön izleme yine görünür, kaydet düğmesi pasif olur.</span></div>
+    <div class="al w" style="margin:0"><b>Seçilen dönem kapalı mali dönemde.</b><br>2026-03 kapalı; bu döneme kadar hiçbir fiş yazılmaz. Daha sonraki bir dönem seçin.<br><span style="color:var(--mut)">Kaydet düğmesi pasif.</span></div>
+  </div>
+</div>
+<ul class="note">
+  <li>Atlanan kıymetler çalıştırmayı durdurmaz; yalnız listede kalır. Elden çıkarılmış kıymetler hiç listelenmez.</li>
+  <li><b>Zaten kayıtlı</b> sekmesi: kıymet, dönem, tutar ve fiş kodu. Bu dönem için başka biri tek tek ya da toplu kayıt yaptıysa buraya düşer; ikinci kez yazılmaz.</li>
+</ul>
+
+<div class="lbl">4 · ONAY VE SONUÇ</div>
+<div class="row2">
+  <div class="shade" style="padding:18px 14px"><div class="dlg">
+    <div class="h">Dönem amortismanını kaydet <span style="color:var(--mut)">✕</span></div>
+    <div class="b">
+      <div class="kv"><span>Döneme kadar</span><b>Kasım 2026</b><span>Kıymet</span><b>4</b><span>Dönem satırı</span><b>6</b><span>Yevmiye fişi</span><b>3 (Eylül, Ekim, Kasım)</b><span>Toplam tutar</span><b>38.958,33</b></div>
+      <p style="color:var(--mut);margin:0 0 10px">Her ay için tek fiş yazılır; her kıymet fişte kendi gider ve birikmiş amortisman satırını alır. Hepsi tek işlemdir: biri başarısız olursa hiçbiri yazılmaz.</p>
+      <div class="al w" style="margin:0"><b>Bu kayıt yevmiyeye yazılır ve arayüzden geri alınamaz.</b></div>
+    </div>
+    <div class="a"><span class="btn g">Vazgeç</span><span class="btn p">Kaydet</span></div>
+  </div></div>
+  <div class="erp" style="max-width:none">
+    <div class="al o"><b>Amortisman kaydedildi.</b> 4 kıymet · 6 dönem · 38.958,33 · 3 fiş. <a href="#">Fişleri yevmiyede aç →</a></div>
+    <div class="tabs" style="margin-top:4px"><span class="on">Çalıştırma geçmişi<i>5</i></span></div>
+    <div class="card"><table><thead><tr><th>Tarih</th><th>Döneme kadar</th><th class="num">Kıymet</th><th class="num">Tutar</th><th>Fiş</th><th>Kullanıcı</th></tr></thead><tbody>
+      <tr><td>30.11.2026 16:42</td><td>2026-11</td><td class="num">4</td><td class="num">38.958,33</td><td class="code">FADEP-202611-T01</td><td>P. Yılmaz</td></tr>
+      <tr><td>31.10.2026 17:05</td><td>2026-10</td><td class="num">31</td><td class="num">58.410,20</td><td class="code">FADEP-202610-T01</td><td>P. Yılmaz</td></tr>
+      <tr><td>30.09.2026 18:11</td><td>2026-09</td><td class="num">30</td><td class="num">57.076,87</td><td class="code">FADEP-202609-T01</td><td>A. Demir</td></tr>
+    </tbody></table><div class="foot"><span>Satıra tıklamak o çalıştırmanın kıymet dökümünü açar.</span><span>Sayfa 1 / 1</span></div></div>
+  </div>
+</div>
+<ul class="note">
+  <li>Çalıştırma geçmişi aynı sayfada, ön izlemenin altında bir sekme olarak durur (ayrı sayfa yok).</li>
+  <li>Çift tıklama ya da iki kullanıcının aynı anda çalıştırması ikinci fiş yazmaz: çalıştırma işlem anahtarıyla gelir, kıymet+dönem tekilliği zaten veritabanında var.</li>
+</ul>
+
+<div class="lbl">KARARLAR (ÖNERİLER YEŞİL)</div>
+<div class="dec">
+  <div class="d"><b class="h">1 · Pencere mi sayfa mı?</b><p>Ön izleme tablosu 30–100 satır olabiliyor; geçmiş de gösterilecek.</p><p class="rec">Öneri: ayrı sistem sayfası <code>fixed-asset-depreciation-run</code>; listeden İşlemler ve "Bu ay amortisman" kutusundan açılır.</p></div>
+  <div class="d"><b class="h">2 · Fiş yapısı</b><p>Bugün her kıymet her ay ayrı fiş (FADEP-202611-3f2a91c0). 40 kıymette ayda 40 fiş eder.</p><p class="rec">Öneri: toplu çalıştırmada <b>ay başına tek fiş</b>, kıymet başına iki satır (açıklamada kıymet kodu). Tek kıymet penceresi bugünkü gibi kendi fişini yazar.</p></div>
+  <div class="d"><b class="h">3 · Geride kalan aylar</b><p>Sıra kuralı yüzünden eksik ay varsa Kasım yazılamıyor.</p><p class="rec">Öneri: "Geride kalan ayları da kaydet" varsayılan açık; her ay kendi tarihiyle kendi fişine yazılır.</p></div>
+  <div class="d"><b class="h">4 · Hepsi ya da hiçbiri</b><p>Kısmi yazım, yarım kalan bir ay sonu bırakır.</p><p class="rec">Öneri: tek işlem. Uygun olmayan kıymet önceden "atlanacak"a ayrılır; kayıt anında beklenmedik hata olursa hiçbiri yazılmaz ve ön izleme yenilenir.</p></div>
+  <div class="d"><b class="h">5 · Yetki</b><p>Yeni uçlar izin kataloğuna girmeli.</p><p class="rec">Öneri: ön izleme mevcut amortisman planı okuma izniyle; kayıt tek kıymet amortismanının "çalıştır" izniyle. Yeni izin türü açılmaz.</p></div>
+  <div class="d"><b class="h">6 · Kapsam dışı</b><p>VUK vergi amortismanı da aylık ama ayrı defter ve az kullanılıyor.</p><p class="rec">Öneri: v1 yalnız muhasebe amortismanı; VUK toplu kaydı ayrı iş, istenirse aynı sayfaya "Muhasebe / VUK" seçicisiyle eklenir.</p></div>
+</div>
+<ul class="note">
+  <li><b>Sunucu işi:</b> <code>GET /api/fixed-assets/depreciation-runs/preview?through=&amp;catchUp=&amp;category=</code>, <code>POST /api/fixed-assets/depreciation-runs</code> (işlem anahtarlı), <code>GET /api/fixed-assets/depreciation-runs</code>; yeni tablo <code>FixedAssetDepreciationRun</code> (Platform + Tenant migration, yalnız ekleme). Tutar hesabı tek kıymet ucuyla ortak yardımcıya taşınır ki iki yol aynı sonucu versin.</li>
+  <li>Testler: geride kalan aylar, kapalı dönem, eksik eşleştirme, aynı dönemin iki kez çalıştırılması, tek kıymet + toplu çakışması.</li>
+</ul>
+</body></html>

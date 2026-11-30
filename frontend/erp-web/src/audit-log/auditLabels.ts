@@ -231,6 +231,7 @@ const pageLabels: Record<string, string> = {
   "finance-account-create": "Yeni Kasa",
   "finance-journal-voucher-document": "Yevmiye fişi (belge)",
   "fixed-asset-card": "Kıymet kartı",
+  "fixed-asset-depreciation-run": "Dönem amortismanı",
   "fixed-asset-create": "Yeni edinim",
   "foreign-trade-case": "Dış ticaret dosyası",
   "hr-employee-create": "Yeni personel",
