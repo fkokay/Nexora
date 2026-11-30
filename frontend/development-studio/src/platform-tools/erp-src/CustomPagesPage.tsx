@@ -237,7 +237,7 @@ const managedKeys = new Set(["size", "backdropClose", "text", "title", "label", 
   "visibleWhen", "disabledWhen", "disabledReason", "tabs", "defaultTab", "optionDescriptionColumn", "minChars", "staticOptions", "allowClear",
   "paging", "pageParam", "pageSizeParam", "pageSize", "searchInput", "footerMeta", "required", "upperCase", "min", "max", "step", "maxLength", "pattern", "patternMessage",
   // Proje 2 Faz B: kayıt dizisi, satır işlemleri, gerekçe, düzenlenebilir tablo, özel alanlar, pencere, görsel ve değişiklik izleme.
-  "saveSequence", "stopOnError", "sequenceWhen", "rowActions", "emptyText", "idleText", "tabVisibleWhen", "limit", "promptLabel", "promptRequired", "dialogId",
+  "saveSequence", "stopOnError", "sequenceWhen", "rowActions", "emptyText", "idleText", "tabVisibleWhen", "selectionValueField", "selectionFields", "selectionValueInput", "selectableRows", "limit", "promptLabel", "promptRequired", "dialogId",
   "gridMode", "sourceQuery", "rowKey", "gridColumns", "maxRows", "addLabel", "fixedRowLabel", "matrixCode", "matrixName",
   "definitionsQuery", "valuesQuery", "contains", "presentation", "saveLabel", "closeOnSave", "resetOnOpen", "height", "fit", "recordKey", "trackChanges",
   // Proje 4: form kartının tek satır (süzgeç) dizilimi, koşullu genişlik ve değer etiketleri.
