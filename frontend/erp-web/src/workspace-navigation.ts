@@ -73,6 +73,9 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'finance-account-create': { tr: 'Yeni Kasa', en: 'New cash account' },
   'fixed-assets': { tr: 'Duran Varlıklar', en: 'Fixed assets' },
   'fixed-asset-card': { tr: 'Kıymet kartı', en: 'Fixed asset card' },
+  'fixed-asset-assignments': { tr: 'Zimmet listesi', en: 'Asset assignments' },
+  'fixed-asset-depreciation-report': { tr: 'Amortisman raporu', en: 'Depreciation report' },
+  'fixed-asset-categories': { tr: 'Kategoriler', en: 'Categories' },
   'fixed-asset-depreciation-run': { tr: 'Dönem amortismanı', en: 'Period depreciation' },
 }
 

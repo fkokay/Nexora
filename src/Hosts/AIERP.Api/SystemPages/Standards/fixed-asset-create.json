@@ -3,7 +3,7 @@
   "title": "Yeni edinim",
   "description": "Duran varlık edinim kaydı: kıymet bilgileri, tarihler ve faydalı ömür, maliyet, bağlı alış faturası ve isteğe bağlı VUK profili.",
   "module": "Duran Varlık",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -48,7 +48,8 @@
       "requires": [
         "component:kod",
         "component:ad",
-        "component:kategori"
+        "component:kategori",
+        "component:kategoriTanimi"
       ]
     },
     "component:kod": {
@@ -63,6 +64,8 @@
       "since": 1,
       "label": "Alan: Kategori"
     },
+    "component:kategoriTanimi": { "since": 4, "label": "Tanımlı kategori seçimi", "requires": ["query:kategoriler"] },
+    "query:kategoriler": { "since": 4, "label": "Etkin kategorileri listele" },
     "component:tarihKarti": {
       "since": 1,
       "label": "Kart bölümü: Tarihler ve faydalı ömür",
@@ -345,7 +348,8 @@
           "inputs": [
             "kod",
             "ad",
-            "kategori"
+            "kategori",
+            "kategoriTanimi"
           ],
           "recordKey": "yeni",
           "slot": "head"
@@ -391,6 +395,7 @@
           "slot": "field"
         }
       },
+      { "id": "kategoriTanimi", "type": "input", "name": "kategoriTanimi", "props": { "inputType": "lookup", "label": "Tanımlı kategori", "optionsQuery": "kategoriler", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "minChars": 0, "allowClear": true, "placeholder": "Kategori seçin", "slot": "field" } },
       {
         "id": "tarihKarti",
         "type": "formCard",
@@ -761,6 +766,14 @@
     ],
     "queries": [
       {
+        "id": "kategoriler",
+        "name": "kategoriler",
+        "kind": "read",
+        "operation": "duranVarlik.kategori.etkinler",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
         "id": "faturalar",
         "name": "faturalar",
         "kind": "read",
@@ -803,6 +816,11 @@
             "name": "category",
             "binding": "{{kategori.value}}",
             "type": "text"
+          },
+          {
+            "name": "categoryId",
+            "binding": "{{kategoriTanimi.value}}",
+            "type": "guid"
           },
           {
             "name": "acquisitionDate",

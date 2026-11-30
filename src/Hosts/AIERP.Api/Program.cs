@@ -272,6 +272,7 @@ app.MapManufacturingEndpoints();
 app.MapHumanResourcesEndpoints();
 app.MapPayrollVoucherDraftEndpoints();
 app.MapFixedAssetEndpoints();
+app.MapFixedAssetRegisterEndpoints();
 app.MapFixedAssetDepreciationRunEndpoints();
 app.MapTenantOperationalSettingsEndpoints();
 app.MapTenantCompanyProfileEndpoints();

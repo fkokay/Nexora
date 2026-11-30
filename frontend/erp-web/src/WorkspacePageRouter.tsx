@@ -321,7 +321,7 @@ function LegacyPageRouter({
       />
     );
   // The legacy screen has no separate create page, card or batch depreciation page; these keys open it.
-  if (page === "fixed-assets" || page === "fixed-asset-create" || page === "fixed-asset-card" || page === "fixed-asset-depreciation-run")
+  if (page === "fixed-assets" || page === "fixed-asset-create" || page === "fixed-asset-card" || page === "fixed-asset-depreciation-run" || page === "fixed-asset-assignments" || page === "fixed-asset-depreciation-report" || page === "fixed-asset-categories")
     return (
       <FixedAssetsPage
         token={token}

@@ -42,6 +42,9 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "fixed-asset-create": "fixed-assets",
   "fixed-asset-card": "fixed-assets",
   "fixed-asset-depreciation-run": "fixed-assets",
+  "fixed-asset-assignments": "fixed-assets",
+  "fixed-asset-depreciation-report": "fixed-assets",
+  "fixed-asset-categories": "fixed-assets",
 };
 
 /** Screens outside every module: home, assistant, settings and platform/customization tools. */
@@ -115,7 +118,7 @@ export const moduleMenus: ModuleMenu[] = [
     title: ["İnsan Kaynakları", "Human resources"],
     pages: ["hr-employees", "hr-employee-create", "hr-leave-requests", "hr-attendance", "hr-workplace-calendar", "hr-period-summary", "human-resources"],
   },
-  { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card", "fixed-asset-depreciation-run"] },
+  { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card", "fixed-asset-depreciation-run", "fixed-asset-assignments", "fixed-asset-depreciation-report", "fixed-asset-categories"] },
   { railId: "foreign-trade", title: ["Dış Ticaret", "Foreign trade"], pages: ["foreign-trade", "foreign-trade-case"] },
   { railId: "reports", title: ["Raporlar", "Reports"], pages: ["reports"] },
   { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["address-definitions"] },

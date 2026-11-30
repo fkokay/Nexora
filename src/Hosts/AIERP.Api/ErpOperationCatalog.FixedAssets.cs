@@ -106,6 +106,16 @@ internal static partial class ErpOperationCatalog
             [id, .. BodyParameters<FixedAssetDisposalRequest>(sourceBacked: false)],
             Record(Relabel(Columns<FixedAssetDisposalView>(), ("reason", "Açıklama"))), null, null);
 
+        // ---- Register views and category maintenance ----
+        yield return Read(FixedAssetModule, "duranVarlik.zimmet.liste", "Zimmet listesini getir", assets + "/assignments", [Query("status", "text"), Query("q", "text"), Query("department", "text"), .. paging], List(Cols("assignmentId:guid", "assetId:guid", "employeeId:guid", "personnelCode:text", "employeeName:text", "department:text", "employmentStatus:text", "assetCode:text", "assetName:text", "category:text", "assignedDate:date", "returnedDate:date", "location:text", "netBookValueBase:decimal", "rowVersion:text"), "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
+        yield return Read(FixedAssetModule, "duranVarlik.zimmet.ozet", "Zimmet özetini getir", assets + "/assignments/summary", [], Record(Relabel(Cols("openCount:int", "distinctEmployeeCount:int", "openNetBookValueBase:decimal", "activeAssetsWithoutOpenAssignment:int", "terminatedEmployeeOpenAssignmentCount:int"), ("openCount", "Açık zimmet"))));
+        yield return Read(FixedAssetModule, "duranVarlik.amortisman.rapor", "Amortisman raporunu getir", assets + "/depreciation-report", [Query("from", "date"), Query("to", "date"), Query("book", "text"), Query("category", "text"), Query("includeDisposed", "bool")], Record(Cols("from:date", "to:date", "book:text", "groups:json", "totals:json", "pendingCurrentMonthAssetCount:int")));
+        var cats = assets + "/categories";
+        yield return Read(FixedAssetModule, "duranVarlik.kategori.listele", "Duran varlık kategorilerini listele", cats, [Query("activeOnly", "bool")], List(Cols("id:guid", "code:text", "name:text", "defaultUsefulLifeMonths:int", "defaultResidualPercent:decimal", "defaultVukUsefulLifeCode:text", "isActive:bool", "assetCount:int", "rowVersion:text"), null));
+        yield return Read(FixedAssetModule, "duranVarlik.kategori.etkinler", "Etkin duran varlık kategorileri", cats, [], List(Cols("id:guid", "code:text", "name:text", "defaultUsefulLifeMonths:int", "defaultResidualPercent:decimal", "defaultVukUsefulLifeCode:text", "isActive:bool", "assetCount:int", "rowVersion:text"), null)) with { FixedQuery = new Dictionary<string, object?>(StringComparer.Ordinal) { ["activeOnly"] = true } };
+        yield return Write(FixedAssetModule, "duranVarlik.kategori.olustur", "Duran varlık kategorisi oluştur", "insert", "POST", cats, BodyParameters<FixedAssetRegisterEndpoints.CategoryRequest>(sourceBacked: false, exclude: "rowVersion"), Record(Cols("id:guid", "code:text", "name:text", "defaultUsefulLifeMonths:int", "defaultResidualPercent:decimal", "defaultVukUsefulLifeCode:text", "isActive:bool", "rowVersion:text")), null, null);
+        yield return Write(FixedAssetModule, "duranVarlik.kategori.guncelle", "Duran varlık kategorisini güncelle", "update", "PUT", cats + "/{id}", [Route("id"), .. BodyParameters<FixedAssetRegisterEndpoints.CategoryRequest>(sourceBacked: false, exclude: "code")], Record(Cols("id:guid", "code:text", "name:text", "defaultUsefulLifeMonths:int", "defaultResidualPercent:decimal", "defaultVukUsefulLifeCode:text", "isActive:bool", "rowVersion:text")), null, null);
+        yield return Write(FixedAssetModule, "duranVarlik.kategori.pasiflestir", "Duran varlık kategorisini pasifleştir", "update", "POST", cats + "/{id}/deactivate", [Route("id")], Record(Cols("id:guid", "code:text", "isActive:bool")), null, null);
         // ---- Zimmet ----
         yield return Read(FixedAssetModule, "duranVarlik.zimmet.listele", "Duran varlık zimmet geçmişi", asset + "/assignments", [id],
             List(Columns<AssetAssignmentView>(), null));
@@ -148,8 +158,7 @@ internal static partial class ErpOperationCatalog
         "periods" => "Dönemler", "months" => "Ay", "netBookAfterBase" => "Sonra net defter", "canPost" => "Kaydedilebilir",
         "catchUp" => "Geride kalan ayları kaydet", "journalEntryCode" => "Fiş kodu",
         "blockingReason" => "Engel nedeni", "toPost" => "Kaydedilecek", "skipped" => "Atlanacak", "alreadyPosted" => "Zaten kayıtlı",
-        "totals" => "Toplamlar", "reason" => "Neden", "detail" => "Ayrıntı", "postedAt" => "Kayıt zamanı", "assetCount" => "Kıymet sayısı",
-        "periodLineCount" => "Dönem satırı sayısı", "journalEntryCodes" => "Fiş kodları", "postedByUserId" => "Kaydeden kullanıcı", "postedByDisplayName" => "Kullanıcı",
+        "totals" => "Toplamlar", "reason" => "Neden", "detail" => "Ayrıntı", "postedAt" => "Kayıt zamanı", "assetCount" => "Kıymet sayısı", "periodLineCount" => "Dönem satırı sayısı", "journalEntryCodes" => "Fiş kodları", "postedByUserId" => "Kaydeden kullanıcı", "postedByDisplayName" => "Kullanıcı",
         "lines" => "Satırlar", "run" => "Çalıştırma",
         // Elden çıkarma
         "disposalDate" => "Elden çıkarma tarihi", "disposalReason" => "Elden çıkarma açıklaması", "proceedsBase" => "Tahsilat",
@@ -160,7 +169,12 @@ internal static partial class ErpOperationCatalog
         "disposalBookValueBase" => "Defter değeri", "disposalGainLossBase" => "Kâr / zarar", "disposalJournalEntryId" => "Elden çıkarma fişi",
         // Zimmet
         "employeeId" => "Personel kimliği", "employee" => "Personel", "assignedDate" => "Teslim", "returnedDate" => "İade",
-        "location" => "Konum", "notes" => "Not", "assignmentId" => "Zimmet kimliği",
+        "categoryId" => "Kategori kimliği", "defaultUsefulLifeMonths" => "Varsayılan faydalı ömür (ay)", "defaultResidualPercent" => "Varsayılan kalıntı değer %",
+        "defaultVukUsefulLifeCode" => "Varsayılan VUK kodu", "location" => "Konum", "notes" => "Not", "assignmentId" => "Zimmet kimliği",
+        "personnelCode" => "Personel kodu", "employeeName" => "Personel", "department" => "Departman", "employmentStatus" => "İstihdam durumu", "assetName" => "Kıymet",
+        "openCount" => "Açık zimmet", "distinctEmployeeCount" => "Farklı personel", "openNetBookValueBase" => "Zimmetteki net defter", "activeAssetsWithoutOpenAssignment" => "Zimmetsiz etkin kıymet",
+        "terminatedEmployeeOpenAssignmentCount" => "Ayrılmış personelde açık zimmet", "from" => "Başlangıç", "to" => "Bitiş", "book" => "Defter",
+        "groups" => "Kategori grupları", "pendingCurrentMonthAssetCount" => "Bu ay bekleyen kıymet",
         _ => null
     };
 }
