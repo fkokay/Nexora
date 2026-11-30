@@ -101,6 +101,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     public DbSet<ManufacturingWorkCenterCapacityOverride> ManufacturingWorkCenterCapacityOverrides => Set<ManufacturingWorkCenterCapacityOverride>();
     public DbSet<ManufacturingSetupTransitionRule> ManufacturingSetupTransitionRules => Set<ManufacturingSetupTransitionRule>();
     public DbSet<ManufacturingSetupFamily> ManufacturingSetupFamilies => Set<ManufacturingSetupFamily>();
+    public DbSet<ManufacturingQualityInspection> ManufacturingQualityInspections => Set<ManufacturingQualityInspection>();
     public DbSet<BillOfMaterialOperation> BillOfMaterialOperations => Set<BillOfMaterialOperation>();
     public DbSet<BillOfMaterialOperationWorkCenterOption> BillOfMaterialOperationWorkCenterOptions => Set<BillOfMaterialOperationWorkCenterOption>();
     public DbSet<ManufacturingOrder> ManufacturingOrders => Set<ManufacturingOrder>();
@@ -2961,6 +2962,22 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.Code).HasMaxLength(48).IsUnicode(false).IsRequired();
             e.Property(x => x.Name).HasMaxLength(160).IsRequired();
             e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ManufacturingQualityInspection>(e =>
+        {
+            e.ToTable("ManufacturingQualityInspections", t =>
+            {
+                t.HasCheckConstraint("CK_ManufacturingQualityInspections_Quantities", "[InspectedQuantity] > 0 AND [AcceptedQuantity] >= 0 AND [RejectedQuantity] >= 0");
+                t.HasCheckConstraint("CK_ManufacturingQualityInspections_Text", "[DefectReason] IS NULL OR LEN([DefectReason]) <= 500");
+            });
+            e.HasKey(x => x.Id); e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.ManufacturingOrderId });
+            e.HasIndex(x => new { x.TenantId, x.Stage, x.Status });
+            e.Property(x => x.Code).HasMaxLength(24).IsUnicode(false).IsRequired();
+            e.Property(x => x.InspectedQuantity).HasPrecision(18, 4); e.Property(x => x.AcceptedQuantity).HasPrecision(18, 4); e.Property(x => x.RejectedQuantity).HasPrecision(18, 4);
+            e.Property(x => x.DefectReason).HasMaxLength(500); e.Property(x => x.Notes).HasMaxLength(1000); e.Property(x => x.RowVersion).IsRowVersion();
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<ManufacturingSetupTransitionRule>(e =>

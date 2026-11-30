@@ -269,6 +269,7 @@ app.MapCrmEndpoints();
 app.MapTenantUserPreferenceEndpoints();
 app.MapAgendaEndpoints();
 app.MapManufacturingEndpoints();
+app.MapManufacturingQualityEndpoints();
 app.MapHumanResourcesEndpoints();
 app.MapPayrollVoucherDraftEndpoints();
 app.MapFixedAssetEndpoints();

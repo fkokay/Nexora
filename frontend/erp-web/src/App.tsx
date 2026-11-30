@@ -715,6 +715,7 @@ function AppContent() {
       "manufacturing-operations": "Operasyon kuyruğu",
       "manufacturing-mrp": "Malzeme Planlama",
       "manufacturing-capacity": "Kapasite yükleme",
+      "manufacturing-quality": "Kalite kontrol",
       "manufacturing-completions": "Üretim bildirimleri",
       "inventory-stock": "Stok Kartları",
       "inventory-stock-create": "Yeni stok kartı",

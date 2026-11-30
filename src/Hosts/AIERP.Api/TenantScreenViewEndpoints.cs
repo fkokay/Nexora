@@ -25,7 +25,7 @@ internal static class TenantScreenViewEndpoints
         "hr-payroll-rule-sets", "hr-tax-declarations", "hr-workplace-assignments", "hr-workplace-calendars", "integration-operations",
         "inventory-movement-history", "inventory-stock", "inventory-stock-movements", "inventory-trace-balances",
         "inventory-transfers", "inventory-warehouse-locations", "inventory-warehouse-reconciliation", "inventory-warehouses",
-        "manufacturing-cost-variance", "manufacturing-mrp-lines", "manufacturing-orders", "manufacturing-recipes",
+        "manufacturing-cost-variance", "manufacturing-quality", "manufacturing-mrp-lines", "manufacturing-orders", "manufacturing-recipes",
         "manufacturing-work-centers", "operational-project-tasks", "operational-project-time-entries",
         "operational-projects", "payment-instruments", "purchase-delivery-note-lines", "purchase-delivery-notes",
         "purchase-delivery-order-lines", "purchase-invoice-receipt-selection", "purchase-invoices", "purchase-order-delivery-notes",

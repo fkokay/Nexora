@@ -40,6 +40,7 @@ const ManufacturingWorkCentersPage = lazy(
   () => import("./ManufacturingWorkCentersPage"),
 );
 const ManufacturingSetupFamiliesPage = lazy(() => import("./ManufacturingSetupFamiliesPage"));
+const ManufacturingQualityPage = lazy(() => import("./ManufacturingQualityPage"));
 const ManufacturingWorkCenterCreatePage = lazy(
   () => import("./ManufacturingWorkCenterCreatePage"),
 );
@@ -378,6 +379,8 @@ function LegacyPageRouter({
     return <ManufacturingCapacityPage token={token} onNavigate={onNavigate} />;
   if (page === "manufacturing-completions")
     return <ManufacturingCompletionsPage token={token} onNavigate={onNavigate} />;
+  if (page === "manufacturing-quality")
+    return <ManufacturingQualityPage token={token} />;
   if (page === "modules")
     return (
       <ModuleMarketplacePage
