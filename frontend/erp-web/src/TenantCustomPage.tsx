@@ -932,9 +932,9 @@ export function dropEmptyParts(text: string): string {
   return text.includes("·") ? text.split("·").map((part) => part.trim()).filter(Boolean).join(" · ") : text;
 }
 
-function DetailPanel({ component, title, code, style, runtime, render, closeInput }: {
+function DetailPanel({ component, title, code, style, runtime, render, closeInput, onSelectionClose }: {
   component: ComponentDefinition; title: string; code: string; style: CSSProperties; runtime?: PageRuntime;
-  render: (child: ComponentDefinition) => ReactNode; closeInput: string;
+  render: (child: ComponentDefinition) => ReactNode; closeInput: string; onSelectionClose?: () => void;
 }) {
   const tags: ReactNode[] = [], body: ReactNode[] = [], related: { label: string; onClick: () => void; disabled: boolean }[] = [];
   const actionRefs = new Map<string, HTMLButtonElement | null>();
@@ -962,6 +962,25 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
   const extraMetricFacts = projectedMetrics.slice(2).map(({ metric }) => ({ label: metric.label, value: metric.value }));
   const titledText = (component.children ?? []).filter((child) => child.type === "text" && textValue(child.props?.title).trim() !== "" && componentVisible(child, runtime));
   const textFacts = titledText.map((child) => ({ label: textValue(child.props?.title), value: runtime ? dropEmptyParts(interpolate(textValue(child.props?.text), runtime.scope)) || "—" : textValue(child.props?.text) || "—" }));
+  const factCards = (component.children ?? []).filter((child) => child.type === "formCard" && componentVisible(child, runtime));
+  const formFacts = runtime ? factCards.flatMap((card) => {
+    const inputs = idList(card.props?.inputs).map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input));
+    if (!inputs.length || !inputs.every((input) => input.props?.readOnly === true)) return [];
+    return inputs.flatMap((input) => {
+      if (!componentVisible(input, runtime)) return [];
+      const props = bindProps(input.props ?? {}, runtime.scope);
+      const optionsState = typeof props.optionsQuery === "string" ? runtime.states[runtime.queryNames[props.optionsQuery]] : undefined;
+      const raw = runtime.inputValues[input.id] ?? props.defaultValue;
+      const value = readOnlyFieldText(raw, props, optionsState);
+      const rawLabel = textValue(props.label) || input.name || input.id;
+      const percent = /\s*%$/.test(rawLabel);
+      return [{ label: percent ? rawLabel.replace(/\s*%$/, "") : rawLabel, value: percent && value !== "—" ? `%${value}` : value }];
+    });
+  }) : [];
+  const factCardIds = new Set(factCards.filter((card) => {
+    const inputs = runtime ? idList(card.props?.inputs).map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input)) : [];
+    return inputs.length > 0 && inputs.every((input) => input.props?.readOnly === true);
+  }).map((card) => card.id));
   const metricIds = new Set(projectedMetrics.map(({ child }) => child.id));
   const textFactIds = new Set(titledText.map((child) => child.id));
   const opening = (child: ComponentDefinition) => child.type === "button" && (
@@ -986,10 +1005,11 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
       const disabled = componentDisabled(child, runtime) || !runtime || !action || operationBlocked(action, runtime) || !actionAllowed(action, runtime.rights);
       related.push({ label: text.replace(/[›»]+\s*$/, "").trim(), onClick: () => trigger(child.id), disabled });
     }
+    else if (factCardIds.has(child.id)) continue;
     else if (child.type === "button") body.push(render(child));
-    else body.push(render(child));
+    else body.push(render(child.type === "contextPanel" ? { ...child, props: { ...child.props, detailFacts: true } } : child));
   }
-  const canClose = !!runtime && !!closeInput && closeInput in runtime.inputById;
+  const canClose = (!!runtime && !!closeInput && closeInput in runtime.inputById) || !!onSelectionClose;
   const onOpen = openChild ? () => trigger(openChild.id) : undefined;
   const openAction = openChild && runtime?.buttonAction(openChild);
   const openDisabled = !!openChild && (componentDisabled(openChild, runtime) || !runtime || !openAction || operationBlocked(openAction, runtime) || !actionAllowed(openAction, runtime.rights));
@@ -1008,12 +1028,12 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
     title={title}
     tags={tags.some(Boolean) ? tags : undefined}
     showClose={canClose}
-    onClose={() => { if (canClose) runtime!.setInput(closeInput, false); }}
+    onClose={() => { if (runtime && closeInput && closeInput in runtime.inputById) runtime.setInput(closeInput, false); else onSelectionClose?.(); }}
     onOpen={onOpen}
     openDisabled={openDisabled}
     onKeyDown={onKeyDown}
     metrics={metrics}
-    facts={[...extraMetricFacts, ...textFacts]}
+    facts={[...extraMetricFacts, ...textFacts, ...formFacts]}
     tabIndex={onOpen ? 0 : undefined}
     related={related.map((item) => ({ label: item.label, onClick: item.onClick, disabled: item.disabled }))}
     style={style}>
@@ -1267,12 +1287,12 @@ function recordBlockRuntime(layout: ReturnType<typeof layoutRecordTemplate<Compo
   };
 }
 
-function renderComponent(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime): ReactNode {
-  const body = renderComponentBody(component, forms, token, pageCode, runtime);
+function renderComponent(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void): ReactNode {
+  const body = renderComponentBody(component, forms, token, pageCode, runtime, onSelectionClose);
   return body === null || body === undefined ? body : <Anchored key={component.id} id={component.id}>{body}</Anchored>;
 }
 
-function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime): ReactNode {
+function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void): ReactNode {
   // `visibleWhen` her şeyden önce uygulanır (formCard, sekmeler ve iç içe bileşenler dahil).
   if (!componentVisible(component, runtime)) return null;
   const props = runtime ? bindProps(component.props ?? {}, runtime.scope) : component.props ?? {};
@@ -1380,7 +1400,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         title: textValue(props.relatedTitle) || "İlgili kayıtlar", loading: relatedState.loading, error: relatedState.error || undefined,
         rows: relatedState.rows.map((relatedRow) => relatedCodes.map((code) => displayText(relatedRow[code])).filter(Boolean).join(" · ")),
       } : undefined;
-      return <ContextPanel key={component.id} title={title} row={row} fields={fields} related={related} style={style} />;
+      return <ContextPanel key={component.id} title={title} row={row} fields={fields} related={related} style={style}
+        detail={props.detailFacts === true || !!onSelectionClose} onClose={onSelectionClose} />;
     }
     case "metric": {
       const queryName = runtime && typeof props.query === "string" ? runtime.queryNames[props.query] : undefined;
@@ -1437,7 +1458,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     }
     case "card": case "section": if (component.type === "section" && runtime?.free?.blockIds.has(component.id)) return runtime.free.block(component, title, (member) => renderComponent(member, forms, token, pageCode, runtime));
       if (component.type === "card" && props.variant === "panel") return <DetailPanel key={component.id} component={component} title={title} code={dropEmptyParts(description)} style={style}
-      runtime={runtime} render={(child) => renderComponent(child, forms, token, pageCode, runtime)} closeInput={textValue(props.closeInput).trim()} />;
+      runtime={runtime} render={(child) => renderComponent(child.type === "contextPanel" ? { ...child, props: { ...child.props, detailFacts: true } } : child, forms, token, pageCode, runtime)} closeInput={textValue(props.closeInput).trim()} onSelectionClose={onSelectionClose} />;
       // Kalıplı sayfanın grubu (pencerede ya da Liste detayında): başlık ve açıklama, rozetler ilk satırda, sonra çocuklar
       // kendi sırasıyla, düğmeler en altta bir satırda. Çizilmeyen (koşulu tutmayan) çocuklar için boş satır kalmaz.
       if (runtime?.unplaced && (component.children ?? []).length > 0) {
@@ -4151,9 +4172,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const pageButtons = shellActionsFor(withoutBarButtons(listLayout.actions, runtime), runtime);
     const detailOpen = !!list.name && !!runtime.selections[list.name];
     // Detay panelinin tablosu yazılmamışsa listenin kendisidir.
-    const renderSlot = (component: ComponentDefinition) => renderComponent(
+    const renderSlot = (component: ComponentDefinition, isDetail = false) => renderComponent(
       component.type === "contextPanel" && typeof component.props?.table !== "string" ? { ...component, props: { ...component.props, table: list.id } } : component,
-      page.forms ?? [], token, page.code, runtime);
+      page.forms ?? [], token, page.code, runtime,
+      isDetail && list.name ? () => runtime.select(list.name!, null) : undefined);
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir: `> *` kuralları (dar ekranda span 6) kalıbı daraltmasın.
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}

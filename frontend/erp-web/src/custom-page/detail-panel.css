@@ -4,6 +4,15 @@
  * görünümü alır. Sınıf adları kabuğun "-panel"/"-card"/"-badge" alt dize kurallarına takılmaz; takılanlar #root ile aşılır.
  */
 .tenant-page-detail { display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-card); background: var(--nx-surface); color: var(--nx-text); font-size: 12.5px; }
+.list-template-detail .tenant-page-context.is-detail { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.tenant-page-context-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tenant-page-context.is-detail .tenant-page-context-head h3 { margin: 0; }
+.tenant-page-context.is-detail .nx-detail-close { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--nx-radius-control); background: transparent; color: var(--nx-muted); cursor: pointer; }
+.tenant-page-context.is-detail .nx-detail-close:hover { background: var(--nx-canvas); color: var(--nx-text); }
+.tenant-page-context.is-detail .nx-detail-facts { display: block !important; margin: 12px 0 0; }
+.tenant-page-context.is-detail .nx-detail-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--nx-line); }
+.tenant-page-context.is-detail .nx-detail-facts dt { color: var(--nx-muted); font-size: 12px; }
+.tenant-page-context.is-detail .nx-detail-facts dd { min-width: 0; margin: 0; color: var(--nx-text); font-size: 12px; font-weight: 550; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .tenant-page-detail-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--nx-line-soft); }
 .tenant-page-detail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--nx-muted); }
 .tenant-page-detail-top .nx-code { color: var(--nx-muted); font-size: 12px; }

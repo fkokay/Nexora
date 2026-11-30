@@ -236,6 +236,19 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(document.querySelector('.tenant-page-detail .tenant-page-button.primary, .tenant-page-detail .tenant-page-button.is-primary')).toBeNull();
     expect(document.body.textContent).toContain('Limit kullanımı %');
     await waitFor(() => expect(document.body.textContent).toContain('Merkez · Feritpaşa Mah. · Selçuklu / Konya'), T);
+    const facts = document.querySelector('.tenant-page-detail .tenant-page-context-fields') as HTMLElement;
+    expect(Array.from(facts.querySelectorAll('dt')).map((item) => item.textContent)).toEqual(['Cari türü', 'Cari grubu', 'Vergi no', 'Vade (gün)', 'Risk limiti', 'Döviz', 'Telefon']);
+    expect(facts.querySelector('dd')?.textContent).toBe('Müşteri & Tedarikçi');
+    expect(facts.querySelectorAll(':scope > div')).toHaveLength(7);
+    fireEvent.click(within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: 'Detay panelini kapat' }));
+    await waitFor(() => expect(document.querySelector('.list-template-detail')).toBeNull(), T);
+    await select('FATİH KOKAY', C1);
+    await waitFor(() => expect(document.querySelector('.list-template-detail')).not.toBeNull(), T);
+    fireEvent.click(within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: 'Detay panelini kapat' }));
+    await waitFor(() => expect(document.querySelector('.list-template-detail')).toBeNull(), T);
+    await select('ÖRNEK TEKSTİL', C2);
+    const secondFacts = document.querySelector('.tenant-page-detail .tenant-page-context-fields') as HTMLElement;
+    expect(within(secondFacts).getByText('Vergi no').nextElementSibling?.textContent).toBe('—');
   });
 
   it('header Aç opens the selected customer card through the standard navigation action', async () => {

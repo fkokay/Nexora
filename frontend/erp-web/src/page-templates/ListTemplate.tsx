@@ -16,7 +16,7 @@ const inputIds = (component: Component) => Array.isArray(component.props?.inputs
  * kapsamda kalsın diye çizicisinden geçer). Pencereler gövdenin sonunda çizilir; kapalı pencere bir şey çizmez.
  */
 export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands }: {
-  layout: ListLayout<C>; render: (component: C) => ReactNode; title: string; count: number | null;
+  layout: ListLayout<C>; render: (component: C, isDetail?: boolean) => ReactNode; title: string; count: number | null;
   actions: ShellAction[]; detailOpen: boolean; notices?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
   commands?: ShellCommandsProps;
@@ -26,6 +26,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const mainRef = useRef<HTMLDivElement>(null);
   const stacked = useListMode(mainRef) !== "full";
   const showDetail = !!layout.detail && detailOpen;
+  const draw = (component: C) => render(component);
   useFillHeight(listRef, mode !== "cards" && !stacked);
   const striped = layout.list.props?.striped === true;
   // `hideOnMobile`: kart kipinde (dar kutu) bileşen çizilmez.
@@ -49,22 +50,22 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const aboveControlsWithFilters = aboveControls.length > 0 && !!filters;
   const detail = layout.detail && visible([layout.detail]).length > 0 ? layout.detail : null;
   return <div className="list-template" data-level={templateLevel(layout)}>
-    <PageShell title={title} crumbs={[]} count={count} titleAside={titleBadges.length > 0 ? <span className="list-template-title-badges">{titleBadges.map(render)}</span> : undefined} actions={actions} {...commands}>
+    <PageShell title={title} crumbs={[]} count={count} titleAside={titleBadges.length > 0 ? <span className="list-template-title-badges">{titleBadges.map(draw)}</span> : undefined} actions={actions} {...commands}>
       {notices}
-      {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(render)}</div> : remainingAbove.map(render)}
+      {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(draw)}</div> : remainingAbove.map(draw)}
       {(aboveControls.length > 0 || (filters && aboveControlsWithFilters)) && <div className="list-template-control-row">
-        {aboveControls.map((item) => <div key={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{render(item)}</div>)}
-        {filters && <div className="list-template-filters">{render(filters)}</div>}
+        {aboveControls.map((item) => <div key={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>)}
+        {filters && <div className="list-template-filters">{draw(filters)}</div>}
       </div>}
-      {afterControlAlerts.length > 0 && <div className="list-template-above list-template-after-controls">{afterControlAlerts.map(render)}</div>}
-      {indicators.length > 0 && <div className="list-template-indicators">{indicators.map(render)}</div>}
-      {filters && !aboveControlsWithFilters && <div className="list-template-filters">{render(filters)}</div>}
+      {afterControlAlerts.length > 0 && <div className="list-template-above list-template-after-controls">{afterControlAlerts.map(draw)}</div>}
+      {indicators.length > 0 && <div className="list-template-indicators">{indicators.map(draw)}</div>}
+      {filters && !aboveControlsWithFilters && <div className="list-template-filters">{draw(filters)}</div>}
       <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
         <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}>{render(layout.list)}</ListModeContext.Provider></ShellSearchContext.Provider></div>
-        {showDetail && detail && <div className="list-template-detail">{render(detail)}</div>}
+        {showDetail && detail && <div className="list-template-detail">{render(detail, true)}</div>}
       </div>
-      {drawsSomething(below) ? <div className="list-template-below">{below.map(render)}</div> : below.map(render)}
-      {layout.dialogs.map(render)}
+      {drawsSomething(below) ? <div className="list-template-below">{below.map(draw)}</div> : below.map(draw)}
+      {layout.dialogs.map(draw)}
     </PageShell>
   </div>;
 }
