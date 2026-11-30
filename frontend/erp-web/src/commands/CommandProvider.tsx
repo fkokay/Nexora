@@ -9,7 +9,7 @@ const RegistryContext = createContext<CommandRegistry | null>(null);
 
 const TYPING_SELECTOR = 'input,textarea,select,[contenteditable="true"]';
 const GRID_SELECT_CELL = '.advanced-grid-select-cell';
-const INTERACTIVE_SELECTOR = 'button, a[href], [role=button], [role=menuitem], [role=tab], summary';
+const INTERACTIVE_SELECTOR = 'button, a[href], [role=button], [role=menuitem], [role=tab], summary, .tenant-page-detail';
 const STANDARD_IDS = Object.keys(STANDARD_SHORTCUTS) as StandardCommandId[];
 
 export { openModals };

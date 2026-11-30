@@ -90,11 +90,11 @@ describe('Kayıt özeti (recordHeader)', () => {
 
   it('formats fields, appends units and shows "—" for empty values', () => {
     expect(recordHeaderFields({
-      fields: ['Mevcut={{kart.rows[0].miktar}}', 'Değer={{kart.rows[0].deger}}', 'Boş={{kart.rows[0].bos}}', 'Sabit=Yerinde', 'bozuk'],
-      fieldFormats: ['Mevcut=number', 'Değer=money', 'Boş=number', 'Sabit=tarih'],
+      fields: ['Mevcut={{kart.rows[0].miktar}}', 'Değer={{kart.rows[0].deger}}', 'Bakiye={{kart.rows[0].deger}} B', 'Boş={{kart.rows[0].bos}}', 'Sabit=Yerinde', 'bozuk'],
+      fieldFormats: ['Mevcut=number', 'Değer=money', 'Bakiye=money', 'Boş=number', 'Sabit=tarih'],
       fieldUnits: ['Mevcut={{kart.rows[0].birim}}', 'Değer={{kart.rows[0].para}}', 'Boş={{kart.rows[0].birim}}'],
     }, scope)).toEqual([
-      { label: 'Mevcut', text: '1.100 EA' }, { label: 'Değer', text: '5.500,00 TRY' }, { label: 'Boş', text: '—' }, { label: 'Sabit', text: 'Yerinde' },
+      { label: 'Mevcut', text: '1.100 EA' }, { label: 'Değer', text: '5.500,00 TRY' }, { label: 'Bakiye', text: '5.500,00 Borç' }, { label: 'Boş', text: '—' }, { label: 'Sabit', text: 'Yerinde' },
     ]);
     expect(recordHeaderFields({ fields: ['Mevcut={{yok.rows[0].miktar}}'], fieldUnits: ['Mevcut={{yok.birim}}'] }, {})).toEqual([{ label: 'Mevcut', text: '—' }]);
   });

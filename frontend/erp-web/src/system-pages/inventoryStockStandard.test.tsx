@@ -328,15 +328,17 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(detail().querySelector('.nx-detail-top .nx-code')?.textContent).toBe('KLM · Kırtasiye · ADET');
     expect(within(detail()).getByRole('heading', { level: 3, name: 'Kalem' })).toBeTruthy();
     expect(within(detail()).queryAllByRole('tab')).toEqual([]);
-    const stats = Array.from(detail().querySelectorAll('.tenant-page-metric')).map((tile) => tile.querySelector('.tenant-metric-label')?.textContent);
+    const stats = Array.from(detail().querySelectorAll('.nx-detail-metric')).map((tile) => tile.querySelector('small')?.textContent);
     expect(stats).toEqual(['Depo bakiyesi', 'Kullanılabilir']);
+    expect(detail().querySelector('.nx-detail-metrics-two')).toBeTruthy();
+    expect(detail().querySelector('.tenant-page-button.primary, .tenant-page-button.is-primary')).toBeNull();
     const facts = Array.from(detail().querySelectorAll('.tenant-page-context-field')).map((field) => field.textContent);
     expect(facts).toEqual(['Rezerve1 ADET', 'Minimum10 ADET', 'Stok değeri25,00 TRY', 'Maliyetsiz miktar0 ADET']);
     // Depo dağılımı ve son hareketler tabloları karttan kalktı; hareketler ayrı ekranda.
     expect(gets(`/api/stock/items/${S1}/balances`)).toEqual([]);
     expect(calls.some((call) => call.url.includes('/transactions'))).toBe(false);
     expect(within(detail()).getByRole('button', { name: 'Hareket gir' })).toBeTruthy();
-    expect(within(detail()).getByRole('button', { name: 'Hareketler ›' })).toBeTruthy();
+    expect(within(detail()).getByRole('button', { name: 'Hareketler' })).toBeTruthy();
     expect(within(detail()).getByRole('button', { name: 'Devre dışı bırak' })).toBeTruthy();
     // Sunucudaki arama seçili satırı sonuçlardan çıkarınca detay kapanır ve liste tam genişliğe döner.
     fireEvent.change(input('suzgec'), { target: { value: 'yok' } });
@@ -347,7 +349,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
   it('Kartı aç opens the selected card on the read-only card view in a new tab', async () => {
     setup();
     await selectCard();
-    fireEvent.click(within(detail()).getByRole('button', { name: /Kartı aç/ }));
+    fireEvent.click(within(detail()).getByRole('button', { name: /Aç/ }));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'inventory-stock-card', params: { id: S1 } });
     expect(writes()).toEqual([]);
@@ -356,7 +358,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
   it('Hareketler › opens the movements screen with the card as page parameter', async () => {
     setup();
     await selectCard();
-    fireEvent.click(within(detail()).getByRole('button', { name: 'Hareketler ›' }));
+    fireEvent.click(within(detail()).getByRole('button', { name: 'Hareketler' }));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'inventory-stock-movements', params: { stockItemId: S1 }, replace: false });
   });

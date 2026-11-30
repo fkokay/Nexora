@@ -830,6 +830,9 @@ function QueryActionButton({ component, props, label, runtime, disabled: conditi
   if (!allowed || !action) return null;
   const query = action.query;
   const write = action.type === "sequence" || (!!query && query.kind !== "read");
+  const buttonText = textValue(props.text ?? props.label);
+  const danger = props.variant === "danger" || (query?.kind === "delete" && write)
+    || /(?:^|\s)(sil|iptal et|pasife al)$/i.test(buttonText.trim());
   const click = (opener: HTMLElement) => {
     if (disabled) return;
     return runButtonClick(component, props, runtime, action, opener, {
@@ -839,7 +842,7 @@ function QueryActionButton({ component, props, label, runtime, disabled: conditi
     });
   };
   return <div className="tenant-page-query-action">
-    <button className={`tenant-page-button${query && write && (query.kind === "delete" || query.kind === "update") ? " is-danger" : ""}`} type="button"
+    <button className={`tenant-page-button is-secondary${danger ? " is-danger" : ""}`} type="button"
       disabled={busy || disabled} title={disabled && disabledReason ? disabledReason : undefined} onClick={(event) => void click(event.currentTarget)}>{busy ? "Çalışıyor…" : label}</button>
     {disabled && disabledReason && <small className="tenant-page-disabled-reason">{disabledReason}</small>}
     {feedback && <p className={`tenant-page-action-feedback is-${feedback.tone}`} role={feedback.tone === "error" ? "alert" : "status"}>{feedback.text}</p>}
@@ -928,13 +931,70 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
   component: ComponentDefinition; title: string; code: string; style: CSSProperties; runtime?: PageRuntime;
   render: (child: ComponentDefinition) => ReactNode; closeInput: string;
 }) {
-  const head: ReactNode[] = [], tags: ReactNode[] = [], body: ReactNode[] = [], foot: ReactNode[] = [];
+  const tags: ReactNode[] = [], body: ReactNode[] = [], related: { label: string; onClick: () => void; disabled: boolean }[] = [];
+  const actionRefs = new Map<string, HTMLButtonElement | null>();
+  const metricProps = (child: ComponentDefinition): { label: string; value: string; subline?: string } | null => {
+    if (child.type !== "metric" || !runtime || typeof child.props?.value !== "string" || child.props.value.includes("{{") && textValue(child.props.query)) return null;
+    const raw = child.props.value as string;
+    const lead = /^\s*(\{\{[^{}]*\}\})([\s\S]*)$/.exec(raw);
+    const path = lead ? bindingPath(lead[1]) : null;
+    const resolved = path ? resolvePath(runtime.scope, path) : raw;
+    const rest = path && lead ? interpolate(lead[2], runtime.scope).replace(/\s+/g, " ").trim() : "";
+    const format = child.props.format === "number" || child.props.format === "money" || child.props.format === "date" || child.props.format === "datetime" ? child.props.format : "text";
+    let value = `${formatCell(typeof resolved === "object" && resolved !== null ? null : resolved, format)}${rest ? ` ${rest}` : ""}`.trim();
+    let subline = textValue(child.props.description);
+    if (/^\s*(?:b\s*:\s*borç\s*,?\s*a\s*:\s*alacak|borç\s*:\s*b\s*,?\s*alacak\s*:\s*a)/i.test(subline)) subline = "";
+    const side = /\s+([BA])$/.exec(value);
+    if (format === "money" && side) {
+      value = value.slice(0, side.index).trim();
+      subline = side[1] === "B" ? "Borç" : "Alacak";
+    } else if (subline.includes("{{")) subline = interpolate(subline, runtime.scope).trim();
+    return { label: textValue(child.props.title) || textValue(child.props.text) || "Gösterge", value: value || "—", ...(subline ? { subline } : {}) };
+  };
+  const projectedMetrics = (component.children ?? []).filter((child) => child.type === "metric" && componentVisible(child, runtime))
+    .map((child) => ({ child, metric: metricProps(child) })).filter((entry): entry is { child: ComponentDefinition; metric: NonNullable<ReturnType<typeof metricProps>> } => entry.metric !== null);
+  const metrics = projectedMetrics.slice(0, 2).map(({ metric }) => metric);
+  const extraMetricFacts = projectedMetrics.slice(2).map(({ metric }) => ({ label: metric.label, value: metric.value }));
+  const titledText = (component.children ?? []).filter((child) => child.type === "text" && textValue(child.props?.title).trim() !== "" && componentVisible(child, runtime));
+  const textFacts = titledText.map((child) => ({ label: textValue(child.props?.title), value: runtime ? dropEmptyParts(interpolate(textValue(child.props?.text), runtime.scope)) || "—" : textValue(child.props?.text) || "—" }));
+  const metricIds = new Set(projectedMetrics.map(({ child }) => child.id));
+  const textFactIds = new Set(titledText.map((child) => child.id));
+  const opening = (child: ComponentDefinition) => child.type === "button" && (
+    child.props?.icon === "open" || (child.props?.actionType === "page" && child.props?.target === "newTab" && /^(kartı aç|aç)$/i.test(textValue(child.props?.text ?? child.props?.label).trim()))
+  );
+  const navigable = (child: ComponentDefinition) => child.type === "button" && child.props?.actionType === "page";
+  const openChild = (component.children ?? []).find(opening);
+  const trigger = (id: string) => { const button = actionRefs.get(id); if (button && !button.disabled) button.click(); };
   for (const child of component.children ?? []) {
     if (child.type === "badge") tags.push(render(child));
-    else if (child.type === "button") (body.length > 0 ? foot : head).push(render(child));
+    else if (metricIds.has(child.id)) continue;
+    else if (textFactIds.has(child.id)) continue;
+    else if (child.type === "button" && child === openChild) {
+      if (!componentVisible(child, runtime)) continue;
+      continue;
+    }
+    else if (navigable(child)) {
+      if (!componentVisible(child, runtime)) continue;
+      const props = runtime ? bindProps(child.props ?? {}, runtime.scope) : child.props ?? {};
+      const text = textValue(props.text ?? props.label) || "Aç";
+      const action = runtime?.buttonAction(child);
+      const disabled = componentDisabled(child, runtime) || !runtime || !action || operationBlocked(action, runtime) || !actionAllowed(action, runtime.rights);
+      related.push({ label: text.replace(/[›»]+\s*$/, "").trim(), onClick: () => trigger(child.id), disabled });
+    }
+    else if (child.type === "button") body.push(render(child));
     else body.push(render(child));
   }
   const canClose = !!runtime && !!closeInput && closeInput in runtime.inputById;
+  const onOpen = openChild ? () => trigger(openChild.id) : undefined;
+  const openAction = openChild && runtime?.buttonAction(openChild);
+  const openDisabled = !!openChild && (componentDisabled(openChild, runtime) || !runtime || !openAction || operationBlocked(openAction, runtime) || !actionAllowed(openAction, runtime.rights));
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Enter" && !event.defaultPrevented && onOpen && actionRefs.get(openChild!.id) && !actionRefs.get(openChild!.id)!.disabled) { event.preventDefault(); event.stopPropagation(); onOpen(); }
+  };
+  // The original rendered action owns all navigation, visibility, permission and disabled behavior.
+  const wiredActions = (component.children ?? []).filter((item) => item.type === "button" && (item === openChild || navigable(item)) && componentVisible(item, runtime)).map((child) => {
+    return <span key={child.id} hidden ref={(element) => { actionRefs.set(child.id, element?.querySelector("button") ?? null); }} onClick={(event) => event.stopPropagation()}>{render(child)}</span>;
+  });
   return <RecordDetailPanel
     ariaLabel={title || "Kayıt ayrıntısı"}
     className="tenant-page-detail"
@@ -944,8 +1004,16 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
     tags={tags.some(Boolean) ? tags : undefined}
     showClose={canClose}
     onClose={() => { if (canClose) runtime!.setInput(closeInput, false); }}
+    onOpen={onOpen}
+    openDisabled={openDisabled}
+    onKeyDown={onKeyDown}
+    metrics={metrics}
+    facts={[...extraMetricFacts, ...textFacts]}
+    tabIndex={onOpen ? 0 : undefined}
+    related={related.map((item) => ({ label: item.label, onClick: item.onClick, disabled: item.disabled }))}
     style={style}>
-    {[...head, ...body, ...foot]}
+    {wiredActions}
+    {body}
   </RecordDetailPanel>;
 }
 
@@ -1126,6 +1194,7 @@ function renderPageButton(component: ComponentDefinition, props: Record<string, 
   const disabled = componentDisabled(component, runtime);
   const reason = disabled ? disabledReasonOf(component, props, runtime) : "";
   const workflow = props.actionType === "workflow" && typeof props.workflowId === "string";
+  const danger = props.variant === "danger" || /(?:^|\s)(sil|iptal et|pasife al)$/i.test(text.trim());
   const action = runtime?.buttonAction(component);
   return <div className="tenant-page-action" style={style} key={component.id}>
     {runtime && action && action.type !== "workflow"
@@ -1133,7 +1202,7 @@ function renderPageButton(component: ComponentDefinition, props: Record<string, 
       : workflow && !disabled
         ? <TenantWorkflowAction token={token} workflowId={props.workflowId as string} title={text || title || "İş akışını başlat"} pageCode={pageCode} componentId={component.id} />
         : <>
-          <button className="tenant-page-button" type="button" disabled title={reason || undefined}>{text || title || (workflow ? "İş akışını başlat" : "Eylem")}</button>
+          <button className={`tenant-page-button is-secondary${danger ? " is-danger" : ""}`} type="button" disabled title={reason || undefined}>{text || title || (workflow ? "İş akışını başlat" : "Eylem")}</button>
           {reason && <small className="tenant-page-disabled-reason">{reason}</small>}
         </>}
   </div>;
