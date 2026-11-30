@@ -26,7 +26,7 @@ internal static class TenantScreenViewEndpoints
         "inventory-movement-history", "inventory-stock", "inventory-stock-movements", "inventory-trace-balances",
         "inventory-transfers", "inventory-warehouse-locations", "inventory-warehouse-reconciliation", "inventory-warehouses",
         "manufacturing-cost-variance", "manufacturing-mrp-lines", "manufacturing-orders", "manufacturing-recipes",
-        "manufacturing-work-centers", "operational-definitions", "operational-project-tasks", "operational-project-time-entries",
+        "manufacturing-work-centers", "operational-project-tasks", "operational-project-time-entries",
         "operational-projects", "payment-instruments", "purchase-delivery-note-lines", "purchase-delivery-notes",
         "purchase-delivery-order-lines", "purchase-invoice-receipt-selection", "purchase-invoices", "purchase-order-delivery-notes",
         "purchase-order-receipts", "purchase-orders", "purchase-receipts", "purchase-requests", "purchase-supplier-quotes",
@@ -185,10 +185,6 @@ internal static class TenantScreenViewEndpoints
     private static readonly ScreenViewField[] CustomerDistrictsScreenFields =
     [
         new("name", "İlçe", true), new("province", "İl", true), new("status", "Durum", true), new("actions", "İşlemler", true, Fixed: true)
-    ];
-    private static readonly ScreenViewField[] OperationalDefinitionsScreenFields =
-    [
-        new("kind", "Tür", true), new("code", "Kod", true), new("name", "Ad", true), new("status", "Durum", true), new("actions", "İşlemler", true, Fixed: true)
     ];
     private static readonly ScreenViewField[] InventoryMovementHistoryFields =
     [
@@ -664,7 +660,6 @@ internal static class TenantScreenViewEndpoints
             new ScreenViewCatalog("foreign-trade-files", "Dış ticaret dosyaları", ForeignTradeFilesScreenFields),
             new ScreenViewCatalog("customer-provinces", "Müşteri il tanımları", CustomerProvincesScreenFields),
             new ScreenViewCatalog("customer-districts", "Müşteri ilçe tanımları", CustomerDistrictsScreenFields),
-            new ScreenViewCatalog("operational-definitions", "Organizasyon tanımları", OperationalDefinitionsScreenFields),
             new ScreenViewCatalog("manufacturing-recipes", "Ürün reçeteleri", ManufacturingRecipesScreenFields),
             new ScreenViewCatalog("manufacturing-cost-variance", "Üretim maliyet farkı", ManufacturingCostVarianceScreenFields),
             new ScreenViewCatalog("finance-credit-exposure-facilities", "Kredi bazında maruziyet", FinanceCreditExposureFacilitiesScreenFields),
@@ -1102,11 +1097,6 @@ internal static class TenantScreenViewEndpoints
         if (string.Equals(key, "customer-districts", StringComparison.OrdinalIgnoreCase))
         {
             catalog = new ScreenViewCatalog("customer-districts", "Müşteri ilçe tanımları", CustomerDistrictsScreenFields);
-            return true;
-        }
-        if (string.Equals(key, "operational-definitions", StringComparison.OrdinalIgnoreCase))
-        {
-            catalog = new ScreenViewCatalog("operational-definitions", "Organizasyon tanımları", OperationalDefinitionsScreenFields);
             return true;
         }
         if (string.Equals(key, "inventory-movement-history", StringComparison.OrdinalIgnoreCase))

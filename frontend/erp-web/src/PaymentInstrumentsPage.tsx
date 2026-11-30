@@ -851,6 +851,7 @@ export default function PaymentInstrumentsPage({
             if (!selected) return;
             setCollectAccount((current) => ({ ...current, [selected.id]: value }));
           }}
+          onClose={() => setSelectedId(null)}
           accountSelectRef={opened ? undefined : accountSelectRef}
         />
       </div>

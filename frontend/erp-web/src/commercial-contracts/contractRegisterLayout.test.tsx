@@ -55,6 +55,7 @@ function renderRegister() {
       onStatusFilterChange={noop}
       onRefresh={noop}
       onSelect={noop}
+      onClearSelection={noop}
       onTabChange={noop}
       onTransition={noop}
       onClearFilters={noop}

@@ -108,6 +108,8 @@ public static class SalesOrderEndpoints
                     DiscountAmount = amounts.DiscountAmount, TaxAmount = amounts.TaxAmount, LineTotal = amounts.LineTotal });
             }
             db.SalesOrders.Add(order);
+            if (userId is { } creatorId)
+                await BusinessRuleEndpoints.ApplySalesOrderRulesAsync(db, order, creatorId, TenantBusinessRuleEngine.SalesOrderCreated, ct);
             foreach (var field in normalizedFields.Values)
             {
                 db.SalesOrderCustomFieldValues.Add(new SalesOrderCustomFieldValue { TenantId = tenantId, OrderId = order.Id, DefinitionId = field.Definition.Id, Value = field.Value, DefinitionVersion = field.Definition.Version });

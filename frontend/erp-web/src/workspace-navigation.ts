@@ -38,7 +38,6 @@ export const purchasingNavigationPages: SalesPageKey[] = ['sales-requests','sale
 const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'finance-journal-voucher-document': { tr: 'Yevmiye Fişi Belgesi', en: 'Journal voucher document' },
   modules: { tr: 'Modül pazaryeri', en: 'Module marketplace' },
-  'location-definitions': { tr: 'İş yeri, şube ve fabrika', en: 'Workplaces, branches and plants' },
   'address-definitions': { tr: 'Adres tanımları', en: 'Address definitions' },
   'customer-groups': { tr: 'Cari Grupları', en: 'Customer groups' },
   'screen-views': { tr: 'Ekran Düzenleri', en: 'Screen layouts' },

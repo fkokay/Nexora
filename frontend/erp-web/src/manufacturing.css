@@ -790,3 +790,9 @@ html[data-theme='dark'] #root .manufacturing-order-inspector h3 { color: var(--n
 @media (max-width: 900px) {
   #root .mfg-rf .mfg-rf-operations .mfg-rf-op-details { grid-template-columns: minmax(0, 1fr); }
 }
+
+.mfg-work-center-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}

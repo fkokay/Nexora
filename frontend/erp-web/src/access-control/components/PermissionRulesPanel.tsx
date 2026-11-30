@@ -1,5 +1,6 @@
-import { Search, ShieldCheck } from "lucide-react";
+import { Search } from "lucide-react";
 import type { PermissionDefinition, PermissionRule } from "../../erp-types";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 type Props = {
   rules: PermissionRule[];
@@ -74,69 +75,19 @@ export function PermissionRulesPanel({
         )}
       </div>
       {selectedRule && (
-        <aside className="security-record-pane">
-          <div className="security-record-heading">
-            <div>
-              <span>İZİN POLİTİKASI</span>
-              <h3>{definitions.find((definition) => definition.code === selectedRule.permissionCode)?.description || "İzin"}</h3>
-              <small className="security-technical-key">{selectedRule.permissionCode}</small>
-              <small>
-                {selectedRule.isActive ? "Etkin" : "Pasif"} ·{" "}
-                {selectedRule.effect === "Allow" ? "İzin ver" : "Reddet"}
-              </small>
-            </div>
-            <ShieldCheck size={18} />
-          </div>
-          <dl>
-            <div>
-              <dt>Açıklama</dt>
-              <dd>
-                {definitions.find(
-                  (definition) =>
-                    definition.code === selectedRule.permissionCode,
-                )?.description || "İzin kataloğunda açıklama tanımlanmamış."}
-              </dd>
-            </div>
-            <div>
-              <dt>Hedef</dt>
-              <dd>
-                {selectedRule.subjectType === "Role"
-                  ? roleLabel(selectedRule.subjectRole)
-                  : `${selectedRule.subjectDisplayName || selectedRule.subjectUserId} · üye`}
-              </dd>
-            </div>
-            <div>
-              <dt>İşlem</dt>
-              <dd>{actionLabel(selectedRule.action)} <small className="security-technical-key">{selectedRule.action}</small></dd>
-            </div>
-            <div>
-              <dt>Kaynak türü</dt>
-              <dd>{selectedRule.resourceType || "Tüm kaynaklar"}</dd>
-            </div>
-            <div>
-              <dt>ABAC koşulu</dt>
-              <dd>
-                {selectedRule.attributeName
-                  ? `${attributeLabel(selectedRule.attributeName)} ${operatorLabel(selectedRule.attributeOperator)} ${selectedRule.attributeValue}`
-                  : "Koşul yok"}
-              </dd>
-            </div>
-            <div>
-              <dt>Oluşturulma</dt>
-              <dd>
-                {new Date(selectedRule.createdAt).toLocaleString("tr-TR")}
-              </dd>
-            </div>
-          </dl>
-          <button
-            type="button"
-            className="row-action danger-action"
-            disabled={busy}
-            onClick={() => void remove(selectedRule)}
-          >
-            Seçili kuralı sil
-          </button>
-        </aside>
+        <RecordDetailPanel ariaLabel="İzin kuralı ayrıntısı" className="security-record-pane" kind="Erişim kuralı"
+          code={selectedRule.permissionCode}
+          title={definitions.find((definition) => definition.code === selectedRule.permissionCode)?.description || "İzin"}
+          tags={<><span>{selectedRule.isActive ? "Etkin" : "Pasif"}</span><span>{selectedRule.effect === "Allow" ? "İzin ver" : "Reddet"}</span></>}
+          facts={[
+            { label: "Özne", value: selectedRule.subjectType === "Role" ? roleLabel(selectedRule.subjectRole) : `${selectedRule.subjectDisplayName || selectedRule.subjectUserId} · üye` },
+            { label: "Eylem", value: <>{actionLabel(selectedRule.action)} <small className="security-technical-key">{selectedRule.action}</small></> },
+            { label: "Kaynak", value: selectedRule.resourceType || "Tüm kaynaklar" },
+            { label: "Koşul", value: selectedRule.attributeName ? `${attributeLabel(selectedRule.attributeName)} ${operatorLabel(selectedRule.attributeOperator)} ${selectedRule.attributeValue}` : "Koşul yok" },
+            { label: "Oluşturulma", value: new Date(selectedRule.createdAt).toLocaleString("tr-TR") },
+          ]}
+          danger={{ label: "Kuralı kaldır", disabled: busy, onClick: () => void remove(selectedRule) }}
+          onClose={() => setSelectedRuleId("")} />
       )}
     </section>
   );

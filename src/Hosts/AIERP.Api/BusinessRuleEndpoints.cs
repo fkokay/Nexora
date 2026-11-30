@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using AIERP.Api.DocumentRules;
 using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
@@ -149,8 +150,22 @@ internal static class BusinessRuleEndpoints
         });
     }
 
-    internal static async Task ApplyPurchaseRequestRulesAsync(TenantDbContext db, PurchaseRequest request, CancellationToken ct)
+    internal static async Task<DocumentRuleOutcome> ApplyPurchaseRequestRulesAsync(TenantDbContext db, PurchaseRequest request, CancellationToken ct)
     {
+        var documentFacts = new Dictionary<string, object?> { ["lineCount"] = (decimal)request.Lines.Count, ["description"] = request.Description,
+            ["requestDate"] = request.RequestDate, ["neededByDate"] = request.NeededByDate };
+        var documentOutcome = await DocumentRuleEndpoints.EvaluatePublishedAsync(db, request.TenantId, "satinalma.talep", "onayla", documentFacts, ct);
+        if (documentOutcome.Approvals.Count > 0)
+        {
+            if (documentOutcome.Approvals.Any(rule => rule.ApproverUserIds.All(person => person == request.RequestedByUserId)))
+                return new(documentOutcome.Matched.Append(new DocumentRule("noApprover", int.MaxValue, true, true, null, null, null,
+                    DocumentRuleAction.Block, [], "Talebi oluşturan kullanıcı kendi onayını veremez.")).ToList());
+            await DocumentRuleApprovalWorkflow.StartAsync(db, request.TenantId, "satinalma.talep", "PurchaseRequest", request.Code,
+                request.Id, documentOutcome.Approvals, request.RequestedByUserId, ct);
+        }
+        foreach (var warning in documentOutcome.Warnings)
+            db.AuditEvents.Add(new AuditEvent { TenantId = request.TenantId, UserId = request.RequestedByUserId,
+                Action = "document-rule.warned", Resource = $"{request.Code}:{warning.Code}:{warning.Message}" });
         var facts = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["code"] = request.Code,
@@ -160,8 +175,10 @@ internal static class BusinessRuleEndpoints
             ["requestDate"] = request.RequestDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             ["neededByDate"] = request.NeededByDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? ""
         };
-        await EvaluateAndRouteAsync(db, request.TenantId, request.Id, TenantBusinessRuleEngine.PurchaseRequestSubmitted,
-            "PurchaseRequest", $"{request.Code} · {request.Description}", request.RequestedByUserId, facts, ct);
+        if (documentOutcome.Approvals.Count == 0)
+            await EvaluateAndRouteAsync(db, request.TenantId, request.Id, TenantBusinessRuleEngine.PurchaseRequestSubmitted,
+                "PurchaseRequest", $"{request.Code} · {request.Description}", request.RequestedByUserId, facts, ct);
+        return documentOutcome;
     }
 
     internal static async Task ApplySalesQuoteAcceptedRulesAsync(TenantDbContext db, SalesQuote quote, Guid actorUserId, CancellationToken ct)
@@ -196,6 +213,36 @@ internal static class BusinessRuleEndpoints
         };
         return EvaluateAndRouteAsync(db, order.TenantId, order.Id, TenantBusinessRuleEngine.PurchaseOrderCreated,
             "PurchaseOrder", order.Code, actorUserId, facts, ct);
+    }
+
+    internal static async Task<DocumentRuleOutcome> ApplyPurchaseOrderDocumentRulesAsync(TenantDbContext db, PurchaseOrder order, Guid actorUserId, CancellationToken ct)
+    {
+        var facts = new Dictionary<string, object?> { ["grandTotal"] = order.GrandTotal, ["lineCount"] = (decimal)order.Lines.Count,
+            ["supplierId"] = order.SupplierId.ToString("D"), ["currency"] = order.CurrencyCode, ["orderDate"] = order.OrderDate };
+        var outcome = await DocumentRuleEndpoints.EvaluatePublishedAsync(db, order.TenantId, "satinalma.siparis", "onayla", facts, ct);
+        if (outcome.Approvals.Count > 0)
+        {
+            if (outcome.Approvals.Any(rule => rule.ApproverUserIds.All(person => person == actorUserId)))
+                return new(outcome.Matched.Append(new DocumentRule("noApprover", int.MaxValue, true, true, null, null, null,
+                    DocumentRuleAction.Block, [], "Kuralı oluşturan kullanıcı kendi onayını veremez." )).ToList());
+            await DocumentRuleApprovalWorkflow.StartAsync(db, order.TenantId, "satinalma.siparis", "PurchaseOrder", order.Code,
+                order.Id, outcome.Approvals, actorUserId, ct);
+        }
+        foreach (var warning in outcome.Warnings)
+            db.AuditEvents.Add(new AuditEvent { TenantId = order.TenantId, UserId = actorUserId, Action = "document-rule.warned", Resource = $"{order.Code}:{warning.Code}:{warning.Message}" });
+        return outcome;
+    }
+
+    internal static Task<bool> ApplySalesOrderRulesAsync(TenantDbContext db, SalesOrder order, Guid actorUserId, string trigger, CancellationToken ct)
+    {
+        var facts = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["code"] = order.Code, ["customerId"] = order.CustomerId.ToString("D"), ["currencyCode"] = order.CurrencyCode,
+            ["lineCount"] = order.Lines.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["grandTotal"] = order.GrandTotal.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["orderDate"] = order.OrderDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+        };
+        return EvaluateAndRouteAsync(db, order.TenantId, order.Id, trigger, "SalesOrder", order.Code, actorUserId, facts, ct);
     }
 
     internal static Task<bool> ApplyProjectTaskCompletedRulesAsync(TenantDbContext db, OperationalProject project,

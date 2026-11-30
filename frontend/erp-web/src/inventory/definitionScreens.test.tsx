@@ -914,7 +914,8 @@ describe('Raf ve Konumlar definition screen', () => {
     expect(within(pane()).getByText('Bir konum seçin.')).toBeTruthy();
     await selectLocation('A-01');
     expect(within(pane()).queryByRole('textbox')).toBeNull();
-    expect(within(pane()).getByText('Konum bakiyesi')).toBeTruthy();
+    expect(within(pane()).getByRole('heading', { name: 'Raf A' })).toBeTruthy();
+    expect(within(pane()).getByText('Stok çeşidi')).toBeTruthy();
     expect(command('new')).toBeNull();
     expect(command('delete')).toBeNull();
   });

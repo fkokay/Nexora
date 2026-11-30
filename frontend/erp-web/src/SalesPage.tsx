@@ -7517,7 +7517,6 @@ function PurchasingPanel({
       purchaseListPanel = request ? (
         <PurchaseRequestListPanel
           row={request}
-          needHint={requestNeedHint(request)}
           quotes={requestHasQuotes(request.status) ? (cachedQuotes ?? "loading") : undefined}
           decision={decisionControls && <div className="pr-ld-decision">{decisionControls}</div>}
           onOpen={() => void openRequest(request.id)}

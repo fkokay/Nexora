@@ -521,7 +521,9 @@ public static class ManufacturingEndpoints
                         }
                         db.PurchaseRequests.Add(purchaseRequest);
                         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "purchase-request.submitted-from-mrp", Resource = code });
-                        await BusinessRuleEndpoints.ApplyPurchaseRequestRulesAsync(db, purchaseRequest, ct);
+                        var requestRuleOutcome = await BusinessRuleEndpoints.ApplyPurchaseRequestRulesAsync(db, purchaseRequest, ct);
+                        if (requestRuleOutcome.Blocks.Count > 0)
+                            return Results.Conflict(new { error = requestRuleOutcome.Blocks[0].Message, code = "blocked" });
                         created.Add(new MrpConversionResult(suggestion.Index, "PurchaseRequest", purchaseRequest.Id, code));
                     }
                     else

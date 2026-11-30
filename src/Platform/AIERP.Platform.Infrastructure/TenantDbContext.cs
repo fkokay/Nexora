@@ -32,7 +32,6 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     public DbSet<DirectCashBudgetLine> DirectCashBudgetLines => Set<DirectCashBudgetLine>();
     public DbSet<AccountingRuleProfile> AccountingRuleProfiles => Set<AccountingRuleProfile>();
     public DbSet<PayrollEmployeeWorkplaceAssignment> PayrollEmployeeWorkplaceAssignments => Set<PayrollEmployeeWorkplaceAssignment>();
-    public DbSet<WorkplaceDefinition> WorkplaceDefinitions => Set<WorkplaceDefinition>();
     public DbSet<PayrollWorkplaceCalendar> PayrollWorkplaceCalendars => Set<PayrollWorkplaceCalendar>();
     public DbSet<PayrollEmployeeWorkCalendarOverride> PayrollEmployeeWorkCalendarOverrides => Set<PayrollEmployeeWorkCalendarOverride>();
     public DbSet<PayrollPriorEmployerTaxBaseDeclaration> PayrollPriorEmployerTaxBaseDeclarations => Set<PayrollPriorEmployerTaxBaseDeclaration>();
