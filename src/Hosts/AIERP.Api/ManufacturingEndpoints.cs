@@ -43,6 +43,74 @@ public static class ManufacturingEndpoints
         var orders = group.MapGroup("/orders");
         var workCenters = group.MapGroup("/work-centers");
 
+        group.MapGet("/setup-families", async (string? q, bool? isActive, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
+            var query = db.ManufacturingSetupFamilies.AsNoTracking().Where(x => x.TenantId == tenantId);
+            if (isActive is not null) query = query.Where(x => x.IsActive == isActive);
+            var search = q?.Trim();
+            if (!string.IsNullOrEmpty(search)) query = query.Where(x => x.Code.Contains(search) || x.Name.Contains(search));
+            var rows = await query.OrderBy(x => x.Code).Select(x => new { x.Id, x.Code, x.Name, x.IsActive, x.CreatedAt, x.RowVersion,
+                recipeOperationCount = db.BillOfMaterialOperations.Count(o => o.TenantId == tenantId && o.SetupFamilyCode == x.Code),
+                ruleCount = db.ManufacturingSetupTransitionRules.Count(r => r.TenantId == tenantId && (r.FromSetupFamilyCode == x.Code || r.ToSetupFamilyCode == x.Code)),
+                openOrderSnapshotCount = (from operation in db.ManufacturingOrderOperations
+                    join order in db.ManufacturingOrders on new { operation.TenantId, Id = operation.ManufacturingOrderId } equals new { order.TenantId, Id = order.Id }
+                    where operation.TenantId == tenantId && operation.SetupFamilyCodeSnapshot == x.Code &&
+                        order.Status != ManufacturingOrderStatus.Completed && order.Status != ManufacturingOrderStatus.Cancelled
+                    select operation).Count() }).ToListAsync(ct);
+            return Results.Ok(rows);
+        });
+        group.MapPost("/setup-families", async (SetupFamilyCreateRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
+            var code = NormalizeSetupFamily(request.Code);
+            var name = request.Name?.Trim();
+            if (code is null || code.Length == 0 || string.IsNullOrWhiteSpace(name) || name.Length > 160)
+                return Results.BadRequest(new { error = "Kod geçerli olmalı; ad 1–160 karakter olmalıdır." });
+            if (await db.ManufacturingSetupFamilies.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct))
+                return Results.Conflict(new { error = $"Kurulum ailesi '{code}' zaten tanımlı." });
+            var family = new ManufacturingSetupFamily { TenantId = tenantId, Code = code, Name = name, RowVersion = System.Security.Cryptography.RandomNumberGenerator.GetBytes(8) };
+            db.ManufacturingSetupFamilies.Add(family);
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "manufacturing.setup-family.created", Resource = AuditResourceSanitizer.Sanitize(code) });
+            try { await db.SaveChangesAsync(ct); } catch (DbUpdateException) { return Results.Conflict(new { error = $"Kurulum ailesi '{code}' zaten tanımlı." }); }
+            return Results.Created($"/api/manufacturing/setup-families/{family.Id}", family);
+        });
+        group.MapPut("/setup-families/{id:guid}", async (Guid id, SetupFamilyUpdateRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
+            var family = await db.ManufacturingSetupFamilies.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+            if (family is null) return Results.NotFound();
+            if (request.RowVersion is not { Length: > 0 } || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(family.RowVersion, request.RowVersion))
+                return Results.Conflict(new { error = "Kurulum ailesi başka bir kullanıcı tarafından değiştirildi. Yenileyip tekrar deneyin." });
+            var name = request.Name?.Trim();
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 160) return Results.BadRequest(new { error = "Ad 1–160 karakter olmalıdır." });
+            family.Name = name;
+            family.RowVersion = System.Security.Cryptography.RandomNumberGenerator.GetBytes(8);
+            db.Entry(family).Property(x => x.RowVersion).OriginalValue = request.RowVersion;
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "manufacturing.setup-family.updated", Resource = AuditResourceSanitizer.Sanitize(family.Code) });
+            try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "Kurulum ailesi başka bir kullanıcı tarafından değiştirildi. Yenileyip tekrar deneyin." }); }
+            return Results.Ok(family);
+        });
+        group.MapPost("/setup-families/{id:guid}/deactivate", (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) => SetSetupFamilyActive(id, false, user, db, ct));
+        group.MapPost("/setup-families/{id:guid}/activate", (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) => SetSetupFamilyActive(id, true, user, db, ct));
+        group.MapDelete("/setup-families/{id:guid}", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
+            var family = await db.ManufacturingSetupFamilies.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+            if (family is null) return Results.NotFound();
+            var used = await db.BillOfMaterialOperations.AnyAsync(x => x.TenantId == tenantId && x.SetupFamilyCode == family.Code, ct) ||
+                await db.ManufacturingSetupTransitionRules.AnyAsync(x => x.TenantId == tenantId && (x.FromSetupFamilyCode == family.Code || x.ToSetupFamilyCode == family.Code), ct) ||
+                await (from operation in db.ManufacturingOrderOperations
+                       join order in db.ManufacturingOrders on new { operation.TenantId, Id = operation.ManufacturingOrderId } equals new { order.TenantId, Id = order.Id }
+                       where operation.TenantId == tenantId && operation.SetupFamilyCodeSnapshot == family.Code &&
+                           order.Status != ManufacturingOrderStatus.Completed && order.Status != ManufacturingOrderStatus.Cancelled
+                       select operation).AnyAsync(ct);
+            if (used) return Results.Conflict(new { error = "Kurulum ailesi kullanılıyor. Pasife alın." });
+            db.ManufacturingSetupFamilies.Remove(family);
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "manufacturing.setup-family.deleted", Resource = AuditResourceSanitizer.Sanitize(family.Code) });
+            await db.SaveChangesAsync(ct); return Results.NoContent();
+        });
+
         group.MapGet("/capacity-load", async (DateOnly? from, DateOnly? to, Guid? workCenterId, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
@@ -246,6 +314,8 @@ public static class ManufacturingEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["rules"] = ["En fazla 500 benzersiz aile geçişi tanımlayın. Aile kodları 48 karakteri aşamaz; yasak geçişte setup süresi 0 olmalıdır."] });
             var center = await db.ManufacturingWorkCenters.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (center is null) return Results.NotFound();
+            var invalidFamily = await FindInvalidSetupFamilyAsync(db, tenantId, normalizedRules.SelectMany(x => new[] { x.From, x.To }), ct);
+            if (invalidFamily is not null) return Results.BadRequest(new { error = $"Kurulum ailesi '{invalidFamily}' tanımlı değil veya pasif." });
             var current = await db.ManufacturingSetupTransitionRules.Where(x => x.TenantId == tenantId && x.WorkCenterId == id).ToListAsync(ct);
             db.ManufacturingSetupTransitionRules.RemoveRange(current);
             var replacements = normalizedRules.Select(x => new ManufacturingSetupTransitionRule { TenantId = tenantId, WorkCenterId = id,
@@ -748,6 +818,8 @@ public static class ManufacturingEndpoints
                     x.SetupMinutes + x.RunMinutesPerOutputUnit <= 0m) ||
                 operations.Select(x => x.Sequence).Distinct().Count() != operations.Count)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["operations"] = ["Operasyon sırası benzersiz olmalı; makine listesi tercih edilen merkezi içermeli (en fazla 20 makine); bekleme 0–365 gün olmalı; süreler negatif olamaz ve en az bir süre pozitif olmalıdır (en fazla 50 operasyon)."] });
+            var invalidSetupFamily = await FindInvalidSetupFamilyAsync(db, tenantId, operations.Select(x => x.SetupFamilyCode), ct);
+            if (invalidSetupFamily is not null) return Results.BadRequest(new { error = $"Kurulum ailesi '{invalidSetupFamily}' tanımlı değil veya pasif." });
             var workCenterIds = operations.SelectMany(x => GetEligibleWorkCenterIds(x)).Distinct().ToArray();
             var activeCenters = await db.ManufacturingWorkCenters.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive && workCenterIds.Contains(x.Id)).ToListAsync(ct);
             if (activeCenters.Count != workCenterIds.Length)
@@ -806,6 +878,8 @@ public static class ManufacturingEndpoints
                         (x.EligibleWorkCenterIds.Distinct().Count() != x.EligibleWorkCenterIds.Count || !x.EligibleWorkCenterIds.Contains(x.WorkCenterId))) ||
                     x.SetupMinutes + x.RunMinutesPerOutputUnit <= 0m) || operations.Select(x => x.Sequence).Distinct().Count() != operations.Count)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["operations"] = ["Operasyon sırası benzersiz olmalı; makine listesi tercih edilen merkezi içermeli (en fazla 20 makine); bekleme 0–365 gün olmalı; süreler negatif olamaz ve en az bir süre pozitif olmalıdır (en fazla 50 operasyon)."] });
+            var invalidSetupFamily = await FindInvalidSetupFamilyAsync(db, tenantId, operations.Select(x => x.SetupFamilyCode), ct);
+            if (invalidSetupFamily is not null) return Results.BadRequest(new { error = $"Kurulum ailesi '{invalidSetupFamily}' tanımlı değil veya pasif." });
             var workCenterIds = operations.SelectMany(x => GetEligibleWorkCenterIds(x)).Distinct().ToArray();
             var activeCenters = await db.ManufacturingWorkCenters.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive && workCenterIds.Contains(x.Id)).ToListAsync(ct);
             if (activeCenters.Count != workCenterIds.Length) return Results.ValidationProblem(new Dictionary<string, string[]> { ["operations"] = ["Operasyonlardan biri için aktif iş merkezi bulunamadı."] });
@@ -1775,6 +1849,28 @@ public static class ManufacturingEndpoints
         return normalized.Length <= 48 && (normalized.Length == 0 || Regex.IsMatch(normalized, "^[A-Z0-9][A-Z0-9._-]*$")) ? normalized : null;
     }
 
+    private static async Task<IResult> SetSetupFamilyActive(Guid id, bool active, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct)
+    {
+        if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
+        var family = await db.ManufacturingSetupFamilies.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+        if (family is null) return Results.NotFound();
+        family.IsActive = active;
+        db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId,
+            Action = active ? "manufacturing.setup-family.activated" : "manufacturing.setup-family.deactivated",
+            Resource = AuditResourceSanitizer.Sanitize(family.Code) });
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(family);
+    }
+
+    private static async Task<string?> FindInvalidSetupFamilyAsync(TenantDbContext db, Guid tenantId, IEnumerable<string?> values, CancellationToken ct)
+    {
+        var codes = values.Select(NormalizeSetupFamily).Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.Ordinal).ToArray();
+        if (codes.Length == 0) return null;
+        var active = await db.ManufacturingSetupFamilies.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive && codes.Contains(x.Code))
+            .Select(x => x.Code).ToListAsync(ct);
+        return codes.FirstOrDefault(x => !active.Contains(x, StringComparer.Ordinal));
+    }
+
     private static async Task<Dictionary<Guid, string>> SnapshotSetupTransitionsAsync(TenantDbContext db, Guid tenantId,
         IEnumerable<BillOfMaterialOperation> operations, CancellationToken ct)
     {
@@ -1922,6 +2018,8 @@ public sealed record WorkCenterCalendarView(Guid WorkCenterId, int WorkingDaysMa
 public sealed record SetupTransitionRuleWriteRequest(string FromSetupFamilyCode, string ToSetupFamilyCode, decimal SetupMinutes = 0m, bool IsTransitionAllowed = true);
 public sealed record SetupTransitionRulesWriteRequest(IReadOnlyList<SetupTransitionRuleWriteRequest>? Rules);
 public sealed record SetupTransitionRuleView(string FromSetupFamilyCode, string ToSetupFamilyCode, decimal SetupMinutes, bool IsTransitionAllowed);
+public sealed record SetupFamilyCreateRequest(string? Code, string? Name);
+public sealed record SetupFamilyUpdateRequest(string? Name, byte[]? RowVersion);
 public sealed record BomWriteRequest(string? Code, string? Name, Guid ProductStockItemId, decimal OutputQuantity, IReadOnlyList<BomLineWriteRequest> Lines,
     IReadOnlyList<BomOperationWriteRequest>? Operations = null);
 public sealed record BomLineWriteRequest(Guid ComponentStockItemId, decimal Quantity, decimal ScrapPercent = 0m, decimal StandardUnitCostBase = 0m);

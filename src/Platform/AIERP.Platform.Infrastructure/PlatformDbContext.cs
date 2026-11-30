@@ -100,6 +100,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     public DbSet<ManufacturingWorkCenter> ManufacturingWorkCenters => Set<ManufacturingWorkCenter>();
     public DbSet<ManufacturingWorkCenterCapacityOverride> ManufacturingWorkCenterCapacityOverrides => Set<ManufacturingWorkCenterCapacityOverride>();
     public DbSet<ManufacturingSetupTransitionRule> ManufacturingSetupTransitionRules => Set<ManufacturingSetupTransitionRule>();
+    public DbSet<ManufacturingSetupFamily> ManufacturingSetupFamilies => Set<ManufacturingSetupFamily>();
     public DbSet<BillOfMaterialOperation> BillOfMaterialOperations => Set<BillOfMaterialOperation>();
     public DbSet<BillOfMaterialOperationWorkCenterOption> BillOfMaterialOperationWorkCenterOptions => Set<BillOfMaterialOperationWorkCenterOption>();
     public DbSet<ManufacturingOrder> ManufacturingOrders => Set<ManufacturingOrder>();
@@ -2951,6 +2952,16 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<ManufacturingWorkCenter>().WithMany().HasForeignKey(x => new { x.TenantId, x.WorkCenterId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ManufacturingSetupFamily>(e =>
+        {
+            e.ToTable("ManufacturingSetupFamilies");
+            e.HasKey(x => x.Id); e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(48).IsUnicode(false).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<ManufacturingSetupTransitionRule>(e =>
         {

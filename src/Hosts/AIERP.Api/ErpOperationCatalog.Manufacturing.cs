@@ -26,6 +26,7 @@ internal static partial class ErpOperationCatalog
         const string boms = "/api/manufacturing/boms";
         const string bom = boms + "/{id}";
         const string workCenters = "/api/manufacturing/work-centers";
+        const string setupFamilies = "/api/manufacturing/setup-families";
         var id = Route("id");
         var operationId = Route("operationId");
         static ErpOperationColumn Col(string code, string type) => new(code, Label(code), type);
@@ -107,6 +108,16 @@ internal static partial class ErpOperationCatalog
         yield return Write(ManufacturingModule, "uretim.recete.pasifeAl", "Ürün reçetesini pasife al", "update", "POST", bom + "/deactivate",
             [id], None, null, null);
 
+        yield return Read(ManufacturingModule, "uretim.kurulumAilesi.listele", "Kurulum ailelerini listele", setupFamilies,
+            [Query("q", "text"), Query("isActive", "bool")], List(Cols("id:guid", "code:text", "name:text", "isActive:bool", "recipeOperationCount:int", "ruleCount:int"), null));
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.olustur", "Kurulum ailesi oluştur", "insert", "POST", setupFamilies,
+            BodyParameters<SetupFamilyCreateRequest>(sourceBacked: false), Record(Cols("id:guid", "code:text", "name:text", "isActive:bool")), null, null);
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.guncelle", "Kurulum ailesini güncelle", "update", "PUT", setupFamilies + "/{id}",
+            [id, .. BodyParameters<SetupFamilyUpdateRequest>(sourceBacked: false)], Record(Cols("id:guid", "code:text", "name:text", "isActive:bool")), null, null);
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.pasifeAl", "Kurulum ailesini pasife al", "update", "POST", setupFamilies + "/{id}/deactivate", [id], None, null, null);
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.etkinlestir", "Kurulum ailesini etkinleştir", "update", "POST", setupFamilies + "/{id}/activate", [id], None, null, null);
+        yield return Write(ManufacturingModule, "uretim.kurulumAilesi.sil", "Kurulum ailesini sil", "delete", "DELETE", setupFamilies + "/{id}", [id], None, null, null);
+
         // ---- Maliyet analizi ----
         // The handler also requires the TenantAdmin or TenantUser role and the manufacturingOrders report source right; the
         // catalog resolves only the route permission, so a page shows the server's 403 for anyone else.
@@ -122,6 +133,7 @@ internal static partial class ErpOperationCatalog
     /// <summary>Üretim label codes (only codes the shared dictionary does not already define).</summary>
     private static KeyValuePair<string, string>[] ManufacturingLabels() =>
     [
+        new("recipeOperationCount", "Kullanıldığı reçete operasyonu"), new("ruleCount", "Kural sayısı"),
         // Kapasite yükleme
         new("from", "Başlangıç tarihi"), new("to", "Bitiş tarihi"), new("workCenters", "İş merkezleri"), new("allocations", "Kapasite tahsisleri"),
         new("capacityMinutesPerDay", "Günlük kapasite (dk)"), new("workingDaysMask", "Çalışma günleri"),
