@@ -22,5 +22,5 @@
 .mcap-details th,.mcap-details td { padding:9px; border-bottom:1px solid var(--border-color, var(--border)); text-align:left; }
 .mcap-order-link { padding:0; border:0; background:none; color:var(--accent, var(--primary)); text-decoration:underline; cursor:pointer; }
 .mcap-empty { display:grid; justify-items:center; gap:8px; padding:48px 16px; border:1px dashed var(--border-color, var(--border)); border-radius:10px; color:var(--text-secondary, var(--text-muted)); }
-.mcap-error { margin:12px 0; padding:10px; color:var(--danger, #c53030); }
+.mcap-error { margin:12px 0; padding:10px; color:var(--nx-bad); }
 .mcap-loading { display:block; padding:8px; color:var(--text-secondary, var(--text-muted)); }
