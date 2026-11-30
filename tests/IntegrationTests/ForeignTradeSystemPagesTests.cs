@@ -30,6 +30,8 @@ public sealed class ForeignTradeSystemPagesTests
         "disTicaret.dosya.listele", "disTicaret.dosya.getir", "disTicaret.dosya.ozet", "disTicaret.dosya.olustur", "disTicaret.dosya.guncelle",
         "disTicaret.dosya.planla", "disTicaret.dosya.sevkEt", "disTicaret.dosya.gumrugeGecir", "disTicaret.dosya.varisKaydet",
         "disTicaret.dosya.kapat", "disTicaret.dosya.iptalEt", "disTicaret.dosya.stokBelgeleri", "disTicaret.dosya.stokBelgesiBagla",
+        "disTicaret.masraf.dosyaGetir", "disTicaret.masraf.satirlari", "disTicaret.masraf.dagitimlari", "disTicaret.masraf.adaylari",
+        "disTicaret.masraf.bagla", "disTicaret.masraf.bagKaldir", "disTicaret.masraf.dagit", "disTicaret.masraf.tersKayit",
         "disTicaret.siparis.ithalatSecenekleri", "disTicaret.siparis.ihracatSecenekleri"
     ];
 
@@ -97,6 +99,25 @@ public sealed class ForeignTradeSystemPagesTests
         Assert.Equal(("POST", "/api/foreign-trade/cases/{id}/inventory-document", "update"), (link.Method, link.Route, link.PageKind));
         Assert.Equal(new[] { "id:route", "documentId:body" }, link.Parameters.Select(x => $"{x.Name}:{x.In}"));
 
+        // Masraf dağıtımı: okumalar read, bağlama / kaldırma / dağıtma / ters kayıt execute yoluna düşer.
+        Assert.Equal(("GET", "/api/foreign-trade/cases/{id}/costs", "record"), (Op("disTicaret.masraf.dosyaGetir").Method, Op("disTicaret.masraf.dosyaGetir").Route, Op("disTicaret.masraf.dosyaGetir").Result.Shape));
+        Assert.Equal(new[] { "totalBase", "distributedBase", "pendingBase", "canDistribute", "distributeBlockedReason" }, Op("disTicaret.masraf.dosyaGetir").Result.MetaPaths);
+        Assert.Equal(("GET", "list", "lines"), (Op("disTicaret.masraf.satirlari").Method, Op("disTicaret.masraf.satirlari").Result.Shape, Op("disTicaret.masraf.satirlari").Result.RowsPath));
+        Assert.Equal(("GET", "list", "distributions"), (Op("disTicaret.masraf.dagitimlari").Method, Op("disTicaret.masraf.dagitimlari").Result.Shape, Op("disTicaret.masraf.dagitimlari").Result.RowsPath));
+        Assert.Equal(("GET", "/api/foreign-trade/cost-candidates", "list"), (Op("disTicaret.masraf.adaylari").Method, Op("disTicaret.masraf.adaylari").Route, Op("disTicaret.masraf.adaylari").Result.Shape));
+        Assert.Equal(new[] { "supplierId", "q" }, Op("disTicaret.masraf.adaylari").Parameters.Select(x => x.Name));
+        foreach (var (name, route, pageKind) in new[]
+                 {
+                     ("disTicaret.masraf.bagla", "/api/foreign-trade/cases/{id}/cost-links", "update"),
+                     ("disTicaret.masraf.bagKaldir", "/api/foreign-trade/cases/{id}/cost-links/{costLineId}/unlink", "update"),
+                     ("disTicaret.masraf.dagit", "/api/foreign-trade/cases/{id}/cost-distributions", "insert"),
+                     ("disTicaret.masraf.tersKayit", "/api/foreign-trade/cases/{id}/cost-distributions/{distributionId}/reverse", "insert")
+                 })
+        {
+            var op = Op(name);
+            Assert.Equal(("POST", route, pageKind, "record"), (op.Method, op.Route, op.PageKind, op.Result.Shape));
+            Assert.Equal("id", op.Parameters[0].Name);
+        }
         foreach (var (name, direction) in new[] { ("disTicaret.siparis.ithalatSecenekleri", "Import"), ("disTicaret.siparis.ihracatSecenekleri", "Export") })
         {
             var op = Op(name);
@@ -314,7 +335,7 @@ public sealed class ForeignTradeSystemPagesTests
     {
         // Ana alanlar sekmede değil, sekmelerin üstündeki ayrı kartta (head) çizilir.
         HeadSlotUpdateAssertions.MovesSectionToHead("foreign-trade-case", "v3-ana-alanlar", "kimlikKarti", "sekmeler",
-            new[] { "Dosya=kimlikKarti,guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti" });
+            new[] { "Dosya=kimlikKarti,guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti", "Masraflar=masrafSekmesi,masrafBaglaDugmesi,masrafDagitDugmesi,masrafTablosu,dagitimTablosu" });
     }
 
     [Fact]
@@ -322,7 +343,7 @@ public sealed class ForeignTradeSystemPagesTests
     {
         const string key = "foreign-trade-case";
         Assert.Equal("record", (string)Definition(key)["template"]!["name"]!);
-        Assert.Equal(new[] { "Güzergâh ve teslim=guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti", "Masraflar=masrafSekmesi" },
+        Assert.Equal(new[] { "Güzergâh ve teslim=guzergahKarti,zorunluNotu,bagliSiparis,ulkeNotu", "Değer ve planlama=degerKarti,degerNotu", "Referanslar ve not=referansKarti", "Masraflar=masrafSekmesi,masrafBaglaDugmesi,masrafDagitDugmesi,masrafTablosu,dagitimTablosu" },
             Strings(Props(key, "sekmeler")["tabs"]));
         Assert.Equal("{{sayfa.parametre.id}}", Binding(key, "kart", "id"));
         Assert.Equal("{{kart.rows[0].direction}}{{sayfa.parametre.direction}}", (string)Props(key, "yon")["defaultValue"]!);

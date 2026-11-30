@@ -74,13 +74,13 @@ internal static partial class ErpOperationCatalog
         yield return Read(ForeignTradeModule, "disTicaret.masraf.adaylari", "Bağlanabilir masraf fatura satırları", candidatesRoute,
             [Query("supplierId", "guid"), Query("q", "text")], List(Columns<ForeignTradeCostCandidateView>(), null));
         yield return Write(ForeignTradeModule, "disTicaret.masraf.bagla", "Masraf fatura satırlarını dosyaya bağla", "update", "POST",
-            casesRoute + "/cost-links", [id, CostLines()], Record(costViewColumns), null, null);
+            caseRoute + "/cost-links", [id, CostLines()], Record(costViewColumns), null, null);
         yield return Write(ForeignTradeModule, "disTicaret.masraf.bagKaldir", "Masraf satırı bağlantısını kaldır", "update", "POST",
-            casesRoute + "/cost-links/{costLineId}/unlink", [id, costLineId], Record(costViewColumns), null, null);
+            caseRoute + "/cost-links/{costLineId}/unlink", [id, costLineId], Record(costViewColumns), null, null);
         yield return Write(ForeignTradeModule, "disTicaret.masraf.dagit", "Masrafları mal kabul maliyetine dağıt", "insert", "POST",
-            casesRoute + "/cost-distributions", [id, .. BodyParameters<ForeignTradeCostDistributeRequest>(sourceBacked: false)], Record(costViewColumns), null, null);
+            caseRoute + "/cost-distributions", [id, .. BodyParameters<ForeignTradeCostDistributeRequest>(sourceBacked: false)], Record(costViewColumns), null, null);
         yield return Write(ForeignTradeModule, "disTicaret.masraf.tersKayit", "Masraf dağıtımını ters kaydet", "insert", "POST",
-            casesRoute + "/cost-distributions/{distributionId}/reverse", [id, distributionId, .. BodyParameters<ForeignTradeCostReverseRequest>(sourceBacked: false)], Record(costViewColumns), null, null);
+            caseRoute + "/cost-distributions/{distributionId}/reverse", [id, distributionId, .. BodyParameters<ForeignTradeCostReverseRequest>(sourceBacked: false)], Record(costViewColumns), null, null);
         var orderColumns = Columns<ForeignTradeOrderOption>();
         yield return Read(ForeignTradeModule, "disTicaret.siparis.ithalatSecenekleri", "İthalat dosyası için satınalma siparişleri", "/api/foreign-trade/orders",
             [], List(orderColumns, null)) with { FixedQuery = Direction("Import") };
