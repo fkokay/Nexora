@@ -116,6 +116,10 @@ internal static partial class ErpOperationCatalog
     /// <summary>Üretim label codes (only codes the shared dictionary does not already define).</summary>
     private static KeyValuePair<string, string>[] ManufacturingLabels() =>
     [
+        // Kapasite yükleme
+        new("from", "Başlangıç tarihi"), new("to", "Bitiş tarihi"), new("workCenters", "İş merkezleri"), new("allocations", "Kapasite tahsisleri"),
+        new("capacityMinutesPerDay", "Günlük kapasite (dk)"), new("workingDaysMask", "Çalışma günleri"),
+        new("shiftStartMinuteOfDay", "Vardiya başlangıcı"), new("shiftEndMinuteOfDay", "Vardiya bitişi"),
         // Üretim emri
         new("billOfMaterialId", "Reçete kimliği"), new("billOfMaterialName", "Reçete"), new("sourceSalesOrderId", "Kaynak sipariş kimliği"),
         new("sourceSalesOrderLineNumber", "Sipariş satırı"), new("sourceSalesOrderCode", "Kaynak sipariş"), new("plannedQuantity", "Planlanan miktar"),
