@@ -1,6 +1,7 @@
 import { Plus, Search, Trash2, Users } from "lucide-react";
 import type { FormEvent } from "react";
 import type { PermissionMember } from "../../erp-types";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 import {
   RecordFormGroup,
@@ -260,30 +261,12 @@ export function AccessMembersPanel(props: Props) {
           )}
         </div>
         {selectedMember && (
-          <aside className="security-record-pane">
-            <div className="security-record-heading">
-              <div>
-                <span>FİRMA ÜYESİ</span>
-                <h3>{selectedMember.displayName}</h3>
-                <small>{selectedMember.email}</small>
-              </div>
-              <Users size={18} />
-            </div>
-            <dl>
-              <div>
-                <dt>Firma rolü</dt>
-                <dd>{roleLabel(selectedMember.role)}</dd>
-              </div>
-              <div>
-                <dt>Platform kullanıcısı</dt>
-                <dd><span>Platform hesap kaydı</span><small className="access-technical-id">Teknik kimlik: {selectedMember.userId}</small></dd>
-              </div>
-            </dl>
-            <p>
-              Rol değişikliği, üye satırındaki rol alanından yapılır. Firma
-              yöneticisi koruması sunucu tarafından uygulanır.
-            </p>
-          </aside>
+          <RecordDetailPanel ariaLabel="Firma üyesi ayrıntısı" className="security-record-pane" code={selectedMember.userId}
+            kind="Platform üyesi" title={selectedMember.displayName} tags={<span className="nx-detail-tag info">{roleLabel(selectedMember.role)}</span>}
+            facts={[{ label: "E-posta", value: selectedMember.email }, { label: "Rol", value: roleLabel(selectedMember.role) },
+              { label: "Kaynak", value: "Platform hesabı" }, { label: "Kimlik", value: <span className="access-technical-id">{selectedMember.userId}</span> }]}
+            note="Rol değişikliği, üye satırındaki rol alanından yapılır. Firma yöneticisi koruması sunucu tarafından uygulanır."
+            onClose={() => selectMember("")} />
         )}
       </div>
     </section>

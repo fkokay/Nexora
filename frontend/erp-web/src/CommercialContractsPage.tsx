@@ -611,6 +611,7 @@ export default function CommercialContractsPage({
           if (!loading) void load();
         }}
         onSelect={(contract) => setSelectedId(contract.id)}
+        onClearSelection={() => setSelectedId(null)}
         onTabChange={setTab}
         onTransition={(status) => void transition(status)}
         onClearFilters={() => {
