@@ -26,7 +26,7 @@ describe("manufacturing setup family definition", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Kurulum ailesi ekle" }));
     fireEvent.change(await screen.findByLabelText("Kod"), { target: { value: "BOYA" } });
     fireEvent.change(screen.getByLabelText("Ad"), { target: { value: "Boya grubu" } });
-    fireEvent.click(screen.getByRole("button", { name: "Kaydet", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Kaydet$/ }));
     await waitFor(() => expect(calls.some(x => x.method === "POST")).toBe(true));
     expect(calls.find(x => x.method === "POST")?.body).toEqual({ code: "BOYA", name: "Boya grubu" });
   });

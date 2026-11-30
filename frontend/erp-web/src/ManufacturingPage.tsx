@@ -299,6 +299,10 @@ const manufacturingSections: Record<
       "Talebi, mevcut stok ve tedarikle karşılaştırıp üretim önerilerini hazırlayın.",
   },
   "manufacturing-operations": { title: "Operasyon kuyruğu", description: "Serbest bırakılmış üretim emirlerinin operasyonlarını izleyin." },
+  "manufacturing-setup-families": {
+    title: "Kurulum aileleri",
+    description: "Rota operasyonlarında ve kurulum geçiş kurallarında kullanılan kurulum ailelerini tanımlayın.",
+  },
   "manufacturing-capacity": {
     title: "Kapasite yükleme",
     description: "İş merkezlerinin günlük kullanılabilir ve tahsis edilmiş kapasitesini inceleyin.",
