@@ -39,6 +39,7 @@ const ManufacturingRecipesPage = lazy(
 const ManufacturingWorkCentersPage = lazy(
   () => import("./ManufacturingWorkCentersPage"),
 );
+const ManufacturingSetupFamiliesPage = lazy(() => import("./ManufacturingSetupFamiliesPage"));
 const ManufacturingWorkCenterCreatePage = lazy(
   () => import("./ManufacturingWorkCenterCreatePage"),
 );
@@ -361,6 +362,8 @@ function LegacyPageRouter({
     return <LegacyDocumentCard onNavigate={onNavigate} documentKey="manufacturing-recipe-document" noun="Reçete" openKey="manufacturing-recipes" openParam="id" createKey="manufacturing-recipe-document" />;
   if (page === "manufacturing-work-centers")
     return <ManufacturingWorkCentersPage {...manufacturingPageProps} />;
+  if (page === "manufacturing-setup-families")
+    return <ManufacturingSetupFamiliesPage token={token} />;
   if (page === "manufacturing-work-center-create")
     return <ManufacturingWorkCenterCreatePage {...manufacturingPageProps} />;
   if (page === "manufacturing-orders")

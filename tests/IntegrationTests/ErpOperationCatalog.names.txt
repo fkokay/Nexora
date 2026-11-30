@@ -361,6 +361,12 @@ uretim.isMerkezi.guncelle
 uretim.isMerkezi.pasifeAl
 uretim.isMerkezi.tumunuListele
 uretim.kapasite.yukleme
+uretim.kurulumAilesi.etkinlestir
+uretim.kurulumAilesi.guncelle
+uretim.kurulumAilesi.listele
+uretim.kurulumAilesi.olustur
+uretim.kurulumAilesi.pasifeAl
+uretim.kurulumAilesi.sil
 uretim.maliyetAnalizi
 uretim.operasyon.kuyruk
 uretim.operatorler

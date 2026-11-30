@@ -37,7 +37,8 @@ public sealed class ManufacturingSystemPagesTests
         "uretim.emir.iptal", "uretim.operatorler", "uretim.isMerkezi.tumunuListele", "uretim.recete.belge", "uretim.recete.tumunuListele", "uretim.recete.getir", "uretim.recete.bilesenleri",
         "uretim.recete.sil", "uretim.recete.etkinlestir", "uretim.recete.pasifeAl", "uretim.recete.guncelle", "uretim.recete.olustur", "uretim.maliyetAnalizi",
         "uretim.isMerkezi.guncelle", "uretim.isMerkezi.pasifeAl", "uretim.isMerkezi.etkinlestir", "uretim.kapasite.yukleme",
-        "uretim.operasyon.kuyruk", "uretim.bildirim.listele"
+        "uretim.operasyon.kuyruk", "uretim.bildirim.listele", "uretim.kurulumAilesi.listele", "uretim.kurulumAilesi.olustur",
+        "uretim.kurulumAilesi.guncelle", "uretim.kurulumAilesi.pasifeAl", "uretim.kurulumAilesi.etkinlestir", "uretim.kurulumAilesi.sil"
     ];
 
     internal static bool IsNewOperation(string name) => NewOperations.Contains(name, StringComparer.Ordinal);
@@ -46,7 +47,7 @@ public sealed class ManufacturingSystemPagesTests
     [
         "uretim.emir.listele", "uretim.emir.getir", "uretim.emir.operasyonlari", "uretim.emir.bilesenleri", "uretim.operatorler",
         "uretim.recete.tumunuListele", "uretim.recete.getir", "uretim.recete.belge", "uretim.recete.bilesenleri", "uretim.isMerkezi.tumunuListele",
-        "uretim.kapasite.yukleme", "uretim.operasyon.kuyruk", "uretim.bildirim.listele"
+        "uretim.kapasite.yukleme", "uretim.operasyon.kuyruk", "uretim.bildirim.listele", "uretim.kurulumAilesi.listele"
     ];
 
     // ---- Catalog ----
@@ -54,7 +55,7 @@ public sealed class ManufacturingSystemPagesTests
     [Fact]
     public void Catalog_declares_every_manufacturing_operation_in_the_manufacturing_module()
     {
-        Assert.Equal(29, NewOperations.Length);
+        Assert.Equal(35, NewOperations.Length);
         Assert.Equal(NewOperations.Append("uretim.recete.listele").Order(StringComparer.Ordinal),
             ErpOperationCatalog.All.Where(x => x.Name.StartsWith("uretim.", StringComparison.Ordinal)).Select(x => x.Name).Order(StringComparer.Ordinal));
         foreach (var name in NewOperations)
@@ -325,6 +326,8 @@ public sealed class ManufacturingSystemPagesTests
     {
         Assert.Contains("manufacturing-order-create", StandardMenuEndpoints.PageKeys);
         Assert.Contains("manufacturing-order-create", StandardMenuEndpoints.NavigablePageKeys);
+        Assert.Contains("manufacturing-setup-families", StandardMenuEndpoints.PageKeys);
+        Assert.Contains("manufacturing-setup-families", StandardMenuEndpoints.NavigablePageKeys);
         Assert.Contains("manufacturing-capacity", StandardMenuEndpoints.PageKeys);
         Assert.Contains("manufacturing-capacity", StandardMenuEndpoints.NavigablePageKeys);
         Assert.Contains("manufacturing-operations", StandardMenuEndpoints.PageKeys);

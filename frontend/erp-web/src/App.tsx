@@ -709,6 +709,7 @@ function AppContent() {
       "manufacturing-recipe-document": "Üretim Reçetesi",
       "manufacturing-recipes": "Tanımlı Reçeteler",
       "manufacturing-work-centers": "İş Merkezleri",
+      "manufacturing-setup-families": "Kurulum aileleri",
       "manufacturing-work-center-create": "İş Merkezi Tanımla",
       "manufacturing-orders": "Üretim Emirleri",
       "manufacturing-operations": "Operasyon kuyruğu",

@@ -17,6 +17,42 @@ namespace AIERP.Api.IntegrationTests;
 public sealed class ManufacturingEndpointsIntegrationTests
 {
     [Fact]
+    public async Task Setup_families_are_tenant_scoped_unique_and_protected_when_used()
+    {
+        await using var app = await StartAsync(); using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var created = await client.PostAsJsonAsync("/api/manufacturing/setup-families", new { code = " paint ", name = "Paint" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/manufacturing/setup-families", new { code = "PAINT", name = "Duplicate" })).StatusCode);
+        using var family = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var id = family.RootElement.GetProperty("id").GetGuid();
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/manufacturing/setup-families/{id}/deactivate", new { })).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/manufacturing/setup-families/{id}")).StatusCode);
+        var used = await client.GetAsync("/api/manufacturing/setup-families?q=A&isActive=true");
+        using var families = JsonDocument.Parse(await used.Content.ReadAsStringAsync());
+        var aId = families.RootElement.EnumerateArray().Single().GetProperty("id").GetGuid();
+        var centerId = await CreateWorkCenterAsync(client, "WC-FAMILY", 480, 127);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/manufacturing/work-centers/{centerId}/setup-rules", new
+        { rules = new[] { new { fromSetupFamilyCode = "A", toSetupFamilyCode = "B", setupMinutes = 10m, isTransitionAllowed = true } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/manufacturing/setup-families/{aId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/setup-families/{aId}/deactivate", new { })).StatusCode);
+        var badRules = await client.PutAsJsonAsync($"/api/manufacturing/work-centers/{centerId}/setup-rules", new
+        { rules = new[] { new { fromSetupFamilyCode = "A", toSetupFamilyCode = "B", setupMinutes = 10m, isTransitionAllowed = true } } });
+        Assert.Equal(HttpStatusCode.BadRequest, badRules.StatusCode);
+        Assert.Contains("Kurulum ailes 'A' tanımlı değil veya pasif.", await badRules.Content.ReadAsStringAsync());
+        var passiveRecipe = await client.PostAsJsonAsync("/api/manufacturing/boms/", new
+        {
+            code = "BOM-PASSIVE-FAMILY", name = "Passive family", productStockItemId = ProductId, outputQuantity = 1m,
+            lines = new[] { new { componentStockItemId = ComponentId, quantity = 1m, scrapPercent = 0m, standardUnitCostBase = 1m } },
+            operations = new[] { new { sequence = 1, workCenterId = centerId, setupMinutes = 0m, runMinutesPerOutputUnit = 1m, setupFamilyCode = "A" } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, passiveRecipe.StatusCode);
+        Assert.Contains("Kurulum ailes 'A' tanımlı değil veya pasif.", await passiveRecipe.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Work_center_update_state_and_capacity_load_are_tenant_scoped()
     {
         await using var app = await StartAsync(); using var client = app.GetTestClient();
@@ -1858,6 +1894,8 @@ public sealed class ManufacturingEndpointsIntegrationTests
             new StockItem { Id = SerialComponentId, TenantId = TenantA, Tenant = tenantA, Code = "RM-SERIAL", Name = "Serial fastener", UnitCode = "EA", TrackingMode = InventoryTrackingMode.Serial },
             new StockItem { Id = SubcomponentId, TenantId = TenantA, Tenant = tenantA, Code = "RM-PLASTIC", Name = "Plastic granulate", UnitCode = "KG" },
             new StockItem { Id = OtherProductId, TenantId = TenantB, Tenant = tenantB, Code = "FG-OTHER", Name = "Other", UnitCode = "EA" });
+        db.ManufacturingSetupFamilies.AddRange(new[] { "A", "B", "C" }.Select(code => new ManufacturingSetupFamily
+        { TenantId = TenantA, Code = code, Name = code }));
         await db.SaveChangesAsync();
         await using var platformScope = app.Services.CreateAsyncScope();
         var platformDb = platformScope.ServiceProvider.GetRequiredService<PlatformDbContext>();
