@@ -407,6 +407,7 @@ function CustomersPage({
       Record<string, string>
     >({}),
     [customerFieldRequired, setCustomerFieldRequired] = useState(false);
+  const [customerCreateOriginalValues, setCustomerCreateOriginalValues] = useState<Record<string, string>>({});
   const [customerFieldMetadataHistory, setCustomerFieldMetadataHistory] =
       useState<CustomerCustomFieldRevision[]>([]),
     [customerFieldMetadataDefinition, setCustomerFieldMetadataDefinition] =
@@ -422,6 +423,7 @@ function CustomersPage({
   // fields (its primary address, sent with the card) keep their separate state below.
   const [addresses, setAddresses] = useState<CustomerAddressItem[]>([]),
     [addressDraft, setAddressDraft] = useState<CustomerAddressDraft>(emptyAddressDraft);
+  const [customerAddressBaseline, setCustomerAddressBaseline] = useState<Pick<CustomerAddressItem, "addressLine" | "city" | "district" | "postalCode" | "countryCode"> | null>(null);
   const [addressLabel, setAddressLabel] = useState(""),
     [addressLine, setAddressLine] = useState(""),
     [addressCity, setAddressCity] = useState(""),
@@ -434,7 +436,20 @@ function CustomersPage({
       null,
     ),
     [ledgerBalance, setLedgerBalance] = useState<CustomerBalance | null>(null),
+    [customerContextBalance, setCustomerContextBalance] = useState<CustomerBalance | null>(null),
     [statementPage, setStatementPage] = useState(1);
+  useEffect(() => {
+    let active = true;
+    if (!editingCustomer) {
+      setCustomerContextBalance(null);
+      return;
+    }
+    setCustomerContextBalance(null);
+    void api<CustomerBalance>(`/api/customers/${editingCustomer.id}/balance`, token)
+      .then((balance) => { if (active) setCustomerContextBalance(balance); })
+      .catch(() => { if (active) setCustomerContextBalance(null); });
+    return () => { active = false; };
+  }, [editingCustomer?.id, token]);
   const [customerMovementOpen, setCustomerMovementOpen] = useState(false),
     [reconciliationPage, setReconciliationPage] = useState(1);
   const [salesInvoicesCustomer, setSalesInvoicesCustomer] =
@@ -867,6 +882,8 @@ function CustomersPage({
   );
   async function openCustomerModal() {
     setCustomerCreateValues({});
+    setCustomerCreateOriginalValues({});
+    setCustomerAddressBaseline(null);
     setCode("");
     setName("");
     setTaxNumber("");
@@ -882,6 +899,7 @@ function CustomersPage({
     setPaymentTermDays("0");
     setAddressLabel("Merkez");
     setAddressLine("");
+    setCustomerAddressBaseline(null);
     setAddressCity("");
     setAddressDistrict("");
     setAddressPostalCode("");
@@ -990,6 +1008,8 @@ function CustomersPage({
     setAddressLatitude(null);
     setAddressLongitude(null);
     setCustomerCreateValues({});
+    setCustomerCreateOriginalValues({});
+    setCustomerAddressBaseline(null);
   }
   /** Blocks submit on invalid VKN/TCKN/IBAN and opens the tab holding the first invalid field. */
   function identifierErrorsBlockSubmit(stored: CustomerItem | null): boolean {
@@ -1130,6 +1150,7 @@ function CustomersPage({
       const primary = existing.find(
         (x) => x.kind === "General" && x.isDefault && x.isActive,
       );
+      setCustomerAddressBaseline(primary ? { addressLine: primary.addressLine, city: primary.city, district: primary.district, postalCode: primary.postalCode, countryCode: primary.countryCode } : null);
       if (primary) {
         setAddressLabel(primary.label);
         setAddressLine(primary.addressLine);
@@ -1141,9 +1162,9 @@ function CustomersPage({
         setAddressLongitude(primary.longitude);
       }
       setCustomerCreateFields(definitions);
-      setCustomerCreateValues(
-        Object.fromEntries(values.map((value) => [value.code, value.value])),
-      );
+      const originalValues = Object.fromEntries(values.map((value) => [value.code, value.value]));
+      setCustomerCreateValues(originalValues);
+      setCustomerCreateOriginalValues(originalValues);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -1980,8 +2001,10 @@ function CustomersPage({
     setAddressLatitude,
     addressLongitude,
     setAddressLongitude,
+    addressBaseline: customerAddressBaseline,
     customerCreateFields,
     customerCreateValues,
+    customerCreateOriginalValues,
     setCustomerCreateValues,
     notice,
     setStayAfterSave: (value) => {
@@ -1992,6 +2015,9 @@ function CustomersPage({
       setError("");
       setNotice("");
     },
+    onOpenLedger: (customer) => void openLedger(customer),
+    onOpenInvoices: (customer) => setSalesInvoicesCustomer(customer),
+    contextBalance: customerContextBalance,
   };
   if (initialEdit && editingCustomer)
     customerFormProps.extraSections = [
@@ -2145,7 +2171,8 @@ function CustomersPage({
             <RecordFormPage
               variant="dialog"
               className="prf-flush"
-              title="Cari Özel Alan Değerleri"
+              footerHints={["Ctrl+. bağlam paneli"]}
+              title={fieldCustomer.name}
               mode="edit"
               busy={busy}
               saveLabel="Değerleri kaydet"
@@ -2153,14 +2180,9 @@ function CustomersPage({
               onCancel={() => {
                 if (!busy) setFieldCustomer(null);
               }}
-              status={
-                <>
-                  <span>
-                    {fieldCustomer.code} · {fieldCustomer.name}
-                  </span>
-                  <span className="rf-status-end">Değerler yalnızca bu firmada saklanır.</span>
-                </>
-              }
+              subtitle={<><span className="rf-code">{fieldCustomer.code}</span><span>{fieldCustomer.type === "Supplier" ? "Tedarikçi" : fieldCustomer.type === "Both" ? "Müşteri ve tedarikçi" : fieldCustomer.type === "Dealer" ? "Bayi" : fieldCustomer.type === "Employee" ? "Personel" : "Müşteri"}</span></>}
+              status={<span>Değerler yalnızca bu firmada saklanır.</span>}
+              aside={<RecordFormGroup title="Cari bilgileri"><dl className="rf-context-facts"><div><dt>Cari kodu</dt><dd>{fieldCustomer.code || "—"}</dd></div><div><dt>Cari türü</dt><dd>{fieldCustomer.type === "Supplier" ? "Tedarikçi" : fieldCustomer.type === "Both" ? "Müşteri ve tedarikçi" : fieldCustomer.type === "Dealer" ? "Bayi" : fieldCustomer.type === "Employee" ? "Personel" : "Müşteri"}</dd></div></dl><div className="rf-context-related"><h3>İlgili kayıtlar</h3><button type="button" onClick={() => { setFieldCustomer(null); void openLedger(fieldCustomer); }}>Cari hareketleri <span className="rf-context-arrow" aria-hidden="true">›</span></button><button type="button" onClick={() => { setFieldCustomer(null); setSalesInvoicesCustomer(fieldCustomer); }}>Satış faturaları <span className="rf-context-arrow" aria-hidden="true">›</span></button></div></RecordFormGroup>}
             >
               <div className="prf-group-toolbar">
                 <small>
@@ -2168,11 +2190,10 @@ function CustomersPage({
                   Değerler veri türüne göre doğrulanır.
                 </small>
               </div>
-              {customerFields.length > 0 && <RecordFormGroup title="Özel alanlar">
-              <div className="requests-list customer-field-values-list">
+              {customerFields.length > 0 && <RecordFormGroup title="Özel alanlar" bodyClassName="rf-identity">
+              <div className="customer-field-values-list rf-custom-fields-grid">
                 {customerFields.map((field) => (
-                  <article className="request-row expanded" key={field.id}>
-                    <div className="request-info">
+                  <div className="rf-field" key={field.id}>
                       <label>
                         <span>
                           {field.label}
@@ -2221,7 +2242,6 @@ function CustomersPage({
                           />
                         )}
                       </label>
-                    </div>
                     <div className="customer-field-actions">
                       <button
                         type="button"
@@ -2234,7 +2254,7 @@ function CustomersPage({
                         Değer geçmişi
                       </button>
                     </div>
-                  </article>
+                  </div>
                 ))}
               </div>
               </RecordFormGroup>}
@@ -2428,6 +2448,8 @@ function CustomersPage({
                   variant="dialog"
                   className="prf-flush"
                   title="Yeni Alan Tanımı"
+                  subtitle={<span>Firma tanımı · Yeni kayıt</span>}
+                  footerHints={["Ctrl+. bağlam paneli"]}
                   mode="create"
                   busy={busy}
                   saveLabel="Alan tanımını kaydet"
@@ -2444,19 +2466,10 @@ function CustomersPage({
                     setError("");
                   }}
                   error={error}
-                  status={
-                    <>
-                      <span>
-                        Tanım firma içindeki müşteri ve tedarikçi kartlarında
-                        kullanılabilir.
-                      </span>
-                      <span className="rf-status-warning">
-                        Mevcut kayıtlar yeni zorunlu değer isteyebilir.
-                      </span>
-                    </>
-                  }
+                  status={<><span>Tanım firma içindeki müşteri ve tedarikçi kartlarında kullanılabilir.</span><span className="rf-status-warning">Mevcut kayıtlar yeni zorunlu değer isteyebilir.</span></>}
+                  aside={<><RecordFormGroup title="Cari bağlamı"><dl className="rf-context-facts"><div><dt>Cari kodu</dt><dd>{fieldCustomer?.code || "—"}</dd></div><div><dt>Cari unvanı</dt><dd>{fieldCustomer?.name || "—"}</dd></div></dl></RecordFormGroup><RecordFormGroup title="İlgili kayıtlar"><div className="rf-context-related"><button type="button" disabled={!fieldCustomer} onClick={() => fieldCustomer && openEditCustomer(fieldCustomer, true)}>Cari kartını aç <span className="rf-context-arrow" aria-hidden="true">›</span></button></div></RecordFormGroup></>}
                 >
-                  <RecordFormGroup title="Alan Kimliği" bodyClassName="rf-identity prf-identity-2">
+                  <RecordFormGroup title="Alan tanımı" bodyClassName="rf-identity prf-identity-2">
                     <label>
                       <span>Alan kodu <RequiredMark /></span>
                       <input
@@ -2480,9 +2493,6 @@ function CustomersPage({
                         maxLength={120}
                       />
                     </label>
-                  </RecordFormGroup>
-                  <RecordFormGroup title="Veri Türü ve Kurallar">
-                    <div className="rf-pair">
                     <label>
                       Veri türü
                       <select
@@ -2516,7 +2526,6 @@ function CustomersPage({
                         />
                       </label>
                     )}
-                    </div>
                   {canManageCustomerFieldPolicy ? (
                     <label className="rf-check">
                       <input
@@ -2989,7 +2998,8 @@ function CustomersPage({
             <RecordFormPage
               variant="dialog"
               className="prf-flush"
-              title="Yeni Hareket"
+              footerHints={["Ctrl+. bağlam paneli"]}
+              title="Yeni hareket"
               mode="create"
               busy={busy}
               saveLabel="Hareketi kaydet"
@@ -3005,17 +3015,9 @@ function CustomersPage({
               }}
               error={error}
               onDismissError={() => setError("")}
-              status={
-                <>
-                  <span>
-                    {ledgerCustomer.code} · {ledgerCustomer.name} ·{" "}
-                    {ledgerCustomer.currencyCode}
-                  </span>
-                  <span className="rf-status-warning">
-                    Kaydedilen hareket silinemez; iptal ters kayıtla yapılır.
-                  </span>
-                </>
-              }
+              subtitle={<><span className="rf-code">{ledgerCustomer.code}</span><span>{ledgerCustomer.name}</span><span>{ledgerCustomer.currencyCode}</span></>}
+              status={<span className="rf-status-warning">Kaydedilen hareket silinemez; iptal ters kayıtla yapılır.</span>}
+              aside={<><RecordFormGroup title="Cari özeti"><dl className="rf-context-facts"><div><dt>Cari kodu</dt><dd>{ledgerCustomer.code || "—"}</dd></div><div><dt>Cari unvanı</dt><dd>{ledgerCustomer.name || "—"}</dd></div><div><dt>Döviz</dt><dd>{ledgerCustomer.currencyCode || "—"}</dd></div><div><dt>Bakiye</dt><dd>{ledgerBalance ? `${ledgerBalance.balance.toLocaleString("tr-TR")} ${ledgerBalance.currencyCode}` : "—"}</dd></div></dl></RecordFormGroup><RecordFormGroup title="İlgili kayıtlar"><div className="rf-context-related"><button type="button" onClick={() => setCustomerMovementOpen(false)}>Cari hareketleri <span className="rf-context-arrow" aria-hidden="true">›</span></button></div></RecordFormGroup></>}
             >
               <RecordFormGroup title="Hareket Kimliği" bodyClassName="rf-identity prf-identity-3">
                 <label>

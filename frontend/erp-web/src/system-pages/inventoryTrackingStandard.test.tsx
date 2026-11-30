@@ -90,8 +90,8 @@ const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const listRow = (code: string) => screen.getByText(code, { selector: '.tenant-page-data-grid td' }).closest('tr') as HTMLElement;
 const filters = () => screen.getByRole('region', { name: 'Süzgeçler' });
-const detail = () => document.querySelector('.tenant-page-detail') as HTMLElement;
-const tags = () => Array.from(document.querySelectorAll('.tenant-page-detail-labels .tenant-page-badge')).map((tag) => tag.textContent);
+const detail = () => document.querySelector('.nx-detail') as HTMLElement;
+const tags = () => Array.from(document.querySelectorAll('.nx-detail-tags .tenant-page-badge')).map((tag) => tag.textContent);
 const ready = () => screen.findByText('LOT-ESKI', { selector: '.tenant-page-data-grid td' }, T);
 const pick = async (code: string) => {
   fireEvent.click(listRow(code).querySelector('td:not(.advanced-grid-select-cell)') as HTMLElement);
@@ -166,14 +166,15 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     expect(document.querySelector('.list-template-detail')).toBeNull();
     await pick('SN-1');
     expect(detail().closest('.list-template-detail')).not.toBeNull();
-    expect(detail().querySelector('.tenant-page-detail-top .nx-code')?.textContent).toBe('TEL');
+    expect(detail().querySelector('.nx-detail-top .nx-code')?.textContent).toBe('TEL');
     expect(tags()).toEqual(['Seri']);
     const panel = detail().querySelector('.tenant-page-context') as HTMLElement;
     expect(Array.from(panel.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual(['Son kullanma', 'Stok', 'Depo kodu', 'Depo', 'Son hareket']);
     expect(Array.from(panel.querySelectorAll('dd')).map((dd) => dd.textContent)).toEqual(['—', 'Telefon', 'MRK', 'Merkez', '01.11.2026']);
     expect(within(detail()).getByText('Bu ekran salt okunurdur. Stok hareketleri ilgili stok ve ambar ekranından yönetilir.')).toBeTruthy();
-    const metric = within(detail()).getByText('Mevcut miktar', { selector: '.tenant-metric-label' }).closest('article') as HTMLElement;
-    expect(metric.querySelector('strong')?.textContent).toBe('1');
+    const metric = detail().querySelector('.nx-detail-metric') as HTMLElement;
+    expect(metric.querySelector('small')?.textContent).toBe('Mevcut miktar');
+    expect(metric.querySelector('b')?.textContent).toBe('1');
     expect(metric.textContent).toContain('ADET');
   });
 

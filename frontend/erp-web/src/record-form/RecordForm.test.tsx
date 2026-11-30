@@ -97,6 +97,17 @@ function closeOpenDialogs() {
 }
 
 describe('RecordFormPage in a dialog', () => {
+  it('can show host shortcut hints in the dialog footer when requested', () => {
+    inView(
+      <div className="modal-backdrop"><div className="modal">
+        <RecordFormPage variant="dialog" title="Grup" mode="create" busy={false} saveLabel="Kaydet" onSubmit={() => {}} onCancel={() => {}} footerHints={["F2 yeni", "Ctrl+S kaydet", "Ctrl+. bağlam paneli", "Esc vazgeç"]}>
+          <input aria-label="Grup adı" />
+        </RecordFormPage>
+      </div></div>,
+    );
+    expect(Array.from(document.querySelectorAll('.rf-keys span')).map((node) => node.textContent)).toEqual(["F2 yeni", "Ctrl+S kaydet", "Ctrl+. bağlam paneli", "Esc vazgeç"]);
+  });
+
   it('keeps a clickable Kaydet (Ctrl+S), Kaydet ve Yeni and Temizle inside the modal', () => {
     const onSubmit = vi.fn();
     const onSaveIntent = vi.fn();
@@ -337,6 +348,7 @@ function Sectioned({
   failWith,
   recordNav,
   aside,
+  asideMode,
   dirty,
   onCancel = () => {},
   confirmCancel,
@@ -349,6 +361,7 @@ function Sectioned({
   failWith?: string;
   recordNav?: RecordFormPageProps['recordNav'];
   aside?: ReactNode;
+  asideMode?: RecordFormPageProps['asideMode'];
   dirty?: boolean | number;
 }) {
   const [active, setActive] = useState('general');
@@ -368,6 +381,7 @@ function Sectioned({
       error={error}
       recordNav={recordNav}
       aside={aside}
+      asideMode={asideMode}
       dirty={dirty}
     >
       <RecordFormGroup title="Kimlik" hint="* zorunlu alan">
@@ -678,6 +692,14 @@ describe('RecordFormPage context panel', () => {
     expect(aside.hidden).toBe(false);
     press('.', { ctrlKey: true });
     expect(aside.hidden).toBe(true);
+  });
+
+  it('keeps an explicitly requested context panel visible in a compact form', () => {
+    formWidth = 720;
+    inView(<Sectioned aside={<p>Stok durumu</p>} asideMode="always" />);
+    const aside = screen.getByText('Stok durumu').closest('aside')!;
+    expect(aside.hidden).toBe(false);
+    expect(document.querySelector('.rf-keys')?.textContent).not.toContain('Ctrl+.');
   });
 
   it('leaves Ctrl+. alone when another handler already took it (defaultPrevented)', () => {

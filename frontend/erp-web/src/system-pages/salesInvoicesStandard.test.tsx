@@ -106,6 +106,9 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
   it('collection and return rows cancel after confirmation; fatura iptal is admin-only with the agreed text', async () => {
     h.setup();
     const opened = await openInvoice('F-1');
+    const cancelInvoice = within(opened).getByRole('button', { name: /iptal et/i });
+    expect(cancelInvoice.classList.contains('is-danger')).toBe(true);
+    expect(cancelInvoice.classList.contains('is-secondary')).toBe(true);
     expect(within(opened).queryByRole('button', { name: 'Faturayı iptal et' })).toBeTruthy();
     fireEvent.click(within(opened).getByRole('tab', { name: /Tahsilatlar/ }));
     const collection = (await within(opened).findByText('TAH-1', {}, T)).closest('tr')!;

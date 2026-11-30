@@ -701,7 +701,12 @@ export function SalesInvoiceModal({
                 items={[
                   ...[...detailScreenFields]
                     .filter((field) => field.visible && !["grandTotal", "paidAmount", "outstandingAmount", "status"].includes(field.key))
-                    .sort((a, b) => a.position - b.position)
+                    .sort((a, b) => {
+                      const standardOrder: Record<string, number> = { customerName: 0, invoiceDate: 1, dueDate: 2, currencyCode: 3 };
+                      const aOrder = standardOrder[a.key] ?? 4 + a.position;
+                      const bOrder = standardOrder[b.key] ?? 4 + b.position;
+                      return aOrder - bOrder;
+                    })
                     .map((field) => ({
                       key: field.key,
                       label: field.label,

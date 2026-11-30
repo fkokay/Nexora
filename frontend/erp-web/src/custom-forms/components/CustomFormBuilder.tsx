@@ -1,6 +1,7 @@
 import { Eye, GripVertical, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import "../../platform-record-forms.css";
 import { fieldTypes, groupFieldsBySection, isFieldRequired, isFieldVisible, type Field, type Form } from "../types";
 
@@ -74,6 +75,7 @@ export function CustomFormBuilder(props: Props) {
         className="prf-flush prf-form-meta"
         title={selected ? "Taslağı düzenle" : "Form tasarla"}
         mode={selected ? "edit" : "create"}
+        subtitle={selected ? `${selected.code} · Sürüm ${selected.version} · ${selected.status === "Published" ? "Etkin" : selected.status === "Draft" ? "Taslak" : selected.status}` : "Yeni özel form taslağı"}
         busy={busy}
         saveLabel="Taslağı kaydet"
         onSubmit={(event) => {
@@ -82,6 +84,23 @@ export function CustomFormBuilder(props: Props) {
           onSave();
         }}
         onCancel={onCancel}
+        footerHints={["Ctrl+S taslağı kaydet"]}
+        asideMode="always"
+        aside={<RecordDetailPanel
+          ariaLabel="Özel form taslağı özeti"
+          title={name || "Yeni form"}
+          code={code || undefined}
+          kind="Özel form"
+          metrics={[{ label: "Alan sayısı", value: `${fields.length} / 40` }]}
+          facts={[
+            { label: "Durum", value: selected ? (selected.status === "Published" ? "Etkin" : selected.status === "Draft" ? "Taslak" : selected.status) : "Yeni taslak" },
+            { label: "Sürüm", value: selected ? `Sürüm ${selected.version}` : "—" },
+            { label: "Açıklama", value: description },
+            { label: "Görünüm", value: builderPreview ? "Önizleme" : "Tasarım" },
+          ]}
+          onClose={onCancel}
+          showClose={false}
+        />}
         status={
           <>
             {selected && (

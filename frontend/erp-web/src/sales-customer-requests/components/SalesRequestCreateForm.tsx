@@ -9,6 +9,7 @@ import { PageCommandsSlot, confirmStartNew } from "../../commands/PageCommandsSl
 import type { SalesRequestDetail, SalesRequestSummary } from "../types";
 import { SalesRequestFlow } from "../../sales/salesDocumentDetail";
 import { LineAddLabel, SALES_FORM_HINTS, SalesFormLines } from "../../sales/salesDocumentForm";
+import { DetailChain, DetailContext, DetailKeyValues } from "../../document-detail/DocumentDetailLayout";
 
 type Customer = { id: string; code: string; name: string; currencyCode: string };
 type Line = { stockItemId: string; quantity: string };
@@ -158,7 +159,7 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
     />}
     <RecordFormPage
       className="sales-rf"
-      title={editing ? "Satış Talebini Düzenle" : "Yeni Satış Talebi"}
+      title="Satış talebi"
       document={{
         type: "Satış talebi",
         code: code.trim() || undefined,
@@ -167,6 +168,12 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
         statusFlow: <SalesRequestFlow />,
         hints: [...SALES_FORM_HINTS, "Alt+İ işlemler"],
       }}
+      aside={editing ? <>
+        <DetailContext title="Belge zinciri">
+          <DetailChain items={[{ key: "self", code: editing.code, label: "Bu talep", kind: "Satış talebi", current: true }]} />
+        </DetailContext>
+        <DetailContext title="Cari"><DetailKeyValues items={[{ label: "Unvan", value: editing.customerName }]} /></DetailContext>
+      </> : undefined}
       mode={editing ? "edit" : "create"}
       busy={busy}
       saveLabel="Talebi kaydet"

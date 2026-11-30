@@ -409,6 +409,17 @@
 .record-form > .rf-aside { display: flex; flex-direction: column; gap: 12px; align-self: start; width: 300px; margin: 14px 16px 14px 0; }
 .record-form > .rf-aside[hidden] { display: none; }
 .record-form .rf-aside .rf-group-body { grid-template-columns: minmax(0, 1fr); }
+.record-form .rf-context-facts { display: grid; gap: 0; margin: 0; }
+.record-form .rf-context-metric { display: block; margin-bottom: 8px; color: var(--nx-text); font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.record-form .rf-context-facts > div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--nx-line); }
+.record-form .rf-context-facts dt { color: var(--nx-muted); }
+.record-form .rf-context-facts dd { margin: 0; color: var(--nx-text); text-align: right; }
+.record-form .rf-context-related { display: grid; gap: 4px; margin-top: 10px; }
+.record-form .rf-context-related h3 { margin: 0 0 2px; font-size: 12px; font-weight: 650; }
+.record-form .rf-context-related button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 7px 8px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control); background: var(--nx-surface); color: var(--nx-text); text-align: left; cursor: pointer; }
+.record-form .rf-context-related button:hover { border-color: var(--nx-primary); color: var(--nx-primary-strong); }
+.record-form .rf-context-related button:disabled { opacity: .55; cursor: default; }
+.record-form .rf-context-arrow { color: var(--nx-muted); font-size: 18px; line-height: 1; }
 
 /* Alt bilgi: solda kısayollar, sağda durum */
 .record-form > .rf-status {

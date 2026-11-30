@@ -7,6 +7,7 @@ import {
   RecordFormTabs,
   RequiredMark,
 } from "../record-form/RecordForm";
+import { RecordDetailPanel } from "../list-page/RecordDetailPanel";
 import "./accounting-rule-profiles.css";
 import "../finance-record-forms.css";
 
@@ -121,10 +122,29 @@ export function AccountingRuleProfilesPanel({ token }: { token: string }) {
           className="fin-rf-no-cancel"
           title="Mevzuat profili"
           mode={isSavedProfile ? "edit" : "create"}
+          subtitle={`${profile.profileCode || "Yeni profil"} · ${profile.jurisdictionCode || "Ülke seçilmedi"} · ${profile.reportingStandard || "Raporlama standardı seçilmedi"}`}
           busy={busy}
           saveLabel="Profili kaydet"
           onSubmit={(event) => void save(event)}
           onCancel={() => {}}
+          asideMode="always"
+          aside={<RecordDetailPanel
+            ariaLabel="Mevzuat profili özeti"
+            title={profile.name || "Yeni mevzuat profili"}
+            code={profile.profileCode || undefined}
+            kind="Muhasebe profili"
+            metrics={[{ label: "Vergi kuralı", value: readTaxRules().length }]}
+            facts={[
+              { label: "Ülke / yetki alanı", value: profile.jurisdictionCode },
+              { label: "Raporlama standardı", value: profile.reportingStandard },
+              { label: "Temel para birimi", value: profile.baseCurrencyCode },
+              { label: "Durum", value: profile.isActive ? "Etkin" : "Pasif" },
+              { label: "Varsayılan belge mevzuatı", value: isDefaultForDocuments(profile.parametersJson) ? "Evet" : "Hayır" },
+              { label: "Yürürlük", value: `${profile.effectiveFrom || "—"} – ${profile.effectiveTo || "—"}` },
+            ]}
+            onClose={() => {}}
+            showClose={false}
+          />}
           status={
             <>
               <span>{profile.isActive ? "Etkin" : "Pasif"}</span>

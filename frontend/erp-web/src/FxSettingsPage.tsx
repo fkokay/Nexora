@@ -13,6 +13,7 @@ import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { csvExportCommand } from "./commands/gridCommands";
 import type { PageCommands } from "./commands/types";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "./record-form/RecordForm";
+import { DetailContext, DetailKeyValues } from "./document-detail/DocumentDetailLayout";
 import { isInPopup, openDialogs, useWindowKeyDown } from "./record-form/recordFormKeys";
 import { confirmDialog } from "./confirmDialog";
 import FxRevaluationVoucherGrid from "./fx-revaluation/components/FxRevaluationVoucherGrid";
@@ -565,6 +566,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
       <RecordFormPage
         variant="dialog"
         title={rateFrom ? "Kur düzeltmesi" : "Kur gir"}
+        subtitle={<span>{code || "Döviz seçilmedi"} · {date || "Tarih seçilmedi"} · {rate ? `1 ${code || "döviz"} = ${rate} ${base}` : "Kur girilmedi"}{rateFrom ? " · Yeni revizyon" : ""}</span>}
         mode="create"
         busy={busy}
         saveLabel="Kuru kaydet"
@@ -573,8 +575,8 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
         onCancel={() => void cancelRate()}
         error={error}
         onDismissError={() => setError("")}
-        subtitle={rateFrom ? <span>Aynı gün düzeltmesi yeni revizyon oluşturur</span> : undefined}
         status={notice ? <span className="rf-status-notice">{notice}</span> : undefined}
+        aside={<DetailContext title="Kur özeti" hint={base}><DetailKeyValues items={[{ label: "Döviz", value: code || "—" }, { label: "Tarih", value: date || "—" }, { label: "Kur", value: rate ? `1 ${code} = ${rate} ${base}` : "—" }, { label: "Kaynak / not", value: source || "—" }, { label: "Revizyon", value: rateFrom ? "Yeni revizyon oluşturulacak" : "Yeni kur" }]} /></DetailContext>}
       >
         <RecordFormGroup title="Kur" hint="* zorunlu alan">
           <label>
@@ -645,6 +647,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
       <RecordFormPage
         variant="dialog"
         title="Dönem sonu değerleme"
+        subtitle={<span>{revalDate || "Dönem sonu tarihi seçilmedi"} · Döviz bakiyeleri</span>}
         mode="create"
         busy={revalBusy}
         saveLabel="Değerleme fişi oluştur"
@@ -658,6 +661,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
         error={error}
         onDismissError={() => setError("")}
         status={notice ? <span className="rf-status-notice">{notice}</span> : undefined}
+        aside={<DetailContext title="Değerleme bilgileri" hint={revalDate || "—"}><DetailKeyValues items={[{ label: "Dönem sonu tarihi", value: revalDate || "—" }, { label: "Durum", value: revalDate ? "Fiş oluşturulmaya hazır" : "Tarih bekleniyor" }, { label: "Kur kontrolü", value: "Eksik kur varsa oluşturma engellenir" }, { label: "Tekrar fiş", value: "Aynı tarih için ikinci fiş oluşturulamaz" }]} /></DetailContext>}
       >
         <RecordFormGroup title="Değerleme">
           <label>

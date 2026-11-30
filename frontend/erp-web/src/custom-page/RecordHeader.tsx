@@ -40,10 +40,16 @@ export function recordHeaderFields(props: Record<string, unknown>, scope: PageSc
     .filter(([, format]) => FIELD_FORMATS.has(format)));
   const units = Object.fromEntries(labeledEntries(props.fieldUnits));
   return labeledEntries(props.fields).slice(0, MAX_FIELDS).map(([label, template]) => {
-    const raw = templateValue(template, scope);
-    const value = raw === null || raw === undefined || (typeof raw === "object") ? EMPTY : formatCell(raw, formats[label] as ColumnFormat | undefined);
+    const leading = /^\s*(\{\{[^{}]*\}\})([\s\S]*)$/.exec(template);
+    const path = leading ? bindingPath(leading[1]) : null;
+    const raw = path ? resolvePath(scope, path) : templateValue(template, scope);
+    const rest = path && leading ? templateText(leading[2], scope) : "";
+    const value = raw === null || raw === undefined || (typeof raw === "object") ? EMPTY
+      : `${formatCell(raw, formats[label] as ColumnFormat | undefined)}${rest ? ` ${rest}` : ""}`;
     const unit = units[label] !== undefined ? templateText(units[label], scope) : "";
-    return { label, text: unit && value !== EMPTY ? `${value} ${unit}` : value };
+    const shown = unit && value !== EMPTY ? `${value} ${unit}` : value;
+    const balance = formats[label] === "money" ? /\s+([BA])$/.exec(shown) : null;
+    return { label, text: balance ? `${shown.slice(0, balance.index).trimEnd()} ${balance[1] === "B" ? "Borç" : "Alacak"}` : shown };
   });
 }
 

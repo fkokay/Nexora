@@ -170,6 +170,9 @@ async function openWithAc(instrumentNumber: string) {
   fireEvent.click(bar().querySelector<HTMLElement>('[data-command="open"]')!);
   await settle(100);
 }
+function openContextPanel() {
+  fireEvent.keyDown(document.body, { key: '.', ctrlKey: true });
+}
 async function escape() {
   fireEvent.keyDown(document.body, { key: 'Escape' });
   await settle(50);
@@ -390,10 +393,11 @@ describe('Çek ve Senet kaydı', () => {
     const before = fetchCalls.length;
     fireEvent.click(bar().querySelector<HTMLElement>('[data-command="open"]')!);
     await settle(100);
+    openContextPanel();
     const history = within(surface()!).getByRole('region', { name: 'Olay geçmişi' });
     expect(within(history).getByText('Portföye alındı')).toBeTruthy();
     expect(within(history).getByText('Yetersiz bakiye')).toBeTruthy();
-    expect(within(surface()!).getByText('Akdeniz Market Ltd.', { selector: 'dd' })).toBeTruthy();
+    expect(within(surface()!).getAllByText('Akdeniz Market Ltd.', { selector: 'dd' })).toHaveLength(2);
     expect(fetchCalls.slice(before).filter((call) => call.method !== 'GET')).toEqual([]);
     // The history of the selected row is already loaded: opening it sends nothing.
     expect(fetchCalls.slice(before)).toEqual([]);
@@ -414,6 +418,7 @@ describe('Çek ve Senet kaydı', () => {
     renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
     await settle(900);
     await openWithAc('CK-1001');
+    openContextPanel();
     // Esc in an action prompt closes the prompt only.
     await runAction('Ciro et');
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });

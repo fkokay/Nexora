@@ -49,6 +49,7 @@ export function CustomerGroupDefinitionForm(p: Props) {
     <section className="inv-rf-embedded">
       <RecordFormPage
         variant="dialog"
+        footerHints={["F2 yeni", "Ctrl+S kaydet", "Ctrl+. bağlam paneli", "Esc vazgeç"]}
         className="sales-rf"
         title={edit && g ? g.name : "Yeni Grup"}
         subtitle={
@@ -70,6 +71,11 @@ export function CustomerGroupDefinitionForm(p: Props) {
         error={p.error}
         onDismissError={p.onDismissError}
         status={<span>Yalnızca bu firmada kullanılır.</span>}
+        aside={<>
+          <RecordFormGroup title="Cari grubu özeti">
+            <dl className="rf-context-facts"><div><dt>Kod</dt><dd>{p.draft.code || "—"}</dd></div><div><dt>Durum</dt><dd>{edit && g ? (g.isActive ? "Aktif" : "Pasif") : "—"}</dd></div></dl>
+          </RecordFormGroup>
+        </>}
       >
         <RecordFormGroup title="Grup Kimliği" bodyClassName="rf-identity sales-rf-identity-2">
           {wrap(

@@ -400,7 +400,8 @@ describe('Alış faturası document', () => {
     const flow = document.querySelector<HTMLElement>('.doc-flow')!;
     expect(flow.querySelector('[aria-current="step"]')?.textContent).toContain('İşlendi');
     expect(flow.textContent).not.toContain('İptal');
-    expect(document.querySelector('.dd-tiles')).toBeNull();
+    expect(document.querySelector('.doc-surface-body .dd-tiles')).toBeNull();
+    expect(document.querySelector('.doc-surface-aside .dd-tiles')).not.toBeNull();
     const totals = Array.from(document.querySelectorAll<HTMLElement>('.dd-totals > div')).map((item) => [
       item.querySelector('dt')?.textContent,
       item.querySelector('dd')?.textContent,

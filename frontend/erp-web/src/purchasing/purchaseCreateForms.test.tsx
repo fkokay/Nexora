@@ -265,6 +265,7 @@ describe('Satınalma faturası taslakları', () => {
     type(input(/^Ara toplam/), '1000');
     type(input(/Vergi toplamı/), '200');
     type(input(/Genel toplam/), '1200');
+    expect(screen.getByText(/Belge genel toplamı farkı/).textContent).toContain('0,00 TRY');
     await act(async () => ctrlS());
     await waitFor(() => expect(sent('/api/purchasing/standalone-invoices/')).toBeDefined());
     const body = sent('/api/purchasing/standalone-invoices/') as { invoiceDate: string };

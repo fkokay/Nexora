@@ -330,7 +330,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(input('vadeGunu').value).toBe('0');
     // Kayıt özeti: kod, bakiye (cari.bakiye), vade (0 boş değildir); vergi numarası yok → "—".
     const summaryField = (label: string) => within(document.querySelector<HTMLElement>('.tenant-page-record-header')!).getByText(label).nextElementSibling?.textContent;
-    await waitFor(() => expect(summaryField('Bakiye')).toBe('186.242,00 TRY B'), T);
+    await waitFor(() => expect(summaryField('Bakiye')).toBe('186.242,00 TRY Borç'), T);
     expect(document.querySelector('.tenant-page-record-header')?.textContent).toContain('C-1001');
     expect([summaryField('Vade (gün)'), summaryField('Vergi no')]).toEqual(['0', '—']);
     fireEvent.click(command('save'));
@@ -343,7 +343,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     const summary = () => document.querySelector('.tenant-page-record-header') as HTMLElement;
     await waitFor(() => expect(summary().textContent).toContain('C-1001'), T);
     const summaryField = (label: string) => within(summary()).getByText(label).nextElementSibling?.textContent;
-    await waitFor(() => expect(summaryField('Bakiye')).toBe('186.242,00 TRY B'), T);
+    await waitFor(() => expect(summaryField('Bakiye')).toBe('186.242,00 TRY Borç'), T);
     expect([summaryField('Vade (gün)'), summaryField('Vergi no')]).toEqual(['30', '1234567890']);
     expect(within(summary()).getByText('FATİH KOKAY')).toBeTruthy();
   });

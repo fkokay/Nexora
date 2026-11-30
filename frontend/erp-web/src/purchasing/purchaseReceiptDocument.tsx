@@ -6,6 +6,8 @@ import { purchaseOrderStatus, purchaseReceiptStatus, purchaseInvoiceStatus } fro
 import {
   DetailChain,
   DetailContext,
+  DetailKeyValues,
+  DetailTiles,
   DetailInfoGrid,
   DetailLinesHead,
   formatDate,
@@ -187,9 +189,18 @@ export function PurchaseReceiptDocument({
       statusFlow={<PurchaseReceiptFlow status={receipt.status} />}
       onClose={onClose}
       aside={
-        <DetailContext title="Belge zinciri">
-          <DetailChain items={chain} />
-        </DetailContext>
+        <>
+          <DetailContext title="Belge zinciri">
+            <DetailChain items={chain} />
+          </DetailContext>
+          <DetailContext title="Tedarikçi ve depo özeti">
+            <DetailTiles items={[
+              { label: "Satır", value: lines.length },
+              ...(receipt.pricedGrandTotal != null ? [{ label: "Fiyatlı toplam", value: `${receipt.pricedGrandTotal.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${receipt.currencyCode ?? ""}`.trim() }] : []),
+            ]} />
+            <DetailKeyValues items={[{ label: "Tedarikçi", value: order.supplierName }, { label: "Depo", value: receipt.warehouseName }]} />
+          </DetailContext>
+        </>
       }
       hints={SALES_DETAIL_HINTS}
       footerStatus={<SalesFooterStatus lines={lines.length} />}
@@ -198,10 +209,11 @@ export function PurchaseReceiptDocument({
         <DetailInfoGrid
           label="Mal kabul bilgileri"
           items={[
-            { label: "Satınalma siparişi", value: order.code },
             { label: "Tedarikçi", value: order.supplierName },
-            { label: "Depo", value: receipt.warehouseName },
             { label: "Kabul tarihi", value: formatDate(receipt.receiptDate) },
+            ...(receipt.currencyCode ? [{ label: "Döviz", value: receipt.currencyCode }] : []),
+            { label: "Satınalma siparişi", value: order.code },
+            { label: "Depo", value: receipt.warehouseName },
             {
               label: "Alış faturası",
               value: invoice ? invoice.code : receipt.status === "Posted" ? "Henüz faturalanmadı" : "—",

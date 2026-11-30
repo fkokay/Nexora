@@ -1,8 +1,11 @@
+import { useState } from "react";
 import {
   RecordFormGroup,
   RecordFormPage,
+  RecordFormTabs,
   RequiredMark,
 } from "../../record-form/RecordForm";
+import { DetailContext, DetailKeyValues } from "../../document-detail/DocumentDetailLayout";
 import "../../finance-record-forms.css";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
@@ -65,6 +68,7 @@ const MONEY_KEYS = new Set(["amount", "commissionAmount"]);
 const SECURITY_WIDTHS: Record<string, number> = { code: 150, facilityCode: 110, parties: 220, amount: 120, commissionAmount: 100, issueDate: 95, expiryDate: 95, status: 100, notes: 160, actions: 170 };
 
 export function CreditSecuritiesPanel(props: Props) {
+  const [activeSection, setActiveSection] = useState("identity");
   const currency =
     props.facilities.find((facility) => facility.id === props.facilityId)
       ?.currencyCode || "Krediyle aynı";
@@ -161,6 +165,7 @@ export function CreditSecuritiesPanel(props: Props) {
           error={props.error}
           onDismissError={props.onDismissError}
           title="Teminat kaydı"
+          subtitle={<span>{props.code || "Yeni kayıt"} · {props.facilities.find((facility) => facility.id === props.facilityId)?.code ?? "Kredi seçilmedi"} · {props.type === "Guarantee" ? "Banka teminatı" : "Rehin / ipotek"}</span>}
           mode="create"
           busy={props.busy}
           saveLabel="Teminatı kaydet"
@@ -178,8 +183,10 @@ export function CreditSecuritiesPanel(props: Props) {
             )
           }
           status={<span>Vade uyarısı 30 gün kala gösterilir.</span>}
+          aside={<DetailContext title="Teminat bağlamı" hint={props.code || "Yeni kayıt"}><DetailKeyValues items={[{ label: "Bağlı kredi", value: props.facilities.find((facility) => facility.id === props.facilityId)?.code ?? "—" }, { label: "Finansman kurumu", value: props.facilities.find((facility) => facility.id === props.facilityId)?.lenderName ?? "—" }, { label: "Döviz", value: props.facilities.find((facility) => facility.id === props.facilityId)?.currencyCode ?? "—" }, { label: "Tür", value: props.type === "Guarantee" ? "Banka teminatı" : "Rehin / ipotek" }]} /></DetailContext>}
         >
-          <RecordFormGroup title="Teminat Kimliği" bodyClassName="rf-identity">
+          <RecordFormTabs tabs={[{ key: "identity", label: "Kimlik" }, { key: "parties", label: "Taraflar" }, { key: "terms", label: "Tutar ve vade" }]} active={activeSection} onChange={setActiveSection} label="Teminat bölümleri">
+          <div data-rf-section="identity" hidden={activeSection !== "identity"}><RecordFormGroup title="Teminat Kimliği" bodyClassName="rf-identity">
             <label>
               <span>
                 Kod
@@ -228,9 +235,8 @@ export function CreditSecuritiesPanel(props: Props) {
                 <option value="Collateral">Rehin / ipotek</option>
               </select>
             </label>
-          </RecordFormGroup>
-          <div className="rf-columns">
-            <RecordFormGroup title="Taraflar">
+          </RecordFormGroup></div>
+          <div data-rf-section="parties" hidden={activeSection !== "parties"}><RecordFormGroup title="Taraflar">
               <label>
                 <span>
                   Veren kurum / taraf
@@ -259,8 +265,8 @@ export function CreditSecuritiesPanel(props: Props) {
                   required
                 />
               </label>
-            </RecordFormGroup>
-            <RecordFormGroup title="Tutar ve Vade">
+            </RecordFormGroup></div>
+            <div data-rf-section="terms" hidden={activeSection !== "terms"}><RecordFormGroup title="Tutar ve Vade">
               <div className="rf-pair">
                 <label>
                   <span>
@@ -331,8 +337,7 @@ export function CreditSecuritiesPanel(props: Props) {
                 </label>
               </div>
             </RecordFormGroup>
-            <div className="rf-columns-wide">
-              <RecordFormGroup title="Not">
+            <RecordFormGroup title="Not">
                 <label>
                   Not
                   <input
@@ -341,9 +346,8 @@ export function CreditSecuritiesPanel(props: Props) {
                     maxLength={500}
                   />
                 </label>
-              </RecordFormGroup>
-            </div>
-          </div>
+            </RecordFormGroup></div>
+          </RecordFormTabs>
         </RecordFormPage>
     ) : null;
   return (

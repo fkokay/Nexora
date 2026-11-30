@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { DetailTiles } from "../../document-detail/DocumentDetailLayout";
 import { DocumentSurface } from "../../document-page/DocumentSurface";
+import { DetailContext, DetailKeyValues } from "../../document-detail/DocumentDetailLayout";
 import { PageCommandsSlot, documentOpenCommands } from "../../commands/PageCommandsSlot";
 import type { MenuCommand, PageCommands } from "../../commands/types";
 import { categories, formatMonth, money, type PlanView } from "../types";
@@ -75,6 +76,7 @@ export default function DirectCashBudgetDetail({
         title="Nakit bütçesi"
         eyebrow="Doğrudan nakit bütçesi"
         code={selected.name}
+        subtitle={`${selected.fiscalYear} · ${currency}`}
         status={draft ? { label: "Taslak", tone: "warning" } : { label: "Onaylı", tone: "success" }}
         meta={
           <span>
@@ -83,6 +85,7 @@ export default function DirectCashBudgetDetail({
           </span>
         }
         onClose={onClose}
+        aside={<DetailContext title="Bütçe bilgileri" hint={selected.name}><DetailKeyValues items={[{ label: "Dönem", value: String(selected.fiscalYear) }, { label: "Durum", value: draft ? "Taslak" : "Onaylı" }, { label: "Para birimi", value: currency }, { label: "Planlanan tahsilat", value: money(inflow, currency) }, { label: "Planlanan ödeme", value: money(outflow, currency) }, { label: "Net nakit değişimi", value: money(net, currency) }]} /></DetailContext>}
         hints={["Alt+İ işlemler"]}
         footerStatus={
           <span>

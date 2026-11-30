@@ -164,3 +164,9 @@
 .app-shell .inventory-item-record-form .rf-form .inv-rf-inline-add > button.secondary { height: 31px; min-height: 31px; }
 /* Wrapper that only listens for blocked saves; it adds no box. */
 .inventory-item-record-form .inv-card-form-body { display: contents; }
+.record-form--dialog .inv-custom-fields { display: flex; flex-direction: column; }
+.record-form--dialog .inv-custom-field-editor { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--nx-line); }
+.record-form--dialog .inv-custom-field-editor:last-child { border-bottom: 0; }
+.record-form--dialog .inv-field-history-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.record-form--dialog .inv-custom-field-editor label { min-width: 0; }
+@media (max-width: 640px) { .record-form--dialog .inv-custom-field-editor { grid-template-columns: minmax(0, 1fr); } }

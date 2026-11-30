@@ -366,9 +366,9 @@ describe('Satış İrsaliyeleri', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Faturalaştır' }));
     });
-    await waitFor(() => expect(screen.getByText('Fatura bilgileri')).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Satış faturası' })).toBeTruthy());
     // The invoice sub-form saves with its own Kaydet next to Vazgeç; the bar's Kaydet is not its.
-    const invoiceForm = screen.getByRole('heading', { name: 'Fatura bilgileri' }).closest<HTMLElement>('.record-form')!;
+    const invoiceForm = screen.getByRole('heading', { name: 'Satış faturası' }).closest<HTMLElement>('.record-form')!;
     expect(within(invoiceForm).getByRole('button', { name: 'Kaydet' })).toBeTruthy();
     expect(within(invoiceForm).getByRole('button', { name: 'Vazgeç' })).toBeTruthy();
     if (bar().querySelector('[data-command="save"]')) expect(enabled('save')).toBe(false);
@@ -475,7 +475,7 @@ describe('Other Satış screens', () => {
     // F2 opens the empty campaign form in the definition screen's right pane (no modal).
     fireEvent.keyDown(window, { key: 'F2' });
     const pane = document.querySelector<HTMLElement>('.nx-def-pane')!;
-    expect(await within(pane).findByRole('heading', { name: 'Kampanya oluştur' })).toBeTruthy();
+    expect(await within(pane).findByRole('heading', { name: 'Satış kampanyası' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

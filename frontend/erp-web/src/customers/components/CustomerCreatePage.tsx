@@ -2,6 +2,7 @@ import { Fragment, useState, type Dispatch, type FormEvent, type ReactNode, type
 import { isTurkishCountry, normalizeIban, validateCustomerIdentifiers } from "../identifierValidation";
 import type {
   CustomerItem,
+  CustomerBalance,
   CustomerGroupItem,
   CustomerCompanyOption,
   CustomerLocationDefinitions,
@@ -20,6 +21,7 @@ import {
   RecordFormGroup,
   RecordFormPage,
   RecordFormTabs,
+  RecordFieldChange,
   RequiredMark,
   type RecordFormTab,
 } from "../../record-form/RecordForm";
@@ -98,8 +100,10 @@ export type CustomerCreatePageProps = {
   setAddressLatitude: Dispatch<SetStateAction<number | null>>;
   addressLongitude: number | null;
   setAddressLongitude: Dispatch<SetStateAction<number | null>>;
+  addressBaseline?: { addressLine: string; city: string; district: string | null; postalCode: string | null; countryCode: string } | null;
   customerCreateFields: CustomerCustomFieldDefinition[];
   customerCreateValues: Record<string, string>;
+  customerCreateOriginalValues?: Record<string, string>;
   setCustomerCreateValues: Dispatch<SetStateAction<Record<string, string>>>;
   /** Success message shown in the status bar after "Kaydet ve Yeni". */
   notice?: string;
@@ -107,6 +111,9 @@ export type CustomerCreatePageProps = {
   setStayAfterSave?: (value: boolean) => void;
   /** Clears every field of a new card back to its default. */
   onReset?: () => void;
+  onOpenLedger?: (customer: CustomerItem) => void;
+  onOpenInvoices?: (customer: CustomerItem) => void;
+  contextBalance?: CustomerBalance | null;
   /** Sections the card adds after its own (edit only: Adresler), each with its own content and save. */
   extraSections?: Array<{ key: string; label: string; count?: number; content: ReactNode }>;
 };
@@ -167,12 +174,17 @@ export default function CustomerCreatePage({
   setAddressLatitude,
   addressLongitude,
   setAddressLongitude,
+  addressBaseline,
   customerCreateFields,
   customerCreateValues,
+  customerCreateOriginalValues,
   setCustomerCreateValues,
   notice,
   setStayAfterSave,
   onReset,
+  onOpenLedger,
+  onOpenInvoices,
+  contextBalance,
   extraSections = [],
 }: CustomerCreatePageProps) {
   const parentCompany = companyOptions.find(
@@ -213,6 +225,10 @@ export default function CustomerCreatePage({
   tabs[1].warning = !!fieldError("iban");
   tabs[2].warning = !!eInvoiceWarning || !!fieldError("taxNumber") || !!fieldError("identityNumber");
   const hasUnsavedInput = !isEdit && !!(code.trim() || name.trim());
+  const previousField = (current: string | boolean | null | undefined, previous: string | boolean | null | undefined, child: ReactNode) => {
+    const changed = isEdit && String(current ?? "") !== String(previous ?? "");
+    return isEdit ? <RecordFieldChange changed={changed} previous={previous == null || previous === "" ? "—" : String(previous)}>{child}</RecordFieldChange> : child;
+  };
 
   return (
     <RecordFormPage
@@ -228,7 +244,7 @@ export default function CustomerCreatePage({
             {editingCustomer.isEInvoiceRegistered && <StatusTag tone="ok">e-Fatura</StatusTag>}
             <span>{customerCardSummary(editingCustomer)}</span>
           </>
-        ) : undefined
+        ) : <><span>{customerTypeLabel(type)}</span>{code.trim() && <span className="rf-code">{code.trim()}</span>}</>
       }
       mode={isEdit ? "edit" : "create"}
       busy={busy}
@@ -241,6 +257,24 @@ export default function CustomerCreatePage({
       onCancel={() => setModal(false)}
       onSaveIntent={setStayAfterSave}
       onReset={onReset}
+      aside={isEdit && editingCustomer ? <>
+        <RecordFormGroup title="Cari özeti">
+          <output className="rf-context-metric">{contextBalance ? `${Math.abs(contextBalance.balance).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${contextBalance.currencyCode}` : "—"}</output>
+          <dl className="rf-context-facts">
+            <div><dt>Cari kodu</dt><dd>{editingCustomer.code || "—"}</dd></div>
+            <div><dt>Cari türü</dt><dd>{customerTypeLabel(editingCustomer.type) || "—"}</dd></div>
+            <div><dt>Durum</dt><dd>{editingCustomer.isActive ? "Aktif" : "Pasif"}</dd></div>
+            <div><dt>Risk limiti</dt><dd>{editingCustomer.riskLimit == null ? "—" : `${editingCustomer.riskLimit.toLocaleString("tr-TR")} ${editingCustomer.currencyCode}`}</dd></div>
+            <div><dt>Bakiye yönü</dt><dd>{contextBalance ? contextBalance.balanceSide === "Debit" ? "Borç" : contextBalance.balanceSide === "Credit" ? "Alacak" : "Dengeli" : "—"}</dd></div>
+          </dl>
+        </RecordFormGroup>
+        <RecordFormGroup title="İlgili kayıtlar">
+          <div className="rf-context-related">
+            <button type="button" onClick={() => onOpenLedger?.(editingCustomer)}>Cari hareketleri <span className="rf-context-arrow" aria-hidden="true">›</span></button>
+            <button type="button" onClick={() => onOpenInvoices?.(editingCustomer)}>Satış faturaları <span className="rf-context-arrow" aria-hidden="true">›</span></button>
+          </div>
+        </RecordFormGroup>
+      </> : <RecordFormGroup title="Yeni cari özeti"><dl className="rf-context-facts"><div><dt>Cari türü</dt><dd>{customerTypeLabel(type) || "—"}</dd></div><div><dt>Cari kodu</dt><dd>{code.trim() || "—"}</dd></div><div><dt>Döviz</dt><dd>{currencyCode || "—"}</dd></div><div><dt>Vade</dt><dd>{paymentTermDays ? `${paymentTermDays} gün` : "—"}</dd></div></dl></RecordFormGroup>}
       error={error}
       onDismissError={() => setError("")}
       status={
@@ -255,7 +289,7 @@ export default function CustomerCreatePage({
       }
     >
         <RecordFormGroup title="Cari Kimliği" bodyClassName="rf-identity">
-            <label>
+            {previousField(code, editingCustomer?.code, <label>
               <span>Cari kodu <RequiredMark /></span>
               <input
                 className="rf-must rf-mono"
@@ -265,8 +299,8 @@ export default function CustomerCreatePage({
                 maxLength={64}
                 placeholder="Örn. C-1001"
               />
-            </label>
-            <label className="rf-span-2">
+            </label>)}
+            {previousField(name, editingCustomer?.name, <label className="rf-span-2">
               <span>Ünvan <RequiredMark /></span>
               <input
                 className="rf-must"
@@ -276,8 +310,8 @@ export default function CustomerCreatePage({
                 maxLength={200}
                 placeholder="Firma veya kişi adı"
               />
-            </label>
-            <label>
+            </label>)}
+            {previousField(type, editingCustomer?.type, <label>
               <span>Cari türü <RequiredMark /></span>
               <select
                 className="rf-must"
@@ -290,8 +324,8 @@ export default function CustomerCreatePage({
                 <option value="Dealer">Bayi</option>
                 <option value="Employee">Personel</option>
               </select>
-            </label>
-            <label>
+            </label>)}
+            {previousField(groups.find((group) => group.id === groupId)?.name, editingCustomer?.groupName, <label>
               Cari grubu
               <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                 <option value="">Grup atama</option>
@@ -303,7 +337,7 @@ export default function CustomerCreatePage({
                     </option>
                   ))}
               </select>
-            </label>
+            </label>)}
                   </RecordFormGroup>
 
         <RecordFormTabs
@@ -315,26 +349,26 @@ export default function CustomerCreatePage({
             {activeTab === "contact" && (
               <div className="rf-columns">
                 <RecordFormGroup title="İletişim">
-                    <label>Telefon<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={40} /></label>
-                    <label>Kurumsal e-posta<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} /></label>
-                    <label>Web sitesi<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} maxLength={255} placeholder="https://…" /></label>
+                    {previousField(phone, editingCustomer?.phone, <label>Telefon<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={40} /></label>)}
+                    {previousField(email, editingCustomer?.email, <label>Kurumsal e-posta<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} /></label>)}
+                    {previousField(website, editingCustomer?.website, <label>Web sitesi<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} maxLength={255} placeholder="https://…" /></label>)}
                                   </RecordFormGroup>
                 <RecordFormGroup title="Yetkili Kişi">
-                    <label>Yetkili kişi<input value={contactName} onChange={(event) => setContactName(event.target.value)} maxLength={160} /></label>
-                    <label>Yetkili telefon<input type="tel" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} maxLength={40} /></label>
-                    <label>Yetkili e-posta<input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} maxLength={254} /></label>
+                    {previousField(contactName, editingCustomer?.contactName, <label>Yetkili kişi<input value={contactName} onChange={(event) => setContactName(event.target.value)} maxLength={160} /></label>)}
+                    {previousField(contactPhone, editingCustomer?.contactPhone, <label>Yetkili telefon<input type="tel" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} maxLength={40} /></label>)}
+                    {previousField(contactEmail, editingCustomer?.contactEmail, <label>Yetkili e-posta<input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} maxLength={254} /></label>)}
                                   </RecordFormGroup>
                 <RecordFormGroup title="Adres">
-                    <CustomerCountryInput
+                    {previousField(addressCountry, addressBaseline?.countryCode, <CustomerCountryInput
                       value={addressCountry}
                       onChange={(value) => {
                         setAddressCountry(value);
                         setAddressCity("");
                         setAddressDistrict("");
                       }}
-                    />
+                    />)}
                     <div className="rf-pair">
-                      <CustomerLocationInput
+                      {previousField(addressCity, addressBaseline?.city, <CustomerLocationInput
                         id="customer-create-province"
                         label="İl"
                         optional={false}
@@ -351,8 +385,8 @@ export default function CustomerCreatePage({
                           setAddressCity(value);
                           setAddressDistrict("");
                         }}
-                      />
-                      <CustomerLocationInput
+                      />)}
+                      {previousField(addressDistrict, addressBaseline?.district, <CustomerLocationInput
                         id="customer-create-district"
                         label="İlçe"
                         optional={false}
@@ -367,17 +401,17 @@ export default function CustomerCreatePage({
                             : []
                         }
                         onChange={setAddressDistrict}
-                      />
+                      />)}
                     </div>
-                    <label className="rf-short">
+                    {previousField(addressPostalCode, addressBaseline?.postalCode, <label className="rf-short">
                       Posta kodu
                       <input
                         value={addressPostalCode}
                         onChange={(e) => setAddressPostalCode(e.target.value)}
                         maxLength={20}
                       />
-                    </label>
-                    <label>
+                    </label>)}
+                    {previousField(addressLine, addressBaseline?.addressLine, <label>
                       Adres
                       <textarea
                         value={addressLine}
@@ -392,7 +426,7 @@ export default function CustomerCreatePage({
                         }
                         placeholder="Mahalle, cadde, sokak ve kapı no"
                       />
-                    </label>
+                    </label>)}
                                   </RecordFormGroup>
                 <div className="rf-columns-wide">
                   <CustomerLocationMap
@@ -410,7 +444,7 @@ export default function CustomerCreatePage({
               <div className="rf-columns">
                 <RecordFormGroup title="Finans">
                     <div className="rf-pair">
-                      <label>
+                      {previousField(currencyCode, editingCustomer?.currencyCode, <label>
                         <span>Döviz kodu <RequiredMark /></span>
                         <input
                           className="rf-must rf-mono"
@@ -420,8 +454,8 @@ export default function CustomerCreatePage({
                           maxLength={3}
                           placeholder="TRY"
                         />
-                      </label>
-                      <label>
+                      </label>)}
+                      {previousField(paymentTermDays, editingCustomer ? String(editingCustomer.paymentTermDays) : undefined, <label>
                         Vade günü
                         <input
                           className="rf-num"
@@ -431,9 +465,9 @@ export default function CustomerCreatePage({
                           value={paymentTermDays}
                           onChange={(e) => setPaymentTermDays(e.target.value)}
                         />
-                      </label>
+                      </label>)}
                     </div>
-                    <label>
+                    {previousField(riskLimit, editingCustomer?.riskLimit == null ? "" : String(editingCustomer.riskLimit), <label>
                       Risk limiti
                       <input
                         className="rf-num"
@@ -444,19 +478,19 @@ export default function CustomerCreatePage({
                         onChange={(e) => setRiskLimit(e.target.value)}
                         placeholder="Belirtilmedi"
                       />
-                    </label>
-                    <label>Fiyat listesi kodu<input value={priceListCode} onChange={(event) => setPriceListCode(event.target.value)} maxLength={40} placeholder="Standart" /></label>
+                    </label>)}
+                    {previousField(priceListCode, editingCustomer?.priceListCode, <label>Fiyat listesi kodu<input value={priceListCode} onChange={(event) => setPriceListCode(event.target.value)} maxLength={40} placeholder="Standart" /></label>)}
                                   </RecordFormGroup>
                 <RecordFormGroup title="Muhasebe ve Banka">
                     <div className="rf-pair">
-                      <label>Alıcı muhasebe hesabı<input className="rf-mono" value={receivableAccountCode} onChange={(event) => setReceivableAccountCode(event.target.value)} maxLength={40} placeholder="120" /></label>
-                      <label>Satıcı muhasebe hesabı<input className="rf-mono" value={payableAccountCode} onChange={(event) => setPayableAccountCode(event.target.value)} maxLength={40} placeholder="320" /></label>
+                    {previousField(receivableAccountCode, editingCustomer?.receivableAccountCode, <label>Alıcı muhasebe hesabı<input className="rf-mono" value={receivableAccountCode} onChange={(event) => setReceivableAccountCode(event.target.value)} maxLength={40} placeholder="120" /></label>)}
+                      {previousField(payableAccountCode, editingCustomer?.payableAccountCode, <label>Satıcı muhasebe hesabı<input className="rf-mono" value={payableAccountCode} onChange={(event) => setPayableAccountCode(event.target.value)} maxLength={40} placeholder="320" /></label>)}
                     </div>
                     <div className="rf-pair">
-                      <label>Banka adı<input value={bankName} onChange={(event) => setBankName(event.target.value)} maxLength={120} /></label>
-                      <label>Şube kodu<input value={bankBranchCode} onChange={(event) => setBankBranchCode(event.target.value)} maxLength={40} /></label>
+                      {previousField(bankName, editingCustomer?.bankName, <label>Banka adı<input value={bankName} onChange={(event) => setBankName(event.target.value)} maxLength={120} /></label>)}
+                      {previousField(bankBranchCode, editingCustomer?.bankBranchCode, <label>Şube kodu<input value={bankBranchCode} onChange={(event) => setBankBranchCode(event.target.value)} maxLength={40} /></label>)}
                     </div>
-                    <label>
+                    {previousField(iban, editingCustomer?.iban, <label>
                       IBAN
                       <input
                         className="rf-mono"
@@ -468,10 +502,10 @@ export default function CustomerCreatePage({
                         aria-invalid={fieldError("iban") ? true : undefined}
                       />
                       {fieldError("iban") && <small className="rf-field-error" role="alert">{fieldError("iban")}</small>}
-                    </label>
+                    </label>)}
                                   </RecordFormGroup>
                 <RecordFormGroup title="Bağlı Firma">
-                    <label>
+                    {previousField(parentCompany?.name, editingCustomer?.parentCompanyName, <label>
                       Grup şirketi / Ana firma
                       <SearchableRecordPicker
                         options={companyOptions
@@ -496,22 +530,22 @@ export default function CustomerCreatePage({
                         clearLabel="Bağımsız firma"
                       />
                       <small>Bu cari seçilen ana firmanın alt firması olur.</small>
-                    </label>
+                    </label>)}
                                   </RecordFormGroup>
               </div>
             )}
             {activeTab === "other" && (
               <div className="rf-columns">
                 <RecordFormGroup title="Vergi ve Kimlik">
-                    <label>
+                    {previousField(taxOffice, editingCustomer?.taxOffice, <label>
                       Vergi dairesi
                       <input
                         value={taxOffice}
                         onChange={(e) => setTaxOffice(e.target.value)}
                         maxLength={120}
                       />
-                    </label>
-                    <label>
+                    </label>)}
+                    {previousField(taxNumber, editingCustomer?.taxNumber, <label>
                       Vergi numarası
                       <input
                         className="rf-mono"
@@ -526,8 +560,8 @@ export default function CustomerCreatePage({
                         aria-invalid={fieldError("taxNumber") ? true : undefined}
                       />
                       {fieldError("taxNumber") && <small className="rf-field-error" role="alert">{fieldError("taxNumber")}</small>}
-                    </label>
-                    <label>
+                    </label>)}
+                    {previousField(identityNumber, editingCustomer?.identityNumber, <label>
                       T.C. kimlik no
                       <input
                         className="rf-mono"
@@ -542,19 +576,18 @@ export default function CustomerCreatePage({
                         aria-invalid={fieldError("identityNumber") ? true : undefined}
                       />
                       {fieldError("identityNumber") && <small className="rf-field-error" role="alert">{fieldError("identityNumber")}</small>}
-                    </label>
+                    </label>)}
                                   </RecordFormGroup>
                 <RecordFormGroup title="E-Fatura">
-                    <label className="rf-check">
+                    {previousField(isEInvoiceRegistered, editingCustomer?.isEInvoiceRegistered, <label className="rf-check">
                       <input
                         type="checkbox"
                         checked={isEInvoiceRegistered}
                         onChange={(event) => setIsEInvoiceRegistered(event.target.checked)}
                       />
                       E-Fatura mükellefi
-                    </label>
-                    {isEInvoiceRegistered ? (
-                      <label>
+                    </label>)}
+                    {isEInvoiceRegistered ? previousField(eInvoiceRecipientAlias, editingCustomer?.eInvoiceRecipientAlias, <label>
                         Alıcı etiketi (PK)
                         <input
                           className="rf-mono"
@@ -564,10 +597,7 @@ export default function CustomerCreatePage({
                           placeholder="urn:mail:..."
                         />
                         <small>GİB kayıtlı e-fatura alıcısının posta kutusu adresi.</small>
-                      </label>
-                    ) : (
-                      <small>Mükellef seçildiğinde alıcı posta kutusu etiketi girilebilir.</small>
-                    )}
+                      </label>) : <small>Mükellef seçildiğinde alıcı posta kutusu etiketi girilebilir.</small>}
                                   </RecordFormGroup>
               </div>
             )}
@@ -576,7 +606,7 @@ export default function CustomerCreatePage({
                   <small>Zorunlu değerler cari kartıyla birlikte kaydedilir.</small>
                   <div className="rf-custom-grid">
                     {customerCreateFields.map((field) => (
-                      <label key={field.id}>
+                      previousField(customerCreateValues[field.code] || "", customerCreateOriginalValues?.[field.code], <label key={field.id}>
                         <span>
                           {field.label}
                           {field.isRequired && <RequiredMark />}
@@ -619,7 +649,7 @@ export default function CustomerCreatePage({
                         )}
                         <small>
                         </small>
-                      </label>
+                      </label>)
                     ))}
                   </div>
                               </RecordFormGroup>

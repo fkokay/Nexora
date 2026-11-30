@@ -302,7 +302,7 @@ describe('Satış siparişi detayı', () => {
     expect(openMenu()).toEqual(['Stok ayır', 'İrsaliye oluştur']);
     expect(surface().classList.contains('doc-detail')).toBe(true);
     const info = surface().querySelector('.dd-info')!;
-    expect(info.textContent).toContain('Sipariş tarihi');
+    expect(info.textContent).toContain('Tarih');
     expect(info.textContent).toContain('20.11.2026');
     expect(totals()).toEqual([
       ['Ara toplam', '150,00 TRY', ''],
@@ -412,7 +412,7 @@ describe('Satış irsaliyesi detayı', () => {
     expect(within(surface()).getByRole('table', { name: 'İrsaliye satırları' }).className).toBe('dd-lines');
     expect(surface().textContent).toContain('I-d3');
     expect(surface().textContent).toContain('Acme');
-    expect(surface().textContent).toContain('Müşteri');
+    expect(surface().textContent).toContain('Cari');
     // The delivery keeps its own totals wording and order (bases, then VAT per rate ascending, "− X" discount).
     expect(totals()).toEqual([
       ['Mal / hizmet toplamı', '150,00 TL', ''],
@@ -549,7 +549,7 @@ describe('İrsaliye fiyatı ve bedelsiz satır (taslak 20)', () => {
       await act(async () => {
         fireEvent.click(screen.getByRole('menuitem', { name: 'Faturalaştır' }));
       });
-      const form = await waitFor(() => screen.getByRole('heading', { name: 'Fatura bilgileri' }).closest<HTMLElement>('.record-form')!);
+      const form = await waitFor(() => screen.getByRole('heading', { name: 'Satış faturası' }).closest<HTMLElement>('.record-form')!);
       expect(form.textContent).toContain('1 satırın tutarı eksik');
       expect(within(form).getByLabelText<HTMLInputElement>('STK-1 birim fiyat').value).toBe('20');
       expect(within(form).getByText('irsaliyeden')).toBeTruthy();
@@ -587,7 +587,7 @@ describe('İrsaliye fiyatı ve bedelsiz satır (taslak 20)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Faturalaştır' }));
     });
-    const form = await waitFor(() => screen.getByRole('heading', { name: 'Fatura bilgileri' }).closest<HTMLElement>('.record-form')!);
+    const form = await waitFor(() => screen.getByRole('heading', { name: 'Satış faturası' }).closest<HTMLElement>('.record-form')!);
     expect(form.textContent).not.toContain('tutarı eksik');
     await act(async () => {
       fireEvent.click(within(form).getByRole('button', { name: 'Kaydet' }));

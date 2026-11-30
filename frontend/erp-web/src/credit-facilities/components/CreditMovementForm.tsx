@@ -53,6 +53,7 @@ export function CreditMovementForm(props: Props) {
     movementFacility?.schedule.filter(
       (schedule) => schedule.status === "Planned",
     ) ?? [];
+  const total = Number(props.principal || 0) + Number(props.interest || 0) + Number(props.fee || 0);
 
   return (
       <RecordFormPage
@@ -62,6 +63,8 @@ export function CreditMovementForm(props: Props) {
             ? "Kredi kullandırımı kaydet"
             : "Kredi geri ödemesi kaydet"
         }
+        subtitle={movementFacility ? <span className="rf-code">{movementFacility.code} · {movementFacility.lenderName} · {props.movementDate}</span> : undefined}
+        document={{ type: movementType === "Drawdown" ? "Kredi kullandırımı" : "Kredi geri ödemesi", code: movementFacility?.code, party: movementFacility?.lenderName }}
         mode="create"
         busy={busy}
         saveLabel={
@@ -244,6 +247,15 @@ export function CreditMovementForm(props: Props) {
             />
           </label>
         </RecordFormGroup>
+        <div className="fin-rf-summary" aria-live="polite">
+          <span>{movementType === "Repayment" ? "Toplam ödeme" : "Kullandırım tutarı"}</span>
+          <strong>{props.formatMoney(total, movementFacility?.currencyCode ?? "TRY")}</strong>
+        </div>
+        {movementFacility && <aside className="fin-rf-context" aria-label="Kredi bağlamı">
+          <h3>Kredi özeti</h3>
+          <dl><div><dt>Açık anapara</dt><dd>{props.formatMoney(movementFacility.outstandingPrincipal, movementFacility.currencyCode)}</dd></div><div><dt>Finans hesabı</dt><dd>{props.accounts.find((account) => account.id === props.accountId)?.name ?? "—"}</dd></div></dl>
+          <button type="button" className="fin-rf-link" onClick={() => props.onNavigate?.("finance-credit-facilities", "Krediler & Finansman")}>Kredi ayrıntılarına git</button>
+        </aside>}
       </RecordFormPage>
   );
 }

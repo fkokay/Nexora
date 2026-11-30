@@ -248,6 +248,7 @@ export default function FixedAssetsPage({
   const [assetSearch, setAssetSearch] = useState(""),
     [assetStatus, setAssetStatus] = useState("all"),
     [panelMode, setPanelMode] = useState<PanelMode>("summary"),
+    [acquireTab, setAcquireTab] = useState("identity"),
     [assetDetailTab, setAssetDetailTab] = useState("summary"),
     [assetListViewLoaded, setAssetListViewLoaded] = useState(false);
   // Kıymet kartı (full-page record) of the selected asset, its section and the depreciation table's basis.
@@ -841,6 +842,7 @@ export default function FixedAssetsPage({
     setError("");
     setNotice("");
     if (mode === "assign" && !assignedDate) setAssignedDate(localDateString());
+    if (mode === "acquire") setAcquireTab("identity");
     setPanelMode(mode);
   }
   /** Single click / ↑↓: the asset becomes current and the panel shows its summary (as a row click did). */
@@ -967,7 +969,29 @@ export default function FixedAssetsPage({
                 {notice && <span className="rf-status-notice">{notice}</span>}
               </>
             }
+            aside={
+              <section className="fixed-asset-workflow-context" aria-label={en ? "Acquisition summary" : "Edinim özeti"}>
+                <h2>{en ? "Asset to be created" : "Oluşturulacak kıymet"}</h2>
+                <dl className="fixed-asset-facts">
+                  <div><dt>{en ? "Asset class" : "Kıymet sınıfı"}</dt><dd>{category || "—"}</dd></div>
+                  <div><dt>{en ? "Name" : "Ad"}</dt><dd>{name || "—"}</dd></div>
+                  <div><dt>{en ? "Acquisition cost" : "Edinim maliyeti"}</dt><dd>{cost ? `${Number(cost).toLocaleString(en ? "en-US" : "tr-TR", { minimumFractionDigits: 2 })} ${en ? "base currency" : "baz para"}` : "—"}</dd></div>
+                  <div><dt>{en ? "Useful life" : "Faydalı ömür"}</dt><dd>{life ? `${life} ${en ? "months" : "ay"}` : "—"}</dd></div>
+                  {includeVukProfile && <div><dt>{en ? "Tax profile" : "Vergi profili"}</dt><dd>{vukDescription || vukCode || "—"}</dd></div>}
+                </dl>
+              </section>
+            }
           >
+            <RecordFormTabs
+              tabs={[
+                { key: "identity", label: en ? "Asset" : "Kıymet", state: code && name ? "done" : "empty" },
+                { key: "details", label: en ? "Dates, cost and accounting" : "Tarihler, maliyet ve muhasebe", state: acquisitionDate && inServiceDate && cost ? "done" : "empty" },
+              ]}
+              active={acquireTab}
+              onChange={setAcquireTab}
+              label={en ? "Acquisition sections" : "Edinim bölümleri"}
+            >
+            <div data-rf-section="identity" hidden={acquireTab !== "identity"}>
             <RecordFormGroup
               title={en ? "Asset details" : "Kıymet bilgileri"}
               bodyClassName="rf-identity hrp-identity-3"
@@ -999,6 +1023,8 @@ export default function FixedAssetsPage({
                   />
                 </label>
             </RecordFormGroup>
+            </div>
+            <div data-rf-section="details" hidden={acquireTab !== "details"}>
             <div className="rf-columns">
               <RecordFormGroup
                 title={en ? "Dates and useful life" : "Tarihler ve faydalı ömür"}
@@ -1256,6 +1282,8 @@ export default function FixedAssetsPage({
                 </RecordFormGroup>
               </div>
             </div>
+            </div>
+            </RecordFormTabs>
           </ModuleRecordForm>
   );
   // Workflow forms (Amortismanı kaydet, Elden çıkar, Zimmetle) open from İşlemler as dialogs over the register or the
@@ -1278,12 +1306,24 @@ export default function FixedAssetsPage({
               busy={busy}
               saveDisabled={detailLoading || !!detailError || !selectedActive}
               saveLabel={en ? "Post depreciation" : "Amortismanı kaydet"}
+              asideMode="always"
               onSubmit={postDepreciation}
               onCancel={() => setPanelMode("summary")}
               status={
                 <span>
                   {selected.assetCode} · {selected.name}
                 </span>
+              }
+              aside={
+                <section className="fixed-asset-workflow-context" aria-label={en ? "Depreciation context" : "Amortisman bağlamı"}>
+                  <h2>{en ? "Posting scope" : "Kayıt kapsamı"}</h2>
+                  <dl className="fixed-asset-facts">
+                    <div><dt>{en ? "Asset" : "Kıymet"}</dt><dd>{selected.assetCode} · {selected.name}</dd></div>
+                    <div><dt>{en ? "Period" : "Dönem"}</dt><dd>{period || "—"}</dd></div>
+                    <div><dt>{en ? "Estimated amount" : "Tahmini tutar"}</dt><dd>{period && schedule?.rows.find((row) => row.periodStart.slice(0, 7) === period) ? money(schedule.rows.find((row) => row.periodStart.slice(0, 7) === period)!.amountBase) : "—"}</dd></div>
+                    <div><dt>{en ? "Status" : "Durum"}</dt><dd>{selected.status === "Active" ? (en ? "Active" : "Etkin") : (en ? "Disposed" : "Elden çıkarıldı")}</dd></div>
+                  </dl>
+                </section>
               }
             >
               <RecordFormGroup title={en ? "Period" : "Dönem"}>
@@ -1319,7 +1359,19 @@ export default function FixedAssetsPage({
                     selected.status !== "Active"
                   }
                   saveLabel={en ? "Record disposal" : "Elden çıkarmayı kaydet"}
+                  asideMode="always"
                   onSubmit={disposeAsset}
+                  aside={
+                    <section className="fixed-asset-workflow-context" aria-label={en ? "Disposal estimate" : "Elden çıkarma tahmini"}>
+                      <h2>{en ? "Disposal estimate" : "Elden çıkarma tahmini"}</h2>
+                      <dl className="fixed-asset-facts">
+                        <div><dt>{en ? "Asset" : "Kıymet"}</dt><dd>{selected.assetCode} · {selected.name}</dd></div>
+                        <div><dt>{en ? "Net book value" : "Net defter değeri"}</dt><dd>{money(selected.acquisitionCostBase - selected.accumulatedDepreciationBase)}</dd></div>
+                        <div><dt>{en ? "Proceeds" : "Tahsilat"}</dt><dd>{disposalProceeds ? money(Number(disposalProceeds)) : "—"}</dd></div>
+                        <div><dt>{en ? "Difference before costs" : "Masraflar öncesi fark"}</dt><dd>{disposalProceeds ? money(Number(disposalProceeds) - (selected.acquisitionCostBase - selected.accumulatedDepreciationBase)) : "—"}</dd></div>
+                      </dl>
+                    </section>
+                  }
                 >
                   <RecordFormGroup
                     title={en ? "Disposal" : "Elden Çıkarma"}
@@ -1378,7 +1430,20 @@ export default function FixedAssetsPage({
               busy={busy}
               saveDisabled={detailLoading || !!detailError || !employees.length}
               saveLabel={en ? "Assign asset" : "Zimmetle"}
+              asideMode="always"
               onSubmit={assign}
+              aside={
+                <section className="fixed-asset-workflow-context" aria-label={en ? "Custody context" : "Zimmet bağlamı"}>
+                  <h2>{en ? "Current custody" : "Mevcut zimmet"}</h2>
+                  <dl className="fixed-asset-facts">
+                    <div><dt>{en ? "Asset" : "Kıymet"}</dt><dd>{selected.assetCode} · {selected.name}</dd></div>
+                    <div><dt>{en ? "Assigned employee" : "Zimmetli personel"}</dt><dd>{detailLoading ? "…" : currentHolder?.employee || "—"}</dd></div>
+                    <div><dt>{en ? "Last assignment date" : "Son zimmet tarihi"}</dt><dd>{assignments[0]?.assignedDate ? formatDate(assignments[0].assignedDate, en) : "—"}</dd></div>
+                  </dl>
+                  <h3>{en ? "Assignment history" : "Zimmet geçmişi"}</h3>
+                  {assignments.map((row) => <p key={`${row.employeeId}-${row.assignedDate}`}>{row.employee} · {formatDate(row.assignedDate, en)}</p>)}
+                </section>
+              }
             >
               <RecordFormGroup
                 title={en ? "Custody" : "Zimmet"}

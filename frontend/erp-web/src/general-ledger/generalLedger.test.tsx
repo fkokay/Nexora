@@ -114,6 +114,11 @@ describe('Yevmiye fişi (characterization)', () => {
     pickAccount(2, '100');
     fireEvent.change(screen.getByRole('textbox', { name: '2. satır alacak' }), { target: { value: '1250,50' } });
     fireEvent.change(screen.getByRole('textbox', { name: '2. satır açıklaması' }), { target: { value: 'Kasa çıkışı' } });
+    const context = screen.getByRole('complementary', { name: 'Yevmiye fişi özeti' });
+    expect(context.textContent).toContain('Borç toplamı');
+    expect(context.textContent).toContain('Seçili hesap');
+    expect(context.textContent).toContain('770 · Genel yönetim giderleri');
+    expect(document.querySelector('.dd-lines-meta')?.textContent).toContain('Enter son tutarda satır ekler');
     fireEvent.submit(voucherForm());
     await settle();
     const calls = posts('/api/finance/general-ledger/entries/manual');

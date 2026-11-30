@@ -23,9 +23,9 @@
 
 /* The filter row spans the register; a selected contract adds a compact detail column. */
 #root .cf-page.commercial-contracts-page .ctr-register { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-#root .cf-page.commercial-contracts-page .ctr-filters { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-#root .cf-page.commercial-contracts-page .ctr-filters > .cf-search { flex: 1 1 220px; max-width: 340px; }
-#root .cf-page.commercial-contracts-page .ctr-filters .list-v2-chips { flex: 0 1 auto; }
+#root .cf-page.commercial-contracts-page .cf-filters.ctr-filters { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#root .cf-page.commercial-contracts-page .cf-filters.ctr-filters > .cf-search { flex: 1 1 220px; max-width: 340px; height: 34px; }
+#root .cf-page.commercial-contracts-page .cf-filters.ctr-filters .list-v2-chips { flex: 0 1 auto; }
 #root .cf-page.commercial-contracts-page .cf-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -197,6 +197,11 @@
 /* Contract specifics (after the layout rules so they win at equal specificity). */
 #root .cf-page.commercial-contracts-page { gap: 14px; }
 #root .cf-page.commercial-contracts-page .page-shell-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
   flex-wrap: wrap;
   padding: 8px 10px;
   border: 1px solid var(--nx-line);
@@ -279,3 +284,5 @@
 /* Alerts from the shared contracts stylesheet use light colours; give them dark-mode surfaces. */
 html[data-theme="dark"] #root .cf-page .contracts-alert { border-color: #5b2a30; background: #2d1a1d; color: #f3b4ba; }
 html[data-theme="dark"] #root .cf-page .contracts-notice { border-color: #2a5a43; background: var(--fh-success-bg); color: var(--fh-success); }
+#root .cf-page.commercial-contracts-page .page-shell-bar-left,
+#root .cf-page.commercial-contracts-page .page-shell-bar-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
