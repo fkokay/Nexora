@@ -7,6 +7,7 @@ import { confirmDialog } from "../../confirmDialog";
 import { DefinitionEmptyPane, DefinitionLayout } from "../../list-page/DefinitionLayout";
 import { ListFooter } from "../../list-page/ListFooter";
 import { ListPageHeader } from "../../list-page/ListPageHeader";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import { ListChipGroup, ListToolbar } from "../../list-page/ListToolbar";
 import { StatusTag } from "../../list-page/StatusTag";
 import { RecordFormGroup, RecordFormPage } from "../../record-form/RecordForm";
@@ -252,6 +253,22 @@ export function LedgerMappingsView({
             !isAdmin ? ADMIN_ONLY : !draft ? "Bir hesap seçin" : !dirty ? "Kaydedilecek değişiklik yok" : undefined
           }
           dirty={dirty}
+          asideMode="always"
+          aside={<RecordDetailPanel
+            ariaLabel="Hesap eşleştirmesi özeti"
+            title={selected.label}
+            kind="Muhasebe eşleştirmesi"
+            metrics={[{ label: "Hesap durumu", value: statusLabels[selectedStatus] }]}
+            facts={[
+              { label: "Etkilenen kayıt türü", value: mappingModuleLabels[info.module] },
+              { label: "Kullanım alanı", value: info.description || "—" },
+              { label: "Eşleştirme anahtarı", value: selected.mappingKey },
+              { label: "Muhasebe hesabı", value: selected.accountId ? `${selected.accountCode} · ${selected.accountName}` : "—" },
+            ]}
+            related={onNavigate ? [{ label: "Hesap planı", code: selected.accountCode || undefined, onClick: () => onNavigate("finance-ledger-chart") }] : []}
+            onClose={() => void close()}
+            showClose={false}
+          />}
           error={error}
           onDismissError={() => setError("")}
           subtitle={

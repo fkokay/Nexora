@@ -3,6 +3,7 @@ import type { Dispatch, FormEvent, KeyboardEvent, SetStateAction } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import type { LedgerAccount } from "../../erp-types";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import { PageCommandsSlot, confirmStartNew } from "../../commands/PageCommandsSlot";
 import type { MenuCommand } from "../../commands/types";
 import { LINE_ADD_HINT, LineAddLabel, SalesFormLines } from "../../sales/salesDocumentForm";
@@ -121,6 +122,7 @@ export function ManualJournalForm({
       : totals.difference > 0
         ? `${formatCents(totals.difference)} borç fazlası`
         : `${formatCents(-totals.difference)} alacak fazlası`;
+  const selectedAccount = activeAccounts.find((account) => account.id === manualLines.find((line) => line.accountId)?.accountId);
 
   if (!isTenantAdmin)
     return (
@@ -171,6 +173,23 @@ export function ManualJournalForm({
           party: manualDescription.trim() || undefined,
           hints: [LINE_ADD_HINT, "Enter son tutarda satır ekler", ...(more.length ? ["Alt+İ işlemler"] : [])],
         }}
+        asideMode="always"
+        aside={<RecordDetailPanel
+          ariaLabel="Yevmiye fişi özeti"
+          title="Yevmiye fişi"
+          kind="Taslak"
+          metrics={[
+            { label: "Borç toplamı", value: formatCents(totals.debit) },
+            { label: "Alacak toplamı", value: formatCents(totals.credit) },
+          ]}
+          facts={[
+            { label: "Fiş tarihi", value: manualDate || "—" },
+            { label: "Açıklama", value: manualDescription },
+            { label: "Seçili hesap", value: selectedAccount ? `${selectedAccount.code} · ${selectedAccount.name}` : "—" },
+          ]}
+          onClose={() => undefined}
+          showClose={false}
+        />}
         status={
           <>
             <span>Kaydedilen fiş değiştirilemez; düzeltme ters kayıtla yapılır.</span>
@@ -224,7 +243,7 @@ export function ManualJournalForm({
         <SalesFormLines
           label="Fiş satırları"
           lines={manualLines.length}
-          extra="bir satıra yalnızca borç ya da alacak"
+          extra="Bir satıra yalnızca borç ya da alacak · Enter son tutarda satır ekler"
           notes={<p className="dd-muted">Hesap kodu veya adıyla arayın; boş satırlar kaydedilmez.</p>}
           totalsLabel="Fiş toplamları"
           totals={[

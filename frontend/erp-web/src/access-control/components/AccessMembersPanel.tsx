@@ -137,6 +137,7 @@ export function AccessMembersPanel(props: Props) {
         className="prf-embedded prf-member access-member-create-panel"
         title="Yeni kullanıcı oluştur"
         mode="create"
+        subtitle={`${newMemberEmail || "Yeni kullanıcı"} · ${roleLabel(memberRole)}`}
         busy={busy}
         saveLabel="Hesap ve üyelik oluştur"
         onSubmit={(event) => {
@@ -147,6 +148,20 @@ export function AccessMembersPanel(props: Props) {
           void createMemberAccount(event as FormEvent<HTMLFormElement>);
         }}
         onCancel={onCloseCreateMember}
+        asideMode="always"
+        aside={<RecordDetailPanel
+          ariaLabel="Yeni firma üyesi özeti"
+          title={newMemberName || "Yeni firma üyesi"}
+          kind="Platform hesabı ve firma üyeliği"
+          metrics={[{ label: "Firma üyesi", value: members.length }]}
+          facts={[
+            { label: "E-posta", value: newMemberEmail },
+            { label: "Firma rolü", value: roleLabel(memberRole) },
+            { label: "Parola", value: temporaryPassword ? "Girildi" : "—" },
+          ]}
+          onClose={onCloseCreateMember}
+          showClose={false}
+        />}
         onReset={() => {
           setNewMemberEmail("");
           setNewMemberName("");
@@ -263,6 +278,7 @@ export function AccessMembersPanel(props: Props) {
         {selectedMember && (
           <RecordDetailPanel ariaLabel="Firma üyesi ayrıntısı" className="security-record-pane" code={selectedMember.userId}
             kind="Platform üyesi" title={selectedMember.displayName} tags={<span className="nx-detail-tag info">{roleLabel(selectedMember.role)}</span>}
+            metrics={[{ label: "Firma rolü", value: roleLabel(selectedMember.role) }]}
             facts={[{ label: "E-posta", value: selectedMember.email }, { label: "Rol", value: roleLabel(selectedMember.role) },
               { label: "Kaynak", value: "Platform hesabı" }, { label: "Kimlik", value: <span className="access-technical-id">{selectedMember.userId}</span> }]}
             note="Rol değişikliği, üye satırındaki rol alanından yapılır. Firma yöneticisi koruması sunucu tarafından uygulanır."
