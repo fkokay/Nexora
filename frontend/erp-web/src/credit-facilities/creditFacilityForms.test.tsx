@@ -121,6 +121,16 @@ describe('Krediler & Finansman: create screens (characterization)', () => {
     renderScreen(<CreditFacilitiesPage token="t" role="TenantAdmin" view="facility-create" onNavigate={onNavigate} />);
     await settle(900);
     expect(allGets()).toEqual(LOAD_GETS);
+    const sections = screen.getAllByRole('tab');
+    expect(sections.map((tab) => tab.textContent)).toEqual(['Kimlik', 'Limit ve faiz', 'Vade', 'Not']);
+    expect(sections[0].getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(sections[0], { key: 'ArrowDown', ctrlKey: true });
+    expect(sections[1].getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(sections[1], { key: 'ArrowDown', ctrlKey: true });
+    expect(sections[2].getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(sections[2], { key: 'ArrowDown', ctrlKey: true });
+    expect(sections[3].getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(sections[0]);
     fill('Kod', 'KRD-010');
     fill('Banka / finansman kurumu', 'Halkbank');
     fill('Ürün türü', 'Revolving');

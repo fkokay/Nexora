@@ -1,7 +1,9 @@
+import { useState } from "react";
 import type { Facility } from "../types";
 import {
   RecordFormGroup,
   RecordFormPage,
+  RecordFormTabs,
   RequiredMark,
 } from "../../record-form/RecordForm";
 import "../../finance-record-forms.css";
@@ -53,6 +55,7 @@ type Props = {
 };
 
 export function CreditFacilitySetup(props: Props) {
+  const [facilitySection, setFacilitySection] = useState("identity");
   if (!props.isAdmin) return null;
   const { busy, activeFacilities } = props;
   const view = props.view || "list";
@@ -82,7 +85,8 @@ export function CreditFacilitySetup(props: Props) {
             <p className="fin-rf-hint">
               Finansman sözleşmesini ve onaylı limit bilgilerini tanımlayın.
             </p>
-            <RecordFormGroup title="Kredi Kimliği" bodyClassName="rf-identity">
+            <RecordFormTabs tabs={[{ key: "identity", label: "Kimlik" }, { key: "limit", label: "Limit ve faiz" }, { key: "maturity", label: "Vade" }, { key: "notes", label: "Not" }]} active={facilitySection} onChange={setFacilitySection} label="Kredi bölümleri">
+            <div data-rf-section="identity" hidden={facilitySection !== "identity"}><RecordFormGroup title="Kredi Kimliği" bodyClassName="rf-identity">
               <label>
                 <span>
                   Kod
@@ -138,9 +142,8 @@ export function CreditFacilitySetup(props: Props) {
                   required
                 />
               </label>
-            </RecordFormGroup>
-            <div className="rf-columns">
-              <RecordFormGroup title="Limit ve Faiz">
+            </RecordFormGroup></div>
+            <div data-rf-section="limit" hidden={facilitySection !== "limit"}><RecordFormGroup title="Limit ve Faiz">
                 <div className="rf-pair">
                   <label>
                     <span>
@@ -174,8 +177,8 @@ export function CreditFacilitySetup(props: Props) {
                     />
                   </label>
                 </div>
-              </RecordFormGroup>
-              <RecordFormGroup title="Vade">
+              </RecordFormGroup></div>
+            <div data-rf-section="maturity" hidden={facilitySection !== "maturity"}><RecordFormGroup title="Vade">
                 <div className="rf-pair">
                   <label>
                     <span>
@@ -204,9 +207,8 @@ export function CreditFacilitySetup(props: Props) {
                     />
                   </label>
                 </div>
-              </RecordFormGroup>
-              <div className="rf-columns-wide">
-                <RecordFormGroup title="Not">
+              </RecordFormGroup></div>
+            <div data-rf-section="notes" hidden={facilitySection !== "notes"}><RecordFormGroup title="Not">
                   <label>
                     Not
                     <textarea
@@ -217,9 +219,8 @@ export function CreditFacilitySetup(props: Props) {
                       maxLength={1000}
                     />
                   </label>
-                </RecordFormGroup>
-              </div>
-            </div>
+            </RecordFormGroup></div>
+            </RecordFormTabs>
           </RecordFormPage>
       )}
       {showSchedule && (

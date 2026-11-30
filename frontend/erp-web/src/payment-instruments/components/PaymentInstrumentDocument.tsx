@@ -2,6 +2,7 @@ import { useRef, type Ref } from "react";
 import { DocumentSurface, type DocumentStatusTone } from "../../document-page/DocumentSurface";
 import { DocumentStatusFlow, type DocumentFlowStep } from "../../document-page/DocumentStatusFlow";
 import { DetailInfoGrid, DetailTiles, daysFromToday, formatAmount, formatDate } from "../../document-detail/DocumentDetailLayout";
+import { DetailContext, DetailKeyValues } from "../../document-detail/DocumentDetailLayout";
 import { PageCommandsSlot } from "../../commands/PageCommandsSlot";
 import type { PageCommands } from "../../commands/types";
 import { isInPopup, openDialogs, useWindowKeyDown } from "../../record-form/recordFormKeys";
@@ -105,6 +106,7 @@ export function PaymentInstrumentDocument({
         }
         statusFlow={statusFlow(item)}
         onClose={onClose}
+        aside={<><DetailContext title="Belge zinciri" hint={item.instrumentNumber}><DetailKeyValues items={[{ label: "Cari", value: item.counterpartyName || "—" }, { label: "Portföy kodu", value: item.code || "—" }, { label: "Durum", value: statusText[item.status] || "—" }, { label: "Banka", value: item.bankName || "—" }, { label: "Tutar", value: amount }]} /></DetailContext>{canCollect && <DetailContext title={item.direction === "Receivable" ? "Tahsilat hesabı" : "Ödeme hesabı"}><label className="pi-side-field"><span>{item.direction === "Receivable" ? "Tahsilat hesabı" : "Ödeme hesabı"}</span><select ref={accountSelectRef} aria-label={`${item.code} finans hesabı`} value={accountId} onChange={(event) => onAccountChange(event.target.value)}><option value="">Hesap seçin</option>{matchingAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currencyCode}</option>)}</select></label><p className="fh-note">{`İşlemler › ${collectLabel(item)} bu hesabı kullanır.`}</p></DetailContext>}<DetailContext title="Olay geçmişi">{eventsLoading && !events ? <p className="fh-note">Geçmiş yükleniyor…</p> : <ol className="pi-timeline">{entries.map((entry) => <li key={entry.key} className={entry.tone ? `is-${entry.tone}` : undefined}><span className="pi-timeline-dot" aria-hidden="true" /><span className="pi-timeline-text"><b>{entry.label}</b>{entry.date && <small>{formatDate(entry.date)}</small>}{entry.note && <small className="pi-timeline-note">{entry.note}</small>}</span></li>)}</ol>}{eventsError && <p className="fh-note">{eventsError}</p>}</DetailContext></>}
         hints={["Alt+İ işlemler", "Esc listeye dön"]}
         footerStatus={
           <span>
@@ -162,47 +164,6 @@ export function PaymentInstrumentDocument({
                 ]}
               />
               {item.notes && <p className="fh-note pi-surface-notes">{item.notes}</p>}
-              {canCollect && (
-                <div className="pi-surface-collect">
-                  <label className="pi-side-field">
-                    <span>{item.direction === "Receivable" ? "Tahsilat hesabı" : "Ödeme hesabı"}</span>
-                    <select
-                      ref={accountSelectRef}
-                      aria-label={`${item.code} finans hesabı`}
-                      value={accountId}
-                      onChange={(event) => onAccountChange(event.target.value)}
-                    >
-                      <option value="">Hesap seçin</option>
-                      {matchingAccounts.map((account) => (
-                        <option key={account.id} value={account.id}>
-                          {account.name} · {account.currencyCode}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <p className="fh-note">{`İşlemler › ${collectLabel(item)} bu hesabı kullanır.`}</p>
-                </div>
-              )}
-            </section>
-            <section className="dd-box pi-surface-box" aria-label="Olay geçmişi">
-              <h3>Olay geçmişi</h3>
-              {eventsLoading && !events ? (
-                <p className="fh-note">Geçmiş yükleniyor…</p>
-              ) : (
-                <ol className="pi-timeline">
-                  {entries.map((entry) => (
-                    <li key={entry.key} className={entry.tone ? `is-${entry.tone}` : undefined}>
-                      <span className="pi-timeline-dot" aria-hidden="true" />
-                      <span className="pi-timeline-text">
-                        <b>{entry.label}</b>
-                        {entry.date && <small>{formatDate(entry.date)}</small>}
-                        {entry.note && <small className="pi-timeline-note">{entry.note}</small>}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {eventsError && <p className="fh-note">{eventsError}</p>}
             </section>
           </div>
         </div>

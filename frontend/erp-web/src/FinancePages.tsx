@@ -8,6 +8,7 @@ import { MaturityReportView } from "./finance/components/MaturityReportView";
 import { FinanceAccountsList } from "./finance/components/FinanceAccountsList";
 import { FinanceAccountStatement } from "./finance/components/FinanceAccountStatement";
 import { DetailDrawer } from "./document-detail/DocumentDetailLayout";
+import { DetailContext, DetailKeyValues } from "./document-detail/DocumentDetailLayout";
 import {
   BankStatementList,
   exportBankStatements,
@@ -36,6 +37,7 @@ import { confirmDialog } from "./confirmDialog";
 import {
   RecordFormGroup,
   RecordFormPage,
+  RecordFormTabs,
   RequiredMark,
 } from "./record-form/RecordForm";
 import "./finance-record-forms.css";
@@ -201,6 +203,7 @@ function FinancePage({
   const [accountCreateOpen, setAccountCreateOpen] = useState(false),
     [statementImportOpen, setStatementImportOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<FinancialAccount | null>(null);
+  const [activeAccountSection, setActiveAccountSection] = useState("identity");
   const statementImportDialog = useRef<HTMLDialogElement>(null);
   const stayAfterAccountSave = useRef(false);
   const [code, setCode] = useState(""),
@@ -835,6 +838,7 @@ function FinancePage({
         <section className="finance-account-record-form">
           <RecordFormPage
             title={editingAccount ? `${accountKind === "Cash" ? "Kasa" : "Banka" } Hesabı Düzenle` : `${accountKind === "Cash" ? "Kasa" : "Banka" } Kartı Tanımlama`}
+            subtitle={editingAccount ? <><b className="rf-code">{editingAccount.code}</b> · {editingAccount.name} · {editingAccount.isActive ? "Aktif" : "Pasif"}</> : undefined}
             mode={editingAccount ? "edit" : "create"}
             busy={busy}
             saveLabel={editingAccount ? "Değişiklikleri Kaydet" : `${accountKind === "Cash" ? "Kasa" : "Banka" } Kartını Kaydet`}
@@ -845,6 +849,7 @@ function FinancePage({
             onReset={() => { setCode(""); setName(""); setCurrencyCode("TRY"); setOpeningBalance("0"); setError(""); setNotice(""); }}
             error={error}
             onDismissError={() => setError("")}
+            aside={editingAccount ? <aside className="fin-rf-context" aria-label="Hesap bağlamı"><h3>Hesap özeti</h3><dl><div><dt>Kod</dt><dd>{editingAccount.code}</dd></div><div><dt>Hesap</dt><dd>{editingAccount.name}</dd></div><div><dt>Durum</dt><dd>{editingAccount.isActive ? "Aktif" : "Pasif"}</dd></div><div><dt>Döviz</dt><dd>{editingAccount.currencyCode}</dd></div><div><dt>Bakiye</dt><dd>{editingAccount.balance.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {editingAccount.currencyCode}</dd></div></dl><p>Hesap bakiyesi hareketlerden hesaplanır.</p><button type="button" className="fin-rf-link" onClick={() => { setAccountCreateOpen(false); setEditingAccount(null); void showDetail(editingAccount); }}>Hesap ekstresini aç</button></aside> : undefined}
             status={
               <>
                 <span>
@@ -858,20 +863,22 @@ function FinancePage({
             <p className="fin-rf-hint">
               {editingAccount ? "Hesap bilgilerini güncelleyin. Açılış bakiyesi hareket kaydı olarak korunur." : "Yeni hesabın temel ve finansal bilgilerini tanımlayın."}
             </p>
-            <RecordFormGroup title={accountKind === "Cash" ? "Kasa Kimliği" : "Banka Kimliği"} bodyClassName="rf-identity">
+            <RecordFormTabs tabs={[{ key: "identity", label: "Kimlik" }, { key: "financial", label: "Finansal bilgiler" }]} active={activeAccountSection} onChange={setActiveAccountSection} label="Hesap bölümleri">
+            <div data-rf-section="identity" hidden={activeAccountSection !== "identity"}><RecordFormGroup title={accountKind === "Cash" ? "Kasa Kimliği" : "Banka Kimliği"} bodyClassName="rf-identity">
               <label><span>{accountKind === "Cash" ? "Kasa" : "Banka"} kodu<RequiredMark /></span><input className="rf-must rf-mono" value={code} onChange={(e) => setCode(e.target.value)} required maxLength={40} placeholder={accountKind === "Cash" ? "KASA-01" : "BANKA-01"} /></label>
               <label><span>{accountKind === "Cash" ? "Kasa" : "Banka"} adı<RequiredMark /></span><input className="rf-must" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder={accountKind === "Cash" ? "Merkez kasa" : "Merkez banka hesabı"} /></label>
               <label>Hesap türü<select value={accountKind} disabled><option value="Bank">Banka</option><option value="Cash">Kasa</option></select></label>
               <label><span>Döviz kodu<RequiredMark /></span><input className="rf-must rf-mono" value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())} required minLength={3} maxLength={3} /></label>
-            </RecordFormGroup>
-            <RecordFormGroup title="Finansal Bilgiler" bodyClassName="fin-rf-grid-2">
+            </RecordFormGroup></div>
+            <div data-rf-section="financial" hidden={activeAccountSection !== "financial"}><RecordFormGroup title="Finansal Bilgiler" bodyClassName="fin-rf-grid-2">
               {editingAccount ? <p className="fin-rf-field-hint fin-rf-span-all"><Info size={14} aria-hidden="true" /><span>Hesap bakiyesi hareketlerden hesaplanır. Açılış bakiyesi değişikliği ayrı bir hareket olarak kaydedilmelidir.</span></p> : <>
                 <label>Açılış bakiyesi
                   <span className="fin-rf-amount"><input className="rf-num" type="number" min={accountKind === "Cash" ? 0 : undefined} step="0.01" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} aria-describedby="finance-opening-balance-hint" /><span className="fin-rf-suffix" aria-hidden="true">{currencyCode || "—"}</span></span>
                   <small id="finance-opening-balance-hint" className="fin-rf-field-hint"><Info size={14} aria-hidden="true" /><span>Açılış bakiyesi ayrı bir ilk hareket olarak kaydedilir ve hesap bakiyesi hareketlerden hesaplanır.</span></small>
                 </label>
               </>}
-            </RecordFormGroup>
+            </RecordFormGroup></div>
+            </RecordFormTabs>
           </RecordFormPage>
         </section>
       )}
@@ -1443,12 +1450,14 @@ function FinancePage({
                 variant="dialog"
                 className="fin-rf-inline"
                 title="Manuel hareket"
+                subtitle={<span>{detail.code} · {detail.name} · {movementDirection === "Inflow" ? "Giriş" : "Çıkış"}</span>}
                 mode="create"
                 busy={busy}
                 saveLabel="Kaydet"
                 onSubmit={createMovement}
                 onCancel={() => setMovementOpen(false)}
                 status={<span>Nakit çıkışı hesap bakiyesini aşamaz.</span>}
+                aside={<DetailContext title="Hesap özeti" hint={detail.code}><DetailKeyValues items={[{ label: "Hesap", value: detail.name }, { label: "Tür", value: detail.type === "Cash" ? "Kasa" : "Banka" }, { label: "Döviz", value: detail.currencyCode }, { label: "Güncel bakiye", value: `${detail.balance.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${detail.currencyCode}` }]} /><div className="dd-context-links"><button type="button" onClick={() => { setMovementOpen(false); void showDetail(detail); }}>Hesap ekstresini aç</button></div></DetailContext>}
               >
                 <RecordFormGroup title="Hareket Bilgileri" bodyClassName="fin-rf-grid-4">
                   <label>
@@ -1535,6 +1544,7 @@ function FinancePage({
                 variant="dialog"
                 className="fin-rf-inline"
                 title="Transfer / döviz"
+                subtitle={<span>{detail.code} · {detail.name} → {accounts.find((a) => a.id === toAccountId)?.name ?? "Hedef hesap seçilmedi"}</span>}
                 mode="create"
                 busy={busy}
                 saveLabel="Döviz transferi kaydet"
@@ -1552,6 +1562,7 @@ function FinancePage({
                     Kasa bakiyesi kontrol edilir.
                   </span>
                 }
+                aside={<DetailContext title="Transfer hesapları" hint={detail.currencyCode}><DetailKeyValues items={[{ label: "Kaynak hesap", value: `${detail.code} · ${detail.name}` }, { label: "Kaynak bakiye", value: `${detail.balance.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${detail.currencyCode}` }, { label: "Hedef hesap", value: accounts.find((a) => a.id === toAccountId)?.name ?? "—" }, { label: "Hedef döviz", value: accounts.find((a) => a.id === toAccountId)?.currencyCode ?? "—" }, { label: "Hedef bakiye", value: accounts.find((a) => a.id === toAccountId)?.balance.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? "—" }]} /><div className="dd-context-links"><button type="button" onClick={() => { setTransferOpen(false); void showDetail(detail); }}>Kaynak hesap ekstresini aç</button>{accounts.find((a) => a.id === toAccountId) && <button type="button" onClick={() => { const target = accounts.find((a) => a.id === toAccountId); setTransferOpen(false); if (target) void showDetail(target); }}>Hedef hesap ekstresini aç</button>}</div></DetailContext>}
               >
                 <RecordFormGroup title="Transfer Bilgileri" bodyClassName="fin-rf-grid-4">
                   <label className="fin-rf-span-2">
