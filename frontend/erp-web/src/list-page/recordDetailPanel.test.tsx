@@ -25,6 +25,12 @@ describe("RecordDetailPanel", () => {
     expect(container.querySelector(".nx-detail-metrics")?.className).toContain("nx-detail-metrics-two");
   });
 
+  it("renders the shared empty state without a generic record title", () => {
+    const { container } = render(<RecordDetailPanel ariaLabel="Record details" title="" emptyMessage="Bir kayıt seçin." onClose={() => {}} />);
+    expect(container.querySelector(".nx-detail-empty")?.textContent).toBe("Bir kayıt seçin.");
+    expect(container.querySelector(".nx-detail-head")).toBeNull();
+  });
+
   it("calls danger, related, open and close callbacks", () => {
     const onDanger = vi.fn(); const onRelated = vi.fn(); const onOpen = vi.fn(); const onClose = vi.fn();
     render(<RecordDetailPanel ariaLabel="Record" title="Acme" onOpen={onOpen} onClose={onClose}
@@ -36,5 +42,11 @@ describe("RecordDetailPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Detay panelini kapat" }));
     expect(onDanger).toHaveBeenCalledOnce(); expect(onRelated).toHaveBeenCalledOnce();
     expect(onOpen).toHaveBeenCalledOnce(); expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("keeps related rows without a navigation handler visibly disabled", () => {
+    render(<RecordDetailPanel ariaLabel="Record" title="Acme" onClose={() => {}}
+      related={[{ label: "Satınalma siparişi", code: "SSP-1" }]} />);
+    expect(screen.getByRole("button", { name: /Satınalma siparişi.*SSP-1/ })).toHaveProperty("disabled", true);
   });
 });

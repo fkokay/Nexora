@@ -12,7 +12,7 @@ export type RecordDetailMetric = {
 };
 export type RecordDetailTab = { id: string; label: string };
 export type RecordDetailFact = { label: string; value?: ReactNode };
-export type RecordDetailRelated = { label: string; code?: string; onClick: () => void; disabled?: boolean; title?: string };
+export type RecordDetailRelated = { label: string; code?: string; onClick?: () => void; disabled?: boolean; title?: string };
 export type RecordDetailPanelProps = {
   ariaLabel: string;
   className?: string;
@@ -34,17 +34,19 @@ export type RecordDetailPanelProps = {
   onClose: () => void;
   children?: ReactNode;
   error?: ReactNode;
+  emptyMessage?: ReactNode;
   onKeyDown?: KeyboardEventHandler<HTMLElement>;
   tabIndex?: number;
 };
 
 /** Shared right-hand summary for list records. Screens supply data and keep ownership of their drawer behavior. */
 export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>(function RecordDetailPanel(
-  { ariaLabel, className, code, kind, title, tags, metrics = [], tabs, activeTab, onTabChange, facts = [], relatedLabel, related = [], note, danger, onOpen, openDisabled, onClose, children, error, onKeyDown, tabIndex },
+  { ariaLabel, className, code, kind, title, tags, metrics = [], tabs, activeTab, onTabChange, facts = [], relatedLabel, related = [], note, danger, onOpen, openDisabled, onClose, children, error, emptyMessage, onKeyDown, tabIndex },
   ref,
 ) {
   return (
     <aside ref={ref} className={`nx-detail${className ? ` ${className}` : ""}`} aria-label={ariaLabel} tabIndex={tabIndex} onKeyDown={onKeyDown}>
+      {emptyMessage != null ? <p className="nx-detail-empty">{emptyMessage}</p> : <>
       <header className="nx-detail-head">
         <div className="nx-detail-top">
           <div className="nx-detail-ident">{code != null && <span className="nx-code">{code}</span>}{kind != null && <span className="nx-detail-kind">{kind}</span>}</div>
@@ -67,9 +69,10 @@ export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>
       {error && <div className="nx-detail-error" role="alert">{error}</div>}
       {facts.length > 0 && <dl className="nx-detail-facts">{facts.map((fact, index) => <div key={`${fact.label}-${index}`}><dt>{fact.label}</dt><dd>{fact.value == null || fact.value === "" ? "—" : fact.value}</dd></div>)}</dl>}
       {children}
-      {related.length > 0 && <section className="nx-detail-related"><h4>{relatedLabel ?? "İlgili kayıtlar"}</h4>{related.map((item, index) => <button type="button" key={`${item.label}-${index}`} onClick={item.onClick} disabled={item.disabled} title={item.title}><span>{item.label}</span>{item.code && <span className="nx-detail-related-code nx-code">{item.code}</span>}<span className="nx-detail-chevron" aria-hidden="true">›</span></button>)}</section>}
+      {related.length > 0 && <section className="nx-detail-related"><h4>{relatedLabel ?? "İlgili kayıtlar"}</h4>{related.map((item, index) => <button type="button" key={`${item.label}-${index}`} onClick={item.onClick} disabled={item.disabled || !item.onClick} title={item.title}><span>{item.label}</span>{item.code && <span className="nx-detail-related-code nx-code">{item.code}</span>}<span className="nx-detail-chevron" aria-hidden="true">›</span></button>)}</section>}
       {note != null && <div className="nx-detail-note">{note}</div>}
       {danger && <footer className="nx-detail-foot"><button type="button" className="is-danger" disabled={danger.disabled} onClick={danger.onClick}>{danger.label}</button></footer>}
+      </>}
     </aside>
   );
 });

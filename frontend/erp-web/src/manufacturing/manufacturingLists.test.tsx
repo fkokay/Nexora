@@ -172,8 +172,8 @@ describe('Üretim emirleri list', () => {
     });
     const panel = await screen.findByRole('complementary', { name: 'Üretim emri özeti' });
     expect(within(panel).getByText('UE-o2')).toBeTruthy();
-    expect(within(panel).getByText('Sıradaki adım')).toBeTruthy();
-    expect(within(panel).getByRole('button', { name: 'Serbest bırak' })).toBeTruthy();
+    expect(within(panel).queryByText('Sıradaki adım')).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Serbest bırak' })).toBeNull();
     fireEvent.click(within(panel).getByRole('tab', { name: 'Bileşenler' }));
     expect(within(panel).getByText('Domates')).toBeTruthy();
     // The planned order with an unscheduled route offers scheduling first.

@@ -5,14 +5,12 @@ import { StatusTag } from "../list-page/StatusTag";
 import {
   SalesListDetailEmpty,
   SalesListDetailPanel,
-  SalesPanelChain,
-  SalesPanelFacts,
   SalesPanelRows,
   type SalesChainItem,
 } from "../sales/components/SalesListDetailPanel";
 import type { Note } from "../purchase-delivery-notes/types";
 import { formatMoneyWithCurrency, formatPrice } from "../delivery-pricing/deliveryPricing";
-import { FreeTag, PricingStateTag } from "../delivery-pricing/DeliveryPricingCells";
+import { FreeTag } from "../delivery-pricing/DeliveryPricingCells";
 
 /*
  * Satınalma İrsaliyeleri (taslak 07): irsaliyenin durumu yoktur; etiket mal kabul bağlantısından türetilir — "Mal kabul
@@ -66,6 +64,7 @@ export function PurchaseDeliveryNoteListPanel({
   return (
     <SalesListDetailPanel
       label="Tedarikçi irsaliyesi özeti"
+      kind="Tedarikçi irsaliyesi"
       code={row.documentNumber}
       title={row.supplierName}
       tags={<DeliveryNoteLinkTag note={row} />}
@@ -78,6 +77,20 @@ export function PurchaseDeliveryNoteListPanel({
       takeFocus={takeFocus}
       loading={tab === "lines" && !detail && !error}
       error={error}
+      metrics={[
+        { label: "Satır", value: row.lineCount, unit: "kalem" },
+        ...(row.pricedGrandTotal != null && row.pricingState !== "Free" && row.pricingState !== "Unpriced"
+          ? [{ label: "Tutar", value: formatMoneyWithCurrency(row.pricedGrandTotal, row.currencyCode) }]
+          : []),
+      ]}
+      facts={[
+        { label: "Belge tarihi", value: formatDate(row.documentDate) },
+      ]}
+      relatedLabel="Belge zinciri"
+      related={[
+        { label: "Satınalma siparişi", code: row.purchaseOrderCode, disabled: true },
+        ...(row.purchaseReceiptCode ? [{ label: "Mal kabul", code: row.purchaseReceiptCode, disabled: true }] : []),
+      ]}
     >
       {tab === "lines" ? (
         <SalesPanelRows
@@ -96,24 +109,6 @@ export function PurchaseDeliveryNoteListPanel({
         />
       ) : (
         <>
-          <SalesPanelFacts
-            items={[
-              { label: "Belge tarihi", value: formatDate(row.documentDate) },
-              { label: "Sipariş", value: <span className="nx-code">{row.purchaseOrderCode}</span> },
-              {
-                label: "Mal kabul",
-                value: row.purchaseReceiptCode ? <span className="nx-code">{row.purchaseReceiptCode}</span> : "Bağlantısı yok",
-              },
-              { label: "Satır sayısı", value: row.lineCount },
-              ...(row.pricedGrandTotal !== null && row.pricedGrandTotal !== undefined
-                ? [{ label: "Tutar", value: formatMoneyWithCurrency(row.pricedGrandTotal, row.currencyCode) }]
-                : []),
-              ...(row.pricingState && row.pricingState !== "Priced"
-                ? [{ label: "Fiyat durumu", value: <PricingStateTag state={row.pricingState} /> }]
-                : []),
-            ]}
-          />
-          <SalesPanelChain items={deliveryNoteChain(row)} />
         </>
       )}
     </SalesListDetailPanel>

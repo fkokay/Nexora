@@ -3198,6 +3198,7 @@ export default function HumanResourcesPage({
         { label: tr("Departman", "Department"), value: currentEmployee.department || "—" },
         { label: tr("Görev", "Job title"), value: currentEmployee.jobTitle || "—" },
         { label: tr("İşe giriş", "Hire date"), value: formatHrDate(currentEmployee.hireDate) },
+        { label: tr("E-posta", "Email"), value: currentEmployee.workEmail || "—" },
       ]}
       onClose={closePanel}
       closeLabel={closeLabel}

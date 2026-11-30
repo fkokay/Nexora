@@ -349,12 +349,14 @@ describe('Lot / seri izleme list', () => {
     expect(panel().className).toContain('is-empty');
     expect(panel().textContent).toBe('Bir lot veya seri seçin; ayrıntıları burada görün.');
     fireEvent.click(rowOf('LOT-SOON'));
-    await waitFor(() => expect(within(panel()).getByRole('heading', { name: 'LOT-SOON' })).toBeTruthy());
+    await waitFor(() => expect(within(panel()).getByRole('heading', { name: 'Karton koli 40x30' })).toBeTruthy());
     expect(panel().textContent).toContain('25 ADET');
+    expect(panel().textContent).toContain('Raf ömrü');
+    expect(panel().querySelector('.nx-detail-top .nx-code')?.textContent).toBe('LOT-SOON');
     scroller().focus();
     fireEvent.keyDown(scroller(), { key: 'ArrowDown' });
-    await waitFor(() => expect(within(panel()).getByRole('heading', { name: 'SER-001' })).toBeTruthy());
-    expect(panel().textContent).toContain('Belirtilmemiş');
+    await waitFor(() => expect(panel().querySelector('.nx-detail-top .nx-code')?.textContent).toBe('SER-001'));
+    expect(panel().textContent).toContain('\u2014');
   });
 
   it('the expiry cards show "—" when the balances cannot be loaded', async () => {
