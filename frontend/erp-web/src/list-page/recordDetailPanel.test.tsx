@@ -25,6 +25,12 @@ describe("RecordDetailPanel", () => {
     expect(container.querySelector(".nx-detail-metrics")?.className).toContain("nx-detail-metrics-two");
   });
 
+  it("renders the shared empty state without a generic record title", () => {
+    const { container } = render(<RecordDetailPanel ariaLabel="Record details" title="" emptyMessage="Bir kayıt seçin." onClose={() => {}} />);
+    expect(container.querySelector(".nx-detail-empty")?.textContent).toBe("Bir kayıt seçin.");
+    expect(container.querySelector(".nx-detail-head")).toBeNull();
+  });
+
   it("calls danger, related, open and close callbacks", () => {
     const onDanger = vi.fn(); const onRelated = vi.fn(); const onOpen = vi.fn(); const onClose = vi.fn();
     render(<RecordDetailPanel ariaLabel="Record" title="Acme" onOpen={onOpen} onClose={onClose}

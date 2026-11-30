@@ -79,7 +79,6 @@ export function PurchaseInvoiceListPanel({
         ],
       })}
       render={(tab, detail, showTab) => {
-        const money = (value: number) => panelMoney(value, detail.currencyCode);
         const lines = (Array.isArray(detail.lines) ? detail.lines : []).map((line) => ({ key: line.id, ...line }));
         if (tab === "lines") return <SalesPanelLines currency={detail.currencyCode} lines={lines} />;
         if (tab === "payments") {

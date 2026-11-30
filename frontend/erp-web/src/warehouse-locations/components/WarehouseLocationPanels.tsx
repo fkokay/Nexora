@@ -5,7 +5,8 @@ import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
 import { Warehouse } from "lucide-react";
 import type { BulkAction } from "../../list-page/BulkActionBar";
 import { StatusTag } from "../../list-page/StatusTag";
-import type { Balance, Location, Reconciliation, ScreenField } from "../types";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
+import type { Balance, Location, Reconciliation, ScreenField, WarehouseRow } from "../types";
 
 type LocationListProps = {
   locations: Location[];
@@ -142,31 +143,100 @@ export function LocationListPanel({
 
 type LocationBalanceProps = {
   selected: Location | null;
-  locations: Location[];
+  warehouse?: WarehouseRow;
   balances: Balance[];
   visibleFields: ScreenField[];
   loading: boolean;
   error: string;
   /** Under the edit form: only the balance part (the form already shows the location). */
   compact?: boolean;
+  onOpen?: () => void;
+  onClose: () => void;
 };
 
 export function LocationBalancePanel({
   selected,
-  locations,
+  warehouse,
   balances,
   visibleFields,
   loading,
   error,
   compact = false,
+  onOpen,
+  onClose,
 }: LocationBalanceProps) {
+  const commonUnit = balances.length > 0 && balances.every((row) => row.unitCode === balances[0].unitCode)
+    ? balances[0].unitCode
+    : undefined;
+  const totalQuantity = commonUnit
+    ? balances.reduce((total, row) => total + row.quantity, 0).toLocaleString("tr-TR", { maximumFractionDigits: 4 })
+    : undefined;
+  const balanceContent = error ? (
+    <div className="empty-small" role="alert">{error}</div>
+  ) : !selected ? (
+    <div className="empty-small">Bir raf veya bölme seçin.</div>
+  ) : loading ? (
+    <div className="empty-small" role="status" aria-live="polite">Konum bakiyesi yükleniyor…</div>
+  ) : balances.length === 0 ? (
+    <div className="empty-small">Bu konumda stok bakiyesi bulunmuyor.</div>
+  ) : visibleFields.length === 0 ? (
+    <div className="empty-small">Bakiye görünümünde açık sütun bulunmuyor.</div>
+  ) : (
+    <div className="customer-table-wrap warehouse-location-table-wrap" role="region" aria-label="Konum stok bakiyesi tablosu" tabIndex={0}>
+      <AdvancedDataGrid
+        enableRowSelection={false}
+        className="customer-table"
+        gridId="warehouse-location-balances"
+        {...screenViewGridDefaults(visibleFields)}
+        aria-label={`${selected.code} konumundaki stok bakiyeleri`}
+      >
+        <thead>
+          <ScreenViewGroupHeader fields={visibleFields} />
+          <tr>{visibleFields.map((field) => <th scope="col" key={field.key}>{field.label}</th>)}</tr>
+        </thead>
+        <tbody>
+          {balances.map((row) => (
+            <tr key={row.stockItemId}>
+              {visibleFields.map((field) => (
+                <td key={field.key}>
+                  {field.key === "stockItemCode" ? <span className="nx-code">{row.stockItemCode}</span>
+                    : field.key === "stockItemName" ? row.stockItemName
+                    : field.key === "quantity" ? row.quantity.toLocaleString("tr-TR", { maximumFractionDigits: 4 })
+                    : row.unitCode}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </AdvancedDataGrid>
+    </div>
+  );
   return (
     <section
       className="panel warehouse-location-detail list-v2-grid-card"
-      aria-labelledby="warehouse-location-balance-title"
+      aria-label="Konum bakiyesi"
       aria-busy={loading}
     >
-      {selected && compact ? (
+      {selected && !compact ? (
+        <RecordDetailPanel
+          ariaLabel="Depo konumu ayrıntısı"
+          code={selected.code}
+          kind="Depo konumu"
+          title={selected.name}
+          tags={<StatusTag tone={selected.isActive ? "ok" : "off"}>{selected.isActive ? "Aktif" : "Pasif"}</StatusTag>}
+          metrics={[
+            { label: "Stok çeşidi", value: balances.length.toLocaleString("tr-TR"), unit: "kart" },
+            ...(totalQuantity !== undefined ? [{ label: "Toplam miktar", value: totalQuantity, unit: commonUnit }] : []),
+          ]}
+          facts={[
+            ...(warehouse ? [{ label: "Depo", value: `${warehouse.code} · ${warehouse.name}` }] : []),
+          ]}
+          onOpen={onOpen}
+          onClose={onClose}
+        >
+          {balanceContent}
+        </RecordDetailPanel>
+      ) : selected ? (
         <div className="warehouse-location-detail-balances">
           <h3 id="warehouse-location-balance-title" title="Bu konuma açıkça atanmış stok hareketlerinin net miktarı">
             Konum bakiyesi
@@ -176,45 +246,6 @@ export function LocationBalancePanel({
             {balances.length} stok satırı
           </span>
         </div>
-      ) : selected ? (
-        <>
-          <header className="list-v2-detail-head">
-            <div>
-              <span className="list-v2-kind">Depo konumu</span>
-              <h2 id="warehouse-location-balance-title">{selected.name}</h2>
-            </div>
-          </header>
-          <div className="list-v2-detail-meta">
-            <span className="list-v2-detail-code">{selected.code}</span>
-            <span
-              className={`list-v2-status${selected.isActive ? " is-active" : ""}`}
-            >
-              <i aria-hidden="true" />
-              {selected.isActive ? "Aktif" : "Pasif"}
-            </span>
-          </div>
-          <dl className="list-v2-facts">
-            <div>
-              <dt>Üst konum</dt>
-              <dd>
-                {selected.parentLocationId
-                  ? locations.find(
-                      (row) => row.id === selected.parentLocationId,
-                    )?.code
-                  : "Üst düzey"}
-              </dd>
-            </div>
-          </dl>
-          <div className="warehouse-location-detail-balances">
-            <h3 title="Bu konuma açıkça atanmış stok hareketlerinin net miktarı">
-              Konum bakiyesi
-            </h3>
-            <span className="tenant-scope">
-              <Warehouse size={14} aria-hidden="true" />
-              {balances.length} stok satırı
-            </span>
-          </div>
-        </>
       ) : (
         <div className="panel-heading">
           <div>
@@ -223,70 +254,7 @@ export function LocationBalancePanel({
           </div>
         </div>
       )}
-      {error ? (
-        <div className="empty-small" role="alert">
-          {error}
-        </div>
-      ) : !selected ? (
-        <div className="empty-small">Bir raf veya bölme seçin.</div>
-      ) : loading ? (
-        <div className="empty-small" role="status" aria-live="polite">
-          Konum bakiyesi yükleniyor…
-        </div>
-      ) : balances.length === 0 ? (
-        <div className="empty-small">Bu konumda stok bakiyesi bulunmuyor.</div>
-      ) : visibleFields.length === 0 ? (
-        <div className="empty-small">
-          Bakiye görünümünde açık sütun bulunmuyor.
-        </div>
-      ) : (
-        <div
-          className="customer-table-wrap warehouse-location-table-wrap"
-          role="region"
-          aria-label="Konum stok bakiyesi tablosu"
-          tabIndex={0}
-        >
-          <AdvancedDataGrid
-            enableRowSelection={false}
-            className="customer-table"
-            gridId="warehouse-location-balances"
-            {...screenViewGridDefaults(visibleFields)}
-            aria-label={`${selected.code} konumundaki stok bakiyeleri`}
-          >
-            <thead>
-              <ScreenViewGroupHeader fields={visibleFields} />
-              <tr>
-                {visibleFields.map((field) => (
-                  <th scope="col" key={field.key}>
-                    {field.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {balances.map((row) => (
-                <tr key={row.stockItemId}>
-                  {visibleFields.map((field) => (
-                    <td key={field.key}>
-                      {field.key === "stockItemCode" ? (
-                        <span className="nx-code">{row.stockItemCode}</span>
-                      ) : field.key === "stockItemName" ? (
-                        row.stockItemName
-                      ) : field.key === "quantity" ? (
-                        row.quantity.toLocaleString("tr-TR", {
-                          maximumFractionDigits: 4,
-                        })
-                      ) : (
-                        row.unitCode
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </AdvancedDataGrid>
-        </div>
-      )}
+      {selected && !compact ? null : balanceContent}
     </section>
   );
 }
