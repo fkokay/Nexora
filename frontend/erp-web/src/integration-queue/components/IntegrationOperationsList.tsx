@@ -5,6 +5,7 @@ import "../integration-queue-list-v2.css";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
 import type { ScreenColumnPin } from "../../erp-types";
 import { Ban } from "lucide-react";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 function providerDocumentStatusLabel(status: number, tr: Props["tr"]) {
   const labels: Record<number, [string, string]> = {
@@ -357,91 +358,24 @@ export default function IntegrationOperationsList({
           </AdvancedDataGrid>
         </div>
         {selectedOperation && (
-          <aside
-            className="integration-operation-inspector"
-            aria-label={tr("Seçili kuyruk işlemi", "Selected queue operation")}
-          >
-            <div className="integration-inspector-heading">
-              <div>
-                <p className="eyebrow">
-                  {tr("SEÇİLİ İŞLEM", "SELECTED OPERATION")}
-                </p>
-                <h3>{selectedOperation.integrationCode}</h3>
-                <small className="queue-id">
-                  {selectedOperation.operationId}
-                </small>
-              </div>
-              <span
-                className={`queue-status status-${selectedOperation.status.toLowerCase()}`}
-              >
-                <i />
-                {statusLabel(selectedOperation.status)}
-              </span>
-            </div>
-            <dl>
-              <div>
-                <dt>{tr("Oluşturulma", "Created")}</dt>
-                <dd>
-                  {new Date(selectedOperation.createdAt).toLocaleString(
-                    locale(),
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>{tr("Son güncelleme", "Last updated")}</dt>
-                <dd>
-                  {new Date(selectedOperation.updatedAt).toLocaleString(
-                    locale(),
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>{tr("Başladı", "Started")}</dt>
-                <dd>
-                  {selectedOperation.startedAt
-                    ? new Date(selectedOperation.startedAt).toLocaleString(
-                        locale(),
-                      )
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>{tr("Tamamlandı", "Completed")}</dt>
-                <dd>
-                  {selectedOperation.completedAt
-                    ? new Date(selectedOperation.completedAt).toLocaleString(
-                        locale(),
-                      )
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>{tr("Deneme sayısı", "Attempts")}</dt>
-                <dd>{selectedOperation.attempts}</dd>
-              </div>
-              <div>
-                <dt>{tr("Hata kodu", "Error code")}</dt>
-                <dd>{selectedOperation.errorCode || "—"}</dd>
-              </div>
-            </dl>
-            <p>
-              {tr(
-                "İstek gövdesi ve hassas belge verileri kuyruk ayrıntısında gösterilmez.",
-                "Request bodies and sensitive document data are not shown in queue details.",
-              )}
-            </p>
-            {["Queued", "AwaitingApproval"].includes(
-              selectedOperation.status,
-            ) && (
-              <button
-                className="secondary queue-cancel"
-                disabled={busyId === selectedOperation.operationId}
-                onClick={() => onCancel(selectedOperation)}
-              >
-                <Ban size={14} /> {tr("İptal et", "Cancel")}
-              </button>
-            )}
-          </aside>
+          <RecordDetailPanel ariaLabel={tr("Seçili kuyruk işlemi", "Selected queue operation")} className="integration-operation-inspector"
+            code={selectedOperation.operationId} kind={tr("Dış sistem işlemi", "External system operation")}
+            title={selectedOperation.integrationCode}
+            tags={<span className={`queue-status status-${selectedOperation.status.toLowerCase()}`}>{statusLabel(selectedOperation.status)}</span>}
+            metrics={[{ label: tr("Deneme", "Attempt"), value: selectedOperation.attempts, unit: tr("kez", "times") }]}
+            facts={[
+              { label: tr("Oluşturulma", "Created"), value: new Date(selectedOperation.createdAt).toLocaleString(locale()) },
+              { label: tr("Son güncelleme", "Last updated"), value: new Date(selectedOperation.updatedAt).toLocaleString(locale()) },
+              { label: tr("Başladı", "Started"), value: selectedOperation.startedAt ? new Date(selectedOperation.startedAt).toLocaleString(locale()) : "—" },
+              { label: tr("Tamamlandı", "Completed"), value: selectedOperation.completedAt ? new Date(selectedOperation.completedAt).toLocaleString(locale()) : "—" },
+              { label: tr("Hata kodu", "Error code"), value: selectedOperation.errorCode },
+            ]}
+            note={tr("İstek gövdesi ve hassas belge verileri kuyruk ayrıntısında gösterilmez.", "Request bodies and sensitive document data are not shown in queue details.")}
+            danger={["Queued", "AwaitingApproval"].includes(selectedOperation.status) ? {
+              label: tr("İşlemi iptal et", "Cancel operation"), disabled: busyId === selectedOperation.operationId,
+              onClick: () => onCancel(selectedOperation),
+            } : undefined}
+            onClose={() => onSelectOperation("")} />
         )}
       </div>
       {selectedOperation?.integrationCode === "tr.e-document.submit" &&

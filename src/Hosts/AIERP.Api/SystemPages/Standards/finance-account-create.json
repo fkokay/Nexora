@@ -1,5 +1,5 @@
 {
-  "screenKey": "finance-account-create", "title": "Yeni Kasa", "description": "Kasa ve banka hesap kartı oluşturma ve düzenleme: kod, ad, tür, döviz ve yalnız yeni kartta açılış bakiyesi.", "module": "Finans", "version": 3, "stage": "preview",
+  "screenKey": "finance-account-create", "title": "Yeni Kasa", "description": "Kasa ve banka hesap kartı oluşturma ve düzenleme: kod, ad, tür, döviz ve yalnız yeni kartta açılış bakiyesi.", "module": "Finans", "version": 4, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:yeniKartDugmesi", "component:kartiAcDugmesi", "query:kart", "query:olustur", "query:guncelle", "component:ozet"]},
     "component:yeniKartDugmesi": {"since": 1, "label": "Yeni kart komutu", "requires": ["component:tur"]},
@@ -27,7 +27,7 @@
     "components": [
       {"id": "komutlar", "type": "actionBar", "name": "komutlar", "props": {"saveSequence": ["olustur", "guncelle"], "stopOnError": true, "sequenceWhen": ["olustur=kart.rows[0].id == null && olustur.sonuc.id == null", "guncelle=kart.rows[0].id != null"], "newButton": "yeniKartDugmesi", "afterSaveButton": "kartiAcDugmesi", "saveAndNew": true, "commandWhen": ["saveNew=kart.rows[0].id == null"], "hiddenCommands": ["open", "delete", "filter", "print", "export"], "slot": "commands"}},
       {"id": "ozet", "type": "recordHeader", "name": "ozet", "props": {"icon": "wallet", "title": "{{kart.rows[0].name}}", "subtitle": "{{kart.rows[0].code}}", "fields": ["Bakiye={{kart.rows[0].balance}}", "Hareket={{kart.rows[0].transactionTotalCount}}"], "fieldFormats": ["Bakiye=money", "Hareket=number"], "fieldUnits": ["Bakiye={{kart.rows[0].currencyCode}}"], "slot": "summary"}},
-      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Hesap bilgileri=hesapKarti,zorunluNotu,acilisNotu"], "slot": "tabs"}},
+      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Hesap bilgileri=zorunluNotu,acilisNotu"], "slot": "tabs"}},
       {"id": "yeniKartDugmesi", "type": "button", "name": "yeniKartDugmesi", "props": {"text": "Yeni", "actionType": "page", "pageCode": "@finance-account-create", "target": "sameTab", "params": ["accountType={{tur.value}}"], "slot": "actions"}},
       {"id": "kartiAcDugmesi", "type": "button", "name": "kartiAcDugmesi", "props": {"text": "Kartı aç", "actionType": "page", "pageCode": "@finance-account-create", "target": "sameTab", "params": ["accountId={{olustur.sonuc.id}}"], "visibleWhen": "kart.rows[0].id == null", "slot": "actions"}},
       {"id": "yeniBaslik", "type": "heading", "name": "yeniBaslik", "props": {"text": "Kasa/Banka Kartı Tanımlama", "pageTitle": true, "visibleWhen": "kart.rows[0].id == null", "slot": "above"}},
@@ -35,7 +35,7 @@
       {"id": "durumAktif", "type": "badge", "name": "durumAktif", "props": {"text": "Aktif", "variant": "success", "visibleWhen": "kart.rows[0].isActive == true", "slot": "above"}},
       {"id": "durumPasif", "type": "badge", "name": "durumPasif", "props": {"text": "Pasif", "variant": "info", "visibleWhen": "kart.rows[0].isActive == false", "slot": "above"}},
       {"id": "zorunluNotu", "type": "text", "name": "zorunluNotu", "props": {"text": "* işaretli alanlar zorunludur: kod, ad ve döviz.", "slot": "note"}},
-      {"id": "hesapKarti", "type": "formCard", "name": "hesapKarti", "props": {"title": "Hesap bilgileri", "columns": 3, "inputs": ["kod", "ad", "tur", "doviz", "acilisBakiyesi"], "recordKey": "{{kart.rows[0].id}}", "slot": "section"}},
+      {"id": "hesapKarti", "type": "formCard", "name": "hesapKarti", "props": {"title": "Hesap bilgileri", "columns": 3, "inputs": ["kod", "ad", "tur", "doviz", "acilisBakiyesi"], "recordKey": "{{kart.rows[0].id}}", "slot": "head"}},
       {"id": "kod", "type": "input", "name": "kod", "props": {"inputType": "text", "label": "Kod", "required": true, "maxLength": 40, "upperCase": true, "placeholder": "KASA-01", "defaultValue": "{{kart.rows[0].code}}", "slot": "field"}},
       {"id": "ad", "type": "input", "name": "ad", "props": {"inputType": "text", "label": "Ad", "required": true, "maxLength": 120, "defaultValue": "{{kart.rows[0].name}}", "slot": "field"}},
       {"id": "tur", "type": "input", "name": "tur", "props": {"inputType": "select", "label": "Hesap türü", "required": true, "defaultFirst": true, "staticOptions": ["Cash=Kasa", "Bank=Banka"], "defaultValue": "{{kart.rows[0].type}}{{sayfa.parametre.accountType}}", "disabledWhen": "kart.rows[0].id != null || sayfa.parametre.accountType != null", "disabledReason": "Hesap türü listeden gelir; hareketi olan hesabın türü değiştirilemez.", "slot": "field"}},
@@ -49,4 +49,6 @@
       {"id": "guncelle", "name": "guncelle", "kind": "update", "operation": "finans.hesap.guncelle", "runOn": "manual", "parameters": [{"name": "id", "binding": "{{kart.rows[0].id}}", "type": "guid"}, {"name": "code", "binding": "{{kod.value}}", "type": "text"}, {"name": "name", "binding": "{{ad.value}}", "type": "text"}, {"name": "type", "binding": "{{tur.value}}", "type": "text"}, {"name": "currencyCode", "binding": "{{doviz.value}}", "type": "text"}]}
     ]
   }
+  ,
+  "updates": [{"id": "v4-ana-alanlar", "label": "Hesap kimli\u011fi sekmelerin \u00fcst\u00fcne ta\u015f\u0131nd\u0131", "below": 3, "set": [{"component": "hesapKarti", "prop": "slot", "from": ["section"]}, {"component": "sekmeler", "prop": "tabs", "from": [["Hesap bilgileri=hesapKarti,zorunluNotu,acilisNotu"]]}]}]
 }

@@ -1,4 +1,5 @@
 ayar.negatifStok
+cari.acikFaturalar
 cari.adres.aktifEt
 cari.adres.ekle
 cari.adres.guncelle
@@ -72,6 +73,12 @@ disTicaret.siparis.ithalatSecenekleri
 duranVarlik.alisFaturalari
 duranVarlik.amortisman.kaydet
 duranVarlik.amortisman.plani
+duranVarlik.amortisman.topluAtlanan
+duranVarlik.amortisman.topluDetay
+duranVarlik.amortisman.topluGecmis
+duranVarlik.amortisman.topluKaydet
+duranVarlik.amortisman.topluKayitli
+duranVarlik.amortisman.topluOnizleme
 duranVarlik.edinim.muhasebe
 duranVarlik.edinim.yevmiyele
 duranVarlik.eldenCikarma.kaydet
@@ -348,7 +355,11 @@ uretim.emir.operasyonTamamla
 uretim.emir.operasyonlari
 uretim.emir.serbestBirak
 uretim.emir.tamamla
+uretim.isMerkezi.etkinlestir
+uretim.isMerkezi.guncelle
+uretim.isMerkezi.pasifeAl
 uretim.isMerkezi.tumunuListele
+uretim.kapasite.yukleme
 uretim.maliyetAnalizi
 uretim.operatorler
 uretim.recete.belge

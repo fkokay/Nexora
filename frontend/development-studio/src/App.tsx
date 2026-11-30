@@ -1748,6 +1748,7 @@ export default function App() {
                     setProjects={setProjects}
                     refreshProjects={refreshProjects}
                     canDevelop={canDevelopCatalog(access, tenant.role)}
+                    initialCatalogView={activeTab === "catalog"}
                     projectRequestCount={
                       requests.filter(
                         (request) =>

@@ -44,7 +44,11 @@ export async function listIfExists(read: WorkspaceRead, base: string, path: stri
  * Aday yoksa ya da birden fazlaysa null.
  */
 export async function detectCatalogRoot(read: WorkspaceRead, base: string, moduleCode: string): Promise<string | null> {
-  if (moduleCode) return findCatalogRoot(moduleCode, [], []);
+  if (moduleCode) {
+    const root = findCatalogRoot(moduleCode, [], [])!;
+    const entries = await listIfExists(read, base, root);
+    return entries && hasCatalogFolder(entries) ? root : null;
+  }
   const modules = ((await listIfExists(read, base, "modules")) ?? []).filter(e => e.kind === "Directory");
   const withCatalog: string[] = [];
   for (const dir of modules) if (hasCatalogFolder(await listDirectory(read, base, dir.path))) withCatalog.push(dir.path);
@@ -98,6 +102,7 @@ export function useCatalogWorkspace(token: string, projectId: string | null, req
   const [loadError, setLoadError] = useState("");
   const key = projectId && requestId ? `${projectId}/${requestId}/${moduleCode}` : "";
   const base = projectId && requestId ? `/studio/projects/${projectId}/workspace-requests/${requestId}` : "";
+  const [loading, setLoading] = useState(Boolean(key));
 
   const read = useCallback(<T,>(url: string) => api<T>(url, token), [token]);
   const readGit = useCallback(() => read<WorkspaceGitStatus>(`${base}/git-status`).catch(() => null), [read, base]);
@@ -112,11 +117,13 @@ export function useCatalogWorkspace(token: string, projectId: string | null, req
   useEffect(() => {
     setState(null);
     setLoadError("");
+    setLoading(Boolean(key));
     if (!key) return;
     let active = true;
     load()
       .then(next => { if (active) setState(next); })
-      .catch(e => { if (active) setLoadError((e as Error).message); });
+      .catch(e => { if (active) setLoadError((e as Error).message); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [key, load]);
 
@@ -169,7 +176,29 @@ export function useCatalogWorkspace(token: string, projectId: string | null, req
     }
   }, [key, load]);
 
-  if (!current) return { catalog: null, loadError, writeFiles, refresh };
+  const initialize = useCallback(async (moduleCode: string, displayName: string) => {
+    const root = findCatalogRoot(moduleCode, [], [])!;
+    const manifest = {
+      moduleCode,
+      displayName,
+      version: "1.0.0",
+      publisher: "firma",
+      minimumPlatformVersion: "1.0.0",
+      dependencies: [],
+      permissions: [],
+      menuEntries: [],
+      migrations: [],
+    };
+    await writeFiles([
+      { path: `${root}/manifest.json`, content: `${JSON.stringify(manifest, null, 2)}\n` },
+      { path: `${root}/veri/README.md`, content: "# Veri kaynakları\n\nYeni veri kaynağı dosyaları bu klasöre eklenir.\n" },
+      { path: `${root}/eylemler/README.md`, content: "# Eylemler\n\nYeni eylem dosyaları bu klasöre eklenir.\n" },
+      { path: `${root}/bilesenler/README.md`, content: "# Yazılımcı bileşenleri\n\nYeni bileşen klasörleri bu klasöre eklenir.\n" },
+    ]);
+    return refresh();
+  }, [writeFiles, refresh]);
+
+  if (!current) return { catalog: null, loadError, writeFiles, refresh, initialize, loading };
   const { entries, errors } = readCatalogEntries(current.root, current.files);
   const gitState = catalogGitState(current.git, current.root);
   const changedPaths = [...new Set([...gitState.changedPaths, ...current.written])];
@@ -180,6 +209,6 @@ export function useCatalogWorkspace(token: string, projectId: string | null, req
       hasUncommitted: gitState.hasUncommitted || current.written.length > 0,
       headCommitSha: current.git?.headCommitSha ?? null,
     },
-    loadError, writeFiles, refresh,
+    loadError, writeFiles, refresh, initialize, loading,
   };
 }

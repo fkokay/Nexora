@@ -42,7 +42,8 @@ internal static partial class ErpOperationCatalog
             List(viewColumns, "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
         yield return Read(FixedAssetModule, "duranVarlik.kiymet.ozet", "Duran varlık özeti", assets + "/summary", [Query("q", "text")],
             Record(Relabel(Cols("count:int", "activeCount:int", "disposedCount:int", "acquisitionCostBase:decimal",
-                "accumulatedDepreciationBase:decimal", "netBookValueBase:decimal", "currentMonthDepreciationEstimateBase:decimal"),
+                "accumulatedDepreciationBase:decimal", "netBookValueBase:decimal", "currentMonthDepreciationEstimateBase:decimal", "pendingDepreciationBase:decimal",
+                "pendingDepreciationAssetCount:int", "currentMonthPosted:bool", "currentMonthLabel:text"),
                 ("activeCount", "Etkin kıymet"))));
         yield return Read(FixedAssetModule, assetRead, "Duran varlık getir", asset, [id], Record(recordColumns));
         // The legacy form never sends a supplier: the linked purchase invoice decides it on the server.
@@ -70,6 +71,25 @@ internal static partial class ErpOperationCatalog
             });
         yield return Write(FixedAssetModule, "duranVarlik.amortisman.kaydet", "Duran varlık amortismanını kaydet", "insert", "POST", asset + "/depreciation-postings",
             [id, .. BodyParameters<FixedAssetDepreciationRequest>(sourceBacked: false)], Record(postingColumns), null, null);
+        var runs = assets + "/depreciation-runs";
+        yield return Read(FixedAssetModule, "duranVarlik.amortisman.topluOnizleme", "Toplu amortisman ön izlemesi", runs + "/preview",
+            [Query("through", "date"), Query("catchUp", "bool"), Query("category", "text")],
+            List(Cols("assetId:guid", "assetCode:text", "name:text", "category:text", "periods:json", "months:int", "amountBase:decimal", "netBookAfterBase:decimal"), "toPost")
+                with { MetaPaths = ["through", "catchUp", "canPost", "blockingReason", "skipped", "alreadyPosted", "totals"] });
+        yield return Read(FixedAssetModule, "duranVarlik.amortisman.topluAtlanan", "Toplu amortismanda atlanan kıymetler", runs + "/preview",
+            [Query("through", "date"), Query("catchUp", "bool"), Query("category", "text")],
+            List(Cols("assetId:guid", "assetCode:text", "name:text", "reason:text", "detail:text"), "skipped"));
+        yield return Read(FixedAssetModule, "duranVarlik.amortisman.topluKayitli", "Toplu amortismanda zaten kayıtlı dönemler", runs + "/preview",
+            [Query("through", "date"), Query("catchUp", "bool"), Query("category", "text")],
+            List(Cols("assetId:guid", "assetCode:text", "name:text", "periodStart:date", "amountBase:decimal", "journalEntryCode:text"), "alreadyPosted"));
+        yield return Write(FixedAssetModule, "duranVarlik.amortisman.topluKaydet", "Toplu amortismanı kaydet", "insert", "POST", runs,
+            BodyParameters<FixedAssetDepreciationRunRequest>(sourceBacked: false), Record(Cols("id:guid", "through:date", "assetCount:int", "periodLineCount:int", "amountBase:decimal", "postedAt:date", "journalEntryCodes:json")), null, null);
+        yield return Read(FixedAssetModule, "duranVarlik.amortisman.topluGecmis", "Toplu amortisman çalıştırma geçmişi", runs,
+            [Query("page", "int"), Query("pageSize", "int")], List(Cols("id:guid", "through:date", "assetCount:int", "amountBase:decimal", "postedAt:date", "journalEntryCodes:json", "postedByUserId:guid", "postedByDisplayName:text"), "items")
+                with { MetaPaths = ["page", "pageSize", "totalCount"] });
+        yield return Read(FixedAssetModule, "duranVarlik.amortisman.topluDetay", "Toplu amortisman çalıştırma detayı", runs + "/{id}", [id],
+            List(Cols("assetId:guid", "assetCode:text", "name:text", "category:text", "periodStart:date", "amountBase:decimal", "journalEntryId:guid", "journalEntryCode:text"), "lines")
+                with { MetaPaths = ["run"] });
         yield return Read(FixedAssetModule, "duranVarlik.vergiAmortismani.plani", "Duran varlık VUK vergi amortismanı planı", asset + "/tax-depreciation-schedule",
             [id, Query("through", "date")],
             List(Columns<DepreciationScheduleLine>(), "rows") with
@@ -116,6 +136,7 @@ internal static partial class ErpOperationCatalog
         // Özet
         "count" => "Kıymet", "disposedCount" => "Elden çıkarılan", "netBookValueBase" => "Net defter değeri",
         "currentMonthDepreciationEstimateBase" => "Bu ay amortisman (tahmin)",
+        "pendingDepreciationBase" => "Bu ay bekleyen amortisman", "pendingDepreciationAssetCount" => "Bekleyen kıymet", "currentMonthPosted" => "Bu ay kayıtlı", "currentMonthLabel" => "Geçerli dönem",
         // Alış faturası seçeneği
         "supplierId" => "Tedarikçi kimliği", "invoiceDate" => "Fatura tarihi", "grandTotal" => "Genel toplam",
         // Edinim muhasebesi
@@ -124,6 +145,12 @@ internal static partial class ErpOperationCatalog
         // Amortisman
         "periodStart" => "Dönem", "periodEnd" => "Dönem sonu", "isPosted" => "Kaydedildi", "through" => "Bitiş tarihi",
         "nextPeriodStart" => "Sıradaki dönem", "nextAmountBase" => "Sıradaki dönem tutarı",
+        "periods" => "Dönemler", "months" => "Ay", "netBookAfterBase" => "Sonra net defter", "canPost" => "Kaydedilebilir",
+        "catchUp" => "Geride kalan ayları kaydet", "journalEntryCode" => "Fiş kodu",
+        "blockingReason" => "Engel nedeni", "toPost" => "Kaydedilecek", "skipped" => "Atlanacak", "alreadyPosted" => "Zaten kayıtlı",
+        "totals" => "Toplamlar", "reason" => "Neden", "detail" => "Ayrıntı", "postedAt" => "Kayıt zamanı", "assetCount" => "Kıymet sayısı",
+        "periodLineCount" => "Dönem satırı sayısı", "journalEntryCodes" => "Fiş kodları", "postedByUserId" => "Kaydeden kullanıcı", "postedByDisplayName" => "Kullanıcı",
+        "lines" => "Satırlar", "run" => "Çalıştırma",
         // Elden çıkarma
         "disposalDate" => "Elden çıkarma tarihi", "disposalReason" => "Elden çıkarma açıklaması", "proceedsBase" => "Tahsilat",
         "idempotencyKey" => "İşlem anahtarı", "postedAccumulatedDepreciationBase" => "Kayıtlı birikmiş amortisman",

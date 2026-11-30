@@ -15,6 +15,7 @@ import {
   statusTone,
 } from "../paymentInstrumentTypes";
 import { StatusTag } from "../../list-page/StatusTag";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 type TimelineEntry = { key: string; label: string; date: string | null; note?: string | null; tone?: "danger" | "muted" };
 
@@ -88,6 +89,7 @@ type Props = {
   accounts: FinanceAccount[];
   accountId: string;
   onAccountChange: (value: string) => void;
+  onClose?: () => void;
   accountSelectRef?: Ref<HTMLSelectElement>;
 };
 
@@ -101,6 +103,7 @@ export function PaymentInstrumentSidePanel({
   accounts,
   accountId,
   onAccountChange,
+  onClose,
   accountSelectRef,
 }: Props) {
   if (!item)
@@ -109,7 +112,7 @@ export function PaymentInstrumentSidePanel({
         <p className="fh-empty">Ayrıntıları görmek için listeden bir kayıt seçin.</p>
       </aside>
     );
-  const kind = item.type === "Check" ? "çek" : "senet";
+  const kind = `${item.direction === "Receivable" ? "Alınan" : "Verilen"} ${item.type === "Check" ? "çek" : "senet"}`;
   const actions = isAdmin ? allowedActions(item) : [];
   const canCollect = actions.includes("collect");
   const matchingAccounts = accounts.filter((account) => account.currencyCode === item.currencyCode);
@@ -119,25 +122,27 @@ export function PaymentInstrumentSidePanel({
       : formatAmount(item.amount, item.currencyCode);
   const entries = instrumentTimeline(item, events);
   return (
-    <aside className="pi-side fh-box" aria-label="Seçili çek/senet">
-      <p className="pi-side-eyebrow">
-        <span>{`Seçili ${kind}`}</span>
-        <StatusTag tone={statusTone[item.status]}>{statusText[item.status]}</StatusTag>
-      </p>
-      <h2 className="pi-side-title">
-        <span>{item.instrumentNumber}</span>
-        <b>{amount}</b>
-      </h2>
-      <p className="pi-side-sub">
-        {item.counterpartyName}
-        <br />
-        <span className="fh-muted">
-          {item.bankName} · {formatDate(item.dueDate)}
-        </span>
-      </p>
-      <h3 className="pi-side-heading">Geçmiş</h3>
+    <RecordDetailPanel
+      className="pi-side"
+      ariaLabel="Seçili çek/senet"
+      code={item.code}
+      kind={kind}
+      title={item.counterpartyName}
+      tags={<StatusTag tone={statusTone[item.status]}>{statusText[item.status]}</StatusTag>}
+      metrics={[{ label: "Tutar", value: amount, unit: item.currencyCode }]}
+      facts={[
+        { label: "Çek / senet numarası", value: item.instrumentNumber },
+        { label: "Banka", value: item.bankName },
+        { label: "Vade tarihi", value: formatDate(item.dueDate) },
+        { label: "Portföy tarihi", value: formatDate(item.portfolioDate) },
+      ]}
+      note={item.notes || eventsError || undefined}
+      onClose={onClose ?? (() => {})}
+    >
+      <section className="nx-detail-note">
+        <h4>Geçmiş</h4>
       {eventsLoading && !events ? (
-        <p className="fh-note">Geçmiş yükleniyor…</p>
+        <p>Geçmiş yükleniyor…</p>
       ) : (
         <ol className="pi-timeline">
           {entries.map((entry) => (
@@ -152,8 +157,7 @@ export function PaymentInstrumentSidePanel({
           ))}
         </ol>
       )}
-      {eventsError && <p className="fh-note">{eventsError}</p>}
-      {item.notes && <p className="fh-note pi-side-notes">{item.notes}</p>}
+      </section>
       {canCollect && (
         <div className="pi-side-actions">
               <label className="pi-side-field">
@@ -175,6 +179,6 @@ export function PaymentInstrumentSidePanel({
               <p className="fh-note">{`İşlemler › ${collectLabel(item)} bu hesabı kullanır.`}</p>
         </div>
       )}
-    </aside>
+    </RecordDetailPanel>
   );
 }

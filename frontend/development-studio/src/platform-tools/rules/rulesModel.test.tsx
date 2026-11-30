@@ -14,9 +14,15 @@ const catalog: Trigger[] = [{ code: "sales-quote.accepted", label: "Teklif kabul
 const flows = [{ code: "teklif-inceleme", name: "Teklif inceleme akışı" }];
 
 describe("rule rows", () => {
+  it("uses the Turkish operator select label in generated summaries", () => {
+    const fields = [{ code: "plannedHours", label: "Planlanan saat", type: "number" }];
+    const summary = conditionsSummary([{ field: "plannedHours", operator: "GreaterThanOrEqual", value: "8" }], fields);
+    expect(summary).toBe("Planlanan saat En az 8");
+    expect(summary).not.toContain("GreaterThanOrEqual");
+  });
   it("summarizes trigger, conditions and linked flow", () => {
     const [group] = groupRules([rule({})], ["sales-quote.accepted"]);
-    expect(ruleRowView(group, catalog, flows)).toMatchObject({ trigger: "Teklif kabul edildi", conditions: "Genel toplam > 50000", flow: "Teklif inceleme akışı", status: "Yayında" });
+    expect(ruleRowView(group, catalog, flows)).toMatchObject({ trigger: "Teklif kabul edildi", conditions: "Genel toplam Büyüktür 50000", flow: "Teklif inceleme akışı", status: "Yayında" });
     expect(conditionsSummary([], [])).toBe("koşulsuz");
   });
   it("shows the draft over the published version and counts both", () => {
@@ -50,14 +56,14 @@ describe("live status and counts", () => {
     expect(liveStatusText("satis.siparis", [], { published: 2, draft: true })).toContain("2 danışman kuralı yayında · taslakta değişiklik var");
   });
   it("describes other documents by automatic rule counts", () => {
-    expect(liveStatusText("satis.teklif", [], null)).toBe("yayında otomatik kural yok · taslak yok");
-    expect(liveStatusText("satis.teklif", [rule({}), rule({ id: "d", code: "y", status: "Draft" })], null)).toBe("1 otomatik kural yayında · 1 taslak var");
+    expect(liveStatusText("satis.teklif", [], null, catalog)).toBe("yayında otomatik kural yok · taslak yok");
+    expect(liveStatusText("satis.teklif", [rule({}), rule({ id: "d", code: "y", status: "Draft" })], null, catalog)).toBe("1 otomatik kural yayında · 1 taslak var");
   });
   it("counts published rules only and flags drafts in the document list", () => {
     const rules = [rule({}), rule({ id: "d", code: "y", status: "Draft" })];
-    expect(documentCount("satis.teklif", rules, null, 9)).toBe(1);
+    expect(documentCount("satis.teklif", rules, null, 9, catalog)).toBe(1);
     expect(documentCount("satis.siparis", rules, { published: 3, draft: false }, 9)).toBe(3);
-    expect(documentHasDraft("satis.teklif", rules, null)).toBe(true);
+    expect(documentHasDraft("satis.teklif", rules, null, catalog)).toBe(true);
     const html = renderToString(<DocumentList selected="satis.teklif" onSelect={() => {}} items={[{ document: "satis.teklif", label: "Satış teklifi", ruleCount: 2, count: 1, hasDraft: true }]} />);
     expect(html).toContain("taslak");
     expect(html).toContain("Satış teklifi");

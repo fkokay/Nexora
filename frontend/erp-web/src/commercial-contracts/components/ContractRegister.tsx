@@ -1,6 +1,7 @@
-import { RefreshCw, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { ListChipGroup } from "../../list-page/ListToolbar";
 import { DetailTabs } from "../../document-detail/DocumentDetailLayout";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import SalesRowActionsMenu from "../../sales/components/SalesRowActionsMenu";
 import {
   dateLabel,
@@ -85,6 +86,7 @@ type Props = {
   onStatusFilterChange: (value: ContractStatus | "") => void;
   onRefresh: () => void;
   onSelect: (contract: Contract) => void;
+  onClearSelection: () => void;
   onTabChange: (tab: ContractTab) => void;
   onTransition: (status: ContractStatus) => void;
   onClearFilters: () => void;
@@ -108,53 +110,22 @@ export default function ContractRegister(props: Props) {
     )
       counts[contract.status] += 1;
   return (
-    <div className="cf-layout ctr-layout">
+    <div className="ctr-register">
+      <div className="cf-filters ctr-filters">
+        <label className="cf-search">
+          <Search size={15} aria-hidden="true" />
+          <input type="search" value={props.search} onChange={(event) => props.onSearchChange(event.target.value)}
+            placeholder={tx("Kod veya cari ara")} aria-label={tx("Sözleşme ara")} />
+        </label>
+        <ListChipGroup label={tx("Tür filtresi")} value={props.typeFilter}
+          onChange={(value) => props.onTypeFilterChange(value as ContractType | "")}
+          options={[{ value: "", label: tx("Tüm türler") }, { value: "Sales", label: tx("Satış") }, { value: "Purchase", label: tx("Satın alma") }]} />
+        <ListChipGroup label={tx("Durum filtresi")} value={props.statusFilter} allowClear
+          onChange={(value) => props.onStatusFilterChange(value as ContractStatus | "")}
+          options={contractStatuses.map((status) => ({ value: status, label: labels[status], count: counts[status] }))} />
+      </div>
+      <div className={`cf-layout ctr-layout${selected ? " has-selection" : ""}`}>
       <aside className="cf-list-column" aria-label={tx("Sözleşme listesi")}>
-        <div className="cf-filters">
-          <div className="cf-search-row">
-            <label className="cf-search">
-              <Search size={15} aria-hidden="true" />
-              <input
-                type="search"
-                value={props.search}
-                onChange={(event) => props.onSearchChange(event.target.value)}
-                placeholder={tx("Kod veya cari ara")}
-                aria-label={tx("Sözleşme ara")}
-              />
-            </label>
-            <button
-              type="button"
-              className="list-v2-icon-button"
-              onClick={props.onRefresh}
-              disabled={props.loading}
-              aria-label={tx("Sözleşmeleri yenile")}
-              title={tx("Yenile")}
-            >
-              <RefreshCw size={15} />
-            </button>
-          </div>
-          <ListChipGroup
-            label={tx("Tür filtresi")}
-            value={props.typeFilter}
-            onChange={(value) => props.onTypeFilterChange(value as ContractType | "")}
-            options={[
-              { value: "", label: tx("Tüm türler") },
-              { value: "Sales", label: tx("Satış") },
-              { value: "Purchase", label: tx("Satın alma") },
-            ]}
-          />
-          <ListChipGroup
-            label={tx("Durum filtresi")}
-            value={props.statusFilter}
-            allowClear
-            onChange={(value) => props.onStatusFilterChange(value as ContractStatus | "")}
-            options={contractStatuses.map((status) => ({
-              value: status,
-              label: labels[status],
-              count: counts[status],
-            }))}
-          />
-        </div>
         {props.loading && contracts.length === 0 ? (
           <div className="cf-empty" role="status" aria-live="polite">
             <span>{tx("Sözleşmeler yükleniyor…")}</span>
@@ -234,16 +205,11 @@ export default function ContractRegister(props: Props) {
         )}
       </aside>
       {selected ? (
-        <section className="cf-detail" aria-labelledby={`contract-${selected.id}`}>
+        <section className="cf-detail" aria-label={tx("Sözleşme ayrıntısı")}>
           <ContractDetail {...props} contract={selected} />
         </section>
-      ) : (
-        <section className="cf-detail">
-          <p className="ctr-placeholder">
-            {tx("Ayrıntıları görmek için soldan bir sözleşme seçin.")}
-          </p>
-        </section>
-      )}
+      ) : null}
+      </div>
     </div>
   );
 }
@@ -296,6 +262,7 @@ function ContractDetail({
   tx,
   onTabChange,
   onTransition,
+  onClearSelection,
 }: Props & { contract: Contract }) {
   // The loaded detail is authoritative once it belongs to the selected contract.
   const ready = detail?.contract.id === listContract.id;
@@ -308,7 +275,16 @@ function ContractDetail({
   const source = sourceLabel(c, tx);
   const open = isOpenStatus(c.status);
   return (
-    <>
+    <RecordDetailPanel ariaLabel={tx("Sözleşme ayrıntısı")} className="cf-detail" code={c.code}
+      kind={c.type === "Sales" ? tx("Satış sözleşmesi") : tx("Satın alma sözleşmesi")} title={c.counterpartyName}
+      tags={<><span>{labels[c.status]}</span>{open && daysBetween(today, c.effectiveThrough) >= 0 && daysBetween(today, c.effectiveThrough) <= ENDING_SOON_DAYS && <span>{tx("Yenileme")} {dateLabel(c.effectiveThrough, en)}</span>}</>}
+      facts={[
+        { label: tx("Başlangıç"), value: dateLabel(c.effectiveFrom, en) },
+        { label: tx("Bitiş"), value: dateLabel(c.effectiveThrough, en) },
+        { label: tx("Karşı taraf"), value: c.counterpartyName },
+        { label: tx("İmza durumu"), value: c.status === "Active" || c.status === "Completed" ? tx("İmzalı") : undefined },
+      ]}
+      onClose={onClearSelection}>
       <header className="cf-detail-head">
         <div className="cf-detail-title">
           <h2 id={`contract-${c.id}`}>{c.code}</h2>
@@ -439,6 +415,6 @@ function ContractDetail({
             </ol>
           ))}
       </div>
-    </>
+    </RecordDetailPanel>
   );
 }

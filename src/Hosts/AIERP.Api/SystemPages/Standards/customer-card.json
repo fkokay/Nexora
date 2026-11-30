@@ -1,0 +1,862 @@
+{
+  "screenKey": "customer-card",
+  "title": "Cari hesap görüntüleme",
+  "description": "Cari hesabı salt okunur görüntüleyin; düzenleme ayrı ekrandadır.",
+  "module": "Satış & cari",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:komutlar": {
+      "since": 1,
+      "label": "İşlem çubuğu"
+    },
+    "component:kartOzeti": {
+      "since": 1,
+      "label": "Cari kart özeti",
+      "requires": [
+        "query:kart",
+        "component:duzenleDugmesi"
+      ]
+    },
+    "component:kayitYok": {
+      "since": 1,
+      "label": "Kart seçilmedi notu",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:aktifEtiketi": {
+      "since": 1,
+      "label": "Aktif rozeti",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:pasifEtiketi": {
+      "since": 1,
+      "label": "Pasif rozeti",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:donemBaslangic": {
+      "since": 1,
+      "label": "Ekstre başlangıç tarihi"
+    },
+    "component:bakiyeGostergesi": {
+      "since": 1,
+      "label": "Bakiye göstergesi",
+      "requires": [
+        "query:bakiye"
+      ]
+    },
+    "component:riskLimitiGostergesi": {
+      "since": 1,
+      "label": "Risk limiti kullanım göstergesi",
+      "requires": [
+        "query:bakiye"
+      ]
+    },
+    "component:sekmeler": {
+      "since": 1,
+      "label": "Cari kart sekmeleri",
+      "requires": [
+        "component:kartBilgileri",
+        "component:sonHareketler",
+        "component:hareketler",
+        "component:vadesiGecmisFaturalar",
+        "component:acikFaturalarTablosu",
+        "component:adreslerTablosu",
+        "component:ozelAlanlar"
+      ]
+    },
+    "component:kartBilgileri": {
+      "since": 1,
+      "label": "Kart bilgileri",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:vade": {
+      "since": 1,
+      "label": "Vade alanı",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:telefon": {
+      "since": 1,
+      "label": "Telefon alanı",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:eposta": {
+      "since": 1,
+      "label": "E-posta alanı",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:yetkili": {
+      "since": 1,
+      "label": "Yetkili kişi alanı",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:varsayilanAdres": {
+      "since": 1,
+      "label": "Varsayılan adres alanı",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:vergiDairesi": {
+      "since": 1,
+      "label": "Vergi dairesi alanı",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:olusturulma": {
+      "since": 1,
+      "label": "Oluşturulma tarihi alanı",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "component:sonHareketler": {
+      "since": 1,
+      "label": "Son hareketler",
+      "requires": [
+        "query:ekstre"
+      ]
+    },
+    "component:hareketler": {
+      "since": 1,
+      "label": "Hesap hareketleri",
+      "requires": [
+        "query:ekstre"
+      ]
+    },
+    "component:vadesiGecmisFaturalar": {
+      "since": 1,
+      "label": "Vadesi geçmiş faturalar",
+      "requires": [
+        "query:vadesiGecenFaturalar"
+      ]
+    },
+    "component:acikFaturalarTablosu": {
+      "since": 1,
+      "label": "Açık faturalar",
+      "requires": [
+        "query:acikFaturalar"
+      ]
+    },
+    "component:adreslerTablosu": {
+      "since": 1,
+      "label": "Cari adresleri",
+      "requires": [
+        "query:adresler"
+      ]
+    },
+    "component:ozelAlanlar": {
+      "since": 1,
+      "label": "Özel alanlar",
+      "requires": [
+        "query:ozelDegerler"
+      ]
+    },
+    "component:duzenleDugmesi": {
+      "since": 1,
+      "label": "Düzenle düğmesi",
+      "requires": [
+        "query:kart"
+      ]
+    },
+    "query:kart": {
+      "since": 1,
+      "label": "Açılan cari kart"
+    },
+    "query:bakiye": {
+      "since": 1,
+      "label": "Cari bakiye"
+    },
+    "query:ekstre": {
+      "since": 1,
+      "label": "Cari hesap ekstresi"
+    },
+    "query:adresler": {
+      "since": 1,
+      "label": "Cari adresleri"
+    },
+    "query:ozelDegerler": {
+      "since": 1,
+      "label": "Cari özel alan değerleri"
+    },
+    "query:acikFaturalar": {
+      "since": 1,
+      "label": "Cari açık faturalar"
+    },
+    "query:vadesiGecenFaturalar": {
+      "since": 1,
+      "label": "Cari vadesi geçmiş faturalar",
+      "requires": [
+        "query:acikFaturalar",
+        "component:sadeceVadesiGecmis"
+      ]
+    },
+    "component:vadesiGecmisGostergesi": {
+      "since": 1,
+      "label": "Vadesi geçmiş toplam",
+      "requires": [
+        "query:vadesiGecenFaturalar"
+      ]
+    },
+    "component:acikFaturaGostergesi": {
+      "since": 1,
+      "label": "Açık fatura özeti",
+      "requires": [
+        "query:acikFaturalar"
+      ]
+    },
+    "component:sadeceVadesiGecmis": {
+      "since": 1,
+      "label": "Vadesi geçmiş süzgeci için gizli değer"
+    }
+  },
+  "screenViews": [],
+  "definition": {
+    "schemaVersion": 2,
+    "template": {
+      "name": "record"
+    },
+    "components": [
+      {
+        "id": "komutlar",
+        "type": "actionBar",
+        "name": "komutlar",
+        "props": {
+          "hiddenCommands": [
+            "new",
+            "open",
+            "save",
+            "delete",
+            "filter",
+            "print",
+            "export"
+          ],
+          "slot": "commands"
+        }
+      },
+      {
+        "id": "kartOzeti",
+        "type": "recordHeader",
+        "name": "kartOzeti",
+        "props": {
+          "icon": "users",
+          "title": "{{kart.rows[0].name}}",
+          "subtitle": "{{kart.rows[0].code}} · {{kart.rows[0].currencyCode}}",
+          "fields": [
+            "Cari türü={{kart.rows[0].type}}",
+            "Grup={{kart.rows[0].groupName}}",
+            "Vergi no={{kart.rows[0].taxNumber}}"
+          ],
+          "buttons": [
+            "duzenleDugmesi"
+          ],
+          "slot": "summary",
+          "badgeText": "Vadesi geçmiş borç",
+          "badgeVisibleWhen": "vadesiGecenFaturalar.rows[0].isOverdue == true"
+        }
+      },
+      {
+        "id": "kayitYok",
+        "type": "alert",
+        "name": "kayitYok",
+        "props": {
+          "variant": "info",
+          "text": "Cari kart seçilmedi ya da bulunamadı. Cari Hesaplar listesinden bir kart açın.",
+          "visibleWhen": "kart.rows[0].id == null",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "aktifEtiketi",
+        "type": "badge",
+        "name": "aktifEtiketi",
+        "props": {
+          "text": "Aktif",
+          "variant": "success",
+          "visibleWhen": "kart.rows[0].isActive == true",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "pasifEtiketi",
+        "type": "badge",
+        "name": "pasifEtiketi",
+        "props": {
+          "text": "Pasif",
+          "variant": "info",
+          "visibleWhen": "kart.rows[0].isActive == false",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "donemBaslangic",
+        "type": "input",
+        "name": "donemBaslangic",
+        "props": {
+          "inputType": "date",
+          "label": "Ekstre başlangıcı",
+          "hidden": true,
+          "defaultValue": "2000-01-01",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "bakiyeGostergesi",
+        "type": "metric",
+        "name": "bakiyeGostergesi",
+        "props": {
+          "title": "Bakiye",
+          "value": "{{bakiye.rows[0].balanceAmount}}",
+          "format": "money",
+          "description": "{{bakiye.rows[0].balanceSideCode}} · {{bakiye.rows[0].currencyCode}}",
+          "icon": "wallet",
+          "visibleWhen": "bakiye.rows[0].currencyCode != null",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "riskLimitiGostergesi",
+        "type": "metric",
+        "name": "riskLimitiGostergesi",
+        "props": {
+          "title": "Risk limiti kullanımı %",
+          "value": "{{bakiye.rows[0].limitUsagePercent}}",
+          "format": "number",
+          "description": "{{bakiye.rows[0].riskLimit}} {{bakiye.rows[0].currencyCode}} · limit",
+          "icon": "shield",
+          "visibleWhen": "bakiye.rows[0].limitUsagePercent != null",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "vadesiGecmisGostergesi",
+        "type": "metric",
+        "name": "vadesiGecmisGostergesi",
+        "props": {
+          "title": "Vadesi geçmiş",
+          "sumField": "remaining",
+          "format": "money",
+          "icon": "calendar-x",
+          "variant": "danger",
+          "description": "{{vadesiGecenFaturalar.rowCount}} açık fatura · en uzun {{vadesiGecenFaturalar.rows[0].daysOverdue}} gün",
+          "descriptionFormat": "number",
+          "slot": "above",
+          "sumValueQuery": "vadesiGecenFaturalar"
+        }
+      },
+      {
+        "id": "acikFaturaGostergesi",
+        "type": "metric",
+        "name": "acikFaturaGostergesi",
+        "props": {
+          "title": "Açık faturalar",
+          "icon": "receipt",
+          "description": "{{acikFaturalar.rowCount}} açık fatura",
+          "slot": "above",
+          "format": "money",
+          "sumValueQuery": "acikFaturalar",
+          "sumField": "total"
+        }
+      },
+      {
+        "id": "sekmeler",
+        "type": "tabs",
+        "name": "sekmeler",
+        "props": {
+          "tabs": [
+            "Özet=kartBilgileri,sonHareketler",
+            "Hareketler=hareketler",
+            "Vadesi geçmiş=vadesiGecmisFaturalar",
+            "Açık faturalar=acikFaturalarTablosu",
+            "Adresler=adreslerTablosu",
+            "Özel alanlar=ozelAlanlar"
+          ],
+          "tabParam": "tab",
+          "slot": "tabs"
+        }
+      },
+      {
+        "id": "kartBilgileri",
+        "type": "formCard",
+        "name": "kartBilgileri",
+        "props": {
+          "title": "Kart bilgileri",
+          "columns": 3,
+          "inputs": [
+            "vade",
+            "telefon",
+            "eposta",
+            "yetkili",
+            "varsayilanAdres",
+            "vergiDairesi",
+            "olusturulma"
+          ],
+          "recordKey": "{{kart.rows[0].id}}",
+          "slot": "section"
+        }
+      },
+      {
+        "id": "vade",
+        "type": "input",
+        "name": "vade",
+        "props": {
+          "inputType": "number",
+          "label": "Vade (gün)",
+          "readOnly": true,
+          "defaultValue": "{{kart.rows[0].paymentTermDays}}",
+          "slot": "field"
+        }
+      },
+      {
+        "id": "telefon",
+        "type": "input",
+        "name": "telefon",
+        "props": {
+          "inputType": "text",
+          "label": "Telefon",
+          "readOnly": true,
+          "defaultValue": "{{kart.rows[0].phone}}",
+          "slot": "field"
+        }
+      },
+      {
+        "id": "eposta",
+        "type": "input",
+        "name": "eposta",
+        "props": {
+          "inputType": "text",
+          "label": "E-posta",
+          "readOnly": true,
+          "defaultValue": "{{kart.rows[0].email}}",
+          "slot": "field"
+        }
+      },
+      {
+        "id": "yetkili",
+        "type": "input",
+        "name": "yetkili",
+        "props": {
+          "inputType": "text",
+          "label": "Yetkili kişi",
+          "readOnly": true,
+          "defaultValue": "{{kart.rows[0].contactName}}",
+          "slot": "field"
+        }
+      },
+      {
+        "id": "varsayilanAdres",
+        "type": "input",
+        "name": "varsayilanAdres",
+        "props": {
+          "inputType": "text",
+          "label": "Varsayılan adres",
+          "readOnly": true,
+          "defaultValue": "{{kart.rows[0].defaultAddressLine}}",
+          "slot": "field"
+        }
+      },
+      {
+        "id": "vergiDairesi",
+        "type": "input",
+        "name": "vergiDairesi",
+        "props": {
+          "inputType": "text",
+          "label": "Vergi dairesi",
+          "readOnly": true,
+          "defaultValue": "{{kart.rows[0].taxOffice}}",
+          "slot": "field"
+        }
+      },
+      {
+        "id": "olusturulma",
+        "type": "input",
+        "name": "olusturulma",
+        "props": {
+          "inputType": "date",
+          "label": "Oluşturulma",
+          "readOnly": true,
+          "defaultValue": "{{kart.rows[0].createdAt}}",
+          "slot": "field"
+        }
+      },
+      {
+        "id": "sonHareketler",
+        "type": "dataTable",
+        "name": "sonHareketler",
+        "props": {
+          "title": "Son hareketler · tümü Hareketler sekmesinde",
+          "query": "ekstre",
+          "limit": 5,
+          "columns": [
+            "entryDate",
+            "sourceCode",
+            "description",
+            "debitAmount",
+            "creditAmount",
+            "balanceAmount"
+          ],
+          "columnLabels": [
+            "entryDate=Tarih",
+            "sourceCode=Belge",
+            "description=Açıklama",
+            "debitAmount=Borç",
+            "creditAmount=Alacak",
+            "balanceAmount=Bakiye"
+          ],
+          "columnFormats": [
+            "entryDate=date",
+            "debitAmount=money",
+            "creditAmount=money",
+            "balanceAmount=money"
+          ],
+          "emptyText": "Bu cari hesabın hareketi yok.",
+          "slot": "lines"
+        }
+      },
+      {
+        "id": "hareketler",
+        "type": "dataTable",
+        "name": "hareketler",
+        "props": {
+          "title": "Hesap hareketleri",
+          "query": "ekstre",
+          "columns": [
+            "entryDate",
+            "sourceType",
+            "sourceCode",
+            "description",
+            "direction",
+            "debitAmount",
+            "creditAmount",
+            "balanceAmount",
+            "balanceSide",
+            "foreignCurrencyCode"
+          ],
+          "columnLabels": [
+            "entryDate=Tarih",
+            "sourceType=Belge türü",
+            "sourceCode=Belge no",
+            "description=Açıklama",
+            "direction=Yön",
+            "debitAmount=Borç",
+            "creditAmount=Alacak",
+            "balanceAmount=Bakiye",
+            "foreignCurrencyCode=Satır dövizi"
+          ],
+          "columnFormats": [
+            "entryDate=date",
+            "debitAmount=money",
+            "creditAmount=money",
+            "balanceAmount=money"
+          ],
+          "emptyText": "Bu cari hesabın hareketi yok.",
+          "slot": "lines"
+        }
+      },
+      {
+        "id": "vadesiGecmisFaturalar",
+        "type": "dataTable",
+        "name": "vadesiGecmisFaturalar",
+        "props": {
+          "title": "Vadesi geçmiş faturalar",
+          "query": "vadesiGecenFaturalar",
+          "columns": [
+            "documentCode",
+            "documentDate",
+            "dueDate",
+            "total",
+            "paid",
+            "remaining",
+            "daysOverdue"
+          ],
+          "columnLabels": [
+            "documentCode=Belge",
+            "documentDate=Tarih",
+            "dueDate=Vade",
+            "total=Toplam",
+            "paid=Ödenen",
+            "remaining=Kalan",
+            "daysOverdue=Gecikme gün"
+          ],
+          "columnFormats": [
+            "documentDate=date",
+            "dueDate=date",
+            "total=money",
+            "paid=money",
+            "remaining=money",
+            "daysOverdue=number"
+          ],
+          "columnUnits": [
+            "total=currency",
+            "paid=currency",
+            "remaining=currency"
+          ],
+          "emptyText": "Vadesi geçmiş açık fatura yok.",
+          "slot": "lines",
+          "positiveToneColumns": [
+            "daysOverdue"
+          ]
+        }
+      },
+      {
+        "id": "acikFaturalarTablosu",
+        "type": "dataTable",
+        "name": "acikFaturalarTablosu",
+        "props": {
+          "title": "Açık faturalar",
+          "query": "acikFaturalar",
+          "columns": [
+            "documentCode",
+            "documentDate",
+            "dueDate",
+            "total",
+            "paid",
+            "remaining",
+            "daysOverdue"
+          ],
+          "columnLabels": [
+            "documentCode=Belge",
+            "documentDate=Tarih",
+            "dueDate=Vade",
+            "total=Toplam",
+            "paid=Ödenen",
+            "remaining=Kalan",
+            "daysOverdue=Gecikme gün"
+          ],
+          "columnFormats": [
+            "documentDate=date",
+            "dueDate=date",
+            "total=money",
+            "paid=money",
+            "remaining=money",
+            "daysOverdue=number"
+          ],
+          "columnUnits": [
+            "total=currency",
+            "paid=currency",
+            "remaining=currency"
+          ],
+          "emptyText": "Açık fatura yok.",
+          "slot": "lines",
+          "positiveToneColumns": [
+            "daysOverdue"
+          ]
+        }
+      },
+      {
+        "id": "adreslerTablosu",
+        "type": "dataTable",
+        "name": "adreslerTablosu",
+        "props": {
+          "title": "Adresler",
+          "query": "adresler",
+          "columns": [
+            "kind",
+            "label",
+            "addressLine",
+            "city",
+            "district",
+            "postalCode",
+            "countryCode",
+            "isDefault",
+            "isActive"
+          ],
+          "columnLabels": [
+            "kind=Tür",
+            "label=Etiket",
+            "addressLine=Adres",
+            "city=İl",
+            "district=İlçe",
+            "postalCode=Posta kodu",
+            "countryCode=Ülke",
+            "isDefault=Varsayılan",
+            "isActive=Durum"
+          ],
+          "columnFormats": [
+            "isDefault=status",
+            "isActive=status"
+          ],
+          "emptyText": "Bu cari hesaba adres eklenmemiş.",
+          "slot": "lines"
+        }
+      },
+      {
+        "id": "ozelAlanlar",
+        "type": "dataTable",
+        "name": "ozelAlanlar",
+        "props": {
+          "title": "Özel alanlar",
+          "query": "ozelDegerler",
+          "columns": [
+            "label",
+            "value"
+          ],
+          "columnLabels": [
+            "label=Alan",
+            "value=Değer"
+          ],
+          "emptyText": "Tanımlı özel alan değeri yok.",
+          "slot": "lines"
+        }
+      },
+      {
+        "id": "duzenleDugmesi",
+        "type": "button",
+        "name": "duzenleDugmesi",
+        "props": {
+          "text": "Düzenle",
+          "actionType": "page",
+          "pageCode": "@customer-create",
+          "target": "sameTab",
+          "params": [
+            "customerId={{kart.rows[0].id}}"
+          ],
+          "visibleWhen": "kart.rows[0].id != null",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "sadeceVadesiGecmis",
+        "type": "input",
+        "name": "sadeceVadesiGecmis",
+        "props": {
+          "inputType": "text",
+          "defaultValue": "true",
+          "hidden": true,
+          "slot": "above"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "kart",
+        "name": "kart",
+        "kind": "read",
+        "operation": "cari.getir",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{sayfa.parametre.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "bakiye",
+        "name": "bakiye",
+        "kind": "read",
+        "operation": "cari.bakiye",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{sayfa.parametre.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "ekstre",
+        "name": "ekstre",
+        "kind": "read",
+        "operation": "cari.ekstre",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{sayfa.parametre.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "from",
+            "binding": "{{donemBaslangic.value}}",
+            "type": "date"
+          },
+          {
+            "name": "to",
+            "binding": "{{bugun}}",
+            "type": "date"
+          }
+        ]
+      },
+      {
+        "id": "adresler",
+        "name": "adresler",
+        "kind": "read",
+        "operation": "cari.adresleri",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{sayfa.parametre.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "ozelDegerler",
+        "name": "ozelDegerler",
+        "kind": "read",
+        "operation": "cari.ozelAlanDegerleri",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{sayfa.parametre.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "acikFaturalar",
+        "name": "acikFaturalar",
+        "kind": "read",
+        "operation": "cari.acikFaturalar",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{sayfa.parametre.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "vadesiGecenFaturalar",
+        "name": "vadesiGecenFaturalar",
+        "kind": "read",
+        "operation": "cari.acikFaturalar",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{sayfa.parametre.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "overdueOnly",
+            "binding": "{{sadeceVadesiGecmis.value}}",
+            "type": "bool"
+          }
+        ]
+      }
+    ]
+  }
+}

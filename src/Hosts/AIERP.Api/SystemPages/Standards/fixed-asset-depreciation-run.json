@@ -1,0 +1,861 @@
+{
+  "screenKey": "fixed-asset-depreciation-run",
+  "title": "Dönem amortismanı",
+  "description": "Seçilen döneme kadar bekleyen muhasebe amortismanını etkin kıymetler için ön izleyin ve tek işlemde kaydedin.",
+  "module": "Duran Varlık",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:parametreler": {
+      "since": 1,
+      "label": "Amortisman parametreleri formu",
+      "requires": [
+        "component:donem",
+        "component:gerileriAl",
+        "component:kategori",
+        "component:aciklama",
+        "component:islemAnahtari"
+      ]
+    },
+    "component:kpiKayit": {
+      "since": 1,
+      "label": "Kaydedilecek kıymet ve dönem sayısı",
+      "requires": [
+        "query:onizleme"
+      ]
+    },
+    "component:kpiTutar": {
+      "since": 1,
+      "label": "Toplam tutar",
+      "requires": [
+        "query:onizleme"
+      ]
+    },
+    "component:kpiAtlanan": {
+      "since": 1,
+      "label": "Atlanan kıymet sayısı",
+      "requires": [
+        "query:atlanan"
+      ]
+    },
+    "component:kpiKayitli": {
+      "since": 1,
+      "label": "Zaten kayıtlı kıymet sayısı",
+      "requires": [
+        "query:kayitli"
+      ]
+    },
+    "component:engeller": {
+      "since": 1,
+      "label": "Kayıt engelleri",
+      "requires": [
+        "query:onizleme"
+      ]
+    },
+    "component:kaydedilecekTablo": {
+      "since": 1,
+      "label": "Kaydedilecek amortisman satırları",
+      "requires": [
+        "query:onizleme"
+      ]
+    },
+    "component:atlananTablo": {
+      "since": 1,
+      "label": "Atlanan kıymetler",
+      "requires": [
+        "query:atlanan"
+      ]
+    },
+    "component:kayitliTablo": {
+      "since": 1,
+      "label": "Zaten kayıtlı dönemler",
+      "requires": [
+        "query:kayitli"
+      ]
+    },
+    "component:sekmeler": {
+      "since": 1,
+      "label": "Ön izleme listeleri",
+      "requires": [
+        "component:ozetBlok",
+        "component:kaydedilecekBlok",
+        "component:atlananBlok",
+        "component:kayitliBlok",
+        "component:gecmisBlok"
+      ]
+    },
+    "component:gecmisTablosu": {
+      "since": 1,
+      "label": "Çalıştırma geçmişi",
+      "requires": [
+        "query:gecmis",
+        "component:detayAc"
+      ]
+    },
+    "component:detayAc": {
+      "since": 1,
+      "label": "Çalıştırma ayrıntısı penceresini aç",
+      "requires": [
+        "component:detayPenceresi",
+        "query:detay"
+      ]
+    },
+    "component:detayPenceresi": {
+      "since": 1,
+      "label": "Çalıştırma ayrıntısı penceresi",
+      "requires": [
+        "component:detayTablosu"
+      ]
+    },
+    "component:detayTablosu": {
+      "since": 1,
+      "label": "Çalıştırmanın dönem satırları",
+      "requires": [
+        "query:detay"
+      ]
+    },
+    "component:amortismanKaydet": {
+      "since": 1,
+      "label": "Toplu amortismanı kaydet",
+      "requires": [
+        "query:topluKaydet",
+        "query:onizleme",
+        "query:gecmis"
+      ]
+    },
+    "component:onizlemeYenile": {
+      "since": 1,
+      "label": "Ön izlemeyi yenile",
+      "requires": [
+        "query:onizleme"
+      ]
+    },
+    "query:onizleme": {
+      "since": 1,
+      "label": "Toplu amortisman ön izlemesi",
+      "requires": [
+        "component:parametreler"
+      ]
+    },
+    "query:atlanan": {
+      "since": 1,
+      "label": "Atlanan kıymetleri listele",
+      "requires": [
+        "component:parametreler"
+      ]
+    },
+    "query:kayitli": {
+      "since": 1,
+      "label": "Kayıtlı dönemleri listele",
+      "requires": [
+        "component:parametreler"
+      ]
+    },
+    "query:topluKaydet": {
+      "since": 1,
+      "label": "Toplu amortismanı kaydet",
+      "requires": [
+        "component:parametreler"
+      ]
+    },
+    "query:gecmis": {
+      "since": 1,
+      "label": "Toplu amortisman çalıştırma geçmişi"
+    },
+    "query:detay": {
+      "since": 1,
+      "label": "Çalıştırma kıymet satırları",
+      "requires": [
+        "component:gecmisTablosu"
+      ]
+    },
+    "component:parametrePenceresi": {
+      "since": 1,
+      "label": "Amortisman parametreleri penceresi",
+      "requires": [
+        "component:parametreler"
+      ]
+    },
+    "component:donem": {
+      "since": 1,
+      "label": "Şu döneme kadar (ayın ilk günü)"
+    },
+    "component:gerileriAl": {
+      "since": 1,
+      "label": "Geride kalan ayları da kaydet"
+    },
+    "component:kategori": {
+      "since": 1,
+      "label": "Kategori (isteğe bağlı)"
+    },
+    "component:aciklama": {
+      "since": 1,
+      "label": "Fiş açıklaması"
+    },
+    "component:islemAnahtari": {
+      "since": 1,
+      "label": "İşlem anahtarı"
+    },
+    "component:ozetBlok": {
+      "since": 1,
+      "label": "Özet bölüm",
+      "requires": [
+        "component:kpiKayit",
+        "component:kpiTutar",
+        "component:kpiAtlanan",
+        "component:kpiKayitli",
+        "component:engeller"
+      ]
+    },
+    "component:kaydedilecekBlok": {
+      "since": 1,
+      "label": "Kaydedilecek bölüm",
+      "requires": [
+        "component:kaydedilecekTablo"
+      ]
+    },
+    "component:atlananBlok": {
+      "since": 1,
+      "label": "Atlanacak bölüm",
+      "requires": [
+        "component:atlananTablo"
+      ]
+    },
+    "component:kayitliBlok": {
+      "since": 1,
+      "label": "Zaten kayıtlı bölüm",
+      "requires": [
+        "component:kayitliTablo"
+      ]
+    },
+    "component:gecmisBlok": {
+      "since": 1,
+      "label": "Çalıştırma geçmişi bölüm",
+      "requires": [
+        "component:gecmisTablosu"
+      ]
+    },
+    "component:parametreleriAc": {
+      "since": 1,
+      "label": "Amortisman parametrelerini düzenle",
+      "requires": [
+        "component:parametrePenceresi"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "parametreler",
+        "type": "formCard",
+        "name": "parametreler",
+        "props": {
+          "title": "Amortisman parametreleri",
+          "inputs": [
+            "donem",
+            "gerileriAl",
+            "kategori",
+            "aciklama",
+            "islemAnahtari"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "kpiKayit",
+        "type": "metric",
+        "name": "kpiKayit",
+        "props": {
+          "title": "Kaydedilecek",
+          "value": "{{onizleme.rowCount}}",
+          "format": "number",
+          "description": "{{onizleme.meta.totals.periodLineCount}} dönem satırı",
+          "icon": "check",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "kpiTutar",
+        "type": "metric",
+        "name": "kpiTutar",
+        "props": {
+          "title": "Toplam tutar",
+          "value": "{{onizleme.meta.totals.amountBase}}",
+          "format": "money",
+          "description": "baz para birimi",
+          "icon": "wallet",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "kpiAtlanan",
+        "type": "metric",
+        "name": "kpiAtlanan",
+        "props": {
+          "title": "Atlanacak",
+          "value": "{{atlanan.rowCount}}",
+          "format": "number",
+          "description": "nedeni listede",
+          "variant": "warning",
+          "icon": "alert",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "kpiKayitli",
+        "type": "metric",
+        "name": "kpiKayitli",
+        "props": {
+          "title": "Zaten kayıtlı",
+          "value": "{{kayitli.rowCount}}",
+          "format": "number",
+          "description": "bu dönem ve öncesi",
+          "icon": "archive",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "engeller",
+        "type": "alert",
+        "name": "engeller",
+        "props": {
+          "title": "Kayıt yapılamıyor",
+          "variant": "danger",
+          "text": "{{onizleme.meta.blockingReason}}",
+          "visibleWhen": "onizleme.meta.canPost == false",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "kaydedilecekTablo",
+        "type": "dataTable",
+        "name": "kaydedilecekTablo",
+        "props": {
+          "title": "Kaydedilecek",
+          "query": "onizleme",
+          "columns": [
+            "assetCode",
+            "name",
+            "category",
+            "periods",
+            "months",
+            "amountBase",
+            "netBookAfterBase"
+          ],
+          "columnLabels": [
+            "assetCode=Kod",
+            "name=Kıymet",
+            "category=Kategori",
+            "periods=Dönemler",
+            "months=Ay",
+            "amountBase=Tutar",
+            "netBookAfterBase=Sonra net defter"
+          ],
+          "columnFormats": [
+            "assetCode=code",
+            "amountBase=money",
+            "netBookAfterBase=money"
+          ],
+          "totals": [
+            "amountBase"
+          ],
+          "emptyText": "Bu döneme kadar kaydedilecek amortisman yok.",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "atlananTablo",
+        "type": "dataTable",
+        "name": "atlananTablo",
+        "props": {
+          "title": "Atlanacak",
+          "query": "atlanan",
+          "columns": [
+            "assetCode",
+            "name",
+            "reason",
+            "detail"
+          ],
+          "columnLabels": [
+            "assetCode=Kod",
+            "name=Kıymet",
+            "reason=Neden",
+            "detail=Ne yapmalı"
+          ],
+          "emptyText": "Atlanan kıymet yok.",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "kayitliTablo",
+        "type": "dataTable",
+        "name": "kayitliTablo",
+        "props": {
+          "title": "Zaten kayıtlı",
+          "query": "kayitli",
+          "columns": [
+            "assetCode",
+            "name",
+            "periodStart",
+            "amountBase",
+            "journalEntryCode"
+          ],
+          "columnLabels": [
+            "assetCode=Kod",
+            "name=Kıymet",
+            "periodStart=Dönem",
+            "amountBase=Tutar",
+            "journalEntryCode=Fiş kodu"
+          ],
+          "columnFormats": [
+            "assetCode=code",
+            "periodStart=date",
+            "amountBase=money",
+            "journalEntryCode=code"
+          ],
+          "emptyText": "Önceden kayıtlı dönem yok.",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "sekmeler",
+        "type": "tabs",
+        "name": "sekmeler",
+        "props": {
+          "tabs": [
+            "Kaydedilecek {{onizleme.rowCount}}=ozetBlok,kaydedilecekBlok",
+            "Atlanacak {{atlanan.rowCount}}=atlananBlok",
+            "Zaten kayıtlı {{kayitli.rowCount}}=kayitliBlok",
+            "Çalıştırma geçmişi {{gecmis.rowCount}}=gecmisBlok"
+          ],
+          "tabParam": "tab",
+          "slot": "tabs"
+        }
+      },
+      {
+        "id": "gecmisTablosu",
+        "type": "dataTable",
+        "name": "gecmisTablosu",
+        "props": {
+          "title": "Çalıştırma geçmişi",
+          "query": "gecmis",
+          "paging": "server",
+          "pageSize": 25,
+          "columns": [
+            "postedAt",
+            "through",
+            "assetCount",
+            "amountBase",
+            "journalEntryCodes",
+            "postedByDisplayName"
+          ],
+          "columnLabels": [
+            "postedAt=Tarih",
+            "through=Döneme kadar",
+            "assetCount=Kıymet",
+            "amountBase=Tutar",
+            "journalEntryCodes=Fişler",
+            "postedByDisplayName=Kullanıcı"
+          ],
+          "columnFormats": [
+            "postedAt=date",
+            "through=date",
+            "amountBase=money"
+          ],
+          "emptyText": "Henüz amortisman çalıştırması yok.",
+          "slot": "item"
+        }
+      },
+      {
+        "id": "detayAc",
+        "type": "button",
+        "name": "detayAc",
+        "props": {
+          "text": "Seçili çalıştırmanın kıymet satırları",
+          "actionType": "openDialog",
+          "dialogId": "detayPenceresi",
+          "disabledWhen": "gecmisTablosu.seciliSatir.id == null",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "detayPenceresi",
+        "type": "dialog",
+        "name": "detayPenceresi",
+        "props": {
+          "presentation": "dialog",
+          "title": "Çalıştırma ayrıntısı",
+          "contains": [
+            "detayTablosu"
+          ],
+          "resetOnOpen": true,
+          "slot": "dialogs",
+          "size": "lg"
+        }
+      },
+      {
+        "id": "detayTablosu",
+        "type": "dataTable",
+        "name": "detayTablosu",
+        "props": {
+          "title": "Kıymet ve dönem satırları",
+          "query": "detay",
+          "columns": [
+            "assetCode",
+            "name",
+            "category",
+            "periodStart",
+            "amountBase",
+            "journalEntryCode"
+          ],
+          "columnLabels": [
+            "assetCode=Kod",
+            "name=Kıymet",
+            "category=Kategori",
+            "periodStart=Dönem",
+            "amountBase=Tutar",
+            "journalEntryCode=Fiş kodu"
+          ],
+          "columnFormats": [
+            "assetCode=code",
+            "periodStart=date",
+            "amountBase=money",
+            "journalEntryCode=code"
+          ],
+          "emptyText": "Çalıştırmada kıymet satırı yok.",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "amortismanKaydet",
+        "type": "button",
+        "name": "amortismanKaydet",
+        "props": {
+          "text": "Amortismanı kaydet ({{onizleme.rowCount}} kıymet)",
+          "actionType": "query",
+          "queryId": "topluKaydet",
+          "disabledWhen": "donem.value == null || onizleme.meta.canPost != true",
+          "disabledReason": "Dönem seçin; dönem ayın ilk günü olmalı. {{onizleme.meta.blockingReason}}",
+          "confirmEnabled": true,
+          "confirmText": "Dönem amortismanı yevmiyeye yazılacak ve arayüzden geri alınamayacak. Her ay için tek fiş oluşturulur; hepsi tek işlemde kaydedilir. Devam edilsin mi?",
+          "successMessage": "Amortisman kaydedildi. Çalıştırma geçmişini inceleyin.",
+          "refreshQueries": [
+            "onizleme",
+            "atlanan",
+            "kayitli",
+            "gecmis"
+          ],
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "onizlemeYenile",
+        "type": "button",
+        "name": "onizlemeYenile",
+        "props": {
+          "text": "Yenile",
+          "actionType": "query",
+          "queryId": "onizleme",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "donem",
+        "type": "input",
+        "name": "donem",
+        "props": {
+          "inputType": "date",
+          "label": "Şu döneme kadar (ayın ilk günü)",
+          "required": true,
+          "placeholder": "YYYY-AA-01",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "gerileriAl",
+        "type": "input",
+        "name": "gerileriAl",
+        "props": {
+          "inputType": "checkbox",
+          "label": "Geride kalan ayları da kaydet",
+          "defaultValue": true,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "kategori",
+        "type": "input",
+        "name": "kategori",
+        "props": {
+          "inputType": "text",
+          "label": "Kategori (isteğe bağlı)",
+          "maxLength": 80,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "aciklama",
+        "type": "input",
+        "name": "aciklama",
+        "props": {
+          "inputType": "text",
+          "label": "Fiş açıklaması",
+          "maxLength": 200,
+          "placeholder": "Amortisman · YYYY-AA",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "islemAnahtari",
+        "type": "input",
+        "name": "islemAnahtari",
+        "props": {
+          "inputType": "text",
+          "label": "İşlem anahtarı",
+          "hidden": true,
+          "autoId": true,
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "parametrePenceresi",
+        "type": "dialog",
+        "name": "parametrePenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "md",
+          "title": "Amortisman parametreleri",
+          "contains": [
+            "parametreler"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "ozetBlok",
+        "type": "section",
+        "name": "ozetBlok",
+        "props": {
+          "title": "Özet",
+          "columns": 2,
+          "members": [
+            "kpiKayit",
+            "kpiTutar",
+            "kpiAtlanan",
+            "kpiKayitli",
+            "engeller"
+          ],
+          "slot": "block"
+        }
+      },
+      {
+        "id": "kaydedilecekBlok",
+        "type": "section",
+        "name": "kaydedilecekBlok",
+        "props": {
+          "title": "Kaydedilecek",
+          "columns": 1,
+          "members": [
+            "kaydedilecekTablo"
+          ],
+          "slot": "block"
+        }
+      },
+      {
+        "id": "atlananBlok",
+        "type": "section",
+        "name": "atlananBlok",
+        "props": {
+          "title": "Atlanacak",
+          "columns": 1,
+          "members": [
+            "atlananTablo"
+          ],
+          "slot": "block"
+        }
+      },
+      {
+        "id": "kayitliBlok",
+        "type": "section",
+        "name": "kayitliBlok",
+        "props": {
+          "title": "Zaten kayıtlı",
+          "columns": 1,
+          "members": [
+            "kayitliTablo"
+          ],
+          "slot": "block"
+        }
+      },
+      {
+        "id": "gecmisBlok",
+        "type": "section",
+        "name": "gecmisBlok",
+        "props": {
+          "title": "Çalıştırma geçmişi",
+          "columns": 1,
+          "members": [
+            "gecmisTablosu"
+          ],
+          "slot": "block"
+        }
+      },
+      {
+        "id": "parametreleriAc",
+        "type": "button",
+        "name": "parametreleriAc",
+        "props": {
+          "text": "Parametreleri düzenle",
+          "actionType": "openDialog",
+          "dialogId": "parametrePenceresi",
+          "slot": "actions"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "onizleme",
+        "name": "onizleme",
+        "kind": "read",
+        "operation": "duranVarlik.amortisman.topluOnizleme",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "through",
+            "binding": "{{donem.value}}",
+            "type": "date"
+          },
+          {
+            "name": "catchUp",
+            "binding": "{{gerileriAl.value}}",
+            "type": "bool"
+          },
+          {
+            "name": "category",
+            "binding": "{{kategori.value}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "atlanan",
+        "name": "atlanan",
+        "kind": "read",
+        "operation": "duranVarlik.amortisman.topluAtlanan",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "through",
+            "binding": "{{donem.value}}",
+            "type": "date"
+          },
+          {
+            "name": "catchUp",
+            "binding": "{{gerileriAl.value}}",
+            "type": "bool"
+          },
+          {
+            "name": "category",
+            "binding": "{{kategori.value}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "kayitli",
+        "name": "kayitli",
+        "kind": "read",
+        "operation": "duranVarlik.amortisman.topluKayitli",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "through",
+            "binding": "{{donem.value}}",
+            "type": "date"
+          },
+          {
+            "name": "catchUp",
+            "binding": "{{gerileriAl.value}}",
+            "type": "bool"
+          },
+          {
+            "name": "category",
+            "binding": "{{kategori.value}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "topluKaydet",
+        "name": "topluKaydet",
+        "kind": "insert",
+        "operation": "duranVarlik.amortisman.topluKaydet",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "through",
+            "binding": "{{donem.value}}",
+            "type": "date"
+          },
+          {
+            "name": "catchUp",
+            "binding": "{{gerileriAl.value}}",
+            "type": "bool"
+          },
+          {
+            "name": "category",
+            "binding": "{{kategori.value}}",
+            "type": "text"
+          },
+          {
+            "name": "description",
+            "binding": "{{aciklama.value}}",
+            "type": "text"
+          },
+          {
+            "name": "idempotencyKey",
+            "binding": "{{islemAnahtari.value}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "gecmis",
+        "name": "gecmis",
+        "kind": "read",
+        "operation": "duranVarlik.amortisman.topluGecmis",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "page",
+            "binding": "{{gecmisTablosu.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{gecmisTablosu.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "detay",
+        "name": "detay",
+        "kind": "read",
+        "operation": "duranVarlik.amortisman.topluDetay",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{gecmisTablosu.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "free"
+    }
+  }
+}

@@ -316,10 +316,10 @@ public sealed class HrSystemPagesTests
     {
         var standard = SystemPageStandards.All[key];
         // Kalıba taşınan ekranlar (2. sürüm); kalan ekranlar henüz kalıpsız (1. sürüm).
-        var version = key == "hr-employee-create" ? 4 : key == "hr-attendance" ? 3 : key is "hr-employees" or "hr-period-summary" or "hr-leave-requests" ? 2 : 1;
+        var version = key == "hr-employee-create" ? 4 : key == "hr-attendance" ? 3 : key == "hr-period-summary" ? 3 : key is "hr-employees" or "hr-leave-requests" ? 2 : 1;
         Assert.Equal((version, "preview", title, "İnsan Kaynakları"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since == 1 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True(x.Since >= 1 && x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
         var queries = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().ToArray();
         Assert.All(queries, query => Assert.True(((string)query["operation"]!).StartsWith("ik.", StringComparison.Ordinal)
             && ErpOperationCatalog.TryGet((string)query["operation"]!, out var op) && !op.Deprecated, (string)query["id"]!));
@@ -408,6 +408,10 @@ public sealed class HrSystemPagesTests
         var summary = Definition("hr-period-summary")["queries"]!.AsArray().OfType<JsonObject>().Single();
         Assert.Equal(("ik.donemOzeti", "manual"), ((string)summary["operation"]!, (string)summary["runOn"]!));
         Assert.Equal("ozet", (string)Props("hr-period-summary", "calistirDugmesi")["queryId"]!);
+        Assert.Equal("play", (string)Props("hr-period-summary", "calistirDugmesi")["icon"]!);
+        Assert.Equal("off", (string)Props("hr-period-summary", "komutlar")["titleCount"]!);
+        Assert.Equal("Tarih aralığını seçip Çalıştır'a basın; özet sayfa açılınca kendiliğinden çalışmaz.", (string)Props("hr-period-summary", "durumTablosu")["idleText"]!);
+        Assert.Equal("alert", Definition("hr-period-summary")["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "bilgiNotu")["type"]!.GetValue<string>());
         Assert.Equal("{{ozet.meta.employeesAtPeriodEnd}}", (string)Props("hr-period-summary", "personelGostergesi")["value"]!);
     }
 

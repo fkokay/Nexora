@@ -19,6 +19,9 @@ public static class DocumentRuleSchema
 {
     /// <summary>The only transition rules attach to in this series (spec §5.5): satış siparişi Onayla.</summary>
     public const string SalesOrderApprove = "satis.siparis/onayla";
+    public const string PurchaseOrderApprove = "satinalma.siparis/onayla";
+    public const string PurchaseRequestApprove = "satinalma.talep/onayla";
+    public const string SalesQuoteAccept = "satis.teklif/kabul";
     public const int MaxRules = 20;
     public const int MaxApprovers = 5;
     public const int MaxMessage = 200;
@@ -31,6 +34,17 @@ public static class DocumentRuleSchema
         new("salesperson", "Plasiyer", "text"), new("orderDate", "Sipariş tarihi", "date"), new("deliveryDate", "Teslim tarihi", "date")
     ];
 
+    private static readonly IReadOnlyList<DocumentRuleField> PurchaseOrderFields =
+    [ new("grandTotal", "Genel toplam", "number"), new("lineCount", "Satır sayısı", "number"),
+      new("supplierId", "Tedarikçi kodu", "text"), new("currency", "Döviz", "text"), new("orderDate", "Sipariş tarihi", "date") ];
+    private static readonly IReadOnlyList<DocumentRuleField> PurchaseRequestFields =
+    [ new("lineCount", "Satır sayısı", "number"), new("description", "Açıklama", "text"),
+      new("requestDate", "Talep tarihi", "date"), new("neededByDate", "İhtiyaç tarihi", "date") ];
+    private static readonly IReadOnlyList<DocumentRuleField> SalesQuoteFields =
+    [ new("grandTotal", "Genel toplam", "number"), new("lineCount", "Satır sayısı", "number"),
+      new("customerId", "Cari kodu", "text"), new("currency", "Döviz", "text"), new("quoteDate", "Teklif tarihi", "date"),
+      new("validUntil", "Geçerlilik tarihi", "date") ];
+
     /// <summary>The operators of the existing business rule engine, by field kind.</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Operators = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -40,7 +54,11 @@ public static class DocumentRuleSchema
     };
 
     /// <summary>The facts a transition's rules may read; empty for transitions without rules.</summary>
-    public static IReadOnlyList<DocumentRuleField> FieldsOf(string transition) => transition == SalesOrderApprove ? SalesOrderFields : [];
+    public static IReadOnlyList<DocumentRuleField> FieldsOf(string transition) => transition switch
+    {
+        SalesOrderApprove => SalesOrderFields, PurchaseOrderApprove => PurchaseOrderFields,
+        PurchaseRequestApprove => PurchaseRequestFields, SalesQuoteAccept => SalesQuoteFields, _ => []
+    };
 
     public static bool Validate(string transition, string json, out IReadOnlyList<DocumentRule> rules, out string? error)
     {

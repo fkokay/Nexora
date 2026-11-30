@@ -1,5 +1,6 @@
 import { Check, RotateCcw, Zap } from "lucide-react";
 import type { Rule, TriggerField, Workflow } from "../types";
+import { operatorLabel } from "../operatorLabels";
 
 type Props = {
   admin: boolean;
@@ -79,7 +80,7 @@ export function BusinessRuleCatalog({
                       {index ? "VE " : ""}
                       {fields.find((field) => field.code === condition.field)
                         ?.label ?? condition.field}{" "}
-                      {condition.operator} “{condition.value}”
+                      {operatorLabel(condition.operator)} “{condition.value}”
                     </span>
                   ))}
                   <b>İSE</b>
@@ -187,7 +188,7 @@ export function BusinessRuleCatalog({
               <span key={`${condition.field}-${index}`}>
                 {fields.find((field) => field.code === condition.field)
                   ?.label ?? condition.field}{" "}
-                {condition.operator} {condition.value && `“${condition.value}”`}
+                {operatorLabel(condition.operator)} {condition.value && `“${condition.value}”`}
               </span>
             ))}
           </div>

@@ -17,6 +17,7 @@ import "./fixed-assets.css";
 import ModuleRecordForm from "./human-resources/components/ModuleRecordForm";
 import { RecordFormGroup, RecordFormPage, RecordFormTabs, type RecordFormTab } from "./record-form/RecordForm";
 import { StatusTag } from "./list-page/StatusTag";
+import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import { FixedAssetDialog } from "./fixed-assets/components/FixedAssetDialog";
 
 type LedgerAccount = {
@@ -247,6 +248,7 @@ export default function FixedAssetsPage({
   const [assetSearch, setAssetSearch] = useState(""),
     [assetStatus, setAssetStatus] = useState("all"),
     [panelMode, setPanelMode] = useState<PanelMode>("summary"),
+    [assetDetailTab, setAssetDetailTab] = useState("summary"),
     [assetListViewLoaded, setAssetListViewLoaded] = useState(false);
   // Kıymet kartı (full-page record) of the selected asset, its section and the depreciation table's basis.
   const [cardOpen, setCardOpen] = useState(false),
@@ -939,7 +941,6 @@ export default function FixedAssetsPage({
     if (entry && entry[0] === label) return en ? entry[2] : entry[1];
     return en ? assetFieldEnglish[key] || label : label;
   };
-  const panelTitleId = "fixed-asset-panel-title";
   // Edinim kaydı: a full-page record form (mockup 10 · record v3); Vazgeç / save return to the register.
   const acquireForm = (
           <ModuleRecordForm
@@ -2114,109 +2115,43 @@ export default function FixedAssetsPage({
             formatField={(asset, key) => formatAssetField(asset, key, en)}
           />
         </div>
-        <aside
+        <RecordDetailPanel
           ref={panelRef}
           tabIndex={-1}
-          className="fixed-asset-panel"
-          aria-labelledby={selected ? panelTitleId : undefined}
-          aria-label={selected ? undefined : en ? "Asset summary" : "Kıymet özeti"}
+          ariaLabel={selected ? (en ? "Asset summary" : "Kıymet özeti") : (en ? "Asset summary" : "Kıymet özeti")}
+          emptyMessage={!selected ? (en ? "Select an asset to see its summary." : "Özetini görmek için bir kıymet seçin.") : undefined}
+          code={selected?.assetCode}
+          kind={selected?.category || (en ? "Fixed asset" : "Duran varlık")}
+          title={selected?.name || ""}
+          tags={selected ? <StatusTag tone={selected.status === "Active" ? "ok" : "off"}>{selected.status === "Active" ? (en ? "In use" : "Kullanımda") : (en ? "Inactive" : "Pasif")}</StatusTag> : undefined}
+          metrics={selected ? [
+            { label: en ? "Net book value" : "Net defter değeri", value: money(selected.acquisitionCostBase - selected.accumulatedDepreciationBase), unit: undefined },
+            { label: en ? "Accumulated depreciation" : "Birikmiş amortisman", value: money(selected.accumulatedDepreciationBase), unit: undefined },
+          ] : []}
+          facts={selected ? [
+            { label: en ? "Acquisition date" : "Edinim tarihi", value: formatAssetField(selected, "acquisitionDate", en) },
+            { label: en ? "Cost" : "Maliyet", value: `${money(selected.acquisitionCostBase)} TRY` },
+            { label: en ? "Monthly depreciation" : "Aylık amortisman", value: `${money(selectedMonthly)} TRY` },
+            { label: en ? "Useful life" : "Faydalı ömür", value: `${selected.usefulLifeMonths / 12} ${en ? "years" : "yıl"}` },
+            { label: en ? "Linked invoice" : "Bağlı fatura", value: linkedInvoice },
+          ] : []}
+          tabs={selected ? [{ id: "summary", label: en ? "Summary" : "Özet" }, { id: "depreciation", label: en ? "Depreciation" : "Amortisman" }] : undefined}
+          activeTab={assetDetailTab}
+          onTabChange={setAssetDetailTab}
+          onOpen={selected ? () => openAsset(selected) : undefined}
+          onClose={() => setSelected(null)}
+          note={selected ? (en ? "Enter opens the asset card · workflows are in Actions (Alt+İ)." : "Enter kıymet kartını açar · işlemler İşlemler'de (Alt+İ).") : undefined}
         >
-          {!selected && (
-            <p className="fixed-asset-panel-empty">
-              {en
-                ? "Select an asset to see its summary."
-                : "Özetini görmek için bir kıymet seçin."}
-            </p>
+          {selected && detailLoading && <p role="status">{en ? "Loading details…" : "Ayrıntılar yükleniyor…"}</p>}
+          {selected && detailError && <p role="alert">{en ? "Could not load the selected asset details. Use Refresh to try again." : "Seçili kıymetin ayrıntıları yüklenemedi. Yenile ile tekrar deneyin."}</p>}
+          {selected && assetDetailTab === "depreciation" && (
+            <section className="nx-detail-related" aria-label={en ? "Depreciation schedule" : "Amortisman planı"}>
+              <h4>{en ? "Depreciation schedule" : "Amortisman planı"}</h4>
+              {schedule?.rows.map((row) => <div key={row.periodStart} className="nx-detail-facts"><span>{row.periodStart}</span><span>{money(row.amountBase)} TRY</span></div>)}
+              {!schedule?.rows.length && <p>{detailLoading ? (en ? "Loading…" : "Yükleniyor…") : (en ? "No schedule rows are available." : "Amortisman dönemi bulunamadı.")}</p>}
+            </section>
           )}
-          {selected && (
-            <div className="fixed-asset-summary">
-              <header>
-                <span className="fixed-asset-eyebrow">
-                  {en ? "Selected asset" : "Seçili kıymet"}
-                </span>
-                <h2 id={panelTitleId}>{selected.name}</h2>
-                <p>
-                  {[selected.assetCode, selected.category]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </header>
-              {detailLoading && (
-                <p className="fixed-asset-panel-status" role="status">
-                  {en ? "Loading details…" : "Ayrıntılar yükleniyor…"}
-                </p>
-              )}
-              {detailError && (
-                <p className="fixed-asset-panel-status is-error" role="alert">
-                  {en
-                    ? "Could not load the selected asset details. Use Refresh to try again."
-                    : "Seçili kıymetin ayrıntıları yüklenemedi. Yenile ile tekrar deneyin."}
-                </p>
-              )}
-              <div className="fixed-asset-progress">
-                <div>
-                  <span>{en ? "Depreciation" : "Amortisman"}</span>
-                  <b>
-                    {en
-                      ? `${selectedMonthsDone} / ${selected.usefulLifeMonths} months`
-                      : `${selectedMonthsDone} / ${selected.usefulLifeMonths} ay`}
-                  </b>
-                </div>
-                <div
-                  className="fixed-asset-progress-bar"
-                  role="progressbar"
-                  aria-label={en ? "Months depreciated" : "Amortismanı ayrılan ay"}
-                  aria-valuemin={0}
-                  aria-valuemax={selected.usefulLifeMonths}
-                  aria-valuenow={selectedMonthsDone}
-                >
-                  <span
-                    style={{
-                      width: `${selected.usefulLifeMonths ? Math.min(100, (selectedMonthsDone / selected.usefulLifeMonths) * 100) : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-              <dl className="fixed-asset-facts">
-                <div>
-                  <dt>{en ? "Cost" : "Maliyet"}</dt>
-                  <dd>{money(selected.acquisitionCostBase)}</dd>
-                </div>
-                <div>
-                  <dt>{en ? "Monthly depreciation" : "Aylık amortisman"}</dt>
-                  <dd>{money(selectedMonthly)}</dd>
-                </div>
-                <div>
-                  <dt>{en ? "Net book value" : "Net defter"}</dt>
-                  <dd>
-                    {money(
-                      selected.acquisitionCostBase -
-                        selected.accumulatedDepreciationBase,
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{en ? "Custody" : "Zimmet"}</dt>
-                  <dd>{detailLoading ? "…" : currentHolder?.employee || "—"}</dd>
-                </div>
-                <div>
-                  <dt>{en ? "Linked invoice" : "Bağlı fatura"}</dt>
-                  <dd>{linkedInvoice}</dd>
-                </div>
-              </dl>
-              <p className="fixed-asset-panel-status">
-                {en
-                  ? "Enter opens the asset card · workflows are in Actions (Alt+İ)."
-                  : "Enter kıymet kartını açar · işlemler İşlemler'de (Alt+İ)."}
-              </p>
-              
-              
-              
-              
-              
-            </div>
-          )}
-        </aside>
+        </RecordDetailPanel>
       </div>
     </div>
   );

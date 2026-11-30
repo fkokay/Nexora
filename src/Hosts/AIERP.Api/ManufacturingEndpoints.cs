@@ -12,6 +12,15 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 public static class ManufacturingEndpoints
 {
+    internal static int EffectiveDailyCapacity(ManufacturingWorkCenter center, DateOnly day, int? dateOverride, int? annualRule,
+        ManufacturingWorkCenterShiftRotation? rotation, ManufacturingWorkCenterShiftRotationDay? rotationDay)
+    {
+        var capacity = dateOverride ?? annualRule ?? rotationDay?.CapacityMinutes ??
+            ((center.WorkingDaysMask & (1 << (int)day.DayOfWeek)) != 0 ? center.CapacityMinutesPerDay : 0);
+        var shiftStart = rotationDay?.ShiftStartMinuteOfDay ?? center.ShiftStartMinuteOfDay;
+        var shiftEnd = rotationDay?.ShiftEndMinuteOfDay ?? center.ShiftEndMinuteOfDay;
+        return Math.Min(capacity, Math.Max(0, shiftEnd - shiftStart));
+    }
     internal static DateOnly SchedulingStartDate(DateTimeOffset now, DateOnly plannedDate)
     {
         var today = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(now);
@@ -33,6 +42,48 @@ public static class ManufacturingEndpoints
         var boms = group.MapGroup("/boms");
         var orders = group.MapGroup("/orders");
         var workCenters = group.MapGroup("/work-centers");
+
+        group.MapGet("/capacity-load", async (DateOnly? from, DateOnly? to, Guid? workCenterId, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
+            var today = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
+            var start = from ?? today;
+            var end = to ?? start.AddDays(13);
+            if (end < start || end.DayNumber - start.DayNumber >= 62)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["to"] = ["Tarih aralığı en fazla 62 gün olmalıdır."] });
+            var centers = await db.ManufacturingWorkCenters.AsNoTracking().Where(x => x.TenantId == tenantId &&
+                    (workCenterId == null || x.Id == workCenterId)).OrderBy(x => x.Code).ToListAsync(ct);
+            var ids = centers.Select(x => x.Id).ToArray();
+            var allocations = await (from a in db.ManufacturingCapacityAllocations.AsNoTracking()
+                join o in db.ManufacturingOrderOperations.AsNoTracking() on new { a.TenantId, Id = a.ManufacturingOrderOperationId } equals new { o.TenantId, Id = o.Id }
+                join order in db.ManufacturingOrders.AsNoTracking() on new { o.TenantId, o.ManufacturingOrderId } equals new { order.TenantId, ManufacturingOrderId = order.Id }
+                join bom in db.BillOfMaterials.AsNoTracking() on new { order.TenantId, Id = order.BillOfMaterialId } equals new { bom.TenantId, Id = bom.Id }
+                join item in db.StockItems.AsNoTracking() on new { bom.TenantId, Id = bom.ProductStockItemId } equals new { item.TenantId, Id = item.Id } into itemJoin
+                from item in itemJoin.DefaultIfEmpty()
+                where a.TenantId == tenantId && ids.Contains(a.WorkCenterId) && a.ScheduledDate >= start && a.ScheduledDate <= end &&
+                    order.Status != ManufacturingOrderStatus.Cancelled
+                orderby a.ScheduledDate, a.WorkCenterId, a.StartMinuteOfDay
+                select new CapacityLoadAllocationView(a.ScheduledDate, a.WorkCenterId, a.AllocatedMinutes, a.StartMinuteOfDay, a.EndMinuteOfDay,
+                    order.Id, order.Code, item == null ? "" : item.Name, o.Sequence, o.Status.ToString())).ToListAsync(ct);
+            var overrides = await db.ManufacturingWorkCenterCapacityOverrides.AsNoTracking().Where(x => x.TenantId == tenantId && ids.Contains(x.WorkCenterId) && x.WorkDate >= start && x.WorkDate <= end)
+                .ToDictionaryAsync(x => (x.WorkCenterId, x.WorkDate), x => x.CapacityMinutes, ct);
+            var annual = await db.ManufacturingWorkCenterAnnualCapacityRules.AsNoTracking().Where(x => x.TenantId == tenantId && ids.Contains(x.WorkCenterId))
+                .ToDictionaryAsync(x => (x.WorkCenterId, x.Month, x.Day), x => x.CapacityMinutes, ct);
+            var rotations = await db.ManufacturingWorkCenterShiftRotations.AsNoTracking().Where(x => x.TenantId == tenantId && ids.Contains(x.WorkCenterId) && x.EffectiveFromDate <= end && (x.EffectiveToDate == null || x.EffectiveToDate >= start)).Include(x => x.Days).ToListAsync(ct);
+            var days = Enumerable.Range(0, end.DayNumber - start.DayNumber + 1).Select(i => start.AddDays(i)).ToArray();
+            var centerViews = centers.Select(center => new CapacityLoadWorkCenterView(center.Id, center.Code, center.Name, center.IsActive,
+                days.Select(day =>
+                {
+                    var rotation = rotations.Where(x => x.WorkCenterId == center.Id && x.EffectiveFromDate <= day && (x.EffectiveToDate == null || x.EffectiveToDate >= day)).OrderByDescending(x => x.EffectiveFromDate).FirstOrDefault();
+                    var rotationDay = rotation is null || rotation.Days.Count == 0 ? null : rotation.Days.SingleOrDefault(x => x.DayIndex == (day.DayNumber - rotation.EffectiveFromDate.DayNumber) % rotation.Days.Count);
+                    int? dateOverride = overrides.TryGetValue((center.Id, day), out var overrideMinutes) ? overrideMinutes : null;
+                    int? annualRule = annual.TryGetValue((center.Id, day.Month, day.Day), out var annualMinutes) ? annualMinutes : null;
+                    var capacity = EffectiveDailyCapacity(center, day, dateOverride, annualRule, rotation, rotationDay);
+                    var allocated = allocations.Where(x => x.WorkCenterId == center.Id && x.Date == day).Sum(x => x.Minutes);
+                    return new CapacityLoadDayView(day, capacity, allocated, capacity == 0 ? null : decimal.Round(allocated * 100m / capacity, 2));
+                }).ToArray())).ToArray();
+            return Results.Ok(new CapacityLoadView(start, end, centerViews, allocations));
+        });
 
         workCenters.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
@@ -249,6 +300,52 @@ public static class ManufacturingEndpoints
                 center.ShiftStartMinuteOfDay, center.ShiftEndMinuteOfDay));
         });
 
+        workCenters.MapPut("/{id:guid}", async (Guid id, WorkCenterUpdateRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
+            var center = await db.ManufacturingWorkCenters.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+            if (center is null) return Results.NotFound();
+            var name = request.Name?.Trim();
+            if (request.Code is not null && !string.Equals(request.Code.Trim(), center.Code, StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = "İş merkezi kodu değiştirilemez." });
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 160 || request.CapacityMinutesPerDay is < 1 or > 1440 ||
+                request.LaborCostPerHourBase is < 0m or > 99999999999999.9999m || request.OverheadCostPerHourBase is < 0m or > 99999999999999.9999m)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["workCenter"] = ["Kod, ad, günlük kapasite (1–1440 dakika) ve geçerli saatlik maliyetler zorunludur."] });
+            center.Name = name!; center.CapacityMinutesPerDay = request.CapacityMinutesPerDay;
+            center.LaborCostPerHourBase = decimal.Round(request.LaborCostPerHourBase, 4, MidpointRounding.AwayFromZero);
+            center.OverheadCostPerHourBase = decimal.Round(request.OverheadCostPerHourBase, 4, MidpointRounding.AwayFromZero);
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "manufacturing.work-center.updated", Resource = center.Code });
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new WorkCenterView(center.Id, center.Code, center.Name, center.CapacityMinutesPerDay, center.LaborCostPerHourBase,
+                center.OverheadCostPerHourBase, center.IsActive, center.WorkingDaysMask, center.ShiftStartMinuteOfDay, center.ShiftEndMinuteOfDay));
+        });
+
+        workCenters.MapPost("/{id:guid}/deactivate", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
+            var center = await db.ManufacturingWorkCenters.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+            if (center is null) return Results.NotFound();
+            if (!center.IsActive) return Results.Conflict(new { error = "İş merkezi zaten pasif." });
+            var openCount = await (from operation in db.ManufacturingOrderOperations.AsNoTracking()
+                join order in db.ManufacturingOrders.AsNoTracking() on new { operation.TenantId, operation.ManufacturingOrderId } equals new { order.TenantId, ManufacturingOrderId = order.Id }
+                where operation.TenantId == tenantId && operation.WorkCenterId == id && (order.Status == ManufacturingOrderStatus.Planned || order.Status == ManufacturingOrderStatus.Released)
+                select operation.Id).CountAsync(ct);
+            if (openCount > 0) return Results.Conflict(new { error = $"{openCount} açık üretim emri operasyonu bu iş merkezini kullanıyor." });
+            center.IsActive = false;
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "manufacturing.work-center.deactivated", Resource = center.Code });
+            await db.SaveChangesAsync(ct); return Results.Ok();
+        });
+        workCenters.MapPost("/{id:guid}/activate", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
+            var center = await db.ManufacturingWorkCenters.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+            if (center is null) return Results.NotFound();
+            if (center.IsActive) return Results.Conflict(new { error = "İş merkezi zaten etkin." });
+            center.IsActive = true;
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "manufacturing.work-center.activated", Resource = center.Code });
+            await db.SaveChangesAsync(ct); return Results.Ok();
+        });
+
         group.MapPost("/mrp/plan", async (MrpPlanRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
@@ -424,7 +521,9 @@ public static class ManufacturingEndpoints
                         }
                         db.PurchaseRequests.Add(purchaseRequest);
                         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "purchase-request.submitted-from-mrp", Resource = code });
-                        await BusinessRuleEndpoints.ApplyPurchaseRequestRulesAsync(db, purchaseRequest, ct);
+                        var requestRuleOutcome = await BusinessRuleEndpoints.ApplyPurchaseRequestRulesAsync(db, purchaseRequest, ct);
+                        if (requestRuleOutcome.Blocks.Count > 0)
+                            return Results.Conflict(new { error = requestRuleOutcome.Blocks[0].Message, code = "blocked" });
                         created.Add(new MrpConversionResult(suggestion.Index, "PurchaseRequest", purchaseRequest.Id, code));
                     }
                     else
@@ -992,11 +1091,8 @@ public static class ManufacturingEndpoints
                         // Calendar precedence is deliberate: an explicit date always wins,
                         // then an annual month/day rule, then the legacy weekly default.
                         // A February 29 annual rule naturally matches leap years only.
-                        int? capacity = capacityOverrides.TryGetValue(key, out var overrideCapacity)
-                            ? overrideCapacity
-                            : annualCapacityRules.TryGetValue((candidateCenter.Id, day.Month, day.Day), out var annualCapacity)
-                                ? annualCapacity
-                                : null;
+                        int? capacityOverride = capacityOverrides.TryGetValue(key, out var overrideCapacity) ? overrideCapacity : null;
+                        int? annualCapacity = annualCapacityRules.TryGetValue((candidateCenter.Id, day.Month, day.Day), out var annualRule) ? annualRule : null;
                         var rotation = shiftRotations.Where(x => x.WorkCenterId == candidateCenter.Id && x.EffectiveFromDate <= day &&
                                 (x.EffectiveToDate == null || x.EffectiveToDate >= day))
                             .OrderByDescending(x => x.EffectiveFromDate).FirstOrDefault();
@@ -1004,10 +1100,8 @@ public static class ManufacturingEndpoints
                             .SingleOrDefault(x => x.DayIndex == (day.DayNumber - rotation.EffectiveFromDate.DayNumber) % rotation.Days.Count);
                         var shiftStartMinute = (rotationDay?.ShiftStartMinuteOfDay ?? candidateCenter.ShiftStartMinuteOfDay) * 60;
                         var shiftEndMinute = (rotationDay?.ShiftEndMinuteOfDay ?? candidateCenter.ShiftEndMinuteOfDay) * 60;
-                        capacity ??= rotationDay?.CapacityMinutes ??
-                            ((candidateCenter.WorkingDaysMask & (1 << (int)day.DayOfWeek)) != 0 ? candidateCenter.CapacityMinutesPerDay : 0);
                         var shiftCapacity = Math.Max(0, shiftEndMinute - shiftStartMinute);
-                        var effectiveCapacity = Math.Min(capacity!.Value * 60, shiftCapacity);
+                        var effectiveCapacity = EffectiveDailyCapacity(candidateCenter, day, capacityOverride, annualCapacity, rotation, rotationDay) * 60;
                         var dayStartMinute = Math.Max(shiftStartMinute, day == earliestDate ? earliestMinute : 0);
                         var queueMinute = Math.Max(dayStartMinute, queueEnds.GetValueOrDefault(key, shiftStartMinute));
                         var availableEndMinute = Math.Min(shiftEndMinute, shiftStartMinute + effectiveCapacity);
@@ -1707,6 +1801,12 @@ public static class ManufacturingEndpoints
 
 public sealed record WorkCenterWriteRequest(string? Code, string? Name, int CapacityMinutesPerDay, decimal LaborCostPerHourBase,
     decimal OverheadCostPerHourBase, int? WorkingDaysMask = null, int? ShiftStartMinuteOfDay = null, int? ShiftEndMinuteOfDay = null);
+public sealed record WorkCenterUpdateRequest(string? Code, string? Name, int CapacityMinutesPerDay, decimal LaborCostPerHourBase, decimal OverheadCostPerHourBase);
+public sealed record CapacityLoadView(DateOnly From, DateOnly To, IReadOnlyList<CapacityLoadWorkCenterView> WorkCenters, IReadOnlyList<CapacityLoadAllocationView> Allocations);
+public sealed record CapacityLoadWorkCenterView(Guid Id, string Code, string Name, bool IsActive, IReadOnlyList<CapacityLoadDayView> Days);
+public sealed record CapacityLoadDayView(DateOnly Date, int AvailableMinutes, decimal AllocatedMinutes, decimal? UtilizationPercent);
+public sealed record CapacityLoadAllocationView(DateOnly Date, Guid WorkCenterId, decimal Minutes, int StartMinuteOfDay, int EndMinuteOfDay,
+    Guid OrderId, string OrderCode, string ProductName, int OperationSequence, string OperationStatus);
 public sealed record WorkCenterView(Guid Id, string Code, string Name, int CapacityMinutesPerDay, decimal LaborCostPerHourBase,
     decimal OverheadCostPerHourBase, bool IsActive, int WorkingDaysMask, int ShiftStartMinuteOfDay = 480, int ShiftEndMinuteOfDay = 960);
 public sealed record WorkCenterAssistantSearchItem(string Code, string Name, int CapacityMinutesPerDay, bool IsActive,

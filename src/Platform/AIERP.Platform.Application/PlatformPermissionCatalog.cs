@@ -448,7 +448,7 @@ public static class PlatformPermissionCatalog
             "apply-code-suggestion", "multi-file-code-suggestion", "code-suggestion", "source-analysis", "test-plan",
             "architecture-plan", "code-review", "sandbox-error-analysis", "revalue", "reconcile", "convert", "close", "release",
             "send", "accept", "unapprove", "match", "auto-match", "create-book-entry", "convert-to-order", "decision", "activate", "deactivate", "manual", "invoke", "run", "export", "ui-design", "execute", "stage", "transition", "depreciation-postings", "return", "try",
-            "schedule", "start", "complete" };
+            "schedule", "start", "complete", "depreciation-runs" };
         var tail = route.Split('/').LastOrDefault() ?? string.Empty;
         return operationSegments.Contains(tail, StringComparer.OrdinalIgnoreCase);
     }

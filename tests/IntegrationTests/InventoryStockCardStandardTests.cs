@@ -24,7 +24,7 @@ public sealed class InventoryStockCardStandardTests
     public void Header_is_a_preview_record_card_reached_by_navigation_only()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((2, "preview", "Stok kartı görüntüleme", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((3, "preview", "Stok kartı görüntüleme", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.Equal("record", (string)Definition()["template"]!["name"]!);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
@@ -195,6 +195,24 @@ public sealed class InventoryStockCardStandardTests
         Assert.Equal(Strings(recent["columnUnits"]), Strings(CopyProps("sonHareketTablosu")["columnUnits"]));
         Assert.False(SystemPageUpdates.TryApply(update, current, copy));
         Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
+    }
+
+    [Fact]
+    public void Source_document_links_update_older_standard_copies()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        var old = JsonNode.Parse(SystemPageStandards.Restrict(standard, 2))!.AsObject();
+        var update = Assert.Single(standard.Updates, x => x.Id == "v3-belge");
+        JsonObject Props(string id) => (JsonObject)old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id)["props"]!;
+        // Restrict drops whole items, not props: the older copies have no cellLinks yet.
+        Props("hareketTablosu").Remove("cellLinks");
+        Props("sonHareketTablosu").Remove("cellLinks");
+        Assert.True(SystemPageUpdates.TryApply(update, current, old));
+        Assert.Equal("[\"documentLabel=documentType,documentId\"]", Props("hareketTablosu")["cellLinks"]!.ToJsonString());
+        Assert.Equal("[\"documentLabel=documentType,documentId\"]", Props("sonHareketTablosu")["cellLinks"]!.ToJsonString());
+        Assert.True(TenantCustomPageSchema.Validate(old.ToJsonString(), out var error), error);
+        Assert.False(SystemPageUpdates.TryApply(update, current, old));
     }
 
     [Fact]

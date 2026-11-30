@@ -9,9 +9,6 @@ import {
   SalesListDetailEmpty,
   SalesListDetailPanel,
   SalesListPanelToggle,
-  SalesPanelFacts,
-  SalesPanelStats,
-  panelMoney,
 } from "../../sales/components/SalesListDetailPanel";
 import { listAmount } from "../../sales/components/salesListCells";
 import { useStockDetailPanelOpen } from "../../inventory/components/InventoryStockDetailPanel";
@@ -91,6 +88,7 @@ export function InvoiceDraftList({
     current ? (
       <SalesListDetailPanel
         label="Satınalma faturası taslağı özeti"
+        kind="Alış faturası taslağı"
         code={current.invoiceNumber}
         title={current.supplierName}
         tags={<StatusTag tone={supplierInvoiceDraftTag(current.status).tone}>{supplierInvoiceDraftTag(current.status).label}</StatusTag>}
@@ -101,17 +99,17 @@ export function InvoiceDraftList({
         openDisabled={!!editReason(current)}
         onClose={panel.close}
         takeFocus={panel.takeFocus}
+        metrics={[
+          { label: "Satır", value: current.lineCount, unit: "kalem" },
+          { label: "Genel toplam", value: listAmount(current.grandTotal, current.currencyCode) },
+        ]}
+        facts={[
+          { label: "Belge tarihi", value: current.invoiceDate },
+          { label: "Döviz", value: current.currencyCode },
+        ]}
+        relatedLabel="Belge zinciri"
+        related={[]}
       >
-        <SalesPanelStats items={[{ label: "Genel toplam", value: panelMoney(current.grandTotal, current.currencyCode) }]} />
-        <SalesPanelFacts
-          items={[
-            { label: "Fatura tarihi", value: current.invoiceDate },
-            { label: "Vade tarihi", value: current.dueDate || "—" },
-            { label: "Satır", value: current.lineCount },
-            { label: "Kaydedilme", value: new Date(current.createdAt).toLocaleString("tr-TR") },
-            ...(current.status === "Posted" ? [{ label: "Durum", value: "Deftere aktarıldı" }] : []),
-          ]}
-        />
       </SalesListDetailPanel>
     ) : (
       <SalesListDetailEmpty label="Satınalma faturası taslağı özeti" text="Özetini görmek için listeden bir fatura seçin." />

@@ -26,7 +26,7 @@ export function boundTab(tab: { label: string; ids: string[] }, scope: PageScope
  * etkin olmayan paneller `hidden` taşır. `jumpTo.signal` değişince o sekme etkinleşir ve içindeki ilk geçersiz denetime
  * odak verilir.
  */
-export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwned, errorCounts, jumpTo, style, tabAnchor, activeIndex }: {
+export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwned, renderActions, errorCounts, jumpTo, style, tabAnchor, activeIndex }: {
   id: string; tabs: PageTab[]; defaultTab: number;
   /**
    * Dışarıdan denetlenen etkin sekme; verilirse kendi durumunu ezer. Tuval bunu değil `CanvasTabsContext`'i kullanır:
@@ -37,7 +37,7 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
   tabAnchor?: (index: number) => ReactNode;
   /** Sayfa parametresinin istediği sekme (`tabParam`); `key` değişince (açık tutulan sayfa yeni parametreyle açıldığında) etkinleşir. */
   requestedTab?: { tab: number; key: string } | null;
-  renderOwned: (id: string) => ReactNode; errorCounts: number[]; jumpTo: { tab: number; signal: number } | null; style: CSSProperties;
+  renderOwned: (id: string) => ReactNode; renderActions?: (ids: string[]) => ReactNode; errorCounts: number[]; jumpTo: { tab: number; signal: number } | null; style: CSSProperties;
 }) {
   const clamp = (index: number) => Math.max(0, Math.min(tabs.length - 1, Number.isInteger(index) ? index : 0));
   const canvasTab = useContext(CanvasTabsContext)?.get(id);
@@ -115,6 +115,7 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
     </div>
     {tabs.map((tab, index) => <div key={index} ref={(element) => { panelRefs.current[index] = element; }} role="tabpanel" id={panelId(index)}
       aria-labelledby={tabId(index)} className="tenant-page-tabpanel" hidden={index !== current}>
+      {renderActions?.(tab.ids)}
       {tab.ids.map((owned) => renderOwned(owned))}
     </div>)}
   </section>;

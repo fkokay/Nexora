@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { FinanceStudioGrid } from "../../FinanceStudioGrid";
 import { financeGridDefaults } from "../../financeCatalog";
+import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import type { FxRevaluationVoucherDetailProps } from "./types";
 
 export default function FxRevaluationVoucherDetail({
@@ -8,27 +10,33 @@ export default function FxRevaluationVoucherDetail({
   money,
   onClose,
 }: FxRevaluationVoucherDetailProps) {
+  const [tab, setTab] = useState("summary");
+  const adjustment = voucher.lines.reduce((total, line) => total + line.adjustmentBase, 0);
   return (
-    <section className="finance-workbench-card fx-voucher-detail">
-      <header className="list-v2-detail-head">
-        <div>
-          <h2>{voucher.code}</h2>
-        </div>
-        <div className="list-v2-detail-head-actions">
-          <button className="secondary small-button" onClick={onClose}>
-            Kapat
-          </button>
-        </div>
-      </header>
-      <div className="list-v2-detail-meta">
-        <span>{voucher.asOfDate.split("-").reverse().join(".")}</span>
-        <span>
-          {voucher.lines.length} fatura satırı · borç/alacak{" "}
-          {money(voucher.totalDebit, voucher.baseCurrencyCode)} · hesap
-          kodları eşleştirme aşamasında belirlenir
-        </span>
-      </div>
-      <div className="ledger-list">
+    <RecordDetailPanel
+      className="fx-voucher-detail"
+      ariaLabel="Döviz değerleme fişi özeti"
+      code={voucher.code}
+      kind="Döviz değerleme fişi"
+      title={`${voucher.asOfDate.split("-").reverse().join(".")} dönem sonu`}
+      metrics={[
+        { label: "Fark", value: money(adjustment, voucher.baseCurrencyCode) },
+        { label: "Fatura satırı", value: voucher.lines.length, unit: "kayıt" },
+      ]}
+      tabs={[
+        { id: "summary", label: "Özet" },
+        { id: "lines", label: "Fatura satırları" },
+      ]}
+      activeTab={tab}
+      onTabChange={setTab}
+      facts={[
+        { label: "Değerleme tarihi", value: voucher.asOfDate.split("-").reverse().join(".") },
+        { label: "Baz para birimi", value: voucher.baseCurrencyCode },
+        { label: "Oluşturulma tarihi", value: voucher.createdAt },
+      ]}
+      onClose={onClose}
+    >
+      {tab === "lines" && <div className="ledger-list">
         <FinanceStudioGrid
           token={token}
           screenKey="finance-fx-revaluation-lines"
@@ -96,7 +104,7 @@ export default function FxRevaluationVoucherDetail({
             </tbody>
           </table>
         </FinanceStudioGrid>
-      </div>
-    </section>
+      </div>}
+    </RecordDetailPanel>
   );
 }

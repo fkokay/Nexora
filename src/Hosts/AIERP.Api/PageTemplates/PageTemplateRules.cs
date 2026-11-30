@@ -221,7 +221,7 @@ internal static class PageTemplateRules
     { "indicators", "filters", "list", "actions", "rowActions", "detail", "above", "below", CommandsSlot, DialogsSlot, DialogSlot };
 
     internal static readonly IReadOnlySet<string> RecordSlots = new HashSet<string>(StringComparer.Ordinal)
-    { "summary", "actions", "tabs", "head", "section", "field", "lines", "note", CustomFieldsSlot, "above", "below", "rowActions", CommandsSlot, DialogsSlot, DialogSlot };
+    { "summary", "actions", "tabAction", "tabs", "head", "section", "field", "lines", "note", CustomFieldsSlot, "above", "below", "rowActions", CommandsSlot, DialogsSlot, DialogSlot };
 
     /// <summary>The Kayıt kartı slot of its custom fields block (in exactly one tab).</summary>
     internal const string CustomFieldsSlot = "customFields";
@@ -240,7 +240,7 @@ internal static class PageTemplateRules
 
     private static readonly Dictionary<string, string> RecordSlotTypes = new(StringComparer.Ordinal)
     {
-        ["summary"] = "recordHeader", ["actions"] = "button", ["tabs"] = "tabs", ["section"] = "formCard", ["head"] = "formCard",
+        ["summary"] = "recordHeader", ["actions"] = "button", ["tabAction"] = "button", ["tabs"] = "tabs", ["section"] = "formCard", ["head"] = "formCard",
         ["field"] = "input", ["lines"] = "dataTable", ["note"] = "text", [CustomFieldsSlot] = "customFieldsBlock", ["rowActions"] = "button", [CommandsSlot] = "actionBar"
     };
 
@@ -358,6 +358,8 @@ internal static class PageTemplateRules
         var tabbed = StringArray(tabs[0].Component, "tabs")
             .SelectMany(item => item.Split('=', 2) is [_, var ids] && ids.Length > 0 ? ids.Split(',') : [])
             .ToList();
+        foreach (var (component, _, _) in placed.Where(x => x.Slot == "tabAction" && x.Type == "button"))
+            if (tabbed.Count(x => x == Id(component)) != 1) return BlockOutsideTab;
         if (placed.Count(x => x.Slot == CustomFieldsSlot) > 1) return OzelAlanIki;
         foreach (var (component, _, _) in placed.Where(x => x.Slot is "section" or "lines" or "note" or CustomFieldsSlot))
             if (tabbed.Count(x => x == Id(component)) != 1) return BlockOutsideTab;
@@ -376,7 +378,7 @@ internal static class PageTemplateRules
         var steps = new List<string>();
         if (CommandBar(components) is { } bar) steps.AddRange(SaveSteps(bar.GetProperty("props")));
         foreach (var (component, slot, type) in placed)
-            if (slot == "actions" && type == "button" && component.TryGetProperty("props", out var buttonProps) && StringProp(buttonProps, "actionType") == "sequence")
+            if ((slot is "actions" or "tabAction") && type == "button" && component.TryGetProperty("props", out var buttonProps) && StringProp(buttonProps, "actionType") == "sequence")
                 steps.AddRange(SaveSteps(buttonProps));
         var name = NameOf(blocks[0].Component);
         return Binds(queries, steps, name, "degerler") ? null : OzelAlanKayit(name);

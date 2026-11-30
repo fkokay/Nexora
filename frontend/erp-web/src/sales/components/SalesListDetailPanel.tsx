@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Maximize2, PanelRight, X } from "lucide-react";
+import { PanelRight } from "lucide-react";
 import { StatusTag, type StatusTagTone } from "../../list-page/StatusTag";
+import { RecordDetailPanel, type RecordDetailFact, type RecordDetailMetric, type RecordDetailRelated } from "../../list-page/RecordDetailPanel";
 import "../sales-list-v2.css";
 
 /** Below this width the open panel is a drawer over the list (see sales-list-v2.css). */
@@ -12,10 +13,15 @@ export type SalesPanelTab = { id: string; label: string };
 type Props = {
   /** Accessible name ("Satış faturası özeti"). */
   label: string;
+  kind?: ReactNode;
   code: string;
   /** Party (customer / supplier) as the heading. */
   title: string;
   tags?: ReactNode;
+  metrics?: RecordDetailMetric[];
+  facts?: RecordDetailFact[];
+  relatedLabel?: string;
+  related?: RecordDetailRelated[];
   tabs: SalesPanelTab[];
   tab: string;
   onTabChange: (tab: string) => void;
@@ -37,9 +43,14 @@ type Props = {
  */
 export function SalesListDetailPanel({
   label,
+  kind,
   code,
   title,
   tags,
+  metrics,
+  facts,
+  relatedLabel,
+  related,
   tabs,
   tab,
   onTabChange,
@@ -61,10 +72,24 @@ export function SalesListDetailPanel({
     rootRef.current?.focus();
   }, []);
   return (
-    <aside
+    <RecordDetailPanel
       ref={rootRef}
       className="sales-ld"
-      aria-label={label}
+      ariaLabel={label}
+      kind={kind}
+      code={code}
+      title={title || "—"}
+      tags={tags}
+      metrics={metrics}
+      facts={facts}
+      relatedLabel={relatedLabel}
+      related={related}
+      tabs={tabs}
+      activeTab={tab}
+      onTabChange={onTabChange}
+      onOpen={onOpen}
+      openDisabled={openDisabled}
+      onClose={onClose}
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !isDrawer() || event.defaultPrevented) return;
@@ -74,41 +99,10 @@ export function SalesListDetailPanel({
         onClose();
       }}
     >
-      <div className="sales-ld-head">
-        <div className="sales-ld-top">
-          <span className="nx-code">{code}</span>
-          <span className="sales-ld-actions">
-            <button type="button" className="sales-ld-open" onClick={onOpen} disabled={openDisabled}>
-              <Maximize2 size={13} aria-hidden="true" />
-              <span>Aç</span>
-              <kbd>Enter</kbd>
-            </button>
-            <button type="button" className="sales-ld-close" aria-label="Detay panelini kapat" title="Detay panelini kapat (Ctrl+.)" onClick={onClose}>
-              <X size={15} aria-hidden="true" />
-            </button>
-          </span>
-        </div>
-        <h3>{title || "—"}</h3>
-        {tags && <div className="sales-ld-labels">{tags}</div>}
-      </div>
-      <div className="sales-ld-tabs" role="tablist" aria-label={label}>
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={tab === item.id ? "is-active" : undefined}
-            onClick={() => onTabChange(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <div className="sales-ld-body" role="tabpanel">
+      <div className="sales-ld-body" role="tabpanel" hidden={false}>
         {error ? <p className="sales-ld-error">{error}</p> : loading ? <p className="sales-ld-muted">Yükleniyor…</p> : children}
       </div>
-    </aside>
+    </RecordDetailPanel>
   );
 }
 

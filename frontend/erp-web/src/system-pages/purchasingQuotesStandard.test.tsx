@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingQuotesOperations.fixture.json';
 import { T, page, query, salesHarness } from './salesStandardHarness';
 
-// "Tedarikçi teklifleri" standart tanımı (sales-purchase-quotes.json, Liste kalıbı): salt okunur liste ve detay paneli,
-// Aç penceresinde satırlar, talebe (eski ekran) / siparişe geçiş. Yazma yok.
+// "Tedarikçi teklifleri" standart tanımı (sales-purchase-quotes.json, Liste kalıbı): liste, detay ve talep üzerinden teklif girişi.
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
@@ -13,31 +12,67 @@ const KEY = 'sales-purchase-quotes';
 const SQ1 = 'bbbbbbbb-0000-0000-0000-000000000001';
 const REQ = '33333333-0000-0000-0000-000000000001';
 const PO = '55555555-0000-0000-0000-000000000001';
+const supplier = { id: 's1', code: 'TED-1', name: 'Ege Ambalaj', type: 'Supplier', isActive: true };
+const request = { id: REQ, code: 'TLP-0001', description: 'Ambalaj ihtiyacı', status: 'Approved', lineCount: 1 };
+let created: Record<string, unknown> | null;
 const quote = { id: SQ1, code: 'TT-0001', purchaseRequestId: REQ, requestCode: 'TLP-0001', supplierId: 's1', supplierName: 'Ege Ambalaj', quoteDate: '2026-11-11',
   validUntil: '2026-12-01', status: 'Selected', grandTotal: 8400, currencyCode: 'TRY', purchaseOrderId: PO };
 
-function respond(url: string, method: string): unknown {
+function respond(url: string, method: string, body?: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
-    if (path === '/api/purchasing/supplier-quotes') return page([quote]);
+    if (path === '/api/purchasing/supplier-quotes') return page(created ? [quote, created] : [quote]);
+    if (path === '/api/purchasing/requests') return page([request]);
+    if (path === `/api/purchasing/requests/${REQ}`) return { ...request, lines: [{ lineNumber: 1, stockCode: 'AMB-1', stockName: 'Koli 40x30', unitCode: 'ADET', quantity: 200 }] };
+    if (path === '/api/customers') return page([supplier]);
     if (path === `/api/purchasing/supplier-quotes/${SQ1}`)
       return { ...quote, subtotal: 7000, discountTotal: 0, taxTotal: 1400, notes: 'Teslim 5 iş günü', baseCurrencyCode: 'TRY',
         lines: [{ stockCode: 'AMB-1', stockName: 'Koli 40x30', quantity: 200, unitPrice: 35, discountPercent: 0, vatPercent: 20, lineTotal: 8400 }], customFields: [] };
+  }
+  if (method === 'POST' && path === `/api/purchasing/requests/${REQ}/supplier-quotes`) {
+    created = { ...JSON.parse(body ?? '{}'), id: 'sq-new', code: 'TKL-9', requestCode: request.code, supplierName: supplier.name };
+    return created;
   }
   throw new Error(`unexpected ${method} ${url}`);
 }
 
 const h = salesHarness(KEY, api, catalog, respond);
-beforeEach(() => { api.mockReset(); localStorage.clear(); h.listen(); });
+beforeEach(() => { api.mockReset(); localStorage.clear(); created = null; h.listen(); });
 afterEach(() => { h.reset(); cleanup(); });
 
 describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v2 preview Liste standard that uses only operations from the catalog fixture and writes nothing', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 2, stage: 'preview' });
+  it('is a v3 preview Liste standard that uses operations from the catalog fixture', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 3, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
-    expect((h.standard.definition.queries as unknown as { kind: string }[]).filter((item) => item.kind !== 'read')).toEqual([]);
+    expect((h.standard.definition.queries as unknown as { kind: string }[]).filter((item) => item.kind !== 'read').length).toBe(1);
     expect((h.standard.definition as unknown as { template: unknown }).template).toEqual({ name: 'list' });
+  });
+
+  it('Yeni teklif selects an approved request, supplier and line price, then posts to that request', async () => {
+    h.setup();
+    await screen.findByText('TT-0001', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni teklif' }));
+    const opened = await h.dialog(/Yeni tedarikçi teklifi/);
+    await waitFor(() => expect(query(h.gets('/api/purchasing/requests')[0].url).get('status')).toBe('Approved'), T);
+    const requestInput = within(opened).getByLabelText('Onaylı talep');
+    fireEvent.focus(requestInput);
+    fireEvent.change(requestInput, { target: { value: 'TLP-0001' } });
+    fireEvent.click(await screen.findByRole('option', { name: /^TLP-0001/ }, T));
+    await waitFor(() => expect((within(opened).getByLabelText('Stok adı (satır 1)') as HTMLInputElement).value).toBe('Koli 40x30'), T);
+    const supplierInput = within(opened).getByLabelText('Tedarikçi');
+    fireEvent.focus(supplierInput);
+    fireEvent.change(supplierInput, { target: { value: 'Ege' } });
+    fireEvent.click(await screen.findByRole('option', { name: /^Ege Ambalaj/ }, T));
+    fireEvent.change(within(opened).getByLabelText('Teklif no'), { target: { value: 'TKL-9' } });
+    fireEvent.change(within(opened).getByLabelText(/^Birim fiyat/), { target: { value: '35' } });
+    fireEvent.change(within(opened).getByLabelText(/^İskonto %/), { target: { value: '0' } });
+    fireEvent.change(within(opened).getByLabelText(/^KDV %/), { target: { value: '20' } });
+    fireEvent.click(within(opened).getByRole('button', { name: 'Teklifi kaydet' }));
+    await waitFor(() => expect(h.writes().some((call) => call.url === `/api/purchasing/requests/${REQ}/supplier-quotes`)).toBe(true), T);
+    const write = h.writes().find((call) => call.url === `/api/purchasing/requests/${REQ}/supplier-quotes`)!;
+    expect(JSON.parse(write.body!)).toMatchObject({ code: 'TKL-9', supplierId: 's1', lines: [{ requestLineNumber: 1, unitPrice: 35, discountPercent: 0, vatPercent: 20 }] });
+    await waitFor(() => expect(h.gets('/api/purchasing/supplier-quotes').length).toBeGreaterThan(1), T);
   });
 
   it('lists the quotes with the first page size; a selected quote loads its detail and fills the panel', async () => {
