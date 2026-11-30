@@ -19,7 +19,7 @@ import {
   RequiredMark,
 } from "../../record-form/RecordForm";
 import "../sales-record-forms.css";
-import type { DocumentTotalRow } from "../../document-detail/DocumentDetailLayout";
+import { DetailContext, DetailKeyValues, type DocumentTotalRow } from "../../document-detail/DocumentDetailLayout";
 import { SalesInvoiceFlow } from "../salesDocumentDetail";
 import { LineAddLabel, SALES_FORM_HINTS, SalesFormLines } from "../salesDocumentForm";
 
@@ -947,18 +947,16 @@ export default function SalesInvoiceFromDeliveryDialog({
           <RecordFormPage
             variant={fullPage ? "page" : "dialog"}
             className="sales-rf"
-            document={
-              fullPage
-                ? {
+            document={{
                     type: "Satış faturası",
                     party: customers.find((customer) => customer.id === standaloneCustomerId)?.name,
                     // Saving issues the invoice (Kesildi); before that no step is current.
                     statusFlow: <SalesInvoiceFlow />,
                     hints: SALES_FORM_HINTS,
-                  }
-                : undefined
-            }
-            title="Yeni satış faturası"
+                  }}
+            aside={<DetailContext title="Cari"><DetailKeyValues items={[{ label: "Unvan", value: customers.find((customer) => customer.id === standaloneCustomerId)?.name || "—" }]} /></DetailContext>}
+            footerHints={fullPage ? undefined : ["Ctrl+S kaydet", "Esc kapat"]}
+            title="Satış faturası"
             mode="create"
             busy={standaloneBusy}
             saveLabel="İrsaliye ve faturayı oluştur"
@@ -1010,16 +1008,6 @@ export default function SalesInvoiceFromDeliveryDialog({
               hint={fullPage ? "* zorunlu alan" : undefined}
               bodyClassName={fullPage ? "rf-identity doc-form-fields" : "rf-identity sales-rf-identity-3"}
             >
-              <label className="invoice-date-field">
-                <span>Fatura tarihi <RequiredMark /></span>
-                <input
-                  className="rf-must"
-                  type="date"
-                  value={invoiceDate}
-                  onChange={(event) => setInvoiceDate(event.target.value)}
-                  required
-                />
-              </label>
               <label className={`invoice-customer-field${fullPage ? " rf-span-2" : ""}`}>
                 <span>Müşteri <RequiredMark /></span>
                 <SearchableRecordPicker
@@ -1039,6 +1027,16 @@ export default function SalesInvoiceFromDeliveryDialog({
                   placeholder="Müşteri seçin"
                   searchPlaceholder="Müşteri kodu veya unvanıyla ara"
                   emptyMessage="Eşleşen aktif müşteri yok."
+                  required
+                />
+              </label>
+              <label className="invoice-date-field">
+                <span>Fatura tarihi <RequiredMark /></span>
+                <input
+                  className="rf-must"
+                  type="date"
+                  value={invoiceDate}
+                  onChange={(event) => setInvoiceDate(event.target.value)}
                   required
                 />
               </label>
@@ -1107,7 +1105,13 @@ export default function SalesInvoiceFromDeliveryDialog({
               </SalesFormLines>
             ) : (
             <>
-            <RecordFormGroup title="Fatura Satırları">
+            <SalesFormLines label="Fatura satırları" lines={standaloneLines.length} extra={standaloneCurrencyCode} totals={standaloneTotalRows} totalsLabel="Fatura toplamları"
+              notes={<label className="sales-invoice-note">
+                <span>Fatura notu <span className="optional-label">İsteğe bağlı</span></span>
+                <textarea value={invoiceNotes} onChange={(event) => setInvoiceNotes(event.target.value)} maxLength={1000} rows={5} placeholder="Faturaya ilişkin açıklama, sipariş notu veya ödeme bilgisi yazın." />
+                <small className="sales-invoice-note-counter" aria-hidden="true">{invoiceNotes.length} / 1000</small>
+              </label>}
+            >
             <div className="sales-rf-standalone-lines">
               <div className="sales-invoice-standalone-heading sales-rf-group-actions">
                 <span className="muted">Her satırın stok çıkışı seçilen depodan yapılır.</span>
@@ -1151,30 +1155,7 @@ export default function SalesInvoiceFromDeliveryDialog({
                 </div>
               ))}
             </div>
-            </RecordFormGroup>
-            <RecordFormGroup title="Toplamlar">
-            <div className="sales-invoice-totals-layout">
-              <label className="sales-invoice-note">
-                <span>Fatura notu <span className="optional-label">İsteğe bağlı</span></span>
-                <textarea
-                  value={invoiceNotes}
-                  onChange={(event) => setInvoiceNotes(event.target.value)}
-                  maxLength={1000}
-                  rows={5}
-                  placeholder="Faturaya ilişkin açıklama, sipariş notu veya ödeme bilgisi yazın."
-                />
-                <small className="sales-invoice-note-counter" aria-hidden="true">{invoiceNotes.length} / 1000</small>
-              </label>
-              <section className="sales-invoice-total-panel" aria-label="Fatura toplamları">
-                {standaloneTotals.map((row) => (
-                  <div className={`total-row${row.kind ? ` ${row.kind}` : ""}`} key={row.label}>
-                    <span>{row.label}</span>
-                    {standaloneAmount(row)}
-                  </div>
-                ))}
-              </section>
-            </div>
-            </RecordFormGroup>
+            </SalesFormLines>
             </>
             )}
             {renderInvoiceCustomFields(true)}

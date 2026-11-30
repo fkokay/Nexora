@@ -18,10 +18,12 @@ import {
 } from "./record-form/RecordForm";
 import "./sales/sales-record-forms.css";
 import { SalesDeliveryFlow } from "./sales/salesDocumentDetail";
+import { DetailChain, DetailContext, DetailLinesFooter } from "./document-detail/DocumentDetailLayout";
 import { LineAddLabel, SALES_FORM_HINTS, SalesFormLines } from "./sales/salesDocumentForm";
 import {
   emptyPriceDraft,
   formatMoneyWithCurrency,
+  lineAmounts,
   formatPrice,
   invoicePriceFields,
   invoicePriceLine,
@@ -460,6 +462,7 @@ export function StandaloneFulfillmentPanel({
   const lineTotals = pricingTotals(
     lines.filter((x) => x.stockItemId).map((x) => ({ quantity: Number(x.quantity) || 0, price: x.price })),
   );
+  const invoiceDraftTotal = invoiceDraft?.lines.reduce((total, line) => total + (lineAmounts(line.quantity, line)?.total ?? 0), 0) ?? 0;
   const addLine = () =>
     setLines((rows) => [...rows, newLine()]);
   const trackingMode = (line: Line) => stockItems.find((x) => x.id === line.stockItemId)?.trackingMode;
@@ -658,6 +661,8 @@ export function StandaloneFulfillmentPanel({
             label="İrsaliye satırları"
             lines={lines.length}
             extra="Lot / seri takipli stoklarda takip kodu zorunludur."
+            totals={lineTotals.unpricedCount === 0 ? [{ key: "grand", label: "Genel toplam", value: formatMoneyWithCurrency(lineTotals.total, documentCurrency), emphasis: "grand" }] : undefined}
+            totalsLabel="İrsaliye toplamları"
           >
             <table className="dd-lines">
               <thead>
@@ -885,7 +890,9 @@ export function StandaloneFulfillmentPanel({
           <RecordFormPage
             variant="dialog"
             className="sales-rf"
-            title={`${invoiceDraft.delivery.code} için fatura oluştur`}
+            title="Satış faturası"
+            document={{ type: "Satış faturası", party: invoiceDraft.delivery.customerName }}
+            aside={<DetailContext title="Belge zinciri"><DetailChain items={[{ key: "delivery", code: invoiceDraft.delivery.code, label: "Satış irsaliyesi", kind: "Satış irsaliyesi", current: true }]} /></DetailContext>}
             mode="create"
             busy={busy}
             saveLabel="Faturayı kaydet"
@@ -993,6 +1000,10 @@ export function StandaloneFulfillmentPanel({
                 </tbody>
               </table>
             </div>
+            {missingInvoiceAmounts(invoiceDraft.lines) === 0 && <DetailLinesFooter
+              label="Fatura toplamları"
+              totals={[{ key: "grand", label: "Genel toplam", value: formatMoneyWithCurrency(invoiceDraftTotal, invoiceDraft.delivery.currencyCode || "TRY"), emphasis: "grand" }]}
+            />}
             </RecordFormGroup>
           </RecordFormPage>
           </div>
