@@ -230,3 +230,6 @@
   pointer-events: none;
 }
 html[data-theme="dark"] .nx-action-tip { background: #e7edf5; color: #17263a; }
+
+/* A page that registers no commands and no İşlemler gets no empty frame. */
+.nx-action-bar:not(:has(button)) { display: none; }
