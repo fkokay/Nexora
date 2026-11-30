@@ -34,7 +34,8 @@ public sealed class FixedAssetSystemPagesTests
         "duranVarlik.amortisman.plani", "duranVarlik.amortisman.kaydet", "duranVarlik.vergiAmortismani.plani",
         "duranVarlik.amortisman.topluOnizleme", "duranVarlik.amortisman.topluAtlanan", "duranVarlik.amortisman.topluKayitli",
         "duranVarlik.amortisman.topluKaydet", "duranVarlik.amortisman.topluGecmis", "duranVarlik.amortisman.topluDetay",
-        "duranVarlik.vergiAmortismani.kaydet", "duranVarlik.eldenCikarma.kaydet", "duranVarlik.zimmet.listele", "duranVarlik.zimmet.iadeAl"
+        "duranVarlik.vergiAmortismani.kaydet", "duranVarlik.eldenCikarma.kaydet", "duranVarlik.zimmet.listele", "duranVarlik.zimmet.iadeAl", "duranVarlik.zimmet.liste", "duranVarlik.zimmet.ozet",
+        "duranVarlik.amortisman.rapor", "duranVarlik.kategori.etkinler", "duranVarlik.kategori.listele", "duranVarlik.kategori.olustur", "duranVarlik.kategori.guncelle", "duranVarlik.kategori.pasiflestir"
     ];
     private static readonly string[] Reads =
     [
@@ -42,7 +43,7 @@ public sealed class FixedAssetSystemPagesTests
         "duranVarlik.vukOmurKatalogu", "duranVarlik.edinim.muhasebe", "duranVarlik.amortisman.plani", "duranVarlik.vergiAmortismani.plani",
         "duranVarlik.amortisman.topluOnizleme", "duranVarlik.amortisman.topluAtlanan", "duranVarlik.amortisman.topluKayitli", "duranVarlik.amortisman.topluGecmis",
         "duranVarlik.amortisman.topluDetay",
-        "duranVarlik.zimmet.listele"
+        "duranVarlik.zimmet.listele", "duranVarlik.zimmet.liste", "duranVarlik.zimmet.ozet", "duranVarlik.amortisman.rapor", "duranVarlik.kategori.etkinler", "duranVarlik.kategori.listele"
     ];
 
     // ---- Catalog ----
@@ -252,8 +253,11 @@ public sealed class FixedAssetSystemPagesTests
 
     [Theory]
     [InlineData("fixed-assets", "Duran Varlıklar", 2, "list")]
-    [InlineData("fixed-asset-create", "Yeni edinim", 3, "record")]
+    [InlineData("fixed-asset-create", "Yeni edinim", 4, "record")]
     [InlineData("fixed-asset-card", "Kıymet kartı", 2, "record")]
+    [InlineData("fixed-asset-assignments", "Zimmet listesi", 1, "list")]
+    [InlineData("fixed-asset-categories", "Duran varlık kategorileri", 1, "list")]
+    [InlineData("fixed-asset-depreciation-report", "Amortisman raporu", 1, "free")]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version, string? template)
     {
         var standard = SystemPageStandards.All[key];
@@ -261,7 +265,7 @@ public sealed class FixedAssetSystemPagesTests
         Assert.Equal(template, (string?)Definition(key)["template"]?["name"]);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.Contains(key, StandardMenuEndpoints.PageKeys);
-        Assert.All(standard.Items, x => Assert.True((x.Since == 1 || key == "fixed-assets" && x.Since == 2) && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True(x.Since >= 1 && x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
         Assert.All(operations, name => Assert.True((name.StartsWith("duranVarlik.", StringComparison.Ordinal) || name == "finans.muhasebe.hesap.listele")
             && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
@@ -355,6 +359,9 @@ public sealed class FixedAssetSystemPagesTests
     [InlineData("fixed-asset-create", "fixedAssetCreateOperations.fixture.json")]
     [InlineData("fixed-asset-card", "fixedAssetCardOperations.fixture.json")]
     [InlineData("fixed-asset-depreciation-run", "fixedAssetDepreciationRunOperations.fixture.json")]
+    [InlineData("fixed-asset-assignments", "fixedAssetAssignmentsOperations.fixture.json")]
+    [InlineData("fixed-asset-categories", "fixedAssetCategoriesOperations.fixture.json")]
+    [InlineData("fixed-asset-depreciation-report", "fixedAssetDepreciationReportOperations.fixture.json")]
     public async Task Frontend_fixture_matches_catalog(string key, string fixtureFile)
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();

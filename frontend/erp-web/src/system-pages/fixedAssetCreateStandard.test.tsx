@@ -39,6 +39,9 @@ function respond(url: string, method: string): unknown {
       return [{ id: INV, code: 'AF-2026-0007', supplierId: 'cccccccc-0000-0000-0000-000000000001', invoiceDate: '2026-11-02', grandTotal: 144000,
         journalEntryId: null, label: 'AF-2026-0007 · 02.11.2026 · 144.000,00' }];
     }
+    if (path === '/api/fixed-assets/categories') {
+      return [{ id: 'cccccccc-0000-0000-0000-000000000099', code: 'MAK', name: 'Makine', defaultUsefulLifeMonths: 96, defaultResidualPercent: 0, defaultVukUsefulLifeCode: '60.2', isActive: true, assetCount: 12, rowVersion: 'AQID' }];
+    }
     if (path === '/api/fixed-assets/vuk-useful-life-catalog') {
       return { entries: [{ code: '10.1', description: 'Binalar (betonarme)', usefulLifeYears: 50, normalRatePercent: 2, communiqueNumber: 339 }] };
     }
@@ -113,7 +116,7 @@ afterEach(() => {
 
 describe('Yeni edinim standart tanımı', { timeout: 30000 }, () => {
   it('is a version 3 preview (Kayıt kartı); uses only catalog operations and the create body has no supplierAccountId', () => {
-    expect(standard.version).toBe(3);
+    expect(standard.version).toBe(4);
     expect(standard.stage).toBe('preview');
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

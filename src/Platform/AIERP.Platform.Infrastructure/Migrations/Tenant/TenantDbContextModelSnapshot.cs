@@ -9612,6 +9612,9 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -9699,6 +9702,8 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.HasIndex("TenantId", "AssetCode")
                         .IsUnique();
 
+                    b.HasIndex("TenantId", "CategoryId");
+
                     b.HasIndex("TenantId", "PurchaseInvoiceId");
 
                     b.HasIndex("TenantId", "SupplierAccountId");
@@ -9769,6 +9774,61 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.ToTable("FixedAssetAssignments", t =>
                         {
                             t.HasCheckConstraint("CK_FixedAssetAssignments_ReturnDate", "[ReturnedDate] IS NULL OR [ReturnedDate] >= [AssignedDate]");
+                        });
+                });
+
+            modelBuilder.Entity("AIERP.Platform.Domain.FixedAssetCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("DefaultResidualPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("DefaultUsefulLifeMonths")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DefaultVukUsefulLifeCode")
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("FixedAssetCategories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FixedAssetCategories_Defaults", "[DefaultUsefulLifeMonths] BETWEEN 1 AND 1200 AND [DefaultResidualPercent] BETWEEN 0 AND 99.99");
                         });
                 });
 
@@ -20398,6 +20458,12 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("AIERP.Platform.Domain.FixedAssetCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CategoryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AIERP.Platform.Domain.PurchaseInvoice", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "PurchaseInvoiceId")
@@ -20424,6 +20490,15 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .WithMany()
                         .HasForeignKey("TenantId", "EmployeeId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AIERP.Platform.Domain.FixedAssetCategory", b =>
+                {
+                    b.HasOne("AIERP.Platform.Domain.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
