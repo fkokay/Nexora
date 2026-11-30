@@ -185,6 +185,17 @@ const actionLabels = () => {
 // ---
 
 describe('Çek ve Senet (characterization)', () => {
+  it('uses the shared detail panel identity and closes the selected list detail', async () => {
+    renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
+    await settle(900);
+    await selectRow('CK-1001');
+    expect(screen.getByRole('complementary', { name: 'Seçili çek/senet' })).toBeTruthy();
+    expect(screen.getByText('Alınan çek')).toBeTruthy();
+    expect(screen.getByText('CS-0001')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Detay panelini kapat' }));
+    expect(screen.getByText('Ayrıntıları görmek için listeden bir kayıt seçin.')).toBeTruthy();
+  });
+
   it('on mount: the list, accounts, portfolio tiles, tab / status counts, screen view, base currency; no row is selected by itself (no history request)', async () => {
     renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
     await settle(900);
