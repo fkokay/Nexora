@@ -56,22 +56,30 @@ describe("CatalogWorkbench", () => {
   it("tree_groups_entries_and_shows_files", async () => {
     const host = await render(<CatalogWorkbench {...props()} />);
     const groups = [...host.querySelectorAll(".sp-cw-group")];
-    expect(groups.map(g => g.querySelector("h4")?.textContent)).toEqual(["Veri kaynakları+ Yeni", "Eylemler+ Yeni", "Bileşenler+ Yeni", "Dosyalar"]);
+    expect(groups.map(g => g.querySelector("h4")?.textContent)).toEqual(["Veri kaynakları+ Yeni", "Eylemler+ Yeni", "Uzantılar + Yeni", "Bileşenler+ Yeni", "Dosyalar"]);
     expect(groups[0].textContent).toContain("Cari hesaplar");
     expect(groups[1].textContent).toContain("Siparişi kapat");
-    expect(groups[2].textContent).toContain("Satış haritası");
-    expect(groups[3].textContent).toContain("veri/cariler.json");
-    expect(groups[3].textContent).toContain("eylemler/kapat.sql");
-    expect(groups[3].textContent).toContain("bilesenler/harita/bilesen.json");
-    expect(groups[3].textContent).toContain("bilesenler/harita/stil.css");
-    expect(groups[3].textContent).toContain("bilesenler/harita/kod.js");
-    const harita = [...groups[2].querySelectorAll("button")].find(b => b.textContent?.includes("Satış haritası"))!;
+    expect(groups[3].textContent).toContain("Satış haritası");
+    expect(groups[4].textContent).toContain("veri/cariler.json");
+    expect(groups[4].textContent).toContain("eylemler/kapat.sql");
+    expect(groups[4].textContent).toContain("bilesenler/harita/bilesen.json");
+    expect(groups[4].textContent).toContain("bilesenler/harita/stil.css");
+    expect(groups[4].textContent).toContain("bilesenler/harita/kod.js");
+    const harita = [...groups[3].querySelectorAll("button")].find(b => b.textContent?.includes("Satış haritası"))!;
     expect(harita.querySelector(".sp-cw-changed")).not.toBeNull();
     const cariler = [...groups[0].querySelectorAll("button")].find(b => b.textContent?.includes("Cari hesaplar"))!;
     expect(cariler.querySelector(".sp-cw-changed")).not.toBeNull();
     const kapat = [...groups[1].querySelectorAll("button")].find(b => b.textContent?.includes("Siparişi kapat"))!;
     expect(kapat.querySelector(".sp-cw-changed")).toBeNull();
     expect(button(host, "Sürüm yayınla")).toBeDefined();
+  });
+
+  it("shows workspace extension files read-only with the disabled trial hint", async () => {
+    const host = await render(<CatalogWorkbench {...props()} extensionFiles={["modules/satis/uzantilar/src/lib.rs"]} />);
+    expect(host.textContent).toContain("modules/satis/uzantilar/src/lib.rs");
+    const trial = [...host.querySelectorAll("button")].find(button => button.textContent === "Dene");
+    expect(trial?.disabled).toBe(true);
+    expect(trial?.title).toBe("Uzantı deneme yakında");
   });
 
   it("new_data_source_save_writes_sql_then_json", async () => {

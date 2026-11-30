@@ -26,7 +26,7 @@ describe("catalogWorkspace", () => {
       [`${B}/file-content?path=${encodeURIComponent("modules/b/veri/x.sql")}`]: { path: "modules/b/veri/x.sql", content: "SELECT 1", sizeBytes: 8, sha256: "s2" },
     });
     expect(await detectCatalogRoot(read, B, "")).toBe("modules/b");
-    expect(await detectCatalogRoot(read, B, "crm")).toBe("modules/crm");
+    expect(await detectCatalogRoot(read, B, "crm")).toBeNull();
     expect(await loadCatalogFiles(read, B, "modules/b")).toEqual([
       { path: "modules/b/veri/x.json", content: "{}", sha256: "s1" },
       { path: "modules/b/veri/x.sql", content: "SELECT 1", sha256: "s2" },

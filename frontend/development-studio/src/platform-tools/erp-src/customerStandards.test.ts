@@ -50,6 +50,10 @@ for (const [key, standard] of standards) describe(`${key} standardı tasarımcı
   });
 });
 
+it("mask property is a designer choice control with an IBAN option", () => {
+  expect(contentFields.input).toContainEqual(expect.objectContaining({ key: "mask", kind: "choice", options: expect.arrayContaining([["iban", "IBAN biçimi"]]) }));
+});
+
 describe("Toplu silme (bulkDeleteQuery) tasarımcıda", () => {
   const standard = JSON.parse(customersJson) as Standard;
   const listeOf = (definition: Standard["definition"]) => definition.components.find((component) => component.id === "liste")!;

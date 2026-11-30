@@ -79,6 +79,13 @@ internal static partial class ErpOperationCatalog
             [Query("productStockItemId", "guid"), Query("isActive", "bool")], List(bomColumns, null));
         yield return Read(ManufacturingModule, "uretim.isMerkezi.tumunuListele", "İş merkezlerini listele", workCenters,
             [], List(Cols("id:guid", "code:text", "name:text", "isActive:bool"), null));
+        yield return Read(ManufacturingModule, "uretim.kapasite.yukleme", "Kapasite yükünü görüntüle", "/api/manufacturing/capacity-load",
+            [Query("from", "date"), Query("to", "date"), Query("workCenterId", "guid")],
+            Record(Cols("from:date", "to:date", "workCenters:json", "allocations:json")));
+        yield return Write(ManufacturingModule, "uretim.isMerkezi.guncelle", "İş merkezini güncelle", "update", "PUT", workCenters + "/{id}",
+            [id, .. BodyParameters<WorkCenterUpdateRequest>(sourceBacked: false)], Record(Columns<WorkCenterView>()), null, null);
+        yield return Write(ManufacturingModule, "uretim.isMerkezi.pasifeAl", "İş merkezini pasife al", "update", "POST", workCenters + "/{id}/deactivate", [id], None, null, null);
+        yield return Write(ManufacturingModule, "uretim.isMerkezi.etkinlestir", "İş merkezini etkinleştir", "update", "POST", workCenters + "/{id}/activate", [id], None, null, null);
         yield return Read(ManufacturingModule, "uretim.recete.getir", "Ürün reçetesi getir", bom, [id], Record(bomColumns));
         yield return Read(ManufacturingModule, "uretim.recete.belge", "Üretim reçetesi Belgesi", bom + "/document", [id], Record(bomColumns));
         yield return Read(ManufacturingModule, "uretim.recete.bilesenleri", "Ürün reçetesinin bileşenleri", bom, [id],
@@ -109,6 +116,10 @@ internal static partial class ErpOperationCatalog
     /// <summary>Üretim label codes (only codes the shared dictionary does not already define).</summary>
     private static KeyValuePair<string, string>[] ManufacturingLabels() =>
     [
+        // Kapasite yükleme
+        new("from", "Başlangıç tarihi"), new("to", "Bitiş tarihi"), new("workCenters", "İş merkezleri"), new("allocations", "Kapasite tahsisleri"),
+        new("capacityMinutesPerDay", "Günlük kapasite (dk)"), new("workingDaysMask", "Çalışma günleri"),
+        new("shiftStartMinuteOfDay", "Vardiya başlangıcı"), new("shiftEndMinuteOfDay", "Vardiya bitişi"),
         // Üretim emri
         new("billOfMaterialId", "Reçete kimliği"), new("billOfMaterialName", "Reçete"), new("sourceSalesOrderId", "Kaynak sipariş kimliği"),
         new("sourceSalesOrderLineNumber", "Sipariş satırı"), new("sourceSalesOrderCode", "Kaynak sipariş"), new("plannedQuantity", "Planlanan miktar"),

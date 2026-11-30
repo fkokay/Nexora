@@ -84,7 +84,10 @@ export function resolveQueryParameters(query: PageQueryDefinition, scope: PageSc
   const values: Record<string, unknown> = {};
   for (const parameter of query.parameters) {
     const path = bindingPath(parameter.binding);
-    values[parameter.name] = path ? coerceParameter(resolvePath(scope, path), parameter.type) : null;
+    const literalBoolean = parameter.type === "bool" && /^(true|false)$/i.test(parameter.binding.trim())
+      ? parameter.binding.trim().toLowerCase() : undefined;
+    values[parameter.name] = path ? coerceParameter(resolvePath(scope, path), parameter.type)
+      : literalBoolean ? coerceParameter(literalBoolean, parameter.type) : null;
   }
   return values;
 }
@@ -322,10 +325,9 @@ export function usePageQueries(options: {
 
   const latestPlans = useRef(plans);
   latestPlans.current = plans;
-  const rerun = (queryIds: string[]) => {
-    for (const plan of latestPlans.current) {
-      if (plan.query.kind === "read" && queryIds.includes(plan.query.id) && !plan.waiting) void execute(plan.query, plan.values);
-    }
+  const rerun = async (queryIds: string[]) => {
+    await Promise.all(latestPlans.current.filter((plan) => plan.query.kind === "read" && queryIds.includes(plan.query.id) && !plan.waiting)
+      .map((plan) => execute(plan.query, plan.values)));
   };
   /**
    * Okuma sorgusunu (id) güncel parametrelerle hemen çalıştırır ve sonuç durumunu döner (kod bileşeni köprüsü).

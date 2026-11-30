@@ -246,6 +246,30 @@ public sealed class TenantCustomPageSchemaV2Tests
     }
 
     [Fact]
+    public void Accepts_renderer_component_props_with_bindings_and_query_references()
+    {
+        var json = V2([Query("q1", "borclar", "SELECT Remaining AS remaining FROM Invoice")],
+        [
+            new { id = "rh1", type = "recordHeader", props = new { badgeText = "Vadesi geçmiş {{borclar.rows[0].remaining}}", badgeVisibleWhen = "borclar.rows[0].remaining > 0" } },
+            new { id = "m1", type = "metric", props = new { sumValueQuery = "q1", sumField = "remaining", descriptionFormat = "number" } },
+            new { id = "t1", type = "dataTable", props = new { positiveToneColumns = new[] { "remaining", "account.balance" } } }
+        ]);
+        Assert.True(TenantCustomPageSchema.Validate(json, out var error), error);
+    }
+
+    [Fact]
+    public void Rejects_invalid_renderer_component_props()
+    {
+        AssertRejected(V2([], [new { id = "rh1", type = "recordHeader", props = new { badgeText = 7 } }]));
+        AssertRejected(V2([], [new { id = "rh1", type = "recordHeader", props = new { badgeVisibleWhen = 7 } }]));
+        AssertRejected(V2([], [new { id = "m1", type = "metric", props = new { sumValueQuery = "missing", sumField = "amount" } }]));
+        AssertRejected(V2([], [new { id = "m1", type = "metric", props = new { sumField = new[] { "amount" } } }]));
+        AssertRejected(V2([], [new { id = "t1", type = "dataTable", props = new { positiveToneColumns = "amount" } }]));
+        AssertRejected(V2([], [new { id = "rh1", type = "recordHeader", props = new { badgeText = new string('x', 301) } }]));
+        AssertRejected(V2([], [new { id = "rh1", type = "recordHeader", props = new { sumField = "amount" } }]));
+    }
+
+    [Fact]
     public void Rejects_bindings_in_v1()
     {
         var json = JsonSerializer.Serialize(new

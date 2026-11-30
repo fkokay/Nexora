@@ -272,6 +272,7 @@ app.MapManufacturingEndpoints();
 app.MapHumanResourcesEndpoints();
 app.MapPayrollVoucherDraftEndpoints();
 app.MapFixedAssetEndpoints();
+app.MapFixedAssetDepreciationRunEndpoints();
 app.MapTenantOperationalSettingsEndpoints();
 app.MapTenantCompanyProfileEndpoints();
 app.MapTenantBudgetEndpoints();
@@ -1075,6 +1076,7 @@ auditRetention.MapPut("/", async (AuditRetentionPolicyWriteRequest request, Clai
 var customers = app.MapGroup("/api/customers").WithTags("Cari Yönetimi").RequireAuthorization();
 customers.RequireVisibleCustomerRows();
 customers.MapCustomerBalanceEndpoint();
+customers.MapCustomerOpenInvoiceEndpoint();
 customers.MapCustomerCountsEndpoint();
 customers.MapCustomerDeleteEndpoint();
 customers.MapCustomerBulkImportEndpoint();
@@ -8301,7 +8303,8 @@ app.MapGet("/api/finance/maturities", async (DateOnly? asOfDate, ClaimsPrincipal
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var asOf = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
     var sales = await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesInvoiceStatus.Posted)
-        .Select(x => new { x.Id, x.Code, x.Customer.Name, x.InvoiceDate, x.CurrencyCode, x.GrandTotal, PaymentTermDays = x.Customer.PaymentTermDays })
+        .Select(x => new SalesInvoiceReceivableCalculator.Source(x.Id, x.Code, x.Customer.Name, x.InvoiceDate, x.CurrencyCode,
+            x.GrandTotal, x.Customer.PaymentTermDays))
         .ToListAsync();
     var collected = await db.CustomerCollectionAllocations.AsNoTracking()
         .Where(x => x.TenantId == tenantId && x.CustomerCollection.Status == CustomerCollectionStatus.Posted)
@@ -8320,14 +8323,13 @@ app.MapGet("/api/finance/maturities", async (DateOnly? asOfDate, ClaimsPrincipal
         .Where(x => x.TenantId == tenantId && x.Status == SupplierReturnStatus.Posted)
         .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.GrandTotal) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
 
-    var rows = sales.Select(x =>
-    {
-        var dueDate = x.InvoiceDate.AddDays(x.PaymentTermDays);
-        var outstanding = Math.Max(0m, x.GrandTotal - collected.GetValueOrDefault(x.Id) - salesReturns.GetValueOrDefault(x.Id));
-        return new { direction = "Receivable", invoiceId = x.Id, invoiceCode = x.Code, counterpartyName = x.Name,
-            invoiceDate = x.InvoiceDate, dueDate, currencyCode = x.CurrencyCode, originalAmount = x.GrandTotal,
-            outstandingAmount = outstanding, daysOverdue = Math.Max(0, asOf.DayNumber - dueDate.DayNumber) };
-    }).Where(x => x.outstandingAmount > 0)
+    var rows = sales.Select(x => (Invoice: x, Receivable: SalesInvoiceReceivableCalculator.Calculate(x,
+            collected.GetValueOrDefault(x.Id), salesReturns.GetValueOrDefault(x.Id), asOf)))
+      .Where(x => x.Receivable.Remaining > 0)
+      .Select(x => new { direction = "Receivable", invoiceId = x.Invoice.Id, invoiceCode = x.Invoice.Code,
+          counterpartyName = x.Invoice.CustomerName,
+          invoiceDate = x.Receivable.DocumentDate, dueDate = x.Receivable.DueDate, currencyCode = x.Receivable.Currency,
+          originalAmount = x.Receivable.Total, outstandingAmount = x.Receivable.Remaining, daysOverdue = x.Receivable.DaysOverdue })
       .Concat(purchases.Select(x =>
       {
           var outstanding = Math.Max(0m, x.GrandTotal - paid.GetValueOrDefault(x.Id) - purchaseReturns.GetValueOrDefault(x.Id));

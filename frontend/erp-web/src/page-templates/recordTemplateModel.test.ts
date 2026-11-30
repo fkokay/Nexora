@@ -21,7 +21,7 @@ describe('recordTemplateModel', () => {
     expect(layout.summary?.id).toBe('h');
     expect(layout.actions.map((x) => x.id)).toEqual(['b2', 'b1']);
     expect(layout.tabs?.id).toBe('t');
-    expect(layout.tabList.map((tab) => [tab.label, tab.blocks.map((x) => x.id)])).toEqual([['Genel', ['s1', 'n1']], ['Satırlar', ['l1']]]);
+    expect(layout.tabList.map((tab) => [tab.label, tab.blocks.map((x) => x.id), tab.actions.map((x) => x.id)])).toEqual([['Genel', ['s1', 'n1'], []], ['Sat\u0131rlar', ['l1'], []]]);
     expect(layout.above.map((x) => x.id)).toEqual(['a']);
     expect(layout.below.map((x) => x.id)).toEqual(['z']);
     expect(recordTemplateLevel(layout)).toBe(2);
@@ -35,9 +35,19 @@ describe('recordTemplateModel', () => {
     expect(layout.tabList[0].blocks.map((x) => x.id)).toEqual(['s1']);
   });
 
+  it('prefers a head record key and finds tab actions in their owning tab', () => {
+    const head = c('head', 'formCard', 'head', { recordKey: '{{kart.rows[0].id}}' });
+    const layout = layoutRecordTemplate([head, c('t', 'tabs', 'tabs', { tabs: ['Adresler=adresler,new'] }), c('new', 'button', 'tabAction'), c('adresler', 'dataTable', 'lines')]);
+    expect(recordKeyParam([c('section', 'formCard', 'section', { recordKey: '{{old.rows[0].id}}' }), head], [
+      { id: 'old', parameters: [{ name: 'id', binding: '{{sayfa.parametre.oldId}}' }] },
+      { id: 'kart', parameters: [{ name: 'id', binding: '{{sayfa.parametre.id}}' }] },
+    ])).toBe('id');
+    expect(layout.tabList[0].actions.map((item) => item.id)).toEqual(['new']);
+  });
+
   it('missing tab id is skipped; level 1 without above/below', () => {
     const layout = layoutRecordTemplate([c('t', 'tabs', 'tabs', { tabs: ['Genel=s1,yok', 'Boş='] }), c('s1', 'formCard', 'section')]);
-    expect(layout.tabList).toEqual([{ label: 'Genel', blocks: [expect.objectContaining({ id: 's1' })] }, { label: 'Boş', blocks: [] }]);
+    expect(layout.tabList).toEqual([{ label: 'Genel', blocks: [expect.objectContaining({ id: 's1' })], actions: [] }, { label: 'Boş', blocks: [], actions: [] }]);
     expect(recordTemplateLevel(layout)).toBe(1);
   });
 
@@ -64,7 +74,7 @@ describe('recordTemplateModel', () => {
     expect(layout.dialogs.map((x) => x.id)).toEqual(['p']);
     expect(layout.summary?.id).toBe('h');
     expect(layout.tabs?.id).toBe('t');
-    expect(layout.tabList.map((tab) => tab.blocks.map((x) => x.id))).toEqual([['s1']]);
+    expect(layout.tabList.map((tab) => [tab.blocks.map((x) => x.id), tab.actions.map((x) => x.id)])).toEqual([[['s1'], []]]);
     expect([...layout.actions, ...layout.above, ...layout.below]).toEqual([]);
   });
 });

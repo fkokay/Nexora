@@ -4,7 +4,7 @@ import type { CommandSpec, MenuCommand } from "../commands/types";
 import { confirmDialog } from "../confirmDialog";
 import { addLocalCalendarDays, localDateString } from "../dateUtils";
 import type { BulkAction } from "../list-page/BulkActionBar";
-import { DefinitionEmptyPane, DefinitionLayout } from "../list-page/DefinitionLayout";
+import { DefinitionLayout } from "../list-page/DefinitionLayout";
 import { isInPopup, openDialogs, useWindowKeyDown } from "../record-form/recordFormKeys";
 import { campaignState, type CampaignState } from "./campaignState";
 import {
@@ -262,9 +262,7 @@ export function useCampaignDefinitionScreen(o: Options) {
   );
 
   const pane =
-    mode === "none" ? (
-      <DefinitionEmptyPane>Bir kampanya seçin ya da F2 ile yeni kampanya ekleyin.</DefinitionEmptyPane>
-    ) : (
+    mode === "none" ? null : (
       <CampaignDefinitionForm
         mode={mode}
         current={current}

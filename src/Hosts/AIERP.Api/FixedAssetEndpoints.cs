@@ -73,21 +73,26 @@ public static class FixedAssetEndpoints
             if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
             if (SearchError(q) is { } searchError) return searchError;
             var assets = await Search(db.FixedAssets.AsNoTracking().Where(x => x.TenantId == tenantId), q)
-                .Select(x => new { x.Status, x.AcquisitionCostBase, x.ResidualValueBase, x.AccumulatedDepreciationBase, x.UsefulLifeMonths, x.InServiceDate })
                 .ToListAsync(ct);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var currentMonthIndex = today.Year * 12 + today.Month - 1;
-            var estimate = assets.Where(x => x.Status == FixedAssetStatus.Active).Sum(x =>
-            {
-                var elapsed = currentMonthIndex - (x.InServiceDate.Year * 12 + x.InServiceDate.Month - 1);
-                var depreciable = x.AcquisitionCostBase - x.ResidualValueBase;
-                return elapsed < 1 || elapsed > x.UsefulLifeMonths || depreciable <= 0 || x.AccumulatedDepreciationBase >= depreciable
-                    ? 0m : MonthlyDepreciation(x.AcquisitionCostBase, x.ResidualValueBase, x.UsefulLifeMonths);
-            });
+            var month = new DateOnly(today.Year, today.Month, 1);
+            var preview = await FixedAssetDepreciationRunEndpoints.BuildPreviewAsync(db, tenantId, month, true, null, ct);
+            var matchingIds = assets.Select(x => x.Id).ToHashSet();
+            var matchingPending = preview.ToPost.Where(x => matchingIds.Contains(x.AssetId)).ToArray();
+            var pending = matchingPending.Sum(x => x.AmountBase);
+            var pendingCount = matchingPending.Length;
+            var currentMonthEstimate = assets.Where(x => x.Status == FixedAssetStatus.Active
+                    && month >= FixedAssetDepreciationCalculation.FirstMonth(x)
+                    && month <= FixedAssetDepreciationCalculation.FinalMonth(x)
+                    && FixedAssetDepreciationCalculation.Remaining(x) > 0)
+                .Sum(x => FixedAssetDepreciationCalculation.Amount(x, month, FixedAssetDepreciationCalculation.Remaining(x)));
+            var currentMonthPosted = await db.FixedAssetDepreciationPostings.AsNoTracking()
+                .AnyAsync(x => x.TenantId == tenantId && x.PeriodStart == month && matchingIds.Contains(x.AssetId), ct);
             var cost = assets.Sum(x => x.AcquisitionCostBase);
             var accumulated = assets.Sum(x => x.AccumulatedDepreciationBase);
             return Results.Ok(new FixedAssetSummaryView(assets.Count, assets.Count(x => x.Status == FixedAssetStatus.Active),
-                assets.Count(x => x.Status == FixedAssetStatus.Disposed), cost, accumulated, cost - accumulated, estimate));
+                assets.Count(x => x.Status == FixedAssetStatus.Disposed), cost, accumulated, cost - accumulated, currentMonthEstimate, pending, pendingCount, currentMonthPosted,
+                month.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))));
         });
 
         // Tek kıymet (kart ve liste paneli): görünüm + açık zimmet, bağlı fatura kodu, VUK profili ve gömülü elden çıkarma özeti.
@@ -274,9 +279,7 @@ public static class FixedAssetEndpoints
             var lastMonth = new DateOnly(endMonth.Year, endMonth.Month, 1);
             var postings = await db.FixedAssetDepreciationPostings.AsNoTracking().Where(x => x.TenantId == tenantId && x.AssetId == id)
                 .ToDictionaryAsync(x => x.PeriodStart, ct);
-            var depreciable = asset.AcquisitionCostBase - asset.ResidualValueBase;
-            var plannedPerMonth = decimal.Max(0.01m, decimal.Round(depreciable / asset.UsefulLifeMonths, 2, MidpointRounding.AwayFromZero));
-            var remaining = depreciable - asset.AccumulatedDepreciationBase;
+            var remaining = FixedAssetDepreciationCalculation.Remaining(asset);
             var rows = new List<DepreciationScheduleLine>();
             for (var month = firstMonth; month <= lastMonth && remaining > 0; month = month.AddMonths(1))
             {
@@ -287,7 +290,7 @@ public static class FixedAssetEndpoints
                 }
                 // Keep the rounded monthly amount stable, then absorb any cent remainder
                 // in the final useful-life period so the schedule reaches residual value.
-                var amount = month == finalMonth ? remaining : decimal.Min(plannedPerMonth, remaining);
+                var amount = FixedAssetDepreciationCalculation.Amount(asset, month, remaining);
                 if (amount > 0) rows.Add(new(month, amount, false, null));
                 remaining -= amount;
             }
@@ -435,11 +438,8 @@ public static class FixedAssetEndpoints
                 .OrderByDescending(x => x.PeriodStart).Select(x => (DateOnly?)x.PeriodStart).FirstOrDefaultAsync(ct);
             if (month != (lastPosting?.AddMonths(1) ?? firstMonth))
                 return Results.Conflict(new { error = "Amortisman dönemleri sırayla kaydedilmelidir." });
-            var depreciable = asset.AcquisitionCostBase - asset.ResidualValueBase;
-            var remaining = depreciable - asset.AccumulatedDepreciationBase;
-            var amount = month == finalMonth
-                ? remaining
-                : decimal.Min(decimal.Max(0.01m, decimal.Round(depreciable / asset.UsefulLifeMonths, 2, MidpointRounding.AwayFromZero)), remaining);
+            var remaining = FixedAssetDepreciationCalculation.Remaining(asset);
+            var amount = FixedAssetDepreciationCalculation.Amount(asset, month, remaining);
             if (amount <= 0) return Results.Conflict(new { error = "Kıymetin amortismana tabi tutarı tamamen ayrılmış." });
             var mappings = await db.LedgerAccountMappings.AsNoTracking().Where(x => x.TenantId == tenantId &&
                     (x.MappingKey == DepreciationExpenseAccount || x.MappingKey == AccumulatedDepreciationAccount))
@@ -811,7 +811,8 @@ public sealed record FixedAssetView(Guid Id, string AssetCode, string Name, stri
         : (int)Math.Min(UsefulLifeMonths, decimal.Round(AccumulatedDepreciationBase / MonthlyDepreciationBase, 0, MidpointRounding.AwayFromZero));
 }
 public sealed record FixedAssetSummaryView(int Count, int ActiveCount, int DisposedCount, decimal AcquisitionCostBase,
-    decimal AccumulatedDepreciationBase, decimal NetBookValueBase, decimal CurrentMonthDepreciationEstimateBase);
+    decimal AccumulatedDepreciationBase, decimal NetBookValueBase, decimal CurrentMonthDepreciationEstimateBase,
+    decimal PendingDepreciationBase, int PendingDepreciationAssetCount, bool CurrentMonthPosted, string CurrentMonthLabel);
 public sealed record FixedAssetPurchaseInvoiceOption(Guid Id, string Code, Guid SupplierId, DateOnly InvoiceDate, decimal GrandTotal, Guid? JournalEntryId)
 {
     private static readonly System.Globalization.CultureInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");

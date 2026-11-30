@@ -7,6 +7,7 @@ describe("menuFor", () => {
   });
   it("lists the developer menu", () => {
     expect(menuFor("developer").map((i) => i.label)).toEqual(["Ana sayfa", "Gelen talepler", "Firma modülü", "Sayfa tasarımcısı", "Kurallar", "Yayınlar"]);
+    expect(menuFor("developer").some((i) => i.section === "company-module")).toBe(true);
   });
   it("lists the admin menu", () => {
     expect(menuFor("admin").map((i) => i.label)).toEqual(["Ana sayfa", "Kişiler ve roller", "Modül pazaryeri", "Bağlantılar", "Yapay zekâ", "Yayınlar"]);
@@ -39,6 +40,7 @@ const legacyCases: [string, StudioSection, string | undefined][] = [
   ["projects", "company-module", "code"],
   ["tool-source-workspaces", "company-module", "code"],
   ["tool-custom-data", "company-module", "data-models"],
+  ["building-blocks", "company-module", "catalog"],
   ["requests", "my-requests", undefined],
   ["adaptation", "screens", "pages"],
   ["tool-custom-pages", "screens", "pages"],

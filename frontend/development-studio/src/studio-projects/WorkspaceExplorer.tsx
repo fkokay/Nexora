@@ -8,6 +8,7 @@ import { confirmDialog } from "../ui/confirmDialog";
 import { updateWorkspaceRoute, maxManualWorkspaceFileBytes, linkedDevelopmentContext } from "./helpers";
 import { WorkspaceCodeEditor } from "../WorkspaceCodeEditor";
 import { DatabaseEngineer } from "../DatabaseEngineer";
+import { WorkspaceToolbarContext } from "./WorkspaceToolbarContext";
 import type { ApprovedHistoryCandidate, ArchitecturePlan, DevelopmentProject, SourceAnalysisResult, StudioKnowledgeAutoRefresh, StudioKnowledgeDocument, WorkspaceFileContent, WorkspaceFileEntry, WorkspaceFileListing, WorkspaceFileSearchResult, WorkspaceRequest, WorkspaceSearchResult, WorkspaceChanges } from "./types";
 
 export type WorkspaceExplorerProps = {
@@ -229,12 +230,11 @@ export function WorkspaceExplorer({
         <span className="wx-brand" aria-hidden="true">
           <Sparkles size={14} /> Studio
         </span>
-        <h2 id="workspace-explorer-title" className="wx-title">
-          <span>İzole çalışma alanı · {workspaceProject?.name}</span>
-          <code>
-            {fileWorkspace.workspaceBranchName ?? fileWorkspace.branchName}
-          </code>
-        </h2>
+        <WorkspaceToolbarContext
+          projectName={workspaceProject?.name}
+          branchName={fileWorkspace.workspaceBranchName ?? fileWorkspace.branchName}
+          requestTitle={fileWorkspace.developmentRequestTitle}
+        />
         {headerExtra}
         <button
           type="button"

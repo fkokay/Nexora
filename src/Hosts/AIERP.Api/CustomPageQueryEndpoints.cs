@@ -383,14 +383,18 @@ internal static class CustomPageQueryEndpoints
         using var document = JsonDocument.Parse(definitionJson);
         if (!document.RootElement.TryGetProperty("components", out var components) || components.ValueKind != JsonValueKind.Array) return null;
         string? root = null;
-        foreach (var component in components.EnumerateArray())
+        foreach (var wantedSlot in new[] { "head", "section" })
         {
-            if (component.ValueKind != JsonValueKind.Object || !component.TryGetProperty("props", out var props) || props.ValueKind != JsonValueKind.Object) continue;
-            if (!(component.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "formCard")
-                || !(props.TryGetProperty("slot", out var slot) && slot.ValueKind == JsonValueKind.String && slot.GetString() == "section")) continue;
-            var key = props.TryGetProperty("recordKey", out var recordKey) && recordKey.ValueKind == JsonValueKind.String ? recordKey.GetString()! : "";
-            root = RecordKeyRoot.Match(key) is { Success: true } match ? match.Groups[1].Value : null;
-            break;
+            foreach (var component in components.EnumerateArray())
+            {
+                if (component.ValueKind != JsonValueKind.Object || !component.TryGetProperty("props", out var props) || props.ValueKind != JsonValueKind.Object) continue;
+                if (!(component.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "formCard")
+                    || !(props.TryGetProperty("slot", out var slot) && slot.ValueKind == JsonValueKind.String && slot.GetString() == wantedSlot)) continue;
+                var key = props.TryGetProperty("recordKey", out var recordKey) && recordKey.ValueKind == JsonValueKind.String ? recordKey.GetString()! : "";
+                root = RecordKeyRoot.Match(key) is { Success: true } match ? match.Groups[1].Value : null;
+                break;
+            }
+            if (root is not null) break;
         }
         if (root is null) return null;
         var queries = TenantCustomPageQueries.ReadQueries(definitionJson);

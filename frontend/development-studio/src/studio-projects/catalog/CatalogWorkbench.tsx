@@ -27,6 +27,10 @@ export type CatalogWorkbenchProps = {
   version?: number;
   /** Açık formun kaydedilmemiş değişiklik durumu; yeniden okuma (formu yeniden kurar) öncesi sormak için. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Üst araç çubuğu dış sayfa başlığında gösterildiğinde gizlenir. */
+  showToolbar?: boolean;
+  /** Çalışma alanındaki uzantı dosyaları; henüz yalnızca listelenir. */
+  extensionFiles?: string[];
 };
 
 type Selection = { kind: CatalogKind; code: string | null } | null;
@@ -36,7 +40,7 @@ const labelOf = (entry: CatalogEntry) => (typeof entry.json.label === "string" &
 const pathsOf = (entry: CatalogEntry): string[] =>
   entry.kind === "component" ? [entry.jsonPath, entry.cssPath, entry.jsPath] : [entry.sqlPath, entry.jsonPath].filter((p): p is string => !!p);
 
-export function CatalogWorkbench({ root, entries, errors, canEdit, canDevelop, token, writeFiles, onPublish, changedPaths = [], fileShas = {}, version = 0, onDirtyChange }: CatalogWorkbenchProps) {
+export function CatalogWorkbench({ root, entries, errors, canEdit, canDevelop, token, writeFiles, onPublish, changedPaths = [], fileShas = {}, version = 0, onDirtyChange, showToolbar = true, extensionFiles = [] }: CatalogWorkbenchProps) {
   const [selection, setSelection] = useState<Selection>(() => (entries[0] ? { kind: entries[0].kind, code: entries[0].code } : null));
   const [operations, setOperations] = useState<ErpOperation[] | null>([]);
   const [formKey, setFormKey] = useState(0);
@@ -106,17 +110,21 @@ export function CatalogWorkbench({ root, entries, errors, canEdit, canDevelop, t
 
   return (
     <div className="sp-cw">
-      <div className="sp-cw-top">
+      {showToolbar && <div className="sp-cw-top">
         <span className="sp-cw-root">{root}</span>
         <span className="sp-cw-spacer" />
         <button type="button" className="ns-btn ns-btn-primary" onClick={() => void publish()}>
           <Rocket size={14} /> Sürüm yayınla
         </button>
-      </div>
+      </div>}
       <div className="sp-cw-wrap">
         <nav className="sp-cw-tree" aria-label="Yapı taşları">
           {group("dataSource", "Veri kaynakları", "Yeni veri kaynağı", "▤")}
           {group("action", "Eylemler", "Yeni eylem", "⏵")}
+          <section className="sp-cw-group">
+            <h4>Uzantılar <button type="button" className="sp-cw-new" disabled title="Uzantı deneme yakında">+ Yeni</button></h4>
+            {extensionFiles.length === 0 ? <p className="sp-cw-hint">Uzantı dosyası yok.</p> : extensionFiles.map(path => <div className="sp-cw-item sp-cw-extension" key={path}><span aria-hidden="true">⚡</span>{path}<button type="button" disabled title="Uzantı deneme yakında">Dene</button></div>)}
+          </section>
           {group("component", "Bileşenler", "Yeni bileşen", "⬚")}
           <section className="sp-cw-group">
             <h4>Dosyalar</h4>

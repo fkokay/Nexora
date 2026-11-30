@@ -32,12 +32,16 @@ public sealed class FixedAssetSystemPagesTests
         "duranVarlik.kiymet.listele", "duranVarlik.kiymet.ozet", "duranVarlik.kiymet.getir", "duranVarlik.kiymet.olustur",
         "duranVarlik.alisFaturalari", "duranVarlik.vukOmurKatalogu", "duranVarlik.edinim.muhasebe", "duranVarlik.edinim.yevmiyele",
         "duranVarlik.amortisman.plani", "duranVarlik.amortisman.kaydet", "duranVarlik.vergiAmortismani.plani",
+        "duranVarlik.amortisman.topluOnizleme", "duranVarlik.amortisman.topluAtlanan", "duranVarlik.amortisman.topluKayitli",
+        "duranVarlik.amortisman.topluKaydet", "duranVarlik.amortisman.topluGecmis", "duranVarlik.amortisman.topluDetay",
         "duranVarlik.vergiAmortismani.kaydet", "duranVarlik.eldenCikarma.kaydet", "duranVarlik.zimmet.listele", "duranVarlik.zimmet.iadeAl"
     ];
     private static readonly string[] Reads =
     [
         "duranVarlik.kiymet.listele", "duranVarlik.kiymet.ozet", "duranVarlik.kiymet.getir", "duranVarlik.alisFaturalari",
         "duranVarlik.vukOmurKatalogu", "duranVarlik.edinim.muhasebe", "duranVarlik.amortisman.plani", "duranVarlik.vergiAmortismani.plani",
+        "duranVarlik.amortisman.topluOnizleme", "duranVarlik.amortisman.topluAtlanan", "duranVarlik.amortisman.topluKayitli", "duranVarlik.amortisman.topluGecmis",
+        "duranVarlik.amortisman.topluDetay",
         "duranVarlik.zimmet.listele"
     ];
 
@@ -73,7 +77,7 @@ public sealed class FixedAssetSystemPagesTests
         Assert.Equal(("/api/fixed-assets/summary", "record"), (summary.Route, summary.Result.Shape));
         Assert.Equal(new[] { "q" }, summary.Parameters.Select(x => x.Name));
         Assert.Equal(new[] { "count", "activeCount", "disposedCount", "acquisitionCostBase", "accumulatedDepreciationBase", "netBookValueBase",
-            "currentMonthDepreciationEstimateBase" }, summary.Result.Columns.Select(x => x.Code));
+            "currentMonthDepreciationEstimateBase", "pendingDepreciationBase", "pendingDepreciationAssetCount", "currentMonthPosted", "currentMonthLabel" }, summary.Result.Columns.Select(x => x.Code));
 
         var create = Op("duranVarlik.kiymet.olustur");
         Assert.Equal(("POST", "/api/fixed-assets", "insert"), (create.Method, create.Route, create.PageKind));
@@ -257,7 +261,7 @@ public sealed class FixedAssetSystemPagesTests
         Assert.Equal(template, (string?)Definition(key)["template"]?["name"]);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.Contains(key, StandardMenuEndpoints.PageKeys);
-        Assert.All(standard.Items, x => Assert.True(x.Since == 1 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True((x.Since == 1 || key == "fixed-assets" && x.Since == 2) && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
         Assert.All(operations, name => Assert.True((name.StartsWith("duranVarlik.", StringComparison.Ordinal) || name == "finans.muhasebe.hesap.listele")
             && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
@@ -328,10 +332,29 @@ public sealed class FixedAssetSystemPagesTests
         AssertWrites(key, "{{kiymet.rows[0].id}}");
     }
 
+    [Fact]
+    public void Depreciation_run_standard_exposes_preview_post_and_history_workflow()
+    {
+        const string key = "fixed-asset-depreciation-run";
+        var definition = Definition(key);
+        Assert.Equal("free", (string)definition["template"]!["name"]!);
+        var components = definition["components"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["id"]!);
+        Assert.Equal("dialog", (string)components["parametreler"]["props"]!["slot"]!);
+        Assert.Equal("Şu döneme kadar (ayın ilk günü)", (string)components["donem"]["props"]!["label"]!);
+        Assert.True((bool)components["donem"]["props"]!["required"]!);
+        Assert.Equal("query", (string)components["amortismanKaydet"]["props"]!["actionType"]!);
+        Assert.Contains("geri alınamayacak", (string)components["amortismanKaydet"]["props"]!["confirmText"]!, StringComparison.OrdinalIgnoreCase);
+        var queries = definition["queries"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["id"]!);
+        Assert.Equal("duranVarlik.amortisman.topluOnizleme", (string)queries["onizleme"]["operation"]!);
+        Assert.Equal("duranVarlik.amortisman.topluKaydet", (string)queries["topluKaydet"]["operation"]!);
+        Assert.Equal("duranVarlik.amortisman.topluGecmis", (string)queries["gecmis"]["operation"]!);
+    }
+
     [Theory]
     [InlineData("fixed-assets", "fixedAssetsOperations.fixture.json")]
     [InlineData("fixed-asset-create", "fixedAssetCreateOperations.fixture.json")]
     [InlineData("fixed-asset-card", "fixedAssetCardOperations.fixture.json")]
+    [InlineData("fixed-asset-depreciation-run", "fixedAssetDepreciationRunOperations.fixture.json")]
     public async Task Frontend_fixture_matches_catalog(string key, string fixtureFile)
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
