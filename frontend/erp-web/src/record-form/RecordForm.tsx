@@ -102,6 +102,8 @@ export type RecordFormPageProps = {
   aside?: ReactNode;
   /** "dialog" fits the same structure inside an existing modal: tighter padding, no full-height stretch. */
   variant?: "page" | "dialog";
+  /** Optional shortcuts for embedded definition forms that keep dialog chrome but need their host's footer keys. */
+  footerHints?: string[];
   /** Document chrome (page variant): the document screen's header instead of the record header. */
   document?: RecordFormDocument;
   /**
@@ -148,6 +150,7 @@ export function RecordFormPage({
   dirty,
   aside,
   variant = "page",
+  footerHints,
   document: documentChrome,
   commandsActive = true,
   ownSave = false,
@@ -363,7 +366,7 @@ export function RecordFormPage({
         hasAside ? "Ctrl+. bağlam paneli" : null,
         escapeEnabled ? "Esc kapat" : null,
       ].filter((hint): hint is string => !!hint)
-    : [];
+    : variant === "dialog" ? (footerHints ?? []) : [];
 
   const modeBadge = viewOnly ? "GÖRÜNTÜLEME" : mode === "edit" ? "DÜZENLEME" : "YENİ KAYIT";
   // Right side of the header: change note, record navigation, the form's own buttons (no bar), Vazgeç.

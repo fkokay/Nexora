@@ -113,7 +113,7 @@
 #root .app-shell .crm-opp-rf .crm-opp-presets > button:first-child { margin-left: 0; border-radius: var(--nx-radius-control) 0 0 var(--nx-radius-control); }
 #root .app-shell .crm-opp-rf .crm-opp-presets > button:last-child { border-radius: 0 var(--nx-radius-control) var(--nx-radius-control) 0; }
 #root .app-shell .crm-opp-rf .crm-opp-presets > button:hover { background: var(--nx-canvas); }
-#root .app-shell .crm-opp-rf .crm-opp-presets > button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--nx-primary); background: var(--nx-primary); color: var(--nx-on-primary); }
+#root .app-shell .crm-opp-rf .crm-opp-presets > button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--nx-primary); background: var(--nx-surface); color: var(--nx-primary-strong); font-weight: 650; box-shadow: inset 0 -2px var(--nx-primary); }
 #root .app-shell .crm-opp-rf .crm-opp-presets > button:focus-visible { position: relative; z-index: 2; outline: 2px solid var(--nx-primary); outline-offset: 1px; }
 #root .crm-opp-rf .crm-opp-weighted { color: var(--nx-text); font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #root .crm-opp-rf .crm-opp-tip { margin: 0; padding: 8px 10px; border-radius: var(--nx-radius-card); background: var(--nx-table-head); color: var(--nx-muted); font-size: 12px; line-height: 1.5; }

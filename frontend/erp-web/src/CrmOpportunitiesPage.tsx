@@ -40,7 +40,7 @@ import {
   type ScreenField,
 } from "./crm-opportunities/types";
 import { problemDetail } from "./erpApi";
-import { dropPageParam, usePageParams } from "./pageNavigation";
+import { dropPageParam, setPageParams, usePageParams } from "./pageNavigation";
 
 export default function CrmOpportunitiesPage({
   token,
@@ -64,6 +64,7 @@ export default function CrmOpportunitiesPage({
     [panelTab, setPanelTab] = useState("summary"),
     [createOpen, setCreateOpen] = useState(initialCreate);
   const exportRef = useRef<GridExportActions | null>(null);
+  const stayForNext = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const [editingOpportunity, setEditingOpportunity] = useState<Opportunity | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Opportunity | null>(null);
@@ -638,10 +639,20 @@ export default function CrmOpportunitiesPage({
           notes={notes}
           busy={busy}
           onClose={closeCreate}
+          onOpenCustomer={(customerId) => {
+            setPageParams("customer-edit", { customerId });
+            onNavigate("customer-edit");
+          }}
+          onSaveIntent={(stay) => { stayForNext.current = stay; }}
+          onReset={clearForm}
           onSubmit={(event) => {
             void (editingOpportunity ? update(event) : create(event)).then((saved) => {
               if (saved) {
-                if (initialCreate) {
+                if (stayForNext.current) {
+                  stayForNext.current = false;
+                  clearForm();
+                  setCreateOpen(true);
+                } else if (initialCreate) {
                   dropOpportunityParam();
                   clearForm();
                   onNavigate("crm-opportunities");

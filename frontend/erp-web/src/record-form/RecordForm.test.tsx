@@ -97,6 +97,17 @@ function closeOpenDialogs() {
 }
 
 describe('RecordFormPage in a dialog', () => {
+  it('can show host shortcut hints in the dialog footer when requested', () => {
+    inView(
+      <div className="modal-backdrop"><div className="modal">
+        <RecordFormPage variant="dialog" title="Grup" mode="create" busy={false} saveLabel="Kaydet" onSubmit={() => {}} onCancel={() => {}} footerHints={["F2 yeni", "Ctrl+S kaydet", "Ctrl+. bağlam paneli", "Esc vazgeç"]}>
+          <input aria-label="Grup adı" />
+        </RecordFormPage>
+      </div></div>,
+    );
+    expect(Array.from(document.querySelectorAll('.rf-keys span')).map((node) => node.textContent)).toEqual(["F2 yeni", "Ctrl+S kaydet", "Ctrl+. bağlam paneli", "Esc vazgeç"]);
+  });
+
   it('keeps a clickable Kaydet (Ctrl+S), Kaydet ve Yeni and Temizle inside the modal', () => {
     const onSubmit = vi.fn();
     const onSaveIntent = vi.fn();
