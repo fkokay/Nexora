@@ -380,3 +380,4 @@ uretim.recete.olustur
 uretim.recete.pasifeAl
 uretim.recete.sil
 uretim.recete.tumunuListele
+uretim.verimlilik.oee
