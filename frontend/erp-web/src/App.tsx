@@ -711,6 +711,7 @@ function AppContent() {
       "manufacturing-work-center-create": "İş Merkezi Tanımla",
       "manufacturing-orders": "Üretim Emirleri",
       "manufacturing-mrp": "Malzeme Planlama",
+      "manufacturing-capacity": "Kapasite yükleme",
       "inventory-stock": "Stok Kartları",
       "inventory-stock-create": "Yeni stok kartı",
       "inventory-categories": "Kategoriler",

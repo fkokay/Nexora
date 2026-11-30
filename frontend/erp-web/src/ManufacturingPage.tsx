@@ -48,13 +48,14 @@ import {
   type RecordFormTab,
 } from "./record-form/RecordForm";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
-import { DefinitionEmptyPane, DefinitionLayout } from "./list-page/DefinitionLayout";
+import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
 import { StatusTag } from "./list-page/StatusTag";
 import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import type { GridExportActions } from "./AdvancedDataGrid";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
+import { ListFooter } from "./list-page/ListFooter";
 import type { MenuCommand, PageCommands } from "./commands/types";
 import { useStockDetailPanelOpen } from "./inventory/components/InventoryStockDetailPanel";
 import SalesDocumentGrid from "./sales/components/SalesDocumentGrid";
@@ -296,6 +297,10 @@ const manufacturingSections: Record<
     description:
       "Talebi, mevcut stok ve tedarikle karşılaştırıp üretim önerilerini hazırlayın.",
   },
+  "manufacturing-capacity": {
+    title: "Kapasite yükleme",
+    description: "İş merkezlerinin günlük kullanılabilir ve tahsis edilmiş kapasitesini inceleyin.",
+  },
   "manufacturing-cost-variance": {
     title: "Maliyet analizi",
     description:
@@ -477,6 +482,7 @@ export default function ManufacturingPage({
     [wcOverhead, setWcOverhead] = useState("0");
   // İş merkezleri definition screen: Yeni (F2) opens the create form in the right pane.
   const [wcCreating, setWcCreating] = useState(false);
+  const [wcEditingId, setWcEditingId] = useState("");
   const workCenterDefRef = useRef<HTMLDivElement>(null);
   const [calendarReloadKey, setCalendarReloadKey] = useState(0);
   const [calendarCenterId, setCalendarCenterId] = useState(""),
@@ -1320,6 +1326,34 @@ export default function ManufacturingPage({
       if (mutationIsCurrent(captured)) setBusy(false);
     }
   }
+  async function updateWorkCenter(e: FormEvent) {
+    e.preventDefault();
+    if (!wcEditingId) return;
+    const captured = captureMutationEpoch(); setBusy(true); setError(""); setNotice("");
+    try {
+      await request(`/api/manufacturing/work-centers/${wcEditingId}`, { method: "PUT", body: JSON.stringify({
+        code: wcCode, name: wcName, capacityMinutesPerDay: Number(wcCapacity),
+        laborCostPerHourBase: Number(wcLabor), overheadCostPerHourBase: Number(wcOverhead),
+      }) });
+      if (!mutationIsCurrent(captured)) return;
+      setWcEditingId(""); setNotice("İş merkezi güncellendi."); await refresh();
+    } catch (e) { if (mutationIsCurrent(captured)) setError((e as Error).message); }
+    finally { if (mutationIsCurrent(captured)) setBusy(false); }
+  }
+  function beginEditWorkCenter(center: WorkCenter) {
+    setError(""); setNotice(""); setWcCode(center.code); setWcName(center.name);
+    setWcCapacity(String(center.capacityMinutesPerDay)); setWcLabor(String(center.laborCostPerHourBase));
+    setWcOverhead(String(center.overheadCostPerHourBase)); setWcCreating(false); setWcEditingId(center.id);
+  }
+  async function changeWorkCenterState(center: WorkCenter) {
+    const activating = !center.isActive;
+    if (!activating && !(await confirmDialog({ title: "İş merkezini pasife al", message: `${center.code} iş merkezi pasife alınsın mı? Açık emir operasyonları varsa işlem yapılamaz.`, tone: "warning", confirmLabel: "Pasife al" }))) return;
+    const captured = captureMutationEpoch(); setBusy(true); setError(""); setNotice("");
+    try { await request(`/api/manufacturing/work-centers/${center.id}/${activating ? "activate" : "deactivate"}`, { method: "POST" });
+      if (!mutationIsCurrent(captured)) return; setNotice(activating ? "İş merkezi etkinleştirildi." : "İş merkezi pasife alındı."); await refresh();
+    } catch (e) { if (mutationIsCurrent(captured)) setError((e as Error).message); }
+    finally { if (mutationIsCurrent(captured)) setBusy(false); }
+  }
   function changeCalendarCenter(centerId: string) {
     if (centerId === calendarCenterId) return;
     selectedCalendarCenterId.current = centerId;
@@ -1335,7 +1369,9 @@ export default function ManufacturingPage({
   }
   // İş merkezleri definition screen (list left, record right). The create form asks before a typed draft is dropped;
   // an open work centre's calendar / rule edits keep today's behaviour (switching rows does not ask).
-  const workCenterDraftDirty = wcCreating && !!(wcCode.trim() || wcName.trim());
+  const editedCenter = workCenters.find((x) => x.id === wcEditingId);
+  const workCenterDraftDirty = wcCreating ? !!(wcCode.trim() || wcName.trim()) : !!editedCenter &&
+    (wcName !== editedCenter.name || wcCapacity !== String(editedCenter.capacityMinutesPerDay) || wcLabor !== String(editedCenter.laborCostPerHourBase) || wcOverhead !== String(editedCenter.overheadCostPerHourBase));
   async function confirmWorkCenterDiscard() {
     return (
       !workCenterDraftDirty ||
@@ -1354,6 +1390,8 @@ export default function ManufacturingPage({
   async function closeWorkCenterPane() {
     if (!(await confirmWorkCenterDiscard())) return;
     setWcCreating(false);
+    setWcEditingId("");
+    setWcCode(""); setWcName(""); setWcCapacity("480"); setWcLabor("0"); setWcOverhead("0");
     changeCalendarCenter("");
     focusWorkCenterList();
   }
@@ -1361,13 +1399,16 @@ export default function ManufacturingPage({
     if (id === calendarCenterId && !wcCreating) return;
     if (!(await confirmWorkCenterDiscard())) return;
     setWcCreating(false);
+    setWcEditingId("");
     changeCalendarCenter(id);
   }
   function startWorkCenterCreate() {
     setError("");
     setNotice("");
+    setWcCode(""); setWcName(""); setWcCapacity("480"); setWcLabor("0"); setWcOverhead("0");
     changeCalendarCenter("");
     setWcCreating(true);
+    setWcEditingId("");
     window.setTimeout(
       () => document.getElementById("mfg-wc-create")?.querySelector<HTMLInputElement>("input:not([disabled])")?.focus(),
       0,
@@ -3520,6 +3561,7 @@ export default function ManufacturingPage({
                     className="rf-mono"
                     value={wcCode}
                     onChange={(e) => setWcCode(e.target.value)}
+                    readOnly={!!wcEditingId}
                     required
                     maxLength={48}
                     placeholder="WC-MONTAJ"
@@ -3732,19 +3774,21 @@ export default function ManufacturingPage({
     },
     open: {
       disabledReason: selectedWorkCenter ? undefined : "Önce bir kayıt seçin",
-      run: () => {
-        window.setTimeout(
-          () => workCenterDefRef.current?.querySelector<HTMLElement>(".nx-def-pane [role='tab'][aria-selected='true']")?.focus(),
-          0,
-        );
-      },
+      run: () => { if (selectedWorkCenter) beginEditWorkCenter(selectedWorkCenter); },
     },
-    delete: {
-      disabledReason: selectedWorkCenter
-        ? "İş merkezi silinemez; durumu Genel sekmesinden değiştirilir."
-        : "Önce bir kayıt seçin",
+    more: [
+      ...(selectedWorkCenter ? [{ id: "work-center-edit", label: "Düzenle", disabledReason: busyReason, run: () => beginEditWorkCenter(selectedWorkCenter) },
+        { id: "work-center-state", label: selectedWorkCenter.isActive ? "Pasife al" : "Etkinleştir", disabledReason: busyReason, run: () => void changeWorkCenterState(selectedWorkCenter) }] : []),
+      csvExportCommand(workCenterGridExportRef),
+    ],
+    view: { hidden: true },
+    delete: { hidden: true },
+    refresh: { disabledReason: busyReason, run: () => void refresh() },
+    export: {
+      label: "Excel",
+      disabledReason: busyReason,
+      run: () => void workCenterGridExportRef.current?.exportExcel(),
     },
-    more: [csvExportCommand(workCenterGridExportRef)],
   };
   const mrpCommands: PageCommands = {
     refresh: { disabledReason: busyReason, run: () => void refresh() },
@@ -3825,7 +3869,7 @@ export default function ManufacturingPage({
         <DefinitionLayout
           rootRef={workCenterDefRef}
           className="work-center-def"
-          paneOpen={wcCreating || !!selectedWorkCenter}
+          paneOpen={wcCreating || !!wcEditingId || !!selectedWorkCenter}
           paneLabel="İş merkezi kaydı"
           list={
             <>
@@ -3837,36 +3881,24 @@ export default function ManufacturingPage({
           onRefresh={refreshList}
           toolsSlotRef={setWorkCenterToolsSlot}
         >
-          <ListChipGroup
-            label="Durum"
-            value={workCenterStatus}
-            onChange={setWorkCenterStatus}
-            allowClear
-            options={[
-              { value: "Active", label: "Aktif", count: activeWorkCenterCount },
-              {
-                value: "Inactive",
-                label: "Pasif",
-                count: workCenters.length - activeWorkCenterCount,
-              },
-            ]}
-          />
+          <label className="work-center-status-filter">
+            <span>Durum</span>
+            <select
+              aria-label="Durum"
+              value={workCenterStatus}
+              onChange={(event) => setWorkCenterStatus(event.target.value)}
+            >
+              <option value="">Tümü</option>
+              <option value="Active">Aktif</option>
+              <option value="Inactive">Pasif</option>
+            </select>
+          </label>
         </ListToolbar>
           <section
             className="work-center-card work-center-list-card"
             aria-label="Tanımlı iş merkezleri"
           >
-            {workCenters.length === 0 ? (
-              <div className="manufacturing-empty">
-                <Factory size={22} />
-                <b>Henüz iş merkezi tanımlanmamış</b>
-                <span>
-                  Üretim kapasitesini planlamak için önce bir iş merkezi
-                  tanımlayın.
-                </span>
-              </div>
-            ) : (
-              <div className="manufacturing-table-wrap work-center-list-table list-v2-list">
+            <div className="manufacturing-table-wrap work-center-list-table list-v2-list">
                 <AdvancedDataGrid
                   gridId="manufacturing-work-centers"
                   {...screenViewGridDefaults(visibleWorkCenterFields)}
@@ -3874,7 +3906,6 @@ export default function ManufacturingPage({
                   hideSearch
                   enableRowSelection={false}
                   toolbarContainer={workCenterToolsSlot}
-                  hideExport
                   exportActionsRef={workCenterGridExportRef}
                   aria-label="İş merkezi kayıtları"
                   selectable
@@ -3916,23 +3947,48 @@ export default function ManufacturingPage({
                     ))}
                   </tbody>
                 </AdvancedDataGrid>
+            </div>
+            {visibleWorkCenters.length === 0 && (
+              <div className="work-center-empty" role="status">
+                <Factory size={22} aria-hidden="true" />
+                <div className="work-center-empty-copy">
+                  <b>{workCenters.length === 0 ? "Henüz iş merkezi tanımlanmamış" : "Filtreyle eşleşen iş merkezi yok"}</b>
+                  <span>
+                    {workCenters.length === 0
+                      ? "Üretim kapasitesini planlamak için önce bir iş merkezi tanımlayın."
+                      : "Arama veya durum seçimini değiştirip yeniden deneyin."}
+                  </span>
+                </div>
+                {workCenters.length === 0 && (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => void confirmWorkCenterDiscard().then((ok) => ok && startWorkCenterCreate())}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    İş merkezi ekle
+                  </button>
+                )}
               </div>
             )}
+            <ListFooter>
+              <span><span>{workCenters.length.toLocaleString("tr-TR")}</span> <span>iş merkezi</span> · <span>{activeWorkCenterCount.toLocaleString("tr-TR")}</span> <span>aktif</span></span>
+            </ListFooter>
           </section>
             </>
           }
           pane={
-            wcCreating ? (
+            wcCreating || wcEditingId ? (
               <section id="mfg-wc-create" className="inv-rf-embedded mfg-wc-embedded">
                 <RecordFormPage
                   variant="dialog"
                   className="mfg-rf"
-                  title="İş Merkezi Tanımlama"
-                  mode="create"
+                  title={wcEditingId ? "İş Merkezini Düzenle" : "İş Merkezi Tanımlama"}
+                  mode={wcEditingId ? "edit" : "create"}
                   busy={busy}
-                  saveLabel="İş Merkezini Kaydet"
+                  saveLabel={wcEditingId ? "Değişiklikleri Kaydet" : "İş Merkezini Kaydet"}
                   onSubmit={(event) =>
-                    void createWorkCenter(event, (id) => {
+                    wcEditingId ? void updateWorkCenter(event) : void createWorkCenter(event, (id) => {
                       setWcCreating(false);
                       setNotice("İş merkezi oluşturuldu.");
                       void refresh().then(() => {
@@ -3945,15 +4001,11 @@ export default function ManufacturingPage({
                   onDismissError={() => setError("")}
                 >
                   {workCenterFormBody(
-                    "Çekirdek alanlar kayıttan sonra değiştirilemez; çalışma takvimi ve kurulum kuralları bu ekrandan ayarlanır.",
+                    wcEditingId ? "Kod sabittir. Ad, günlük kapasite ve saatlik maliyetler güncellenebilir; çalışma takvimi ayrı yönetilir." : "Çalışma takvimini ve kurulum kurallarını iş merkezleri listesinden ayarlayın.",
                   )}
                 </RecordFormPage>
               </section>
-            ) : !selectedWorkCenter ? (
-              <DefinitionEmptyPane>
-                Bir iş merkezi seçin ya da F2 ile yeni iş merkezi ekleyin.
-              </DefinitionEmptyPane>
-            ) : (
+            ) : selectedWorkCenter ? (
           <RecordDetailPanel
             className="mfg-work-center-detail"
             ariaLabel="Seçili iş merkezi ayrıntısı"
@@ -3973,7 +4025,11 @@ export default function ManufacturingPage({
               { label: "Vardiya", value: `${minuteOfDayLabel(selectedWorkCenter.shiftStartMinuteOfDay)} – ${minuteOfDayLabel(selectedWorkCenter.shiftEndMinuteOfDay)}` },
             ]}
             onClose={() => void closeWorkCenterPane()}
-          >            {!selectedWorkCenter ? (
+          >
+            <div className="mfg-work-center-detail-actions">
+              <button type="button" className="secondary small-button" onClick={() => beginEditWorkCenter(selectedWorkCenter)}>Düzenle</button>
+            </div>
+            {!selectedWorkCenter ? (
               <div className="manufacturing-empty" role="status">
                 Çalışma takvimi ayarları için önce bir iş merkezi tanımlayın.
               </div>
@@ -4766,7 +4822,7 @@ export default function ManufacturingPage({
               </>
             )}
           </RecordDetailPanel>
-            )
+            ) : null
           }
         />
       )}
