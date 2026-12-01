@@ -309,6 +309,8 @@ const manufacturingSections: Record<
     description: "İş merkezlerinin günlük kullanılabilir ve tahsis edilmiş kapasitesini inceleyin.",
   },
   "manufacturing-completions": { title: "Üretim bildirimleri", description: "Tamamlanan üretim emirlerinin iyi miktar ve fire kayıtlarını izleyin." },
+  "manufacturing-quality": { title: "Kalite kontrol", description: "Giriş, ara ve son kalite kontrol kayıtlarını yönetin." },
+  "manufacturing-oee": { title: "Verimlilik (OEE)", description: "İş merkezlerinin kullanılabilirlik, performans ve kalite verimliliğini inceleyin." },
   "manufacturing-cost-variance": {
     title: "Maliyet analizi",
     description:

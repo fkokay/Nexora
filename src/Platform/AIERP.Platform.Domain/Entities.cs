@@ -1034,6 +1034,36 @@ public sealed class ManufacturingSetupFamily
     public byte[] RowVersion { get; set; } = [];
 }
 
+public enum ManufacturingQualityStage { Incoming = 1, InProcess = 2, Final = 3 }
+public enum ManufacturingQualityResult { Pending = 1, Accepted = 2, Rejected = 3, PartiallyAccepted = 4 }
+public enum ManufacturingQualityStatus { Open = 1, Closed = 2, Cancelled = 3 }
+
+public sealed class ManufacturingQualityInspection
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = "";
+    public ManufacturingQualityStage Stage { get; set; }
+    public Guid StockItemId { get; set; }
+    public Guid? ManufacturingOrderId { get; set; }
+    public Guid? ManufacturingOrderOperationId { get; set; }
+    public Guid? SupplierId { get; set; }
+    public Guid? WarehouseId { get; set; }
+    public decimal InspectedQuantity { get; set; }
+    public decimal AcceptedQuantity { get; set; }
+    public decimal RejectedQuantity { get; set; }
+    public ManufacturingQualityResult Result { get; set; } = ManufacturingQualityResult.Pending;
+    public string? DefectReason { get; set; }
+    public string? Notes { get; set; }
+    public Guid? InspectedByEmployeeId { get; set; }
+    public ManufacturingQualityStatus Status { get; set; } = ManufacturingQualityStatus.Open;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public Guid CreatedByUserId { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+    public Guid? ClosedByUserId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
 public sealed class BillOfMaterialOperation
 {
     public Guid Id { get; set; } = Guid.NewGuid();

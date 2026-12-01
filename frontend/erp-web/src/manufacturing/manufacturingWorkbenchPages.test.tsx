@@ -2,14 +2,17 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OperationsPage from "../ManufacturingOperationsPage";
 import CompletionsPage from "../ManufacturingCompletionsPage";
+import OeePage from "../ManufacturingOeePage";
 
 const calls: {url:string;method:string;body:unknown}[]=[];
 let operationRows: any[]=[];
 let completionPayload: any;
+let oeePayload: any;
 vi.mock("../commands/PageCommandsSlot",()=>({PageCommandsSlot:()=>null}));
 vi.mock("../authApi",()=>({authenticatedFetch:vi.fn(async(url:string,_token:string,init?:RequestInit)=>{
   const method=init?.method??"GET";calls.push({url,method,body:init?.body?JSON.parse(String(init.body)):null});
   if(url.startsWith("/api/manufacturing/operations")) return new Response(JSON.stringify(operationRows),{status:200});
+  if(url.startsWith("/api/manufacturing/oee")) return new Response(JSON.stringify(oeePayload),{status:200});
   if(url==="/api/manufacturing/work-centers") return new Response(JSON.stringify([{id:"wc1",code:"WC-1",name:"Kesim"}]),{status:200});
   if(url==="/api/manufacturing/operators") return new Response(JSON.stringify([{id:"emp1",personnelCode:"P-1",fullName:"Ayşe Kaya"}]),{status:200});
   return new Response(JSON.stringify(completionPayload),{status:200});
@@ -37,5 +40,12 @@ describe("manufacturing workbench pages",()=>{
     render(<CompletionsPage token="token" onNavigate={()=>{}}/>);
     expect((await screen.findAllByText("Hatalı kesim")).length).toBeGreaterThanOrEqual(2); expect((await screen.findAllByText("%8")).length).toBeGreaterThanOrEqual(1); expect((await screen.findAllByText("92")).length).toBeGreaterThanOrEqual(2); expect((await screen.findAllByText("8")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("region",{name:"Fire nedenleri"})).toBeTruthy();
+  });
+  it("shows OEE indicators and work-center metrics, then filters and reloads when a row is selected",async()=>{
+    oeePayload={from:"2026-11-01",to:"2026-11-30",workCenters:[{id:"wc1",code:"WC-1",name:"Kesim",isActive:true,availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,goodQuantity:90,scrapQuantity:10,availabilityPercent:40,performancePercent:125,qualityPercent:90,oeePercent:45,completedOperationCount:2,orderCount:1}],total:{availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,goodQuantity:90,scrapQuantity:10,availabilityPercent:40,performancePercent:125,qualityPercent:90,oeePercent:45,completedOperationCount:2,orderCount:1},daily:[{date:"2026-11-30",availableMinutes:1000,operatingMinutes:400,plannedMinutes:500,oeePercent:45,completedOperationCount:2}]};
+    render(<OeePage token="token"/>);
+    expect(await screen.findByText("Verimlilik (OEE)")).toBeTruthy();expect(screen.getAllByText("%45").length).toBeGreaterThanOrEqual(1);expect(screen.getAllByText("%125").length).toBeGreaterThanOrEqual(1);expect(screen.getByText("WC-1")).toBeTruthy();expect(screen.getByText("Kesim")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("row")[1]);
+    await waitFor(()=>expect(calls.some(x=>x.url.startsWith("/api/manufacturing/oee")&&x.url.includes("workCenterId=wc1"))).toBe(true));
   });
 });

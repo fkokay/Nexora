@@ -53,6 +53,48 @@ public sealed class ManufacturingEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Quality_inspection_create_close_validation_sequence_and_tenant_scope()
+    {
+        await using var app = await StartAsync(); using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        const string route = "/api/manufacturing/quality-inspections";
+        var createBody = new { stage = 1, stockItemId = ComponentId, inspectedQuantity = 10m, notes = "Lot A" };
+        using var firstResponse = await client.PostAsJsonAsync(route, createBody);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        using var first = JsonDocument.Parse(await firstResponse.Content.ReadAsStringAsync());
+        var id = first.RootElement.GetProperty("id").GetGuid(); var version = first.RootElement.GetProperty("rowVersion").GetBytesFromBase64();
+        var year = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(3)).Year;
+        Assert.Equal($"KK-{year}-00001", first.RootElement.GetProperty("code").GetString());
+        using var secondResponse = await client.PostAsJsonAsync(route, createBody);
+        using var second = JsonDocument.Parse(await secondResponse.Content.ReadAsStringAsync());
+        Assert.Equal($"KK-{year}-00002", second.RootElement.GetProperty("code").GetString());
+
+        var mismatch = await client.PostAsJsonAsync($"{route}/{id}/close", new { accepted = 7m, rejected = 2m, defectReason = "Defect", rowVersion = version });
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+        var missingReason = await client.PostAsJsonAsync($"{route}/{id}/close", new { accepted = 6m, rejected = 4m, defectReason = (string?)null, rowVersion = version });
+        Assert.Equal(HttpStatusCode.BadRequest, missingReason.StatusCode);
+        using var closedResponse = await client.PostAsJsonAsync($"{route}/{id}/close", new { accepted = 6m, rejected = 4m, defectReason = "Yüzey kusuru", inspectedByEmployeeId = OperationPerformerId, rowVersion = version });
+        Assert.Equal(HttpStatusCode.OK, closedResponse.StatusCode);
+        using var closed = JsonDocument.Parse(await closedResponse.Content.ReadAsStringAsync());
+        Assert.Equal(4, closed.RootElement.GetProperty("result").GetInt32());
+        Assert.Equal(2, closed.RootElement.GetProperty("status").GetInt32());
+        var updateClosed = await client.PutAsJsonAsync($"{route}/{id}", new { stockItemId = ComponentId, inspectedQuantity = 10m, rowVersion = version });
+        Assert.Equal(HttpStatusCode.Conflict, updateClosed.StatusCode);
+        var staleVersion = await client.PutAsJsonAsync($"{route}/{second.RootElement.GetProperty("id").GetGuid()}", new { stockItemId = ComponentId, inspectedQuantity = 10m, rowVersion = Array.Empty<byte>() });
+        Assert.Equal(HttpStatusCode.Conflict, staleVersion.StatusCode);
+        var centerId = await CreateWorkCenterAsync(client, "WC-QUALITY-FINAL", 480, 127);
+        var orderId = await CreateScheduledOrderAsync(client, "MO-QUALITY-FINAL", centerId, 0m, 30m, TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow));
+        var wrongProduct = await client.PostAsJsonAsync(route, new { stage = 3, stockItemId = ComponentId, manufacturingOrderId = orderId, inspectedQuantity = 1m });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongProduct.StatusCode);
+        using var listing = JsonDocument.Parse(await (await client.GetAsync($"{route}?stage=Incoming&status=Closed&page=1&pageSize=10")).Content.ReadAsStringAsync());
+        Assert.Equal(1, listing.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(10m, listing.RootElement.GetProperty("totalInspectedQuantity").GetDecimal());
+        Assert.Equal(4m, listing.RootElement.GetProperty("totalRejectedQuantity").GetDecimal());
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{route}/{id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Work_center_update_state_and_capacity_load_are_tenant_scoped()
     {
         await using var app = await StartAsync(); using var client = app.GetTestClient();
@@ -80,6 +122,49 @@ public sealed class ManufacturingEndpointsIntegrationTests
         Assert.True(center.GetProperty("days")[0].GetProperty("availableMinutes").GetInt32() > 0);
         Assert.NotEmpty(loadJson.RootElement.GetProperty("allocations").EnumerateArray());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/manufacturing/capacity-load?from={date:yyyy-MM-dd}&to={date.AddDays(62):yyyy-MM-dd}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Oee_report_uses_completed_actuals_capacity_and_tenant_scope_and_rejects_over_366_days()
+    {
+        await using var app = await StartAsync(); using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var centerId = await CreateWorkCenterAsync(client, "WC-OEE", 480, 127);
+        var today = TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow);
+        var orderId = await CreateScheduledOrderAsync(client, "MO-OEE", centerId, 10m, 30m, today);
+        using var order = JsonDocument.Parse(await (await client.GetAsync($"/api/manufacturing/orders/{orderId}")).Content.ReadAsStringAsync());
+        var operationId = order.RootElement.GetProperty("operations")[0].GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/schedule", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/release", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/operations/{operationId}/start", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/operations/{operationId}/complete", new { actualSetupMinutes = 20m, actualRunMinutes = 40m, performedByEmployeeId = OperationPerformerId, actualEnergyQuantityKwh = 0m, actualEnergyCostPerKwhBase = 0m })).StatusCode);
+        await using (var seed = app.Services.CreateAsyncScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.InventoryTransactions.Add(new InventoryTransaction { TenantId = TenantA, WarehouseId = WarehouseId, StockItemId = ComponentId,
+                EntryDate = today, Direction = InventoryDirection.Receipt, Quantity = 10m, UnitCostBase = 2m, Description = "OEE test stock" });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/manufacturing/orders/{orderId}/complete", new { actualGoodQuantity = 0.9m, scrapQuantity = 0.1m, scrapReason = "Yüzey hatası" })).StatusCode);
+        using var response = JsonDocument.Parse(await (await client.GetAsync($"/api/manufacturing/oee?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).Content.ReadAsStringAsync());
+        var center = response.RootElement.GetProperty("workCenters").EnumerateArray().Single();
+        Assert.Equal(480, center.GetProperty("availableMinutes").GetInt32());
+        Assert.Equal(60m, center.GetProperty("operatingMinutes").GetDecimal());
+        Assert.Equal(40m, center.GetProperty("plannedMinutes").GetDecimal());
+        Assert.Equal(0.9m, center.GetProperty("goodQuantity").GetDecimal());
+        Assert.Equal(0.1m, center.GetProperty("scrapQuantity").GetDecimal());
+        Assert.Equal(12.5m, center.GetProperty("availabilityPercent").GetDecimal());
+        Assert.Equal(66.67m, center.GetProperty("performancePercent").GetDecimal());
+        Assert.Equal(90m, center.GetProperty("qualityPercent").GetDecimal());
+        Assert.Equal(7.5m, center.GetProperty("oeePercent").GetDecimal());
+        Assert.Equal(1, center.GetProperty("completedOperationCount").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/manufacturing/oee?from={today.AddDays(-366):yyyy-MM-dd}&to={today:yyyy-MM-dd}")).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        await CreateWorkCenterAsync(client, "WC-OEE-OTHER", 240, 127);
+        using var otherTenant = JsonDocument.Parse(await (await client.GetAsync($"/api/manufacturing/oee?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).Content.ReadAsStringAsync());
+        var otherCenters = otherTenant.RootElement.GetProperty("workCenters").EnumerateArray().ToArray();
+        Assert.Single(otherCenters);
+        Assert.Equal("WC-OEE-OTHER", otherCenters[0].GetProperty("code").GetString());
     }
 
     [Fact]
@@ -1877,7 +1962,7 @@ public sealed class ManufacturingEndpointsIntegrationTests
         builder.Services.AddAuthentication("report-test").AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("report-test", _ => { });
         builder.Services.AddSingleton<AIERP.Platform.Application.IPlatformPermissionAuthorizer, CustomizationTestPermissionAuthorizer>();
         builder.Services.AddAuthorization();
-        var app = builder.Build(); app.UseAuthentication(); app.UseAuthorization(); app.MapManufacturingEndpoints(); app.MapSalesOrderEndpoints();
+        var app = builder.Build(); app.UseAuthentication(); app.UseAuthorization(); app.MapManufacturingEndpoints(); app.MapManufacturingQualityEndpoints(); app.MapSalesOrderEndpoints();
         if (includeWorkflowRoutes) { app.MapWorkflowEndpoints(); app.MapBusinessRuleEndpoints(); }
         await app.StartAsync();
         await using var scope = app.Services.CreateAsyncScope();
