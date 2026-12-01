@@ -15,14 +15,23 @@ afterEach(cleanup);
 describe('OrderListPanel delivery link', () => {
   it('opens the related delivery document when its id is available', () => {
     const onOpenDelivery = vi.fn();
-    render(<OrderListPanel {...controls} row={row} delivery={{ id: 'delivery-1', code: 'IRS-1' }} onOpenDelivery={onOpenDelivery} />);
+    render(<OrderListPanel {...controls} row={row} deliveries={[{ id: "delivery-1", code: "IRS-1" } as never]} onOpenDelivery={onOpenDelivery} />);
 
     fireEvent.click(screen.getByRole('button', { name: /IRS-1/ }));
     expect(onOpenDelivery).toHaveBeenCalledWith('delivery-1');
   });
 
+  it('lists every delivery note linked to the order', () => {
+    const onOpenDelivery = vi.fn();
+    render(<OrderListPanel {...controls} row={row} deliveries={[{ id: 'd1', code: 'IRS-1' }, { id: 'd2', code: 'IRS-2' }] as never} onOpenDelivery={onOpenDelivery} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /IRS-2/ }));
+    expect(screen.getByRole('button', { name: /IRS-1/ })).toBeTruthy();
+    expect(onOpenDelivery).toHaveBeenCalledWith('d2');
+  });
+
   it('keeps the delivery code unclickable when its id is missing', () => {
-    render(<OrderListPanel {...controls} row={row} delivery={{ code: 'IRS-1' }} onOpenDelivery={vi.fn()} />);
+    render(<OrderListPanel {...controls} row={row} deliveries={[{ code: "IRS-1" } as never]} onOpenDelivery={vi.fn()} />);
 
     expect(screen.queryByRole('button', { name: /IRS-1/ })).toBeNull();
     expect(screen.getByText('IRS-1')).toBeTruthy();

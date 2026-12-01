@@ -151,7 +151,7 @@ export function QuoteListPanel({ row, onOpenOrder, ...controls }: SalesPanelCont
   );
 }
 
-export function OrderListPanel({ row, delivery, onOpenQuote, onOpenDelivery, ...controls }: SalesPanelControls<SalesOrderDetail> & { row: SalesOrderSummary; delivery?: { id?: string | null; code: string } | null; onOpenQuote?: (id: string) => void; onOpenDelivery?: (id: string) => void }) {
+export function OrderListPanel({ row, deliveries = [], onOpenQuote, onOpenDelivery, ...controls }: SalesPanelControls<SalesOrderDetail> & { row: SalesOrderSummary; deliveries?: SalesDeliverySummary[]; onOpenQuote?: (id: string) => void; onOpenDelivery?: (id: string) => void }) {
   return (
     <PanelFrame
       {...controls}
@@ -166,10 +166,14 @@ export function OrderListPanel({ row, delivery, onOpenQuote, onOpenDelivery, ...
         const chain: SalesChainItem[] = [];
         if (row.quoteCode) chain.push({ key: "quote", code: row.quoteCode, label: "Satış teklifi", onOpen: row.quoteId ? () => onOpenQuote?.(row.quoteId!) : undefined });
         chain.push({ key: "self", code: row.code, label: "Bu sipariş", current: true });
-        if (delivery?.code) {
-          const deliveryId = delivery.id;
-          chain.push({ key: "delivery", code: delivery.code, label: "Satış irsaliyesi", onOpen: deliveryId ? () => onOpenDelivery?.(deliveryId) : undefined });
-        }
+        chain.push(...deliveries.map((delivery) => ({
+          key: `delivery-${delivery.id}`,
+          code: delivery.code,
+          label: "Satış irsaliyesi",
+          meta: date(delivery.deliveryDate),
+          status: salesListTag("delivery", delivery.status),
+          onOpen: delivery.id ? () => onOpenDelivery?.(delivery.id) : undefined,
+        })));
         return (
           <>
             <SalesPanelStats items={amounts(detail)} />
