@@ -137,6 +137,25 @@ type SalesOrderDetail = AppTypes.SalesOrderDetail;
 type SalesOrderSummary = AppTypes.SalesOrderSummary;
 type SalesPageKey = AppTypes.SalesPageKey;
 
+async function loadSalesOrderDeliveries(orderId: string, token: string): Promise<SalesDeliverySummary[]> {
+  const pageSize = 100;
+  const items: SalesDeliverySummary[] = [];
+  let page = 1;
+  let totalCount = Number.POSITIVE_INFINITY;
+  while (items.length < totalCount) {
+    const result = await api<{ items: SalesDeliverySummary[]; totalCount: number }>(
+      `/api/sales/deliveries/?orderId=${encodeURIComponent(orderId)}&page=${page}&pageSize=${pageSize}`,
+      token,
+    );
+    const rows = result.items ?? [];
+    items.push(...rows);
+    totalCount = result.totalCount ?? items.length;
+    if (rows.length < pageSize) break;
+    page += 1;
+  }
+  return items;
+}
+
 type CustomerSalesAction = { page: string; customerId: string; customer?: SalesCustomer };
 const customerSalesActionStorageKey = "nexora.customer-sales-action";
 const customerSalesActionPrefillKey = "nexora.customer-sales-action-prefill";
@@ -340,7 +359,7 @@ export function SalesPage({
   }, [actionCustomerId, token]);
   const [salesListPage, setSalesListPage] = useState(1),
     [salesListTotal, setSalesListTotal] = useState(0);
-  const [orderDeliveryLink, setOrderDeliveryLink] = useState<Pick<SalesDeliverySummary, "id" | "code"> | null>(null);
+  const [orderDeliveries, setOrderDeliveries] = useState<SalesDeliverySummary[]>([]);
   const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(openInvoiceCreate);
   const [quoteStatusFilter, setQuoteStatusFilter] = useState("");
   const [quoteDateFrom, setQuoteDateFrom] = useState("");
@@ -2035,19 +2054,15 @@ export function SalesPage({
   const listCurrent = listRows.find((row) => row.id === selectedSalesId);
   const currentOrderId = orderListScreen ? listCurrent?.id ?? null : null;
   useEffect(() => {
-    setOrderDeliveryLink(null);
+    setOrderDeliveries([]);
     if (!currentOrderId) return;
     let active = true;
-    void api<{ items: SalesDeliverySummary[] }>(
-      `/api/sales/deliveries/?orderId=${encodeURIComponent(currentOrderId)}&page=1&pageSize=100`,
-      token,
-    ).then((page) => {
+    void loadSalesOrderDeliveries(currentOrderId, token).then((deliveries) => {
       if (active) {
-        const delivery = page.items?.[0];
-        setOrderDeliveryLink(delivery ? { id: delivery.id, code: delivery.code } : null);
+        setOrderDeliveries(deliveries);
       }
     }).catch(() => {
-      if (active) setOrderDeliveryLink(null);
+      if (active) setOrderDeliveries([]);
     });
     return () => { active = false; };
   }, [currentOrderId, token]);
@@ -2265,7 +2280,7 @@ export function SalesPage({
           detail={salesPanel.detail as SalesOrderDetail | null}
           onOpen={() => void openOrder(listCurrent.id)}
           onOpenQuote={(id) => { setPageParams("sales-quote-document", { id }); onNavigate("sales-quote-document"); }}
-          delivery={orderDeliveryLink}
+          deliveries={orderDeliveries}
           onOpenDelivery={(id) => { setPageParams("sales-delivery-document", { id }); onNavigate("sales-delivery-document"); }}
         />
       ) : (
@@ -9836,11 +9851,7 @@ function SalesOrderModal({
   async function loadDeliveries() {
     setLoading(true);
     try {
-      const page = await api<{ items: SalesDeliverySummary[] }>(
-        `/api/sales/deliveries/?orderId=${order.id}&page=1&pageSize=100`,
-        token,
-      );
-      setDeliveries(page.items);
+      setDeliveries(await loadSalesOrderDeliveries(order.id, token));
     } catch (e) {
       setError((e as Error).message);
     } finally {

@@ -171,6 +171,7 @@ export type SalesChainItem = {
   /** Document number; a linked document without one shows only its kind. */
   code?: string | null;
   label: string;
+  meta?: string | null;
   current?: boolean;
   status?: { tone: StatusTagTone; label: string };
   /** Given: the document number opens that document. */
@@ -194,6 +195,7 @@ export function SalesPanelChain({ items }: { items: SalesChainItem[] }) {
                   <span className="nx-code">{item.code}</span>
                 ))}{" "}
               <span>{item.label}</span>
+              {item.meta && <small>{item.meta}</small>}
             </span>
             {item.status && (
               <>

@@ -242,6 +242,7 @@
 #root .list-v2 .sales-ld-chain > li { align-items: center; }
 #root .list-v2 .sales-ld-chain-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #root .list-v2 .sales-ld-chain-text .nx-code { color: var(--nx-text); font-size: 12px; }
+#root .list-v2 .sales-ld-chain-text small { display: block; color: var(--nx-muted); font-size: 11px; }
 #root .list-v2 .sales-ld-chain > li:not(.is-current) .sales-ld-chain-text > span:last-child { color: var(--nx-muted); }
 #root .list-v2 .sales-ld-chain > li.is-current .sales-ld-chain-text { font-weight: 600; }
 #root .list-v2 .sales-ld-row-main { display: flex; flex-direction: column; min-width: 0; }
