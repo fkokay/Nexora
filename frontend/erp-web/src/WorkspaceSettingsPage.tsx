@@ -6,6 +6,7 @@ import {
   FileText,
   Hash,
   Info,
+  KeyRound,
   Link2,
   Settings,
   ShieldCheck,
@@ -26,6 +27,7 @@ import { AccessControlPage } from "./AccessControlPage";
 import CustomListsPage from "./CustomListsPage";
 import IntegrationQueuePage from "./IntegrationQueuePage";
 import { DocumentNumberTemplatesPanel } from "./DocumentNumberTemplatesPanel";
+import TenantLicensePage from "./TenantLicensePage";
 import { SettingsCard } from "./workspace-settings/components/SettingsCard";
 import { SettingsRow } from "./workspace-settings/components/SettingsRow";
 import { SettingsSwitch } from "./workspace-settings/components/SettingsSwitch";
@@ -147,6 +149,7 @@ export function WorkspaceSettingsPage({
       en: "Dynamic lists",
       icon: SlidersHorizontal,
     },
+    { id: "license", label: "Lisans ve kota", en: "License & quota", icon: KeyRound },
     { id: "series", label: "Numara Serileri", en: "Number series", icon: Hash },
     {
       id: "e-transactions",
@@ -233,6 +236,8 @@ export function WorkspaceSettingsPage({
           <div className="settings-embedded-screen settings-access-screen"><AccessControlPage token={token} section={category === "access-members" ? "members" : "policies"} /></div>
         ) : category === "custom-lists" ? (
           <div className="settings-embedded-screen"><CustomListsPage token={token} role={tenant.role} /></div>
+        ) : category === "license" ? (
+          <div className="settings-embedded-screen"><TenantLicensePage token={token} role={tenant.role} onBack={() => setCategory("company-settings")} /></div>
         ) : category === "series" ? (
           <DocumentNumberTemplatesPanel token={token} isAdmin={tenant.role === "TenantAdmin"} />
         ) : category === "e-transactions" ? (
