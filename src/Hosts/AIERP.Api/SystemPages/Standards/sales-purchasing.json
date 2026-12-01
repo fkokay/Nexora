@@ -347,7 +347,11 @@
         "component:kabulIzlemePenceresi",
         "query:kabulKaynak"
       ]
-    }
+    },
+    "component:onaylaDugmesi": { "since": 7, "label": "Onayla komutu (taslak sipariş)", "requires": ["component:liste", "query:onayla"] },
+    "component:iptalDugmesi": { "since": 7, "label": "İptal et komutu (gerekçeyle)", "requires": ["component:liste", "query:iptal"] },
+    "query:onayla": { "since": 7, "label": "Satınalma siparişini onayla", "requires": ["component:liste"] },
+    "query:iptal": { "since": 7, "label": "Satınalma siparişini iptal et", "requires": ["component:liste", "component:iptalDugmesi"] }
   },
   "screenViews": [
     {

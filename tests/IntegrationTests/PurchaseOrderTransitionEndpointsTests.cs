@@ -92,7 +92,24 @@ public sealed class PurchaseOrderTransitionEndpointsTests
         var id = await SeedOrder(factory, seed);
         using var admin = factory.Client(seed);
         using var approver = factory.Client(seed, "TenantUser");
-        await DocumentRuleEndpointsTests.PublishAsync(admin, DocumentRuleEndpointsTests.ApprovalRule(seed.UserId, value: "0"));
+        await factory.WithPlatformDbAsync(async platform =>
+        {
+            foreach (var code in new[] { "erp.workflows.read", "erp.workflows.execute" })
+            {
+                var permission = await platform.PermissionDefinitions.SingleAsync(x => x.Code == code);
+                platform.TenantPermissionRules.Add(new TenantPermissionRule
+                {
+                    TenantId = seed.TenantId, SubjectType = TenantPermissionSubjectType.Role, SubjectRole = "TenantUser", PermissionCode = code,
+                    Permission = permission, Effect = TenantPermissionEffect.Allow, ResourceType = permission.ResourceType
+                });
+            }
+            await platform.SaveChangesAsync();
+        });
+        const string rulesRoute = "/api/document-rules/satinalma.siparis/onayla";
+        using (var draft = await admin.PutAsJsonAsync(rulesRoute + "/draft", new { rules = new[] { DocumentRuleEndpointsTests.ApprovalRule(seed.UserId, value: "0") } }))
+            Assert.True(draft.StatusCode == HttpStatusCode.OK, await draft.Content.ReadAsStringAsync());
+        using (var publish = await admin.PostAsJsonAsync(rulesRoute + "/publish", new { }))
+            Assert.True(publish.StatusCode == HttpStatusCode.OK, await publish.Content.ReadAsStringAsync());
 
         using (var sent = await Post(admin, id, "approve")) Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
         Assert.Equal(PurchaseOrderStatus.PendingApproval, (await ReadOrder(factory, id)).Status);
