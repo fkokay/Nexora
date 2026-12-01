@@ -23,6 +23,7 @@ const order = (id: string, code: string, status: string, extra: Record<string, u
   receivedPercent: 40, grandTotal: 1200, currencyCode: 'TRY', status, delayDays: 0, receivedQuantity: 4, orderedQuantity: 10, ...extra,
 });
 const rows = () => [order(P1, 'SA-0001', 'PartiallyReceived'), order(P2, 'SA-0002', 'Received', { receivedPercent: 100 })];
+let transitionRows: ReturnType<typeof order>[] | null = null;
 const line = (n: number, code: string, name: string, unitCode: string, quantity: number, received: number) => ({
   lineNumber: n, orderLineNumber: n, stockItemId: `st${n}`, stockCode: code, stockName: name, unitCode, quantity, receivedQuantity: received,
   remainingQuantity: quantity - received, unitPrice: 100, discountPercent: 0, vatPercent: 20, lineTotal: 1200, trackingMode: 'None',
@@ -36,6 +37,7 @@ const detail = (id: string) => ({
 });
 
 function respond(path: string, method: string): unknown {
+  if (method === 'POST' && (/\/approve$/.test(path) || /\/cancel$/.test(path))) return { status: 'Open' };
   if (method === 'POST' && path === RECEIPTS) {
     if (receiptFailure) { const message = receiptFailure; receiptFailure = null; throw Object.assign(new Error(message), { status: 409, serverError: message }); }
     return { id: 'r2', code: 'MK-0002', purchaseOrderId: P1, purchaseOrderCode: 'SA-0001', warehouseId: W1, warehouseName: 'Ana depo', receiptDate: today(), status: 'Posted', lineCount: 2 };
@@ -43,7 +45,7 @@ function respond(path: string, method: string): unknown {
   if (method !== 'GET') return undefined;
   if (path === '/api/warehouses') return [{ id: W1, code: 'D1', name: 'Ana depo', isActive: true, rowVersion: 'rv' }];
   if (path === `/api/warehouses/${W1}/locations`) return [{ id: L1, warehouseId: W1, code: 'A-01', name: 'Raf 1', parentLocationId: null, isActive: true, rowVersion: 'rv' }];
-  if (path === '/api/purchasing/orders') return page(rows());
+  if (path === '/api/purchasing/orders') return page(transitionRows ?? rows());
   const one = /^\/api\/purchasing\/orders\/([^/]+)$/.exec(path);
   if (one) return detail(one[1]);
   if (/\/custom-fields$/.test(path)) return [];
@@ -52,7 +54,7 @@ function respond(path: string, method: string): unknown {
 
 const h = createHarness(KEY, catalog);
 const rowAction = async (code: string, name: RegExp) => within(await h.row(code)).findByRole('button', { name }, T);
-beforeEach(() => { h.before(); receiptFailure = null; });
+beforeEach(() => { h.before(); receiptFailure = null; transitionRows = null; });
 afterEach(() => h.after(['sales-purchase-receipts', 'purchase-invoice-document']));
 
 const openReceiptDialog = async () => {
@@ -68,6 +70,28 @@ const openReceiptDialog = async () => {
 
 describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
+
+  it('enables approve only on Draft and confirms before posting it', async () => {
+    transitionRows = [order(P1, 'SA-DRAFT', 'Draft'), order(P2, 'SA-OPEN', 'Open')];
+    h.setup(respond);
+    const approve = await rowAction('SA-DRAFT', /^Onayla$/);
+    expect((await rowAction('SA-OPEN', /^Onayla$/).catch(() => null))).toBeNull();
+    fireEvent.click(approve);
+    await h.answer('Onayla');
+    await waitFor(() => expect(h.sent(`/api/purchasing/orders/${P1}/approve`)).toHaveLength(1), T);
+  });
+
+  it('prompts for a cancel reason and confirms only cancellable statuses', async () => {
+    transitionRows = [order(P1, 'SA-DRAFT', 'Draft'), order(P2, 'SA-RECEIVED', 'Received'), order('55555555-0000-0000-0000-000000000003', 'SA-PARTIAL', 'PartiallyReceived')];
+    h.setup(respond);
+    const cancel = await rowAction('SA-DRAFT', /^İptal et$/);
+    expect((await rowAction('SA-RECEIVED', /^İptal et$/).catch(() => null))).toBeNull();
+    expect((await rowAction('SA-PARTIAL', /^İptal et$/).catch(() => null))).toBeNull();
+    fireEvent.click(cancel);
+    await h.answer('İptal et', 'Tedarik planı değişti');
+    await waitFor(() => expect(h.sent(`/api/purchasing/orders/${P1}/cancel`)).toHaveLength(1), T);
+    expect(h.bodyOf(h.sent(`/api/purchasing/orders/${P1}/cancel`)[0])).toMatchObject({ reason: 'Tedarik planı değişti' });
+  });
 
   it('lists the orders with status labels and loads no document', async () => {
     h.setup(respond);

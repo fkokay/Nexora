@@ -3,7 +3,7 @@
   "title": "Satınalma siparişleri",
   "description": "Tedarikçi siparişlerini, teslim alınan miktarları ve mal kabul ile fatura zincirini izleyin.",
   "module": "Satın Alma",
-  "version": 6,
+  "version": 7,
   "stage": "preview",
   "items": {
     "component:suzgec": {
@@ -473,7 +473,12 @@
             "status",
             "delayDays"
           ],
-          "optionalColumns": ["expectedReceiptDate", "lineCount", "receivedPercent", "delayDays"],
+          "optionalColumns": [
+            "expectedReceiptDate",
+            "lineCount",
+            "receivedPercent",
+            "delayDays"
+          ],
           "columnLabels": [
             "code=Sipariş no",
             "supplierName=Tedarikçi",
@@ -509,7 +514,8 @@
             "status:PartiallyReceived=Kısmen alındı",
             "status:Received=Tam alındı",
             "status:Cancelled=İptal",
-            "status:Rejected=Reddedildi"
+            "status:Rejected=Reddedildi",
+            "status:Draft=Taslak"
           ],
           "toneMap": [
             "Onay bekliyor=warning",
@@ -523,7 +529,9 @@
           "slot": "list",
           "rowActions": [
             "acDugmesi",
-            "malKabulDugmesi"
+            "malKabulDugmesi",
+            "onaylaDugmesi",
+            "iptalDugmesi"
           ]
         }
       },
@@ -552,6 +560,48 @@
           "disabledReason": "Mal kabul yalnız açık ya da kısmen alınmış siparişe yapılır.",
           "slot": "rowActions",
           "dialogId": "malKabulPenceresi"
+        }
+      },
+      {
+        "id": "onaylaDugmesi",
+        "type": "button",
+        "name": "onaylaDugmesi",
+        "props": {
+          "text": "Onayla",
+          "actionType": "query",
+          "queryId": "onayla",
+          "confirmEnabled": true,
+          "confirmText": "Satınalma siparişi onaylansın mı?",
+          "visibleWhen": "liste.seciliSatir.status == 'Draft'",
+          "successMessage": "Sipariş onaylandı veya onay akışına gönderildi.",
+          "refreshQueries": [
+            "siparisler",
+            "siparis"
+          ],
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "iptalDugmesi",
+        "type": "button",
+        "name": "iptalDugmesi",
+        "props": {
+          "text": "İptal et",
+          "actionType": "query",
+          "queryId": "iptal",
+          "promptLabel": "İptal gerekçesi",
+          "promptRequired": true,
+          "promptMaxLength": 500,
+          "promptText": "{{liste.seciliSatir.code}} siparişi iptal edilsin mi? Bağlı mal kabul veya fatura varsa iptal edilemez.",
+          "confirmEnabled": true,
+          "confirmText": "Satınalma siparişi iptal edilsin mi?",
+          "visibleWhen": "liste.seciliSatir.status == 'Draft' || liste.seciliSatir.status == 'PendingApproval' || liste.seciliSatir.status == 'Open'",
+          "successMessage": "Satınalma siparişi iptal edildi.",
+          "refreshQueries": [
+            "siparisler",
+            "siparis"
+          ],
+          "slot": "rowActions"
         }
       },
       {
@@ -1264,6 +1314,39 @@
             "type": "list"
           }
         ]
+      },
+      {
+        "id": "onayla",
+        "name": "onayla",
+        "kind": "update",
+        "operation": "satinalma.siparis.onayla",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "iptal",
+        "name": "iptal",
+        "kind": "update",
+        "operation": "satinalma.siparis.iptal",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "reason",
+            "binding": "{{iptalDugmesi.yanit}}",
+            "type": "text"
+          }
+        ]
       }
     ],
     "template": {
@@ -1276,28 +1359,124 @@
       "label": "Yeni ve Aç komutları satınalma siparişi Belge sayfasına gider",
       "below": 4,
       "set": [
-        {"component": "komutlar", "prop": "hiddenCommands", "from": [["open", "save", "delete", "print"]]},
-        {"component": "komutlar", "prop": "newAction", "from": [null]},
-        {"component": "komutlar", "prop": "newButton", "from": ["yeniSiparisDugmesi"]},
-        {"component": "komutlar", "prop": "newPageCode", "from": [null]},
-        {"component": "komutlar", "prop": "newTarget", "from": [null]},
-        {"component": "komutlar", "prop": "openAction", "from": [null]},
-        {"component": "komutlar", "prop": "openPageCode", "from": [null]},
-        {"component": "komutlar", "prop": "openParams", "from": [null]},
-        {"component": "komutlar", "prop": "openTable", "from": [null]},
-        {"component": "komutlar", "prop": "openTarget", "from": [null]}
+        {
+          "component": "komutlar",
+          "prop": "hiddenCommands",
+          "from": [
+            [
+              "open",
+              "save",
+              "delete",
+              "print"
+            ]
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "newAction",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "newButton",
+          "from": [
+            "yeniSiparisDugmesi"
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "newPageCode",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "newTarget",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "openAction",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "openPageCode",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "openParams",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "openTable",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "komutlar",
+          "prop": "openTarget",
+          "from": [
+            null
+          ]
+        }
       ]
     },
     {
       "id": "izleme",
       "label": "Mal kabul penceresinde lot/seri dağılımı penceresi",
       "below": 5,
-      "add": ["component:kabulIzlemeDugmesi", "component:kabulIzlemePenceresi", "component:kabulIzlemeIzgarasi"],
-      "append": [{"component": "malKabulPenceresi", "prop": "contains", "values": ["kabulIzlemeDugmesi"]}],
+      "add": [
+        "component:kabulIzlemeDugmesi",
+        "component:kabulIzlemePenceresi",
+        "component:kabulIzlemeIzgarasi"
+      ],
+      "append": [
+        {
+          "component": "malKabulPenceresi",
+          "prop": "contains",
+          "values": [
+            "kabulIzlemeDugmesi"
+          ]
+        }
+      ],
       "set": [
-        {"component": "kabulNotu", "prop": "text", "from": ["Satırlar siparişin kalan miktarı ve fiyatıyla gelir. Kabul edilmeyecek satırın miktarını 0 yapın ya da satırı silin; miktarı 0 olan satır gönderilmez. Fiyat sipariş satırının temel biriminde girilir; bedelsiz satırda fiyat, iskonto ve KDV girilmez. Lot/seri izlemeli stok bu pencereden kabul edilemez (sunucu reddeder): o satırları 0 yapıp eski ekranda kabul edin."]}
+        {
+          "component": "kabulNotu",
+          "prop": "text",
+          "from": [
+            "Satırlar siparişin kalan miktarı ve fiyatıyla gelir. Kabul edilmeyecek satırın miktarını 0 yapın ya da satırı silin; miktarı 0 olan satır gönderilmez. Fiyat sipariş satırının temel biriminde girilir; bedelsiz satırda fiyat, iskonto ve KDV girilmez. Lot/seri izlemeli stok bu pencereden kabul edilemez (sunucu reddeder): o satırları 0 yapıp eski ekranda kabul edin."
+          ]
+        }
       ]
     },
-    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 6, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+    {
+      "id": "istege-sutun",
+      "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)",
+      "below": 6,
+      "set": [
+        {
+          "component": "liste",
+          "prop": "optionalColumns",
+          "from": [
+            null
+          ]
+        }
+      ]
+    }
   ]
 }
