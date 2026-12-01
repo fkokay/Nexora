@@ -19,6 +19,7 @@ export type RecordDetailPanelProps = {
   style?: CSSProperties;
   code?: ReactNode;
   kind?: ReactNode;
+  subtitle?: ReactNode;
   title: ReactNode;
   tags?: ReactNode;
   metrics?: RecordDetailMetric[];
@@ -28,6 +29,7 @@ export type RecordDetailPanelProps = {
   facts?: RecordDetailFact[];
   relatedLabel?: string;
   related?: RecordDetailRelated[];
+  actions?: ReactNode;
   note?: ReactNode;
   danger?: { label: string; onClick: () => void; disabled?: boolean };
   onOpen?: () => void;
@@ -43,7 +45,7 @@ export type RecordDetailPanelProps = {
 
 /** Shared right-hand summary for list records. Screens supply data and keep ownership of their drawer behavior. */
 export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>(function RecordDetailPanel(
-  { ariaLabel, className, style, code, kind, title, tags, metrics = [], tabs, activeTab, onTabChange, facts = [], relatedLabel, related = [], note, danger, onOpen, openDisabled, showClose = true, onClose, children, error, emptyMessage, onKeyDown, tabIndex },
+  { ariaLabel, className, style, code, kind, subtitle, title, tags, metrics = [], tabs, activeTab, onTabChange, facts = [], relatedLabel, related = [], actions, note, danger, onOpen, openDisabled, showClose = true, onClose, children, error, emptyMessage, onKeyDown, tabIndex },
   ref,
 ) {
   return (
@@ -51,13 +53,13 @@ export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>
       {emptyMessage != null ? <p className="nx-detail-empty">{emptyMessage}</p> : <>
       <header className="nx-detail-head">
         <div className="nx-detail-top">
-          <div className="nx-detail-ident">{code != null && <span className="nx-code">{code}</span>}{kind != null && <span className="nx-detail-kind">{kind}</span>}</div>
+          <h3>{title}</h3>
           <div className="nx-detail-actions">
-            {onOpen && <button type="button" className="nx-detail-open" onClick={onOpen} disabled={openDisabled}><Maximize2 size={13} aria-hidden="true" /><span>Aç</span><kbd>Enter</kbd></button>}
+            {onOpen && <button type="button" className="nx-detail-open" aria-label="Aç (Enter)" onClick={onOpen} disabled={openDisabled}><Maximize2 size={13} aria-hidden="true" /><span>Aç</span><kbd>Enter</kbd></button>}
             {showClose && <button type="button" className="nx-detail-close" aria-label="Detay panelini kapat" title="Detay panelini kapat (Ctrl+.)" onClick={onClose}><X size={15} aria-hidden="true" /></button>}
           </div>
         </div>
-        <h3>{title}</h3>
+        {(subtitle != null || code != null || kind != null) && <div className="nx-detail-subtitle">{subtitle ?? <>{code}{kind != null && <>{code != null ? " · " : ""}{kind}</>}</>}</div>}
         {tags && <div className="nx-detail-tags">{tags}</div>}
       </header>
       {metrics.length > 0 && <div className={`nx-detail-metrics nx-detail-metrics-${metrics.length === 1 ? "one" : "two"}`}>
@@ -73,7 +75,7 @@ export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>
       {children}
       {related.length > 0 && <section className="nx-detail-related"><h4>{relatedLabel ?? "İlgili kayıtlar"}</h4>{related.map((item, index) => <button type="button" key={`${item.label}-${index}`} onClick={item.onClick} disabled={item.disabled || !item.onClick} title={item.title}><span>{item.label}</span>{item.code && <span className="nx-detail-related-code nx-code">{item.code}</span>}<span className="nx-detail-chevron" aria-hidden="true">›</span></button>)}</section>}
       {note != null && <div className="nx-detail-note">{note}</div>}
-      {danger && <footer className="nx-detail-foot"><button type="button" className="is-danger" disabled={danger.disabled} onClick={danger.onClick}>{danger.label}</button></footer>}
+      {(actions != null || danger) && <footer className="nx-detail-foot">{actions}{danger && <button type="button" className="is-danger" disabled={danger.disabled} onClick={danger.onClick}>{danger.label}</button>}</footer>}
       </>}
     </aside>
   );

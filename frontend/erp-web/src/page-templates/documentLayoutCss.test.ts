@@ -5,7 +5,7 @@ import { dropEmptyParts } from "../TenantCustomPage";
 
 const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
 const templateCss = read("./page-templates.css");
-const detailCss = read("../custom-page/detail-panel.css");
+const detailCss = read("../list-page/list-page-v2.css");
 const compact = (css: string) => css.replace(/\s+/g, " ");
 
 // jsdom yerleşim ölçmez; çizim kuralları CSS metninden doğrulanır.
@@ -19,8 +19,8 @@ describe("belge ve kayıt kartı çizimi (K11, K12, K17, K18)", () => {
 
   it("detay kartındaki gösterge birimini (açıklama) gösterir", () => {
     const css = compact(detailCss);
-    expect(css).toMatch(/tenant-page-metric \.tenant-metric-body > small:not\(\.tenant-metric-compare\) \{ display: inline;/);
-    expect(css).not.toMatch(/\.tenant-metric-trend, small\)/);
+    expect(css).toMatch(/\.nx-detail-metrics \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/\.nx-detail-metric > b \{[^}]*overflow-wrap: anywhere;/);
   });
 
   it("belge alt bölüm başlıkları 'Satırlar' ile aynı stildedir (büyük harf yok)", () => {

@@ -166,9 +166,9 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     expect(document.querySelector('.list-template-detail')).toBeNull();
     await pick('SN-1');
     expect(detail().closest('.list-template-detail')).not.toBeNull();
-    expect(detail().querySelector('.nx-detail-top .nx-code')?.textContent).toBe('TEL');
+    expect(detail().querySelector('.nx-detail-subtitle')?.textContent).toBe('TEL');
     expect(tags()).toEqual(['Seri']);
-    const panel = detail().querySelector('.tenant-page-context') as HTMLElement;
+    const panel = detail().querySelector('.nx-detail-facts') as HTMLElement;
     expect(Array.from(panel.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual(['Son kullanma', 'Stok', 'Depo kodu', 'Depo', 'Son hareket']);
     expect(Array.from(panel.querySelectorAll('dd')).map((dd) => dd.textContent)).toEqual(['—', 'Telefon', 'MRK', 'Merkez', '01.11.2026']);
     expect(within(detail()).getByText('Bu ekran salt okunurdur. Stok hareketleri ilgili stok ve ambar ekranından yönetilir.')).toBeTruthy();

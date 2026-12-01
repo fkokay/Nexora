@@ -156,7 +156,7 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
     expect(document.querySelector('.list-template-detail')).toBeNull();
     await selectLocation();
     expect(document.querySelector('.list-template-detail')).not.toBeNull();
-    const panel = detail().querySelector('.tenant-page-context') as HTMLElement;
+    const panel = detail().querySelector('.nx-detail-facts') as HTMLElement;
     expect(Array.from(panel.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual(['Konum kodu', 'Konum adı', 'Durum']);
   });
 

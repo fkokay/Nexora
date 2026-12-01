@@ -32,7 +32,7 @@ internal static partial class TenantCustomPageSchema
       "trendQuery", "filterInput", "filterValue", "toneMap", "density", "columnFormats", "totals",
       "inputs", "table", "fields", "relatedQuery", "relatedTitle", "facetCounts",
       "newInputs", "saveQuery", "deleteQuery", "focusInput", "printEnabled", "exportTable", "moreButtons", "hidden",
-      "hiddenCommands", "commandWhen", "barLook",
+      "hiddenCommands", "commandWhen", "barLook", "subtitleFields", "actionIds",
       // Alt proje 5a: bileşen panelleri.
       "textAlign", "dismissible", "compareValue", "progressTotal",
       // Proje 2 Faz A: conditions, tabs, lookup, server paging and input validation.
@@ -769,6 +769,11 @@ internal static partial class TenantCustomPageSchema
                     continue;
                 // Öğeleri {{yol}} şablonu taşıyan listeler; kendi doğrulayıcıları her şablonu SafeBindableText ile denetler.
                 if (context.V2 && (prop.Name is "assignments" or "fieldUnits" || prop.Name == "fields" && typeText == "recordHeader"))
+                    continue;
+                // Ortak detay paneli (card, variant panel): alt başlık alanları ve alt eylem bileşen kimlikleri; yalnız kısa düz metin dizileri.
+                if (context.V2 && prop.Name is "subtitleFields" or "actionIds" && typeText == "card" && prop.Value.ValueKind == JsonValueKind.Array
+                    && prop.Value.GetArrayLength() is >= 1 and <= 12
+                    && prop.Value.EnumerateArray().All(x => x.ValueKind == JsonValueKind.String && x.GetString() is { Length: >= 1 and <= 64 } v && v.All(char.IsLetterOrDigit)))
                     continue;
                 // Dialog assignOnSave templates are validated as a bounded list below, then targets resolve after all inputs are visited.
                 if (context.V2 && typeText == "dialog" && prop.Name == "assignOnSave")
