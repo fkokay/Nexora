@@ -83,6 +83,9 @@ internal static partial class ErpOperationCatalog
         yield return Read(ManufacturingModule, "uretim.kapasite.yukleme", "Kapasite yükünü görüntüle", "/api/manufacturing/capacity-load",
             [Query("from", "date"), Query("to", "date"), Query("workCenterId", "guid")],
             Record(Cols("from:date", "to:date", "workCenters:json", "allocations:json")));
+        yield return Read(ManufacturingModule, "uretim.verimlilik.oee", "Verimlilik (OEE) raporunu görüntüle", "/api/manufacturing/oee",
+            [Query("from", "date"), Query("to", "date"), Query("workCenterId", "guid")],
+            Record(Cols("from:date", "to:date", "workCenters:json", "total:json", "daily:json")));
         yield return Read(ManufacturingModule, "uretim.operasyon.kuyruk", "Üretim operasyon kuyruğu", "/api/manufacturing/operations",
             [Query("workCenterId", "guid"), Query("status", "text"), Query("from", "date"), Query("to", "date")],
             List(Columns<ManufacturingOperationQueueRow>(), null));
@@ -118,6 +121,21 @@ internal static partial class ErpOperationCatalog
         yield return Write(ManufacturingModule, "uretim.kurulumAilesi.etkinlestir", "Kurulum ailesini etkinleştir", "update", "POST", setupFamilies + "/{id}/activate", [id], None, null, null);
         yield return Write(ManufacturingModule, "uretim.kurulumAilesi.sil", "Kurulum ailesini sil", "delete", "DELETE", setupFamilies + "/{id}", [id], None, null, null);
 
+        const string quality = "/api/manufacturing/quality-inspections";
+        var qualityRow = Cols("id:guid", "code:text", "stage:int", "stockItemId:guid", "stockCode:text", "stockName:text", "manufacturingOrderId:guid", "manufacturingOrderOperationId:guid", "orderCode:text", "supplierId:guid", "supplierName:text", "warehouseId:guid", "inspectedQuantity:decimal", "acceptedQuantity:decimal", "rejectedQuantity:decimal", "result:int", "defectReason:text", "notes:text", "inspectedByEmployeeId:guid", "inspectorName:text", "status:int", "createdAt:date", "closedAt:date", "rowVersion:text");
+        yield return Read(ManufacturingModule, "uretim.kalite.listele", "Kalite kontrollerini listele", quality,
+            [Query("q", "text"), Query("stage", "text"), Query("status", "text"), Query("result", "text"), Query("from", "date"), Query("to", "date"), Query("orderId", "guid"), Query("page", "int"), Query("pageSize", "int")],
+            List(qualityRow, "items") with { MetaPaths = ["page", "pageSize", "totalCount", "openCount", "closedCount", "totalInspectedQuantity", "totalAcceptedQuantity", "totalRejectedQuantity", "rejectionRatePercent"] });
+        yield return Read(ManufacturingModule, "uretim.kalite.getir", "Kalite kontrolü getir", quality + "/{id}", [id], Record(qualityRow));
+        yield return Write(ManufacturingModule, "uretim.kalite.olustur", "Kalite kontrol kaydı oluştur", "insert", "POST", quality,
+            BodyParameters<QualityInspectionCreateRequest>(sourceBacked: false), Record(qualityRow), null, null);
+        yield return Write(ManufacturingModule, "uretim.kalite.guncelle", "Kalite kontrol kaydını güncelle", "update", "PUT", quality + "/{id}",
+            [id, .. BodyParameters<QualityInspectionWriteRequest>(sourceBacked: false)], Record(qualityRow), null, null);
+        yield return Write(ManufacturingModule, "uretim.kalite.kapat", "Kalite kontrolü kapat", "update", "POST", quality + "/{id}/close",
+            [id, .. BodyParameters<QualityInspectionCloseRequest>(sourceBacked: false)], Record(qualityRow), null, null);
+        yield return Write(ManufacturingModule, "uretim.kalite.iptal", "Kalite kontrolünü iptal et", "update", "POST", quality + "/{id}/cancel",
+            [id, .. BodyParameters<QualityInspectionCancelRequest>(sourceBacked: false)], Record(qualityRow), null, null);
+
         // ---- Maliyet analizi ----
         // The handler also requires the TenantAdmin or TenantUser role and the manufacturingOrders report source right; the
         // catalog resolves only the route permission, so a page shows the server's 403 for anyone else.
@@ -134,9 +152,13 @@ internal static partial class ErpOperationCatalog
     private static KeyValuePair<string, string>[] ManufacturingLabels() =>
     [
         new("recipeOperationCount", "Kullanıldığı reçete operasyonu"), new("ruleCount", "Kural sayısı"),
+        new("notes", "Not"),
         // Kapasite yükleme
         new("from", "Başlangıç tarihi"), new("to", "Bitiş tarihi"), new("workCenters", "İş merkezleri"), new("allocations", "Kapasite tahsisleri"),
         new("capacityMinutesPerDay", "Günlük kapasite (dk)"), new("workingDaysMask", "Çalışma günleri"),
+        new("total", "Toplam"), new("daily", "Günlük veriler"), new("availableMinutes", "Kullanılabilir dk"), new("operatingMinutes", "Çalışma dk"), new("plannedMinutes", "Planlanan dk"),
+        new("goodQuantity", "İyi miktar"), new("availabilityPercent", "Kullanılabilirlik %"), new("performancePercent", "Performans %"),
+        new("qualityPercent", "Kalite %"), new("oeePercent", "OEE %"),
         new("shiftStartMinuteOfDay", "Vardiya başlangıcı"), new("shiftEndMinuteOfDay", "Vardiya bitişi"),
         // Üretim emri
         new("billOfMaterialId", "Reçete kimliği"), new("billOfMaterialName", "Reçete"), new("sourceSalesOrderId", "Kaynak sipariş kimliği"),
@@ -166,6 +188,12 @@ internal static partial class ErpOperationCatalog
         new("orderId", "Emir kimliği"), new("orderStatus", "Emir durumu"), new("canStart", "Başlatılabilir"), new("startBlockedReason", "Başlatma nedeni"),
         new("startMinuteOfDay", "Başlangıç dakikası"), new("endMinuteOfDay", "Bitiş dakikası"), new("operatorName", "Operatör"),
         new("scrapRatePercent", "Fire oranı %"),
+        new("stage", "Aşama"), new("stockCode", "Stok kodu"), new("stockName", "Stok kartı"), new("manufacturingOrderId", "Üretim emri kimliği"), new("manufacturingOrderOperationId", "Üretim emri operasyonu kimliği"),
+        new("supplierId", "Tedarikçi kimliği"), new("supplierName", "Tedarikçi"), new("inspectedQuantity", "Kontrol miktarı"),
+        new("acceptedQuantity", "Kabul miktarı"), new("rejectedQuantity", "Red miktarı"), new("result", "Sonuç"), new("defectReason", "Red nedeni"),
+        new("inspectedByEmployeeId", "Kontrol eden personel kimliği"), new("inspectorName", "Kontrol eden"), new("closedAt", "Kapanış tarihi"),
+        new("openCount", "Açık kontrol sayısı"), new("closedCount", "Kapanan kontrol sayısı"), new("totalInspectedQuantity", "Toplam kontrol miktarı"),
+        new("totalAcceptedQuantity", "Toplam kabul miktarı"), new("totalRejectedQuantity", "Toplam red miktarı"), new("rejectionRatePercent", "Red oranı %"),
         new("totalGoodQuantity", "Toplam iyi miktar"), new("totalScrapQuantity", "Toplam fire"), new("scrapReasons", "Fire nedenleri"),
         new("items", "Kayıtlar"),
         // Bileşen satırı (emir ve reçete)

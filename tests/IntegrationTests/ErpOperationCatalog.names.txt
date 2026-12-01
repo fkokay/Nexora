@@ -388,6 +388,12 @@ uretim.isMerkezi.etkinlestir
 uretim.isMerkezi.guncelle
 uretim.isMerkezi.pasifeAl
 uretim.isMerkezi.tumunuListele
+uretim.kalite.getir
+uretim.kalite.guncelle
+uretim.kalite.iptal
+uretim.kalite.kapat
+uretim.kalite.listele
+uretim.kalite.olustur
 uretim.kapasite.yukleme
 uretim.kurulumAilesi.etkinlestir
 uretim.kurulumAilesi.guncelle
@@ -408,3 +414,4 @@ uretim.recete.olustur
 uretim.recete.pasifeAl
 uretim.recete.sil
 uretim.recete.tumunuListele
+uretim.verimlilik.oee

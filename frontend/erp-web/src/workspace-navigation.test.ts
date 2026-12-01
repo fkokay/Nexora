@@ -13,6 +13,8 @@ describe('knownPageTitle', () => {
     expect(knownPageTitle('manufacturing-operations', 'en')).toBe('Operation queue');
     expect(knownPageTitle('manufacturing-completions', 'tr')).toBe('Üretim bildirimleri');
     expect(knownPageTitle('manufacturing-completions', 'en')).toBe('Production confirmations');
+    expect(knownPageTitle('manufacturing-quality', 'tr')).toBe('Kalite kontrol');
+    expect(knownPageTitle('manufacturing-quality', 'en')).toBe('Quality control');
   });
 });
 
