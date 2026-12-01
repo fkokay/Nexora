@@ -1,4 +1,5 @@
 ﻿using System.Security.Claims;
+using AIERP.Platform.Application;
 using AIERP.Api.DocumentRules;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
