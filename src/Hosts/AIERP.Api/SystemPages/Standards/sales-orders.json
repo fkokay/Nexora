@@ -1,7 +1,7 @@
 {
   "screenKey": "sales-orders", "title": "Satış Siparişleri",
   "description": "Bağımsız veya kabul edilen tekliflerden oluşan siparişleri ve sevkiyat süreçlerini yönetin.", "module": "Satış & cari",
-  "version": 8, "stage": "preview",
+  "version": 9, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:acDugmesi", "component:duzenleDugmesi", "component:irsaliyeOlusturDugmesi", "component:liste", "component:suzgec", "component:yeniDugmesi", "query:siparisSil", "query:siparisler"]},
     "component:yeniDugmesi": {"since": 1, "label": "Yeni sipariş komutu (Belge sayfası)"},
@@ -64,7 +64,8 @@
     { "id": "etiket", "label": "Liste durum etiketleri (Taslak, Onay bekliyor, Onaylı, Sevk edildi, Faturalandı)", "below": 5,
       "set": [
         { "component": "liste", "prop": "valueLabels", "from": [["status:Open=Açık", "status:Fulfilled=Tamamlandı", "status:Cancelled=İptal"]] },
-        { "component": "liste", "prop": "toneMap", "from": [["Açık=warning", "Tamamlandı=success", "İptal=info"]] }] }
+        { "component": "liste", "prop": "toneMap", "from": [["Açık=warning", "Tamamlandı=success", "İptal=info"]] }] },
+    { "id": "irsaliye-ac", "label": "Sipariş penceresinde İrsaliyeyi aç düğmesi", "below": 9, "children": [{ "parent": "siparisIslemleri", "ids": ["detayIrsaliyeAc"] }] }
   ],
   "definition": {
     "schemaVersion": 2,
