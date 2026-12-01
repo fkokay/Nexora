@@ -42,6 +42,9 @@ jobs:
             dotnet ef migrations script 0 --idempotent --no-build --configuration Release \
               --project "$PROJECT" --startup-project "$PROJECT" --context "$context" \
               --output "$RUNNER_TEMP/$context.sql"
+            # sqlcmd reads these scripts from stdin and treats an initial UTF-8 BOM as SQL.
+            python3 -c 'from pathlib import Path; import sys; p = Path(sys.argv[1]); p.write_bytes(p.read_bytes().removeprefix(b"\xef\xbb\xbf"))' \
+              "$RUNNER_TEMP/$context.sql"
             test -s "$RUNNER_TEMP/$context.sql"
           done
 
