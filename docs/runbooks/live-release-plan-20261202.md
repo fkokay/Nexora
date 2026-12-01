@@ -14,7 +14,7 @@ Tenant (`Migrations/Tenant`), sırayla:
 - `20261130072214_AddFixedAssetCategories`
 - `20261130091548_AddManufacturingSetupFamilies`
 - `20261130131003_AddManufacturingQualityInspections` (B6)
-Platform: aynı dönemin `Migrations/Platform` altındaki karşılıkları (B6 izin/model değişimi dahil). Kesin liste için canlı geçmişin son satırından master'a `dotnet ef migrations script <from> <to> --idempotent` üretilir.
+Platform (`Migrations/Platform`), sırayla: `20261129231859_FixedAssetDepreciationRuns`, `20261129235423_AddForeignTradeCostDistribution`, `20261130072246_AddFixedAssetCategories`, `20261130091356_AddManufacturingSetupFamilies`, `20261130130907_AddManufacturingQualityInspections`. Canlı geçmişin son satırı bunlardan hangilerinin zaten uygulandığını gösterir; betik `dotnet ef migrations script <from> <to> --idempotent` ile üretilir.
 
 ## 2. Uygulama sırası (her biri ayrı onay)
 1. **Betik üret** (yerel, güvenli): Platform ve Tenant için incremental `--idempotent` .sql. `dotnet ef migrations has-pending-model-changes` temiz olmalı.
