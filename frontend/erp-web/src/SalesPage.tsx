@@ -340,6 +340,7 @@ export function SalesPage({
   }, [actionCustomerId, token]);
   const [salesListPage, setSalesListPage] = useState(1),
     [salesListTotal, setSalesListTotal] = useState(0);
+  const [orderDeliveryLink, setOrderDeliveryLink] = useState<Pick<SalesDeliverySummary, "id" | "code"> | null>(null);
   const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(openInvoiceCreate);
   const [quoteStatusFilter, setQuoteStatusFilter] = useState("");
   const [quoteDateFrom, setQuoteDateFrom] = useState("");
@@ -2032,6 +2033,24 @@ export function SalesPage({
         ? visibleInvoices
         : [];
   const listCurrent = listRows.find((row) => row.id === selectedSalesId);
+  const currentOrderId = orderListScreen ? listCurrent?.id ?? null : null;
+  useEffect(() => {
+    setOrderDeliveryLink(null);
+    if (!currentOrderId) return;
+    let active = true;
+    void api<{ items: SalesDeliverySummary[] }>(
+      `/api/sales/deliveries/?orderId=${encodeURIComponent(currentOrderId)}&page=1&pageSize=100`,
+      token,
+    ).then((page) => {
+      if (active) {
+        const delivery = page.items?.[0];
+        setOrderDeliveryLink(delivery ? { id: delivery.id, code: delivery.code } : null);
+      }
+    }).catch(() => {
+      if (active) setOrderDeliveryLink(null);
+    });
+    return () => { active = false; };
+  }, [currentOrderId, token]);
   const listTarget = listCurrent ?? (salesTicked.length === 1 ? listRows.find((row) => row.id === salesTicked[0]) : undefined);
   const salesListActive =
     (quoteListScreen || orderListScreen || invoiceListScreen) &&
@@ -2246,6 +2265,8 @@ export function SalesPage({
           detail={salesPanel.detail as SalesOrderDetail | null}
           onOpen={() => void openOrder(listCurrent.id)}
           onOpenQuote={(id) => { setPageParams("sales-quote-document", { id }); onNavigate("sales-quote-document"); }}
+          delivery={orderDeliveryLink}
+          onOpenDelivery={(id) => { setPageParams("sales-delivery-document", { id }); onNavigate("sales-delivery-document"); }}
         />
       ) : (
         <SalesListPanelEmpty kind="order" />

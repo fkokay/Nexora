@@ -425,7 +425,7 @@ describe('Satış Siparişleri list', () => {
     fireEvent.click(row('S-o1'));
     await waitFor(() => expect(panel().querySelector('.sales-ld-chain')).not.toBeNull());
     const chain = Array.from(panel().querySelectorAll('.sales-ld-chain li')).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
-    expect(chain).toEqual(['T-q3 Satış teklifi', 'S-o1 Bu sipariş']);
+    expect(chain).toEqual(['T-q3 Satış teklifi', 'S-o1 Bu sipariş', 'I-d1 Satış irsaliyesi']);
   });
 });
 
