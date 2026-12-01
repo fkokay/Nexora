@@ -30,6 +30,11 @@ describe('module menus', () => {
     expect(notRouted).toEqual([])
   })
 
+  it('fixed-asset menu lists its own screens (not hidden as sub-routes)', () => {
+    const menu = moduleForPage('fixed-assets')!
+    expect(subNavRows(menu)).toEqual(expect.arrayContaining(['fixed-assets', 'fixed-asset-depreciation-run', 'fixed-asset-assignments', 'fixed-asset-depreciation-report', 'fixed-asset-categories']))
+  })
+
   it('every module menu railId exists in the rail items', () => {
     const railIds = workbenchRailItems.map((item) => item.id)
     expect(moduleMenus.map((menu) => menu.railId).filter((id) => !railIds.includes(id))).toEqual([])

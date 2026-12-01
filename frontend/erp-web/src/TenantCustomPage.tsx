@@ -56,6 +56,8 @@ import { downloadCsv, downloadXlsx } from "./general-ledger/ledgerReportUtils";
 import { confirmDialog, promptDialog } from "./confirmDialog";
 import { confirmStartNew } from "./commands/PageCommandsSlot";
 import { EditableGrid, type GridPicker } from "./custom-page/EditableGrid";
+import { WeeklySchedule } from "./custom-page/WeeklySchedule";
+import { DateOverrides } from "./custom-page/DateOverrides";
 import { gridColumnTotals, parseGridTotals } from "./custom-page/gridTotals";
 import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries, withRowKeys, type PreviewPlan } from "./custom-page/previewQueries";
 import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS } from "./custom-page/DataTableGrid";
@@ -115,6 +117,7 @@ type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
 type PageRuntime = {
   scope: PageScope;
+  setActiveTabLabel: (label: string) => void;
   states: Record<string, QueryState>;
   queryNames: Record<string, string>;
   inputValues: Record<string, InputRaw>;
@@ -124,6 +127,7 @@ type PageRuntime = {
   /** Seçim girişinin seçenek sorgusu durumu, `optionsWhen` ile süzülmüş (geçerli değerin satırı kalır). */
   inputOptions: (component: ComponentDefinition) => QueryState | undefined;
   selections: Record<string, Record<string, unknown> | null>;
+  selectMany: (tableName: string, rows: Record<string, unknown>[]) => void;
   /** Liste kalıbında arama kutusu kabuğa taşınan süzgeç alanları (alan aramasız çizilir). */
   /**
    * Kayıt kartı kalıbı (yalnız `template: record`): yeni kayıt kipi, sekmede çizilen bloklar (bölüm / satır tablosu / not) ve
@@ -351,7 +355,8 @@ function buttonActionOf(props: Record<string, unknown>, queryById: Record<string
     if (steps.length === 0 || steps.some((query) => !query || query.kind === "read")) return null;
     return { type: "sequence", rights: [...new Set(steps.map((query) => query!.kind))] };
   }
-  if (props.actionType === "openDialog") return typeof props.dialogId === "string" && dialogIds.has(props.dialogId) ? { type: "openDialog", rights: ["view"] } : null;
+  if (props.actionType === "openDialog") return typeof props.dialogId === "string" && dialogIds.has(props.dialogId)
+    && (props.assignments === undefined || assignmentsValid(props.assignments, inputIds)) ? { type: "openDialog", rights: ["view"] } : null;
   // Giriş ataması yalnız sayfa durumunu değiştirir (veri yazmaz): her ataması sayfadaki bir girişe gitmeli.
   if (props.actionType === "setInput") return assignmentsValid(props.assignments, inputIds) ? { type: "setInput", rights: ["view"] } : null;
   // Gezinme (bağlantı, ERP ekranı, sayfa) veri yazmaz; hedef tıklamada kapsamla çözülür ve yeniden doğrulanır.
@@ -736,7 +741,7 @@ async function runButtonClick(component: ComponentDefinition, props: Record<stri
   const refreshIds = stringList(props.refreshQueries);
   const bound = (key: string) => interpolate(textValue(props[key]), runtime.scope).trim();
   setFeedback(null);
-  if (action.type === "openDialog") { runtime.openDialog(props.dialogId as string, opener); return; }
+  if (action.type === "openDialog") { runtime.openDialog(props.dialogId as string, opener); if (Array.isArray(props.assignments)) runtime.applyAssignments(props, {}); return; }
   if (action.type === "setInput") { runtime.applyAssignments(component.props ?? {}, {}); return; }
   if (action.type === "navigate") {
     if (inFlight.current) return;
@@ -927,9 +932,9 @@ export function dropEmptyParts(text: string): string {
   return text.includes("·") ? text.split("·").map((part) => part.trim()).filter(Boolean).join(" · ") : text;
 }
 
-function DetailPanel({ component, title, code, style, runtime, render, closeInput }: {
+function DetailPanel({ component, title, code, style, runtime, render, closeInput, onSelectionClose }: {
   component: ComponentDefinition; title: string; code: string; style: CSSProperties; runtime?: PageRuntime;
-  render: (child: ComponentDefinition) => ReactNode; closeInput: string;
+  render: (child: ComponentDefinition) => ReactNode; closeInput: string; onSelectionClose?: () => void;
 }) {
   const tags: ReactNode[] = [], body: ReactNode[] = [], related: { label: string; onClick: () => void; disabled: boolean }[] = [];
   const actionRefs = new Map<string, HTMLButtonElement | null>();
@@ -957,6 +962,25 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
   const extraMetricFacts = projectedMetrics.slice(2).map(({ metric }) => ({ label: metric.label, value: metric.value }));
   const titledText = (component.children ?? []).filter((child) => child.type === "text" && textValue(child.props?.title).trim() !== "" && componentVisible(child, runtime));
   const textFacts = titledText.map((child) => ({ label: textValue(child.props?.title), value: runtime ? dropEmptyParts(interpolate(textValue(child.props?.text), runtime.scope)) || "—" : textValue(child.props?.text) || "—" }));
+  const factCards = (component.children ?? []).filter((child) => child.type === "formCard" && componentVisible(child, runtime));
+  const formFacts = runtime ? factCards.flatMap((card) => {
+    const inputs = idList(card.props?.inputs).map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input));
+    if (!inputs.length || !inputs.every((input) => input.props?.readOnly === true)) return [];
+    return inputs.flatMap((input) => {
+      if (!componentVisible(input, runtime)) return [];
+      const props = bindProps(input.props ?? {}, runtime.scope);
+      const optionsState = typeof props.optionsQuery === "string" ? runtime.states[runtime.queryNames[props.optionsQuery]] : undefined;
+      const raw = runtime.inputValues[input.id] ?? props.defaultValue;
+      const value = readOnlyFieldText(raw, props, optionsState);
+      const rawLabel = textValue(props.label) || input.name || input.id;
+      const percent = /\s*%$/.test(rawLabel);
+      return [{ label: percent ? rawLabel.replace(/\s*%$/, "") : rawLabel, value: percent && value !== "—" ? `%${value}` : value }];
+    });
+  }) : [];
+  const factCardIds = new Set(factCards.filter((card) => {
+    const inputs = runtime ? idList(card.props?.inputs).map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input)) : [];
+    return inputs.length > 0 && inputs.every((input) => input.props?.readOnly === true);
+  }).map((card) => card.id));
   const metricIds = new Set(projectedMetrics.map(({ child }) => child.id));
   const textFactIds = new Set(titledText.map((child) => child.id));
   const opening = (child: ComponentDefinition) => child.type === "button" && (
@@ -981,10 +1005,11 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
       const disabled = componentDisabled(child, runtime) || !runtime || !action || operationBlocked(action, runtime) || !actionAllowed(action, runtime.rights);
       related.push({ label: text.replace(/[›»]+\s*$/, "").trim(), onClick: () => trigger(child.id), disabled });
     }
+    else if (factCardIds.has(child.id)) continue;
     else if (child.type === "button") body.push(render(child));
-    else body.push(render(child));
+    else body.push(render(child.type === "contextPanel" ? { ...child, props: { ...child.props, detailFacts: true } } : child));
   }
-  const canClose = !!runtime && !!closeInput && closeInput in runtime.inputById;
+  const canClose = (!!runtime && !!closeInput && closeInput in runtime.inputById) || !!onSelectionClose;
   const onOpen = openChild ? () => trigger(openChild.id) : undefined;
   const openAction = openChild && runtime?.buttonAction(openChild);
   const openDisabled = !!openChild && (componentDisabled(openChild, runtime) || !runtime || !openAction || operationBlocked(openAction, runtime) || !actionAllowed(openAction, runtime.rights));
@@ -1003,12 +1028,12 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
     title={title}
     tags={tags.some(Boolean) ? tags : undefined}
     showClose={canClose}
-    onClose={() => { if (canClose) runtime!.setInput(closeInput, false); }}
+    onClose={() => { if (runtime && closeInput && closeInput in runtime.inputById) runtime.setInput(closeInput, false); else onSelectionClose?.(); }}
     onOpen={onOpen}
     openDisabled={openDisabled}
     onKeyDown={onKeyDown}
     metrics={metrics}
-    facts={[...extraMetricFacts, ...textFacts]}
+    facts={[...extraMetricFacts, ...textFacts, ...formFacts]}
     tabIndex={onOpen ? 0 : undefined}
     related={related.map((item) => ({ label: item.label, onClick: item.onClick, disabled: item.disabled }))}
     style={style}>
@@ -1262,12 +1287,12 @@ function recordBlockRuntime(layout: ReturnType<typeof layoutRecordTemplate<Compo
   };
 }
 
-function renderComponent(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime): ReactNode {
-  const body = renderComponentBody(component, forms, token, pageCode, runtime);
+function renderComponent(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void): ReactNode {
+  const body = renderComponentBody(component, forms, token, pageCode, runtime, onSelectionClose);
   return body === null || body === undefined ? body : <Anchored key={component.id} id={component.id}>{body}</Anchored>;
 }
 
-function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime): ReactNode {
+function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void): ReactNode {
   // `visibleWhen` her şeyden önce uygulanır (formCard, sekmeler ve iç içe bileşenler dahil).
   if (!componentVisible(component, runtime)) return null;
   const props = runtime ? bindProps(component.props ?? {}, runtime.scope) : component.props ?? {};
@@ -1375,7 +1400,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         title: textValue(props.relatedTitle) || "İlgili kayıtlar", loading: relatedState.loading, error: relatedState.error || undefined,
         rows: relatedState.rows.map((relatedRow) => relatedCodes.map((code) => displayText(relatedRow[code])).filter(Boolean).join(" · ")),
       } : undefined;
-      return <ContextPanel key={component.id} title={title} row={row} fields={fields} related={related} style={style} />;
+      return <ContextPanel key={component.id} title={title} row={row} fields={fields} related={related} style={style}
+        detail={props.detailFacts === true || !!onSelectionClose} onClose={onSelectionClose} />;
     }
     case "metric": {
       const queryName = runtime && typeof props.query === "string" ? runtime.queryNames[props.query] : undefined;
@@ -1432,7 +1458,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     }
     case "card": case "section": if (component.type === "section" && runtime?.free?.blockIds.has(component.id)) return runtime.free.block(component, title, (member) => renderComponent(member, forms, token, pageCode, runtime));
       if (component.type === "card" && props.variant === "panel") return <DetailPanel key={component.id} component={component} title={title} code={dropEmptyParts(description)} style={style}
-      runtime={runtime} render={(child) => renderComponent(child, forms, token, pageCode, runtime)} closeInput={textValue(props.closeInput).trim()} />;
+      runtime={runtime} render={(child) => renderComponent(child.type === "contextPanel" ? { ...child, props: { ...child.props, detailFacts: true } } : child, forms, token, pageCode, runtime)} closeInput={textValue(props.closeInput).trim()} onSelectionClose={onSelectionClose} />;
       // Kalıplı sayfanın grubu (pencerede ya da Liste detayında): başlık ve açıklama, rozetler ilk satırda, sonra çocuklar
       // kendi sırasıyla, düğmeler en altta bir satırda. Çizilmeyen (koşulu tutmayan) çocuklar için boş satır kalmaz.
       if (runtime?.unplaced && (component.children ?? []).length > 0) {
@@ -1484,7 +1510,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     }
     case "tabs": {
       if (!runtime) return null;
-      const tabs = parseTabs(props.tabs).map((tab) => boundTab(tab, runtime.scope));
+      const tabVisibility = new Map(idList(props.tabVisibleWhen, 8).flatMap((item) => {
+        const separator = item.indexOf("=");
+        return separator > 0 ? [[item.slice(0, separator).trim(), item.slice(separator + 1).trim()] as const] : [];
+      }));
+      const tabs = parseTabs(props.tabs).filter((tab) => !tabVisibility.has(tab.label) || conditionHolds(tabVisibility.get(tab.label), runtime.scope, true))
+        .map((tab) => boundTab(tab, runtime.scope));
       const defaultTab = typeof props.defaultTab === "number" ? props.defaultTab : 0;
       // `tabParam`: sayfa parametresi (ör. "tab=Adresler" ya da "tab=4") açılış sekmesini seçer; eşleşmezse `defaultTab`.
       const requested = typeof props.tabParam === "string" ? displayText(resolvePath(runtime.scope, `sayfa.parametre.${props.tabParam}`)) : "";
@@ -1512,7 +1543,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           const button = runtime.topLevelById[id];
           return button && componentVisible(button, runtime) ? <Anchored key={id} id={id}>{renderPageButton(button, bindProps(button.props ?? {}, runtime.scope), {}, token, pageCode, runtime)}</Anchored> : null;
         })}</div> : null}
-        errorCounts={errorCounts} jumpTo={jumpTo} style={style} tabAnchor={record || runtime.free ? (index) => <AnchorMark id={`${component.id}#tab${index}`} /> : undefined} />;
+        errorCounts={errorCounts} jumpTo={jumpTo} style={style} onActiveChange={props.slot === "tabs" ? runtime.setActiveTabLabel : undefined} tabAnchor={record || runtime.free ? (index) => <AnchorMark id={`${component.id}#tab${index}`} /> : undefined} />;
     }
     case "dataTable": {
       const columns = Array.isArray(props.columns) ? props.columns.filter((column): column is string => typeof column === "string").slice(0, 20) : [];
@@ -1579,7 +1610,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }] : undefined;
         return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={title || "Kayıtlar"} description={description} style={style}
           formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} positiveToneColumns={idList(props.positiveToneColumns, 20)} totals={totals} density={props.density === "comfort" ? "comfort" : "dense"}
-          selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined} paging={paging}
+          selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined}
+          onSelectedRowsChange={props.selectableRows === true && tableName ? (rows) => {
+            const fields = Array.isArray(props.selectionFields) ? props.selectionFields.filter((field): field is string => typeof field === "string") : [];
+            const selectedRows = rows.map((row) => Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]])));
+            runtime.selectMany(tableName, selectedRows);
+          } : undefined} paging={paging}
           rowActions={rowActions} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
@@ -1691,6 +1727,22 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const current = Number(props.value) || 0;
       const progress = Math.max(0, Math.min(100, total === null ? current : Math.round((current / total) * 100)));
       return <section key={component.id} className="tenant-page-block tenant-page-progress" style={style}><div><strong>{title || "İlerleme"}</strong><span>{progress}%</span></div><progress max={100} value={progress} aria-label={title || "İlerleme"} />{total !== null && <small className="tenant-progress-total">{`${current} / ${total}`}</small>}</section>;
+    }
+    case "weeklySchedule": {
+      if (!runtime) return null;
+      const control = typeof props.controlInput === "string" ? runtime.inputById[props.controlInput] : undefined;
+      const raw = control ? runtime.inputValues[control.id] : props.value;
+      return <WeeklySchedule key={component.id} value={textValue(raw)} mode={props.mode === "edit" ? "edit" : "display"}
+        onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
+    }
+    case "dateOverrides": {
+      if (!runtime) return null;
+      const control = typeof props.controlInput === "string" ? runtime.inputById[props.controlInput] : undefined;
+      const weekly = typeof props.weeklyInput === "string" ? runtime.inputById[props.weeklyInput] : undefined;
+      const raw = control ? runtime.inputValues[control.id] : props.value;
+      const weeklyRaw = weekly ? runtime.inputValues[weekly.id] : "{}";
+      return <DateOverrides key={component.id} value={textValue(raw)} weeklyValue={textValue(weeklyRaw)} mode={props.mode === "edit" ? "edit" : "display"}
+        onChange={control ? (next) => runtime.setInput(control.id, next) : undefined} style={style} />;
     }
     default: return null;
   }
@@ -1918,6 +1970,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     if (!actionAllowed(action, latest.current.rights) || operationBlocked(action, latest.current)) return;
     if (action?.type === "openDialog") {
       latest.current.openDialog(props.dialogId as string, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      if (Array.isArray(props.assignments)) latest.current.applyAssignments(props, {});
       return;
     }
     if (action?.type === "setInput") { onStatus(null); latest.current.applyAssignments(component.props ?? {}, {}); return; }
@@ -2128,6 +2181,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   onRestart?: (status: ActionStatus | null) => void;
 }) {
   // Görüntüleme kipi: başka bir sayfanın Görüntüle komutu bu sayfayı `mode=view` ile açtı (kayıt salt okunur).
+  const [activeTabLabel, setActiveTabLabel] = useState("");
   const readOnly = isV2 && pageParams[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;
   const [touched, setTouched] = useState<Record<string, InputRaw>>({});
   // Sayfa içerik alanının genişliği (`{{sayfa.genislik}}`, px); ölçülemezse 0. Eski liste ekranları detay panelini yalnız
@@ -2148,6 +2202,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const touchedRef = useRef(touched);
   touchedRef.current = touched;
   const [selections, setSelections] = useState<Record<string, Record<string, unknown> | null>>({});
+  const [multiSelections, setMultiSelections] = useState<Record<string, Record<string, unknown>[]>>({});
   const selectionsRef = useRef(selections);
   selectionsRef.current = selections;
   const [actionStatus, setActionStatus] = useState<ActionStatus | null>(initialStatus);
@@ -2408,8 +2463,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // satır sayısı) kapsamdadır; aynı adlı sorgu ya da giriş bunları ezer.
     const counted: PageScope = {};
     for (const [name, state] of Object.entries(states)) counted[name] = { ...state, satirSayisi: state.rowCount };
-    const base: PageScope = { kullanici: user, bugun: localToday(), tarih: pageDateScope(), [COUNTS_ROOT]: counts, ...counted, sayfa: { parametre: pageParams, genislik: pageWidth, genis: pageWidth >= WIDE_PAGE } };
-    for (const [name, row] of Object.entries(selections)) base[name] = { seciliSatir: row };
+    const base: PageScope = { kullanici: user, bugun: localToday(), tarih: pageDateScope(), [COUNTS_ROOT]: counts, ...counted, tabs: { aktifSekme: activeTabLabel }, sayfa: { parametre: pageParams, genislik: pageWidth, genis: pageWidth >= WIDE_PAGE } };
+    for (const [name, row] of Object.entries(selections)) base[name] = { seciliSatir: row, seciliSatirler: multiSelections[name] ?? [] };
+    for (const table of flat.filter((item) => item.type === "dataTable" && item.name && item.props?.selectableRows === true)) {
+      base[table.name!] = { ...(base[table.name!] as Record<string, unknown> ?? {}), seciliSatir: selections[table.name!] ?? null, seciliSatirler: multiSelections[table.name!] ?? [] };
+    }
     for (const dialog of Object.values(dialogById)) if (dialog.name) base[dialog.name] = { acik: dialogs[dialog.id] === true };
     // Süzgeç alanı değerleri (`{{<ad>.<parametre>}}`): parametreli süzgeç sorguyu yeniden çalıştırır, sayfalı liste 1. sayfaya döner.
     for (const filterBar of filterBars) {
@@ -2417,7 +2475,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       if (model) base[filterBar.name!] = filterScope(model.filters, model.values, model.searchParam);
     }
     // Sayfalı listenin kapsamı seçimden önce de vardır (ilk istek sayfa 1 ile gider); kesin sayfa girişlerden sonra çözülür.
-    for (const table of pagedTables) base[table.name!] = { seciliSatir: selections[table.name!] ?? null, sayfa: tablePages[table.name!]?.page ?? 1, sayfaBoyutu: 25 };
+    for (const table of pagedTables) base[table.name!] = { seciliSatir: selections[table.name!] ?? null, seciliSatirler: multiSelections[table.name!] ?? [], sayfa: tablePages[table.name!]?.page ?? 1, sayfaBoyutu: 25 };
     for (const input of inputs) {
       if (input.name && input.id in touched) base[input.name] = inputScope(input, touched[input.id], states);
     }
@@ -2457,7 +2515,20 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     for (const table of pagedTables) {
       const info = tablePageInfo(table, scope, raw);
       pages[table.name!] = info;
-      scope[table.name!] = { seciliSatir: selections[table.name!] ?? null, sayfa: info.page, sayfaBoyutu: info.pageSize };
+      scope[table.name!] = { seciliSatir: selections[table.name!] ?? null, seciliSatirler: multiSelections[table.name!] ?? [], sayfa: info.page, sayfaBoyutu: info.pageSize };
+    }
+    // Project selected rows after every scope builder, so bindings always see the current input value.
+    for (const table of flat.filter((item) => item.type === "dataTable" && item.name && item.props?.selectableRows === true)) {
+      const fields = Array.isArray(table.props?.selectionFields)
+        ? table.props.selectionFields.filter((field): field is string => typeof field === "string") : [];
+      const valueInputId = typeof table.props?.selectionValueInput === "string" ? table.props.selectionValueInput : "";
+      const valueField = typeof table.props?.selectionValueField === "string" ? table.props.selectionValueField : "";
+      const selectedRows = (multiSelections[table.name!] ?? []).map((row) => {
+        const selected = Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]]));
+        if (valueInputId && valueField && valueInputId in raw) selected[valueField] = raw[valueInputId];
+        return selected;
+      });
+      scope[table.name!] = { ...(scope[table.name!] as Record<string, unknown> ?? {}), seciliSatirler: selectedRows };
     }
     return { scope, raw, pages, defaults };
   };
@@ -3817,14 +3888,18 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     unplaced,
     record: recordBlocks,
     free: freeBlocks,
-    scope, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
+    scope, setActiveTabLabel, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
     validationErrors, validateFor, errorJump,
     skipsValidation: (inputId) => !!inputById[inputId] && skipsValidation(inputById[inputId]),
     // Kullanıcının hiç değiştirmediği giriş bulanıklaşınca doğrulanmaz (ör. pencere açılışında odaklanan boş zorunlu alandan
     // sekmeye geçmek): ileti ve sekme işareti ancak değişiklikten ya da eylem denemesinden (validateFor) sonra görünür.
     blurInput: (componentId) => { if (componentId in touchedRef.current) storeMessage(componentId, inputMessage(componentId, inputValues[componentId])); },
     tabOwned, topLevelById, ancestorsOf,
-    selections, select,
+    selections, select, selectMany: (tableName, rows) => setMultiSelections((current) => current[tableName]?.length === rows.length && current[tableName]?.every((row, index) => {
+      const next = rows[index];
+      const keys = Object.keys(row);
+      return keys.length === Object.keys(next).length && keys.every((key) => Object.is(row[key], next[key]));
+    }) ? current : { ...current, [tableName]: rows }),
     queryById, inputErrors, ownedInputs, inputById, tableById, rights, rerun, isPreview,
     writeFor, events, codeHost,
     movedButtons, writeLock, actionStatus,
@@ -4097,9 +4172,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const pageButtons = shellActionsFor(withoutBarButtons(listLayout.actions, runtime), runtime);
     const detailOpen = !!list.name && !!runtime.selections[list.name];
     // Detay panelinin tablosu yazılmamışsa listenin kendisidir.
-    const renderSlot = (component: ComponentDefinition) => renderComponent(
+    const renderSlot = (component: ComponentDefinition, isDetail = false) => renderComponent(
       component.type === "contextPanel" && typeof component.props?.table !== "string" ? { ...component, props: { ...component.props, table: list.id } } : component,
-      page.forms ?? [], token, page.code, runtime);
+      page.forms ?? [], token, page.code, runtime,
+      isDetail && list.name ? () => runtime.select(list.name!, null) : undefined);
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir: `> *` kuralları (dar ekranda span 6) kalıbı daraltmasın.
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}

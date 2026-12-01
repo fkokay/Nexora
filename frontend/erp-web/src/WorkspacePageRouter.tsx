@@ -323,7 +323,7 @@ function LegacyPageRouter({
       />
     );
   // The legacy screen has no separate create page, card or batch depreciation page; these keys open it.
-  if (page === "fixed-assets" || page === "fixed-asset-create" || page === "fixed-asset-card" || page === "fixed-asset-depreciation-run")
+  if (page === "fixed-assets" || page === "fixed-asset-create" || page === "fixed-asset-card" || page === "fixed-asset-depreciation-run" || page === "fixed-asset-assignments" || page === "fixed-asset-depreciation-report" || page === "fixed-asset-categories")
     return (
       <FixedAssetsPage
         token={token}
@@ -351,6 +351,8 @@ function LegacyPageRouter({
     return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="leave" onNavigate={onNavigate} />;
   if (page === "hr-attendance")
     return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="attendance" onNavigate={onNavigate} />;
+  if (page === "hr-workplace-calendar")
+    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="calendar" onNavigate={onNavigate} />;
   if (page === "hr-period-summary")
     return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="report" onNavigate={onNavigate} />;
   if (page === "manufacturing-cost-variance")

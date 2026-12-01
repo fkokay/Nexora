@@ -27,6 +27,7 @@ internal static partial class ForeignTradeEndpoints
     public static void MapForeignTradeEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/foreign-trade").WithTags("Dış Ticaret").RequireAuthorization();
+        group.MapForeignTradeCostEndpoints();
         group.MapGet("/capabilities", async (ClaimsPrincipal user, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>
         {
             if (!TryTenant(user, out var tenantId) || UserId(user) is not { } userId || user.FindFirstValue("role") is not { } role) return Results.Forbid();
@@ -256,6 +257,9 @@ internal static partial class ForeignTradeEndpoints
             if (record is null) return Results.NotFound();
             if (!Enum.TryParse<ForeignTradeStatus>(request.Status, true, out var next) || !Enum.IsDefined(next)) return Results.BadRequest(new { error = "Yeni durum geçersiz." });
             if (!CanTransition(record.Status, next)) return Results.Conflict(new { error = $"{record.Status} durumundan {next} durumuna geçişe izin verilmiyor." });
+            if (next == ForeignTradeStatus.Cancelled && await db.ForeignTradeCostDistributions.AnyAsync(d => d.TenantId == tenantId && d.ForeignTradeCaseId == id && d.ReversalOfId == null
+                && !db.ForeignTradeCostDistributions.Any(r => r.TenantId == tenantId && r.ReversalOfId == d.Id), ct))
+                return Results.Conflict(new { error = "Ters kaydı yapılmamış masraf dağıtımı varken dış ticaret dosyası iptal edilemez." });
             var transitionValidation = ValidateTransition(request);
             if (transitionValidation is not null) return Results.ValidationProblem(transitionValidation);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);

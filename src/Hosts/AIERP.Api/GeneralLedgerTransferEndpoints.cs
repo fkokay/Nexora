@@ -40,7 +40,7 @@ internal static class GeneralLedgerTransferEndpoints
     }
 
     private static bool IsSupportedSourceType(string sourceType) =>
-        sourceType is "SalesInvoice" or "PurchaseInvoice" or "StandaloneInvoiceDraft" or "PurchaseReceipt" or "SalesDelivery" or "SalesReturn" or "SupplierReturn" or "CustomerCollection" or "SupplierPayment" or "FxRevaluation" or "InventoryCostAdjustment";
+        sourceType is "SalesInvoice" or "PurchaseInvoice" or "StandaloneInvoiceDraft" or "PurchaseReceipt" or "SalesDelivery" or "SalesReturn" or "SupplierReturn" or "CustomerCollection" or "SupplierPayment" or "FxRevaluation" or "InventoryCostAdjustment" or "ForeignTradeCostDistribution";
 
     private static bool TryGetTenantId(ClaimsPrincipal principal, out Guid tenantId) => Guid.TryParse(principal.FindFirstValue("tenant_id"), out tenantId);
     private static Guid? GetUserId(ClaimsPrincipal principal) => Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null;
@@ -606,12 +606,50 @@ internal static class GeneralLedgerTransferEndpoints
                 lines.Add((creditId, $"{line.InvoiceCode} · {line.CounterpartyName}", 0, amount));
             }
         }
+        else if (sourceType == "ForeignTradeCostDistribution")
+        {
+            var source = await db.ForeignTradeCostDistributions.Include(x => x.Items).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == sourceId);
+            if (source is null) return SourceNotFound();
+            var tradeCase = await db.Set<ForeignTradeCase>().AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == source.ForeignTradeCaseId);
+            if (tradeCase is null) return SourceNotFound();
+            entryDate = source.EntryDate; sourceCode = source.Code;
+            description = $"{tradeCase.ReferenceCode} · {source.Description}";
+            var reverse = source.ReversalOfId.HasValue;
+            Guid? stockId = null, cogsId = null;
+            if (source.CapitalizedBase != 0)
+            {
+                if (!map.TryGetValue(LedgerMappingKeys.InventoryAsset, out var mappedStock) || !activeAccounts.ContainsKey(mappedStock)) return Blocked("Stok hareketinin kullandığı hesap eşleştirmeleri tamamlanmamış. Genel muhasebe ayarlarını tamamlayın; kaynak fiş değişmedi.");
+                stockId = mappedStock;
+            }
+            if (source.ConsumedBase != 0)
+            {
+                if (!map.TryGetValue(LedgerMappingKeys.SalesCost, out var mappedCogs) || !activeAccounts.ContainsKey(mappedCogs)) return Blocked("Stok hareketinin kullandığı hesap eşleştirmeleri tamamlanmamış. Genel muhasebe ayarlarını tamamlayın; kaynak fiş değişmedi.");
+                cogsId = mappedCogs;
+            }
+            var sourceLineIds = source.Items.Select(x => x.CostLineId).Distinct().ToArray();
+            var expenseRows = await (from item in db.ForeignTradeCostDistributionItems.AsNoTracking()
+                                     join cost in db.ForeignTradeCostLines.AsNoTracking() on new { item.TenantId, item.CostLineId } equals new { cost.TenantId, CostLineId = cost.Id }
+                                     where item.TenantId == tenantId && item.DistributionId == (source.ReversalOfId ?? source.Id) && sourceLineIds.Contains(item.CostLineId)
+                                     group new { item, cost } by cost.ExpenseAccountId into g
+                                     select new { AccountId = g.Key, Amount = g.Sum(x => Math.Abs(x.item.AmountBase)) }).ToListAsync();
+            if (expenseRows.Any(x => !activeAccounts.ContainsKey(x.AccountId))) return Blocked("Masraf gider hesabı pasif veya bulunamadı; dağıtım aktarılmadı.");
+            if (source.CapitalizedBase != 0) lines.Add((stockId!.Value, $"{source.Code} · Stok", reverse ? 0m : Math.Abs(source.CapitalizedBase), reverse ? Math.Abs(source.CapitalizedBase) : 0m));
+            if (source.ConsumedBase != 0) lines.Add((cogsId!.Value, $"{source.Code} · Satılan Mal Maliyeti", reverse ? 0m : Math.Abs(source.ConsumedBase), reverse ? Math.Abs(source.ConsumedBase) : 0m));
+            foreach (var expense in expenseRows)
+            {
+                var amount = expense.Amount;
+                if (reverse) lines.Add((expense.AccountId, $"{source.Code} · Masraf ters kaydı", amount, 0m));
+                else lines.Add((expense.AccountId, $"{source.Code} · Masraf", 0m, amount));
+            }
+        }
         else
         {
             var source = await db.InventoryCostAdjustments.Include(x => x.Lines).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == sourceId);
             if (source is null) return SourceNotFound();
             if (source.PurchaseInvoiceDraftId.HasValue)
                 return Blocked("Bu stok maliyet farkı tedarikçi faturası yevmiyesinde zaten muhasebeleştiriliyor; ikinci kez aktarılamaz.");
+            if (source.ForeignTradeCostDistributionId.HasValue)
+                return Blocked("Bu stok maliyet düzeltmesi dış ticaret dağıtım yevmiyesinde zaten muhasebeleştiriliyor; ikinci kez aktarılamaz.");
             entryDate = source.EntryDate; sourceCode = source.Code; description = $"Stok maliyet hareketi · {source.Code} · {source.Description}";
             var offsetKey = source.Kind switch { InventoryCostAdjustmentKind.LandedCost => LedgerMappingKeys.InventoryLandedCostOffset, InventoryCostAdjustmentKind.Reversal => LedgerMappingKeys.InventoryReversalOffset, _ => LedgerMappingKeys.InventoryRevaluationOffset };
             if (!map.TryGetValue(LedgerMappingKeys.InventoryAsset, out var stockId) || !map.TryGetValue(offsetKey, out var offsetId) || !activeAccounts.ContainsKey(stockId) || !activeAccounts.ContainsKey(offsetId))

@@ -87,4 +87,24 @@ describe("CompanyModuleCatalog", () => {
     expect(host.textContent).toContain("Firma modülü henüz başlatılmadı");
     expect([...host.querySelectorAll("button")].some(item => item.textContent?.includes("Modülü başlat"))).toBe(true);
   });
+
+  it("initializes the module in the ready workspace when its folder does not exist yet", async () => {
+    const initialize = vi.fn().mockResolvedValue(true);
+    vi.mocked(useCatalogWorkspace).mockReturnValue({ catalog: null, loadError: "", loading: false, writeFiles: vi.fn(), refresh: vi.fn(), initialize } as never);
+    const listings: string[] = [];
+    vi.mocked(api).mockImplementation(async url => {
+      if (url.includes("/files?")) { listings.push(decodeURIComponent(url.split("path=")[1].split("&")[0])); return { path: "", entries: [], nextOffset: null } as never; }
+      return (url.includes("workspace-requests") ? [request] : []) as never;
+    });
+    const openFlow = vi.fn();
+    const host = await render(<CompanyModuleCatalog token="t" tenant={tenant} projects={[project]} canDevelop onOpenWorkspaceFlow={openFlow} />);
+    const button = [...host.querySelectorAll("button")].find(item => item.textContent === "Modülü başlat") as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    button.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(initialize).toHaveBeenCalledWith(expect.stringMatching(/^firma\./), "Cari ekranı");
+    expect(openFlow).not.toHaveBeenCalled();
+    // The module root is not listed before it exists (Runner answers 400 for a missing folder).
+    expect(listings).toEqual([""]);
+  });
 });

@@ -68,10 +68,14 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'hr-leave-requests': { tr: 'İzin talepleri', en: 'Leave requests' },
   'hr-attendance': { tr: 'Puantaj', en: 'Attendance' },
   'hr-period-summary': { tr: 'Dönem özeti', en: 'Period summary' },
+  'hr-workplace-calendar': { tr: 'İşyeri ve takvim', en: 'Workplace and calendar' },
   'foreign-trade-case': { tr: 'Yeni dış ticaret dosyası', en: 'New foreign trade case' },
   'finance-account-create': { tr: 'Yeni Kasa', en: 'New cash account' },
   'fixed-assets': { tr: 'Duran Varlıklar', en: 'Fixed assets' },
   'fixed-asset-card': { tr: 'Kıymet kartı', en: 'Fixed asset card' },
+  'fixed-asset-assignments': { tr: 'Zimmet listesi', en: 'Asset assignments' },
+  'fixed-asset-depreciation-report': { tr: 'Amortisman raporu', en: 'Depreciation report' },
+  'fixed-asset-categories': { tr: 'Kategoriler', en: 'Categories' },
   'fixed-asset-depreciation-run': { tr: 'Dönem amortismanı', en: 'Period depreciation' },
 }
 

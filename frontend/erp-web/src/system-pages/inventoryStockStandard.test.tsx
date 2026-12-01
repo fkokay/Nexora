@@ -340,6 +340,10 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(within(detail()).getByRole('button', { name: 'Hareket gir' })).toBeTruthy();
     expect(within(detail()).getByRole('button', { name: 'Hareketler' })).toBeTruthy();
     expect(within(detail()).getByRole('button', { name: 'Devre dışı bırak' })).toBeTruthy();
+    fireEvent.click(within(detail()).getByRole('button', { name: 'Detay panelini kapat' }));
+    await waitFor(() => expect(container.querySelector('.list-template-detail')).toBeNull(), T);
+    await selectCard();
+    expect(detail().closest('.list-template-detail')).not.toBeNull();
     // Sunucudaki arama seçili satırı sonuçlardan çıkarınca detay kapanır ve liste tam genişliğe döner.
     fireEvent.change(input('suzgec'), { target: { value: 'yok' } });
     await waitFor(() => expect(container.querySelector('.list-template-detail')).toBeNull(), T);

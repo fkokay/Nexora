@@ -57,6 +57,30 @@ internal static partial class ErpOperationCatalog
         // Links an existing posted receipt (import) or delivery (export); nothing is posted to stock again. Resolves to execute.
         yield return Write(ForeignTradeModule, "disTicaret.dosya.stokBelgesiBagla", "Dış ticaret dosyasına stok belgesi bağla", "update", "POST",
             caseRoute + "/inventory-document", [id, .. BodyParameters<ForeignTradeInventoryDocumentRequest>(sourceBacked: false)], Record(columns), null, null);
+        const string costsRoute = "/api/foreign-trade/cases/{id}/costs";
+        const string candidatesRoute = "/api/foreign-trade/cost-candidates";
+        var costLineId = Route("costLineId");
+        var distributionId = Route("distributionId");
+        static ErpOperationParameter CostLines() => new("lines", "body", "list", false)
+        {
+            Items = ScalarMembers<ForeignTradeCostLinkItem>(includeMaps: true)
+                .Select(x => new ErpOperationParameterItem(x.Name, Label(x.Name), x.Type, x.Required)).ToArray()
+        };
+        var costViewColumns = Columns<ForeignTradeCostsView>();
+        yield return Read(ForeignTradeModule, "disTicaret.masraf.dosyaGetir", "Dosya masraf durumunu getir", costsRoute, [id], Record(costViewColumns) with
+            { MetaPaths = ["totalBase", "distributedBase", "pendingBase", "canDistribute", "distributeBlockedReason"] });
+        yield return Read(ForeignTradeModule, "disTicaret.masraf.satirlari", "Dış ticaret masraf satırları", costsRoute, [id], List(Columns<ForeignTradeCostLineView>(), "lines"));
+        yield return Read(ForeignTradeModule, "disTicaret.masraf.dagitimlari", "Dış ticaret masraf dağıtımları", costsRoute, [id], List(Columns<ForeignTradeCostDistributionView>(), "distributions"));
+        yield return Read(ForeignTradeModule, "disTicaret.masraf.adaylari", "Bağlanabilir masraf fatura satırları", candidatesRoute,
+            [Query("supplierId", "guid"), Query("q", "text")], List(Columns<ForeignTradeCostCandidateView>(), null));
+        yield return Write(ForeignTradeModule, "disTicaret.masraf.bagla", "Masraf fatura satırlarını dosyaya bağla", "update", "POST",
+            caseRoute + "/cost-links", [id, CostLines()], Record(costViewColumns), null, null);
+        yield return Write(ForeignTradeModule, "disTicaret.masraf.bagKaldir", "Masraf satırı bağlantısını kaldır", "update", "POST",
+            caseRoute + "/cost-links/{costLineId}/unlink", [id, costLineId], Record(costViewColumns), null, null);
+        yield return Write(ForeignTradeModule, "disTicaret.masraf.dagit", "Masrafları mal kabul maliyetine dağıt", "insert", "POST",
+            caseRoute + "/cost-distributions", [id, .. BodyParameters<ForeignTradeCostDistributeRequest>(sourceBacked: false)], Record(costViewColumns), null, null);
+        yield return Write(ForeignTradeModule, "disTicaret.masraf.tersKayit", "Masraf dağıtımını ters kaydet", "insert", "POST",
+            caseRoute + "/cost-distributions/{distributionId}/reverse", [id, distributionId, .. BodyParameters<ForeignTradeCostReverseRequest>(sourceBacked: false)], Record(costViewColumns), null, null);
         var orderColumns = Columns<ForeignTradeOrderOption>();
         yield return Read(ForeignTradeModule, "disTicaret.siparis.ithalatSecenekleri", "İthalat dosyası için satınalma siparişleri", "/api/foreign-trade/orders",
             [], List(orderColumns, null)) with { FixedQuery = Direction("Import") };

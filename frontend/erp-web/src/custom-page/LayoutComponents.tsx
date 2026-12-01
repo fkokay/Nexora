@@ -1,4 +1,5 @@
 import { Children, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { formatCell } from "./cellFormat";
 // Tek satır süzgeç dizilimi eski liste araç satırının (list-v2) sınıflarını kullanır.
 import "../list-page/list-page-v2.css";
@@ -16,8 +17,8 @@ export function FormCard({ title, columns, children, style, meta, inline = false
   wideCells?: readonly boolean[];
   /** Bütün alanları salt okunur (görüntüleme kartı): `is-readonly`, alanlar düz değer gibi çizilir. */
   readOnly?: boolean }) {
-  return <section className={`tenant-page-block tenant-page-form-card${inline ? " is-inline list-v2" : ""}${readOnly ? " is-readonly" : ""}`} style={style} aria-label={inline && title ? title : undefined}>
-    {title && !inline && <h3>{title}</h3>}
+  return <section className={`tenant-page-block tenant-page-form-card${inline ? " is-inline list-v2" : ""}${readOnly ? " is-readonly" : ""}`} style={style}>
+    {title && <h3>{title}</h3>}
     {meta && <span className="tenant-page-form-card-meta" role="status">{meta}</span>}
     <div className={inline ? "tenant-page-form-card-grid is-inline list-v2-toolbar" : `tenant-page-form-card-grid is-cols-${columns}`}>
       {Children.map(children, (child, index) => child == null || child === false ? null : <div className={`tenant-page-form-card-cell${wideCells?.[index] ? " is-wide" : ""}`}>{child}</div>)}
@@ -68,14 +69,17 @@ export function FilterChips({ chips, onClear, onClearAll, style }: {
 const RELATED_MAX = 5;
 
 /** Bağlam paneli — taslak `.det`: seçili tablo satırının alanları (2 sütunlu kutular) ve isteğe bağlı ilgili kayıt listesi. */
-export function ContextPanel({ title, row, fields, related, style }: {
+export function ContextPanel({ title, row, fields, related, style, detail = true, onClose }: {
   title: string; row: Record<string, unknown> | null; fields: { code: string; label: string; text: string }[];
-  related?: { title: string; rows: string[]; loading: boolean; error?: string }; style: CSSProperties;
+  related?: { title: string; rows: string[]; loading: boolean; error?: string }; style: CSSProperties; detail?: boolean; onClose?: () => void;
 }) {
-  return <aside className="tenant-page-block tenant-page-context" style={style}>
-    {title && <h3>{title}</h3>}
+  return <aside className={`tenant-page-block tenant-page-context${detail ? " is-detail" : ""}`} style={style}>
+    {(title || (detail && onClose)) && <div className="tenant-page-context-head">
+      {title && <h3>{title}</h3>}
+      {detail && onClose && <button type="button" className="nx-detail-close" aria-label="Detay panelini kapat" title="Detay panelini kapat (Ctrl+.)" onClick={onClose}><X size={15} aria-hidden="true" /></button>}
+    </div>}
     {row === null ? <p className="tenant-page-context-empty" role="status">Bir satır seçin</p> : <>
-      <dl className="tenant-page-context-fields">
+      <dl className={detail ? "nx-detail-facts tenant-page-context-fields" : "tenant-page-context-fields"}>
         {fields.map((field) => <div className="tenant-page-context-field" key={field.code}>
           <dt>{field.label}</dt>
           <dd>{field.text}</dd>

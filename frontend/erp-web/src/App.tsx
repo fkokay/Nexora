@@ -702,6 +702,7 @@ function AppContent() {
       "hr-leave-requests": "İzin talepleri",
       "hr-attendance": "Puantaj",
       "hr-period-summary": "Dönem özeti",
+      "hr-workplace-calendar": "İşyeri ve takvim",
       "fixed-assets": "Sabit Kıymetler",
       "fixed-asset-create": "Yeni edinim",
       "fixed-asset-card": "Kıymet kartı",

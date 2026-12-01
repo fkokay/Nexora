@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Amortisman raporu ve zimmet</title>
+<style>
+:root{--line:#e3e1ee;--mut:#667085;--tx:#1b2430;--pri:#1f5fd1;--pri-soft:#e8f0fd;--ok:#13804b;--ok-bg:#e5f5ec;--off:#55647c;--off-bg:#eef1f7;--dan:#c4321f;--dan-bg:#fdecea;--warn:#9a6700;--warn-bg:#fff6d6}
+*{box-sizing:border-box}body{margin:0;background:#e9ecf1;font-family:"Segoe UI",Inter,system-ui,sans-serif;color:var(--tx);padding:18px;font-size:12.5px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 16px;font-size:13.5px;max-width:1100px;line-height:1.5}
+.lbl{font-size:11px;letter-spacing:.08em;color:var(--mut);font-weight:700;margin:28px 0 8px}
+.note{font-size:12.5px;color:#475467;margin:10px 0 0;max-width:1100px;line-height:1.55}.note li{margin:3px 0}
+.erp{max-width:1150px;background:#f6f8fb;border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+.crumb{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:16px;align-items:center;background:#fff;border:1px solid #dfe5ee;border-radius:8px;padding:7px 14px;font-weight:600;color:#344054;margin-top:8px;flex-wrap:wrap}.bar .pri{background:var(--pri);color:#fff;border-radius:6px;padding:3px 10px}.bar .dis{color:#98a2b3}.bar .r{margin-left:auto;border:1px solid #d8e2ec;border-radius:6px;padding:3px 10px}
+.mets{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.met{background:#fff;border:1px solid #dfe5ee;border-radius:9px;padding:9px 12px;display:flex;gap:10px;align-items:center}
+.ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);font-weight:700}.ic.d{background:var(--warn-bg);color:var(--warn)}.ic.o{background:var(--ok-bg);color:var(--ok)}.ic.g{background:var(--off-bg);color:var(--off)}
+.met span{display:block;color:var(--mut);font-size:11px}.met strong{font-size:15px}.met small{color:var(--mut);font-size:10.5px}.met a{color:var(--pri);font-size:10.5px;font-weight:600;text-decoration:none}
+.met.hl{border-color:#bcd0f5;box-shadow:0 0 0 2px var(--pri-soft)}
+.card{background:#fff;border:1px solid #dfe5ee;border-radius:9px;overflow:hidden}
+table{width:100%;border-collapse:collapse}th{font-size:11px;color:var(--mut);text-align:left;font-weight:700;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e6ebf2;white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid #eef1f6}.code{font-family:Consolas,monospace;white-space:nowrap}.num{text-align:right;white-space:nowrap}
+tr.tot td{background:#f8fafc;font-weight:700}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600}.t-ok{background:var(--ok-bg);color:var(--ok)}.t-off{background:var(--off-bg);color:var(--off)}.t-in{background:var(--pri-soft);color:var(--pri)}.t-w{background:var(--warn-bg);color:var(--warn)}
+.foot{display:flex;justify-content:space-between;padding:8px 12px;color:var(--mut);font-size:11.5px;gap:10px;flex-wrap:wrap}
+.rh{display:flex;justify-content:space-between;align-items:flex-start;margin:6px 0 10px;gap:10px;flex-wrap:wrap}.rh h2{margin:0;font-size:19px}.rh p{margin:4px 0 0;color:var(--mut);max-width:640px}
+.f label{display:block;font-weight:600;font-size:12px;color:#344054;margin-bottom:4px}.f label b{color:var(--dan)}
+.in{height:32px;border:1px solid #d0d8e4;border-radius:7px;background:#fff;display:flex;align-items:center;padding:0 10px}.in.ph{color:#98a2b3}
+.btn{border:1px solid #c9d8f2;background:#fff;color:var(--pri);border-radius:7px;padding:5px 12px;font-weight:600;display:inline-block}.btn.p{background:var(--pri);color:#fff;border-color:var(--pri)}.btn.g{color:#344054;border-color:#d8e2ec}.btn.x{background:#eef1f7;color:#98a2b3;border-color:#e3e7ee}
+.lay{display:grid;grid-template-columns:240px 1fr;gap:10px;align-items:start}
+.par{background:#fff;border:1px solid #dfe5ee;border-radius:9px;padding:12px}.par .f{margin-bottom:12px}.par h5{margin:0 0 10px;font-size:13px}
+.par .hint{color:var(--mut);font-size:11.5px;margin:4px 0 0;line-height:1.45}
+.ck{display:flex;gap:6px;align-items:flex-start;font-weight:600;color:#344054}.ck input{margin-top:2px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #dfe5ee;margin:0 0 10px;flex-wrap:wrap}.tabs span{padding:6px 12px;font-weight:600;color:#475467}.tabs span.on{color:var(--pri);border-bottom:2px solid var(--pri)}.tabs i{font-style:normal;background:#eef1f7;border-radius:999px;padding:0 6px;margin-left:4px;font-size:10.5px}
+.al{border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:12px;line-height:1.5}.al.w{background:var(--warn-bg);color:#6b4a00;border:1px solid #f1dc9a}.al.i{background:var(--pri-soft);color:#1a4aa3;border:1px solid #bcd0f5}.al.d{background:var(--dan-bg);color:#8a2416;border:1px solid #f1c7c0}.al.o{background:var(--ok-bg);color:#0d5c36;border:1px solid #b7e2c9}
+.al a{color:inherit;font-weight:700}
+.menu{position:relative;display:inline-block}.dd{position:absolute;right:0;top:30px;background:#fff;border:1px solid #cfd8e6;border-radius:9px;box-shadow:0 10px 30px rgba(16,24,40,.14);width:250px;padding:5px;z-index:2;font-weight:400}
+.dd div{padding:6px 10px;border-radius:6px;display:flex;justify-content:space-between}.dd div.on{background:var(--pri-soft);color:var(--pri);font-weight:600}.dd div small{color:var(--mut)}.dd hr{border:0;border-top:1px solid #eef1f6;margin:4px 0}
+.shade{background:rgba(27,36,48,.28);border-radius:10px;padding:22px 16px;display:flex;justify-content:center;max-width:1150px}
+.dlg{background:#fff;border:1px solid #cfd8e6;border-radius:12px;box-shadow:0 12px 40px rgba(16,24,40,.22);width:100%;max-width:560px}
+.dlg .h{padding:12px 16px;border-bottom:1px solid #eef1f6;font-weight:700;font-size:14px;display:flex;justify-content:space-between}.dlg .b{padding:12px 16px}.dlg .a{padding:10px 16px;border-top:1px solid #eef1f6;display:flex;gap:8px;justify-content:flex-end}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:0 0 10px}.kv span{color:var(--mut)}.kv b{text-align:right}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1150px;align-items:start}
+.dec{max-width:1150px;display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.d{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:12px 14px}.d b.h{display:block;margin-bottom:4px;font-size:13px}.d p{margin:4px 0;color:#475467;line-height:1.5}.d .rec{color:var(--ok);font-weight:600}
+@media (max-width:820px){.lay,.row2,.dec{grid-template-columns:1fr}.mets{grid-template-columns:1fr 1fr}body{padding:16px}}
+.ttl{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px}.ttl h2{margin:0;font-size:19px}.ttl small{color:var(--mut)}
+.fbar{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}.srch{flex:0 1 300px;height:32px;border:1px solid #d8e2ec;border-radius:6px;background:#fff;display:flex;align-items:center;padding:0 10px;color:#98a2b3}
+.chip{border:1px solid #d8e2ec;background:#fff;border-radius:999px;padding:3px 10px;font-weight:600;color:#475467}.chip.on{background:var(--pri-soft);border-color:#bcd0f5;color:var(--pri)}.chip i{font-style:normal;color:var(--mut);margin-left:4px}.tool{margin-left:auto;color:#475467;font-weight:600}
+.sec{background:#fff;border:1px solid #dfe5ee;border-radius:9px;padding:12px 14px;margin-bottom:10px}.sec h5{margin:0 0 10px;font-size:13px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;border:1px solid #d0d8e4;border-radius:7px;overflow:hidden;background:#fff}.seg span{flex:1;text-align:center;padding:5px 0;font-weight:600;color:#475467}.seg .on{background:var(--pri-soft);color:var(--pri)}
+tr.grp td{background:#f3f6fa;font-weight:700;color:#344054;font-size:11.5px}tr.sub td{font-weight:600;background:#fbfcfe}tr.dim td{color:#98a2b3}tr.warn td{background:#fffbeb}tr.pick td{background:#f3f7ff}
+@media (max-width:820px){.g2,.g3{grid-template-columns:1fr}}
+</style></head>
+<body>
+<h1>Duran Varlık → amortisman raporu, zimmet listesi, kategori tanımları (taslak 30)</h1>
+<p class="sub">Toplu amortismandan (taslak 29, canlı değil, master'da) sonra kalan üç eksik. <b>Amortisman raporu</b>: mali müşavirin her dönem istediği kıymet bazında döküm (açılış → dönem → kapanış), muhasebe ve VUK yan yana. <b>Zimmet listesi</b>: kimde ne var, tek ekranda; ayrılmış personelde kalan zimmet uyarısı. <b>Kategori tanımları</b>: serbest metin kategori yerine tanımlı kategori, edinimde varsayılan ömür ve VUK kodunu doldurur. Üçü de mevcut verilerden okur; yalnız kategori yeni tablo ister. Kurallar değişmez: hiçbiri yevmiye yazmaz.</p>
+
+<div class="lbl">1 · AMORTİSMAN RAPORU · DÖNEM ARALIĞI, KATEGORİYE GÖRE GRUPLU</div>
+<div class="erp">
+  <div class="crumb">Ana sayfa › Duran Varlıklar › Amortisman raporu</div>
+  <div class="rh"><div><h2>Amortisman raporu</h2><p>Seçilen dönem aralığında her kıymetin açılış birikmiş amortismanı, dönemde ayrılan amortisman ve kapanış net defter değeri.</p></div><div><span class="btn g">Yenile</span> <span class="btn g">CSV</span> <span class="btn">Excel</span></div></div>
+  <div class="lay">
+    <div class="par"><h5>Parametreler</h5>
+      <div class="f"><label>Başlangıç dönemi <b>*</b></label><div class="in">Ocak 2026 ▾</div></div>
+      <div class="f"><label>Bitiş dönemi <b>*</b></label><div class="in">Kasım 2026 ▾</div><p class="hint">En fazla 24 ay.</p></div>
+      <div class="f"><label>Defter</label><div class="seg"><span class="on">Muhasebe</span><span>VUK</span><span>İkisi</span></div></div>
+      <div class="f"><label>Kategori</label><div class="in ph">Tümü ▾</div></div>
+      <div class="f" style="margin-bottom:0"><label class="ck"><input type="checkbox"> Elden çıkarılanları da göster</label><p class="hint">Dönem içinde çıkarılanlar her zaman görünür.</p></div>
+    </div>
+    <div>
+      <div class="mets" style="margin-top:0">
+        <div class="met"><span class="ic">₺</span><div><span>Maliyet (kapanış)</span><strong>4.286.400,00</strong> <small>38 kıymet</small></div></div>
+        <div class="met"><span class="ic g">Σ</span><div><span>Açılış birikmiş</span><strong>705.120,00</strong> <small>01.01.2026</small></div></div>
+        <div class="met"><span class="ic">↧</span><div><span>Dönem amortismanı</span><strong>607.650,00</strong> <small>11 ay · kayıtlı</small></div></div>
+        <div class="met"><span class="ic o">=</span><div><span>Net defter (kapanış)</span><strong>2.973.630,00</strong> <small>30.11.2026</small></div></div>
+      </div>
+      <div class="card"><table><thead><tr><th>Kod</th><th>Kıymet</th><th class="num">Maliyet</th><th class="num">Açılış birikmiş</th><th class="num">Dönem amort.</th><th class="num">Kapanış birikmiş</th><th class="num">Net defter</th><th>Durum</th></tr></thead><tbody>
+        <tr class="grp"><td colspan="8">Makine · 12 kıymet</td></tr>
+        <tr><td class="code">DV-CNC-02</td><td>CNC torna tezgâhı</td><td class="num">860.000,00</td><td class="num">53.750,00</td><td class="num">98.541,63</td><td class="num">152.291,63</td><td class="num">707.708,37</td><td><span class="tag t-ok">Etkin</span></td></tr>
+        <tr><td class="code">DV-FRK-05</td><td>Akülü forklift</td><td class="num">378.000,00</td><td class="num">21.000,00</td><td class="num">57.750,00</td><td class="num">78.750,00</td><td class="num">299.250,00</td><td><span class="tag t-ok">Etkin</span></td></tr>
+        <tr class="sub"><td colspan="2">Makine toplamı</td><td class="num">2.140.000,00</td><td class="num">301.220,00</td><td class="num">287.400,00</td><td class="num">588.620,00</td><td class="num">1.551.380,00</td><td></td></tr>
+        <tr class="grp"><td colspan="8">Taşıt · 4 kıymet</td></tr>
+        <tr><td class="code">DV-ARAC-01</td><td>Ford Transit kamyonet</td><td class="num">1.240.000,00</td><td class="num">297.083,41</td><td class="num">142.083,37</td><td class="num">439.166,78</td><td class="num">800.833,22</td><td><span class="tag t-ok">Etkin</span></td></tr>
+        <tr class="dim"><td class="code">DV-ARAC-00</td><td>Eski binek araç</td><td class="num">310.000,00</td><td class="num">294.500,00</td><td class="num">5.166,67</td><td class="num">—</td><td class="num">—</td><td><span class="tag t-off">Çıkarıldı 14.03.2026</span></td></tr>
+        <tr class="tot"><td colspan="2">Genel toplam · 38 kıymet</td><td class="num">4.286.400,00</td><td class="num">705.120,00</td><td class="num">607.650,00</td><td class="num">1.312.770,00</td><td class="num">2.973.630,00</td><td></td></tr>
+      </tbody></table><div class="foot"><span>Yalnız kaydedilmiş amortisman sayılır; bekleyen aylar dahil değildir. Satıra çift tık kıymet kartını açar.</span><span>Kasım için 4 kıymet bekliyor · <a href="#" style="color:var(--pri);font-weight:600">Dönem amortismanı →</a></span></div></div>
+    </div>
+  </div>
+</div>
+<ul class="note">
+  <li><b>"İkisi" görünümü:</b> Dönem amortismanı sütunu ikiye ayrılır (Muhasebe · VUK · Fark). VUK profili olmayan kıymette VUK "—".</li>
+  <li><b>Elden çıkarılan kıymet</b> çıkarma tarihine kadarki amortismanıyla görünür, kapanış sütunları boş kalır; tutarlar elden çıkarma fişinden okunur.</li>
+  <li><b>Bekleyen amortisman</b> rapora sayılmaz; alt satırda uyarı ve toplu amortisman sayfasına bağlantı çıkar.</li>
+  <li>Excel/CSV gruplamayı korur (kategori ara toplam satırlarıyla).</li>
+</ul>
+
+<div class="lbl">2 · ZİMMET LİSTESİ · KİMDE NE VAR</div>
+<div class="erp">
+  <div class="crumb">Ana sayfa › Duran Varlıklar › Zimmet listesi</div>
+  <div class="ttl"><h2>Zimmet listesi</h2><small>27 açık zimmet</small></div>
+  <div class="bar"><span>Kıymet kartı</span><span>Personel kartı</span><span class="dis">İade al</span><span>Yenile</span><span>Excel</span><span class="r">İşlemler ▾</span></div>
+  <div class="mets" style="margin-top:10px">
+    <div class="met"><span class="ic">◉</span><div><span>Açık zimmet</span><strong>27</strong> <small>19 personel</small></div></div>
+    <div class="met"><span class="ic">₺</span><div><span>Zimmetteki net defter</span><strong>1.884.200,00</strong> <small>açık zimmetler</small></div></div>
+    <div class="met"><span class="ic g">○</span><div><span>Zimmetsiz etkin kıymet</span><strong>8</strong> <small>Zimmetle'den atanır</small></div></div>
+    <div class="met"><span class="ic d">!</span><div><span>Ayrılmış personelde</span><strong>2</strong> <small>iade alınmalı</small></div></div>
+  </div>
+  <div class="fbar"><span class="srch">Personel, kıymet kodu veya konum</span><span class="chip on">Açık<i>27</i></span><span class="chip">İade edilmiş<i>41</i></span><span class="chip">Tümü<i>68</i></span><span class="chip">Ayrılmış personelde<i>2</i></span><span class="tool">Departman: Tümü ▾ · Sütunlar</span></div>
+  <div class="card"><table><thead><tr><th>Personel</th><th>Departman</th><th>Kıymet</th><th>Kategori</th><th>Teslim</th><th>İade</th><th>Konum</th><th class="num">Net defter</th></tr></thead><tbody>
+    <tr class="warn"><td><b>P-022 · Mert Aksoy</b> <span class="tag t-w">Ayrıldı</span></td><td>Satış</td><td><span class="code">DV-BLG-09</span> Dizüstü bilgisayar</td><td>Demirbaş</td><td>12.02.2025</td><td>—</td><td>Merkez ofis</td><td class="num">8.400,00</td></tr>
+    <tr class="pick"><td><b>P-014 · Ali Er</b></td><td>Üretim</td><td><span class="code">DV-CNC-02</span> CNC torna tezgâhı</td><td>Makine</td><td>03.02.2026</td><td>—</td><td>Atölye 2</td><td class="num">707.708,37</td></tr>
+    <tr><td><b>P-014 · Ali Er</b></td><td>Üretim</td><td><span class="code">DV-FRK-05</span> Akülü forklift</td><td>Makine</td><td>10.06.2026</td><td>—</td><td>Depo</td><td class="num">299.250,00</td></tr>
+    <tr><td><b>P-031 · Selin Uçar</b></td><td>Lojistik</td><td><span class="code">DV-ARAC-01</span> Ford Transit kamyonet</td><td>Taşıt</td><td>15.03.2024</td><td>—</td><td>—</td><td class="num">800.833,22</td></tr>
+  </tbody></table><div class="foot"><span>↑↓ gez · Enter kıymet kartını açar · İade al yalnız açık zimmette</span><span>Sayfa 1 / 2 · 25'er</span></div></div>
+</div>
+<ul class="note">
+  <li><b>İade al</b> bugünkü kart penceresiyle aynı (onaysız, bugünün tarihi); burada seçili satır için çalışır. Zimmetle bu listede yok: kıymet seçmek gerekir, mevcut kart/liste akışında kalır.</li>
+  <li><b>Ayrılmış personelde</b>: İK'da durumu "Ayrıldı" olan personelin açık zimmeti. Satır sarı, ayrı çip; ana sayfa uyarısı olmaz (yalnız bu liste).</li>
+  <li>Personel okuma izni olmayan kullanıcı personel adı yerine kodu görür; liste yine açılır.</li>
+</ul>
+
+<div class="lbl">3 · KATEGORİ TANIMLARI · LİSTE + PENCERE</div>
+<div class="row2">
+  <div class="erp" style="max-width:none">
+    <div class="crumb">Ana sayfa › Duran Varlıklar › Kategoriler</div>
+    <div class="ttl"><h2>Duran varlık kategorileri</h2><small>6 kategori</small></div>
+    <div class="bar"><span class="pri">+ Yeni</span><span>Düzenle</span><span class="dis">Pasifleştir</span><span>Yenile</span></div>
+    <div class="card" style="margin-top:10px"><table><thead><tr><th>Kod</th><th>Ad</th><th class="num">Ömür (ay)</th><th>VUK kodu</th><th class="num">Kıymet</th><th>Durum</th></tr></thead><tbody>
+      <tr class="pick"><td class="code">MAK</td><td>Makine</td><td class="num">96</td><td class="code">60.2</td><td class="num">12</td><td><span class="tag t-ok">Etkin</span></td></tr>
+      <tr><td class="code">TAS</td><td>Taşıt</td><td class="num">60</td><td class="code">250</td><td class="num">4</td><td><span class="tag t-ok">Etkin</span></td></tr>
+      <tr><td class="code">DMR</td><td>Demirbaş</td><td class="num">36</td><td class="code">57.1</td><td class="num">17</td><td><span class="tag t-ok">Etkin</span></td></tr>
+      <tr><td class="code">BIN</td><td>Bina</td><td class="num">600</td><td>—</td><td class="num">0</td><td><span class="tag t-off">Pasif</span></td></tr>
+    </tbody></table></div>
+  </div>
+  <div class="shade" style="padding:18px 14px"><div class="dlg">
+    <div class="h">Kategori · MAK <span style="color:var(--mut)">✕</span></div>
+    <div class="b">
+      <div class="g2"><div class="f"><label>Kod <b>*</b></label><div class="in code">MAK</div></div><div class="f"><label>Ad <b>*</b></label><div class="in">Makine</div></div></div>
+      <div class="g2" style="margin-top:10px"><div class="f"><label>Varsayılan faydalı ömür (ay) <b>*</b></label><div class="in">96</div></div><div class="f"><label>Varsayılan kalıntı değer %</label><div class="in">0</div></div></div>
+      <div class="f" style="margin-top:10px"><label>Varsayılan VUK tablo kodu</label><div class="in">60.2 · Metal işleme makineleri · 8 yıl ▾</div></div>
+      <p style="color:var(--mut);margin:10px 0 0">Varsayılanlar yalnız yeni edinim formunu doldurur; kayıtlı kıymetleri değiştirmez. Kod kayıttan sonra değişmez.</p>
+    </div>
+    <div class="a"><span class="btn g">Vazgeç</span><span class="btn p">Kaydet</span></div>
+  </div></div>
+</div>
+<div class="lbl" style="margin-top:18px">EDİNİM FORMUNDA KATEGORİ</div>
+<div class="erp">
+  <div class="sec" style="margin:0"><h5>Kıymet bilgileri</h5><div class="g3"><div class="f"><label>Kıymet kodu <b>*</b></label><div class="in code">DV-CNC-03</div></div><div class="f"><label>Ad <b>*</b></label><div class="in">CNC freze tezgâhı</div></div><div class="f"><label>Kategori <b>*</b></label><div class="in">MAK · Makine ▾</div></div></div>
+    <div class="al i" style="margin:10px 0 0">Kategoriden dolduruldu: faydalı ömür 96 ay, kalıntı %0, VUK kodu 60.2. Alanlar değiştirilebilir.</div></div>
+</div>
+<ul class="note">
+  <li><b>Mevcut kıymetler:</b> bugünkü serbest metin kategoriler (Makine, Taşıt…) taşıma betiğiyle kategori kaydına dönüşür; eşleşmeyen yazımlar ("makina", "MAKİNE") aynı ada indirgenir, kalanlar "Diğer"e gider. Eski metin sütunu bir sürüm daha korunur (expand → migrate → contract).</li>
+  <li>Pasif kategori yeni edinimde seçilemez; kıymeti olan kategori silinmez, yalnız pasifleşir.</li>
+</ul>
+
+<div class="lbl">KARARLAR (ÖNERİLER YEŞİL)</div>
+<div class="dec">
+  <div class="d"><b class="h">1 · Rapor nerede?</b><p>Raporlar modülünde genel rapor oluşturucu var; ama gruplama + ara toplam + dönem aralığı hazır şablon değil.</p><p class="rec">Öneri: Duran Varlık menüsünde ayrı sistem sayfası <code>fixed-asset-depreciation-report</code>; yeni okuma ucu <code>GET /api/fixed-assets/depreciation-report</code>.</p></div>
+  <div class="d"><b class="h">2 · Kategoriye muhasebe hesabı?</b><p>Bugün amortisman gideri ve birikmiş amortisman firma genelinde tek eşleşme. Kategori bazında hesap (ör. 257 taşıt / 253 makine) mali müşavirlerin sık isteği ama kayıt kurallarını değiştirir.</p><p class="rec">Öneri: v1'de yok; kategori yalnız varsayılan ömür/VUK/kalıntı taşır. Hesap ayrımı ayrı iş.</p></div>
+  <div class="d"><b class="h">3 · Zimmet listesinde Zimmetle</b><p>Zimmetle kıymet seçimi ister; kişi bazlı ekranda kafa karıştırır.</p><p class="rec">Öneri: listede yalnız İade al + kart bağlantıları; Zimmetle mevcut yerinde kalır.</p></div>
+  <div class="d"><b class="h">4 · Sıra</b><p>Üçü bağımsız.</p><p class="rec">Öneri: tek PR'da sırayla: zimmet listesi (yalnız okuma) → amortisman raporu → kategoriler (migration + taşıma). Hepsi önizleme sistem sayfası.</p></div>
+</div>
+</body></html>
