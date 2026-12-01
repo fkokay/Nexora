@@ -119,7 +119,8 @@ describe("useCatalogWorkspace", () => {
       }
       if (url.includes("/file-content?path=")) {
         const path = decodeURIComponent(url.split("path=")[1]);
-        return { path, content: created.get(path) ?? "", sizeBytes: 0, sha256: `sha-${path}` } as never;
+        if (!created.has(path)) throw new Error("Dosya bulunamadı.");
+        return { path, content: created.get(path), sizeBytes: 0, sha256: `sha-${path}` } as never;
       }
       if (url.endsWith("/git-status")) return { branchName: "b", headCommitSha: "h", totalChangedFiles: 0, truncated: false, files: [] } as never;
       throw new Error(`beklenmeyen ${url}`);

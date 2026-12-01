@@ -189,14 +189,21 @@ export function useCatalogWorkspace(token: string, projectId: string | null, req
       menuEntries: [],
       migrations: [],
     };
-    await writeFiles([
+    const wanted = [
       { path: `${root}/manifest.json`, content: `${JSON.stringify(manifest, null, 2)}\n` },
       { path: `${root}/veri/README.md`, content: "# Veri kaynakları\n\nYeni veri kaynağı dosyaları bu klasöre eklenir.\n" },
       { path: `${root}/eylemler/README.md`, content: "# Eylemler\n\nYeni eylem dosyaları bu klasöre eklenir.\n" },
       { path: `${root}/bilesenler/README.md`, content: "# Yazılımcı bileşenleri\n\nYeni bileşen klasörleri bu klasöre eklenir.\n" },
-    ]);
+    ];
+    // Önceki yarım kalmış başlatma bazı dosyaları bırakmış olabilir: var olanlar atlanır, eksikler yazılır.
+    const missing: typeof wanted = [];
+    for (const file of wanted) {
+      const exists = await read<WorkspaceFileContent>(`${base}/file-content?path=${encodeURIComponent(file.path)}`).then(() => true, () => false);
+      if (!exists) missing.push(file);
+    }
+    await writeFiles(missing);
     return refresh();
-  }, [writeFiles, refresh]);
+  }, [writeFiles, refresh, read, base]);
 
   if (!current) return { catalog: null, loadError, writeFiles, refresh, initialize, loading };
   const { entries, errors } = readCatalogEntries(current.root, current.files);
