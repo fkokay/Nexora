@@ -1,0 +1,100 @@
+name: SQL Server migrations
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'src/Platform/AIERP.Platform.Infrastructure/Migrations/**'
+      - '.github/workflows/sql-migrations.yml'
+      - 'dotnet-tools.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sql-migrations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    name: Replay EF migration SQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PROJECT: src/Platform/AIERP.Platform.Infrastructure
+    steps:
+      - name: Check out PR merge result
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.0.0
+        with:
+          dotnet-version: 10.0.402
+
+      - name: Generate idempotent SQL
+        shell: bash
+        run: |
+          dotnet tool restore --tool-manifest dotnet-tools.json
+          dotnet build "$PROJECT" --configuration Release --verbosity minimal
+          for context in PlatformDbContext TenantDbContext AIStudioDbContext; do
+            dotnet ef migrations script 0 --idempotent --no-build --configuration Release \
+              --project "$PROJECT" --startup-project "$PROJECT" --context "$context" \
+              --output "$RUNNER_TEMP/$context.sql"
+            # sqlcmd reads these scripts from stdin and treats an initial UTF-8 BOM as SQL.
+            python3 -c 'from pathlib import Path; import sys; p = Path(sys.argv[1]); p.write_bytes(p.read_bytes().removeprefix(b"\xef\xbb\xbf"))' \
+              "$RUNNER_TEMP/$context.sql"
+            test -s "$RUNNER_TEMP/$context.sql"
+          done
+
+      - name: Apply and replay SQL on disposable SQL Server 2022
+        shell: bash
+        run: |
+          container=nexora-migration-sql
+          export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 24)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name "$container" --network none \
+            -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD \
+            mcr.microsoft.com/mssql/server:2022-latest
+
+          sql() {
+            docker exec -i -e SQLCMDPASSWORD "$container" \
+              /opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -I -b "$@"
+          }
+
+          ready=false
+          for attempt in {1..60}; do
+            if probe=$(sql -l 3 -d master -Q 'SELECT 1' </dev/null 2>&1); then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != true ]]; then
+            echo "::error::SQL Server readiness probe failed on IPv4 loopback"
+            printf '%s\n' "$probe" >&2
+            docker logs --tail 80 "$container" >&2
+            exit 1
+          fi
+
+          history_query='SET NOCOUNT ON; SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;'
+          for context in PlatformDbContext TenantDbContext AIStudioDbContext; do
+            echo "::group::$context"
+            sql -d master -Q "CREATE DATABASE [$context];"
+            sql -d "$context" < "$RUNNER_TEMP/$context.sql"
+            before=$(sql -d "$context" -h -1 -W -Q "$history_query")
+            if [[ ! "$before" =~ [0-9]{14}_ ]]; then
+              echo "::error::No migration IDs recorded for $context"
+              exit 1
+            fi
+            sql -d "$context" < "$RUNNER_TEMP/$context.sql"
+            after=$(sql -d "$context" -h -1 -W -Q "$history_query")
+            if [[ "$before" != "$after" ]]; then
+              echo "::error::Migration history changed on replay for $context"
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
