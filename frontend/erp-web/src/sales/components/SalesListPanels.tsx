@@ -151,7 +151,7 @@ export function QuoteListPanel({ row, onOpenOrder, ...controls }: SalesPanelCont
   );
 }
 
-export function OrderListPanel({ row, onOpenQuote, ...controls }: SalesPanelControls<SalesOrderDetail> & { row: SalesOrderSummary; onOpenQuote?: (id: string) => void }) {
+export function OrderListPanel({ row, delivery, onOpenQuote, onOpenDelivery, ...controls }: SalesPanelControls<SalesOrderDetail> & { row: SalesOrderSummary; delivery?: { id?: string | null; code: string } | null; onOpenQuote?: (id: string) => void; onOpenDelivery?: (id: string) => void }) {
   return (
     <PanelFrame
       {...controls}
@@ -166,6 +166,10 @@ export function OrderListPanel({ row, onOpenQuote, ...controls }: SalesPanelCont
         const chain: SalesChainItem[] = [];
         if (row.quoteCode) chain.push({ key: "quote", code: row.quoteCode, label: "Satış teklifi", onOpen: row.quoteId ? () => onOpenQuote?.(row.quoteId!) : undefined });
         chain.push({ key: "self", code: row.code, label: "Bu sipariş", current: true });
+        if (delivery?.code) {
+          const deliveryId = delivery.id;
+          chain.push({ key: "delivery", code: delivery.code, label: "Satış irsaliyesi", onOpen: deliveryId ? () => onOpenDelivery?.(deliveryId) : undefined });
+        }
         return (
           <>
             <SalesPanelStats items={amounts(detail)} />
