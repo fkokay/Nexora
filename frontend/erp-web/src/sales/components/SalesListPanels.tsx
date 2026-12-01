@@ -115,7 +115,7 @@ function amounts(detail: { grandTotal: number; subtotal: number; discountTotal: 
   ];
 }
 
-export function QuoteListPanel({ row, ...controls }: SalesPanelControls<SalesQuoteDetail> & { row: SalesQuoteSummary }) {
+export function QuoteListPanel({ row, onOpenOrder, ...controls }: SalesPanelControls<SalesQuoteDetail> & { row: SalesQuoteSummary; onOpenOrder?: (id: string) => void }) {
   return (
     <PanelFrame
       {...controls}
@@ -130,7 +130,7 @@ export function QuoteListPanel({ row, ...controls }: SalesPanelControls<SalesQuo
         const chain: SalesChainItem[] = [];
         if (detail.salesRequestCode) chain.push({ key: "request", code: detail.salesRequestCode, label: "Satış talebi" });
         chain.push({ key: "self", code: row.code, label: "Bu teklif", current: true });
-        if (row.salesOrderCode) chain.push({ key: "order", code: row.salesOrderCode, label: "Satış siparişi" });
+        if (row.salesOrderCode) chain.push({ key: "order", code: row.salesOrderCode, label: "Satış siparişi", onOpen: row.salesOrderId ? () => onOpenOrder?.(row.salesOrderId!) : undefined });
         return (
           <>
             <SalesPanelStats items={amounts(detail)} />
@@ -151,7 +151,7 @@ export function QuoteListPanel({ row, ...controls }: SalesPanelControls<SalesQuo
   );
 }
 
-export function OrderListPanel({ row, ...controls }: SalesPanelControls<SalesOrderDetail> & { row: SalesOrderSummary }) {
+export function OrderListPanel({ row, onOpenQuote, ...controls }: SalesPanelControls<SalesOrderDetail> & { row: SalesOrderSummary; onOpenQuote?: (id: string) => void }) {
   return (
     <PanelFrame
       {...controls}
@@ -164,7 +164,7 @@ export function OrderListPanel({ row, ...controls }: SalesPanelControls<SalesOrd
         const lines = linesOf(detail).map((line) => ({ key: String(line.lineNumber), ...line }));
         if (tab === "lines") return <SalesPanelLines currency={detail.currencyCode} lines={lines} />;
         const chain: SalesChainItem[] = [];
-        if (row.quoteCode) chain.push({ key: "quote", code: row.quoteCode, label: "Satış teklifi" });
+        if (row.quoteCode) chain.push({ key: "quote", code: row.quoteCode, label: "Satış teklifi", onOpen: row.quoteId ? () => onOpenQuote?.(row.quoteId!) : undefined });
         chain.push({ key: "self", code: row.code, label: "Bu sipariş", current: true });
         return (
           <>
