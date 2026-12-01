@@ -2233,6 +2233,7 @@ export function SalesPage({
           row={listCurrent as SalesQuoteSummary}
           detail={salesPanel.detail as SalesQuoteDetail | null}
           onOpen={() => void openQuote(listCurrent.id)}
+          onOpenOrder={(id) => { setPageParams("sales-order-document", { id }); onNavigate("sales-order-document"); }}
         />
       ) : (
         <SalesListPanelEmpty kind="quote" />
@@ -2244,6 +2245,7 @@ export function SalesPage({
           row={listCurrent as SalesOrderSummary}
           detail={salesPanel.detail as SalesOrderDetail | null}
           onOpen={() => void openOrder(listCurrent.id)}
+          onOpenQuote={(id) => { setPageParams("sales-quote-document", { id }); onNavigate("sales-quote-document"); }}
         />
       ) : (
         <SalesListPanelEmpty kind="order" />
