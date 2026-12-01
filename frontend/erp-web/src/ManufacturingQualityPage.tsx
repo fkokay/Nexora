@@ -8,6 +8,7 @@ import { StatusTag } from "./list-page/StatusTag";
 import { confirmDialog } from "./confirmDialog";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import "./list-page/list-page-v2.css";
+import "./manufacturing-workbench-pages.css";
 import "./manufacturing-quality.css";
 
 type Row={id:string;code:string;stage:number;stockItemId:string;stockCode:string;stockName:string;manufacturingOrderId:string|null;orderCode:string|null;supplierName:string|null;inspectedQuantity:number;acceptedQuantity:number;rejectedQuantity:number;result:number;status:number;createdAt:string;rowVersion:string;inspectedByEmployeeId:string|null;inspectorName:string|null};
