@@ -34,7 +34,7 @@ public sealed class PurchasingSystemPagesTests
     /// <summary>Current version per standard: quote creation was added as a request-backed dialog.</summary>
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 4, ["sales-purchase-quotes"] = 3, ["sales-purchasing"] = 6, ["sales-purchase-delivery-notes"] = 4,
+        ["sales-requests"] = 4, ["sales-purchase-quotes"] = 3, ["sales-purchasing"] = 7, ["sales-purchase-delivery-notes"] = 4,
     };
 
     /// <summary>Non-purchasing reads a purchasing standard may bind (pickers of the Faz 2 line forms).</summary>
@@ -203,7 +203,8 @@ public sealed class PurchasingSystemPagesTests
                 Assert.NotNull(props["successMessage"]);
             }
             // A body requestId (idempotency key) is bound to a hidden autoId input.
-            if (op.Parameters.Any(x => x is { Name: "requestId", In: "body" }))
+            // Order approve/cancel declare an optional requestId the page leaves unbound (same as the sales order standard; the optional key only makes retried POSTs idempotent); only a required one must be an autoId input.
+            if (op.Parameters.Any(x => x is { Name: "requestId", In: "body", Required: true }))
             {
                 var binding = Binding(query, "requestId");
                 Assert.NotNull(binding);
@@ -222,9 +223,11 @@ public sealed class PurchasingSystemPagesTests
             Assert.DoesNotContain(Op(name).Parameters, x => x.Name == "requestId");
         var writes = new[] { "sales-requests", "sales-purchase-quotes", "sales-purchasing" }.SelectMany(Queries).Where(x => (string)x["kind"]! != "read")
             .Select(x => (string)x["operation"]!).Distinct().Order(StringComparer.Ordinal);
-        Assert.Equal(new[] { "satinalma.malKabul.olustur", "satinalma.talep.olustur", "satinalma.talep.onayla", "satinalma.talep.reddet",
+        Assert.Equal(new[] { "satinalma.malKabul.olustur", "satinalma.siparis.iptal", "satinalma.siparis.onayla", "satinalma.talep.olustur", "satinalma.talep.onayla", "satinalma.talep.reddet",
             "satinalma.talep.siparisOlustur", "satinalma.talep.teklifKaydet" }, writes);
-        Assert.Equal(new[] { "satinalma.malKabul.olustur" }, writes.Where(x => Op(x).Parameters.Any(p => p.Name == "requestId")));
+        // Order approve/cancel (v7) accept an optional requestId (PurchaseOrderTransitionRequest) the page does not bind; only the receipt requires one.
+        Assert.Equal(new[] { "satinalma.malKabul.olustur", "satinalma.siparis.iptal", "satinalma.siparis.onayla" }, writes.Where(x => Op(x).Parameters.Any(p => p.Name == "requestId")));
+        Assert.Equal(new[] { "satinalma.malKabul.olustur" }, writes.Where(x => Op(x).Parameters.Any(p => p is { Name: "requestId", Required: true })));
     }
 
     [Fact]
