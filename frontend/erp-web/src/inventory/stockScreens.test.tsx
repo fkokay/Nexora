@@ -78,7 +78,7 @@ function respond(url: string, init?: RequestInit): unknown {
   if (path === '/api/warehouses/') return warehouses;
   if (path.startsWith('/api/screen-views/')) return { fields: [] };
   if (path === '/api/stock/items/') return { items: [stockItem], page: 1, pageSize: 50, totalCount: 1 };
-  if (path === '/api/stock/items/s1/transactions') return { items: movements, page: 1, pageSize: 50, totalCount: 3 };
+  if (path.startsWith('/api/stock/items/s1/transactions')) return { items: movements, page: 1, pageSize: 50, totalCount: 3 };
   if (path === '/api/warehouses/w1/balances/page') return { items: costRows, page: 1, pageSize: 25, totalCount: 2, belowMinimumCount: 0 };
   if (path.endsWith('/cost-adjustments')) return [];
   if (path.endsWith('/units')) return { baseUnitCode: 'ADET', conversions: [] };
@@ -193,6 +193,15 @@ describe('Stok Hareketleri list', () => {
     expect(quantity.querySelector('b')).toBeNull();
     expect(enabled('open')).toBe(false);
     await expectListLanguage('Açılış girişi', '3 / 3');
+  });
+
+  it('sends inclusive from and to dates to the selected movement endpoint', async () => {
+    await renderLoaded();
+    fireEvent.change(screen.getByLabelText('Başlangıç tarihi'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('Bitiş tarihi'), { target: { value: '2026-11-30' } });
+    await waitFor(() => expect(apiMock).toHaveBeenCalledWith(
+      '/api/stock/items/s1/transactions?page=1&pageSize=50&from=2026-11-01&to=2026-11-30', 't',
+    ));
   });
 });
 

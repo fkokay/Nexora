@@ -295,6 +295,10 @@ public sealed class InventoryStockCardStandardTests
         Assert.Equal(expected.Select(x => x.Id), seen.Select(x => x.GetProperty("id").GetGuid()));
         Assert.Equal(expected.Select(x => x.Balance), seen.Select(x => x.GetProperty("balanceAfter").GetDecimal()));
         Assert.Equal(expected.Select(x => x.Label), seen.Select(x => Text(x, "documentLabel")));
+        var (dateFilteredTotal, dateFilteredRows) = await ReadAsync($"/api/stock/items/{item.Id:D}/transactions?from=2026-11-02&to=2026-11-03&pageSize=10");
+        Assert.Equal(3, dateFilteredTotal);
+        Assert.Equal(new[] { shipped.Id, transferOut.Id, transferIn.Id }, dateFilteredRows.Select(x => x.GetProperty("id").GetGuid()));
+        Assert.Equal(new[] { 7m, 10m, 15m }, dateFilteredRows.Select(x => x.GetProperty("balanceAfter").GetDecimal()));
         Assert.All(seen, row => Assert.Equal("ADET", Text(row, "baseUnitCode")));
         Assert.Equal(("SalesDelivery", delivery.Id, "SI-0007"), (Text(seen[1], "documentType"), seen[1].GetProperty("documentId").GetGuid(), Text(seen[1], "documentCode")));
         Assert.Equal(("InventoryTransfer", transfer.Id), (Text(seen[2], "documentType"), seen[2].GetProperty("documentId").GetGuid()));
