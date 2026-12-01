@@ -46,14 +46,16 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                 defaultValue: 1m);
 
             migrationBuilder.Sql("""
-                UPDATE line
-                SET EnteredCurrencyCode = COALESCE(NULLIF(quote.CurrencyCode, ''), 'TRY'),
-                    EnteredUnitPrice = line.UnitPrice,
-                    EnteredUnitCode = COALESCE(NULLIF(line.UnitCode, ''), 'EA'),
-                    ExchangeRateToQuoteCurrency = 1
-                FROM dbo.SalesQuoteLines AS line
-                INNER JOIN dbo.SalesQuotes AS quote
-                    ON quote.TenantId = line.TenantId AND quote.Id = line.QuoteId;
+                EXEC(N'
+                    UPDATE line
+                    SET EnteredCurrencyCode = COALESCE(NULLIF(quote.CurrencyCode, ''''), ''TRY''),
+                        EnteredUnitPrice = line.UnitPrice,
+                        EnteredUnitCode = COALESCE(NULLIF(line.UnitCode, ''''), ''EA''),
+                        ExchangeRateToQuoteCurrency = 1
+                    FROM dbo.SalesQuoteLines AS line
+                    INNER JOIN dbo.SalesQuotes AS quote
+                        ON quote.TenantId = line.TenantId AND quote.Id = line.QuoteId;
+                    ');
                 """);
         }
 
