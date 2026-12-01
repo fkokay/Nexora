@@ -54,6 +54,8 @@ export default function InventoryMovementsPage({
   const [stockSearch, setStockSearch] = useState("");
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [movements, setMovements] = useState<MovementPage | null>(null);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -141,9 +143,12 @@ export default function InventoryMovementsPage({
     }
     setLoading(true);
     setError("");
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    if (fromDate) params.set("from", fromDate);
+    if (toDate) params.set("to", toDate);
     const endpoint = warehouseId === "all"
-      ? `/api/stock/items/${selectedStock.id}/transactions?page=${page}&pageSize=${PAGE_SIZE}`
-      : `/api/warehouses/${warehouseId}/stock/${selectedStock.id}/transactions?page=${page}&pageSize=${PAGE_SIZE}`;
+      ? `/api/stock/items/${selectedStock.id}/transactions?${params}`
+      : `/api/warehouses/${warehouseId}/stock/${selectedStock.id}/transactions?${params}`;
     void api<MovementPage>(
       endpoint,
       token,
@@ -160,7 +165,7 @@ export default function InventoryMovementsPage({
       .finally(() => {
         if (version === requestVersion.current) setLoading(false);
       });
-  }, [token, selectedStock, warehouseId, page, refreshKey]);
+  }, [token, selectedStock, warehouseId, page, refreshKey, fromDate, toDate]);
 
   const stockOptions = useMemo(() => {
     const rows = selectedStock && !stocks.some((row) => row.id === selectedStock.id)
@@ -223,6 +228,8 @@ export default function InventoryMovementsPage({
             {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}
           </select>
         </label>
+        <label className="list-v2-filter" htmlFor="inventory-movements-from">{en ? "From" : "Başlangıç tarihi"}<input id="inventory-movements-from" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} /></label>
+        <label className="list-v2-filter" htmlFor="inventory-movements-to">{en ? "To" : "Bitiş tarihi"}<input id="inventory-movements-to" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} /></label>
       </ListToolbar>
 
       {error && <div className="alert inline-alert" role="alert">{error}</div>}

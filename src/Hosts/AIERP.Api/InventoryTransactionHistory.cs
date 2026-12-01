@@ -23,9 +23,16 @@ internal static class InventoryTransactionHistory
         var balances = new decimal[movements.Count];
         if (movements.Count == 0) return balances;
         var total = await query.SumAsync(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity);
-        var skipped = (page - 1) * pageSize;
-        var newer = skipped == 0 ? 0m : await NewestFirst(query).Take(skipped)
+        var first = movements[0];
+        var newer = await query.Where(x => x.EntryDate > first.EntryDate || (x.EntryDate == first.EntryDate && x.CreatedAt > first.CreatedAt))
             .SumAsync(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity);
+        // Rows sharing the entry date and creation time are ordered by id in SQL (not .NET) order, so resolve ties by that same ordering.
+        var sameMoment = await NewestFirst(query.Where(x => x.EntryDate == first.EntryDate && x.CreatedAt == first.CreatedAt)).ToListAsync();
+        foreach (var row in sameMoment)
+        {
+            if (row.Id == first.Id) break;
+            newer += Signed(row);
+        }
         var balance = total - newer;
         for (var i = 0; i < movements.Count; i++)
         {
