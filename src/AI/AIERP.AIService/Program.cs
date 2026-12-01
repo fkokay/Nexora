@@ -4406,7 +4406,9 @@ app.MapPost("/studio/projects/{projectId:guid}/workspace-requests/{requestId:gui
         message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", CreateRunnerToken(configuration, request.Id, operation));
         using var response = await client.SendAsync(message, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict)
-            return Results.Conflict(new { error = "Dosya öneri oluşturulduktan sonra değişmiş. Güncel dosyayı yeniden açıp yeni öneri alın." });
+            return Results.Conflict(new { error = body.CreateNewFile
+                ? "Dosya yolu zaten var veya değişiklik geçmişi sınırına ulaşıldı. Çalışma alanını yenileyip tekrar deneyin."
+                : "Dosya öneri oluşturulduktan sonra değişmiş. Güncel dosyayı yeniden açıp yeni öneri alın." });
         if (response.StatusCode == HttpStatusCode.NotFound) return Results.NotFound(new { error = "Çalışma alanı veya dosya bulunamadı." });
         if (response.StatusCode == HttpStatusCode.UnsupportedMediaType) return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
