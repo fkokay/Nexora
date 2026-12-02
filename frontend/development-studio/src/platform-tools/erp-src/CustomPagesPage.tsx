@@ -102,7 +102,7 @@ import { ColumnsEditor } from "./page-designer/ColumnsEditor";
 import { designerShortcutsBlocked } from "./page-designer/designerModals";
 import { proposeColumns } from "./page-designer/columnEditing";
 import { FilterBarFields } from "./page-designer/FilterBarFields";
-import { filterBarParams, filterBarProblem, keptFilterBindings, filterableParams, formatFilterEntry, parseFilterEntries, withFilterBindings, withoutFilterBindings, withoutStaleParams } from "./page-designer/filterBarSettings";
+import { filterBarParams, filterBarValueNames, filterBarProblem, keptFilterBindings, filterableParams, formatFilterEntry, parseFilterEntries, withFilterBindings, withoutFilterBindings, withoutStaleParams } from "./page-designer/filterBarSettings";
 import "./custom-pages.css";
 
 type PageSummary = { id: string; code: string; name: string; description: string | null; revision: number; isPublished: boolean; updatedAt: string; screenKey?: string | null };
@@ -893,7 +893,7 @@ function reconcileLayoutRefs(definition: PageDefinition, options: ReconcileOptio
   for (const barName of barNames) {
     const { bar: current, query: currentQuery } = barQuery(components, barName);
     const previousQuery = barQuery(options.previous?.components ?? [], barName).query;
-    const params = current ? filterBarParams(current.props) : null;
+    const params = current ? filterBarValueNames(current.props) : null;
     queries = queries.map((query) => withoutFilterBindings(query, barName, keptFilterBindings(query.id, params, currentQuery, previousQuery)));
   }
   for (const component of components) {

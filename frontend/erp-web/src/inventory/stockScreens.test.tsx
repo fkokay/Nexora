@@ -361,10 +361,10 @@ describe('Lot / seri izleme list', () => {
     await waitFor(() => expect(within(panel()).getByRole('heading', { name: 'Karton koli 40x30' })).toBeTruthy());
     expect(panel().textContent).toContain('25 ADET');
     expect(panel().textContent).toContain('Raf ömrü');
-    expect(panel().querySelector('.nx-detail-top .nx-code')?.textContent).toBe('LOT-SOON');
+    expect(panel().querySelector('.nx-detail-subtitle')?.textContent).toBe('LOT-SOON · Lot kaydı · ADET');
     scroller().focus();
     fireEvent.keyDown(scroller(), { key: 'ArrowDown' });
-    await waitFor(() => expect(panel().querySelector('.nx-detail-top .nx-code')?.textContent).toBe('SER-001'));
+    await waitFor(() => expect(panel().querySelector('.nx-detail-subtitle')?.textContent).toBe('SER-001 · Seri kaydı · ADET'));
     expect(panel().textContent).toContain('\u2014');
   });
 

@@ -8,16 +8,20 @@ internal sealed record SystemPageUpdateSet(string Component, string Prop, IReadO
 internal sealed record SystemPageUpdateAppend(string Component, string Prop, IReadOnlyList<string> Values);
 /// <summary>Child components of <c>Parent</c> taken from the standard and added when missing.</summary>
 internal sealed record SystemPageUpdateChildren(string Parent, IReadOnlyList<string> Ids);
+/// <summary>Parameters of an existing query taken from the standard and added when missing.</summary>
+internal sealed record SystemPageUpdateParameters(string Query, IReadOnlyList<string> Names);
 
 /// <summary>
 /// A required standard update: applied once to a firm copy whose base version is below <c>Below</c>. Every <c>set</c> part
 /// must still hold an old value (or already the new one, with at least one old) — otherwise the firm changed that part by
 /// hand and the whole update is skipped. Added items and children come from the standard definition; an item already in
 /// the copy is left as it is. After applying, no <c>set</c> part holds an old value any more, so it never applies twice and
-/// an added item the firm later deletes stays deleted.
+/// an added item the firm later deletes stays deleted. An update without <c>set</c> applies while one of its children or
+/// query parameters is missing; a <c>parameters</c> update is skipped when the copy lacks the query (or it reads another
+/// operation) or an <c>append</c> target.
 /// </summary>
 internal sealed record SystemPageUpdate(string Id, string Label, int Below, IReadOnlyList<string> Add, IReadOnlyList<SystemPageUpdateSet> Set,
-    IReadOnlyList<SystemPageUpdateAppend> Append, IReadOnlyList<SystemPageUpdateChildren> Children)
+    IReadOnlyList<SystemPageUpdateAppend> Append, IReadOnlyList<SystemPageUpdateChildren> Children, IReadOnlyList<SystemPageUpdateParameters> Parameters)
 {
     /// <summary>Revision change kind (≤ 24 characters) written when the update is applied.</summary>
     public string ChangeKind => "Update:" + Id;
@@ -26,15 +30,17 @@ internal sealed record SystemPageUpdate(string Id, string Label, int Below, IRea
 internal static class SystemPageUpdates
 {
     private static readonly Regex IdPattern = new("^[a-z0-9-]{1,16}$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-    private static readonly HashSet<string> UpdateKeys = new(StringComparer.Ordinal) { "id", "label", "below", "add", "set", "append", "children" };
+    private static readonly HashSet<string> UpdateKeys = new(StringComparer.Ordinal) { "id", "label", "below", "add", "set", "append", "children", "parameters" };
     private static readonly HashSet<string> SetKeys = new(StringComparer.Ordinal) { "component", "prop", "from" };
     private static readonly HashSet<string> AppendKeys = new(StringComparer.Ordinal) { "component", "prop", "values" };
     private static readonly HashSet<string> ChildrenKeys = new(StringComparer.Ordinal) { "parent", "ids" };
+    private static readonly HashSet<string> ParameterKeys = new(StringComparer.Ordinal) { "query", "names" };
 
     /// <summary>
     /// <c>updates</c>: 0–8 entries. <c>below</c> is 2..version; <c>add</c> lists item keys with <c>since ≥ below</c> (so an
     /// item the firm deleted from a copy at or above its version is never brought back); at least one <c>set</c>, whose
-    /// <c>from</c> values never include the standard's current value.
+    /// <c>from</c> values never include the standard's current value (not required for a children-only update or a
+    /// <c>parameters</c> update without <c>add</c>).
     /// </summary>
     internal static IReadOnlyList<SystemPageUpdate> Parse(string file, JsonElement root, int version, IReadOnlyCollection<SystemPageItem> items,
         JsonNode definition, List<string> errors)
@@ -105,11 +111,24 @@ internal static class SystemPageUpdates
                 children.Add(new SystemPageUpdateChildren(parent!, ids));
             }
 
-            // Yalnız alt bileşen ekleyen güncelleme set'siz olabilir; öteki her güncelleme en az bir set ister.
-            if (sets.Count == 0 && (children.Count == 0 || add.Count > 0 || appends.Count > 0)) errors.Add($"{where}: en az bir set gerekli.");
+            var parameters = new List<SystemPageUpdateParameters>();
+            foreach (var group in Objects(entry, "parameters", ParameterKeys, where, errors))
+            {
+                var query = Text(group, "query");
+                var names = Strings(group, "names", where, errors);
+                var standardNames = query is null ? null : (FindQuery(definition, query)?["parameters"] as JsonArray)?.OfType<JsonObject>().Select(NameOf).ToHashSet(StringComparer.Ordinal);
+                if (standardNames is null || names.Count == 0 || names.Any(x => !standardNames.Contains(x)))
+                { errors.Add($"{where}: parameters '{query}' standartta bu parametreleri içeren bir sorgu olmalıdır."); continue; }
+                parameters.Add(new SystemPageUpdateParameters(query!, names));
+            }
+
+            // Yalnız alt bileşen ekleyen ya da sorgu parametresi taşıyan (öğe eklemeyen) güncelleme set'siz olabilir; öteki her güncelleme en az bir set ister.
+            var childrenOnly = children.Count > 0 && add.Count == 0 && appends.Count == 0;
+            var parameterUpdate = parameters.Count > 0 && add.Count == 0;
+            if (sets.Count == 0 && !childrenOnly && !parameterUpdate) errors.Add($"{where}: en az bir set gerekli.");
 
             if (errors.Count == count)
-                updates.Add(new SystemPageUpdate(id!, label!, below, add, sets, appends, children));
+                updates.Add(new SystemPageUpdate(id!, label!, below, add, sets, appends, children, parameters));
         }
         return updates;
     }
@@ -129,9 +148,17 @@ internal static class SystemPageUpdates
             if (set.From.Any(x => JsonNode.DeepEquals(x, current))) pending = true;
             else if (!JsonNode.DeepEquals(target, current)) return false;
         }
-        // Set'siz (yalnız alt bileşen ekleyen) güncelleme, kopyada eksik alt bileşen varsa uygulanır.
+        if (update.Parameters.Count > 0)
+        {
+            // The parameters and the values bound to them travel together: skip when the copy cannot take both.
+            if (update.Append.Any(x => Find(copy, x.Component)?["props"] is not JsonObject)) return false;
+            if (update.Parameters.Any(group => FindQuery(copy, group.Query) is not { } query
+                || !JsonNode.DeepEquals(query["operation"], FindQuery(standardDefinition, group.Query)?["operation"]))) return false;
+        }
+        // Set'siz güncelleme, kopyada eksik alt bileşen ya da sorgu parametresi varsa uygulanır.
         if (update.Set.Count == 0)
-            pending = update.Children.Any(group => Find(copy, group.Parent) is JsonObject && group.Ids.Any(id => Find(copy, id) is null));
+            pending = update.Children.Any(group => Find(copy, group.Parent) is JsonObject && group.Ids.Any(id => Find(copy, id) is null))
+                || update.Parameters.Any(group => MissingParameters(copy, group).Any());
         if (!pending) return false;
 
         foreach (var set in update.Set)
@@ -156,6 +183,14 @@ internal static class SystemPageUpdates
             if (Find(copy, group.Parent) is not JsonObject parent || Find(standardDefinition, group.Parent)?["children"] is not JsonArray standardChildren) continue;
             if (parent["children"] is not JsonArray copyChildren) parent["children"] = copyChildren = [];
             foreach (var id in group.Ids.Where(x => Find(copy, x) is null)) InsertLike(standardChildren, copyChildren, id);
+        }
+        foreach (var group in update.Parameters)
+        {
+            var query = FindQuery(copy, group.Query)!;
+            if (query["parameters"] is not JsonArray copyParameters) query["parameters"] = copyParameters = [];
+            var standardParameters = (FindQuery(standardDefinition, group.Query)?["parameters"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
+            foreach (var name in MissingParameters(copy, group).ToList())
+                if (standardParameters.FirstOrDefault(x => NameOf(x) == name) is { } parameter) copyParameters.Add(parameter.DeepClone());
         }
         foreach (var append in update.Append)
         {
@@ -182,6 +217,17 @@ internal static class SystemPageUpdates
         }
         copy.Insert(position, nodes[index].DeepClone());
     }
+
+    private static IEnumerable<string> MissingParameters(JsonObject copy, SystemPageUpdateParameters group)
+    {
+        var present = (FindQuery(copy, group.Query)?["parameters"] as JsonArray)?.OfType<JsonObject>().Select(NameOf).ToHashSet(StringComparer.Ordinal) ?? [];
+        return group.Names.Where(x => !present.Contains(x));
+    }
+
+    private static JsonObject? FindQuery(JsonNode? definition, string id) =>
+        (definition?["queries"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x => IdOf(x) == id);
+
+    private static string NameOf(JsonObject node) => node["name"] is JsonValue value && value.TryGetValue<string>(out var name) ? name : "";
 
     internal static JsonObject? Find(JsonNode? definition, string id) => FindIn(definition?["components"] as JsonArray, id);
 

@@ -180,6 +180,37 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(summaryCalls(WAREHOUSE_BALANCES)).toHaveLength(1), T);
   });
 
+  it('the date range is sent as from / to, returns to page 1 and Temizle drops it', async () => {
+    setup({ stockItemId: S1 });
+    await screen.findByText('Hareket 1', CELL, T);
+    const history = () => gets(`/api/stock/items/${S1}/transactions`);
+    const last = () => query(history().at(-1)!.url);
+    expect(last().has('from')).toBe(false);
+    expect(last().has('to')).toBe(false);
+    fireEvent.change(within(filters()).getByLabelText('Tarih başlangıç'), { target: { value: '01.11.2026' } });
+    await waitFor(() => expect(last().get('from')).toBe('2026-11-01'), T);
+    expect(last().has('to')).toBe(false);
+    fireEvent.change(within(filters()).getByLabelText('Tarih bitiş'), { target: { value: '30.11.2026' } });
+    await waitFor(() => expect(last().get('to')).toBe('2026-11-30'), T);
+    expect(last().get('from')).toBe('2026-11-01');
+    expect(last().get('page')).toBe('1');
+    // Tarih çipi yalnız tarihi kaldırır; Temizle stokla birlikte tarihi de boşaltır.
+    fireEvent.click(within(filters()).getByRole('button', { name: 'Tarih süzgecini kaldır' }));
+    await waitFor(() => expect(last().has('from')).toBe(false), T);
+    expect(last().has('to')).toBe(false);
+    const start = () => within(filters()).getByLabelText('Tarih başlangıç') as HTMLInputElement;
+    fireEvent.change(start(), { target: { value: '05.11.2026' } });
+    await waitFor(() => expect(last().get('from')).toBe('2026-11-05'), T);
+    fireEvent.click(within(filters()).getByRole('button', { name: /Temizle/ }));
+    await screen.findByText(HINT, {}, T);
+    expect(start().value).toBe('');
+    calls = [];
+    await choose('Stok', /Kalem/);
+    await waitFor(() => expect(history().length).toBeGreaterThan(0), T);
+    expect(last().has('from')).toBe(false);
+    expect(last().has('to')).toBe(false);
+  });
+
   it('opens straight on the movements with the stockItemId page parameter', async () => {
     setup({ stockItemId: S1 });
     await waitFor(() => expect(gets(`/api/stock/items/${S1}/transactions`)).toHaveLength(1), T);

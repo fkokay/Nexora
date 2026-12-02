@@ -2,7 +2,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FilterBarFields } from "./FilterBarFields";
 import {
-  filterBarParams, filterBarProblem, filterableParams, keptFilterBindings, formatFilterEntry, isSearchableColumn, paramForColumn, parseFilterEntries, setFilter, toggleSearchColumn,
+  filterBarParams, filterBarValueNames, filterBarProblem, filterableParams, keptFilterBindings, formatFilterEntry, isSearchableColumn, paramForColumn, parseFilterEntries, setFilter, toggleSearchColumn,
   unboundFilterParams, withFilterBindings, withoutFilterBindings, withoutStaleParams,
 } from "./filterBarSettings";
 import type { PageQuery } from "./QueriesPanel";
@@ -96,6 +96,17 @@ describe("süzgeç alanı ayarları", () => {
     const hareketler: PageQuery = { id: "hareketler", name: "hareketler", kind: "read", runOn: "load", operation: "stok.hareket.listele",
       parameters: [{ name: "warehouseId", binding: "{{suzgec.warehouseId}}", type: "guid" }] };
     expect(withoutFilterBindings(hareketler, "suzgec", keptFilterBindings("hareketler", params, "bakiye", "bakiye"))).toBe(hareketler);
+  });
+
+  it("parametresiz tarih süzgecinin iki ucuna bağlı sorgu parametreleri uzlaştırmada korunur", () => {
+    const names = filterBarValueNames({ filters: ["warehouseId|select|row|warehouseId|Depo", "entryDate|date|row||Tarih"] });
+    expect(names).toEqual(["warehouseId", "entryDate.min", "entryDate.max"]);
+    const history: PageQuery = { id: "gecmis", name: "gecmis", kind: "read", operation: "stok.hareket.gecmisi", runOn: "load", parameters: [
+      { name: "from", binding: "{{suzgec.entryDate.min}}", type: "date" }, { name: "to", binding: "{{suzgec.entryDate.max}}", type: "date" }] };
+    expect(withoutFilterBindings(history, "suzgec", keptFilterBindings("gecmis", names, "gecmis", "gecmis"))).toBe(history);
+    // Tarih süzgeci kaldırılınca bağlamalar da boşalır.
+    const without = filterBarValueNames({ filters: ["warehouseId|select|row|warehouseId|Depo"] });
+    expect(withoutFilterBindings(history, "suzgec", without).parameters.map((parameter) => parameter.binding)).toEqual(["", ""]);
   });
 
   it("kullanılan parametreler, arama sütunları ve kayıt öncesi sorunlar", () => {

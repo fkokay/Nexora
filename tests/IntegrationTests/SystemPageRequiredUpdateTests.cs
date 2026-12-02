@@ -264,6 +264,83 @@ public sealed class SystemPageRequiredUpdateTests
     }
 
     [Theory]
+    [InlineData("inventory-stock-movements-v2.json", 2, new[] { "CreatedFromStandard", "Update:sutun-suzgec", "Update:tarih-suzgec" })]
+    [InlineData("inventory-stock-movements-v3.json", 3, new[] { "CreatedFromStandard", "Update:tarih-suzgec" })]
+    public async Task Old_stock_movement_copy_gets_the_date_filter_bound_to_the_query_once(string fixture, int version, string[] expected)
+    {
+        await using var app = await StartApplicationAsync();
+        var pageId = await SeedRowAsync(app, TenantA, "inventory-stock-movements", Fixture(fixture), published: true, version);
+        using var client = Client(app, Mehmet, "TenantUser");
+
+        var definition = await PublishedDefinitionAsync(client, "inventory-stock-movements");
+
+        var standard = Standard("inventory-stock-movements");
+        Assert.Equal(Strings(Find(standard, "suzgec")!["props"]!["filters"]), Strings(Find(definition, "suzgec")!["props"]!["filters"]));
+        AssertDateParameters(definition);
+        Assert.True(TenantCustomPageSchema.Validate(definition.ToJsonString(), out var error, null, ErpOperationCatalog.TryGet, null), error);
+
+        await PublishedDefinitionAsync(client, "inventory-stock-movements");
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Equal(expected, await db.TenantCustomPageRevisions.AsNoTracking()
+            .Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Date_filter_update_keeps_the_firms_own_filter_changes()
+    {
+        await using var app = await StartApplicationAsync();
+        var copy = JsonNode.Parse(Fixture("inventory-stock-movements-v3.json"))!;
+        var own = "warehouseId|select|row|warehouseId|Ambar|depolar:id:name";
+        var filters = Find(copy, "suzgec")!["props"]!["filters"]!.AsArray();
+        filters[1] = own;
+        await SeedRowAsync(app, TenantA, "inventory-stock-movements", copy.ToJsonString(), published: true, 3);
+        using var client = Client(app, Mehmet, "TenantUser");
+
+        var definition = await PublishedDefinitionAsync(client, "inventory-stock-movements");
+
+        Assert.Equal([filters[0]!.GetValue<string>(), own, "entryDate|date|row||Tarih"], Strings(Find(definition, "suzgec")!["props"]!["filters"]));
+        AssertDateParameters(definition);
+    }
+
+    [Fact]
+    public async Task Date_filter_update_skips_a_copy_whose_history_query_reads_something_else()
+    {
+        await using var app = await StartApplicationAsync();
+        var copy = JsonNode.Parse(Fixture("inventory-stock-movements-v3.json"))!;
+        Query(copy, "gecmis")!["operation"] = "stok.hareket.listele";
+        var pageId = await SeedRowAsync(app, TenantA, "inventory-stock-movements", copy.ToJsonString(), published: true, 3);
+        using var client = Client(app, Mehmet, "TenantUser");
+
+        var definition = await PublishedDefinitionAsync(client, "inventory-stock-movements");
+
+        Assert.True(JsonNode.DeepEquals(copy, definition));
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Equal(1, (await db.TenantCustomPages.AsNoTracking().SingleAsync(x => x.Id == pageId)).Revision);
+    }
+
+    [Fact]
+    public void Update_naming_a_parameter_the_standard_lacks_is_rejected()
+    {
+        var (file, json) = SystemPageStandards.EmbeddedFiles().Single(x => x.FileName == "inventory-stock-movements.json");
+        var envelope = JsonNode.Parse(json)!.AsObject();
+        envelope["updates"]!.AsArray().Last()!["parameters"]![0]!["names"]!.AsArray().Add("yok");
+
+        var errors = SystemPageStandards.Validate([(file, envelope.ToJsonString())]);
+
+        Assert.True(errors.Any(x => x.Contains("parameters 'gecmis'", StringComparison.Ordinal)), string.Join(" | ", errors));
+    }
+
+    private static void AssertDateParameters(JsonNode definition)
+    {
+        var bindings = Query(definition, "gecmis")!["parameters"]!.AsArray()
+            .ToDictionary(x => x!["name"]!.GetValue<string>(), x => x!["binding"]!.GetValue<string>());
+        Assert.Equal(("{{suzgec.entryDate.min}}", "{{suzgec.entryDate.max}}"), (bindings["from"], bindings["to"]));
+        Assert.Equal(6, bindings.Count);
+    }
+
+    [Theory]
     [InlineData("current", "standardın güncel değerini içeriyor")]
     [InlineData("old-item", "since değeri below")]
     [InlineData("unknown-key", "bilinmeyen alan 'to'")]

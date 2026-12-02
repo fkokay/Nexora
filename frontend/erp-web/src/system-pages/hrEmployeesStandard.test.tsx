@@ -96,10 +96,10 @@ describe('Personel standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(document.body.textContent).toContain('İş e-postası'), T);
     expect(document.body.textContent).toContain('p-0001@firma.com.tr');
     expect(document.body.textContent).toContain('İşe giriş');
-    fireEvent.click(screen.getByRole('button', { name: 'İzin talepleri ›' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzin talepleri' }));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
     expect(h.state.navigations[0]).toMatchObject({ page: 'hr-leave-requests', params: { employeeId: E1 } });
-    fireEvent.click(screen.getByRole('button', { name: 'Puantaj ›' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Puantaj' }));
     await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
     expect(h.state.navigations[1]).toMatchObject({ page: 'hr-attendance', params: { employeeId: E1 } });
   });
