@@ -613,6 +613,7 @@ export const english: Record<string, string> = {
   'Tanımlar': 'Definitions',
   'Ana menü': 'Main menu',
   'Cari Kart Oluştur': 'Create Customer Account Card',
+  'Stok Kartı Oluştur': 'Create stock card',
   'KİŞİSEL MENÜ': 'PERSONAL MENU',
   'Görünecek kısayolları seçip sıralarını değiştirin. Tercihleriniz hesabınıza özel kaydedilir.': 'Choose which shortcuts appear and change their order. Your preferences are saved to your account.',
   'Menüyü kaydet': 'Save menu',

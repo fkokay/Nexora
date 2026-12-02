@@ -86,6 +86,7 @@ public sealed class CustomMenuEndpointsIntegrationTests
             label = x.GetProperty("page").GetString() == "customers" ? "Müşterilerim" : (string?)null
         }).ToArray();
         Assert.Contains(items, x => x.page == "customers");
+        Assert.Contains(items, x => x.page == "inventory-stock-create");
         var changed = items.ToArray();
         var customerIndex = Array.FindIndex(changed, x => x.page == "customers");
         var nextIndex = customerIndex + 1;

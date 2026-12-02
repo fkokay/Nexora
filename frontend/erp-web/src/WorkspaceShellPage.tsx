@@ -142,7 +142,11 @@ function WorkspaceRail({
           const Icon = item.icon;
           const label = item.label[locale === "en" ? 1 : 0];
           const active = isActive(item);
-          const name = item.id === "customer-create" ? (locale === "en" ? "Create customer card" : "Cari Kart Oluştur") : label;
+          const name = item.id === "customer-create"
+            ? (locale === "en" ? "Create customer card" : "Cari Kart Oluştur")
+            : item.id === "inventory-stock-create"
+              ? (locale === "en" ? "Create stock card" : "Stok Kartı Oluştur")
+              : label;
           return (
             <button
               type="button"
