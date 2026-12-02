@@ -84,7 +84,8 @@ describe('ReportsPage action bar', () => {
     await loaded();
     const slot = document.querySelector('[data-nx-action-bar-slot]')!;
     expect(slot.contains(bar())).toBe(true);
-    expect(document.querySelector('.report-topbar')!.querySelectorAll('button')).toHaveLength(0);
+    expect(document.querySelector('.report-topbar')!.querySelectorAll('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Hazır raporlar' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /CSV indir/ })).toBeNull();
   });
 

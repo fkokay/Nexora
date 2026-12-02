@@ -129,6 +129,13 @@ public sealed class ForeignTradeEndpointsIntegrationTests
         Assert.Equal("EUR", createdJson.RootElement.GetProperty("currencyCode").GetString());
         Assert.Equal("Draft", createdJson.RootElement.GetProperty("status").GetString());
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/foreign-trade/cases", payload)).StatusCode);
+        var statusReport = await client.GetFromJsonAsync<JsonElement[]>("/api/foreign-trade/reports/cases");
+        Assert.Single(statusReport!);
+        Assert.Equal("Draft", statusReport![0].GetProperty("status").GetString());
+        var importCostReport = await client.GetFromJsonAsync<JsonElement[]>("/api/foreign-trade/reports/import-costs");
+        Assert.Empty(importCostReport!);
+        var costTypes = await client.GetFromJsonAsync<JsonElement[]>("/api/foreign-trade/reports/cost-types");
+        Assert.Contains(costTypes!, item => item.GetProperty("code").GetString() == "Freight");
 
         using var companyUserClient = app.GetTestClient();
         companyUserClient.DefaultRequestHeaders.Add("X-Test-Tenant", tenantA.ToString("D"));
@@ -185,6 +192,8 @@ public sealed class ForeignTradeEndpointsIntegrationTests
         client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantB.ToString("D"));
         var otherTenantCases = await client.GetFromJsonAsync<JsonElement>("/api/foreign-trade/cases");
         Assert.Equal(0, otherTenantCases.GetProperty("total").GetInt32());
+        var otherTenantReport = await client.GetFromJsonAsync<JsonElement[]>("/api/foreign-trade/reports/cases");
+        Assert.Empty(otherTenantReport!);
         var otherTenantOrders = await client.GetFromJsonAsync<JsonElement[]>("/api/foreign-trade/orders?direction=Import");
         Assert.Contains(otherTenantOrders!, item => item.GetProperty("id").GetGuid() == otherOrder.Id);
 

@@ -28,6 +28,7 @@ internal static partial class ForeignTradeEndpoints
     {
         var group = app.MapGroup("/api/foreign-trade").WithTags("Dış Ticaret").RequireAuthorization();
         group.MapForeignTradeCostEndpoints();
+        group.MapForeignTradeReportEndpoints();
         group.MapGet("/capabilities", async (ClaimsPrincipal user, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>
         {
             if (!TryTenant(user, out var tenantId) || UserId(user) is not { } userId || user.FindFirstValue("role") is not { } role) return Results.Forbid();
