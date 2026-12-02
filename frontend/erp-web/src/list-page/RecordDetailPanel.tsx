@@ -59,7 +59,7 @@ export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>
             {showClose && <button type="button" className="nx-detail-close" aria-label="Detay panelini kapat" title="Detay panelini kapat (Ctrl+.)" onClick={onClose}><X size={15} aria-hidden="true" /></button>}
           </div>
         </div>
-        {(subtitle != null || code != null || kind != null) && <div className="nx-detail-subtitle">{subtitle ?? <>{code}{kind != null && <>{code != null ? " · " : ""}{kind}</>}</>}</div>}
+        {(subtitle != null || code != null || kind != null) && <div className="nx-detail-subtitle">{subtitle ?? <>{code != null && <span className="nx-code">{code}</span>}{kind != null && <>{code != null ? " · " : ""}<span className="nx-detail-kind">{kind}</span></>}</>}</div>}
         {tags && <div className="nx-detail-tags">{tags}</div>}
       </header>
       {metrics.length > 0 && <div className={`nx-detail-metrics nx-detail-metrics-${metrics.length === 1 ? "one" : "two"}`}>

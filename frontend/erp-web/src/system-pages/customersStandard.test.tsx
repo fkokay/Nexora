@@ -240,7 +240,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(document.querySelector('.tenant-page-detail .tenant-page-button.primary, .tenant-page-detail .tenant-page-button.is-primary')).toBeNull();
     await waitFor(() => expect(document.body.textContent).toContain('Merkez · Feritpaşa Mah. · Selçuklu / Konya'), T);
     const facts = document.querySelector('.tenant-page-detail .nx-detail-facts') as HTMLElement;
-    expect(Array.from(facts.querySelectorAll('dt')).map((item) => item.textContent)).toEqual(['Vergi no', 'Vade', 'Risk limiti', 'Telefon', 'Adres']);
+    expect(Array.from(facts.querySelectorAll('dt')).map((item) => item.textContent)).toEqual(['Vergi no', 'Vade (gün)', 'Risk limiti', 'Telefon', 'Adres']);
     expect(facts.querySelectorAll(':scope > div')).toHaveLength(5);
     expect(within(facts).getByText('Vade (gün)').nextElementSibling?.textContent).toBe('30');
     expect(document.querySelector('.tenant-page-detail .nx-detail-foot')?.textContent).toContain('Yeni teklif');
