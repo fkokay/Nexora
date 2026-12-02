@@ -44,7 +44,7 @@ public static class CustomerReportEndpoints
                     Math.Max(0m, signed), Math.Max(0m, -signed), Math.Abs(signed), signed >= 0 ? "B" : "A");
             });
         }).Where(x => hideZero != true || x.Balance != 0m)
-          .OrderBy(x => x.Code).ThenBy(x => x.CurrencyCode).ThenBy(x => x.Id).ToList();
+          .OrderBy(x => x.Code).ThenBy(x => x.CurrencyCode).ThenBy(x => x.CustomerId).ToList();
         var totalsRow = new CustomerBalanceReportTotals(rows.GroupBy(x => x.CurrencyCode).ToDictionary(g => g.Key, g => g.Sum(x => x.Debit)),
             rows.GroupBy(x => x.CurrencyCode).ToDictionary(g => g.Key, g => g.Sum(x => x.Credit)),
             rows.GroupBy(x => x.CurrencyCode).ToDictionary(g => g.Key, g => g.Sum(x => x.BalanceDirection == "B" ? x.Balance : -x.Balance)));
