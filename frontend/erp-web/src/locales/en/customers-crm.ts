@@ -3,6 +3,15 @@
  * (mockup 08). Keys are exact Turkish source texts as rendered (trimmed, single-spaced).
  */
 export const english: Record<string, string> = {
+  'Cari Bakiye Listesi': 'Customer balance list',
+  'Vade Yaşlandırma': 'Receivables and payables aging',
+  'Toplam borç bakiye': 'Total debit balance',
+  'Toplam alacak bakiye': 'Total credit balance',
+  'Tarih itibarıyla': 'As of date',
+  'Cari türü': 'Account type',
+  'Sıfır bakiyeleri gizle': 'Hide zero balances',
+  'Vadesi gelmemiş': 'Not due',
+  'Açık faturalar': 'Open invoices',
   // Cari Hesaplar list
   'Cari silinmez, pasife alınır': 'Accounts are not deleted; deactivate instead',
   'Satış işlemleri yalnız müşteri ve bayi kartlarında': 'Sales actions are only for customer and dealer cards',

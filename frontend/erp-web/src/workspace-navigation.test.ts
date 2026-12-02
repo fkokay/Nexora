@@ -15,6 +15,8 @@ describe('knownPageTitle', () => {
     expect(knownPageTitle('manufacturing-completions', 'en')).toBe('Production confirmations');
     expect(knownPageTitle('manufacturing-quality', 'tr')).toBe('Kalite kontrol');
     expect(knownPageTitle('manufacturing-quality', 'en')).toBe('Quality control');
+    expect(knownPageTitle('customer-balance-report', 'en')).toBe('Customer balance list');
+    expect(knownPageTitle('customer-aging-report', 'en')).toBe('Receivables and payables aging');
   });
 });
 
