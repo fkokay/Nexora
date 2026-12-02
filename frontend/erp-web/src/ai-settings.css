@@ -46,3 +46,13 @@ html[data-theme="dark"] .ai-settings-page-heading .eyebrow{color:#8fc8ff}
 .ai-settings-commandbar { position: static; min-height: 0; padding: 0 0 10px; border: 0; background: transparent; box-shadow: none; }
 .ai-settings-commandbar small, .ai-settings-commandbar span { font-size: 12px; }
 .ai-settings-layout .ai-model-comparison th, .ai-settings-layout .ai-model-comparison td { font-size: 12px; }
+
+.ai-settings-layout--single-column{grid-template-columns:minmax(0,1fr)}
+.ai-settings-layout--single-column>.ai-settings-panel{max-width:100%}
+.ai-settings-layout--single-column .ai-provider-inspector{position:static;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
+.ai-settings-layout--single-column .ai-provider-inspector-heading{grid-column:1/-1}
+.ai-settings-layout--single-column .ai-provider-inspector dl{grid-column:1}
+.ai-settings-layout--single-column .ai-inspector-price,.ai-settings-layout--single-column .ai-inspector-privacy{grid-column:2}
+.ai-model-comparison>summary{cursor:pointer;font-weight:700;color:var(--erp-text)}
+.ai-model-comparison[open]>summary{margin-bottom:12px}
+@media(max-width:700px){.ai-settings-layout--single-column .ai-provider-inspector{grid-template-columns:minmax(0,1fr)}.ai-settings-layout--single-column .ai-provider-inspector-heading,.ai-settings-layout--single-column .ai-provider-inspector dl,.ai-settings-layout--single-column .ai-inspector-price,.ai-settings-layout--single-column .ai-inspector-privacy{grid-column:1}}

@@ -168,14 +168,10 @@ export default function AISettingsPage({
   return (
     <div className="ai-settings-page">
       <AISettingsHeader
-        settings={settings}
-        openAIModel={openAIModel}
-        nvidiaModel={nvidiaModel}
         error={error}
         notice={notice}
-        busy={busy}
       />
-      <div className="ai-settings-layout">
+      <div className="ai-settings-layout ai-settings-layout--single-column">
         <section className="panel ai-settings-panel">
           <AIProviderSettingsForm
             settings={settings}
@@ -202,14 +198,6 @@ export default function AISettingsPage({
             onLoadOpenAIModels={() => void loadOpenAIModels()}
             onLoadNvidiaModels={() => void loadNvidiaModels()}
           />
-          <AILiveEvaluationSection
-            settings={settings}
-            evaluationStatus={evaluationStatus}
-            evaluationBusy={evaluationBusy}
-            evaluationError={evaluationError}
-            evaluationResult={evaluationResult}
-            onRun={() => void runSyntheticEvaluation()}
-          />
         </section>
         <AIProviderInspector
           settings={settings}
@@ -218,6 +206,14 @@ export default function AISettingsPage({
           nvidiaModel={nvidiaModel}
           openAIModels={openAIModels}
           nvidiaModels={nvidiaModels}
+        />
+        <AILiveEvaluationSection
+          settings={settings}
+          evaluationStatus={evaluationStatus}
+          evaluationBusy={evaluationBusy}
+          evaluationError={evaluationError}
+          evaluationResult={evaluationResult}
+          onRun={() => void runSyntheticEvaluation()}
         />
       </div>
     </div>

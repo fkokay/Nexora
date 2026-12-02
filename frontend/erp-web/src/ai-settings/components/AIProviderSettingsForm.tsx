@@ -4,7 +4,6 @@ import type { FormEvent } from "react";
 import type { AIProviderSettings } from "./aiSettingsPresentation";
 import { RecordFormGroup, RecordFormPage } from "../../record-form/RecordForm";
 import "../../platform-record-forms.css";
-import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import {
   formatOpenAiUsdPrice,
   OPENAI_GPT6_COMPARISON,
@@ -182,8 +181,8 @@ function OpenAIModelSettings({
           </small>
         </div>
       )}
-      <div className="ai-model-comparison">
-        <b>GPT-6 model karşılaştırması</b>
+      <details className="ai-model-comparison">
+        <summary>{"GPT-6 model kar\u015f\u0131la\u015ft\u0131rmas\u0131"}</summary>
         <div className="ai-model-comparison-scroll">
           <AdvancedDataGrid>
             <thead>
@@ -236,7 +235,7 @@ function OpenAIModelSettings({
           </a>
           .
         </small>
-      </div>
+      </details>
     </div>
   );
 }
@@ -340,39 +339,15 @@ export default function AIProviderSettingsForm(props: Props) {
   return (
     <RecordFormPage
       variant="dialog"
-      className="prf-flush prf-no-cancel prf-two"
+      className="prf-flush prf-no-cancel"
       title="Yapay zekâ sağlayıcı ayarları"
       mode="edit"
-      subtitle={<><span>{provider}</span> · <span>{settings.provider === provider ? "Etkin" : "Kaydedilmedi"}</span></>}
+      subtitle={<><span>{provider}</span>{" \u00b7 "}<span>{settings.provider !== provider ? "Kaydedilmedi" : ((provider === "OpenAI" ? settings.openAIKeyConfigured : settings.nvidiaKeyConfigured) ? "Etkin" : "Anahtar bekleniyor")}</span></>}
       busy={busy}
       saveLabel="Ayarları kaydet"
       formId="ai-provider-settings-form"
       onSubmit={onSave}
       onCancel={() => undefined}
-      asideMode="always"
-      aside={<RecordDetailPanel
-        ariaLabel="Sağlayıcı özeti"
-        title={provider}
-        kind="Yapay zekâ sağlayıcısı"
-        metrics={[{ label: "Seçili model", value: provider === "OpenAI" ? openAIModel || "—" : nvidiaModel || "—" }]}
-        facts={[
-          { label: "Bağlantı durumu", value: settings.provider === provider ? "Etkin" : "Kaydedilmedi" },
-          { label: "Erişim anahtarı", value: provider === "OpenAI" ? (settings.openAIKeyConfigured ? "Yapılandırıldı" : "Yapılandırılmadı") : (settings.nvidiaKeyConfigured ? "Yapılandırıldı" : "Yapılandırılmadı") },
-        ]}
-        onClose={() => undefined}
-        showClose={false}
-      />}
-      status={
-        <>
-          <span>
-            {settings.provider === provider
-              ? "Şu anda seçili: " + provider
-              : "Sağlayıcı değişikliği kaydedilmedi"}
-          </span>
-          <span>Değişiklikler kaydedilene kadar etkinleşmez.</span>
-          <span className="rf-status-end">Firma ayarı</span>
-        </>
-      }
     >
       <p className="prf-note">
         Bu firmanın Studio sohbetinde kullanılacak modeli ve erişim bilgilerini

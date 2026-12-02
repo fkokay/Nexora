@@ -400,6 +400,141 @@ export default function ModuleMarketplacePage({
           {notice}
         </div>
       )}
+      {!loading && error && items.length === 0 ? (
+        <section className="panel marketplace-empty" aria-live="polite">
+          <span className="marketplace-empty-icon">
+            <PackageOpen size={24} aria-hidden="true" />
+          </span>
+          <h2>
+            {localizedText("Katalog yüklenemedi", "Could not load catalog")}
+          </h2>
+          <p>
+            {localizedText(
+              "Modül listesini alamadık. Bağlantıyı kontrol edip yeniden deneyin.",
+              "We could not load the module list. Check the connection and try again.",
+            )}
+          </p>
+          <button
+            className="primary small-button"
+            type="button"
+            onClick={() => void load()}
+          >
+            {localizedText("Tekrar dene", "Try again")}
+          </button>
+        </section>
+      ) : (
+        <>
+          <ModuleMarketplaceToolbar
+            query={query}
+            statusFilter={statusFilter}
+            moduleCount={items.length}
+            activeCount={activeCount}
+            availableCount={availableCount}
+            resultCount={filteredItems.length}
+            loading={loading}
+            onQueryChange={setQuery}
+            onStatusChange={setStatusFilter}
+          />
+          {loading && items.length === 0 ? (
+            <div
+              className="marketplace-loading"
+              role="status"
+              aria-live="polite"
+            >
+              <span className="marketplace-spinner" aria-hidden="true" />
+              {localizedText(
+                "Yayımlanmış modüller yükleniyor…",
+                "Loading published modules…",
+              )}
+            </div>
+          ) : items.length === 0 ? (
+            <section className="panel marketplace-empty">
+              <span className="marketplace-empty-icon">
+                <PackageOpen size={24} aria-hidden="true" />
+              </span>
+              <h2>
+                {localizedText(
+                  "Henüz yayımlanmış modül yok",
+                  "No modules have been published yet",
+                )}
+              </h2>
+              <p>
+                {localizedText(
+                  "Platform yayın yöneticisi bir modülü yayımladığında katalogda görünür.",
+                  "Modules appear here when a platform publisher publishes them.",
+                )}
+              </p>
+            </section>
+          ) : filteredItems.length === 0 ? (
+            <section className="panel marketplace-empty">
+              <span className="marketplace-empty-icon">
+                <Search size={24} aria-hidden="true" />
+              </span>
+              <h2>
+                {localizedText(
+                  "Aramanızla eşleşen modül yok",
+                  "No modules match your search",
+                )}
+              </h2>
+              <p>
+                {localizedText(
+                  "Arama terimini veya durum filtresini değiştirip yeniden deneyin.",
+                  "Change the search term or status filter and try again.",
+                )}
+              </p>
+              <button
+                className="secondary small-button"
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setStatusFilter("all");
+                }}
+              >
+                {localizedText("Filtreleri temizle", "Clear filters")}
+              </button>
+            </section>
+          ) : (
+            <div className="marketplace-workbench">
+              <div className="module-marketplace-grid" aria-busy={loading}>
+                {filteredItems.map((item) => (
+                  <MarketplaceModuleCard
+                    key={`${item.moduleCode}@${item.version}`}
+                    item={item}
+                    selected={selectedModule?.moduleCode === item.moduleCode}
+                    role={role}
+                    busy={!!busy}
+                    busyCode={busy}
+                    onSelect={setSelectedModuleCode}
+                    onToggle={(module, remove) => void toggle(module, remove)}
+                    invokePanel={
+                      item.isActivated ? (
+                        <ModuleInvokePanel item={item} token={token} />
+                      ) : null
+                    }
+                  />
+                ))}
+              </div>
+              <MarketplaceModuleInspector
+                item={selectedModule}
+                onClose={() => setSelectedModuleCode("")}
+                invokePanel={
+                  selectedModule?.isActivated ? (
+                    <ModuleInvokePanel item={selectedModule} token={token} />
+                  ) : null
+                }
+              />
+            </div>
+          )}
+        </>
+      )}
+      <ModuleMarketplaceMetrics
+        moduleCount={items.length}
+        activeCount={activeCount}
+        availableCount={availableCount}
+        blockedCount={
+          items.filter((item) => item.runtimeStatus !== "Ready").length
+        }
+      />
       <div className="boundary-note marketplace-runtime-note">
         <ShieldCheck size={17} aria-hidden="true" />
         <span>
@@ -409,6 +544,8 @@ export default function ModuleMarketplacePage({
           )}
         </span>
       </div>
+      <details className="module-starters-disclosure">
+        <summary>{localizedText("\u00d6rnek mod\u00fcller ve ba\u015flang\u0131\u00e7 \u015fablonlar\u0131", "Sample modules and starter templates")}</summary>
       <section
         className="module-starter-gallery"
         aria-labelledby="module-starters-title"
@@ -566,141 +703,7 @@ export default function ModuleMarketplacePage({
           ))}
         </div>
       </section>
-      <ModuleMarketplaceMetrics
-        moduleCount={items.length}
-        activeCount={activeCount}
-        availableCount={availableCount}
-        blockedCount={
-          items.filter((item) => item.runtimeStatus !== "Ready").length
-        }
-      />
-      {!loading && error && items.length === 0 ? (
-        <section className="panel marketplace-empty" aria-live="polite">
-          <span className="marketplace-empty-icon">
-            <PackageOpen size={24} aria-hidden="true" />
-          </span>
-          <h2>
-            {localizedText("Katalog yüklenemedi", "Could not load catalog")}
-          </h2>
-          <p>
-            {localizedText(
-              "Modül listesini alamadık. Bağlantıyı kontrol edip yeniden deneyin.",
-              "We could not load the module list. Check the connection and try again.",
-            )}
-          </p>
-          <button
-            className="primary small-button"
-            type="button"
-            onClick={() => void load()}
-          >
-            {localizedText("Tekrar dene", "Try again")}
-          </button>
-        </section>
-      ) : (
-        <>
-          <ModuleMarketplaceToolbar
-            query={query}
-            statusFilter={statusFilter}
-            moduleCount={items.length}
-            activeCount={activeCount}
-            availableCount={availableCount}
-            resultCount={filteredItems.length}
-            loading={loading}
-            onQueryChange={setQuery}
-            onStatusChange={setStatusFilter}
-          />
-          {loading && items.length === 0 ? (
-            <div
-              className="marketplace-loading"
-              role="status"
-              aria-live="polite"
-            >
-              <span className="marketplace-spinner" aria-hidden="true" />
-              {localizedText(
-                "Yayımlanmış modüller yükleniyor…",
-                "Loading published modules…",
-              )}
-            </div>
-          ) : items.length === 0 ? (
-            <section className="panel marketplace-empty">
-              <span className="marketplace-empty-icon">
-                <PackageOpen size={24} aria-hidden="true" />
-              </span>
-              <h2>
-                {localizedText(
-                  "Henüz yayımlanmış modül yok",
-                  "No modules have been published yet",
-                )}
-              </h2>
-              <p>
-                {localizedText(
-                  "Platform yayın yöneticisi bir modülü yayımladığında katalogda görünür.",
-                  "Modules appear here when a platform publisher publishes them.",
-                )}
-              </p>
-            </section>
-          ) : filteredItems.length === 0 ? (
-            <section className="panel marketplace-empty">
-              <span className="marketplace-empty-icon">
-                <Search size={24} aria-hidden="true" />
-              </span>
-              <h2>
-                {localizedText(
-                  "Aramanızla eşleşen modül yok",
-                  "No modules match your search",
-                )}
-              </h2>
-              <p>
-                {localizedText(
-                  "Arama terimini veya durum filtresini değiştirip yeniden deneyin.",
-                  "Change the search term or status filter and try again.",
-                )}
-              </p>
-              <button
-                className="secondary small-button"
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  setStatusFilter("all");
-                }}
-              >
-                {localizedText("Filtreleri temizle", "Clear filters")}
-              </button>
-            </section>
-          ) : (
-            <div className="marketplace-workbench">
-              <div className="module-marketplace-grid" aria-busy={loading}>
-                {filteredItems.map((item) => (
-                  <MarketplaceModuleCard
-                    key={`${item.moduleCode}@${item.version}`}
-                    item={item}
-                    selected={selectedModule?.moduleCode === item.moduleCode}
-                    role={role}
-                    busy={!!busy}
-                    busyCode={busy}
-                    onSelect={setSelectedModuleCode}
-                    onToggle={(module, remove) => void toggle(module, remove)}
-                    invokePanel={
-                      item.isActivated ? (
-                        <ModuleInvokePanel item={item} token={token} />
-                      ) : null
-                    }
-                  />
-                ))}
-              </div>
-              <MarketplaceModuleInspector
-                item={selectedModule}
-                onClose={() => setSelectedModuleCode("")}
-                invokePanel={
-                  selectedModule?.isActivated ? (
-                    <ModuleInvokePanel item={selectedModule} token={token} />
-                  ) : null
-                }
-              />
-            </div>
-          )}
-        </>
-      )}
+      </details>
     </main>
   );
 }

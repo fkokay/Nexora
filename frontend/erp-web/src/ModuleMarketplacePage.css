@@ -240,3 +240,17 @@ html[data-theme="dark"] .module-marketplace-page .marketplace-status.blocked { b
 /* Dynamics Fluent blue selection and command accents */
 .module-marketplace-page .marketplace-module-icon{background:#e8f3fc;color:#1768a6}.module-marketplace-page .marketplace-workbench .marketplace-card:has(.marketplace-record-select[aria-pressed="true"]){border-color:#4a94c8;background:#f7fbfe}.module-marketplace-page .marketplace-record-select{color:#1766a5}.module-marketplace-page .marketplace-record-select:hover,.module-marketplace-page .marketplace-record-select[aria-pressed="true"]{border-color:#83b5d8;background:#eaf5fc;color:#115f98}.module-marketplace-page .marketplace-inspector-title .eyebrow{color:#1766a5}
 html[data-theme="dark"] .module-marketplace-page .marketplace-workbench .marketplace-card:has(.marketplace-record-select[aria-pressed="true"]),html[data-theme="dark"] .module-marketplace-page .marketplace-record-select[aria-pressed="true"]{background:#183149}
+
+.module-marketplace-page .marketplace-kpis{display:flex;align-items:center;gap:0;margin:0;padding:7px 12px;border:1px solid var(--marketplace-border);border-radius:9px;background:var(--marketplace-surface)}
+.module-marketplace-page .marketplace-kpis article{display:flex;align-items:center;gap:8px;flex:1;padding:2px 12px;border:0;border-right:1px solid var(--marketplace-border);border-radius:0;background:transparent}
+.module-marketplace-page .marketplace-kpis article:last-child{border-right:0}
+.module-marketplace-page .marketplace-kpis b{font-size:16px}
+.module-marketplace-page .marketplace-kpis small{display:none}
+.module-marketplace-page .marketplace-toolbar{grid-template-columns:minmax(0,1fr) minmax(210px,.36fr) auto;align-items:end;gap:12px}
+.module-marketplace-page .marketplace-runtime-note{padding:12px 15px;border-radius:9px;line-height:1.6;overflow-wrap:anywhere}
+.module-marketplace-page .module-starters-disclosure{margin-top:8px}
+.module-marketplace-page .module-starters-disclosure>summary{padding:12px 14px;border:1px solid var(--marketplace-border);border-radius:9px;background:var(--marketplace-surface);cursor:pointer;font-weight:700}
+.module-marketplace-page .module-starters-disclosure[open]>summary{margin-bottom:12px}
+.module-marketplace-page .module-starter-gallery{margin:0}
+.module-marketplace-page .marketplace-header-description{color:var(--marketplace-muted);font-size:12px}
+@media(max-width:720px){.module-marketplace-page .marketplace-kpis{align-items:stretch;flex-wrap:wrap}.module-marketplace-page .marketplace-kpis article{flex-basis:50%;border-right:0}.module-marketplace-page .marketplace-toolbar{grid-template-columns:minmax(0,1fr)}}
