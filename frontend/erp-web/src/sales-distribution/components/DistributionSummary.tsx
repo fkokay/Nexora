@@ -13,10 +13,12 @@ export default function DistributionSummary({
       <div>
         <dt>Sayfadaki açık talep</dt>
         <dd>{totalOpenDemand.toLocaleString("tr-TR")}</dd>
+        <small>Bu sayfadaki açık sipariş satırlarının toplamı</small>
       </div>
       <div>
         <dt>Sayfadaki karşılanmamış miktar</dt>
         <dd>{totalUncovered.toLocaleString("tr-TR")}</dd>
+        <small>Depo mevcudu sonrası karşılanamayan miktar</small>
       </div>
     </dl>
   );

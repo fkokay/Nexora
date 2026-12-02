@@ -64,9 +64,22 @@ describe('Dağıtım planı görünümü', () => {
     expect(cards).toHaveLength(2);
     expect(cards[0].textContent).toContain('Sayfadaki açık talep');
     expect(cards[0].textContent).toContain('1.600');
+    expect(cards[0].querySelector('dt')).toBeTruthy();
+    expect(cards[0].querySelector('dd')).toBeTruthy();
+    expect(cards[0].querySelector('small')?.textContent).toContain('açık sipariş satırlarının toplamı');
     expect(cards[1].textContent).toContain('Sayfadaki karşılanmamış miktar');
     expect(cards[1].textContent).toContain('400');
+    expect(cards[1].querySelector('small')?.textContent).toContain('karşılanamayan miktar');
     expect(page.querySelector('.sales-lv2-facts')!.compareDocumentPosition(page.querySelector('.list-v2-toolbar')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ızgara araçlarını arama ve depo filtreleriyle aynı araç satırında sunar', async () => {
+    await renderPage();
+    const toolbar = document.querySelector('.sales-distribution-page .list-v2-toolbar')!;
+    expect(toolbar.querySelector('.list-v2-search')).toBeTruthy();
+    expect(toolbar.querySelector('.sales-lv2-picker')).toBeTruthy();
+    expect(toolbar.querySelector('.list-v2-grid-tools .advanced-grid-toolbar')).toBeTruthy();
+    expect(document.querySelector('.sales-distribution-grid-toolbar')).toBeNull();
   });
 
   it('quantity columns are numeric cells (right-aligned, tabular); a shortfall is marked by its class (warning colour + weight), not a <b>', async () => {

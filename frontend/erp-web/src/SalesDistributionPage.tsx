@@ -14,6 +14,7 @@ import type {
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import "./sales-distribution.css";
 import "./sales/sales-list-v2.css";
+import "./list-page/action-bar-list-pages.css";
 import { problemDetail } from "./erpApi";
 
 type Props = { token: string };
@@ -168,11 +169,9 @@ export default function SalesDistributionPage({ token }: Props) {
           setPageNumber(1);
         }}
         onRefresh={() => void load()}
+        toolsSlotRef={setGridToolsHost}
       />
       <div className={`sales-distribution-grid-card${selected ? " has-selection" : ""}`}>
-        <div className="sales-distribution-grid-toolbar" aria-label="Izgara araçları">
-          <div className="list-v2-grid-tools" ref={setGridToolsHost} />
-        </div>
         <DistributionPlanPanel
           page={page}
           busy={busy}
