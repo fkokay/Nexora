@@ -70,7 +70,7 @@ public sealed class ErpOperationCatalogTests
         Assert.Equal(("read", "GET", "/api/stock/items/{stockItemId}/transactions", "Stok"), (op.Kind, op.Method, op.Route, op.Module));
         var variant = Assert.Single(op.RouteVariants);
         Assert.Equal(("/api/warehouses/{warehouseId}/stock/{stockItemId}/transactions", "warehouseId"), (variant.Route, variant.When));
-        Assert.Equal(new[] { "stockItemId:route:True", "warehouseId:route:False", "page:query:False", "pageSize:query:False" },
+        Assert.Equal(new[] { "stockItemId:route:True", "warehouseId:route:False", "from:query:False", "to:query:False", "page:query:False", "pageSize:query:False" },
             op.Parameters.Select(x => $"{x.Name}:{x.In}:{x.Required}"));
         Assert.Equal(("list", "items"), (op.Result.Shape, op.Result.RowsPath));
         Assert.Equal(new[] { "page", "pageSize", "totalCount" }, op.Result.MetaPaths);
@@ -653,7 +653,8 @@ public sealed class ErpOperationCatalogTests
     {
         ["stok.kart.listele"] = "q,page,pageSize",
         ["stok.kart.getir"] = "id",
-        ["stok.hareket.gecmisi"] = "stockItemId,warehouseId,page,pageSize",
+        // Both movement reads take the optional from / to date range before paging; parameters bind by name.
+        ["stok.hareket.gecmisi"] = "stockItemId,warehouseId,from,to,page,pageSize",
         ["stok.kart.olustur"] = "code,name,barcode,unitCode,category,minimumStock,isActive,trackingMode,procurementLeadTimeDays,manufacturingLeadTimeDays,purchaseListPrice,salesListPrice,priceCurrencyCode,purchaseVatPercent,salesVatPercent,exciseTaxPercent,communicationTaxPercent,purchaseDiscountPercent,salesDiscountPercent,maximumStock,reorderPoint,safetyStock,netWeight,grossWeight,length,width,height,productImageUrl,purchaseAccountCode,salesAccountCode,costAccountCode,marketplaceProductId,withholdingTaxPercent,stampTaxPercent",
         ["stok.kart.guncelle"] = "id,code,name,barcode,unitCode,category,minimumStock,rowVersion,trackingMode,procurementLeadTimeDays,manufacturingLeadTimeDays,purchaseListPrice,salesListPrice,priceCurrencyCode,purchaseVatPercent,salesVatPercent,exciseTaxPercent,communicationTaxPercent,purchaseDiscountPercent,salesDiscountPercent,maximumStock,reorderPoint,safetyStock,netWeight,grossWeight,length,width,height,productImageUrl,purchaseAccountCode,salesAccountCode,costAccountCode,marketplaceProductId,withholdingTaxPercent,stampTaxPercent",
         ["stok.kart.sil"] = "id",
@@ -672,7 +673,7 @@ public sealed class ErpOperationCatalogTests
         ["stok.kart.birimEkle"] = "id,unitCode,factorToBase",
         ["stok.kart.birimSil"] = "id,conversionId",
         ["stok.kart.ozelAlanKaydet"] = "id",
-        ["stok.hareket.listele"] = "warehouseId,stockItemId,page,pageSize",
+        ["stok.hareket.listele"] = "warehouseId,stockItemId,from,to,page,pageSize",
         ["stok.hareket.ekle"] = "warehouseId,stockItemId,entryDate,direction,quantity,description,unitCostBase,unitCode,storageLocationId",
         ["stok.hareket.tersKayit"] = "warehouseId,stockItemId,entryId,reason",
         ["stok.kart.depoBakiyeleri"] = "id",
