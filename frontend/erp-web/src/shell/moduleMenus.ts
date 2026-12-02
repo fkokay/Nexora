@@ -77,7 +77,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "customers",
     title: ["Cari Hesaplar", "Customer accounts"],
-    pages: ["customers", "customer-create", "customer-edit", "customer-ledger", "customer-card", "customer-groups", "crm-opportunities", "crm-opportunity-create"],
+    pages: ["customers", "customer-create", "customer-edit", "customer-ledger", "customer-card", "customer-balance-report", "customer-aging-report", "customer-groups", "crm-opportunities", "crm-opportunity-create"],
   },
   {
     railId: "inventory",

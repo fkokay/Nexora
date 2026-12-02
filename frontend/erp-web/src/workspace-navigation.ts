@@ -4,7 +4,7 @@ import type { CustomerPageKey } from './erp-types'
 
 export const customerPageTitles: Record<CustomerPageKey, string> = {
   customers: 'Cari Hesaplar', 'customer-create': 'Yeni Cari Kart', 'customer-edit': 'Cari Kart Düzenle',
-  'customer-ledger': 'Cari Hesap Hareketleri', 'customer-card': 'Cari hesap görüntüleme',
+  'customer-ledger': 'Cari Hesap Hareketleri', 'customer-card': 'Cari hesap görüntüleme', 'customer-balance-report': 'Cari Bakiye Listesi', 'customer-aging-report': 'Vade Yaşlandırma',
 }
 
 export const shellText: Record<Locale, Record<string, string>> = {
@@ -42,6 +42,8 @@ export const purchasingNavigationPages: SalesPageKey[] = ['sales-requests','sale
  * sekme başlığı olarak ham sayfa anahtarını gösterir.
  */
 const standalonePageTitles: Record<string, Record<Locale, string>> = {
+  'customer-balance-report': { tr: 'Cari Bakiye Listesi', en: 'Customer balance list' },
+  'customer-aging-report': { tr: 'Vade Yaşlandırma', en: 'Receivables and payables aging' },
   'finance-journal-voucher-document': { tr: 'Yevmiye Fişi Belgesi', en: 'Journal voucher document' },
   modules: { tr: 'Modül pazaryeri', en: 'Module marketplace' },
   'address-definitions': { tr: 'Adres tanımları', en: 'Address definitions' },

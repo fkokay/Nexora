@@ -1078,6 +1078,7 @@ auditRetention.MapPut("/", async (AuditRetentionPolicyWriteRequest request, Clai
 
 var customers = app.MapGroup("/api/customers").WithTags("Cari Yönetimi").RequireAuthorization();
 customers.RequireVisibleCustomerRows();
+app.MapCustomerReportEndpoints();
 customers.MapCustomerBalanceEndpoint();
 customers.MapCustomerOpenInvoiceEndpoint();
 customers.MapCustomerCountsEndpoint();

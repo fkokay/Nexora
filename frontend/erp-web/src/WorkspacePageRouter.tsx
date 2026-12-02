@@ -18,6 +18,7 @@ const CustomersPage = lazy(() =>
   })),
 );
 const CustomerLedgerPage = lazy(() => import("./CustomerLedgerPage"));
+const CustomerReportsPage = lazy(() => import("./CustomerReportsPage").then((module) => ({ default: module.CustomerReportsPage })));
 const AISettingsPage = lazy(() => import("./AISettingsPage"));
 const ModuleMarketplacePage = lazy(() => import("./ModuleMarketplacePage"));
 const TenantModuleScreen = lazy(() =>
@@ -311,6 +312,8 @@ function LegacyPageRouter({
     );
   if (page === "customer-ledger")
     return <CustomerLedgerPage token={token} />;
+  if (page === "customer-balance-report" || page === "customer-aging-report")
+    return <CustomerReportsPage token={token} report={page === "customer-aging-report" ? "aging" : "balances"} />;
   // Cari kart standardı kapalıysa eski cari formu aynı kayıt kimliğiyle açılır.
   if (page === "customer-card")
     return <LegacyDocumentCard onNavigate={onNavigate} documentKey="customer-card" noun="Cari kartı" openKey="customer-create" openParam="customerId" createKey="customer-create" />;

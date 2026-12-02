@@ -364,6 +364,16 @@ function AppContent() {
         description: "Cari",
       },
       {
+        page: "customer-balance-report",
+        label: locale === "en" ? "Customer balance list" : "Cari Bakiye Listesi",
+        description: "Cari",
+      },
+      {
+        page: "customer-aging-report",
+        label: locale === "en" ? "Receivables and payables aging" : "Vade Yaşlandırma",
+        description: "Cari",
+      },
+      {
         page: "customer-groups",
         label: locale === "en" ? "Customer groups" : "Cari Grupları",
         description: "Cari",
