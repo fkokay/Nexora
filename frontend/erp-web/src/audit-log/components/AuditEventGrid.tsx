@@ -1,4 +1,6 @@
 import { FinanceStudioGrid } from "../../FinanceStudioGrid";
+import type { GridExportActions } from "../../AdvancedDataGrid";
+import type { MutableRefObject } from "react";
 import { auditGridDefaults } from "../../financeCatalog";
 import type { AuditEvent } from "../types";
 import { auditActionLabel, auditResourceLabel } from "../auditLabels";
@@ -10,6 +12,7 @@ type Props = {
   loading: boolean;
   /** Page-level toolbar element that hosts the grid's own tools. */
   toolbarContainer?: HTMLElement | null;
+  exportActionsRef?: MutableRefObject<GridExportActions | null>;
   onSelect: (id: number) => void;
 };
 
@@ -19,6 +22,7 @@ export function AuditEventGrid({
   selectedId,
   loading,
   toolbarContainer,
+  exportActionsRef,
   onSelect,
 }: Props) {
   return (
@@ -28,6 +32,8 @@ export function AuditEventGrid({
         screenKey="audit-events"
         defaults={auditGridDefaults}
         hideSearch
+        hideExport
+        exportActionsRef={exportActionsRef}
         toolbarContainer={toolbarContainer}
       >
         <table className="customer-table">

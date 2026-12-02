@@ -17,3 +17,32 @@
 #root .audit-log-page.list-v2 .audit-workbench {
   margin-top: 0;
 }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+}
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane > .list-v2-toolbar {
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--lv2-border);
+}
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .list-v2-search {
+  flex: 1 1 180px;
+  min-width: 150px;
+  max-width: none;
+}
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .list-v2-filter { gap: 5px; }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .list-v2-filter input { width: 132px; }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .list-v2-toolbar-end { flex: 0 0 auto; margin-left: auto; }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .list-v2-grid-tools { gap: 4px; }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .customer-table-wrap { min-width: 0; }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .advanced-grid-master { display: inline-flex; width: 14px; align-items: center; justify-content: center; margin-right: 8px; vertical-align: middle; }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .advanced-grid-row-select { gap: 6px; margin-right: 8px; vertical-align: middle; }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane :is(.advanced-grid-master, .advanced-grid-row-select) input { box-sizing: border-box; width: 14px; height: 14px; min-height: 0; margin: 0; vertical-align: middle; }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane .advanced-grid-row-select > span { min-width: 2ch; line-height: 14px; }
+@media (max-width: 1050px) {
+  #root .app-shell .audit-log-page.list-v2 .audit-list-pane > .list-v2-toolbar { flex-wrap: wrap; }
+}

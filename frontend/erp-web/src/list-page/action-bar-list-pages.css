@@ -8,7 +8,9 @@
     .fin-budget-page,
     .credit-facilities-page.list-v2,
     .fx-settings-page,
-    .manufacturing-page.nx-quality
+    .manufacturing-page.nx-quality,
+    .customer-location-definitions-page,
+    .audit-log-page.list-v2
   )
 ) {
   padding: var(--nx-page-pad, 20px);
@@ -21,7 +23,9 @@
   .fin-budget-page,
   .credit-facilities-page.list-v2,
   .fx-settings-page,
-  .manufacturing-page.nx-quality
+  .manufacturing-page.nx-quality,
+  .customer-location-definitions-page,
+  .audit-log-page.list-v2
 ) {
   display: flex;
   flex-direction: column;
@@ -36,7 +40,9 @@
   .fin-budget-page,
   .credit-facilities-page.list-v2,
   .fx-settings-page,
-  .manufacturing-page.nx-quality
+  .manufacturing-page.nx-quality,
+  .customer-location-definitions-page,
+  .audit-log-page.list-v2
 ) .nx-action-bar {
   gap: 8px;
   padding: 0;
@@ -53,7 +59,9 @@
   .fin-budget-page,
   .credit-facilities-page.list-v2,
   .fx-settings-page,
-  .manufacturing-page.nx-quality
+  .manufacturing-page.nx-quality,
+  .customer-location-definitions-page,
+  .audit-log-page.list-v2
 ) .nx-action-bar__commands { gap: 8px; margin: -3px; }
 
 #root .app-shell :is(
@@ -63,7 +71,9 @@
   .fin-budget-page,
   .credit-facilities-page.list-v2,
   .fx-settings-page,
-  .manufacturing-page.nx-quality
+  .manufacturing-page.nx-quality,
+  .customer-location-definitions-page,
+  .audit-log-page.list-v2
 ) .nx-action-bar__sep { margin: 0; }
 
 #root .app-shell :is(
