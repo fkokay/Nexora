@@ -1,0 +1,86 @@
+/* Legacy list roots that still need the CustomerGroups action-bar treatment.
+   Keep this list explicit so other nx-action-bar consumers retain their own look. */
+#root .app-shell:not(.standalone-studio) > .main-area > .content:has(
+  :is(
+    .sales-promotions-page,
+    .sales-returns-page,
+    .fin-budget-page,
+    .credit-facilities-page.list-v2,
+    .fx-settings-page,
+    .manufacturing-page.nx-quality
+  )
+) {
+  padding: var(--nx-page-pad, 20px);
+}
+
+#root .app-shell :is(
+  .sales-promotions-page,
+  .sales-returns-page,
+  .fin-budget-page,
+  .credit-facilities-page.list-v2,
+  .fx-settings-page,
+  .manufacturing-page.nx-quality
+) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-section-gap, 12px);
+  min-width: 0;
+}
+
+#root .app-shell :is(
+  .sales-promotions-page,
+  .sales-returns-page,
+  .fin-budget-page,
+  .credit-facilities-page.list-v2,
+  .fx-settings-page,
+  .manufacturing-page.nx-quality
+) .nx-action-bar {
+  gap: 8px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell :is(
+  .sales-promotions-page,
+  .sales-returns-page,
+  .fin-budget-page,
+  .credit-facilities-page.list-v2,
+  .fx-settings-page,
+  .manufacturing-page.nx-quality
+) .nx-action-bar__commands { gap: 8px; margin: -3px; }
+
+#root .app-shell :is(
+  .sales-promotions-page,
+  .sales-returns-page,
+  .fin-budget-page,
+  .credit-facilities-page.list-v2,
+  .fx-settings-page,
+  .manufacturing-page.nx-quality
+) .nx-action-bar__sep { margin: 0; }
+
+#root .app-shell :is(
+  .sales-promotions-page,
+  .sales-returns-page,
+  .fin-budget-page,
+  .credit-facilities-page.list-v2,
+  .fx-settings-page,
+  .manufacturing-page.nx-quality
+) .nx-action-bar__button:not([data-primary="true"]) {
+  border-color: var(--nx-line);
+  background: var(--nx-surface);
+}
+
+#root .app-shell :is(
+  .sales-promotions-page,
+  .sales-returns-page,
+  .fin-budget-page,
+  .credit-facilities-page.list-v2,
+  .fx-settings-page,
+  .manufacturing-page.nx-quality
+) .nx-action-bar__button {
+  min-height: 38px;
+  padding-inline: 13px;
+}

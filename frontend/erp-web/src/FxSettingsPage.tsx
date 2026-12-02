@@ -29,6 +29,7 @@ import "./list-page/list-page-v2.css";
 import "./fx-revaluation/fx-revaluation-list-v2.css";
 import "./exchange-rates/fx-settings.css";
 import "./finance-hub.css";
+import "./list-page/action-bar-list-pages.css";
 
 type RateFilter = "latest" | "all" | "manual";
 const RATE_FORM_ID = "fx-rate-form";

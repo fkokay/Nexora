@@ -11,6 +11,7 @@ import "./list-page/list-page-v2.css";
 import "./document-detail/document-detail.css";
 import "./sales-promotions.css";
 import "./sales/sales-list-v2.css";
+import "./list-page/action-bar-list-pages.css";
 import CampaignPerformanceSection from "./sales-promotions/components/CampaignPerformanceSection";
 import { ListSummaryCards } from "./list-page/ListSummaryCards";
 import {

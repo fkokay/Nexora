@@ -27,6 +27,7 @@ import {
 } from "./types";
 import "../sales/sales-list-v2.css";
 import "./document-returns.css";
+import "../list-page/action-bar-list-pages.css";
 
 type Props = {
   token: string;
@@ -220,7 +221,7 @@ export function DocumentReturnsPage({ token, role, side, onNavigate }: Props) {
   const posted = items.filter((item) => item.status === "Posted");
 
   return (
-    <div className="sales-lv2-stack list-v2">
+    <div className={`sales-lv2-stack list-v2${side === "sales" ? " sales-returns-page" : ""}`}>
       {!invoiceId && <PageCommandsSlot commands={commands} />}
       <ListPageHeader title={config.title} description={config.description} count={loading && total === 0 ? null : total}>
         {/* Yeni (F2) opens the invoice list: a return is created from its invoice. */}
