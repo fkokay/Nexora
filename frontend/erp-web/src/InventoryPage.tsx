@@ -3205,7 +3205,7 @@ export function InventoryPage({
           className="inventory-item-record-form"
           title={editingItem ? editingItem.name : "Stok Kartı Tanımlama"}
           mode={editingItem ? "edit" : "create"}
-          media={<StockCardImage url={editingItem?.productImageUrl} />}
+          media={<StockCardImage token={token} itemId={editingItem?.id} />}
           subtitle={
             editingItem ? (
               <>

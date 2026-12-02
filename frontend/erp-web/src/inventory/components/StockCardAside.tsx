@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../erpApi";
+import { authenticatedFetch } from "../../authApi";
 import type { AuditEventPage, InventoryBalance } from "../../erp-types";
 import { RecordFormGroup } from "../../record-form/RecordForm";
 import { stockLevel } from "./InventoryStockGrid";
@@ -16,12 +17,57 @@ const AUDIT_VERBS: Record<string, string> = {
   "stock-item.activated": "kartı etkinleştirdi",
 };
 
-/** Header image box of the card: the saved product image, else (or when it fails to load) the "Görsel" placeholder. */
-export function StockCardImage({ url }: { url: string | null | undefined }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [url]);
-  if (!url || failed) return <span className="inv-card-image-empty">Görsel</span>;
-  return <img src={url} alt="" onError={() => setFailed(true)} />;
+type StockImage = { id: string; contentType: string; isMain: boolean };
+/** Authorized stock-card image manager; content is fetched with the tenant token and held as a temporary URL. */
+export function StockCardImage({ token, itemId }: { token: string; itemId?: string }) {
+  const [images, setImages] = useState<StockImage[]>([]);
+  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const base = itemId ? `/api/stock/items/${itemId}/images` : "";
+  const refresh = async () => { if (base) setImages(await api<StockImage[]>(base, token) ?? []); };
+  useEffect(() => { setImages([]); setError(""); void refresh().catch(() => setError("Görseller yüklenemedi.")); }, [base, token]);
+  const main = images.find((image) => image.isMain);
+  useEffect(() => {
+    let active = true;
+    const urls: Record<string, string> = {};
+    void Promise.all(images.map(async (image) => {
+      try {
+        const response = await authenticatedFetch(`${base}/${image.id}/content`, token);
+        if (response.ok) urls[image.id] = URL.createObjectURL(await response.blob());
+      } catch { /* A missing image falls back to its placeholder. */ }
+    })).then(() => { if (active) setImageUrls(urls); else Object.values(urls).forEach(URL.revokeObjectURL); });
+    return () => { active = false; Object.values(urls).forEach(URL.revokeObjectURL); setImageUrls({}); };
+  }, [images, base, token]);
+  if (!itemId) return <span className="inv-card-image-empty">Görsel</span>;
+  const upload = async (file?: File) => {
+    if (!file) return;
+    setError(""); setBusy(true);
+    try {
+      const data = new FormData(); data.append("file", file);
+      const response = await authenticatedFetch(base, token, { method: "POST", body: data });
+      if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || "Görsel yüklenemedi."); }
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Görsel yüklenemedi."); }
+    finally { setBusy(false); }
+  };
+  const action = async (image: StockImage, kind: "main" | "delete") => {
+    const response = await authenticatedFetch(`${base}/${image.id}${kind === "main" ? "/main" : ""}`, token, { method: kind === "main" ? "PUT" : "DELETE" });
+    if (!response.ok) { setError("İşlem tamamlanamadı."); return; }
+    await refresh();
+  };
+  return <div className="inv-card-images">
+    {main && imageUrls[main.id] ? <img className="inv-card-image-preview" src={imageUrls[main.id]} alt="Stok kartı ana görseli" /> : <span className="inv-card-image-empty">Görsel</span>}
+    <label className="inv-card-image-upload">Görsel ekle<input aria-label="Görsel ekle" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || images.length >= 9}
+      onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = ""; }} /></label>
+    <small>{images.length}/9 · JPG, PNG, WebP · en fazla 2 MB</small>
+    {images.length > 0 && <div className="inv-card-image-thumbnails">{images.map((image) => <span key={image.id}>
+      <button type="button" aria-label={image.isMain ? "Ana görsel" : "Ana görsel yap"} title={image.isMain ? "Ana görsel" : "Ana görsel yap"} onClick={() => void action(image, "main")}>
+        {imageUrls[image.id] ? <img src={imageUrls[image.id]} alt="" /> : <span>Görsel</span>}
+      </button><button type="button" aria-label="Görseli sil" onClick={() => void action(image, "delete")}>×</button>
+    </span>)}</div>}
+    {error && <small role="alert">{error}</small>}
+  </div>;
 }
 
 type HistoryLine ={ id: number; who: string; what: string; when: string };

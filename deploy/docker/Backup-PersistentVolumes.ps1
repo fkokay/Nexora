@@ -18,7 +18,7 @@ if (-not [string]::IsNullOrWhiteSpace($RestoreFrom)) {
         throw 'RestoreFrom must be the basename of a Nexora volume archive.'
     }
     $expected = "RESTORE $RestoreFrom"
-    $confirmation = Read-Host "This replaces workspaces, test jobs, release packages, release state, and Caddy data/config. SQL data is separate. Type '$expected' to continue"
+    $confirmation = Read-Host "This replaces workspaces, test jobs, release packages, release state, stock images, and Caddy data/config. SQL data is separate. Type '$expected' to continue"
     if ($confirmation -cne $expected) { throw 'Restore confirmation did not match.' }
 }
 
