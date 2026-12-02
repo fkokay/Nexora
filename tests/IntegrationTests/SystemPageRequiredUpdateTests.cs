@@ -156,6 +156,47 @@ public sealed class SystemPageRequiredUpdateTests
     }
 
     [Fact]
+    public async Task Untouched_v6_customer_list_gets_the_shared_detail_panel_layout_once()
+    {
+        await using var app = await StartApplicationAsync();
+        var pageId = await SeedRowAsync(app, TenantA, "customers", Fixture("customers-v6.json"), published: true, 6);
+        using var client = Client(app, Admin, "TenantAdmin");
+
+        var definition = await PublishedDefinitionAsync(client, "customers");
+
+        // Updates cannot remove components: the copy keeps the three card children v7 dropped; everything else is the standard.
+        var trimmed = definition.DeepClone();
+        var children = Find(trimmed, "detayKarti")!["children"]!.AsArray();
+        foreach (var id in new[] { "limitGostergesi", "limitAsimiGostergesi", "adresYok" })
+        {
+            Assert.Null(Find(Standard("customers"), id));
+            children.Remove(Assert.Single(children, x => x!["id"]!.GetValue<string>() == id));
+        }
+        Assert.True(JsonNode.DeepEquals(Standard("customers"), trimmed), "apart from the dropped children the updated copy equals the current standard");
+
+        // The updated copy still passes validation through draft, save and publish.
+        var draft = await (await client.PostAsync("/api/system-pages/customers/draft", null)).Content.ReadFromJsonAsync<JsonElement>();
+        var put = await client.PutAsJsonAsync($"/api/custom-pages/{draft.GetProperty("id").GetGuid()}", new
+        {
+            expectedRevision = draft.GetProperty("revision").GetInt32(), name = draft.GetProperty("name").GetString(),
+            description = draft.GetProperty("description").GetString(), definition = JsonNode.Parse(draft.GetProperty("definitionJson").GetString()!)
+        });
+        Assert.True(put.IsSuccessStatusCode, await put.Content.ReadAsStringAsync());
+        var saved = await put.Content.ReadFromJsonAsync<JsonElement>();
+        var publish = await client.PostAsJsonAsync($"/api/custom-pages/{saved.GetProperty("id").GetGuid()}/publish",
+            new { expectedRevision = saved.GetProperty("revision").GetInt32() });
+        Assert.True(publish.IsSuccessStatusCode, await publish.Content.ReadAsStringAsync());
+
+        await PublishedDefinitionAsync(client, "customers");
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Equal(2, await db.TenantCustomPageRevisions.CountAsync(x => x.ChangeKind.StartsWith("Update:")));
+        Assert.Equal(["CreatedFromStandard", "Update:v7-detay", "Update:v7-metin"], await db.TenantCustomPageRevisions.AsNoTracking()
+            .Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).Take(3).Select(x => x.ChangeKind).ToListAsync());
+    }
+
+    [Fact]
     public async Task Open_draft_from_before_the_update_is_updated_with_the_published_copy()
     {
         await using var app = await StartApplicationAsync();

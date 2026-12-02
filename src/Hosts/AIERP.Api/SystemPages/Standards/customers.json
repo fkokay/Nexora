@@ -61,6 +61,8 @@
   },
   "updates": [
     {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 5, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]},
-    {"id": "v6-kart-ac", "label": "Detay panelinden salt okunur cari kartını aç", "below": 6, "children": [{"parent": "detayKarti", "ids": ["detayKartiAc"]}]}
+    {"id": "v6-kart-ac", "label": "Detay panelinden salt okunur cari kartını aç", "below": 6, "children": [{"parent": "detayKarti", "ids": ["detayKartiAc"]}]},
+    {"id": "v7-detay", "label": "Detay paneli: alt başlık, bilgi satırları ve alt eylem düğmeleri", "below": 7, "set": [{"component": "detayKarti", "prop": "subtitleFields", "from": [null]}, {"component": "detayKarti", "prop": "actionIds", "from": [null]}, {"component": "detayBilgi", "prop": "fields", "from": [["type=Cari türü", "groupName=Cari grubu", "taxNumber=Vergi no", "paymentTermDays=Vade (gün)", "riskLimit=Risk limiti", "currencyCode=Döviz", "phone=Telefon"]]}]},
+    {"id": "v7-metin", "label": "Detay paneli: kısa adres başlığı ve “Hesap hareketleri” düğme adı", "below": 7, "set": [{"component": "varsayilanAdres", "prop": "title", "from": ["Varsayılan adres"]}, {"component": "hareketlerDugmesi", "prop": "text", "from": ["Cari Hesap Hareketleri"]}]}
   ]
 }
