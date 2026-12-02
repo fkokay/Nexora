@@ -340,6 +340,8 @@
   box-shadow: none;
   cursor: pointer;
 }
+/* Alt köşeler düz: yuvarlansa alttaki vurgu çizgisi (inset gölge) uçlarda kıvrılır. */
+.record-form .rf-tabs > button { border-radius: 5px 5px 0 0 !important; }
 .record-form .rf-tabs > button:hover { color: var(--nx-text); }
 .record-form .rf-tabs > button:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 2px; }
 .record-form .rf-tabs > button[aria-current="page"] { color: var(--nx-primary-strong); font-weight: 600; box-shadow: inset 0 -2px 0 var(--nx-primary); }

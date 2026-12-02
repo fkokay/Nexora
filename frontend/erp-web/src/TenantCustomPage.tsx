@@ -1035,7 +1035,8 @@ function DetailPanel({ component, title, code, style, runtime, render, closeInpu
     else if (child.type === "button") footerActions.push(renderFooterAction(child));
     else body.push(render(child.type === "contextPanel" ? { ...child, props: { ...child.props, detailFacts: true } } : child));
   }
-  const selectedActions = detailActionIds.size > 0 ? detailActions.filter((action) => detailActionIds.has(action.id)) : [];
+  // Alt komutlar `actionIds` sırasıyla dizilir (sayfadaki bileşen sırasıyla değil).
+  const selectedActions = [...detailActionIds].map((id) => detailActions.find((action) => action.id === id)).filter((action): action is ComponentDefinition => Boolean(action));
   for (const action of selectedActions) {
     if (action.type !== "button" || !componentVisible(action, runtime)) continue;
     const props = runtime ? bindProps(action.props ?? {}, runtime.scope) : action.props ?? {};

@@ -23,3 +23,15 @@
 }
 #root .customer-groups-page .customer-groups-definition:not(.is-pane-open) { grid-template-columns: minmax(0, 1fr); }
 #root .customer-groups-page .customer-groups-definition:not(.is-pane-open) > .nx-def-pane { display: none; }
+
+/* Başlık, düğme sırası, arama ve liste diğer liste ekranlarının aralıklarıyla dizilir (sayfa boşluğu ve 12px bölüm
+   aralığı). İşlem çubuğu çerçeve kutusu çizmez; düğmeler liste kalıbındaki gibi tek tek çerçevelidir. */
+#root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-groups-page) { padding: var(--nx-page-pad, 20px); }
+#root .customer-groups-page { display: flex; flex-direction: column; gap: var(--nx-section-gap, 12px); }
+#root .customer-groups-page .nx-def-list { display: flex; flex-direction: column; gap: var(--nx-section-gap, 12px); }
+#root .customer-groups-page .nx-def-list > * { margin-block: 0; }
+#root .app-shell .customer-groups-page .nx-action-bar { gap: 8px; padding: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+#root .app-shell .customer-groups-page .nx-action-bar__commands { gap: 8px; margin: -3px; }
+#root .app-shell .customer-groups-page .nx-action-bar__sep { margin: 0; }
+#root .app-shell .customer-groups-page .nx-action-bar__button:not([data-primary="true"]) { border-color: var(--nx-line); background: var(--nx-surface); }
+#root .app-shell .customer-groups-page .nx-action-bar__button { min-height: 38px; padding-inline: 13px; }

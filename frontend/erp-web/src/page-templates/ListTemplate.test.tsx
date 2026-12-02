@@ -68,6 +68,20 @@ describe('liste kalıbı', () => {
     expect(container.querySelector('.list-template-above')).toBeNull();
   });
 
+  it('form kartının sahiplendiği üst giriş için boş sarmalayıcı açmaz (kart satırda sağa itilmez)', async () => {
+    page(baseQueries, [...components,
+      { id: 'tarih', type: 'input', name: 'tarih', props: { slot: 'above', inputType: 'date', label: 'Başlangıç tarihi' } },
+      { id: 'tarihKartı', type: 'formCard', props: { slot: 'above', layout: 'inline', title: 'Tarih aralığı', inputs: ['tarih'] } },
+    ]);
+    const { container } = render(<TenantCustomPage code="p" token="t" />);
+    await screen.findByText('C001', undefined, T);
+    const row = container.querySelector('.list-template-control-row')!;
+    const controls = [...row.querySelectorAll(':scope > .list-template-above-control')];
+    expect(controls.map((control) => control.getAttribute('data-component'))).toEqual(['tarihKartı']);
+    expect(controls[0].querySelectorAll('.tenant-page-input')).toHaveLength(1);
+    expect(container.querySelector('.list-template-above')).toBeNull();
+  });
+
   it('list template renders shell with primary action left and delete right', async () => {
     const { container } = render(<TenantCustomPage code="p" token="t" />);
     await screen.findByText('C001', undefined, T);

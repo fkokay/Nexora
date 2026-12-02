@@ -32,6 +32,11 @@
 .list-template-above-control.is-form-card > .tenant-page-form-card > h3 { display: block; flex: 0 0 100%; margin: 0 0 8px; }
 .list-template-above-control.is-form-card .tenant-page-form-card-grid { display: flex; flex-wrap: wrap; gap: 10px 12px; }
 .list-template-above-control.is-form-card .tenant-page-form-card-cell { flex: 0 1 auto; min-width: min(100%, 160px); }
+/* Satır içi süzgeç kartının sarmalayıcısı kutu değildir. `is-form-card` adı kabuğun `[class*="-card"]` yüzey kuralına
+   takıldığı için (beyaz zemin) burada açıkça geri alınır. */
+#root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) { border-radius: 0 !important; background-color: transparent !important; }
+/* Cari Hesap Hareketleri süzgeçleri tek satırdır (Cari · Başlangıç · Bitiş): grup başlığı yalnız ekran okuyucuya kalır. */
+#root .app-shell .list-template-above-control[data-component="suzgecKarti"] > .tenant-page-form-card > h3 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .list-template-control-row > .list-template-filters { flex: 2 1 320px; min-width: min(100%, 320px); }
 .list-template-title-badges { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .list-template-main { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-width: 0; }
@@ -263,7 +268,7 @@
 .tenant-page-readonly-field > span { color: var(--nx-muted); letter-spacing: .01em; }
 /* Sekmeye tıklayınca kutu çizilmez; klavye odağında yalnız yumuşak zemin. */
 .record-template-page .tenant-page-tab:focus { outline: none; }
-.record-template-page .tenant-page-tab:focus-visible { outline: none; background: var(--nx-primary-soft) !important; border-radius: 6px 6px 0 0; }
+.record-template-page .tenant-page-tab:focus-visible { outline: none; background: var(--nx-primary-soft) !important; }
 /* Kayıt kartındaki sıkı çubuk listesi (ör. Depo durumu) öteki bölümler gibi beyaz kart içinde, başlığı bölüm başlığı gibi. */
 .record-template-page .record-lines > .tenant-page-compact { padding: 14px 16px !important; border: 1px solid var(--nx-line); border-radius: 10px !important; background: var(--nx-surface); }
 .record-template-page .record-lines > .tenant-page-compact > .tenant-page-compact-title { margin-bottom: 10px; color: var(--nx-text); font-size: 13px; font-weight: 650; letter-spacing: 0; text-transform: none; }
