@@ -66,8 +66,8 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const query = { page: data.page, pageSize: data.pageSize, total: data.total, loading, maxPageSize: 200, onQueryChange: (q: { page: number; pageSize: number }) => setQueryState({ page: q.page, pageSize: q.pageSize }) };
   const totals = data.totals;
   return <main className="customer-reports-page list-v2">
-    <PageCommandsSlot commands={{}} />
-    <ListPageHeader title={titles.title} description={titles.desc} count={data.total} countLabel="cari"><button type="button" className="customer-report-excel" onClick={() => void exportExcel()} disabled={exporting}>{exporting ? "Excel hazırlanıyor…" : "Excel"}</button></ListPageHeader>
+    <PageCommandsSlot commands={{ refresh: { run: () => setReload(x => x + 1) }, export: { run: () => void exportExcel() } }} />
+    <ListPageHeader title={titles.title} description={titles.desc} count={data.total} countLabel="cari">{exporting ? <span role="status">Excel hazırlanıyor…</span> : null}</ListPageHeader>
     <div className="customer-report-filters">
       <label>Tarih itibarıyla<input aria-label="Tarih itibarıyla" type="date" value={asOf} onChange={e => { setAsOf(e.target.value); setQueryState({ page: 1, pageSize: 50 }); }} /></label>
       {aging ? <><label>Yön<select aria-label="Alacaklar/Borçlar" value={direction} onChange={e => { setDirection(e.target.value); resetPage(); }}><option value="receivables">Alacaklar</option><option value="payables">Borçlar</option></select></label>
@@ -75,16 +75,17 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
         : <><label>Cari türü<select aria-label="Cari türü" value={type} onChange={e => { setType(e.target.value); resetPage(); }}><option value="all">Tümü</option><option value="customer">Müşteri</option><option value="supplier">Tedarikçi</option><option value="both">Her ikisi</option></select></label>
           <label className="customer-report-check"><input type="checkbox" checked={hideZero} onChange={e => { setHideZero(e.target.checked); resetPage(); }} />Sıfır bakiyeleri gizle</label></>}
       <label>Döviz<input aria-label="Döviz" value={currency} onChange={e => { setCurrency(e.target.value.toUpperCase()); resetPage(); }} placeholder="Tümü" maxLength={3} /></label>
-      <button type="button" onClick={() => setReload(x => x + 1)}>Yenile</button>
     </div>
     {error && <div role="alert" className="alert inline-alert">{error}</div>}
     {!aging && <section className="customer-report-metrics" aria-label="Bakiye toplamları">
       <div><span>Toplam borç bakiye</span><strong>{Object.entries(totals.debit ?? {}).map(([c, n]) => money(n, c)).join(" · ") || money(0, currency)}</strong></div><div><span>Toplam alacak bakiye</span><strong>{Object.entries(totals.credit ?? {}).map(([c, n]) => money(n, c)).join(" · ") || money(0, currency)}</strong></div><div><span>Net (B/A)</span><strong>{Object.entries(totals.net ?? {}).map(([c, n]) => `${money(Math.abs(n), c)} ${n < 0 ? "A" : "B"}`).join(" · ") || money(0, currency)}</strong></div>
     </section>}
     <AdvancedDataGrid gridId={`customer-report-${report}`} serverData={query} hideExport>
+      <table className="customer-table">
       <thead><tr>{aging ? <><th>Cari</th><th>Vadesi gelmemiş</th><th>1–30</th><th>31–60</th><th>61–90</th><th>90+</th><th>Toplam</th></> : <><th>Cari</th><th>Tür</th><th>Döviz</th><th>Borç</th><th>Alacak</th><th>Bakiye (B/A)</th></>}</tr></thead>
       <tbody>{rows.map((row) => aging ? (() => { const x = row as AgingRow; return <tr key={`${x.customerId}-${x.currencyCode}`} onClick={() => setSelected(selected === x.customerId ? null : x.customerId)} aria-label={`${x.code} ${x.name}`}>
         <td>{x.code} · {x.name}</td><td>{money(x.notDue, x.currencyCode)}</td><td>{money(x.days1To30, x.currencyCode)}</td><td>{money(x.days31To60, x.currencyCode)}</td><td>{money(x.days61To90, x.currencyCode)}</td><td>{money(x.over90, x.currencyCode)}</td><td>{money(x.total, x.currencyCode)}</td></tr>; })() : (() => { const x = row as BalanceRow; return <tr key={x.customerId}><td>{x.code} · {x.name}</td><td>{typeLabel(x.type)}</td><td>{x.currencyCode}</td><td>{money(x.debit, x.currencyCode)}</td><td>{money(x.credit, x.currencyCode)}</td><td>{money(x.balance, x.currencyCode)} {x.balanceDirection}</td></tr>; })())}</tbody>
+      </table>
     </AdvancedDataGrid>
     {aging && <>{Object.entries(totals).map(([c, values]) => <div className="customer-aging-total" key={c}><strong>Toplam · {c}</strong>{["notDue", "days1To30", "days31To60", "days61To90", "over90", "total"].map(k => <span key={k}>{money(values[k] ?? 0, c)}</span>)}</div>)}
       {selected && <section className="customer-aging-invoices"><h2>Açık faturalar</h2>{visibleInvoices.length ? <ul>{visibleInvoices.map(x => <li key={x.id}>{x.code} · {x.invoiceDate} · Vade {x.dueDate} · {money(x.remaining, x.currencyCode)}</li>)}</ul> : <p>Bu cari için açık fatura yok.</p>}</section>}</>}

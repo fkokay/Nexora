@@ -4,7 +4,7 @@ import { CustomerReportsPage } from './CustomerReportsPage';
 
 const apiMock = vi.hoisted(() => vi.fn());
 vi.mock('./erpApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('./erpApi')>()), api: apiMock }));
-vi.mock('./AdvancedDataGrid', () => ({ default: ({ children }: { children: React.ReactNode }) => <table>{children}</table> }));
+vi.mock('./AdvancedDataGrid', () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('./list-page/ListPageHeader', () => ({ ListPageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock('./commands/PageCommandsSlot', () => ({ PageCommandsSlot: () => null }));
 
@@ -18,6 +18,7 @@ describe('Cari raporları', () => {
     expect(screen.getByRole('heading', { name: 'Cari Bakiye Listesi' })).toBeTruthy();
     expect(apiMock.mock.calls[0][0]).toContain('/api/customers/reports/balances?');
     expect(screen.getAllByText(/125,00 TRY/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/C-01/).closest('table')).toBeTruthy();
   });
 
   it('opens the selected customer’s open invoices in the aging report', async () => {
