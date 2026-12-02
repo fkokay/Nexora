@@ -799,17 +799,21 @@ html[data-theme='dark'] #root .list-v2 .list-v2-status.is-active {
 #root .nx-detail-error { margin-top: 12px; color: var(--nx-bad); font-size: 12px; }
 #root .nx-detail-address { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; color: var(--nx-text); font-size: 12px; line-height: 1.45; }
 #root .nx-detail-address > small { color: var(--nx-muted); font-size: 11px; }
-#root .nx-detail-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-top: auto; padding: 12px 0 0; border-top: 1px solid var(--nx-line-soft); }
+/* Alt komutlar: eşit boyda, çerçeveli küçük düğmeler (taslak 13). İki eşit sütun; tek sayıdaki son düğme de bir sütun
+   kaplar. Sığmayan etiket kesilmez, sarar; satırlar eşit yüksekliktedir. */
+#root .nx-detail-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 6px; margin-top: 10px; }
 #root .nx-detail-foot > :is(.tenant-page-action, .tenant-page-query-action) { display: contents; }
 #root .nx-detail-foot :is(.tenant-page-action, .tenant-page-query-action) { min-width: 0; }
-#root .nx-detail-foot button { display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; width: 100%; min-width: 0; min-height: 28px; padding: 3px 0; border: 0; border-radius: 0; background: transparent; color: var(--nx-text); font: 500 11.5px/1.3 var(--nx-font); text-align: left; cursor: pointer; }
-#root .nx-detail-foot button::after { content: "\203A"; margin-left: auto; color: var(--nx-muted); }
-#root .nx-detail-foot button:hover:not(:disabled) { color: var(--nx-primary-strong); }
+#root .nx-detail-foot button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; min-width: 0; min-height: 30px; padding: 4px 8px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control); background: var(--nx-surface); color: var(--nx-text); font: 500 12px/1.3 var(--nx-font); text-align: center; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+#root .nx-detail-foot button::after { content: "\203A"; flex: none; color: var(--nx-muted); }
+#root .nx-detail-foot button:hover:not(:disabled) { border-color: var(--nx-primary); color: var(--nx-primary-strong); }
 #root .nx-detail-foot button:disabled { opacity: .55; cursor: not-allowed; }
 #root .nx-detail-foot .tenant-page-disabled-reason, #root .nx-detail-foot .tenant-page-action-feedback { display: none; }
 #root .nx-detail-foot .tenant-page-query-action { display: contents; }
 #root .nx-detail-foot .tenant-page-query-action > .tenant-page-disabled-reason { display: none; }
-#root .nx-detail-foot button.is-danger { color: var(--nx-bad); }
+#root .nx-detail-foot button.is-danger { border-color: color-mix(in srgb, var(--nx-bad) 40%, var(--nx-surface)); color: var(--nx-bad); }
+#root .nx-detail-foot button.is-danger:hover:not(:disabled) { border-color: var(--nx-bad); color: var(--nx-bad); background: var(--nx-bad-bg); }
+#root .nx-detail-foot button.is-danger::after { content: none; }
 #root .nx-detail-foot .tenant-page-query-action button[title]:disabled { cursor: not-allowed; }
 #root .nx-detail :is(.nx-detail-open, .nx-detail-close):disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 1099px) { #root .nx-detail { box-sizing: border-box; width: 100%; border-left: 0; } }

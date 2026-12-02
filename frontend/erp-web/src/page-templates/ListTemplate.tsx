@@ -33,13 +33,18 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const visible = <T extends Component>(items: T[]) => (mode === "cards" ? items.filter((item) => item.props?.hideOnMobile !== true) : items);
   const above = visible(layout.above);
   const inputById = new Map(layout.inputs.map((input) => [input.id, input]));
-  const aboveControls = above.filter((item) => (item.type === "input" && !isHiddenInput(item) && item.props?.visibleWhen !== false)
+  // Üst alandaki bir form kartının sahiplendiği girişi kart çizer; kendi sarmalayıcısı açılmaz. Açılsaydı boş ama en az
+  // 160 px'lik öğeler satırda kartı sağa iterdi.
+  const claimedIds = new Set(above.filter((item) => item.type === "formCard").flatMap(inputIds));
+  const claimed = above.filter((item) => item.type === "input" && claimedIds.has(item.id));
+  const unclaimed = above.filter((item) => !claimed.includes(item));
+  const aboveControls = unclaimed.filter((item) => (item.type === "input" && !isHiddenInput(item) && item.props?.visibleWhen !== false)
     || (item.type === "formCard" && inputIds(item).some((id) => {
       const input = inputById.get(id);
       return !!input && !isHiddenInput(input) && input.props?.visibleWhen !== false;
     })));
   const aboveControlIds = new Set(aboveControls.map((item) => item.id));
-  const aboveContent = above.filter((item) => item.type === "badge" ? false : !aboveControlIds.has(item.id));
+  const aboveContent = unclaimed.filter((item) => item.type === "badge" ? false : !aboveControlIds.has(item.id));
   const indicators = visible(layout.indicators);
   const below = visible(layout.below);
   const titleBadges = above.filter((item) => item.type === "badge");
@@ -53,8 +58,9 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     <PageShell title={title} crumbs={[]} count={count} titleAside={titleBadges.length > 0 ? <span className="list-template-title-badges">{titleBadges.map(draw)}</span> : undefined} actions={actions} {...commands}>
       {notices}
       {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(draw)}</div> : remainingAbove.map(draw)}
+      {claimed.map(draw)}
       {(aboveControls.length > 0 || (filters && aboveControlsWithFilters)) && <div className="list-template-control-row">
-        {aboveControls.map((item) => <div key={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>)}
+        {aboveControls.map((item) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>)}
         {filters && <div className="list-template-filters">{draw(filters)}</div>}
       </div>}
       {afterControlAlerts.length > 0 && <div className="list-template-above list-template-after-controls">{afterControlAlerts.map(draw)}</div>}

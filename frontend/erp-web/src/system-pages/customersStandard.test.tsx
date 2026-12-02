@@ -246,6 +246,9 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(document.querySelector('.tenant-page-detail .nx-detail-foot')?.textContent).toContain('Yeni teklif');
     expect(document.querySelector('.tenant-page-detail .nx-detail-foot')?.textContent).toContain('Hesap hareketleri');
     expect(document.querySelector('.tenant-page-detail .nx-detail-foot')?.textContent).toContain('Pasife al');
+    // Komutlar `actionIds` sırasındadır: “Pasife al” gezinme düğmelerinden sonra gelir.
+    expect([...document.querySelectorAll('.tenant-page-detail .nx-detail-foot button')].map((button) => button.textContent))
+      .toEqual(['Yeni teklif', 'Yeni sipariş', 'Yeni irsaliye', 'Yeni fatura', 'Hesap hareketleri', 'Pasife al']);
     fireEvent.click(within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: 'Detay panelini kapat' }));
     await waitFor(() => expect(document.querySelector('.list-template-detail')).toBeNull(), T);
     await select('FATİH KOKAY', C1);
