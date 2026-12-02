@@ -5,6 +5,7 @@ import type { BulkAction } from "../list-page/BulkActionBar";
 import { columnTotal, formatCell, isRightAligned, parseColumnFormats, toneFor, type ColumnFormat, type Tone } from "./cellFormat";
 import { displayText } from "./pageBindings";
 import { PagedTableFooter } from "./PagedTableFooter";
+import { fitRowActions, useRowActionSpace } from "./rowActionFit";
 import type { QueryState } from "./usePageQueries";
 import type { ActionStatus } from "./PageDialog";
 import type { RowAction, TablePaging } from "../TenantCustomPage";
@@ -168,7 +169,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   // İsteğe bağlı sütunlar varsayılan gizlidir (en az bir sütun görünür kalır); kullanıcının kayıtlı seçimi bunun yerine geçer.
   const optionalIndexes = visible.flatMap((column, index) => optionalColumns.includes(column.code) ? [index] : []);
   const initialHidden = optionalIndexes.length > 0 && optionalIndexes.length < visible.length ? optionalIndexes : undefined;
-  const initialColumnWidths = visible.map((column) => {
+  const columnWidths = visible.map((column) => {
     const format = formats[column.code];
     if (format === "status") return 128;
     if (format === "code" || format === "date" || format === "datetime" || /date|time/i.test(column.dataType ?? "")) return 116;
@@ -192,16 +193,25 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     const tone = toneFor(text, toneMap);
     return <span className={`tenant-page-tag${tone ? ` tone-${tone}` : ""}`}>{text}</span>;
   };
+  // Geniş listede işlem sütunu düğmelerine göre boyutlanır; sığmayanlar satırın "⋯" menüsüne taşınır.
+  const compactActions = !!mode && mode !== "full";
+  const [wrapRef, actionSpace] = useRowActionSpace(actionsShown && !compactActions);
+  const rowVisibleActions = actionsShown ? drawn.map((row) => rowActions.filter((action) => action.visible(row))) : [];
+  const actionFit = actionsShown && !compactActions ? fitRowActions(rowVisibleActions.map((actions) => actions.map((action) => action.label)), actionSpace) : null;
+  const actionWidths: number[] | undefined = actionFit ? Object.assign([], { [visible.length]: actionFit.width }) : undefined;
   // Satır işlemi tıklaması satır seçimini değiştirmez; satırı işlem kendisi seçer.
-  const actionCell = (row: Record<string, unknown>) => mode && mode !== "full"
-    ? <td className="tenant-page-row-actions"><RowActionsMenu actions={rowActions.filter((action) => action.visible(row))} row={row} /></td>
-    : <td className="tenant-page-row-actions" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-    {rowActions.filter((action) => action.visible(row)).map((action) => {
-      const reason = action.disabled(row);
-      return <button key={action.id} type="button" className="tenant-page-row-action" disabled={reason !== null} title={reason ?? undefined}
-        onClick={(event) => { event.stopPropagation(); action.run(row, event.currentTarget); }}>{action.label}</button>;
-    })}
-  </td>;
+  const actionCell = (row: Record<string, unknown>, index: number) => {
+    const actions = rowVisibleActions[index];
+    if (!actionFit) return <td className="tenant-page-row-actions"><RowActionsMenu actions={actions} row={row} /></td>;
+    return <td className="tenant-page-row-actions" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+      {actions.slice(0, actionFit.inline[index]).map((action) => {
+        const reason = action.disabled(row);
+        return <button key={action.id} type="button" className="tenant-page-row-action" disabled={reason !== null} title={reason ?? undefined}
+          onClick={(event) => { event.stopPropagation(); action.run(row, event.currentTarget); }}>{action.label}</button>;
+      })}
+      <RowActionsMenu actions={actions.slice(actionFit.inline[index])} row={row} />
+    </td>;
+  };
   const colCount = Math.max(1, visible.length + (actionsShown ? 1 : 0));
   const totalColumns = visible.filter((column) => totals.includes(column.code));
   const totalLabel = paging ? `Sayfa toplamı · ${drawn.length} kayıt`
@@ -248,8 +258,8 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
           : <div className="tenant-report-state" role="status">Yükleniyor…</div>)
           : <>
             {state.loading && <div className="tenant-report-state" role="status">Yükleniyor…</div>}
-            {mode === "cards" ? cards : <div className={`customer-table-wrap tenant-page-data-grid-wrap${density === "comfort" ? " is-comfort" : ""}`}>
-              <AdvancedDataGrid className="customer-table tenant-page-grid-table" gridId={gridId} aria-label={title || "Kayıtlar"} initialColumnWidths={initialColumnWidths} initialHidden={initialHidden}
+            {mode === "cards" ? cards : <div ref={wrapRef} className={`customer-table-wrap tenant-page-data-grid-wrap${density === "comfort" ? " is-comfort" : ""}`}>
+              <AdvancedDataGrid className="customer-table tenant-page-grid-table" gridId={gridId} aria-label={title || "Kayıtlar"} initialColumnWidths={actionFit ? [...columnWidths, actionFit.width] : columnWidths} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
                 externalPagination={!!paging} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!tools.pivot}
                 bulkActions={bulkActions} exportActionsRef={exportRef} toolbarToggles={toolbarToggles}
@@ -280,7 +290,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                           onOpenRow(row);
                         }}>{renderCell(column, row)}</button>
                         : renderCell(column, row)}</td>)}
-                      {actionsShown && actionCell(row)}
+                      {actionsShown && actionCell(row, index)}
                     </tr>)}
                 </tbody>
               </AdvancedDataGrid>
