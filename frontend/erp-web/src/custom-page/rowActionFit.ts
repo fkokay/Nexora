@@ -5,16 +5,18 @@ import { useLayoutEffect, useState } from "react";
  * kendisi genişlemez: genişlik düğme etiketlerinden hesaplanır; listeye sığmayan düğmeler satırın "⋯" menüsüne taşınır.
  * Ölçüler `.tenant-page-row-action` (600 11.5px, 8px iç boşluk, 1px kenar, 4px sol aralık) ile uyumlu, biraz boldur.
  */
-const CHAR_WIDTH = 6;
-const BUTTON_CHROME = 22;
+const BUTTON_CHROME = 24;
 const MENU_WIDTH = 36;
 const CELL_CHROME = 20;
 /** "İşlemler" başlığının kesilmediği en dar sütun. */
 const MIN_COLUMN_WIDTH = 96;
 const SELECT_COLUMN_WIDTH = 34;
 
-const buttonWidth = (label: string) => Math.ceil(label.length * CHAR_WIDTH) + BUTTON_CHROME;
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** Harf genişliği bol tahmin edilir: fazlası birkaç piksel boşluk, azı kesilen düğmedir. */
+const charWidth = (char: string) => /[mwMW@%]/.test(char) ? 11.5 : /\p{Lu}/u.test(char) ? 8.8 : /[iıjl .,:;'|!]/.test(char) ? 4 : 6.8;
+const buttonWidth = (label: string) => Math.ceil(sum(Array.from(label, charWidth))) + BUTTON_CHROME;
 
 /**
  * `rows`: her satırın görünen eylem etiketleri. `available`: diğer sütunlardan listede kalan genişlik (ölçülemiyorsa null:
