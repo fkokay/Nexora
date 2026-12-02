@@ -33,7 +33,7 @@ export default function AIProviderInspector({
         </span>
         <div>
           <small>BAĞLANTI DURUMU</small>
-          <h2>{provider === "OpenAI" ? "OpenAI" : "NVIDIA NIM"}</h2>
+          <h2>{(provider === "OpenAI" ? settings?.openAIKeyConfigured : settings?.nvidiaKeyConfigured) ? "Etkin" : "Anahtar bekleniyor"}</h2>
         </div>
         <i
           className={

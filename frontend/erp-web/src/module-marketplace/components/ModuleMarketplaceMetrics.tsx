@@ -29,7 +29,7 @@ export function ModuleMarketplaceMetrics({
         </small>
       </article>
       <article>
-        <span>{localizedText("Tenant’ta etkin", "Active in tenant")}</span>
+        <span>{localizedText("Firmada etkin", "Active in tenant")}</span>
         <b>{activeCount}</b>
         <small>{localizedText("Etkin modül", "Active modules")}</small>
       </article>
@@ -38,10 +38,10 @@ export function ModuleMarketplaceMetrics({
           {localizedText("Etkinleştirilebilir", "Available to activate")}
         </span>
         <b>{availableCount}</b>
-        <small>{localizedText("Runtime hazır", "Runtime ready")}</small>
+        <small>{localizedText("\u00c7al\u0131\u015fma ortam\u0131 haz\u0131r", "Runtime ready")}</small>
       </article>
       <article>
-        <span>{localizedText("Runtime engelli", "Runtime blocked")}</span>
+        <span>{localizedText("\u00c7al\u0131\u015fma ortam\u0131 engelli", "Runtime blocked")}</span>
         <b>{blockedCount}</b>
         <small>
           {localizedText("Hazır olmayan paket", "Packages not ready")}
