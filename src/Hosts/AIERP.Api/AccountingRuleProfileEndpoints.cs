@@ -99,6 +99,7 @@ internal static class AccountingRuleProfileEndpoints
         group.MapGet("/rule-profiles", async (ClaimsPrincipal principal, TenantDbContext db) =>
         {
             if (!TryTenant(principal, out var tenantId)) return Results.Forbid();
+            await AccountingRuleProfileDefaults.EnsureTurkeyProfileAsync(db, tenantId, GetUserId(principal));
             var profiles = await db.AccountingRuleProfiles.AsNoTracking().Where(x => x.TenantId == tenantId)
                 .OrderBy(x => x.JurisdictionCode).ThenBy(x => x.ProfileCode).ToListAsync();
             return Results.Ok(profiles.Select(ToView));
