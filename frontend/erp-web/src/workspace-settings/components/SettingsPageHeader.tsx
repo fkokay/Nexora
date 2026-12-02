@@ -22,7 +22,7 @@ export function SettingsPageHeader({
 }: Props) {
   return (
     <header className={`settings-heading${showActions ? "" : " settings-heading--no-actions"}`}>
-      {showActions && <div>
+      <div>
         <span className="settings-heading-icon">
           <Settings size={24} />
         </span>
@@ -30,8 +30,8 @@ export function SettingsPageHeader({
           <h1>{title}</h1>
           <p>{description}</p>
         </span>
-      </div>}
-      <div>
+      </div>
+      {showActions && <div>
         <button type="button" className="secondary" onClick={onReset}>
           <RotateCcw size={16} />
           {english ? "Restore defaults" : "Varsayılanlara dön"}
@@ -46,7 +46,7 @@ export function SettingsPageHeader({
               ? "Save"
               : "Kaydet"}
         </button>
-      </div>
+      </div>}
     </header>
   );
 }
