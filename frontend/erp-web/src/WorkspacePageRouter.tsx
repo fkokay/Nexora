@@ -105,6 +105,7 @@ const InventoryStockPage = lazy(() => import("./InventoryStockPage"));
 const InventoryCostPage = lazy(() => import("./InventoryCostPage"));
 const InventoryWarehousesPage = lazy(() => import("./InventoryWarehousesPage"));
 const InventoryTransfersPage = lazy(() => import("./InventoryTransfersPage"));
+const InventoryReportsPage = lazy(() => import("./InventoryReportsPage").then((module) => ({ default: module.InventoryReportsPage })));
 const WorkspaceSettingsPage = lazy(() =>
   import("./WorkspaceSettingsPage").then((module) => ({
     default: module.WorkspaceSettingsPage,
@@ -398,6 +399,10 @@ function LegacyPageRouter({
     );
   if (page === "inventory-tracking")
     return <InventoryTrackingPage token={token} />;
+  if (page === "inventory-stock-balance-report") return <InventoryReportsPage token={token} kind="balance" locale={locale} />;
+  if (page === "inventory-stock-movement-report") return <InventoryReportsPage token={token} kind="movement" locale={locale} />;
+  if (page === "warehouse-location-report") return <InventoryReportsPage token={token} kind="location" locale={locale} />;
+  if (page === "warehouse-transfer-report") return <InventoryReportsPage token={token} kind="transfer" locale={locale} />;
   if (page === "inventory-stock-movements")
     return <InventoryMovementsPage token={token} locale={locale} />;
   if (page === "inventory-cost")
