@@ -126,6 +126,7 @@ public sealed class TenantDatabaseProvisioner(string platformConnection, string?
                                 await platform.SaveChangesAsync(persistToken);
                             },
                             token);
+                        await AccountingRuleProfileDefaults.EnsureTurkeyProfileAsync(readyDatabase, tenantId, cancellationToken: token);
                     },
                     () => Task.CompletedTask,
                     cancellationToken);
@@ -199,6 +200,7 @@ public sealed class TenantDatabaseProvisioner(string platformConnection, string?
                     await using var tenant = new TenantDbContext(options);
                     await CopyTenantRowsAsync(sourceDatabase, databaseName, tenantId, tenant, token);
                 });
+            await AccountingRuleProfileDefaults.EnsureTurkeyProfileAsync(target, tenantId, cancellationToken: cancellationToken);
         }
         catch (Exception ex)
         {

@@ -24,10 +24,10 @@ type TaxRule = {
 };
 
 const defaultProfile: Omit<Profile, "id" | "updatedAt"> = {
-  profileCode: "TR-LOCAL", name: "Türkiye · Tek Düzen", jurisdictionCode: "TR",
-  reportingStandard: "TDHP", baseCurrencyCode: "TRY", fiscalYearStartMonth: 1,
+  profileCode: "TR-LOCAL", name: "Türkiye · VUK/TFRS", jurisdictionCode: "TR",
+  reportingStandard: "VUK/TFRS", baseCurrencyCode: "TRY", fiscalYearStartMonth: 1,
   effectiveFrom: `${new Date().getFullYear()}-01-01`, effectiveTo: null,
-  parametersJson: '{"defaultForDocuments":true}', officialSourceUrl: "", isActive: true,
+  parametersJson: '{"defaultForDocuments":true,"vatRates":[1,10,20]}', officialSourceUrl: "", isActive: true,
 };
 
 export function AccountingRuleProfilesPanel({ token }: { token: string }) {
@@ -72,6 +72,12 @@ export function AccountingRuleProfilesPanel({ token }: { token: string }) {
         calculationBase: rule.calculationBase ?? "Net", active: rule.active !== false,
         effectiveFrom: rule.effectiveFrom ?? null, effectiveTo: rule.effectiveTo ?? null,
       }));
+    } catch { return []; }
+  }
+  function readVatRates(): number[] {
+    try {
+      const rates = JSON.parse(profile.parametersJson || "{}").vatRates;
+      return Array.isArray(rates) ? rates.filter((rate: unknown): rate is number => typeof rate === "number") : [];
     } catch { return []; }
   }
   function writeTaxRules(taxRules: TaxRule[]) {
@@ -180,6 +186,7 @@ export function AccountingRuleProfilesPanel({ token }: { token: string }) {
             {formTab === "taxes" && <>
             <div className="accounting-tax-rule-editor">
               <div className="accounting-tax-rule-title"><div><b>Vergi kuralları</b><span>ÖTV, ÖİV, damga vergisi ve tevkifat gibi ekleri belge tarihine göre yönetin.</span></div><button type="button" onClick={() => writeTaxRules([...readTaxRules(), { code: `TAX_${Date.now()}`, name: "Yeni vergi", rate: 0, operationType: "Both", treatment: "Additive", calculationBase: "Net", active: true }])}><Plus size={14} /> Vergi ekle</button></div>
+              {readVatRates().length > 0 && <p className="accounting-tax-empty">Profil KDV oranları: {readVatRates().map(rate => `%${rate}`).join(" · ")}. Liste ek vergi kuralı olarak hesaplanmaz; fatura satırındaki oran stok veya sipariş satırından gelir. Düzenlemek için Parametreler ve Kaynak bölümündeki vatRates alanını kullanın.</p>}
               {readTaxRules().length === 0 ? <p className="accounting-tax-empty">Henüz vergi kuralı yok. Temel KDV oranı stok ve belge satırlarından alınır.</p> : readTaxRules().map((rule, index) => <div className="accounting-tax-rule-row" key={`${index}-${rule.code}`}>
                 <label>Kod<input value={rule.code} maxLength={32} onChange={e => updateTaxRule(index, { code: e.target.value.toUpperCase() })} /></label>
                 <label>Vergi adı<input value={rule.name} maxLength={100} onChange={e => updateTaxRule(index, { name: e.target.value })} /></label>
