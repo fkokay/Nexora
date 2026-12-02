@@ -251,3 +251,32 @@ describe('DataTableGrid (gelişmiş ızgara)', () => {
     });
   });
 });
+
+describe('DataTableGrid satır işlemleri sütunu', () => {
+  const action = (id: string, label: string, run = vi.fn()): RowAction => ({ id, label, visible: () => true, disabled: () => null, run });
+  const actions = (run = vi.fn()) => [action('ac', 'Aç'), action('kabul', 'Mal kabul oluştur ›'), action('iptal', 'İptal et', run)];
+  const header = () => document.querySelector<HTMLTableCellElement>('.tenant-page-data-grid th.tenant-page-row-actions')!;
+  const cell = () => dataRows()[0].querySelector<HTMLElement>('td.tenant-page-row-actions')!;
+  const buttons = () => Array.from(cell().querySelectorAll('button')).map((button) => button.textContent);
+
+  it('sütun düğmelerine göre genişler; kullanıcının dar kayıtlı genişliği düğmeleri kesmez', () => {
+    localStorage.setItem('nexora.grid.custom-page.p.t', JSON.stringify({ widths: { 4: 80 } }));
+    render(<Harness rowActions={actions()} />);
+    expect(buttons()).toEqual(['Aç', 'Mal kabul oluştur ›', 'İptal et']);
+    expect(parseFloat(header().style.width)).toBeGreaterThan(250);
+  });
+
+  it('listeye sığmayan eylemler "⋯" menüsünden çalışır', async () => {
+    // Diğer sütunlar 524 + onay kutusu 34; işlem sütununa 100 px kalır.
+    const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(658);
+    try {
+      const run = vi.fn();
+      render(<Harness formats={{ kod: 'code', miktar: 'number', durum: 'status' }} rowActions={actions(run)} />);
+      await waitFor(() => expect(buttons()).toEqual(['Aç', '⋯']));
+      expect(parseFloat(header().style.width)).toBeLessThanOrEqual(100);
+      fireEvent.click(within(cell()).getByRole('button', { name: 'Satır işlemleri' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'İptal et' }));
+      expect(run).toHaveBeenCalledWith(rows[0], expect.anything());
+    } finally { width.mockRestore(); }
+  });
+});
