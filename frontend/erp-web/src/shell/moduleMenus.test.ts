@@ -49,6 +49,13 @@ describe('module menus', () => {
     expect(mismatched.filter((id) => id !== 'customer-create')).toEqual([])
   })
 
+  it('places the stock card shortcut directly after Stock and opens the stock create page', () => {
+    const stockIndex = workbenchRailItems.findIndex((item) => item.id === 'inventory')
+    const shortcut = workbenchRailItems[stockIndex + 1]
+    expect(shortcut).toMatchObject({ id: 'inventory-stock-create', page: 'inventory-stock-create', label: ['Stok Ekle', 'New Stock'] })
+    expect(shortcut.icon.displayName).toBe('PackagePlus')
+  })
+
   it('sub-routes sit in the same module as their parent screen', () => {
     const problems = Object.entries(SUBROUTE_PARENTS).filter(([child, parent]) => {
       const menu = moduleForPage(child)
