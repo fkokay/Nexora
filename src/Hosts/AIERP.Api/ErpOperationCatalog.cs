@@ -386,7 +386,8 @@ internal static partial class ErpOperationCatalog
         yield return Write(StockModule, "stok.kart.ozelAlanKaydet", "Stok kartı özel alanlarını kaydet", "update", "PUT", StockItemRoute + "/custom-fields",
             [id, MapParameter("values")], List(Columns<StockCustomFieldValueView>(), null), null, null)
             with { BodyMap = new ErpOperationBodyMap("values", "stok.kart.ozelAlanDegerleri", "code", "value") };
-        yield return Read(StockModule, "stok.hareket.listele", "Depo stok hareketleri", transactionsRoute, [warehouseId, stockItemId, .. paging],
+        yield return Read(StockModule, "stok.hareket.listele", "Depo stok hareketleri", transactionsRoute,
+            [warehouseId, stockItemId, Query("from", "date"), Query("to", "date"), .. paging],
             List(transactionColumns, "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
         // Lot/serial tracking allocations are a list parameter (Faz B), bound to an editable grid's rows.
         yield return Write(StockModule, "stok.hareket.ekle", "Stok hareketi ekle", "insert", "POST", transactionsRoute,
@@ -429,7 +430,7 @@ internal static partial class ErpOperationCatalog
             .Append(new ErpOperationColumn("balanceAfter", Label("balanceAfter"), "decimal"))
             .Append(new ErpOperationColumn("baseUnitCode", Label("baseUnitCode"), "text")).ToArray();
         return Read(StockModule, "stok.hareket.gecmisi", "Stok hareket geçmişi", "/api/stock/items/{stockItemId}/transactions",
-                [Route("stockItemId"), new ErpOperationParameter("warehouseId", "route", "guid", false), .. paging],
+                [Route("stockItemId"), new ErpOperationParameter("warehouseId", "route", "guid", false), Query("from", "date"), Query("to", "date"), .. paging],
                 List(columns, "items") with { MetaPaths = ["page", "pageSize", "totalCount"] })
             with { RouteVariants = [new ErpOperationRouteVariant("/api/warehouses/{warehouseId}/stock/{stockItemId}/transactions", "warehouseId")] };
     }

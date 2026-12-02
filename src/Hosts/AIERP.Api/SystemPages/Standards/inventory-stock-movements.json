@@ -1,12 +1,12 @@
 {
   "screenKey": "inventory-stock-movements", "title": "Stok Hareketleri",
   "description": "Stoku seçin; o stokun depo hareket geçmişi hemen listelenir.", "module": "Stok & Depo",
-  "version": 3, "stage": "preview",
+  "version": 4, "stage": "preview",
   "items": {
     "component:komutlar": { "since": 1, "label": "İşlem çubuğu", "requires": ["component:liste", "query:gecmis"] },
     "component:mevcutGostergesi": { "since": 1, "label": "Mevcut miktar göstergesi", "requires": ["query:stokOzeti", "component:suzgec"] },
     "component:degerGostergesi": { "since": 1, "label": "Stok değeri göstergesi", "requires": ["query:stokOzeti", "component:suzgec"] },
-    "component:suzgec": { "since": 1, "label": "Süzgeç alanı (stok, depo)", "requires": ["component:liste", "query:gecmis", "query:stokBakiyeleri", "query:depolar"] },
+    "component:suzgec": { "since": 1, "label": "Süzgeç alanı (stok, depo, tarih)", "requires": ["component:liste", "query:gecmis", "query:stokBakiyeleri", "query:depolar"] },
     "component:secimIpucu": { "since": 1, "label": "Stok seçin ipucu", "requires": ["component:suzgec"] },
     "component:liste": { "since": 1, "label": "Stok hareketleri listesi", "requires": ["query:gecmis", "component:suzgec", "component:tersKayitDugmesi"] },
     "component:tersKayitDugmesi": { "since": 1, "label": "Ters kayıt satır eylemi", "requires": ["query:tersKayit", "query:gecmis", "query:stokOzeti"] },
@@ -39,7 +39,8 @@
       { "id": "suzgec", "type": "filterBar", "name": "suzgec",
         "props": { "table": "liste",
                    "filters": ["stockItemId|select|row|stockItemId|Stok|stokBakiyeleri:balance.stockItemId:balance.name:balance.code|searchable",
-                               "warehouseId|select|more|warehouseId|Depo|depolar:id:name:code|searchable"],
+                               "warehouseId|select|more|warehouseId|Depo|depolar:id:name:code|searchable",
+                               "entryDate|date|row||Tarih"],
                    "slot": "filters" } },
       { "id": "secimIpucu", "type": "alert", "name": "secimIpucu",
         "props": { "title": "Stok seçin", "variant": "info", "text": "Hareketleri görmek için yukarıdan bir stok seçin.",
@@ -81,6 +82,8 @@
         "parameters": [
           { "name": "stockItemId", "binding": "{{suzgec.stockItemId}}", "type": "guid" },
           { "name": "warehouseId", "binding": "{{suzgec.warehouseId}}", "type": "guid" },
+          { "name": "from", "binding": "{{suzgec.entryDate.min}}", "type": "date" },
+          { "name": "to", "binding": "{{suzgec.entryDate.max}}", "type": "date" },
           { "name": "page", "binding": "{{liste.sayfa}}", "type": "int" },
           { "name": "pageSize", "binding": "{{liste.sayfaBoyutu}}", "type": "int" } ] },
       { "id": "tersKayit", "name": "tersKayit", "kind": "insert", "operation": "stok.hareket.tersKayit", "runOn": "manual",
@@ -93,6 +96,7 @@
     "template": { "name": "list" }
   },
   "updates": [
-    {"id": "sutun-suzgec", "label": "İkincil sütunlar ve süzgeçler sadeleştirildi", "below": 3, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}, {"component": "suzgec", "prop": "filters", "from": [["stockItemId|select|row|stockItemId|Stok|stokBakiyeleri:balance.stockItemId:balance.name:balance.code|searchable", "warehouseId|select|row|warehouseId|Depo|depolar:id:name:code|searchable"]]}]}
+    {"id": "sutun-suzgec", "label": "İkincil sütunlar ve süzgeçler sadeleştirildi", "below": 3, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}, {"component": "suzgec", "prop": "filters", "from": [["stockItemId|select|row|stockItemId|Stok|stokBakiyeleri:balance.stockItemId:balance.name:balance.code|searchable", "warehouseId|select|row|warehouseId|Depo|depolar:id:name:code|searchable"]]}]},
+    {"id": "tarih-suzgec", "label": "Başlangıç ve bitiş tarih süzgeci", "below": 4, "append": [{"component": "suzgec", "prop": "filters", "values": ["entryDate|date|row||Tarih"]}], "parameters": [{"query": "gecmis", "names": ["from", "to"]}]}
   ]
 }

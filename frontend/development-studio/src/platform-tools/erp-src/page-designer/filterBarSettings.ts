@@ -166,6 +166,16 @@ export function filterBarParams(props: Record<string, unknown>): string[] {
   return names;
 }
 
+/**
+ * Süzgeç alanının bağlanabilen değerleri: parametre adları ve parametresiz aralık/tarih süzgeçlerinin iki ucu
+ * (`<anahtar>.min` / `.max`; ör. hareket sorgusunun `{{suzgec.entryDate.min}}` bağlaması tarih süzgecini okur).
+ */
+export function filterBarValueNames(props: Record<string, unknown>): string[] {
+  const bounds = parseFilterEntries(props.filters).flatMap((spec) => !spec.param && (spec.kind === "date" || spec.kind === "range" || spec.kind === "auto")
+    ? [`${spec.key}.min`, `${spec.key}.max`] : []);
+  return [...filterBarParams(props), ...bounds];
+}
+
 /** Bir süzgecin anahtarına göre değiştirilmesi/eklenmesi (`patch: null` kaldırır); en çok 20 öğe. */
 export function setFilter(value: unknown, key: string, patch: Partial<FilterSpec> | null, fallback?: FilterSpec): string[] {
   const specs = parseFilterEntries(value);
