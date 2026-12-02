@@ -3,6 +3,7 @@
 #root .app-shell:not(.standalone-studio) > .main-area > .content:has(
   :is(
     .sales-promotions-page,
+    .sales-distribution-page,
     .sales-returns-page,
     .fin-budget-page,
     .credit-facilities-page.list-v2,
@@ -15,6 +16,7 @@
 
 #root .app-shell :is(
   .sales-promotions-page,
+  .sales-distribution-page,
   .sales-returns-page,
   .fin-budget-page,
   .credit-facilities-page.list-v2,
@@ -29,6 +31,7 @@
 
 #root .app-shell :is(
   .sales-promotions-page,
+  .sales-distribution-page,
   .sales-returns-page,
   .fin-budget-page,
   .credit-facilities-page.list-v2,
@@ -45,6 +48,7 @@
 
 #root .app-shell :is(
   .sales-promotions-page,
+  .sales-distribution-page,
   .sales-returns-page,
   .fin-budget-page,
   .credit-facilities-page.list-v2,
@@ -54,6 +58,7 @@
 
 #root .app-shell :is(
   .sales-promotions-page,
+  .sales-distribution-page,
   .sales-returns-page,
   .fin-budget-page,
   .credit-facilities-page.list-v2,
@@ -63,6 +68,7 @@
 
 #root .app-shell :is(
   .sales-promotions-page,
+  .sales-distribution-page,
   .sales-returns-page,
   .fin-budget-page,
   .credit-facilities-page.list-v2,

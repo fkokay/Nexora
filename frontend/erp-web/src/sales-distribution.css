@@ -5,6 +5,8 @@
   gap: 12px;
   min-width: 0;
   min-height: 0;
+  height: calc(100dvh - 160px);
+  max-height: calc(100dvh - 160px);
   color: var(--nx-text);
 }
 
@@ -20,6 +22,8 @@
 }
 .sales-distribution-page .list-v2-toolbar-end { display: none; }
 .sales-distribution-page .sales-lv2-picker { flex: 0 0 260px; }
+.sales-distribution-page .list-v2-toolbar-end { margin-left: auto; }
+.sales-distribution-page .list-v2-grid-tools { justify-content: flex-end; }
 
 /* Sayfa toplamları, diğer listelerdeki metrik kartları gibi etiket/değer/açıklama sunar. */
 .sales-distribution-page > .sales-lv2-facts {
@@ -29,10 +33,10 @@
   margin: 0;
 }
 .sales-distribution-page > .sales-lv2-facts > div {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 4px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   min-width: 0;
   padding: 10px 14px;
   border: 1px solid var(--nx-line);
@@ -40,9 +44,8 @@
   background: var(--nx-surface);
 }
 .sales-distribution-page > .sales-lv2-facts dt { color: var(--nx-muted); font-size: 12px; }
-.sales-distribution-page > .sales-lv2-facts dd { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.sales-distribution-page > .sales-lv2-facts > div::after { content: "Bu sayfadaki açık sipariş satırlarının toplamı"; color: var(--nx-muted); font-size: 11px; }
-.sales-distribution-page > .sales-lv2-facts > div:nth-child(2)::after { content: "Depo mevcudu sonrası karşılanamayan miktar"; }
+.sales-distribution-page > .sales-lv2-facts dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sales-distribution-page > .sales-lv2-facts small { color: var(--nx-muted); font-size: 11px; }
 
 .sales-distribution-grid-card {
   display: flex;
@@ -56,16 +59,6 @@
   background: var(--nx-surface);
   box-shadow: none;
 }
-.sales-distribution-grid-toolbar {
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 5px 12px;
-  border-bottom: 1px solid var(--nx-line);
-  background: var(--nx-surface);
-}
-.sales-distribution-grid-toolbar:empty { display: none; }
-.sales-distribution-grid-toolbar:has(.list-v2-grid-tools:empty) { display: none; }
-.sales-distribution-grid-toolbar .list-v2-grid-tools { display: flex; justify-content: flex-end; min-height: 28px; }
 .sales-distribution-grid-card > .sales-distribution-panel {
   display: flex;
   flex: 1 1 auto;
@@ -77,9 +70,9 @@
 }
 .sales-distribution-workspace { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); align-items: stretch; min-height: 0; gap: 0; }
 .sales-distribution-grid-card.has-selection .sales-distribution-workspace { grid-template-columns: minmax(0, 1fr) 320px; }
-.sales-distribution-table-wrap { min-width: 0; min-height: 0; overflow: auto; border: 0; border-radius: 0; }
-.sales-distribution-table-wrap .advanced-grid { min-height: 0; }
-.sales-distribution-table-wrap .advanced-grid-scroll { height: calc(100dvh - 410px); max-height: none; min-height: 220px; }
+.sales-distribution-table-wrap { display: flex; min-width: 0; min-height: 0; overflow: hidden; border: 0; border-radius: 0; }
+.sales-distribution-table-wrap .advanced-grid { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.sales-distribution-table-wrap .advanced-grid-scroll { flex: 1 1 auto; height: auto !important; max-height: none !important; min-height: 0; }
 .sales-distribution-table-wrap table { width: 100%; min-width: 780px; border-collapse: collapse; text-align: left; font-size: 12px; }
 .sales-distribution-table-wrap th { position: sticky; top: 0; padding: 9px 10px; background: var(--nx-table-head); color: var(--nx-text); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; white-space: nowrap; }
 .sales-distribution-table-wrap td { padding: 9px 10px; border-top: 1px solid var(--nx-line); white-space: nowrap; }
@@ -114,6 +107,9 @@
 }
 @media (max-width: 640px) {
   .sales-distribution-page > .sales-lv2-facts { grid-template-columns: 1fr; }
-  .sales-distribution-page .list-v2-toolbar { align-items: stretch; flex-direction: column; }
+  .sales-distribution-page { height: auto; max-height: none; }
+  .sales-distribution-page .list-v2-toolbar { align-items: stretch; flex-wrap: wrap; }
+  .sales-distribution-page .list-v2-toolbar-end { width: 100%; margin-left: 0; }
+  .sales-distribution-page .list-v2-grid-tools { justify-content: flex-start; }
   .sales-distribution-page .sales-lv2-picker { flex-basis: auto; }
 }
