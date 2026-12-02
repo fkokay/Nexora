@@ -13,6 +13,9 @@ type Result<T> = { rows: T[]; total: number; page: number; pageSize: number; tot
 const localToday = new Date();
 const today = `${localToday.getFullYear()}-${String(localToday.getMonth() + 1).padStart(2, "0")}-${String(localToday.getDate()).padStart(2, "0")}`;
 const money = (n: number, currency = "") => `${new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}${currency ? ` ${currency}` : ""}`;
+// Başlık hücreleri dizi olarak verilir: AdvancedDataGrid fragment içindeki <th> öğelerini sütun saymaz.
+const agingColumns = ["Cari", "Vadesi gelmemiş", "1–30", "31–60", "61–90", "90+", "Toplam"];
+const balanceColumns = ["Cari", "Tür", "Döviz", "Borç", "Alacak", "Bakiye (B/A)"];
 const typeLabel = (type: string) => ({ Customer: "Müşteri", Supplier: "Tedarikçi", Both: "Her ikisi", Dealer: "Bayi", Employee: "Personel" }[type] ?? type);
 
 export function CustomerReportsPage({ token, report }: { token: string; report: "balances" | "aging" }) {
@@ -82,7 +85,7 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
     </section>}
     <AdvancedDataGrid gridId={`customer-report-${report}`} serverData={query} hideExport>
       <table className="customer-table">
-      <thead><tr>{aging ? <><th>Cari</th><th>Vadesi gelmemiş</th><th>1–30</th><th>31–60</th><th>61–90</th><th>90+</th><th>Toplam</th></> : <><th>Cari</th><th>Tür</th><th>Döviz</th><th>Borç</th><th>Alacak</th><th>Bakiye (B/A)</th></>}</tr></thead>
+      <thead><tr>{(aging ? agingColumns : balanceColumns).map(label => <th key={label}>{label}</th>)}</tr></thead>
       <tbody>{rows.map((row) => aging ? (() => { const x = row as AgingRow; return <tr key={`${x.customerId}-${x.currencyCode}`} onClick={() => setSelected(selected === x.customerId ? null : x.customerId)} aria-label={`${x.code} ${x.name}`}>
         <td>{x.code} · {x.name}</td><td>{money(x.notDue, x.currencyCode)}</td><td>{money(x.days1To30, x.currencyCode)}</td><td>{money(x.days31To60, x.currencyCode)}</td><td>{money(x.days61To90, x.currencyCode)}</td><td>{money(x.over90, x.currencyCode)}</td><td>{money(x.total, x.currencyCode)}</td></tr>; })() : (() => { const x = row as BalanceRow; return <tr key={x.customerId}><td>{x.code} · {x.name}</td><td>{typeLabel(x.type)}</td><td>{x.currencyCode}</td><td>{money(x.debit, x.currencyCode)}</td><td>{money(x.credit, x.currencyCode)}</td><td>{money(x.balance, x.currencyCode)} {x.balanceDirection}</td></tr>; })())}</tbody>
       </table>
