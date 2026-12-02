@@ -213,6 +213,40 @@ public sealed class SystemPageRequiredUpdateTests
     }
 
 
+    [Theory]
+    [InlineData("sales-purchasing-v5.json", 5)]
+    [InlineData("sales-purchasing-v6.json", 6)]
+    public async Task Untouched_old_purchase_order_list_gets_approve_and_cancel_row_commands_once(string fixture, int version)
+    {
+        await using var app = await StartApplicationAsync();
+        var pageId = await SeedRowAsync(app, TenantA, "sales-purchasing", Fixture(fixture), published: true, version);
+        using var client = Client(app, Mehmet, "TenantUser");
+
+        var definition = await PublishedDefinitionAsync(client, "sales-purchasing");
+
+        var standard = Standard("sales-purchasing");
+        foreach (var id in new[] { "onaylaDugmesi", "iptalDugmesi" })
+            Assert.True(JsonNode.DeepEquals(Unplaced(Find(standard, id)), Unplaced(Find(definition, id))), id);
+        foreach (var id in new[] { "onayla", "iptal" })
+            Assert.True(JsonNode.DeepEquals(Query(standard, id), Query(definition, id)), id);
+        var list = Find(definition, "liste")!["props"]!;
+        Assert.Equal(["acDugmesi", "malKabulDugmesi", "onaylaDugmesi", "iptalDugmesi"], Strings(list["rowActions"]));
+        Assert.Contains("status:Draft=Taslak", Strings(list["valueLabels"]));
+        // The copy ends up exactly at the current standard: nothing of v7 is left behind.
+        Assert.True(JsonNode.DeepEquals(standard, definition), "the updated copy equals the current standard");
+
+        // Once only: a second read writes nothing.
+        await PublishedDefinitionAsync(client, "sales-purchasing");
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var kinds = await db.TenantCustomPageRevisions.AsNoTracking().Where(x => x.CustomPageId == pageId)
+            .OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync();
+        Assert.Equal(version == 6
+            ? ["CreatedFromStandard", "Update:onay-iptal"]
+            : ["CreatedFromStandard", "Update:istege-sutun", "Update:onay-iptal"], kinds);
+        Assert.Equal(kinds.Count - 1, await db.AuditEvents.CountAsync(x => x.Action == "system-page.standard-updated"));
+    }
+
     [Fact]
     public async Task Failed_write_serves_the_stored_copy()
     {

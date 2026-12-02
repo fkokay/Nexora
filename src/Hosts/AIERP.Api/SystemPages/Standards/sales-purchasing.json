@@ -1481,6 +1481,10 @@
           ]
         }
       ]
-    }
+    },
+    { "id": "onay-iptal", "label": "Taslak siparişte Onayla, açık siparişte İptal et satır komutları", "below": 7,
+      "add": ["query:onayla", "query:iptal", "component:onaylaDugmesi", "component:iptalDugmesi"],
+      "append": [{ "component": "liste", "prop": "rowActions", "values": ["onaylaDugmesi", "iptalDugmesi"] }],
+      "set": [{ "component": "liste", "prop": "valueLabels", "from": [["status:PendingApproval=Onay bekliyor", "status:Open=Açık", "status:PartiallyReceived=Kısmen alındı", "status:Received=Tam alındı", "status:Cancelled=İptal", "status:Rejected=Reddedildi"]] }] }
   ]
 }
