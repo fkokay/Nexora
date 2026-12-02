@@ -226,3 +226,5 @@ html[data-theme="dark"] .access-control-page .access-member-form-heading h4{colo
 
 .access-member-create-panel { position: fixed !important; z-index: 90; inset: 72px 18px 18px auto; width: min(620px, calc(100vw - 36px)); overflow: auto; padding: 18px; border: 1px solid var(--nx-line); border-radius: 12px; background: var(--nx-surface); box-shadow: 0 18px 60px #10243c33; }
 @media(max-width:600px){.access-member-create-panel{inset:12px;width:auto}}
+
+.access-control-page .security-record-pane p{white-space:normal;overflow-wrap:anywhere}

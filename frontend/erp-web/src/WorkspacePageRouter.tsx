@@ -658,7 +658,7 @@ function LegacyPageRouter({
         onBack={() => onNavigate("company-settings")}
       />
     );
-  if (page === "settings")
+  if (page === "settings" || page === "settings-series")
     return (
       <WorkspaceSettingsPage
         token={token}
@@ -669,6 +669,7 @@ function LegacyPageRouter({
         onLocaleChange={onLocaleChange}
         onThemeChange={onThemeChange}
         onNavigate={onNavigate}
+        initialCategory={page === "settings-series" ? "series" : undefined}
       />
     );
   if (page === "ai-settings")

@@ -62,6 +62,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'company-settings': { tr: 'Firma Ayarları', en: 'Company settings' },
   'license-settings': { tr: 'Firma Lisansı', en: 'Company license' },
   settings: { tr: 'Ayarlar', en: 'Settings' },
+  'settings-series': { tr: 'Numara Serileri', en: 'Number series' },
   'ai-settings': { tr: 'AI sağlayıcı ayarları', en: 'AI provider settings' },
   audit: { tr: 'İşlem kayıtları', en: 'Audit log' },
   access: { tr: 'İzin politikaları', en: 'Permission policies' },

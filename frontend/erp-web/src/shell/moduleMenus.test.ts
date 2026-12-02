@@ -13,12 +13,13 @@ describe('module menus', () => {
     expect(routedPages).toContain('inventory-stock')
   })
 
-  it('every page key routed in WorkspacePageRouter belongs to exactly one module menu or to STANDALONE_PAGES', () => {
+  it('every routed page belongs to a module menu or STANDALONE_PAGES; definition links may also appear in their original module', () => {
     const problems = routedPages.flatMap((page) => {
       const owners = moduleMenus.filter((menu) => menu.pages.includes(page)).map((menu) => menu.railId)
       const standalone = STANDALONE_PAGES.includes(page)
       const count = owners.length + (standalone ? 1 : 0)
-      return count === 1 ? [] : [`${page}: ${[...owners, ...(standalone ? ['STANDALONE'] : [])].join(', ') || 'none'}`]
+      const sharedDefinitionLink = owners.includes('modules') && owners.length === 2 && !standalone
+      return count >= 1 && (count === 1 || sharedDefinitionLink) ? [] : [`${page}: ${[...owners, ...(standalone ? ['STANDALONE'] : [])].join(', ') || 'none'}`]
     })
     expect(problems).toEqual([])
   })
@@ -71,7 +72,7 @@ describe('module menus', () => {
     expect(moduleForPage('sales-order-create')?.railId).toBe('sales')
     expect(moduleForPage('finance-credit-security-create')?.railId).toBe('finance')
     expect(moduleForPage('address-definitions')?.railId).toBe('modules')
-    expect(moduleForPage('customer-groups')?.railId).toBe('customers')
+    expect(moduleForPage('customer-groups')?.railId).toBe('modules')
     expect(moduleForPage('settings')).toBeUndefined()
     expect(moduleForPage('custom-page:abc')).toBeUndefined()
   })

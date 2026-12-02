@@ -9,7 +9,7 @@ public static class TenantUserPreferenceEndpoints
     private const string WorkspaceRailKey = "workspace-rail";
     private static readonly string[] AllowedPages =
     [
-        "dashboard", "customers", "customer-create", "inventory", "sales",
+        "dashboard", "projects", "erp-assistant", "customers", "customer-create", "inventory", "inventory-stock-create", "sales",
         "purchasing", "finance", "warehouse", "manufacturing", "human-resources",
         "fixed-assets", "foreign-trade", "reports", "modules"
     ];

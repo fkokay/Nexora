@@ -276,13 +276,15 @@ export function AccessMembersPanel(props: Props) {
           )}
         </div>
         {selectedMember && (
-          <RecordDetailPanel ariaLabel="Firma üyesi ayrıntısı" className="security-record-pane" code={selectedMember.userId}
-            kind="Platform üyesi" title={selectedMember.displayName} tags={<span className="nx-detail-tag info">{roleLabel(selectedMember.role)}</span>}
-            metrics={[{ label: "Firma rolü", value: roleLabel(selectedMember.role) }]}
-            facts={[{ label: "E-posta", value: selectedMember.email }, { label: "Rol", value: roleLabel(selectedMember.role) },
-              { label: "Kaynak", value: "Platform hesabı" }, { label: "Kimlik", value: <span className="access-technical-id">{selectedMember.userId}</span> }]}
-            note="Rol değişikliği, üye satırındaki rol alanından yapılır. Firma yöneticisi koruması sunucu tarafından uygulanır."
-            onClose={() => selectMember("")} />
+            <RecordDetailPanel
+              ariaLabel={"Firma \u00fcyesi ayr\u0131nt\u0131s\u0131"}
+              className="security-record-pane"
+              kind={"Platform \u00fcyesi"}
+              title={selectedMember.displayName}
+              facts={[{ label: "Kaynak", value: "Platform hesab\u0131" }]}
+              note={"Rol de\u011fi\u015fikli\u011fi \u00fcye sat\u0131r\u0131ndaki rol alan\u0131ndan yap\u0131l\u0131r. Firma y\u00f6neticisi korumas\u0131 sunucu taraf\u0131ndan uygulan\u0131r."}
+              onClose={() => selectMember("")}
+            />
         )}
       </div>
     </section>

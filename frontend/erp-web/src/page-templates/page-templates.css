@@ -164,6 +164,8 @@
 .belge-message.is-error { background: var(--nx-bad-bg); color: var(--nx-bad); }
 .belge-message.is-info { background: var(--nx-ok-bg); color: var(--nx-ok); }
 .belge-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; margin-bottom: 14px; }
+.belge-grid-scroll { max-width: 100%; overflow-x: auto; }
+.belge-grid-scroll table { min-width: 920px; }
 .belge-field label { display: block; font-size: 12px; color: var(--nx-muted); margin-bottom: 3px; }
 .belge-head:empty { display: none; }
 .belge-field input { width: 100%; box-sizing: border-box; }

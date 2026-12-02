@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import type { PermissionDefinition, PermissionRule } from "../../erp-types";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
@@ -12,6 +12,7 @@ type Props = {
   busy: boolean;
   setSelectedRuleId: (value: string) => void;
   remove: (rule: PermissionRule) => void;
+  onCreate: () => void;
 };
 
 export function PermissionRulesPanel({
@@ -24,6 +25,7 @@ export function PermissionRulesPanel({
   busy,
   setSelectedRuleId,
   remove,
+  onCreate,
 }: Props) {
   return (
     <section className="panel" style={{ marginTop: 18 }}>
@@ -32,6 +34,7 @@ export function PermissionRulesPanel({
           <h3>Tenant politikaları</h3>
           <p>{rules.length} kural · rol varsayılanları dahil</p>
         </div>
+        <div className="permission-rule-actions"><button className="primary small-button" type="button" onClick={onCreate}><Plus size={14} /> Politika oluştur</button>
         <label className="compact-search">
           <Search size={15} />
           <input
@@ -39,7 +42,7 @@ export function PermissionRulesPanel({
             onChange={(event) => setFilter(event.target.value)}
             placeholder="İzin, rol veya koşul ara"
           />
-        </label>
+        </label></div>
       </div>
       <div className="requests-list">
         {visibleRules.map((rule) => (
