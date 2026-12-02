@@ -8,6 +8,7 @@ import "./list-page/list-page-v2.css";
 import "./document-detail/document-detail.css";
 import "./finance-hub.css";
 import "./credit-facilities.css";
+import "./list-page/action-bar-list-pages.css";
 import { CreditExposurePanel } from "./credit-facilities/components/CreditExposurePanel";
 import {
   CreditFacilityDetail,
