@@ -497,3 +497,7 @@ html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .main-area 
 #root .nx-shell-toast-close:hover { background: color-mix(in srgb, var(--nx-muted) 12%, transparent); color: var(--nx-text); }
 @keyframes nx-shell-toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #root .nx-shell-toast { animation: none; } }
+
+.workspace-subnav-accordion { border-bottom: 1px solid var(--nx-border); }
+.workspace-subnav-accordion summary { cursor: pointer; padding: 10px 12px; font-size: 12px; font-weight: 650; list-style-position: inside; }
+.workspace-subnav-accordion .workspace-subnav-item { width: 100%; padding-left: 26px; }

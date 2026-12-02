@@ -10,6 +10,8 @@ public static class StandardMenuEndpoints
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly StandardMenuDefinition[] Catalog =
     [
+        new("inventory-stock-balance-report", "Depo Bazlı Stok Bakiyesi", "Stok & Depo"), new("inventory-stock-movement-report", "Stok Hareket Özeti", "Stok & Depo"),
+        new("warehouse-location-report", "Raf ve Konum Bazında Stok", "Stok & Depo"), new("warehouse-transfer-report", "Depolar Arası Transfer Raporu", "Stok & Depo"),
         new("dashboard", "Genel Bakış", "Platform"),
         new("customers", "Cari Hesaplar", "Satış & cari"), new("customer-create", "Yeni Cari Kart", "Satış & cari"), new("customer-ledger", "Cari Hesap Hareketleri", "Satış & cari"), new("customer-balance-report", "Cari Bakiye Listesi", "Satış & cari"), new("customer-aging-report", "Vade Yaşlandırma", "Satış & cari"),
         new("finance-account-create", "Yeni Kasa Tanımla", "Satış & cari"),

@@ -37,13 +37,35 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
   const labelFor = (key: string) =>
     pageLabels.find((item) => item.page === key)?.label ?? standalonePageTitle(key, locale) ?? key.replace(/[-_]/g, " ");
   const rows = menu ? subNavRows(menu, hiddenPages) : [];
+  const financeGroups: [string, string[]][] = [
+    [english ? "Cash and banking" : "Kasa ve banka", ["finance-accounts", "finance-banks", "finance-statements", "finance-account-create", "finance-account-transactions", "finance-statement-lines", "finance-statement-unmatched-book"]],
+    [english ? "Receivables, payables and financing" : "Alacak, borç ve finansman", ["finance-maturities", "finance-maturity-aging", "finance-instruments", "finance-credit-facilities", "finance-credit-facility-create", "finance-credit-schedule-create", "finance-credit-movement-create", "finance-credit-repayment-create", "finance-credit-security-create"]],
+    [english ? "Cash and budget" : "Nakit ve bütçe", ["finance-cash-flow", "finance-budget", "finance-cash-budget", "finance-cash-flow-forecast", "finance-cash-flow-report", "finance-budget-scenarios"]],
+    [english ? "Foreign currency" : "Döviz", ["finance-fx", "finance-exposure", "finance-fx-exposure", "finance-fx-revaluations", "finance-fx-revaluation-lines"]],
+    [english ? "General ledger" : "Genel muhasebe", ["finance-ledger", "finance-ledger-chart", "finance-ledger-mappings", "finance-journal-ledger", "finance-journal-voucher-document", "finance-journal-vouchers", "finance-transfer-sources", "finance-journals"]],
+    [english ? "Financial statements" : "Mali tablolar", ["finance-trial-balance", "finance-balance-sheet", "finance-income-statement"]],
+  ];
+  const assignedFinancePages = new Set(financeGroups.flatMap(([, keys]) => keys));
+  const groupedFinanceRows = financeGroups.map(([group, keys], index) => [
+    group,
+    rows.filter(key => keys.includes(key) || (index === financeGroups.length - 1 && !assignedFinancePages.has(key))),
+  ] as const);
+  const isFinance = menu?.railId === "finance";
   return (
     <aside className="workspace-subnav" aria-label={english ? "Module menu" : "Modül menüsü"}>
       {menu && (
         <>
           <div className="workspace-subnav-title">{title}</div>
           <nav aria-label={title}>
-            {rows.map((key) => (
+            {isFinance ? groupedFinanceRows.map(([group, groupRows]) => groupRows.length > 0 && (
+              <details className="workspace-subnav-accordion" key={group} open={groupRows.includes(activeRow)}>
+                <summary>{group}</summary>
+                {groupRows.map((key) => (
+                  <button type="button" key={key} className={`workspace-subnav-item${key === activeRow ? " active" : ""}`}
+                    aria-current={key === activeRow ? "page" : undefined} onClick={() => onNavigate(key)}>{labelFor(key)}</button>
+                ))}
+              </details>
+            )) : rows.map((key) => (
               <button
                 type="button"
                 key={key}
