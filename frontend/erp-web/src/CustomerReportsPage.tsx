@@ -83,7 +83,7 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
     {!aging && <section className="customer-report-metrics" aria-label="Bakiye toplamları">
       <div><span>Toplam borç bakiye</span><strong>{Object.entries(totals.debit ?? {}).map(([c, n]) => money(n, c)).join(" · ") || money(0, currency)}</strong></div><div><span>Toplam alacak bakiye</span><strong>{Object.entries(totals.credit ?? {}).map(([c, n]) => money(n, c)).join(" · ") || money(0, currency)}</strong></div><div><span>Net (B/A)</span><strong>{Object.entries(totals.net ?? {}).map(([c, n]) => `${money(Math.abs(n), c)} ${n < 0 ? "A" : "B"}`).join(" · ") || money(0, currency)}</strong></div>
     </section>}
-    <AdvancedDataGrid gridId={`customer-report-${report}`} serverData={query} hideExport>
+    <AdvancedDataGrid gridId={`customer-report-${report}`} serverData={query} hideExport enableRowSelection={false}>
       <table className="customer-table">
       <thead><tr>{(aging ? agingColumns : balanceColumns).map(label => <th key={label}>{label}</th>)}</tr></thead>
       <tbody>{rows.map((row) => aging ? (() => { const x = row as AgingRow; return <tr key={`${x.customerId}-${x.currencyCode}`} onClick={() => setSelected(selected === x.customerId ? null : x.customerId)} aria-label={`${x.code} ${x.name}`}>

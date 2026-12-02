@@ -20,6 +20,7 @@ describe('Cari raporları', () => {
     expect(screen.getAllByText(/125,00 TRY/).length).toBeGreaterThan(0);
     expect(screen.getByText(/C-01/).closest('table')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: /Bakiye \(B\/A\)/ })).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox', { name: /satır/i })).toHaveLength(0);
   });
 
   it('opens the selected customer’s open invoices in the aging report', async () => {
