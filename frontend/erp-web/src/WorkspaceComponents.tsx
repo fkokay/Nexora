@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCommandRegistry, ViewKeyContext } from "./commands/CommandProvider";
 import { Home, X } from "lucide-react";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
@@ -37,6 +37,8 @@ export function WorkspaceTabs({
     ...tabs.filter((tab) => tab.id !== "dashboard"),
   ];
   const homeActive = activeId === "launcher" || activeId === "dashboard";
+  const [allTabsOpen, setAllTabsOpen] = useState(false);
+  const [tabsOverflow, setTabsOverflow] = useState(false);
   // The strip scrolls sideways inside the top bar; keep the active screen's tab in view.
   const stripRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -48,7 +50,19 @@ export function WorkspaceTabs({
     if (tabBox.left < stripBox.left) strip.scrollLeft -= stripBox.left - tabBox.left;
     else if (tabBox.right > stripBox.right) strip.scrollLeft += tabBox.right - stripBox.right;
   }, [activeId, tabs.length]);
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const measure = () => setTabsOverflow(strip.scrollWidth > strip.clientWidth + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    if (strip.firstElementChild) observer.observe(strip.firstElementChild);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [tabs.length]);
   return (
+    <div className="workspace-tabs-wrap">
     <nav
       ref={stripRef}
       className="workspace-tabs"
@@ -128,6 +142,21 @@ export function WorkspaceTabs({
         ))}
       </div>
     </nav>
+    {tabsOverflow && <div className="workspace-tabs-overflow">
+      <button type="button" aria-label={locale === "en" ? "Show all open screens" : "Tüm açık ekranları göster"}
+        title={locale === "en" ? "Show all open screens" : "Tüm açık ekranları göster"}
+        aria-expanded={allTabsOpen} onClick={() => setAllTabsOpen((open) => !open)}>⋯</button>
+      {allTabsOpen && <div className="workspace-tabs-menu" role="menu" aria-label={locale === "en" ? "All open screens" : "Tüm açık ekranlar"}>
+        {workspaceTabs.map((tab) => {
+          const selected = tab.id === "dashboard" ? homeActive : activeId === tab.id;
+          return <button type="button" role="menuitemradio" aria-checked={selected} className={selected ? "active" : ""} key={tab.id}
+            onClick={() => { onSelect(tab.id === "dashboard" ? "launcher" : tab.id); setAllTabsOpen(false); }}>
+            <span>{tab.label}</span>{dirtyTabs.has(tab.id) && <i aria-label={locale === "en" ? "Unsaved changes" : "Kaydedilmemiş değişiklikler"} />}
+          </button>;
+        })}
+      </div>}
+    </div>}
+    </div>
   );
 }
 
