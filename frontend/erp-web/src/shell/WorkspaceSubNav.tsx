@@ -51,6 +51,19 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
     rows.filter(key => keys.includes(key) || (index === financeGroups.length - 1 && !assignedFinancePages.has(key))),
   ] as const);
   const isFinance = menu?.railId === "finance";
+  const definitionGroups: [string, string[]][] = [
+    [english ? "Company" : "Firma", ["address-definitions", "settings-series"]],
+    [english ? "Customer accounts" : "Cari hesaplar", ["customer-groups"]],
+    [english ? "Inventory" : "Stok", ["inventory-categories"]],
+    [english ? "Fixed assets" : "Duran varlıklar", ["fixed-asset-categories"]],
+    [english ? "Manufacturing" : "Üretim", ["manufacturing-work-centers", "manufacturing-setup-families"]],
+    [english ? "Workplace and calendar" : "İşyeri ve takvim", ["hr-workplace-calendar"]],
+  ];
+  const isDefinitions = menu?.railId === "modules";
+  const renderRow = (key: string) => (
+    <button type="button" key={key} className={`workspace-subnav-item${key === activeRow ? " active" : ""}`}
+      aria-current={key === activeRow ? "page" : undefined} onClick={() => onNavigate(key)}>{labelFor(key)}</button>
+  );
   return (
     <aside className="workspace-subnav" aria-label={english ? "Module menu" : "Modül menüsü"}>
       {menu && (
@@ -65,7 +78,13 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
                     aria-current={key === activeRow ? "page" : undefined} onClick={() => onNavigate(key)}>{labelFor(key)}</button>
                 ))}
               </details>
-            )) : rows.map((key) => (
+            )) : isDefinitions ? definitionGroups.map(([group, keys]) => {
+              const groupRows = rows.filter((key) => keys.includes(key));
+              return groupRows.length > 0 && <details className="workspace-subnav-accordion" key={group} open={groupRows.includes(activeRow)}>
+                <summary>{group}</summary>
+                {groupRows.map(renderRow)}
+              </details>;
+            }) : rows.map((key) => (
               <button
                 type="button"
                 key={key}
