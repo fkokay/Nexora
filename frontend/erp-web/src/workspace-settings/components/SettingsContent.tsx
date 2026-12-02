@@ -42,8 +42,8 @@ export function SettingsContent({
   onUpdate,
   onNavigate,
 }: Props) {
-  const row = (label: string, control: ReactNode) => (
-    <SettingsRow label={label}>{control}</SettingsRow>
+  const row = (label: string, control: ReactNode, description?: string) => (
+    <SettingsRow label={label} description={description}>{control}</SettingsRow>
   );
   const toggle = (key: ToggleKey) => (
     <SettingsSwitch

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Bell,
   Building2,
@@ -72,9 +72,10 @@ export function WorkspaceSettingsPage({
   onNavigate,
 }: Props) {
   const [values, setValues] = useState<Preferences>(readPreferences);
+  const [savedValues, setSavedValues] = useState<Preferences>(readPreferences);
   const [tab, setTab] = useState<SettingsTab>("application");
   const [category, setCategory] = useState("general");
-  const [saved, setSaved] = useState(false);
+  const dirty = JSON.stringify(values) !== JSON.stringify(savedValues);
   const english = locale === "en";
   const tabs: Array<{ id: SettingsTab; label: string; en: string }> = [
     {
@@ -86,20 +87,16 @@ export function WorkspaceSettingsPage({
     { id: "regional", label: "Bölgesel Ayarlar", en: "Regional settings" },
     { id: "security", label: "Güvenlik", en: "Security" },
     { id: "notifications", label: "E-Posta (SMTP)", en: "Email (SMTP)" },
-    { id: "storage", label: "Yedekleme", en: "Backup" },
   ];
-  useEffect(() => {
-    setSaved(false);
-  }, [values, tab]);
   function update<K extends keyof Preferences>(key: K, value: Preferences[K]) {
     setValues((current) => ({ ...current, [key]: value }));
   }
   function save() {
     localStorage.setItem(prefsKey(), JSON.stringify(values));
+    setSavedValues(values);
     onLocaleChange(values.locale);
     onThemeChange(values.theme);
     window.dispatchEvent(new Event("nexora:preferences-saved"));
-    setSaved(true);
   }
   function reset() {
     if (category === "notifications") {
@@ -109,69 +106,73 @@ export function WorkspaceSettingsPage({
         operationNotifications: defaultPreferences.operationNotifications,
         releaseNotes: defaultPreferences.releaseNotes,
       }));
-      setSaved(false);
       return;
     }
     setValues(defaultPreferences);
-    localStorage.removeItem(prefsKey());
-    onLocaleChange(defaultPreferences.locale);
-    onThemeChange(defaultPreferences.theme);
-    window.dispatchEvent(new Event("nexora:preferences-saved"));
   }
   const settingNav: SettingsNavigationItem[] = [
     {
       id: "general",
+      group: "workspace",
       label: "Genel Ayarlar",
       en: "General settings",
       icon: Settings,
     },
     {
       id: "company-settings",
+      group: "company",
       label: "Şirket Bilgileri",
       en: "Company information",
       icon: Building2,
     },
     {
       id: "access-members",
+      group: "company",
       label: "Kullanıcılar ve yetkiler",
       en: "Users & permissions",
       icon: Users,
     },
     {
       id: "access-roles",
+      group: "company",
       label: "İzin politikaları",
       en: "Permission policies",
       icon: ShieldCheck,
     },
     {
       id: "custom-lists",
+      group: "operations",
       label: "Dinamik Listeler",
       en: "Dynamic lists",
       icon: SlidersHorizontal,
     },
-    { id: "license", label: "Lisans ve kota", en: "License & quota", icon: KeyRound },
-    { id: "series", label: "Numara Serileri", en: "Number series", icon: Hash },
+    { id: "license", group: "system", label: "Lisans ve kota", en: "License & quota", icon: KeyRound },
+    { id: "series", group: "operations", label: "Numara Serileri", en: "Number series", icon: Hash },
     {
       id: "e-transactions",
+      group: "operations",
       label: "E-İşlemler",
       en: "E-transactions",
       icon: FileText,
     },
     {
       id: "integrations",
+      group: "operations",
       label: "Entegrasyonlar",
       en: "Integrations",
       icon: Link2,
     },
     {
       id: "notifications",
+      group: "workspace",
       label: "Bildirim Ayarları",
       en: "Notification settings",
       icon: Bell,
     },
-    { id: "storage", label: "Yedekleme", en: "Backup", icon: Database },
+    { id: "storage", group: "system", label: "Yedekleme", en: "Backup", icon: Database },
     {
       id: "system",
+      group: "system",
       label: "Sistem Bilgileri",
       en: "System information",
       icon: Info,
@@ -209,10 +210,10 @@ export function WorkspaceSettingsPage({
             </>
           }
           english={english}
-          saved={saved}
+          saved={false}
           onReset={reset}
           onSave={save}
-          showActions={category === "general" || category === "notifications"}
+          showActions={false}
         />
         {category === "general" ? (
           <>
@@ -277,6 +278,16 @@ export function WorkspaceSettingsPage({
             </SettingsCard>
           </div>
         )}
+        {(category === "general" || category === "notifications") && dirty && <div className="settings-save-bar" role="status">
+          <span>{english ? "You have unsaved changes" : "Kaydedilmemiş değişiklikleriniz var"}</span>
+          <div>
+            <button type="button" className="secondary" onClick={reset}>{english ? "Restore defaults" : "Varsayılanlara dön"}</button>
+            <button type="button" className="primary" onClick={save}>{english ? "Save changes" : "Değişiklikleri kaydet"}</button>
+          </div>
+        </div>}
+        {(category === "general" || category === "notifications") && !dirty && <div className="settings-restore">
+          <button type="button" className="secondary" onClick={reset}>{english ? "Restore defaults" : "Varsayılanlara dön"}</button>
+        </div>}
         <footer className="settings-page-footer">
           <span>
             <Building2 size={15} />
