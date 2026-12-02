@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { api } from "./erpApi";
 import type * as AppTypes from "./erp-types";
@@ -8,7 +8,12 @@ import { AuditEventGrid } from "./audit-log/components/AuditEventGrid";
 import { AuditEventDetail } from "./audit-log/components/AuditEventDetail";
 import type { AuditEvent, AuditRetentionPolicy } from "./audit-log/types";
 import { ListPageHeader } from "./list-page/ListPageHeader";
+import { PageCommandsSlot } from "./commands/PageCommandsSlot";
+import type { PageCommands } from "./commands/types";
+import type { GridExportActions } from "./AdvancedDataGrid";
+import { csvExportCommand } from "./commands/gridCommands";
 import "./audit-log/audit-log-list-v2.css";
+import "./list-page/action-bar-list-pages.css";
 type AuditEventPage = AppTypes.AuditEventPage;
 
 export function AuditLogPage({ token }: { token: string }) {
@@ -31,6 +36,7 @@ export function AuditLogPage({ token }: { token: string }) {
   const [gridToolsSlot, setGridToolsSlot] = useState<HTMLDivElement | null>(
     null,
   );
+  const exportRef = useRef<GridExportActions | null>(null);
   async function load() {
     setLoading(true);
     setError("");
@@ -96,8 +102,20 @@ export function AuditLogPage({ token }: { token: string }) {
   }, [token]);
   const selectedAudit =
     items.find((item) => item.id === selectedAuditId) ?? items[0] ?? null;
+  const commands: PageCommands = {
+    refresh: {
+      disabledReason: loading ? "Yükleniyor…" : undefined,
+      run: () => void load(),
+    },
+    export: {
+      disabledReason: items.length ? undefined : "Dışa aktarılacak kayıt yok",
+      run: () => void exportRef.current?.exportExcel(),
+    },
+    more: [csvExportCommand(exportRef)],
+  };
   return (
     <div className="audit-log-page list-v2">
+      <PageCommandsSlot commands={commands} />
       <ListPageHeader
         title="İşlem kayıtları"
         description="Seçili firmadaki kullanıcı ve sistem işlemlerinin değiştirilemez kayıtları."
@@ -111,37 +129,38 @@ export function AuditLogPage({ token }: { token: string }) {
           </button>
         </div>
       )}
-      <AuditLogFilters
-        search={search}
-        from={from}
-        to={to}
-        onSearchChange={setSearch}
-        onFromChange={(value) => {
-          setPage(1);
-          setFrom(value);
-        }}
-        onToChange={(value) => {
-          setPage(1);
-          setTo(value);
-        }}
-        onApply={() => {
-          setPage(1);
-          setFilter(search.trim());
-        }}
-        onRefresh={() => void load()}
-        toolsSlotRef={setGridToolsSlot}
-      />
       <div className="audit-workbench">
         <section
           className="erp-list-pane audit-list-pane list-v2-list"
           aria-label="Denetim kayıtları"
         >
+          <AuditLogFilters
+            search={search}
+            from={from}
+            to={to}
+            onSearchChange={setSearch}
+            onFromChange={(value) => {
+              setPage(1);
+              setFrom(value);
+            }}
+            onToChange={(value) => {
+              setPage(1);
+              setTo(value);
+            }}
+            onApply={() => {
+              setPage(1);
+              setFilter(search.trim());
+            }}
+            onRefresh={() => void load()}
+            toolsSlotRef={setGridToolsSlot}
+          />
           <AuditEventGrid
             token={token}
             items={items}
             selectedId={selectedAudit?.id ?? null}
             loading={loading}
             toolbarContainer={gridToolsSlot}
+            exportActionsRef={exportRef}
             onSelect={(id) => {
               setSelectedAuditId(id);
               setDetailOpen(true);

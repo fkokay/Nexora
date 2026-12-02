@@ -11,6 +11,7 @@ const actionFamilies: Record<string, string> = {
   "custom-page": "Özel sayfa",
   customer: "Cari hesap",
   "customer-address": "Cari adresi",
+  "customer-location": "Cari adresi",
   "customer-collection": "Cari tahsilatı",
   "customer-custom-field": "Cari özel alanı",
   "customer-group": "Cari grubu",
@@ -30,6 +31,11 @@ const actionFamilies: Record<string, string> = {
   "inventory-landed-cost": "Stok ek maliyeti",
   "inventory-transaction": "Stok hareketi",
   "inventory-transfer": "Stok transferi",
+  district: "İlçe",
+  location: "Adres tanımı",
+  "location-definition": "Adres tanımı",
+  "location-definitions": "Adres tanımları",
+  province: "İl",
   manufacturing: "Üretim",
   module: "Modül",
   permission: "İzin",
@@ -288,10 +294,17 @@ const pageLabels: Record<string, string> = {
 export function auditActionLabel(action: string): string {
   if (actionLabels[action]) return actionLabels[action];
   const separator = action.lastIndexOf(".");
-  if (separator < 1) return action;
-  const family = actionFamilies[action.slice(0, separator)];
-  const verb = actionVerbs[action.slice(separator + 1)];
-  return family && verb ? `${family}: ${verb}` : action;
+  if (separator < 1) return `İşlem: ${readableActionPart(action)}`;
+  const rawFamily = action.slice(0, separator),
+    rawVerb = action.slice(separator + 1);
+  const family = actionFamilies[rawFamily] ?? readableActionPart(rawFamily),
+    verb = actionVerbs[rawVerb] ?? readableActionPart(rawVerb);
+  return `${family}: ${verb}`;
+}
+
+function readableActionPart(value: string): string {
+  const words = value.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ").trim();
+  return words ? words[0].toLocaleUpperCase("tr-TR") + words.slice(1) : "Bilinmeyen işlem";
 }
 
 const actionLabels: Record<string, string> = {

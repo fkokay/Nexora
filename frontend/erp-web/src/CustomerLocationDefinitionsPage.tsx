@@ -16,6 +16,7 @@ import { ListToolbar } from "./list-page/ListToolbar";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import type { PageCommands } from "./commands/types";
 import "./operational-definitions.css";
+import "./list-page/action-bar-list-pages.css";
 import "./customer-location-definitions/location-definitions-list-v2.css";
 type CustomerLocationDefinitions = AppTypes.CustomerLocationDefinitions;
 type CustomerLocationProvinceView = AppTypes.CustomerLocationProvinceView;

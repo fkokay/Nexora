@@ -1,18 +1,31 @@
 /* Adres tanımları (approved draft): two columns — the provinces on the left, the selected province's districts on
    the right; Yeni / Düzenle open a small dialog. Colours are --nx-* tokens, so light and dark follow the theme. */
 #root .customer-location-definitions-page.cld-v2 { gap: 14px; }
+#root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-location-definitions-page) { padding: 20px; }
+#root .app-shell .customer-location-definitions-page.cld-v2 { height: calc(100dvh - 150px); min-height: 0; overflow: hidden; }
 #root .cld-v2 .cld-layout {
   display: grid;
   grid-template-columns: minmax(240px, 5fr) minmax(0, 8fr);
-  align-items: start;
+  align-items: stretch;
   gap: 14px;
   min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
 }
 @media (max-width: 900px) {
-  #root .cld-v2 .cld-layout { grid-template-columns: minmax(0, 1fr); }
+  #root .app-shell .customer-location-definitions-page.cld-v2 { height: auto; min-height: 0; overflow: visible; }
+  #root .cld-v2 .cld-layout { grid-template-columns: minmax(0, 1fr); flex: none; }
+  #root .cld-v2 .cld-panel { height: auto; min-height: 260px; }
+  #root .cld-v2 .cld-province-list { max-height: 36vh; }
+  #root .cld-v2 .cld-districts .customer-table-wrap,
+  #root .cld-v2 .cld-districts .advanced-grid,
+  #root .cld-v2 .cld-districts .advanced-grid-scroll { height: auto; max-height: 52vh; }
 }
 #root .cld-v2 .cld-panel {
   display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
   min-width: 0;
   border: 1px solid var(--nx-line);
   border-radius: 12px;
@@ -107,8 +120,8 @@
   line-height: normal;
 }
 #root .cld-v2 .cld-province-list {
-  min-height: 180px;
-  max-height: min(64vh, 620px);
+  min-height: 0;
+  max-height: none;
   margin: 0;
   padding: 4px 0;
   overflow-y: auto;
@@ -156,6 +169,9 @@
 #root .cld-v2 .cld-districts .advanced-grid-toolbar .advanced-grid-icon-action { width: 32px; padding: 0; }
 #root .cld-v2 .cld-districts .advanced-grid-toolbar .advanced-grid-menu { display: flex; align-items: center; }
 #root .cld-v2 .cld-districts .advanced-grid { border: 0; border-radius: 0; }
+#root .cld-v2 .cld-districts .customer-table-wrap,
+#root .cld-v2 .cld-districts .advanced-grid,
+#root .cld-v2 .cld-districts .advanced-grid-scroll { min-height: 0; height: 100%; }
 #root .cld-v2 .cld-districts .advanced-grid-table { width: 100%; min-width: 0; table-layout: fixed; }
 #root .cld-v2 .cld-districts .advanced-grid-table th:nth-child(1),
 #root .cld-v2 .cld-districts .advanced-grid-table td:nth-child(1) { width: auto; }
