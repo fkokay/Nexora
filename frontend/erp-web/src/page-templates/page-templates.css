@@ -35,8 +35,13 @@
 /* Satır içi süzgeç kartının sarmalayıcısı kutu değildir. `is-form-card` adı kabuğun `[class*="-card"]` yüzey kuralına
    takıldığı için (beyaz zemin) burada açıkça geri alınır. */
 #root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) { border-radius: 0 !important; background-color: transparent !important; }
-/* Cari Hesap Hareketleri süzgeçleri tek satırdır (Cari · Başlangıç · Bitiş): grup başlığı yalnız ekran okuyucuya kalır. */
-#root .app-shell .list-template-above-control[data-component="suzgecKarti"] > .tenant-page-form-card > h3 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Üst slottaki satır içi formCard, arama / temizleme araçlarıyla aynı akışta durur; başlığı erişilebilir kalır. */
+#root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) > .tenant-page-form-card > h3 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) .tenant-page-form-card-grid.is-inline { flex: 0 1 auto; width: auto; }
+#root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell { flex: 0 1 200px; min-width: min(100%, 160px); max-width: 220px; }
+#root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell:has(.tenant-page-input-select) { flex: 1 1 160px; max-width: 220px; }
+#root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell label:not(.list-v2-search):not(.list-v2-chip) { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; width: 100%; white-space: nowrap; }
+#root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell label:not(.list-v2-search):not(.list-v2-chip) > :is(input, select, textarea) { flex: 1 1 auto; width: auto; min-width: 0; max-width: 220px; }
 .list-template-control-row > .list-template-filters { flex: 2 1 320px; min-width: min(100%, 320px); }
 .list-template-title-badges { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .list-template-main { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-width: 0; }
