@@ -32,6 +32,10 @@ internal static partial class ErpOperationCatalog
         const string returns = "/api/purchasing/returns";
         const string preview = receipt + "/invoice-preview";
         var id = Route("id");
+        yield return Write(PurchasingModule, "satinalma.siparis.onayla", "Satınalma siparişini onayla", "update", "POST", order + "/approve",
+            [id, .. BodyParameters<PurchaseOrderTransitionRequest>(sourceBacked: false, exclude: "reason")], Record([]), null, null);
+        yield return Write(PurchasingModule, "satinalma.siparis.iptal", "Satınalma siparişini iptal et", "update", "POST", order + "/cancel",
+            [id, .. BodyParameters<PurchaseOrderTransitionRequest>(sourceBacked: false)], Record([]), null, null);
         var meta = new[] { "page", "pageSize", "totalCount" };
         ErpOperationResult Paged(IReadOnlyList<ErpOperationColumn> columns) => List(columns, "items") with { MetaPaths = meta };
         static IReadOnlyList<ErpOperationColumn> With(IReadOnlyList<ErpOperationColumn> columns, params string[] members) =>

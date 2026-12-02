@@ -55,8 +55,12 @@ public sealed class PurchasingErpOperationCatalogTests
         "satinalma.faturaTaslagi.giderHesaplari", "satinalma.faturaTaslagi.malKabulSatirlari"
     ];
 
+    /// <summary>Order approve/cancel transitions (PurchaseOrderTransitionEndpoints); behaviour is covered by PurchaseOrderTransitionEndpointsTests; listed here so the generic Faz A catalog checks skip them (as for the other system page operations).</summary>
+    internal static readonly string[] TransitionOperations = ["satinalma.siparis.onayla", "satinalma.siparis.iptal"];
+
     /// <summary>The purchasing system page operations (Faz 1 and Faz 2), whose contract tests live here.</summary>
     internal static bool IsSystemPageOperation(string name) => IsFaz1Operation(name) || Faz2Operations.Contains(name, StringComparer.Ordinal)
+        || TransitionOperations.Contains(name, StringComparer.Ordinal)
         || DocumentOperations.Contains(name, StringComparer.Ordinal);
 
     /// <summary>Belge sayfası (satınalma sipariş ve fatura belge modelleri): load, fill and calculate operations.</summary>
@@ -123,7 +127,7 @@ public sealed class PurchasingErpOperationCatalogTests
     public void Catalog_declares_the_purchasing_operations_and_nothing_else()
     {
         var purchasing = ErpOperationCatalog.All.Where(x => x.Module == "Satınalma").Select(x => x.Name).Order(StringComparer.Ordinal);
-        Assert.Equal(Faz1Operations.Concat(Faz2Operations).Concat(DocumentOperations).Concat(InventoryCostOperations).Order(StringComparer.Ordinal), purchasing);
+        Assert.Equal(Faz1Operations.Concat(Faz2Operations).Concat(DocumentOperations).Concat(TransitionOperations).Concat(InventoryCostOperations).Order(StringComparer.Ordinal), purchasing);
         Assert.All(ErpOperationCatalog.All.Where(x => x.Name.StartsWith("satinalma.", StringComparison.Ordinal)), x => Assert.Equal("Satınalma", x.Module));
         Assert.Equal(Faz1Operations.Length, Shapes.Count);
         foreach (var name in Faz1Operations)

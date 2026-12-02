@@ -5464,13 +5464,31 @@ function PurchasingPanel({
     setReceiptEditor(true);
   }
   const canReceiveOrder = (status: PurchaseOrderSummary["status"]) =>
-    status !== "Received" && status !== "Cancelled";
+    status === "Open" || status === "PartiallyReceived";
   /** From the list: open the order and its goods-receipt form, then bring the form into view. */
   async function openOrderReceipt(id: string) {
     const order = await openOrder(id);
     if (!order || !canReceiveOrder(order.status)) return;
     beginReceipt(order);
     focusReceiptForm();
+  }
+  async function transitionPurchaseOrder(order: PurchaseOrderSummary, approve: boolean) {
+    const reason = approve ? undefined : (await promptDialog({ title: "İptal gerekçesi", label: "Gerekçe", required: true, multiline: true, tone: "warning", confirmLabel: "Devam" }))?.trim();
+    if (!approve && !reason) return;
+    if (!(await confirmDialog({ title: approve ? "Satınalma siparişi onaylansın mı?" : "Satınalma siparişi iptal edilsin mi?",
+      message: approve ? `${order.code} siparişi onaylanacak veya kural gerektiriyorsa onay akışına gönderilecek.` : `${order.code} siparişi iptal edilecek. Bağlı mal kabul veya fatura varsa işlem reddedilir.`,
+      tone: approve ? "default" : "warning", confirmLabel: approve ? "Onayla" : "Siparişi iptal et" }))) return;
+    setBusy(true);
+    try {
+      await api(`/api/purchasing/orders/${order.id}/${approve ? "approve" : "cancel"}`, token, {
+        method: "POST", body: JSON.stringify({ requestId: crypto.randomUUID(), ...(reason ? { reason } : {}) }),
+      });
+      setNotice(approve ? "Satınalma siparişi onaylandı veya onay akışına gönderildi." : "Satınalma siparişi iptal edildi.");
+      orderDetailCache.current.delete(order.id);
+      setOrderDetailCacheVersion((version) => version + 1);
+      await load(requestPage, orderPage);
+    } catch (error) { setNotice((error as Error).message); }
+    finally { setBusy(false); }
   }
   function focusReceiptForm() {
     window.setTimeout(() => {
@@ -7546,6 +7564,9 @@ function PurchasingPanel({
     // Alanlar are here too.
     if (order && canReceiveOrder(order.status))
       purchaseMore.push({ id: "po-row-receipt", label: "Mal kabul ekle", disabledReason: busyReason, run: () => void openOrderReceipt(order.id) });
+    if (order?.status === "Draft") purchaseMore.push({ id: "po-row-approve", label: "Onayla", disabledReason: busyReason, run: () => void transitionPurchaseOrder(order, true) });
+    if (order && ["Draft", "PendingApproval", "Open"].includes(order.status))
+      purchaseMore.push({ id: "po-row-cancel", label: "İptal et", disabledReason: busyReason, run: () => void transitionPurchaseOrder(order, false) });
     purchaseMore.push({ id: "po-request", label: "Talep oluştur", run: () => void beginRequestCreate() });
     if (canManagePurchaseFields) purchaseMore.push({ id: "po-fields", label: "Alanlar", run: () => setOrderFieldsOpen(true) });
     purchaseMore.push(csvExportCommand(purchaseGridExportRef));

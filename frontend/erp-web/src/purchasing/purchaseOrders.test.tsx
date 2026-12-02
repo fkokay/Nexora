@@ -205,7 +205,7 @@ describe('Satınalma Siparişleri list', () => {
     expect(panel()?.textContent).toContain('Ana depo');
     expect(panel()?.textContent).toContain('MK-1');
     expect(panel()?.textContent).toContain('AF-0042');
-    expect(openMenu()).toEqual(['Mal kabul ekle', 'Talep oluştur', 'Alanlar', 'CSV olarak dışa aktar']);
+    expect(openMenu()).toEqual(['Mal kabul ekle', 'İptal et', 'Talep oluştur', 'Alanlar', 'CSV olarak dışa aktar']);
     fireEvent.click(row('SA-o3').querySelectorAll('td')[3]);
     await settle();
     expect(openMenu()).toEqual(['Talep oluştur', 'Alanlar', 'CSV olarak dışa aktar']);

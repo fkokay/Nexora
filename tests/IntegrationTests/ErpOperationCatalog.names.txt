@@ -254,9 +254,11 @@ satinalma.siparis.belge
 satinalma.siparis.doldur
 satinalma.siparis.getir
 satinalma.siparis.hesapla
+satinalma.siparis.iptal
 satinalma.siparis.listele
 satinalma.siparis.malKabulleri
 satinalma.siparis.olustur
+satinalma.siparis.onayla
 satinalma.siparis.ozelAlanDegerleri
 satinalma.siparis.ozelAlanTanimlari
 satinalma.siparis.satirlari

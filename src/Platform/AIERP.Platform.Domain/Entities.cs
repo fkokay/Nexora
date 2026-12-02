@@ -1500,7 +1500,7 @@ public sealed class InventoryCostAdjustmentLine
     public decimal AmountBase { get; set; }
 }
 
-public enum PurchaseOrderStatus { Open = 1, PartiallyReceived = 2, Received = 3, Cancelled = 4, PendingApproval = 5, Rejected = 6 }
+public enum PurchaseOrderStatus { Draft = 0, Open = 1, PartiallyReceived = 2, Received = 3, Cancelled = 4, PendingApproval = 5, Rejected = 6 }
 public enum PurchaseRequestStatus { Submitted = 1, Approved = 2, Rejected = 3, Ordered = 4 }
 public enum PurchaseSupplierQuoteStatus { Submitted = 1, Selected = 2, NotSelected = 3 }
 

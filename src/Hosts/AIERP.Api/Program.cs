@@ -288,6 +288,7 @@ app.MapInventoryTrackingInquiryEndpoints();
 app.MapInventoryStockWidgetEndpoints();
 app.MapSalesOrderEndpoints();
 app.MapSalesOrderTransitionEndpoints();
+app.MapPurchaseOrderTransitionEndpoints();
 app.MapDocumentModelEndpoints();
 app.MapDocumentRuleEndpoints();
 app.MapSalesDocumentPreviewEndpoints();
