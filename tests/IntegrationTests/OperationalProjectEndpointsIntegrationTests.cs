@@ -114,7 +114,8 @@ public sealed class OperationalProjectEndpointsIntegrationTests
         using var client = app.GetTestClient(); client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantA.ToString("D"));
         var invalid = await client.PostAsJsonAsync("/api/projects", new { code = "BAD SPACE", name = "Invalid", budgetAmount = 1, currencyCode = "TRY" });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        var created = await client.PostAsJsonAsync("/api/projects", new { code = "ERP-1", name = "Internal rollout", startDate = "2026-10-01", endDate = "2026-12-01", budgetAmount = 12000.50m, currencyCode = "TRY", notes = "synthetic test" });
+        var projectEnd = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
+        var created = await client.PostAsJsonAsync("/api/projects", new { code = "ERP-1", name = "Internal rollout", startDate = "2026-10-01", endDate = projectEnd, budgetAmount = 12000.50m, currencyCode = "TRY", notes = "synthetic test" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync()); var id = createdJson.RootElement.GetProperty("id").GetGuid();
         Assert.Equal("Draft", createdJson.RootElement.GetProperty("status").GetString());

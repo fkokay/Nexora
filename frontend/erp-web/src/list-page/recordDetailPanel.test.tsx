@@ -6,7 +6,7 @@ afterEach(cleanup);
 
 describe("RecordDetailPanel", () => {
   it("renders panel parts in the approved order and uses an em dash for empty facts", () => {
-    const { container } = render(<RecordDetailPanel ariaLabel="Record" code="C-1" kind="Cari hesap" title="Acme"
+    const { container } = render(<RecordDetailPanel ariaLabel="Record" code="C-1" kind="Cari hesap" title="Acme" subtitle="C-1 · Cari hesap"
       tags={<span>Aktif</span>} metrics={[{ label: "Bakiye", value: "10", unit: "TRY" }]}
       tabs={[{ id: "summary", label: "Özet" }]} activeTab="summary" facts={[{ label: "Telefon", value: "" }]}
       relatedLabel="İlgili kayıtlar" related={[{ label: "Cari hareketleri", onClick: () => {} }]} note="Bilgi"
@@ -14,6 +14,8 @@ describe("RecordDetailPanel", () => {
     const panel = container.querySelector(".nx-detail")!;
     const parts = Array.from(panel.children).map((node) => (node as HTMLElement).className || node.nodeName.toLowerCase());
     expect(parts).toEqual(["nx-detail-head", "nx-detail-metrics nx-detail-metrics-one", "nx-detail-tabs", "nx-detail-facts", "content", "nx-detail-related", "nx-detail-note", "nx-detail-foot"]);
+    expect(panel.querySelector(".nx-detail-top h3")?.textContent).toBe("Acme");
+    expect(panel.querySelector(".nx-detail-subtitle")?.textContent).toBe("C-1 · Cari hesap");
     expect(screen.getByText("—")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Özet" }).getAttribute("aria-selected")).toBe("true");
   });
@@ -56,5 +58,14 @@ describe("RecordDetailPanel", () => {
     expect(container.querySelector(".nx-detail")?.className).toContain("tenant-page-detail");
     expect((container.querySelector(".nx-detail") as HTMLElement).style.gridColumn).toBe("span 4");
     expect(screen.queryByRole("button", { name: "Detay panelini kapat" })).toBeNull();
+  });
+
+  it("renders compact actions in the footer and preserves the Enter open affordance", () => {
+    render(<RecordDetailPanel ariaLabel="Record" title="Acme" subtitle="C-1 · Cari"
+      actions={<button type="button">Yeni teklif</button>} onOpen={() => {}} onClose={() => {}} />);
+    const footer = document.querySelector(".nx-detail-foot")!;
+    expect(footer.textContent).toContain("Yeni teklif");
+    expect(screen.getByText("Enter", { selector: "kbd" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Aç/ })).toBeTruthy();
   });
 });

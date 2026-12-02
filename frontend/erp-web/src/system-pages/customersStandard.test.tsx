@@ -185,7 +185,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     const names = await menuNames();
     expect(names.some((name) => /^Satış faturaları/.test(name))).toBe(false);
     expect(names).not.toContain('Adresler');
-    fireEvent.click(await menuItem(/Cari Hesap Hareketleri/));
+    fireEvent.click(await menuItem(/Hesap hareketleri/));
     await waitFor(() => expect(navigations).toHaveLength(2), T);
     expect(navigations[1]).toEqual({ page: 'customer-ledger', params: { customerId: C1 }, replace: false, from: KEY });
   });
@@ -193,6 +193,9 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
   it('sales document starts are disabled for a supplier', async () => {
     setup();
     await select('ÖRNEK TEKSTİL', C2);
+    const panelAction = within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: 'Yeni sipariş' }) as HTMLButtonElement;
+    expect(panelAction.disabled).toBe(true);
+    expect(panelAction.title).toContain('yalnız müşteri ve bayi kartlarında');
     const item = await menuItem(/Yeni sipariş/);
     // Kabuk menüsünde pasif öğe `disabled` olur; nedeni başlıkta (title) yazar.
     expect(item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true').toBe(true);
@@ -216,7 +219,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(Object.keys(body).filter((key) => key.includes('.'))).toEqual([]);
   });
 
-  it('detail card opens for a selected row: badges, balance with its B/A side, risk limit usage, tax no, term and the default address', async () => {
+  it('detail card follows the shared customer summary: subtitle, balance, facts and compact actions', async () => {
     setup();
     await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
     // Liste kalıbı: seçim yokken detay çizilmez; panel düğmesi yok.
@@ -226,20 +229,23 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(gets(`/api/customers/${C1}/balance`).length).toBeGreaterThan(0), T);
     const info = () => document.querySelector('.list-template-detail')?.textContent ?? '';
     await waitFor(() => expect(info()).toContain('1234567890'), T);
-    expect(info()).toContain('Vade (gün)');
+    expect(info()).toContain('Vade');
     expect(info()).toContain('0 332 000 00 00');
     const metrics = () => [...document.querySelectorAll('.tenant-page-detail .nx-detail-metric')];
-    await waitFor(() => expect(metrics().map((metric) => metric.querySelector('small')?.textContent)).toEqual(['Bakiye', 'Limit kullanımı %']), T);
+    await waitFor(() => expect(metrics().map((metric) => metric.querySelector('small')?.textContent)).toEqual(['Bakiye']), T);
     expect(metrics()[0].querySelector('b')?.textContent).toBe('186.242,00 TRY');
     expect(metrics()[0].querySelector('.nx-detail-subline')?.textContent).toBe('Borç');
-    expect(document.querySelector('.tenant-page-detail .nx-detail-metrics')?.classList.contains('nx-detail-metrics-two')).toBe(true);
+    expect(document.querySelector('.tenant-page-detail .nx-detail-metrics')?.classList.contains('nx-detail-metrics-one')).toBe(true);
+    expect(document.querySelector('.tenant-page-detail .nx-detail-subtitle')?.textContent).toBe('C-1001 · Müşteri & Tedarikçi · Bayiler');
     expect(document.querySelector('.tenant-page-detail .tenant-page-button.primary, .tenant-page-detail .tenant-page-button.is-primary')).toBeNull();
-    expect(document.body.textContent).toContain('Limit kullanımı %');
     await waitFor(() => expect(document.body.textContent).toContain('Merkez · Feritpaşa Mah. · Selçuklu / Konya'), T);
-    const facts = document.querySelector('.tenant-page-detail .tenant-page-context-fields') as HTMLElement;
-    expect(Array.from(facts.querySelectorAll('dt')).map((item) => item.textContent)).toEqual(['Cari türü', 'Cari grubu', 'Vergi no', 'Vade (gün)', 'Risk limiti', 'Döviz', 'Telefon']);
-    expect(facts.querySelector('dd')?.textContent).toBe('Müşteri & Tedarikçi');
-    expect(facts.querySelectorAll(':scope > div')).toHaveLength(7);
+    const facts = document.querySelector('.tenant-page-detail .nx-detail-facts') as HTMLElement;
+    expect(Array.from(facts.querySelectorAll('dt')).map((item) => item.textContent)).toEqual(['Vergi no', 'Vade (gün)', 'Risk limiti', 'Telefon', 'Adres']);
+    expect(facts.querySelectorAll(':scope > div')).toHaveLength(5);
+    expect(within(facts).getByText('Vade (gün)').nextElementSibling?.textContent).toBe('30');
+    expect(document.querySelector('.tenant-page-detail .nx-detail-foot')?.textContent).toContain('Yeni teklif');
+    expect(document.querySelector('.tenant-page-detail .nx-detail-foot')?.textContent).toContain('Hesap hareketleri');
+    expect(document.querySelector('.tenant-page-detail .nx-detail-foot')?.textContent).toContain('Pasife al');
     fireEvent.click(within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: 'Detay panelini kapat' }));
     await waitFor(() => expect(document.querySelector('.list-template-detail')).toBeNull(), T);
     await select('FATİH KOKAY', C1);
@@ -247,7 +253,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: 'Detay panelini kapat' }));
     await waitFor(() => expect(document.querySelector('.list-template-detail')).toBeNull(), T);
     await select('ÖRNEK TEKSTİL', C2);
-    const secondFacts = document.querySelector('.tenant-page-detail .tenant-page-context-fields') as HTMLElement;
+    const secondFacts = document.querySelector('.tenant-page-detail .nx-detail-facts') as HTMLElement;
     expect(within(secondFacts).getByText('Vergi no').nextElementSibling?.textContent).toBe('—');
   });
 
