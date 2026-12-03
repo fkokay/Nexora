@@ -155,6 +155,16 @@
 }
 .inventory-item-record-form .rf-aside .inv-card-history li:first-child::before { background: var(--nx-primary); }
 .inventory-item-record-form .rf-aside .inv-card-history small { color: var(--nx-muted); }
+.inventory-item-record-form .inv-card-images { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; }
+.inventory-item-record-form .rf-media .inv-card-image-preview { width: 100%; height: 100%; object-fit: cover; }
+.inventory-item-record-form .inv-card-image-upload { color: var(--nx-primary); font-size: 11px; cursor: pointer; }
+.inventory-item-record-form .inv-card-image-upload input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.inventory-item-record-form .inv-card-images > small { color: var(--nx-muted); font-size: 9px; text-align: center; }
+.inventory-item-record-form .inv-card-image-thumbnails { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 100%; }
+.inventory-item-record-form .inv-card-image-thumbnails > span { position: relative; }
+.inventory-item-record-form .inv-card-image-thumbnails button { width: 25px; height: 25px; min-height: 25px; padding: 0; border: 1px solid var(--nx-line); border-radius: 3px; overflow: hidden; background: var(--nx-canvas); }
+.inventory-item-record-form .inv-card-image-thumbnails button:first-child img { width: 100%; height: 100%; object-fit: cover; }
+.inventory-item-record-form .inv-card-image-thumbnails button:last-child { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; min-height: 12px; border-radius: 50%; color: var(--nx-text); font-size: 10px; line-height: 10px; }
 /* global-components.css gives every .app-shell table cell 8px 12px / 44px with !important; the unit table keeps the
    30px compact row of the mockup (one element heavier than that rule). */
 .app-shell .inventory-item-record-form .rf-form table.inv-card-units :is(th, td) { height: 30px !important; padding: 4px 8px !important; font-size: 12.5px !important; }
