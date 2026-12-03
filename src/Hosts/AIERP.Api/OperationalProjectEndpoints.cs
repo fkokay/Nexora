@@ -259,6 +259,8 @@ internal static partial class OperationalProjectEndpoints
                 .Select(x => new ProjectLinkedDocumentView("salesOrder", x.Id, x.Code, x.OrderDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == SalesOrderStatus.Cancelled)).ToListAsync(ct));
             docs.AddRange(await db.SalesDeliveries.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
                 .Select(x => new ProjectLinkedDocumentView("salesDelivery", x.Id, x.Code, x.DeliveryDate, x.Status.ToString(), x.CurrencyCode ?? (x.Order == null ? baseCurrency : x.Order.CurrencyCode), 0m, x.Status != SalesDeliveryStatus.Posted)).ToListAsync(ct));
+            docs.AddRange(await db.StandaloneSalesDeliveries.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("standaloneSalesDelivery", x.Id, x.Code, x.DeliveryDate, x.Status.ToString(), x.CurrencyCode ?? x.Customer.CurrencyCode, 0m, x.Status != StandaloneInventoryDocumentStatus.Posted)).ToListAsync(ct));
             docs.AddRange(await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
                 .Select(x => new ProjectLinkedDocumentView("salesInvoice", x.Id, x.Code, x.InvoiceDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == SalesInvoiceStatus.Voided)).ToListAsync(ct));
             docs.AddRange(await db.PurchaseRequests.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
@@ -267,6 +269,8 @@ internal static partial class OperationalProjectEndpoints
                 .Select(x => new ProjectLinkedDocumentView("purchaseOrder", x.Id, x.Code, x.OrderDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == PurchaseOrderStatus.Cancelled)).ToListAsync(ct));
             docs.AddRange(await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
                 .Select(x => new ProjectLinkedDocumentView("purchaseReceipt", x.Id, x.Code, x.ReceiptDate, x.Status.ToString(), x.CurrencyCode ?? x.PurchaseOrder.CurrencyCode, 0m, x.Status != PurchaseReceiptStatus.Posted)).ToListAsync(ct));
+            docs.AddRange(await db.StandalonePurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("standalonePurchaseReceipt", x.Id, x.Code, x.ReceiptDate, x.Status.ToString(), x.CurrencyCode ?? x.Supplier.CurrencyCode, 0m, x.Status != StandaloneInventoryDocumentStatus.Posted)).ToListAsync(ct));
             docs.AddRange(await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
                 .Select(x => new ProjectLinkedDocumentView("purchaseInvoice", x.Id, x.Code, x.InvoiceDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == PurchaseInvoiceStatus.Voided)).ToListAsync(ct));
             var rates = await db.TenantExchangeRates.AsNoTracking().Where(x => x.TenantId == tenantId)
