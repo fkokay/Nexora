@@ -307,7 +307,7 @@ type SequenceSource = {
   /** Tablonun satır işlemi: başarıdan sonra yalnız `refreshQueries` yenilenir (seçim ve açık pencere korunur). */
   rowAction?: boolean;
 };
-type ButtonAction = { type: "query" | "sequence" | "openDialog" | "workflow" | "navigate" | "setInput"; rights: string[]; query?: PageQueryDefinition };
+type ButtonAction = { type: "query" | "sequence" | "openDialog" | "workflow" | "navigate" | "setInput"; rights: string[]; query?: PageQueryDefinition; creates?: boolean };
 export type RowAction = {
   id: string; label: string; visible: (row: Record<string, unknown>) => boolean;
   /** Pasifse nedeni, değilse null. */
@@ -437,10 +437,10 @@ const componentVisible = (component: ComponentDefinition, runtime?: PageRuntime)
   !runtime || conditionHolds(component.props?.visibleWhen, runtime.scope, true);
 /** Veri yazan düğme eylemi (yazma sorgusu, kayıt dizisi, iş akışı): görüntüleme kipinde kilitlidir. */
 const actionWrites = (action: ButtonAction | null) =>
-  !!action && (action.type === "sequence" || action.type === "workflow" || (action.type === "query" && !!action.query && action.query.kind !== "read"));
+  !!action && (!!action.creates || action.type === "sequence" || action.type === "workflow" || (action.type === "query" && !!action.query && action.query.kind !== "read"));
 /**
  * Görüntüleme kipi (`mode=view`, İşlem Çubuğu Görüntüle): girişler, düzenlenebilir tablolar, özel alan blokları ve veri yazan
- * düğmeler kilitlidir; gezinen, pencere açan ve okuyan düğmeler çalışır.
+ * düğmeler kilitlidir (yeni kayıt penceresi açanlar dahil); gezinen, diğer pencereleri açan ve okuyan düğmeler çalışır.
  */
 const viewModeLocked = (component: ComponentDefinition, runtime?: PageRuntime) =>
   (!!runtime && component.type === "input" && component.props?.readOnly === true) || !!runtime?.readOnly && (component.type === "input" || component.type === "editableGrid" || component.type === "customFieldsBlock"
@@ -3950,7 +3950,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     currentScope, writeWith, runSequence: (source) => sequenceRef.current(source), gridIteration, commitGrid,
     dialogs, openDialog, closeDialog, saveDialog, dialogStatus, dialogBusy, dialogOpener: (id) => dialogOpeners.current[id] ?? null,
     dialogOwned, rowOwned, headerOwned, buttonById, applyAssignments,
-    buttonAction: (button) => buttonActionOf(button.props ?? {}, queryById, dialogIds, inputIds),
+    buttonAction: (button) => {
+      const action = buttonActionOf(button.props ?? {}, queryById, dialogIds, inputIds);
+      if (action?.type !== "openDialog") return action;
+      // Boş açılan ve kaydeden pencere yalnız yeni veri girmek içindir: görüntüleme kipinde yazan düğme sayılır.
+      const dialog = dialogById[String(button.props?.dialogId)]?.props;
+      return dialog?.resetOnOpen === true && (dialog.saveQuery || dialog.saveSequence) ? { ...action, creates: true } : action;
+    },
     runRowAction, bulkDelete, tableStatus, tabKey,
     gridFor, blockFor, cardChanges, componentErrorIds, requestCloseDialog, isDirty, startNew,
     queryAllowed: runtimeQueryAllowed,

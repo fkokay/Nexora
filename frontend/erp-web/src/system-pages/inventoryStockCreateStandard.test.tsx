@@ -512,6 +512,12 @@ describe('Stok kartı: Resimler sekmesi', { timeout: 30000 }, () => {
     act(() => setPageParams(KEY, { id: S1, mode: 'view' }));
     await waitFor(() => expect(document.querySelector('.tenant-page-view-mode')).toBeTruthy(), T);
     await waitFor(() => expect(input('ad').value).toBe('Kalem'), T);
+    // Yeni kayıt penceresi açan düğmeler görüntüleme kipinde pasiftir.
+    expect(screen.getByRole('button', { name: 'Yeni kategori' }).hasAttribute('disabled') || screen.getByRole('button', { name: 'Yeni kategori' }).getAttribute('aria-disabled') === 'true').toBe(true);
+    fireEvent.click(tab('Birimler'));
+    const addUnit = await screen.findByRole('button', { name: 'Birim ekle' }, T);
+    fireEvent.click(addUnit);
+    expect(screen.queryByRole('dialog', { name: 'Birim ekle' })).toBeNull();
     fireEvent.click(tab('Resimler'));
     expect(await screen.findByRole('img', { name: 'Stok kartı ana resmi' }, T)).toBeTruthy();
     expect(screen.queryByLabelText('Resim ekle')).toBeNull();

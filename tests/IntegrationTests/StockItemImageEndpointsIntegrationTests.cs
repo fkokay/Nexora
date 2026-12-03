@@ -61,6 +61,15 @@ public sealed class StockItemImageEndpointsIntegrationTests
             Assert.Equal("image/jpeg", content.Content.Headers.ContentType?.MediaType);
             Assert.Equal(new byte[] { 0xff, 0xd8, 0xff, 0x00 }, await content.Content.ReadAsByteArrayAsync());
 
+            // Ana resim denetim kaydı, diğer resim işlemleri gibi stok kodunu kaynak olarak yazar.
+            Assert.Equal(HttpStatusCode.OK, (await client.PutAsync($"/api/stock/items/{ItemId}/images/{image.Id}/main", null)).StatusCode);
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+                var audit = await db.AuditEvents.SingleAsync(x => x.Action == "stock-item.image-main-set");
+                Assert.Equal("IMG-1", audit.Resource);
+            }
+
             using var invalid = new MultipartFormDataContent();
             invalid.Add(new ByteArrayContent("not an image"u8.ToArray()), "file", "valid.png");
             Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync($"/api/stock/items/{ItemId}/images", invalid)).StatusCode);

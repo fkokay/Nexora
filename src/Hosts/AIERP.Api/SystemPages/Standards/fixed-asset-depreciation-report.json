@@ -3,7 +3,7 @@
   "title": "Amortisman raporu",
   "description": "Kaydedilmiş amortismanları dönem ve kategori bazında inceleyin.",
   "module": "Duran Varlık",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:donem": {
@@ -30,14 +30,14 @@
       "since": 1,
       "label": "Amortisman raporu",
       "requires": [
-        "query:rapor"
+        "query:satirlar"
       ]
     },
     "component:raporYenile": {
       "since": 1,
       "label": "Raporu yenile",
       "requires": [
-        "query:rapor"
+        "query:satirlar"
       ]
     },
     "component:parametreDialog": {
@@ -58,9 +58,9 @@
         "component:parametreDialog"
       ]
     },
-    "query:rapor": {
-      "since": 1,
-      "label": "Amortisman raporunu getir",
+    "query:satirlar": {
+      "since": 2,
+      "label": "Amortisman rapor satırlarını getir",
       "requires": [
         "component:donem",
         "component:defter",
@@ -71,6 +71,21 @@
     "component:raporBlok": {
       "since": 1,
       "label": "Amortisman rapor bölümü",
+      "requires": [
+        "component:sonuc",
+        "component:bekleyenNotu"
+      ]
+    },
+    "component:bekleyenNotu": {
+      "since": 2,
+      "label": "Bekleyen kıymet notu",
+      "requires": [
+        "query:satirlar"
+      ]
+    },
+    "component:komutlar": {
+      "since": 2,
+      "label": "İşlem çubuğu (Excel)",
       "requires": [
         "component:sonuc"
       ]
@@ -106,10 +121,15 @@
         "type": "input",
         "name": "defter",
         "props": {
-          "inputType": "text",
-          "label": "Defter (accounting, tax, both)",
+          "inputType": "select",
+          "label": "Defter",
           "defaultValue": "accounting",
-          "slot": "dialog"
+          "slot": "dialog",
+          "staticOptions": [
+            "accounting=Muhasebe",
+            "tax=Vergi",
+            "both=İkisi"
+          ]
         }
       },
       {
@@ -154,17 +174,56 @@
         "type": "dataTable",
         "name": "sonuc",
         "props": {
-          "query": "rapor",
+          "query": "satirlar",
           "columns": [
-            "groups",
-            "totals",
-            "pendingCurrentMonthAssetCount"
+            "category",
+            "costBase",
+            "openingAccumulatedBase",
+            "periodDepreciationBase",
+            "closingAccumulatedBase",
+            "netBookValueBase",
+            "taxPeriodDepreciationBase",
+            "differenceBase"
           ],
           "columnLabels": [
-            "groups=Kategori grupları",
-            "totals=Genel toplam",
-            "pendingCurrentMonthAssetCount=Bu ay bekleyen kıymet"
+            "category=Kategori",
+            "costBase=Maliyet",
+            "openingAccumulatedBase=Dönem başı birikmiş",
+            "periodDepreciationBase=Dönem amortismanı",
+            "closingAccumulatedBase=Dönem sonu birikmiş",
+            "netBookValueBase=Net defter",
+            "taxPeriodDepreciationBase=Vergi amortismanı",
+            "differenceBase=Fark"
           ],
+          "slot": "item",
+          "columnFormats": [
+            "costBase=money",
+            "openingAccumulatedBase=money",
+            "periodDepreciationBase=money",
+            "closingAccumulatedBase=money",
+            "netBookValueBase=money",
+            "taxPeriodDepreciationBase=money",
+            "differenceBase=money"
+          ],
+          "totals": [
+            "costBase",
+            "openingAccumulatedBase",
+            "periodDepreciationBase",
+            "closingAccumulatedBase",
+            "netBookValueBase",
+            "taxPeriodDepreciationBase",
+            "differenceBase"
+          ],
+          "emptyText": "Gösterilecek amortisman satırı yok. Parametrelerden dönemi seçip raporu getirin."
+        }
+      },
+      {
+        "id": "bekleyenNotu",
+        "type": "text",
+        "name": "bekleyenNotu",
+        "props": {
+          "text": "Bu ay amortismanı bekleyen kıymet: {{satirlar.meta.pendingCurrentMonthAssetCount}}",
+          "visibleWhen": "satirlar.meta.pendingCurrentMonthAssetCount != null",
           "slot": "item"
         }
       },
@@ -173,9 +232,9 @@
         "type": "button",
         "name": "raporYenile",
         "props": {
-          "text": "Yenile",
+          "text": "Raporu getir",
           "actionType": "query",
-          "queryId": "rapor",
+          "queryId": "satirlar",
           "slot": "actions",
           "disabledWhen": "donem.value == null || bitis.value == null",
           "disabledReason": "Başlangıç ve bitiş aylarını seçin."
@@ -200,18 +259,38 @@
           "title": "Amortisman raporu",
           "columns": 1,
           "members": [
-            "sonuc"
+            "sonuc",
+            "bekleyenNotu"
           ],
           "slot": "block"
+        }
+      },
+      {
+        "id": "komutlar",
+        "type": "actionBar",
+        "name": "komutlar",
+        "props": {
+          "exportTable": "sonuc",
+          "hiddenCommands": [
+            "refresh",
+            "new",
+            "open",
+            "view",
+            "save",
+            "delete",
+            "filter",
+            "print"
+          ],
+          "slot": "commands"
         }
       }
     ],
     "queries": [
       {
-        "id": "rapor",
-        "name": "rapor",
+        "id": "satirlar",
+        "name": "satirlar",
         "kind": "read",
-        "operation": "duranVarlik.amortisman.rapor",
+        "operation": "duranVarlik.amortisman.raporSatirlari",
         "runOn": "manual",
         "parameters": [
           {
@@ -245,5 +324,113 @@
     "template": {
       "name": "free"
     }
-  }
+  },
+  "updates": [
+    {
+      "id": "v2-tablo",
+      "label": "Rapor kategori tablosu olarak gelir; defter seçimi ve Excel eklendi",
+      "below": 2,
+      "add": [
+        "query:satirlar",
+        "component:bekleyenNotu",
+        "component:komutlar"
+      ],
+      "set": [
+        {
+          "component": "defter",
+          "prop": "inputType",
+          "from": [
+            "text"
+          ]
+        },
+        {
+          "component": "defter",
+          "prop": "label",
+          "from": [
+            "Defter (accounting, tax, both)"
+          ]
+        },
+        {
+          "component": "defter",
+          "prop": "staticOptions",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "sonuc",
+          "prop": "query",
+          "from": [
+            "rapor"
+          ]
+        },
+        {
+          "component": "sonuc",
+          "prop": "columns",
+          "from": [
+            [
+              "groups",
+              "totals",
+              "pendingCurrentMonthAssetCount"
+            ]
+          ]
+        },
+        {
+          "component": "sonuc",
+          "prop": "columnLabels",
+          "from": [
+            [
+              "groups=Kategori grupları",
+              "totals=Genel toplam",
+              "pendingCurrentMonthAssetCount=Bu ay bekleyen kıymet"
+            ]
+          ]
+        },
+        {
+          "component": "sonuc",
+          "prop": "columnFormats",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "sonuc",
+          "prop": "totals",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "sonuc",
+          "prop": "emptyText",
+          "from": [
+            null
+          ]
+        },
+        {
+          "component": "raporYenile",
+          "prop": "text",
+          "from": [
+            "Yenile"
+          ]
+        },
+        {
+          "component": "raporYenile",
+          "prop": "queryId",
+          "from": [
+            "rapor"
+          ]
+        }
+      ],
+      "append": [
+        {
+          "component": "raporBlok",
+          "prop": "members",
+          "values": [
+            "bekleyenNotu"
+          ]
+        }
+      ]
+    }
+  ]
 }

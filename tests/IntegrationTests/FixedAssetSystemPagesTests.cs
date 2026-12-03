@@ -35,7 +35,7 @@ public sealed class FixedAssetSystemPagesTests
         "duranVarlik.amortisman.topluOnizleme", "duranVarlik.amortisman.topluAtlanan", "duranVarlik.amortisman.topluKayitli",
         "duranVarlik.amortisman.topluKaydet", "duranVarlik.amortisman.topluGecmis", "duranVarlik.amortisman.topluDetay",
         "duranVarlik.vergiAmortismani.kaydet", "duranVarlik.eldenCikarma.kaydet", "duranVarlik.zimmet.listele", "duranVarlik.zimmet.iadeAl", "duranVarlik.zimmet.liste", "duranVarlik.zimmet.ozet",
-        "duranVarlik.amortisman.rapor", "duranVarlik.kategori.etkinler", "duranVarlik.kategori.listele", "duranVarlik.kategori.olustur", "duranVarlik.kategori.guncelle", "duranVarlik.kategori.pasiflestir"
+        "duranVarlik.amortisman.rapor", "duranVarlik.amortisman.raporSatirlari", "duranVarlik.kategori.etkinler", "duranVarlik.kategori.listele", "duranVarlik.kategori.olustur", "duranVarlik.kategori.guncelle", "duranVarlik.kategori.pasiflestir"
     ];
     private static readonly string[] Reads =
     [
@@ -43,7 +43,7 @@ public sealed class FixedAssetSystemPagesTests
         "duranVarlik.vukOmurKatalogu", "duranVarlik.edinim.muhasebe", "duranVarlik.amortisman.plani", "duranVarlik.vergiAmortismani.plani",
         "duranVarlik.amortisman.topluOnizleme", "duranVarlik.amortisman.topluAtlanan", "duranVarlik.amortisman.topluKayitli", "duranVarlik.amortisman.topluGecmis",
         "duranVarlik.amortisman.topluDetay",
-        "duranVarlik.zimmet.listele", "duranVarlik.zimmet.liste", "duranVarlik.zimmet.ozet", "duranVarlik.amortisman.rapor", "duranVarlik.kategori.etkinler", "duranVarlik.kategori.listele"
+        "duranVarlik.zimmet.listele", "duranVarlik.zimmet.liste", "duranVarlik.zimmet.ozet", "duranVarlik.amortisman.rapor", "duranVarlik.amortisman.raporSatirlari", "duranVarlik.kategori.etkinler", "duranVarlik.kategori.listele"
     ];
 
     // ---- Catalog ----
@@ -257,7 +257,7 @@ public sealed class FixedAssetSystemPagesTests
     [InlineData("fixed-asset-card", "Kıymet kartı", 2, "record")]
     [InlineData("fixed-asset-assignments", "Zimmet listesi", 1, "list")]
     [InlineData("fixed-asset-categories", "Duran varlık kategorileri", 1, "list")]
-    [InlineData("fixed-asset-depreciation-report", "Amortisman raporu", 1, "free")]
+    [InlineData("fixed-asset-depreciation-report", "Amortisman raporu", 2, "free")]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version, string? template)
     {
         var standard = SystemPageStandards.All[key];
@@ -269,6 +269,22 @@ public sealed class FixedAssetSystemPagesTests
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
         Assert.All(operations, name => Assert.True((name.StartsWith("duranVarlik.", StringComparison.Ordinal) || name == "finans.muhasebe.hesap.listele")
             && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
+    }
+
+    [Fact]
+    public void Untouched_v1_depreciation_report_copy_gets_the_category_table_once()
+    {
+        const string key = "fixed-asset-depreciation-report";
+        var standard = SystemPageStandards.All[key];
+        var update = Assert.Single(standard.Updates, x => x.Id == "v2-tablo");
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        var copy = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "SystemPageCopies", key + "-v1.json")))!.AsObject();
+        Assert.True(SystemPageUpdates.TryApply(update, current, copy));
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
+        var table = copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "sonuc");
+        Assert.Equal("satirlar", (string)table["props"]!["query"]!);
+        Assert.Contains(copy["queries"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "satirlar");
+        Assert.False(SystemPageUpdates.TryApply(update, current, copy));
     }
 
     [Fact]

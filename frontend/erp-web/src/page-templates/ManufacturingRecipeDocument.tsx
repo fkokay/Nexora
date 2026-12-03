@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, loadAllPages } from "../erpApi";
+import "./page-templates.css";
+import "./manufacturing-recipe-document.css";
 
 type StockOption = { id: string; code: string; name: string; isActive: boolean };
 type WorkCenterOption = { id: string; code: string; name: string; isActive: boolean };
@@ -50,7 +52,11 @@ export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string
   const activeCenters = workCenters.filter(x => x.isActive);
   const stockLabel = (id: string, fallback?: string) => recordLabel(stockItems.find(x => x.id === id) ?? { code: "", name: fallback || "Pasif veya erişilemeyen stok kartı" });
   const centerLabel = (id: string, fallback?: string) => recordLabel(workCenters.find(x => x.id === id) ?? { code: "", name: fallback || "Pasif veya erişilemeyen iş merkezi" });
-  return <main className="belge-template-page"><header><h1>{recipe.code || "Yeni üretim reçetesi"}</h1><span>{recipe.isActive ? "Aktif" : "Pasif"}</span></header>
+  return <main className="belge-template-page mrd-page"><header className="mrd-head"><h1>{recipe.code || "Yeni üretim reçetesi"}</h1><span className={`belge-badge${recipe.isActive ? " is-Open" : ""}`}>{recipe.isActive ? "Aktif" : "Pasif"}</span></header>
+    <div className="mrd-bar"><button type="button" className="is-primary" disabled={busy} onClick={() => void save()}>Kaydet</button>
+      {id && recipe.isActive && <button type="button" disabled={busy} onClick={() => void transition("deactivate")}>Pasife al</button>}
+      {id && !recipe.isActive && <button type="button" disabled={busy} onClick={() => void transition("activate")}>Etkinleştir</button>}</div>
+    {message && <p role="status" className="mrd-message">{message}</p>}
     <section className="belge-fields" aria-label="Reçete alanları">{cell("Kod", recipe.code, v => edit("code", v))}{cell("Ad", recipe.name, v => edit("name", v))}
       <label>Mamul stok kartı<select aria-label="Mamul stok kartı" value={recipe.productStockItemId} onChange={e => edit("productStockItemId", e.target.value)} required>
         <option value="">Mamul seçin</option>{recipe.productStockItemId && !activeStock.some(x => x.id === recipe.productStockItemId) && <option value={recipe.productStockItemId}>{stockLabel(recipe.productStockItemId, recipe.productName)} (pasif)</option>}
@@ -63,18 +69,15 @@ export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string
       options={activeCenters.map(x => ({ id: x.id, label: recordLabel(x) }))} displayValue={row => centerLabel(String(row.workCenterId ?? ""), typeof row.workCenterName === "string" ? row.workCenterName : undefined)} workCenters={workCenters}
       onRows={rows => edit("operations", rows.map((r, i) => ({ ...r, sequence: i + 1 })) as RouteLine[])} max={50} />
     <p>Her operasyon için tercih edilen iş merkezi zorunludur. Alternatif iş merkezleri isteğe bağlıdır ve aynı operasyonu yapabilen diğer merkezler olarak seçilir.</p>
-    <section className="belge-totals"><h2>Özet</h2><p>Bileşen sayısı: {recipe.lines.length} · Operasyon sayısı: {recipe.operations.length}</p>
+    <section className="belge-totals mrd-summary"><h2>Özet</h2><p>Bileşen sayısı: {recipe.lines.length} · Operasyon sayısı: {recipe.operations.length}</p>
       <p>Toplam standart maliyet: {recipe.lines.reduce((sum, x) => sum + num(x.quantity) * (1 + num(x.scrapPercent) / 100) * num(x.standardUnitCostBase), 0).toLocaleString("tr-TR")}</p></section>
-    <section className="belge-activity" aria-label="İşlem günlüğü"><h2>İşlem günlüğü</h2><ul>{activity.map((item, i) => <li key={`${item.createdAt}-${i}`}><strong>{item.step}</strong>{item.message ? ` — ${item.message}` : ""}</li>)}</ul></section>
-    {message && <p role="status">{message}</p>}<button disabled={busy} onClick={() => void save()}>Kaydet</button>
-    {id && recipe.isActive && <button disabled={busy} onClick={() => void transition("deactivate")}>Pasife al</button>}
-    {id && !recipe.isActive && <button disabled={busy} onClick={() => void transition("activate")}>Etkinleştir</button>}</main>;
+    <section className="belge-activity" aria-label="İşlem günlüğü"><h2>İşlem günlüğü</h2><ul>{activity.map((item, i) => <li key={`${item.createdAt}-${i}`}><strong>{item.step}</strong>{item.message ? ` — ${item.message}` : ""}</li>)}</ul></section></main>;
 }
 
 function RecipeGrid({ title, labels, rows, fields, onRows, max = 200, options = [], displayValue, workCenters = [] }: { title: string; labels: string[]; rows: Record<string, unknown>[]; fields: string[]; onRows: (rows: Record<string, unknown>[]) => void; max?: number; options?: { id: string; label: string }[]; displayValue?: (row: Record<string, unknown>) => string; workCenters?: WorkCenterOption[] }) {
   const update = (index: number, field: string, value: unknown) => onRows(rows.map((x, ix) => ix === index ? { ...x, [field]: value } : x));
   const centerField = title === "Rota";
-  return <section aria-label={title}><h2>{title}</h2><div className="belge-grid-scroll"><table><thead><tr>{labels.map(x => <th key={x}>{x}</th>)}<th /></tr></thead><tbody>
+  return <section className="mrd-card" aria-label={title}><div className="mrd-card-head"><h2>{title}</h2><button type="button" disabled={rows.length >= max} onClick={() => onRows([...rows, Object.fromEntries(fields.map(x => [x, x === "eligibleWorkCenterIds" ? [] : ""]))])}>Satır ekle</button></div><div className="belge-grid-scroll"><table><thead><tr>{labels.map(x => <th key={x}>{x}</th>)}<th /></tr></thead><tbody>
     {rows.map((row, i) => <tr key={i}>{fields.map((field, j) => <td key={field}>
       {field === "eligibleWorkCenterIds" && centerField ? <select multiple size={3} aria-label={`Alternatif iş merkezleri ${i + 1}`} value={(row.eligibleWorkCenterIds as string[] ?? []).filter(x => x !== row.workCenterId)} onChange={e => update(i, field, [...Array.from(e.currentTarget.selectedOptions, x => x.value), ...(row.workCenterId ? [String(row.workCenterId)] : [])])}>
         {workCenters.filter(x => x.id !== row.workCenterId && (x.isActive || (row.eligibleWorkCenterIds as string[] ?? []).includes(x.id))).map(x => <option key={x.id} value={x.id}>{recordLabel(x)}{x.isActive ? "" : " (pasif)"}</option>)}
@@ -86,5 +89,5 @@ function RecipeGrid({ title, labels, rows, fields, onRows, max = 200, options = 
         } else update(i, field, e.target.value);
       }} required><option value="">{field === "workCenterId" ? "İş merkezi seçin" : "Stok kartı seçin"}</option>{String(row[field] ?? "") && !options.some(x => x.id === row[field]) && <option value={String(row[field])}>{displayValue?.(row)} (pasif)</option>}{options.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
         : <input aria-label={`${labels[j]} ${i + 1}`} value={Array.isArray(row[field]) ? (row[field] as string[]).join(", ") : String(row[field] ?? "")} onChange={e => update(i, field, e.target.value)} />}</td>)}<td><button aria-label={`${title} satırını sil`} onClick={() => onRows(rows.filter((_, ix) => ix !== i))}>Sil</button></td></tr>)}
-    </tbody></table></div><button disabled={rows.length >= max} onClick={() => onRows([...rows, Object.fromEntries(fields.map(x => [x, x === "eligibleWorkCenterIds" ? [] : ""]))])}>Satır ekle</button></section>;
+    {rows.length === 0 && <tr><td className="mrd-empty" colSpan={labels.length + 1}>Henüz satır yok.</td></tr>}</tbody></table></div></section>;
 }

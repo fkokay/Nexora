@@ -110,6 +110,19 @@ internal static partial class ErpOperationCatalog
         yield return Read(FixedAssetModule, "duranVarlik.zimmet.liste", "Zimmet listesini getir", assets + "/assignments", [Query("status", "text"), Query("q", "text"), Query("department", "text"), .. paging], List(Cols("assignmentId:guid", "assetId:guid", "employeeId:guid", "personnelCode:text", "employeeName:text", "department:text", "employmentStatus:text", "assetCode:text", "assetName:text", "category:text", "assignedDate:date", "returnedDate:date", "location:text", "netBookValueBase:decimal", "rowVersion:text"), "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
         yield return Read(FixedAssetModule, "duranVarlik.zimmet.ozet", "Zimmet özetini getir", assets + "/assignments/summary", [], Record(Relabel(Cols("openCount:int", "distinctEmployeeCount:int", "openNetBookValueBase:decimal", "activeAssetsWithoutOpenAssignment:int", "terminatedEmployeeOpenAssignmentCount:int"), ("openCount", "Açık zimmet"))));
         yield return Read(FixedAssetModule, "duranVarlik.amortisman.rapor", "Amortisman raporunu getir", assets + "/depreciation-report", [Query("from", "date"), Query("to", "date"), Query("book", "text"), Query("category", "text"), Query("includeDisposed", "bool")], Record(Cols("from:date", "to:date", "book:text", "groups:json", "totals:json", "pendingCurrentMonthAssetCount:int")));
+        yield return Read(FixedAssetModule, "duranVarlik.amortisman.raporSatirlari", "Amortisman raporu satırlarını getir", assets + "/depreciation-report/rows",
+            [Query("from", "date"), Query("to", "date"), Query("book", "text"), Query("category", "text"), Query("includeDisposed", "bool")],
+            List([
+                    new("category", "Kategori", "text"),
+                    new("costBase", "Maliyet", "decimal"),
+                    new("openingAccumulatedBase", "Dönem başı birikmiş", "decimal"),
+                    new("periodDepreciationBase", "Dönem amortismanı", "decimal"),
+                    new("closingAccumulatedBase", "Dönem sonu birikmiş", "decimal"),
+                    new("netBookValueBase", "Net defter değeri", "decimal"),
+                    new("taxPeriodDepreciationBase", "Vergi amortismanı", "decimal"),
+                    new("differenceBase", "Fark", "decimal"),
+                ], "rows")
+                with { MetaPaths = ["from", "to", "book", "pendingCurrentMonthAssetCount"] });
         var cats = assets + "/categories";
         yield return Read(FixedAssetModule, "duranVarlik.kategori.listele", "Duran varlık kategorilerini listele", cats, [Query("activeOnly", "bool")], List(Cols("id:guid", "code:text", "name:text", "defaultUsefulLifeMonths:int", "defaultResidualPercent:decimal", "defaultVukUsefulLifeCode:text", "isActive:bool", "assetCount:int", "rowVersion:text"), null));
         yield return Read(FixedAssetModule, "duranVarlik.kategori.etkinler", "Etkin duran varlık kategorileri", cats, [], List(Cols("id:guid", "code:text", "name:text", "defaultUsefulLifeMonths:int", "defaultResidualPercent:decimal", "defaultVukUsefulLifeCode:text", "isActive:bool", "assetCount:int", "rowVersion:text"), null)) with { FixedQuery = new Dictionary<string, object?>(StringComparer.Ordinal) { ["activeOnly"] = true } };

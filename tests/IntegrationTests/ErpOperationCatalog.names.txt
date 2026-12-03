@@ -82,6 +82,7 @@ duranVarlik.alisFaturalari
 duranVarlik.amortisman.kaydet
 duranVarlik.amortisman.plani
 duranVarlik.amortisman.rapor
+duranVarlik.amortisman.raporSatirlari
 duranVarlik.amortisman.topluAtlanan
 duranVarlik.amortisman.topluDetay
 duranVarlik.amortisman.topluGecmis

@@ -439,3 +439,5 @@ html[data-theme="dark"] #root .fh-page {
 
 /* The legacy finance-workbench-page root (kept for the embedded panels) spaces its heading itself. */
 #root .fh-page > .page-heading { margin: 0; }
+/* Genel muhasebe: Kaydet sayfa başlığındaki düğme sırasındadır; üstteki işlem çubuğu gizlenir (Ctrl+S çalışmaya devam eder). */
+.content:has(.ledger-overview-page .accounting-rule-profiles) .nx-action-bar-slot{display:none}

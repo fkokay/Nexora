@@ -151,6 +151,15 @@ function LedgerOverview({
           </div>
         </div>
         <div className="heading-actions">
+          {tab === "profiles" && (
+            <button type="button" className="primary" onClick={() => {
+              const form = document.querySelector<HTMLFormElement>(".ledger-overview-page .accounting-rule-form-host form");
+              // Kayıt sürerken formun gönder düğmesi pasiftir; ikinci gönderim yapılmaz.
+              if (form && !form.querySelector('[type="submit"]:disabled')) form.requestSubmit();
+            }}>
+              Kaydet
+            </button>
+          )}
           <button type="button" className="secondary" onClick={() => go("finance-trial-balance")}>
             Mizan
           </button>
@@ -161,7 +170,7 @@ function LedgerOverview({
             <span>Aktar</span>
             {isReady(sources) && <span>({sourceRows.length.toLocaleString("tr-TR")})</span>}
           </button>
-          <button type="button" className="primary" onClick={() => go("finance-journal-voucher-document")}>
+          <button type="button" className={tab === "profiles" ? "secondary" : "primary"} onClick={() => go("finance-journal-voucher-document")}>
             Yeni yevmiye fişi
           </button>
         </div>
