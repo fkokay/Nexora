@@ -375,6 +375,18 @@ html[data-theme="dark"] .saved-history > div { background: var(--erp-surface); }
   gap: 12px;
   min-width: 0;
 }
+.report-studio .report-source-pane,
+.report-studio .report-source-pane > *,
+.report-studio .report-source-pane label,
+.report-studio .report-source-pane select,
+.report-studio .report-source-pane input {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.report-studio .report-source-pane select,
+.report-studio .report-source-pane .report-field-search { width: 100%; }
+.report-studio .report-source-pane small { overflow-wrap: anywhere; white-space: normal; }
 .report-studio .report-pane,
 .report-studio .report-builder.report-pane,
 .report-studio .report-saved.report-pane {

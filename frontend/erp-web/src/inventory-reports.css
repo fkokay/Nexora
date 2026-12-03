@@ -56,3 +56,11 @@
 .inventory-reports-page td {
   overflow-wrap: anywhere;
 }
+
+.foreign-trade-report-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.foreign-trade-report-tabs { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--nx-line); border-radius: 7px; background: var(--nx-canvas); }
+.foreign-trade-report-tabs button { min-height: 32px; padding: 0 11px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--nx-muted); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.foreign-trade-report-tabs button:hover { color: var(--nx-text); background: var(--nx-surface); }
+.foreign-trade-report-tabs button.active { border-color: var(--nx-line); background: var(--nx-surface); color: var(--nx-primary-strong); box-shadow: 0 1px 2px color-mix(in srgb, var(--nx-text) 8%, transparent); }
+html[data-theme="dark"] .foreign-trade-report-tabs { border-color: var(--erp-border); background: var(--erp-surface-soft); }
+html[data-theme="dark"] .foreign-trade-report-tabs button.active { border-color: var(--erp-border); background: var(--erp-surface); color: var(--nx-primary); }

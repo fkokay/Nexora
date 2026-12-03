@@ -500,6 +500,11 @@ function AppContent() {
         label: locale === "en" ? "Foreign trade" : "Dış Ticaret",
         description: locale === "en" ? "Foreign trade" : "Dış Ticaret",
       },
+      {
+        page: "modules",
+        label: locale === "en" ? "Module marketplace" : "Modül pazaryeri",
+        description: locale === "en" ? "Module marketplace" : "Modül pazaryeri",
+      },
       ...Object.keys(manufacturingPageTitles).map((key) => ({
         page: key,
         label: manufacturingPageTitle(key as ManufacturingPageKey, locale),

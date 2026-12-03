@@ -1,6 +1,7 @@
 import { Plus, Search } from "lucide-react";
 import type { PermissionDefinition, PermissionRule } from "../../erp-types";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
+import { permissionActionLabel as actionLabel, permissionResourceLabel } from "../permissionResourceLabels";
 
 type Props = {
   rules: PermissionRule[];
@@ -52,7 +53,7 @@ export function PermissionRulesPanel({
             onClick={() => setSelectedRuleId(rule.id)}
           >
             <div className="request-info">
-              <b>{definitions.find((definition) => definition.code === rule.permissionCode)?.description || "İzin"}</b>
+              <b>{definitions.find((definition) => definition.code === rule.permissionCode) ? permissionResourceLabel(rule.permissionCode, definitions.find((definition) => definition.code === rule.permissionCode)!.description) : "İzin"}</b>
               <small className="security-technical-key">{rule.permissionCode}</small>
               <small>
                 {rule.subjectType === "Role"
@@ -80,11 +81,11 @@ export function PermissionRulesPanel({
       {selectedRule && (
         <RecordDetailPanel ariaLabel="İzin kuralı ayrıntısı" className="security-record-pane" kind="Erişim kuralı"
           code={selectedRule.permissionCode}
-          title={definitions.find((definition) => definition.code === selectedRule.permissionCode)?.description || "İzin"}
+          title={definitions.find((definition) => definition.code === selectedRule.permissionCode) ? permissionResourceLabel(selectedRule.permissionCode, definitions.find((definition) => definition.code === selectedRule.permissionCode)!.description) : "İzin"}
           tags={<><span>{selectedRule.isActive ? "Etkin" : "Pasif"}</span><span>{selectedRule.effect === "Allow" ? "İzin ver" : "Reddet"}</span></>}
           facts={[
             { label: "Özne", value: selectedRule.subjectType === "Role" ? roleLabel(selectedRule.subjectRole) : `${selectedRule.subjectDisplayName || selectedRule.subjectUserId} · üye` },
-            { label: "Eylem", value: <>{actionLabel(selectedRule.action)} <small className="security-technical-key">{selectedRule.action}</small></> },
+            { label: "Eylem", value: actionLabel(selectedRule.action) },
             { label: "Kaynak", value: selectedRule.resourceType || "Tüm kaynaklar" },
             { label: "Koşul", value: selectedRule.attributeName ? `${attributeLabel(selectedRule.attributeName)} ${operatorLabel(selectedRule.attributeOperator)} ${selectedRule.attributeValue}` : "Koşul yok" },
             { label: "Oluşturulma", value: new Date(selectedRule.createdAt).toLocaleString("tr-TR") },
@@ -96,7 +97,6 @@ export function PermissionRulesPanel({
   );
 }
 
-const actionLabel = (action: string) => action === "read" ? "Görüntüleme" : action === "write" ? "Değişiklik" : action === "delete" ? "Silme" : action;
 const roleLabel = (role: string | null) => role === "TenantAdmin" ? "Firma yöneticisi" : role === "TenantDeveloper" ? "Uyarlama geliştiricisi" : "Firma kullanıcısı";
 const operatorLabel = (operator: string | null) => operator === "Equals" ? "eşittir" : operator === "NotEquals" ? "eşit değildir" : operator === "In" ? "şunlardan biri" : operator || "";
 const attributeLabel = (attribute: string | null) => attribute ? ({ "resource.status": "Kayıt durumu", "resource.customerId": "Müşteri", "resource.supplierId": "Tedarikçi", "resource.ownerUserId": "Sorumlu kullanıcı" }[attribute] || attribute) : "";
