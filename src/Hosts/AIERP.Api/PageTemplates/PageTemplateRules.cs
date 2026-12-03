@@ -221,7 +221,7 @@ internal static class PageTemplateRules
     { "indicators", "filters", "list", "actions", "rowActions", "detail", "above", "below", CommandsSlot, DialogsSlot, DialogSlot };
 
     internal static readonly IReadOnlySet<string> RecordSlots = new HashSet<string>(StringComparer.Ordinal)
-    { "summary", "actions", "tabAction", "tabs", "head", "section", "field", "lines", "note", CustomFieldsSlot, "above", "below", "rowActions", CommandsSlot, DialogsSlot, DialogSlot };
+    { "summary", "actions", "tabAction", "tabs", "head", "section", "field", "lines", "note", CustomFieldsSlot, "images", "above", "below", "rowActions", CommandsSlot, DialogsSlot, DialogSlot };
 
     /// <summary>The Kayıt kartı slot of its custom fields block (in exactly one tab).</summary>
     internal const string CustomFieldsSlot = "customFields";
@@ -241,7 +241,7 @@ internal static class PageTemplateRules
     private static readonly Dictionary<string, string> RecordSlotTypes = new(StringComparer.Ordinal)
     {
         ["summary"] = "recordHeader", ["actions"] = "button", ["tabAction"] = "button", ["tabs"] = "tabs", ["section"] = "formCard", ["head"] = "formCard",
-        ["field"] = "input", ["lines"] = "dataTable", ["note"] = "text", [CustomFieldsSlot] = "customFieldsBlock", ["rowActions"] = "button", [CommandsSlot] = "actionBar"
+        ["field"] = "input", ["lines"] = "dataTable", ["note"] = "text", [CustomFieldsSlot] = "customFieldsBlock", ["images"] = "stockImages", ["rowActions"] = "button", [CommandsSlot] = "actionBar"
     };
 
     internal static readonly IReadOnlySet<string> BelgeSlots = new HashSet<string>(StringComparer.Ordinal)
@@ -361,7 +361,7 @@ internal static class PageTemplateRules
         foreach (var (component, _, _) in placed.Where(x => x.Slot == "tabAction" && x.Type == "button"))
             if (tabbed.Count(x => x == Id(component)) != 1) return BlockOutsideTab;
         if (placed.Count(x => x.Slot == CustomFieldsSlot) > 1) return OzelAlanIki;
-        foreach (var (component, _, _) in placed.Where(x => x.Slot is "section" or "lines" or "note" or CustomFieldsSlot))
+        foreach (var (component, _, _) in placed.Where(x => x.Slot is "section" or "lines" or "note" or "images" or CustomFieldsSlot))
             if (tabbed.Count(x => x == Id(component)) != 1) return BlockOutsideTab;
 
         var sectionInputs = placed.Where(x => x.Slot is "section" or "head").SelectMany(x => StringArray(x.Component, "inputs")).ToList();

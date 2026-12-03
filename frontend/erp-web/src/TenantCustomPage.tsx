@@ -63,6 +63,7 @@ import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries
 import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS } from "./custom-page/DataTableGrid";
 import { CLIENT_PAGE_SIZES, DEFAULT_CLIENT_PAGE_SIZE } from "./page-templates/listResponsive";
 import { CustomFieldsBlock } from "./custom-page/CustomFieldsBlock";
+import { StockCardImageTab } from "./inventory/components/StockCardImages";
 import { emptyGridState, fixedRowValues, gridReducer, gridScope, iterationRows, parseColumnEntries, parseGridColumns, sentDrafts, validateGrid, wireRow, MATRIX_MAX_ROWS,
   type GridAction, type GridColumn, type GridDraft, type GridMode, type GridState } from "./custom-page/gridState";
 import { countedGridState, filledGridState, gridEngineReducer, lockedColumns, lookupFillCells, optionRowOf, parseGridEngine, withFormulaColumns, withoutLockedErrors,
@@ -1538,10 +1539,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         .map((button) => renderPageButton(button, bindProps(button.props ?? {}, runtime.scope), {}, token, pageCode, runtime));
       // Kayıt kartının yeni kayıt kipi: "Yeni <sayfa adı>", "Kaydedilmedi", değer yok (taslak 08).
       const fresh = runtime.record?.isNew === true;
+      const imageItemId = raw.stockImageHeader === true ? templateText("{{kart.rows[0].id}}", runtime.scope) : undefined;
       return <RecordHeader key={component.id} icon={textValue(raw.icon) || undefined} style={style} record={runtime.record ? { isNew: runtime.record.isNew } : undefined}
         title={fresh ? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
         subtitle={fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope)}
         fields={fresh ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
+        token={imageItemId ? token : undefined} imageItemId={imageItemId}
         badgeText={!fresh && conditionHolds(raw.badgeVisibleWhen, runtime.scope, false) ? textValue(raw.badgeText) : undefined} />;
     }
     case "tabs": {
@@ -1752,6 +1755,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const disabled = componentDisabled(component, runtime);
       const columns = props.columns === 1 || props.columns === 3 ? props.columns : 2;
       return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} />;
+    }
+    case "stockImages": {
+      if (!runtime) return null;
+      const itemId = templateText("{{kart.rows[0].id}}", runtime.scope);
+      return <StockCardImageTab key={component.id} token={token} itemId={itemId || undefined} isNew={runtime.record?.isNew === true || !itemId} readOnly={props.mode !== "edit"} />;
     }
     case "image": {
       const height = typeof props.height === "number" && Number.isFinite(props.height) ? Math.max(40, Math.min(400, Math.round(props.height))) : 160;
