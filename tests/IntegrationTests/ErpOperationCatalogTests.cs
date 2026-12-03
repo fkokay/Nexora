@@ -729,6 +729,8 @@ public sealed class ErpOperationCatalogTests
             && !x.Name.StartsWith("crm.", StringComparison.Ordinal)
             && !x.Name.StartsWith("satis.", StringComparison.Ordinal) && !x.Name.StartsWith("finans.", StringComparison.Ordinal) && !x.Name.StartsWith("ik.", StringComparison.Ordinal) && !x.Name.StartsWith("duranVarlik.", StringComparison.Ordinal)
             && !x.Name.StartsWith("disTicaret.", StringComparison.Ordinal)
+            // The project lookup is a new selector operation; its q search parameter is part of the new contract.
+            && x.Name != "proje.listele"
             && !ManufacturingSystemPagesTests.IsNewOperation(x.Name)
             && !PurchasingErpOperationCatalogTests.IsSystemPageOperation(x.Name)))
         {

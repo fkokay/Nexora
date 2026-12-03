@@ -133,7 +133,7 @@
     "template": { "name": "list" }
   },
   "updates": [
-    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 5, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 5, "set": [{"component": "liste", "prop": "columns", "from": [["code", "deliveryCode", "orderCode", "customerName", "invoiceDate", "lineCount", "grandTotal", "status"]]}, {"component": "liste", "prop": "optionalColumns", "from": [null]}]}
   ,
     {"id":"project-context","label":"Project reference is available on document rows","below":6,"set":[{"component":"liste","prop":"columns","from":[["code","deliveryCode","orderCode","customerName","invoiceDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[["orderCode","lineCount"]]},{"component":"liste","prop":"columnLabels","from":[["code=Fatura no","deliveryCode=İrsaliye","orderCode=Sipariş","customerName=Müşteri","invoiceDate=Fatura tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","customerTaxNumber=Müşteri vergi no","invoiceType=Fatura türü","currencyCode=Döviz","createdAt=Oluşturulma"]]}]}]
 }

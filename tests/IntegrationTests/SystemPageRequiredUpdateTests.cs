@@ -67,13 +67,13 @@ public sealed class SystemPageRequiredUpdateTests
         {
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
             var page = await db.TenantCustomPages.AsNoTracking().SingleAsync(x => x.Id == pageId);
-            Assert.Equal((5, version, true), (page.Revision, page.StandardVersion, page.IsPublished));
+            Assert.Equal((6, version, true), (page.Revision, page.StandardVersion, page.IsPublished));
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(page.DefinitionJson), definition), "the served definition is the stored one");
             var revisions = await db.TenantCustomPageRevisions.AsNoTracking().Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).ToListAsync();
-            Assert.Equal(["CreatedFromStandard", "Update:zincir", "Update:rozet", "Update:etiket", "Update:irsaliye-ac"], revisions.Select(x => x.ChangeKind));
+            Assert.Equal(["CreatedFromStandard", "Update:zincir", "Update:rozet", "Update:etiket", "Update:irsaliye-ac", "Update:project-context"], revisions.Select(x => x.ChangeKind));
             Assert.All(revisions.Skip(1), x => Assert.Equal((Guid.Empty, (int?)version), (x.ChangedByUserId, x.StandardVersion)));
             var audits = await db.AuditEvents.AsNoTracking().Where(x => x.Action == "system-page.standard-updated").ToListAsync();
-            Assert.Equal(4, audits.Count);
+            Assert.Equal(5, audits.Count);
             Assert.All(audits, x => Assert.Equal((TenantA, (Guid?)null, "custom-page:@sales-orders"), (x.TenantId!.Value, x.UserId, x.Resource)));
         }
 
@@ -82,7 +82,7 @@ public sealed class SystemPageRequiredUpdateTests
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-            Assert.Equal(5, await db.TenantCustomPageRevisions.CountAsync(x => x.CustomPageId == pageId));
+            Assert.Equal(6, await db.TenantCustomPageRevisions.CountAsync(x => x.CustomPageId == pageId));
         }
 
         // "Yeni" offers for the copy.
@@ -117,7 +117,7 @@ public sealed class SystemPageRequiredUpdateTests
         Assert.Empty(offered); // templated standard → nothing offered to a templateless copy
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-        Assert.Equal(["CreatedFromStandard", "Update:rozet", "Update:etiket", "Update:irsaliye-ac"], await db.TenantCustomPageRevisions.AsNoTracking()
+        Assert.Equal(["CreatedFromStandard", "Update:rozet", "Update:etiket", "Update:irsaliye-ac", "Update:project-context"], await db.TenantCustomPageRevisions.AsNoTracking()
             .Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync());
     }
 
@@ -152,7 +152,7 @@ public sealed class SystemPageRequiredUpdateTests
         Assert.NotNull(Find(definition, "onaylaDugmesi"));
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-        Assert.Equal(4, await db.TenantCustomPageRevisions.CountAsync(x => x.ChangeKind.StartsWith("Update:")));
+        Assert.Equal(5, await db.TenantCustomPageRevisions.CountAsync(x => x.ChangeKind.StartsWith("Update:")));
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public sealed class SystemPageRequiredUpdateTests
         Assert.True(JsonNode.DeepEquals(Unplaced(Find(Standard("sales-orders"), "liste")), Unplaced(Find(definition, "liste"))));
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-        Assert.Equal(["CreatedFromStandard", "Update:etiket", "Update:irsaliye-ac"], await db.TenantCustomPageRevisions.AsNoTracking()
+        Assert.Equal(["CreatedFromStandard", "Update:etiket", "Update:irsaliye-ac", "Update:project-context"], await db.TenantCustomPageRevisions.AsNoTracking()
             .Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync());
     }
 
@@ -283,8 +283,8 @@ public sealed class SystemPageRequiredUpdateTests
         var kinds = await db.TenantCustomPageRevisions.AsNoTracking().Where(x => x.CustomPageId == pageId)
             .OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync();
         Assert.Equal(version == 6
-            ? ["CreatedFromStandard", "Update:onay-iptal"]
-            : ["CreatedFromStandard", "Update:istege-sutun", "Update:onay-iptal"], kinds);
+            ? ["CreatedFromStandard", "Update:onay-iptal", "Update:project-context"]
+            : ["CreatedFromStandard", "Update:istege-sutun", "Update:onay-iptal", "Update:project-context"], kinds);
         Assert.Equal(kinds.Count - 1, await db.AuditEvents.CountAsync(x => x.Action == "system-page.standard-updated"));
     }
 
@@ -404,7 +404,7 @@ public sealed class SystemPageRequiredUpdateTests
             case "no-set": zincir.Remove("set"); break;
             case "append": zincir["append"]![0]!["values"]!.AsArray().Add("yokDugmesi"); break;
             case "children": updates[1]!["children"]![0]!["ids"]!.AsArray().Add("liste"); break;
-            case "below": zincir["below"] = 10; break;
+            case "below": zincir["below"] = 11; break;
             case "duplicate": updates.Add(zincir.DeepClone()); break;
         }
         var errors = SystemPageStandards.Validate([(file, envelope.ToJsonString())]);

@@ -49,7 +49,7 @@ public sealed class SalesQuoteDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-quotes"];
 
-        Assert.Equal(2, standard.Version);
+        Assert.Equal(4, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-quotes.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)

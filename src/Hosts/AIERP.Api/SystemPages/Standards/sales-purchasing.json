@@ -1475,7 +1475,7 @@
       "id": "istege-sutun",
       "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)",
       "below": 6,
-      "set": [
+      "set": [{"component": "liste", "prop": "columns", "from": [["code", "supplierName", "orderDate", "expectedReceiptDate", "lineCount", "receivedPercent", "grandTotal", "status", "delayDays"]]}, 
         {
           "component": "liste",
           "prop": "optionalColumns",

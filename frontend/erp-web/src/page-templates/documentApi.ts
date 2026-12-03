@@ -178,7 +178,7 @@ const ORDER_BINDING: DocumentBinding = {
     ? { customerId: h.customerId, orderDate: h.values.orderDate, currencyCode: h.currencyCode || undefined, lines } : null,
   writeBody: (h, lines, customFields) => ({
     code: h.code, customerId: h.customerId, orderDate: h.values.orderDate, requestedDeliveryDate: h.values.requestedDeliveryDate || null, projectId: h.values.projectId || null,
-    currencyCode: h.currencyCode, salespersonEmployeeId: h.salespersonEmployeeId || null, projectId: h.values.projectId || null, customFields, lines }),
+    currencyCode: h.currencyCode, salespersonEmployeeId: h.salespersonEmployeeId || null, customFields, lines }),
 };
 
 const QUOTE_BINDING: DocumentBinding = {

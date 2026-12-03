@@ -100,7 +100,7 @@ public sealed class PurchasingErpOperationCatalogTests
         { "satinalma.malKabul.getir", "GET", "/api/purchasing/receipts/{id}", "id:route:guid*", "record", null, "" },
         { "satinalma.malKabul.satirlari", "GET", "/api/purchasing/receipts/{id}", "id:route:guid*", "list", "lines", "" },
         { "satinalma.malKabul.iptal", "POST", "/api/purchasing/receipts/{id}/void", "id:route:guid*", "none", null, "" },
-        { "satinalma.malKabul.faturala", "POST", "/api/purchasing/receipts/{id}/invoice", "id:route:guid*,code:body:text*,invoiceDate:body:date*,providerInvoiceUuid:body:guid,providerScenario:body:text,providerInvoiceTypeCode:body:text,providerSenderAlias:body:text,accountingProfileCode:body:text,lines:body:list", "record", null, "" },
+        { "satinalma.malKabul.faturala", "POST", "/api/purchasing/receipts/{id}/invoice", "id:route:guid*,code:body:text*,invoiceDate:body:date*,providerInvoiceUuid:body:guid,providerScenario:body:text,providerInvoiceTypeCode:body:text,providerSenderAlias:body:text,accountingProfileCode:body:text,projectId:body:guid,lines:body:list", "record", null, "" },
         { "satinalma.malKabul.ozelAlanTanimlari", "GET", "/api/purchasing/receipts/custom-fields", "", "list", null, "" },
         { "satinalma.faturaGirisi.malKabulleri", "GET", "/api/purchasing/invoices/entry/receipts", "q:query:text,page:query:int*,pageSize:query:int*", "list", "items", "page,pageSize,totalCount" },
         { "satinalma.faturaGirisi.onizleme", "GET", "/api/purchasing/receipts/{id}/invoice-preview", "id:route:guid*,invoiceDate:query:date,accountingProfileCode:query:text", "record", null, "" },

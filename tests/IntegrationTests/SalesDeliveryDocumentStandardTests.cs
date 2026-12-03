@@ -47,7 +47,7 @@ public sealed class SalesDeliveryDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-deliveries"];
 
-        Assert.Equal(2, standard.Version);
+        Assert.Equal(5, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-deliveries.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)

@@ -65,7 +65,7 @@ public sealed class SalesDeliveryDocumentModelTests
         Assert.Equal(["Draft", "Posted", "Voided"], model.GetProperty("states").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
         Assert.Equal(["sevket", "iptal"], model.GetProperty("transitions").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
         Assert.Equal(["satis.irsaliye.sevket", "satis.irsaliye.iptal"], model.GetProperty("transitions").EnumerateArray().Select(x => x.GetProperty("operation").GetString()).ToArray());
-        Assert.Equal(["code", "customerId", "deliveryDate", "warehouseId"], model.GetProperty("fields").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
+        Assert.Equal(["code", "customerId", "deliveryDate", "warehouseId", "projectId"], model.GetProperty("fields").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
         Assert.False(model.GetProperty("fields")[0].GetProperty("readOnly").GetBoolean());
         Assert.Equal(("satis.irsaliye.belge", "satis.irsaliye.olustur", "satis.irsaliye.guncelle"), (model.GetProperty("loadOperation").GetString(),
             model.GetProperty("createOperation").GetString(), model.GetProperty("updateOperation").GetString()));
