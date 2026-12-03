@@ -308,6 +308,7 @@ internal static partial class ErpOperationCatalog
             Write(StockModule, "stok.kategori.pasifeAl", "Stok kategorisini pasife al", "update", "DELETE", "/api/stock/categories/{id}", [id], None, null, null,
                 requiresTenantAdmin: true),
         };
+        operations.Add(Read("Projeler", "proje.listele", "Operasyonel projeleri listele", "/api/projects/lookup", [Query("q", "text")], List(Columns<ProjectLookupView>(), null)));
         operations.AddRange(BuildStockPilot(id, paging));
         operations.AddRange(BuildStockPilotV1());
         operations.Add(BuildStockMovementHistory(paging));

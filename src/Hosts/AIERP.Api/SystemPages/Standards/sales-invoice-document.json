@@ -3,7 +3,7 @@
   "title": "Satış faturası (belge)",
   "description": "Belge kalıbıyla satış faturası (id): durum zinciri (Taslak, Kesildi), Faturayı kes ve İptal et, başlık alanları, stok seçince dolan satırlar, sunucu hesabından tutarlar, KDV dökümü ve işlem günlüğü. Yeni belgede Faturayı kes faturayı ve irsaliyesini keser; kesilmiş fatura değişmez.",
   "module": "Satış & cari",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:baslik": {
@@ -42,9 +42,12 @@
             "eDocumentScenario",
             "eDocumentTypeCode",
             "eDocumentRecipientAlias",
-            "notes"
+            "notes",
+            "projectId"
           ],
-          "labels": {}
+          "labels": {
+            "projectId": "Proje"
+          }
         }
       },
       {
@@ -76,5 +79,39 @@
         }
       }
     ]
-  }
+  },
+  "updates": [
+    {
+      "id": "project-field",
+      "label": "Proje alanı eklendi",
+      "below": 2,
+      "set": [
+        {
+          "component": "baslik",
+          "prop": "fields",
+          "from": [
+            [
+              "code",
+              "customerId",
+              "invoiceDate",
+              "warehouseId",
+              "invoiceType",
+              "accountingProfileCode",
+              "eDocumentScenario",
+              "eDocumentTypeCode",
+              "eDocumentRecipientAlias",
+              "notes"
+            ]
+          ]
+        },
+        {
+          "component": "baslik",
+          "prop": "labels",
+          "from": [
+            {}
+          ]
+        }
+      ]
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 {
   "screenKey": "sales-orders", "title": "Satış Siparişleri",
   "description": "Bağımsız veya kabul edilen tekliflerden oluşan siparişleri ve sevkiyat süreçlerini yönetin.", "module": "Satış & cari",
-  "version": 9, "stage": "preview",
+  "version": 10, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:acDugmesi", "component:duzenleDugmesi", "component:irsaliyeOlusturDugmesi", "component:liste", "component:suzgec", "component:yeniDugmesi", "query:siparisSil", "query:siparisler"]},
     "component:yeniDugmesi": {"since": 1, "label": "Yeni sipariş komutu (Belge sayfası)"},
@@ -66,7 +66,8 @@
         { "component": "liste", "prop": "valueLabels", "from": [["status:Open=Açık", "status:Fulfilled=Tamamlandı", "status:Cancelled=İptal"]] },
         { "component": "liste", "prop": "toneMap", "from": [["Açık=warning", "Tamamlandı=success", "İptal=info"]] }] },
     { "id": "irsaliye-ac", "label": "Sipariş penceresinde İrsaliyeyi aç düğmesi", "below": 9, "children": [{ "parent": "siparisIslemleri", "ids": ["detayIrsaliyeAc"] }] }
-  ],
+  ,
+    {"id":"project-context","label":"Project reference is available on document rows","below":9,"set":[{"component":"liste","prop":"columns","from":[["code","quoteCode","customerName","orderDate","requestedDeliveryDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","quoteCode=Kaynak teklif","customerName=Müşteri","orderDate=Sipariş tarihi","requestedDeliveryDate=Teslim tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","currencyCode=Döviz","createdAt=Oluşturulma"]]}]}],
   "definition": {
     "schemaVersion": 2,
     "components": [
@@ -83,7 +84,30 @@
       { "id": "tutarKarisik", "type": "metric", "name": "tutarKarisik", "props": { "title": "Sipariş tutarı", "value": "—", "icon": "wallet", "description": "bu sayfa · iptaller hariç · birden çok para birimi", "visibleWhen": "siparisler.meta.pageMixedCurrencies == true", "slot": "indicators" } },
       { "id": "sevkGostergesi", "type": "metric", "name": "sevkGostergesi", "props": { "title": "Sevk bekleyen", "query": "siparisler", "countWhen": "siparisler.satir.status == 'Open'", "format": "number", "icon": "truck", "variant": "warning", "description": "bu sayfa", "slot": "indicators" } },
       { "id": "suzgec", "type": "filterBar", "name": "suzgec", "props": { "table": "liste", "search": true, "searchPlaceholder": "Sipariş no veya müşteriyle ara", "searchParam": "q", "slot": "filters" } },
-      { "id": "liste", "type": "dataTable", "name": "liste", "props": { "title": "Satış siparişleri", "query": "siparisler", "paging": "server", "pageSize": 25, "columns": ["code", "quoteCode", "customerName", "orderDate", "requestedDeliveryDate", "lineCount", "grandTotal", "status"], "columnLabels": ["code=Sipariş no", "quoteCode=Kaynak teklif", "customerName=Müşteri", "orderDate=Sipariş tarihi", "requestedDeliveryDate=Teslim tarihi", "lineCount=Satır", "grandTotal=Genel toplam", "status=Durum", "currencyCode=Döviz", "createdAt=Oluşturulma"], "columnFormats": ["code=code", "orderDate=date", "requestedDeliveryDate=date", "lineCount=number", "grandTotal=money", "status=status", "createdAt=date"], "columnUnits": ["grandTotal=currencyCode"], "valueLabels": ["status:Draft=Taslak", "status:PendingApproval=Onay bekliyor", "status:Open=Onaylı", "status:Fulfilled=Sevk edildi", "status:Invoiced=Faturalandı", "status:Cancelled=İptal"], "toneMap": ["Onay bekliyor=warning", "Onaylı=warning", "Sevk edildi=success", "Faturalandı=success", "İptal=info"], "rowOpenAction": "acDugmesi", "openParam": "orderId", "emptyText": "Aramanızla eşleşen sipariş yok.", "slot": "list" } },
+      { "id": "liste", "type": "dataTable", "name": "liste", "props": { "title": "Satış siparişleri", "query": "siparisler", "paging": "server", "pageSize": 25, "columns": [
+            "code",
+            "quoteCode",
+            "customerName",
+            "orderDate",
+            "requestedDeliveryDate",
+            "lineCount",
+            "grandTotal",
+            "status",
+            "projectCode"
+          ],
+          "optionalColumns": ["projectCode"], "columnLabels": [
+            "code=Sipariş no",
+            "quoteCode=Kaynak teklif",
+            "customerName=Müşteri",
+            "orderDate=Sipariş tarihi",
+            "requestedDeliveryDate=Teslim tarihi",
+            "lineCount=Satır",
+            "grandTotal=Genel toplam",
+            "status=Durum",
+            "currencyCode=Döviz",
+            "createdAt=Oluşturulma",
+            "projectCode=Proje"
+          ], "columnFormats": ["code=code", "orderDate=date", "requestedDeliveryDate=date", "lineCount=number", "grandTotal=money", "status=status", "createdAt=date"], "columnUnits": ["grandTotal=currencyCode"], "valueLabels": ["status:Draft=Taslak", "status:PendingApproval=Onay bekliyor", "status:Open=Onaylı", "status:Fulfilled=Sevk edildi", "status:Invoiced=Faturalandı", "status:Cancelled=İptal"], "toneMap": ["Onay bekliyor=warning", "Onaylı=warning", "Sevk edildi=success", "Faturalandı=success", "İptal=info"], "rowOpenAction": "acDugmesi", "openParam": "orderId", "emptyText": "Aramanızla eşleşen sipariş yok.", "slot": "list" } },
       { "id": "siparisPenceresi", "type": "dialog", "name": "siparisPenceresi", "props": { "presentation": "dialog", "size": "xl", "title": "Satış siparişi · {{siparis.rows[0].code}}", "contains": ["siparisBasligi", "siparisDurumu", "siparisIslemleri", "siparisSekmeleri"], "slot": "dialogs" } },
       { "id": "siparisBasligi", "type": "recordHeader", "name": "siparisBasligi", "props": { "icon": "shopping-cart", "title": "{{siparis.rows[0].code}} · {{siparis.rows[0].customerName}}", "subtitle": "{{siparis.rows[0].currencyCode}}", "fields": ["Sipariş tarihi={{siparis.rows[0].orderDate}}", "Teslim tarihi={{siparis.rows[0].requestedDeliveryDate}}", "Genel toplam={{siparis.rows[0].grandTotal}}", "Ara toplam={{siparis.rows[0].subtotal}}", "İskonto={{siparis.rows[0].discountTotal}}", "KDV={{siparis.rows[0].taxTotal}}"], "fieldFormats": ["Sipariş tarihi=date", "Teslim tarihi=date", "Genel toplam=money", "Ara toplam=money", "İskonto=money", "KDV=money"], "fieldUnits": ["Genel toplam={{siparis.rows[0].currencyCode}}", "Ara toplam={{siparis.rows[0].currencyCode}}", "İskonto={{siparis.rows[0].currencyCode}}", "KDV={{siparis.rows[0].currencyCode}}"], "slot": "dialog" } },
       { "id": "siparisDurumu", "type": "section", "name": "siparisDurumu", "props": { "slot": "dialog" },

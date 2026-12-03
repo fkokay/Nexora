@@ -150,7 +150,7 @@ export function previewValue(screenKey: string, key: string, index: number, en: 
     actions: [en ? 'Details' : 'Detay', en ? 'Details' : 'Detay']
   }
   const standaloneInvoiceDraftValues: Record<string, [string, string]> = {
-    invoiceNumber: ['ALF-T-001', 'ALF-T-002'], supplierName: ['Örnek Tedarik Ltd.', 'Örnek Hizmet A.Ş.'],
+    invoiceNumber: ['ALF-T-001', 'ALF-T-002'], supplierName: ['Örnek Tedarik Ltd.', 'Örnek Hizmet A.Ş.'], projectCode: ['PRJ-ALF', '—'],
     invoiceDate: ['20.10.2026', '22.10.2026'], dueDate: ['19.11.2026', '21.11.2026'], currencyCode: ['TRY', 'USD'],
     grandTotal: ['₺24.800,00', '$1,250.00'], lineCount: ['4', '2'], createdAt: ['24.10.2026 09:30', '24.10.2026 10:15'],
     status: [en ? 'Draft · unposted' : 'Taslak · muhasebeleştirilmedi', en ? 'Draft · unposted' : 'Taslak · muhasebeleştirilmedi'],
@@ -296,6 +296,7 @@ export function previewValue(screenKey: string, key: string, index: number, en: 
     code: ['PR-2026-0001', 'PR-2026-0002'],
     description: [en ? 'Sample office supplies' : 'Örnek ofis sarf malzemesi', en ? 'Sample maintenance spare part' : 'Örnek bakım yedek parçası'],
     requestedByName: [en ? 'Sample User A' : 'Örnek Kullanıcı A', en ? 'Sample User B' : 'Örnek Kullanıcı B'],
+    projectCode: ['PRJ-ALF', '—'],
     requestDate: ['03.11.2026', '07.11.2026'],
     neededByDate: ['15.11.2026', '—'],
     lineCount: ['3', '1'],
@@ -306,6 +307,7 @@ export function previewValue(screenKey: string, key: string, index: number, en: 
   const purchaseOrderReceiptsValues: Record<string, [string, string]> = {
     code: ['GR-2026-0001', 'GR-2026-0002'],
     receiptDate: ['05.11.2026', '09.11.2026'],
+    projectCode: ['PRJ-ALF', '—'],
     warehouseName: [en ? 'Sample Main Warehouse' : 'Örnek Merkez Depo', en ? 'Sample Backup Warehouse' : 'Örnek Yedek Depo'],
     lineCount: ['2', '4'],
     status: [en ? 'Posted' : 'İşlendi', en ? 'Posted' : 'İşlendi'],

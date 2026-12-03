@@ -37,6 +37,7 @@ internal static class SalesQuoteDocumentModel
             new("validUntil", "Geçerlilik", "date", true, null),
             new("salespersonEmployeeId", "Plasiyer", "lookup", false, "ik.personel.listele"),
             new("deliveryTerms", "Teslimat koşulları", "text", false, null),
+            new("projectId", "Proje", "lookup", false, "proje.listele"),
             new("notes", "Notlar", "text", false, null)
         ],
         SalesDocumentModelParts.LineColumns(),

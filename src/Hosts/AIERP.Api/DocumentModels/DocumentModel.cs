@@ -87,7 +87,7 @@ public sealed record SalesDeliveryDocumentLine(int LineNumber, Guid StockItemId,
 /// <summary>A sales delivery (order-based, invoice-born or standalone) as a Belge page needs it.</summary>
 public sealed record SalesDeliveryDocumentRecord(Guid Id, string Code, Guid? CustomerId, string CustomerName, DateOnly DeliveryDate, string CurrencyCode,
     SalesDeliveryDocumentState Status, Guid WarehouseId, string WarehouseName, bool IsStandalone, string? OrderCode, string? InvoiceCode,
-    IReadOnlyList<SalesDeliveryDocumentLine> Lines);
+    IReadOnlyList<SalesDeliveryDocumentLine> Lines, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 
 /// <summary>A sales delivery as its Belge page needs it: the delivery, amounts, what this user may do now and the işlem günlüğü.</summary>
 public sealed record SalesDeliveryDocumentView(SalesDeliveryDocumentRecord Delivery, DocumentAmounts Amounts,

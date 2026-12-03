@@ -147,11 +147,11 @@ internal static class TenantScreenViewEndpoints
     ];
     private static readonly ScreenViewField[] PurchaseRequestsScreenFields =
     [
-        new("code", "Talep no", true), new("description", "Açıklama", true), new("requestedByName", "Talep sahibi", true), new("requestDate", "Talep tarihi", true), new("neededByDate", "İhtiyaç tarihi", true), new("lineCount", "Kalem", true), new("status", "Durum", true), new("purchaseOrderCode", "Bağlı sipariş", false), new("actions", "İşlemler", true, Fixed: true)
+        new("code", "Talep no", true), new("description", "Açıklama", true), new("requestedByName", "Talep sahibi", true), new("projectCode", "Proje", true), new("requestDate", "Talep tarihi", true), new("neededByDate", "İhtiyaç tarihi", true), new("lineCount", "Kalem", true), new("status", "Durum", true), new("purchaseOrderCode", "Bağlı sipariş", false), new("actions", "İşlemler", true, Fixed: true)
     ];
     private static readonly ScreenViewField[] PurchaseOrderReceiptsScreenFields =
     [
-        new("code", "Mal kabul", true), new("receiptDate", "Tarih", true), new("warehouseName", "Depo", true), new("lineCount", "Satır", true), new("status", "Durum", true), new("invoice", "Alış faturası", true), new("actions", "İşlemler", true, Fixed: true)
+        new("code", "Mal kabul", true), new("receiptDate", "Tarih", true), new("projectCode", "Proje", true), new("warehouseName", "Depo", true), new("lineCount", "Satır", true), new("status", "Durum", true), new("invoice", "Alış faturası", true), new("actions", "İşlemler", true, Fixed: true)
     ];
     private static readonly ScreenViewField[] SalesInvoicePaymentsScreenFields =
     [
@@ -336,7 +336,7 @@ internal static class TenantScreenViewEndpoints
     ];
     private static readonly ScreenViewField[] StandalonePurchaseInvoiceDraftFields =
     [
-        new("invoiceNumber", "Fatura no", true), new("supplierName", "Tedarikçi", true),
+        new("invoiceNumber", "Fatura no", true), new("supplierName", "Tedarikçi", true), new("projectCode", "Proje", true),
         new("invoiceDate", "Fatura tarihi", true), new("dueDate", "Vade tarihi", true),
         new("currencyCode", "Döviz", true), new("grandTotal", "Genel toplam", true),
         new("lineCount", "Satır", true), new("createdAt", "Kaydedilme", true),

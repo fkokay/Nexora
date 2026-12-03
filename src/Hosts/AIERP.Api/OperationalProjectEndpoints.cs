@@ -10,6 +10,14 @@ internal static partial class OperationalProjectEndpoints
     public static void MapOperationalProjectEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/projects").WithTags("Projeler · Operasyon").RequireAuthorization();
+        group.MapGet("/lookup", async (string? q, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryContext(user, out var tenantId, out _, out _)) return Results.Forbid();
+            var query = db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId);
+            if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || x.Name.Contains(term)); }
+            var items = await query.OrderBy(x => x.Code).Take(100).Select(x => new ProjectLookupView(x.Id, x.Code, x.Name)).ToListAsync(ct);
+            return Results.Ok(items);
+        });
         group.MapGet("/", async (string? search, string? status, string? taskCompletion, bool? overdueOnly, int? upcomingWithinDays, int? timeEntryDays, string? sortBy, string? sortDirection, int page, int pageSize, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryContext(user, out var tenantId, out var userId, out var role)) return Results.Forbid();
@@ -236,6 +244,45 @@ internal static partial class OperationalProjectEndpoints
                 planned, actualHours, actualEntries, null, plannedRateEstimates, unpricedActualHours,
                 "Gerçekleşen işçilik maliyeti payroll verisinden hesaplanmaz. Görev maliyeti tahminleri yalnız aynı görev ve para birimindeki planlanan saatlik oranlardan türetilen, muhasebeleştirilmeyen senaryolardır. Atanmamış görev süreleri ve hiçbir para biriminde planlanan oranı olmayan süreler tahminsiz kalır."));
         });
+        group.MapGet("/{id:guid}/documents", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryContext(user, out var tenantId, out _, out _)) return Results.Forbid();
+            var project = await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id)
+                .Select(x => new { x.Id, x.Code, x.Name }).SingleOrDefaultAsync(ct);
+            if (project is null) return Results.NotFound();
+            var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleAsync(ct);
+            var docs = new List<ProjectLinkedDocumentView>();
+            docs.AddRange(await db.SalesQuotes.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("salesQuote", x.Id, x.Code, x.QuoteDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, false)).ToListAsync(ct));
+            docs.AddRange(await db.SalesOrders.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("salesOrder", x.Id, x.Code, x.OrderDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == SalesOrderStatus.Cancelled)).ToListAsync(ct));
+            docs.AddRange(await db.SalesDeliveries.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("salesDelivery", x.Id, x.Code, x.DeliveryDate, x.Status.ToString(), x.CurrencyCode ?? (x.Order == null ? baseCurrency : x.Order.CurrencyCode), 0m, x.Status != SalesDeliveryStatus.Posted)).ToListAsync(ct));
+            docs.AddRange(await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("salesInvoice", x.Id, x.Code, x.InvoiceDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == SalesInvoiceStatus.Voided)).ToListAsync(ct));
+            docs.AddRange(await db.PurchaseRequests.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("purchaseRequest", x.Id, x.Code, x.RequestDate, x.Status.ToString(), baseCurrency, 0m, false)).ToListAsync(ct));
+            docs.AddRange(await db.PurchaseOrders.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("purchaseOrder", x.Id, x.Code, x.OrderDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == PurchaseOrderStatus.Cancelled)).ToListAsync(ct));
+            docs.AddRange(await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("purchaseReceipt", x.Id, x.Code, x.ReceiptDate, x.Status.ToString(), x.CurrencyCode ?? x.PurchaseOrder.CurrencyCode, 0m, x.Status != PurchaseReceiptStatus.Posted)).ToListAsync(ct));
+            docs.AddRange(await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("purchaseInvoice", x.Id, x.Code, x.InvoiceDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == PurchaseInvoiceStatus.Voided)).ToListAsync(ct));
+            var rates = await db.TenantExchangeRates.AsNoTracking().Where(x => x.TenantId == tenantId)
+                .OrderBy(x => x.RateDate).ThenBy(x => x.Revision).ToListAsync(ct);
+            decimal? Rate(string currency, DateOnly date) => currency == baseCurrency ? 1m : rates.Where(x => x.CurrencyCode == currency && x.RateDate <= date).Select(x => (decimal?)x.Rate).LastOrDefault();
+            var rows = docs.OrderByDescending(x => x.Date).ThenBy(x => x.Code).Select(x => x with
+            {
+                BaseAmount = x.IsVoided ? null : Rate(x.CurrencyCode, x.Date) is { } rate ? x.Amount * rate : null,
+                ConversionState = x.IsVoided ? "excludedVoided" : x.Amount == 0m || Rate(x.CurrencyCode, x.Date) is not null ? "converted" : "unconverted"
+            }).ToArray();
+            var financial = rows.Where(x => !x.IsVoided && (x.Type is "salesInvoice" or "purchaseInvoice")).ToArray();
+            return Results.Ok(new ProjectDocumentsView(project.Id, project.Code, project.Name, baseCurrency, rows,
+                financial.Where(x => x.Type == "salesInvoice" && x.BaseAmount.HasValue).Sum(x => x.BaseAmount!.Value),
+                financial.Where(x => x.Type == "purchaseInvoice" && x.BaseAmount.HasValue).Sum(x => x.BaseAmount!.Value),
+                financial.Where(x => x.Type == "salesInvoice" && x.BaseAmount is null).GroupBy(x => x.CurrencyCode).Select(g => new ProjectUnconvertedAmount(g.Key, g.Sum(x => x.Amount), "revenue")).ToArray(),
+                financial.Where(x => x.Type == "purchaseInvoice" && x.BaseAmount is null).GroupBy(x => x.CurrencyCode).Select(g => new ProjectUnconvertedAmount(g.Key, g.Sum(x => x.Amount), "cost")).ToArray()));
+        });
         group.MapPost("/", async (OperationalProjectWriteRequest request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryAdmin(user, out var tenantId, out var userId)) return Results.Forbid();
@@ -458,3 +505,7 @@ public sealed record ProjectCostReportView(Guid ProjectId,string ProjectCode,str
 public sealed record ProjectAssistantTaskProgress(string Code,string Name,string Status,DateOnly? StartDate,DateOnly? EndDate,decimal PlannedHours,decimal ActualHours,int TimeEntryCount);
 public sealed record ProjectAssistantSummary(string ProjectCode,string ProjectName,string Status,DateOnly From,DateOnly To,int TotalTaskCount,int CompletedTaskCount,int OverdueOpenTaskCount,decimal PeriodActualHours,int PeriodTimeEntryCount,bool HasMoreTasks,IReadOnlyList<ProjectAssistantTaskProgress> Tasks);
 public sealed record ProjectDetail(ProjectView Project,IReadOnlyList<ProjectTaskView> Tasks,IReadOnlyList<ProjectResourceAllocationView> Allocations,IReadOnlyList<ProjectTimeEntryView> TimeEntries);
+public sealed record ProjectLinkedDocumentView(string Type,Guid Id,string Code,DateOnly Date,string Status,string CurrencyCode,decimal Amount,bool IsVoided,decimal? BaseAmount=null,string? ConversionState=null);
+public sealed record ProjectUnconvertedAmount(string CurrencyCode,decimal Amount,string Kind);
+public sealed record ProjectDocumentsView(Guid ProjectId,string ProjectCode,string ProjectName,string BaseCurrencyCode,IReadOnlyList<ProjectLinkedDocumentView> Documents,decimal SalesRevenueBase,decimal PurchaseCostBase,IReadOnlyList<ProjectUnconvertedAmount> UnconvertedRevenue,IReadOnlyList<ProjectUnconvertedAmount> UnconvertedCost);
+public sealed record ProjectLookupView(Guid Id,string Code,string Name);

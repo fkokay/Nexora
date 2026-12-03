@@ -355,7 +355,7 @@ public sealed record SalesQuoteLineWriteRequest(Guid StockItemId, decimal Quanti
 public sealed record SalesQuoteWriteRequest(string Code, Guid? CustomerId, DateOnly QuoteDate, DateOnly ValidUntil,
     string CurrencyCode, string? Notes, IReadOnlyList<SalesQuoteLineWriteRequest> Lines,
     IReadOnlyDictionary<string, string?>? CustomFields = null, Guid? RevisesQuoteId = null, string? ProspectCustomerName = null,
-    string? DeliveryTerms = null, Guid? SalespersonEmployeeId = null, Guid? SalesRequestId = null);
+    string? DeliveryTerms = null, Guid? SalespersonEmployeeId = null, Guid? SalesRequestId = null, Guid? ProjectId = null);
 public sealed record SalesQuoteCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record SalesQuoteCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
@@ -394,11 +394,14 @@ public sealed record SalesQuoteView(Guid Id, string Code, Guid? CustomerId, stri
     public string? SalesOrderCode { get; init; }
     /// <summary>Single-quote read only: the unregistered recipient's name (null when the quote has a customer), for the edit card.</summary>
     public string? ProspectCustomerName { get; init; }
+    public Guid? ProjectId { get; init; }
+    public string? ProjectCode { get; init; }
+    public string? ProjectName { get; init; }
 }
 public sealed record SalesQuoteSummary(Guid Id, string Code, Guid? CustomerId, string CustomerName, DateOnly QuoteDate,
     DateOnly ValidUntil, string CurrencyCode, SalesQuoteStatus Status, decimal GrandTotal, int LineCount, DateTimeOffset CreatedAt,
     bool HasSalesOrder = false, Guid? RevisionGroupId = null, int RevisionNumber = 1, string? CustomerCode = null,
-    string? SalespersonName = null, Guid? SalesOrderId = null, string? SalesOrderCode = null);
+    string? SalespersonName = null, Guid? SalesOrderId = null, string? SalesOrderCode = null, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record SalesQuoteRevisionSummary(Guid Id, string Code, int RevisionNumber, SalesQuoteStatus Status,
     DateOnly QuoteDate, DateOnly ValidUntil, decimal GrandTotal, string CurrencyCode, DateTimeOffset CreatedAt,
     bool HasSalesOrder);
@@ -411,7 +414,8 @@ public sealed record SalesQuotePage(IReadOnlyList<SalesQuoteSummary> Items, int 
 }
 public sealed record SalesOrderSummary(Guid Id, string Code, Guid? QuoteId, string QuoteCode, Guid CustomerId,
     string CustomerName, DateOnly OrderDate, string CurrencyCode, SalesOrderStatus Status, decimal GrandTotal,
-    int LineCount, DateTimeOffset CreatedAt, DateOnly? RequestedDeliveryDate = null, Guid? SalespersonEmployeeId = null);
+    int LineCount, DateTimeOffset CreatedAt, DateOnly? RequestedDeliveryDate = null, Guid? SalespersonEmployeeId = null,
+    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record SalesOrderCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record SalesOrderCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
@@ -433,12 +437,12 @@ public sealed record SalesOrderCustomFieldValueRestoreRequest(bool Confirmation)
 public sealed record SalesOrderDeliveryDateWriteRequest(DateOnly? RequestedDeliveryDate);
 public sealed record SalesOrderWriteRequest(string Code, Guid CustomerId, DateOnly OrderDate, DateOnly? RequestedDeliveryDate,
     string CurrencyCode, IReadOnlyList<SalesQuoteLineWriteRequest> Lines,
-    IReadOnlyDictionary<string, string?>? CustomFields = null, Guid? SalespersonEmployeeId = null);
+    IReadOnlyDictionary<string, string?>? CustomFields = null, Guid? SalespersonEmployeeId = null, Guid? ProjectId = null);
 public sealed record SalesOrderView(Guid Id, string Code, Guid? QuoteId, string QuoteCode, Guid CustomerId,
     string CustomerName, DateOnly OrderDate, string CurrencyCode, SalesOrderStatus Status, decimal Subtotal,
     decimal DiscountTotal, decimal TaxTotal, decimal GrandTotal, DateTimeOffset CreatedAt,
     IReadOnlyList<SalesOrderLineView> Lines, IReadOnlyList<SalesOrderCustomFieldValueView>? CustomFields = null,
-    DateOnly? RequestedDeliveryDate = null, Guid? SalespersonEmployeeId = null);
+    DateOnly? RequestedDeliveryDate = null, Guid? SalespersonEmployeeId = null, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record SalesOrderLineView(int LineNumber, Guid StockItemId, string StockCode, string StockName, string UnitCode,
     decimal Quantity, decimal UnitPrice, decimal DiscountPercent, decimal VatPercent, decimal LineSubtotal,
     decimal DiscountAmount, decimal TaxAmount, decimal LineTotal, decimal DeliveredQuantity, decimal RemainingQuantity,
@@ -464,7 +468,7 @@ public sealed record SalesDeliveryLineWriteRequest(int OrderLineNumber, decimal 
 {
     public DeliveryLinePriceInput Price => new(UnitPrice, DiscountPercent, VatPercent, IsFreeOfCharge);
 }
-public sealed record SalesDeliveryWriteRequest(Guid RequestId, Guid WarehouseId, DateOnly DeliveryDate, IReadOnlyList<SalesDeliveryLineWriteRequest> Lines);
+public sealed record SalesDeliveryWriteRequest(Guid RequestId, Guid WarehouseId, DateOnly DeliveryDate, IReadOnlyList<SalesDeliveryLineWriteRequest> Lines, Guid? ProjectId = null);
 public sealed record SalesDeliveryLineView(int OrderLineNumber, Guid StockItemId, string StockCode, string StockName,
     string UnitCode, decimal Quantity, decimal? EnteredQuantity = null, string? EnteredUnitCode = null, Guid? StorageLocationId = null,
     Guid? WarehouseId = null, string? WarehouseName = null, decimal? UnitPrice = null, decimal? DiscountPercent = null,
@@ -474,13 +478,13 @@ public sealed record SalesDeliverySummary(Guid Id, string Code, Guid? OrderId, s
     string WarehouseName, DateOnly DeliveryDate, SalesDeliveryStatus Status, int LineCount, DateTimeOffset CreatedAt,
     bool HasSalesInvoice = false, SalesInvoiceStatus? InvoiceStatus = null, Guid? InvoiceId = null,
     string? CurrencyCode = null, decimal? PricedNetTotal = null, decimal? PricedVatTotal = null, decimal? PricedGrandTotal = null,
-    int? FreeLineCount = null, int? UnpricedLineCount = null, string? PricingState = null);
+    int? FreeLineCount = null, int? UnpricedLineCount = null, string? PricingState = null, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record SalesDeliveryView(Guid Id, string Code, Guid? OrderId, string? OrderCode, Guid WarehouseId,
     string WarehouseName, DateOnly DeliveryDate, SalesDeliveryStatus Status, DateTimeOffset CreatedAt,
     IReadOnlyList<SalesDeliveryLineView> Lines, bool HasSalesInvoice = false, SalesInvoiceStatus? InvoiceStatus = null, Guid? InvoiceId = null,
     string? CurrencyCode = null, decimal PricedNetTotal = 0, decimal PricedVatTotal = 0, decimal PricedGrandTotal = 0,
     int FreeLineCount = 0, int UnpricedLineCount = 0, string PricingState = DeliveryLinePricing.Priced,
-    Guid? CustomerId = null, string? CustomerName = null);
+    Guid? CustomerId = null, string? CustomerName = null, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record SalesDeliveryPage(IReadOnlyList<SalesDeliverySummary> Items, int Page, int PageSize, int TotalCount);
 /// <summary>
 /// Invoice line price of a delivery line (per entered unit of the delivery line). Order-based deliveries take it as an optional override;
@@ -490,11 +494,12 @@ public sealed record SalesDeliveryInvoiceLineWriteRequest(int OrderLineNumber, d
 {
     public DeliveryLinePriceInput Price => new(UnitPrice, DiscountPercent, VatPercent);
 }
-public sealed record SalesDeliveryInvoiceWriteRequest(Guid CustomerId, DateOnly InvoiceDate, IReadOnlyList<SalesDeliveryInvoiceLineWriteRequest>? Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, SalesInvoiceEDocumentFields? EDocument = null, string? AccountingProfileCode = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale, string? Notes = null);
+public sealed record SalesDeliveryInvoiceWriteRequest(Guid CustomerId, DateOnly InvoiceDate, IReadOnlyList<SalesDeliveryInvoiceLineWriteRequest>? Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, SalesInvoiceEDocumentFields? EDocument = null, string? AccountingProfileCode = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale, string? Notes = null, Guid? ProjectId = null);
 public sealed record SalesInvoiceSummary(Guid Id, string Code, Guid? DeliveryId, string? DeliveryCode, Guid? OrderId,
     string? OrderCode, Guid CustomerId, string CustomerName, DateOnly InvoiceDate, string CurrencyCode,
     SalesInvoiceStatus Status, decimal GrandTotal, int LineCount, DateTimeOffset CreatedAt,
-    string? CustomerTaxNumber = null, IReadOnlyDictionary<string, string>? ListCustomFields = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale);
+    string? CustomerTaxNumber = null, IReadOnlyDictionary<string, string>? ListCustomFields = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale,
+    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record SalesInvoiceCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record SalesInvoiceCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
@@ -533,7 +538,7 @@ public sealed record SalesInvoiceView(Guid Id, string Code, Guid? DeliveryId, st
     string? DeliveryCarrierTaxId = null, string? DeliveryCarrierName = null,
     string? DeliveryCarrierSurname = null, DateOnly? DeliverySentAt = null,
     string? AccountingProfileCode = null, string TaxBreakdownJson = "[]", SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale,
-    string? Notes = null);
+    string? Notes = null, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record SalesInvoiceEDocumentFields(string? Scenario = null, string? TypeCode = null, string? RecipientAlias = null,
     string? PurchaseUrl = null, string? PaymentTaxId = null, string? PaymentTitle = null, string? PaymentAlias = null,
     string? PaymentAgentName = null, string? PaymentType = null, DateTimeOffset? PaymentDate = null,
@@ -630,7 +635,7 @@ public static class SalesPageSummary
     public static bool Mixed<T>(IEnumerable<T> rows, Func<T, string> currency) =>
         rows.Select(currency).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any();
 }
-public sealed record StandaloneSalesInvoiceWriteRequest(Guid RequestId, Guid CustomerId, Guid WarehouseId, DateOnly InvoiceDate, IReadOnlyList<SalesQuoteLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, SalesInvoiceEDocumentFields? EDocument = null, string? AccountingProfileCode = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale, string? Notes = null);
+public sealed record StandaloneSalesInvoiceWriteRequest(Guid RequestId, Guid CustomerId, Guid WarehouseId, DateOnly InvoiceDate, IReadOnlyList<SalesQuoteLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, SalesInvoiceEDocumentFields? EDocument = null, string? AccountingProfileCode = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale, string? Notes = null, Guid? ProjectId = null);
 public sealed record CustomerCollectionWriteRequest(Guid RequestId, DateOnly CollectionDate, decimal Amount, string PaymentMethod, string? Reference = null, Guid? FinancialAccountId = null);
 public sealed record CustomerCollectionSummary(Guid Id, string Code, Guid CustomerId, string CustomerName,
     Guid SalesInvoiceId, string InvoiceCode, DateOnly CollectionDate, decimal Amount, string CurrencyCode,
@@ -647,10 +652,10 @@ public sealed record SalesReturnSummary(Guid Id, string Code, Guid SalesInvoiceI
     DateTimeOffset CreatedAt, IReadOnlyList<SalesReturnLineView> Lines);
 public sealed record PurchaseOrderWriteRequest(string Code, Guid SupplierId, DateOnly OrderDate, string CurrencyCode,
     string? Notes, IReadOnlyList<SalesQuoteLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null,
-    DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null);
+    DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null, Guid? ProjectId = null);
 public sealed record PurchaseRequestLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null);
 public sealed record PurchaseRequestWriteRequest(string Code, DateOnly RequestDate, DateOnly? NeededByDate,
-    string Description, IReadOnlyList<PurchaseRequestLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null);
+    string Description, IReadOnlyList<PurchaseRequestLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null, Guid? ProjectId = null);
 public sealed record PurchaseRequestCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record PurchaseRequestCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label, CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
 public sealed record PurchaseRequestCustomFieldValueView(Guid DefinitionId, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int DefinitionVersion, bool IsRequired, string Value, string? OptionsJson = null)
@@ -802,7 +807,7 @@ public sealed record ManualJournalEntryReverseRequest(DateOnly EntryDate, string
 public sealed record PurchaseRequestOrderLineRequest(int LineNumber, decimal UnitPrice, decimal DiscountPercent, decimal VatPercent = 20);
 public sealed record PurchaseRequestOrderWriteRequest(string Code, Guid SupplierId, DateOnly OrderDate, string? Notes,
     IReadOnlyList<PurchaseRequestOrderLineRequest> Lines, Guid? SupplierQuoteId = null, IReadOnlyDictionary<string, string?>? CustomFields = null,
-    DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null);
+    DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null, Guid? ProjectId = null);
 public sealed record PurchaseRequestLineView(int LineNumber, Guid StockItemId, string StockCode, string StockName,
     string UnitCode, decimal Quantity);
 public sealed record PurchaseRequestSummary(Guid Id, string Code, DateOnly RequestDate, DateOnly? NeededByDate,
@@ -814,6 +819,9 @@ public sealed record PurchaseRequestSummary(Guid Id, string Code, DateOnly Reque
 
     /// <summary>Supplier quotes of the request; set by the request list only, null elsewhere.</summary>
     public int? QuoteCount { get; init; }
+    public Guid? ProjectId { get; init; }
+    public string? ProjectCode { get; init; }
+    public string? ProjectName { get; init; }
 
     /// <summary>Days until the need date (negative once past) while the request is open; null otherwise.</summary>
     public int? NeededByDays => PurchasingDisplay.NeededByDays(Status, NeededByDate, PurchasingDisplay.Today);
@@ -824,6 +832,9 @@ public sealed record PurchaseRequestView(Guid Id, string Code, DateOnly RequestD
     DateTimeOffset? ReviewedAt, IReadOnlyList<PurchaseRequestLineView> Lines, Guid? PurchaseOrderId, string? PurchaseOrderCode,
     IReadOnlyList<PurchaseRequestCustomFieldValueView>? CustomFields = null)
 {
+    public Guid? ProjectId { get; init; }
+    public string? ProjectCode { get; init; }
+    public string? ProjectName { get; init; }
     /// <summary>Days until the need date (negative once past) while the request is open; null otherwise.</summary>
     public int? NeededByDays => PurchasingDisplay.NeededByDays(Status, NeededByDate, PurchasingDisplay.Today);
 }
@@ -858,6 +869,9 @@ public sealed record PurchaseOrderSummary(Guid Id, string Code, Guid SupplierId,
 
     /// <summary>Quantity received by posted receipts, summed over the lines; set by the order list only, null elsewhere.</summary>
     public decimal? ReceivedQuantity { get; init; }
+    public Guid? ProjectId { get; init; }
+    public string? ProjectCode { get; init; }
+    public string? ProjectName { get; init; }
 
     public decimal? ReceivedPercent => PurchasingDisplay.ReceivedPercent(OrderedQuantity, ReceivedQuantity);
     public bool IsOverdue => PurchasingDisplay.IsOrderOverdue(Status, ExpectedReceiptDate, PurchasingDisplay.Today);
@@ -887,6 +901,9 @@ public sealed record PurchaseOrderView(Guid Id, string Code, Guid SupplierId, st
     IReadOnlyList<PurchaseReceiptSummary> Receipts, IReadOnlyList<PurchaseOrderCustomFieldValueView>? CustomFields = null,
     DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null)
 {
+    public Guid? ProjectId { get; init; }
+    public string? ProjectCode { get; init; }
+    public string? ProjectName { get; init; }
     // Display members outside the constructor, computed from the lines and receipts of this view (satinalma.siparis.getir).
     public decimal OrderedQuantity => Lines.Sum(x => x.Quantity);
     public decimal ReceivedQuantity => Lines.Sum(x => x.ReceivedQuantity);
@@ -907,7 +924,7 @@ public sealed record PurchaseReceiptLineWriteRequest(int OrderLineNumber, decima
 }
 public sealed record PurchaseReceiptWriteRequest(Guid RequestId, Guid WarehouseId, DateOnly ReceiptDate,
     IReadOnlyList<PurchaseReceiptLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null,
-    IReadOnlyList<PurchaseReceiptTrackingAllocationWriteRequest>? TrackingAllocations = null);
+    IReadOnlyList<PurchaseReceiptTrackingAllocationWriteRequest>? TrackingAllocations = null, Guid? ProjectId = null);
 public sealed record PurchaseReceiptTrackingAllocationWriteRequest(int OrderLineNumber, string TrackingCode, decimal Quantity, DateOnly? ExpiryDate = null);
 public sealed record PurchaseReceiptCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record PurchaseReceiptCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
@@ -938,11 +955,11 @@ public sealed record PurchaseReceiptSummary(Guid Id, string Code, Guid PurchaseO
     DateTimeOffset CreatedAt, IReadOnlyList<PurchaseReceiptLineView>? Lines = null, PurchaseInvoiceSummary? Invoice = null,
     IReadOnlyList<PurchaseReceiptCustomFieldValueView>? CustomFields = null,
     string? CurrencyCode = null, decimal? PricedNetTotal = null, decimal? PricedVatTotal = null, decimal? PricedGrandTotal = null,
-    int? FreeLineCount = null, int? UnpricedLineCount = null, string? PricingState = null);
+    int? FreeLineCount = null, int? UnpricedLineCount = null, string? PricingState = null, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record PurchaseReceiptPage(IReadOnlyList<PurchaseReceiptSummary> Items, int Page, int PageSize, int TotalCount);
 public sealed record PurchaseInvoiceCreateRequest(string Code, DateOnly InvoiceDate, Guid? ProviderInvoiceUuid = null,
     string? ProviderScenario = null, string? ProviderInvoiceTypeCode = null, string? ProviderSenderAlias = null,
-    string? AccountingProfileCode = null, IReadOnlyList<PurchaseInvoiceLinePriceRequest>? Lines = null);
+    string? AccountingProfileCode = null, IReadOnlyList<PurchaseInvoiceLinePriceRequest>? Lines = null, Guid? ProjectId = null);
 /// <summary>
 /// Optional invoice price of a receipt line (per entered unit of the receipt line, PO currency). Omitted fields fall back to the
 /// receipt line, then the PO line. Free / unpriced receipt lines need a unit price here (0 is allowed).
@@ -970,7 +987,7 @@ public sealed record SupplierReturnSummary(Guid Id, string Code, Guid PurchaseIn
 public sealed record PurchaseInvoiceSummary(Guid Id, string Code, Guid PurchaseReceiptId, string ReceiptCode,
     Guid PurchaseOrderId, string PurchaseOrderCode, Guid SupplierId, string SupplierName, DateOnly InvoiceDate,
     DateOnly DueDate, string CurrencyCode, PurchaseInvoiceStatus Status, decimal GrandTotal, decimal PaidAmount, decimal OutstandingAmount,
-    int LineCount, DateTimeOffset CreatedAt)
+    int LineCount, DateTimeOffset CreatedAt, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null)
 {
     // Display members outside the constructor (see InventoryTransactionView): only the satinalma.* operations declare them.
     public string PaymentState => PurchasingDisplay.PaymentState(Status, DueDate, PaidAmount, OutstandingAmount, PurchasingDisplay.Today);
@@ -986,6 +1003,9 @@ public sealed record PurchaseInvoiceView(Guid Id, string Code, Guid PurchaseRece
     string? ProviderScenario = null, string? ProviderInvoiceTypeCode = null, string? ProviderSenderAlias = null,
     string? AccountingProfileCode = null, string TaxBreakdownJson = "[]")
 {
+    public Guid? ProjectId { get; init; }
+    public string? ProjectCode { get; init; }
+    public string? ProjectName { get; init; }
     // Display members outside the constructor: only satinalma.fatura.getir declares them.
     public string PaymentState => PurchasingDisplay.PaymentState(Status, DueDate, PaidAmount, OutstandingAmount, PurchasingDisplay.Today);
     public int OverdueDays => PurchasingDisplay.OverdueDays(Status, DueDate, OutstandingAmount, PurchasingDisplay.Today);
@@ -1879,7 +1899,8 @@ public sealed record PurchaseReceiptDetail(Guid Id, string Code, Guid PurchaseOr
     Guid WarehouseId, string WarehouseName, DateOnly ReceiptDate, PurchaseReceiptStatus Status, DateTimeOffset CreatedAt,
     IReadOnlyList<PurchaseReceiptLineView> Lines, PurchaseInvoiceSummary? Invoice, IReadOnlyList<PurchaseReceiptCustomFieldValueView> CustomFields,
     string? CurrencyCode = null, decimal PricedNetTotal = 0, decimal PricedVatTotal = 0, decimal PricedGrandTotal = 0,
-    int FreeLineCount = 0, int UnpricedLineCount = 0, string PricingState = DeliveryLinePricing.Priced);
+    int FreeLineCount = 0, int UnpricedLineCount = 0, string PricingState = DeliveryLinePricing.Priced,
+    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 
 // Satış talebi: tekliften önceki adım.
 public sealed record SalesRequestLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null);

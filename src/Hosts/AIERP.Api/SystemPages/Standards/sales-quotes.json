@@ -3,7 +3,7 @@
  "title": "Satış Teklifleri",
  "description": "Müşteri taleplerini iskonto ve KDV hesaplarıyla teklif taslağına dönüştürün.",
  "module": "Satış & cari",
- "version": 3,
+ "version": 4,
  "stage": "preview",
  "items": {
   "component:komutlar": {
@@ -301,33 +301,41 @@
      "paging": "server",
      "pageSize": 25,
      "columns": [
-      "code",
-      "revisionNumber",
-      "customerName",
-      "salespersonName",
-      "salesOrderCode",
-      "quoteDate",
-      "validUntil",
-      "lineCount",
-      "grandTotal",
-      "status"
-     ],
-     "optionalColumns": ["revisionNumber", "salespersonName", "salesOrderCode", "lineCount"],
+            "code",
+            "revisionNumber",
+            "customerName",
+            "salespersonName",
+            "salesOrderCode",
+            "quoteDate",
+            "validUntil",
+            "lineCount",
+            "grandTotal",
+            "status",
+            "projectCode"
+          ],
+     "optionalColumns": [
+            "revisionNumber",
+            "salespersonName",
+            "salesOrderCode",
+            "lineCount",
+            "projectCode"
+          ],
      "columnLabels": [
-      "code=Teklif no",
-      "revisionNumber=Rev.",
-      "customerName=Müşteri",
-      "salespersonName=Plasiyer",
-      "salesOrderCode=Sipariş no",
-      "quoteDate=Teklif tarihi",
-      "validUntil=Geçerlilik",
-      "lineCount=Satır",
-      "grandTotal=Genel toplam",
-      "status=Durum",
-      "customerCode=Cari kodu",
-      "currencyCode=Döviz",
-      "createdAt=Oluşturulma"
-     ],
+            "code=Teklif no",
+            "revisionNumber=Rev.",
+            "customerName=Müşteri",
+            "salespersonName=Plasiyer",
+            "salesOrderCode=Sipariş no",
+            "quoteDate=Teklif tarihi",
+            "validUntil=Geçerlilik",
+            "lineCount=Satır",
+            "grandTotal=Genel toplam",
+            "status=Durum",
+            "customerCode=Cari kodu",
+            "currencyCode=Döviz",
+            "createdAt=Oluşturulma",
+            "projectCode=Proje"
+          ],
      "columnFormats": [
       "code=code",
       "revisionNumber=number",
@@ -557,5 +565,6 @@
  },
   "updates": [
     {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 3, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
-  ]
+  ,
+    {"id":"project-context","label":"Project reference is available on document rows","below":3,"set":[{"component":"liste","prop":"columns","from":[["code","revisionNumber","customerName","salespersonName","salesOrderCode","quoteDate","validUntil","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[["revisionNumber","salespersonName","salesOrderCode","lineCount"]]},{"component":"liste","prop":"columnLabels","from":[["code=Teklif no","revisionNumber=Rev.","customerName=Müşteri","salespersonName=Plasiyer","salesOrderCode=Sipariş no","quoteDate=Teklif tarihi","validUntil=Geçerlilik","lineCount=Satır","grandTotal=Genel toplam","status=Durum","customerCode=Cari kodu","currencyCode=Döviz","createdAt=Oluşturulma"]]}]}]
 }

@@ -3,7 +3,7 @@
   "title": "Satış teklifi (belge)",
   "description": "Belge kalıbıyla satış teklifi (id): durum zinciri, Kaydet ve geçişler (İlet, Kabul et, Reddet), başlık alanları, stok seçince dolan satırlar, sunucu hesabından tutarlar, KDV dökümü ve işlem günlüğü. Hesap ve durumlar modülden gelir; ayar yoktur.",
   "module": "Satış & cari",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:baslik": {
@@ -39,9 +39,12 @@
             "validUntil",
             "salespersonEmployeeId",
             "deliveryTerms",
-            "notes"
+            "notes",
+            "projectId"
           ],
-          "labels": {}
+          "labels": {
+            "projectId": "Proje"
+          }
         }
       },
       {
@@ -73,5 +76,36 @@
         }
       }
     ]
-  }
+  },
+  "updates": [
+    {
+      "id": "project-field",
+      "label": "Proje alanı eklendi",
+      "below": 2,
+      "set": [
+        {
+          "component": "baslik",
+          "prop": "fields",
+          "from": [
+            [
+              "code",
+              "customerId",
+              "quoteDate",
+              "validUntil",
+              "salespersonEmployeeId",
+              "deliveryTerms",
+              "notes"
+            ]
+          ]
+        },
+        {
+          "component": "baslik",
+          "prop": "labels",
+          "from": [
+            {}
+          ]
+        }
+      ]
+    }
+  ]
 }

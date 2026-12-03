@@ -20,6 +20,7 @@ import type {
   ProjectPage as Page,
   ProjectDashboardSummary as DashboardSummary,
   ProjectCostSummary as CostSummary,
+  ProjectDocuments,
   ProjectScreenField,
 } from "./operational-projects/types";
 
@@ -197,6 +198,7 @@ export default function OperationalProjectsPage({
     [dashboard, setDashboard] = useState<DashboardSummary | null>(null),
     [selected, setSelected] = useState<Detail | null>(null),
     [costSummary, setCostSummary] = useState<CostSummary | null>(null),
+    [projectDocuments, setProjectDocuments] = useState<ProjectDocuments | null>(null),
     [employees, setEmployees] = useState<Employee[]>([]),
     // `searchText` is the text in the search box; `search` is the applied search.
     [searchText, setSearchText] = useState(""),
@@ -407,14 +409,17 @@ export default function OperationalProjectsPage({
       setError("");
       setSelected(null);
       setCostSummary(null);
+      setProjectDocuments(null);
       try {
-        const [detail, summary] = await Promise.all([
+        const [detail, summary, documents] = await Promise.all([
           api<Detail>(`/api/projects/${id}`, token),
           api<CostSummary>(`/api/projects/${id}/cost-summary`, token),
+          api<ProjectDocuments>(`/api/projects/${id}/documents`, token),
         ]);
         if (sequence !== detailLoadSequence.current) return;
         setSelected(detail);
         setCostSummary(summary);
+        setProjectDocuments(documents);
       } catch (e) {
         if (sequence === detailLoadSequence.current)
           setError((e as Error).message);
@@ -812,6 +817,12 @@ export default function OperationalProjectsPage({
                 </select>
               </div>
               <ProjectCostSummaryCard summary={costSummary} en={en} />{" "}
+              <section className="op-project-cost">
+                <div className="panel-heading"><div><h3>{en ? "Linked documents" : "Bağlı belgeler"}</h3><p>{en ? `Invoice totals in ${projectDocuments?.baseCurrencyCode ?? "…"}; missing rates remain unconverted.` : `Fatura toplamları ${projectDocuments?.baseCurrencyCode ?? "…"} baz para biriminde; kuru olmayanlar çevrilmeden gösterilir.`}</p></div></div>
+                <div className="op-project-cost-grid"><article><small>{en ? "Sales revenue" : "Satış geliri"}</small><b>{projectDocuments ? projectDocuments.salesRevenueBase.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: projectDocuments.baseCurrencyCode }) : "—"}</b></article><article><small>{en ? "Purchase cost" : "Satın alma maliyeti"}</small><b>{projectDocuments ? projectDocuments.purchaseCostBase.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: projectDocuments.baseCurrencyCode }) : "—"}</b></article></div>
+                {[...(projectDocuments?.unconvertedRevenue ?? []), ...(projectDocuments?.unconvertedCost ?? [])].map((item) => <p key={`${item.kind}:${item.currencyCode}`} className="op-project-footnote">{en ? `Unconverted ${item.kind}: ` : `${item.kind === "revenue" ? "Çevrilmemiş gelir" : "Çevrilmemiş maliyet"}: `}{item.amount.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: item.currencyCode })}</p>)}
+                <div className="op-project-cost-list">{projectDocuments?.documents.map((doc) => <article key={`${doc.type}:${doc.id}`}><div><b>{doc.code}</b><small>{doc.type} · {doc.date} · {doc.status}</small></div><span>{doc.isVoided ? (en ? "Voided" : "İptal edildi") : doc.amount ? (doc.baseAmount == null ? `${doc.amount.toLocaleString(en ? "en-US" : "tr-TR")} ${doc.currencyCode} · ${en ? "unconverted" : "çevrilmedi"}` : doc.baseAmount.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: projectDocuments.baseCurrencyCode })) : "—"}</span></article>)}</div>
+              </section>
               <div className="op-project-split">
                 <section>
                   <h3>{en ? "Tasks" : "Görevler"}</h3>

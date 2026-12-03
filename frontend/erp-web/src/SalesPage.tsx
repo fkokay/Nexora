@@ -4484,23 +4484,24 @@ function PurchasingPanel({
   const defaultRequestScreenFields: BuiltInScreenLayoutField[] = [
     { key: "code", label: "Talep", visible: true, position: 0 },
     { key: "requestedByName", label: "Talep sahibi", visible: true, position: 1 },
-    { key: "neededByDate", label: "İhtiyaç", visible: true, position: 2 },
-    { key: "quotes", label: "Teklif", visible: true, position: 3 },
-    { key: "status", label: "Durum", visible: true, position: 4 },
-    { key: "description", label: "Açıklama", visible: false, position: 5 },
-    { key: "requestDate", label: "Talep tarihi", visible: false, position: 6 },
-    { key: "lineCount", label: "Kalem", visible: false, position: 7 },
+    { key: "projectCode", label: "Proje", visible: true, position: 2 },
+    { key: "neededByDate", label: "İhtiyaç", visible: true, position: 3 },
+    { key: "quotes", label: "Teklif", visible: true, position: 4 },
+    { key: "status", label: "Durum", visible: true, position: 5 },
+    { key: "description", label: "Açıklama", visible: false, position: 6 },
+    { key: "requestDate", label: "Talep tarihi", visible: false, position: 7 },
+    { key: "lineCount", label: "Kalem", visible: false, position: 8 },
     {
       key: "purchaseOrderCode",
       label: "Bağlı sipariş",
       visible: false,
-      position: 8,
+      position: 9,
     },
     {
       key: "actions",
       label: "İşlemler",
       visible: true,
-      position: 9,
+      position: 10,
       fixed: true,
       pinned: "right",
       width: 64,
@@ -4512,15 +4513,16 @@ function PurchasingPanel({
   const defaultReceiptScreenFields: BuiltInScreenLayoutField[] = [
     { key: "code", label: "Mal kabul", visible: true, position: 0 },
     { key: "receiptDate", label: "Tarih", visible: true, position: 1 },
-    { key: "warehouseName", label: "Depo", visible: true, position: 2 },
-    { key: "lineCount", label: "Satır", visible: true, position: 3 },
-    { key: "status", label: "Durum", visible: true, position: 4 },
-    { key: "invoice", label: "Alış faturası", visible: true, position: 5 },
+    { key: "projectCode", label: "Proje", visible: true, position: 2 },
+    { key: "warehouseName", label: "Depo", visible: true, position: 3 },
+    { key: "lineCount", label: "Satır", visible: true, position: 4 },
+    { key: "status", label: "Durum", visible: true, position: 5 },
+    { key: "invoice", label: "Alış faturası", visible: true, position: 6 },
     {
       key: "actions",
       label: "İşlemler",
       visible: true,
-      position: 6,
+      position: 7,
       fixed: true,
     },
   ];
@@ -4553,6 +4555,8 @@ function PurchasingPanel({
     ),
     [requestCode, setRequestCode] = useState(""),
     [requestDate, setRequestDate] = useState(today),
+    [requestProjectId, setRequestProjectId] = useState(""),
+    [operationalProjects, setOperationalProjects] = useState<{ id: string; code: string; name: string }[]>([]),
     [neededByDate, setNeededByDate] = useState(""),
     [requestDescription, setRequestDescription] = useState(""),
     [requestLines, setRequestLines] = useState([
@@ -4694,6 +4698,7 @@ function PurchasingPanel({
     [invoiceDate, setInvoiceDate] = useState(today);
   const [receiptEditor, setReceiptEditor] = useState(false),
     [warehouseId, setWarehouseId] = useState(warehouses[0]?.id || ""),
+    [receiptProjectId, setReceiptProjectId] = useState(""),
     [receiptDate, setReceiptDate] = useState(today),
     [requestId, setRequestId] = useState(() => crypto.randomUUID()),
     [quantities, setQuantities] = useState<Record<number, string>>({}),
@@ -4956,6 +4961,13 @@ function PurchasingPanel({
       ? [selectedOrderForDetail]
       : [];
   useEffect(() => {
+    let active = true;
+    void api<{ items: { id: string; code: string; name: string }[] }>("/api/projects?page=1&pageSize=100", token)
+      .then((result) => { if (active) setOperationalProjects(result.items ?? []); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [token]);
+  useEffect(() => {
     if (requestsOnly) return;
     const ids = orderDetailTargets.filter((id) => !orderDetailCache.current.has(id));
     if (!ids.length) return;
@@ -5127,6 +5139,8 @@ function PurchasingPanel({
         return <span className="pr-list-description" title={request.description}>{request.description}</span>;
       case "requestedByName":
         return request.requestedByName || "—";
+      case "projectCode":
+        return request.projectCode || "—";
       case "requestDate":
         return formatDate(request.requestDate);
       case "neededByDate": {
@@ -5229,6 +5243,8 @@ function PurchasingPanel({
             {receipt.receiptDate.split("-").reverse().join(".")}
           </td>
         );
+      case "projectCode":
+        return <td key={field.key}>{receipt.projectCode || "—"}</td>;
       case "warehouseName":
         return <td key={field.key}>{receipt.warehouseName}</td>;
       case "lineCount":
@@ -5448,6 +5464,7 @@ function PurchasingPanel({
   function beginReceipt(order: PurchaseOrderDetail) {
     const targetWarehouseId = warehouses.find((x) => x.isActive)?.id || "";
     setWarehouseId(targetWarehouseId);
+    setReceiptProjectId(order.projectId || "");
     setReceiptLocationIds({});
     setReceiptPrices({});
     void loadReceiptLocations(targetWarehouseId);
@@ -5982,6 +5999,7 @@ function PurchasingPanel({
           body: JSON.stringify({
             code: requestCode,
             requestDate,
+            projectId: requestProjectId || null,
             neededByDate: neededByDate || null,
             description: requestDescription,
             lines: requestLines.map((x) => ({
@@ -5997,6 +6015,7 @@ function PurchasingPanel({
       );
       setRequestEditor(false);
       setRequestCode("");
+      setRequestProjectId("");
       setNeededByDate("");
       setRequestDescription("");
       setRequestLines([{ stockItemId: "", quantity: "1", unitCode: "" }]);
@@ -6551,6 +6570,7 @@ function PurchasingPanel({
             requestId,
             warehouseId,
             receiptDate,
+            projectId: receiptProjectId || null,
             customFields: receiptFieldValues,
             lines: receiptLines,
           }),
@@ -8230,6 +8250,13 @@ function PurchasingPanel({
                     />
                   </label>
                   <label>
+                    Proje
+                    <select value={receiptProjectId} onChange={(event) => setReceiptProjectId(event.target.value)}>
+                      <option value="">Projesiz</option>
+                      {operationalProjects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
+                    </select>
+                  </label>
+                  <label>
                     Depo
                     <SearchableRecordPicker
                       options={warehouses
@@ -8508,6 +8535,13 @@ function PurchasingPanel({
                     onChange={(e) => setRequestDate(e.target.value)}
                     required
                   />
+                </label>
+                <label>
+                  <span>Proje <span className="optional-label">İsteğe bağlı</span></span>
+                  <select value={requestProjectId} onChange={(e) => setRequestProjectId(e.target.value)}>
+                    <option value="">Proje yok</option>
+                    {operationalProjects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
+                  </select>
                 </label>
               <label>
                 <span>

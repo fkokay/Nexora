@@ -677,6 +677,9 @@ public static class ManufacturingEndpoints
             if (selected.Any(x => previousIndexes.Contains(x.Index))) return Results.Conflict(new { error = "Bu plan satırlarından en az biri daha önce emre dönüştürüldü." });
 
             var purchaseLines = selected.Where(x => x.Line.Recommendation == "Satın al").ToArray();
+            if (purchaseLines.Length > 0 && request.PurchaseRequestProjectId is { } projectId
+                && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == projectId, ct))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["purchaseRequestProjectId"] = ["Proje bu tenant içinde bulunamadı."] });
             TenantMembership? userMembership = null;
             if (purchaseLines.Length > 0)
             {
@@ -743,7 +746,7 @@ public static class ManufacturingEndpoints
                             return Results.Conflict(new { error = $"{item.Code} seri izlemeli olduğu için önerilen miktar tam sayı olmalıdır." });
                         if (await db.PurchaseRequests.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct))
                             return Results.Conflict(new { error = $"Oluşturma kodu {code} zaten kullanılıyor." });
-                        var purchaseRequest = new PurchaseRequest { TenantId = tenantId, RequestedByUserId = userId,
+                        var purchaseRequest = new PurchaseRequest { TenantId = tenantId, ProjectId = request.PurchaseRequestProjectId, RequestedByUserId = userId,
                             RequestedBy = userMembership!, Code = code, RequestDate = requestDate,
                             NeededByDate = suggestion.Line.RequiredByDate < requestDate ? requestDate : suggestion.Line.RequiredByDate,
                             Description = $"MRP planı {id:N} · {item.Code} için önerilen sipariş tarihi {suggestion.Line.RecommendedOrderDate}, ihtiyaç tarihi {suggestion.Line.RequiredByDate}" };
@@ -2191,7 +2194,7 @@ public sealed record MrpDemandRequest(Guid StockItemId, decimal Quantity, DateOn
 public sealed record MrpPlanRequest(Guid WarehouseId, IReadOnlyList<MrpDemandRequest>? Demand = null, bool IncludeOpenSalesOrders = true, DateOnly? PlanDate = null);
 public sealed record MrpPlanConvertLineRequest(int LineIndex, Guid? BillOfMaterialId = null);
 public sealed record MrpPlanConvertRequest(bool Confirm, IReadOnlyList<MrpPlanConvertLineRequest>? Lines,
-    IReadOnlyDictionary<string, string?>? PurchaseRequestCustomFields = null);
+    IReadOnlyDictionary<string, string?>? PurchaseRequestCustomFields = null, Guid? PurchaseRequestProjectId = null);
 public sealed record MrpConversionResult(int LineIndex, string ResourceType, Guid ResourceId, string Code);
 public sealed record MrpPlanView(Guid WarehouseId, DateTimeOffset PlannedAt, bool IncludesOpenSalesOrders, string SupplyCaveat,
     IReadOnlyList<MrpLineView> Lines, Guid? PlanId = null, IReadOnlyList<int>? ConvertedLineIndexes = null);

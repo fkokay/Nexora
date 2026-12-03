@@ -26,7 +26,7 @@ public sealed class SalesQuoteDocumentStandardTests
         Assert.Equal("satis.teklif", document.RootElement.GetProperty("template").GetProperty("document").GetString());
         foreach (var setting in Section2Settings) Assert.DoesNotContain(setting, standard.DefinitionJson);
         // The model's required fields and columns are on the page (the schema rejects hiding them).
-        Assert.Equal(["code", "customerId", "quoteDate", "validUntil", "salespersonEmployeeId", "deliveryTerms", "notes"],
+        Assert.Equal(["code", "customerId", "quoteDate", "validUntil", "salespersonEmployeeId", "deliveryTerms", "notes", "projectId"],
             Props("sales-quote-document", "baslik")["fields"]!.AsArray().Select(x => (string)x!).ToArray());
     }
 
@@ -49,7 +49,7 @@ public sealed class SalesQuoteDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-quotes"];
 
-        Assert.Equal(3, standard.Version);
+        Assert.Equal(2, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-quotes.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)

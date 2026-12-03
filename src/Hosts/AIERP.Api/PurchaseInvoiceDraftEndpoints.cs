@@ -84,7 +84,8 @@ public static class PurchaseInvoiceDraftEndpoints
             var items = await query.OrderByDescending(x => x.InvoiceDate).ThenByDescending(x => x.CreatedAt)
                 .Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(x => new StandaloneSupplierInvoiceDraftSummary(x.Id, x.SupplierId, x.Supplier.Name,
-                    x.InvoiceNumber, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.GrandTotal, x.Lines.Count, x.Status.ToString(), x.CreatedAt))
+                    x.InvoiceNumber, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.GrandTotal, x.Lines.Count, x.Status.ToString(), x.CreatedAt,
+                    x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name))
                 .ToListAsync(ct);
             return Results.Ok(new StandaloneSupplierInvoiceDraftPage(items, page, pageSize, total));
         });
@@ -97,7 +98,7 @@ public static class PurchaseInvoiceDraftEndpoints
             query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, user.FindFirstValue("role")!,
                 "erp.purchase-invoices.read", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId,
                 cancellationToken: ct) ?? query;
-            var item = await query.Include(x => x.Supplier).Include(x => x.Lines).SingleOrDefaultAsync(ct);
+            var item = await query.Include(x => x.Project).Include(x => x.Supplier).Include(x => x.Lines).SingleOrDefaultAsync(ct);
             return item is null ? Results.NotFound() : Results.Ok(ToDetail(item));
         });
 
@@ -115,7 +116,7 @@ public static class PurchaseInvoiceDraftEndpoints
             query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, user.FindFirstValue("role")!,
                 "erp.purchase-invoices.update", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId,
                 cancellationToken: ct) ?? query;
-            var draft = await query.Include(x => x.Supplier).Include(x => x.Lines)
+            var draft = await query.Include(x => x.Project).Include(x => x.Supplier).Include(x => x.Lines)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (draft is null) return Results.NotFound();
             if (draft.Status != PurchaseInvoiceDraftStatus.Draft)
@@ -125,8 +126,10 @@ public static class PurchaseInvoiceDraftEndpoints
 
             var validation = Validate(new StandaloneSupplierInvoiceDraftCreateRequest(draft.RequestId, request.SupplierId,
                 request.InvoiceNumber, request.InvoiceDate, request.DueDate, request.CurrencyCode, request.Notes,
-                request.Subtotal, request.DiscountTotal, request.TaxTotal, request.GrandTotal, request.Lines));
+                request.Subtotal, request.DiscountTotal, request.TaxTotal, request.GrandTotal, request.Lines, request.ProjectId));
             if (validation is not null) return Results.ValidationProblem(validation);
+            if (request.ProjectId is { } projectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == projectId, ct))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
             var accountErrors = await ValidateExpenseAccountsAsync(db, tenantId, request.Lines, ct);
             if (accountErrors is not null) return Results.ValidationProblem(accountErrors);
 
@@ -141,6 +144,8 @@ public static class PurchaseInvoiceDraftEndpoints
             draft.Lines.Clear();
             draft.SupplierId = supplier.Id;
             draft.Supplier = supplier;
+            draft.ProjectId = request.ProjectId;
+            draft.Project = request.ProjectId is { } updatedProjectId ? await db.OperationalProjects.SingleAsync(x => x.TenantId == tenantId && x.Id == updatedProjectId, ct) : null;
             draft.InvoiceNumber = request.InvoiceNumber.Trim();
             draft.NormalizedInvoiceNumber = NormalizeInvoiceNumber(draft.InvoiceNumber);
             draft.InvoiceDate = request.InvoiceDate;
@@ -199,6 +204,8 @@ public static class PurchaseInvoiceDraftEndpoints
             if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
             var errors = Validate(request);
             if (errors is not null) return Results.ValidationProblem(errors);
+            if (request.ProjectId is { } projectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == projectId, ct))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
             var accountErrors = await ValidateExpenseAccountsAsync(db, tenantId, request.Lines, ct);
             if (accountErrors is not null) return Results.ValidationProblem(accountErrors);
 
@@ -214,7 +221,7 @@ public static class PurchaseInvoiceDraftEndpoints
             if (db.Database.IsSqlServer())
                 draftsQuery = db.PurchaseInvoiceDrafts.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseInvoiceDrafts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [RequestId] = {request.RequestId}");
             var existing = await draftsQuery.Where(x => x.TenantId == tenantId && x.RequestId == request.RequestId)
-                .Include(x => x.Supplier).Include(x => x.Lines).SingleOrDefaultAsync(ct);
+                .Include(x => x.Project).Include(x => x.Supplier).Include(x => x.Lines).SingleOrDefaultAsync(ct);
             if (existing is not null)
             {
                 if (!Matches(existing, request))
@@ -223,9 +230,12 @@ public static class PurchaseInvoiceDraftEndpoints
                 return Results.Ok(ToDetail(existing));
             }
 
+            var project = request.ProjectId is { } requestedProjectId ? await db.OperationalProjects.AsNoTracking().SingleAsync(x => x.TenantId == tenantId && x.Id == requestedProjectId, ct) : null;
             var draft = new StandaloneSupplierInvoiceDraft
             {
                 TenantId = tenantId,
+                ProjectId = request.ProjectId,
+                Project = project,
                 SupplierId = supplier.Id,
                 Supplier = supplier,
                 RequestId = request.RequestId,
@@ -272,7 +282,7 @@ public static class PurchaseInvoiceDraftEndpoints
             catch (DbUpdateException ex) when (IsUniqueViolation(ex))
             {
                 await transaction.RollbackAsync(ct);
-                var replay = await db.PurchaseInvoiceDrafts.AsNoTracking().Include(x => x.Supplier).Include(x => x.Lines)
+                var replay = await db.PurchaseInvoiceDrafts.AsNoTracking().Include(x => x.Project).Include(x => x.Supplier).Include(x => x.Lines)
                     .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId, ct);
                 if (replay is null) return Results.Conflict(new { error = "Taslak kaydı başka bir işlemle çakıştı; isteği yeniden deneyin." });
                 if (!Matches(replay, request)) return Results.Conflict(new { error = "Bu istek kimliği farklı taslak bilgileriyle daha önce kullanılmış.", draftId = replay.Id });
@@ -295,7 +305,7 @@ public static class PurchaseInvoiceDraftEndpoints
         query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, user.FindFirstValue("role")!,
             "erp.purchase-invoices.create", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId,
             cancellationToken: ct) ?? query;
-        var draft = await query.Include(x => x.Supplier).Include(x => x.Lines)
+        var draft = await query.Include(x => x.Project).Include(x => x.Supplier).Include(x => x.Lines)
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
         if (draft is null) return Results.NotFound();
 
@@ -308,7 +318,8 @@ public static class PurchaseInvoiceDraftEndpoints
             if (existingJournal is null || existingLedger is null)
                 return Results.Conflict(new { error = "Muhasebeleştirilmiş taslağın yevmiye veya cari bağlantısı eksik; kayıt güvenli biçimde tekrar oluşturulmadı." });
             await transaction.CommitAsync(ct);
-            return Results.Ok(new StandaloneSupplierInvoiceDraftPostingResult(draft.Id, "Posted", existingJournal.Id, existingLedger.Id));
+            return Results.Ok(new StandaloneSupplierInvoiceDraftPostingResult(draft.Id, "Posted", existingJournal.Id, existingLedger.Id,
+                draft.ProjectId, draft.Project?.Code, draft.Project?.Name));
         }
         if (draft.Status != PurchaseInvoiceDraftStatus.Draft || existingJournal is not null || existingLedger is not null)
             return Results.Conflict(new { error = "Taslak durumu ile mevcut muhasebe kayıtları tutarsız; tekrar kayıt oluşturulmadı." });
@@ -547,7 +558,8 @@ public static class PurchaseInvoiceDraftEndpoints
             await transaction.RollbackAsync(ct);
             return Results.Conflict(new { error = "Bu tedarikçi ve fatura numarası daha önce muhasebeleştirilmiş veya fatura aynı anda başka bir işlemle aktarılmış." });
         }
-        return Results.Ok(new StandaloneSupplierInvoiceDraftPostingResult(draft.Id, "Posted", journal.Id, ledger.Id));
+        return Results.Ok(new StandaloneSupplierInvoiceDraftPostingResult(draft.Id, "Posted", journal.Id, ledger.Id,
+            draft.ProjectId, draft.Project?.Code, draft.Project?.Name));
     }
 
     private const string PostingSource = "StandaloneInvoiceDraft";
@@ -557,7 +569,7 @@ public static class PurchaseInvoiceDraftEndpoints
         x.Subtotal, x.DiscountTotal, x.TaxTotal, x.GrandTotal, x.Status.ToString(), x.CreatedAt, x.UpdatedAt,
         Convert.ToBase64String(x.RowVersion), x.Lines.OrderBy(l => l.LineNumber).Select(l => new StandaloneSupplierInvoiceDraftLineView(
             l.Id, l.LineNumber, l.Description, l.Quantity, l.UnitCode, l.UnitPrice, l.Subtotal, l.DiscountAmount, l.TaxAmount, l.Total,
-            l.ExpenseAccountId, l.VatRate, l.StandalonePurchaseReceiptLineId)).ToArray());
+            l.ExpenseAccountId, l.VatRate, l.StandalonePurchaseReceiptLineId)).ToArray(), x.ProjectId, x.Project?.Code, x.Project?.Name);
 
     private static async Task<Dictionary<string, string[]>?> ValidateExpenseAccountsAsync(TenantDbContext db, Guid tenantId,
         IReadOnlyList<StandaloneSupplierInvoiceDraftLineCreateRequest> lines, CancellationToken ct)
@@ -650,7 +662,7 @@ public static class PurchaseInvoiceDraftEndpoints
 
     private static bool Matches(StandaloneSupplierInvoiceDraft saved, StandaloneSupplierInvoiceDraftCreateRequest request)
     {
-        if (saved.SupplierId != request.SupplierId || saved.InvoiceNumber != request.InvoiceNumber.Trim()
+        if (saved.SupplierId != request.SupplierId || saved.ProjectId != request.ProjectId || saved.InvoiceNumber != request.InvoiceNumber.Trim()
             || saved.InvoiceDate != request.InvoiceDate || saved.DueDate != request.DueDate
             || saved.CurrencyCode != request.CurrencyCode.Trim().ToUpperInvariant() || saved.Notes != Clean(request.Notes)
             || saved.Subtotal != request.Subtotal || saved.DiscountTotal != request.DiscountTotal
@@ -678,10 +690,10 @@ public static class PurchaseInvoiceDraftEndpoints
 
 public sealed record StandaloneSupplierInvoiceDraftCreateRequest(Guid RequestId, Guid SupplierId, string InvoiceNumber,
     DateOnly InvoiceDate, DateOnly? DueDate, string CurrencyCode, string? Notes, decimal Subtotal,
-    decimal DiscountTotal, decimal TaxTotal, decimal GrandTotal, IReadOnlyList<StandaloneSupplierInvoiceDraftLineCreateRequest> Lines);
+    decimal DiscountTotal, decimal TaxTotal, decimal GrandTotal, IReadOnlyList<StandaloneSupplierInvoiceDraftLineCreateRequest> Lines, Guid? ProjectId = null);
 public sealed record StandaloneSupplierInvoiceDraftUpdateRequest(string ExpectedRowVersion, Guid SupplierId, string InvoiceNumber,
     DateOnly InvoiceDate, DateOnly? DueDate, string CurrencyCode, string? Notes, decimal Subtotal,
-    decimal DiscountTotal, decimal TaxTotal, decimal GrandTotal, IReadOnlyList<StandaloneSupplierInvoiceDraftLineCreateRequest> Lines);
+    decimal DiscountTotal, decimal TaxTotal, decimal GrandTotal, IReadOnlyList<StandaloneSupplierInvoiceDraftLineCreateRequest> Lines, Guid? ProjectId = null);
 public sealed record StandaloneSupplierInvoiceDraftLineCreateRequest(int LineNumber, string Description,
     decimal? Quantity, string? UnitCode, decimal? UnitPrice, decimal Subtotal, decimal DiscountAmount, decimal TaxAmount, decimal Total,
     Guid? ExpenseAccountId = null, decimal? VatRate = null, Guid? StandalonePurchaseReceiptLineId = null);
@@ -700,13 +712,14 @@ public sealed record StandaloneSupplierInvoiceDraftReceiptOption(Guid LineId, Gu
     decimal? EnteredQuantity = null, string? EnteredUnitCode = null, string? CurrencyCode = null);
 public sealed record StandaloneSupplierInvoiceDraftSummary(Guid Id, Guid SupplierId, string SupplierName,
     string InvoiceNumber, DateOnly InvoiceDate, DateOnly? DueDate, string CurrencyCode, decimal GrandTotal,
-    int LineCount, string Status, DateTimeOffset CreatedAt);
+    int LineCount, string Status, DateTimeOffset CreatedAt, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record StandaloneSupplierInvoiceDraftDetail(Guid Id, Guid SupplierId, string SupplierName,
     string InvoiceNumber, DateOnly InvoiceDate, DateOnly? DueDate, string CurrencyCode, string? Notes,
     decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal GrandTotal, string Status,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string RowVersion,
-    IReadOnlyList<StandaloneSupplierInvoiceDraftLineView> Lines);
+    IReadOnlyList<StandaloneSupplierInvoiceDraftLineView> Lines, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 public sealed record StandaloneSupplierInvoiceDraftLineView(Guid Id, int LineNumber, string Description,
     decimal? Quantity, string? UnitCode, decimal? UnitPrice, decimal Subtotal, decimal DiscountAmount, decimal TaxAmount, decimal Total,
     Guid? ExpenseAccountId, decimal? VatRate, Guid? StandalonePurchaseReceiptLineId);
-public sealed record StandaloneSupplierInvoiceDraftPostingResult(Guid DraftId, string Status, Guid JournalEntryId, Guid LedgerEntryId);
+public sealed record StandaloneSupplierInvoiceDraftPostingResult(Guid DraftId, string Status, Guid JournalEntryId, Guid LedgerEntryId,
+    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);

@@ -1,22 +1,22 @@
 {
   "screenKey": "purchase-invoice-document",
   "title": "Yeni Satınalma faturası",
-  "description": "Belge kal\u0131b\u0131yla sat\u0131nalma faturas\u0131 (belge): taslak, sat\u0131rlar, sunucu hesab\u0131 ve durum.",
+  "description": "Belge kalıbıyla satınalma faturası (belge): taslak, satırlar, sunucu hesabı ve durum.",
   "module": "Sat?n Alma",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:baslik": {
       "since": 1,
-      "label": "Ba\u015fl\u0131k alanlar\u0131"
+      "label": "Başlık alanları"
     },
     "component:satirlar": {
       "since": 1,
-      "label": "Sat\u0131r kalemleri ve toplamlar"
+      "label": "Satır kalemleri ve toplamlar"
     },
     "component:toplamlar": {
       "since": 1,
-      "label": "Toplamlar, KDV d\u00f6k\u00fcm\u00fc ve i\u015flem g\u00fcnl\u00fc\u011f\u00fc"
+      "label": "Toplamlar, KDV dökümü ve işlem günlüğü"
     }
   },
   "definition": {
@@ -39,9 +39,12 @@
             "dueDate",
             "currencyCode",
             "receiptCode",
-            "notes"
+            "notes",
+            "projectId"
           ],
-          "labels": {}
+          "labels": {
+            "projectId": "Proje"
+          }
         }
       },
       {
@@ -72,5 +75,36 @@
         }
       }
     ]
-  }
+  },
+  "updates": [
+    {
+      "id": "project-field",
+      "label": "Proje alanı eklendi",
+      "below": 2,
+      "set": [
+        {
+          "component": "baslik",
+          "prop": "fields",
+          "from": [
+            [
+              "invoiceNumber",
+              "supplierId",
+              "invoiceDate",
+              "dueDate",
+              "currencyCode",
+              "receiptCode",
+              "notes"
+            ]
+          ]
+        },
+        {
+          "component": "baslik",
+          "prop": "labels",
+          "from": [
+            {}
+          ]
+        }
+      ]
+    }
+  ]
 }

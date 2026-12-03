@@ -3,7 +3,7 @@
   "title": "Mal kabulleri",
   "description": "Tedarikçi siparişlerinden ve siparişsiz girişlerden depoya alınan mal kabul belgelerini inceleyin.",
   "module": "Satın Alma",
-  "version": 5,
+  "version": 6,
   "stage": "preview",
   "items": {
     "component:suzgec": {
@@ -503,8 +503,10 @@
             "lineCount",
             "pricedGrandTotal",
             "pricingState",
-            "status"
+            "status",
+            "projectCode"
           ],
+          "optionalColumns": ["projectCode"],
           "columnLabels": [
             "code=Mal kabul no",
             "purchaseOrderCode=Tedarikçi siparişi",
@@ -514,7 +516,8 @@
             "pricedGrandTotal=Tutar",
             "pricingState=Fiyat",
             "status=Durum",
-            "createdAt=Oluşturulma"
+            "createdAt=Oluşturulma",
+            "projectCode=Proje"
           ],
           "columnFormats": [
             "code=code",
@@ -1147,4 +1150,6 @@
       "name": "list"
     }
   }
+,
+  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":5,"set":[{"component":"liste","prop":"columns","from":[["code","purchaseOrderCode","receiptDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Mal kabul no","purchaseOrderCode=Tedarikçi siparişi","receiptDate=Kabul tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","createdAt=Oluşturulma"]]}]}]
 }

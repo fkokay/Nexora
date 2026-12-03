@@ -71,6 +71,13 @@ export function InvoiceDraftForm(props: InvoiceDraftFormProps) {
         onSelectSupplier={props.onSelectSupplier}
         onSearchSuppliers={props.onSearchSuppliers}
       />
+      <label className="sid-project-field">
+        Proje
+        <select value={props.draft.projectId} onChange={(event) => props.onUpdate("projectId", event.target.value)}>
+          <option value="">Projesiz</option>
+          {props.projects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
+        </select>
+      </label>
       <InvoiceDraftLineEditor
         draft={props.draft}
         expenseAccounts={props.expenseAccounts}

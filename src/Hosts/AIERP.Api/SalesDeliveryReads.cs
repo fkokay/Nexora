@@ -27,7 +27,7 @@ internal static class SalesDeliveryReads
 
     internal static async Task<DeliveryRead?> DocumentAsync(TenantDbContext db, Guid tenantId, Guid id, CancellationToken ct)
     {
-        var delivery = await db.SalesDeliveries.AsNoTracking().Include(x => x.Order).ThenInclude(x => x!.Customer).Include(x => x.Warehouse).Include(x => x.Lines)
+        var delivery = await db.SalesDeliveries.AsNoTracking().Include(x => x.Project).Include(x => x.Order).ThenInclude(x => x!.Customer).Include(x => x.Warehouse).Include(x => x.Lines)
             .Include(x => x.Invoice).ThenInclude(x => x!.Customer)
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id && x.Status != SalesDeliveryStatus.Deleted, ct);
         if (delivery is not null)
@@ -42,10 +42,11 @@ internal static class SalesDeliveryReads
                 locations.GetValueOrDefault(x.Id))).ToList();
             var record = new SalesDeliveryDocumentRecord(delivery.Id, delivery.Code, customer?.Id, customer?.Name ?? "", delivery.DeliveryDate,
                 delivery.CurrencyCode ?? delivery.Order?.CurrencyCode ?? customer?.CurrencyCode ?? "TRY", SalesDeliveryDocumentModel.StateOf(delivery.Status),
-                delivery.WarehouseId, delivery.Warehouse.Name, false, delivery.Order?.Code, delivery.Invoice?.Code, lines);
+                delivery.WarehouseId, delivery.Warehouse.Name, false, delivery.Order?.Code, delivery.Invoice?.Code, lines,
+                delivery.ProjectId, delivery.Project?.Code, delivery.Project?.Name);
             return new DeliveryRead(record, delivery.Status.ToString(), delivery.Invoice is not null);
         }
-        var standalone = await db.StandaloneSalesDeliveries.AsNoTracking().Include(x => x.Customer).Include(x => x.Warehouse).Include(x => x.Lines)
+        var standalone = await db.StandaloneSalesDeliveries.AsNoTracking().Include(x => x.Project).Include(x => x.Customer).Include(x => x.Warehouse).Include(x => x.Lines)
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
         if (standalone is null) return null;
         var invoice = await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.StandaloneDeliveryId == id)
@@ -55,7 +56,8 @@ internal static class SalesDeliveryReads
             x.StorageLocationId)).ToList();
         var standaloneRecord = new SalesDeliveryDocumentRecord(standalone.Id, standalone.Code, standalone.CustomerId, standalone.Customer.Name, standalone.DeliveryDate,
             standalone.CurrencyCode ?? standalone.Customer.CurrencyCode, SalesDeliveryDocumentModel.StateOf(standalone.Status), standalone.WarehouseId,
-            standalone.Warehouse.Name, true, null, invoice?.Code, standaloneLines);
+            standalone.Warehouse.Name, true, null, invoice?.Code, standaloneLines,
+            standalone.ProjectId, standalone.Project?.Code, standalone.Project?.Name);
         return new DeliveryRead(standaloneRecord, standalone.Status.ToString(), invoice is not null);
     }
 }

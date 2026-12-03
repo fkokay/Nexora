@@ -58,6 +58,8 @@ public static class SalesOrderEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["currencyCode"] = [$"Sipariş dövizi seçilen carinin döviziyle ({customer.CurrencyCode}) aynı olmalıdır."] });
             if (request.SalespersonEmployeeId is { } salespersonId && !await db.EmployeeRecords.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Id == salespersonId && x.Status == EmployeeEmploymentStatus.Active, ct))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["salespersonEmployeeId"] = ["Aktif bir plasiyer seçilmelidir."] });
+            if (request.ProjectId is { } projectId && !await db.OperationalProjects.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Id == projectId, ct))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
 
             var definitions = db.Database.IsRelational()
                 ? await db.SalesOrderCustomFieldDefinitions.FromSqlInterpolated($"SELECT * FROM [dbo].[SalesOrderCustomFieldDefinitions] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [IsActive] = 1").ToListAsync(ct)
@@ -91,7 +93,7 @@ public static class SalesOrderEndpoints
             if (await db.SalesOrders.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct))
                 return Results.Conflict(new { error = "Bu satış siparişi numarası bu firmada zaten kullanılıyor." });
 
-            var order = new SalesOrder { TenantId = tenantId, QuoteId = null, CustomerId = customer.Id, Code = code,
+            var order = new SalesOrder { TenantId = tenantId, ProjectId = request.ProjectId, QuoteId = null, CustomerId = customer.Id, Code = code,
                 SalespersonEmployeeId = request.SalespersonEmployeeId,
                 OrderDate = request.OrderDate, RequestedDeliveryDate = request.RequestedDeliveryDate, CurrencyCode = currencyCode!,
                 Status = SalesOrderStatus.Draft, Subtotal = totals.Subtotal, DiscountTotal = totals.DiscountTotal, TaxTotal = totals.TaxTotal, GrandTotal = totals.GrandTotal };
@@ -131,13 +133,17 @@ public static class SalesOrderEndpoints
                     code = "sales_order.persistence_failed"
                 }, statusCode: StatusCodes.Status500InternalServerError);
             }
+            var project = order.ProjectId is { } createdProjectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == createdProjectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
             return Results.Created($"/api/sales/orders/{order.Id}", new SalesOrderSummary(order.Id, order.Code, null, "Bağımsız", customer.Id,
-                customer.Name, order.OrderDate, order.CurrencyCode, order.Status, order.GrandTotal, order.Lines.Count, order.CreatedAt, order.RequestedDeliveryDate, order.SalespersonEmployeeId));
+                customer.Name, order.OrderDate, order.CurrencyCode, order.Status, order.GrandTotal, order.Lines.Count, order.CreatedAt, order.RequestedDeliveryDate, order.SalespersonEmployeeId,
+                order.ProjectId, project?.Code, project?.Name));
         });
         orders.MapPut("/{id:guid}", async (Guid id, SalesOrderWriteRequest request, ClaimsPrincipal principal,
             TenantDbContext db, ILogger<Program> logger, CancellationToken ct) =>
         {
             if (!Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
+            if (request.ProjectId is { } projectId && !await db.OperationalProjects.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Id == projectId, ct))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
             var userId = Guid.TryParse(principal.FindFirstValue("sub") ?? principal.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedUserId)
                 ? parsedUserId : (Guid?)null;
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -199,7 +205,7 @@ public static class SalesOrderEndpoints
             try { totals = SalesDocumentCalculator.Totals(normalizedLines); }
             catch (OverflowException) { return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Sipariş toplamı desteklenen decimal(18,2) sınırını aşıyor."] }); }
 
-            order.Code = code; order.CustomerId = customer.Id; order.Customer = customer; order.OrderDate = request.OrderDate;
+            order.Code = code; order.ProjectId = request.ProjectId; order.CustomerId = customer.Id; order.Customer = customer; order.OrderDate = request.OrderDate;
             order.SalespersonEmployeeId = request.SalespersonEmployeeId;
             order.RequestedDeliveryDate = request.RequestedDeliveryDate; order.CurrencyCode = currencyCode!;
             order.Subtotal = totals.Subtotal; order.DiscountTotal = totals.DiscountTotal; order.TaxTotal = totals.TaxTotal; order.GrandTotal = totals.GrandTotal;
@@ -243,8 +249,10 @@ public static class SalesOrderEndpoints
                 logger.LogError(ex, "Could not update sales order for tenant {TenantId} and order {OrderCode}.", tenantId, SanitizeForLog(code));
                 return Results.Json(new { error = "Sipariş güncellenemedi. Veritabanı kısıtı oluştu.", code = "sales_order.update_failed" }, statusCode: StatusCodes.Status500InternalServerError);
             }
+            var project = order.ProjectId is { } updatedProjectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == updatedProjectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
             return Results.Ok(new SalesOrderSummary(order.Id, order.Code, order.QuoteId, order.Quote?.Code ?? "Bağımsız", customer.Id,
-                customer.Name, order.OrderDate, order.CurrencyCode, order.Status, order.GrandTotal, order.Lines.Count, order.CreatedAt, order.RequestedDeliveryDate, order.SalespersonEmployeeId));
+                customer.Name, order.OrderDate, order.CurrencyCode, order.Status, order.GrandTotal, order.Lines.Count, order.CreatedAt, order.RequestedDeliveryDate, order.SalespersonEmployeeId,
+                order.ProjectId, project?.Code, project?.Name));
         });
         orders.MapPut("/{id:guid}/delivery-date", async (Guid id, SalesOrderDeliveryDateWriteRequest request,
             ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
@@ -252,7 +260,7 @@ public static class SalesOrderEndpoints
             if (!Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
             var userId = Guid.TryParse(principal.FindFirstValue("sub") ?? principal.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedUserId)
                 ? parsedUserId : (Guid?)null;
-            var order = await db.SalesOrders.Include(x => x.Quote).Include(x => x.Customer).Include(x => x.Lines)
+            var order = await db.SalesOrders.Include(x => x.Project).Include(x => x.Quote).Include(x => x.Customer).Include(x => x.Lines)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (order is null) return Results.NotFound();
             if (!SalesOrderLifecycle.CanEditDeliveryDateOrCustomFields(order.Status))
@@ -270,7 +278,7 @@ public static class SalesOrderEndpoints
             await db.SaveChangesAsync(ct);
             return Results.Ok(new SalesOrderSummary(order.Id, order.Code, order.QuoteId, order.Quote?.Code ?? "Bağımsız", order.CustomerId,
                 order.Customer.Name, order.OrderDate, order.CurrencyCode, order.Status, order.GrandTotal, order.Lines.Count,
-                order.CreatedAt, order.RequestedDeliveryDate, order.SalespersonEmployeeId));
+                order.CreatedAt, order.RequestedDeliveryDate, order.SalespersonEmployeeId, order.ProjectId, order.Project?.Code, order.Project?.Name));
         });
     }
 

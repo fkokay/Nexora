@@ -39,7 +39,8 @@ internal static class SalesInvoiceDocumentModel
             new("eDocumentScenario", "e-Belge senaryosu", "text", false, null),
             new("eDocumentTypeCode", "e-Belge tür kodu", "text", false, null),
             new("eDocumentRecipientAlias", "Alıcı e-Fatura etiketi", "text", false, null),
-            new("notes", "Fatura notu", "text", false, null)
+            new("notes", "Fatura notu", "text", false, null),
+            new("projectId", "Proje", "lookup", false, "proje.listele")
         ],
         SalesDocumentModelParts.LineColumns(),
         [State(SalesInvoiceDocumentState.Draft, Label(SalesInvoiceDocumentState.Draft)), State(SalesInvoiceDocumentState.Posted, Label(SalesInvoiceDocumentState.Posted)),
