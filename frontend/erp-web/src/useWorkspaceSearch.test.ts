@@ -41,4 +41,15 @@ describe("workspace search index and keyboard selection", () => {
     act(() => result.current.moveActiveIndex(-1));
     expect(result.current.activeIndex).toBe(0);
   });
+
+  it("keeps the highlight past the quick links when no query is typed", () => {
+    const { result } = renderHook(() => useWorkspaceSearch({
+      pages: [], quickLinks: [{ page: "settings", label: "Ayarlar", description: "Yönetim" }],
+      locale: "tr", token: "", tenant: null, page: "launcher", setPage: vi.fn(), onSelectModule: vi.fn(),
+    }));
+    act(() => { result.current.openSearch(); });
+    act(() => result.current.moveActiveIndex(5, 50));
+    act(() => result.current.moveActiveIndex(1, 50));
+    expect(result.current.activeIndex).toBeGreaterThan(1);
+  });
 });

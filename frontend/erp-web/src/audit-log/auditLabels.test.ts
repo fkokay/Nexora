@@ -13,11 +13,12 @@ describe("audit labels", () => {
     expect(auditActionLabel("location-definition.created")).toBe("Adres tanımı: oluşturuldu");
   });
 
-  it("has Turkish family and verb names for every literal backend audit action", () => {
+  it("has Turkish family and verb names for literal and conditional backend audit actions", () => {
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
       entry.isDirectory() ? (/^(bin|obj|Migrations)$/.test(entry.name) ? [] : walk(join(dir, entry.name))) : entry.name.endsWith(".cs") ? [join(dir, entry.name)] : []);
     const actions = walk(resolve(process.cwd(), "../../src")).flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/Action = "([a-z0-9_.-]+\.[a-z0-9_.-]*[a-z0-9])"/g)].map((match) => match[1]));
+      readFileSync(file, "utf8").split("\n").filter((line) => /\bAction = |Audit\w*\(|[aA]uditAction/.test(line)).flatMap((line) =>
+        [...line.matchAll(/"([a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)*\.[a-z0-9_-]*[a-z0-9])"/g)].map((match) => match[1])));
     expect(actions.length).toBeGreaterThan(100);
     expect([...new Set(actions.filter((action) => !hasAuditActionTranslation(action)))]).toEqual([]);
   });
