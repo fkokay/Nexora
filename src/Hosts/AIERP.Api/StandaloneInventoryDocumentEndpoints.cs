@@ -375,7 +375,7 @@ public static class StandaloneInventoryDocumentEndpoints
         foreach (var removed in existingLines.Skip(input.Count)) db.StandaloneSalesDeliveryLines.Remove(removed);
         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "sales.standalone-delivery.draft-updated", Resource = doc.Code });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-        var savedProject = doc.ProjectId is { } projectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == projectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
+        var savedProject = doc.ProjectId is { } savedProjectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == savedProjectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
         return Results.Ok(new { doc.Id, doc.Code, status = doc.Status.ToString(), projectId = doc.ProjectId, projectCode = savedProject?.Code, projectName = savedProject?.Name });
     }
 

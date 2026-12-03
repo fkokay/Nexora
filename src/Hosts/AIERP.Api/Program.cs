@@ -4298,7 +4298,7 @@ salesOrders.MapPost("/{id:guid}/deliveries", async (Guid id, SalesDeliveryWriteR
     return Results.Created($"/api/sales/deliveries/{delivery.Id}", new SalesDeliverySummary(delivery.Id, delivery.Code, order.Id, order.Code,
         warehouse.Id, warehouse.Name, delivery.DeliveryDate, delivery.Status, delivery.Lines.Count, delivery.CreatedAt)
         .WithPricing(delivery.CurrencyCode ?? order.CurrencyCode, DeliveryPricingViews.Summary(delivery.Lines))
-        with { ProjectId = delivery.ProjectId, ProjectCode = delivery.ProjectId is { } deliveryProjectId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == deliveryProjectId).Select(x => x.Code).SingleAsync(ct) : null,
+        with { ProjectId = delivery.ProjectId, ProjectCode = delivery.ProjectId is { } savedDeliveryProjectId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == savedDeliveryProjectId).Select(x => x.Code).SingleAsync(ct) : null,
             ProjectName = delivery.ProjectId is { } deliveryProjectId2 ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == deliveryProjectId2).Select(x => x.Name).SingleAsync(ct) : null });
 });
 salesOrders.MapGet("/", async (string? q, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
@@ -6739,8 +6739,6 @@ purchaseOrders.MapPost("/{id:guid}/receipts", async (Guid id, PurchaseReceiptWri
     var purchaseRate = await GetTenantRateAsync(db, tenantId, order.CurrencyCode, request.ReceiptDate);
     if (purchaseRate is null) return Results.Conflict(new { error = $"{order.CurrencyCode} için {request.ReceiptDate:yyyy-MM-dd} tarihinde veya öncesinde tenant baz para birimine çevrilebilen kur yok. Önce Finans ekranından kuru kaydedin." });
     var code = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.PurchaseReceipt, null, request.ReceiptDate, CancellationToken.None);
-    if (request.ProjectId is { } receiptProjectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == receiptProjectId))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
     var receipt = new PurchaseReceipt { TenantId = tenantId, ProjectId = request.ProjectId ?? order.ProjectId, RequestId = request.RequestId, PurchaseOrderId = id, WarehouseId = warehouse.Id, Code = code, ReceiptDate = request.ReceiptDate,
         CurrencyCode = order.CurrencyCode };
     foreach (var (definitionId, value) in receiptFieldValues)
@@ -6812,7 +6810,7 @@ purchaseReceipts.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext d
     var rows = await query.OrderByDescending(x => x.ReceiptDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
         .Select(x => new PurchaseReceiptSummary(x.Id, x.Code, x.PurchaseOrderId, x.PurchaseOrder.Code, x.WarehouseId, x.Warehouse.Name,
             x.ReceiptDate, x.Status, x.Lines.Count, x.CreatedAt, null, null, null, x.CurrencyCode ?? x.PurchaseOrder.CurrencyCode,
-            null, null, null, x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name))
+            null, null, null, null, null, null, x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name))
         .ToListAsync();
     var receiptPricing = await DeliveryPricingViews.PurchaseReceiptsAsync(db, tenantId, rows.Select(x => x.Id).ToList());
     rows = rows.Select(x => receiptPricing[x.Id] is var p ? x with { PricedNetTotal = p.PricedNetTotal, PricedVatTotal = p.PricedVatTotal,
