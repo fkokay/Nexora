@@ -40,6 +40,9 @@
 #root .app-shell .audit-log-page.list-v2 .audit-list-pane .list-v2-grid-tools { gap: 4px; }
 #root .app-shell .audit-log-page.list-v2 .audit-list-pane .customer-table-wrap { min-width: 0; }
 #root .app-shell .audit-log-page.list-v2 .audit-list-pane .advanced-grid-master { display: inline-flex; width: 14px; align-items: center; justify-content: center; margin-right: 8px; vertical-align: middle; }
+/* The select-all box shares the line with the first heading and lines up with the row boxes (after the row number). */
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane thead .advanced-grid-master { margin-left: calc(2ch + 4px); }
+#root .app-shell .audit-log-page.list-v2 .audit-list-pane thead .advanced-grid-master + .advanced-grid-heading { display: inline-flex; vertical-align: middle; }
 #root .app-shell .audit-log-page.list-v2 .audit-list-pane .advanced-grid-row-select { gap: 6px; margin-right: 8px; vertical-align: middle; }
 #root .app-shell .audit-log-page.list-v2 .audit-list-pane :is(.advanced-grid-master, .advanced-grid-row-select) input { box-sizing: border-box; width: 14px; height: 14px; min-height: 0; margin: 0; vertical-align: middle; }
 #root .app-shell .audit-log-page.list-v2 .audit-list-pane .advanced-grid-row-select > span { min-width: 2ch; line-height: 14px; }
