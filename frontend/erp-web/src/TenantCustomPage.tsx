@@ -1759,7 +1759,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "stockImages": {
       if (!runtime) return null;
       const itemId = templateText("{{kart.rows[0].id}}", runtime.scope);
-      return <StockCardImageTab key={component.id} token={token} itemId={itemId || undefined} isNew={runtime.record?.isNew === true || !itemId} readOnly={props.mode !== "edit"} />;
+      return <StockCardImageTab key={component.id} token={token} itemId={itemId || undefined} isNew={runtime.record?.isNew === true || !itemId} readOnly={props.mode !== "edit" || runtime.readOnly} />;
     }
     case "image": {
       const height = typeof props.height === "number" && Number.isFinite(props.height) ? Math.max(40, Math.min(400, Math.round(props.height))) : 160;
