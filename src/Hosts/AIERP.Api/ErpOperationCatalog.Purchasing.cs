@@ -45,6 +45,7 @@ internal static partial class ErpOperationCatalog
         string[] needByMembers = ["neededByDays:int"];
         string[] orderProgressMembers = ["orderedQuantity:decimal", "receivedQuantity:decimal", "receivedPercent:decimal", "isOverdue:bool",
             "delayDays:int"];
+        string[] projectMembers = ["projectId:guid", "projectCode:text", "projectName:text"];
         string[] paymentMembers = ["paymentState:text", "overdueDays:int", "displayOutstanding:decimal"];
         var invoiceSummaryColumns = With(Columns<PurchaseInvoiceSummary>(), paymentMembers);
         var flattenedInvoice = invoiceSummaryColumns.Select(x => x with { Code = "invoice." + x.Code }).ToArray();
@@ -53,7 +54,7 @@ internal static partial class ErpOperationCatalog
         // ---- Satınalma talepleri ----
         yield return Read(PurchasingModule, "satinalma.talep.listele", "Satınalma taleplerini listele", requests,
             [Query("search", "text"), Query("status", "text"), .. paging],
-            Paged(With(Columns<PurchaseRequestSummary>(), ["quoteCount:int", .. needByMembers])));
+            Paged(With(Columns<PurchaseRequestSummary>(), ["quoteCount:int", .. needByMembers, .. projectMembers])));
         yield return Read(PurchasingModule, "satinalma.talep.getir", "Satınalma talebi getir", request, [id],
             Record(With(Columns<PurchaseRequestView>(), needByMembers)));
         yield return Read(PurchasingModule, "satinalma.talep.kalemleri", "Satınalma talebinin kalemleri", request, [id],
@@ -88,7 +89,7 @@ internal static partial class ErpOperationCatalog
         // status and overdue are optional filters: without them the endpoint returns exactly what the legacy screen reads.
         yield return Read(PurchasingModule, "satinalma.siparis.listele", "Satınalma siparişlerini listele", orders,
             [Query("q", "text"), Query("status", "text"), Query("overdue", "bool"), .. paging],
-            Paged(With(Columns<PurchaseOrderSummary>(), orderProgressMembers)));
+            Paged(With(Columns<PurchaseOrderSummary>(), [.. orderProgressMembers, .. projectMembers])));
         yield return Read(PurchasingModule, "satinalma.siparis.getir", "Satınalma siparişi getir", order, [id],
             Record(With(Columns<PurchaseOrderView>(), [.. orderProgressMembers, "postedReceiptCount:int", "invoicedReceiptCount:int"])));
         // Also the receipt grid's fill source: the remaining quantity (posted receipts), the line number under the receipt line's

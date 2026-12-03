@@ -113,7 +113,7 @@ public static class DocumentListEndpoints
         purchaseReceipts.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-            var receipt = await db.PurchaseReceipts.AsNoTracking().Include(x => x.PurchaseOrder).ThenInclude(x => x.Supplier).Include(x => x.Warehouse)
+            var receipt = await db.PurchaseReceipts.AsNoTracking().Include(x => x.Project).Include(x => x.PurchaseOrder).ThenInclude(x => x.Supplier).Include(x => x.Warehouse)
                 .Include(x => x.Lines).Include(x => x.CustomFieldValues)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (receipt is null) return Results.NotFound();
@@ -145,7 +145,8 @@ public static class DocumentListEndpoints
             return Results.Ok(new PurchaseReceiptDetail(receipt.Id, receipt.Code, receipt.PurchaseOrderId, receipt.PurchaseOrder.Code, receipt.PurchaseOrder.SupplierId,
                 receipt.PurchaseOrder.Supplier.Name, receipt.WarehouseId, receipt.Warehouse.Name, receipt.ReceiptDate, receipt.Status, receipt.CreatedAt,
                 lines, invoiceSummary, fields, receipt.CurrencyCode ?? receipt.PurchaseOrder.CurrencyCode, pricing.PricedNetTotal, pricing.PricedVatTotal,
-                pricing.PricedGrandTotal, pricing.FreeLineCount, pricing.UnpricedLineCount, pricing.PricingState));
+                pricing.PricedGrandTotal, pricing.FreeLineCount, pricing.UnpricedLineCount, pricing.PricingState,
+                receipt.ProjectId, receipt.Project?.Code, receipt.Project?.Name));
         });
     }
 

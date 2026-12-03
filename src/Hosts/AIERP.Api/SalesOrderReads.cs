@@ -10,7 +10,7 @@ internal static class SalesOrderReads
 {
     internal static async Task<SalesOrderView?> ViewAsync(TenantDbContext db, Guid tenantId, Guid id, CancellationToken ct)
     {
-        var order = await db.SalesOrders.AsNoTracking().Include(x => x.Quote).Include(x => x.Customer).Include(x => x.Lines)
+        var order = await db.SalesOrders.AsNoTracking().Include(x => x.Quote).Include(x => x.Customer).Include(x => x.Project).Include(x => x.Lines)
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
         if (order is null) return null;
         var delivered = await db.SalesDeliveryLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.OrderId == id && x.Delivery.Status == SalesDeliveryStatus.Posted)
@@ -32,6 +32,7 @@ internal static class SalesOrderReads
             join value in db.SalesOrderCustomFieldValues.AsNoTracking().Where(x => x.TenantId == tenantId && x.OrderId == id) on new { definition.TenantId, DefinitionId = definition.Id } equals new { value.TenantId, value.DefinitionId } into grouped
             from value in grouped.DefaultIfEmpty() orderby definition.SortOrder, definition.Label select new SalesOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, value == null ? "" : value.Value, definition.OptionsJson)).ToListAsync(ct);
         return new SalesOrderView(order.Id, order.Code, order.QuoteId, order.Quote?.Code ?? "Bağımsız", order.CustomerId, order.Customer.Name,
-            order.OrderDate, order.CurrencyCode, order.Status, order.Subtotal, order.DiscountTotal, order.TaxTotal, order.GrandTotal, order.CreatedAt, lines, customFields, order.RequestedDeliveryDate, order.SalespersonEmployeeId);
+            order.OrderDate, order.CurrencyCode, order.Status, order.Subtotal, order.DiscountTotal, order.TaxTotal, order.GrandTotal, order.CreatedAt, lines, customFields, order.RequestedDeliveryDate, order.SalespersonEmployeeId,
+            order.ProjectId, order.Project?.Code, order.Project?.Name);
     }
 }

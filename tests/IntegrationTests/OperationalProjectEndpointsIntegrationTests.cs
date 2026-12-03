@@ -97,6 +97,49 @@ public sealed class OperationalProjectEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Project_documents_are_tenant_scoped_convert_posted_invoices_and_keep_missing_rates_explicit()
+    {
+        var tenantId = Guid.NewGuid(); var otherTenantId = Guid.NewGuid(); var userId = Guid.NewGuid(); var projectId = Guid.NewGuid();
+        var database = $"project-document-links-{Guid.NewGuid():N}";
+        var builder = WebApplication.CreateBuilder(); builder.WebHost.UseTestServer();
+        builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(database));
+        builder.Services.AddAuthentication("project-test").AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("project-test", _ => { });
+        builder.Services.AddAuthorization();
+        await using var app = builder.Build(); app.UseAuthentication(); app.UseAuthorization(); app.MapOperationalProjectEndpoints(); await app.StartAsync();
+        var date = new DateOnly(2026, 11, 20);
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>(); await db.Database.EnsureCreatedAsync();
+            db.Tenants.AddRange(new Tenant { Id = tenantId, Name = "Projects", Slug = $"projects-{tenantId:N}", BaseCurrencyCode = "TRY" },
+                new Tenant { Id = otherTenantId, Name = "Other", Slug = $"other-{otherTenantId:N}" });
+            db.OperationalProjects.Add(new OperationalProject { Id = projectId, TenantId = tenantId, Code = "LINK-1", Name = "Linked documents" });
+            db.TenantExchangeRates.AddRange(
+                new TenantExchangeRate { TenantId = tenantId, CurrencyCode = "USD", RateDate = date.AddDays(-1), Rate = 2m },
+                new TenantExchangeRate { TenantId = tenantId, CurrencyCode = "EUR", RateDate = date, Rate = 3m });
+            db.SalesInvoices.AddRange(
+                new SalesInvoice { TenantId = tenantId, ProjectId = projectId, CustomerId = Guid.NewGuid(), Code = "S-1", InvoiceDate = date, CurrencyCode = "USD", GrandTotal = 200m, Status = SalesInvoiceStatus.Posted },
+                new SalesInvoice { TenantId = tenantId, ProjectId = projectId, CustomerId = Guid.NewGuid(), Code = "S-VOID", InvoiceDate = date, CurrencyCode = "USD", GrandTotal = 900m, Status = SalesInvoiceStatus.Voided },
+                new SalesInvoice { TenantId = tenantId, ProjectId = projectId, CustomerId = Guid.NewGuid(), Code = "S-UNCONVERTED", InvoiceDate = date, CurrencyCode = "GBP", GrandTotal = 25m, Status = SalesInvoiceStatus.Posted });
+            db.PurchaseInvoices.Add(new PurchaseInvoice { TenantId = tenantId, ProjectId = projectId, PurchaseReceiptId = Guid.NewGuid(), PurchaseOrderId = Guid.NewGuid(), SupplierId = Guid.NewGuid(), Code = "P-1", InvoiceDate = date, DueDate = date.AddDays(30), CurrencyCode = "EUR", GrandTotal = 10m, Status = PurchaseInvoiceStatus.Posted });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantId.ToString("D")); client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString("D"));
+        client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/projects/{projectId}/documents")).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-Role"); client.DefaultRequestHeaders.Add("X-Test-Role", "TenantAdmin");
+        var response = await client.GetFromJsonAsync<JsonElement>($"/api/projects/{projectId}/documents");
+        Assert.Equal("TRY", response.GetProperty("baseCurrencyCode").GetString());
+        Assert.Equal(400m, response.GetProperty("salesRevenueBase").GetDecimal());
+        Assert.Equal(30m, response.GetProperty("purchaseCostBase").GetDecimal());
+        Assert.Equal(1, response.GetProperty("unconvertedRevenue").GetArrayLength());
+        Assert.Equal("GBP", response.GetProperty("unconvertedRevenue")[0].GetProperty("currencyCode").GetString());
+        Assert.DoesNotContain(response.GetProperty("documents").EnumerateArray(), x => x.GetProperty("code").GetString() == "S-VOID" && !x.GetProperty("isVoided").GetBoolean());
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", otherTenantId.ToString("D"));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/projects/{projectId}/documents")).StatusCode);
+    }
+
+    [Fact]
     public async Task Project_register_tasks_and_resource_allocations_are_audited_and_tenant_scoped()
     {
         var tenantA = Guid.NewGuid(); var tenantB = Guid.NewGuid(); var database = $"operational-projects-{Guid.NewGuid():N}";

@@ -3,7 +3,7 @@
   "title": "Satış İrsaliyeleri",
   "description": "Sevk edilen sipariş satırlarını, depoları ve bağlı faturaları izleyin.",
   "module": "Satış & cari",
-  "version": 4,
+  "version": 5,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -496,9 +496,18 @@
             "pricingState",
             "status",
             "invoiceCode",
-            "invoiceStatus"
+            "invoiceStatus",
+            "projectCode"
           ],
-          "optionalColumns": ["kind", "orderCode", "warehouseName", "lineCount", "pricingState", "invoiceStatus"],
+          "optionalColumns": [
+            "kind",
+            "orderCode",
+            "warehouseName",
+            "lineCount",
+            "pricingState",
+            "invoiceStatus",
+            "projectCode"
+          ],
           "columnLabels": [
             "code=İrsaliye no",
             "kind=Tür",
@@ -512,7 +521,8 @@
             "status=Durum",
             "invoiceCode=Fatura no",
             "invoiceStatus=Fatura",
-            "createdAt=Oluşturulma"
+            "createdAt=Oluşturulma",
+            "projectCode=Proje"
           ],
           "columnFormats": [
             "code=code",
@@ -1122,6 +1132,7 @@
     }
   },
   "updates": [
-    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
-  ]
+    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "columns", "from": [["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "status", "invoiceCode", "invoiceStatus"], ["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "pricedGrandTotal", "pricingState", "status", "invoiceCode", "invoiceStatus"]]}, {"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+  ,
+    {"id":"project-context","label":"Project reference is available on document rows","below":5,"set":[{"component":"liste","prop":"columns","from":[["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "status", "invoiceCode", "invoiceStatus"], ["code","kind","orderCode","customerName","deliveryDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status","invoiceCode","invoiceStatus"]]},{"component":"liste","prop":"optionalColumns","from":[["kind","orderCode","warehouseName","lineCount","pricingState","invoiceStatus"]]},{"component":"liste","prop":"columnLabels","from":[["code=İrsaliye no","kind=Tür","orderCode=Sipariş no","customerName=Müşteri","deliveryDate=Sevk tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","invoiceCode=Fatura no","invoiceStatus=Fatura","createdAt=Oluşturulma"]]}]}]
 }

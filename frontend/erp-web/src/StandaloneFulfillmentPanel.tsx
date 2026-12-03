@@ -122,6 +122,8 @@ export function StandaloneFulfillmentPanel({
   const [items, setItems] = useState<Row[]>([]),
     [customerId, setCustomerId] = useState(initialCustomerId),
     [warehouseId, setWarehouseId] = useState(""),
+    [projectId, setProjectId] = useState(""),
+    [projects, setProjects] = useState<{ id: string; code: string; name: string }[]>([]),
     [code, setCode] = useState(""),
     [date, setDate] = useState(localDateString()),
     [editingId, setEditingId] = useState<string | null>(null);
@@ -160,6 +162,13 @@ export function StandaloneFulfillmentPanel({
   useEffect(() => {
     void load();
   }, [token, sales]);
+  useEffect(() => {
+    let cancelled = false;
+    api<{ items: { id: string; code: string; name: string }[] }>("/api/projects?page=1&pageSize=100", token)
+      .then((result) => { if (!cancelled) setProjects(result.items ?? []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [token]);
   // Siparişsiz irsaliye listesi (sistem sayfası) bir taslağı `deliveryId` sayfa parametresiyle açar: bir kez okunur, sonra silinir.
   const paramDeliveryId = usePageParams(sales ? "sales-delivery-create" : undefined).deliveryId ?? "";
   useEffect(() => {
@@ -201,6 +210,7 @@ export function StandaloneFulfillmentPanel({
         code,
         customerId,
         supplierId: customerId,
+        projectId: projectId || null,
         warehouseId,
         [sales ? "deliveryDate" : "receiptDate"]: date,
         lines: valid.map((x) => ({
@@ -234,6 +244,7 @@ export function StandaloneFulfillmentPanel({
       setEditingId(null);
       setCode("");
       setCustomerId("");
+      setProjectId("");
       setWarehouseId("");
       setLines([newLine()]);
       await load();
@@ -251,6 +262,7 @@ export function StandaloneFulfillmentPanel({
       const detail = await api<{
         customerId?: string;
         supplierId?: string;
+        projectId?: string | null;
         warehouseId: string;
         code: string;
         deliveryDate?: string;
@@ -266,6 +278,7 @@ export function StandaloneFulfillmentPanel({
       }>(`${endpoint}/${item.id}`, token);
       setEditingId(item.id);
       setCustomerId(detail.customerId || detail.supplierId || "");
+      setProjectId(detail.projectId || "");
       setWarehouseId(detail.warehouseId);
       setCode(detail.code);
       setDate(detail.deliveryDate || detail.receiptDate || localDateString());
@@ -296,6 +309,7 @@ export function StandaloneFulfillmentPanel({
     setEditingId(null);
     setCode("");
     setCustomerId("");
+    setProjectId("");
     setWarehouseId("");
     setDate(localDateString());
     setLines([newLine()]);
@@ -642,6 +656,13 @@ export function StandaloneFulfillmentPanel({
                     {x.code} · {x.name}
                   </option>
                 ))}
+            </select>
+          </label>
+          <label>
+            <span>Proje <span className="optional-label">İsteğe bağlı</span></span>
+            <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">Proje yok</option>
+              {projects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
             </select>
           </label>
           <label>

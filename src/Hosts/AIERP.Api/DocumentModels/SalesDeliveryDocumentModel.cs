@@ -41,7 +41,8 @@ internal static class SalesDeliveryDocumentModel
             new("code", "İrsaliye no", "text", true, null),
             new("customerId", "Müşteri", "lookup", true, "cari.listele", LinkPage: "customer-create", LinkIdField: "customerId"),
             new("deliveryDate", "İrsaliye tarihi", "date", true, null),
-            new("warehouseId", "Depo", "lookup", true, "depo.listele")
+            new("warehouseId", "Depo", "lookup", true, "depo.listele"),
+            new("projectId", "Proje", "lookup", false, "proje.listele")
         ],
         // The delivery's own prices are optional (free or unpriced lines), so the line columns are the shared ones; the quantity is the entered one.
         SalesDocumentModelParts.LineColumns(),

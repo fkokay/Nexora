@@ -17,7 +17,8 @@ internal sealed record SalesDeliveryListItem(Guid Id, string Kind, bool IsStanda
     Guid? CustomerId, string? CustomerName, Guid WarehouseId, string WarehouseName, DateOnly DeliveryDate, string Status, int LineCount,
     DateTimeOffset CreatedAt, bool HasSalesInvoice, Guid? InvoiceId, string? InvoiceCode, string? InvoiceStatus,
     string? CurrencyCode = null, decimal PricedNetTotal = 0, decimal PricedVatTotal = 0, decimal PricedGrandTotal = 0,
-    int FreeLineCount = 0, int UnpricedLineCount = 0, string PricingState = DeliveryLinePricing.Priced);
+    int FreeLineCount = 0, int UnpricedLineCount = 0, string PricingState = DeliveryLinePricing.Priced,
+    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 
 internal static class SalesDeliveryListItemPricing
 {
@@ -114,7 +115,8 @@ internal static class SalesDeliveryListEndpoints
                         OrderCustomerId = x.Order == null ? (Guid?)null : x.Order.CustomerId,
                         OrderCustomerName = x.Order == null ? null : x.Order.Customer.Name,
                         x.WarehouseId, WarehouseName = x.Warehouse.Name, x.DeliveryDate, x.Status, LineCount = x.Lines.Count, x.CreatedAt,
-                        CurrencyCode = x.CurrencyCode ?? (x.Order == null ? null : x.Order.CurrencyCode)
+                        CurrencyCode = x.CurrencyCode ?? (x.Order == null ? null : x.Order.CurrencyCode), x.ProjectId,
+                        ProjectCode = x.Project == null ? null : x.Project.Code, ProjectName = x.Project == null ? null : x.Project.Name
                     }).ToListAsync(ct);
                 var pricing = await AIERP.Api.DeliveryPricingViews.SalesDeliveriesAsync(db, tenantId, salesIds, ct);
                 var invoices = await db.SalesInvoices.AsNoTracking()
@@ -128,7 +130,8 @@ internal static class SalesDeliveryListEndpoints
                     rows[x.Id] = new SalesDeliveryListItem(x.Id, x.OrderId is null ? "Invoice" : "Order", false, x.Id, x.Code, x.OrderId, x.OrderCode,
                         x.OrderCustomerId ?? invoice?.CustomerId, x.OrderCustomerName ?? invoice?.CustomerName, x.WarehouseId, x.WarehouseName,
                         x.DeliveryDate, x.Status.ToString(), x.LineCount, x.CreatedAt, invoice is not null, invoice?.Id, invoice?.Code,
-                        invoice?.Status.ToString()).WithPricing(x.CurrencyCode, pricing[x.Id]);
+                        invoice?.Status.ToString()).WithPricing(x.CurrencyCode, pricing[x.Id]) with
+                        { ProjectId = x.ProjectId, ProjectCode = x.ProjectCode, ProjectName = x.ProjectName };
                 }
             }
             if (standaloneIds.Count > 0)
@@ -137,7 +140,8 @@ internal static class SalesDeliveryListEndpoints
                     .Select(x => new
                     {
                         x.Id, x.Code, x.CustomerId, CustomerName = x.Customer.Name, x.WarehouseId, WarehouseName = x.Warehouse.Name,
-                        x.DeliveryDate, x.Status, LineCount = x.Lines.Count, x.CreatedAt, x.CurrencyCode
+                        x.DeliveryDate, x.Status, LineCount = x.Lines.Count, x.CreatedAt, x.CurrencyCode, x.ProjectId,
+                        ProjectCode = x.Project == null ? null : x.Project.Code, ProjectName = x.Project == null ? null : x.Project.Name
                     }).ToListAsync(ct);
                 var pricing = await AIERP.Api.DeliveryPricingViews.StandaloneSalesDeliveriesAsync(db, tenantId, standaloneIds, ct);
                 var invoices = await db.SalesInvoices.AsNoTracking()
@@ -150,7 +154,8 @@ internal static class SalesDeliveryListEndpoints
                     var invoice = invoiceByDelivery.GetValueOrDefault(x.Id);
                     rows[x.Id] = new SalesDeliveryListItem(x.Id, "Standalone", true, null, x.Code, null, null, x.CustomerId, x.CustomerName,
                         x.WarehouseId, x.WarehouseName, x.DeliveryDate, x.Status.ToString(), x.LineCount, x.CreatedAt, invoice is not null,
-                        invoice?.Id, invoice?.Code, invoice?.Status.ToString()).WithPricing(x.CurrencyCode, pricing[x.Id]);
+                        invoice?.Id, invoice?.Code, invoice?.Status.ToString()).WithPricing(x.CurrencyCode, pricing[x.Id]) with
+                        { ProjectId = x.ProjectId, ProjectCode = x.ProjectCode, ProjectName = x.ProjectName };
                 }
             }
             var items = pageKeys.Where(x => rows.ContainsKey(x.Id)).Select(x => rows[x.Id]).ToList();

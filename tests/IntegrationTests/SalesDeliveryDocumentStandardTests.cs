@@ -25,7 +25,7 @@ public sealed class SalesDeliveryDocumentStandardTests
         using var document = JsonDocument.Parse(standard.DefinitionJson);
         Assert.Equal("satis.irsaliye", document.RootElement.GetProperty("template").GetProperty("document").GetString());
         foreach (var setting in Section2Settings) Assert.DoesNotContain(setting, standard.DefinitionJson);
-        Assert.Equal(["code", "customerId", "deliveryDate", "warehouseId"], Props("sales-delivery-document", "baslik")["fields"]!.AsArray().Select(x => (string)x!).ToArray());
+        Assert.Equal(["code", "customerId", "deliveryDate", "warehouseId", "projectId"], Props("sales-delivery-document", "baslik")["fields"]!.AsArray().Select(x => (string)x!).ToArray());
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class SalesDeliveryDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-deliveries"];
 
-        Assert.Equal(4, standard.Version);
+        Assert.Equal(5, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-deliveries.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)

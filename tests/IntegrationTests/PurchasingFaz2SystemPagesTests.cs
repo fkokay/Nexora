@@ -19,7 +19,7 @@ public sealed class PurchasingFaz2SystemPagesTests
     private static readonly string[] Keys = ["sales-requests", "sales-purchasing"];
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 4, ["sales-purchasing"] = 7,
+        ["sales-requests"] = 5, ["sales-purchasing"] = 8,
     };
 
     /// <summary>Every line grid of these pages: grid → (page, write query, fill query or null).</summary>
@@ -63,7 +63,8 @@ public sealed class PurchasingFaz2SystemPagesTests
                 var v3 = key == "sales-requests"
                     ? new HashSet<string>(["component:talepDetayPenceresi", "component:talepDetayBasligi", "component:talepDetaySekmeleri"])
                     : new HashSet<string>(["component:siparisDetayPenceresi", "component:siparisDetayBasligi", "component:siparisDetaySekmeleri"]);
-                var v5 = key == "sales-purchasing" && (item.Key is "component:kabulIzlemeDugmesi" or "component:kabulIzlemePenceresi" or "component:kabulIzlemeIzgarasi");
+                var v5 = key == "sales-purchasing" && (item.Key is "component:kabulIzlemeDugmesi" or "component:kabulIzlemePenceresi" or "component:kabulIzlemeIzgarasi")
+                    || key == "sales-requests" && (item.Key is "component:talepProjesi" or "query:projeListesi");
                 var v7 = key == "sales-purchasing" && (item.Key is "component:onaylaDugmesi" or "component:iptalDugmesi" or "query:onayla" or "query:iptal");
                 Assert.True(item.Since == (v7 ? 7 : v5 ? 5 : v3.Contains(item.Key) ? 3 : faz1.Contains(item.Key) ? 1 : 2), $"{key}: {item.Key} since {item.Since}");
             }
@@ -214,7 +215,7 @@ public sealed class PurchasingFaz2SystemPagesTests
         Assert.Equal(new Dictionary<string, string>
         {
             ["code"] = "{{talepNo.value}}", ["requestDate"] = "{{talepTarihi.value}}", ["neededByDate"] = "{{ihtiyacTarihi.value}}",
-            ["description"] = "{{talepAciklamasi.value}}", ["lines"] = "{{talepKalemleri.satirlar}}",
+            ["description"] = "{{talepAciklamasi.value}}", ["lines"] = "{{talepKalemleri.satirlar}}", ["projectId"] = "{{talepProjesi.value}}",
         }, Bindings(Query(key, "talepOlustur")));
         // F2-2: the code is optional (the server numbers it) and the body has no requestId; the dialog's busy lock is the only
         // guard against a double submit with an empty code.

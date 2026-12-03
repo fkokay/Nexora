@@ -10,7 +10,7 @@ vi.mock("../confirmDialog", () => ({ confirmDialog: vi.fn(async () => true), pro
 const mockedApi = vi.mocked(api);
 const DRAFT = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const components: BelgeComponent[] = [
-  { id: "baslik", type: "documentFields", props: { slot: "fields", fields: ["invoiceNumber", "supplierId", "invoiceDate", "dueDate", "currencyCode", "notes"], labels: {} } },
+  { id: "baslik", type: "documentFields", props: { slot: "fields", fields: ["invoiceNumber", "supplierId", "invoiceDate", "dueDate", "currencyCode", "notes", "projectId"], labels: {} } },
   { id: "satirlar", type: "documentLines", props: { slot: "lines", columns: ["description", "quantity", "unitCode", "unitPrice", "vatRate", "total"], labels: {}, density: "normal" } },
   { id: "toplamlar", type: "documentSummary", props: { slot: "summary", vatBreakdown: true, activity: true } },
 ];

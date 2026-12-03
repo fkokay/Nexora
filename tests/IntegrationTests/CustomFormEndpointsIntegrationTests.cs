@@ -615,8 +615,8 @@ public sealed class CustomFormEndpointsIntegrationTests
     }
 
     [Theory]
-    [InlineData("purchase-requests", "code,description,requestedByName,requestDate,neededByDate,lineCount,status,purchaseOrderCode,actions", "purchaseOrderCode", "code")]
-    [InlineData("purchase-order-receipts", "code,receiptDate,warehouseName,lineCount,status,invoice,actions", "", "code")]
+    [InlineData("purchase-requests", "code,description,requestedByName,projectCode,requestDate,neededByDate,lineCount,status,purchaseOrderCode,actions", "purchaseOrderCode", "code")]
+    [InlineData("purchase-order-receipts", "code,receiptDate,projectCode,warehouseName,lineCount,status,invoice,actions", "", "code")]
     [InlineData("sales-invoice-payments", "code,collectionDate,paymentMethod,reference,amount,status,createdAt,actions", "createdAt", "code")]
     [InlineData("customer-detail-movements", "entryDate,direction,description,amount,balance,actions", "", "entryDate")]
     [InlineData("hr-compensation-records", "employee,targetKind,amount,currencyCode,payBasisCode,effectiveFrom,status,actions", "", "employee")]
@@ -2302,7 +2302,7 @@ public sealed class CustomFormEndpointsIntegrationTests
         var catalogs = await client.GetFromJsonAsync<JsonElement[]>("/api/screen-views/catalog");
         var catalog = Assert.Single(catalogs!, item => item.GetProperty("key").GetString() == "standalone-invoice-drafts");
         var fields = catalog.GetProperty("fields").EnumerateArray().ToArray();
-        Assert.Equal<IEnumerable<string?>>(new[] { "invoiceNumber", "supplierName", "invoiceDate", "dueDate", "currencyCode", "grandTotal", "lineCount", "createdAt", "status", "actions" },
+        Assert.Equal<IEnumerable<string?>>(new[] { "invoiceNumber", "supplierName", "projectCode", "invoiceDate", "dueDate", "currencyCode", "grandTotal", "lineCount", "createdAt", "status", "actions" },
             fields.Select(field => field.GetProperty("key").GetString()).ToArray());
         Assert.True(fields[^1].GetProperty("fixed").GetBoolean());
 

@@ -1521,6 +1521,8 @@ public sealed class PurchaseRequest
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public Guid RequestedByUserId { get; set; }
     public TenantMembership RequestedBy { get; set; } = null!;
@@ -1734,6 +1736,8 @@ public sealed class PurchaseOrder
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public Guid SupplierId { get; set; }
     public CustomerAccount Supplier { get; set; } = null!;
@@ -1854,6 +1858,8 @@ public sealed class StandaloneSalesDelivery
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Guid RequestId { get; set; }
     public Guid CustomerId { get; set; }
     public CustomerAccount Customer { get; set; } = null!;
@@ -1900,6 +1906,8 @@ public sealed class StandalonePurchaseReceipt
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Guid RequestId { get; set; }
     public Guid SupplierId { get; set; }
     public CustomerAccount Supplier { get; set; } = null!;
@@ -1946,6 +1954,8 @@ public sealed class PurchaseReceipt
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public Guid RequestId { get; set; }
     public Guid PurchaseOrderId { get; set; }
@@ -2095,6 +2105,8 @@ public sealed class PurchaseInvoice
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public Guid PurchaseReceiptId { get; set; }
     public PurchaseReceipt PurchaseReceipt { get; set; } = null!;
@@ -2272,6 +2284,8 @@ public sealed class SalesQuote
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Guid RevisionGroupId { get; set; }
     public int RevisionNumber { get; set; } = 1;
     public Tenant Tenant { get; set; } = null!;
@@ -2464,6 +2478,8 @@ public sealed class SalesOrder
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public Guid? QuoteId { get; set; }
     public SalesQuote? Quote { get; set; }
@@ -2662,6 +2678,8 @@ public sealed class SalesDelivery
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Guid RequestId { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public Guid? OrderId { get; set; }
@@ -2713,6 +2731,8 @@ public sealed class SalesInvoice
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public Guid? DeliveryId { get; set; }
     public SalesDelivery? Delivery { get; set; }

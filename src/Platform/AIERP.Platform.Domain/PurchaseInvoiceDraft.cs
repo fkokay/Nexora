@@ -8,6 +8,8 @@ public sealed class PurchaseInvoiceDraft
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Guid SupplierId { get; set; }
     public CustomerAccount Supplier { get; set; } = null!;
     public Guid RequestId { get; set; }

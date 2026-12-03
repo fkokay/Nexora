@@ -3,7 +3,7 @@
   "title": "Satış irsaliyesi (belge)",
   "description": "Belge kalıbıyla satış irsaliyesi (id): durum zinciri (Taslak, Sevk edildi), siparişsiz irsaliye taslağını kaydetme ve Sevk et, siparişli irsaliyeyi İptal et, başlık alanları, stok seçince dolan satırlar ve işlem günlüğü. Tutarlar kaydedilmiş fiyatlardan gelir; Faturalaştır liste sayfasındadır.",
   "module": "Satış & cari",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:baslik": {
@@ -36,9 +36,12 @@
             "code",
             "customerId",
             "deliveryDate",
-            "warehouseId"
+            "warehouseId",
+            "projectId"
           ],
-          "labels": {}
+          "labels": {
+            "projectId": "Proje"
+          }
         }
       },
       {
@@ -70,5 +73,33 @@
         }
       }
     ]
-  }
+  },
+  "updates": [
+    {
+      "id": "project-field",
+      "label": "Proje alanı eklendi",
+      "below": 2,
+      "set": [
+        {
+          "component": "baslik",
+          "prop": "fields",
+          "from": [
+            [
+              "code",
+              "customerId",
+              "deliveryDate",
+              "warehouseId"
+            ]
+          ]
+        },
+        {
+          "component": "baslik",
+          "prop": "labels",
+          "from": [
+            {}
+          ]
+        }
+      ]
+    }
+  ]
 }

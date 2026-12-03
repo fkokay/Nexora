@@ -63,7 +63,7 @@ public sealed class SalesInvoiceDocumentModelTests
             (model.GetProperty("calculateOperation").GetString(), model.GetProperty("loadOperation").GetString(), model.GetProperty("fillOperation").GetString(),
                 model.GetProperty("createOperation").GetString()));
         Assert.Equal(["code", "customerId", "invoiceDate", "warehouseId", "invoiceType", "accountingProfileCode", "eDocumentScenario", "eDocumentTypeCode",
-            "eDocumentRecipientAlias", "notes"], model.GetProperty("fields").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
+            "eDocumentRecipientAlias", "notes", "projectId"], model.GetProperty("fields").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
         var type = model.GetProperty("fields").EnumerateArray().Single(x => x.GetProperty("code").GetString() == "invoiceType");
         Assert.Equal("select", type.GetProperty("type").GetString());
         Assert.Equal(["Wholesale", "Retail"], type.GetProperty("options").EnumerateArray().Select(x => x.GetProperty("value").GetString()).ToArray());

@@ -138,12 +138,12 @@ const PURCHASE_ORDER_BINDING: DocumentBinding = {
   base: "/api/purchasing/orders", documentRoute: (id) => `/api/purchasing/orders/${encodeURIComponent(id)}/document`,
   calculateRoute: "/api/document-models/satinalma.siparis/calculate", customFieldRoute: "/api/purchasing/orders/custom-fields", maxLines: 200,
   transitionRoutes: {}, dateFields: ["orderDate", "expectedReceiptDate"], textFields: ["notes"],
-  newValues: () => ({ orderDate: today(), expectedReceiptDate: "", targetWarehouseId: "", targetWarehouseIdLabel: "", notes: "" }),
+  newValues: () => ({ orderDate: today(), expectedReceiptDate: "", targetWarehouseId: "", targetWarehouseIdLabel: "", projectId: "", projectIdLabel: "", notes: "" }),
   valuesOf: (e) => ({ orderDate: str(e.orderDate) || today(), expectedReceiptDate: str(e.expectedReceiptDate),
-    targetWarehouseId: str(e.targetWarehouseId), targetWarehouseIdLabel: str(e.targetWarehouseName), notes: str(e.notes) }),
+    targetWarehouseId: str(e.targetWarehouseId), targetWarehouseIdLabel: str(e.targetWarehouseName), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode), notes: str(e.notes) }),
   previewBody: (h, lines) => ({ currencyCode: h.currencyCode || "TRY", lines }),
   writeBody: (h, lines) => ({ code: h.code, supplierId: h.customerId, orderDate: h.values.orderDate, expectedReceiptDate: h.values.expectedReceiptDate || null,
-    currencyCode: h.currencyCode || "TRY", targetWarehouseId: h.values.targetWarehouseId || null, notes: h.values.notes || null, lines }),
+    currencyCode: h.currencyCode || "TRY", targetWarehouseId: h.values.targetWarehouseId || null, projectId: h.values.projectId || null, notes: h.values.notes || null, lines }),
 };
 
 const PURCHASE_INVOICE_BINDING: DocumentBinding = {
@@ -152,7 +152,7 @@ const PURCHASE_INVOICE_BINDING: DocumentBinding = {
   calculateRoute: "/api/document-models/satinalma.fatura/calculate", customFieldRoute: null, maxLines: 200,
   transitionRoutes: { muhasebelestir: "post" }, dateFields: ["invoiceDate", "dueDate"], textFields: ["invoiceNumber", "notes"],
   newValues: () => ({ invoiceNumber: "", invoiceDate: today(), dueDate: "", notes: "" }),
-  valuesOf: (e) => ({ invoiceNumber: str(e.invoiceNumber) || str(e.code), invoiceDate: str(e.invoiceDate) || today(), dueDate: str(e.dueDate),
+  valuesOf: (e) => ({ invoiceNumber: str(e.invoiceNumber) || str(e.code), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode), invoiceDate: str(e.invoiceDate) || today(), dueDate: str(e.dueDate),
     notes: str(e.notes), receiptCode: str(e.receiptCode) }),
   previewBody: (h, lines) => ({ currencyCode: h.currencyCode || "TRY", lines }),
   writeBody: (h, lines, _custom, existing) => ({ ...(existing ? { expectedRowVersion: existing.rowVersion } : { requestId: crypto.randomUUID() }),
@@ -172,12 +172,12 @@ const ORDER_BINDING: DocumentBinding = {
   code: "satis.siparis", noun: "sipariş", newTitle: "Yeni sipariş", entity: "order", base: "/api/sales/orders",
   transitionRoutes: { onayla: "approve", onayiGeriAl: "unapprove", iptal: "cancel" }, creationRoutes: {}, pageKey: "sales-order-document", maxLines: 200,
   dateFields: ["orderDate", "requestedDeliveryDate"], textFields: [],
-  newValues: () => ({ orderDate: today(), requestedDeliveryDate: "" }),
-  valuesOf: (e) => ({ orderDate: str(e.orderDate) || today(), requestedDeliveryDate: str(e.requestedDeliveryDate) }),
+  newValues: () => ({ orderDate: today(), requestedDeliveryDate: "", projectId: "", projectIdLabel: "" }),
+  valuesOf: (e) => ({ orderDate: str(e.orderDate) || today(), requestedDeliveryDate: str(e.requestedDeliveryDate), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode) }),
   previewBody: (h, lines) => h.customerId
     ? { customerId: h.customerId, orderDate: h.values.orderDate, currencyCode: h.currencyCode || undefined, lines } : null,
   writeBody: (h, lines, customFields) => ({
-    code: h.code, customerId: h.customerId, orderDate: h.values.orderDate, requestedDeliveryDate: h.values.requestedDeliveryDate || null,
+    code: h.code, customerId: h.customerId, orderDate: h.values.orderDate, requestedDeliveryDate: h.values.requestedDeliveryDate || null, projectId: h.values.projectId || null,
     currencyCode: h.currencyCode, salespersonEmployeeId: h.salespersonEmployeeId || null, customFields, lines }),
 };
 
@@ -186,8 +186,8 @@ const QUOTE_BINDING: DocumentBinding = {
   transitionRoutes: { ilet: "send", kabulEt: "accept", reddet: "reject" }, creationRoutes: { siparisOlustur: "convert-to-order" },
   pageKey: "sales-quote-document", maxLines: 100,
   dateFields: ["quoteDate", "validUntil"], textFields: ["deliveryTerms", "notes"],
-  newValues: () => ({ quoteDate: today(), validUntil: inDays(30), deliveryTerms: "", notes: "" }),
-  valuesOf: (e) => ({ quoteDate: str(e.quoteDate) || today(), validUntil: str(e.validUntil) || inDays(30), deliveryTerms: str(e.deliveryTerms), notes: str(e.notes) }),
+  newValues: () => ({ quoteDate: today(), validUntil: inDays(30), deliveryTerms: "", notes: "", projectId: "", projectIdLabel: "" }),
+  valuesOf: (e) => ({ quoteDate: str(e.quoteDate) || today(), validUntil: str(e.validUntil) || inDays(30), deliveryTerms: str(e.deliveryTerms), notes: str(e.notes), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode) }),
   // Teklif hesabı döviz ister (siparişteki gibi müşteriden türetmez) ve kayıtsız alıcıyla da çalışır.
   previewBody: (h, lines) => h.customerId || h.prospectCustomerName
     ? { customerId: h.customerId || undefined, prospectCustomerName: h.customerId ? undefined : h.prospectCustomerName,
@@ -209,7 +209,7 @@ const INVOICE_BINDING: DocumentBinding = {
     eDocumentScenario: "", eDocumentTypeCode: "", eDocumentRecipientAlias: "", notes: "" }),
   valuesOf: (e) => ({ invoiceDate: str(e.invoiceDate) || today(), warehouseId: str(e.warehouseId), warehouseIdLabel: str(e.warehouseName),
     invoiceType: str(e.invoiceType) || "Wholesale", accountingProfileCode: str(e.accountingProfileCode), accountingProfileCodeLabel: str(e.accountingProfileCode),
-    eDocumentScenario: str(e.eDocumentScenario), eDocumentTypeCode: str(e.eDocumentTypeCode), eDocumentRecipientAlias: str(e.eDocumentRecipientAlias), notes: str(e.notes) }),
+    eDocumentScenario: str(e.eDocumentScenario), eDocumentTypeCode: str(e.eDocumentTypeCode), eDocumentRecipientAlias: str(e.eDocumentRecipientAlias), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode), notes: str(e.notes) }),
   previewBody: (h, lines) => h.customerId
     ? { customerId: h.customerId, invoiceDate: h.values.invoiceDate, warehouseId: h.values.warehouseId || undefined,
       accountingProfileCode: h.values.accountingProfileCode || undefined, invoiceType: h.values.invoiceType || "Wholesale", lines } : null,
@@ -219,7 +219,7 @@ const INVOICE_BINDING: DocumentBinding = {
     return {
       requestId: h.requestId, customerId: h.customerId, warehouseId: h.values.warehouseId, invoiceDate: h.values.invoiceDate,
       invoiceType: h.values.invoiceType || "Wholesale", accountingProfileCode: h.values.accountingProfileCode || null,
-      eDocument: Object.values(eDocument).some(Boolean) ? eDocument : null, notes: h.values.notes || null, customFields, lines };
+      eDocument: Object.values(eDocument).some(Boolean) ? eDocument : null, notes: h.values.notes || null, projectId: h.values.projectId || null, customFields, lines };
   },
 };
 
@@ -229,11 +229,11 @@ const DELIVERY_BINDING: DocumentBinding = {
   customFields: false, unpricedLines: true, maxLines: 200,
   dateFields: ["deliveryDate"], textFields: ["code"],
   newValues: () => ({ code: `IRS-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${new Date().toISOString().slice(11, 16).replace(":", "")}`, deliveryDate: today(),
-    warehouseId: "", warehouseIdLabel: "" }),
-  valuesOf: (e) => ({ code: str(e.code), deliveryDate: str(e.deliveryDate) || today(), warehouseId: str(e.warehouseId), warehouseIdLabel: str(e.warehouseName) }),
+    warehouseId: "", warehouseIdLabel: "", projectId: "", projectIdLabel: "" }),
+  valuesOf: (e) => ({ code: str(e.code), deliveryDate: str(e.deliveryDate) || today(), warehouseId: str(e.warehouseId), warehouseIdLabel: str(e.warehouseName), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode) }),
   // İrsaliyenin hesap ucu yoktur: tutarlar kaydedilmiş fiyatlardan gelir, düzenlerken kayıttan sonra yenilenir.
   previewBody: () => null,
-  writeBody: (h, lines) => ({ requestId: h.requestId, code: h.values.code, customerId: h.customerId, warehouseId: h.values.warehouseId, deliveryDate: h.values.deliveryDate, lines }),
+  writeBody: (h, lines) => ({ requestId: h.requestId, code: h.values.code, customerId: h.customerId, warehouseId: h.values.warehouseId, deliveryDate: h.values.deliveryDate, projectId: h.values.projectId || null, lines }),
 };
 
 /** Bağı olan belge modelleri; bilinmeyen kod için null döner (çağıran hata gösterir, sipariş bağına düşmez). */

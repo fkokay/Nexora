@@ -34,11 +34,11 @@ public sealed class PurchasingSystemPagesTests
     /// <summary>Current version per standard: quote creation was added as a request-backed dialog.</summary>
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 4, ["sales-purchase-quotes"] = 3, ["sales-purchasing"] = 7, ["sales-purchase-delivery-notes"] = 4,
+        ["sales-requests"] = 5, ["sales-purchase-quotes"] = 3, ["sales-purchasing"] = 8, ["sales-purchase-delivery-notes"] = 4,
     };
 
     /// <summary>Non-purchasing reads a purchasing standard may bind (pickers of the Faz 2 line forms).</summary>
-    private static readonly string[] PickerOperations = ["cari.listele", "depo.listele", "depo.konumlari", "stok.kart.listele", "stok.kart.birimleri"];
+    private static readonly string[] PickerOperations = ["cari.listele", "depo.listele", "depo.konumlari", "stok.kart.listele", "stok.kart.birimleri", "proje.listele"];
 
     /// <summary>
     /// Page params each legacy purchasing screen reads (decision K7, <c>sales/purchasingPageParams.ts</c> readers). A legacy

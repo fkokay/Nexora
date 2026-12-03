@@ -9,7 +9,7 @@ internal static class SalesQuoteReads
 {
     internal static async Task<SalesQuoteView?> ViewAsync(TenantDbContext db, Guid tenantId, Guid id, CancellationToken ct)
     {
-        var quote = await db.SalesQuotes.AsNoTracking().Include(x => x.Customer).Include(x => x.Lines).Include(x => x.Order).Include(x => x.SourceSalesRequest)
+        var quote = await db.SalesQuotes.AsNoTracking().Include(x => x.Customer).Include(x => x.Project).Include(x => x.Lines).Include(x => x.Order).Include(x => x.SourceSalesRequest)
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
         if (quote is null) return null;
         var lines = quote.Lines.OrderBy(x => x.LineNumber).Select(x => new SalesQuoteLineView(x.LineNumber, x.StockItemId,
@@ -32,7 +32,8 @@ internal static class SalesQuoteReads
                 : null,
             SalesOrderId = quote.Order?.Id,
             SalesOrderCode = quote.Order?.Code,
-            ProspectCustomerName = quote.CustomerId is null ? quote.ProspectCustomerName : null
+            ProspectCustomerName = quote.CustomerId is null ? quote.ProspectCustomerName : null,
+            ProjectId = quote.ProjectId, ProjectCode = quote.Project?.Code, ProjectName = quote.Project?.Name
         };
     }
 }

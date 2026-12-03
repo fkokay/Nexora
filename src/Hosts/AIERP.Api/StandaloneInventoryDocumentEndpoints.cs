@@ -25,10 +25,11 @@ public static class StandaloneInventoryDocumentEndpoints
                 .Select(x => new { x.Id, x.Code, x.CustomerId, customerName = x.Customer.Name, x.WarehouseId, warehouseName = x.Warehouse.Name,
                     date = x.DeliveryDate, status = x.Status.ToString(), lineCount = x.Lines.Count, x.CreatedAt,
                     invoiceId = db.SalesInvoices.Where(invoice => invoice.TenantId == tenantId && invoice.StandaloneDeliveryId == x.Id).Select(invoice => (Guid?)invoice.Id).FirstOrDefault(),
-                    currencyCode = x.CurrencyCode ?? x.Customer.CurrencyCode }).ToListAsync(ct);
+                    currencyCode = x.CurrencyCode ?? x.Customer.CurrencyCode, x.ProjectId, projectCode = x.Project == null ? null : x.Project.Code,
+                    projectName = x.Project == null ? null : x.Project.Name }).ToListAsync(ct);
             var pricing = await DeliveryPricingViews.StandaloneSalesDeliveriesAsync(db, tenantId, items.Select(x => x.Id).ToList(), ct);
             return Results.Ok(new { items = items.Select(x => new { x.Id, x.Code, x.CustomerId, x.customerName, x.WarehouseId, x.warehouseName, x.date, x.status,
-                x.lineCount, x.CreatedAt, x.invoiceId, x.currencyCode, pricing[x.Id].PricedNetTotal, pricing[x.Id].PricedVatTotal, pricing[x.Id].PricedGrandTotal,
+                x.lineCount, x.CreatedAt, x.invoiceId, x.currencyCode, x.ProjectId, x.projectCode, x.projectName, pricing[x.Id].PricedNetTotal, pricing[x.Id].PricedVatTotal, pricing[x.Id].PricedGrandTotal,
                 pricing[x.Id].FreeLineCount, pricing[x.Id].UnpricedLineCount, pricing[x.Id].PricingState }), page, pageSize, totalCount = total });
         });
         sales.MapPost("/", async (StandaloneSalesDeliveryWrite request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
@@ -37,9 +38,11 @@ public static class StandaloneInventoryDocumentEndpoints
             var errors = Validate(request.RequestId, request.Code, request.Lines?.Select(x => (x.StockItemId, x.Quantity, x.UnitCode, x.TrackingCode, x.ExpiryDate)).ToList())
                 ?? ValidatePrices(request.Lines?.Select(x => x.Price));
             if (errors is not null) return Results.ValidationProblem(errors);
+            if (request.ProjectId is { } projectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == projectId, ct))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            var replay = await db.StandaloneSalesDeliveries.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId, ct);
-            if (replay is not null) return replay.Code == request.Code.Trim() ? Results.Ok(new { replay.Id, replay.Code, status = replay.Status.ToString() }) : Results.Conflict(new { error = "İstek anahtarı farklı bir belge için kullanılmış." });
+            var replay = await db.StandaloneSalesDeliveries.Include(x => x.Project).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId, ct);
+            if (replay is not null) return replay.Code == request.Code.Trim() ? Results.Ok(new { replay.Id, replay.Code, status = replay.Status.ToString(), projectId = replay.ProjectId, projectCode = replay.Project?.Code, projectName = replay.Project?.Name }) : Results.Conflict(new { error = "İstek anahtarı farklı bir belge için kullanılmış." });
             var customerCurrency = await db.CustomerAccounts.Where(x => x.TenantId == tenantId && x.Id == request.CustomerId && x.IsActive && x.Type != CounterpartyType.Supplier && x.Type != CounterpartyType.Employee)
                 .Select(x => x.CurrencyCode).SingleOrDefaultAsync(ct);
             if (customerCurrency is null)
@@ -52,7 +55,7 @@ public static class StandaloneInventoryDocumentEndpoints
             var ids = request.Lines!.Select(x => x.StockItemId).Distinct().ToArray();
             var stock = await db.StockItems.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
             if (stock.Count != ids.Length || stock.Values.Any(x => !x.IsActive)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Etkin stok kartları seçin."] });
-            var doc = new StandaloneSalesDelivery { TenantId = tenantId, RequestId = request.RequestId, CustomerId = request.CustomerId, WarehouseId = request.WarehouseId,
+            var doc = new StandaloneSalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, CustomerId = request.CustomerId, WarehouseId = request.WarehouseId,
                 Code = request.Code.Trim(), DeliveryDate = request.DeliveryDate, CurrencyCode = customerCurrency };
             var salesLines = request.Lines!;
             foreach (var (line, i) in salesLines.Select((x, i) => (x, i)))
@@ -73,18 +76,19 @@ public static class StandaloneInventoryDocumentEndpoints
             db.StandaloneSalesDeliveries.Add(doc);
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "sales.standalone-delivery.draft-created", Resource = doc.Code });
             await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-            return Results.Created($"/api/sales/standalone-deliveries/{doc.Id}", new { doc.Id, doc.Code, status = doc.Status.ToString() });
+            var project = request.ProjectId is { } savedProjectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == savedProjectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
+            return Results.Created($"/api/sales/standalone-deliveries/{doc.Id}", new { doc.Id, doc.Code, status = doc.Status.ToString(), projectId = doc.ProjectId, projectCode = project?.Code, projectName = project?.Name });
         });
         sales.MapPut("/{id:guid}", UpdateSalesDraft);
         sales.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!Tenant(user, out var tenantId)) return Results.Forbid();
-            var doc = await db.StandaloneSalesDeliveries.AsNoTracking().Include(x => x.Lines).Include(x => x.Customer).Include(x => x.Warehouse)
+            var doc = await db.StandaloneSalesDeliveries.AsNoTracking().Include(x => x.Project).Include(x => x.Lines).Include(x => x.Customer).Include(x => x.Warehouse)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             return doc is null ? Results.NotFound() : Results.Ok(new { doc.Id, doc.Code, doc.CustomerId, customerName = doc.Customer.Name, doc.WarehouseId,
                 warehouseName = doc.Warehouse.Name, doc.DeliveryDate, status = doc.Status.ToString(), doc.CreatedAt,
                 invoiceId = db.SalesInvoices.Where(invoice => invoice.TenantId == tenantId && invoice.StandaloneDeliveryId == doc.Id).Select(invoice => (Guid?)invoice.Id).FirstOrDefault(),
-                currencyCode = doc.CurrencyCode ?? doc.Customer.CurrencyCode,
+                currencyCode = doc.CurrencyCode ?? doc.Customer.CurrencyCode, projectId = doc.ProjectId, projectCode = doc.Project?.Code, projectName = doc.Project?.Name,
                 pricing = DeliveryPricingViews.Summary(doc.Lines.Select(x => (x.UnitPrice, x.DiscountPercent, x.VatPercent, x.IsFreeOfCharge, x.Quantity, x.EnteredQuantity))),
                 lines = doc.Lines.OrderBy(x => x.LineNumber).Select(x => (Line: x, Price: DeliveryPricingViews.Line(x.UnitPrice, x.DiscountPercent, x.VatPercent, x.IsFreeOfCharge, x.Quantity, x.EnteredQuantity)))
                     .Select(x => new { x.Line.Id, x.Line.LineNumber, x.Line.StockItemId, x.Line.StockCode, x.Line.StockName, x.Line.UnitCode, x.Line.Quantity, x.Line.EnteredQuantity,
@@ -115,10 +119,11 @@ public static class StandaloneInventoryDocumentEndpoints
             var total = await query.CountAsync(ct);
             var items = await query.OrderByDescending(x => x.ReceiptDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(x => new { x.Id, x.Code, x.SupplierId, supplierName = x.Supplier.Name, x.WarehouseId, warehouseName = x.Warehouse.Name,
-                    date = x.ReceiptDate, status = x.Status.ToString(), lineCount = x.Lines.Count, x.CreatedAt, currencyCode = x.CurrencyCode ?? x.Supplier.CurrencyCode }).ToListAsync(ct);
+                    date = x.ReceiptDate, status = x.Status.ToString(), lineCount = x.Lines.Count, x.CreatedAt, currencyCode = x.CurrencyCode ?? x.Supplier.CurrencyCode,
+                    x.ProjectId, projectCode = x.Project == null ? null : x.Project.Code, projectName = x.Project == null ? null : x.Project.Name }).ToListAsync(ct);
             var pricing = await DeliveryPricingViews.StandalonePurchaseReceiptsAsync(db, tenantId, items.Select(x => x.Id).ToList(), ct);
             return Results.Ok(new { items = items.Select(x => new { x.Id, x.Code, x.SupplierId, x.supplierName, x.WarehouseId, x.warehouseName, x.date, x.status,
-                x.lineCount, x.CreatedAt, x.currencyCode, pricing[x.Id].PricedNetTotal, pricing[x.Id].PricedVatTotal, pricing[x.Id].PricedGrandTotal,
+                x.lineCount, x.CreatedAt, x.currencyCode, x.ProjectId, x.projectCode, x.projectName, pricing[x.Id].PricedNetTotal, pricing[x.Id].PricedVatTotal, pricing[x.Id].PricedGrandTotal,
                 pricing[x.Id].FreeLineCount, pricing[x.Id].UnpricedLineCount, pricing[x.Id].PricingState }), page, pageSize, totalCount = total });
         });
         purchasing.MapPost("/", async (StandalonePurchaseReceiptWrite request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
@@ -129,8 +134,10 @@ public static class StandaloneInventoryDocumentEndpoints
             if (errors is not null) return Results.ValidationProblem(errors);
             if (request.Lines!.Any(x => x.UnitCostBase < 0m || x.UnitCostBase > 999999999999.99999999m)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Birim maliyet sıfır veya daha büyük olmalıdır."] });
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            var replay = await db.StandalonePurchaseReceipts.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId, ct);
-            if (replay is not null) return replay.Code == request.Code.Trim() ? Results.Ok(new { replay.Id, replay.Code, status = replay.Status.ToString() }) : Results.Conflict(new { error = "İstek anahtarı farklı bir belge için kullanılmış." });
+            if (request.ProjectId is { } projectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == projectId, ct))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
+            var replay = await db.StandalonePurchaseReceipts.Include(x => x.Project).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId, ct);
+            if (replay is not null) return replay.Code == request.Code.Trim() ? Results.Ok(new { replay.Id, replay.Code, status = replay.Status.ToString(), projectId = replay.ProjectId, projectCode = replay.Project?.Code, projectName = replay.Project?.Name }) : Results.Conflict(new { error = "İstek anahtarı farklı bir belge için kullanılmış." });
             var supplierCurrency = await db.CustomerAccounts.Where(x => x.TenantId == tenantId && x.Id == request.SupplierId && x.IsActive && x.Type != CounterpartyType.Customer)
                 .Select(x => x.CurrencyCode).SingleOrDefaultAsync(ct);
             if (supplierCurrency is null)
@@ -143,7 +150,7 @@ public static class StandaloneInventoryDocumentEndpoints
             var purchaseLines = request.Lines!;
             var ids = purchaseLines.Select(x => x.StockItemId).Distinct().ToArray(); var stock = await db.StockItems.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
             if (stock.Count != ids.Length || stock.Values.Any(x => !x.IsActive)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Etkin stok kartları seçin."] });
-            var doc = new StandalonePurchaseReceipt { TenantId = tenantId, RequestId = request.RequestId, SupplierId = request.SupplierId, WarehouseId = request.WarehouseId,
+            var doc = new StandalonePurchaseReceipt { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, SupplierId = request.SupplierId, WarehouseId = request.WarehouseId,
                 Code = request.Code.Trim(), ReceiptDate = request.ReceiptDate, CurrencyCode = supplierCurrency };
             foreach (var (line, i) in purchaseLines.Select((x, i) => (x, i)))
             {
@@ -161,16 +168,17 @@ public static class StandaloneInventoryDocumentEndpoints
             db.StandalonePurchaseReceipts.Add(doc);
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "purchasing.standalone-receipt.draft-created", Resource = doc.Code });
             await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-            return Results.Created($"/api/purchasing/standalone-receipts/{doc.Id}", new { doc.Id, doc.Code, status = doc.Status.ToString() });
+            var project = request.ProjectId is { } savedProjectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == savedProjectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
+            return Results.Created($"/api/purchasing/standalone-receipts/{doc.Id}", new { doc.Id, doc.Code, status = doc.Status.ToString(), projectId = doc.ProjectId, projectCode = project?.Code, projectName = project?.Name });
         });
         purchasing.MapPut("/{id:guid}", UpdatePurchaseDraft);
         purchasing.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!Tenant(user, out var tenantId)) return Results.Forbid();
-            var doc = await db.StandalonePurchaseReceipts.AsNoTracking().Include(x => x.Lines).Include(x => x.Supplier).Include(x => x.Warehouse)
+            var doc = await db.StandalonePurchaseReceipts.AsNoTracking().Include(x => x.Project).Include(x => x.Lines).Include(x => x.Supplier).Include(x => x.Warehouse)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             return doc is null ? Results.NotFound() : Results.Ok(new { doc.Id, doc.Code, doc.SupplierId, supplierName = doc.Supplier.Name, doc.WarehouseId,
-                warehouseName = doc.Warehouse.Name, doc.ReceiptDate, status = doc.Status.ToString(), doc.CreatedAt,
+                warehouseName = doc.Warehouse.Name, doc.ReceiptDate, status = doc.Status.ToString(), doc.CreatedAt, projectId = doc.ProjectId, projectCode = doc.Project?.Code, projectName = doc.Project?.Name,
                 currencyCode = doc.CurrencyCode ?? doc.Supplier.CurrencyCode,
                 pricing = DeliveryPricingViews.Summary(doc.Lines.Select(x => (x.UnitPrice, x.DiscountPercent, x.VatPercent, x.IsFreeOfCharge, x.Quantity, x.EnteredQuantity))),
                 lines = doc.Lines.OrderBy(x => x.LineNumber).Select(x => (Line: x, Price: DeliveryPricingViews.Line(x.UnitPrice, x.DiscountPercent, x.VatPercent, x.IsFreeOfCharge, x.Quantity, x.EnteredQuantity)))
@@ -216,7 +224,7 @@ public static class StandaloneInventoryDocumentEndpoints
             : deliveryQuery.Where(x => x.TenantId == tenantId && x.Id == id))
             .Include(x => x.Lines).Include(x => x.Customer).SingleOrDefaultAsync(ct);
         if (delivery is null) return Results.NotFound();
-        var existing = await db.SalesInvoices.AsNoTracking().Include(x => x.Customer)
+        var existing = await db.SalesInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.Customer)
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.StandaloneDeliveryId == delivery.Id, ct);
         if (existing is not null)
         {
@@ -242,7 +250,8 @@ public static class StandaloneInventoryDocumentEndpoints
                 existing.DeliverySentAt != eDocument?.SentAt)
                 return Results.Conflict(new { error = "Bu irsaliye için fatura daha önce farklı e-belge bilgileriyle oluşturulmuş." });
             return Results.Ok(new { id = existing.Id, code = existing.Code, status = existing.Status.ToString(), existing.InvoiceDate,
-                existing.CurrencyCode, existing.GrandTotal, standaloneDeliveryId = delivery.Id, deliveryCode = delivery.Code });
+                existing.CurrencyCode, existing.GrandTotal, standaloneDeliveryId = delivery.Id, deliveryCode = delivery.Code,
+                projectId = existing.ProjectId, projectCode = existing.Project?.Code, projectName = existing.Project?.Name });
         }
         if (delivery.Status != StandaloneInventoryDocumentStatus.Posted)
             return Results.Conflict(new { error = "Yalnızca kaydedilmiş satış irsaliyesinden fatura oluşturulabilir." });
@@ -283,7 +292,7 @@ public static class StandaloneInventoryDocumentEndpoints
         }
         var invoiceSeries = TenantDocumentNumbering.InvoiceSeries(eDocument?.Scenario);
         var code = await TenantDocumentNumbering.NextAsync(db, tenantId, invoiceSeries.Type, invoiceSeries.Scenario, request.InvoiceDate, ct);
-        var invoice = new SalesInvoice { TenantId = tenantId, StandaloneDeliveryId = delivery.Id, CustomerId = customer.Id,
+        var invoice = new SalesInvoice { TenantId = tenantId, ProjectId = delivery.ProjectId, StandaloneDeliveryId = delivery.Id, CustomerId = customer.Id,
             Code = code, InvoiceDate = request.InvoiceDate, CurrencyCode = customer.CurrencyCode,
             Subtotal = totals.Subtotal, DiscountTotal = totals.DiscountTotal, TaxTotal = totals.TaxTotal, GrandTotal = totals.GrandTotal,
             EDocumentScenario = eDocument?.Scenario, EDocumentTypeCode = eDocument?.TypeCode,
@@ -314,8 +323,10 @@ public static class StandaloneInventoryDocumentEndpoints
         SalesInvoiceCustomFieldSupport.AddValues(db, tenantId, invoice.Id, customFields.Values, UserId(user));
         if (customFields.Values.Count > 0) await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        var project = delivery.ProjectId is { } projectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == projectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
         return Results.Created($"/api/sales/invoices/{invoice.Id}", new { id = invoice.Id, code, status = invoice.Status.ToString(), invoice.InvoiceDate,
-            invoice.CurrencyCode, invoice.GrandTotal, standaloneDeliveryId = delivery.Id, deliveryCode = delivery.Code });
+            invoice.CurrencyCode, invoice.GrandTotal, standaloneDeliveryId = delivery.Id, deliveryCode = delivery.Code,
+            projectId = invoice.ProjectId, projectCode = project?.Code, projectName = project?.Name });
     }
 
     private static async Task<IResult> UpdateSalesDraft(Guid id, StandaloneSalesDeliveryWrite request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct)
@@ -324,6 +335,8 @@ public static class StandaloneInventoryDocumentEndpoints
         var errors = Validate(request.RequestId, request.Code, request.Lines?.Select(x => (x.StockItemId, x.Quantity, x.UnitCode, x.TrackingCode, x.ExpiryDate)).ToList())
             ?? ValidatePrices(request.Lines?.Select(x => x.Price));
         if (errors is not null) return Results.ValidationProblem(errors);
+        if (request.ProjectId is { } projectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == projectId, ct))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var query = db.StandaloneSalesDeliveries.Where(x => x.TenantId == tenantId && x.Id == id);
         var doc = await (db.Database.IsSqlServer()
@@ -343,7 +356,7 @@ public static class StandaloneInventoryDocumentEndpoints
         var stock = await db.StockItems.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
         if (stock.Count != ids.Length || stock.Values.Any(x => !x.IsActive)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Etkin stok kartları seçin."] });
         var existingLines = doc.Lines.OrderBy(x => x.LineNumber).ToList();
-        doc.Code = request.Code.Trim(); doc.CustomerId = request.CustomerId; doc.WarehouseId = request.WarehouseId; doc.DeliveryDate = request.DeliveryDate;
+        doc.Code = request.Code.Trim(); doc.ProjectId = request.ProjectId; doc.CustomerId = request.CustomerId; doc.WarehouseId = request.WarehouseId; doc.DeliveryDate = request.DeliveryDate;
         doc.CurrencyCode = customerCurrency;
         foreach (var (line, i) in input.Select((x, i) => (x, i)))
         {
@@ -362,7 +375,8 @@ public static class StandaloneInventoryDocumentEndpoints
         foreach (var removed in existingLines.Skip(input.Count)) db.StandaloneSalesDeliveryLines.Remove(removed);
         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "sales.standalone-delivery.draft-updated", Resource = doc.Code });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-        return Results.Ok(new { doc.Id, doc.Code, status = doc.Status.ToString() });
+        var savedProject = doc.ProjectId is { } savedProjectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == savedProjectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
+        return Results.Ok(new { doc.Id, doc.Code, status = doc.Status.ToString(), projectId = doc.ProjectId, projectCode = savedProject?.Code, projectName = savedProject?.Name });
     }
 
     private static async Task<IResult> UpdatePurchaseDraft(Guid id, StandalonePurchaseReceiptWrite request, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct)
@@ -372,6 +386,8 @@ public static class StandaloneInventoryDocumentEndpoints
             ?? ValidatePrices(request.Lines?.Select(x => x.Price));
         if (errors is not null) return Results.ValidationProblem(errors);
         if (request.Lines!.Any(x => x.UnitCostBase < 0m || x.UnitCostBase > 999999999999.99999999m)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Birim maliyet sıfır veya daha büyük olmalıdır."] });
+        if (request.ProjectId is { } requestedProjectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == requestedProjectId, ct))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var query = db.StandalonePurchaseReceipts.Where(x => x.TenantId == tenantId && x.Id == id);
         var doc = await (db.Database.IsSqlServer()
@@ -391,7 +407,7 @@ public static class StandaloneInventoryDocumentEndpoints
         var stock = await db.StockItems.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
         if (stock.Count != ids.Length || stock.Values.Any(x => !x.IsActive)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Etkin stok kartları seçin."] });
         var existingLines = doc.Lines.OrderBy(x => x.LineNumber).ToList();
-        doc.Code = request.Code.Trim(); doc.SupplierId = request.SupplierId; doc.WarehouseId = request.WarehouseId; doc.ReceiptDate = request.ReceiptDate;
+        doc.Code = request.Code.Trim(); doc.ProjectId = request.ProjectId; doc.SupplierId = request.SupplierId; doc.WarehouseId = request.WarehouseId; doc.ReceiptDate = request.ReceiptDate;
         doc.CurrencyCode = supplierCurrency;
         foreach (var (line, i) in input.Select((x, i) => (x, i)))
         {
@@ -410,7 +426,8 @@ public static class StandaloneInventoryDocumentEndpoints
         foreach (var removed in existingLines.Skip(input.Count)) db.StandalonePurchaseReceiptLines.Remove(removed);
         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "purchasing.standalone-receipt.draft-updated", Resource = doc.Code });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-        return Results.Ok(new { doc.Id, doc.Code, status = doc.Status.ToString() });
+        var project = request.ProjectId is { } savedProjectId ? await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == savedProjectId).Select(x => new { x.Code, x.Name }).SingleAsync(ct) : null;
+        return Results.Ok(new { doc.Id, doc.Code, status = doc.Status.ToString(), projectId = doc.ProjectId, projectCode = project?.Code, projectName = project?.Name });
     }
 
     private static async Task<IResult> Post(Guid id, StandalonePostRequest request, ClaimsPrincipal user, TenantDbContext db, bool sales, CancellationToken ct)
@@ -666,7 +683,7 @@ public static class StandaloneInventoryDocumentEndpoints
     private sealed record PostLine(Guid Id, Guid StockItemId, decimal Quantity, decimal? UnitCost, bool IsSales, string? TrackingCode, DateOnly? ExpiryDate, Guid? StorageLocationId, bool CostPending = false);
 }
 
-public sealed record StandaloneSalesDeliveryWrite(Guid RequestId, string Code, Guid CustomerId, Guid WarehouseId, DateOnly DeliveryDate, List<StandaloneSalesDeliveryLineWrite>? Lines);
+public sealed record StandaloneSalesDeliveryWrite(Guid RequestId, string Code, Guid CustomerId, Guid WarehouseId, DateOnly DeliveryDate, List<StandaloneSalesDeliveryLineWrite>? Lines, Guid? ProjectId = null);
 public sealed record StandaloneSalesDeliveryLineWrite(Guid StockItemId, decimal Quantity, string? UnitCode, string? TrackingCode, DateOnly? ExpiryDate, Guid? StorageLocationId = null,
     decimal? UnitPrice = null, decimal? DiscountPercent = null, decimal? VatPercent = null, bool? IsFreeOfCharge = null)
 {
@@ -678,8 +695,8 @@ public sealed record StandaloneSalesDeliveryInvoiceLineWrite(int LineNumber, dec
 {
     public DeliveryLinePriceInput Price => new(UnitPrice, DiscountPercent, VatPercent);
 }
-public sealed record StandalonePurchaseReceiptWrite(Guid RequestId, string Code, Guid SupplierId, Guid WarehouseId, DateOnly ReceiptDate, List<StandalonePurchaseReceiptLineWrite>? Lines);
-public sealed record StandalonePurchaseReceiptDraftResult(Guid Id, string Code, string Status);
+public sealed record StandalonePurchaseReceiptWrite(Guid RequestId, string Code, Guid SupplierId, Guid WarehouseId, DateOnly ReceiptDate, List<StandalonePurchaseReceiptLineWrite>? Lines, Guid? ProjectId = null);
+public sealed record StandalonePurchaseReceiptDraftResult(Guid Id, string Code, string Status, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
 /// <summary>
 /// Standalone receipt line. <c>UnitPrice</c> (supplier currency, per entered unit) / discount / VAT / <c>IsFreeOfCharge</c> as on the other
 /// receipts; the stock cost is derived from the price. <c>UnitCostBase</c> (base currency, per entered unit) is the older way to give a cost

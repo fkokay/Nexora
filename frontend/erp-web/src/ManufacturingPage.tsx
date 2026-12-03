@@ -646,6 +646,8 @@ export default function ManufacturingPage({
     [purchaseRequestFields, setPurchaseRequestFields] = useState<
       PurchaseRequestField[]
     >([]),
+    [purchaseRequestProjectId, setPurchaseRequestProjectId] = useState(""),
+    [operationalProjects, setOperationalProjects] = useState<{ id: string; code: string; name: string }[]>([]),
     [purchaseRequestFieldValues, setPurchaseRequestFieldValues] = useState<
       Record<string, string>
     >({});
@@ -655,6 +657,14 @@ export default function ManufacturingPage({
   const hasDuplicateMrpDemand =
     new Set(filledMrpDemands.map((x) => `${x.stockItemId}|${x.requiredByDate}`))
       .size < filledMrpDemands.length;
+  useEffect(() => {
+    let active = true;
+    void authenticatedFetch("/api/projects?page=1&pageSize=100", token)
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => { if (active) setOperationalProjects(result?.items ?? []); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [token]);
   const hasDuplicateSetupRule =
     new Set(
       setupRules.map(
@@ -2026,6 +2036,7 @@ export default function ManufacturingPage({
           confirm: true,
           lines,
           purchaseRequestCustomFields: purchaseRequestFieldValues,
+          purchaseRequestProjectId: purchaseRequestProjectId || null,
         }),
       });
       if (!mrpRequestIsCurrent(captured)) return;
@@ -5286,6 +5297,16 @@ export default function ManufacturingPage({
                         </div>
                       );
                     })}
+                    {mrpSelected.some(
+                      (i) => mrpPlan.lines[i]?.recommendation === "Satın al",
+                    ) &&
+                      <label className="mrp-field">
+                        Proje (isteğe bağlı)
+                        <select value={purchaseRequestProjectId} onChange={(e) => setPurchaseRequestProjectId(e.target.value)}>
+                          <option value="">Proje yok</option>
+                          {operationalProjects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
+                        </select>
+                      </label>}
                     {mrpSelected.some(
                       (i) => mrpPlan.lines[i]?.recommendation === "Satın al",
                     ) &&

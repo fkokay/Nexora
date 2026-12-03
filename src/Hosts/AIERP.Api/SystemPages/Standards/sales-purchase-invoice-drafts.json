@@ -3,7 +3,7 @@
   "title": "Satınalma faturası taslakları",
   "description": "Satınalma faturası taslaklarını izleyin; düzenleme Belge sayfasında açılır.",
   "module": "Satın Alma",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -199,15 +199,18 @@
             "dueDate",
             "status",
             "grandTotal",
-            "currencyCode"
+            "currencyCode",
+            "projectCode"
           ],
+          "optionalColumns": ["projectCode"],
           "columnLabels": [
             "invoiceNumber=Fatura no",
             "supplierName=Tedarikçi",
             "invoiceDate=Tarih",
             "dueDate=Vade",
             "status=Durum",
-            "grandTotal=Toplam"
+            "grandTotal=Toplam",
+            "projectCode=Proje"
           ],
           "columnUnits": [
             "grandTotal=currencyCode"
@@ -277,4 +280,6 @@
       "name": "list"
     }
   }
+,
+  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":3,"set":[{"component":"liste","prop":"columns","from":[["invoiceNumber","supplierName","invoiceDate","dueDate","status","grandTotal","currencyCode"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["invoiceNumber=Fatura no","supplierName=Tedarikçi","invoiceDate=Tarih","dueDate=Vade","status=Durum","grandTotal=Toplam"]]}]}]
 }

@@ -10,6 +10,7 @@ import type {
   DraftScreenField,
   DraftSummary,
   ExpenseAccount,
+  OperationalProjectOption,
   ReceiptOption,
   StandaloneSupplierInvoiceDraftPageProps,
   Supplier,
@@ -38,18 +39,19 @@ const blankLine = (): DraftLineInput => ({
 const defaultDraftScreenFields: DraftScreenField[] = [
   { key: "invoiceNumber", label: "Fatura no", visible: true, position: 0 },
   { key: "supplierName", label: "Tedarikçi", visible: true, position: 1 },
-  { key: "invoiceDate", label: "Fatura tarihi", visible: true, position: 2 },
-  { key: "dueDate", label: "Vade tarihi", visible: true, position: 3 },
-  { key: "currencyCode", label: "Döviz", visible: true, position: 4 },
-  { key: "grandTotal", label: "Genel toplam", visible: true, position: 5 },
-  { key: "lineCount", label: "Satır", visible: true, position: 6 },
-  { key: "createdAt", label: "Kaydedilme", visible: true, position: 7 },
-  { key: "status", label: "Durum", visible: true, position: 8 },
+  { key: "projectCode", label: "Proje", visible: true, position: 2 },
+  { key: "invoiceDate", label: "Fatura tarihi", visible: true, position: 3 },
+  { key: "dueDate", label: "Vade tarihi", visible: true, position: 4 },
+  { key: "currencyCode", label: "Döviz", visible: true, position: 5 },
+  { key: "grandTotal", label: "Genel toplam", visible: true, position: 6 },
+  { key: "lineCount", label: "Satır", visible: true, position: 7 },
+  { key: "createdAt", label: "Kaydedilme", visible: true, position: 8 },
+  { key: "status", label: "Durum", visible: true, position: 9 },
   {
     key: "actions",
     label: "İşlemler",
     visible: true,
-    position: 9,
+    position: 10,
     fixed: true,
   },
 ];
@@ -60,6 +62,7 @@ function localDate(): string {
 const blankDraft = (): DraftInput => ({
   requestId: crypto.randomUUID(),
   supplierId: "",
+  projectId: "",
   invoiceNumber: "",
   invoiceDate: localDate(),
   dueDate: "",
@@ -117,6 +120,7 @@ export default function StandaloneSupplierInvoiceDraftPage({
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [expenseAccounts, setExpenseAccounts] = useState<ExpenseAccount[]>([]);
   const [receiptOptions, setReceiptOptions] = useState<ReceiptOption[]>([]);
+  const [projects, setProjects] = useState<OperationalProjectOption[]>([]);
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(
     null,
   );
@@ -159,6 +163,14 @@ export default function StandaloneSupplierInvoiceDraftPage({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    void request<{ items: OperationalProjectOption[] }>("/api/projects?page=1&pageSize=100", token)
+      .then((result) => { if (active) setProjects(result.items ?? []); })
+      .catch(() => { if (active) setProjects([]); });
+    return () => { active = false; };
+  }, [token]);
 
   useEffect(() => {
     let active = true;
@@ -352,7 +364,7 @@ export default function StandaloneSupplierInvoiceDraftPage({
     const blankLineValues = blank.lines[0];
     return Boolean(
       editing ||
-        (["supplierId", "invoiceNumber", "invoiceDate", "dueDate", "currencyCode", "notes", "subtotal", "discountTotal", "taxTotal", "grandTotal"] as const).some(
+        (["supplierId", "projectId", "invoiceNumber", "invoiceDate", "dueDate", "currencyCode", "notes", "subtotal", "discountTotal", "taxTotal", "grandTotal"] as const).some(
           (field) => draft[field] !== blank[field],
         ) ||
         draft.lines.length !== blank.lines.length ||
@@ -384,6 +396,7 @@ export default function StandaloneSupplierInvoiceDraftPage({
       setDraft({
         requestId: crypto.randomUUID(),
         supplierId: saved.supplierId,
+        projectId: saved.projectId || "",
         invoiceNumber: saved.invoiceNumber,
         invoiceDate: saved.invoiceDate,
         dueDate: saved.dueDate || "",
@@ -451,6 +464,7 @@ export default function StandaloneSupplierInvoiceDraftPage({
     try {
       const fields = {
         supplierId: draft.supplierId,
+        projectId: draft.projectId || null,
         invoiceNumber: draft.invoiceNumber.trim(),
         invoiceDate: draft.invoiceDate,
         dueDate: draft.dueDate || null,
@@ -577,6 +591,7 @@ export default function StandaloneSupplierInvoiceDraftPage({
           }}
           visibleSuppliers={visibleSuppliers}
           expenseAccounts={expenseAccounts}
+          projects={projects}
           receiptOptions={receiptOptions}
           onSubmit={save}
           onUpdate={update}

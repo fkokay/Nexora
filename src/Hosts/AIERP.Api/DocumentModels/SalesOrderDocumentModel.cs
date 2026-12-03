@@ -17,7 +17,8 @@ internal static class SalesOrderDocumentModel
             new("customerId", "Müşteri", "lookup", true, "cari.listele", LinkPage: "customer-create", LinkIdField: "customerId"),
             new("orderDate", "Sipariş tarihi", "date", true, null),
             new("requestedDeliveryDate", "İstenen teslim tarihi", "date", false, null),
-            new("salespersonEmployeeId", "Plasiyer", "lookup", false, "ik.personel.listele")
+            new("salespersonEmployeeId", "Plasiyer", "lookup", false, "ik.personel.listele"),
+            new("projectId", "Proje", "lookup", false, "proje.listele")
         ],
         [.. SalesDocumentModelParts.LineColumns(),
             new("deliveredQuantity", "Sevk edilen", "number", false, true, null, VisibleFrom: nameof(SalesOrderStatus.Open))],

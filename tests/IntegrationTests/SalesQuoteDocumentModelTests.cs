@@ -72,7 +72,7 @@ public sealed class SalesQuoteDocumentModelTests
         Assert.Equal("satis.teklif.doldur", model.GetProperty("fillOperation").GetString());
         Assert.Equal("satis.teklif.olustur", model.GetProperty("createOperation").GetString());
         Assert.Equal("satis.teklif.guncelle", model.GetProperty("updateOperation").GetString());
-        Assert.Equal(["code", "customerId", "quoteDate", "validUntil", "salespersonEmployeeId", "deliveryTerms", "notes"],
+        Assert.Equal(["code", "customerId", "quoteDate", "validUntil", "salespersonEmployeeId", "deliveryTerms", "projectId", "notes"],
             model.GetProperty("fields").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
         // The line columns are the sales documents' shared ones, without the order's delivered quantity.
         var orderModel = await SalesOrderApiFactory.ReadJsonAsync(await client.GetAsync("/api/document-models/satis.siparis"));

@@ -14,7 +14,7 @@ const mockedApi = vi.mocked(api);
 const T = { timeout: 4000 };
 
 const components: BelgeComponent[] = [
-  { id: "baslik", type: "documentFields", props: { slot: "fields", fields: ["code", "customerId", "deliveryDate", "warehouseId"], labels: {} } },
+  { id: "baslik", type: "documentFields", props: { slot: "fields", fields: ["code", "customerId", "deliveryDate", "warehouseId", "projectId"], labels: {} } },
   { id: "satirlar", type: "documentLines", props: { slot: "lines", columns: ["stockItemId", "quantity", "unitCode", "unitPrice", "discountPercent", "vatPercent", "lineTotal"], labels: {}, density: "normal" } },
   { id: "toplamlar", type: "documentSummary", props: { slot: "summary", vatBreakdown: true, activity: true } },
 ];

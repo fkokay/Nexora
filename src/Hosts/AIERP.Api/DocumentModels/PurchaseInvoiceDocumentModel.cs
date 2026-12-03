@@ -7,6 +7,7 @@ internal static class PurchaseInvoiceDocumentModel
         [new("invoiceNumber", "Tedarikçi fatura no", "text", true, null), new("supplierId", "Tedarikçi", "lookup", true, "satinalma.faturaTaslagi.tedarikciler", LinkPage: "customer-create", LinkIdField: "supplierId"),
          new("invoiceDate", "Fatura tarihi", "date", true, null), new("dueDate", "Vade", "date", false, null),
          new("currencyCode", "Para birimi", "text", true, null), new("notes", "Notlar", "text", false, null),
+         new("projectId", "Proje", "lookup", false, "proje.listele"),
          new("receiptCode", "Kaynak mal kabul", "text", false, null, ReadOnly: true),
          ],
         [new("description", "Açıklama", "text", true, false, null), new("quantity", "Miktar", "number", true, false, null),

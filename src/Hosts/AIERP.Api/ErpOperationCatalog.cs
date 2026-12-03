@@ -116,6 +116,7 @@ internal static partial class ErpOperationCatalog
         ["unitCostBase"] = "Birim maliyet", ["enteredQuantity"] = "Girilen miktar", ["enteredUnitCode"] = "Girilen birim",
         ["storageLocationId"] = "Konum kimliği", ["storageLocationCode"] = "Konum kodu", ["storageLocationName"] = "Konum adı",
         ["warehouseId"] = "Depo kimliği", ["warehouseCode"] = "Depo kodu", ["warehouseName"] = "Depo adı",
+        ["projectId"] = "Proje kimliği", ["projectCode"] = "Proje kodu", ["projectName"] = "Proje adı",
         ["definitionId"] = "Tanım kimliği", ["label"] = "Etiket", ["dataType"] = "Veri türü", ["maxLength"] = "En fazla uzunluk",
         ["definitionVersion"] = "Tanım sürümü", ["isRequired"] = "Zorunlu", ["value"] = "Değer", ["version"] = "Sürüm",
         ["sortOrder"] = "Sıra", ["defaultValue"] = "Varsayılan değer", ["helpText"] = "Yardım metni",
@@ -308,6 +309,7 @@ internal static partial class ErpOperationCatalog
             Write(StockModule, "stok.kategori.pasifeAl", "Stok kategorisini pasife al", "update", "DELETE", "/api/stock/categories/{id}", [id], None, null, null,
                 requiresTenantAdmin: true),
         };
+        operations.Add(Read("Projeler", "proje.listele", "Operasyonel projeleri listele", "/api/projects/lookup", [Query("q", "text")], List(Columns<ProjectLookupView>(), null)));
         operations.AddRange(BuildStockPilot(id, paging));
         operations.AddRange(BuildStockPilotV1());
         operations.Add(BuildStockMovementHistory(paging));

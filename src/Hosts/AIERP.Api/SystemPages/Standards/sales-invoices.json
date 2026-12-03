@@ -1,7 +1,7 @@
 {
   "screenKey": "sales-invoices", "title": "Satış Faturaları",
   "description": "Kesilen satış faturalarını ve cari borç kayıtlarını izleyin.", "module": "Satış & cari",
-  "version": 5, "stage": "preview",
+  "version": 6, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:acDugmesi", "component:iptalMenu", "component:liste", "component:suzgec", "query:faturaSil", "query:faturalar"]},
     "component:acDugmesi": {"since": 1, "label": "Faturayı aç komutu (Belge sayfası)", "requires": ["component:liste"]},
@@ -57,7 +57,35 @@
       { "id": "iptalGostergesi", "type": "metric", "name": "iptalGostergesi", "props": { "title": "İptal", "query": "faturalar", "countWhen": "faturalar.satir.status == 'Voided'", "format": "number", "icon": "ban", "description": "bu sayfa", "slot": "indicators" } },
       { "id": "cariNotu", "type": "alert", "name": "cariNotu", "props": { "variant": "info", "title": "Seçili carinin faturaları gösteriliyor.", "visibleWhen": "sayfa.parametre.customerId != null", "slot": "above" } },
       { "id": "suzgec", "type": "filterBar", "name": "suzgec", "props": { "table": "liste", "search": true, "searchPlaceholder": "Fatura no veya müşteriyle ara", "searchParam": "q", "slot": "filters" } },
-      { "id": "liste", "type": "dataTable", "name": "liste", "props": { "title": "Satış faturaları", "query": "faturalar", "paging": "server", "pageSize": 25, "columns": ["code", "deliveryCode", "orderCode", "customerName", "invoiceDate", "lineCount", "grandTotal", "status"], "optionalColumns": ["orderCode", "lineCount"], "columnLabels": ["code=Fatura no", "deliveryCode=İrsaliye", "orderCode=Sipariş", "customerName=Müşteri", "invoiceDate=Fatura tarihi", "lineCount=Satır", "grandTotal=Genel toplam", "status=Durum", "customerTaxNumber=Müşteri vergi no", "invoiceType=Fatura türü", "currencyCode=Döviz", "createdAt=Oluşturulma"], "columnFormats": ["code=code", "deliveryCode=code", "orderCode=code", "invoiceDate=date", "lineCount=number", "grandTotal=money", "status=status", "createdAt=date"], "columnUnits": ["grandTotal=currencyCode"], "valueLabels": ["status:Posted=Kesildi", "status:Voided=İptal", "invoiceType:Wholesale=Toptan · KDV hariç", "invoiceType:Retail=Perakende · KDV dâhil"], "toneMap": ["Kesildi=success", "İptal=info"], "rowOpenAction": "acDugmesi", "rowActions": ["ayrintiDugmesi"], "openParam": "invoiceId", "emptyText": "Aramanızla eşleşen fatura yok.", "slot": "list" } },
+      { "id": "liste", "type": "dataTable", "name": "liste", "props": { "title": "Satış faturaları", "query": "faturalar", "paging": "server", "pageSize": 25, "columns": [
+            "code",
+            "deliveryCode",
+            "orderCode",
+            "customerName",
+            "invoiceDate",
+            "lineCount",
+            "grandTotal",
+            "status",
+            "projectCode"
+          ], "optionalColumns": [
+            "orderCode",
+            "lineCount",
+            "projectCode"
+          ], "columnLabels": [
+            "code=Fatura no",
+            "deliveryCode=İrsaliye",
+            "orderCode=Sipariş",
+            "customerName=Müşteri",
+            "invoiceDate=Fatura tarihi",
+            "lineCount=Satır",
+            "grandTotal=Genel toplam",
+            "status=Durum",
+            "customerTaxNumber=Müşteri vergi no",
+            "invoiceType=Fatura türü",
+            "currencyCode=Döviz",
+            "createdAt=Oluşturulma",
+            "projectCode=Proje"
+          ], "columnFormats": ["code=code", "deliveryCode=code", "orderCode=code", "invoiceDate=date", "lineCount=number", "grandTotal=money", "status=status", "createdAt=date"], "columnUnits": ["grandTotal=currencyCode"], "valueLabels": ["status:Posted=Kesildi", "status:Voided=İptal", "invoiceType:Wholesale=Toptan · KDV hariç", "invoiceType:Retail=Perakende · KDV dâhil"], "toneMap": ["Kesildi=success", "İptal=info"], "rowOpenAction": "acDugmesi", "rowActions": ["ayrintiDugmesi"], "openParam": "invoiceId", "emptyText": "Aramanızla eşleşen fatura yok.", "slot": "list" } },
       { "id": "faturaPenceresi", "type": "dialog", "name": "faturaPenceresi", "props": { "presentation": "dialog", "size": "xl", "title": "Satış faturası · {{fatura.rows[0].code}}", "contains": ["faturaBasligi", "faturaDurumu", "faturaSekmeleri"], "slot": "dialogs" } },
       { "id": "faturaBasligi", "type": "recordHeader", "name": "faturaBasligi", "props": { "icon": "receipt", "title": "{{fatura.rows[0].code}} · {{fatura.rows[0].customerName}}", "subtitle": "{{fatura.rows[0].invoiceDate}} · irsaliye {{fatura.rows[0].deliveryCode}} · sipariş {{fatura.rows[0].orderCode}}", "fields": ["Genel toplam={{fatura.rows[0].grandTotal}}", "Ara toplam={{fatura.rows[0].subtotal}}", "KDV={{fatura.rows[0].taxTotal}}", "Tahsil edilen={{fatura.rows[0].paidAmount}}", "İade edilen={{fatura.rows[0].returnedAmount}}", "Açık bakiye={{fatura.rows[0].outstandingAmount}}"], "fieldFormats": ["Genel toplam=money", "Ara toplam=money", "KDV=money", "Tahsil edilen=money", "İade edilen=money", "Açık bakiye=money"], "fieldUnits": ["Genel toplam={{fatura.rows[0].currencyCode}}", "Ara toplam={{fatura.rows[0].currencyCode}}", "KDV={{fatura.rows[0].currencyCode}}", "Tahsil edilen={{fatura.rows[0].currencyCode}}", "İade edilen={{fatura.rows[0].currencyCode}}", "Açık bakiye={{fatura.rows[0].currencyCode}}"], "buttons": ["faturaIptalDugmesi", "iadeEkleDugmesi"], "slot": "dialog" } },
       { "id": "faturaIptalDugmesi", "type": "button", "name": "faturaIptalDugmesi", "props": { "text": "Faturayı iptal et", "actionType": "query", "queryId": "faturaIptal", "confirmEnabled": true, "confirmText": "“{{fatura.rows[0].code}}” iptal edilecek ve cari hareketi ters kayıtla kapatılacak.", "visibleWhen": "kullanici.rol == 'TenantAdmin' && fatura.rows[0].status == 'Posted'", "disabledWhen": "fatura.rows[0].paidAmount > 0 || fatura.rows[0].returnedAmount > 0", "disabledReason": "Önce tahsilat ve iadeleri iptal edin.", "successMessage": "Fatura iptal edildi; cari hareketi ters kayıtla kapatıldı.", "refreshQueries": ["fatura", "faturalar"], "slot": "actions" } },
@@ -105,6 +133,7 @@
     "template": { "name": "list" }
   },
   "updates": [
-    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 5, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
-  ]
+    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 5, "set": [{"component": "liste", "prop": "columns", "from": [["code", "deliveryCode", "orderCode", "customerName", "invoiceDate", "lineCount", "grandTotal", "status"]]}, {"component": "liste", "prop": "optionalColumns", "from": [null]}]}
+  ,
+    {"id":"project-context","label":"Project reference is available on document rows","below":6,"set":[{"component":"liste","prop":"columns","from":[["code","deliveryCode","orderCode","customerName","invoiceDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[["orderCode","lineCount"]]},{"component":"liste","prop":"columnLabels","from":[["code=Fatura no","deliveryCode=İrsaliye","orderCode=Sipariş","customerName=Müşteri","invoiceDate=Fatura tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","customerTaxNumber=Müşteri vergi no","invoiceType=Fatura türü","currencyCode=Döviz","createdAt=Oluşturulma"]]}]}]
 }

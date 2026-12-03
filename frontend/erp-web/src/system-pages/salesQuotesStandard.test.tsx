@@ -105,7 +105,7 @@ afterEach(() => {
 
 describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
   it('is a v2 preview Liste standard that uses only operations from the catalog fixture', () => {
-    expect(standard).toMatchObject({ version: 3, stage: 'preview' });
+    expect(standard).toMatchObject({ version: 4, stage: 'preview' });
     expect(standard.definition.template).toEqual({ name: 'list' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

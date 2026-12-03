@@ -26,7 +26,7 @@ const NUMBER_FIELDS: ReadonlySet<string> = new Set(["grandTotal", "lineCount"]);
 const CODE_FIELDS: ReadonlySet<string> = new Set(["invoiceNumber"]);
 /** Default widths (fields without a tenant width): the default columns fit beside the menu at 1440 without a scroll. */
 const COLUMN_WIDTHS: Record<string, number> = {
-  invoiceNumber: 130, supplierName: 210, invoiceDate: 95, dueDate: 95, currencyCode: 60, grandTotal: 130, lineCount: 55,
+  invoiceNumber: 130, supplierName: 210, projectCode: 130, invoiceDate: 95, dueDate: 95, currencyCode: 60, grandTotal: 130, lineCount: 55,
   createdAt: 140, status: 130,
 };
 
@@ -105,6 +105,7 @@ export function InvoiceDraftList({
         ]}
         facts={[
           { label: "Belge tarihi", value: current.invoiceDate },
+          { label: "Proje", value: current.projectCode || "Projesiz" },
           { label: "Döviz", value: current.currencyCode },
         ]}
         relatedLabel="Belge zinciri"
@@ -207,6 +208,8 @@ function draftFieldValue(item: DraftSummary, key: string) {
       return item.invoiceNumber;
     case "supplierName":
       return item.supplierName;
+    case "projectCode":
+      return item.projectCode || "—";
     case "invoiceDate":
       return item.invoiceDate;
     case "dueDate":

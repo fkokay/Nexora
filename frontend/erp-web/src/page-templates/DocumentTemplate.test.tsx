@@ -20,7 +20,7 @@ const mockedFetch = vi.mocked(authenticatedFetch);
 const T = { timeout: 4000 };
 
 export const belgeComponents: BelgeComponent[] = [
-  { id: "baslik", type: "documentFields", props: { slot: "fields", fields: ["code", "customerId", "orderDate", "requestedDeliveryDate"], labels: { customerId: "Cari" } } },
+  { id: "baslik", type: "documentFields", props: { slot: "fields", fields: ["code", "customerId", "orderDate", "requestedDeliveryDate", "projectId"], labels: { customerId: "Cari" } } },
   { id: "satirlar", type: "documentLines", props: { slot: "lines", columns: ["stockItemId", "quantity", "unitCode", "unitPrice", "discountPercent", "vatPercent", "availableQuantity", "lineTotal", "deliveredQuantity"], labels: {}, density: "normal" } },
   { id: "toplamlar", type: "documentSummary", props: { slot: "summary", vatBreakdown: true, activity: true } },
 ];

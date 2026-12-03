@@ -61,7 +61,7 @@ public sealed class InventoryCostOperationTests
         Assert.True(ErpOperationCatalog.TryGet("satinalma.malKabul.listele", out var receipts));
         Assert.Equal("items", receipts.Result.RowsPath);
         Assert.Equal(["id", "code", "purchaseOrderId", "purchaseOrderCode", "warehouseId", "warehouseName", "receiptDate", "status", "lineCount", "createdAt",
-                "currencyCode", "pricedNetTotal", "pricedVatTotal", "pricedGrandTotal", "freeLineCount", "unpricedLineCount", "pricingState"],
+                "currencyCode", "pricedNetTotal", "pricedVatTotal", "pricedGrandTotal", "freeLineCount", "unpricedLineCount", "pricingState", "projectId", "projectCode", "projectName"],
             receipts.Result.Columns.Select(x => x.Code));
         Assert.All(receipts.Parameters, x => Assert.Equal(("query", false), (x.In, x.Required)));
     }

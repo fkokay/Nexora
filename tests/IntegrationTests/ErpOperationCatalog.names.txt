@@ -165,6 +165,7 @@ ik.puantaj.getir
 ik.puantaj.kaydet
 ik.puantaj.listele
 ik.puantaj.onayla
+proje.listele
 rapor.bankStatementLines
 rapor.bankStatements
 rapor.crmOpportunities

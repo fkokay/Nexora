@@ -271,6 +271,7 @@ describe('Satınalma faturası taslakları', () => {
     const body = sent('/api/purchasing/standalone-invoices/') as { invoiceDate: string };
     expect(body).toEqual({
       supplierId: 's1', invoiceNumber: 'BF-77', invoiceDate: body.invoiceDate, dueDate: null, currencyCode: 'TRY', notes: null,
+      projectId: null,
       subtotal: 1000, discountTotal: 0, taxTotal: 200, grandTotal: 1200, requestId: 'req-1',
       lines: [{ lineNumber: 1, description: 'Nakliye', quantity: null, unitCode: null, unitPrice: null, subtotal: 1000, discountAmount: 0, taxAmount: 200, total: 1200, expenseAccountId: null, vatRate: null, standalonePurchaseReceiptLineId: null }],
     });
@@ -285,6 +286,7 @@ describe('Satınalma faturası taslakları', () => {
     await waitFor(() => expect(sent('/api/purchasing/standalone-invoices/d1', 'PUT')).toBeDefined());
     expect(sent('/api/purchasing/standalone-invoices/d1', 'PUT')).toEqual({
       supplierId: 's1', invoiceNumber: 'BF-d1', invoiceDate: '2026-11-12', dueDate: null, currencyCode: 'TRY', notes: null,
+      projectId: null,
       subtotal: 1000, discountTotal: 0, taxTotal: 200, grandTotal: 1200, expectedRowVersion: 'rv-1',
       lines: [{ lineNumber: 1, description: 'Nakliye', quantity: null, unitCode: null, unitPrice: null, subtotal: 1000, discountAmount: 0, taxAmount: 200, total: 1200, expenseAccountId: null, vatRate: 20, standalonePurchaseReceiptLineId: null }],
     });

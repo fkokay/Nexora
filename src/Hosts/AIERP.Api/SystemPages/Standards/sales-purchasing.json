@@ -3,7 +3,7 @@
   "title": "Satınalma siparişleri",
   "description": "Tedarikçi siparişlerini, teslim alınan miktarları ve mal kabul ile fatura zincirini izleyin.",
   "module": "Satın Alma",
-  "version": 7,
+  "version": 8,
   "stage": "preview",
   "items": {
     "component:suzgec": {
@@ -475,13 +475,15 @@
             "receivedPercent",
             "grandTotal",
             "status",
-            "delayDays"
+            "delayDays",
+            "projectCode"
           ],
           "optionalColumns": [
             "expectedReceiptDate",
             "lineCount",
             "receivedPercent",
-            "delayDays"
+            "delayDays",
+            "projectCode"
           ],
           "columnLabels": [
             "code=Sipariş no",
@@ -495,7 +497,8 @@
             "status=Durum",
             "delayDays=Gecikme (gün)",
             "receivedQuantity=Alınan miktar",
-            "orderedQuantity=Sipariş miktarı"
+            "orderedQuantity=Sipariş miktarı",
+            "projectCode=Proje"
           ],
           "columnUnits": [
             "grandTotal=currencyCode"
@@ -1472,7 +1475,7 @@
       "id": "istege-sutun",
       "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)",
       "below": 6,
-      "set": [
+      "set": [{"component": "liste", "prop": "columns", "from": [["code", "supplierName", "orderDate", "expectedReceiptDate", "lineCount", "receivedPercent", "grandTotal", "status", "delayDays"]]}, 
         {
           "component": "liste",
           "prop": "optionalColumns",
@@ -1486,5 +1489,6 @@
       "add": ["query:onayla", "query:iptal", "component:onaylaDugmesi", "component:iptalDugmesi"],
       "append": [{ "component": "liste", "prop": "rowActions", "values": ["onaylaDugmesi", "iptalDugmesi"] }],
       "set": [{ "component": "liste", "prop": "valueLabels", "from": [["status:PendingApproval=Onay bekliyor", "status:Open=Açık", "status:PartiallyReceived=Kısmen alındı", "status:Received=Tam alındı", "status:Cancelled=İptal", "status:Rejected=Reddedildi"]] }] }
-  ]
+  ,
+    {"id":"project-context","label":"Project reference is available on document rows","below":8,"set":[{"component":"liste","prop":"columns","from":[["code","supplierName","orderDate","expectedReceiptDate","lineCount","receivedPercent","grandTotal","status","delayDays"]]},{"component":"liste","prop":"optionalColumns","from":[["expectedReceiptDate","lineCount","receivedPercent","delayDays"]]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","supplierName=Tedarikçi","orderDate=Sipariş tarihi","expectedReceiptDate=Beklenen teslim","lineCount=Satır","receivedPercent=Teslim alınan %","grandTotal=Genel toplam","currencyCode=Döviz","status=Durum","delayDays=Gecikme (gün)","receivedQuantity=Alınan miktar","orderedQuantity=Sipariş miktarı"]]}]}]
 }

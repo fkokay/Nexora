@@ -3178,6 +3178,20 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.HasOne<ManufacturingWorkCenter>().WithMany().HasForeignKey(x => new { x.TenantId, x.WorkCenterId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
+        ConfigureOperationalProjectDocumentLinks(modelBuilder);
+    }
+
+    private static void ConfigureOperationalProjectDocumentLinks(ModelBuilder modelBuilder)
+    {
+        Configure<SalesQuote>(); Configure<SalesOrder>(); Configure<SalesDelivery>(); Configure<StandaloneSalesDelivery>(); Configure<StandalonePurchaseReceipt>(); Configure<SalesInvoice>();
+        Configure<PurchaseRequest>(); Configure<PurchaseOrder>(); Configure<PurchaseReceipt>(); Configure<PurchaseInvoice>();
+
+        void Configure<T>() where T : class
+        {
+            modelBuilder.Entity<T>().HasOne<OperationalProject>("Project").WithMany()
+                .HasForeignKey("TenantId", "ProjectId").HasPrincipalKey(x => new { x.TenantId, x.Id })
+                .IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        }
     }
 }
 
