@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
+import { ActionBarSlotProvider } from '../action-bar/ActionBarSlot';
 import { CommandProvider } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import { CustomerLocationDefinitionsPage } from '../CustomerLocationDefinitionsPage';
@@ -46,10 +47,12 @@ async function renderPage() {
   apiMock.mockImplementation(async (url: string, _token: string, init?: RequestInit) => respond(url, init));
   render(
     <CommandProvider>
-      <ActionBar locale="tr" />
-      <KeepAliveViews activeKey="v" openKeys={['v']}>
-        <CustomerLocationDefinitionsPage token="t" />
-      </KeepAliveViews>
+      <ActionBarSlotProvider breadcrumb={<nav className="workspace-breadcrumb">Cari hesaplar › Tanımlar</nav>}>
+        <ActionBar locale="tr" />
+        <KeepAliveViews activeKey="v" openKeys={['v']}>
+          <CustomerLocationDefinitionsPage token="t" />
+        </KeepAliveViews>
+      </ActionBarSlotProvider>
     </CommandProvider>,
   );
   await waitFor(() => expect(screen.getByRole('button', { name: /Ankara/ })).toBeTruthy());
@@ -72,6 +75,18 @@ describe('Adres tanımları', () => {
     fireEvent.click(screen.getByRole('button', { name: /İstanbul/ }));
     expect(screen.getByRole('heading', { name: 'İstanbul ilçeleri' })).toBeTruthy();
     expect(screen.getByText('Kadıköy')).toBeTruthy();
+  });
+
+  it('places the action toolbar after the breadcrumb and title, before the panels', async () => {
+    await renderPage();
+    const page = document.querySelector('.customer-location-definitions-page') as HTMLElement;
+    const breadcrumb = within(page).getByText('Cari hesaplar › Tanımlar') as HTMLElement;
+    const title = within(page).getByRole('heading', { name: /Adres tanımları/ }) as HTMLElement;
+    const toolbar = within(page).getByRole('toolbar', { name: 'İşlemler çubuğu' }) as HTMLElement;
+    const panels = within(page).getByRole('region', { name: 'İller' }) as HTMLElement;
+    expect(breadcrumb.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toolbar.compareDocumentPosition(panels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('filters provinces by name and status', async () => {

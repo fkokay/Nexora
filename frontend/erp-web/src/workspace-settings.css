@@ -19,3 +19,10 @@ html[data-theme="dark"] .settings-search{border-color:var(--erp-border);color:va
 @media(max-width:1100px){.workspace-settings{grid-template-columns:240px minmax(0,1fr)}.settings-main{padding:16px}.settings-heading{align-items:flex-start;flex-direction:column}.settings-heading>div:last-child{align-self:flex-end}}
 @media(max-width:760px){.workspace-settings{grid-template-columns:1fr}.settings-sidebar{padding:12px}.settings-sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-sidebar-title{padding-bottom:12px}.settings-card-grid{grid-template-columns:1fr}.settings-heading>div:first-child{align-items:flex-start}.settings-heading>div:last-child{align-self:stretch;display:grid;grid-template-columns:1fr 1fr}.settings-heading .secondary,.settings-heading .primary{padding:0 8px}.settings-tabs button{padding-left:14px;padding-right:14px}.settings-row{padding-left:12px;padding-right:12px}.settings-row select,.settings-input-unit{max-width:52%}.company-information-summary,.company-information-fields{grid-template-columns:1fr}.company-information-fields>label:first-child{grid-column:auto}.company-information-footer{align-items:flex-start;flex-direction:column}.company-information-footer>button{align-self:flex-end}}
 .settings-restore{display:flex;justify-content:flex-end;max-width:980px;margin-top:12px}
+.settings-tabs{overflow-x:auto;overflow-y:hidden}
+.settings-embedded-screen .page-heading{display:none!important}
+.settings-access-screen .access-control-page>.page-heading{display:none!important}
+.settings-access-screen .access-control-page>section.panel:last-of-type .panel-heading{flex-direction:row;align-items:center;justify-content:space-between}
+.settings-access-screen .access-control-page>section.panel:last-of-type .panel-heading>div:first-child{min-width:0}
+.settings-access-screen .access-control-page>section.panel:last-of-type .permission-rule-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.settings-access-screen .access-control-page>section.panel:last-of-type .permission-rule-actions .compact-search{flex:0 1 265px}
