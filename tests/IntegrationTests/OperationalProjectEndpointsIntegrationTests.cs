@@ -126,6 +126,8 @@ public sealed class OperationalProjectEndpointsIntegrationTests
         using var client = app.GetTestClient();
         client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantId.ToString("D")); client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString("D"));
         client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/projects/{projectId}/documents")).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-Role"); client.DefaultRequestHeaders.Add("X-Test-Role", "TenantAdmin");
         var response = await client.GetFromJsonAsync<JsonElement>($"/api/projects/{projectId}/documents");
         Assert.Equal("TRY", response.GetProperty("baseCurrencyCode").GetString());
         Assert.Equal(400m, response.GetProperty("salesRevenueBase").GetDecimal());

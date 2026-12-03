@@ -246,7 +246,8 @@ internal static partial class OperationalProjectEndpoints
         });
         group.MapGet("/{id:guid}/documents", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
-            if (!TryContext(user, out var tenantId, out _, out _)) return Results.Forbid();
+            // Amounts span sales and purchasing documents and bypass their row filters, so only administrators see them.
+            if (!TryAdmin(user, out var tenantId, out _)) return Results.Forbid();
             var project = await db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id)
                 .Select(x => new { x.Id, x.Code, x.Name }).SingleOrDefaultAsync(ct);
             if (project is null) return Results.NotFound();
