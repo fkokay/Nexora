@@ -42,9 +42,8 @@ public static class StockItemImageEndpoints
 
             var id = Guid.NewGuid();
             var storedName = id.ToString("N") + extension;
-            var tenantDirectory = Path.Combine(Root(config), tenantId.ToString("D"));
-            Directory.CreateDirectory(tenantDirectory);
-            var path = Path.Combine(tenantDirectory, storedName);
+            var path = GetFilePath(config, tenantId, storedName);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
                 await input.CopyToAsync(output, ct);
 
@@ -109,7 +108,11 @@ public static class StockItemImageEndpoints
     public static string GetFilePath(IConfiguration config, Guid tenantId, string storedName)
     {
         if (Path.GetFileName(storedName) != storedName) throw new InvalidOperationException("Invalid stored image name.");
-        return Path.Combine(Root(config), tenantId.ToString("D"), storedName);
+        var root = Path.TrimEndingDirectorySeparator(Root(config));
+        var path = Path.GetFullPath(Path.Combine(root, tenantId.ToString("D"), Path.GetFileName(storedName)));
+        if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new InvalidOperationException("Image path escapes the storage root.");
+        return path;
     }
     private static bool Tenant(ClaimsPrincipal user, out Guid id) => Guid.TryParse(user.FindFirstValue("tenant_id"), out id);
     private static Guid UserId(ClaimsPrincipal user) => Guid.TryParse(user.FindFirstValue("sub"), out var id) ? id : Guid.Empty;

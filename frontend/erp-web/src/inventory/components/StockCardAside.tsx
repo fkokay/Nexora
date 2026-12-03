@@ -25,7 +25,11 @@ export function StockCardImage({ token, itemId }: { token: string; itemId?: stri
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const base = itemId ? `/api/stock/items/${itemId}/images` : "";
-  const refresh = async () => { if (base) setImages(await api<StockImage[]>(base, token) ?? []); };
+  const refresh = async () => {
+    if (!base) return;
+    const list = await api<StockImage[]>(base, token);
+    setImages(Array.isArray(list) ? list : []);
+  };
   useEffect(() => { setImages([]); setError(""); void refresh().catch(() => setError("Görseller yüklenemedi.")); }, [base, token]);
   const main = images.find((image) => image.isMain);
   useEffect(() => {
