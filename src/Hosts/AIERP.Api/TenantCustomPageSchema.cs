@@ -19,7 +19,7 @@ internal static partial class TenantCustomPageSchema
     private const int MaxQueryParameters = 20;
     private static readonly HashSet<string> ComponentTypes = new(StringComparer.Ordinal)
     { "heading", "text", "metric", "card", "section", "divider", "spacer", "button", "dataTable", "form", "code", "alert", "badge", "list", "progress" };
-    private static readonly HashSet<string> ComponentTypesV2 = new(ComponentTypes, StringComparer.Ordinal) { "label", "input", "formCard", "contextPanel", "filterChips", "facetPanel", "actionBar", "tabs", "editableGrid", "customFieldsBlock", "dialog", "image", "filterBar", "steps", "recordHeader", "weeklySchedule", "dateOverrides" };
+    private static readonly HashSet<string> ComponentTypesV2 = new(ComponentTypes, StringComparer.Ordinal) { "label", "input", "formCard", "contextPanel", "filterChips", "facetPanel", "actionBar", "tabs", "editableGrid", "customFieldsBlock", "dialog", "image", "filterBar", "steps", "recordHeader", "weeklySchedule", "dateOverrides", "stockImages" };
     private static readonly HashSet<string> RootKeys = new(StringComparer.Ordinal) { "schemaVersion", "components" };
     private static readonly HashSet<string> RootKeysV2 = new(StringComparer.Ordinal) { "schemaVersion", "components", "queries", "template" };
     private static readonly HashSet<string> ComponentKeys = new(StringComparer.Ordinal) { "id", "type", "props", "children" };
@@ -108,7 +108,9 @@ internal static partial class TenantCustomPageSchema
       // Metin girişi maskesi (mask: "iban"): değer boşluksuz büyük harf saklanır, ekranda dörtlü gruplarla gösterilir.
       "mask",
       // Serbest gövde (alt proje 5c): bölümün üye bileşen kimlikleri.
-      "members", "badgeText", "badgeVisibleWhen", "sumValueQuery", "sumField", "positiveToneColumns" };
+      "members", "badgeText", "badgeVisibleWhen", "sumValueQuery", "sumField", "positiveToneColumns",
+      // Stok kartı özetinde (recordHeader) ana resim.
+      "stockImageHeader" };
     /// <summary>Metin girişi maskeleri (ERP Web inputValidation INPUT_MASKS ile aynı küme).</summary>
     private static readonly string[] InputMasks = ["iban"];
     private const int MaxPropsV1 = 30;
@@ -846,6 +848,7 @@ internal static partial class TenantCustomPageSchema
             { error = "Düğme iş akışı kimliği geçersiz."; return false; }
             if (props.TryGetProperty("rowActionWorkflowId", out var rowActionWorkflowId) && (typeText != "dataTable" || rowActionWorkflowId.ValueKind != JsonValueKind.String || !string.IsNullOrEmpty(rowActionWorkflowId.GetString()) && !Guid.TryParse(rowActionWorkflowId.GetString(), out _)))
             { error = "Satır işlemi iş akışı kimliği geçersiz."; return false; }
+            if (props.TryGetProperty("stockImageHeader", out var stockImageHeader) && !IsBool(stockImageHeader)) { error = "'stockImageHeader' doğru/yanlış olmalıdır."; return false; }
             if (props.TryGetProperty("rowActionsEnabled", out var rowActionsEnabled) && (typeText != "dataTable" || rowActionsEnabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
             { error = "Satır işlemleri yalnızca veri listelerinde açılıp kapatılabilir."; return false; }
             if (props.TryGetProperty("rowActionLabel", out var rowActionLabel) && (typeText != "dataTable" || rowActionLabel.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(rowActionLabel.GetString()) || rowActionLabel.GetString()!.Length > 60))
@@ -1972,6 +1975,7 @@ internal static partial class TenantCustomPageSchema
         ["maxRows"] = ["editableGrid"], ["addLabel"] = ["editableGrid"], ["fixedRowLabel"] = ["editableGrid"],
         ["matrixCode"] = ["editableGrid"], ["matrixName"] = ["editableGrid"],
         ["definitionsQuery"] = ["customFieldsBlock"], ["valuesQuery"] = ["customFieldsBlock"],
+        ["stockImageHeader"] = ["recordHeader"],
         ["contains"] = ["dialog"], ["presentation"] = ["dialog"], ["saveLabel"] = ["dialog"], ["closeOnSave"] = ["dialog"], ["resetOnOpen"] = ["dialog"], ["backdropClose"] = ["dialog"], ["assignOnSave"] = ["dialog"],
         ["height"] = ["image"], ["fit"] = ["image"],
         ["recordKey"] = ["formCard"], ["trackChanges"] = ["formCard"], ["layout"] = ["formCard"], ["valueLabels"] = ["dataTable"],

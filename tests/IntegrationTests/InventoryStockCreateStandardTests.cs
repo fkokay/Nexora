@@ -13,10 +13,30 @@ public sealed class InventoryStockCreateStandardTests
     private const string Key = "inventory-stock-create";
 
     [Fact]
+    public void Images_tab_update_brings_older_copies_along()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        var old = JsonNode.Parse(SystemPageStandards.Restrict(standard, 6))!.AsObject();
+        var update = Assert.Single(standard.Updates, x => x.Id == "v7-resimler");
+        JsonObject OldProps(string id) => (JsonObject)old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id)["props"]!;
+        OldProps("kartOzeti").Remove("stockImageHeader");
+        OldProps("kartSekmeleri")["tabs"] = update.Set.Single(x => x.Prop == "tabs").From[0]!.DeepClone();
+        // Restrict keeps what the tabs require, so the older copy drops the new block by hand.
+        var list = old["components"]!.AsArray();
+        list.Remove(list.OfType<JsonObject>().Single(x => (string)x["id"]! == "resimler"));
+        Assert.True(SystemPageUpdates.TryApply(update, current, old));
+        Assert.Equal("stockImages", (string)old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "resimler")["type"]!);
+        Assert.True((bool)OldProps("kartOzeti")["stockImageHeader"]!);
+        Assert.True(TenantCustomPageSchema.Validate(old.ToJsonString(), out var error), error);
+        Assert.False(SystemPageUpdates.TryApply(update, current, old));
+    }
+
+    [Fact]
     public void Header_is_preview_version_1()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(6, standard.Version);
+        Assert.Equal(7, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Empty(standard.ScreenViews);
@@ -30,7 +50,7 @@ public sealed class InventoryStockCreateStandardTests
         var standard = SystemPageStandards.All[Key];
         var components = AllComponents().ToArray();
         var queries = Definition()["queries"]!.AsArray().OfType<JsonObject>().ToArray();
-        Assert.Equal(58, components.Length);
+        Assert.Equal(59, components.Length);
         Assert.Equal(14, queries.Length);
         var size = Encoding.UTF8.GetByteCount(standard.DefinitionJson);
         Assert.True(size <= 100 * 1024, $"Tanım boyutu {size} bayt > 100 KiB");
@@ -306,9 +326,13 @@ public sealed class InventoryStockCreateStandardTests
             "Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti",
             "Birimler=birimIzgarasi,birimEkleDugmesi",
             "Varyantlar ve re\u00e7eteler=varyantListesi,receteListesi",
-            "\u00d6zel alanlar=ozelAlanlar"
+            "\u00d6zel alanlar=ozelAlanlar",
+            "Resimler=resimler"
         }, Strings(Props("kartSekmeleri")["tabs"]));
         Assert.Equal("tabs", (string)Component("kartSekmeleri")["type"]!);
+        Assert.Equal("Resimler=resimler", Strings(Props("kartSekmeleri")["tabs"]).Last());
+        Assert.Equal("stockImages", (string)Component("resimler")["type"]!);
+        Assert.True((bool)Props("kartOzeti")["stockImageHeader"]!);
     }
 
     [Fact]

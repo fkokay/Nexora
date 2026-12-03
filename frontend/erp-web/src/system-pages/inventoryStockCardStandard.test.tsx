@@ -16,6 +16,7 @@ import catalog from './inventoryStockCardOperations.fixture.json';
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
+vi.mock('../authApi', async (load) => ({ ...(await load<typeof import('../authApi')>()), authenticatedFetch: async () => new Response('image', { status: 200 }) }));
 
 type Definition = { schemaVersion: number; components: { id: string; type: string; props?: Record<string, unknown> }[]; queries: { id: string; operation: string }[] };
 const KEY = 'inventory-stock-card';
@@ -61,6 +62,7 @@ let navigations: WorkspaceOpenRequest[] = [];
 const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
 function respond(url: string, method: string): unknown {
+  if (method === 'GET' && /^\/api\/stock\/items\/[^/?]+\/images$/.test(url)) return [{ id: 'm1', contentType: 'image/png', isMain: true }];
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === `/api/stock/items/${S1}`) return card();
@@ -143,7 +145,7 @@ afterEach(() => {
 describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () => {
   it('is a version 2 record-template preview and uses only operations from the catalog fixture', () => {
     expect(standard.stage).toBe('preview');
-    expect(standard.version).toBe(3);
+    expect(standard.version).toBe(4);
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
@@ -272,5 +274,18 @@ describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () 
     expect(writes()[0].url).toBe(`/api/warehouses/${W2}/stock/${S1}/transactions`);
     expect(JSON.parse(writes()[0].body!)).toMatchObject({ direction: 'Receipt', quantity: 4, description: 'Sayım farkı' });
     await waitFor(() => expect(gets('/api/warehouses/balances/page').length).toBeGreaterThan(before), T);
+  });
+});
+
+describe('Stok kartı görüntüleme: Resimler sekmesi', { timeout: 30000 }, () => {
+  it('shows the main image in the tab and the header, without write controls', async () => {
+    URL.createObjectURL = () => 'blob:main'; URL.revokeObjectURL = () => {};
+    await openCard();
+    fireEvent.click(await tab(/^Resimler/));
+    expect(await screen.findByRole('img', { name: 'Stok kartı ana resmi' }, T)).toBeTruthy();
+    await waitFor(() => expect(header().querySelector('.stock-image-header')).toBeTruthy(), T);
+    expect(screen.queryByLabelText('Resim ekle')).toBeNull();
+    expect(text()).toContain('Resimler Düzenle ekranından eklenir.');
+    expect(writes()).toEqual([]);
   });
 });

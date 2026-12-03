@@ -21,10 +21,30 @@ public sealed class InventoryStockCardStandardTests
     private const string Key = "inventory-stock-card";
 
     [Fact]
+    public void Images_tab_update_brings_older_copies_along()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var current = JsonNode.Parse(standard.DefinitionJson)!;
+        var old = JsonNode.Parse(SystemPageStandards.Restrict(standard, 3))!.AsObject();
+        var update = Assert.Single(standard.Updates, x => x.Id == "v4-resimler");
+        JsonObject OldProps(string id) => (JsonObject)old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id)["props"]!;
+        OldProps("kartOzeti").Remove("stockImageHeader");
+        OldProps("sekmeler")["tabs"] = update.Set.Single(x => x.Prop == "tabs").From[0]!.DeepClone();
+        // Restrict keeps what the tabs require, so the older copy drops the new block by hand.
+        var list = old["components"]!.AsArray();
+        list.Remove(list.OfType<JsonObject>().Single(x => (string)x["id"]! == "resimler"));
+        Assert.True(SystemPageUpdates.TryApply(update, current, old));
+        Assert.Equal("stockImages", (string)old["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "resimler")["type"]!);
+        Assert.True((bool)OldProps("kartOzeti")["stockImageHeader"]!);
+        Assert.True(TenantCustomPageSchema.Validate(old.ToJsonString(), out var error), error);
+        Assert.False(SystemPageUpdates.TryApply(update, current, old));
+    }
+
+    [Fact]
     public void Header_is_a_preview_record_card_reached_by_navigation_only()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((3, "preview", "Stok kartı görüntüleme", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((4, "preview", "Stok kartı görüntüleme", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.Equal("record", (string)Definition()["template"]!["name"]!);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
@@ -104,9 +124,9 @@ public sealed class InventoryStockCardStandardTests
     [Fact]
     public void Tabs_hold_only_record_blocks_and_the_summary_reads_five_movements()
     {
-        var blockSlots = new Dictionary<string, string> { ["formCard"] = "section", ["dataTable"] = "lines", ["text"] = "note" };
+        var blockSlots = new Dictionary<string, string> { ["formCard"] = "section", ["dataTable"] = "lines", ["text"] = "note", ["stockImages"] = "images" };
         var tabs = Strings(Props("sekmeler")["tabs"]);
-        Assert.Equal(new[] { "Özet", "Depo durumu", "Hareketler", "Lot / seri", "Birimler ve fiyatlar", "Özel alanlar" }, tabs.Select(x => x.Split('=')[0]));
+        Assert.Equal(new[] { "Özet", "Depo durumu", "Hareketler", "Lot / seri", "Birimler ve fiyatlar", "Özel alanlar", "Resimler" }, tabs.Select(x => x.Split('=')[0]));
         foreach (var id in tabs.SelectMany(x => x.Split('=')[1].Split(',')))
         {
             // A record tab draws only section / lines / note blocks; anything else listed there would be silently dropped.
@@ -120,6 +140,8 @@ public sealed class InventoryStockCardStandardTests
         Assert.Equal(("{{hareketTablosu.sayfa}}", "{{hareketTablosu.sayfaBoyutu}}"), (Binding("hareketler", "page"), Binding("hareketler", "pageSize")));
         Assert.Equal(("{{lotTablosu.sayfa}}", "{{lotTablosu.sayfaBoyutu}}"), (Binding("lotSeri", "page"), Binding("lotSeri", "pageSize")));
         Assert.Equal("stok.kart.lotSeriBakiyeleri", (string)Query("lotSeri")["operation"]!);
+        Assert.True((bool)Props("kartOzeti")["stockImageHeader"]!);
+        Assert.Equal("stockImages", (string)Component("resimler")["type"]!);
     }
 
     [Fact]

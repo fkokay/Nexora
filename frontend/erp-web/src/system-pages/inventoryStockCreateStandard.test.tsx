@@ -15,6 +15,7 @@ import catalog from './inventoryStockOperations.fixture.json';
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
+vi.mock('../authApi', async (load) => ({ ...(await load<typeof import('../authApi')>()), authenticatedFetch: async () => new Response('image', { status: 200 }) }));
 
 type Operation = (typeof catalog.operations)[number];
 type Definition = { schemaVersion: number; components: { id: string; type: string; props?: Record<string, unknown> }[]; queries: { id: string; operation: string }[] };
@@ -53,6 +54,7 @@ let categories: { id: string; name: string; isActive: boolean }[] = [];
 const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
 function respond(url: string, method: string): unknown {
+  if (method === 'GET' && /^\/api\/stock\/items\/[^/?]+\/images$/.test(url)) return [{ id: 'm1', contentType: 'image/png', isMain: true }];
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/stock/categories') return categories;
@@ -491,5 +493,23 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(writes()[0].url).toBe('/api/stock/items');
     expect(navigations).toHaveLength(1);
     expect(navigations[0]).toMatchObject({ page: 'inventory-stock', replace: true, refresh: true });
+  });
+});
+
+describe('Stok kartı: Resimler sekmesi', { timeout: 30000 }, () => {
+  it('saved card shows the main image, the header image and the upload tile', async () => {
+    URL.createObjectURL = () => 'blob:main'; URL.revokeObjectURL = () => {};
+    await openCard();
+    fireEvent.click(tab('Resimler'));
+    expect(await screen.findByRole('img', { name: 'Stok kartı ana resmi' }, T)).toBeTruthy();
+    expect(screen.getByLabelText('Resim ekle')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.tenant-page-record-header .stock-image-header')).toBeTruthy(), T);
+  });
+
+  it('new card says images come after saving', async () => {
+    await openNew();
+    fireEvent.click(tab('Resimler'));
+    expect(await screen.findByText('Resimler kart kaydedildikten sonra eklenebilir.', {}, T)).toBeTruthy();
+    expect(screen.queryByLabelText('Resim ekle')).toBeNull();
   });
 });

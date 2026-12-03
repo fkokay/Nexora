@@ -3,7 +3,7 @@
   "title": "Stok kartı görüntüleme",
   "description": "Stok kartı (salt okunur): bakiye göstergeleri, depo durumu, hareketler, lot / seri, birimler ve fiyatlar, özel alanlar. Düzenleme ayrı ekrandadır.",
   "module": "Stok & Depo",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:hareketlerEkrani"]},
@@ -18,7 +18,8 @@
     "component:rezerveGostergesi": {"since": 1, "label": "Rezerve göstergesi", "requires": ["query:bakiye", "query:kart"]},
     "component:stokDegeriGostergesi": {"since": 1, "label": "Stok değeri göstergesi", "requires": ["query:bakiye"]},
     "component:sonHareketSayisi": {"since": 1, "label": "Son hareket sayısı (gizli, 5)"},
-    "component:sekmeler": {"since": 1, "label": "Kart sekmeleri", "requires": ["component:kartBilgileri", "component:depoOzeti", "component:sonHareketTablosu", "component:depoTablosu", "component:hareketTablosu", "component:lotTablosu", "component:lotYokNotu", "component:fiyatBilgileri", "component:vergiBilgileri", "component:birimTablosu", "component:ozelAlanTablosu"]},
+    "component:sekmeler": {"since": 1, "label": "Kart sekmeleri", "requires": ["component:kartBilgileri", "component:depoOzeti", "component:sonHareketTablosu", "component:depoTablosu", "component:hareketTablosu", "component:lotTablosu", "component:lotYokNotu", "component:fiyatBilgileri", "component:vergiBilgileri", "component:birimTablosu", "component:ozelAlanTablosu", "component:resimler"]},
+    "component:resimler": {"since": 4, "label": "Stok kartı resimleri", "requires": ["query:kart"]},
     "component:kartBilgileri": {"since": 1, "label": "Kart bilgileri", "requires": ["component:ozMinimum", "component:ozSiparisNoktasi", "component:ozEmniyet", "component:ozSatisFiyati", "component:ozAlisFiyati", "component:ozSatisKdv", "component:ozTedarik", "component:ozNetAgirlik", "component:ozOlusturulma"]},
     "component:ozMinimum": {"since": 1, "label": "Minimum stok", "requires": ["query:kart"]},
     "component:ozSiparisNoktasi": {"since": 1, "label": "Yeniden sipariş noktası", "requires": ["query:kart"]},
@@ -82,7 +83,7 @@
     "template": {"name": "record"},
     "components": [
       {"id": "komutlar", "type": "actionBar", "name": "komutlar", "props": {"moreButtons": ["hareketlerEkrani"], "hiddenCommands": ["new", "open", "save", "delete", "filter", "print", "export"], "slot": "commands"}},
-      {"id": "kartOzeti", "type": "recordHeader", "name": "kartOzeti", "props": {"icon": "box", "title": "{{kart.rows[0].name}}", "subtitle": "{{kart.rows[0].code}}", "fields": ["Kategori={{kart.rows[0].category}}", "Ana birim={{kart.rows[0].unitCode}}", "Barkod={{kart.rows[0].barcode}}"], "buttons": ["duzenleDugmesi", "hareketGirDugmesi"], "slot": "summary"}},
+      {"id": "kartOzeti", "type": "recordHeader", "name": "kartOzeti", "props": {"icon": "box", "stockImageHeader": true, "title": "{{kart.rows[0].name}}", "subtitle": "{{kart.rows[0].code}}", "fields": ["Kategori={{kart.rows[0].category}}", "Ana birim={{kart.rows[0].unitCode}}", "Barkod={{kart.rows[0].barcode}}"], "buttons": ["duzenleDugmesi", "hareketGirDugmesi"], "slot": "summary"}},
       {"id": "kayitYok", "type": "alert", "name": "kayitYok", "props": {"variant": "info", "text": "Stok kartı seçilmedi ya da bulunamadı. Stok Kartları listesinden bir kart açın.", "visibleWhen": "kart.rows[0].id == null", "slot": "above"}},
       {"id": "etkinEtiketi", "type": "badge", "name": "etkinEtiketi", "props": {"text": "Etkin", "variant": "success", "visibleWhen": "kart.rows[0].isActive == true", "slot": "above"}},
       {"id": "pasifEtiketi", "type": "badge", "name": "pasifEtiketi", "props": {"text": "Pasif", "variant": "info", "visibleWhen": "kart.rows[0].isActive == false", "slot": "above"}},
@@ -93,7 +94,7 @@
       {"id": "rezerveGostergesi", "type": "metric", "name": "rezerveGostergesi", "props": {"title": "Rezerve", "value": "{{bakiye.rows[0].balance.reservedQuantity}} {{kart.rows[0].unitCode}}", "format": "number", "description": "açık siparişler", "variant": "warning", "icon": "hourglass", "visibleWhen": "bakiye.rows[0].balance.stockItemId != null", "slot": "above"}},
       {"id": "stokDegeriGostergesi", "type": "metric", "name": "stokDegeriGostergesi", "props": {"title": "Stok değeri", "value": "{{bakiye.rows[0].balance.valuationAmountBase}} {{bakiye.rows[0].balance.baseCurrencyCode}}", "format": "money", "description": "maliyetli miktar", "icon": "wallet", "visibleWhen": "bakiye.rows[0].balance.stockItemId != null", "slot": "above"}},
       {"id": "sonHareketSayisi", "type": "input", "name": "sonHareketSayisi", "props": {"inputType": "number", "label": "Son hareket sayısı", "hidden": true, "defaultValue": "5", "slot": "above"}},
-      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Özet=kartBilgileri,depoOzeti,sonHareketTablosu", "Depo durumu=depoTablosu", "Hareketler=hareketTablosu", "Lot / seri=lotTablosu,lotYokNotu", "Birimler ve fiyatlar=fiyatBilgileri,vergiBilgileri,birimTablosu", "Özel alanlar=ozelAlanTablosu"], "tabParam": "tab", "slot": "tabs"}},
+      {"id": "sekmeler", "type": "tabs", "name": "sekmeler", "props": {"tabs": ["Özet=kartBilgileri,depoOzeti,sonHareketTablosu", "Depo durumu=depoTablosu", "Hareketler=hareketTablosu", "Lot / seri=lotTablosu,lotYokNotu", "Birimler ve fiyatlar=fiyatBilgileri,vergiBilgileri,birimTablosu", "Özel alanlar=ozelAlanTablosu", "Resimler=resimler"], "tabParam": "tab", "slot": "tabs"}},
       {"id": "kartBilgileri", "type": "formCard", "name": "kartBilgileri", "props": {"title": "Kart bilgileri", "columns": 3, "inputs": ["ozMinimum", "ozSiparisNoktasi", "ozEmniyet", "ozSatisFiyati", "ozAlisFiyati", "ozSatisKdv", "ozTedarik", "ozNetAgirlik", "ozOlusturulma"], "recordKey": "{{kart.rows[0].id}}", "slot": "section"}},
       {"id": "ozMinimum", "type": "input", "name": "ozMinimum", "props": {"inputType": "number", "label": "Minimum stok", "readOnly": true, "step": 0.0001, "defaultValue": "{{kart.rows[0].minimumStock}}", "slot": "field"}},
       {"id": "ozSiparisNoktasi", "type": "input", "name": "ozSiparisNoktasi", "props": {"inputType": "number", "label": "Yeniden sipariş noktası", "readOnly": true, "step": 0.0001, "defaultValue": "{{kart.rows[0].reorderPoint}}", "slot": "field"}},
@@ -125,6 +126,7 @@
       {"id": "bfDamga", "type": "input", "name": "bfDamga", "props": {"inputType": "number", "label": "Damga vergisi %", "readOnly": true, "step": 0.0001, "defaultValue": "{{kart.rows[0].stampTaxPercent}}", "slot": "field"}},
       {"id": "birimTablosu", "type": "dataTable", "name": "birimTablosu", "props": {"title": "Birim dönüşümleri", "query": "birimler", "columns": ["unitCode", "factorToBase"], "columnLabels": ["unitCode=Birim", "factorToBase=Ana birim katsayısı"], "columnFormats": ["unitCode=code", "factorToBase=number"], "emptyText": "Ana birim dışında ek birim yok.", "slot": "lines"}},
       {"id": "ozelAlanTablosu", "type": "dataTable", "name": "ozelAlanTablosu", "props": {"title": "Özel alanlar", "query": "ozelDegerler", "columns": ["label", "value"], "columnLabels": ["label=Alan", "value=Değer"], "emptyText": "Bu kart için özel alan tanımı yok.", "slot": "lines"}},
+      {"id": "resimler", "type": "stockImages", "name": "resimler", "props": {"title": "Resimler", "slot": "images"}},
       {"id": "duzenleDugmesi", "type": "button", "name": "duzenleDugmesi", "props": {"text": "Düzenle", "actionType": "page", "pageCode": "@inventory-stock-create", "target": "sameTab", "params": ["id={{kart.rows[0].id}}"], "visibleWhen": "kart.rows[0].id != null", "slot": "actions"}},
       {"id": "hareketGirDugmesi", "type": "button", "name": "hareketGirDugmesi", "props": {"text": "Hareket gir", "icon": "plus", "actionType": "openDialog", "dialogId": "hareketPenceresi", "visibleWhen": "kart.rows[0].id != null", "slot": "actions"}},
       {"id": "hareketlerEkrani", "type": "button", "name": "hareketlerEkrani", "props": {"text": "Stok Hareketleri ekranı", "actionType": "page", "pageCode": "@inventory-stock-movements", "target": "newTab", "params": ["stockItemId={{kart.rows[0].id}}"], "visibleWhen": "kart.rows[0].id != null", "slot": "actions"}},
@@ -155,6 +157,7 @@
     ]
   },
   "updates": [
+    {"id": "v4-resimler", "label": "Stok kartı görselleri sekmesi eklendi", "below": 4, "add": ["component:resimler"], "set": [{"component": "kartOzeti", "prop": "stockImageHeader", "from": [null]}, {"component": "sekmeler", "prop": "tabs", "from": [["Özet=kartBilgileri,depoOzeti,sonHareketTablosu", "Depo durumu=depoTablosu", "Hareketler=hareketTablosu", "Lot / seri=lotTablosu,lotYokNotu", "Birimler ve fiyatlar=fiyatBilgileri,vergiBilgileri,birimTablosu", "Özel alanlar=ozelAlanTablosu"]]}]},
     {"id": "v3-belge", "label": "Stok hareketinde Belge ba\u011flant\u0131s\u0131 eklendi", "below": 2, "set": [{"component": "sonHareketTablosu", "prop": "cellLinks", "from": [null]}, {"component": "hareketTablosu", "prop": "cellLinks", "from": [null]}]},
     {
       "id": "v2-belge-bakiye",

@@ -3,11 +3,11 @@
   "title": "Stok kartı",
   "description": "Stok kartı oluşturma ve düzenleme: kimlik, stok, fiyat, vergi, lojistik, muhasebe, görsel, birimler, özel alanlar, varyantlar ve reçeteler.",
   "module": "Stok & Depo",
-  "version": 6,
+  "version": 7,
   "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1,"label": "İşlem çubuğu","requires": ["component:kartSekmeleri","query:olustur","query:guncelle","query:birimEkle","query:birimSil","query:ozelKaydet"]},
-    "component:kartSekmeleri": {"since": 1,"label": "Stok kartı sekmeleri","requires": ["component:kimlikKarti","component:stokKarti","component:fiyatKarti","component:vergiKarti","component:lojistikKarti","component:muhasebeKarti","component:gorselKarti","component:birimIzgarasi","component:ozelAlanlar","component:varyantListesi","component:receteListesi"]},
+    "component:kartSekmeleri": {"since": 1,"label": "Stok kartı sekmeleri","requires": ["component:kimlikKarti","component:stokKarti","component:fiyatKarti","component:vergiKarti","component:lojistikKarti","component:muhasebeKarti","component:gorselKarti","component:birimIzgarasi","component:ozelAlanlar","component:varyantListesi","component:receteListesi","component:resimler"]},
     "component:kimlikKarti": {"since": 1,"label": "Kart bölümü: Kimlik","requires": ["component:kod","component:ad","component:barkod","component:kategori","component:takipTuru","component:anaBirim"]},
     "component:stokKarti": {"since": 1,"label": "Kart bölümü: Stok yönetimi","requires": ["component:minimumStok","component:maksimumStok","component:yenidenSiparisNoktasi","component:emniyetStoku","component:tedarikSuresi","component:uretimSuresi"]},
     "component:fiyatKarti": {"since": 1,"label": "Kart bölümü: Fiyat ve indirim","requires": ["component:alisFiyati","component:satisFiyati","component:fiyatParaBirimi","component:alisIndirimi","component:satisIndirimi"]},
@@ -50,6 +50,7 @@
     "component:pazaryeriKimligi": {"since": 1,"label": "Alan: Pazaryeri ürün kimliği","requires": ["query:kart"]},
     "component:birimIzgarasi": {"since": 1,"label": "Birim dönüşümleri","requires": ["query:birimler","component:anaBirim"]},
     "component:ozelAlanlar": {"since": 1,"label": "Özel alanlar","requires": ["query:ozelTanimlar","query:ozelDegerler"]},
+    "component:resimler": {"since": 7,"label": "Stok kartı resimleri","requires": ["query:kart"]},
     "component:varyantListesi": {"since": 1,"label": "Kartın varyantları","requires": ["query:varyantlar","query:kart"]},
     "component:receteListesi": {"since": 1,"label": "Kartı üreten reçeteler","requires": ["query:receteler","query:kart"]},
     "query:kart": {"since": 1,"label": "Açılan stok kartı"},
@@ -83,8 +84,8 @@
     "schemaVersion": 2,
     "components": [
       {"id": "komutlar","type": "actionBar","name": "komutlar","props": {"saveSequence": ["olustur","guncelle","ozelKaydet"],"stopOnError": true,"sequenceWhen": ["olustur=kart.rows[0].id == null && olustur.sonuc.id == null","guncelle=kart.rows[0].id != null","ozelKaydet=kart.rows[0].id != null"],"afterSaveAction": "page","afterSavePageCode": "@inventory-stock","afterSaveTarget": "sameTab","afterSaveRefresh": true,"newAction": "page","newPageCode": "@inventory-stock-create","newTarget": "sameTab","saveAndNew": true,"commandWhen": ["saveNew=kart.rows[0].id == null"],"hiddenCommands": ["open","delete","filter","print","export"],"slot": "commands"}},
-      {"id": "kartOzeti","type": "recordHeader","name": "kartOzeti","props": {"icon": "box","title": "{{kart.rows[0].name}}","subtitle": "{{kart.rows[0].code}}","fields": ["Kategori={{kart.rows[0].category}}","Ana birim={{kart.rows[0].unitCode}}","Durum={{kart.rows[0].isActive}}"],"buttons": ["yeniKategoriDugmesi"],"slot": "summary"}},
-      {"id": "kartSekmeleri","type": "tabs","name": "kartSekmeleri","props": {"tabs": ["Genel=stokKarti","Fiyat ve vergi=fiyatKarti,vergiKarti","Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti","Birimler=birimIzgarasi,birimEkleDugmesi","Varyantlar ve reçeteler=varyantListesi,receteListesi","Özel alanlar=ozelAlanlar"],"tabParam": "tab","slot": "tabs"}},
+      {"id": "kartOzeti","type": "recordHeader","name": "kartOzeti","props": {"icon": "box","stockImageHeader": true,"title": "{{kart.rows[0].name}}","subtitle": "{{kart.rows[0].code}}","fields": ["Kategori={{kart.rows[0].category}}","Ana birim={{kart.rows[0].unitCode}}","Durum={{kart.rows[0].isActive}}"],"buttons": ["yeniKategoriDugmesi"],"slot": "summary"}},
+      {"id": "kartSekmeleri","type": "tabs","name": "kartSekmeleri","props": {"tabs": ["Genel=stokKarti","Fiyat ve vergi=fiyatKarti,vergiKarti","Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti","Birimler=birimIzgarasi,birimEkleDugmesi","Varyantlar ve reçeteler=varyantListesi,receteListesi","Özel alanlar=ozelAlanlar","Resimler=resimler"],"tabParam": "tab","slot": "tabs"}},
       {"id": "kimlikKarti","type": "formCard","name": "kimlikKarti","props": {"title": "Kimlik","columns": 3,"inputs": ["kod","ad","barkod","kategori","takipTuru","anaBirim"],"recordKey": "{{kart.rows[0].id}}","trackChanges": true,"slot": "head"}},
       {"id": "kod","type": "input","name": "kod","props": {"inputType": "text","label": "Stok kodu","required": true,"maxLength": 64,"upperCase": true,"defaultValue": "{{kart.rows[0].code}}","slot": "field"}},
       {"id": "ad","type": "input","name": "ad","props": {"inputType": "text","label": "Stok adı","required": true,"maxLength": 200,"defaultValue": "{{kart.rows[0].name}}","slot": "field"}},
@@ -127,6 +128,7 @@
       {"id": "pazaryeriKimligi","type": "input","name": "pazaryeriKimligi","props": {"inputType": "text","label": "Pazaryeri ürün kimliği","maxLength": 120,"defaultValue": "{{kart.rows[0].marketplaceProductId}}","slot": "field"}},
       {"id": "birimIzgarasi","type": "dataTable","name": "birimIzgarasi","props": {"title": "Birim dönüşümleri","query": "birimler","columns": ["unitCode","factorToBase"],"columnLabels": ["unitCode=Birim","factorToBase=Ana birim katsayısı"],"rowActions": ["birimSilDugmesi"],"emptyText": "Ana birim dışında ek birim yok.","slot": "lines"}},
       {"id": "ozelAlanlar","type": "customFieldsBlock","name": "ozelAlanlar","props": {"title": "Özel alanlar","definitionsQuery": "ozelTanimlar","valuesQuery": "ozelDegerler","columns": 2,"slot": "customFields"}},
+      {"id": "resimler","type": "stockImages","name": "resimler","props": {"title": "Resimler","mode": "edit","slot": "images"}},
       {"id": "varyantListesi","type": "dataTable","name": "varyantListesi","props": {"query": "varyantlar","columns": ["code","name","barcode","isActive"],"emptyText": "Bu kartın varyantı yok.","visibleWhen": "kart.rows[0].id != null","slot": "lines"}},
       {"id": "receteListesi","type": "dataTable","name": "receteListesi","props": {"query": "receteler","columns": ["code","name","outputQuantity","isActive","orderCount"],"emptyText": "Bu stok kartını üreten reçete yok.","visibleWhen": "kart.rows[0].id != null","slot": "lines"}},
       {"id": "birimEkleDugmesi","type": "button","name": "birimEkleDugmesi","props": {"text": "Birim ekle","actionType": "openDialog","dialogId": "birimEklePenceresi","disabledWhen": "kullanici.rol != 'TenantAdmin'","disabledReason": "Birim dönüşümlerini yalnız firma yöneticisi değiştirebilir.","visibleWhen": "kart.rows[0].id != null","slot": "actions"}},
@@ -160,6 +162,7 @@
     "template": {"name": "record"}
   },
   "updates": [
+    {"id": "v7-resimler", "label": "Stok kartı görselleri sekmesi eklendi", "below": 7, "add": ["component:resimler"], "set": [{"component": "kartOzeti", "prop": "stockImageHeader", "from": [null]}, {"component": "kartSekmeleri", "prop": "tabs", "from": [["Genel=stokKarti", "Fiyat ve vergi=fiyatKarti,vergiKarti", "Lojistik ve muhasebe=lojistikKarti,muhasebeKarti,gorselKarti", "Birimler=birimIzgarasi,birimEkleDugmesi", "Varyantlar ve reçeteler=varyantListesi,receteListesi", "Özel alanlar=ozelAlanlar"]]}]},
     {"id": "v6-kategori", "label": "Yeni kategori kay\u0131ttan sonra se\u00e7iliyor", "below": 5, "set": [{"component": "yeniKategoriPenceresi", "prop": "assignOnSave", "from": [null]}]},
     {
       "id": "v3-ana-alanlar",

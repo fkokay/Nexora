@@ -11,7 +11,7 @@ export type RecordLayout<C extends Component = Component> = {
 };
 
 const slotOf = (component: Component) => (typeof component.props?.slot === "string" ? component.props.slot : "");
-const BLOCK_TYPES: Record<string, string> = { section: "formCard", lines: "dataTable", note: "text", customFields: "customFieldsBlock" };
+const BLOCK_TYPES: Record<string, string> = { section: "formCard", lines: "dataTable", note: "text", customFields: "customFieldsBlock", images: "stockImages" };
 
 /** Kayıt kartının özeti (`summary` yerinde `recordHeader`) ya da sekmesi (`tabs` yerinde `tabs`) var mı; yoksa sayfa eski biçimde çizilir. */
 export function hasRecordSlot(components: Component[]): boolean {
