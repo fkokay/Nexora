@@ -910,6 +910,19 @@ public sealed class StockItem
     public ICollection<StockItemUnitConversion> UnitConversions { get; set; } = new List<StockItemUnitConversion>();
 }
 
+/// <summary>Metadata for an image stored on the API persistent volume; image bytes never enter the database.</summary>
+public sealed class StockItemImage
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Guid StockItemId { get; set; }
+    public string StoredFileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long Length { get; set; }
+    public bool IsMain { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class StockItemCategory
 {
     public Guid Id { get; set; } = Guid.NewGuid();

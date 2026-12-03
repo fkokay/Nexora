@@ -40,6 +40,7 @@ const listPage = { items: rows, page: 1, pageSize: 25, totalCount: 3, belowMinim
 
 function respond(url: string, init?: RequestInit): unknown {
   const path = url.split('?')[0];
+  if (/\/api\/stock\/items\/[^/]+\/images\/?$/.test(path)) return [];
   if (init?.method === 'DELETE') return undefined;
   if (init?.method === 'PUT' && path.startsWith('/api/stock/items/')) return rows[1].stockItem;
   if (path === '/api/warehouses/') return warehouses;
@@ -72,17 +73,19 @@ function respond(url: string, init?: RequestInit): unknown {
 }
 
 const apiMock = vi.hoisted(() => vi.fn());
+const authenticatedFetchMock = vi.hoisted(() => vi.fn());
 vi.mock('../erpApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('../erpApi')>()), api: apiMock }));
 vi.mock('../authApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../authApi')>()),
-  authenticatedFetch: vi.fn(async (url: string, _token: string, init?: RequestInit) =>
-    new Response(JSON.stringify(respond(url, init) ?? null), { status: 200, headers: { 'Content-Type': 'application/json' } })),
+  authenticatedFetch: authenticatedFetchMock,
 }));
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   if (!HTMLElement.prototype.scrollTo) HTMLElement.prototype.scrollTo = () => {};
   apiMock.mockImplementation(async (url: string, _token?: string, init?: RequestInit) => respond(url, init));
+  authenticatedFetchMock.mockImplementation(async (url: string, _token: string, init?: RequestInit) =>
+    new Response(JSON.stringify(respond(url, init) ?? null), { status: 200, headers: { 'Content-Type': 'application/json' } }));
 });
 afterAll(() => vi.unstubAllGlobals());
 afterEach(() => {
@@ -200,7 +203,8 @@ describe('Stok kartı record screen (mockup 01 record part)', () => {
   it('header: image box, name, code, status tags, summary; navigator states, counts and completion', async () => {
     await openSecondCard();
     expect(header().querySelector('h1')!.textContent).toBe('Koli 40×30×30 çift oluklu');
-    expect(header().querySelector('.rf-media')!.textContent).toBe('Görsel');
+    expect(header().querySelector('.rf-media')!.textContent).toContain('Görsel');
+    expect(within(header()).getByLabelText('Görsel ekle')).toBeTruthy();
     const meta = header().querySelector<HTMLElement>('.rf-meta')!;
     expect(meta.querySelector('.rf-code')!.textContent).toBe('AMB-2040');
     expect(Array.from(meta.querySelectorAll('.nx-status-tag')).map((tag) => tag.textContent)).toEqual(['Aktif', 'Minimum altı']);
@@ -224,6 +228,16 @@ describe('Stok kartı record screen (mockup 01 record part)', () => {
     expect(screen.getByRole('progressbar', { name: 'Kart doluluğu' }).getAttribute('aria-valuenow')).toMatch(/^\d+$/);
     // No change yet.
     expect(header().querySelector('.rf-dirty')).toBeNull();
+  });
+
+  it('uploads a stock-card image through the authenticated endpoint', async () => {
+    await openSecondCard();
+    const input = within(header()).getByLabelText('Görsel ekle') as HTMLInputElement;
+    expect(input.accept).toBe('image/jpeg,image/png,image/webp');
+    fireEvent.change(input, { target: { files: [new File(['jpeg'], 'photo.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledWith(
+      '/api/stock/items/s2/images', 't', expect.objectContaining({ method: 'POST', body: expect.any(FormData) }),
+    ));
   });
 
   it('counts changed fields, marks them with the previous value and keeps the input while typing', async () => {

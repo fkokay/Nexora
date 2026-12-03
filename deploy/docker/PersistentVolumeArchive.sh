@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-volumes='workspaces test-jobs release-packages staging-releases production-releases module-packages caddy-data caddy-config'
+volumes='workspaces test-jobs release-packages staging-releases production-releases module-packages stock-images caddy-data caddy-config'
 
 case "${PERSISTENT_VOLUME_MODE:-backup}" in
   backup)
@@ -29,7 +29,7 @@ case "${PERSISTENT_VOLUME_MODE:-backup}" in
     (cd /backups && sha256sum -c "$archive.sha256")
     tar -tzf "/backups/$archive" > /tmp/archive-list
     awk '
-      BEGIN { ok["workspaces"]=1; ok["test-jobs"]=1; ok["release-packages"]=1; ok["staging-releases"]=1; ok["production-releases"]=1; ok["module-packages"]=1; ok["caddy-data"]=1; ok["caddy-config"]=1 }
+      BEGIN { ok["workspaces"]=1; ok["test-jobs"]=1; ok["release-packages"]=1; ok["staging-releases"]=1; ok["production-releases"]=1; ok["module-packages"]=1; ok["stock-images"]=1; ok["caddy-data"]=1; ok["caddy-config"]=1 }
       { p=$0; sub(/^\.\//,"",p); if (p ~ /^\// || p ~ /(^|\/)\.\.(\/|$)/) exit 1; split(p,a,"/"); if (!(a[1] in ok)) exit 1 }
     ' /tmp/archive-list
     tar -tvzf "/backups/$archive" > /tmp/archive-verbose-list

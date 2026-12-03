@@ -113,6 +113,7 @@ services:
       # Schema changes are applied by the guarded one-shot platform-migrator.
       Database__ApplyMigrationsOnStartup: "false"
       ModulePackages__RootPath: /module-packages
+      StockImages__RootPath: /var/lib/aierp/stock-images
       PluginHost__BaseUrl: http://plugin-host:8080
       IntegrationHost__SigningKey: ${PLUGIN_HOST_SIGNING_KEY:?Set PLUGIN_HOST_SIGNING_KEY in .env}
       IntegrationHost__BaseUrl: http://integration-host:8080
@@ -146,6 +147,7 @@ services:
       - "127.0.0.1:5080:8080"
     volumes:
       - aierp-module-packages:/module-packages
+      - aierp-stock-images:/var/lib/aierp/stock-images
       - licensing-key-material:/run/license-secrets:ro
       # File-backed Compose secrets are checked on the CLI machine. With a
       # remote Docker context, the protected files live on the daemon host.
@@ -625,6 +627,7 @@ services:
       - aierp-staging-releases:/volumes/staging-releases
       - aierp-production-releases:/volumes/production-releases
       - aierp-module-packages:/volumes/module-packages
+      - aierp-stock-images:/volumes/stock-images
       - caddy-data:/volumes/caddy-data
       - caddy-config:/volumes/caddy-config
       - aierp-production-backups:/backups
@@ -865,6 +868,8 @@ volumes:
     name: aierp-production-backups
   aierp-module-packages:
     name: aierp-module-packages
+  aierp-stock-images:
+    name: aierp-stock-images
   licensing-key-material:
     name: nexora-licensing-key-material
     external: true

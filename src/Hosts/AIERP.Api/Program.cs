@@ -1891,6 +1891,7 @@ customers.MapPost("/{id:guid}/ledger/{entryId:guid}/reverse", async (Guid id, Gu
 });
 
 var stockItems = app.MapGroup("/api/stock/items").RequireAuthorization();
+stockItems.MapStockItemImageEndpoints();
 stockItems.MapStockBulkImportEndpoint();
 stockItems.MapGet("/{stockItemId:guid}/transactions", async (Guid stockItemId, ClaimsPrincipal principal, TenantDbContext db, int page = 1, int pageSize = 50, DateOnly? from = null, DateOnly? to = null) =>
 {
@@ -1928,7 +1929,7 @@ stockItems.MapGet("/{stockItemId:guid}/transactions", async (Guid stockItemId, C
         }).ToList();
     return Results.Ok(new InventoryTransactionPage(rows, page, pageSize, total));
 });
-stockItems.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
+stockItems.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, IConfiguration config, CancellationToken ct) =>
 {
     if (!Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId) || principal.FindFirstValue("role") != "TenantAdmin") return Results.Forbid();
     var item = await db.StockItems.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
@@ -1936,12 +1937,19 @@ stockItems.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, Te
     if (await db.StockItemCustomFieldValueRevisions.AnyAsync(x => x.TenantId == tenantId && x.StockItemId == id, ct))
         return Results.Conflict(new { error = "Özel alan geçmişi bulunan stok kartı silinemez; bunun yerine devre dışı bırakabilirsiniz." });
     var units = await db.StockItemUnitConversions.Where(x => x.TenantId == tenantId && x.StockItemId == id).ToListAsync(ct);
+    var imagePaths = await db.StockItemImages.Where(x => x.TenantId == tenantId && x.StockItemId == id)
+        .Select(x => x.StoredFileName).ToListAsync(ct);
     db.StockItemUnitConversions.RemoveRange(units);
     db.StockItems.Remove(item);
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "stock-item.deleted", Resource = item.Code });
     try { await db.SaveChangesAsync(ct); }
     catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 547 })
     { return Results.Conflict(new { error = "İlişkili işlem veya kayıt bulunan stok kartı silinemez; bunun yerine devre dışı bırakabilirsiniz." }); }
+    foreach (var fileName in imagePaths)
+    {
+        var path = StockItemImageEndpoints.GetFilePath(config, tenantId, fileName);
+        if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+    }
     return Results.NoContent();
 });
 var stockCategories = app.MapGroup("/api/stock/categories").RequireAuthorization();

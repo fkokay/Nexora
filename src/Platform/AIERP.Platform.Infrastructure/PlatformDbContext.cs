@@ -94,6 +94,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     public DbSet<CustomerLocationDistrict> CustomerLocationDistricts => Set<CustomerLocationDistrict>();
     public DbSet<CustomerLedgerEntry> CustomerLedgerEntries => Set<CustomerLedgerEntry>();
     public DbSet<StockItem> StockItems => Set<StockItem>();
+    public DbSet<StockItemImage> StockItemImages => Set<StockItemImage>();
     public DbSet<StockItemCategory> StockItemCategories => Set<StockItemCategory>();
     public DbSet<BillOfMaterial> BillOfMaterials => Set<BillOfMaterial>();
     public DbSet<BillOfMaterialLine> BillOfMaterialLines => Set<BillOfMaterialLine>();
@@ -1398,6 +1399,17 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.HasOne(x => x.ParentStockItem).WithMany(x => x.Variants)
                 .HasForeignKey(x => new { x.TenantId, x.ParentStockItemId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<StockItemImage>(e =>
+        {
+            e.ToTable("StockItemImages");
+            e.HasKey(x => x.Id);
+            e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.StockItemId, x.IsMain });
+            e.Property(x => x.StoredFileName).HasMaxLength(80).IsUnicode(false).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(32).IsUnicode(false).IsRequired();
+            e.HasOne<StockItem>().WithMany().HasForeignKey(x => new { x.TenantId, x.StockItemId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<StockItemCategory>(e =>
         {
