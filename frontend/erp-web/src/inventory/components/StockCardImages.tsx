@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { authenticatedFetch } from "../../authApi";
 import { api } from "../../erpApi";
+import { confirmDialog } from "../../confirmDialog";
 import { ImagePlus, Star, Trash2 } from "lucide-react";
 import "./stock-card-images.css";
 
@@ -60,6 +61,7 @@ export function StockCardImageTab({ token, itemId, isNew = false, readOnly = fal
     finally { setBusy(false); }
   };
   const action = async (image: StockImage, kind: "main" | "delete") => {
+    if (kind === "delete" && !(await confirmDialog({ title: "Bu resim silinsin mi?", message: image.isMain && images.length > 1 ? "Sıradaki en eski resim ana resim olur. Silme geri alınamaz." : "Silme geri alınamaz.", tone: "danger", confirmLabel: "Sil" }))) return;
     setError(""); setBusy(true);
     try {
       const response = await authenticatedFetch(`${base}/${image.id}${kind === "main" ? "/main" : ""}`, token, { method: kind === "main" ? "PUT" : "DELETE" });
@@ -74,7 +76,8 @@ export function StockCardImageTab({ token, itemId, isNew = false, readOnly = fal
     {isNew || !itemId ? <p className="stock-image-new-note" role="status">Resimler kart kaydedildikten sonra eklenebilir.</p> : <>
       <div className="stock-image-layout">
         <div className="stock-image-main"><h3>Ana resim</h3>{main && imageUrls[main.id]
-          ? <img src={imageUrls[main.id]} alt="Stok kartı ana resmi" /> : <div className="stock-image-main-empty">Ana resim yok</div>}</div>
+          ? <img src={imageUrls[main.id]} alt="Stok kartı ana resmi" /> : <div className="stock-image-main-empty">Ana resim yok</div>}
+          {!readOnly && main && <button type="button" className="stock-image-main-delete" aria-label="Ana resmi sil" title="Ana resmi sil" disabled={busy} onClick={() => void action(main, "delete")}><Trash2 size={14} /> Sil</button>}</div>
         <div className="stock-image-extras"><h3>Ek resimler <span>{images.filter((image) => !image.isMain).length}/8</span></h3><div className="stock-image-grid">
           {images.filter((image) => !image.isMain).map((image) => <article className="stock-image-thumb" key={image.id}>
             {imageUrls[image.id] ? <img src={imageUrls[image.id]} alt="Ek stok resmi" /> : <span className="stock-image-thumb-empty">Resim</span>}

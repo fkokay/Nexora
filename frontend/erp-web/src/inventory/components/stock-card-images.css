@@ -12,8 +12,9 @@
 .stock-image-thumb > img, .stock-image-thumb-empty { width: 100%; height: 94px; object-fit: contain; border-radius: 5px; background: var(--erp-color-surface-muted); }
 .stock-image-thumb-empty { display: grid; place-items: center; color: var(--erp-color-muted); }
 .stock-image-thumb > div { display: flex; justify-content: space-between; gap: 4px; margin-top: 6px; }
-.stock-image-thumb button, .stock-image-upload { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; color: var(--erp-color-text); font: inherit; font-size: 11px; cursor: pointer; }
-.stock-image-thumb button:disabled { opacity: .55; cursor: default; }
+.stock-image-thumb button, .stock-image-main-delete, .stock-image-upload { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; color: var(--erp-color-text); font: inherit; font-size: 11px; cursor: pointer; }
+.stock-image-main-delete { display: flex; width: 100%; max-width: 300px; margin-top: 8px; }
+.stock-image-main-delete:disabled, .stock-image-thumb button:disabled { opacity: .55; cursor: default; }
 .stock-image-upload { min-height: 140px; flex-direction: column; border: 1px dashed var(--erp-color-border-strong); border-radius: 9px; color: var(--erp-color-muted); }
 .stock-image-upload input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .stock-image-upload:focus-within { outline: 2px solid var(--erp-color-primary-focus); outline-offset: 2px; }

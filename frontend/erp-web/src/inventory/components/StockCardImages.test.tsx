@@ -1,5 +1,6 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConfirmDialogHost } from "../../confirmDialog";
 import { RecordHeader } from "../../custom-page/RecordHeader";
 import { StockCardImageTab } from "./StockCardImages";
 
@@ -25,6 +26,27 @@ describe("stock card images", () => {
     expect(screen.getByRole("button", { name: "Sil" })).toBeTruthy();
     expect(screen.getByLabelText("Resim ekle")).toBeTruthy();
     expect(screen.getByText("1 ana ve 8 ek resim. Resimler kaydet düğmesini beklemeden hemen yüklenir.")).toBeTruthy();
+  });
+
+  it("asks before deleting and lets the only (main) image be removed", async () => {
+    mocks.api.mockResolvedValue([main]);
+    mocks.authenticatedFetch.mockImplementation(async () => new Response("image", { status: 200 }));
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:main");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const deletes = () => mocks.authenticatedFetch.mock.calls.filter((call) => call[2]?.method === "DELETE");
+    render(<><StockCardImageTab token="t" itemId="s1" /><ConfirmDialogHost /></>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Ana resmi sil" }));
+    const first = await screen.findByRole("alertdialog");
+    expect(first.textContent).toContain("Bu resim silinsin mi?");
+    fireEvent.click(within(first).getByRole("button", { name: /Vazgeç/ }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(deletes()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ana resmi sil" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Sil/ }));
+    await waitFor(() => expect(deletes()).toHaveLength(1));
+    expect(deletes()[0][0]).toBe("/api/stock/items/s1/images/m1");
   });
 
   it("explains that a new card must be saved before adding images", () => {
