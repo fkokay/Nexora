@@ -80,7 +80,7 @@
     {
       "id": "project-field",
       "label": "Proje alanı eklendi",
-      "below": 2,
+      "below": 3,
       "set": [
         {
           "component": "baslik",

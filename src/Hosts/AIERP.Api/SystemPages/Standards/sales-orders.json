@@ -67,7 +67,7 @@
         { "component": "liste", "prop": "toneMap", "from": [["Açık=warning", "Tamamlandı=success", "İptal=info"]] }] },
     { "id": "irsaliye-ac", "label": "Sipariş penceresinde İrsaliyeyi aç düğmesi", "below": 9, "children": [{ "parent": "siparisIslemleri", "ids": ["detayIrsaliyeAc"] }] }
   ,
-    {"id":"project-context","label":"Project reference is available on document rows","below":9,"set":[{"component":"liste","prop":"columns","from":[["code","quoteCode","customerName","orderDate","requestedDeliveryDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","quoteCode=Kaynak teklif","customerName=Müşteri","orderDate=Sipariş tarihi","requestedDeliveryDate=Teslim tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","currencyCode=Döviz","createdAt=Oluşturulma"]]}]}],
+    {"id":"project-context","label":"Project reference is available on document rows","below":10,"set":[{"component":"liste","prop":"columns","from":[["code","quoteCode","customerName","orderDate","requestedDeliveryDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","quoteCode=Kaynak teklif","customerName=Müşteri","orderDate=Sipariş tarihi","requestedDeliveryDate=Teslim tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","currencyCode=Döviz","createdAt=Oluşturulma"]]}]}],
   "definition": {
     "schemaVersion": 2,
     "components": [

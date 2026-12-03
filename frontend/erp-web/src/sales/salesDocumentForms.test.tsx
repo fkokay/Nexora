@@ -326,7 +326,7 @@ describe('İrsaliye oluşturma', () => {
     await waitFor(() => expect(sentBody('/api/sales/standalone-deliveries/')).toBeDefined());
     const body = sentBody('/api/sales/standalone-deliveries/');
     expect(body).toEqual({
-      requestId: 'req-1', code: 'IRS-9', customerId: 'c1', supplierId: 'c1', warehouseId: 'w1', deliveryDate: body.deliveryDate,
+      requestId: 'req-1', code: 'IRS-9', customerId: 'c1', supplierId: 'c1', warehouseId: 'w1', projectId: null, deliveryDate: body.deliveryDate,
       // Taslak 20: the stock card list price is suggested in the customer's currency and sent with the line.
       lines: [{
         stockItemId: 's1', quantity: 1, unitCode: 'ADET', unitCostBase: 0, trackingCode: null, expiryDate: null, storageLocationId: null,

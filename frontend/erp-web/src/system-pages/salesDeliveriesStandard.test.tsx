@@ -76,7 +76,7 @@ const openDelivery = async (code: string) => {
 
 describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
   it('is a v3 preview standard with the customer column and catalog-backed queries', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 4, stage: 'preview' });
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 5, stage: 'preview' });
     expect(h.standard.definition.components.find((component) => component.id === 'liste')?.props?.columns).toContain('customerName');
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

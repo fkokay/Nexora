@@ -671,8 +671,8 @@
         "component:liste"
       ]
     },
-    "component:talepProjesi": {"since": 5, "label": "Proje se?imi"},
-    "query:projeListesi": {"since": 5, "label": "Proje se?enekleri", "requires": ["component:talepProjesi"]}
+    "component:talepProjesi": {"since": 5, "label": "Proje seçimi", "requires": ["query:projeListesi"]},
+    "query:projeListesi": {"since": 5, "label": "Proje seçenekleri"}
   },
   "screenViews": [
     {
@@ -2078,9 +2078,9 @@
             "name": "lines",
             "binding": "{{talepKalemleri.satirlar}}",
             "type": "list"
-          }
-        ,
-          {"name":"projectId","binding":"{{talepProjesi.value}}","type":"guid"}]
+          },
+          {"name": "projectId", "binding": "{{talepProjesi.value}}", "type": "guid"}
+        ]
       },
       {
         "id": "teklifTedarikcileri",
@@ -2299,14 +2299,14 @@
           }
         ]
       },
-      {"id":"projeListesi","name":"projeListesi","kind":"read","operation":"proje.listele","runOn":"load","parameters":[]}
+      {"id": "projeListesi", "name": "projeListesi", "kind": "read", "operation": "proje.listele", "runOn": "load", "parameters": []}
     ],
     "template": {
       "name": "list"
     }
   },
   "updates": [
-    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]}
-  ,
-    {"id":"project-context","label":"Belge sat?rlar?nda proje alan? eklendi","below":4,"set":[{"component":"liste","prop":"columns","from":[["code","description","requestedByName","requestDate","neededByDate","neededByDays","lineCount","quoteCount","status"]]},{"component":"liste","prop":"optionalColumns","from":[["neededByDays","quoteCount"]]},{"component":"liste","prop":"columnLabels","from":[["code=Talep no","description=Açıklama","requestedByName=Talep sahibi","requestDate=Talep tarihi","neededByDate=İhtiyaç tarihi","neededByDays=Kalan gün","lineCount=Kalem","quoteCount=Teklif","status=Durum","purchaseOrderCode=Bağlı sipariş","reviewedByName=Karar veren","createdAt=Oluşturulma"]]}],"add":["component:talepProjesi","query:projeListesi"],"parameters":[{"query":"talepOlustur","names":["projectId"]}]}]
+    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "optionalColumns", "from": [null]}]},
+    {"id": "project-context", "label": "Belge satırlarında proje alanı eklendi", "below": 5, "set": [{"component": "liste", "prop": "columns", "from": [["code", "description", "requestedByName", "requestDate", "neededByDate", "neededByDays", "lineCount", "quoteCount", "status"]]}, {"component": "liste", "prop": "optionalColumns", "from": [["neededByDays", "quoteCount"]]}, {"component": "liste", "prop": "columnLabels", "from": [["code=Talep no", "description=Açıklama", "requestedByName=Talep sahibi", "requestDate=Talep tarihi", "neededByDate=İhtiyaç tarihi", "neededByDays=Kalan gün", "lineCount=Kalem", "quoteCount=Teklif", "status=Durum", "purchaseOrderCode=Bağlı sipariş", "reviewedByName=Karar veren", "createdAt=Oluşturulma"]]}], "add": ["component:talepProjesi", "query:projeListesi"], "parameters": [{"query": "talepOlustur", "names": ["projectId"]}]}
+  ]
 }

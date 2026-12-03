@@ -1151,5 +1151,5 @@
     }
   }
 ,
-  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":5,"set":[{"component":"liste","prop":"columns","from":[["code","purchaseOrderCode","receiptDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Mal kabul no","purchaseOrderCode=Tedarikçi siparişi","receiptDate=Kabul tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","createdAt=Oluşturulma"]]}]}]
+  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":6,"set":[{"component":"liste","prop":"columns","from":[["code","purchaseOrderCode","receiptDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Mal kabul no","purchaseOrderCode=Tedarikçi siparişi","receiptDate=Kabul tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","createdAt=Oluşturulma"]]}]}]
 }

@@ -281,5 +281,5 @@
     }
   }
 ,
-  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":2,"set":[{"component":"liste","prop":"columns","from":[["invoiceNumber","supplierName","invoiceDate","dueDate","status","grandTotal","currencyCode"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["invoiceNumber=Fatura no","supplierName=Tedarikçi","invoiceDate=Tarih","dueDate=Vade","status=Durum","grandTotal=Toplam"]]}]}]
+  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":3,"set":[{"component":"liste","prop":"columns","from":[["invoiceNumber","supplierName","invoiceDate","dueDate","status","grandTotal","currencyCode"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["invoiceNumber=Fatura no","supplierName=Tedarikçi","invoiceDate=Tarih","dueDate=Vade","status=Durum","grandTotal=Toplam"]]}]}]
 }
