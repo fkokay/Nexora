@@ -52,4 +52,15 @@ describe("workspace search index and keyboard selection", () => {
     act(() => result.current.moveActiveIndex(1, 50));
     expect(result.current.activeIndex).toBeGreaterThan(1);
   });
+
+  it("preselects the first typed result on the home page, whose search box is not the dialog", () => {
+    const setPage = vi.fn();
+    const { result } = renderHook(() => useWorkspaceSearch({
+      pages: [{ page: "modules", label: "Modül pazaryeri", description: "Modül pazaryeri" }],
+      quickLinks: [], locale: "tr", token: "", tenant: null, page: "launcher", setPage, onSelectModule: vi.fn(),
+    }));
+    act(() => { result.current.changeQuery("pazar"); });
+    expect(result.current.open).toBe(false);
+    expect(result.current.activeIndex).toBe(0);
+  });
 });
