@@ -43,3 +43,5 @@
 @media(max-width:900px){.accounting-rule-layout{grid-template-columns:1fr}.accounting-rule-layout aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.accounting-rule-layout aside h3{grid-column:1/-1}.accounting-rule-layout aside button.accounting-rule-new{margin:0}}
 @media(max-width:1100px){.accounting-tax-rule-row{grid-template-columns:repeat(3,minmax(0,1fr))}.accounting-tax-rule-row .accounting-tax-remove{grid-column:3;justify-self:end}}
 @media(max-width:600px){.accounting-rule-fields{grid-template-columns:1fr}.accounting-rule-fields .source-field,.accounting-rule-fields .parameters-field{grid-column:span 1}.tax-preview-tools{grid-template-columns:1fr}.tax-preview-tools>b,.tax-preview-result{grid-column:1}.accounting-tax-rule-row{grid-template-columns:1fr}.accounting-tax-rule-row .accounting-tax-remove{grid-column:1}}
+/* Dar form sütununda tarih alanları kesilmesin. */
+.accounting-rule-profiles .record-form .rf-form .fin-rf-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}

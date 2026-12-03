@@ -65,21 +65,53 @@ public static class FixedAssetRegisterEndpoints
             var x = await db.FixedAssetCategories.SingleOrDefaultAsync(x => x.TenantId == tid && x.Id == id, ct); if (x is null) return Results.NotFound();
             x.IsActive = false; db.AuditEvents.Add(new AuditEvent { TenantId = tid, UserId = uid, Action = "fixed-asset.category-deactivated", Resource = x.Code }); await db.SaveChangesAsync(ct); return Results.Ok(new { x.Id, x.Code, x.IsActive });
         });
+        // Ekran tablosu için kategori başına bir düz satır; toplam satırını tablo hesaplar.
+        g.MapGet("/depreciation-report/rows", async (DateOnly from, DateOnly to, string? book, string? category, bool? includeDisposed, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!Tenant(user, out var tid)) return Results.Forbid();
+            if (!ValidRange(from, to)) return Results.BadRequest(new { error = RangeError });
+            var report = await BuildDepreciationReportAsync(db, tid, from, to, book, category, includeDisposed, ct);
+            var rows = report.Groups.Select(x => new
+            {
+                category = x.Category, x.Subtotal.costBase, x.Subtotal.openingAccumulatedBase, x.Subtotal.periodDepreciationBase,
+                x.Subtotal.closingAccumulatedBase, x.Subtotal.netBookValueBase,
+                taxPeriodDepreciationBase = report.Book == "both" ? x.Subtotal.taxPeriodDepreciationBase : (decimal?)null,
+                differenceBase = report.Book == "both" ? x.Subtotal.differenceBase : (decimal?)null
+            }).ToArray();
+            return Results.Ok(new { from, to, book = report.Book, rows, pendingCurrentMonthAssetCount = report.Pending });
+        });
         g.MapGet("/depreciation-report", async (DateOnly from, DateOnly to, string? book, string? category, bool? includeDisposed, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!Tenant(user, out var tid)) return Results.Forbid();
-            if (from.Day != 1 || to.Day != 1 || from > to || from.AddMonths(23) < to) return Results.BadRequest(new { error = "Dönemler ayın ilk günü olmalı; aralık en fazla 24 ay olabilir." });
-            book = book is "tax" or "both" ? book : "accounting"; var end = to.AddMonths(1).AddDays(-1);
-            var assets = await db.FixedAssets.AsNoTracking().Where(a => a.TenantId == tid && (category == null || a.Category == category) && (a.Status == FixedAssetStatus.Active || (includeDisposed == true && db.FixedAssetDisposals.Any(d => d.TenantId == tid && d.AssetId == a.Id && d.DisposalDate >= from && d.DisposalDate <= end)) || db.FixedAssetDisposals.Any(d => d.TenantId == tid && d.AssetId == a.Id && d.DisposalDate >= from && d.DisposalDate <= end))).ToListAsync(ct);
-            var postings = await db.FixedAssetDepreciationPostings.AsNoTracking().Where(p => p.TenantId == tid && p.PeriodStart <= end).ToListAsync(ct);
-            var tax = await (from j in db.JournalEntries.AsNoTracking() where j.TenantId == tid && j.SourceType == "FixedAssetTaxDepreciation" && j.EntryDate <= end join l in db.JournalEntryLines.AsNoTracking() on new { j.TenantId, Id = j.Id } equals new { l.TenantId, Id = l.JournalEntryId } where l.Debit > 0 select new { j.SourceId, j.EntryDate, Amount = l.Debit }).ToListAsync(ct);
-            var disposals = await db.FixedAssetDisposals.AsNoTracking().Where(d => d.TenantId == tid).ToDictionaryAsync(d => d.AssetId, ct);
-            var rows = assets.Select(a => { var ps = postings.Where(p => p.AssetId == a.Id); var opening = ps.Where(p => p.PeriodStart < from).Sum(p => p.AmountBase); var period = ps.Where(p => p.PeriodStart >= from && p.PeriodStart <= end).Sum(p => p.AmountBase); var taxRows = tax.Where(t => t.SourceId == TaxSourceId(a.Id, t.EntryDate)).ToList(); var taxOpening = taxRows.Where(t => t.EntryDate < from).Sum(t => t.Amount); var tx = taxRows.Where(t => t.EntryDate >= from && t.EntryDate <= end).Sum(t => t.Amount); disposals.TryGetValue(a.Id, out var disposal); var disposedInRange = disposal != null && disposal.DisposalDate >= from && disposal.DisposalDate <= end; var periodAmount = disposedInRange ? decimal.Max(0, disposal!.PostedAccumulatedDepreciationBase - opening) : period; var close = disposedInRange ? (decimal?)null : book == "tax" ? taxOpening + tx : opening + period; return new { assetId = a.Id, assetCode = a.AssetCode, name = a.Name, category = a.Category ?? "Diğer", costBase = a.AcquisitionCostBase, openingAccumulatedBase = book == "tax" ? taxOpening : opening, periodDepreciationBase = book == "tax" ? tx : periodAmount, taxPeriodDepreciationBase = book == "both" ? tx : (decimal?)null, differenceBase = book == "both" ? periodAmount - tx : (decimal?)null, closingAccumulatedBase = close, netBookValueBase = disposedInRange ? (decimal?)null : a.AcquisitionCostBase - close, status = a.Status.ToString(), disposalDate = disposal?.DisposalDate }; }).ToList();
-            var groups = rows.GroupBy(x => x.category).OrderBy(x => x.Key).Select(x => new { category = x.Key, items = x.ToArray(), subtotal = new { costBase = x.Sum(y => y.costBase), openingAccumulatedBase = x.Sum(y => y.openingAccumulatedBase), periodDepreciationBase = x.Sum(y => y.periodDepreciationBase), closingAccumulatedBase = x.Sum(y => y.closingAccumulatedBase ?? 0), netBookValueBase = x.Sum(y => y.netBookValueBase ?? 0), taxPeriodDepreciationBase = x.Sum(y => y.taxPeriodDepreciationBase ?? 0), differenceBase = x.Sum(y => y.differenceBase ?? 0) } }).ToArray();
-            var currentMonth = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
-            var pending = await db.FixedAssets.CountAsync(a => a.TenantId == tid && a.Status == FixedAssetStatus.Active && !db.FixedAssetDepreciationPostings.Any(p => p.TenantId == tid && p.AssetId == a.Id && p.PeriodStart == currentMonth), ct);
-            return Results.Ok(new { from, to, book, groups, totals = new { costBase = rows.Sum(x => x.costBase), openingAccumulatedBase = rows.Sum(x => x.openingAccumulatedBase), periodDepreciationBase = rows.Sum(x => x.periodDepreciationBase), closingAccumulatedBase = rows.Sum(x => x.closingAccumulatedBase ?? 0), netBookValueBase = rows.Sum(x => x.netBookValueBase ?? 0), taxPeriodDepreciationBase = rows.Sum(x => x.taxPeriodDepreciationBase ?? 0), differenceBase = rows.Sum(x => x.differenceBase ?? 0) }, pendingCurrentMonthAssetCount = pending });
+            if (!ValidRange(from, to)) return Results.BadRequest(new { error = RangeError });
+            var report = await BuildDepreciationReportAsync(db, tid, from, to, book, category, includeDisposed, ct);
+            var groups = report.Groups.Select(x => new { category = x.Category, items = x.Items, subtotal = x.Subtotal }).ToArray();
+            var totals = Sum(report.Groups.Select(x => x.Subtotal));
+            return Results.Ok(new { from, to, book = report.Book, groups, totals, pendingCurrentMonthAssetCount = report.Pending });
         });
+    }
+    private const string RangeError = "Dönemler ayın ilk günü olmalı; aralık en fazla 24 ay olabilir.";
+    private static bool ValidRange(DateOnly from, DateOnly to) => from.Day == 1 && to.Day == 1 && from <= to && from.AddMonths(23) >= to;
+    private sealed record DepreciationTotals(decimal costBase, decimal openingAccumulatedBase, decimal periodDepreciationBase, decimal closingAccumulatedBase,
+        decimal netBookValueBase, decimal taxPeriodDepreciationBase, decimal differenceBase);
+    private sealed record DepreciationGroup(string Category, object[] Items, DepreciationTotals Subtotal);
+    private sealed record DepreciationReportData(string Book, DepreciationGroup[] Groups, int Pending);
+    private static DepreciationTotals Sum(IEnumerable<DepreciationTotals> x) => new(x.Sum(y => y.costBase), x.Sum(y => y.openingAccumulatedBase),
+        x.Sum(y => y.periodDepreciationBase), x.Sum(y => y.closingAccumulatedBase), x.Sum(y => y.netBookValueBase),
+        x.Sum(y => y.taxPeriodDepreciationBase), x.Sum(y => y.differenceBase));
+    private static async Task<DepreciationReportData> BuildDepreciationReportAsync(TenantDbContext db, Guid tid, DateOnly from, DateOnly to,
+        string? book, string? category, bool? includeDisposed, CancellationToken ct)
+    {
+        book = book is "tax" or "both" ? book : "accounting"; var end = to.AddMonths(1).AddDays(-1);
+        var assets = await db.FixedAssets.AsNoTracking().Where(a => a.TenantId == tid && (category == null || a.Category == category) && (a.Status == FixedAssetStatus.Active || (includeDisposed == true && db.FixedAssetDisposals.Any(d => d.TenantId == tid && d.AssetId == a.Id && d.DisposalDate >= from && d.DisposalDate <= end)) || db.FixedAssetDisposals.Any(d => d.TenantId == tid && d.AssetId == a.Id && d.DisposalDate >= from && d.DisposalDate <= end))).ToListAsync(ct);
+        var postings = await db.FixedAssetDepreciationPostings.AsNoTracking().Where(p => p.TenantId == tid && p.PeriodStart <= end).ToListAsync(ct);
+        var tax = await (from j in db.JournalEntries.AsNoTracking() where j.TenantId == tid && j.SourceType == "FixedAssetTaxDepreciation" && j.EntryDate <= end join l in db.JournalEntryLines.AsNoTracking() on new { j.TenantId, Id = j.Id } equals new { l.TenantId, Id = l.JournalEntryId } where l.Debit > 0 select new { j.SourceId, j.EntryDate, Amount = l.Debit }).ToListAsync(ct);
+        var disposals = await db.FixedAssetDisposals.AsNoTracking().Where(d => d.TenantId == tid).ToDictionaryAsync(d => d.AssetId, ct);
+        var rows = assets.Select(a => { var ps = postings.Where(p => p.AssetId == a.Id); var opening = ps.Where(p => p.PeriodStart < from).Sum(p => p.AmountBase); var period = ps.Where(p => p.PeriodStart >= from && p.PeriodStart <= end).Sum(p => p.AmountBase); var taxRows = tax.Where(t => t.SourceId == TaxSourceId(a.Id, t.EntryDate)).ToList(); var taxOpening = taxRows.Where(t => t.EntryDate < from).Sum(t => t.Amount); var tx = taxRows.Where(t => t.EntryDate >= from && t.EntryDate <= end).Sum(t => t.Amount); disposals.TryGetValue(a.Id, out var disposal); var disposedInRange = disposal != null && disposal.DisposalDate >= from && disposal.DisposalDate <= end; var periodAmount = disposedInRange ? decimal.Max(0, disposal!.PostedAccumulatedDepreciationBase - opening) : period; var close = disposedInRange ? (decimal?)null : book == "tax" ? taxOpening + tx : opening + period; return new { assetId = a.Id, assetCode = a.AssetCode, name = a.Name, category = a.Category ?? "Diğer", costBase = a.AcquisitionCostBase, openingAccumulatedBase = book == "tax" ? taxOpening : opening, periodDepreciationBase = book == "tax" ? tx : periodAmount, taxPeriodDepreciationBase = book == "both" ? tx : (decimal?)null, differenceBase = book == "both" ? periodAmount - tx : (decimal?)null, closingAccumulatedBase = close, netBookValueBase = disposedInRange ? (decimal?)null : a.AcquisitionCostBase - close, status = a.Status.ToString(), disposalDate = disposal?.DisposalDate }; }).ToList();
+        var groups = rows.GroupBy(x => x.category).OrderBy(x => x.Key).Select(x => new DepreciationGroup(x.Key, x.Cast<object>().ToArray(), new DepreciationTotals(x.Sum(y => y.costBase), x.Sum(y => y.openingAccumulatedBase), x.Sum(y => y.periodDepreciationBase), x.Sum(y => y.closingAccumulatedBase ?? 0), x.Sum(y => y.netBookValueBase ?? 0), x.Sum(y => y.taxPeriodDepreciationBase ?? 0), x.Sum(y => y.differenceBase ?? 0)))).ToArray();
+        var currentMonth = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        var pending = await db.FixedAssets.CountAsync(a => a.TenantId == tid && a.Status == FixedAssetStatus.Active && !db.FixedAssetDepreciationPostings.Any(p => p.TenantId == tid && p.AssetId == a.Id && p.PeriodStart == currentMonth), ct);
+        return new DepreciationReportData(book, groups, pending);
     }
     private static bool Tenant(ClaimsPrincipal u, out Guid id) => Guid.TryParse(u.FindFirstValue("tenant_id"), out id);
     private static bool UserId(ClaimsPrincipal u, out Guid id) => Guid.TryParse(u.FindFirstValue(ClaimTypes.NameIdentifier) ?? u.FindFirstValue("sub"), out id);

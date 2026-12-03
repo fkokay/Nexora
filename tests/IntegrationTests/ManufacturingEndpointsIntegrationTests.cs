@@ -82,6 +82,10 @@ public sealed class ManufacturingEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.Conflict, updateClosed.StatusCode);
         var staleVersion = await client.PutAsJsonAsync($"{route}/{second.RootElement.GetProperty("id").GetGuid()}", new { stockItemId = ComponentId, inspectedQuantity = 10m, rowVersion = Array.Empty<byte>() });
         Assert.Equal(HttpStatusCode.Conflict, staleVersion.StatusCode);
+        var secondId = second.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"{route}/{secondId}/cancel", new { reason = "Yanlış parti" })).StatusCode);
+        using var cancelled = JsonDocument.Parse(await client.GetStringAsync($"{route}/{secondId}"));
+        Assert.Equal("Yanlış parti", cancelled.RootElement.GetProperty("cancelReason").GetString());
         var centerId = await CreateWorkCenterAsync(client, "WC-QUALITY-FINAL", 480, 127);
         var orderId = await CreateScheduledOrderAsync(client, "MO-QUALITY-FINAL", centerId, 0m, 30m, TcmbExchangeRateImporter.IstanbulLocalDate(DateTimeOffset.UtcNow));
         var wrongProduct = await client.PostAsJsonAsync(route, new { stage = 3, stockItemId = ComponentId, manufacturingOrderId = orderId, inspectedQuantity = 1m });
