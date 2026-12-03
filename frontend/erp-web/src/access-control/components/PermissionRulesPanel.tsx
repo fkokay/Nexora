@@ -31,7 +31,7 @@ export function PermissionRulesPanel({
     <section className="panel" style={{ marginTop: 18 }}>
       <div className="panel-heading">
         <div>
-          <h3>Tenant politikaları</h3>
+          <h3>Firma politikaları</h3>
           <p>{rules.length} kural · rol varsayılanları dahil</p>
         </div>
         <div className="permission-rule-actions"><button className="primary small-button" type="button" onClick={onCreate}><Plus size={14} /> Politika oluştur</button>

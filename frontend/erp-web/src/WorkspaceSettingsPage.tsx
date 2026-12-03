@@ -242,7 +242,7 @@ export function WorkspaceSettingsPage({
         ) : category === "license" ? (
           <div className="settings-embedded-screen"><TenantLicensePage token={token} role={tenant.role} onBack={() => setCategory("company-settings")} /></div>
         ) : category === "series" ? (
-          <DocumentNumberTemplatesPanel token={token} isAdmin={tenant.role === "TenantAdmin"} />
+          <div className="settings-embedded-screen"><DocumentNumberTemplatesPanel token={token} isAdmin={tenant.role === "TenantAdmin"} /></div>
         ) : category === "e-transactions" ? (
           <div className="settings-card-grid">
             <SettingsCard icon={<FileText size={20} />} title={english ? "Electronic documents" : "Elektronik Belgeler"}>
