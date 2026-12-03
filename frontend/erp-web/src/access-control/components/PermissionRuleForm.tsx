@@ -30,6 +30,7 @@ type Props = {
   setAttributeValue: (value: string) => void;
   busy: boolean;
   save: (event: FormEvent<HTMLFormElement>) => void;
+  onClose: () => void;
 };
 
 export function PermissionRuleForm({
@@ -56,6 +57,7 @@ export function PermissionRuleForm({
   setAttributeValue,
   busy,
   save,
+  onClose,
 }: Props) {
   const blocked =
     definitions.length === 0 ||
@@ -77,7 +79,7 @@ export function PermissionRuleForm({
         }
         void save(event as FormEvent<HTMLFormElement>);
       }}
-      onCancel={() => undefined}
+      onCancel={onClose}
       asideMode="always"
       aside={<RecordDetailPanel
         ariaLabel="Yetki politikası özeti"

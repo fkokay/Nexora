@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -22,7 +21,6 @@ import {
   Search,
   Settings,
   ShieldAlert,
-  Sparkles,
   Sun,
 } from "lucide-react";
 import type { Locale } from "./WorkspaceComponents";
@@ -105,14 +103,6 @@ export function WorkspaceTopbar({
   const [alertsError, setAlertsError] = useState("");
   const [dismissingAlert, setDismissingAlert] = useState<string | null>(null);
   const profileRef = useRef<HTMLDivElement>(null);
-  const tenantRef = useRef<HTMLDivElement>(null);
-  const tenantTriggerRef = useRef<HTMLButtonElement>(null);
-  const tenantMenuRef = useRef<HTMLDivElement>(null);
-  const [tenantMenuPosition, setTenantMenuPosition] = useState<{
-    top: number;
-    left: number;
-    width: number;
-  } | null>(null);
 
   const loadAlerts = useCallback(
     async (signal?: AbortSignal) => {
@@ -219,12 +209,10 @@ export function WorkspaceTopbar({
     if (!profileOpen && !tenantOpen && !notificationsOpen) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
-      if (!profileRef.current?.contains(event.target)) setProfileOpen(false);
-      if (
-        !tenantRef.current?.contains(event.target) &&
-        !tenantMenuRef.current?.contains(event.target)
-      )
+      if (!profileRef.current?.contains(event.target)) {
+        setProfileOpen(false);
         setTenantOpen(false);
+      }
       if (!(event.target as Element).closest(".notification-menu-wrap"))
         setNotificationsOpen(false);
     };
@@ -245,31 +233,6 @@ export function WorkspaceTopbar({
     };
   }, [profileOpen, tenantOpen, notificationsOpen]);
 
-  useLayoutEffect(() => {
-    if (!tenantOpen) {
-      setTenantMenuPosition(null);
-      return;
-    }
-    const updatePosition = () => {
-      const trigger = tenantTriggerRef.current;
-      if (!trigger) return;
-      const bounds = trigger.getBoundingClientRect();
-      const width = Math.min(340, Math.max(0, window.innerWidth - 24));
-      const left = Math.min(
-        Math.max(12, bounds.left),
-        Math.max(12, window.innerWidth - width - 12),
-      );
-      setTenantMenuPosition({ top: bounds.bottom + 8, left, width });
-    };
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [tenantOpen]);
-
   return (
     <header className="topbar">
       <button
@@ -286,76 +249,7 @@ export function WorkspaceTopbar({
       </button>
       {tabs && <div className="topbar-tabs">{tabs}</div>}
       <div className="top-actions">
-        <div className="tenant-context-wrap" ref={tenantRef}>
-          <button
-            ref={tenantTriggerRef}
-            type="button"
-            className="tenant-context"
-            aria-haspopup="menu"
-            aria-expanded={tenantOpen}
-            aria-controls={tenantOpen ? "tenant-context-menu" : undefined}
-            onClick={() => setTenantOpen((value) => !value)}
-          >
-            <span>{tenant.name}</span>
-            <ChevronDown size={14} />
-          </button>
-          {tenantOpen &&
-            tenantMenuPosition &&
-            createPortal(
-              <div
-                id="tenant-context-menu"
-                ref={tenantMenuRef}
-                className="tenant-context-menu"
-                role="menu"
-                aria-label={
-                  english ? "Available companies" : "Tanımlı firmalar"
-                }
-                style={{
-                  position: "fixed",
-                  top: tenantMenuPosition.top,
-                  left: tenantMenuPosition.left,
-                  width: tenantMenuPosition.width,
-                  zIndex: 10050,
-                }}
-              >
-                <div className="tenant-context-menu-heading">
-                  {english ? "COMPANIES" : "TANIMLI FİRMALAR"}
-                </div>
-                {tenants.map((item) => (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    key={item.id}
-                    className={item.id === tenant.id ? "active" : ""}
-                    aria-current={item.id === tenant.id ? "true" : undefined}
-                    onClick={() => {
-                      setTenantOpen(false);
-                      if (item.id !== tenant.id) void onSelectTenant(item);
-                    }}
-                  >
-                    <span className="tenant-context-avatar">
-                      {item.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <span>
-                      <b>{item.name}</b>
-                      <small>{item.role}</small>
-                    </span>
-                    {item.id === tenant.id && <i>✓</i>}
-                  </button>
-                ))}
-              </div>,
-              document.body,
-            )}
-        </div>
-        <button
-          type="button"
-          className="assistant-trigger"
-          aria-label={english ? "Open AI assistant" : "AI asistanı aç"}
-          onClick={() => onNavigate("erp-assistant")}
-        >
-          <Sparkles size={17} />
-          <span>{english ? "AI Assistant" : "AI Asistan"}</span>
-        </button>
+        {!standaloneStudio && <span className="topbar-company-name" title={tenant.name}>{tenant.name}</span>}
         <div className="notification-menu-wrap notification-wrap">
           <button
             type="button"
@@ -558,6 +452,23 @@ export function WorkspaceTopbar({
                 </b>
                 <small>{tenant.role}</small>
               </div>
+              {!standaloneStudio && <>
+                <button type="button" role="menuitem" aria-expanded={tenantOpen}
+                  onClick={() => setTenantOpen((open) => !open)}>
+                  <Grid2X2 size={15} />
+                  {english ? `Company · ${tenant.name}` : `Firma · ${tenant.name}`}
+                  <ChevronDown size={13} />
+                </button>
+                {tenantOpen && <div className="profile-company-list" role="group" aria-label={english ? "Available companies" : "Tanımlı firmalar"}>
+                  {tenants.map((item) => <button key={item.id} type="button" role="menuitemradio"
+                    aria-checked={item.id === tenant.id} className={item.id === tenant.id ? "active" : ""}
+                    onClick={() => { setTenantOpen(false); if (item.id !== tenant.id) void onSelectTenant(item); }}>
+                    <span className="tenant-context-avatar">{item.name.slice(0, 1).toUpperCase()}</span>
+                    <span><b>{item.name}</b><small>{item.role}</small></span>
+                    {item.id === tenant.id && <i aria-hidden="true">✓</i>}
+                  </button>)}
+                </div>}
+              </>}
               <button
                 type="button"
                 role="menuitem"

@@ -34,6 +34,7 @@ public sealed class ReportEndpointsIntegrationTests
         var response = await client.GetAsync("/api/reports/catalog");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/reports/ready-catalog")).StatusCode);
     }
 
     [Fact]
@@ -53,6 +54,17 @@ public sealed class ReportEndpointsIntegrationTests
         Assert.Equal(ErpReportSources.All.OrderBy(source => source, StringComparer.Ordinal),
             sources.Where(source => source != "customSql").OrderBy(source => source, StringComparer.Ordinal));
         Assert.Contains("bankStatementLines", sources);
+    }
+
+    [Fact]
+    public async Task Ready_report_catalog_returns_only_reports_allowed_by_the_tenant_permission_catalog()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var response = await client.GetFromJsonAsync<JsonElement[]>("/api/reports/ready-catalog");
+        Assert.Contains(response!, item => item.GetProperty("id").GetString() == "customer-balances");
+        Assert.Contains(response!, item => item.GetProperty("id").GetString() == "stock-balance");
     }
 
     [Fact]

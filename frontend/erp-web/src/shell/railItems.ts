@@ -5,10 +5,12 @@ import {
   Factory,
   Globe,
   Home,
+  FolderKanban,
   Landmark,
   Package,
   PackagePlus,
   ShoppingCart,
+  Sparkles,
   UserRoundPlus,
   UsersRound,
   Warehouse,
@@ -18,6 +20,8 @@ import {
  * (`/api/user-preferences/workspace-rail`), so they must never be renamed. */
 export const workbenchRailItems = [
   { id: "dashboard", page: "launcher", label: ["Ana Sayfa", "Home"], icon: Home },
+  { id: "projects", page: "projects", label: ["Projeler", "Projects"], icon: FolderKanban },
+  { id: "erp-assistant", page: "erp-assistant", label: ["AI Asistan", "AI Assistant"], icon: Sparkles },
   { id: "customers", page: "customers", label: ["Cari", "Customers"], icon: Building2 },
   { id: "customer-create", page: "customer-create", label: ["Cari Ekle", "New Customer"], icon: UserRoundPlus },
   { id: "inventory", page: "inventory-stock", label: ["Stok", "Stock"], icon: Package },

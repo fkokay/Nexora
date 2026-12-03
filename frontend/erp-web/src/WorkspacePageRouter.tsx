@@ -32,6 +32,7 @@ const CustomFormsPage = lazy(() => import("./CustomFormsPage"));
 const WorkflowPage = lazy(() => import("./WorkflowPage"));
 const BusinessRulesPage = lazy(() => import("./BusinessRulesPage"));
 const ReportsPage = lazy(() => import("./ReportsPage"));
+const ReadyReportsPage = lazy(() => import("./ReadyReportsPage"));
 const CustomListsPage = lazy(() => import("./CustomListsPage"));
 const CrmOpportunitiesPage = lazy(() => import("./CrmOpportunitiesPage"));
 const ManufacturingRecipesPage = lazy(
@@ -65,6 +66,7 @@ const TenantOperationalSettingsPage = lazy(
 const TenantLicensePage = lazy(() => import("./TenantLicensePage"));
 const PaymentInstrumentsPage = lazy(() => import("./PaymentInstrumentsPage"));
 const ForeignTradePage = lazy(() => import("./ForeignTradePage"));
+const ForeignTradeReportsPage = lazy(() => import("./ForeignTradeReportsPage"));
 const WarehouseLocationsPage = lazy(() => import("./WarehouseLocationsPage"));
 const InventoryTrackingPage = lazy(() => import("./InventoryTrackingPage"));
 const InventoryMovementsPage = lazy(() => import("./InventoryMovementsPage"));
@@ -264,9 +266,11 @@ function LegacyPageRouter({
       <ForeignTradePage
         token={token}
         role={tenant.role}
+        onNavigate={onNavigate}
         recordParamPage={page === "foreign-trade-case" ? page : undefined}
       />
     );
+  if (page === "foreign-trade-reports") return <ForeignTradeReportsPage token={token} onNavigate={onNavigate} />;
   if (page === "integrations")
     return <IntegrationQueuePage token={token} requestApi={requestApi} />;
   if (page === "erp-assistant") return <ERPAssistantPage token={token} />;
@@ -288,6 +292,7 @@ function LegacyPageRouter({
     return (
       <ReportsPage token={token} role={tenant.role} onNavigate={onNavigate} />
     );
+  if (page === "ready-reports") return <ReadyReportsPage token={token} onNavigate={onNavigate} />;
   if (page === "workflows")
     return <WorkflowPage token={token} role={tenant.role} />;
   if (page === "custom-forms")
@@ -653,7 +658,7 @@ function LegacyPageRouter({
         onBack={() => onNavigate("company-settings")}
       />
     );
-  if (page === "settings")
+  if (page === "settings" || page === "settings-series")
     return (
       <WorkspaceSettingsPage
         token={token}
@@ -664,6 +669,7 @@ function LegacyPageRouter({
         onLocaleChange={onLocaleChange}
         onThemeChange={onThemeChange}
         onNavigate={onNavigate}
+        initialCategory={page === "settings-series" ? "series" : undefined}
       />
     );
   if (page === "ai-settings")
