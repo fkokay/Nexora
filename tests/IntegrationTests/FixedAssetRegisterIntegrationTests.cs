@@ -69,6 +69,12 @@ public sealed class FixedAssetRegisterIntegrationTests
         Assert.True(row.GetProperty("netBookValueBase").GetDecimal() > 0);
         var disposed = groups.Single(x => x.GetProperty("category").GetString() == "Taşıt").GetProperty("items").EnumerateArray().Single();
         Assert.True(disposed.GetProperty("netBookValueBase").ValueKind == JsonValueKind.Null);
+        using var flat = JsonDocument.Parse(await client.GetStringAsync("/api/fixed-assets/depreciation-report/rows?from=2025-02-01&to=2025-03-01&book=both&includeDisposed=true"));
+        var flatMachine = flat.RootElement.GetProperty("rows").EnumerateArray().Single(x => x.GetProperty("category").GetString() == "Makine");
+        Assert.Equal(300m, flatMachine.GetProperty("closingAccumulatedBase").GetDecimal());
+        Assert.Equal(40m, flatMachine.GetProperty("taxPeriodDepreciationBase").GetDecimal());
+        using var accountingOnly = JsonDocument.Parse(await client.GetStringAsync("/api/fixed-assets/depreciation-report/rows?from=2025-02-01&to=2025-03-01"));
+        Assert.True(accountingOnly.RootElement.GetProperty("rows")[0].GetProperty("taxPeriodDepreciationBase").ValueKind == JsonValueKind.Null);
         using var reversed = await client.GetAsync("/api/fixed-assets/depreciation-report?from=2025-04-01&to=2025-03-01");
         Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
         using var tooLong = await client.GetAsync("/api/fixed-assets/depreciation-report?from=2023-01-01&to=2025-02-01");

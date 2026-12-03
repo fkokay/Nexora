@@ -50,7 +50,15 @@ internal static class ManufacturingQualityEndpoints
                 stockCode = db.StockItems.Where(i => i.TenantId == tenantId && i.Id == x.StockItemId).Select(i => i.Code).FirstOrDefault(), stockName = db.StockItems.Where(i => i.TenantId == tenantId && i.Id == x.StockItemId).Select(i => i.Name).FirstOrDefault(),
                 orderCode = db.ManufacturingOrders.Where(o => o.TenantId == tenantId && o.Id == x.ManufacturingOrderId).Select(o => o.Code).FirstOrDefault(), supplierName = db.CustomerAccounts.Where(a => a.TenantId == tenantId && a.Id == x.SupplierId).Select(a => a.Name).FirstOrDefault(),
                 inspectorName = db.EmployeeRecords.Where(e => e.TenantId == tenantId && e.Id == x.InspectedByEmployeeId).Select(e => e.FullName).FirstOrDefault() }).SingleOrDefaultAsync(ct);
-            return item is null ? Results.NotFound() : Results.Ok(new { item.inspection.Id, item.inspection.TenantId, item.inspection.Code, item.inspection.Stage, item.inspection.StockItemId, item.stockCode, item.stockName, item.inspection.ManufacturingOrderId, item.orderCode, item.inspection.ManufacturingOrderOperationId, item.inspection.SupplierId, item.supplierName, item.inspection.WarehouseId, item.inspection.InspectedQuantity, item.inspection.AcceptedQuantity, item.inspection.RejectedQuantity, item.inspection.Result, item.inspection.DefectReason, item.inspection.Notes, item.inspection.InspectedByEmployeeId, item.inspectorName, item.inspection.Status, item.inspection.CreatedAt, item.inspection.CreatedByUserId, item.inspection.ClosedAt, item.inspection.ClosedByUserId, item.inspection.RowVersion });
+            // İptal gerekçesi kayıtta tutulmaz; iptal denetim kaydının "KOD: gerekçe" kaynağından okunur.
+            string? cancelReason = null;
+            if (item?.inspection.Status == ManufacturingQualityStatus.Cancelled)
+            {
+                var prefix = item.inspection.Code + ": ";
+                var resource = await db.AuditEvents.AsNoTracking().Where(x => x.TenantId == tenantId && x.Action == "manufacturing.quality-inspection.cancelled" && x.Resource.StartsWith(prefix)).Select(x => x.Resource).FirstOrDefaultAsync(ct);
+                cancelReason = resource?[prefix.Length..];
+            }
+            return item is null ? Results.NotFound() : Results.Ok(new { cancelReason, item.inspection.Id, item.inspection.TenantId, item.inspection.Code, item.inspection.Stage, item.inspection.StockItemId, item.stockCode, item.stockName, item.inspection.ManufacturingOrderId, item.orderCode, item.inspection.ManufacturingOrderOperationId, item.inspection.SupplierId, item.supplierName, item.inspection.WarehouseId, item.inspection.InspectedQuantity, item.inspection.AcceptedQuantity, item.inspection.RejectedQuantity, item.inspection.Result, item.inspection.DefectReason, item.inspection.Notes, item.inspection.InspectedByEmployeeId, item.inspectorName, item.inspection.Status, item.inspection.CreatedAt, item.inspection.CreatedByUserId, item.inspection.ClosedAt, item.inspection.ClosedByUserId, item.inspection.RowVersion });
         });
         group.MapPost("", async (QualityInspectionCreateRequest r, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {

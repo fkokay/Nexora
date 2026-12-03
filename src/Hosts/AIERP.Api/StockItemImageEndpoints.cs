@@ -63,7 +63,8 @@ public static class StockItemImageEndpoints
             var selected = images.SingleOrDefault(x => x.Id == imageId);
             if (selected is null) return Results.NotFound();
             foreach (var image in images) image.IsMain = image.Id == imageId;
-            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "stock-item.image-main-set", Resource = itemId.ToString("D") });
+            var itemCode = await db.StockItems.Where(x => x.TenantId == tenantId && x.Id == itemId).Select(x => x.Code).SingleAsync(ct);
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "stock-item.image-main-set", Resource = itemCode });
             await db.SaveChangesAsync(ct);
             return Results.Ok(View(selected));
         });
