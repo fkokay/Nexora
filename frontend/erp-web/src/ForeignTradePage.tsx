@@ -127,10 +127,12 @@ function requiredPermission(url: string, method?: string) {
 
 export default function ForeignTradePage({
   token,
+  onNavigate,
   recordParamPage,
 }: {
   token: string;
   role: string;
+  onNavigate?: (page: string) => void;
   /** Sekme anahtarı (`foreign-trade-case`): sistem dosya listesinin `id` (aç) ve `direction` (yeni) sayfa parametreleri. */
   recordParamPage?: string;
 }) {
@@ -678,6 +680,7 @@ export default function ForeignTradePage({
         count={loading && cases.length === 0 ? null : cases.length}
         countLabel={tr("dosya", "cases")}
       />
+      {onNavigate && <button type="button" className="secondary foreign-trade-report-link" onClick={() => onNavigate("foreign-trade-reports")}>{tr("Dış ticaret raporları", "Foreign trade reports")}</button>}
       {(!capabilities.canCreate ||
         !capabilities.canUpdate ||
         !capabilities.canAdvance) &&

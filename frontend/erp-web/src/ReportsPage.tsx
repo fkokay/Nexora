@@ -46,6 +46,14 @@ const defaultDefinition: Definition = {
   pageSize: 50,
 };
 
+const reportTemplates: { id: string; label: [string, string]; source: string; columns: string[]; sortBy: string; descending?: boolean; filters?: FilterRow[]; groupByFields?: string[]; aggregate?: string }[] = [
+  { id: "sales-customer", label: ["Satış özeti · müşteriye göre", "Sales summary · by customer"], source: "salesInvoices", columns: ["customerCode", "customerName", "currencyCode", "grandTotal"], sortBy: "customerName", groupByFields: ["customerName", "currencyCode"], aggregate: "sumGrandTotal" },
+  { id: "sales-period", label: ["Satış özeti · döneme göre", "Sales summary · by period"], source: "salesInvoices", columns: ["invoiceDate", "currencyCode", "grandTotal"], sortBy: "invoiceDate", groupByFields: ["invoiceDate", "currencyCode"], aggregate: "sumGrandTotal" },
+  { id: "purchase-summary", label: ["Satın alma özeti", "Purchase summary"], source: "purchaseOrders", columns: ["supplierCode", "supplierName", "currencyCode", "grandTotal"], sortBy: "supplierName", groupByFields: ["supplierName", "currencyCode"], aggregate: "sumGrandTotal" },
+  { id: "open-sales-orders", label: ["Açık satış siparişleri", "Open sales orders"], source: "salesOrders", columns: ["code", "customerCode", "customerName", "orderDate", "currencyCode", "status", "grandTotal"], sortBy: "orderDate", descending: true, filters: [{ field: "status", operator: "equals", value: "Open" }] },
+  { id: "collection-payment-list", label: ["Kasa-banka hareketleri · tahsilat ve ödemeler dahil", "Cash and bank activity · including collections and payments"], source: "financialAccountTransactions", columns: ["transactionDate", "direction", "currencyCode", "amount", "sourceType", "sourceCode", "reference", "description"], sortBy: "transactionDate", descending: true },
+];
+
 export default function ReportsPage({
   token,
   role,
@@ -223,6 +231,13 @@ export default function ReportsPage({
       page: patch.page ?? 1,
     }));
     setResult(null);
+  }
+  function applyTemplate(id: string) {
+    const template = reportTemplates.find((item) => item.id === id);
+    if (!template || !sources.some((item) => item.code === template.source)) return;
+    setSelectedId(""); setSelectedRevision(0); setHistory([]); setName(template.label[english ? 1 : 0]); setResult(null); setDrilldownBase(null);
+    setDefinition({ source: template.source, columns: template.columns, filters: template.filters ?? [], sortBy: template.sortBy, descending: Boolean(template.descending), page: 1, pageSize: 50, groupByFields: template.groupByFields, aggregate: template.aggregate });
+    setNotice(tx("Şablon düzenlemeye hazır.", "Template is ready to edit."));
   }
   function insertSqlToken(token: string) {
     const editor = sqlQueryRef.current;
@@ -750,6 +765,7 @@ export default function ReportsPage({
                 }`}
           </span>
         </div>
+        {!isList && onNavigate && <button type="button" className="secondary ready-report-open" onClick={() => onNavigate("ready-reports")}>{tx("Hazır raporlar", "Ready-made reports")}</button>}
       </header>
       <ActionBarSlot slotRef={slotRef} />
       {error && (
@@ -790,6 +806,7 @@ export default function ReportsPage({
           <h2 className="report-pane-title" id="report-source-pane-title">
             {tx("Veri kaynağı ve alanlar", "Data source and fields")}
           </h2>
+          <label className="report-template-picker"><span>{tx("Hazır şablon", "Ready-made template")}</span><select aria-label={tx("Hazır şablon", "Ready-made template")} value="" disabled={busy || loading} onChange={(event) => applyTemplate(event.target.value)}><option value="">{tx("Şablon seçin", "Choose a template")}</option>{reportTemplates.filter((template) => sources.some((item) => item.code === template.source)).map((template) => <option key={template.id} value={template.id}>{template.label[english ? 1 : 0]}</option>)}</select><small>{tx("Stok bazında satış tutarı veri kümesinde bulunmuyor. Tahsilat ve ödeme listesi ayrı kaynaklardır; birleştirilmiş tür filtresi olmadığından şablon kasa-banka hareketlerini birlikte gösterir. Özet alanı dönem/gruplama sağlar; özel takvim aralıkları için filtreyi düzenleyin.", "The dataset has no stock-level sales amount. Collections and supplier payments are separate sources; without OR filters, the template shows cash and bank activity together. Period grouping is supported; adjust date filters for custom ranges.")}</small></label>
           <label className="report-pane-field">
             <span>{tx("Veri kaynağı", "Data source")}</span>
             <select
