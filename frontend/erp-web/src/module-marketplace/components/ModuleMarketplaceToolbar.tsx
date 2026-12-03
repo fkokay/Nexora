@@ -72,7 +72,7 @@ export function ModuleMarketplaceToolbar({
           </option>
           <option value="active">
             {localizedText(
-              `Tenant’ta etkin (${activeCount})`,
+              `Firmada etkin (${activeCount})`,
               `Active in tenant (${activeCount})`,
             )}
           </option>
@@ -83,7 +83,7 @@ export function ModuleMarketplaceToolbar({
             )}
           </option>
           <option value="blocked">
-            {localizedText("Runtime hazır değil", "Runtime not ready")}
+            {localizedText("\u00c7al\u0131\u015fma ortam\u0131 haz\u0131r de\u011fil", "Runtime not ready")}
           </option>
         </select>
       </label>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { ShieldCheck, UsersRound } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { ListPageHeader } from "./list-page/ListPageHeader";
 import { AccessMembersPanel } from "./access-control/components/AccessMembersPanel";
 import { PermissionRuleForm } from "./access-control/components/PermissionRuleForm";
 import { PermissionRulesPanel } from "./access-control/components/PermissionRulesPanel";
@@ -60,7 +61,8 @@ export function AccessControlPage({
     [notice, setNotice] = useState(""),
     [selectedRuleId, setSelectedRuleId] = useState<string | null>(null),
     [selectedMemberId, setSelectedMemberId] = useState<string | null>(null),
-    [createMemberOpen, setCreateMemberOpen] = useState(false);
+    [createMemberOpen, setCreateMemberOpen] = useState(false),
+    [createPolicyOpen, setCreatePolicyOpen] = useState(false);
   const [candidateEmail, setCandidateEmail] = useState(""),
     [candidate, setCandidate] = useState<PermissionMember | null>(null),
     [memberRole, setMemberRole] = useState("TenantUser");
@@ -309,28 +311,12 @@ export function AccessControlPage({
       null;
   return (
     <div className="access-control-page">
-      <header className="page-heading access-page-heading">
-        <div className="access-page-title-copy">
-          <h1>
-            {section === "members"
-              ? "Kullanıcılar ve yetkiler"
-              : "İzin politikaları"}
-          </h1>
-        </div>
-        <div
-          className="access-page-summary"
-          aria-label="İzin politikaları özeti"
-        >
-          <span>
-            <UsersRound size={14} />
-            <b>{members.length}</b> üye
-          </span>
-          <span>
-            <ShieldCheck size={14} />
-            <b>{rules.length}</b> politika
-          </span>
-        </div>
-      </header>
+      <ListPageHeader
+        title={section === "members" ? "Kullanıcılar ve yetkiler" : "İzin politikaları"}
+        count={section === "members" ? members.length : rules.length}
+        countLabel={section === "members" ? "üye" : "politika"}
+        titleAside={<span className="access-page-scope"><ShieldCheck size={14} /> Firma erişim yönetimi</span>}
+      />
       {error && (
         <div className="alert" role="alert">
           {error}
@@ -366,7 +352,7 @@ export function AccessControlPage({
         onOpenCreateMember={() => setCreateMemberOpen(true)}
         onCloseCreateMember={() => setCreateMemberOpen(false)}
       />}
-      {(section === "all" || section === "policies") && <PermissionRuleForm
+      {createPolicyOpen && (section === "all" || section === "policies") && <PermissionRuleForm
         attributes={attributes}
         definitions={definitions}
         members={members}
@@ -390,6 +376,7 @@ export function AccessControlPage({
         setAttributeValue={setAttributeValue}
         busy={busy}
         save={save}
+        onClose={() => setCreatePolicyOpen(false)}
       />}
       {(section === "all" || section === "policies") && <PermissionRulesPanel
         rules={rules}
@@ -401,6 +388,7 @@ export function AccessControlPage({
         busy={busy}
         setSelectedRuleId={setSelectedRuleId}
         remove={remove}
+        onCreate={() => setCreatePolicyOpen(true)}
       />}
     </div>
   );

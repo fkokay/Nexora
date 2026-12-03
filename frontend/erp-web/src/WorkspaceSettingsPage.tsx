@@ -60,6 +60,7 @@ type Props = {
   onLocaleChange: (locale: Locale) => void;
   onThemeChange: (theme: "light" | "dark") => void;
   onNavigate: (page: string) => void;
+  initialCategory?: string;
 };
 export function WorkspaceSettingsPage({
   token,
@@ -70,11 +71,12 @@ export function WorkspaceSettingsPage({
   onLocaleChange,
   onThemeChange,
   onNavigate,
+  initialCategory = "general",
 }: Props) {
   const [values, setValues] = useState<Preferences>(readPreferences);
   const [savedValues, setSavedValues] = useState<Preferences>(readPreferences);
   const [tab, setTab] = useState<SettingsTab>("application");
-  const [category, setCategory] = useState("general");
+  const [category, setCategory] = useState(initialCategory);
   const dirty = JSON.stringify(values) !== JSON.stringify(savedValues);
   const english = locale === "en";
   const tabs: Array<{ id: SettingsTab; label: string; en: string }> = [
@@ -240,7 +242,7 @@ export function WorkspaceSettingsPage({
         ) : category === "license" ? (
           <div className="settings-embedded-screen"><TenantLicensePage token={token} role={tenant.role} onBack={() => setCategory("company-settings")} /></div>
         ) : category === "series" ? (
-          <DocumentNumberTemplatesPanel token={token} isAdmin={tenant.role === "TenantAdmin"} />
+          <div className="settings-embedded-screen"><DocumentNumberTemplatesPanel token={token} isAdmin={tenant.role === "TenantAdmin"} /></div>
         ) : category === "e-transactions" ? (
           <div className="settings-card-grid">
             <SettingsCard icon={<FileText size={20} />} title={english ? "Electronic documents" : "Elektronik Belgeler"}>

@@ -62,12 +62,14 @@ function WorkspaceRail({
   locale,
   token,
   role,
+  hiddenPages,
   onNavigate,
 }: {
   page: string;
   locale: Locale;
   token: string;
   role: string;
+  hiddenPages?: ReadonlySet<string>;
   onNavigate: (page: string, label?: string) => void;
 }) {
   const defaultOrder = workbenchRailItems.map((item) => item.id);
@@ -96,7 +98,7 @@ function WorkspaceRail({
   }, [token]);
   const orderedItems = order.map((id) => workbenchRailItems.find((item) => item.id === id)).filter((item): item is WorkbenchRailItem => Boolean(item));
   const visibleItems = orderedItems.filter(
-    (item) => !hidden.includes(item.id) && (!("adminOnly" in item) || role === "TenantAdmin"),
+    (item) => !hidden.includes(item.id) && !(item.id === "projects" && hiddenPages?.has(item.page)) && (!("adminOnly" in item) || role === "TenantAdmin"),
   );
   // A rail item that opens exactly this page wins ("Cari Ekle" on customer-create); otherwise the page's module lights.
   const exactItem = visibleItems.some((item) => item.page === page);
@@ -455,7 +457,7 @@ export function WorkspaceShellPage(props: Props) {
         </div>
       ) : (
         <>
-          <WorkspaceRail page={page} locale={locale} token={token} role={tenant.role} onNavigate={onNavigate} />
+          <WorkspaceRail page={page} locale={locale} token={token} role={tenant.role} hiddenPages={hiddenMenuPages} onNavigate={onNavigate} />
           <WorkspaceSubNav
             page={page}
             locale={locale}
