@@ -121,6 +121,13 @@ public sealed class OperationalProjectEndpointsIntegrationTests
                 new SalesInvoice { TenantId = tenantId, ProjectId = projectId, CustomerId = Guid.NewGuid(), Code = "S-VOID", InvoiceDate = date, CurrencyCode = "USD", GrandTotal = 900m, Status = SalesInvoiceStatus.Voided },
                 new SalesInvoice { TenantId = tenantId, ProjectId = projectId, CustomerId = Guid.NewGuid(), Code = "S-UNCONVERTED", InvoiceDate = date, CurrencyCode = "GBP", GrandTotal = 25m, Status = SalesInvoiceStatus.Posted });
             db.PurchaseInvoices.Add(new PurchaseInvoice { TenantId = tenantId, ProjectId = projectId, PurchaseReceiptId = Guid.NewGuid(), PurchaseOrderId = Guid.NewGuid(), SupplierId = Guid.NewGuid(), Code = "P-1", InvoiceDate = date, DueDate = date.AddDays(30), CurrencyCode = "EUR", GrandTotal = 10m, Status = PurchaseInvoiceStatus.Posted });
+            var customer = new CustomerAccount { TenantId = tenantId, Code = "C-LINK", Name = "Customer", CurrencyCode = "TRY" };
+            var supplier = new CustomerAccount { TenantId = tenantId, Code = "S-LINK", Name = "Supplier", CurrencyCode = "TRY", Type = CounterpartyType.Supplier };
+            var warehouse = new Warehouse { TenantId = tenantId, Code = "W-LINK", Name = "Warehouse" };
+            var delivery = new StandaloneSalesDelivery { TenantId = tenantId, ProjectId = projectId, RequestId = Guid.NewGuid(), Customer = customer, Warehouse = warehouse, Code = "SD-1", DeliveryDate = date, CurrencyCode = "TRY", Status = StandaloneInventoryDocumentStatus.Posted };
+            db.StandaloneSalesDeliveries.Add(delivery);
+            db.StandalonePurchaseReceipts.Add(new StandalonePurchaseReceipt { TenantId = tenantId, ProjectId = projectId, RequestId = Guid.NewGuid(), Supplier = supplier, Warehouse = warehouse, Code = "SR-1", ReceiptDate = date, CurrencyCode = "TRY", Status = StandaloneInventoryDocumentStatus.Posted });
+            db.SalesInvoices.Add(new SalesInvoice { TenantId = tenantId, ProjectId = projectId, CustomerId = customer.Id, StandaloneDeliveryId = delivery.Id, Code = "S-FROM-SD", InvoiceDate = date, CurrencyCode = "TRY", GrandTotal = 40m, Status = SalesInvoiceStatus.Posted });
             await db.SaveChangesAsync();
         }
         using var client = app.GetTestClient();
@@ -130,7 +137,9 @@ public sealed class OperationalProjectEndpointsIntegrationTests
         client.DefaultRequestHeaders.Remove("X-Test-Role"); client.DefaultRequestHeaders.Add("X-Test-Role", "TenantAdmin");
         var response = await client.GetFromJsonAsync<JsonElement>($"/api/projects/{projectId}/documents");
         Assert.Equal("TRY", response.GetProperty("baseCurrencyCode").GetString());
-        Assert.Equal(400m, response.GetProperty("salesRevenueBase").GetDecimal());
+        Assert.Equal(440m, response.GetProperty("salesRevenueBase").GetDecimal());
+        var codes = response.GetProperty("documents").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray();
+        foreach (var code in new[] { "SD-1", "S-FROM-SD", "SR-1" }) Assert.Single(codes, x => x == code);
         Assert.Equal(30m, response.GetProperty("purchaseCostBase").GetDecimal());
         Assert.Equal(1, response.GetProperty("unconvertedRevenue").GetArrayLength());
         Assert.Equal("GBP", response.GetProperty("unconvertedRevenue")[0].GetProperty("currencyCode").GetString());
