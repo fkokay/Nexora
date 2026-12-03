@@ -643,6 +643,7 @@ body,
 .auth-tenant-topbar { min-height: 74px; padding: 14px clamp(20px, 3.2vw, 56px); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #E5EAF0; background: #FFFFFF; }
 .auth-tenant-brand { display: flex; align-items: center; gap: 22px; }
 .auth-tenant-brand .auth-wordmark { font-size: 24px; }
+.auth-tenant-brand .auth-wordmark { color: var(--nx-text); }
 .auth-tenant-brand .auth-logo { height: 42px; width: 42px; }
 .auth-tenant-divider { height: 30px; width: 1px; background: #D4DBE5; }
 .auth-tenant-brand>p { margin: 0; color: #65748A; font-size: 9px; font-weight: 700; letter-spacing: 2.3px; }

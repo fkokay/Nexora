@@ -3,6 +3,7 @@ import type { PermissionDefinition, PermissionMember } from "../../erp-types";
 import { RecordFormGroup, RecordFormPage } from "../../record-form/RecordForm";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import "../../platform-record-forms.css";
+import { permissionActionLabel, permissionResourceLabel } from "../permissionResourceLabels";
 
 const attributeLabel = (value: string) => ({ "resource.status": "Kayıt durumu", "resource.customerId": "Müşteri", "resource.supplierId": "Tedarikçi", "resource.ownerUserId": "Sorumlu kullanıcı" }[value] || value);
 
@@ -186,7 +187,7 @@ export function PermissionRuleForm({
             >
               {definitions.map((definition) => (
                 <option key={definition.code} value={definition.code}>
-                  {definition.code} · {definition.description}
+                  {permissionResourceLabel(definition.code, definition.description)} · {permissionActionLabel(definition.code.split(".").at(-1) ?? "")}
                 </option>
               ))}
             </select>

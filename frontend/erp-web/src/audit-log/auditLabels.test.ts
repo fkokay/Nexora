@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { auditActionLabel, auditResourceLabel } from "./auditLabels";
+import { auditActionLabel, hasAuditActionTranslation, auditResourceLabel } from "./auditLabels";
 
 describe("audit labels", () => {
   it("translates known actions and preserves unknown action codes", () => {
@@ -9,6 +11,21 @@ describe("audit labels", () => {
     expect(auditActionLabel("custom.action-from-future")).toBe("Custom: Action from future");
     expect(auditActionLabel("future_action")).toBe("İşlem: Future action");
     expect(auditActionLabel("location-definition.created")).toBe("Adres tanımı: oluşturuldu");
+  });
+
+  it("has Turkish family and verb names for literal and conditional backend audit actions", () => {
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? (/^(bin|obj|Migrations)$/.test(entry.name) ? [] : walk(join(dir, entry.name))) : entry.name.endsWith(".cs") ? [join(dir, entry.name)] : []);
+    const actions = walk(resolve(process.cwd(), "../../src")).flatMap((file) =>
+      readFileSync(file, "utf8").split("\n").filter((line) => /\bAction = |Audit\w*\(|[aA]uditAction/.test(line)).flatMap((line) =>
+        [...line.matchAll(/"([a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)*\.[a-z0-9_-]*[a-z0-9])"/g)].map((match) => match[1])));
+    expect(actions.length).toBeGreaterThan(100);
+    expect([...new Set(actions.filter((action) => !hasAuditActionTranslation(action)))]).toEqual([]);
+  });
+
+  it("translates backend module and entity names for representative audit actions", () => {
+    expect(auditActionLabel("hr.payroll-workplace-calendar.list-viewed")).toBe("İşyeri çalışma takvimi: listesi görüntülendi");
+    expect(auditActionLabel("finance.exchange-rate.imported")).toBe("Döviz kuru: içe aktarıldı");
   });
 
   it("translates system and company page resources", () => {

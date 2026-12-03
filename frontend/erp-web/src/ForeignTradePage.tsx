@@ -75,8 +75,8 @@ const statusLabels: Record<TradeStatus, [string, string]> = {
   Closed: ["Kapandı", "Closed"],
   Cancelled: ["İptal", "Cancelled"],
 };
-const statusLabel = (status: TradeStatus) => tr(...statusLabels[status]);
-const directionLabel = (direction: Direction) =>
+export const statusLabel = (status: string) => tr(...(statusLabels[status as TradeStatus] ?? [status, status]));
+export const directionLabel = (direction: Direction) =>
   tr(direction === "Import" ? "İthalat" : "İhracat", direction);
 const transportLabel = (mode: string) => {
   const labels: Record<string, [string, string]> = {

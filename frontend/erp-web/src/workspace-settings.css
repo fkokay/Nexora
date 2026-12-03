@@ -26,3 +26,4 @@ html[data-theme="dark"] .settings-search{border-color:var(--erp-border);color:va
 .settings-access-screen .access-control-page>section.panel:last-of-type .panel-heading>div:first-child{min-width:0}
 .settings-access-screen .access-control-page>section.panel:last-of-type .permission-rule-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .settings-access-screen .access-control-page>section.panel:last-of-type .permission-rule-actions .compact-search{flex:0 1 265px}
+.settings-access-screen .permission-rule-actions>button{white-space:nowrap;flex:none}

@@ -39,6 +39,11 @@ export function useWorkspaceSearch({ pages, quickLinks, locale, token, tenant, p
     return [...matchingCustomers, ...matchingPages].slice(0, 10)
   }, [pages, quickLinks, customers, query, normalizedQuery, locale])
 
+  useEffect(() => {
+    // Only typed searches preselect: without a query the dialog moves the index over all modules, not over `results`.
+    if (open && normalizedQuery && results.length > 0 && (activeIndex < 0 || activeIndex >= results.length)) setActiveIndex(0)
+  }, [open, normalizedQuery, activeIndex, results.length])
+
   const clearQuery = useCallback(() => {
     setQuery('')
     setCustomers([])
