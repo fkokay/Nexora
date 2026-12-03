@@ -506,6 +506,19 @@ describe('Stok kartı: Resimler sekmesi', { timeout: 30000 }, () => {
     await waitFor(() => expect(document.querySelector('.tenant-page-record-header .stock-image-header')).toBeTruthy(), T);
   });
 
+  it('view mode shows the images without write controls', async () => {
+    URL.createObjectURL = () => 'blob:main'; URL.revokeObjectURL = () => {};
+    setup(S1);
+    act(() => setPageParams(KEY, { id: S1, mode: 'view' }));
+    await waitFor(() => expect(document.querySelector('.tenant-page-view-mode')).toBeTruthy(), T);
+    await waitFor(() => expect(input('ad').value).toBe('Kalem'), T);
+    fireEvent.click(tab('Resimler'));
+    expect(await screen.findByRole('img', { name: 'Stok kartı ana resmi' }, T)).toBeTruthy();
+    expect(screen.queryByLabelText('Resim ekle')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sil' })).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
   it('new card says images come after saving', async () => {
     await openNew();
     fireEvent.click(tab('Resimler'));
