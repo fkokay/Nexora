@@ -516,6 +516,7 @@ describe('Stok kartı: Resimler sekmesi', { timeout: 30000 }, () => {
     expect(await screen.findByRole('img', { name: 'Stok kartı ana resmi' }, T)).toBeTruthy();
     expect(screen.queryByLabelText('Resim ekle')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ana resmi sil' })).toBeNull();
     expect(writes()).toEqual([]);
   });
 
