@@ -17,6 +17,8 @@ describe('knownPageTitle', () => {
     expect(knownPageTitle('manufacturing-quality', 'en')).toBe('Quality control');
     expect(knownPageTitle('customer-balance-report', 'en')).toBe('Customer balance list');
     expect(knownPageTitle('customer-aging-report', 'en')).toBe('Receivables and payables aging');
+    expect(knownPageTitle('sales-purchase-invoice-entry', 'tr')).toBe('Mal kabul faturası girişi');
+    expect(knownPageTitle('sales-purchase-invoice-entry', 'en')).toBe('Purchase invoice entry');
   });
 });
 

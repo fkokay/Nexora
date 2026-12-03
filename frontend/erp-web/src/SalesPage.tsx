@@ -530,6 +530,8 @@ export function SalesPage({
                 ? "deliveries"
                 : section === "sales-purchase-invoices"
                   ? "purchase-invoices"
+                  : section === "sales-purchase-invoice-entry"
+                    ? "purchase-invoice-entry"
                   : section === "sales-purchase-receipts"
                     ? "purchase-receipts"
                     : section === "purchase-invoice-document"
@@ -2405,6 +2407,7 @@ export function SalesPage({
           <PurchaseInvoiceEntryPage
             token={token}
             role={role}
+            pageKey={section}
             onInvoiceCreated={() => onNavigate("sales-purchase-invoices")}
           />
         ) : activeTab === "purchases" && createPurchaseOrderPage ? (

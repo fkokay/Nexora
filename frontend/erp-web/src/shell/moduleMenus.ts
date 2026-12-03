@@ -26,6 +26,7 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "sales-quote-document": "sales-quotes",
   'purchase-order-document': 'sales-purchasing',
   'purchase-invoice-document': 'sales-purchase-invoices',
+  'sales-purchase-invoice-entry': 'sales-purchase-invoices',
   "inventory-transfer-document": "inventory-transfers",
   "sales-invoice-document": "sales-invoices",
   "sales-delivery-document": "sales-deliveries",
@@ -68,7 +69,6 @@ export const STANDALONE_PAGES: string[] = [
   "business-rules",
   "screen-views",
   "sales-purchase-order-create",
-  "sales-purchase-invoice-entry",
 ];
 
 const warehousePages = ["inventory-warehouses", "inventory-transfers", "inventory-transfer-document", "inventory-locations", "warehouse-location-report", "warehouse-transfer-report"];

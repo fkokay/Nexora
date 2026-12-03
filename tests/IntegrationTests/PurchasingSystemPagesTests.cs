@@ -34,7 +34,7 @@ public sealed class PurchasingSystemPagesTests
     /// <summary>Current version per standard: quote creation was added as a request-backed dialog.</summary>
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 5, ["sales-purchase-quotes"] = 3, ["sales-purchasing"] = 8, ["sales-purchase-delivery-notes"] = 4,
+        ["sales-requests"] = 5, ["sales-purchase-quotes"] = 3, ["sales-purchasing"] = 9, ["sales-purchase-delivery-notes"] = 4,
     };
 
     /// <summary>Non-purchasing reads a purchasing standard may bind (pickers of the Faz 2 line forms).</summary>
@@ -54,7 +54,7 @@ public sealed class PurchasingSystemPagesTests
         ["sales-purchase-delivery-notes"] = ["purchaseOrderId"],
         // Faz 2: the new order form reads no page param (it opens the created order in sales-purchasing).
         ["purchase-order-document"] = [],
-        ["purchase-invoice-document"] = ["receiptId"],
+        ["sales-purchase-invoice-entry"] = ["receiptId"],
     };
 
     /// <summary>Every "→ eski ekran" command per standard: button id → (pageKey, params).</summary>
@@ -310,7 +310,8 @@ public sealed class PurchasingSystemPagesTests
         // The order document chain: lines, receipts (with their invoice) and "Faturala" into invoice entry.
         Assert.Equal("satinalma.siparis.malKabulleri", (string)Query("sales-purchasing", "malKabuller")["operation"]!);
         var invoice = Props("sales-purchasing", "faturalaDugmesi");
-        Assert.Equal(("purchase-invoice-document", "receiptId={{kabulTablosu.seciliSatir.id}}"), ((string)invoice["pageKey"]!, Strings(invoice["params"]).Single()));
+        Assert.Equal(("sales-purchase-invoice-entry", "receiptId={{kabulTablosu.seciliSatir.id}}"), ((string)invoice["pageKey"]!, Strings(invoice["params"]).Single()));
+        Assert.Contains("sales-purchase-invoice-entry", StandardMenuEndpoints.NavigablePageKeys);
     }
 
     // ---- Runtime ----

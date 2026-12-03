@@ -53,8 +53,8 @@ beforeEach(() => { api.mockReset(); localStorage.clear(); voidFailure = null; h.
 afterEach(() => { h.reset(); cleanup(); });
 
 describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v6 preview Liste standard that uses only operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 6, stage: 'preview' });
+  it('is a v7 preview Liste standard that uses only operations from the catalog fixture', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 7, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
     expect((h.standard.definition as unknown as { template: unknown }).template).toEqual({ name: 'list' });
@@ -150,7 +150,7 @@ describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(h.gets(`/api/purchasing/receipts/${R1}`).length).toBeGreaterThan(0), T);
     fireEvent.click(await h.menuItem(/^Faturala/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
-    expect(h.state.navigations[0]).toMatchObject({ page: 'purchase-invoice-document', params: { receiptId: R1 } });
+    expect(h.state.navigations[0]).toMatchObject({ page: 'sales-purchase-invoice-entry', params: { receiptId: R1 } });
     expect(h.menuItems().some((item) => /Siparişsiz mal kabul/.test(item))).toBe(true);
     expect(h.menuItems().some((item) => /Eski ekran/.test(item))).toBe(false);
   });

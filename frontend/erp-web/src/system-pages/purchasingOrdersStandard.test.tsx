@@ -69,6 +69,8 @@ const openReceiptDialog = async () => {
 };
 
 describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => {
+  it('is a v9 preview standard', () => expect(h.standard).toMatchObject({ screenKey: KEY, version: 9, stage: 'preview' }));
+
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
   it('enables approve only on Draft and confirms before posting it', async () => {

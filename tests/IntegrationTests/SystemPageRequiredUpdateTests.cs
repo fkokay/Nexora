@@ -32,6 +32,29 @@ public sealed class SystemPageRequiredUpdateTests
     private static readonly string[] ChainItems = ["query:onayla", "query:onayiGeriAl", "query:iptal", "component:onaylaDugmesi",
         "component:onayiGeriAlDugmesi", "component:iptalDugmesi"];
 
+    [Fact]
+    public async Task Untouched_receipt_and_purchase_order_copies_open_invoice_entry_for_the_receipt()
+    {
+        await using var app = await StartApplicationAsync();
+        var receiptId = await SeedRowAsync(app, TenantA, "sales-purchase-receipts", Fixture("sales-purchase-receipts-v6.json"), published: true, 6);
+        var orderId = await SeedRowAsync(app, TenantA, "sales-purchasing", Fixture("sales-purchasing-v8.json"), published: true, 8);
+        using var client = Client(app, Mehmet, "TenantUser");
+
+        var receipts = await PublishedDefinitionAsync(client, "sales-purchase-receipts");
+        var orders = await PublishedDefinitionAsync(client, "sales-purchasing");
+
+        Assert.Equal("@sales-purchase-invoice-entry", Find(receipts, "faturalaDugmesi")!["props"]!["pageCode"]!.GetValue<string>());
+        Assert.Equal("@sales-purchase-invoice-entry", Find(receipts, "faturalaSatir")!["props"]!["pageCode"]!.GetValue<string>());
+        Assert.Equal("sales-purchase-invoice-entry", Find(orders, "faturalaDugmesi")!["props"]!["pageKey"]!.GetValue<string>());
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var updateKinds = await db.TenantCustomPageRevisions.AsNoTracking()
+            .Where(x => x.CustomPageId == receiptId || x.CustomPageId == orderId)
+            .Select(x => x.ChangeKind).ToListAsync();
+        Assert.Contains("Update:fatura-giris", updateKinds);
+        Assert.Equal(2, updateKinds.Count(x => x == "Update:fatura-giris"));
+    }
+
     [Theory]
     [InlineData("sales-orders-v1.json", 1)]
     [InlineData("sales-orders-v2.json", 2)]
@@ -283,8 +306,8 @@ public sealed class SystemPageRequiredUpdateTests
         var kinds = await db.TenantCustomPageRevisions.AsNoTracking().Where(x => x.CustomPageId == pageId)
             .OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync();
         Assert.Equal(version == 6
-            ? ["CreatedFromStandard", "Update:onay-iptal", "Update:project-context"]
-            : ["CreatedFromStandard", "Update:istege-sutun", "Update:onay-iptal", "Update:project-context"], kinds);
+            ? ["CreatedFromStandard", "Update:onay-iptal", "Update:fatura-giris", "Update:project-context"]
+            : ["CreatedFromStandard", "Update:istege-sutun", "Update:onay-iptal", "Update:fatura-giris", "Update:project-context"], kinds);
         Assert.Equal(kinds.Count - 1, await db.AuditEvents.CountAsync(x => x.Action == "system-page.standard-updated"));
     }
 
