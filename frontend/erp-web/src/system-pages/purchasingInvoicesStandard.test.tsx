@@ -53,7 +53,7 @@ afterEach(() => { h.reset(); cleanup(); setPageParams(KEY, {}); });
 
 describe('Alış faturaları standart tanımı', { timeout: 60000 }, () => {
   it('is a v4 preview Liste standard that uses only operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 6, stage: 'preview' });
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 7, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
     expect((h.standard.definition as unknown as { template: unknown }).template).toEqual({ name: 'list' });

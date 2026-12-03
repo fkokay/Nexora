@@ -9,6 +9,7 @@ import SupplierOrdersPage from '../SupplierOrdersPage';
 import PurchaseInvoiceEntryPage from '../PurchaseInvoiceEntryPage';
 import StandaloneSupplierInvoiceDraftPage from '../StandaloneSupplierInvoiceDraftPage';
 import { commandReason } from '../action-bar/commandReason';
+import { pageParamsOf, setPageParams } from '../pageNavigation';
 
 /*
  * Satınalma oluşturma ekranları: yeni satınalma siparişi, mal kabul faturası girişi, satınalma faturası taslakları.
@@ -95,6 +96,7 @@ beforeAll(() => {
 afterAll(() => vi.unstubAllGlobals());
 afterEach(() => {
   cleanup();
+  setPageParams('sales-purchase-invoice-entry', {});
   apiMock.mockClear();
   calls.length = 0;
   sessionStorage.clear();
@@ -196,8 +198,10 @@ describe('Yeni satınalma siparişi', () => {
 describe('Mal kabul faturası girişi', () => {
   it('saves the selected receipt invoice with the same body', async () => {
     const onInvoiceCreated = vi.fn();
+    setPageParams('sales-purchase-invoice-entry', { receiptId: 'r1' });
     renderScreen(<PurchaseInvoiceEntryPage token="t" role="TenantUser" onInvoiceCreated={onInvoiceCreated} />);
-    await openReceipt();
+    await screen.findByLabelText(/Tedarikçi fatura no/);
+    expect(pageParamsOf('sales-purchase-invoice-entry')).toEqual({});
     type(await screen.findByLabelText(/Tedarikçi fatura no/), 'TF-123');
     await act(async () => ctrlS());
     await waitFor(() => expect(sent('/api/purchasing/receipts/r1/invoice')).toBeDefined());

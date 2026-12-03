@@ -45,7 +45,7 @@ const standardListPages = new Set([
   "inventory-cost", "inventory-locations", "inventory-stock", "inventory-warehouses", "inventory-transfers",
   "commercial-contracts", "sales-distribution", "sales-promotions", "sales-purchase-delivery-notes",
   "sales-quotes", "sales-requests", "sales-purchase-quotes", "sales-orders", "sales-invoices",
-  "sales-deliveries", "sales-purchasing", "sales-purchase-invoices", "sales-purchase-receipts",
+  "sales-deliveries", "sales-purchasing", "sales-purchase-invoices", "sales-purchase-receipts", "sales-purchase-invoice-entry",
   "sales-returns", "sales-purchase-returns", "sales-customer-requests",
   "sales-purchase-invoice-drafts", "finance-instruments", "finance-budget", "finance-cash-budget",
   "finance-accounts", "finance-banks", "finance-statements", "finance-cash-flow", "finance-fx",

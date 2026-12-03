@@ -84,6 +84,9 @@ const BuiltInScreenViewsPage = lazy(() => import("./BuiltInScreenViewsPage"));
 const SalesPromotionsPage = lazy(() => import("./SalesPromotionsPage"));
 const SalesDistributionPage = lazy(() => import("./SalesDistributionPage"));
 const SalesQuotesPage = lazy(() => import("./SalesQuotesPage"));
+const PurchaseInvoiceEntryScreenPage = lazy(
+  () => import("./PurchaseInvoiceEntryScreenPage"),
+);
 const SalesRequestsPage = lazy(() => import("./SalesRequestsPage"));
 const PurchaseSupplierQuotesScreenPage = lazy(
   () => import("./PurchaseSupplierQuotesScreenPage"),
@@ -494,7 +497,7 @@ function LegacyPageRouter({
   if (page === "sales-purchase-order-create")
     return <LegacyCreateRedirect sourceKey={page} targetKey="purchase-order-document" noun="Satınalma siparişi" onNavigate={onNavigate} />;
   if (page === "sales-purchase-invoice-entry")
-    return <LegacyCreateRedirect sourceKey={page} targetKey="purchase-invoice-document" noun="Satınalma faturası" onNavigate={onNavigate} />;
+    return <PurchaseInvoiceEntryScreenPage {...salesPageProps} />;
   if (page === "sales-purchase-invoices")
     return <PurchaseInvoicesPage {...salesPageProps} />;
   if (page === "sales-purchase-receipts")

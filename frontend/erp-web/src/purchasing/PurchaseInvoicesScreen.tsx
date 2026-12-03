@@ -162,7 +162,7 @@ export function PurchaseInvoicesScreen({
     path: (id) => `/api/purchasing/invoices/${id}`,
     reloadKey: current ? JSON.stringify(current) : undefined,
   });
-  const openReceiptEntry = () => onNavigate("purchase-invoice-document");
+  const openReceiptEntry = () => onNavigate("sales-purchase-invoice-entry");
   const newCommand: CommandSpec = { primary: true, run: openReceiptEntry };
   const commands: PageCommands = {
     new: newCommand,

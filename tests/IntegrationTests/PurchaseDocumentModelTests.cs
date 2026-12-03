@@ -46,16 +46,16 @@ public sealed class PurchaseDocumentModelTests
     }
 
     [Theory]
-    [InlineData("sales-purchasing", "@purchase-order-document")]
-    [InlineData("sales-purchase-invoices", "@purchase-invoice-document")]
-    public void Purchase_lists_route_new_and_open_to_document(string listKey, string documentPage)
+    [InlineData("sales-purchasing", "@purchase-order-document", "@purchase-order-document")]
+    [InlineData("sales-purchase-invoices", "@sales-purchase-invoice-entry", "@purchase-invoice-document")]
+    public void Purchase_lists_route_new_and_open_to_document(string listKey, string newPage, string documentPage)
     {
         var standard = SystemPageStandards.All[listKey];
         using var json = System.Text.Json.JsonDocument.Parse(standard.DefinitionJson);
         var actionBar = json.RootElement.GetProperty("components").EnumerateArray()
             .Single(x => x.GetProperty("type").GetString() == "actionBar").GetProperty("props");
         Assert.Equal("page", actionBar.GetProperty("newAction").GetString());
-        Assert.Equal(documentPage, actionBar.GetProperty("newPageCode").GetString());
+        Assert.Equal(newPage, actionBar.GetProperty("newPageCode").GetString());
         Assert.Equal("page", actionBar.GetProperty("openAction").GetString());
         Assert.Equal(documentPage, actionBar.GetProperty("openPageCode").GetString());
         Assert.NotEmpty(standard.Updates);

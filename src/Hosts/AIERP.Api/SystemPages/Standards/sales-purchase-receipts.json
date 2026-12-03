@@ -3,7 +3,7 @@
   "title": "Mal kabulleri",
   "description": "Tedarikçi siparişlerinden ve siparişsiz girişlerden depoya alınan mal kabul belgelerini inceleyin.",
   "module": "Satın Alma",
-  "version": 6,
+  "version": 7,
   "stage": "preview",
   "items": {
     "component:suzgec": {
@@ -369,7 +369,7 @@
         "props": {
           "text": "Faturala",
           "actionType": "page",
-          "pageCode": "@purchase-invoice-document",
+          "pageCode": "@sales-purchase-invoice-entry",
           "target": "newTab",
           "params": [
             "receiptId={{liste.seciliSatir.id}}"
@@ -405,7 +405,7 @@
         "props": {
           "text": "Faturala",
           "actionType": "page",
-          "pageCode": "@purchase-invoice-document",
+          "pageCode": "@sales-purchase-invoice-entry",
           "target": "newTab",
           "params": [
             "receiptId={{liste.seciliSatir.id}}"
@@ -1151,5 +1151,5 @@
     }
   }
 ,
-  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":6,"set":[{"component":"liste","prop":"columns","from":[["code","purchaseOrderCode","receiptDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Mal kabul no","purchaseOrderCode=Tedarikçi siparişi","receiptDate=Kabul tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","createdAt=Oluşturulma"]]}]}]
+  "updates": [{"id":"fatura-giris","label":"Faturala mal kabul faturas\u0131 giri\u015f ekran\u0131n\u0131 a\u00e7ar","below":7,"set":[{"component":"faturalaSatir","prop":"pageCode","from":["@purchase-invoice-document"]},{"component":"faturalaDugmesi","prop":"pageCode","from":["@purchase-invoice-document"]}]},{"id":"project-context","label":"Project reference is available on document rows","below":6,"set":[{"component":"liste","prop":"columns","from":[["code","purchaseOrderCode","receiptDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Mal kabul no","purchaseOrderCode=Tedarikçi siparişi","receiptDate=Kabul tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","createdAt=Oluşturulma"]]}]}]
 }

@@ -140,6 +140,7 @@ const LONG_HINT =
 export type PurchaseInvoiceEntryPageProps = {
   token: string;
   role: string;
+  pageKey?: string;
   onInvoiceCreated?: (invoiceId: string) => void;
 };
 
@@ -281,6 +282,7 @@ function migrateFields(saved: ReceiptScreenField[]): ReceiptScreenField[] {
 
 export default function PurchaseInvoiceEntryPage({
   token,
+  pageKey = "sales-purchase-invoice-entry",
   onInvoiceCreated,
 }: PurchaseInvoiceEntryPageProps) {
   const [items, setItems] = useState<ReceiptOption[]>([]);
@@ -469,7 +471,7 @@ export default function PurchaseInvoiceEntryPage({
   const [pendingReceipt, setPendingReceipt] = useState<{ id: string; code?: string } | null>(null);
   const pendingReceiptRef = useRef(pendingReceipt);
   pendingReceiptRef.current = pendingReceipt;
-  usePurchasingPageParams("purchase-invoice-document", ["receiptId"], ({ receiptId }) => setPendingReceipt(receiptId ? { id: receiptId } : null));
+  usePurchasingPageParams(pageKey, ["receiptId"], ({ receiptId }) => setPendingReceipt(receiptId ? { id: receiptId } : null));
   useEffect(() => {
     if (!pendingReceipt || loading) return;
     const item = items.find((x) => x.id === pendingReceipt.id);

@@ -3,7 +3,7 @@
   "title": "Satınalma siparişleri",
   "description": "Tedarikçi siparişlerini, teslim alınan miktarları ve mal kabul ile fatura zincirini izleyin.",
   "module": "Satın Alma",
-  "version": 8,
+  "version": 9,
   "stage": "preview",
   "items": {
     "component:suzgec": {
@@ -882,7 +882,7 @@
         "props": {
           "text": "Faturala",
           "actionType": "erpPage",
-          "pageKey": "purchase-invoice-document",
+          "pageKey": "sales-purchase-invoice-entry",
           "target": "newTab",
           "params": [
             "receiptId={{kabulTablosu.seciliSatir.id}}"
@@ -1490,5 +1490,5 @@
       "append": [{ "component": "liste", "prop": "rowActions", "values": ["onaylaDugmesi", "iptalDugmesi"] }],
       "set": [{ "component": "liste", "prop": "valueLabels", "from": [["status:PendingApproval=Onay bekliyor", "status:Open=Açık", "status:PartiallyReceived=Kısmen alındı", "status:Received=Tam alındı", "status:Cancelled=İptal", "status:Rejected=Reddedildi"]] }] }
   ,
-    {"id":"project-context","label":"Project reference is available on document rows","below":8,"set":[{"component":"liste","prop":"columns","from":[["code","supplierName","orderDate","expectedReceiptDate","lineCount","receivedPercent","grandTotal","status","delayDays"]]},{"component":"liste","prop":"optionalColumns","from":[["expectedReceiptDate","lineCount","receivedPercent","delayDays"]]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","supplierName=Tedarikçi","orderDate=Sipariş tarihi","expectedReceiptDate=Beklenen teslim","lineCount=Satır","receivedPercent=Teslim alınan %","grandTotal=Genel toplam","currencyCode=Döviz","status=Durum","delayDays=Gecikme (gün)","receivedQuantity=Alınan miktar","orderedQuantity=Sipariş miktarı"]]}]}]
+    {"id":"fatura-giris","label":"Faturala mal kabul faturas\u0131 giri\u015f ekran\u0131n\u0131 a\u00e7ar","below":9,"set":[{"component":"faturalaDugmesi","prop":"pageKey","from":["purchase-invoice-document"]}]},{"id":"project-context","label":"Project reference is available on document rows","below":8,"set":[{"component":"liste","prop":"columns","from":[["code","supplierName","orderDate","expectedReceiptDate","lineCount","receivedPercent","grandTotal","status","delayDays"]]},{"component":"liste","prop":"optionalColumns","from":[["expectedReceiptDate","lineCount","receivedPercent","delayDays"]]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","supplierName=Tedarikçi","orderDate=Sipariş tarihi","expectedReceiptDate=Beklenen teslim","lineCount=Satır","receivedPercent=Teslim alınan %","grandTotal=Genel toplam","currencyCode=Döviz","status=Durum","delayDays=Gecikme (gün)","receivedQuantity=Alınan miktar","orderedQuantity=Sipariş miktarı"]]}]}]
 }

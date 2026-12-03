@@ -86,5 +86,8 @@ describe('module menus', () => {
     expect(rows).toContain('inventory-stock')
     // Hiding is presentation only: the page still belongs to its module for routing.
     expect(moduleForPage('inventory-stock-movements')?.railId).toBe('inventory')
+    const purchasing = moduleForPage('sales-purchase-invoice-entry')!
+    expect(purchasing.railId).toBe('purchasing')
+    expect(subNavRows(purchasing)).not.toContain('sales-purchase-invoice-entry')
   })
 })
