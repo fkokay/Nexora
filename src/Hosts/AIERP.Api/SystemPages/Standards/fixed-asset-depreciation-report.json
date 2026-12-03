@@ -72,7 +72,8 @@
       "since": 1,
       "label": "Amortisman rapor bölümü",
       "requires": [
-        "component:sonuc"
+        "component:sonuc",
+        "component:bekleyenNotu"
       ]
     },
     "component:bekleyenNotu": {
