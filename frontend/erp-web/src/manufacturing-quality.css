@@ -2,4 +2,5 @@
 #root .list-v2 .nx-def.quality-definition:not(.is-pane-open){grid-template-columns:minmax(0,1fr)}
 @media(min-width:1280px){#root .list-v2 .nx-def.quality-definition.is-pane-open{grid-template-columns:minmax(0,1fr) minmax(320px,.72fr)}}
 .quality-cancelled{margin:0;padding:10px 12px;border:1px solid #f1b8b4;border-radius:8px;background:#fdeceb;color:#9b1c14;overflow-wrap:anywhere}
-#root .quality-form :is(input,select,textarea,button):disabled{background:color-mix(in srgb,var(--nx-muted) 14%,var(--nx-surface));color:var(--nx-muted);cursor:not-allowed}
+/* Kabuğun genel giriş zemini !important ile verildiği için kilitli alan zemini de !important ister. */
+#root .quality-form :is(input,select,textarea,button):disabled{background:color-mix(in srgb,var(--nx-muted) 14%,var(--nx-surface))!important;color:var(--nx-muted);cursor:not-allowed}
