@@ -2674,10 +2674,10 @@ warehouses.MapPost("/{warehouseId:guid}/custom-fields/{definitionId:guid}/histor
     await db.SaveChangesAsync(); await transaction.CommitAsync();
     return Results.Ok(new WarehouseCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
-warehouses.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db) =>
+warehouses.MapGet("/", async (bool? activeOnly, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var items = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId).OrderBy(x => x.Name)
+    var items = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && (activeOnly != true || x.IsActive)).OrderBy(x => x.Name)
         .Select(x => new WarehouseView(x.Id, x.Code, x.Name, x.IsActive, x.RowVersion)).ToListAsync();
     return Results.Ok(items);
 });

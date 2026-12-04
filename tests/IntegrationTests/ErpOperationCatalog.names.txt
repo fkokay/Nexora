@@ -279,6 +279,8 @@ satinalma.teklif.getir
 satinalma.teklif.kalemleri
 satinalma.teklif.listele
 satinalma.teklif.ozelAlanTanimlari
+satis.dagitim.depolar
+satis.dagitim.listele
 satis.fatura.belge
 satis.fatura.doldur
 satis.fatura.getir
