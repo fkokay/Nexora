@@ -155,7 +155,12 @@ public static class SalesPlanningInquiryEndpoints
 public sealed record DistributionNeedView(Guid StockItemId, string StockCode, string StockName, string UnitCode,
     decimal OpenDemand, decimal OnHand, decimal ActiveReserved, decimal Available, decimal Uncovered, int OpenOrderCount);
 public sealed record DistributionNeedPage(object? Warehouse, IReadOnlyList<DistributionNeedView> Items, int Page, int PageSize,
-    int TotalCount, string Method);
+    int TotalCount, string Method)
+{
+    // "Bu sayfa" summary of the returned stock rows.
+    public decimal PageOpenDemand => Items.Sum(x => x.OpenDemand);
+    public decimal PageUncovered => Items.Sum(x => x.Uncovered);
+}
 public sealed record CampaignPerformanceView(Guid CampaignId, string Code, string Name, decimal DiscountPercent,
     DateOnly EffectiveFrom, DateOnly EffectiveThrough, bool IsActive, int Applications, IReadOnlyList<CurrencyAmount> DiscountTotals,
     int AppliedQuotes, int LinkedOrders, IReadOnlyList<CurrencyAmount> LinkedOrderTotals);

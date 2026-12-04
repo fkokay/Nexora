@@ -56,6 +56,8 @@ internal static partial class ErpOperationCatalog
         new("financialAccountId", "Kasa / banka hesabı kimliği"), new("financialAccountName", "Kasa / banka hesabı"),
         new("salesInvoiceId", "Fatura kimliği"), new("salesInvoiceLineId", "Fatura satırı kimliği"), new("returnDate", "İade tarihi"),
         new("transactionCount", "Hareket sayısı"),
+        new("openDemand", "Açık talep"), new("onHand", "Depo mevcudu"), new("activeReserved", "Rezervasyon"),
+        new("available", "Kullanılabilir"), new("uncovered", "Açıkta kalan"), new("openOrderCount", "Sipariş"),
         // Aşama B: belge kartları, önizleme (hesapla / onizle) ve kurlar (plasiyer ve vergi profili seçenekleri İK ve Satınalma işlemlerinden).
         new("rowKey", "Satır anahtarı"), new("exchangeRate", "Kur"), new("taxableAmount", "Matrah"),
         new("withholdingAmount", "Tevkifat tutarı"), new("rate", "Oran"), new("treatment", "Uygulama"), new("rateDate", "Kur tarihi"),
@@ -191,6 +193,12 @@ internal static partial class ErpOperationCatalog
         yield return Read(SalesModule, "satis.iade.getir", "Satış iadesi getir", returnsRoute + "/{id}", [id], Record(Columns<SalesReturnDetail>()));
         yield return Read(SalesModule, "satis.iade.satirlari", "Satış iadesinin satırları", returnsRoute + "/{id}", [id],
             List(Columns<SalesReturnLineView>(), "lines"));
+        // ---- Dağıtım ihtiyaç planı (salt okunur; depo zorunlu) ----
+        yield return Read(SalesModule, "satis.dagitim.depolar", "Dağıtım planı depoları (yalnız etkin)", "/api/warehouses",
+            [], List(Columns<WarehouseView>(), null)) with { FixedQuery = new Dictionary<string, object?>(StringComparer.Ordinal) { ["activeOnly"] = true } };
+        yield return Read(SalesModule, "satis.dagitim.listele", "Dağıtım ihtiyaç planını listele", "/api/sales/orders/distribution-plan",
+            [new ErpOperationParameter("warehouseId", "query", "guid", true), Query("q", "text"), .. paging],
+            List(Columns<DistributionNeedView>(), "items") with { MetaPaths = [.. pageMeta, "pageOpenDemand", "pageUncovered", "method"] });
         yield return Read(SalesModule, "satis.fatura.ozelAlanTanimlari", "Satış faturası özel alan tanımları", invoicesRoute + "/custom-fields", [],
             List(Columns<SalesInvoiceCustomFieldDefinitionView>(), null));
 

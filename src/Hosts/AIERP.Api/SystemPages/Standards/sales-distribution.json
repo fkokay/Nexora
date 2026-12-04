@@ -1,0 +1,280 @@
+{
+  "screenKey": "sales-distribution",
+  "title": "Dağıtım ihtiyaç planı",
+  "description": "Açık sipariş taleplerini seçilen depodaki mevcut stok ve aktif rezervasyonlarla karşılaştırır.",
+  "module": "Satış & cari",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:komutlar": {
+      "since": 1,
+      "label": "İşlem çubuğu",
+      "requires": [
+        "component:liste",
+        "component:suzgec",
+        "query:plan"
+      ]
+    },
+    "component:suzgec": {
+      "since": 1,
+      "label": "Süzgeç alanı (depo ve arama)",
+      "requires": [
+        "query:depolar"
+      ]
+    },
+    "component:liste": {
+      "since": 1,
+      "label": "Dağıtım ihtiyaç listesi",
+      "requires": [
+        "component:suzgec",
+        "query:plan"
+      ]
+    },
+    "component:talepGostergesi": {
+      "since": 1,
+      "label": "Açık talep göstergesi (bu sayfa)",
+      "requires": [
+        "query:plan"
+      ]
+    },
+    "component:acikGostergesi": {
+      "since": 1,
+      "label": "Karşılanmamış miktar göstergesi (bu sayfa)",
+      "requires": [
+        "query:plan"
+      ]
+    },
+    "component:detayKarti": {
+      "since": 1,
+      "label": "Detay paneli",
+      "requires": [
+        "component:liste"
+      ]
+    },
+    "component:yontemNotu": {
+      "since": 1,
+      "label": "Hesaplama yöntemi notu",
+      "requires": [
+        "query:plan"
+      ]
+    },
+    "query:plan": {
+      "since": 1,
+      "label": "Dağıtım ihtiyaç planını listele",
+      "requires": [
+        "component:liste",
+        "component:suzgec"
+      ]
+    },
+    "query:depolar": {
+      "since": 1,
+      "label": "Depo seçenekleri",
+      "requires": [
+        "component:suzgec"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "komutlar",
+        "type": "actionBar",
+        "name": "komutlar",
+        "props": {
+          "focusInput": "suzgec",
+          "exportTable": "liste",
+          "titleCount": "{{plan.meta.totalCount}}",
+          "hiddenCommands": [
+            "new",
+            "save",
+            "delete",
+            "print"
+          ],
+          "slot": "commands"
+        }
+      },
+      {
+        "id": "talepGostergesi",
+        "type": "metric",
+        "name": "talepGostergesi",
+        "props": {
+          "title": "Sayfadaki açık talep",
+          "value": "{{plan.meta.pageOpenDemand}}",
+          "format": "number",
+          "icon": "box",
+          "description": "bu sayfadaki açık sipariş satırları",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "acikGostergesi",
+        "type": "metric",
+        "name": "acikGostergesi",
+        "props": {
+          "title": "Sayfadaki karşılanmamış miktar",
+          "value": "{{plan.meta.pageUncovered}}",
+          "format": "number",
+          "icon": "alert",
+          "variant": "warning",
+          "description": "depo mevcudu sonrası",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "suzgec",
+        "type": "filterBar",
+        "name": "suzgec",
+        "props": {
+          "table": "liste",
+          "search": true,
+          "searchPlaceholder": "Kod veya stok adı ara",
+          "searchParam": "q",
+          "filters": [
+            "warehouseId|select|row|warehouseId|Depo|depolar:id:code:name|searchable,defaultFirst"
+          ],
+          "slot": "filters"
+        }
+      },
+      {
+        "id": "liste",
+        "type": "dataTable",
+        "name": "liste",
+        "props": {
+          "title": "Dağıtım ihtiyaç planı",
+          "query": "plan",
+          "paging": "server",
+          "pageSize": 25,
+          "columns": [
+            "stockCode",
+            "stockName",
+            "openDemand",
+            "onHand",
+            "activeReserved",
+            "available",
+            "uncovered",
+            "openOrderCount"
+          ],
+          "columnLabels": [
+            "stockCode=Stok kodu",
+            "stockName=Stok adı",
+            "openDemand=Açık talep",
+            "onHand=Depo mevcudu",
+            "activeReserved=Rezervasyon",
+            "available=Kullanılabilir",
+            "uncovered=Açıkta kalan",
+            "openOrderCount=Sipariş",
+            "unitCode=Birim"
+          ],
+          "columnUnits": [
+            "openDemand=unitCode",
+            "onHand=unitCode",
+            "activeReserved=unitCode",
+            "available=unitCode",
+            "uncovered=unitCode"
+          ],
+          "columnFormats": [
+            "stockCode=code",
+            "openDemand=number",
+            "onHand=number",
+            "activeReserved=number",
+            "available=number",
+            "uncovered=number",
+            "openOrderCount=number"
+          ],
+          "emptyText": "Açık satış siparişlerinde eşleşen ihtiyaç bulunamadı.",
+          "slot": "list"
+        }
+      },
+      {
+        "id": "detayKarti",
+        "type": "card",
+        "name": "detayKarti",
+        "props": {
+          "variant": "panel",
+          "title": "{{liste.seciliSatir.stockName}}",
+          "description": "{{liste.seciliSatir.stockCode}}",
+          "slot": "detail"
+        },
+        "children": [
+          {
+            "id": "ozetPaneli",
+            "type": "contextPanel",
+            "name": "ozetPaneli",
+            "props": {
+              "table": "liste",
+              "fields": [
+                "uncovered=Karşılanmamış",
+                "available=Kullanılabilir",
+                "openDemand=Açık talep",
+                "onHand=Depo mevcudu",
+                "activeReserved=Rezervasyon",
+                "openOrderCount=Sipariş",
+                "unitCode=Birim"
+              ]
+            }
+          },
+          {
+            "id": "panelNotu",
+            "type": "text",
+            "name": "panelNotu",
+            "props": {
+              "text": "Bu görünüm ihtiyaç analizidir; rezervasyon veya sipariş değiştirmez."
+            }
+          }
+        ]
+      },
+      {
+        "id": "yontemNotu",
+        "type": "text",
+        "name": "yontemNotu",
+        "props": {
+          "text": "{{plan.meta.method}}",
+          "slot": "below"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "plan",
+        "name": "plan",
+        "kind": "read",
+        "operation": "satis.dagitim.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "binding": "{{suzgec.warehouseId}}",
+            "type": "guid"
+          },
+          {
+            "name": "q",
+            "binding": "{{suzgec.q}}",
+            "type": "text"
+          },
+          {
+            "name": "page",
+            "binding": "{{liste.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{liste.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "depolar",
+        "name": "depolar",
+        "kind": "read",
+        "operation": "satis.dagitim.depolar",
+        "runOn": "load",
+        "parameters": []
+      }
+    ],
+    "template": {
+      "name": "list"
+    }
+  }
+}

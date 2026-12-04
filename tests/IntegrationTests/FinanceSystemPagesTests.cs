@@ -91,9 +91,10 @@ public sealed class FinanceSystemPagesTests
         }
         // The Dış Ticaret order options also fix their direction in the query (ForeignTradeSystemPagesTests);
         // satinalma.faturaTaslagi.giderHesaplari fixes its expense filter (PurchasingErpOperationCatalogTests);
-        // duranVarlik.kategori.etkinler fixes activeOnly for the acquisition form's category picker.
+        // duranVarlik.kategori.etkinler fixes activeOnly for the acquisition form's category picker; satis.dagitim.depolar fixes activeOnly.
         Assert.All(ErpOperationCatalog.All.Where(x => x.Name is not ("finans.hesap.pasifeAl" or "finans.hesap.aktifEt"
-            or "disTicaret.siparis.ithalatSecenekleri" or "disTicaret.siparis.ihracatSecenekleri" or "satinalma.faturaTaslagi.giderHesaplari" or "duranVarlik.kategori.etkinler")),
+            or "disTicaret.siparis.ithalatSecenekleri" or "disTicaret.siparis.ihracatSecenekleri" or "satinalma.faturaTaslagi.giderHesaplari" or "duranVarlik.kategori.etkinler"
+            or "satis.dagitim.depolar")),
             x => Assert.Null(x.FixedQuery));
 
         // G-F8: neither void has a source read, so both route parameters are required bindings of the page.
