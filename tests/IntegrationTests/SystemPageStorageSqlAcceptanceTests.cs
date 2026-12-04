@@ -85,10 +85,10 @@ public sealed class SystemPageStorageSqlAcceptanceTests
 
         await using var check = database.Context();
         var stored = await check.TenantCustomPages.AsNoTracking().SingleAsync(x => x.Id == pageId);
-        Assert.Equal(4, stored.Revision);
-        Assert.Equal(["CreatedFromStandard", "Update:zincir", "Update:rozet", "Update:etiket"], await check.TenantCustomPageRevisions.AsNoTracking()
+        Assert.Equal(6, stored.Revision);
+        Assert.Equal(["CreatedFromStandard", "Update:zincir", "Update:rozet", "Update:etiket", "Update:irsaliye-ac", "Update:project-context"], await check.TenantCustomPageRevisions.AsNoTracking()
             .Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync());
-        Assert.Equal(3, await check.AuditEvents.CountAsync(x => x.TenantId == tenantId && x.Action == "system-page.standard-updated"));
+        Assert.Equal(5, await check.AuditEvents.CountAsync(x => x.TenantId == tenantId && x.Action == "system-page.standard-updated"));
     }
 
     private static async Task AssertCheckViolationAsync(MigratedTenantDatabase database, TenantCustomPage page)

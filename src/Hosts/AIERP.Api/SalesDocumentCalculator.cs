@@ -162,7 +162,9 @@ internal static class SalesDocumentCalculator
     }
 
     private static SalesDocumentPreviewLine PreviewLine(string? rowKey, int index, NormalizedSalesLine line, SalesQuoteLineAmounts amounts, decimal withholding) =>
-        new(rowKey, index + 1, line.Base.StockItemId, line.Base.UnitCode ?? "", line.Base.Quantity, line.Base.UnitPrice,
+        new(rowKey, index + 1, line.Base.StockItemId, line.Base.UnitCode ?? "", line.Base.Quantity,
+            // Shown at the stored scale (decimal(18,4)); the amounts keep using the unrounded price, as the write does.
+            decimal.Round(line.Base.UnitPrice, 4, MidpointRounding.AwayFromZero),
             string.IsNullOrWhiteSpace(line.Input.UnitCode) ? line.Base.UnitCode ?? "" : line.Input.UnitCode.Trim().ToUpperInvariant(),
             line.Input.Quantity, line.EnteredCurrencyCode, line.Input.UnitPrice, line.Rate,
             amounts.LineSubtotal, amounts.DiscountAmount, amounts.LineSubtotal - amounts.DiscountAmount, amounts.TaxAmount, withholding, amounts.LineTotal);

@@ -52,6 +52,7 @@ internal static class InventoryTransactionHistory
         var ids = movements.Select(x => x.Id).ToArray();
         var traces = await db.InventoryTransactionTraces.AsNoTracking()
             .Where(x => x.TenantId == tenantId && ids.Contains(x.InventoryTransactionId))
+            .OrderBy(x => x.TrackingCode).ThenBy(x => x.Id)
             .Select(x => new { x.InventoryTransactionId, x.TrackingCode, x.Quantity, x.ExpiryDate }).ToListAsync();
         return traces.GroupBy(x => x.InventoryTransactionId).ToDictionary(g => g.Key,
             g => (IReadOnlyList<InventoryTrackingAllocationView>)g.Select(x => new InventoryTrackingAllocationView(x.TrackingCode, x.Quantity, x.ExpiryDate)).ToList());

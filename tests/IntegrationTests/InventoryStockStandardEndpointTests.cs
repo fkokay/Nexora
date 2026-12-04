@@ -240,6 +240,7 @@ public sealed class InventoryStockStandardMovementSqlAcceptanceTests
             platformDb.Tenants.Add(tenant);
             platformDb.Users.Add(new AppUser { Id = UserId, Email = $"stock-standard-{suffix}@example.invalid", DisplayName = "Synthetic Tenant User", PasswordHash = "test" });
             platformDb.TenantMemberships.Add(new TenantMembership { TenantId = TenantId, UserId = UserId, Role = "TenantUser" });
+            await TenantPermissionDefaults.AddTenantUserBaselineAsync(platformDb, TenantId);
             platformDb.TenantDatabaseCatalog.Add(new TenantDatabaseCatalogEntry
             {
                 TenantId = TenantId, Tenant = tenant, DatabaseName = new SqlConnectionStringBuilder(tenantConnection).InitialCatalog,
