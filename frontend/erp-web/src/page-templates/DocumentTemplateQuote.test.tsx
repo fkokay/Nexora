@@ -178,6 +178,19 @@ describe("Belge kalıbı · satış teklifi", () => {
     expect(calls.some((c) => c.url === "/api/sales/orders/preview")).toBe(false);
   });
 
+  it("hesap reddedilirse satırlar yerinde kalır: hata üstte görünür ve değer düzeltilebilir", async () => {
+    const base = mockedApi.getMockImplementation()!;
+    mockedApi.mockImplementation((async (url: string, token?: string, init?: RequestInit) => {
+      if (url === "/api/sales/quotes/preview") throw Object.assign(new Error("İskonto oranı 0 ile 100 arasında olmalıdır."), { status: 400 });
+      return base(url, token, init);
+    }) as never);
+    show();
+    await screen.findByText(/^TKL-7/, undefined, T);
+    fireEvent.change(screen.getByLabelText("İsk. % (satır 1)"), { target: { value: "3333" } });
+    expect((await screen.findByRole("alert", undefined, T)).textContent).toContain("İskonto oranı");
+    expect((screen.getByLabelText("İsk. % (satır 1)") as HTMLInputElement).value).toBe("3333");
+  });
+
   it("İlet teklifin send ucunu çağırır ve belge yenilenir", async () => {
     show();
     await screen.findByText(/^TKL-7/, undefined, T);
