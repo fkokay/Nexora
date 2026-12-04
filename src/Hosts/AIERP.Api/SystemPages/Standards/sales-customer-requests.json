@@ -568,18 +568,22 @@
             "props": {
               "title": "Satırlar",
               "query": "satirlar",
+              "variant": "list",
               "columns": [
                 "stockText",
-                "inputQuantity",
-                "inputUnitCode"
+                "quoteText",
+                "inputQuantity"
               ],
               "columnLabels": [
                 "stockText=Stok",
-                "inputQuantity=Miktar",
-                "inputUnitCode=Birim"
+                "quoteText=Teklif",
+                "inputQuantity=Miktar"
               ],
               "columnFormats": [
                 "inputQuantity=number"
+              ],
+              "columnUnits": [
+                "inputQuantity=inputUnitCode"
               ],
               "emptyText": "Satır yok."
             }

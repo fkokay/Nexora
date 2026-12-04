@@ -6,6 +6,7 @@ import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
 import { type LookupOption } from "../custom-page/LookupInput";
 import { emptyGridState, gridReducer, type GridAction, type GridColumn, type GridDraft, type GridState } from "../custom-page/gridState";
 import { api } from "../erpApi";
+import { localToday } from "../localDate";
 import { openWorkspacePage, setPageParams } from "../pageNavigation";
 import { PageShell, type ShellAction } from "./PageShell";
 import { loadDocumentModel, type ActivityRow, type DocumentModel } from "./documentApi";
@@ -31,7 +32,7 @@ type Account = { id: string; code: string; name: string; isActive: boolean };
 type Header = { code: string; entryDate: string; accountingBasis: string; description: string };
 
 const BASES = [["TDHP", "Türkiye · TDHP"], ["IFRS", "IFRS düzeltme fişi"]] as const;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localToday();
 const money = (value: number) => `${value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
 /** Tutar metni (virgül ya da nokta); boş ya da geçersizse 0. */
 const amount = (value: string | boolean | undefined) => {

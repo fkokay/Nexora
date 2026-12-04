@@ -1,6 +1,7 @@
 // Belge kalıbının sunucu uçları (belge kuralları PR 2): model, belge, örnek belge, alan değişince dolanlar, hesap, kayıt ve geçişler.
 // Belge modeline özgü her şey (uç kökü, kayıt anahtarı, başlık alanları, gövdeler) `DocumentBinding` kayıtlarındadır.
 import { api } from "../erpApi";
+import { localToday } from "../localDate";
 
 export type DocumentField = {
   code: string; label: string; type: string; required: boolean; optionsOperation: string | null; readOnly: boolean;
@@ -164,8 +165,8 @@ const PURCHASE_INVOICE_BINDING: DocumentBinding = {
       vatRate: line.vatPercent, standalonePurchaseReceiptLineId: null })) }),
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
-const inDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const today = () => localToday();
+const inDays = (days: number) => localToday(new Date(), days);
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
 const ORDER_BINDING: DocumentBinding = {
@@ -230,7 +231,7 @@ const DELIVERY_BINDING: DocumentBinding = {
   transitionRoutes: { sevket: "post", iptal: "void" }, creationRoutes: {}, pageKey: "sales-delivery-document", transitionBases: { sevket: "/api/sales/standalone-deliveries" },
   customFields: false, unpricedLines: true, maxLines: 200,
   dateFields: ["deliveryDate"], textFields: ["code"],
-  newValues: () => ({ code: `IRS-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${new Date().toISOString().slice(11, 16).replace(":", "")}`, deliveryDate: today(),
+  newValues: () => ({ code: `IRS-${today().replaceAll("-", "")}-${new Date().toTimeString().slice(0, 5).replace(":", "")}`, deliveryDate: today(),
     warehouseId: "", warehouseIdLabel: "", projectId: "", projectIdLabel: "" }),
   valuesOf: (e) => ({ code: str(e.code), deliveryDate: str(e.deliveryDate) || today(), warehouseId: str(e.warehouseId), warehouseIdLabel: str(e.warehouseName), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode) }),
   // İrsaliyenin hesap ucu yoktur: tutarlar kaydedilmiş fiyatlardan gelir, düzenlerken kayıttan sonra yenilenir.
