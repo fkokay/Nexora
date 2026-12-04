@@ -14,6 +14,7 @@ import {
   saveDocument, searchOptions, type BelgeDocument, type CustomFieldDefinition, type DocumentBinding, type DocumentModel, type OrderPreview,
   type PreviewLineRequest,
 } from "./documentApi";
+import { loadQuotePrefill } from "./quoteFromRequest";
 import { fieldEditable, isEditable, visibleColumns, type BelgeComponent, type BelgeLayout } from "./documentTemplateModel";
 import { useDocumentCalculation } from "./useDocumentCalculation";
 import "./page-templates.css";
@@ -126,9 +127,11 @@ function Mark({ id }: { id: string | null }) {
  * `previewState` verilirse (Studio tuvali) modelden örnek belge çizilir. `isPreview`: kayıt ve geçişler gönderilmez.
  */
 export function DocumentTemplate<C extends BelgeComponent>({ document: documentCode, layout, token, orderId, isPreview, previewState, title,
-  onSaved, onOpenDocument, renderExtra }: {
+  salesRequestId, onSaved, onOpenDocument, renderExtra }: {
   document: string; layout: BelgeLayout<C>; token?: string; orderId: string | null; isPreview: boolean; previewState?: string | null;
   title: string; onSaved?: (id: string) => void;
+  /** Yeni satış teklifinin doldurulacağı satış talebi (`salesRequestId` sayfa parametresi). */
+  salesRequestId?: string | null;
   /** Belgeden belge yeni belgeyi açar: belgeyi gösteren sayfanın anahtarı ve yeni belgenin kimliği. */
   onOpenDocument?: (pageKey: string, id: string) => void; renderExtra?: (components: C[]) => ReactNode;
 }) {
@@ -170,12 +173,21 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     let failedDefinitions = false;
     const definitionsLoad = sample || binding.kind === "inventory-transfer" ? Promise.resolve([] as CustomFieldDefinition[])
       : loadCustomFieldDefinitions(binding, token).catch(() => { failedDefinitions = true; return [] as CustomFieldDefinition[]; });
-    Promise.all([loadDocumentModel(documentCode, token), documentLoad, definitionsLoad])
-      .then(([loadedModel, loadedDoc, loadedDefinitions]) => {
+    const prefillLoad = !sample && !orderId && salesRequestId && documentCode === "satis.teklif"
+      ? loadQuotePrefill(salesRequestId, token) : Promise.resolve(null);
+    Promise.all([loadDocumentModel(documentCode, token), documentLoad, definitionsLoad, prefillLoad])
+      .then(([loadedModel, loadedDoc, loadedDefinitions, prefill]) => {
         if (!alive) return;
         setDefinitionsFailed(failedDefinitions); setDirty(false); fillFor.current = {};
         setModel(loadedModel); setDoc(loadedDoc); setDefinitions(loadedDefinitions.filter((d) => d.isActive !== false));
         setHeader(headerOf(binding, loadedDoc)); setGrid(rowsOf(loadedDoc)); setAvailable({});
+        if (prefill) {
+          // Doldurulan belge kaydedilmemiştir: sunucu hesabı çalışsın diye değişmiş sayılır.
+          const empty = headerOf(binding, null);
+          setHeader({ ...empty, ...prefill.header, values: { ...empty.values, ...prefill.header.values } });
+          setGrid(prefill.grid); setAvailable(prefill.available); setDirty(true);
+          setMessage({ tone: "info", text: prefill.message });
+        }
       })
       .catch((failure: unknown) => {
         if (!alive) return;
@@ -184,7 +196,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [binding, documentCode, known, orderId, previewState, sample, token, reload]);
+  }, [binding, documentCode, known, orderId, salesRequestId, previewState, sample, token, reload]);
 
   const status = doc?.doc.status ?? "Draft";
   const editable = (binding.kind === "inventory-transfer" ? !doc : isEditable(status)) && !loading && !busy;
@@ -227,6 +239,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   /** Stok seçilince modelin "dolanlar" listesi sunucudan doldurulur (birim, fiyat, KDV, iskonto, döviz, kullanılabilir). */
   const pickStock = (draft: GridDraft, value: string, label: string) => {
     edit(draft.key, "stockItemId", value, label);
+    // Talep satırı bağı yalnız aynı stokta geçerlidir.
+    if (draft.cells.salesRequestLineNumber && value !== draft.cells.stockItemId) dispatch({ type: "edit", key: draft.key, code: "salesRequestLineNumber", value: "" });
     dispatch({ type: "edit", key: draft.key, code: "exchangeRate", value: "" });
     fillFor.current[draft.key] = value;
     if (!value || !model) return;

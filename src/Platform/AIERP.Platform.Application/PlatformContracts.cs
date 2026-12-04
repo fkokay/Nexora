@@ -1915,7 +1915,15 @@ public sealed record SalesRequestWriteRequest(string? Code, Guid CustomerId, Dat
     IReadOnlyList<SalesRequestLineWriteRequest>? Lines);
 public sealed record SalesRequestCancelRequest(string? Reason);
 public sealed record SalesRequestLineView(int LineNumber, Guid StockItemId, string StockCode, string StockName, string UnitCode, decimal Quantity,
-    decimal? EnteredQuantity = null, string? EnteredUnitCode = null, IReadOnlyList<string>? QuoteCodes = null);
+    decimal? EnteredQuantity = null, string? EnteredUnitCode = null, IReadOnlyList<string>? QuoteCodes = null)
+{
+    public string StockText => StockCode + " · " + StockName;
+    /// <summary>Quantity and unit as the user typed them; the edit form sends this pair back unchanged.</summary>
+    public decimal InputQuantity => EnteredQuantity ?? Quantity;
+    public string InputUnitCode => EnteredUnitCode ?? UnitCode;
+    /// <summary>Quotes that already cover the line, or "Açık".</summary>
+    public string QuoteText => QuoteCodes is { Count: > 0 } codes ? string.Join(", ", codes) : "Açık";
+}
 public sealed record SalesRequestQuoteLink(Guid Id, string Code, SalesQuoteStatus Status, decimal GrandTotal, string CurrencyCode, DateOnly QuoteDate);
 public sealed record SalesRequestSummary(Guid Id, string Code, Guid CustomerId, string CustomerName, DateOnly RequestDate, DateOnly? NeededByDate,
     string? Description, SalesRequestStatus Status, int LineCount, int QuoteCount, DateTimeOffset CreatedAt);
@@ -1923,7 +1931,18 @@ public sealed record SalesRequestPage(IReadOnlyList<SalesRequestSummary> Items, 
 public sealed record SalesRequestView(Guid Id, string Code, Guid CustomerId, string CustomerName, string CurrencyCode, DateOnly RequestDate,
     DateOnly? NeededByDate, string? Description, SalesRequestStatus Status, string? CancelReason, DateTimeOffset CreatedAt,
     IReadOnlyList<SalesRequestLineView> Lines, IReadOnlyList<SalesRequestQuoteLink> Quotes,
-    string? CustomerCode = null, string? CustomerPhone = null, string? CustomerEmail = null);
+    string? CustomerCode = null, string? CustomerPhone = null, string? CustomerEmail = null)
+{
+    public int LineCount => Lines.Count;
+    public int QuoteCount => Quotes.Count;
+    public string StatusText => Status switch
+    {
+        SalesRequestStatus.Open => "Açık",
+        SalesRequestStatus.PartiallyQuoted => "Kısmen teklif verildi",
+        SalesRequestStatus.Quoted => "Teklif verildi",
+        _ => "İptal"
+    };
+}
 public sealed record SalesRequestBulkDeleteRequest(IReadOnlyList<Guid>? Ids);
 public sealed record SalesRequestBulkDeleteResult(int Deleted, IReadOnlyList<string> SkippedCodes);
 

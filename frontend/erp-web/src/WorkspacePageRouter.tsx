@@ -754,10 +754,13 @@ function LegacyDocumentCard({ onNavigate, documentKey, noun, openKey, openParam,
 }) {
   const params = usePageParams(documentKey);
   const id = params.id ?? "";
+  // Satış talebinden teklif: eski Yeni teklif ekranı talebi aynı adlı parametreden okur.
+  const salesRequestId = params.salesRequestId ?? "";
   useEffect(() => {
     if (id) setPageParams(openKey, { [openParam]: id });
+    else if (salesRequestId) setPageParams(createKey, { salesRequestId });
     onNavigate(id ? openKey : createKey);
     requestClosePage(documentKey);
-  }, [id, onNavigate, documentKey, openKey, openParam, createKey]);
+  }, [id, salesRequestId, onNavigate, documentKey, openKey, openParam, createKey]);
   return <div className="panel page-loading" role="status">{noun} eski kartta açılıyor…</div>;
 }

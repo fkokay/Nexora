@@ -64,6 +64,10 @@ internal static partial class ErpOperationCatalog
         new("appliedPercent", "Uygulanan indirim %"), new("totalDiscountAmount", "Teklif toplam iskontosu"),
         new("openDemand", "Açık talep"), new("onHand", "Depo mevcudu"), new("activeReserved", "Rezervasyon"),
         new("available", "Kullanılabilir"), new("uncovered", "Açıkta kalan"), new("openOrderCount", "Sipariş"),
+        // Satış talepleri.
+        new("requestDate", "Talep tarihi"), new("neededByDate", "İhtiyaç tarihi"), new("quoteCount", "Teklif"), new("cancelReason", "İptal gerekçesi"),
+        new("customerPhone", "Müşteri telefonu"), new("customerEmail", "Müşteri e-postası"), new("statusText", "Durum"), new("stockText", "Stok"),
+        new("inputQuantity", "Miktar"), new("inputUnitCode", "Birim"), new("quoteText", "Teklif"),
         // Aşama B: belge kartları, önizleme (hesapla / onizle) ve kurlar (plasiyer ve vergi profili seçenekleri İK ve Satınalma işlemlerinden).
         new("rowKey", "Satır anahtarı"), new("exchangeRate", "Kur"), new("taxableAmount", "Matrah"),
         new("withholdingAmount", "Tevkifat tutarı"), new("rate", "Oran"), new("treatment", "Uygulama"), new("rateDate", "Kur tarihi"),
@@ -192,6 +196,36 @@ internal static partial class ErpOperationCatalog
             "/api/customer-collections/{id}/void", [id], None, null, null);
         yield return Write(SalesModule, "satis.fatura.iadeIptal", "Satış iadesini iptal et", "update", "POST", "/api/sales/returns/{id}/void",
             [id], None, null, null);
+        // ---- Satış talepleri (müşteriden gelen ürün talebi; teklif belgesi talepten doldurulur) ----
+        const string requestsRoute = "/api/sales/requests";
+        const string requestRoute = requestsRoute + "/{id}";
+        static ErpOperationColumn Added(string code, string type) => new(code, Label(code), type);
+        var requestSummary = Columns<SalesRequestSummary>();
+        var requestColumns = Columns<SalesRequestView>()
+            .Concat([Added("lineCount", "int"), Added("quoteCount", "int"), Added("statusText", "text")]).ToArray();
+        var requestLineColumns = Columns<SalesRequestLineView>()
+            .Concat([Added("stockText", "text"), Added("inputQuantity", "decimal"), Added("inputUnitCode", "text"), Added("quoteText", "text")]).ToArray();
+        yield return Read(SalesModule, "satis.talep.listele", "Satış taleplerini listele", requestsRoute, [Query("q", "text"), .. paging],
+            List(requestSummary, "items") with { MetaPaths = pageMeta });
+        yield return Read(SalesModule, "satis.talep.getir", "Satış talebi getir", requestRoute, [id], Record(requestColumns));
+        yield return Read(SalesModule, "satis.talep.satirlari", "Satış talebinin satırları", requestRoute, [id], List(requestLineColumns, "lines"));
+        yield return Read(SalesModule, "satis.talep.teklifleri", "Satış talebinden hazırlanan teklifler", requestRoute, [id],
+            List(Columns<SalesRequestQuoteLink>(), "quotes"));
+        // Active customers for the request form; includeId keeps the saved customer selectable when editing.
+        yield return Read(SalesModule, "satis.talep.musteriler", "Satış talebi için müşteriler", "/api/customers",
+            [Query("q", "text"), Query("includeId", "guid")], List(Columns<CustomerView>(), "items")) with
+        {
+            FixedQuery = new Dictionary<string, object?>(StringComparer.Ordinal) { ["type"] = "Customer,Both", ["status"] = "Active" }
+        };
+        ErpOperationParameter[] requestBody =
+            [.. BodyParameters<SalesRequestWriteRequest>(sourceBacked: false), ListParameter<SalesRequestLineWriteRequest>("lines")];
+        yield return Write(SalesModule, "satis.talep.olustur", "Satış talebi oluştur", "insert", "POST", requestsRoute,
+            requestBody, Record(requestSummary), null, null);
+        yield return Write(SalesModule, "satis.talep.guncelle", "Satış talebini güncelle", "update", "PUT", requestRoute,
+            [id, .. requestBody], Record(requestColumns), null, null);
+        yield return Write(SalesModule, "satis.talep.iptalEt", "Satış talebini iptal et", "update", "POST", requestRoute + "/cancel",
+            [id, .. BodyParameters<SalesRequestCancelRequest>(sourceBacked: false)], Record(requestColumns), null, null);
+        yield return Write(SalesModule, "satis.talep.sil", "Satış talebini sil", "delete", "DELETE", requestRoute, [id], None, null, null);
         // ---- Satış iadeleri (liste ve salt okunur belge; iade faturadan oluşturulur, iptali satis.fatura.iadeIptal) ----
         const string returnsRoute = "/api/sales/returns";
         yield return Read(SalesModule, "satis.iade.listele", "Satış iadelerini listele", returnsRoute, [Query("q", "text"), .. paging],

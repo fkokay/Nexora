@@ -44,6 +44,7 @@ manufacturing-recipe-document=1
 manufacturing-recipes=3
 purchase-invoice-document=3
 purchase-order-document=3
+sales-customer-requests=1
 sales-deliveries=5
 sales-delivery-document=2
 sales-distribution=1
