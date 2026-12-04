@@ -54,7 +54,7 @@ internal static partial class ErpOperationCatalog
         new("deliverySentAt", "Sevk tarihi (e-belge)"),
         new("collectionDate", "Tahsilat tarihi"), new("paymentMethod", "Ödeme yöntemi"), new("reference", "Referans"),
         new("financialAccountId", "Kasa / banka hesabı kimliği"), new("financialAccountName", "Kasa / banka hesabı"),
-        new("salesInvoiceId", "Fatura kimliği"), new("returnDate", "İade tarihi"),
+        new("salesInvoiceId", "Fatura kimliği"), new("salesInvoiceLineId", "Fatura satırı kimliği"), new("returnDate", "İade tarihi"),
         new("transactionCount", "Hareket sayısı"),
         // Aşama B: belge kartları, önizleme (hesapla / onizle) ve kurlar (plasiyer ve vergi profili seçenekleri İK ve Satınalma işlemlerinden).
         new("rowKey", "Satır anahtarı"), new("exchangeRate", "Kur"), new("taxableAmount", "Matrah"),
@@ -184,6 +184,13 @@ internal static partial class ErpOperationCatalog
             "/api/customer-collections/{id}/void", [id], None, null, null);
         yield return Write(SalesModule, "satis.fatura.iadeIptal", "Satış iadesini iptal et", "update", "POST", "/api/sales/returns/{id}/void",
             [id], None, null, null);
+        // ---- Satış iadeleri (liste ve salt okunur belge; iade faturadan oluşturulur, iptali satis.fatura.iadeIptal) ----
+        const string returnsRoute = "/api/sales/returns";
+        yield return Read(SalesModule, "satis.iade.listele", "Satış iadelerini listele", returnsRoute, [Query("q", "text"), .. paging],
+            List(Columns<SalesReturnListItem>(), "items") with { MetaPaths = pageTotals });
+        yield return Read(SalesModule, "satis.iade.getir", "Satış iadesi getir", returnsRoute + "/{id}", [id], Record(Columns<SalesReturnDetail>()));
+        yield return Read(SalesModule, "satis.iade.satirlari", "Satış iadesinin satırları", returnsRoute + "/{id}", [id],
+            List(Columns<SalesReturnLineView>(), "lines"));
         yield return Read(SalesModule, "satis.fatura.ozelAlanTanimlari", "Satış faturası özel alan tanımları", invoicesRoute + "/custom-fields", [],
             List(Columns<SalesInvoiceCustomFieldDefinitionView>(), null));
 

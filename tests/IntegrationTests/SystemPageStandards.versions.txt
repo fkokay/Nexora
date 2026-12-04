@@ -60,3 +60,4 @@ sales-purchasing=9
 sales-quote-document=2
 sales-quotes=4
 sales-requests=5
+sales-returns=1

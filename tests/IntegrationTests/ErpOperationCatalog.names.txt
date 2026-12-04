@@ -295,6 +295,9 @@ satis.fatura.sil
 satis.fatura.tahsilatEkle
 satis.fatura.tahsilatIptal
 satis.fatura.tahsilatlari
+satis.iade.getir
+satis.iade.listele
+satis.iade.satirlari
 satis.irsaliye.belge
 satis.irsaliye.doldur
 satis.irsaliye.faturalastir
