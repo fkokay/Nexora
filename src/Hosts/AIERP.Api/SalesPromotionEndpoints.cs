@@ -132,6 +132,14 @@ public sealed record SalesPromotionCampaignWriteRequest(string? Code, string? Na
     DateOnly EffectiveFrom, DateOnly EffectiveThrough, bool IsActive = true);
 public sealed record SalesPromotionApplyRequest(Guid QuoteId);
 public sealed record SalesPromotionCampaignView(Guid Id, string Code, string Name, decimal DiscountPercent,
-    DateOnly EffectiveFrom, DateOnly EffectiveThrough, bool IsActive, int ApplicationCount);
+    DateOnly EffectiveFrom, DateOnly EffectiveThrough, bool IsActive, int ApplicationCount)
+{
+    // Whether the campaign is usable today (Turkey calendar): passive wins, then the date range decides.
+    public string State => !IsActive ? "Inactive" : EffectiveFrom > Today ? "Planned" : EffectiveThrough < Today ? "Expired" : "Current";
+    /// <summary>Days left of a campaign usable today, else null.</summary>
+    public int? DaysLeft => State == "Current" ? EffectiveThrough.DayNumber - Today.DayNumber : null;
+    public bool EndingSoon => DaysLeft is <= 7;
+    private static DateOnly Today => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(3)).DateTime);
+}
 public sealed record SalesPromotionApplicationView(Guid CampaignId, string CampaignCode, Guid QuoteId, string QuoteCode,
     decimal AppliedPercent, decimal DiscountAmount, decimal TotalDiscountAmount, decimal GrandTotal);

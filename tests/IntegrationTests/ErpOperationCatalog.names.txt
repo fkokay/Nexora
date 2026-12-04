@@ -311,6 +311,15 @@ satis.irsaliye.listele
 satis.irsaliye.olustur
 satis.irsaliye.sevket
 satis.irsaliye.sil
+satis.kampanya.etkinlestir
+satis.kampanya.guncelle
+satis.kampanya.listele
+satis.kampanya.olustur
+satis.kampanya.ozet
+satis.kampanya.pasifeAl
+satis.kampanya.performans
+satis.kampanya.taslakTeklifler
+satis.kampanya.uygula
 satis.kurlar
 satis.siparis.belge
 satis.siparis.doldur

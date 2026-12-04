@@ -56,6 +56,12 @@ internal static partial class ErpOperationCatalog
         new("financialAccountId", "Kasa / banka hesabı kimliği"), new("financialAccountName", "Kasa / banka hesabı"),
         new("salesInvoiceId", "Fatura kimliği"), new("salesInvoiceLineId", "Fatura satırı kimliği"), new("returnDate", "İade tarihi"),
         new("transactionCount", "Hareket sayısı"),
+        new("effectiveFrom", "Başlangıç"), new("effectiveThrough", "Bitiş"),
+        new("applicationCount", "Uygulama"), new("state", "Durum"), new("daysLeft", "Kalan gün"), new("endingSoon", "Yakında bitiyor"),
+        new("campaignId", "Kampanya kimliği"), new("campaignCode", "Kampanya kodu"), new("applications", "Uygulama"),
+        new("appliedQuotes", "Uygulanan teklifler"), new("linkedOrders", "Bağlantılı sipariş"),
+        new("discountTotalsText", "İndirim tutarı"), new("linkedOrderTotalsText", "Sipariş toplamı"), new("conversionPercent", "Dönüşüm %"),
+        new("appliedPercent", "Uygulanan indirim %"), new("totalDiscountAmount", "Teklif toplam iskontosu"),
         new("openDemand", "Açık talep"), new("onHand", "Depo mevcudu"), new("activeReserved", "Rezervasyon"),
         new("available", "Kullanılabilir"), new("uncovered", "Açıkta kalan"), new("openOrderCount", "Sipariş"),
         // Aşama B: belge kartları, önizleme (hesapla / onizle) ve kurlar (plasiyer ve vergi profili seçenekleri İK ve Satınalma işlemlerinden).
@@ -199,6 +205,41 @@ internal static partial class ErpOperationCatalog
         yield return Read(SalesModule, "satis.dagitim.listele", "Dağıtım ihtiyaç planını listele", "/api/sales/orders/distribution-plan",
             [new ErpOperationParameter("warehouseId", "query", "guid", true), Query("q", "text"), .. paging],
             List(Columns<DistributionNeedView>(), "items") with { MetaPaths = [.. pageMeta, "pageOpenDemand", "pageUncovered", "method"] });
+        // ---- Kampanyalar: liste, kayıt (yalnız firma yöneticisi), teklife uygulama ve performans ----
+        const string campaignsRoute = "/api/sales/promotions";
+        static ErpOperationColumn Computed(string code, string type) => new(code, Label(code), type);
+        var campaignColumns = Columns<SalesPromotionCampaignView>()
+            .Concat([Computed("state", "text"), Computed("daysLeft", "int"), Computed("endingSoon", "bool")]).ToArray();
+        yield return Read(SalesModule, "satis.kampanya.listele", "Kampanyaları listele", campaignsRoute, [], List(campaignColumns, null));
+        yield return Write(SalesModule, "satis.kampanya.olustur", "Kampanya oluştur", "insert", "POST", campaignsRoute,
+            BodyParameters<SalesPromotionCampaignWriteRequest>(sourceBacked: false), Record(campaignColumns), null, null, requiresTenantAdmin: true);
+        // PUT replaces the card; the page binds every field from the form or the selected row.
+        yield return Write(SalesModule, "satis.kampanya.guncelle", "Kampanyayı güncelle", "update", "PUT", campaignsRoute + "/{id}",
+            [id, .. BodyParameters<SalesPromotionCampaignWriteRequest>(sourceBacked: false)], Record(campaignColumns), null, null, requiresTenantAdmin: true);
+        yield return Write(SalesModule, "satis.kampanya.pasifeAl", "Kampanyayı pasifleştir", "update", "PUT", campaignsRoute + "/{id}",
+            [id, .. BodyParameters<SalesPromotionCampaignWriteRequest>(sourceBacked: false, exclude: "isActive")], Record(campaignColumns), null,
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["isActive"] = false }, requiresTenantAdmin: true);
+        yield return Write(SalesModule, "satis.kampanya.etkinlestir", "Kampanyayı etkinleştir", "update", "PUT", campaignsRoute + "/{id}",
+            [id, .. BodyParameters<SalesPromotionCampaignWriteRequest>(sourceBacked: false, exclude: "isActive")], Record(campaignColumns), null,
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["isActive"] = true }, requiresTenantAdmin: true);
+        yield return Write(SalesModule, "satis.kampanya.uygula", "Kampanyayı teklife uygula", "update", "POST", campaignsRoute + "/{id}/apply",
+            [id, .. BodyParameters<SalesPromotionApplyRequest>(sourceBacked: false)], Record(Columns<SalesPromotionApplicationView>()), null, null);
+        yield return Read(SalesModule, "satis.kampanya.taslakTeklifler", "Kampanya uygulanabilecek taslak teklifler", "/api/sales/quotes", [],
+            List(Columns<SalesQuoteSummary>(), "items")) with
+        {
+            FixedQuery = new Dictionary<string, object?>(StringComparer.Ordinal) { ["status"] = "Draft", ["pageSize"] = 100 }
+        };
+        var performanceColumns = Columns<CampaignPerformanceView>()
+            .Concat([Computed("discountTotalsText", "text"), Computed("linkedOrderTotalsText", "text"), Computed("conversionPercent", "decimal")]).ToArray();
+        // All campaigns on one page (100 is the API cap), for the indicator cards.
+        yield return Read(SalesModule, "satis.kampanya.ozet", "Tüm kampanyaların performans özeti", "/api/sales/quotes/campaign-performance", [],
+            List(performanceColumns, "items") with { MetaPaths = ["pageAppliedQuotes", "pageLinkedOrders", "pageDiscountText"] }) with
+        {
+            FixedQuery = new Dictionary<string, object?>(StringComparer.Ordinal) { ["pageSize"] = 100 }
+        };
+        yield return Read(SalesModule, "satis.kampanya.performans", "Kampanya performansı", "/api/sales/quotes/campaign-performance",
+            [Query("campaignId", "guid"), Query("q", "text"), Query("from", "date"), Query("through", "date"), .. paging],
+            List(performanceColumns, "items") with { MetaPaths = [.. pageMeta, "pageAppliedQuotes", "pageLinkedOrders", "pageDiscountText", "method"] });
         yield return Read(SalesModule, "satis.fatura.ozelAlanTanimlari", "Satış faturası özel alan tanımları", invoicesRoute + "/custom-fields", [],
             List(Columns<SalesInvoiceCustomFieldDefinitionView>(), null));
 

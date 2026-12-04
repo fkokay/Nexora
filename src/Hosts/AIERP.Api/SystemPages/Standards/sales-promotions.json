@@ -1,0 +1,1280 @@
+{
+  "screenKey": "sales-promotions",
+  "title": "Kampanyalar ve promosyonlar",
+  "description": "Tarih aralığına bağlı yüzde indirimleri taslak satış tekliflerine uygulayın.",
+  "module": "Satış & cari",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:komutlar": {
+      "since": 1,
+      "label": "İşlem çubuğu",
+      "requires": [
+        "component:duzenleDugmesi",
+        "component:yeniDugmesi",
+        "query:kampanyalar"
+      ]
+    },
+    "component:etkinGostergesi": {
+      "since": 1,
+      "label": "Etkin kampanya göstergesi",
+      "requires": [
+        "query:kampanyalar"
+      ]
+    },
+    "component:bitenGostergesi": {
+      "since": 1,
+      "label": "Yakında biten göstergesi",
+      "requires": [
+        "query:kampanyalar"
+      ]
+    },
+    "component:uygulananGostergesi": {
+      "since": 1,
+      "label": "Uygulanan teklif göstergesi",
+      "requires": [
+        "query:ozet"
+      ]
+    },
+    "component:indirimGostergesi": {
+      "since": 1,
+      "label": "Verilen indirim göstergesi",
+      "requires": [
+        "query:ozet"
+      ]
+    },
+    "component:suzgec": {
+      "since": 1,
+      "label": "Süzgeç alanı",
+      "requires": [
+        "component:liste"
+      ]
+    },
+    "component:liste": {
+      "since": 1,
+      "label": "Kampanya listesi",
+      "requires": [
+        "component:duzenleDugmesi",
+        "component:etkinDugmesi",
+        "component:pasifDugmesi",
+        "component:uygulaDugmesi",
+        "query:kampanyalar"
+      ]
+    },
+    "component:yeniDugmesi": {
+      "since": 1,
+      "label": "Yeni kampanya komutu",
+      "requires": [
+        "component:yeniPenceresi"
+      ]
+    },
+    "component:duzenleDugmesi": {
+      "since": 1,
+      "label": "Kampanyayı aç komutu",
+      "requires": [
+        "component:duzenlePenceresi"
+      ]
+    },
+    "component:uygulaDugmesi": {
+      "since": 1,
+      "label": "Teklife uygula komutu",
+      "requires": [
+        "component:uygulaPenceresi"
+      ]
+    },
+    "component:pasifDugmesi": {
+      "since": 1,
+      "label": "Pasifleştir komutu",
+      "requires": [
+        "query:pasifeAl"
+      ]
+    },
+    "component:etkinDugmesi": {
+      "since": 1,
+      "label": "Etkinleştir komutu",
+      "requires": [
+        "query:etkinlestir"
+      ]
+    },
+    "component:raporDugmesi": {
+      "since": 1,
+      "label": "Performans raporu komutu",
+      "requires": [
+        "component:raporPenceresi"
+      ]
+    },
+    "component:detayKarti": {
+      "since": 1,
+      "label": "Detay paneli",
+      "requires": [
+        "component:liste",
+        "query:performans"
+      ]
+    },
+    "component:yeniPenceresi": {
+      "since": 1,
+      "label": "Yeni kampanya: penceresi",
+      "requires": [
+        "component:yeniForm",
+        "component:yeniNotu",
+        "query:olustur"
+      ]
+    },
+    "component:yeniForm": {
+      "since": 1,
+      "label": "Yeni kampanya: formu",
+      "requires": [
+        "component:yeniAd",
+        "component:yeniBaslangic",
+        "component:yeniBitis",
+        "component:yeniKod",
+        "component:yeniOran"
+      ]
+    },
+    "component:yeniNotu": {
+      "since": 1,
+      "label": "Yeni kampanya: notu",
+      "requires": []
+    },
+    "component:yeniKod": {
+      "since": 1,
+      "label": "Yeni kampanya: kodu",
+      "requires": []
+    },
+    "component:yeniAd": {
+      "since": 1,
+      "label": "Yeni kampanya: adı",
+      "requires": []
+    },
+    "component:yeniOran": {
+      "since": 1,
+      "label": "Yeni kampanya: indirim yüzdesi",
+      "requires": []
+    },
+    "component:yeniBaslangic": {
+      "since": 1,
+      "label": "Yeni kampanya: başlangıcı",
+      "requires": []
+    },
+    "component:yeniBitis": {
+      "since": 1,
+      "label": "Yeni kampanya: bitişi",
+      "requires": []
+    },
+    "component:duzenlePenceresi": {
+      "since": 1,
+      "label": "Kampanya düzenleme: penceresi",
+      "requires": [
+        "component:duzenleForm",
+        "component:duzenleNotu",
+        "query:guncelle"
+      ]
+    },
+    "component:duzenleForm": {
+      "since": 1,
+      "label": "Kampanya düzenleme: formu",
+      "requires": [
+        "component:duzenleAd",
+        "component:duzenleBaslangic",
+        "component:duzenleBitis",
+        "component:duzenleKod",
+        "component:duzenleOran"
+      ]
+    },
+    "component:duzenleNotu": {
+      "since": 1,
+      "label": "Kampanya düzenleme: notu",
+      "requires": []
+    },
+    "component:duzenleKod": {
+      "since": 1,
+      "label": "Kampanya düzenleme: kodu",
+      "requires": []
+    },
+    "component:duzenleAd": {
+      "since": 1,
+      "label": "Kampanya düzenleme: adı",
+      "requires": []
+    },
+    "component:duzenleOran": {
+      "since": 1,
+      "label": "Kampanya düzenleme: indirim yüzdesi",
+      "requires": []
+    },
+    "component:duzenleBaslangic": {
+      "since": 1,
+      "label": "Kampanya düzenleme: başlangıcı",
+      "requires": []
+    },
+    "component:duzenleBitis": {
+      "since": 1,
+      "label": "Kampanya düzenleme: bitişi",
+      "requires": []
+    },
+    "component:uygulaPenceresi": {
+      "since": 1,
+      "label": "Teklife uygula penceresi",
+      "requires": [
+        "component:teklifSecimi",
+        "component:uygulaNotu",
+        "query:uygula"
+      ]
+    },
+    "component:teklifSecimi": {
+      "since": 1,
+      "label": "Taslak teklif seçimi",
+      "requires": [
+        "query:taslakTeklifler"
+      ]
+    },
+    "component:uygulaNotu": {
+      "since": 1,
+      "label": "Teklife uygulama notu",
+      "requires": []
+    },
+    "component:raporPenceresi": {
+      "since": 1,
+      "label": "Performans raporu penceresi",
+      "requires": [
+        "component:raporFormu",
+        "component:raporNotu",
+        "component:raporTablosu"
+      ]
+    },
+    "component:raporFormu": {
+      "since": 1,
+      "label": "Rapor süzgeçleri",
+      "requires": [
+        "component:raporArama",
+        "component:raporBaslangic",
+        "component:raporBitis"
+      ]
+    },
+    "component:raporArama": {
+      "since": 1,
+      "label": "Rapor: kampanya araması",
+      "requires": []
+    },
+    "component:raporBaslangic": {
+      "since": 1,
+      "label": "Rapor: ilk tarih",
+      "requires": []
+    },
+    "component:raporBitis": {
+      "since": 1,
+      "label": "Rapor: son tarih",
+      "requires": []
+    },
+    "component:raporTablosu": {
+      "since": 1,
+      "label": "Rapor tablosu",
+      "requires": [
+        "query:performansRaporu"
+      ]
+    },
+    "component:raporNotu": {
+      "since": 1,
+      "label": "Rapor yöntem notu",
+      "requires": [
+        "query:performansRaporu"
+      ]
+    },
+    "query:kampanyalar": {
+      "since": 1,
+      "label": "Kampanyaları listele"
+    },
+    "query:ozet": {
+      "since": 1,
+      "label": "Tüm kampanyalar performans özeti"
+    },
+    "query:performans": {
+      "since": 1,
+      "label": "Seçili kampanya performansı"
+    },
+    "query:performansRaporu": {
+      "since": 1,
+      "label": "Performans raporu verisi"
+    },
+    "query:taslakTeklifler": {
+      "since": 1,
+      "label": "Taslak teklifler"
+    },
+    "query:olustur": {
+      "since": 1,
+      "label": "Kampanya oluştur"
+    },
+    "query:guncelle": {
+      "since": 1,
+      "label": "Kampanyayı güncelle"
+    },
+    "query:pasifeAl": {
+      "since": 1,
+      "label": "Kampanyayı pasifleştir"
+    },
+    "query:etkinlestir": {
+      "since": 1,
+      "label": "Kampanyayı etkinleştir"
+    },
+    "query:uygula": {
+      "since": 1,
+      "label": "Kampanyayı teklife uygula"
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "komutlar",
+        "type": "actionBar",
+        "name": "komutlar",
+        "props": {
+          "newButton": "yeniDugmesi",
+          "openButton": "duzenleDugmesi",
+          "focusInput": "suzgec",
+          "exportTable": "liste",
+          "titleCount": "{{kampanyalar.rowCount}}",
+          "hiddenCommands": [
+            "save",
+            "delete",
+            "print"
+          ],
+          "slot": "commands"
+        }
+      },
+      {
+        "id": "etkinGostergesi",
+        "type": "metric",
+        "name": "etkinGostergesi",
+        "props": {
+          "title": "Etkin kampanya",
+          "query": "kampanyalar",
+          "countWhen": "kampanyalar.satir.state == 'Current'",
+          "icon": "percent",
+          "variant": "success",
+          "description": "bugün geçerli",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "bitenGostergesi",
+        "type": "metric",
+        "name": "bitenGostergesi",
+        "props": {
+          "title": "7 gün içinde bitiyor",
+          "query": "kampanyalar",
+          "countWhen": "kampanyalar.satir.endingSoon == true",
+          "icon": "clock",
+          "variant": "warning",
+          "description": "bugün geçerli olanlar",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "uygulananGostergesi",
+        "type": "metric",
+        "name": "uygulananGostergesi",
+        "props": {
+          "title": "Uygulanan teklif",
+          "value": "{{ozet.meta.pageAppliedQuotes}}",
+          "format": "number",
+          "icon": "check",
+          "description": "{{ozet.meta.pageLinkedOrders}} siparişe dönüştü",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "indirimGostergesi",
+        "type": "metric",
+        "name": "indirimGostergesi",
+        "props": {
+          "title": "Verilen indirim",
+          "value": "{{ozet.meta.pageDiscountText}}",
+          "icon": "wallet",
+          "description": "tüm kampanyalar",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "suzgec",
+        "type": "filterBar",
+        "name": "suzgec",
+        "props": {
+          "table": "liste",
+          "search": true,
+          "searchPlaceholder": "Kod veya ad ara",
+          "searchColumns": [
+            "code",
+            "name"
+          ],
+          "filters": [
+            "state|select|row||Durum"
+          ],
+          "slot": "filters"
+        }
+      },
+      {
+        "id": "liste",
+        "type": "dataTable",
+        "name": "liste",
+        "props": {
+          "title": "Kampanyalar",
+          "query": "kampanyalar",
+          "columns": [
+            "code",
+            "name",
+            "discountPercent",
+            "effectiveFrom",
+            "effectiveThrough",
+            "state",
+            "applicationCount"
+          ],
+          "columnLabels": [
+            "code=Kampanya kodu",
+            "name=Kampanya adı",
+            "discountPercent=İndirim (%)",
+            "effectiveFrom=Başlangıç",
+            "effectiveThrough=Bitiş",
+            "state=Durum",
+            "applicationCount=Uygulama"
+          ],
+          "columnFormats": [
+            "code=code",
+            "discountPercent=number",
+            "effectiveFrom=date",
+            "effectiveThrough=date",
+            "state=status",
+            "applicationCount=number"
+          ],
+          "valueLabels": [
+            "state:Current=Geçerli",
+            "state:Planned=Planlanan",
+            "state:Expired=Süresi doldu",
+            "state:Inactive=Pasif"
+          ],
+          "toneMap": [
+            "Geçerli=success",
+            "Planlanan=info",
+            "Süresi doldu=info",
+            "Pasif=info"
+          ],
+          "rowActions": [
+            "duzenleDugmesi",
+            "uygulaDugmesi",
+            "pasifDugmesi",
+            "etkinDugmesi"
+          ],
+          "rowOpenAction": "duzenleDugmesi",
+          "emptyText": "Henüz kampanya tanımlanmamış.",
+          "slot": "list"
+        }
+      },
+      {
+        "id": "yeniDugmesi",
+        "type": "button",
+        "name": "yeniDugmesi",
+        "props": {
+          "text": "Yeni kampanya",
+          "actionType": "openDialog",
+          "dialogId": "yeniPenceresi",
+          "disabledWhen": "kullanici.rol != 'TenantAdmin'",
+          "disabledReason": "Kampanyaları yalnız firma yöneticisi değiştirebilir.",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "duzenleDugmesi",
+        "type": "button",
+        "name": "duzenleDugmesi",
+        "props": {
+          "text": "Aç",
+          "actionType": "openDialog",
+          "dialogId": "duzenlePenceresi",
+          "disabledWhen": "liste.seciliSatir.id == null || kullanici.rol != 'TenantAdmin'",
+          "disabledReason": "Bir kampanya seçin; düzenleme yalnız firma yöneticisindedir.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "uygulaDugmesi",
+        "type": "button",
+        "name": "uygulaDugmesi",
+        "props": {
+          "text": "Teklife uygula",
+          "actionType": "openDialog",
+          "dialogId": "uygulaPenceresi",
+          "disabledWhen": "liste.seciliSatir.state != 'Current'",
+          "disabledReason": "Yalnız bugün geçerli kampanya uygulanabilir.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "pasifDugmesi",
+        "type": "button",
+        "name": "pasifDugmesi",
+        "props": {
+          "text": "Pasifleştir",
+          "actionType": "query",
+          "queryId": "pasifeAl",
+          "confirmEnabled": true,
+          "confirmText": "“{{liste.seciliSatir.name}}” kampanyası pasifleştirilsin mi?",
+          "successMessage": "Kampanya pasifleştirildi.",
+          "refreshQueries": [
+            "kampanyalar"
+          ],
+          "visibleWhen": "liste.seciliSatir.isActive == true",
+          "disabledWhen": "kullanici.rol != 'TenantAdmin'",
+          "disabledReason": "Kampanyaları yalnız firma yöneticisi değiştirebilir.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "etkinDugmesi",
+        "type": "button",
+        "name": "etkinDugmesi",
+        "props": {
+          "text": "Etkinleştir",
+          "actionType": "query",
+          "queryId": "etkinlestir",
+          "confirmEnabled": true,
+          "confirmText": "“{{liste.seciliSatir.name}}” kampanyası yeniden etkinleştirilsin mi?",
+          "successMessage": "Kampanya yeniden etkinleştirildi.",
+          "refreshQueries": [
+            "kampanyalar"
+          ],
+          "visibleWhen": "liste.seciliSatir.isActive == false",
+          "disabledWhen": "kullanici.rol != 'TenantAdmin'",
+          "disabledReason": "Kampanyaları yalnız firma yöneticisi değiştirebilir.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "raporDugmesi",
+        "type": "button",
+        "name": "raporDugmesi",
+        "props": {
+          "text": "Performans raporu",
+          "actionType": "openDialog",
+          "dialogId": "raporPenceresi",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "detayKarti",
+        "type": "card",
+        "name": "detayKarti",
+        "props": {
+          "variant": "panel",
+          "title": "{{liste.seciliSatir.name}}",
+          "description": "{{liste.seciliSatir.code}}",
+          "slot": "detail"
+        },
+        "children": [
+          {
+            "id": "ozetPaneli",
+            "type": "contextPanel",
+            "name": "ozetPaneli",
+            "props": {
+              "table": "liste",
+              "fields": [
+                "discountPercent=İndirim (%)",
+                "effectiveFrom=Başlangıç",
+                "effectiveThrough=Bitiş",
+                "daysLeft=Kalan gün",
+                "applicationCount=Uygulama"
+              ]
+            }
+          },
+          {
+            "id": "panelUygulanan",
+            "type": "metric",
+            "name": "panelUygulanan",
+            "props": {
+              "title": "Uygulanan teklif",
+              "value": "{{performans.rows[0].appliedQuotes}}",
+              "format": "number"
+            }
+          },
+          {
+            "id": "panelIndirim",
+            "type": "metric",
+            "name": "panelIndirim",
+            "props": {
+              "title": "Verilen indirim",
+              "value": "{{performans.rows[0].discountTotalsText}}"
+            }
+          },
+          {
+            "id": "panelSiparis",
+            "type": "metric",
+            "name": "panelSiparis",
+            "props": {
+              "title": "Bağlantılı sipariş",
+              "value": "{{performans.rows[0].linkedOrders}}",
+              "format": "number"
+            }
+          },
+          {
+            "id": "panelSiparisToplami",
+            "type": "metric",
+            "name": "panelSiparisToplami",
+            "props": {
+              "title": "Sipariş toplamı",
+              "value": "{{performans.rows[0].linkedOrderTotalsText}}"
+            }
+          },
+          {
+            "id": "panelDonusum",
+            "type": "metric",
+            "name": "panelDonusum",
+            "props": {
+              "title": "Dönüşüm %",
+              "value": "{{performans.rows[0].conversionPercent}}",
+              "format": "number"
+            }
+          },
+          {
+            "id": "panelSilNotu",
+            "type": "text",
+            "name": "panelSilNotu",
+            "props": {
+              "text": "Kampanyalar silinmez; kullanımdan kaldırmak için Pasifleştir."
+            }
+          }
+        ]
+      },
+      {
+        "id": "yeniPenceresi",
+        "type": "dialog",
+        "name": "yeniPenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "md",
+          "title": "Satış kampanyası",
+          "contains": [
+            "yeniForm",
+            "yeniNotu"
+          ],
+          "saveQuery": "olustur",
+          "saveLabel": "Kampanya oluştur",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "kampanyalar"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "yeniForm",
+        "type": "formCard",
+        "name": "yeniForm",
+        "props": {
+          "columns": 2,
+          "inputs": [
+            "yeniKod",
+            "yeniAd",
+            "yeniOran",
+            "yeniBaslangic",
+            "yeniBitis"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniNotu",
+        "type": "text",
+        "name": "yeniNotu",
+        "props": {
+          "text": "İndirim tutarları sunucuda hesaplanır. Kampanya işlemleri firma yöneticisi yetkisi gerektirir.",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniKod",
+        "type": "input",
+        "name": "yeniKod",
+        "props": {
+          "inputType": "text",
+          "label": "Kampanya kodu",
+          "slot": "dialog",
+          "required": true,
+          "maxLength": 40,
+          "upperCase": true
+        }
+      },
+      {
+        "id": "yeniAd",
+        "type": "input",
+        "name": "yeniAd",
+        "props": {
+          "inputType": "text",
+          "label": "Kampanya adı",
+          "slot": "dialog",
+          "required": true,
+          "maxLength": 120
+        }
+      },
+      {
+        "id": "yeniOran",
+        "type": "input",
+        "name": "yeniOran",
+        "props": {
+          "inputType": "number",
+          "label": "İndirim yüzdesi",
+          "slot": "dialog",
+          "required": true,
+          "min": 0.01,
+          "max": 100,
+          "step": 0.01,
+          "defaultValue": "10"
+        }
+      },
+      {
+        "id": "yeniBaslangic",
+        "type": "input",
+        "name": "yeniBaslangic",
+        "props": {
+          "inputType": "date",
+          "label": "Başlangıç tarihi",
+          "slot": "dialog",
+          "required": true,
+          "defaultValue": "{{bugun}}"
+        }
+      },
+      {
+        "id": "yeniBitis",
+        "type": "input",
+        "name": "yeniBitis",
+        "props": {
+          "inputType": "date",
+          "label": "Bitiş tarihi",
+          "slot": "dialog",
+          "required": true
+        }
+      },
+      {
+        "id": "duzenlePenceresi",
+        "type": "dialog",
+        "name": "duzenlePenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "md",
+          "title": "Kampanyayı düzenle · {{liste.seciliSatir.code}}",
+          "contains": [
+            "duzenleForm",
+            "duzenleNotu"
+          ],
+          "saveQuery": "guncelle",
+          "saveLabel": "Kaydet",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "kampanyalar"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "duzenleForm",
+        "type": "formCard",
+        "name": "duzenleForm",
+        "props": {
+          "columns": 2,
+          "inputs": [
+            "duzenleKod",
+            "duzenleAd",
+            "duzenleOran",
+            "duzenleBaslangic",
+            "duzenleBitis"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleNotu",
+        "type": "text",
+        "name": "duzenleNotu",
+        "props": {
+          "text": "İndirim tutarları sunucuda hesaplanır. Kampanya işlemleri firma yöneticisi yetkisi gerektirir.",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleKod",
+        "type": "input",
+        "name": "duzenleKod",
+        "props": {
+          "inputType": "text",
+          "label": "Kampanya kodu",
+          "slot": "dialog",
+          "required": true,
+          "maxLength": 40,
+          "upperCase": true,
+          "defaultValue": "{{liste.seciliSatir.code}}"
+        }
+      },
+      {
+        "id": "duzenleAd",
+        "type": "input",
+        "name": "duzenleAd",
+        "props": {
+          "inputType": "text",
+          "label": "Kampanya adı",
+          "slot": "dialog",
+          "required": true,
+          "maxLength": 120,
+          "defaultValue": "{{liste.seciliSatir.name}}"
+        }
+      },
+      {
+        "id": "duzenleOran",
+        "type": "input",
+        "name": "duzenleOran",
+        "props": {
+          "inputType": "number",
+          "label": "İndirim yüzdesi",
+          "slot": "dialog",
+          "required": true,
+          "min": 0.01,
+          "max": 100,
+          "step": 0.01,
+          "defaultValue": "{{liste.seciliSatir.discountPercent}}"
+        }
+      },
+      {
+        "id": "duzenleBaslangic",
+        "type": "input",
+        "name": "duzenleBaslangic",
+        "props": {
+          "inputType": "date",
+          "label": "Başlangıç tarihi",
+          "slot": "dialog",
+          "required": true,
+          "defaultValue": "{{liste.seciliSatir.effectiveFrom}}"
+        }
+      },
+      {
+        "id": "duzenleBitis",
+        "type": "input",
+        "name": "duzenleBitis",
+        "props": {
+          "inputType": "date",
+          "label": "Bitiş tarihi",
+          "slot": "dialog",
+          "required": true,
+          "defaultValue": "{{liste.seciliSatir.effectiveThrough}}"
+        }
+      },
+      {
+        "id": "uygulaPenceresi",
+        "type": "dialog",
+        "name": "uygulaPenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "md",
+          "title": "Teklife uygula · {{liste.seciliSatir.code}}",
+          "contains": [
+            "teklifSecimi",
+            "uygulaNotu"
+          ],
+          "saveQuery": "uygula",
+          "saveLabel": "İndirimi uygula",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "kampanyalar",
+            "taslakTeklifler",
+            "ozet",
+            "performans"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "teklifSecimi",
+        "type": "input",
+        "name": "teklifSecimi",
+        "props": {
+          "inputType": "select",
+          "label": "Taslak teklif",
+          "slot": "dialog",
+          "required": true,
+          "optionsQuery": "taslakTeklifler",
+          "optionValueColumn": "id",
+          "optionLabelColumn": "code",
+          "optionDescriptionColumn": "customerName",
+          "optionsWhen": "satir.lineCount > 0 && satir.quoteDate >= liste.seciliSatir.effectiveFrom && satir.quoteDate <= liste.seciliSatir.effectiveThrough"
+        }
+      },
+      {
+        "id": "uygulaNotu",
+        "type": "text",
+        "name": "uygulaNotu",
+        "props": {
+          "text": "Teklif taslak olmalı, en az bir satırı bulunmalı ve tarihi kampanya aralığında olmalı. Kampanya aynı teklife bir kez uygulanır.",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "raporPenceresi",
+        "type": "dialog",
+        "name": "raporPenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "xl",
+          "title": "Kampanya performansı",
+          "contains": [
+            "raporFormu",
+            "raporTablosu",
+            "raporNotu"
+          ],
+          "resetOnOpen": true,
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "raporFormu",
+        "type": "formCard",
+        "name": "raporFormu",
+        "props": {
+          "columns": 3,
+          "inputs": [
+            "raporArama",
+            "raporBaslangic",
+            "raporBitis"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "raporArama",
+        "type": "input",
+        "name": "raporArama",
+        "props": {
+          "inputType": "text",
+          "label": "Kod veya ad",
+          "slot": "dialog",
+          "maxLength": 120
+        }
+      },
+      {
+        "id": "raporBaslangic",
+        "type": "input",
+        "name": "raporBaslangic",
+        "props": {
+          "inputType": "date",
+          "label": "Uygulama tarihi (ilk)",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "raporBitis",
+        "type": "input",
+        "name": "raporBitis",
+        "props": {
+          "inputType": "date",
+          "label": "Uygulama tarihi (son)",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "raporTablosu",
+        "type": "dataTable",
+        "name": "raporTablosu",
+        "props": {
+          "title": "Performans",
+          "query": "performansRaporu",
+          "paging": "server",
+          "pageSize": 25,
+          "columns": [
+            "code",
+            "name",
+            "applications",
+            "appliedQuotes",
+            "discountTotalsText",
+            "linkedOrders",
+            "linkedOrderTotalsText"
+          ],
+          "columnLabels": [
+            "code=Kampanya kodu",
+            "name=Kampanya",
+            "applications=Uygulama",
+            "appliedQuotes=Uygulanan teklifler",
+            "discountTotalsText=İndirim tutarı",
+            "linkedOrders=Bağlantılı sipariş",
+            "linkedOrderTotalsText=Sipariş toplamı"
+          ],
+          "columnFormats": [
+            "code=code",
+            "applications=number",
+            "appliedQuotes=number",
+            "linkedOrders=number"
+          ],
+          "emptyText": "Eşleşen kampanya yok.",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "raporNotu",
+        "type": "text",
+        "name": "raporNotu",
+        "props": {
+          "text": "{{performansRaporu.meta.method}}",
+          "slot": "dialog"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "kampanyalar",
+        "name": "kampanyalar",
+        "kind": "read",
+        "operation": "satis.kampanya.listele",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
+        "id": "ozet",
+        "name": "ozet",
+        "kind": "read",
+        "operation": "satis.kampanya.ozet",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
+        "id": "performans",
+        "name": "performans",
+        "kind": "read",
+        "operation": "satis.kampanya.performans",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "performansRaporu",
+        "name": "performansRaporu",
+        "kind": "read",
+        "operation": "satis.kampanya.performans",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "q",
+            "binding": "{{raporArama.value}}",
+            "type": "text"
+          },
+          {
+            "name": "from",
+            "binding": "{{raporBaslangic.value}}",
+            "type": "date"
+          },
+          {
+            "name": "through",
+            "binding": "{{raporBitis.value}}",
+            "type": "date"
+          },
+          {
+            "name": "page",
+            "binding": "{{raporTablosu.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{raporTablosu.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "taslakTeklifler",
+        "name": "taslakTeklifler",
+        "kind": "read",
+        "operation": "satis.kampanya.taslakTeklifler",
+        "runOn": "load",
+        "parameters": []
+      },
+      {
+        "id": "olustur",
+        "name": "olustur",
+        "kind": "insert",
+        "operation": "satis.kampanya.olustur",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "code",
+            "binding": "{{yeniKod.value}}",
+            "type": "text"
+          },
+          {
+            "name": "name",
+            "binding": "{{yeniAd.value}}",
+            "type": "text"
+          },
+          {
+            "name": "discountPercent",
+            "binding": "{{yeniOran.value}}",
+            "type": "decimal"
+          },
+          {
+            "name": "effectiveFrom",
+            "binding": "{{yeniBaslangic.value}}",
+            "type": "date"
+          },
+          {
+            "name": "effectiveThrough",
+            "binding": "{{yeniBitis.value}}",
+            "type": "date"
+          }
+        ]
+      },
+      {
+        "id": "guncelle",
+        "name": "guncelle",
+        "kind": "update",
+        "operation": "satis.kampanya.guncelle",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "code",
+            "binding": "{{duzenleKod.value}}",
+            "type": "text"
+          },
+          {
+            "name": "name",
+            "binding": "{{duzenleAd.value}}",
+            "type": "text"
+          },
+          {
+            "name": "discountPercent",
+            "binding": "{{duzenleOran.value}}",
+            "type": "decimal"
+          },
+          {
+            "name": "effectiveFrom",
+            "binding": "{{duzenleBaslangic.value}}",
+            "type": "date"
+          },
+          {
+            "name": "effectiveThrough",
+            "binding": "{{duzenleBitis.value}}",
+            "type": "date"
+          },
+          {
+            "name": "isActive",
+            "binding": "{{liste.seciliSatir.isActive}}",
+            "type": "bool"
+          }
+        ]
+      },
+      {
+        "id": "pasifeAl",
+        "name": "pasifeAl",
+        "kind": "update",
+        "operation": "satis.kampanya.pasifeAl",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "code",
+            "binding": "{{liste.seciliSatir.code}}",
+            "type": "text"
+          },
+          {
+            "name": "name",
+            "binding": "{{liste.seciliSatir.name}}",
+            "type": "text"
+          },
+          {
+            "name": "discountPercent",
+            "binding": "{{liste.seciliSatir.discountPercent}}",
+            "type": "decimal"
+          },
+          {
+            "name": "effectiveFrom",
+            "binding": "{{liste.seciliSatir.effectiveFrom}}",
+            "type": "date"
+          },
+          {
+            "name": "effectiveThrough",
+            "binding": "{{liste.seciliSatir.effectiveThrough}}",
+            "type": "date"
+          }
+        ]
+      },
+      {
+        "id": "etkinlestir",
+        "name": "etkinlestir",
+        "kind": "update",
+        "operation": "satis.kampanya.etkinlestir",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "code",
+            "binding": "{{liste.seciliSatir.code}}",
+            "type": "text"
+          },
+          {
+            "name": "name",
+            "binding": "{{liste.seciliSatir.name}}",
+            "type": "text"
+          },
+          {
+            "name": "discountPercent",
+            "binding": "{{liste.seciliSatir.discountPercent}}",
+            "type": "decimal"
+          },
+          {
+            "name": "effectiveFrom",
+            "binding": "{{liste.seciliSatir.effectiveFrom}}",
+            "type": "date"
+          },
+          {
+            "name": "effectiveThrough",
+            "binding": "{{liste.seciliSatir.effectiveThrough}}",
+            "type": "date"
+          }
+        ]
+      },
+      {
+        "id": "uygula",
+        "name": "uygula",
+        "kind": "update",
+        "operation": "satis.kampanya.uygula",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "quoteId",
+            "binding": "{{teklifSecimi.value}}",
+            "type": "guid"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "list"
+    }
+  }
+}
