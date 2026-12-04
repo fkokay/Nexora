@@ -47,6 +47,12 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.writes()).toEqual([]);
   });
 
+  it('the side panel shows each line with its quantity and unit', async () => {
+    h.setup(respond);
+    await h.select('ST-0011');
+    await waitFor(() => expect([...document.querySelectorAll('.tenant-page-compact li')].map((item) => item.textContent).join('|')).toContain('5 TOP'), T);
+  });
+
   it('a quoted request cannot be edited, cancelled or deleted', async () => {
     h.setup(respond);
     await h.select('ST-0010');
