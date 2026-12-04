@@ -318,6 +318,7 @@ satis.kampanya.olustur
 satis.kampanya.ozet
 satis.kampanya.pasifeAl
 satis.kampanya.performans
+satis.kampanya.sil
 satis.kampanya.taslakTeklifler
 satis.kampanya.uygula
 satis.kurlar

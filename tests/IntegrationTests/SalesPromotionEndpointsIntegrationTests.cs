@@ -38,10 +38,17 @@ public sealed class SalesPromotionEndpointsIntegrationTests
         quote.Lines.Add(new SalesQuoteLine { TenantId = tenantA, Quote = quote, LineNumber = 1, StockItemId = item.Id, StockItem = item,
             StockCode = item.Code, StockName = item.Name, UnitCode = "EA", Quantity = 2, UnitPrice = 100, DiscountPercent = 10,
             VatPercent = 20, LineSubtotal = 200, DiscountAmount = 20, TaxAmount = 36, LineTotal = 216 });
+        // A VAT-included line keeps its VAT inside the entered price: 120 gross is 100 net.
+        var vatIncluded = new SalesQuote { TenantId = tenantA, Tenant = tenant, CustomerId = customer.Id, Customer = customer,
+            Code = "Q-2", QuoteDate = today, ValidUntil = today.AddDays(14), Status = SalesQuoteStatus.Draft,
+            Subtotal = 100, DiscountTotal = 0, TaxTotal = 20, GrandTotal = 120 };
+        vatIncluded.Lines.Add(new SalesQuoteLine { TenantId = tenantA, Quote = vatIncluded, LineNumber = 1, StockItemId = item.Id, StockItem = item,
+            StockCode = item.Code, StockName = item.Name, UnitCode = "EA", Quantity = 1, UnitPrice = 120, VatPercent = 20, IsVatIncluded = true,
+            LineSubtotal = 100, TaxAmount = 20, LineTotal = 120 });
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>(); await db.Database.EnsureCreatedAsync();
-            db.Tenants.AddRange(tenant, otherTenant); db.CustomerAccounts.Add(customer); db.StockItems.Add(item); db.SalesQuotes.Add(quote); await db.SaveChangesAsync();
+            db.Tenants.AddRange(tenant, otherTenant); db.CustomerAccounts.Add(customer); db.StockItems.Add(item); db.SalesQuotes.AddRange(quote, vatIncluded); await db.SaveChangesAsync();
         }
 
         using var client = app.GetTestClient(); client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantA.ToString());
@@ -60,6 +67,24 @@ public sealed class SalesPromotionEndpointsIntegrationTests
         Assert.Equal(38m, appliedBody.RootElement.GetProperty("totalDiscountAmount").GetDecimal());
         Assert.Equal(194.4m, appliedBody.RootElement.GetProperty("grandTotal").GetDecimal());
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/sales/promotions/{campaignId}/apply", new { quoteId = quote.Id })).StatusCode);
+
+        using var appliedGross = await client.PostAsJsonAsync($"/api/sales/promotions/{campaignId}/apply", new { quoteId = vatIncluded.Id });
+        using var appliedGrossBody = JsonDocument.Parse(await appliedGross.Content.ReadAsStringAsync());
+        Assert.Equal(10m, appliedGrossBody.RootElement.GetProperty("discountAmount").GetDecimal());
+        Assert.Equal(108m, appliedGrossBody.RootElement.GetProperty("grandTotal").GetDecimal());
+
+        // Applied campaigns cannot be deleted; an unused one can, but only by a firm admin of the same firm.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/sales/promotions/{campaignId}")).StatusCode);
+        using var unused = await client.PostAsJsonAsync("/api/sales/promotions/", new { code = "unused", name = "Unused", discountPercent = 5m, effectiveFrom = today, effectiveThrough = today, isActive = true });
+        using var unusedBody = JsonDocument.Parse(await unused.Content.ReadAsStringAsync()); var unusedId = unusedBody.RootElement.GetProperty("id").GetGuid();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/sales/promotions/{unusedId}")).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-Role");
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantB.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/sales/promotions/{unusedId}")).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantA.ToString());
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/sales/promotions/{unusedId}")).StatusCode);
+        Assert.Single(await client.GetFromJsonAsync<JsonElement[]>("/api/sales/promotions/") ?? Array.Empty<JsonElement>());
 
         client.DefaultRequestHeaders.Remove("X-Test-Tenant"); client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantB.ToString());
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/sales/promotions/{campaignId}/apply", new { quoteId = quote.Id })).StatusCode);

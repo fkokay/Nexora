@@ -8,6 +8,7 @@ public sealed class SalesPromotionPermissionRoutingTests
     [InlineData("GET", "/api/sales/promotions/", "erp.sales-promotions.read")]
     [InlineData("POST", "/api/sales/promotions/", "erp.sales-promotions.create")]
     [InlineData("PUT", "/api/sales/promotions/00000000-0000-0000-0000-000000000001", "erp.sales-promotions.update")]
+    [InlineData("DELETE", "/api/sales/promotions/00000000-0000-0000-0000-000000000001", "erp.sales-promotions.delete")]
     [InlineData("POST", "/api/sales/promotions/00000000-0000-0000-0000-000000000001/apply", "erp.sales-promotions.execute")]
     [InlineData("POST", "/api/finance/exchange-rates/import-tcmb", "erp.exchange-rates.execute")]
     [InlineData("POST", "/api/finance/general-ledger/entries/manual", "erp.general-ledger.create")]

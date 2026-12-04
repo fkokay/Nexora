@@ -28,6 +28,7 @@ function respond(path: string, method: string): unknown {
     if (path === '/api/sales/quotes') return page([quote]);
   }
   if (method === 'PUT' && path === `/api/sales/promotions/${C1}`) return { ...campaign, isActive: false, state: 'Inactive' };
+  if (method === 'DELETE' && path === `/api/sales/promotions/${C1}`) return {};
   if (method === 'POST' && path === `/api/sales/promotions/${C1}/apply`) return { campaignId: C1, quoteId: Q1 };
   return undefined;
 }
@@ -47,6 +48,17 @@ describe('Kampanyalar standart tanımı', { timeout: 60000 }, () => {
     await waitFor(() => expect(h.gets('/api/sales/quotes/campaign-performance').some((call) => call.url.includes(`campaignId=${C1}`))).toBe(true), T);
     expect(h.gets('/api/sales/quotes').some((call) => call.url.includes('status=Draft'))).toBe(true);
     expect(h.writes()).toEqual([]);
+  });
+
+  it('the command bar Sil asks first and deletes the selected campaign', async () => {
+    h.setup((path, method) => (method === 'GET' && path === '/api/sales/promotions' ? [{ ...campaign, applicationCount: 0 }] : respond(path, method)));
+    await h.select('KMP-KIS');
+    const commandBar = () => document.querySelector<HTMLButtonElement>('button[data-command="delete"]');
+    await waitFor(() => expect(commandBar()?.disabled).toBe(false), T);
+    fireEvent.click(commandBar()!);
+    await h.answer('Sil');
+    await waitFor(() => expect(h.writes()).toHaveLength(1), T);
+    expect(h.writes()[0]).toMatchObject({ method: 'DELETE', url: `/api/sales/promotions/${C1}` });
   });
 
   it('Pasifleştir asks first and sends the whole card with isActive false', async () => {

@@ -59,6 +59,23 @@ public static class SalesPromotionEndpoints
             catch (DbUpdateException) { return Results.Conflict(new { error = "Kampanya kodu firmada zaten kullanılıyor." }); }
             return Results.Ok(View(campaign, await db.SalesPromotionApplications.CountAsync(x => x.TenantId == tenantId && x.CampaignId == id, ct)));
         });
+        // Only a campaign that was never applied can be deleted; applied ones stay for the quote history and are deactivated.
+        group.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryTenant(user, out var tenantId)) return Results.Forbid();
+            if (!IsAdmin(user)) return Results.Forbid();
+            var campaign = await db.SalesPromotionCampaigns.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+            if (campaign is null) return Results.NotFound();
+            const string applied = "Teklife uygulanmış kampanya silinemez; kullanımdan kaldırmak için Pasifleştirin.";
+            if (await db.SalesPromotionApplications.AnyAsync(x => x.TenantId == tenantId && x.CampaignId == id, ct))
+                return Results.Conflict(new { error = applied });
+            db.SalesPromotionCampaigns.Remove(campaign);
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "sales-promotion.deleted", Resource = campaign.Code });
+            // An application saved meanwhile is rejected by the restrict foreign key.
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException) { return Results.Conflict(new { error = applied }); }
+            return Results.NoContent();
+        });
         group.MapPost("/{id:guid}/apply", async (Guid id, SalesPromotionApplyRequest request, ClaimsPrincipal user, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct) =>
         {
             if (!TryTenant(user, out var tenantId)) return Results.Forbid();
@@ -89,7 +106,7 @@ public static class SalesPromotionEndpoints
                     var previousDiscount = line.DiscountAmount;
                     var combinedPercent = decimal.Round(line.DiscountPercent + (100m - line.DiscountPercent) * campaign.DiscountPercent / 100m, 2, MidpointRounding.AwayFromZero);
                     var amounts = SalesQuoteValidation.Calculate(new SalesQuoteLineWriteRequest(line.StockItemId, line.Quantity, line.UnitPrice,
-                        combinedPercent, line.VatPercent, line.UnitCode));
+                        combinedPercent, line.VatPercent, line.UnitCode, IsVatIncluded: line.IsVatIncluded));
                     line.DiscountPercent = combinedPercent; line.LineSubtotal = amounts.LineSubtotal;
                     line.DiscountAmount = amounts.DiscountAmount; line.TaxAmount = amounts.TaxAmount; line.LineTotal = amounts.LineTotal;
                     discountDelta += amounts.DiscountAmount - previousDiscount;

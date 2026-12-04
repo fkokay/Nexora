@@ -12,8 +12,20 @@
       "requires": [
         "component:duzenleDugmesi",
         "component:yeniDugmesi",
-        "query:kampanyalar"
+        "query:kampanyalar",
+        "query:sil"
       ]
+    },
+    "component:silDugmesi": {
+      "since": 1,
+      "label": "Sil komutu",
+      "requires": [
+        "query:sil"
+      ]
+    },
+    "query:sil": {
+      "since": 1,
+      "label": "Kampanyayı sil"
     },
     "component:etkinGostergesi": {
       "since": 1,
@@ -333,9 +345,10 @@
           "focusInput": "suzgec",
           "exportTable": "liste",
           "titleCount": "{{kampanyalar.rowCount}}",
+          "deleteQuery": "sil",
+          "deleteConfirmText": "“{{liste.seciliSatir.name}}” kampanyası silinsin mi?",
           "hiddenCommands": [
             "save",
-            "delete",
             "print"
           ],
           "slot": "commands"
@@ -461,7 +474,8 @@
             "duzenleDugmesi",
             "uygulaDugmesi",
             "pasifDugmesi",
-            "etkinDugmesi"
+            "etkinDugmesi",
+            "silDugmesi"
           ],
           "rowOpenAction": "duzenleDugmesi",
           "emptyText": "Henüz kampanya tanımlanmamış.",
@@ -544,6 +558,26 @@
           "visibleWhen": "liste.seciliSatir.isActive == false",
           "disabledWhen": "kullanici.rol != 'TenantAdmin'",
           "disabledReason": "Kampanyaları yalnız firma yöneticisi değiştirebilir.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "silDugmesi",
+        "type": "button",
+        "name": "silDugmesi",
+        "props": {
+          "text": "Sil",
+          "actionType": "query",
+          "queryId": "sil",
+          "variant": "danger",
+          "confirmEnabled": true,
+          "confirmText": "“{{liste.seciliSatir.name}}” kampanyası silinsin mi?",
+          "successMessage": "Kampanya silindi.",
+          "refreshQueries": [
+            "kampanyalar"
+          ],
+          "disabledWhen": "liste.seciliSatir.applicationCount > 0 || kullanici.rol != 'TenantAdmin'",
+          "disabledReason": "Teklife uygulanmış kampanya silinemez; Pasifleştirin. Silme yalnız firma yöneticisindedir.",
           "slot": "rowActions"
         }
       },
@@ -637,7 +671,7 @@
             "type": "text",
             "name": "panelSilNotu",
             "props": {
-              "text": "Kampanyalar silinmez; kullanımdan kaldırmak için Pasifleştir."
+              "text": "Teklife uygulanmış kampanya silinemez; Pasifleştirin."
             }
           }
         ]
@@ -1211,6 +1245,20 @@
             "name": "effectiveThrough",
             "binding": "{{liste.seciliSatir.effectiveThrough}}",
             "type": "date"
+          }
+        ]
+      },
+      {
+        "id": "sil",
+        "name": "sil",
+        "kind": "delete",
+        "operation": "satis.kampanya.sil",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
           }
         ]
       },
