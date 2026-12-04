@@ -4422,7 +4422,8 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
       {previewId && !belgePreviewState && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
       <DocumentTemplate key={`${page.id}:${page.revision}`} document={pageTemplate.document} layout={belgeLayout} token={token} orderId={orderId}
         isPreview={!!previewId} previewState={belgePreviewState} title={titleOverride || page.name}
-        onSaved={(id) => { if (tabKey) setPageParams(tabKey, { ...pageParams, id }); }}
+        salesRequestId={orderId ? null : pageParams.salesRequestId || null}
+        onSaved={(id) => { if (tabKey) { const { salesRequestId: _used, ...kept } = pageParams; setPageParams(tabKey, { ...kept, id }); } }}
         onOpenDocument={(pageKey, id) => openWorkspacePage({ page: pageKey, params: pageKey === "customer-create" ? { customerId: id } : { id }, replace: false, ...(tabKey ? { from: tabKey } : {}) })}
         renderExtra={(part) => extra(part.filter((c) => !(BELGE_PARTS as readonly string[]).includes(c.type)))} />
     </main>;

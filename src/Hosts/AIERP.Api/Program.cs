@@ -1463,7 +1463,7 @@ customers.MapGet("/price-list-options", async (ClaimsPrincipal principal, Tenant
     var codes = await query.Select(x => x.PriceListCode!).Distinct().OrderBy(x => x).Take(200).ToListAsync(ct);
     return Results.Ok(codes.Select(code => new CustomerPriceListOption(code)).ToList());
 });
-customers.MapGet("/", async (string? q, string? type, string? status, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct, int page = 1, int pageSize = 25) =>
+customers.MapGet("/", async (string? q, string? type, string? status, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct, int page = 1, int pageSize = 25, Guid? includeId = null) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -1483,7 +1483,16 @@ customers.MapGet("/", async (string? q, string? type, string? status, ClaimsPrin
     if (status is "Active") query = query.Where(x => x.IsActive);
     else if (status is "Inactive") query = query.Where(x => !x.IsActive);
     var total = await query.CountAsync();
-    var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Code).Skip((page - 1) * pageSize).Take(pageSize)
+    var pageRows = query.OrderBy(x => x.Name).ThenBy(x => x.Code).Skip((page - 1) * pageSize).Take(pageSize);
+    // A picker showing a saved choice asks for it by id: it leads the unsearched first page even when it sorts later.
+    // Only an account the caller can see is added.
+    if (includeId is { } wanted && page == 1 && string.IsNullOrWhiteSpace(q))
+    {
+        var ids = await pageRows.Select(x => x.Id).ToListAsync(ct);
+        if (!ids.Contains(wanted)) ids.Add(wanted);
+        pageRows = visibleAccounts.Where(x => ids.Contains(x.Id)).OrderBy(x => x.Id == wanted ? 0 : 1).ThenBy(x => x.Name).ThenBy(x => x.Code);
+    }
+    var items = await pageRows
         .Select(x => new CustomerView(x.Id, x.Code, x.Name, x.Type, x.TaxNumber, x.IsActive, x.CreatedAt, x.RowVersion,
             x.GroupId, x.Group == null ? null : x.Group.Name, x.CurrencyCode, x.RiskLimit, x.PaymentTermDays, x.IdentityNumber, x.TaxOffice,
             visibleAccounts.Where(parent => parent.Id == x.ParentCompanyId).Select(parent => (Guid?)parent.Id).FirstOrDefault(),

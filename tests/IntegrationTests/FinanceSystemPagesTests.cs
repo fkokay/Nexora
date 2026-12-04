@@ -94,7 +94,7 @@ public sealed class FinanceSystemPagesTests
         // duranVarlik.kategori.etkinler fixes activeOnly for the acquisition form's category picker; satis.dagitim.depolar fixes activeOnly.
         Assert.All(ErpOperationCatalog.All.Where(x => x.Name is not ("finans.hesap.pasifeAl" or "finans.hesap.aktifEt"
             or "disTicaret.siparis.ithalatSecenekleri" or "disTicaret.siparis.ihracatSecenekleri" or "satinalma.faturaTaslagi.giderHesaplari" or "duranVarlik.kategori.etkinler"
-            or "satis.dagitim.depolar" or "satis.kampanya.ozet" or "satis.kampanya.taslakTeklifler")),
+            or "satis.dagitim.depolar" or "satis.talep.musteriler" or "satis.kampanya.ozet" or "satis.kampanya.taslakTeklifler")),
             x => Assert.Null(x.FixedQuery));
 
         // G-F8: neither void has a source read, so both route parameters are required bindings of the page.

@@ -1,0 +1,1372 @@
+{
+  "screenKey": "sales-customer-requests",
+  "title": "Satış Talepleri",
+  "description": "Müşteriden gelen ürün talepleri; talepten satış teklifi hazırlanır.",
+  "module": "Satış & cari",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:komutlar": {
+      "since": 1,
+      "label": "İşlem çubuğu",
+      "requires": [
+        "component:acDugmesi",
+        "component:yeniDugmesi",
+        "query:talepler"
+      ]
+    },
+    "component:bekleyenGostergesi": {
+      "since": 1,
+      "label": "Teklif bekleyen göstergesi",
+      "requires": [
+        "query:talepler"
+      ]
+    },
+    "component:suzgec": {
+      "since": 1,
+      "label": "Süzgeç alanı",
+      "requires": [
+        "component:liste"
+      ]
+    },
+    "component:liste": {
+      "since": 1,
+      "label": "Satış talebi listesi",
+      "requires": [
+        "component:acDugmesi",
+        "component:duzenleDugmesi",
+        "component:iptalDugmesi",
+        "component:silDugmesi",
+        "component:teklifDugmesi",
+        "query:sil",
+        "query:talepler"
+      ]
+    },
+    "component:yeniDugmesi": {
+      "since": 1,
+      "label": "Yeni talep komutu",
+      "requires": [
+        "component:yeniPenceresi"
+      ]
+    },
+    "component:acDugmesi": {
+      "since": 1,
+      "label": "Talebi aç komutu",
+      "requires": [
+        "component:detayPenceresi"
+      ]
+    },
+    "component:duzenleDugmesi": {
+      "since": 1,
+      "label": "Düzenle komutu",
+      "requires": [
+        "component:duzenlePenceresi"
+      ]
+    },
+    "component:teklifDugmesi": {
+      "since": 1,
+      "label": "Teklif hazırla komutu",
+      "requires": []
+    },
+    "component:iptalDugmesi": {
+      "since": 1,
+      "label": "Talebi iptal et komutu",
+      "requires": [
+        "query:iptalEt"
+      ]
+    },
+    "component:silDugmesi": {
+      "since": 1,
+      "label": "Sil komutu",
+      "requires": [
+        "query:sil"
+      ]
+    },
+    "component:detayKarti": {
+      "since": 1,
+      "label": "Detay paneli",
+      "requires": [
+        "component:liste",
+        "component:panelTeklifiAc",
+        "query:satirlar",
+        "query:teklifler"
+      ]
+    },
+    "component:panelTeklifiAc": {
+      "since": 1,
+      "label": "Panel: teklifi aç komutu",
+      "requires": []
+    },
+    "component:detayPenceresi": {
+      "since": 1,
+      "label": "Talep detayı penceresi",
+      "requires": [
+        "component:detayDuzenleDugmesi",
+        "component:detayIptalDugmesi",
+        "component:detayTeklifDugmesi",
+        "component:satirTablosu",
+        "component:talepBasligi",
+        "component:teklifTablosu",
+        "query:talep"
+      ]
+    },
+    "component:talepBasligi": {
+      "since": 1,
+      "label": "Talep başlığı",
+      "requires": [
+        "query:talep"
+      ]
+    },
+    "component:satirTablosu": {
+      "since": 1,
+      "label": "Talep satırları tablosu",
+      "requires": [
+        "query:satirlar"
+      ]
+    },
+    "component:teklifTablosu": {
+      "since": 1,
+      "label": "Teklifler tablosu",
+      "requires": [
+        "component:detayTeklifiAc",
+        "query:teklifler"
+      ]
+    },
+    "component:detayTeklifiAc": {
+      "since": 1,
+      "label": "Detay: teklifi aç komutu",
+      "requires": []
+    },
+    "component:detayTeklifDugmesi": {
+      "since": 1,
+      "label": "Detay: teklif hazırla komutu",
+      "requires": []
+    },
+    "component:detayDuzenleDugmesi": {
+      "since": 1,
+      "label": "Detay: düzenle komutu",
+      "requires": [
+        "component:duzenlePenceresi"
+      ]
+    },
+    "component:detayIptalDugmesi": {
+      "since": 1,
+      "label": "Detay: iptal komutu",
+      "requires": [
+        "query:detaydanIptal"
+      ]
+    },
+    "component:yeniPenceresi": {
+      "since": 1,
+      "label": "Yeni talep: penceresi",
+      "requires": [
+        "component:yeniForm",
+        "component:yeniKalemler",
+        "query:olustur"
+      ]
+    },
+    "component:yeniForm": {
+      "since": 1,
+      "label": "Yeni talep: belge bilgileri",
+      "requires": [
+        "component:yeniAciklama",
+        "component:yeniIhtiyac",
+        "component:yeniKod",
+        "component:yeniMusteri",
+        "component:yeniTarih"
+      ]
+    },
+    "component:yeniKod": {
+      "since": 1,
+      "label": "Yeni talep: talep no",
+      "requires": []
+    },
+    "component:yeniMusteri": {
+      "since": 1,
+      "label": "Yeni talep: müşteri",
+      "requires": [
+        "query:yeniMusteriler"
+      ]
+    },
+    "component:yeniTarih": {
+      "since": 1,
+      "label": "Yeni talep: talep tarihi",
+      "requires": []
+    },
+    "component:yeniIhtiyac": {
+      "since": 1,
+      "label": "Yeni talep: ihtiyaç tarihi",
+      "requires": []
+    },
+    "component:yeniAciklama": {
+      "since": 1,
+      "label": "Yeni talep: açıklama",
+      "requires": []
+    },
+    "component:yeniKalemler": {
+      "since": 1,
+      "label": "Yeni talep: satırları",
+      "requires": [
+        "query:yeniStoklar"
+      ]
+    },
+    "component:duzenlePenceresi": {
+      "since": 1,
+      "label": "Talep düzenleme: penceresi",
+      "requires": [
+        "component:duzenleForm",
+        "component:duzenleKalemler",
+        "query:guncelle"
+      ]
+    },
+    "component:duzenleForm": {
+      "since": 1,
+      "label": "Talep düzenleme: belge bilgileri",
+      "requires": [
+        "component:duzenleAciklama",
+        "component:duzenleIhtiyac",
+        "component:duzenleKod",
+        "component:duzenleMusteri",
+        "component:duzenleTarih"
+      ]
+    },
+    "component:duzenleKod": {
+      "since": 1,
+      "label": "Talep düzenleme: talep no",
+      "requires": [
+        "query:talep"
+      ]
+    },
+    "component:duzenleMusteri": {
+      "since": 1,
+      "label": "Talep düzenleme: müşteri",
+      "requires": [
+        "query:duzenleMusteriler",
+        "query:talep"
+      ]
+    },
+    "component:duzenleTarih": {
+      "since": 1,
+      "label": "Talep düzenleme: talep tarihi",
+      "requires": [
+        "query:talep"
+      ]
+    },
+    "component:duzenleIhtiyac": {
+      "since": 1,
+      "label": "Talep düzenleme: ihtiyaç tarihi",
+      "requires": [
+        "query:talep"
+      ]
+    },
+    "component:duzenleAciklama": {
+      "since": 1,
+      "label": "Talep düzenleme: açıklama",
+      "requires": [
+        "query:talep"
+      ]
+    },
+    "component:duzenleKalemler": {
+      "since": 1,
+      "label": "Talep düzenleme: satırları",
+      "requires": [
+        "query:duzenleStoklar",
+        "query:satirlar"
+      ]
+    },
+    "query:talepler": {
+      "since": 1,
+      "label": "Talepleri listele"
+    },
+    "query:talep": {
+      "since": 1,
+      "label": "Seçili talep"
+    },
+    "query:satirlar": {
+      "since": 1,
+      "label": "Talep satırları"
+    },
+    "query:teklifler": {
+      "since": 1,
+      "label": "Talebin teklifleri"
+    },
+    "query:yeniMusteriler": {
+      "since": 1,
+      "label": "Yeni talep: müşteriler"
+    },
+    "query:duzenleMusteriler": {
+      "since": 1,
+      "label": "Düzenleme: müşteriler"
+    },
+    "query:yeniStoklar": {
+      "since": 1,
+      "label": "Yeni talep: stok kartları"
+    },
+    "query:duzenleStoklar": {
+      "since": 1,
+      "label": "Düzenleme: stok kartları"
+    },
+    "query:olustur": {
+      "since": 1,
+      "label": "Talep oluştur"
+    },
+    "query:guncelle": {
+      "since": 1,
+      "label": "Talebi güncelle"
+    },
+    "query:iptalEt": {
+      "since": 1,
+      "label": "Talebi iptal et"
+    },
+    "query:detaydanIptal": {
+      "since": 1,
+      "label": "Detaydan talebi iptal et"
+    },
+    "query:sil": {
+      "since": 1,
+      "label": "Talebi sil"
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "komutlar",
+        "type": "actionBar",
+        "name": "komutlar",
+        "props": {
+          "newButton": "yeniDugmesi",
+          "openButton": "acDugmesi",
+          "focusInput": "suzgec",
+          "exportTable": "liste",
+          "titleCount": "{{talepler.meta.totalCount}}",
+          "hiddenCommands": [
+            "save",
+            "delete",
+            "print"
+          ],
+          "slot": "commands"
+        }
+      },
+      {
+        "id": "bekleyenGostergesi",
+        "type": "metric",
+        "name": "bekleyenGostergesi",
+        "props": {
+          "title": "Teklif bekleyen",
+          "query": "talepler",
+          "countWhen": "talepler.satir.status == 'Open' || talepler.satir.status == 'PartiallyQuoted'",
+          "icon": "clock",
+          "variant": "warning",
+          "description": "bu sayfa",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "suzgec",
+        "type": "filterBar",
+        "name": "suzgec",
+        "props": {
+          "table": "liste",
+          "search": true,
+          "searchPlaceholder": "Talep no veya müşteri ara",
+          "searchParam": "q",
+          "slot": "filters"
+        }
+      },
+      {
+        "id": "liste",
+        "type": "dataTable",
+        "name": "liste",
+        "props": {
+          "title": "Satış Talepleri",
+          "query": "talepler",
+          "paging": "server",
+          "pageSize": 25,
+          "columns": [
+            "code",
+            "requestDate",
+            "customerName",
+            "neededByDate",
+            "lineCount",
+            "quoteCount",
+            "status"
+          ],
+          "columnLabels": [
+            "code=Talep no",
+            "requestDate=Tarih",
+            "customerName=Müşteri",
+            "neededByDate=İhtiyaç tarihi",
+            "lineCount=Satır",
+            "quoteCount=Teklif",
+            "status=Durum",
+            "description=Açıklama"
+          ],
+          "columnFormats": [
+            "code=code",
+            "requestDate=date",
+            "neededByDate=date",
+            "lineCount=number",
+            "quoteCount=number",
+            "status=status"
+          ],
+          "valueLabels": [
+            "status:Open=Açık",
+            "status:PartiallyQuoted=Kısmen teklif verildi",
+            "status:Quoted=Teklif verildi",
+            "status:Cancelled=İptal"
+          ],
+          "toneMap": [
+            "Açık=info",
+            "Kısmen teklif verildi=warning",
+            "Teklif verildi=success",
+            "İptal=danger"
+          ],
+          "rowActions": [
+            "acDugmesi",
+            "duzenleDugmesi",
+            "teklifDugmesi",
+            "iptalDugmesi",
+            "silDugmesi"
+          ],
+          "rowOpenAction": "acDugmesi",
+          "openParam": "requestId",
+          "bulkDeleteQuery": "sil",
+          "emptyText": "Aramanızla eşleşen satış talebi yok.",
+          "slot": "list"
+        }
+      },
+      {
+        "id": "yeniDugmesi",
+        "type": "button",
+        "name": "yeniDugmesi",
+        "props": {
+          "text": "Yeni talep",
+          "actionType": "openDialog",
+          "dialogId": "yeniPenceresi",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "acDugmesi",
+        "type": "button",
+        "name": "acDugmesi",
+        "props": {
+          "text": "Aç",
+          "actionType": "openDialog",
+          "dialogId": "detayPenceresi",
+          "disabledWhen": "liste.seciliSatir.id == null",
+          "disabledReason": "Bir talep seçin.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "duzenleDugmesi",
+        "type": "button",
+        "name": "duzenleDugmesi",
+        "props": {
+          "text": "Düzenle",
+          "actionType": "openDialog",
+          "dialogId": "duzenlePenceresi",
+          "disabledWhen": "liste.seciliSatir.status != 'Open' || liste.seciliSatir.quoteCount > 0",
+          "disabledReason": "Yalnız henüz teklif hazırlanmamış açık talep.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "teklifDugmesi",
+        "type": "button",
+        "name": "teklifDugmesi",
+        "props": {
+          "text": "Teklif hazırla",
+          "actionType": "page",
+          "pageCode": "@sales-quote-document",
+          "target": "newTab",
+          "params": [
+            "salesRequestId={{liste.seciliSatir.id}}"
+          ],
+          "disabledWhen": "liste.seciliSatir.id == null || liste.seciliSatir.status == 'Cancelled'",
+          "disabledReason": "İptal edilmemiş bir talep seçin.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "iptalDugmesi",
+        "type": "button",
+        "name": "iptalDugmesi",
+        "props": {
+          "text": "Talebi iptal et",
+          "actionType": "query",
+          "queryId": "iptalEt",
+          "promptLabel": "İptal gerekçesi",
+          "promptRequired": true,
+          "promptMaxLength": 500,
+          "promptText": "{{liste.seciliSatir.code}} talebi iptal edilsin mi?",
+          "successMessage": "Talep iptal edildi.",
+          "refreshQueries": [
+            "talepler",
+            "talep",
+            "satirlar",
+            "teklifler"
+          ],
+          "disabledWhen": "liste.seciliSatir.status != 'Open' || liste.seciliSatir.quoteCount > 0",
+          "disabledReason": "Yalnız henüz teklif hazırlanmamış açık talep.",
+          "variant": "danger",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "silDugmesi",
+        "type": "button",
+        "name": "silDugmesi",
+        "props": {
+          "text": "Sil",
+          "actionType": "query",
+          "queryId": "sil",
+          "confirmEnabled": true,
+          "confirmText": "{{liste.seciliSatir.code}} talebi silinsin mi?",
+          "successMessage": "Talep silindi.",
+          "refreshQueries": [
+            "talepler"
+          ],
+          "disabledWhen": "liste.seciliSatir.id == null || liste.seciliSatir.quoteCount > 0",
+          "disabledReason": "Teklif hazırlanmış talep silinemez.",
+          "variant": "danger",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "detayKarti",
+        "type": "card",
+        "name": "detayKarti",
+        "props": {
+          "variant": "panel",
+          "title": "{{liste.seciliSatir.customerName}}",
+          "description": "{{liste.seciliSatir.code}}",
+          "slot": "detail"
+        },
+        "children": [
+          {
+            "id": "ozetPaneli",
+            "type": "contextPanel",
+            "name": "ozetPaneli",
+            "props": {
+              "table": "liste",
+              "fields": [
+                "requestDate=Talep tarihi",
+                "neededByDate=İhtiyaç tarihi",
+                "lineCount=Satır",
+                "quoteCount=Teklif",
+                "description=Açıklama"
+              ]
+            }
+          },
+          {
+            "id": "panelSatirlari",
+            "type": "dataTable",
+            "name": "panelSatirlari",
+            "props": {
+              "title": "Satırlar",
+              "query": "satirlar",
+              "columns": [
+                "stockText",
+                "inputQuantity",
+                "inputUnitCode"
+              ],
+              "columnLabels": [
+                "stockText=Stok",
+                "inputQuantity=Miktar",
+                "inputUnitCode=Birim"
+              ],
+              "columnFormats": [
+                "inputQuantity=number"
+              ],
+              "emptyText": "Satır yok."
+            }
+          },
+          {
+            "id": "panelTeklifleri",
+            "type": "dataTable",
+            "name": "panelTeklifleri",
+            "props": {
+              "title": "Bu talepten hazırlanan teklifler",
+              "query": "teklifler",
+              "columns": [
+                "code",
+                "status"
+              ],
+              "columnLabels": [
+                "code=Teklif no",
+                "status=Durum"
+              ],
+              "columnFormats": [
+                "code=code",
+                "status=status"
+              ],
+              "valueLabels": [
+                "status:Draft=Taslak",
+                "status:Sent=İletildi",
+                "status:Accepted=Kabul edildi",
+                "status:Rejected=Reddedildi",
+                "status:Expired=Süresi doldu"
+              ],
+              "toneMap": [
+                "Taslak=info",
+                "İletildi=warning",
+                "Kabul edildi=success",
+                "Reddedildi=danger",
+                "Süresi doldu=info"
+              ],
+              "rowActions": [
+                "panelTeklifiAc"
+              ],
+              "rowOpenAction": "panelTeklifiAc",
+              "emptyText": "Bu talepten henüz teklif hazırlanmadı."
+            }
+          }
+        ]
+      },
+      {
+        "id": "panelTeklifiAc",
+        "type": "button",
+        "name": "panelTeklifiAc",
+        "props": {
+          "text": "Teklifi aç",
+          "actionType": "page",
+          "pageCode": "@sales-quote-document",
+          "target": "newTab",
+          "params": [
+            "id={{panelTeklifleri.seciliSatir.id}}"
+          ],
+          "disabledWhen": "panelTeklifleri.seciliSatir.id == null",
+          "disabledReason": "Bir teklif seçin.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "detayPenceresi",
+        "type": "dialog",
+        "name": "detayPenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "xl",
+          "title": "Satış talebi · {{talep.rows[0].code}}",
+          "contains": [
+            "talepBasligi",
+            "satirTablosu",
+            "teklifTablosu",
+            "detayTeklifDugmesi",
+            "detayDuzenleDugmesi",
+            "detayIptalDugmesi"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "talepBasligi",
+        "type": "recordHeader",
+        "name": "talepBasligi",
+        "props": {
+          "icon": "clipboard-list",
+          "title": "{{talep.rows[0].code}}",
+          "subtitle": "{{talep.rows[0].customerName}}",
+          "fields": [
+            "Durum={{talep.rows[0].statusText}}",
+            "Talep tarihi={{talep.rows[0].requestDate}}",
+            "İhtiyaç tarihi={{talep.rows[0].neededByDate}}",
+            "Para birimi={{talep.rows[0].currencyCode}}",
+            "Açıklama={{talep.rows[0].description}}",
+            "İptal gerekçesi={{talep.rows[0].cancelReason}}"
+          ],
+          "fieldFormats": [
+            "Talep tarihi=date",
+            "İhtiyaç tarihi=date"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "satirTablosu",
+        "type": "dataTable",
+        "name": "satirTablosu",
+        "props": {
+          "title": "Talep satırları",
+          "query": "satirlar",
+          "columns": [
+            "lineNumber",
+            "stockText",
+            "inputQuantity",
+            "inputUnitCode",
+            "quoteText"
+          ],
+          "columnLabels": [
+            "lineNumber=#",
+            "stockText=Stok",
+            "inputQuantity=Miktar",
+            "inputUnitCode=Birim",
+            "quoteText=Teklif"
+          ],
+          "columnFormats": [
+            "lineNumber=number",
+            "inputQuantity=number"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "teklifTablosu",
+        "type": "dataTable",
+        "name": "teklifTablosu",
+        "props": {
+          "title": "Bu talepten hazırlanan teklifler",
+          "query": "teklifler",
+          "columns": [
+            "code",
+            "quoteDate",
+            "grandTotal",
+            "status"
+          ],
+          "columnLabels": [
+            "code=Teklif no",
+            "quoteDate=Tarih",
+            "grandTotal=Tutar",
+            "status=Durum"
+          ],
+          "columnFormats": [
+            "code=code",
+            "quoteDate=date",
+            "grandTotal=money",
+            "status=status"
+          ],
+          "valueLabels": [
+            "status:Draft=Taslak",
+            "status:Sent=İletildi",
+            "status:Accepted=Kabul edildi",
+            "status:Rejected=Reddedildi",
+            "status:Expired=Süresi doldu"
+          ],
+          "toneMap": [
+            "Taslak=info",
+            "İletildi=warning",
+            "Kabul edildi=success",
+            "Reddedildi=danger",
+            "Süresi doldu=info"
+          ],
+          "rowActions": [
+            "detayTeklifiAc"
+          ],
+          "rowOpenAction": "detayTeklifiAc",
+          "emptyText": "Bu talepten henüz teklif hazırlanmadı.",
+          "columnUnits": [
+            "grandTotal=currencyCode"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "detayTeklifiAc",
+        "type": "button",
+        "name": "detayTeklifiAc",
+        "props": {
+          "text": "Teklifi aç",
+          "actionType": "page",
+          "pageCode": "@sales-quote-document",
+          "target": "newTab",
+          "params": [
+            "id={{teklifTablosu.seciliSatir.id}}"
+          ],
+          "disabledWhen": "teklifTablosu.seciliSatir.id == null",
+          "disabledReason": "Bir teklif seçin.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "detayTeklifDugmesi",
+        "type": "button",
+        "name": "detayTeklifDugmesi",
+        "props": {
+          "text": "Teklif hazırla",
+          "actionType": "page",
+          "pageCode": "@sales-quote-document",
+          "target": "newTab",
+          "params": [
+            "salesRequestId={{liste.seciliSatir.id}}"
+          ],
+          "disabledWhen": "liste.seciliSatir.id == null || liste.seciliSatir.status == 'Cancelled'",
+          "disabledReason": "İptal edilmemiş bir talep seçin.",
+          "slot": "dialog",
+          "variant": "primary"
+        }
+      },
+      {
+        "id": "detayDuzenleDugmesi",
+        "type": "button",
+        "name": "detayDuzenleDugmesi",
+        "props": {
+          "text": "Düzenle",
+          "actionType": "openDialog",
+          "dialogId": "duzenlePenceresi",
+          "disabledWhen": "liste.seciliSatir.status != 'Open' || liste.seciliSatir.quoteCount > 0",
+          "disabledReason": "Yalnız henüz teklif hazırlanmamış açık talep.",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "detayIptalDugmesi",
+        "type": "button",
+        "name": "detayIptalDugmesi",
+        "props": {
+          "text": "Talebi iptal et",
+          "actionType": "query",
+          "queryId": "detaydanIptal",
+          "promptLabel": "İptal gerekçesi",
+          "promptRequired": true,
+          "promptMaxLength": 500,
+          "promptText": "{{liste.seciliSatir.code}} talebi iptal edilsin mi?",
+          "successMessage": "Talep iptal edildi.",
+          "refreshQueries": [
+            "talepler",
+            "talep",
+            "satirlar",
+            "teklifler"
+          ],
+          "disabledWhen": "liste.seciliSatir.status != 'Open' || liste.seciliSatir.quoteCount > 0",
+          "disabledReason": "Yalnız henüz teklif hazırlanmamış açık talep.",
+          "variant": "danger",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniPenceresi",
+        "type": "dialog",
+        "name": "yeniPenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "lg",
+          "title": "Yeni satış talebi",
+          "description": "Müşterinin istediği ürünleri girin; fiyat teklif aşamasında belirlenir.",
+          "contains": [
+            "yeniForm",
+            "yeniKalemler"
+          ],
+          "saveQuery": "olustur",
+          "saveLabel": "Talebi kaydet",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "talepler"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "yeniForm",
+        "type": "formCard",
+        "name": "yeniForm",
+        "props": {
+          "title": "Belge bilgileri",
+          "columns": 2,
+          "inputs": [
+            "yeniKod",
+            "yeniMusteri",
+            "yeniTarih",
+            "yeniIhtiyac",
+            "yeniAciklama"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniKod",
+        "type": "input",
+        "name": "yeniKod",
+        "props": {
+          "inputType": "text",
+          "label": "Talep no",
+          "slot": "dialog",
+          "required": true,
+          "maxLength": 40,
+          "upperCase": true
+        }
+      },
+      {
+        "id": "yeniMusteri",
+        "type": "input",
+        "name": "yeniMusteri",
+        "props": {
+          "inputType": "lookup",
+          "label": "Müşteri",
+          "slot": "dialog",
+          "required": true,
+          "optionsQuery": "yeniMusteriler",
+          "optionValueColumn": "id",
+          "optionLabelColumn": "name",
+          "optionDescriptionColumn": "code",
+          "minChars": 0,
+          "placeholder": "Müşteri kodu veya ünvanı"
+        }
+      },
+      {
+        "id": "yeniTarih",
+        "type": "input",
+        "name": "yeniTarih",
+        "props": {
+          "inputType": "date",
+          "label": "Talep tarihi",
+          "slot": "dialog",
+          "required": true,
+          "defaultValue": "{{bugun}}"
+        }
+      },
+      {
+        "id": "yeniIhtiyac",
+        "type": "input",
+        "name": "yeniIhtiyac",
+        "props": {
+          "inputType": "date",
+          "label": "İhtiyaç tarihi",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "yeniAciklama",
+        "type": "input",
+        "name": "yeniAciklama",
+        "props": {
+          "inputType": "text",
+          "label": "Açıklama",
+          "slot": "dialog",
+          "maxLength": 1000,
+          "placeholder": "Müşterinin notu, teslim beklentisi…"
+        }
+      },
+      {
+        "id": "yeniKalemler",
+        "type": "editableGrid",
+        "name": "yeniKalemler",
+        "props": {
+          "gridMode": "list",
+          "title": "Satırlar",
+          "addLabel": "Satır ekle",
+          "maxRows": 100,
+          "minRows": 1,
+          "gridColumns": [
+            "stockItemId|Stok|lookup:yeniStoklar:id:code:name|required",
+            "quantity|Miktar|number|required,min:0.0001",
+            "unitCode|Birim (boşsa temel)|text"
+          ],
+          "columnOptionsWhen": [
+            "stockItemId=satir.isActive == true"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenlePenceresi",
+        "type": "dialog",
+        "name": "duzenlePenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "lg",
+          "title": "Talebi düzenle · {{liste.seciliSatir.code}}",
+          "description": "Müşterinin istediği ürünleri girin; fiyat teklif aşamasında belirlenir.",
+          "contains": [
+            "duzenleForm",
+            "duzenleKalemler"
+          ],
+          "saveQuery": "guncelle",
+          "saveLabel": "Talebi kaydet",
+          "closeOnSave": true,
+          "resetOnOpen": true,
+          "refreshQueries": [
+            "talepler",
+            "talep",
+            "satirlar",
+            "teklifler"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "duzenleForm",
+        "type": "formCard",
+        "name": "duzenleForm",
+        "props": {
+          "title": "Belge bilgileri",
+          "columns": 2,
+          "inputs": [
+            "duzenleKod",
+            "duzenleMusteri",
+            "duzenleTarih",
+            "duzenleIhtiyac",
+            "duzenleAciklama"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "duzenleKod",
+        "type": "input",
+        "name": "duzenleKod",
+        "props": {
+          "inputType": "text",
+          "label": "Talep no",
+          "slot": "dialog",
+          "required": true,
+          "maxLength": 40,
+          "upperCase": true,
+          "defaultValue": "{{talep.rows[0].code}}"
+        }
+      },
+      {
+        "id": "duzenleMusteri",
+        "type": "input",
+        "name": "duzenleMusteri",
+        "props": {
+          "inputType": "lookup",
+          "label": "Müşteri",
+          "slot": "dialog",
+          "required": true,
+          "optionsQuery": "duzenleMusteriler",
+          "optionValueColumn": "id",
+          "optionLabelColumn": "name",
+          "optionDescriptionColumn": "code",
+          "minChars": 0,
+          "placeholder": "Müşteri kodu veya ünvanı",
+          "defaultValue": "{{talep.rows[0].customerId}}"
+        }
+      },
+      {
+        "id": "duzenleTarih",
+        "type": "input",
+        "name": "duzenleTarih",
+        "props": {
+          "inputType": "date",
+          "label": "Talep tarihi",
+          "slot": "dialog",
+          "required": true,
+          "defaultValue": "{{talep.rows[0].requestDate}}"
+        }
+      },
+      {
+        "id": "duzenleIhtiyac",
+        "type": "input",
+        "name": "duzenleIhtiyac",
+        "props": {
+          "inputType": "date",
+          "label": "İhtiyaç tarihi",
+          "slot": "dialog",
+          "defaultValue": "{{talep.rows[0].neededByDate}}"
+        }
+      },
+      {
+        "id": "duzenleAciklama",
+        "type": "input",
+        "name": "duzenleAciklama",
+        "props": {
+          "inputType": "text",
+          "label": "Açıklama",
+          "slot": "dialog",
+          "maxLength": 1000,
+          "placeholder": "Müşterinin notu, teslim beklentisi…",
+          "defaultValue": "{{talep.rows[0].description}}"
+        }
+      },
+      {
+        "id": "duzenleKalemler",
+        "type": "editableGrid",
+        "name": "duzenleKalemler",
+        "props": {
+          "gridMode": "list",
+          "title": "Satırlar",
+          "addLabel": "Satır ekle",
+          "maxRows": 100,
+          "minRows": 1,
+          "gridColumns": [
+            "stockItemId|Stok|lookup:duzenleStoklar:id:code:name|required",
+            "quantity|Miktar|number|required,min:0.0001",
+            "unitCode|Birim (boşsa temel)|text"
+          ],
+          "columnOptionsWhen": [
+            "stockItemId=satir.isActive == true"
+          ],
+          "slot": "dialog",
+          "fillQuery": "satirlar",
+          "fillColumns": {
+            "stockItemId": "stockItemId",
+            "stockItemId@label": "stockText",
+            "quantity": "inputQuantity",
+            "unitCode": "inputUnitCode"
+          }
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "talepler",
+        "name": "talepler",
+        "kind": "read",
+        "operation": "satis.talep.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "q",
+            "binding": "{{suzgec.q}}",
+            "type": "text"
+          },
+          {
+            "name": "page",
+            "binding": "{{liste.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{liste.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "talep",
+        "name": "talep",
+        "kind": "read",
+        "operation": "satis.talep.getir",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "satirlar",
+        "name": "satirlar",
+        "kind": "read",
+        "operation": "satis.talep.satirlari",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "teklifler",
+        "name": "teklifler",
+        "kind": "read",
+        "operation": "satis.talep.teklifleri",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "yeniMusteriler",
+        "name": "yeniMusteriler",
+        "kind": "read",
+        "operation": "satis.talep.musteriler",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "q",
+            "binding": "{{yeniMusteri.search}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "duzenleMusteriler",
+        "name": "duzenleMusteriler",
+        "kind": "read",
+        "operation": "satis.talep.musteriler",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "q",
+            "binding": "{{duzenleMusteri.search}}",
+            "type": "text"
+          },
+          {
+            "name": "includeId",
+            "binding": "{{talep.rows[0].customerId}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "yeniStoklar",
+        "name": "yeniStoklar",
+        "kind": "read",
+        "operation": "stok.kart.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "q",
+            "binding": "{{yeniKalemler.arama}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "duzenleStoklar",
+        "name": "duzenleStoklar",
+        "kind": "read",
+        "operation": "stok.kart.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "q",
+            "binding": "{{duzenleKalemler.arama}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "olustur",
+        "name": "olustur",
+        "kind": "insert",
+        "operation": "satis.talep.olustur",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "code",
+            "binding": "{{yeniKod.value}}",
+            "type": "text"
+          },
+          {
+            "name": "customerId",
+            "binding": "{{yeniMusteri.value}}",
+            "type": "guid"
+          },
+          {
+            "name": "requestDate",
+            "binding": "{{yeniTarih.value}}",
+            "type": "date"
+          },
+          {
+            "name": "neededByDate",
+            "binding": "{{yeniIhtiyac.value}}",
+            "type": "date"
+          },
+          {
+            "name": "description",
+            "binding": "{{yeniAciklama.value}}",
+            "type": "text"
+          },
+          {
+            "name": "lines",
+            "binding": "{{yeniKalemler.satirlar}}",
+            "type": "list"
+          }
+        ]
+      },
+      {
+        "id": "guncelle",
+        "name": "guncelle",
+        "kind": "update",
+        "operation": "satis.talep.guncelle",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "code",
+            "binding": "{{duzenleKod.value}}",
+            "type": "text"
+          },
+          {
+            "name": "customerId",
+            "binding": "{{duzenleMusteri.value}}",
+            "type": "guid"
+          },
+          {
+            "name": "requestDate",
+            "binding": "{{duzenleTarih.value}}",
+            "type": "date"
+          },
+          {
+            "name": "neededByDate",
+            "binding": "{{duzenleIhtiyac.value}}",
+            "type": "date"
+          },
+          {
+            "name": "description",
+            "binding": "{{duzenleAciklama.value}}",
+            "type": "text"
+          },
+          {
+            "name": "lines",
+            "binding": "{{duzenleKalemler.satirlar}}",
+            "type": "list"
+          }
+        ]
+      },
+      {
+        "id": "iptalEt",
+        "name": "iptalEt",
+        "kind": "update",
+        "operation": "satis.talep.iptalEt",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "reason",
+            "binding": "{{iptalDugmesi.yanit}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "detaydanIptal",
+        "name": "detaydanIptal",
+        "kind": "update",
+        "operation": "satis.talep.iptalEt",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "reason",
+            "binding": "{{detayIptalDugmesi.yanit}}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "sil",
+        "name": "sil",
+        "kind": "delete",
+        "operation": "satis.talep.sil",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "list"
+    }
+  }
+}

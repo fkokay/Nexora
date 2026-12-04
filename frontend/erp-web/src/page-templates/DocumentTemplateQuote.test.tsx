@@ -22,6 +22,7 @@ const components: BelgeComponent[] = [
 
 const QUOTE = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const CUSTOMER = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+const REQUEST = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 
 const model = {
   code: "satis.teklif", label: "Satış teklifi",
@@ -88,6 +89,12 @@ beforeEach(() => {
     if (url === "/api/sales/quotes" && method === "POST") return { id: QUOTE };
     if (url === `/api/sales/quotes/${QUOTE}/convert-to-order`) return { id: "oooooooo-oooo-oooo-oooo-oooooooooooo" };
     if (/\/api\/sales\/quotes\/.+\/(send|accept|reject)$/.test(url)) { current = quoteDocument("Sent", ["kabulEt", "reddet"]); return {}; }
+    if (url === `/api/sales/requests/${REQUEST}`) return { id: REQUEST, code: "ST-9", customerId: CUSTOMER, customerName: "Akdeniz Gıda", currencyCode: "TRY", description: "Numune sonrası", status: "PartiallyQuoted",
+      lines: [
+        { lineNumber: 1, stockItemId: "00000001-0000-0000-0000-000000000000", stockCode: "ZYT-01", stockName: "Zeytinyağı", unitCode: "ADET", quantity: 24, enteredQuantity: 2, enteredUnitCode: "KOLİ", quoteCodes: [] },
+        { lineNumber: 2, stockItemId: "00000002-0000-0000-0000-000000000000", stockCode: "SAB-02", stockName: "Sabun", unitCode: "ADET", quantity: 5, quoteCodes: ["TKL-7"] },
+      ] };
+    if (url === "/api/document-models/satis.teklif/fill") return { values: { unitCode: "KG", unitPrice: 100, vatPercent: 20, discountPercent: 5, currencyCode: "TRY" } };
     throw Object.assign(new Error(`beklenmeyen istek ${method} ${url}`), { status: 404 });
   }) as never);
 });
@@ -125,6 +132,31 @@ describe("Belge kalıbı · satış teklifi", () => {
     });
     expect((put.body!.lines as Record<string, unknown>[])[0]).toMatchObject({ quantity: 3, currencyCode: "USD", exchangeRateToQuoteCurrency: 35, salesRequestLineNumber: 4 });
     expect(put.body).not.toHaveProperty("orderDate");
+  });
+
+  it("satış talebinden dolan yeni teklif talep ve satır bağıyla, talebin birimiyle oluşturulur", async () => {
+    const saved = vi.fn();
+    show({ orderId: null, salesRequestId: REQUEST, onSaved: saved });
+    await screen.findByText(/ST-9 talebinden dolduruldu/, undefined, T);
+    expect(screen.getByText(/1 satır eklenmedi \(TKL-7\)/)).toBeTruthy();
+    expect((screen.getByLabelText("Miktar (satır 1)") as HTMLInputElement).value).toBe("24");
+    expect((screen.getByLabelText("Notlar") as HTMLInputElement).value).toBe("Numune sonrası");
+    expect(screen.queryByLabelText("Miktar (satır 2)")).toBeNull();
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/sales/quotes/preview")).toBe(true), T);
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledWith(QUOTE), T);
+    const post = calls.find((c) => c.method === "POST" && c.url === "/api/sales/quotes")!;
+    expect(post.body).toMatchObject({ salesRequestId: REQUEST, customerId: CUSTOMER, notes: "Numune sonrası" });
+    expect(post.body!.lines).toEqual([expect.objectContaining({ salesRequestLineNumber: 1, quantity: 24, unitCode: "ADET", unitPrice: 100, discountPercent: 5, vatPercent: 20 })]);
+  });
+
+  it("kayıtlı teklifin güncellemesi talep kimliği göndermez", async () => {
+    show({ salesRequestId: REQUEST });
+    await screen.findByText(/^TKL-7/, undefined, T);
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true), T);
+    expect(calls.find((c) => c.method === "PUT")!.body).not.toHaveProperty("salesRequestId");
+    expect(calls.some((c) => c.url.startsWith("/api/sales/requests/"))).toBe(false);
   });
 
   it("kayıtsız alıcılı teklif müşteri seçilmeden kaydedilir ve alıcı adı korunur", async () => {

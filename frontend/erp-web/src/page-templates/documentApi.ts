@@ -193,7 +193,9 @@ const QUOTE_BINDING: DocumentBinding = {
     ? { customerId: h.customerId || undefined, prospectCustomerName: h.customerId ? undefined : h.prospectCustomerName,
       quoteDate: h.values.quoteDate, validUntil: h.values.validUntil, currencyCode: h.currencyCode || "TRY", lines } : null,
   // Kayıt notları, teslimat koşullarını ve kayıtsız alıcıyı da yazar: Belge göstermese de geri gönderir, yoksa PUT bunları siler.
-  writeBody: (h, lines, customFields) => ({
+  writeBody: (h, lines, customFields, existing) => ({
+    // Talep bağı yalnız oluştururken gider; kayıtlı teklif bağını sunucu korur.
+    ...(!existing && h.values.salesRequestId ? { salesRequestId: h.values.salesRequestId } : {}),
     code: h.code, customerId: h.customerId || null, prospectCustomerName: h.customerId ? null : h.prospectCustomerName || null,
     quoteDate: h.values.quoteDate, validUntil: h.values.validUntil, currencyCode: h.currencyCode || "TRY",
     notes: h.values.notes || null, deliveryTerms: h.values.deliveryTerms || null,

@@ -342,6 +342,15 @@ satis.siparis.rezervasyonBirak
 satis.siparis.sil
 satis.siparis.stokAyir
 satis.siparis.teslimTarihiKaydet
+satis.talep.getir
+satis.talep.guncelle
+satis.talep.iptalEt
+satis.talep.listele
+satis.talep.musteriler
+satis.talep.olustur
+satis.talep.satirlari
+satis.talep.sil
+satis.talep.teklifleri
 satis.teklif.belge
 satis.teklif.doldur
 satis.teklif.getir

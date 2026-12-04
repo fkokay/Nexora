@@ -634,7 +634,8 @@ public sealed class ErpOperationCatalogTests
         // + the standalone delivery draft writes of satis.irsaliye (olustur, guncelle lines).
         // + the standalone receipt post tracking and the order receipt trackingAllocations, and the standalone receipt draft lines.
         // + disTicaret.masraf.bagla lines (ForeignTradeSystemPagesTests).
-        Assert.Equal(53, collections.Length);
+        // + satis.talep (olustur, guncelle lines).
+        Assert.Equal(55, collections.Length);
         foreach (var (op, parameter) in collections)
         {
             Assert.Equal("body", parameter.In);
