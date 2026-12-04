@@ -256,6 +256,8 @@ internal static partial class ErpOperationCatalog
         yield return Write(SalesModule, "satis.kampanya.etkinlestir", "Kampanyayı etkinleştir", "update", "PUT", campaignsRoute + "/{id}",
             [id, .. BodyParameters<SalesPromotionCampaignWriteRequest>(sourceBacked: false, exclude: "isActive")], Record(campaignColumns), null,
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["isActive"] = true }, requiresTenantAdmin: true);
+        yield return Write(SalesModule, "satis.kampanya.sil", "Kampanyayı sil", "delete", "DELETE", campaignsRoute + "/{id}",
+            [id], None, null, null, requiresTenantAdmin: true);
         yield return Write(SalesModule, "satis.kampanya.uygula", "Kampanyayı teklife uygula", "update", "POST", campaignsRoute + "/{id}/apply",
             [id, .. BodyParameters<SalesPromotionApplyRequest>(sourceBacked: false)], Record(Columns<SalesPromotionApplicationView>()), null, null);
         yield return Read(SalesModule, "satis.kampanya.taslakTeklifler", "Kampanya uygulanabilecek taslak teklifler", "/api/sales/quotes", [],

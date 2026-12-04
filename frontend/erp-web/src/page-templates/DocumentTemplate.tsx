@@ -478,10 +478,12 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         })}
       </section>}
       <Mark id={layout.ids.lines} />
+      {/* Hesap hatası satırların üstünde gösterilir: ızgaraya verilirse tablo kaybolur ve hatalı değer düzeltilemez. */}
+      {calculation.error && <div className="belge-message is-error" role="alert">{calculation.error}</div>}
       <EditableGrid id="belge-satirlar" title="Satırlar" mode="list" columns={gridColumns} state={grid} sourceRows={[]} rowKey="lineNumber"
         dispatch={(action) => { if (action.type !== "add") { setDirty(true); requestId.current = crypto.randomUUID(); } dispatch(action); }} errors={{}} fixedRowLabel="" addLabel="Satır ekle"
         maxRows={editable ? maxLines : grid.rows.length} disabled={!editable} disabledReason={isEditable(status) ? "" : `${stateLabel(status)} belgenin satırları değişmez.`}
-        loading={false} error={calculation.error || undefined} style={{}} pickerFor={pickerFor}
+        loading={false} style={{}} pickerFor={pickerFor}
         pickerLabel={(column, value, draft) => draft?.labels?.[column.code] ?? value} calcText={calcText} />
       <div className="belge-bottom">
         {layout.activity && <section className="belge-activity" aria-label="İşlem günlüğü"><h3>İşlem günlüğü</h3>

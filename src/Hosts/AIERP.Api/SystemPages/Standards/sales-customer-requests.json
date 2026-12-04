@@ -12,7 +12,8 @@
       "requires": [
         "component:acDugmesi",
         "component:yeniDugmesi",
-        "query:talepler"
+        "query:talepler",
+        "query:sil"
       ]
     },
     "component:bekleyenGostergesi": {
@@ -340,9 +341,10 @@
           "focusInput": "suzgec",
           "exportTable": "liste",
           "titleCount": "{{talepler.meta.totalCount}}",
+          "deleteQuery": "sil",
+          "deleteConfirmText": "{{liste.seciliSatir.code}} talebi silinsin mi?",
           "hiddenCommands": [
             "save",
-            "delete",
             "print"
           ],
           "slot": "commands"
