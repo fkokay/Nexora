@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../erpApi";
+import { ViewActiveContext } from "../commands/CommandProvider";
 import { DocumentTemplate } from "./DocumentTemplate";
 import { layoutDocumentTemplate, type BelgeComponent } from "./documentTemplateModel";
 import { isoToDisplay, parseDisplayDate } from '../custom-page/dateInputModel';
@@ -189,6 +190,20 @@ describe("Belge kalıbı · satış teklifi", () => {
     fireEvent.change(screen.getByLabelText("İsk. % (satır 1)"), { target: { value: "3333" } });
     expect((await screen.findByRole("alert", undefined, T)).textContent).toContain("İskonto oranı");
     expect((screen.getByLabelText("İsk. % (satır 1)") as HTMLInputElement).value).toBe("3333");
+  });
+
+  it("gizli sekmeye geri dönünce kayıtlı belge yeniden okunur; kaydedilmemiş değişiklik ezilmez", async () => {
+    const view = (active: boolean) => <ViewActiveContext.Provider value={active}>
+      <DocumentTemplate document="satis.teklif" layout={layoutDocumentTemplate(components)} orderId={QUOTE} isPreview={false} title="Teklif" />
+    </ViewActiveContext.Provider>;
+    const { rerender } = render(view(true));
+    await screen.findByText(/^TKL-7/, undefined, T);
+    current = quoteDocument("Draft", ["ilet"], { notes: "Kampanya sonrası" });
+    rerender(view(false)); rerender(view(true));
+    await waitFor(() => expect((screen.getByLabelText("Notlar") as HTMLInputElement).value).toBe("Kampanya sonrası"), T);
+    fireEvent.change(screen.getByLabelText("Notlar"), { target: { value: "elle yazılan" } });
+    rerender(view(false)); rerender(view(true));
+    expect((screen.getByLabelText("Notlar") as HTMLInputElement).value).toBe("elle yazılan");
   });
 
   it("İlet teklifin send ucunu çağırır ve belge yenilenir", async () => {

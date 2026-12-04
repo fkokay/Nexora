@@ -2,6 +2,7 @@ import { createElement, useCallback, useContext, useEffect, useMemo, useRef, use
 import { DateInput } from "../custom-page/DateInput";
 import { ExternalLink } from "lucide-react";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
+import { ViewActiveContext } from "../commands/CommandProvider";
 import { ANCHOR_ATTRIBUTE } from "../designer-canvas/canvasProtocol";
 import { confirmDialog, promptDialog } from "../confirmDialog";
 import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
@@ -197,6 +198,16 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [binding, documentCode, known, orderId, salesRequestId, previewState, sample, token, reload]);
+
+  // Gizli sekmede bekleyen belge başka ekrandan değişmiş olabilir (kampanya uygulama): geri dönünce kayıtlı belge yeniden okunur.
+  // Kaydedilmemiş değişiklik varsa dokunulmaz.
+  const active = useContext(ViewActiveContext);
+  const wasActive = useRef(active);
+  useEffect(() => {
+    const returned = active && !wasActive.current;
+    wasActive.current = active;
+    if (returned && orderId && !sample && !dirty && !busy) setReload((n) => n + 1);
+  }, [active, orderId, sample, dirty, busy]);
 
   const status = doc?.doc.status ?? "Draft";
   const editable = (binding.kind === "inventory-transfer" ? !doc : isEditable(status)) && !loading && !busy;

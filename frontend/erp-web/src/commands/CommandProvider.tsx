@@ -5,6 +5,8 @@ import { STANDARD_SHORTCUTS } from './shortcuts';
 import { openModals } from './modals';
 
 export const ViewKeyContext = createContext<string>('root');
+/** Görünüm ekranda mı: KeepAliveViews gizli sekmeleri bağlı tutar; sayfa geri dönüşte veriyi tazeleyebilsin. */
+export const ViewActiveContext = createContext(true);
 const RegistryContext = createContext<CommandRegistry | null>(null);
 
 const TYPING_SELECTOR = 'input,textarea,select,[contenteditable="true"]';
