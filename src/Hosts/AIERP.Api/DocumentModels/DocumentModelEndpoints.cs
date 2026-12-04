@@ -144,13 +144,14 @@ internal static class DocumentModelEndpoints
         purchaseOrders.MapGet("/{id:guid}/document", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
         {
             if (!Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
-            var order = await db.PurchaseOrders.AsNoTracking().Include(x => x.Supplier).Include(x => x.Lines)
+            var order = await db.PurchaseOrders.AsNoTracking().Include(x => x.Supplier).Include(x => x.Lines).Include(x => x.TargetWarehouse).Include(x => x.Project)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (order is null) return Results.NotFound();
             var vat = order.Lines.GroupBy(x => x.VatPercent).Select(g => new DocumentVatRow(g.Key, g.Sum(x => x.LineSubtotal - x.DiscountAmount), g.Sum(x => x.TaxAmount))).ToArray();
             var view = new { id = order.Id, code = order.Code, supplierId = order.SupplierId, supplierName = order.Supplier.Name,
                 currencyCode = order.CurrencyCode, status = order.Status.ToString(), orderDate = order.OrderDate, expectedReceiptDate = order.ExpectedReceiptDate,
-                targetWarehouseId = order.TargetWarehouseId,
+                targetWarehouseId = order.TargetWarehouseId, targetWarehouseName = order.TargetWarehouse?.Name,
+                projectId = order.ProjectId, projectName = order.Project?.Name,
                 notes = order.Notes, lines = order.Lines.OrderBy(x => x.LineNumber).Select(x => new { x.LineNumber, x.StockItemId, x.StockCode, x.StockName,
                     x.UnitCode, x.Quantity, x.UnitPrice, x.DiscountPercent, x.VatPercent, x.LineSubtotal, x.DiscountAmount, x.TaxAmount, x.LineTotal }).ToArray() };
             var amounts = new DocumentAmounts(order.CurrencyCode, order.Subtotal, order.DiscountTotal, order.TaxTotal, order.GrandTotal, vat);

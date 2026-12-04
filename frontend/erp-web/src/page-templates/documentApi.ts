@@ -112,7 +112,7 @@ export type DocumentBinding = {
   customFields?: boolean;
   unpricedLines?: boolean;
   /** Sunucu yanıtındaki kayıt anahtarı. */
-  entity: "order" | "quote" | "purchaseOrder" | "invoice" | "delivery" | "transfer";
+  entity: "order" | "quote" | "invoice" | "delivery" | "transfer";
   /** Belgenin uç kökü: `{base}/{id}/document`, `{base}/preview`, `{base}/custom-fields`, kayıt `POST/PUT {base}`. */
   base: string;
   documentRoute?: (id: string) => string;
@@ -135,7 +135,7 @@ export type DocumentBinding = {
 };
 
 const PURCHASE_ORDER_BINDING: DocumentBinding = {
-  code: "satinalma.siparis", noun: "sipariş", newTitle: "Yeni satınalma siparişi", entity: "purchaseOrder", creationRoutes: {}, pageKey: "purchase-order-document",
+  code: "satinalma.siparis", noun: "sipariş", newTitle: "Yeni satınalma siparişi", entity: "order", creationRoutes: {}, pageKey: "purchase-order-document",
   base: "/api/purchasing/orders", documentRoute: (id) => `/api/purchasing/orders/${encodeURIComponent(id)}/document`,
   calculateRoute: "/api/document-models/satinalma.siparis/calculate", customFieldRoute: "/api/purchasing/orders/custom-fields", maxLines: 200,
   transitionRoutes: {}, dateFields: ["orderDate", "expectedReceiptDate"], textFields: ["notes"],
