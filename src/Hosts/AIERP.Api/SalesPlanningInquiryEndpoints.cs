@@ -83,7 +83,7 @@ public static class SalesPlanningInquiryEndpoints
         });
 
         var campaignReport = app.MapGroup("/api/sales/quotes").WithTags("Kampanya performans raporu").RequireAuthorization();
-        campaignReport.MapGet("/campaign-performance", async (DateOnly? from, DateOnly? through, string? q, int? page, int? pageSize,
+        campaignReport.MapGet("/campaign-performance", async (Guid? campaignId, DateOnly? from, DateOnly? through, string? q, int? page, int? pageSize,
             ClaimsPrincipal user, TenantDbContext db, PlatformDbContext platformDb, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>
         {
             if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
@@ -93,6 +93,7 @@ public static class SalesPlanningInquiryEndpoints
             var pageNumber = Math.Max(1, page ?? 1); var size = Math.Clamp(pageSize ?? 25, 1, 100);
             var campaigns = db.SalesPromotionCampaigns.AsNoTracking().Where(x => x.TenantId == tenantId);
             if (!string.IsNullOrEmpty(search)) campaigns = campaigns.Where(x => x.Code.Contains(search) || x.Name.Contains(search));
+            if (campaignId is { } only) campaigns = campaigns.Where(x => x.Id == only);
             var total = await campaigns.CountAsync(ct);
             var campaignRows = await campaigns.OrderBy(x => x.Code).Skip((pageNumber - 1) * size).Take(size)
                 .Select(x => new { x.Id, x.Code, x.Name, x.DiscountPercent, x.EffectiveFrom, x.EffectiveThrough, x.IsActive }).ToListAsync(ct);
@@ -163,7 +164,29 @@ public sealed record DistributionNeedPage(object? Warehouse, IReadOnlyList<Distr
 }
 public sealed record CampaignPerformanceView(Guid CampaignId, string Code, string Name, decimal DiscountPercent,
     DateOnly EffectiveFrom, DateOnly EffectiveThrough, bool IsActive, int Applications, IReadOnlyList<CurrencyAmount> DiscountTotals,
-    int AppliedQuotes, int LinkedOrders, IReadOnlyList<CurrencyAmount> LinkedOrderTotals);
-public sealed record CurrencyAmount(string CurrencyCode, decimal Amount);
+    int AppliedQuotes, int LinkedOrders, IReadOnlyList<CurrencyAmount> LinkedOrderTotals)
+{
+    public string DiscountTotalsText => CurrencyAmount.Text(DiscountTotals);
+    public string LinkedOrderTotalsText => CurrencyAmount.Text(LinkedOrderTotals);
+    /// <summary>Linked orders per applied quote, in percent; null without an applied quote.</summary>
+    public decimal? ConversionPercent => AppliedQuotes == 0 ? null : decimal.Round(100m * LinkedOrders / AppliedQuotes, 1, MidpointRounding.AwayFromZero);
+}
+public sealed record CurrencyAmount(string CurrencyCode, decimal Amount)
+{
+    /// <summary>"12.300,00 TRY · 50,00 USD": amounts of different currencies are never added together.</summary>
+    public static string Text(IEnumerable<CurrencyAmount> amounts)
+    {
+        var turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        var parts = amounts.GroupBy(x => x.CurrencyCode).OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.Sum(x => x.Amount).ToString("N2", turkish) + " " + g.Key).ToArray();
+        return parts.Length == 0 ? "—" : string.Join(" · ", parts);
+    }
+}
 public sealed record CampaignPerformancePage(IReadOnlyList<CampaignPerformanceView> Items, int Page, int PageSize,
-    int TotalCount, DateOnly? From, DateOnly? Through, string Method);
+    int TotalCount, DateOnly? From, DateOnly? Through, string Method)
+{
+    // "Bu sayfa" summary of the returned campaigns.
+    public int PageAppliedQuotes => Items.Sum(x => x.AppliedQuotes);
+    public int PageLinkedOrders => Items.Sum(x => x.LinkedOrders);
+    public string PageDiscountText => CurrencyAmount.Text(Items.SelectMany(x => x.DiscountTotals));
+}
