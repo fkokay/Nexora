@@ -66,16 +66,41 @@ public sealed class SqlServerStandaloneInventoryDocumentsAcceptanceTests
                 databaseCreated = await seed.Database.EnsureCreatedAsync();
                 Assert.True(databaseCreated);
             }
-            seed.Tenants.Add(tenant);
-            seed.CustomerAccounts.AddRange(customer, supplier);
-            seed.Warehouses.Add(warehouse);
-            seed.StockItems.Add(item);
-            seed.InventoryTransactions.Add(new InventoryTransaction
+            if (useMigrations)
             {
-                TenantId = tenantId, WarehouseId = warehouse.Id, StockItemId = item.Id, EntryDate = new DateOnly(2026, 10, 28),
-                Direction = InventoryDirection.Receipt, Quantity = 5m, UnitCostBase = 10m, Description = "Synthetic opening stock",
-            });
-            await seed.SaveChangesAsync();
+                // Seed only columns present at the migration checkpoint; the current EF model is newer.
+                await seed.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO [Tenants] ([Id], [Name], [Slug], [IsActive], [BaseCurrencyCode], [AuditRetentionDays])
+                    VALUES ({tenant.Id}, {tenant.Name}, {tenant.Slug}, {tenant.IsActive}, {tenant.BaseCurrencyCode}, {tenant.AuditRetentionDays});
+
+                    INSERT INTO [CustomerAccounts] ([Id], [TenantId], [Code], [Name], [Type], [CurrencyCode], [PaymentTermDays], [IsActive], [CreatedAt])
+                    VALUES ({customer.Id}, {tenantId}, {customer.Code}, {customer.Name}, {(int)customer.Type}, {customer.CurrencyCode}, {customer.PaymentTermDays}, {customer.IsActive}, {customer.CreatedAt});
+                    INSERT INTO [CustomerAccounts] ([Id], [TenantId], [Code], [Name], [Type], [CurrencyCode], [PaymentTermDays], [IsActive], [CreatedAt])
+                    VALUES ({supplier.Id}, {tenantId}, {supplier.Code}, {supplier.Name}, {(int)supplier.Type}, {supplier.CurrencyCode}, {supplier.PaymentTermDays}, {supplier.IsActive}, {supplier.CreatedAt});
+
+                    INSERT INTO [Warehouses] ([Id], [TenantId], [Code], [Name], [IsActive])
+                    VALUES ({warehouse.Id}, {tenantId}, {warehouse.Code}, {warehouse.Name}, {warehouse.IsActive});
+
+                    INSERT INTO [StockItems] ([Id], [TenantId], [Code], [Name], [UnitCode], [IsActive], [ManufacturingLeadTimeDays], [MinimumStock], [ProcurementLeadTimeDays], [TrackingMode], [CreatedAt])
+                    VALUES ({item.Id}, {tenantId}, {item.Code}, {item.Name}, {item.UnitCode}, {item.IsActive}, {0}, {0m}, {0}, {item.TrackingMode.ToString()}, {item.CreatedAt});
+
+                    INSERT INTO [InventoryTransactions] ([Id], [TenantId], [WarehouseId], [StockItemId], [EntryDate], [Direction], [Quantity], [UnitCostBase], [Description], [CreatedAt])
+                    VALUES ({Guid.NewGuid()}, {tenantId}, {warehouse.Id}, {item.Id}, {new DateOnly(2026, 10, 28)}, {(int)InventoryDirection.Receipt}, {5m}, {10m}, {"Synthetic opening stock"}, {DateTimeOffset.UtcNow});
+                    """);
+            }
+            else
+            {
+                seed.Tenants.Add(tenant);
+                seed.CustomerAccounts.AddRange(customer, supplier);
+                seed.Warehouses.Add(warehouse);
+                seed.StockItems.Add(item);
+                seed.InventoryTransactions.Add(new InventoryTransaction
+                {
+                    TenantId = tenantId, WarehouseId = warehouse.Id, StockItemId = item.Id, EntryDate = new DateOnly(2026, 10, 28),
+                    Direction = InventoryDirection.Receipt, Quantity = 5m, UnitCostBase = 10m, Description = "Synthetic opening stock",
+                });
+                await seed.SaveChangesAsync();
+            }
 
             if (useMigrations)
             {
