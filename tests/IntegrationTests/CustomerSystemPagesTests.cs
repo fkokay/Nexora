@@ -916,6 +916,7 @@ public sealed class CustomerSystemPagesTests
     [InlineData("customers", "customersOperations.fixture.json")]
     [InlineData("customer-create", "customerCreateOperations.fixture.json")]
     [InlineData("customer-ledger", "customerLedgerOperations.fixture.json")]
+    [InlineData("sales-returns", "salesReturnsOperations.fixture.json")]
     public async Task Frontend_fixture_matches_catalog(string key, string fixtureFile)
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();

@@ -1,0 +1,604 @@
+{
+  "screenKey": "sales-returns",
+  "title": "Satış İadeleri",
+  "description": "Müşterilerden geri alınan ürünler. İade stok girişi yapar ve müşteri cari hesabına alacak yazar.",
+  "module": "Satış & cari",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:komutlar": {
+      "since": 1,
+      "label": "İşlem çubuğu",
+      "requires": [
+        "component:liste",
+        "component:suzgec",
+        "component:faturadanIadeDugmesi",
+        "query:iadeler"
+      ]
+    },
+    "component:suzgec": {
+      "since": 1,
+      "label": "Süzgeç alanı (arama)"
+    },
+    "component:liste": {
+      "since": 1,
+      "label": "Satış iadeleri listesi",
+      "requires": [
+        "component:acDugmesi",
+        "component:faturaAcDugmesi",
+        "component:iptalSatir",
+        "query:iadeler"
+      ]
+    },
+    "component:acDugmesi": {
+      "since": 1,
+      "label": "Belgeyi aç komutu",
+      "requires": [
+        "component:belgePenceresi",
+        "component:liste"
+      ]
+    },
+    "component:iptalSatir": {
+      "since": 1,
+      "label": "İptal et satır düğmesi",
+      "requires": [
+        "component:liste",
+        "query:iade",
+        "query:iadeIptalSatir",
+        "query:iadeler"
+      ]
+    },
+    "component:faturaAcDugmesi": {
+      "since": 1,
+      "label": "Faturayı aç komutu (Belge sayfası)",
+      "requires": [
+        "component:liste"
+      ]
+    },
+    "component:faturadanIadeDugmesi": {
+      "since": 1,
+      "label": "Yeni iade komutu (satış faturaları)"
+    },
+    "component:tutarGostergesi": {
+      "since": 1,
+      "label": "İade tutarı göstergesi (bu sayfa)",
+      "requires": [
+        "query:iadeler"
+      ]
+    },
+    "component:tutarKarisik": {
+      "since": 1,
+      "label": "İade tutarı göstergesi (karışık döviz)",
+      "requires": [
+        "query:iadeler"
+      ]
+    },
+    "component:iptalGostergesi": {
+      "since": 1,
+      "label": "İptal göstergesi (bu sayfa)",
+      "requires": [
+        "query:iadeler"
+      ]
+    },
+    "component:detayKarti": {
+      "since": 1,
+      "label": "Detay paneli",
+      "requires": [
+        "component:liste",
+        "query:iadeSatirlari"
+      ]
+    },
+    "component:belgePenceresi": {
+      "since": 1,
+      "label": "Satış iadesi belgesi",
+      "requires": [
+        "component:belgeBasligi",
+        "component:belgeSatirlari",
+        "component:iptalNotu",
+        "component:islendiNotu",
+        "query:iade"
+      ]
+    },
+    "component:belgeBasligi": {
+      "since": 1,
+      "label": "Belge: İade bilgileri",
+      "requires": [
+        "query:iade"
+      ]
+    },
+    "component:belgeSatirlari": {
+      "since": 1,
+      "label": "Belge: Satırlar",
+      "requires": [
+        "query:iadeSatirlari"
+      ]
+    },
+    "component:islendiNotu": {
+      "since": 1,
+      "label": "Belge: İşlenmiş iade notu",
+      "requires": [
+        "query:iade"
+      ]
+    },
+    "component:iptalNotu": {
+      "since": 1,
+      "label": "Belge: İptal edilmiş iade notu",
+      "requires": [
+        "query:iade"
+      ]
+    },
+    "query:iadeler": {
+      "since": 1,
+      "label": "Satış iadelerini listele",
+      "requires": [
+        "component:liste",
+        "component:suzgec"
+      ]
+    },
+    "query:iade": {
+      "since": 1,
+      "label": "Seçili satış iadesi",
+      "requires": [
+        "component:liste"
+      ]
+    },
+    "query:iadeSatirlari": {
+      "since": 1,
+      "label": "Seçili iadenin satırları",
+      "requires": [
+        "component:liste"
+      ]
+    },
+    "query:iadeIptalSatir": {
+      "since": 1,
+      "label": "Satış iadesini iptal et (satır)",
+      "requires": [
+        "component:liste"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "komutlar",
+        "type": "actionBar",
+        "name": "komutlar",
+        "props": {
+          "newButton": "faturadanIadeDugmesi",
+          "focusInput": "suzgec",
+          "exportTable": "liste",
+          "titleCount": "{{iadeler.meta.totalCount}}",
+          "hiddenCommands": [
+            "save",
+            "delete",
+            "print"
+          ],
+          "slot": "commands"
+        }
+      },
+      {
+        "id": "tutarGostergesi",
+        "type": "metric",
+        "name": "tutarGostergesi",
+        "props": {
+          "title": "İade tutarı",
+          "value": "{{iadeler.meta.pageGrandTotal}}",
+          "format": "money",
+          "icon": "receipt",
+          "description": "bu sayfa · iptaller hariç · {{iadeler.meta.pageCurrencyCode}}",
+          "visibleWhen": "iadeler.meta.pageMixedCurrencies != true",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "tutarKarisik",
+        "type": "metric",
+        "name": "tutarKarisik",
+        "props": {
+          "title": "İade tutarı",
+          "value": "—",
+          "icon": "receipt",
+          "description": "bu sayfa · birden çok para birimi",
+          "visibleWhen": "iadeler.meta.pageMixedCurrencies == true",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "iptalGostergesi",
+        "type": "metric",
+        "name": "iptalGostergesi",
+        "props": {
+          "title": "İptal",
+          "query": "iadeler",
+          "countWhen": "iadeler.satir.status == 'Voided'",
+          "icon": "ban",
+          "description": "bu sayfa",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "suzgec",
+        "type": "filterBar",
+        "name": "suzgec",
+        "props": {
+          "table": "liste",
+          "search": true,
+          "searchPlaceholder": "İade no, fatura veya müşteri ara",
+          "searchParam": "q",
+          "slot": "filters"
+        }
+      },
+      {
+        "id": "liste",
+        "type": "dataTable",
+        "name": "liste",
+        "props": {
+          "title": "Satış iadeleri",
+          "query": "iadeler",
+          "paging": "server",
+          "pageSize": 25,
+          "columns": [
+            "code",
+            "returnDate",
+            "customerName",
+            "invoiceCode",
+            "warehouseName",
+            "lineCount",
+            "grandTotal",
+            "status"
+          ],
+          "columnLabels": [
+            "code=İade no",
+            "returnDate=Tarih",
+            "customerName=Müşteri",
+            "invoiceCode=Fatura",
+            "warehouseName=Depo",
+            "lineCount=Satır",
+            "grandTotal=Tutar",
+            "status=Durum",
+            "currencyCode=Döviz",
+            "createdAt=Oluşturulma"
+          ],
+          "columnUnits": [
+            "grandTotal=currencyCode"
+          ],
+          "columnFormats": [
+            "code=code",
+            "returnDate=date",
+            "invoiceCode=code",
+            "lineCount=number",
+            "grandTotal=money",
+            "status=status",
+            "createdAt=date"
+          ],
+          "valueLabels": [
+            "status:Posted=İşlendi",
+            "status:Voided=İptal"
+          ],
+          "toneMap": [
+            "İşlendi=success",
+            "İptal=info"
+          ],
+          "rowActions": [
+            "acDugmesi",
+            "iptalSatir",
+            "faturaAcDugmesi"
+          ],
+          "rowOpenAction": "acDugmesi",
+          "emptyText": "Henüz satış iadesi yok. İade, kesilmiş bir satış faturasının detayından oluşturulur.",
+          "slot": "list",
+          "openParam": "returnId"
+        }
+      },
+      {
+        "id": "acDugmesi",
+        "type": "button",
+        "name": "acDugmesi",
+        "props": {
+          "text": "Aç",
+          "icon": "open",
+          "actionType": "openDialog",
+          "dialogId": "belgePenceresi",
+          "disabledWhen": "liste.seciliSatir.id == null",
+          "disabledReason": "Önce bir kayıt seçin",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "iptalSatir",
+        "type": "button",
+        "name": "iptalSatir",
+        "props": {
+          "text": "İptal et",
+          "actionType": "query",
+          "queryId": "iadeIptalSatir",
+          "confirmEnabled": true,
+          "confirmText": "{{liste.seciliSatir.code}} satış iadesi iptal edilsin mi? Stok ve cari hareketleri ters kaydedilecek.",
+          "successMessage": "Satış iadesi iptal edildi; stok ve cari kayıtları ters hareketle korundu.",
+          "errorMessage": "Satış iadesi iptal edilemedi.",
+          "refreshQueries": [
+            "iadeler",
+            "iade"
+          ],
+          "visibleWhen": "liste.seciliSatir.status == 'Posted'",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "faturaAcDugmesi",
+        "type": "button",
+        "name": "faturaAcDugmesi",
+        "props": {
+          "text": "Faturayı aç",
+          "actionType": "page",
+          "pageCode": "@sales-invoice-document",
+          "target": "newTab",
+          "params": [
+            "id={{liste.seciliSatir.salesInvoiceId}}"
+          ],
+          "disabledWhen": "liste.seciliSatir.id == null",
+          "disabledReason": "Önce bir kayıt seçin",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "faturadanIadeDugmesi",
+        "type": "button",
+        "name": "faturadanIadeDugmesi",
+        "props": {
+          "text": "Yeni iade",
+          "actionType": "erpPage",
+          "pageKey": "sales-invoices",
+          "target": "newTab",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "detayKarti",
+        "type": "card",
+        "name": "detayKarti",
+        "props": {
+          "variant": "panel",
+          "title": "{{liste.seciliSatir.code}}",
+          "description": "{{liste.seciliSatir.customerName}}",
+          "slot": "detail"
+        },
+        "children": [
+          {
+            "id": "ozetPaneli",
+            "type": "contextPanel",
+            "name": "ozetPaneli",
+            "props": {
+              "table": "liste",
+              "fields": [
+                "returnDate=İade tarihi",
+                "warehouseName=Depo",
+                "invoiceCode=Satış faturası",
+                "grandTotal=Genel toplam",
+                "currencyCode=Döviz",
+                "lineCount=Satır sayısı"
+              ]
+            }
+          },
+          {
+            "id": "panelSatirlari",
+            "type": "dataTable",
+            "name": "panelSatirlari",
+            "props": {
+              "title": "Satırlar",
+              "query": "iadeSatirlari",
+              "variant": "list",
+              "columns": [
+                "stockName",
+                "lineTotal"
+              ],
+              "columnLabels": [
+                "stockName=Stok",
+                "lineTotal=Toplam"
+              ],
+              "columnFormats": [
+                "lineTotal=money"
+              ],
+              "limit": 5,
+              "emptyText": "Satır yok."
+            }
+          }
+        ]
+      },
+      {
+        "id": "belgePenceresi",
+        "type": "dialog",
+        "name": "belgePenceresi",
+        "props": {
+          "presentation": "dialog",
+          "size": "xl",
+          "title": "Satış iadesi · {{iade.rows[0].code}}",
+          "contains": [
+            "iptalNotu",
+            "islendiNotu",
+            "belgeBasligi",
+            "belgeSatirlari"
+          ],
+          "slot": "dialogs"
+        }
+      },
+      {
+        "id": "belgeBasligi",
+        "type": "recordHeader",
+        "name": "belgeBasligi",
+        "props": {
+          "icon": "truck",
+          "title": "{{iade.rows[0].code}}",
+          "subtitle": "{{iade.rows[0].customerName}}",
+          "fields": [
+            "İade tarihi={{iade.rows[0].returnDate}}",
+            "İadenin alındığı depo={{iade.rows[0].warehouseName}}",
+            "Kaynak fatura={{iade.rows[0].invoiceCode}}",
+            "Ara toplam={{iade.rows[0].subtotal}}",
+            "KDV={{iade.rows[0].taxTotal}}",
+            "Genel toplam={{iade.rows[0].grandTotal}}"
+          ],
+          "fieldFormats": [
+            "İade tarihi=date",
+            "Ara toplam=money",
+            "KDV=money",
+            "Genel toplam=money"
+          ],
+          "fieldUnits": [
+            "Ara toplam={{iade.rows[0].currencyCode}}",
+            "KDV={{iade.rows[0].currencyCode}}",
+            "Genel toplam={{iade.rows[0].currencyCode}}"
+          ],
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "belgeSatirlari",
+        "type": "dataTable",
+        "name": "belgeSatirlari",
+        "props": {
+          "title": "Satırlar",
+          "query": "iadeSatirlari",
+          "showPivot": false,
+          "columns": [
+            "orderLineNumber",
+            "stockCode",
+            "stockName",
+            "quantity",
+            "enteredQuantity",
+            "unitPrice",
+            "discountAmount",
+            "vatPercent",
+            "taxAmount",
+            "lineTotal"
+          ],
+          "columnLabels": [
+            "orderLineNumber=#",
+            "stockCode=Stok kodu",
+            "stockName=Stok adı",
+            "quantity=Miktar",
+            "enteredQuantity=Girilen miktar",
+            "unitPrice=Birim fiyat",
+            "discountAmount=İskonto",
+            "vatPercent=KDV %",
+            "taxAmount=KDV",
+            "lineTotal=Toplam",
+            "lineSubtotal=Ara toplam",
+            "discountPercent=İskonto %"
+          ],
+          "columnUnits": [
+            "quantity=unitCode",
+            "enteredQuantity=enteredUnitCode"
+          ],
+          "columnFormats": [
+            "orderLineNumber=number",
+            "stockCode=code",
+            "quantity=number",
+            "enteredQuantity=number",
+            "unitPrice=number",
+            "discountAmount=money",
+            "vatPercent=number",
+            "taxAmount=money",
+            "lineTotal=money",
+            "lineSubtotal=money",
+            "discountPercent=number"
+          ],
+          "emptyText": "Satır yok.",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "islendiNotu",
+        "type": "text",
+        "name": "islendiNotu",
+        "props": {
+          "text": "İade seçilen depoya stok girişi yapar ve müşteri cari hesabına alacak yazar.",
+          "visibleWhen": "iade.rows[0].status == 'Posted'",
+          "slot": "dialog"
+        }
+      },
+      {
+        "id": "iptalNotu",
+        "type": "text",
+        "name": "iptalNotu",
+        "props": {
+          "text": "Bu iade iptal edildi; stok ve cari hareketleri ters kayıtla geri alındı.",
+          "visibleWhen": "iade.rows[0].status == 'Voided'",
+          "slot": "dialog"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "iadeler",
+        "name": "iadeler",
+        "kind": "read",
+        "operation": "satis.iade.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "q",
+            "binding": "{{suzgec.q}}",
+            "type": "text"
+          },
+          {
+            "name": "page",
+            "binding": "{{liste.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{liste.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "iade",
+        "name": "iade",
+        "kind": "read",
+        "operation": "satis.iade.getir",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "iadeSatirlari",
+        "name": "iadeSatirlari",
+        "kind": "read",
+        "operation": "satis.iade.satirlari",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "iadeIptalSatir",
+        "name": "iadeIptalSatir",
+        "kind": "update",
+        "operation": "satis.fatura.iadeIptal",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "list"
+    }
+  }
+}

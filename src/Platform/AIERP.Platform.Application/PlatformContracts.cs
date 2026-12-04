@@ -1877,7 +1877,14 @@ public static class PurchaseInvoiceWorkflow
 public sealed record SalesReturnListItem(Guid Id, string Code, Guid SalesInvoiceId, string InvoiceCode, Guid CustomerId, string CustomerName,
     Guid WarehouseId, string WarehouseName, DateOnly ReturnDate, SalesReturnStatus Status, string CurrencyCode, decimal GrandTotal,
     int LineCount, DateTimeOffset CreatedAt);
-public sealed record SalesReturnListPage(IReadOnlyList<SalesReturnListItem> Items, int Page, int PageSize, int TotalCount);
+public sealed record SalesReturnListPage(IReadOnlyList<SalesReturnListItem> Items, int Page, int PageSize, int TotalCount)
+{
+    // "Bu sayfa" summary of the returned items: voided returns excluded.
+    private IEnumerable<SalesReturnListItem> Counted => Items.Where(x => x.Status == SalesReturnStatus.Posted);
+    public decimal? PageGrandTotal => SalesPageSummary.Total(Counted, x => x.CurrencyCode, x => x.GrandTotal);
+    public string? PageCurrencyCode => SalesPageSummary.Currency(Counted, x => x.CurrencyCode);
+    public bool PageMixedCurrencies => SalesPageSummary.Mixed(Counted, x => x.CurrencyCode);
+}
 public sealed record SalesReturnDetail(Guid Id, string Code, Guid SalesInvoiceId, string InvoiceCode, SalesInvoiceStatus InvoiceStatus,
     Guid CustomerId, string CustomerName, Guid WarehouseId, string WarehouseName, DateOnly ReturnDate, SalesReturnStatus Status,
     string CurrencyCode, decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal GrandTotal, DateTimeOffset CreatedAt,
