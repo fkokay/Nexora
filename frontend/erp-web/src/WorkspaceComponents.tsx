@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useCommandRegistry, ViewKeyContext } from "./commands/CommandProvider";
+import { useCommandRegistry, ViewActiveContext, ViewKeyContext } from "./commands/CommandProvider";
 import { Home, X } from "lucide-react";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 export type Locale = "tr" | "en";
@@ -182,7 +182,7 @@ export function KeepAliveViews({
     <div className="workspace-keepalive">
       {Array.from(cache.current.entries()).map(([key, view]) => (
         <div className="workspace-view" key={key} data-nx-view={key} hidden={key !== activeKey}>
-          <ViewKeyContext.Provider value={key}>{view}</ViewKeyContext.Provider>
+          <ViewKeyContext.Provider value={key}><ViewActiveContext.Provider value={key === activeKey}>{view}</ViewActiveContext.Provider></ViewKeyContext.Provider>
         </div>
       ))}
     </div>
