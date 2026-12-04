@@ -61,6 +61,13 @@ describe('Kampanyalar standart tanımı', { timeout: 60000 }, () => {
     expect(h.writes()[0]).toMatchObject({ method: 'DELETE', url: `/api/sales/promotions/${C1}` });
   });
 
+  it('the command bar offers no Sil for a campaign applied to a quote', async () => {
+    h.setup(respond);
+    await h.select('KMP-KIS');
+    await waitFor(() => expect(h.gets('/api/sales/quotes/campaign-performance').length).toBeGreaterThan(0), T);
+    expect(document.querySelector('button[data-command="delete"]')).toBeNull();
+  });
+
   it('Pasifleştir asks first and sends the whole card with isActive false', async () => {
     h.setup(respond);
     await h.select('KMP-KIS');
