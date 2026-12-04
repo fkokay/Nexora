@@ -342,6 +342,9 @@
           "exportTable": "liste",
           "titleCount": "{{talepler.meta.totalCount}}",
           "deleteQuery": "sil",
+          "commandWhen": [
+            "delete=liste.seciliSatir.id != null && liste.seciliSatir.quoteCount == 0"
+          ],
           "deleteConfirmText": "{{liste.seciliSatir.code}} talebi silinsin mi?",
           "hiddenCommands": [
             "save",

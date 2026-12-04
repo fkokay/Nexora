@@ -29,6 +29,21 @@ public sealed class PurchaseOrderTransitionEndpointsTests
         });
 
     [Fact]
+    public async Task Document_returns_the_order_under_the_key_the_belge_screen_reads()
+    {
+        await using var factory = new SalesOrderApiFactory();
+        var seed = await factory.SeedAsync();
+        var id = await SeedOrder(factory, seed);
+        using var client = factory.Client(seed);
+
+        var body = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/purchasing/orders/{id}/document");
+
+        var order = body.GetProperty("order");
+        Assert.Equal("Tedarikçi", order.GetProperty("supplierName").GetString());
+        Assert.Equal(1, order.GetProperty("lines").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Approve_draft_moves_to_open_and_writes_audit_and_activity()
     {
         await using var factory = new SalesOrderApiFactory();

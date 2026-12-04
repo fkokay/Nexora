@@ -346,6 +346,9 @@
           "exportTable": "liste",
           "titleCount": "{{kampanyalar.rowCount}}",
           "deleteQuery": "sil",
+          "commandWhen": [
+            "delete=kullanici.rol == 'TenantAdmin' && liste.seciliSatir.id != null && liste.seciliSatir.applicationCount == 0"
+          ],
           "deleteConfirmText": "“{{liste.seciliSatir.name}}” kampanyası silinsin mi?",
           "hiddenCommands": [
             "save",

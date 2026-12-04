@@ -35,3 +35,16 @@ describe("stok.transfer Belge bağı", () => {
     expect(JSON.parse(String(request.body))).toMatchObject({ reason: "Yanlış depo", confirmation: true });
   });
 });
+
+describe("satinalma.siparis Belge bağı", () => {
+  it("belge ucunun `order` anahtarındaki siparişi okur", () => {
+    const normalized = normalizeDocument(bindingOf("satinalma.siparis")!, {
+      order: { id: "p-1", code: "PO-1", supplierId: "s-1", supplierName: "Tedarikçi", currencyCode: "TRY", status: "Open", orderDate: "2026-12-05",
+        lines: [{ lineNumber: 1, stockItemId: "i-1", quantity: 1, unitCode: "EA", unitPrice: 10 }] },
+      amounts: { currencyCode: "TRY", subtotal: 10, discountTotal: 0, taxTotal: 0, grandTotal: 10, vat: [] },
+      allowedTransitions: [], activity: [], activityStartedLate: false,
+    } as never);
+    expect(normalized.doc).toMatchObject({ id: "p-1", customerId: "s-1", customerName: "Tedarikçi", status: "Open" });
+    expect(normalized.doc.lines).toHaveLength(1);
+  });
+});
