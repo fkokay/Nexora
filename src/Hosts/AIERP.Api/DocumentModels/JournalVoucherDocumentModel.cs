@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AIERP.Platform.Application;
 using AIERP.Platform.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace AIERP.Api.DocumentModels;
 
@@ -9,7 +10,7 @@ namespace AIERP.Api.DocumentModels;
 /// <see cref="Difference"/> is debit minus credit; a posted voucher is always balanced.
 /// </summary>
 public sealed record JournalVoucherDocumentView(JournalEntryView Entry, decimal TotalDebit, decimal TotalCredit, decimal Difference,
-    IReadOnlyList<string> AllowedTransitions, IReadOnlyList<DocumentActivityView> Activity, bool ActivityStartedLate);
+    IReadOnlyList<string> AllowedTransitions, IReadOnlyList<DocumentActivityView> Activity, bool ActivityStartedLate, string? ProjectName = null);
 
 /// <summary>
 /// The yevmiye fişi model (<c>muhasebe.fis</c>). There is no draft: the voucher is created posted (<c>finans.fis.olustur</c>) and never
@@ -27,7 +28,8 @@ internal static class JournalVoucherDocumentModel
             new("code", "Fiş no", "text", false, null, ReadOnly: true),
             new("entryDate", "Fiş tarihi", "date", true, null),
             new("accountingBasis", "Muhasebe standardı", "select", true, null),
-            new("description", "Açıklama", "text", true, null)
+            new("description", "Açıklama", "text", true, null),
+            new("projectId", "Proje", "lookup", false, "proje.listele")
         ],
         [
             new("accountId", "Hesap", "lookup", true, false, "finans.muhasebe.hesap.listele"),
@@ -68,8 +70,10 @@ internal static class JournalVoucherDocumentModel
                 if (!Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
                 if (await JournalEntryReads.ViewAsync(db, tenantId, id, ct) is not { } entry) return Results.NotFound();
                 var activity = await DocumentActivityLog.ReadAsync(db, tenantId, Code, id, ct);
+                var projectName = await db.JournalEntries.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id && x.Project != null)
+                    .Select(x => x.Project!.Code + " · " + x.Project.Name).SingleOrDefaultAsync(ct);
                 return Results.Ok(new JournalVoucherDocumentView(entry, entry.TotalDebit, entry.TotalCredit, entry.TotalDebit - entry.TotalCredit, [], activity,
-                    activity.Count == 0 && entry.SourceType == "Manual"));
+                    activity.Count == 0 && entry.SourceType == "Manual", projectName));
             });
     }
 }

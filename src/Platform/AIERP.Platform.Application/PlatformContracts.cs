@@ -314,7 +314,7 @@ public sealed record InventoryTransactionView(Guid Id, DateOnly EntryDate, Inven
 }
 public sealed record InventoryTransactionWriteRequest(DateOnly EntryDate, InventoryDirection Direction,
     decimal Quantity, string Description, decimal? UnitCostBase = null, string? UnitCode = null,
-    IReadOnlyList<InventoryTrackingAllocationRequest>? Tracking = null, Guid? StorageLocationId = null);
+    IReadOnlyList<InventoryTrackingAllocationRequest>? Tracking = null, Guid? StorageLocationId = null, Guid? ProjectId = null);
 public sealed record InventoryCostRevaluationRequest(DateOnly EntryDate, decimal AmountBase, string Reason);
 public sealed record InventoryCostAdjustmentLineView(Guid Id, Guid StockItemId, string StockCode, string StockName,
     Guid WarehouseId, string WarehouseCode, decimal QuantitySnapshot, decimal? UnitCostSnapshotBase, decimal AmountBase,
@@ -327,7 +327,7 @@ public sealed record InventoryReverseRequest(string Reason);
 public sealed record InventoryTransferLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null,
     Guid? FromStorageLocationId = null, Guid? ToStorageLocationId = null);
 public sealed record InventoryTransferWriteRequest(Guid RequestId, Guid FromWarehouseId, Guid ToWarehouseId, DateOnly TransferDate,
-    IReadOnlyList<InventoryTransferLineWriteRequest> Lines);
+    IReadOnlyList<InventoryTransferLineWriteRequest> Lines, Guid? ProjectId = null);
 public sealed record InventoryTransferVoidRequest(string Reason, bool Confirmation);
 public sealed record InventoryTransferSummary(Guid Id, string Code, Guid FromWarehouseId, string FromWarehouseName,
     Guid ToWarehouseId, string ToWarehouseName, DateOnly TransferDate, InventoryTransferStatus Status,
@@ -800,7 +800,7 @@ public sealed record JournalEntryPage(IReadOnlyList<JournalEntryListItem> Items,
     public int TotalCount => Total;
 }
 public sealed record JournalTransferRequest(string SourceType, Guid SourceId);
-public sealed record ManualJournalEntryWriteRequest(DateOnly EntryDate, string Description, IReadOnlyList<ManualJournalLineWriteRequest> Lines, string AccountingBasis = "TDHP");
+public sealed record ManualJournalEntryWriteRequest(DateOnly EntryDate, string Description, IReadOnlyList<ManualJournalLineWriteRequest> Lines, string AccountingBasis = "TDHP", Guid? ProjectId = null);
 /// <summary>An empty line description takes the entry description (G-F5); an omitted side is 0.</summary>
 public sealed record ManualJournalLineWriteRequest(Guid AccountId, string? Description = null, decimal Debit = 0m, decimal Credit = 0m);
 public sealed record ManualJournalEntryReverseRequest(DateOnly EntryDate, string Reason);
@@ -1016,10 +1016,10 @@ public sealed record SupplierPaymentWriteRequest(Guid RequestId, DateOnly Paymen
     string PaymentMethod, string? Reference = null, Guid? FinancialAccountId = null);
 public sealed record FinancialAccountWriteRequest(string Code, string Name, FinancialAccountType Type, string CurrencyCode, decimal OpeningBalance = 0m);
 public sealed record FinancialAccountMovementWriteRequest(Guid RequestId, DateOnly TransactionDate, FinancialDirection Direction,
-    decimal Amount, string Description, string? Reference = null, CashFlowCategory CashFlowCategory = CashFlowCategory.Unclassified);
+    decimal Amount, string Description, string? Reference = null, CashFlowCategory CashFlowCategory = CashFlowCategory.Unclassified, Guid? ProjectId = null);
 public sealed record CashFlowCategoryUpdateRequest(CashFlowCategory CashFlowCategory);
 public sealed record FinancialAccountTransferWriteRequest(Guid RequestId, Guid FromAccountId, Guid ToAccountId,
-    DateOnly TransferDate, decimal Amount, string? Reference = null, string Description = "Hesaplar arası transfer", decimal ExchangeRate = 1m);
+    DateOnly TransferDate, decimal Amount, string? Reference = null, string Description = "Hesaplar arası transfer", decimal ExchangeRate = 1m, Guid? ProjectId = null);
 public sealed record FinancialAccountSummary(Guid Id, string Code, string Name, FinancialAccountType Type, string CurrencyCode,
     bool IsActive, decimal Balance, int TransactionCount, DateTimeOffset CreatedAt);
 /// <summary>Summary cards of the cash/bank list. TotalBalance is set only when every account has the same currency (CurrencyCode).</summary>

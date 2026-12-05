@@ -3185,6 +3185,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     {
         Configure<SalesQuote>(); Configure<SalesOrder>(); Configure<SalesDelivery>(); Configure<StandaloneSalesDelivery>(); Configure<StandalonePurchaseReceipt>(); Configure<SalesInvoice>();
         Configure<PurchaseRequest>(); Configure<PurchaseOrder>(); Configure<PurchaseReceipt>(); Configure<PurchaseInvoice>();
+        Configure<InventoryTransaction>(); Configure<InventoryTransfer>(); Configure<FinancialAccountTransaction>(); Configure<FinancialAccountTransfer>(); Configure<JournalEntry>(); Configure<ManufacturingOrder>();
 
         void Configure<T>() where T : class
         {

@@ -25,10 +25,12 @@ public sealed class InventoryTransferRetrySqlAcceptanceTests
         var source = new Warehouse { TenantId = tenantId, Code = "WH-TR-A", Name = "Synthetic source" };
         var target = new Warehouse { TenantId = tenantId, Code = "WH-TR-B", Name = "Synthetic target" };
         var date = DateOnly.FromDateTime(DateTime.UtcNow);
+        var project = new OperationalProject { TenantId = tenantId, Code = "PRJ-TR", Name = "Synthetic project" };
         await using (var seedDb = harness.NewTenantDb())
         {
             seedDb.Tenants.Add(harness.Tenant);
             seedDb.StockItems.Add(item);
+            seedDb.OperationalProjects.Add(project);
             seedDb.Warehouses.AddRange(source, target);
             seedDb.InventoryTransactions.Add(new InventoryTransaction
             {
@@ -42,7 +44,7 @@ public sealed class InventoryTransferRetrySqlAcceptanceTests
         var requestId = Guid.NewGuid();
         object Body(decimal quantity) => new
         {
-            requestId, fromWarehouseId = source.Id, toWarehouseId = target.Id, transferDate = date.ToString("yyyy-MM-dd"),
+            requestId, fromWarehouseId = source.Id, toWarehouseId = target.Id, transferDate = date.ToString("yyyy-MM-dd"), projectId = project.Id,
             lines = new[] { new { stockItemId = item.Id, quantity } }
         };
 
@@ -66,6 +68,12 @@ public sealed class InventoryTransferRetrySqlAcceptanceTests
         Assert.Equal(movements, await CountAsync(harness, tenantId));
         await using var db = harness.NewTenantDb();
         Assert.Equal(1, await db.InventoryTransfers.CountAsync(x => x.TenantId == tenantId));
+        Assert.Equal(2, await db.InventoryTransactions.CountAsync(x => x.TenantId == tenantId && x.ProjectId == project.Id));
+        // The project card reads every linked record type; its queries must translate on SQL Server.
+        using var documents = await client.GetAsync($"/api/projects/{project.Id:D}/documents");
+        Assert.True(documents.StatusCode == HttpStatusCode.OK, $"{documents.StatusCode}: {await documents.Content.ReadAsStringAsync()}");
+        var listed = (await documents.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("documents").EnumerateArray().ToArray();
+        Assert.Equal("inventoryTransfer", Assert.Single(listed).GetProperty("type").GetString());
     }
 
     private static async Task<int> CountAsync(FiscalCloseRouteSqlAcceptanceHarness harness, Guid tenantId)

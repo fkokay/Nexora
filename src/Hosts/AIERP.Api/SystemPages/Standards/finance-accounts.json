@@ -3,7 +3,7 @@
   "title": "Kasalar",
   "description": "Kasa hesaplarını, bakiyelerini ve hesap ekstresini yönetin: manuel hareket, transfer / döviz ve ters kayıtla iptal.",
   "module": "Finans",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -430,7 +430,10 @@
         "component:hesapBasligi",
         "component:hareketler"
       ]
-    }
+    },
+      "component:hareketProjesi": {"since": 3, "label": "Proje seçimi", "requires": ["query:projeListesi"]},
+      "component:transferProjesi": {"since": 3, "label": "Proje seçimi (transfer)", "requires": ["query:projeListesi"]},
+      "query:projeListesi": {"since": 3, "label": "Proje seçenekleri", "requires": []}
   },
   "screenViews": [
     {
@@ -827,8 +830,7 @@
             "hareketTutari",
             "hareketReferansi",
             "hareketAciklamasi",
-            "hareketNakitAkisi"
-          ],
+            "hareketNakitAkisi", "hareketProjesi"],
           "slot": "dialog"
         }
       },
@@ -973,8 +975,7 @@
             "transferTarihi",
             "transferReferansi",
             "transferTutari",
-            "transferKuru"
-          ],
+            "transferKuru", "transferProjesi"],
           "slot": "dialog"
         }
       },
@@ -1288,7 +1289,9 @@
           ],
           "slot": "dialogs"
         }
-      }
+      },
+      {"id": "hareketProjesi", "type": "input", "name": "hareketProjesi", "props": {"inputType": "lookup", "label": "Proje", "optionsQuery": "projeListesi", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "minChars": 0, "allowClear": true, "placeholder": "Proje yok", "slot": "dialog"}},
+      {"id": "transferProjesi", "type": "input", "name": "transferProjesi", "props": {"inputType": "lookup", "label": "Proje", "optionsQuery": "projeListesi", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "minChars": 0, "allowClear": true, "placeholder": "Proje yok", "slot": "dialog"}}
     ],
     "queries": [
       {
@@ -1439,7 +1442,8 @@
             "name": "cashFlowCategory",
             "binding": "{{hareketNakitAkisi.value}}",
             "type": "text"
-          }
+          },
+      {"name": "projectId", "binding": "{{hareketProjesi.value}}", "type": "guid"}
         ]
       },
       {
@@ -1540,12 +1544,17 @@
             "name": "exchangeRate",
             "binding": "{{transferKuru.value}}",
             "type": "decimal"
-          }
+          },
+      {"name": "projectId", "binding": "{{transferProjesi.value}}", "type": "guid"}
         ]
-      }
+      },
+      {"id": "projeListesi", "name": "projeListesi", "kind": "read", "operation": "proje.listele", "runOn": "load", "parameters": []}
     ],
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id": "project-field", "label": "Proje alanı eklendi", "below": 3, "set": [{"component": "hareketKarti", "prop": "inputs", "from": [["hareketYonu", "hareketTarihi", "hareketTutari", "hareketReferansi", "hareketAciklamasi", "hareketNakitAkisi"]]}, {"component": "transferKarti", "prop": "inputs", "from": [["hedefHesap", "transferTarihi", "transferReferansi", "transferTutari", "transferKuru"]]}], "add": ["component:hareketProjesi", "component:transferProjesi", "query:projeListesi"], "parameters": [{"query": "hareketEkle", "names": ["projectId"]}, {"query": "transferOlustur", "names": ["projectId"]}]}
+  ]
 }

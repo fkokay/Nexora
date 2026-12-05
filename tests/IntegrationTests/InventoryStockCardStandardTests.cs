@@ -44,7 +44,7 @@ public sealed class InventoryStockCardStandardTests
     public void Header_is_a_preview_record_card_reached_by_navigation_only()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((4, "preview", "Stok kartı görüntüleme", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((5, "preview", "Stok kartı görüntüleme", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.Equal("record", (string)Definition()["template"]!["name"]!);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
@@ -58,7 +58,7 @@ public sealed class InventoryStockCardStandardTests
     {
         Assert.Equal("{{sayfa.parametre.id}}", Binding("kart", "id"));
         // The two warehouse reads serve the movement window (warehouse lookup and its locations); everything else is the card.
-        string[] unscoped = ["depolar", "konumlar"];
+        string[] unscoped = ["depolar", "konumlar", "projeListesi"];
         foreach (var query in Queries().Where(x => (string)x["kind"]! == "read" && !unscoped.Contains((string)x["id"]!)))
         {
             var operation = Operation(query);

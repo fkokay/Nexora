@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AIERP.Api;
 using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
@@ -1203,7 +1204,8 @@ public static class ManufacturingEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["plannedQuantity"] = ["Seri izlemeli mamulün plan miktarı tam sayı olmalıdır."] });
             if (lines.Any(x => items.Single(i => i.Id == x.componentStockItemId).TrackingMode == InventoryTrackingMode.Serial && x.required != decimal.Truncate(x.required)))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["plannedQuantity"] = ["Seri izlemeli bileşenlerin planlanan tüketim miktarı tam sayı olmalıdır."] });
-            var order = new ManufacturingOrder { TenantId = tenantId, Code = code, BillOfMaterialId = bom.Id, WarehouseId = request.WarehouseId,
+            if (await ProjectLinks.CheckAsync(db, tenantId, request.ProjectId, ct) is { } unknownProject) return unknownProject;
+            var order = new ManufacturingOrder { TenantId = tenantId, ProjectId = request.ProjectId, Code = code, BillOfMaterialId = bom.Id, WarehouseId = request.WarehouseId,
                 SourceSalesOrderId = request.SourceSalesOrderId, SourceSalesOrderLineNumber = request.SourceSalesOrderLineNumber,
                 PlannedQuantity = request.PlannedQuantity, PlannedDate = request.PlannedDate, Status = ManufacturingOrderStatus.Planned };
             try
@@ -2132,7 +2134,7 @@ public sealed record BomOperationView(int Sequence, Guid WorkCenterId, string Wo
     int MinimumWaitDaysAfterPrevious, string SetupFamilyCode, decimal PlannedEnergyKwhPerOutput,
     decimal PlannedEnergyCostPerKwhBase, IReadOnlyList<Guid> EligibleWorkCenterIds);
 public sealed record ManufacturingOrderWriteRequest(string? Code, Guid BillOfMaterialId, Guid WarehouseId, decimal PlannedQuantity, DateOnly PlannedDate,
-    Guid? SourceSalesOrderId = null, int? SourceSalesOrderLineNumber = null);
+    Guid? SourceSalesOrderId = null, int? SourceSalesOrderLineNumber = null, Guid? ProjectId = null);
 public sealed record OrderView(Guid Id, string Code, Guid BillOfMaterialId, string BillOfMaterialName, Guid WarehouseId, string WarehouseName,
     Guid? SourceSalesOrderId, int? SourceSalesOrderLineNumber, string? SourceSalesOrderCode,
     decimal PlannedQuantity, decimal? ActualGoodQuantity, decimal? ScrapQuantity, string? ScrapReason,

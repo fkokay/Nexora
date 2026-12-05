@@ -145,7 +145,7 @@ afterEach(() => {
 describe('Stok kartı görüntüleme standart tanımı', { timeout: 30000 }, () => {
   it('is a version 2 record-template preview and uses only operations from the catalog fixture', () => {
     expect(standard.stage).toBe('preview');
-    expect(standard.version).toBe(4);
+    expect(standard.version).toBe(5);
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });

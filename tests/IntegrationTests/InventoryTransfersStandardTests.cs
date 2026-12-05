@@ -21,12 +21,12 @@ public sealed class InventoryTransfersStandardTests
     public void Header_is_preview_version_1_on_the_standard_menu()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((2, "preview"), (standard.Version, standard.Stage));
+        Assert.Equal((3, "preview"), (standard.Version, standard.Stage));
         Assert.Equal("Depolar arası transferler", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Contains(Key, StandardMenuEndpoints.PageKeys);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since == 1 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 3 && x.Label.Length is > 0 and <= 80, x.Key));
         Assert.Single(standard.Updates, x => x.Id == "belge");
         Assert.True(TenantCustomPageSchema.Validate(SystemPageStandards.Restrict(standard, 1), out var oldVersion), oldVersion);
     }
@@ -40,7 +40,7 @@ public sealed class InventoryTransfersStandardTests
             ["transferler"] = "depo.transfer.listele", ["kalemDetayi"] = "depo.transfer.kalemleri", ["depolar"] = "depo.listele",
             ["kaynakKonumlar"] = "depo.konumlari", ["hedefKonumlar"] = "depo.konumlari", ["stoklar"] = "stok.kart.listele",
             ["birimler"] = "stok.kart.birimleri", ["transferOlustur"] = "depo.transfer.olustur", ["transferIptal"] = "depo.transfer.iptal",
-            ["transferIptalMenu"] = "depo.transfer.iptal"
+            ["transferIptalMenu"] = "depo.transfer.iptal", ["projeListesi"] = "proje.listele"
         }, queries);
         Assert.All(queries.Values, name => Assert.True(ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated && !op.RequiresTenantAdmin, name));
         Assert.Equal(("insert", "manual"), ((string)Query("transferOlustur")["kind"]!, (string)Query("transferOlustur")["runOn"]!));
@@ -143,7 +143,7 @@ public sealed class InventoryTransfersStandardTests
         Assert.Equal(new Dictionary<string, string>
         {
             ["requestId"] = "{{istekKimligi.value}}", ["fromWarehouseId"] = "{{kaynakDepo.value}}", ["toWarehouseId"] = "{{hedefDepo.value}}",
-            ["transferDate"] = "{{transferTarihi.value}}", ["lines"] = "{{kalemler.satirlar}}"
+            ["transferDate"] = "{{transferTarihi.value}}", ["lines"] = "{{kalemler.satirlar}}", ["projectId"] = "{{transferProjesi.value}}"
         }, Query("transferOlustur")["parameters"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["name"]!, x => (string)x["binding"]!));
 
         Assert.Equal("satir.isActive == true", (string)Props("kaynakDepo")["optionsWhen"]!);
@@ -199,7 +199,7 @@ public sealed class InventoryTransfersStandardTests
 
         Assert.True(ErpOperationCatalog.TryGet("depo.transfer.olustur", out var create));
         Assert.Equal(("POST", "/api/warehouses/transfers", "insert", "record"), (create.Method, create.Route, create.PageKind, create.Result.Shape));
-        Assert.Equal(new[] { "requestId:guid:True", "fromWarehouseId:guid:True", "toWarehouseId:guid:True", "transferDate:date:True", "lines:list:False" },
+        Assert.Equal(new[] { "requestId:guid:True", "fromWarehouseId:guid:True", "toWarehouseId:guid:True", "transferDate:date:True", "projectId:guid:False", "lines:list:False" },
             create.Parameters.Select(x => $"{x.Name}:{x.Type}:{x.Required}"));
         Assert.Equal(new[] { "stockItemId:guid:True", "quantity:decimal:True", "unitCode:text:False", "fromStorageLocationId:guid:False", "toStorageLocationId:guid:False" },
             create.Parameters.Single(x => x.Name == "lines").Items!.Select(x => $"{x.Code}:{x.DataType}:{x.Required}"));

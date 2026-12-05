@@ -18,7 +18,7 @@ public sealed class InventoryStockStandardTests
     public void Header_is_preview_version_6_list_template()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(8, standard.Version);
+        Assert.Equal(9, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok Kartları", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
@@ -326,7 +326,7 @@ public sealed class InventoryStockStandardTests
 
         var form = Props("hareketFormu");
         Assert.Equal("formCard", (string)Component("hareketFormu")["type"]!);
-        Assert.Equal(new[] { "hareketDeposu", "hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi" },
+        Assert.Equal(new[] { "hareketDeposu", "hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi", "hareketProjesi" },
             Strings(form["inputs"]));
         var grid = Props("hareketTakipIzgarasi");
         Assert.Equal("editableGrid", (string)Component("hareketTakipIzgarasi")["type"]!);
@@ -343,7 +343,7 @@ public sealed class InventoryStockStandardTests
             ["warehouseId"] = "{{hareketDeposu.value}}", ["stockItemId"] = "{{liste.seciliSatir.stockItem.id}}",
             ["entryDate"] = "{{hareketTarihi.value}}", ["direction"] = "{{hareketYonu.value}}", ["quantity"] = "{{hareketMiktari.value}}",
             ["description"] = "{{hareketAciklamasi.value}}", ["unitCostBase"] = "{{birimMaliyet.value}}", ["unitCode"] = "{{hareketBirimi.value}}",
-            ["storageLocationId"] = "{{hareketKonumu.value}}"
+            ["storageLocationId"] = "{{hareketKonumu.value}}", ["projectId"] = "{{hareketProjesi.value}}"
         };
         var insert = Query("hareketKaydet");
         Assert.Equal(("stok.hareket.ekle", "insert", "manual"), ((string)insert["operation"]!, (string)insert["kind"]!, (string)insert["runOn"]!));
@@ -434,8 +434,11 @@ public sealed class InventoryStockStandardTests
         var copy = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
         JsonObject Find(string id) => Walk(copy["components"]!.AsArray()).Single(x => (string)x["id"]! == id);
         static IEnumerable<JsonObject> Walk(JsonArray items) => items.OfType<JsonObject>().SelectMany(x => new[] { x }.Concat(x["children"] is JsonArray c ? Walk(c) : []));
-        copy["components"]!.AsArray().Remove(copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "hareketDeposu"));
-        foreach (var id in new[] { "hareketKonumlari", "hareketKaydet" })
+        foreach (var id in new[] { "hareketDeposu", "hareketProjesi" })
+            copy["components"]!.AsArray().Remove(copy["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id));
+        var oldInsert = copy["queries"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "hareketEkle")["parameters"]!.AsArray();
+        oldInsert.Remove(oldInsert.OfType<JsonObject>().Single(x => (string)x["name"]! == "projectId"));
+        foreach (var id in new[] { "projeListesi", "hareketKonumlari", "hareketKaydet" })
             copy["queries"]!.AsArray().Remove(copy["queries"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == id));
         Find("hareketFormu")["props"]!["inputs"] = new JsonArray("hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi");
         Find("hareketKonumu")["props"]!["optionsQuery"] = "konumlar";

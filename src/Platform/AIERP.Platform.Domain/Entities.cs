@@ -584,6 +584,8 @@ public sealed class JournalEntry
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public string Code { get; set; } = "";
     public DateOnly EntryDate { get; set; }
     public string Description { get; set; } = "";
@@ -1122,6 +1124,8 @@ public sealed class ManufacturingOrder
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public string Code { get; set; } = "";
     public Guid BillOfMaterialId { get; set; }
     public Guid WarehouseId { get; set; }
@@ -1412,6 +1416,8 @@ public sealed class InventoryTransfer
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Guid RequestId { get; set; }
     public Guid FromWarehouseId { get; set; }
     public Guid ToWarehouseId { get; set; }
@@ -1425,6 +1431,8 @@ public sealed class InventoryTransaction
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Guid WarehouseId { get; set; }
     public Warehouse Warehouse { get; set; } = null!;
     public Guid? StorageLocationId { get; set; }
@@ -2938,6 +2946,8 @@ public sealed class FinancialAccountTransfer
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Tenant Tenant { get; set; } = null!;
     public Guid RequestId { get; set; }
     public string Code { get; set; } = "";
@@ -3073,6 +3083,8 @@ public sealed class FinancialAccountTransaction
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    public Guid? ProjectId { get; set; }
+    public OperationalProject? Project { get; set; }
     public Guid FinancialAccountId { get; set; }
     public FinancialAccount FinancialAccount { get; set; } = null!;
     public string CurrencyCode { get; set; } = "TRY";

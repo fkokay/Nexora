@@ -173,7 +173,7 @@ describe('Kasalar standart tanımı', { timeout: 30000 }, () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     for (const key of ['finance-accounts', 'finance-banks']) {
       const standard = read(key);
-      expect(standard.version).toBe(2);
+      expect(standard.version).toBe(3);
       expect(standard.stage).toBe('preview');
       expect([...new Set(standard.definition.queries.map((item) => item.operation))].sort()).toEqual([...names].sort());
     }

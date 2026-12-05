@@ -716,11 +716,11 @@ public sealed class ErpOperationCatalogTests
         var additions = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             ["stok.kart.olustur"] = ["customFields", "variants"],
-            ["stok.hareket.ekle"] = ["tracking"],
+            ["stok.hareket.ekle"] = ["projectId", "tracking"],
             ["stok.kart.ozelAlanKaydet"] = ["values"],
             ["depo.olustur"] = ["customFields"],
             ["depo.ozelAlanKaydet"] = ["values"],
-            ["depo.transfer.olustur"] = ["lines"],
+            ["depo.transfer.olustur"] = ["projectId", "lines"],
             ["depo.transfer.belge"] = ["transferId"],
             ["depo.transfer.doldur"] = ["field", "value", "customerId", "orderDate"]
         };

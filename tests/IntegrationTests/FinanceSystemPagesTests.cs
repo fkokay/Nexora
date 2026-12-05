@@ -133,7 +133,7 @@ public sealed class FinanceSystemPagesTests
         Assert.Contains(Op("finans.fis.getir").Result.Columns, x => x.Code == "reversedByEntryCode");
         Assert.Equal("lines", Op("finans.fis.satirlari").Result.RowsPath);
         var post = Op("finans.fis.olustur");
-        Assert.Equal(new[] { "entryDate:body:date:True", "description:body:text:True", "accountingBasis:body:text:False", "lines:body:list:False" },
+        Assert.Equal(new[] { "entryDate:body:date:True", "description:body:text:True", "accountingBasis:body:text:False", "projectId:body:guid:False", "lines:body:list:False" },
             post.Parameters.Select(Shape));
         // G-F5: only the account is a required line field; an empty description takes the entry's, an empty side is 0.
         Assert.Equal(new[] { "accountId:True", "description:False", "debit:False", "credit:False" },
@@ -476,12 +476,12 @@ public sealed class FinanceSystemPagesTests
     public void Standard_is_preview_version_1_and_uses_finance_operations(string key, string title, string module)
     {
         var standard = SystemPageStandards.All[key];
-        var expectedVersion = key is "finance-accounts" or "finance-banks" ? 2 : key == "finance-account-create" ? 4 : key == "finance-trial-balance" ? 3 : key == "finance-journal-ledger" ? 3 : 1;
+        var expectedVersion = key is "finance-accounts" or "finance-banks" ? 3 : key == "finance-journal-voucher-document" ? 2 : key == "finance-account-create" ? 4 : key == "finance-trial-balance" ? 3 : key == "finance-journal-ledger" ? 3 : 1;
         Assert.Equal((expectedVersion, "preview", title, module), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
-        Assert.All(operations, name => Assert.True(name.StartsWith("finans.", StringComparison.Ordinal) && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
+        Assert.All(operations, name => Assert.True((name.StartsWith("finans.", StringComparison.Ordinal) || name == "proje.listele") && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
     }
 
     [Fact]

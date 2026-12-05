@@ -3,7 +3,7 @@
   "title": "Yeni üretim emri",
   "description": "Aktif reçeteden stoka veya satış siparişine üretim emri planlayın; emir Planlandı durumunda açılır.",
   "module": "Üretim",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -181,7 +181,9 @@
         "component:siparis",
         "component:siparisSatiri"
       ]
-    }
+    },
+      "component:uretimProjesi": {"since": 4, "label": "Proje seçimi", "requires": ["query:projeListesi"]},
+      "query:projeListesi": {"since": 4, "label": "Proje seçenekleri", "requires": []}
   },
   "definition": {
     "schemaVersion": 2,
@@ -246,8 +248,7 @@
             "recete",
             "receteDurumu",
             "miktar",
-            "uretimTuru"
-          ],
+            "uretimTuru", "uretimProjesi"],
           "slot": "head"
         }
       },
@@ -488,7 +489,8 @@
           "text": "* işaretli alanlar zorunludur. Emir kodu elle girilir (otomatik numara yok).",
           "slot": "above"
         }
-      }
+      },
+      {"id": "uretimProjesi", "type": "input", "name": "uretimProjesi", "props": {"inputType": "lookup", "label": "Proje", "optionsQuery": "projeListesi", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "minChars": 0, "allowClear": true, "placeholder": "Proje yok", "slot": "field"}}
     ],
     "queries": [
       {
@@ -610,9 +612,11 @@
             "name": "sourceSalesOrderLineNumber",
             "binding": "{{siparisSatiri.value}}",
             "type": "int"
-          }
+          },
+      {"name": "projectId", "binding": "{{uretimProjesi.value}}", "type": "guid"}
         ]
-      }
+      },
+      {"id": "projeListesi", "name": "projeListesi", "kind": "read", "operation": "proje.listele", "runOn": "load", "parameters": []}
     ],
     "template": {
       "name": "record"
@@ -642,6 +646,7 @@
           ]
         }
       ]
-    }
+    },
+      {"id": "project-field", "label": "Proje alanı eklendi", "below": 4, "set": [{"component": "emirKarti", "prop": "inputs", "from": [["emirKodu", "planTarihi", "depo", "recete", "receteDurumu", "miktar", "uretimTuru"]]}], "add": ["component:uretimProjesi", "query:projeListesi"], "parameters": [{"query": "olustur", "names": ["projectId"]}]}
   ]
 }

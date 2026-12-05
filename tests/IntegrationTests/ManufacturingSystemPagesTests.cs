@@ -92,7 +92,7 @@ public sealed class ManufacturingSystemPagesTests
 
         var create = Op("uretim.emir.olustur");
         Assert.Equal(("POST", "/api/manufacturing/orders", "insert"), (create.Method, create.Route, create.PageKind));
-        Assert.Equal(new[] { "code", "billOfMaterialId", "warehouseId", "plannedQuantity", "plannedDate", "sourceSalesOrderId", "sourceSalesOrderLineNumber" },
+        Assert.Equal(new[] { "code", "billOfMaterialId", "warehouseId", "plannedQuantity", "plannedDate", "sourceSalesOrderId", "sourceSalesOrderLineNumber", "projectId" },
             create.Parameters.Select(x => x.Name));
         Assert.Equal(new[] { "billOfMaterialId", "warehouseId", "plannedQuantity", "plannedDate" }, create.Parameters.Where(x => x.Required).Select(x => x.Name));
 
@@ -360,11 +360,11 @@ public sealed class ManufacturingSystemPagesTests
     {
         var standard = SystemPageStandards.All[key];
         // Üretim ekranları 2. sürümde Liste ve Kayıt kartı kalıplarına taşındı.
-        var version = key == "manufacturing-cost-variance" ? 3 : key == "manufacturing-orders" ? 3 : key == "manufacturing-order-create" ? 3 : key == "manufacturing-recipes" ? 3 : 1;
+        var version = key == "manufacturing-cost-variance" ? 3 : key == "manufacturing-orders" ? 3 : key == "manufacturing-order-create" ? 4 : key == "manufacturing-recipes" ? 3 : 1;
         Assert.Equal((version, "preview", title, "Üretim"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 or 3 && x.Label.Length is > 0 and <= 80, x.Key));
-        string[] pickers = ["depo.listele", "satis.siparis.listele", "satis.siparis.kalemleri"];
+        Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 or 3 or 4 && x.Label.Length is > 0 and <= 80, x.Key));
+        string[] pickers = ["depo.listele", "satis.siparis.listele", "satis.siparis.kalemleri", "proje.listele"];
         Assert.All(Operations(key), name => Assert.True((IsNewOperation(name) || pickers.Contains(name))
             && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
     }
@@ -419,7 +419,7 @@ public sealed class ManufacturingSystemPagesTests
     {
         const string key = "manufacturing-order-create";
         Assert.Empty(SystemPageStandards.All[key].ScreenViews);
-        Assert.Equal(new[] { "code", "plannedDate", "warehouseId", "billOfMaterialId", "plannedQuantity", "sourceSalesOrderId", "sourceSalesOrderLineNumber" },
+        Assert.Equal(new[] { "code", "plannedDate", "warehouseId", "billOfMaterialId", "plannedQuantity", "sourceSalesOrderId", "sourceSalesOrderLineNumber", "projectId" },
             Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "olustur")["parameters"]!.AsArray()
                 .Select(x => (string)x!["name"]!));
         Assert.Equal(("{{emirKodu.value}}", "{{siparisSatiri.value}}"), (Binding(key, "olustur", "code"), Binding(key, "olustur", "sourceSalesOrderLineNumber")));

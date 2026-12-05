@@ -14,7 +14,7 @@ public sealed class JournalVoucherDocumentModelTests
 
         var model = await SalesOrderApiFactory.ReadJsonAsync(await client.GetAsync("/api/document-models/muhasebe.fis"));
         Assert.Equal("muhasebe.fis", model.GetProperty("code").GetString());
-        Assert.Equal(["code", "entryDate", "accountingBasis", "description"], model.GetProperty("fields").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
+        Assert.Equal(["code", "entryDate", "accountingBasis", "description", "projectId"], model.GetProperty("fields").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
         Assert.Equal(["accountId", "description", "debit", "credit"], model.GetProperty("lineColumns").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
         Assert.Empty(model.GetProperty("transitions").EnumerateArray());
         Assert.Equal("finans.fis.olustur", model.GetProperty("createOperation").GetString());
