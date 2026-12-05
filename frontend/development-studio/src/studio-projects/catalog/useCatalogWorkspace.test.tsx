@@ -132,7 +132,7 @@ describe("useCatalogWorkspace", () => {
     await act(async () => { ready = await hook.initialize("crm", "CRM modülü"); });
     expect(ready).toBe(true);
     expect(applied.map(item => item.filePath)).toEqual([
-      `${R}/manifest.json`, `${R}/veri/README.md`, `${R}/eylemler/README.md`, `${R}/bilesenler/README.md`,
+      `${R}/manifest.json`, `${R}/veri/klasor.toml`, `${R}/eylemler/klasor.toml`, `${R}/bilesenler/klasor.toml`,
     ]);
     expect(applied.every(item => item.createNewFile === true)).toBe(true);
     expect(hook.catalog?.root).toBe(R);
