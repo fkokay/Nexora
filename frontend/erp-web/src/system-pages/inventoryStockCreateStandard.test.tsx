@@ -326,8 +326,8 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
   });
 
   const postedCard = async () => {
-    ctrlS();
-    await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
+    // Açılış okumaları sürerken Ctrl+S yazma başlatmaz; yazma görülene kadar yeniden basılır.
+    await waitFor(() => { if (writes().length === 0) ctrlS(); expect(writes().length).toBeGreaterThan(0); }, { ...T, interval: 250 });
     return JSON.parse(writes()[0].body!);
   };
 
