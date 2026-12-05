@@ -3,7 +3,7 @@
   "title": "Dağıtım ihtiyaç planı",
   "description": "Açık sipariş taleplerini seçilen depodaki mevcut stok ve aktif rezervasyonlarla karşılaştırır.",
   "module": "Satış & cari",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -155,9 +155,15 @@
             "uncovered",
             "openOrderCount"
           ],
+          "columnSubtexts": [
+            "stockName=stockCode"
+          ],
+          "optionalColumns": [
+            "stockCode"
+          ],
           "columnLabels": [
             "stockCode=Stok kodu",
-            "stockName=Stok adı",
+            "stockName=Stok kodu / adı",
             "openDemand=Açık talep",
             "onHand=Depo mevcudu",
             "activeReserved=Rezervasyon",
@@ -276,5 +282,8 @@
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id": "taslak-31", "label": "Stok kodu ve adı tek sütunda", "below": 2, "set": [{"component": "liste", "prop": "columnSubtexts", "from": [null]}, {"component": "liste", "prop": "optionalColumns", "from": [null]}, {"component": "liste", "prop": "columnLabels", "from": [["stockCode=Stok kodu", "stockName=Stok adı", "openDemand=Açık talep", "onHand=Depo mevcudu", "activeReserved=Rezervasyon", "available=Kullanılabilir", "uncovered=Açıkta kalan", "openOrderCount=Sipariş", "unitCode=Birim"]]}]}
+  ]
 }

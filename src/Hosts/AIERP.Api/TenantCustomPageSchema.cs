@@ -52,7 +52,7 @@ internal static partial class TenantCustomPageSchema
       // Proje 4: conditional required input (e.g. only while an existing record is edited).
       "requiredWhen",
       // Proje 4: compact one-row formCard (e.g. the filter row above a list), conditional width and per-value cell labels.
-      "layout", "widthWhen", "valueLabels", "columnLabels", "columnUnits",
+      "layout", "widthWhen", "valueLabels", "columnLabels", "columnUnits", "columnSubtexts",
       // Gelişmiş tablo araçları (yoksa açık): arama, sütun süzgeçleri, sütun seçici, dışa aktarma, pivot.
       "showGridSearch", "showColumnFilters", "showColumnChooser", "showExport", "showPivot",
       // Legacy list export (yoksa açık): grid CSV button, "Excel (seçilenler)" bulk action; actionBar İşlemler › CSV.
@@ -1984,7 +1984,7 @@ internal static partial class TenantCustomPageSchema
         ["height"] = ["image"], ["fit"] = ["image"],
         ["recordKey"] = ["formCard"], ["trackChanges"] = ["formCard"], ["layout"] = ["formCard"], ["valueLabels"] = ["dataTable"],
         ["closeInput"] = ["card"], ["striped"] = ["dataTable"],
-        ["columnLabels"] = ["dataTable"], ["columnUnits"] = ["dataTable"], ["optionalColumns"] = ["dataTable"], ["cellLinks"] = ["dataTable"], ["pageTitle"] = ["heading"],
+        ["columnLabels"] = ["dataTable"], ["columnUnits"] = ["dataTable"], ["columnSubtexts"] = ["dataTable"], ["optionalColumns"] = ["dataTable"], ["cellLinks"] = ["dataTable"], ["pageTitle"] = ["heading"],
         ["showGridSearch"] = ["dataTable"], ["showColumnFilters"] = ["dataTable"], ["showColumnChooser"] = ["dataTable"], ["showExport"] = ["dataTable"], ["showPivot"] = ["dataTable"],
         ["showCsv"] = ["dataTable"], ["showSelectedExport"] = ["dataTable"],
         ["search"] = ["filterBar"], ["searchPlaceholder"] = ["filterBar"], ["searchColumns"] = ["filterBar"], ["searchParam"] = ["filterBar"], ["filters"] = ["filterBar"],
@@ -2102,6 +2102,8 @@ internal static partial class TenantCustomPageSchema
                 Fail($"'columnLabels' 1–{MaxColumnMaps} adet kolon=Başlık öğesi içermelidir.", out error),
             "dataTable" when !ValidItems(props, "columnUnits", ColumnUnitItem, MaxColumnMaps) =>
                 Fail($"'columnUnits' 1–{MaxColumnMaps} adet kolon=birimKolonu öğesi içermelidir.", out error),
+            "dataTable" when !ValidItems(props, "columnSubtexts", ColumnUnitItem, MaxColumnMaps) =>
+                Fail($"'columnSubtexts' 1–{MaxColumnMaps} adet kolon=altSatırKolonu öğesi içermelidir.", out error),
             "dataTable" when !ValidItems(props, "cellLinks", ColumnLabelItem, MaxColumnMaps) =>
                 Fail($"'cellLinks' 1–{MaxColumnMaps} adet kolon=alan öğesi içermelidir.", out error),
             "dataTable" when !ValidOptionalColumns(props) =>

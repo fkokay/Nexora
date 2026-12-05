@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './salesDistributionOperations.fixture.json';
 import { T, createHarness, page } from './purchasingStandardHarness';
 
-// "Dağıtım ihtiyaç planı" standart tanımı (sales-distribution.json, v1): ilk etkin depo varsayılan, salt okunur liste,
+// "Dağıtım ihtiyaç planı" standart tanımı (sales-distribution.json, v2): ilk etkin depo varsayılan, salt okunur liste,
 // "bu sayfa" göstergeleri, detay paneli notu ve sunucunun hesaplama yöntemi.
 
 vi.mock('../erpApi', () => ({ api: vi.fn() }));
@@ -39,6 +39,8 @@ describe('Dağıtım ihtiyaç planı standart tanımı', { timeout: 60000 }, () 
     await waitFor(() => expect(h.gets('/api/sales/orders/distribution-plan').length).toBeGreaterThan(0), T);
     for (const call of h.gets('/api/sales/orders/distribution-plan')) expect(call.url).toContain(`warehouseId=${W}`);
     expect(h.gets('/api/warehouses')[0].url).toContain('activeOnly=true');
+    // Stok kodu ayrı sütunda varsayılan gizlidir; adın alt satırında görünür.
+    expect(document.querySelector('.tenant-page-cell-two small')?.textContent).toBe('KMS-1');
     expect(h.writes()).toEqual([]);
   });
 });

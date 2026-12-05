@@ -942,6 +942,7 @@ public sealed class CustomerSystemPagesTests
     [InlineData("sales-returns", "salesReturnsOperations.fixture.json")]
     [InlineData("sales-distribution", "salesDistributionOperations.fixture.json")]
     [InlineData("sales-promotions", "salesPromotionsOperations.fixture.json")]
+    [InlineData("sales-campaign-performance", "salesCampaignPerformanceOperations.fixture.json")]
     [InlineData("sales-customer-requests", "salesCustomerRequestsOperations.fixture.json")]
     public async Task Frontend_fixture_matches_catalog(string key, string fixtureFile)
     {
