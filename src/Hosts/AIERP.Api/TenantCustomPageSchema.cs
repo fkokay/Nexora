@@ -110,7 +110,9 @@ internal static partial class TenantCustomPageSchema
       // Serbest gövde (alt proje 5c): bölümün üye bileşen kimlikleri.
       "members", "badgeText", "badgeVisibleWhen", "sumValueQuery", "sumField", "positiveToneColumns",
       // Stok kartı özetinde (recordHeader) ana resim.
-      "stockImageHeader" };
+      "stockImageHeader",
+      // İşlem Çubuğu Aç komutunun adı (openLabel; yoksa "Düzenle").
+      "openLabel" };
     /// <summary>Metin girişi maskeleri (ERP Web inputValidation INPUT_MASKS ile aynı küme).</summary>
     private static readonly string[] InputMasks = ["iban"];
     private const int MaxPropsV1 = 30;
@@ -118,7 +120,7 @@ internal static partial class TenantCustomPageSchema
     private static readonly string[] GridToolFlags = ["showGridSearch", "showColumnFilters", "showColumnChooser", "showExport", "showPivot", "showCsv", "showSelectedExport"];
     private static readonly HashSet<string> ActionBarProps = new(StringComparer.Ordinal) { "newInputs", "saveQuery", "deleteQuery", "focusInput", "printEnabled", "exportTable", "exportCsv", "moreButtons", "formDialog", "titleCount", "newButton", "openButton", "afterSaveButton",
       "newAction", "newPageCode", "newTarget", "openAction", "openPageCode", "openTarget", "openTable", "openParams",
-      "afterSaveAction", "afterSavePageCode", "afterSaveTarget", "afterSaveRefresh", "hiddenCommands", "commandWhen", "barLook", "saveAndNew", "deleteConfirmText" };
+      "afterSaveAction", "afterSavePageCode", "afterSaveTarget", "afterSaveRefresh", "hiddenCommands", "commandWhen", "barLook", "saveAndNew", "deleteConfirmText", "openLabel" };
     /// <summary>
     /// The bar commands; <c>view</c> (Görüntüle) opens the record of the page-opening <c>open</c> (Düzenle) read-only and is
     /// hidden together with it.
@@ -1127,7 +1129,7 @@ internal static partial class TenantCustomPageSchema
         {
             // Faz B: a dialog has its own save query.
             foreach (var key in ActionBarProps)
-                if (props.TryGetProperty(key, out _) && !(key == "saveQuery" && typeText == "dialog"))
+                if (props.TryGetProperty(key, out _) && !(key is "saveQuery" or "saveAndNew" && typeText == "dialog"))
                 {
                     error = key == "formDialog" ? FormDialogTypeText : $"'{key}' özelliği yalnızca İşlem Çubuğu (actionBar) bileşeninde kullanılabilir.";
                     return false;
@@ -1191,6 +1193,8 @@ internal static partial class TenantCustomPageSchema
         // İşlemler › "CSV olarak dışa aktar": exportTable listesinin CSV'si (yoksa açık; false kapatır).
         if (props.TryGetProperty("exportCsv", out var csv) && csv.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
         { error = "'exportCsv' true veya false olmalıdır."; return false; }
+        if (props.TryGetProperty("openLabel", out var openLabel) && !IsStaticTextUpTo(openLabel, 40))
+        { error = "'openLabel' en fazla 40 karakterlik metin olmalıdır."; return false; }
         // "Kaydet ve yeni" runs the bar's save, then its Yeni command: both must exist.
         if (props.TryGetProperty("saveAndNew", out var saveAndNew))
         {
@@ -2569,6 +2573,13 @@ internal static partial class TenantCustomPageSchema
             return Fail("'presentation' dialog veya drawer olmalıdır.", out error);
         if (props.TryGetProperty("saveLabel", out var saveLabel) && !IsStaticTextUpTo(saveLabel, 40))
             return Fail("'saveLabel' en fazla 40 karakterlik metin olmalıdır.", out error);
+        // Penceredeki "Kaydet ve Yeni": kaydeder, başarıda pencereyi boş olarak açık tutar.
+        if (props.TryGetProperty("saveAndNew", out var saveAndNew))
+        {
+            if (!IsBool(saveAndNew)) return Fail("'saveAndNew' true veya false olmalıdır.", out error);
+            if (saveAndNew.ValueKind == JsonValueKind.True && !(props.TryGetProperty("saveQuery", out _) || props.TryGetProperty("saveSequence", out _)))
+                return Fail("'saveAndNew' için pencerede bir kayıt sorgusu ('saveQuery') ya da kayıt dizisi ('saveSequence') gerekli.", out error);
+        }
         // 'size' is a shared prop (SafeProps); on a dialog it picks the window / drawer width.
         if (props.TryGetProperty("size", out _) && StringOf(props, "size") is not ("sm" or "md" or "lg" or "xl" or "full"))
             return Fail("'size' sm, md, lg, xl veya full olmalıdır.", out error);
@@ -2611,10 +2622,10 @@ internal static partial class TenantCustomPageSchema
     private static readonly Regex FilterColumnCode = new(@"^[^|=]{1,128}\z", RegexOptions.CultureInvariant, RegexTimeout);
     /// <summary>Seçenek kaynağı: <c>sorguKimliği[:değerSütunu[:etiketSütunu[:açıklamaSütunu]]]</c> (açıklama "etiket · açıklama" olarak eklenir).</summary>
     private static readonly Regex FilterOptionsSource = new(@"^([A-Za-z0-9_-]{1,64})(:[^:|=]{1,128}){0,3}\z", RegexOptions.CultureInvariant, RegexTimeout);
-    /// <summary>Seçim süzgecinin bayrakları (yedinci bölüm, virgülle): searchable (yazarak ara), defaultFirst (ilk seçenek varsayılan).</summary>
-    private static readonly HashSet<string> FilterFlags = new(StringComparer.Ordinal) { "searchable", "defaultFirst" };
+    /// <summary>Seçim süzgecinin bayrakları (yedinci bölüm, virgülle): searchable (yazarak ara), defaultFirst (ilk seçenek varsayılan), chips (çipler).</summary>
+    private static readonly HashSet<string> FilterFlags = new(StringComparer.Ordinal) { "searchable", "defaultFirst", "chips" };
     private const string FilterFormat = "'filters' öğeleri anahtar|tür|yer|parametre|Etiket|seçenekler|bayraklar biçiminde olmalıdır " +
-        "(tür: auto, text, range, date, select veya toggle; yer: row veya more; bayraklar: searchable, defaultFirst; son dört bölüm isteğe bağlıdır).";
+        "(tür: auto, text, range, date, select veya toggle; yer: row veya more; bayraklar: searchable, defaultFirst, chips; son dört bölüm isteğe bağlıdır).";
 
     /// <summary>
     /// Süzgeç alanı, bir veri listesine (<c>table</c>) bağlı arama kutusu ve süzgeçlerdir. <c>filters</c> öğeleri

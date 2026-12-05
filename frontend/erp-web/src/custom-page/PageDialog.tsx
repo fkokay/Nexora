@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { usePageCommands } from "../commands/CommandProvider";
 
 export type ActionStatus = { tone: "success" | "error" | "warning"; text: string };
-export type DialogSave = { label: string; busy: boolean; run: () => void };
+export type DialogSave = { label: string; busy: boolean; run: () => void; andNew?: () => void };
 /** Pencere genişliği (`dialog.size`); `md` bugünkü genişliktir ve DOM'a yazılmaz. */
 export type DialogSize = "sm" | "md" | "lg" | "xl" | "full";
 
@@ -68,6 +68,7 @@ function OpenDialog({ id, title, presentation, size, backdropClose, onClose, ren
         {footerStart !== undefined && <div className="tenant-page-dialog-footer-start">{footerStart}</div>}
         {save ? <>
           <button type="button" className="tenant-page-button is-secondary" onClick={onClose}>Vazgeç</button>
+          {save.andNew && <button type="button" className="tenant-page-button is-secondary" disabled={save.busy} onClick={save.andNew}>Kaydet ve Yeni</button>}
           <button type="button" className="tenant-page-button" disabled={save.busy} onClick={save.run}>{save.busy ? BUSY_TEXT : save.label}</button>
         </> : <button type="button" className="tenant-page-button is-secondary" onClick={onClose}>Kapat</button>}
       </footer>

@@ -3,7 +3,7 @@
   "title": "Satış Talepleri",
   "description": "Müşteriden gelen ürün talepleri; talepten satış teklifi hazırlanır.",
   "module": "Satış & cari",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -336,6 +336,7 @@
         "type": "actionBar",
         "name": "komutlar",
         "props": {
+          "openLabel": "Aç",
           "newButton": "yeniDugmesi",
           "openButton": "acDugmesi",
           "focusInput": "suzgec",
@@ -850,6 +851,7 @@
         "type": "dialog",
         "name": "yeniPenceresi",
         "props": {
+          "saveAndNew": true,
           "presentation": "dialog",
           "size": "lg",
           "title": "Yeni satış talebi",
@@ -1377,5 +1379,8 @@
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id": "taslak-31", "label": "Aç komutu ve Kaydet ve Yeni", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "yeniPenceresi", "prop": "saveAndNew", "from": [null]}]}
+  ]
 }

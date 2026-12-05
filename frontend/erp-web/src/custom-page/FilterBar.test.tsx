@@ -39,6 +39,19 @@ const bar = () => within(screen.getByRole('region', { name: 'Süzgeçler' }));
 const filter = (entry: string, kind: ResolvedFilter['kind'], label: string, choices: ResolvedFilter['choices'] = []): ResolvedFilter => ({ ...parseFilterEntries([entry])[0], kind, label, choices });
 
 describe('FilterBar', () => {
+  it('chips bayraklı seçim süzgeci Tümü ve seçenek çipleri çizer', () => {
+    const onChange = vi.fn();
+    render(<FilterBar style={{}} search={null} values={{ search: '', values: { state: 'Current' } }}
+      filters={[filter('state|select|row||Durum||chips', 'select', 'Durum', [{ value: 'Current', label: 'Geçerli' }, { value: 'Planned', label: 'Planlanan' }])]}
+      onSearch={() => {}} onChange={onChange} onClearAll={() => {}} />);
+    const group = screen.getByRole('group', { name: 'Durum' });
+    expect(within(group).getByRole('button', { name: 'Geçerli' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(group).getByRole('button', { name: 'Planlanan' }));
+    expect(onChange).toHaveBeenCalledWith('state', 'Planned');
+    fireEvent.click(within(group).getByRole('button', { name: 'Tümü' }));
+    expect(onChange).toHaveBeenCalledWith('state', undefined);
+  });
+
   it('satırdaki süzgeçler, Daha fazla süzgeç paneli, çipler ve Tümünü temizle', () => {
     const onChange = vi.fn();
     const onClearAll = vi.fn();

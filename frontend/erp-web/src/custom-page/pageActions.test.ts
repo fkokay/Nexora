@@ -341,6 +341,9 @@ describe('İşlem Çubuğu düz komutları (newAction, openAction, afterSaveActi
     expect(buildPageCommands({ ...page, hiddenCommands: ['view'] }, deps).view).toEqual({ hidden: true });
     expect(buildPageCommands({ ...page, hiddenCommands: ['view'] }, deps).open?.run).toBeTypeOf('function');
   });
+  it('openLabel Aç komutunun adını değiştirir', () => {
+    expect(buildPageCommands({ ...page, openLabel: 'Aç' }, makeDeps().deps).open?.label).toBe('Aç');
+  });
   it('görüntüleme kipi (readOnly): Yeni, Düzenle, Görüntüle, Kaydet, Sil ve Kaydet ve yeni yoktur', () => {
     const { deps } = makeDeps({ readOnly: true, queryKind: (id) => (id === 'q1' ? 'update' : id === 'd1' ? 'delete' : undefined) });
     deps.run.navigate = vi.fn();

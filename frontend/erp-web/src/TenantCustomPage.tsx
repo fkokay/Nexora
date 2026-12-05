@@ -200,7 +200,7 @@ type PageRuntime = {
   dialogs: Record<string, boolean>;
   openDialog: (id: string, opener: HTMLElement | null) => void;
   closeDialog: (id: string) => void;
-  saveDialog: (id: string) => void;
+  saveDialog: (id: string, andNew?: boolean) => void;
   dialogStatus: Record<string, ActionStatus | null>;
   dialogBusy: Record<string, boolean>;
   dialogOpener: (id: string) => HTMLElement | null;
@@ -1738,7 +1738,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         size={props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
         open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned} ids={parts ? parts.body : ids} onNew={onNew}
         skeleton={parts !== null} footerStart={footerStart}
-        save={canSave ? { label: textValue(props.saveLabel).trim() || "Kaydet", busy: runtime.dialogBusy[component.id] === true, run: () => runtime.saveDialog(component.id) } : undefined}
+        save={canSave ? { label: textValue(props.saveLabel).trim() || "Kaydet", busy: runtime.dialogBusy[component.id] === true, run: () => runtime.saveDialog(component.id),
+          ...(props.saveAndNew === true ? { andNew: () => runtime.saveDialog(component.id, true) } : {}) } : undefined}
         status={runtime.dialogStatus[component.id] ?? null} returnFocus={runtime.dialogOpener(component.id)} />;
     }
     case "editableGrid": {
@@ -3269,14 +3270,15 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const queryWriteRef = useRef(runQueryWrite);
   queryWriteRef.current = runQueryWrite;
 
-  const saveDialog = (id: string) => {
+  const saveDialog = (id: string, andNew = false) => {
     const dialog = dialogById[id];
     if (!dialog || dialogs[id] !== true) return;
     const props = dialog.props ?? {};
     const onStatus = (status: ActionStatus | null) => setDialogStatus((previous) => ({ ...previous, [id]: status }));
     const onBusy = (busy: boolean) => setDialogBusy((previous) => ({ ...previous, [id]: busy }));
-    // closeOnSave (varsayılan açık): yalnız tam başarıda kapanır.
-    const onSuccess = props.closeOnSave === false ? undefined : () => closeDialog(id);
+    // closeOnSave (varsayılan açık): yalnız tam başarıda kapanır. Kaydet ve Yeni pencereyi açık tutup alanlarını sıfırlar.
+    const onSuccess = andNew ? () => openDialog(id, dialogOpeners.current[id] ?? null)
+      : props.closeOnSave === false ? undefined : () => closeDialog(id);
     if (idList(props.saveSequence, 8).length > 0) { void sequenceRef.current({ props, onStatus, onBusy, onSuccess }); return; }
     const query = queryById[textValue(props.saveQuery).trim()];
     if (query && query.kind !== "read") void queryWriteRef.current(query, props, {}, onStatus, onBusy, onSuccess);

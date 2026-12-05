@@ -26,6 +26,18 @@ describe('PageDialog', () => {
     expect(document.querySelector('.tenant-page-dialog-backdrop')).not.toBeNull();
   });
 
+  it('Kaydet ve Yeni yalnız andNew verilince görünür', () => {
+    const andNew = vi.fn();
+    const run = vi.fn();
+    render(<PageDialog {...base} open onClose={() => undefined} save={{ label: 'Kaydet', busy: false, run, andNew }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet ve Yeni' }));
+    expect(andNew).toHaveBeenCalledTimes(1);
+    expect(run).not.toHaveBeenCalled();
+    cleanup();
+    render(<PageDialog {...base} open onClose={() => undefined} save={{ label: 'Kaydet', busy: false, run }} />);
+    expect(screen.queryByRole('button', { name: 'Kaydet ve Yeni' })).toBeNull();
+  });
+
   it('escape and Kapat call onClose', () => {
     const onClose = vi.fn();
     render(<PageDialog {...base} open onClose={onClose} />);
