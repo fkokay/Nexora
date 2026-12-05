@@ -2803,6 +2803,7 @@ warehouses.MapPost("/transfers", async (InventoryTransferWriteRequest request, C
     var closedTransferPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, request.TransferDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedTransferPeriod, "depo transferi") is { } transferConflict)
         return transferConflict;
+    if (await ProjectLinks.CheckAsync(db, tenantId, request.ProjectId) is { } unknownProject) return unknownProject;
     var stockItems = new Dictionary<Guid, StockItem>();
     foreach (var stockItemId in request.Lines.Select(x => x.StockItemId).Order())
     {
@@ -2837,7 +2838,7 @@ warehouses.MapPost("/transfers", async (InventoryTransferWriteRequest request, C
         var requestedLines = request.Lines.Select(x => new { x.StockItemId, Quantity = enteredTransferLines[x.StockItemId].Quantity,
             UnitCode = enteredTransferLines[x.StockItemId].UnitCode, x.FromStorageLocationId, x.ToStorageLocationId }).OrderBy(x => x.StockItemId).ToArray();
         if (existingTransfer.FromWarehouseId != request.FromWarehouseId || existingTransfer.ToWarehouseId != request.ToWarehouseId ||
-            existingTransfer.TransferDate != request.TransferDate || existingLines.Count != requestedLines.Length ||
+            existingTransfer.TransferDate != request.TransferDate || existingTransfer.ProjectId != request.ProjectId || existingLines.Count != requestedLines.Length ||
             existingLines.Where((line, index) => line.StockItemId != requestedLines[index].StockItemId || line.Quantity != requestedLines[index].Quantity || line.UnitCode != requestedLines[index].UnitCode ||
                 line.FromStorageLocationId != requestedLines[index].FromStorageLocationId || existingTargetLocations.GetValueOrDefault(line.StockItemId) != requestedLines[index].ToStorageLocationId).Any())
             return Results.Conflict(new { error = "requestId daha önce farklı içerikli bir depo transferinde kullanılmış." });
@@ -2882,7 +2883,7 @@ warehouses.MapPost("/transfers", async (InventoryTransferWriteRequest request, C
 
     var code = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.InventoryTransfer, null, request.TransferDate, CancellationToken.None);
     var transferRecord = new InventoryTransfer { TenantId = tenantId, RequestId = request.RequestId, FromWarehouseId = fromWarehouse.Id,
-        ToWarehouseId = toWarehouse.Id, Code = code, TransferDate = request.TransferDate };
+        ToWarehouseId = toWarehouse.Id, Code = code, TransferDate = request.TransferDate, ProjectId = request.ProjectId };
     db.InventoryTransfers.Add(transferRecord);
     foreach (var line in request.Lines.OrderBy(x => stockItems[x.StockItemId].Code, StringComparer.Ordinal))
     {
@@ -2890,10 +2891,10 @@ warehouses.MapPost("/transfers", async (InventoryTransferWriteRequest request, C
         var unitCostBase = await GetWeightedAverageUnitCostBaseAsync(db, tenantId, item.Id, request.TransferDate);
         var tracking = await AllocateAvailableTrackingAsync(db, tenantId, fromWarehouse.Id, item, line.Quantity, line.FromStorageLocationId);
         if (tracking is null) return Results.Conflict(new { error = $"{item.Code} için lot/seri bazında kaynak stok yetersiz." });
-        var outgoing = new InventoryTransaction { TenantId = tenantId, WarehouseId = fromWarehouse.Id, StockItemId = item.Id, InventoryTransfer = transferRecord,
+        var outgoing = new InventoryTransaction { TenantId = tenantId, ProjectId = request.ProjectId, WarehouseId = fromWarehouse.Id, StockItemId = item.Id, InventoryTransfer = transferRecord,
             EntryDate = request.TransferDate, Direction = InventoryDirection.Issue, Quantity = line.Quantity, EnteredQuantity = enteredTransferLines[item.Id].Quantity,
             EnteredUnitCode = enteredTransferLines[item.Id].UnitCode, UnitCostBase = unitCostBase, StorageLocationId = line.FromStorageLocationId, Description = $"Depo transferi {code} · kaynak" };
-        var incoming = new InventoryTransaction { TenantId = tenantId, WarehouseId = toWarehouse.Id, StockItemId = item.Id, InventoryTransfer = transferRecord,
+        var incoming = new InventoryTransaction { TenantId = tenantId, ProjectId = request.ProjectId, WarehouseId = toWarehouse.Id, StockItemId = item.Id, InventoryTransfer = transferRecord,
             EntryDate = request.TransferDate, Direction = InventoryDirection.Receipt, Quantity = line.Quantity, EnteredQuantity = enteredTransferLines[item.Id].Quantity,
             EnteredUnitCode = enteredTransferLines[item.Id].UnitCode, UnitCostBase = unitCostBase, StorageLocationId = line.ToStorageLocationId, Description = $"Depo transferi {code} · hedef" };
         outgoing.Tracking = ToTraceEntities(tenantId, item, tracking);
@@ -2954,7 +2955,7 @@ warehouses.MapPost("/transfers/{transferId:guid}/void", async (Guid transferId, 
     var transferTraceRows = await db.InventoryTransactionTraces.AsNoTracking().Where(x => x.TenantId == tenantId && originals.Select(y => y.Id).Contains(x.InventoryTransactionId)).ToListAsync();
     foreach (var original in originals)
     {
-        var reversal = new InventoryTransaction { TenantId = tenantId, WarehouseId = original.WarehouseId, StockItemId = original.StockItemId,
+        var reversal = new InventoryTransaction { TenantId = tenantId, ProjectId = original.ProjectId, WarehouseId = original.WarehouseId, StockItemId = original.StockItemId,
             EntryDate = reversalDate, Direction = original.Direction == InventoryDirection.Receipt ? InventoryDirection.Issue : InventoryDirection.Receipt,
             Quantity = original.Quantity, UnitCostBase = original.UnitCostBase, StorageLocationId = original.StorageLocationId,
             Description = $"Transfer iptali {transferRecord.Code} · {request.Reason.Trim()}", ReversalOfId = original.Id };
@@ -3245,7 +3246,8 @@ warehouses.MapPost("/{warehouseId:guid}/stock/{stockItemId:guid}/transactions", 
         return Results.Conflict(new { error = "Çıkış miktarı rezervasyonlar düşüldükten sonra kullanılabilir stoktan fazla olamaz.", currentBalance = current, reservedQuantity, availableQuantity = current - reservedQuantity, requestedQuantity = baseQuantity });
     var unitCostBase = request.Direction == InventoryDirection.Receipt ? request.UnitCostBase
         : await GetWeightedAverageUnitCostBaseAsync(db, tenantId, stockItemId, request.EntryDate);
-    var movement = new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouseId, StockItemId = stockItemId,
+    if (await ProjectLinks.CheckAsync(db, tenantId, request.ProjectId) is { } unknownProject) return unknownProject;
+    var movement = new InventoryTransaction { TenantId = tenantId, ProjectId = request.ProjectId, WarehouseId = warehouseId, StockItemId = stockItemId,
         StorageLocationId = storageLocation?.Id,
         EntryDate = request.EntryDate, Direction = request.Direction, Quantity = baseQuantity, EnteredQuantity = request.Quantity,
         EnteredUnitCode = enteredUnitCode, UnitCostBase = unitCostBase, Description = request.Description.Trim() };
@@ -3295,7 +3297,7 @@ warehouses.MapPost("/{warehouseId:guid}/stock/{stockItemId:guid}/transactions/{e
     if (reverseDirection == InventoryDirection.Issue && original.Quantity > current - reservedQuantity &&
         !TenantOperationalSettingsEndpoints.CanPostNegativeBalance(allowNegativeStock, reservedQuantity, stockTrackingMode.Value, original.StorageLocationId.HasValue))
         return Results.Conflict(new { error = "Ters kayıt kullanılabilir bakiyeyi negatife düşüreceği için uygulanamadı.", currentBalance = current, reservedQuantity, reversalQuantity = original.Quantity });
-    var reversal = new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouseId, StockItemId = stockItemId,
+    var reversal = new InventoryTransaction { TenantId = tenantId, ProjectId = original.ProjectId, WarehouseId = warehouseId, StockItemId = stockItemId,
         StorageLocationId = original.StorageLocationId,
         EntryDate = reversalDate, Direction = reverseDirection, Quantity = original.Quantity,
         EnteredQuantity = original.EnteredQuantity, EnteredUnitCode = original.EnteredUnitCode,
@@ -8341,7 +8343,8 @@ generalLedger.MapPost("/entries/manual", async (ManualJournalEntryWriteRequest r
     if (closedPeriod is { } closed)
         return Results.Conflict(new { error = $"{closed.FromDate:yyyy-MM-dd}–{closed.ToDate:yyyy-MM-dd} dönemi kapalı; bu tarihe yevmiye eklenemez." });
     var manualEntryCode = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.JournalEntry, null, request.EntryDate, CancellationToken.None);
-    var entry = new JournalEntry { TenantId = tenantId, Code = manualEntryCode, EntryDate = request.EntryDate,
+    if (await ProjectLinks.CheckAsync(db, tenantId, request.ProjectId) is { } unknownProject) return unknownProject;
+    var entry = new JournalEntry { TenantId = tenantId, ProjectId = request.ProjectId, Code = manualEntryCode, EntryDate = request.EntryDate,
         Description = description, AccountingBasis = entryBasis, SourceType = "Manual", SourceId = Guid.NewGuid(), CreatedByUserId = GetUserId(principal) };
     for (var i = 0; i < request.Lines.Count; i++)
     {
@@ -8378,7 +8381,7 @@ generalLedger.MapPost("/entries/{id:guid}/reverse", async (Guid id, ManualJourna
     var reversalDescription = $"Ters kayıt · {original.Code} · {reason}";
     if (reversalDescription.Length > 240) reversalDescription = reversalDescription[..240];
     var reversalEntryCode = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.JournalEntry, null, request.EntryDate, CancellationToken.None);
-    var reversal = new JournalEntry { TenantId = tenantId, Code = reversalEntryCode, EntryDate = request.EntryDate,
+    var reversal = new JournalEntry { TenantId = tenantId, ProjectId = original.ProjectId, Code = reversalEntryCode, EntryDate = request.EntryDate,
         Description = reversalDescription,
         AccountingBasis = original.AccountingBasis, SourceType = "ManualReversal", SourceId = original.Id, CreatedByUserId = GetUserId(principal) };
     foreach (var line in original.Lines.OrderBy(x => x.LineNumber))
@@ -8599,7 +8602,7 @@ financeAccounts.MapPost("/{id:guid}/movements", async (Guid id, FinancialAccount
     var prior = await db.FinancialAccountTransactions.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId);
     if (prior is not null)
     {
-        if (prior.FinancialAccountId != id || prior.TransactionDate != request.TransactionDate || prior.Direction != request.Direction || prior.Amount != request.Amount || prior.Description != description || prior.Reference != reference || prior.CashFlowCategory != request.CashFlowCategory)
+        if (prior.FinancialAccountId != id || prior.TransactionDate != request.TransactionDate || prior.Direction != request.Direction || prior.Amount != request.Amount || prior.Description != description || prior.Reference != reference || prior.CashFlowCategory != request.CashFlowCategory || prior.ProjectId != request.ProjectId)
             return Results.Conflict(new { error = "Bu tekrar gönderim anahtarı farklı bir finans hareketinde kullanıldı." });
         return Results.Ok(new FinancialAccountTransactionView(prior.Id, prior.TransactionDate, prior.Direction, prior.Amount,
             prior.CurrencyCode, prior.Description, prior.Reference, "Manuel hareket", null, prior.ReversalOfId, prior.CreatedAt, null, prior.CashFlowCategory)
@@ -8619,7 +8622,8 @@ financeAccounts.MapPost("/{id:guid}/movements", async (Guid id, FinancialAccount
             .SumAsync(x => (decimal?)(x.Direction == FinancialDirection.Inflow ? x.Amount : -x.Amount)) ?? 0m;
         if (balance < request.Amount) return Results.Conflict(new { error = "Kasa bakiyesi manuel çıkış için yetersiz." });
     }
-    var movement = new FinancialAccountTransaction { TenantId = tenantId, FinancialAccount = account, CurrencyCode = account.CurrencyCode,
+    if (await ProjectLinks.CheckAsync(db, tenantId, request.ProjectId) is { } unknownProject) return unknownProject;
+    var movement = new FinancialAccountTransaction { TenantId = tenantId, ProjectId = request.ProjectId, FinancialAccount = account, CurrencyCode = account.CurrencyCode,
         TransactionDate = request.TransactionDate, Direction = request.Direction, CashFlowCategory = request.CashFlowCategory, Amount = request.Amount, Description = description,
         Reference = reference, RequestId = request.RequestId };
     db.FinancialAccountTransactions.Add(movement);
@@ -8659,7 +8663,7 @@ financeAccounts.MapPost("/{id:guid}/transactions/{transactionId:guid}/void", asy
     }
     db.FinancialAccountTransactions.Add(new FinancialAccountTransaction { TenantId = tenantId, FinancialAccount = account,
         CurrencyCode = account.CurrencyCode, TransactionDate = reversalDate, Direction = reverseDirection,
-        CashFlowCategory = original.CashFlowCategory, Amount = original.Amount, Description = $"Finans hareketi iptali {original.Id:N}", Reference = original.Reference, ReversalOfId = original.Id });
+        ProjectId = original.ProjectId, CashFlowCategory = original.CashFlowCategory, Amount = original.Amount, Description = $"Finans hareketi iptali {original.Id:N}", Reference = original.Reference, ReversalOfId = original.Id });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "financial-account.movement-voided", Resource = account.Code });
     await db.SaveChangesAsync(); await transaction.CommitAsync();
     return Results.Ok(new { original.Id, status = "Voided" });
@@ -8699,7 +8703,7 @@ financialTransfers.MapPost("/", async (FinancialAccountTransferWriteRequest requ
     var prior = await db.FinancialAccountTransfers.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId);
     if (prior is not null)
     {
-        if (prior.FromAccountId != request.FromAccountId || prior.ToAccountId != request.ToAccountId || prior.TransferDate != request.TransferDate || prior.Amount != request.Amount || prior.ExchangeRate != request.ExchangeRate || prior.Description != description || prior.Reference != reference)
+        if (prior.FromAccountId != request.FromAccountId || prior.ToAccountId != request.ToAccountId || prior.TransferDate != request.TransferDate || prior.Amount != request.Amount || prior.ExchangeRate != request.ExchangeRate || prior.Description != description || prior.Reference != reference || prior.ProjectId != request.ProjectId)
             return Results.Conflict(new { error = "Bu tekrar gönderim anahtarı farklı bir hesap transferinde kullanıldı." });
         var priorNames = await db.FinancialAccounts.AsNoTracking().Where(x => x.TenantId == tenantId && (x.Id == prior.FromAccountId || x.Id == prior.ToAccountId)).ToDictionaryAsync(x => x.Id, x => x.Name);
         return Results.Ok(new FinancialAccountTransferSummary(prior.Id, prior.Code, prior.FromAccountId, priorNames[prior.FromAccountId],
@@ -8734,17 +8738,18 @@ financialTransfers.MapPost("/", async (FinancialAccountTransferWriteRequest requ
         if (balance < request.Amount) return Results.Conflict(new { error = "Kaynak kasa bakiyesi transfer için yetersiz." });
     }
     var transferCode = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.FinancialTransfer, null, request.TransferDate, CancellationToken.None);
-    var transfer = new FinancialAccountTransfer { TenantId = tenantId, RequestId = request.RequestId,
+    if (await ProjectLinks.CheckAsync(db, tenantId, request.ProjectId) is { } unknownProject) return unknownProject;
+    var transfer = new FinancialAccountTransfer { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId,
         Code = transferCode, FromAccountId = fromAccount.Id, ToAccountId = toAccount.Id,
         CurrencyCode = fromAccount.CurrencyCode, ToCurrencyCode = toAccount.CurrencyCode, TransferDate = request.TransferDate,
         Amount = request.Amount, DestinationAmount = destinationAmount, ExchangeRate = request.ExchangeRate,
         Reference = reference, Description = description };
     db.FinancialAccountTransfers.Add(transfer);
     db.FinancialAccountTransactions.AddRange(
-        new FinancialAccountTransaction { TenantId = tenantId, FinancialAccount = fromAccount, CurrencyCode = transfer.CurrencyCode,
+        new FinancialAccountTransaction { TenantId = tenantId, ProjectId = request.ProjectId, FinancialAccount = fromAccount, CurrencyCode = transfer.CurrencyCode,
             TransactionDate = transfer.TransferDate, Direction = FinancialDirection.Outflow, Amount = transfer.Amount,
             CashFlowCategory = CashFlowCategory.InternalTransfer, Description = transfer.Description, Reference = transfer.Reference, Transfer = transfer },
-        new FinancialAccountTransaction { TenantId = tenantId, FinancialAccount = toAccount, CurrencyCode = transfer.ToCurrencyCode,
+        new FinancialAccountTransaction { TenantId = tenantId, ProjectId = request.ProjectId, FinancialAccount = toAccount, CurrencyCode = transfer.ToCurrencyCode,
             TransactionDate = transfer.TransferDate, Direction = FinancialDirection.Inflow, Amount = transfer.DestinationAmount,
             CashFlowCategory = CashFlowCategory.InternalTransfer, Description = transfer.Description, Reference = transfer.Reference, Transfer = transfer });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "financial-transfer.posted", Resource = transfer.Code });
@@ -8792,7 +8797,7 @@ financialTransfers.MapPost("/{transferId:guid}/void", async (Guid transferId, Cl
         db.FinancialAccountTransactions.Add(new FinancialAccountTransaction { TenantId = tenantId, FinancialAccount = accounts[movement.FinancialAccountId],
             CurrencyCode = movement.CurrencyCode, TransactionDate = reversalDate,
             Direction = movement.Direction == FinancialDirection.Inflow ? FinancialDirection.Outflow : FinancialDirection.Inflow,
-            CashFlowCategory = movement.CashFlowCategory, Amount = movement.Amount, Description = $"Transfer iptali {transfer.Code}", Reference = transfer.Reference, ReversalOfId = movement.Id });
+            ProjectId = movement.ProjectId, CashFlowCategory = movement.CashFlowCategory, Amount = movement.Amount, Description = $"Transfer iptali {transfer.Code}", Reference = transfer.Reference, ReversalOfId = movement.Id });
     transfer.Status = FinancialTransferStatus.Voided;
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "financial-transfer.voided", Resource = transfer.Code });
     await db.SaveChangesAsync(); await transaction.CommitAsync();

@@ -140,7 +140,7 @@ describe('Depolar arası transferler standart tanımı', { timeout: 30000 }, () 
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
     expect([...new Set(standard.definition.queries.map((item) => item.operation))].sort()).toEqual([...names].sort());
-    expect(standard.version).toBe(2);
+    expect(standard.version).toBe(3);
   });
 
   it('lists transfers 50 per page with status labels; void is offered only on posted rows', async () => {

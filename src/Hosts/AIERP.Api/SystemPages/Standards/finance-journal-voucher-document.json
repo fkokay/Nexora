@@ -3,7 +3,7 @@
   "title": "Yevmiye fi\u015fi (belge)",
   "description": "Belge kal\u0131b\u0131yla genel muhasebe yevmiye fi\u015fi. Kay\u0131tl\u0131 fi\u015fler salt okunur; d\u00fczeltmeler mevcut ters kay\u0131t i\u015flemiyle yeni fi\u015f olu\u015fturur.",
   "module": "Genel Muhasebe",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:baslik": {
@@ -36,7 +36,8 @@
             "code",
             "entryDate",
             "accountingBasis",
-            "description"
+            "description",
+            "projectId"
           ],
           "labels": {}
         }
@@ -66,5 +67,8 @@
         }
       }
     ]
-  }
+  },
+  "updates": [
+    {"id": "project-field", "label": "Proje alanı eklendi", "below": 2, "set": [{"component": "baslik", "prop": "fields", "from": [["code", "entryDate", "accountingBasis", "description"]]}]}
+  ]
 }

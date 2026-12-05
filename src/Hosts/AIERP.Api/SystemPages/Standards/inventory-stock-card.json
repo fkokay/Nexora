@@ -3,7 +3,7 @@
   "title": "Stok kartı görüntüleme",
   "description": "Stok kartı (salt okunur): bakiye göstergeleri, depo durumu, hareketler, lot / seri, birimler ve fiyatlar, özel alanlar. Düzenleme ayrı ekrandadır.",
   "module": "Stok & Depo",
-  "version": 4,
+  "version": 5,
   "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:hareketlerEkrani"]},
@@ -75,7 +75,9 @@
     "query:ozelDegerler": {"since": 1, "label": "Kartın özel alan değerleri"},
     "query:depolar": {"since": 1, "label": "Depoları listele"},
     "query:konumlar": {"since": 1, "label": "Seçili deponun konumları", "requires": ["component:hareketDeposu"]},
-    "query:hareketEkle": {"since": 1, "label": "Stok hareketi ekle", "requires": ["query:kart", "component:hareketDeposu", "component:hareketTarihi", "component:hareketYonu", "component:hareketMiktari", "component:hareketAciklamasi", "component:birimMaliyet", "component:hareketBirimi", "component:hareketKonumu", "component:hareketTakipIzgarasi"]}
+    "query:hareketEkle": {"since": 1, "label": "Stok hareketi ekle", "requires": ["query:kart", "component:hareketDeposu", "component:hareketTarihi", "component:hareketYonu", "component:hareketMiktari", "component:hareketAciklamasi", "component:birimMaliyet", "component:hareketBirimi", "component:hareketKonumu", "component:hareketTakipIzgarasi"]},
+      "component:hareketProjesi": {"since": 5, "label": "Proje seçimi", "requires": ["query:projeListesi"]},
+      "query:projeListesi": {"since": 5, "label": "Proje seçenekleri", "requires": []}
   },
   "screenViews": [],
   "definition": {
@@ -131,7 +133,7 @@
       {"id": "hareketGirDugmesi", "type": "button", "name": "hareketGirDugmesi", "props": {"text": "Hareket gir", "icon": "plus", "actionType": "openDialog", "dialogId": "hareketPenceresi", "visibleWhen": "kart.rows[0].id != null", "slot": "actions"}},
       {"id": "hareketlerEkrani", "type": "button", "name": "hareketlerEkrani", "props": {"text": "Stok Hareketleri ekranı", "actionType": "page", "pageCode": "@inventory-stock-movements", "target": "newTab", "params": ["stockItemId={{kart.rows[0].id}}"], "visibleWhen": "kart.rows[0].id != null", "slot": "actions"}},
       {"id": "hareketPenceresi", "type": "dialog", "name": "hareketPenceresi", "props": {"presentation": "dialog", "size": "md", "title": "Stok hareketi · {{kart.rows[0].code}} · {{kart.rows[0].name}}", "contains": ["hareketFormu", "hareketTakipIzgarasi"], "saveQuery": "hareketEkle", "saveLabel": "Kaydet", "closeOnSave": true, "resetOnOpen": true, "refreshQueries": ["bakiye", "depoBakiyeleri", "sonHareketler", "hareketler", "lotSeri"], "slot": "dialogs"}},
-      {"id": "hareketFormu", "type": "formCard", "name": "hareketFormu", "props": {"columns": 2, "inputs": ["hareketDeposu", "hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi"], "slot": "dialog"}},
+      {"id": "hareketFormu", "type": "formCard", "name": "hareketFormu", "props": {"columns": 2, "inputs": ["hareketDeposu", "hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi", "hareketProjesi"], "slot": "dialog"}},
       {"id": "hareketDeposu", "type": "input", "name": "hareketDeposu", "props": {"inputType": "lookup", "label": "Depo", "required": true, "optionsQuery": "depolar", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "optionsWhen": "satir.isActive == true", "minChars": 0, "slot": "dialog"}},
       {"id": "hareketYonu", "type": "input", "name": "hareketYonu", "props": {"inputType": "lookup", "label": "Yön", "staticOptions": ["Receipt=Giriş", "Issue=Çıkış"], "minChars": 0, "required": true, "defaultValue": "Receipt", "slot": "dialog"}},
       {"id": "hareketTarihi", "type": "input", "name": "hareketTarihi", "props": {"inputType": "date", "label": "Tarih", "required": true, "defaultValue": "{{bugun}}", "slot": "dialog"}},
@@ -140,7 +142,8 @@
       {"id": "hareketAciklamasi", "type": "input", "name": "hareketAciklamasi", "props": {"inputType": "text", "label": "Açıklama", "required": true, "maxLength": 240, "slot": "dialog"}},
       {"id": "hareketKonumu", "type": "input", "name": "hareketKonumu", "props": {"inputType": "lookup", "label": "Depo konumu", "optionsQuery": "konumlar", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "minChars": 0, "allowClear": true, "visibleWhen": "konumlar.rows[0].id != null", "slot": "dialog"}},
       {"id": "birimMaliyet", "type": "input", "name": "birimMaliyet", "props": {"inputType": "number", "label": "Birim maliyet", "min": 0, "visibleWhen": "hareketYonu.value == 'Receipt'", "slot": "dialog"}},
-      {"id": "hareketTakipIzgarasi", "type": "editableGrid", "name": "hareketTakipIzgarasi", "props": {"gridMode": "list", "title": "Lot / seri satırları", "description": "Takipli kartlar için hareket miktarını satırlara dağıtın.", "gridColumns": ["trackingCode|Lot / seri no|text|required,maxLength:80", "quantity|Miktar|number|required,min:0.0001", "expiryDate|Son kullanma|date"], "maxRows": 200, "addLabel": "Satır ekle", "visibleWhen": "kart.rows[0].trackingMode == 'Lot' || kart.rows[0].trackingMode == 'Serial'", "slot": "dialog"}}
+      {"id": "hareketTakipIzgarasi", "type": "editableGrid", "name": "hareketTakipIzgarasi", "props": {"gridMode": "list", "title": "Lot / seri satırları", "description": "Takipli kartlar için hareket miktarını satırlara dağıtın.", "gridColumns": ["trackingCode|Lot / seri no|text|required,maxLength:80", "quantity|Miktar|number|required,min:0.0001", "expiryDate|Son kullanma|date"], "maxRows": 200, "addLabel": "Satır ekle", "visibleWhen": "kart.rows[0].trackingMode == 'Lot' || kart.rows[0].trackingMode == 'Serial'", "slot": "dialog"}},
+      {"id": "hareketProjesi", "type": "input", "name": "hareketProjesi", "props": {"inputType": "lookup", "label": "Proje", "optionsQuery": "projeListesi", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "minChars": 0, "allowClear": true, "placeholder": "Proje yok", "slot": "dialog"}}
     ],
     "queries": [
       {"id": "kart", "name": "kart", "kind": "read", "operation": "stok.kart.getir", "runOn": "load", "parameters": [{"name": "id", "binding": "{{sayfa.parametre.id}}", "type": "guid"}]},
@@ -153,7 +156,9 @@
       {"id": "ozelDegerler", "name": "ozelDegerler", "kind": "read", "operation": "stok.kart.ozelAlanDegerleri", "runOn": "load", "parameters": [{"name": "id", "binding": "{{kart.rows[0].id}}", "type": "guid"}]},
       {"id": "depolar", "name": "depolar", "kind": "read", "operation": "depo.listele", "runOn": "load", "parameters": []},
       {"id": "konumlar", "name": "konumlar", "kind": "read", "operation": "depo.konumlari", "runOn": "load", "parameters": [{"name": "warehouseId", "binding": "{{hareketDeposu.value}}", "type": "guid"}]},
-      {"id": "hareketEkle", "name": "hareketEkle", "kind": "insert", "operation": "stok.hareket.ekle", "runOn": "manual", "parameters": [{"name": "warehouseId", "binding": "{{hareketDeposu.value}}", "type": "guid"}, {"name": "stockItemId", "binding": "{{kart.rows[0].id}}", "type": "guid"}, {"name": "entryDate", "binding": "{{hareketTarihi.value}}", "type": "date"}, {"name": "direction", "binding": "{{hareketYonu.value}}", "type": "text"}, {"name": "quantity", "binding": "{{hareketMiktari.value}}", "type": "decimal"}, {"name": "description", "binding": "{{hareketAciklamasi.value}}", "type": "text"}, {"name": "unitCostBase", "binding": "{{birimMaliyet.value}}", "type": "decimal"}, {"name": "unitCode", "binding": "{{hareketBirimi.value}}", "type": "text"}, {"name": "storageLocationId", "binding": "{{hareketKonumu.value}}", "type": "guid"}, {"name": "tracking", "binding": "{{hareketTakipIzgarasi.satirlar}}", "type": "list"}]}
+      {"id": "hareketEkle", "name": "hareketEkle", "kind": "insert", "operation": "stok.hareket.ekle", "runOn": "manual", "parameters": [{"name": "warehouseId", "binding": "{{hareketDeposu.value}}", "type": "guid"}, {"name": "stockItemId", "binding": "{{kart.rows[0].id}}", "type": "guid"}, {"name": "entryDate", "binding": "{{hareketTarihi.value}}", "type": "date"}, {"name": "direction", "binding": "{{hareketYonu.value}}", "type": "text"}, {"name": "quantity", "binding": "{{hareketMiktari.value}}", "type": "decimal"}, {"name": "description", "binding": "{{hareketAciklamasi.value}}", "type": "text"}, {"name": "unitCostBase", "binding": "{{birimMaliyet.value}}", "type": "decimal"}, {"name": "unitCode", "binding": "{{hareketBirimi.value}}", "type": "text"}, {"name": "storageLocationId", "binding": "{{hareketKonumu.value}}", "type": "guid"}, {"name": "tracking", "binding": "{{hareketTakipIzgarasi.satirlar}}", "type": "list"},
+      {"name": "projectId", "binding": "{{hareketProjesi.value}}", "type": "guid"}]},
+      {"id": "projeListesi", "name": "projeListesi", "kind": "read", "operation": "proje.listele", "runOn": "load", "parameters": []}
     ]
   },
   "updates": [
@@ -173,6 +178,7 @@
         { "component": "hareketTablosu", "prop": "columnUnits", "from": [["displayQuantity=displayUnitCode", "warehouseCode=warehouseName", "storageLocationCode=storageLocationName"]] },
         { "component": "hareketTablosu", "prop": "columnFormats", "from": [["entryDate=date", "direction=status", "isReversal=status", "displayQuantity=number", "unitCostBase=money"]] }
       ]
-    }
+    },
+      {"id": "project-field", "label": "Proje alanı eklendi", "below": 5, "set": [{"component": "hareketFormu", "prop": "inputs", "from": [["hareketDeposu", "hareketYonu", "hareketTarihi", "hareketBirimi", "hareketMiktari", "hareketKonumu", "birimMaliyet", "hareketAciklamasi"]]}], "add": ["component:hareketProjesi", "query:projeListesi"], "parameters": [{"query": "hareketEkle", "names": ["projectId"]}]}
   ]
 }

@@ -273,6 +273,21 @@ internal static partial class OperationalProjectEndpoints
                 .Select(x => new ProjectLinkedDocumentView("standalonePurchaseReceipt", x.Id, x.Code, x.ReceiptDate, x.Status.ToString(), x.CurrencyCode ?? x.Supplier.CurrencyCode, 0m, x.Status != StandaloneInventoryDocumentStatus.Posted)).ToListAsync(ct));
             docs.AddRange(await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
                 .Select(x => new ProjectLinkedDocumentView("purchaseInvoice", x.Id, x.Code, x.InvoiceDate, x.Status.ToString(), x.CurrencyCode, x.GrandTotal, x.Status == PurchaseInvoiceStatus.Voided)).ToListAsync(ct));
+            // Wave 2 records are listed only: the revenue and cost totals below stay invoice-based, so payments are not counted twice.
+            // Only hand-entered rows appear; rows derived from documents are already represented by their document.
+            docs.AddRange(await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id && x.InventoryTransferId == null && x.ReversalOfId == null)
+                .Select(x => new ProjectLinkedDocumentView("stockMovement", x.Id, x.StockItem.Code, x.EntryDate, x.Direction.ToString(), baseCurrency, x.Quantity * (x.UnitCostBase ?? 0m), x.ReversalEntry != null)).ToListAsync(ct));
+            docs.AddRange(await db.InventoryTransfers.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("inventoryTransfer", x.Id, x.Code, x.TransferDate, x.Status.ToString(), baseCurrency, 0m, x.Status != InventoryTransferStatus.Posted)).ToListAsync(ct));
+            docs.AddRange(await db.FinancialAccountTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id && x.TransferId == null && x.ReversalOfId == null)
+                .Select(x => new ProjectLinkedDocumentView("cashMovement", x.Id, x.FinancialAccount.Code, x.TransactionDate, x.Direction.ToString(), x.CurrencyCode, x.Amount, x.ReversalEntry != null)).ToListAsync(ct));
+            docs.AddRange(await db.FinancialAccountTransfers.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("financialTransfer", x.Id, x.Code, x.TransferDate, x.Status.ToString(), x.CurrencyCode, x.Amount, x.Status != FinancialTransferStatus.Posted)).ToListAsync(ct));
+            docs.AddRange(await db.JournalEntries.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id && x.SourceType == "Manual")
+                .Select(x => new ProjectLinkedDocumentView("journalEntry", x.Id, x.Code, x.EntryDate, "Posted", baseCurrency, x.Lines.Sum(l => l.Debit),
+                    db.JournalEntries.Any(r => r.TenantId == tenantId && r.SourceType == "ManualReversal" && r.SourceId == x.Id))).ToListAsync(ct));
+            docs.AddRange(await db.ManufacturingOrders.AsNoTracking().Where(x => x.TenantId == tenantId && x.ProjectId == id)
+                .Select(x => new ProjectLinkedDocumentView("manufacturingOrder", x.Id, x.Code, x.PlannedDate, x.Status.ToString(), baseCurrency, 0m, x.Status == ManufacturingOrderStatus.Cancelled)).ToListAsync(ct));
             var rates = await db.TenantExchangeRates.AsNoTracking().Where(x => x.TenantId == tenantId)
                 .OrderBy(x => x.RateDate).ThenBy(x => x.Revision).ToListAsync(ct);
             decimal? Rate(string currency, DateOnly date) => currency == baseCurrency ? 1m : rates.Where(x => x.CurrencyCode == currency && x.RateDate <= date).Select(x => (decimal?)x.Rate).LastOrDefault();

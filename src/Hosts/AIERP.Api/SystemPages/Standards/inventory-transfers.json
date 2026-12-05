@@ -3,7 +3,7 @@
   "title": "Depolar arası transferler",
   "description": "Depolar arasındaki stok aktarım kayıtlarını ve iptal geçmişini yönetin.",
   "module": "Stok & Depo",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -217,7 +217,9 @@
         "component:liste",
         "component:iptalMenuDugmesi"
       ]
-    }
+    },
+      "component:transferProjesi": {"since": 3, "label": "Proje seçimi", "requires": ["query:projeListesi"]},
+      "query:projeListesi": {"since": 3, "label": "Proje seçenekleri", "requires": []}
   },
   "screenViews": [
     {
@@ -489,8 +491,7 @@
           "inputs": [
             "kaynakDepo",
             "hedefDepo",
-            "transferTarihi"
-          ]
+            "transferTarihi", "transferProjesi"]
         }
       },
       {
@@ -597,7 +598,8 @@
         "props": {
           "text": "Kalem: {{kalemler.satirSayisi}} / 100 · Kaynak depo bakiyesi API tarafından kilit altında doğrulanır."
         }
-      }
+      },
+      {"id": "transferProjesi", "type": "input", "name": "transferProjesi", "props": {"inputType": "lookup", "label": "Proje", "optionsQuery": "projeListesi", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "minChars": 0, "allowClear": true, "placeholder": "Proje yok", "slot": "dialog"}}
     ],
     "queries": [
       {
@@ -728,7 +730,8 @@
             "name": "lines",
             "binding": "{{kalemler.satirlar}}",
             "type": "list"
-          }
+          },
+      {"name": "projectId", "binding": "{{transferProjesi.value}}", "type": "guid"}
         ]
       },
       {
@@ -768,7 +771,8 @@
             "type": "text"
           }
         ]
-      }
+      },
+      {"id": "projeListesi", "name": "projeListesi", "kind": "read", "operation": "proje.listele", "runOn": "load", "parameters": []}
     ]
   },
   "updates": [
@@ -862,6 +866,7 @@
           ]
         }
       ]
-    }
+    },
+      {"id": "project-field", "label": "Proje alanı eklendi", "below": 3, "set": [{"component": "transferBilgileri", "prop": "inputs", "from": [["kaynakDepo", "hedefDepo", "transferTarihi"]]}], "add": ["component:transferProjesi", "query:projeListesi"], "parameters": [{"query": "transferOlustur", "names": ["projectId"]}]}
   ]
 }

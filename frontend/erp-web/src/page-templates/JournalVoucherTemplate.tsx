@@ -26,10 +26,11 @@ type VoucherLine = { lineNumber: number; accountId: string; accountCode: string;
 type VoucherEntry = { id: string; code: string; entryDate: string; description: string; accountingBasis: string; canReverse?: boolean; reversedByEntryCode?: string | null; lines: VoucherLine[] };
 type VoucherDocument = {
   entry: VoucherEntry; totalDebit: number; totalCredit: number; difference: number; allowedTransitions: string[];
-  activity: ActivityRow[]; activityStartedLate: boolean;
+  activity: ActivityRow[]; activityStartedLate: boolean; projectName?: string | null;
 };
 type Account = { id: string; code: string; name: string; isActive: boolean };
-type Header = { code: string; entryDate: string; accountingBasis: string; description: string };
+type Header = { code: string; entryDate: string; accountingBasis: string; description: string; projectId: string };
+type Project = { id: string; code: string; name: string };
 
 const BASES = [["TDHP", "Türkiye · TDHP"], ["IFRS", "IFRS düzeltme fişi"]] as const;
 const today = () => localToday();
@@ -52,8 +53,8 @@ export function roleOfToken(token: string | undefined): string {
 }
 
 const headerOf = (doc: VoucherDocument | null): Header => doc
-  ? { code: doc.entry.code, entryDate: doc.entry.entryDate, accountingBasis: doc.entry.accountingBasis, description: doc.entry.description }
-  : { code: "", entryDate: today(), accountingBasis: "TDHP", description: "" };
+  ? { code: doc.entry.code, entryDate: doc.entry.entryDate, accountingBasis: doc.entry.accountingBasis, description: doc.entry.description, projectId: "" }
+  : { code: "", entryDate: today(), accountingBasis: "TDHP", description: "", projectId: "" };
 
 function rowsOf(doc: VoucherDocument | null): GridState {
   const state = emptyGridState();
@@ -96,6 +97,7 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
   const [model, setModel] = useState<DocumentModel | null>(null);
   const [doc, setDoc] = useState<VoucherDocument | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [header, setHeader] = useState<Header>(() => headerOf(null));
   const [grid, setGrid] = useState<GridState>(() => rowsOf(null));
   const [loading, setLoading] = useState(true);
@@ -130,6 +132,16 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
     return () => { alive = false; };
   }, [orderId, previewState, sample, token]);
 
+  // Proje isteğe bağlıdır; liste alınamazsa fiş projesiz kaydedilir.
+  useEffect(() => {
+    if (sample || orderId) return;
+    let alive = true;
+    void api<Project[]>("/api/projects/lookup", token)
+      .then((loaded) => { if (alive) setProjects(Array.isArray(loaded) ? loaded : []); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [orderId, sample, token]);
+
   const editable = !posted && !sample && isAdmin && !loading && !busy;
   const gridOptions = useMemo(() => ({ mode: "list" as const, maxRows: MAX_VOUCHER_LINES }), []);
   const dispatch = useCallback((action: GridAction) => setGrid((state) => gridReducer(state, action, gridOptions)), [gridOptions]);
@@ -155,7 +167,7 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
     setBusy(true); setMessage(null);
     try {
       await api<{ id: string }>("/api/finance/general-ledger/entries/manual", token, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entryDate: header.entryDate, accountingBasis: header.accountingBasis, description: header.description.trim(), lines }) });
+        body: JSON.stringify({ entryDate: header.entryDate, accountingBasis: header.accountingBasis, description: header.description.trim(), lines, projectId: header.projectId || null }) });
       // Kayıttan sonra Yevmiye Defterleri açılır (bu sekmenin yerine).
       openWorkspacePage({ page: "finance-journal-ledger", params: {}, replace: true, from: tabKey, refresh: true, notice: "Yevmiye fişi kaydedildi." });
     } catch (failure) {
@@ -215,7 +227,13 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
     const id = `belge-alan-${code}`;
     const set = (patch: Partial<Header>) => setHeader((h) => ({ ...h, ...patch }));
     let control: ReactNode;
-    if (code === "code") control = <input id={id} value={header.code || (posted ? "" : "Kayıtta verilir")} readOnly />;
+    if (code === "projectId") {
+      control = posted ? <input id={id} value={doc.projectName ?? ""} readOnly />
+        : <select id={id} value={header.projectId} disabled={!editable} onChange={(e) => set({ projectId: e.target.value })}>
+          <option value="">Proje yok</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
+        </select>;
+    } else if (code === "code") control = <input id={id} value={header.code || (posted ? "" : "Kayıtta verilir")} readOnly />;
     else if (definition.type === "date") control = <DateInput id={id} value={header.entryDate} disabled={!editable} onChange={(iso) => set({ entryDate: iso })} />;
     else if (code === "accountingBasis") {
       control = <select id={id} value={header.accountingBasis} disabled={!editable} onChange={(e) => set({ accountingBasis: e.target.value })}>

@@ -180,6 +180,14 @@ function isTenantAdmin(token: string) {
   }
 }
 
+const documentTypeLabels: Record<string, [string, string]> = {
+  salesQuote: ["Satış teklifi", "Sales quote"], salesOrder: ["Satış siparişi", "Sales order"], salesDelivery: ["Sevkiyat", "Delivery"],
+  salesInvoice: ["Satış faturası", "Sales invoice"], purchaseRequest: ["Satınalma talebi", "Purchase request"], purchaseOrder: ["Satınalma siparişi", "Purchase order"],
+  purchaseReceipt: ["Mal kabul", "Goods receipt"], purchaseInvoice: ["Satınalma faturası", "Purchase invoice"], stockMovement: ["Stok hareketi", "Stock movement"],
+  inventoryTransfer: ["Depo transferi", "Stock transfer"], cashMovement: ["Kasa/banka hareketi", "Cash/bank movement"], financialTransfer: ["Hesap transferi", "Account transfer"],
+  journalEntry: ["Yevmiye fişi", "Journal entry"], manufacturingOrder: ["Üretim emri", "Production order"],
+};
+
 export default function OperationalProjectsPage({
   token,
   locale = "tr",
@@ -821,7 +829,7 @@ export default function OperationalProjectsPage({
                 <div className="panel-heading"><div><h3>{en ? "Linked documents" : "Bağlı belgeler"}</h3><p>{en ? `Invoice totals in ${projectDocuments?.baseCurrencyCode ?? "…"}; missing rates remain unconverted.` : `Fatura toplamları ${projectDocuments?.baseCurrencyCode ?? "…"} baz para biriminde; kuru olmayanlar çevrilmeden gösterilir.`}</p></div></div>
                 <div className="op-project-cost-grid"><article><small>{en ? "Sales revenue" : "Satış geliri"}</small><b>{projectDocuments ? projectDocuments.salesRevenueBase.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: projectDocuments.baseCurrencyCode }) : "—"}</b></article><article><small>{en ? "Purchase cost" : "Satın alma maliyeti"}</small><b>{projectDocuments ? projectDocuments.purchaseCostBase.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: projectDocuments.baseCurrencyCode }) : "—"}</b></article></div>
                 {[...(projectDocuments?.unconvertedRevenue ?? []), ...(projectDocuments?.unconvertedCost ?? [])].map((item) => <p key={`${item.kind}:${item.currencyCode}`} className="op-project-footnote">{en ? `Unconverted ${item.kind}: ` : `${item.kind === "revenue" ? "Çevrilmemiş gelir" : "Çevrilmemiş maliyet"}: `}{item.amount.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: item.currencyCode })}</p>)}
-                <div className="op-project-cost-list">{projectDocuments?.documents.map((doc) => <article key={`${doc.type}:${doc.id}`}><div><b>{doc.code}</b><small>{doc.type} · {doc.date} · {doc.status}</small></div><span>{doc.isVoided ? (en ? "Voided" : "İptal edildi") : doc.amount ? (doc.baseAmount == null ? `${doc.amount.toLocaleString(en ? "en-US" : "tr-TR")} ${doc.currencyCode} · ${en ? "unconverted" : "çevrilmedi"}` : doc.baseAmount.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: projectDocuments.baseCurrencyCode })) : "—"}</span></article>)}</div>
+                <div className="op-project-cost-list">{projectDocuments?.documents.map((doc) => <article key={`${doc.type}:${doc.id}`}><div><b>{doc.code}</b><small>{(en ? documentTypeLabels[doc.type]?.[1] : documentTypeLabels[doc.type]?.[0]) ?? doc.type} · {doc.date} · {doc.status}</small></div><span>{doc.isVoided ? (en ? "Voided" : "İptal edildi") : doc.amount ? (doc.baseAmount == null ? `${doc.amount.toLocaleString(en ? "en-US" : "tr-TR")} ${doc.currencyCode} · ${en ? "unconverted" : "çevrilmedi"}` : doc.baseAmount.toLocaleString(en ? "en-US" : "tr-TR", { style: "currency", currency: projectDocuments.baseCurrencyCode })) : "—"}</span></article>)}</div>
               </section>}
               <div className="op-project-split">
                 <section>

@@ -12,11 +12,11 @@ public sealed class JournalVoucherDocumentStandardTests
     public void Belge_page_and_legacy_commands_target_the_document_screen()
     {
         var document = SystemPageStandards.All["finance-journal-voucher-document"];
-        Assert.Equal(1, document.Version);
+        Assert.Equal(2, document.Version);
         Assert.True(TenantCustomPageSchema.Validate(document.DefinitionJson, out var error), error);
         using var json = JsonDocument.Parse(document.DefinitionJson);
         Assert.Equal("muhasebe.fis", json.RootElement.GetProperty("template").GetProperty("document").GetString());
-        Assert.Equal(["code", "entryDate", "accountingBasis", "description"],
+        Assert.Equal(["code", "entryDate", "accountingBasis", "description", "projectId"],
             json.RootElement.GetProperty("components")[0].GetProperty("props").GetProperty("fields").EnumerateArray().Select(x => x.GetString()).ToArray());
 
         var list = SystemPageStandards.All["finance-journal-ledger"];

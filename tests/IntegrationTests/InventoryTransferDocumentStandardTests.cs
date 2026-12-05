@@ -26,7 +26,7 @@ public sealed class InventoryTransferDocumentStandardTests
     public void Transfer_list_routes_new_open_and_row_open_to_the_belge_page()
     {
         var standard = SystemPageStandards.All["inventory-transfers"];
-        Assert.Equal(2, standard.Version);
+        Assert.Equal(3, standard.Version);
         var definition = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
         var components = definition["components"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["id"]!);
         var bar = components["komutlar"]["props"]!;
