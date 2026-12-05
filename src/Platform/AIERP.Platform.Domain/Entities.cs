@@ -671,6 +671,42 @@ public sealed class CustomerGroup
     public ICollection<CustomerAccount> Customers { get; set; } = new List<CustomerAccount>();
 }
 
+/// <summary>Tanım listesi: ölçü birimi. Stok kartları birim kodunu metin olarak taşır; bu liste seçiciyi besler.</summary>
+public sealed class MeasureUnit
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? EInvoiceCode { get; set; }
+    public int DecimalPlaces { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>Tanım listesi: ödeme vadesi. Cari kartı yalnız gün sayısını saklar.</summary>
+public sealed class PaymentTerm
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Days { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>Tanım listesi: KDV oranı. Stok kartları ve belge satırları yalnız yüzdeyi saklar.</summary>
+public sealed class VatRate
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public decimal Percent { get; set; }
+    public bool IsDefaultSales { get; set; }
+    public bool IsDefaultPurchase { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
 public sealed class CustomerAccount
 {
     public Guid Id { get; set; } = Guid.NewGuid();

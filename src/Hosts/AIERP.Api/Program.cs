@@ -299,6 +299,7 @@ app.MapStandaloneInventoryDocumentEndpoints();
 app.MapTenantDocumentNumbering();
 app.MapSalesQuotePdfTemplateEndpoints();
 app.MapSalesPromotionEndpoints();
+app.MapDefinitionEndpoints();
 app.MapSalesPlanningInquiryEndpoints();
 app.MapPurchaseInvoiceEntryEndpoints();
 app.MapPurchaseInvoicePreviewEndpoints();

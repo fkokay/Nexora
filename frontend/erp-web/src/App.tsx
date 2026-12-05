@@ -379,6 +379,11 @@ function AppContent() {
         description: "Cari",
       },
       {
+        page: "customer-payment-terms",
+        label: locale === "en" ? "Payment terms" : "Ödeme vadeleri",
+        description: "Cari",
+      },
+      {
         page: "finance-account-create",
         label: locale === "en" ? "New cash register" : "Yeni Kasa Tanımla",
         description: tx("finance"),
@@ -737,6 +742,9 @@ function AppContent() {
       "inventory-stock": "Stok Kartları",
       "inventory-stock-create": "Yeni stok kartı",
       "inventory-categories": "Kategoriler",
+      "inventory-units": "Ölçü birimleri",
+      "inventory-vat-rates": "KDV oranları",
+      "customer-payment-terms": "Ödeme vadeleri",
       "inventory-stock-card": "Stok kartı görüntüleme",
       "customer-card": "Cari hesap görüntüleme",
       "inventory-warehouses": "Depo Yönetimi",

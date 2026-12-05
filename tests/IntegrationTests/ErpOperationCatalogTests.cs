@@ -732,6 +732,8 @@ public sealed class ErpOperationCatalogTests
             && !x.Name.StartsWith("disTicaret.", StringComparison.Ordinal)
             // The project lookup is a new selector operation; its q search parameter is part of the new contract.
             && x.Name != "proje.listele"
+            // The definition lists (DefinitionListsTests) are new names with their own contract.
+            && !x.Name.StartsWith("tanim.", StringComparison.Ordinal)
             && !ManufacturingSystemPagesTests.IsNewOperation(x.Name)
             && !PurchasingErpOperationCatalogTests.IsSystemPageOperation(x.Name)))
         {

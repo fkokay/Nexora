@@ -421,7 +421,7 @@ function LegacyPageRouter({
   if (page === "inventory-stock-card")
     return <LegacyDocumentCard onNavigate={onNavigate} documentKey="inventory-stock-card" noun="Stok kartı" openKey="inventory-stock-create" openParam="id" createKey="inventory-stock" />;
   // Kategoriler has no legacy screen; the legacy Stok Kartları list keeps its category manager.
-  if (page === "inventory-categories")
+  if (page === "inventory-categories" || page === "inventory-units" || page === "inventory-vat-rates")
     return <InventoryStockPage token={token} role={tenant.role} section="inventory-stock" onNavigate={onNavigate} />;
   if (page === "inventory-stock" || page === "inventory-stock-create")
     return (
@@ -641,7 +641,8 @@ function LegacyPageRouter({
   if (page === "address-definitions" && tenant.role === "TenantAdmin")
     return <CustomerLocationDefinitionsPage token={token} />;
   // Every role: the former "Gruplar" dialog of the customer list was open to all, and the API has no role check.
-  if (page === "customer-groups") return <CustomerGroupsPage token={token} />;
+  // Ödeme vadeleri has no legacy screen; the legacy customer definitions screen stands in when the standard page is off.
+  if (page === "customer-groups" || page === "customer-payment-terms") return <CustomerGroupsPage token={token} />;
   if (page === "audit") return <AuditLogPage token={token} />;
   if (page === "access") return <AccessControlPage token={token} />;
   if (page === "company-settings")
