@@ -11,7 +11,7 @@ internal static class PurchaseOrderTransitionEndpoints
 {
     internal static void MapPurchaseOrderTransitionEndpoints(this WebApplication app)
     {
-        var orders = app.MapGroup("/api/purchasing/orders").WithTags("SatÄ±nalma SipariÅŸleri").RequireAuthorization();
+        var orders = app.MapGroup("/api/purchasing/orders").WithTags("Satınalma Siparişleri").RequireAuthorization();
         orders.MapPost("/{id:guid}/approve", (Guid id, PurchaseOrderTransitionRequest? request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
             RunAsync(id, true, request ?? new(), principal, db, ct));
         orders.MapPost("/{id:guid}/cancel", (Guid id, PurchaseOrderTransitionRequest? request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
@@ -25,7 +25,7 @@ internal static class PurchaseOrderTransitionEndpoints
         var transition = approve ? "onayla" : "iptal";
         var reason = request.Reason?.Trim();
         if (!approve && (string.IsNullOrWhiteSpace(reason) || reason.Length > 500))
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["Ä°ptal gerekÃ§esi 1â€“500 karakter olmalÄ±dÄ±r."] });
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["İptal gerekçesi 1–500 karakter olmalıdır."] });
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var order = db.Database.IsRelational()
@@ -38,16 +38,16 @@ internal static class PurchaseOrderTransitionEndpoints
 
         if (approve)
         {
-            if (order.Status != PurchaseOrderStatus.Draft) return Results.Conflict(new { error = "YalnÄ±zca taslak satÄ±nalma sipariÅŸleri onaylanabilir; bekleyenler iÅŸ akÄ±ÅŸÄ± kararÄ±ndan sonuÃ§landÄ±rÄ±lÄ±r." });
+            if (order.Status != PurchaseOrderStatus.Draft) return Results.Conflict(new { error = "Yalnızca taslak satınalma siparişleri onaylanabilir; bekleyenler iş akışı kararından sonuçlandırılır." });
             var lines = await db.PurchaseOrderLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == id).ToListAsync(ct);
-            if (lines.Count is < 1 or > 200) return Results.Conflict(new { error = "SipariÅŸ 1â€“200 stok satÄ±rÄ± iÃ§ermelidir." });
+            if (lines.Count is < 1 or > 200) return Results.Conflict(new { error = "Sipariş 1–200 stok satırı içermelidir." });
             var lineItemIds = lines.Select(l => l.StockItemId).Distinct().ToArray();
             var activeItemIds = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive && lineItemIds.Contains(x.Id)).Select(x => x.Id).ToListAsync(ct);
-            if (activeItemIds.Count != lineItemIds.Length) return Results.Conflict(new { error = "SipariÅŸ satÄ±rlarÄ±ndaki stok kartlarÄ±ndan biri bulunamadÄ± veya pasif." });
+            if (activeItemIds.Count != lineItemIds.Length) return Results.Conflict(new { error = "Sipariş satırlarındaki stok kartlarından biri bulunamadı veya pasif." });
             var missingField = await db.PurchaseOrderCustomFieldDefinitions.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive && x.IsRequired
                 && !db.PurchaseOrderCustomFieldValues.Any(v => v.TenantId == tenantId && v.PurchaseOrderId == id && v.DefinitionId == x.Id && v.Value != ""))
                 .Select(x => x.Label).FirstOrDefaultAsync(ct);
-            if (missingField is not null) return Results.Conflict(new { error = $"'{missingField}' alanÄ± zorunludur." });
+            if (missingField is not null) return Results.Conflict(new { error = $"'{missingField}' alanı zorunludur." });
             if (userId is null) return Results.Forbid();
             var outcome = await BusinessRuleEndpoints.ApplyPurchaseOrderDocumentRulesAsync(db, order, userId.Value, ct);
             if (outcome.Blocks.Count > 0) return Results.Conflict(new { error = outcome.Blocks[0].Message, code = "blocked" });
@@ -62,15 +62,15 @@ internal static class PurchaseOrderTransitionEndpoints
                 db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "purchase-order.approved", Resource = order.Code });
             }
             DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.PurchaseOrder, id, transition,
-                order.Status == PurchaseOrderStatus.PendingApproval ? "Onay bekleniyor" : "OnaylandÄ±", "core", "done", null, userId, request.RequestId);
+                order.Status == PurchaseOrderStatus.PendingApproval ? "Onay bekleniyor" : "Onaylandı", "core", "done", null, userId, request.RequestId);
         }
         else
         {
             if (order.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.PendingApproval or PurchaseOrderStatus.Open))
-                return Results.Conflict(new { error = "Bu durumdaki satÄ±nalma sipariÅŸi iptal edilemez." });
+                return Results.Conflict(new { error = "Bu durumdaki satınalma siparişi iptal edilemez." });
             if (await db.PurchaseReceipts.AnyAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == id, ct)
                 || await db.PurchaseInvoices.AnyAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == id, ct))
-                return Results.Conflict(new { error = "Mal kabul veya fatura kaydÄ± bulunan sipariÅŸ iptal edilemez. Ã–nce baÄŸlÄ± belgeleri iptal edin." });
+                return Results.Conflict(new { error = "Mal kabul veya fatura kaydı bulunan sipariş iptal edilemez. Önce bağlı belgeleri iptal edin." });
             if (order.Status == PurchaseOrderStatus.PendingApproval)
             {
                 var workflow = await db.TenantWorkflowInstances.Where(x => x.TenantId == tenantId && x.SubjectType == "PurchaseOrder" && x.SubjectId == id && x.Status == "Pending").ToListAsync(ct);
@@ -78,10 +78,10 @@ internal static class PurchaseOrderTransitionEndpoints
             }
             order.Status = PurchaseOrderStatus.Cancelled;
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "purchase-order.cancelled", Resource = AuditResourceSanitizer.Sanitize($"{order.Code}:{reason}") });
-            DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.PurchaseOrder, id, transition, "Ä°ptal edildi", "core", "done", reason, userId, request.RequestId);
+            DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.PurchaseOrder, id, transition, "İptal edildi", "core", "done", reason, userId, request.RequestId);
         }
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "SipariÅŸ baÅŸka bir kullanÄ±cÄ± tarafÄ±ndan deÄŸiÅŸtirildi. Listeyi yenileyin." }); }
+        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "Sipariş başka bir kullanıcı tarafından değiştirildi. Listeyi yenileyin." }); }
         await tx.CommitAsync(ct);
         return Results.Ok(new { order.Id, order.Code, Status = order.Status.ToString() });
     }
