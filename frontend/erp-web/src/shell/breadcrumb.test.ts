@@ -30,6 +30,11 @@ describe("subrouteCrumbs", () => {
     expect(subrouteCrumbs({ page: "hr-employee-create", locale: "tr", labelOf, recordTitle: "Ayşe Yılmaz" })?.[1].label).toBe("Ayşe Yılmaz");
   });
 
+  it("kayıt açmayan alt sayfada sayfanın kendi adı yazılır", () => {
+    expect(subrouteCrumbs({ page: "sales-campaign-performance", locale: "tr", labelOf: (key) => key === "sales-promotions" ? "Kampanyalar" : "Kampanya Performansı" })?.map((c) => c.label))
+      .toEqual(["Kampanyalar", "Kampanya Performansı"]);
+  });
+
   it("alt sayfa olmayanlar için null döner", () => {
     expect(subrouteCrumbs({ page: "sales-orders", locale: "tr", labelOf })).toBeNull();
   });
