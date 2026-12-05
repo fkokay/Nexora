@@ -244,11 +244,12 @@ const TRANSFER_BINDING: DocumentBinding = {
   code: "stok.transfer", noun: "transfer", newTitle: "Yeni depo transferi", entity: "transfer", base: "/api/warehouses/transfers",
   kind: "inventory-transfer",
   transitionRoutes: { iptal: "void" }, creationRoutes: {}, pageKey: "inventory-transfer-document", maxLines: 100,
-  dateFields: ["transferDate"], textFields: [], newValues: () => ({ transferDate: today(), fromWarehouseId: "", toWarehouseId: "" }),
-  valuesOf: (e) => ({ transferDate: str(e.transferDate), fromWarehouseId: str(e.fromWarehouseId), toWarehouseId: str(e.toWarehouseId) }),
+  dateFields: ["transferDate"], textFields: [], newValues: () => ({ transferDate: today(), fromWarehouseId: "", toWarehouseId: "", projectId: "", projectIdLabel: "" }),
+  valuesOf: (e) => ({ transferDate: str(e.transferDate), fromWarehouseId: str(e.fromWarehouseId), fromWarehouseIdLabel: str(e.fromWarehouseName),
+    toWarehouseId: str(e.toWarehouseId), toWarehouseIdLabel: str(e.toWarehouseName), projectId: str(e.projectId), projectIdLabel: str(e.projectName) }),
   previewBody: () => null,
   writeBody: (h, lines) => ({ requestId: h.requestId, fromWarehouseId: h.values.fromWarehouseId, toWarehouseId: h.values.toWarehouseId,
-    transferDate: h.values.transferDate, lines: lines.map((line) => ({ stockItemId: line.stockItemId, quantity: line.quantity, unitCode: line.unitCode,
+    transferDate: h.values.transferDate, projectId: h.values.projectId || null, lines: lines.map((line) => ({ stockItemId: line.stockItemId, quantity: line.quantity, unitCode: line.unitCode,
       fromStorageLocationId: (line as unknown as Record<string, string>).fromStorageLocationId || null,
       toStorageLocationId: (line as unknown as Record<string, string>).toStorageLocationId || null })) }),
 };
@@ -264,10 +265,12 @@ type RawLine = Record<string, unknown> & { lineNumber: number };
 export function normalizeDocument(binding: DocumentBinding, raw: RawDocument): BelgeDocument {
   const entity = raw[binding.entity] as Record<string, unknown>;
   if (binding.kind === "inventory-transfer") {
-    const transfer = entity;
+    // Sunucu `{ transfer: { transfer: özet, lines } }` döndürür; proje, görünümün kendisindedir.
+    const transfer: Record<string, unknown> = { ...(entity.transfer as Record<string, unknown>), projectId: (raw as unknown as Record<string, unknown>).projectId,
+      projectName: (raw as unknown as Record<string, unknown>).projectName };
     const totals = raw.totals as Record<string, unknown>;
-    const lines = ((transfer.lines ?? []) as Record<string, unknown>[]).map((line, index): DocLine => ({
-      lineNumber: index + 1, stockItemId: str(line.stockItemId), stockCode: str(line.stockCode), stockName: str(line.stockName),
+    const lines = ((entity.lines ?? []) as Record<string, unknown>[]).map((line, index): DocLine => ({
+      lineNumber: index + 1, stockItemId: str(line.stockItemId), stockCode: str(line.code), stockName: str(line.name),
       unitCode: str(line.displayUnitCode || line.unitCode), quantity: Number(line.displayQuantity ?? line.quantity ?? 0), unitPrice: 0,
       discountPercent: 0, vatPercent: 0, lineSubtotal: 0, discountAmount: 0, taxAmount: 0, lineTotal: 0,
       enteredUnitCode: str(line.enteredUnitCode || line.displayUnitCode),

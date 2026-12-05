@@ -1307,7 +1307,7 @@ function recordBlockRuntime(layout: ReturnType<typeof layoutRecordTemplate<Compo
   const pageQuery = queryOf(sections.find((section) => RECORD_KEY_ROOT.test(textValue(section.props?.recordKey))));
   return {
     isNew,
-    newTitle: `Yeni ${pageName.trim()}`.trim(),
+    newTitle: /^yeni\s/i.test(pageName.trim()) ? pageName.trim() : `Yeni ${pageName.trim()}`.trim(),
     blockIds: new Set(blocks.map((block) => block.id)),
     block: (component, draw) => {
       if (component.type === "formCard") {
