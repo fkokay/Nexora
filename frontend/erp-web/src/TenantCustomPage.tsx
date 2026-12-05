@@ -49,7 +49,7 @@ import { CREATED_REOPEN, RECORD_UNSAVED_SUBTITLE, SOURCE_FAILED, SOURCE_LOADING 
 import { useErpOperations } from "./custom-page/useErpOperations";
 import { actionBarOf, barCommandHidden, barCommandPlan, buildPageCommands, commandWhenOf, exportRows, movedButtonIds, parseBarLook, SAVE_AND_NEW_COMMAND_ID, VIEW_MODE_PARAM, VIEW_MODE_REASON, VIEW_MODE_VALUE, type BarCommandId, type BarPageNavigation } from "./custom-page/pageActions";
 import { openDialogs, useWindowKeyDown } from "./record-form/recordFormKeys";
-import { usePageCommands, useViewPageCommands } from "./commands/CommandProvider";
+import { usePageCommands, useViewPageCommands, ViewActiveContext } from "./commands/CommandProvider";
 import type { StandardCommandId } from "./commands/types";
 import { startPageWorkflow } from "./custom-page/workflowStart";
 import { downloadCsv, downloadXlsx } from "./general-ledger/ledgerReportUtils";
@@ -2726,6 +2726,15 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const movedButtons = useMemo(() => (bar ? movedButtonIds(flat, (button) => buttonActionOf(button.props ?? {}, queryById, dialogIds, inputIds) !== null, moreHidden)
     : new Set<string>()), [bar, flat, queryById, dialogIds, inputIds, moreHidden]);
   const loadIds = useMemo(() => queryDefinitions.filter((query) => query.kind === "read" && query.runOn === "load").map((query) => query.id), [queryDefinitions]);
+  // Açık sekme beklerken başka ekranda proje açılmış olabilir: sekmeye dönünce yalnız proje listesi yeniden okunur.
+  const tabActive = useContext(ViewActiveContext);
+  const tabWasActive = useRef(tabActive);
+  useEffect(() => {
+    const returned = tabActive && !tabWasActive.current;
+    tabWasActive.current = tabActive;
+    const ids = returned ? queryDefinitions.filter((query) => query.kind === "read" && query.runOn === "load" && query.operation === "proje.listele").map((query) => query.id) : [];
+    if (ids.length > 0) rerun(ids);
+  }, [tabActive, queryDefinitions, rerun]);
 
   // Sayfa yüklendi: açılış sorgularının hiçbiri yüklenmiyorken load bir kez yayımlanır. ERP kataloğu yüklenemediyse
   // işlem sorguları hiç çalışmaz; onlar sonuçlanmış sayılır (load yine yayımlanır).

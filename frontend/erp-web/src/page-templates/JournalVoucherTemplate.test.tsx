@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ViewActiveContext } from "../commands/CommandProvider";
 import { api } from "../erpApi";
 import { JournalVoucherTemplate } from "./JournalVoucherTemplate";
 import { layoutDocumentTemplate, type BelgeComponent } from "./documentTemplateModel";
@@ -45,5 +46,22 @@ describe("JournalVoucherTemplate", () => {
     expect(screen.getByTestId("fis-denge").textContent).toBe("Dengede değil");
     expect(screen.getByRole("button", { name: "Kaydet" }).hasAttribute("disabled")).toBe(true);
     await waitFor(() => expect(api).toHaveBeenCalledWith("/api/finance/general-ledger/accounts?activeOnly=true", expect.anything()));
+  });
+
+  it("reads the project list again when the hidden tab is shown again", async () => {
+    vi.mocked(api).mockImplementation(async (path) => {
+      if (path === "/api/document-models/muhasebe.fis") return model as never;
+      if (path === "/api/finance/general-ledger/accounts?activeOnly=true" || path === "/api/projects/lookup") return [] as never;
+      throw new Error(`unexpected request: ${path}`);
+    });
+    const view = (active: boolean) => <ViewActiveContext.Provider value={active}><JournalVoucherTemplate document="muhasebe.fis" layout={layout}
+      token="x.eyJyb2xlIjoiVGVuYW50QWRtaW4ifQ.y" orderId={null} isPreview={false} title="Yevmiye fişi" /></ViewActiveContext.Provider>;
+    const reads = () => vi.mocked(api).mock.calls.filter(([path]) => path === "/api/projects/lookup").length;
+    const { rerender } = render(view(true));
+    await waitFor(() => expect(reads()).toBe(1));
+    rerender(view(false));
+    expect(reads()).toBe(1);
+    rerender(view(true));
+    await waitFor(() => expect(reads()).toBe(2));
   });
 });

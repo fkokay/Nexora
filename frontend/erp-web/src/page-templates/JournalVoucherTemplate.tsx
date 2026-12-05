@@ -1,5 +1,6 @@
 import { createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DateInput } from "../custom-page/DateInput";
+import { ViewActiveContext } from "../commands/CommandProvider";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
 import { ANCHOR_ATTRIBUTE } from "../designer-canvas/canvasProtocol";
 import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
@@ -132,15 +133,16 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
     return () => { alive = false; };
   }, [orderId, previewState, sample, token]);
 
-  // Proje isteğe bağlıdır; liste alınamazsa fiş projesiz kaydedilir.
+  // Proje isteğe bağlıdır; liste alınamazsa fiş projesiz kaydedilir. Sekmeye dönünce liste yenilenir (başka ekranda açılan proje).
+  const tabActive = useContext(ViewActiveContext);
   useEffect(() => {
-    if (sample || orderId) return;
+    if (sample || orderId || !tabActive) return;
     let alive = true;
     void api<Project[]>("/api/projects/lookup", token)
       .then((loaded) => { if (alive) setProjects(Array.isArray(loaded) ? loaded : []); })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [orderId, sample, token]);
+  }, [orderId, sample, tabActive, token]);
 
   const editable = !posted && !sample && isAdmin && !loading && !busy;
   const gridOptions = useMemo(() => ({ mode: "list" as const, maxRows: MAX_VOUCHER_LINES }), []);

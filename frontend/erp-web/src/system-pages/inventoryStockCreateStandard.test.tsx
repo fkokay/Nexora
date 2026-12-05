@@ -326,8 +326,10 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
   });
 
   const postedCard = async () => {
-    ctrlS();
-    await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
+    // Açılış okumaları sürerken Ctrl+S yazma başlatmaz; yazma görülene kadar aralıklarla yeniden basılır. Basış waitFor içine
+    // konmaz: waitFor her DOM değişiminde yeniden çağırır ve sonu gelmeyen bir döngü olur.
+    for (let attempt = 0; attempt < 40 && writes().length === 0; attempt += 1) { ctrlS(); await settle(250); }
+    expect(writes().length).toBeGreaterThan(0);
     return JSON.parse(writes()[0].body!);
   };
 
