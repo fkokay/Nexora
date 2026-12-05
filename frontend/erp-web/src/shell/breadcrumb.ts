@@ -2,6 +2,9 @@ import { SUBROUTE_PARENTS } from "./moduleMenus";
 
 export type Crumb = { label: string; page?: string };
 
+/** Kayıt açmayan alt sayfalar: kırıntıda "Yeni ..." yerine sayfanın kendi adı yazılır. */
+const VIEW_SUBROUTES = new Set(["sales-campaign-performance"]);
+
 /** "Sipariş Belgesi" -> "Yeni sipariş"; "Yeni Teklif" ve "Personel kartı" gibi adlar olduğu gibi (ilk harf küçük) kalır. */
 export function newRecordLabel(label: string, locale: "tr" | "en"): string {
   const stem = label.replace(locale === "en" ? /\s+document$/i : /\s+belgesi$/i, "").trim();
@@ -24,6 +27,7 @@ export function subrouteCrumbs(input: {
   if (!parent) return null;
   const crumbs: Crumb[] = [];
   crumbs.push({ label: input.labelOf(parent), page: parent });
-  crumbs.push({ label: input.recordTitle?.trim() || newRecordLabel(input.labelOf(input.page), input.locale) });
+  const label = input.labelOf(input.page);
+  crumbs.push({ label: input.recordTitle?.trim() || (VIEW_SUBROUTES.has(input.page) ? label : newRecordLabel(label, input.locale)) });
   return crumbs;
 }
