@@ -43,5 +43,7 @@ public sealed class AIStudioDbContext(DbContextOptions<AIStudioDbContext> option
         modelBuilder.Ignore<PayrollWorkplaceCalendar>();
         modelBuilder.Ignore<TenantDatabaseCatalogEntry>();
         modelBuilder.Ignore<DatabaseSeparationComponentState>();
+        // ERP projesi, ortak belge eşlemelerindeki ilişkilerle Studio modeline sızmasın.
+        modelBuilder.Ignore<OperationalProject>();
     }
 }
