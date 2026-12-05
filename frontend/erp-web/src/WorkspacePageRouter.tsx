@@ -448,7 +448,7 @@ function LegacyPageRouter({
     );
   if (page === "sales-distribution")
     return <SalesDistributionPage token={token} />;
-  if (page === "sales-promotions")
+  if (page === "sales-promotions" || page === "sales-campaign-performance")
     return (
       <SalesPromotionsPage
         token={token}

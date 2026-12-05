@@ -456,6 +456,7 @@ const pageLabels: Record<string, string> = {
   "purchase-invoice-document": "Yeni Satınalma faturası",
   "purchase-order-document": "Yeni Satınalma siparişi",
   "sales-delivery-document": "Satış irsaliyesi (belge)",
+  "sales-campaign-performance": "Kampanya performansı",
   "sales-invoice-document": "Satış faturası (belge)",
   "sales-order-document": "Satış siparişi (belge)",
   "sales-purchase-delivery-notes": "Satınalma İrsaliyeleri",

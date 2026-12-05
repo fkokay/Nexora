@@ -23,3 +23,5 @@
   .list-template-filters :is(select, .erp-date-input) { min-width: 0; max-width: 150px; }
   .list-template-filters .tenant-page-filter-range .erp-date-input { width: 118px; }
 }
+.tenant-page-cell-two { display: inline-flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.tenant-page-cell-two small { color: var(--text-muted, #64748b); }

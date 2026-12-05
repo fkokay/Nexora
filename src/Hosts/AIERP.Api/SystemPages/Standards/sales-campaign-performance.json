@@ -1,0 +1,277 @@
+{
+  "screenKey": "sales-campaign-performance",
+  "title": "Kampanya performansı",
+  "description": "Kampanya uygulamaları, verilen indirim ve bağlantılı siparişler.",
+  "module": "Satış & cari",
+  "version": 1,
+  "stage": "preview",
+  "items": {
+    "component:komutlar": {
+      "since": 1,
+      "label": "İşlem çubuğu",
+      "requires": [
+        "component:liste",
+        "component:parametreler",
+        "query:rapor"
+      ]
+    },
+    "component:uygulananGostergesi": {
+      "since": 1,
+      "label": "Uygulanan teklif göstergesi (bu sayfa)",
+      "requires": [
+        "query:rapor"
+      ]
+    },
+    "component:siparisGostergesi": {
+      "since": 1,
+      "label": "Bağlantılı sipariş göstergesi (bu sayfa)",
+      "requires": [
+        "query:rapor"
+      ]
+    },
+    "component:liste": {
+      "since": 1,
+      "label": "Kampanya performans listesi",
+      "requires": [
+        "component:parametreler",
+        "query:rapor"
+      ]
+    },
+    "component:listeDugmesi": {
+      "since": 1,
+      "label": "Kampanya listesi komutu"
+    },
+    "component:yontemNotu": {
+      "since": 1,
+      "label": "Hesaplama yöntemi notu",
+      "requires": [
+        "query:rapor"
+      ]
+    },
+    "query:rapor": {
+      "since": 1,
+      "label": "Kampanya performansını listele",
+      "requires": [
+        "component:liste",
+        "component:parametreler"
+      ]
+    },
+    "component:parametreler": {
+      "since": 1,
+      "label": "Rapor süzgeçleri",
+      "requires": [
+        "component:raporArama",
+        "component:raporBaslangic",
+        "component:raporBitis"
+      ]
+    },
+    "component:raporArama": {
+      "since": 1,
+      "label": "Rapor: kampanya araması"
+    },
+    "component:raporBaslangic": {
+      "since": 1,
+      "label": "Rapor: ilk tarih"
+    },
+    "component:raporBitis": {
+      "since": 1,
+      "label": "Rapor: son tarih"
+    }
+  },
+  "definition": {
+    "schemaVersion": 2,
+    "components": [
+      {
+        "id": "komutlar",
+        "type": "actionBar",
+        "name": "komutlar",
+        "props": {
+          "focusInput": "raporArama",
+          "exportTable": "liste",
+          "titleCount": "{{rapor.meta.totalCount}}",
+          "hiddenCommands": [
+            "new",
+            "save",
+            "delete",
+            "print"
+          ],
+          "slot": "commands"
+        }
+      },
+      {
+        "id": "uygulananGostergesi",
+        "type": "metric",
+        "name": "uygulananGostergesi",
+        "props": {
+          "title": "Uygulanan teklif",
+          "value": "{{rapor.meta.pageAppliedQuotes}}",
+          "format": "number",
+          "icon": "check",
+          "description": "bu sayfa",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "siparisGostergesi",
+        "type": "metric",
+        "name": "siparisGostergesi",
+        "props": {
+          "title": "Bağlantılı sipariş",
+          "value": "{{rapor.meta.pageLinkedOrders}}",
+          "format": "number",
+          "icon": "box",
+          "description": "bu sayfa",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "parametreler",
+        "type": "formCard",
+        "name": "parametreler",
+        "props": {
+          "columns": 3,
+          "inputs": [
+            "raporArama",
+            "raporBaslangic",
+            "raporBitis"
+          ],
+          "slot": "above"
+        }
+      },
+      {
+        "id": "raporArama",
+        "type": "input",
+        "name": "raporArama",
+        "props": {
+          "inputType": "text",
+          "label": "Kod veya ad",
+          "maxLength": 120,
+          "slot": "above"
+        }
+      },
+      {
+        "id": "raporBaslangic",
+        "type": "input",
+        "name": "raporBaslangic",
+        "props": {
+          "inputType": "date",
+          "label": "Uygulama tarihi (ilk)",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "raporBitis",
+        "type": "input",
+        "name": "raporBitis",
+        "props": {
+          "inputType": "date",
+          "label": "Uygulama tarihi (son)",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "liste",
+        "type": "dataTable",
+        "name": "liste",
+        "props": {
+          "title": "Kampanya performansı",
+          "query": "rapor",
+          "paging": "server",
+          "pageSize": 25,
+          "columns": [
+            "name",
+            "code",
+            "applications",
+            "appliedQuotes",
+            "discountTotalsText",
+            "linkedOrders",
+            "linkedOrderTotalsText"
+          ],
+          "columnSubtexts": [
+            "name=code"
+          ],
+          "optionalColumns": [
+            "code"
+          ],
+          "columnLabels": [
+            "name=Kampanya",
+            "code=Kampanya kodu",
+            "applications=Uygulama",
+            "appliedQuotes=Uygulanan teklifler",
+            "discountTotalsText=İndirim tutarı",
+            "linkedOrders=Bağlantılı sipariş",
+            "linkedOrderTotalsText=Sipariş toplamı"
+          ],
+          "columnFormats": [
+            "code=code",
+            "applications=number",
+            "appliedQuotes=number",
+            "linkedOrders=number"
+          ],
+          "emptyText": "Eşleşen kampanya yok.",
+          "slot": "list"
+        }
+      },
+      {
+        "id": "listeDugmesi",
+        "type": "button",
+        "name": "listeDugmesi",
+        "props": {
+          "text": "Kampanya listesi",
+          "actionType": "erpPage",
+          "pageKey": "sales-promotions",
+          "target": "sameTab",
+          "slot": "actions"
+        }
+      },
+      {
+        "id": "yontemNotu",
+        "type": "text",
+        "name": "yontemNotu",
+        "props": {
+          "text": "{{rapor.meta.method}}",
+          "slot": "below"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "id": "rapor",
+        "name": "rapor",
+        "kind": "read",
+        "operation": "satis.kampanya.performans",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "q",
+            "binding": "{{raporArama.value}}",
+            "type": "text"
+          },
+          {
+            "name": "from",
+            "binding": "{{raporBaslangic.value}}",
+            "type": "date"
+          },
+          {
+            "name": "through",
+            "binding": "{{raporBitis.value}}",
+            "type": "date"
+          },
+          {
+            "name": "page",
+            "binding": "{{liste.sayfa}}",
+            "type": "int"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{liste.sayfaBoyutu}}",
+            "type": "int"
+          }
+        ]
+      }
+    ],
+    "template": {
+      "name": "list"
+    }
+  }
+}

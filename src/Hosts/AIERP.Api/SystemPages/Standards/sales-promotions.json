@@ -3,7 +3,7 @@
   "title": "Kampanyalar ve promosyonlar",
   "description": "Tarih aralığına bağlı yüzde indirimleri taslak satış tekliflerine uygulayın.",
   "module": "Satış & cari",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -110,10 +110,7 @@
     },
     "component:raporDugmesi": {
       "since": 1,
-      "label": "Performans raporu komutu",
-      "requires": [
-        "component:raporPenceresi"
-      ]
+      "label": "Performans raporu komutu"
     },
     "component:detayKarti": {
       "since": 1,
@@ -244,53 +241,6 @@
       "label": "Teklife uygulama notu",
       "requires": []
     },
-    "component:raporPenceresi": {
-      "since": 1,
-      "label": "Performans raporu penceresi",
-      "requires": [
-        "component:raporFormu",
-        "component:raporNotu",
-        "component:raporTablosu"
-      ]
-    },
-    "component:raporFormu": {
-      "since": 1,
-      "label": "Rapor süzgeçleri",
-      "requires": [
-        "component:raporArama",
-        "component:raporBaslangic",
-        "component:raporBitis"
-      ]
-    },
-    "component:raporArama": {
-      "since": 1,
-      "label": "Rapor: kampanya araması",
-      "requires": []
-    },
-    "component:raporBaslangic": {
-      "since": 1,
-      "label": "Rapor: ilk tarih",
-      "requires": []
-    },
-    "component:raporBitis": {
-      "since": 1,
-      "label": "Rapor: son tarih",
-      "requires": []
-    },
-    "component:raporTablosu": {
-      "since": 1,
-      "label": "Rapor tablosu",
-      "requires": [
-        "query:performansRaporu"
-      ]
-    },
-    "component:raporNotu": {
-      "since": 1,
-      "label": "Rapor yöntem notu",
-      "requires": [
-        "query:performansRaporu"
-      ]
-    },
     "query:kampanyalar": {
       "since": 1,
       "label": "Kampanyaları listele"
@@ -302,10 +252,6 @@
     "query:performans": {
       "since": 1,
       "label": "Seçili kampanya performansı"
-    },
-    "query:performansRaporu": {
-      "since": 1,
-      "label": "Performans raporu verisi"
     },
     "query:taslakTeklifler": {
       "since": 1,
@@ -591,8 +537,9 @@
         "name": "raporDugmesi",
         "props": {
           "text": "Performans raporu",
-          "actionType": "openDialog",
-          "dialogId": "raporPenceresi",
+          "actionType": "erpPage",
+          "pageKey": "sales-campaign-performance",
+          "target": "sameTab",
           "slot": "actions"
         }
       },
@@ -952,114 +899,6 @@
           "text": "Teklif taslak olmalı, en az bir satırı bulunmalı ve tarihi kampanya aralığında olmalı. Kampanya aynı teklife bir kez uygulanır.",
           "slot": "dialog"
         }
-      },
-      {
-        "id": "raporPenceresi",
-        "type": "dialog",
-        "name": "raporPenceresi",
-        "props": {
-          "presentation": "dialog",
-          "size": "xl",
-          "title": "Kampanya performansı",
-          "contains": [
-            "raporFormu",
-            "raporTablosu",
-            "raporNotu"
-          ],
-          "resetOnOpen": true,
-          "slot": "dialogs"
-        }
-      },
-      {
-        "id": "raporFormu",
-        "type": "formCard",
-        "name": "raporFormu",
-        "props": {
-          "columns": 3,
-          "inputs": [
-            "raporArama",
-            "raporBaslangic",
-            "raporBitis"
-          ],
-          "slot": "dialog"
-        }
-      },
-      {
-        "id": "raporArama",
-        "type": "input",
-        "name": "raporArama",
-        "props": {
-          "inputType": "text",
-          "label": "Kod veya ad",
-          "slot": "dialog",
-          "maxLength": 120
-        }
-      },
-      {
-        "id": "raporBaslangic",
-        "type": "input",
-        "name": "raporBaslangic",
-        "props": {
-          "inputType": "date",
-          "label": "Uygulama tarihi (ilk)",
-          "slot": "dialog"
-        }
-      },
-      {
-        "id": "raporBitis",
-        "type": "input",
-        "name": "raporBitis",
-        "props": {
-          "inputType": "date",
-          "label": "Uygulama tarihi (son)",
-          "slot": "dialog"
-        }
-      },
-      {
-        "id": "raporTablosu",
-        "type": "dataTable",
-        "name": "raporTablosu",
-        "props": {
-          "title": "Performans",
-          "query": "performansRaporu",
-          "paging": "server",
-          "pageSize": 25,
-          "columns": [
-            "code",
-            "name",
-            "applications",
-            "appliedQuotes",
-            "discountTotalsText",
-            "linkedOrders",
-            "linkedOrderTotalsText"
-          ],
-          "columnLabels": [
-            "code=Kampanya kodu",
-            "name=Kampanya",
-            "applications=Uygulama",
-            "appliedQuotes=Uygulanan teklifler",
-            "discountTotalsText=İndirim tutarı",
-            "linkedOrders=Bağlantılı sipariş",
-            "linkedOrderTotalsText=Sipariş toplamı"
-          ],
-          "columnFormats": [
-            "code=code",
-            "applications=number",
-            "appliedQuotes=number",
-            "linkedOrders=number"
-          ],
-          "emptyText": "Eşleşen kampanya yok.",
-          "slot": "dialog"
-        }
-      },
-      {
-        "id": "raporNotu",
-        "type": "text",
-        "name": "raporNotu",
-        "props": {
-          "text": "{{performansRaporu.meta.method}}",
-          "slot": "dialog"
-        }
       }
     ],
     "queries": [
@@ -1090,40 +929,6 @@
             "name": "campaignId",
             "binding": "{{liste.seciliSatir.id}}",
             "type": "guid"
-          }
-        ]
-      },
-      {
-        "id": "performansRaporu",
-        "name": "performansRaporu",
-        "kind": "read",
-        "operation": "satis.kampanya.performans",
-        "runOn": "load",
-        "parameters": [
-          {
-            "name": "q",
-            "binding": "{{raporArama.value}}",
-            "type": "text"
-          },
-          {
-            "name": "from",
-            "binding": "{{raporBaslangic.value}}",
-            "type": "date"
-          },
-          {
-            "name": "through",
-            "binding": "{{raporBitis.value}}",
-            "type": "date"
-          },
-          {
-            "name": "page",
-            "binding": "{{raporTablosu.sayfa}}",
-            "type": "int"
-          },
-          {
-            "name": "pageSize",
-            "binding": "{{raporTablosu.sayfaBoyutu}}",
-            "type": "int"
           }
         ]
       },
@@ -1330,6 +1135,7 @@
     }
   },
   "updates": [
-    {"id": "taslak-31", "label": "Aç komutu ve durum çipleri", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "suzgec", "prop": "filters", "from": [["state|select|row||Durum"]]}]}
+    {"id": "taslak-31", "label": "Aç komutu ve durum çipleri", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "suzgec", "prop": "filters", "from": [["state|select|row||Durum"]]}]},
+    {"id": "performans", "label": "Performans raporu ayrı sayfada", "below": 3, "set": [{"component": "raporDugmesi", "prop": "actionType", "from": ["openDialog"]}, {"component": "raporDugmesi", "prop": "dialogId", "from": ["raporPenceresi"]}, {"component": "raporDugmesi", "prop": "pageKey", "from": [null]}, {"component": "raporDugmesi", "prop": "target", "from": [null]}]}
   ]
 }

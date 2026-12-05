@@ -748,6 +748,7 @@ function AppContent() {
       "sales-quote-document": "Teklif Belgesi",
       "inventory-transfer-document": "Depo Transferi Belgesi",
       "sales-invoice-document": "Fatura Belgesi",
+      "sales-campaign-performance": "Kampanya Performansı",
       "sales-delivery-document": "İrsaliye Belgesi",
       "sales-invoices": "Satış Faturaları",
       "sales-deliveries": "Satış İrsaliyeleri",
