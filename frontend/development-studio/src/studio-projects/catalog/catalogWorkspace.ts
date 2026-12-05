@@ -189,11 +189,12 @@ export function useCatalogWorkspace(token: string, projectId: string | null, req
       menuEntries: [],
       migrations: [],
     };
+    // Yer tutucular .toml: kaynak dosya kuralı modules/ altında .md dosyasını kabul etmez.
     const wanted = [
       { path: `${root}/manifest.json`, content: `${JSON.stringify(manifest, null, 2)}\n` },
-      { path: `${root}/veri/README.md`, content: "# Veri kaynakları\n\nYeni veri kaynağı dosyaları bu klasöre eklenir.\n" },
-      { path: `${root}/eylemler/README.md`, content: "# Eylemler\n\nYeni eylem dosyaları bu klasöre eklenir.\n" },
-      { path: `${root}/bilesenler/README.md`, content: "# Yazılımcı bileşenleri\n\nYeni bileşen klasörleri bu klasöre eklenir.\n" },
+      { path: `${root}/veri/klasor.toml`, content: "# Veri kaynakları: yeni veri kaynağı dosyaları bu klasöre eklenir.\n" },
+      { path: `${root}/eylemler/klasor.toml`, content: "# Eylemler: yeni eylem dosyaları bu klasöre eklenir.\n" },
+      { path: `${root}/bilesenler/klasor.toml`, content: "# Yazılımcı bileşenleri: yeni bileşen klasörleri bu klasöre eklenir.\n" },
     ];
     // Önceki yarım kalmış başlatma bazı dosyaları bırakmış olabilir: var olanlar atlanır, eksikler yazılır.
     const missing: typeof wanted = [];
