@@ -744,7 +744,7 @@ export default function OperationalProjectsPage({
         onOverdue={setOverdueOnly}
         onUpcoming={setUpcomingWithinDays}
         onTimeEntryDays={setTimeEntryDays}
-        onRefresh={() => void load()}
+        onRefresh={() => void load().then(() => selected ? loadDetail(selected.project.id) : undefined)}
         toolsSlotRef={setGridToolsSlot}
       />
       <section

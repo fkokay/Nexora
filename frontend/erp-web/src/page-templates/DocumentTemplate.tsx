@@ -128,13 +128,15 @@ function Mark({ id }: { id: string | null }) {
  * `previewState` verilirse (Studio tuvali) modelden örnek belge çizilir. `isPreview`: kayıt ve geçişler gönderilmez.
  */
 export function DocumentTemplate<C extends BelgeComponent>({ document: documentCode, layout, token, orderId, isPreview, previewState, title,
-  salesRequestId, onSaved, onOpenDocument, renderExtra }: {
+  salesRequestId, onSaved, onOpenDocument, renderExtra, onRecordTitle }: {
   document: string; layout: BelgeLayout<C>; token?: string; orderId: string | null; isPreview: boolean; previewState?: string | null;
   title: string; onSaved?: (id: string) => void;
   /** Yeni satış teklifinin doldurulacağı satış talebi (`salesRequestId` sayfa parametresi). */
   salesRequestId?: string | null;
   /** Belgeden belge yeni belgeyi açar: belgeyi gösteren sayfanın anahtarı ve yeni belgenin kimliği. */
   onOpenDocument?: (pageKey: string, id: string) => void; renderExtra?: (components: C[]) => ReactNode;
+  /** Kayıtlı belgenin adı (belge kodu): çalışma sekmesi ve sayfa yolu "Yeni …" sayfa adı yerine bunu gösterir. */
+  onRecordTitle?: (title: string | null) => void;
 }) {
   const [model, setModel] = useState<DocumentModel | null>(null);
   const known = bindingOf(documentCode);
@@ -144,6 +146,11 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const gridOptions = useMemo(() => ({ mode: "list" as const, maxRows: maxLines }), [maxLines]);
   const [doc, setDoc] = useState<BelgeDocument | null>(null);
   const [definitions, setDefinitions] = useState<CustomFieldDefinition[]>([]);
+  const savedCode = doc?.doc.code || null;
+  const recordTitleRef = useRef(onRecordTitle);
+  recordTitleRef.current = onRecordTitle;
+  useEffect(() => { recordTitleRef.current?.(savedCode); }, [savedCode]);
+  useEffect(() => () => recordTitleRef.current?.(null), []);
   // Özel alan tanımları okunamadıysa kayıt engellenir: sunucu gönderilmeyen değerleri siler.
   const [definitionsFailed, setDefinitionsFailed] = useState(false);
   // Satır anahtarı → son istenen stok: geç gelen doldurma yanıtı yeni seçimin üstüne yazmaz.

@@ -41,8 +41,10 @@ describe("Satınalma belge modeli", () => {
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
   it("taslak faturayı çizer, değişikliği hesap ucuna gönderir ve PUT ile kaydeder", async () => {
-    render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)} orderId={DRAFT} isPreview={false} title="Satınalma faturası" />);
+    const recordTitle = vi.fn();
+    render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)} orderId={DRAFT} isPreview={false} title="Satınalma faturası" onRecordTitle={recordTitle} />);
     expect(await screen.findByText(/^GF-77/)).toBeTruthy();
+    await waitFor(() => expect(recordTitle).toHaveBeenLastCalledWith("GF-77"));
     expect((screen.getByLabelText("Tedarikçi fatura no *") as HTMLInputElement).value).toBe("GF-77");
     expect((screen.getByLabelText("Açıklama (satır 1)") as HTMLInputElement).value).toBe("Kargo");
     fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "3" } });

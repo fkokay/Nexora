@@ -16,6 +16,7 @@ public sealed class PurchaseDocumentModelTests
         Assert.Contains(model.Fields, x => x.Code == "supplierId" && x.Required);
         Assert.Contains(model.LineColumns, x => x.Code == "stockItemId" && x.Required);
         Assert.Empty(model.Transitions);
+        Assert.Equal(["unitCode", "vatPercent"], model.Fills["stockItemId"]);
     }
 
     [Fact]
