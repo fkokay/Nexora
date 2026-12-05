@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
@@ -106,6 +107,35 @@ public sealed class CustomMenuEndpointsIntegrationTests
         var other = await client.GetFromJsonAsync<JsonElement>("/api/custom-menus/standard/");
         Assert.Equal(0, other.GetProperty("revision").GetInt32());
         Assert.Equal(JsonValueKind.Null, other.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("page").GetString() == "customers").GetProperty("label").ValueKind);
+    }
+
+    [Fact]
+    public async Task Sector_profile_hides_menu_pages_until_the_firm_saves_its_own_layout()
+    {
+        await using var app = await StartApplicationAsync();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var tenant = await platform.Tenants.FindAsync(TenantA);
+            if (tenant is null) platform.Tenants.Add(tenant = new Tenant { Id = TenantA, Name = "Tenant A", Slug = "tenant-a", IsActive = true });
+            tenant.SectorProfile = SectorProfiles.Service;
+            await platform.SaveChangesAsync();
+        }
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        var initial = (await client.GetFromJsonAsync<JsonElement>("/api/custom-menus/standard/")).GetProperty("items").EnumerateArray().ToArray();
+        string[] Hidden(IEnumerable<JsonElement> rows) =>
+            rows.Where(x => x.GetProperty("hidden").GetBoolean()).Select(x => x.GetProperty("page").GetString()!).Order(StringComparer.Ordinal).ToArray();
+        // Profilin her anahtarı gerçek bir menü sayfası olmalı.
+        Assert.Equal(SectorProfiles.HiddenPages(SectorProfiles.Service).Order(StringComparer.Ordinal).ToArray(), Hidden(initial));
+
+        var shown = initial.Select(x => new { page = x.GetProperty("page").GetString(), label = (string?)null, hidden = false }).ToArray();
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/custom-menus/standard/", new { expectedRevision = 0, items = shown })).StatusCode);
+        Assert.Empty(Hidden((await client.GetFromJsonAsync<JsonElement>("/api/custom-menus/standard/")).GetProperty("items").EnumerateArray()));
+
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        Assert.Empty(Hidden((await client.GetFromJsonAsync<JsonElement>("/api/custom-menus/standard/")).GetProperty("items").EnumerateArray()));
     }
 
     [Fact]

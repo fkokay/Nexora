@@ -1,3 +1,4 @@
+using AIERP.Platform.Application;
 using System.Globalization;
 using System.Security.Claims;
 using AIERP.Platform.Domain;
@@ -24,22 +25,27 @@ public static class DefinitionEndpoints
         ["EA"] = ("Adet", "C62", 0), ["AD"] = ("Adet", "C62", 0), ["ADET"] = ("Adet", "C62", 0), ["KG"] = ("Kilogram", "KGM", 3),
         ["G"] = ("Gram", "GRM", 0), ["GR"] = ("Gram", "GRM", 0), ["TON"] = ("Ton", "TNE", 3), ["M"] = ("Metre", "MTR", 2),
         ["M2"] = ("Metrekare", "MTK", 2), ["M3"] = ("Metreküp", "MTQ", 3), ["L"] = ("Litre", "LTR", 3), ["LT"] = ("Litre", "LTR", 3),
-        ["KOLI"] = ("Koli", "BX", 0), ["PKT"] = ("Paket", "PA", 0)
+        ["KOLI"] = ("Koli", "BX", 0), ["PKT"] = ("Paket", "PA", 0), ["SAAT"] = ("Saat", "HUR", 2), ["GUN"] = ("Gün", "DAY", 2),
+        ["AY"] = ("Ay", "MON", 0)
     };
-    private static readonly string[] StartingUnits = ["EA", "KG", "M", "LT"];
+
+    /// <summary>İlk liste firma kaydındaki sektör profilinden kurulur; profil yalnız boş listede okunur.</summary>
+    private static Task<string?> SectorProfile(PlatformDbContext platform, Guid tenantId, CancellationToken ct) =>
+        platform.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.SectorProfile).SingleOrDefaultAsync(ct);
 
     private static void MapUnits(WebApplication app)
     {
         const string taken = "Bu birim kodu firmada zaten kullanılıyor.";
         const string used = "Kullanılan birim silinemez ve kodu değiştirilemez; kullanımdan kaldırmak için Pasifleştirin.";
         var group = app.MapGroup("/api/stock/units").WithTags("Tanımlar").RequireAuthorization();
-        group.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        group.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, PlatformDbContext platform, CancellationToken ct) =>
         {
             if (!TryTenant(user, out var tenantId)) return Results.Forbid();
             var usage = await UnitUsage(db, tenantId, ct);
             var rows = await db.MeasureUnits.AsNoTracking().Where(x => x.TenantId == tenantId).ToListAsync(ct);
             var known = rows.Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
-            var wanted = (rows.Count == 0 ? StartingUnits.Concat(usage.Keys) : usage.Keys).Where(x => !known.Contains(x)).Distinct().ToList();
+            var wanted = (rows.Count == 0 ? SectorProfiles.StartingUnits(await SectorProfile(platform, tenantId, ct)).Concat(usage.Keys) : usage.Keys)
+                .Where(x => !known.Contains(x)).Distinct().ToList();
             if (wanted.Count > 0)
                 rows = await Seed(db, db.MeasureUnits, tenantId, user, "measure-unit.seeded", wanted.Select(code =>
                 {
@@ -125,14 +131,14 @@ public static class DefinitionEndpoints
         const string taken = "Bu vade kodu firmada zaten kullanılıyor.";
         const string used = "Kullanılan vade silinemez; kullanımdan kaldırmak için Pasifleştirin.";
         var group = app.MapGroup("/api/customers/payment-terms").WithTags("Tanımlar").RequireAuthorization();
-        group.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        group.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, PlatformDbContext platform, CancellationToken ct) =>
         {
             if (!TryTenant(user, out var tenantId)) return Results.Forbid();
             var usage = await TermUsage(db, tenantId, ct);
             var rows = await db.PaymentTerms.AsNoTracking().Where(x => x.TenantId == tenantId).ToListAsync(ct);
             var days = rows.Select(x => x.Days).ToHashSet();
             var codes = rows.Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
-            var wanted = (rows.Count == 0 ? new[] { 0, 30, 60, 90 }.Concat(usage.Keys) : usage.Keys)
+            var wanted = (rows.Count == 0 ? SectorProfiles.StartingPaymentDays(await SectorProfile(platform, tenantId, ct)).Concat(usage.Keys) : usage.Keys)
                 .Where(x => x is >= 0 and <= 3650 && !days.Contains(x)).Distinct().Order().ToList();
             if (wanted.Count > 0)
                 rows = await Seed(db, db.PaymentTerms, tenantId, user, "payment-term.seeded", wanted.Select(day => new PaymentTerm

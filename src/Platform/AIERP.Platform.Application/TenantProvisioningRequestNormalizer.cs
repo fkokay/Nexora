@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace AIERP.Platform.Application;
@@ -7,7 +8,9 @@ public sealed record TenantProvisioningRequestData(
     string Slug,
     string BaseCurrencyCode,
     string AdminEmail,
-    string AdminDisplayName);
+    string AdminDisplayName,
+    // Genel profil yazılmaz: eski isteklerin yük özeti değişmez.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SectorProfile = null);
 
 public static partial class TenantProvisioningRequestNormalizer
 {
@@ -16,7 +19,8 @@ public static partial class TenantProvisioningRequestNormalizer
         string? slug,
         string? baseCurrencyCode,
         string? adminEmail,
-        string? adminDisplayName)
+        string? adminDisplayName,
+        string? sectorProfile = null)
     {
         name = name?.Trim();
         slug = slug?.Trim().ToLowerInvariant();
@@ -35,7 +39,7 @@ public static partial class TenantProvisioningRequestNormalizer
         if (string.IsNullOrWhiteSpace(displayName) || displayName.Length > 160)
             throw new ArgumentException("TenantProvisioning:AdminDisplayName is required and must be at most 160 characters.");
 
-        return new TenantProvisioningRequestData(name, slug, currency, email, displayName);
+        return new TenantProvisioningRequestData(name, slug, currency, email, displayName, SectorProfiles.Normalize(sectorProfile));
     }
 
     [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]

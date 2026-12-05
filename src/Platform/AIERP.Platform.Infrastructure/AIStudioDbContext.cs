@@ -10,6 +10,8 @@ public sealed class AIStudioDbContext(DbContextOptions<AIStudioDbContext> option
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        // Sektör profili yalnız PlatformDB'deki firma kaydındadır.
+        modelBuilder.Entity<Tenant>().Ignore(x => x.SectorProfile);
         var keep = new HashSet<Type>
         {
             typeof(Tenant), typeof(AuditEvent), typeof(DevelopmentRequest), typeof(DevelopmentProject),

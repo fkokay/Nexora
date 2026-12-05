@@ -86,7 +86,7 @@ public static class TenantProvisioningEndpoints
         try
         {
             normalized = TenantProvisioningRequestNormalizer.Normalize(
-                request.Name, request.Slug, request.BaseCurrencyCode, request.AdminEmail, request.AdminDisplayName);
+                request.Name, request.Slug, request.BaseCurrencyCode, request.AdminEmail, request.AdminDisplayName, request.SectorProfile);
         }
         catch (ArgumentException exception)
         {
@@ -120,6 +120,7 @@ public static class TenantProvisioningEndpoints
                 Name = normalized.Name,
                 Slug = normalized.Slug,
                 BaseCurrencyCode = normalized.BaseCurrencyCode,
+                SectorProfile = normalized.SectorProfile,
                 IsActive = false
             };
             db.Tenants.Add(tenant);
@@ -305,7 +306,8 @@ public static class TenantProvisioningEndpoints
         string? Slug,
         string? BaseCurrencyCode,
         string? AdminEmail,
-        string? AdminDisplayName);
+        string? AdminDisplayName,
+        string? SectorProfile = null);
 
     public sealed record ProvisioningStatusResponse(
         Guid JobId,

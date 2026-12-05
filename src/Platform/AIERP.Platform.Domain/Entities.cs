@@ -80,6 +80,8 @@ public sealed class Tenant
     public string Slug { get; set; } = "";
     public bool IsActive { get; set; } = true;
     public string BaseCurrencyCode { get; set; } = "TRY";
+    /// <summary>Firma açılırken seçilen sektör profili; null "Genel". Yalnız PlatformDB'de tutulur.</summary>
+    public string? SectorProfile { get; set; }
     public int AuditRetentionDays { get; set; } = 365;
     public DateTimeOffset? AuditLastPurgeAt { get; set; }
     public ICollection<TenantMembership> Memberships { get; set; } = new List<TenantMembership>();
