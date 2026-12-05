@@ -3,8 +3,11 @@
   "title": "Ödeme vadeleri",
   "description": "Cari kartında vade gününü dolduran ödeme vadeleri.",
   "module": "Tanımlar",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
+  "updates": [
+    {"id": "v2-panel", "label": "Detay panelinden yinelenen Aç eylemi kaldırıldı", "below": 2, "set": [{"component": "detayKarti", "prop": "actionIds", "from": [["kullananDugmesi", "duzenleDugmesi", "pasifDugmesi", "etkinDugmesi"]]}]}
+  ],
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:yeniDugmesi", "component:duzenleDugmesi", "query:kayitlar", "query:sil"]},
     "component:suzgec": {"since": 1, "label": "Süzgeç alanı", "requires": ["component:liste"]},
@@ -48,7 +51,7 @@
       {"id": "etkinDugmesi", "type": "button", "name": "etkinDugmesi", "props": {"text": "Etkinleştir", "actionType": "query", "queryId": "etkinlestir", "confirmEnabled": true, "confirmText": "“{{liste.seciliSatir.name}}” yeniden etkinleştirilsin mi?", "successMessage": "Ödeme vadesi etkinleştirildi.", "refreshQueries": ["kayitlar"], "visibleWhen": "liste.seciliSatir.isActive == false", "disabledWhen": "kullanici.rol != 'TenantAdmin'", "disabledReason": "Tanımları yalnız firma yöneticisi değiştirebilir.", "slot": "rowActions"}},
       {"id": "silDugmesi", "type": "button", "name": "silDugmesi", "props": {"text": "Sil", "actionType": "query", "queryId": "sil", "variant": "danger", "confirmEnabled": true, "confirmText": "“{{liste.seciliSatir.name}}” silinsin mi?", "successMessage": "Ödeme vadesi silindi.", "refreshQueries": ["kayitlar"], "disabledWhen": "liste.seciliSatir.usageCount > 0 || kullanici.rol != 'TenantAdmin'", "disabledReason": "Kullanılan tanım silinemez; Pasifleştirin. Silme yalnız firma yöneticisindedir.", "slot": "rowActions"}},
       {"id": "kullananDugmesi", "type": "button", "name": "kullananDugmesi", "props": {"text": "Carileri aç", "icon": "open", "actionType": "erpPage", "pageKey": "customers", "target": "newTab", "disabledWhen": "liste.seciliSatir.id == null", "slot": "rowActions"}},
-      {"id": "detayKarti", "type": "card", "name": "detayKarti", "props": {"variant": "panel", "title": "{{liste.seciliSatir.name}}", "description": "{{liste.seciliSatir.code}}", "slot": "detail", "actionIds": ["kullananDugmesi", "duzenleDugmesi", "pasifDugmesi", "etkinDugmesi"]}, "children": [{"id": "detayEtkin", "type": "badge", "name": "detayEtkin", "props": {"text": "Etkin", "variant": "success", "visibleWhen": "liste.seciliSatir.isActive == true"}}, {"id": "detayPasif", "type": "badge", "name": "detayPasif", "props": {"text": "Pasif", "variant": "info", "visibleWhen": "liste.seciliSatir.isActive == false"}}, {"id": "ozetPaneli", "type": "contextPanel", "name": "ozetPaneli", "props": {"table": "liste", "fields": ["days=Gün", "usageCount=Kullanan cari"]}}]},
+      {"id": "detayKarti", "type": "card", "name": "detayKarti", "props": {"variant": "panel", "title": "{{liste.seciliSatir.name}}", "description": "{{liste.seciliSatir.code}}", "slot": "detail", "actionIds": ["kullananDugmesi", "pasifDugmesi", "etkinDugmesi"]}, "children": [{"id": "detayEtkin", "type": "badge", "name": "detayEtkin", "props": {"text": "Etkin", "variant": "success", "visibleWhen": "liste.seciliSatir.isActive == true"}}, {"id": "detayPasif", "type": "badge", "name": "detayPasif", "props": {"text": "Pasif", "variant": "info", "visibleWhen": "liste.seciliSatir.isActive == false"}}, {"id": "ozetPaneli", "type": "contextPanel", "name": "ozetPaneli", "props": {"table": "liste", "fields": ["days=Gün", "usageCount=Kullanan cari"]}}]},
       {"id": "yeniPenceresi", "type": "dialog", "name": "yeniPenceresi", "props": {"presentation": "dialog", "size": "md", "title": "Ödeme vadesi", "contains": ["yeniFormu", "yeniNotu"], "saveQuery": "ekle", "saveLabel": "Kaydet", "closeOnSave": true, "resetOnOpen": true, "refreshQueries": ["kayitlar"], "slot": "dialogs", "saveAndNew": true}},
       {"id": "yeniFormu", "type": "formCard", "name": "yeniFormu", "props": {"columns": 2, "inputs": ["yeniCode", "yeniName", "yeniDays"], "slot": "dialog"}},
       {"id": "yeniNotu", "type": "text", "name": "yeniNotu", "props": {"text": "Gün sayısını değiştirmek, kayıtlı cari kartlarını ve belgeleri değiştirmez.", "slot": "dialog"}},

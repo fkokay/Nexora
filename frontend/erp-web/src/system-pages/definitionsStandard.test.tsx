@@ -46,8 +46,9 @@ describe('Ölçü birimleri standart tanımı', { timeout: 60000 }, () => {
       expect(element).toBeTruthy();
       return element!;
     }, T);
-    for (const name of ['Stok kartlarını aç', 'Aç', 'Pasifleştir']) expect(within(footer).getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Stok kartlarını aç', 'Pasifleştir']) expect(within(footer).getByRole('button', { name })).toBeTruthy();
     expect(within(footer).queryByRole('button', { name: 'Etkinleştir' })).toBeNull();
+    expect(within(footer).queryByRole('button', { name: 'Aç' })).toBeNull();
   });
 
   it('deactivates the selected unit keeping the other fields', async () => {
