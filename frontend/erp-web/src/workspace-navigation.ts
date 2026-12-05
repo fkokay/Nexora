@@ -4,7 +4,7 @@ import type { CustomerPageKey } from './erp-types'
 
 export const customerPageTitles: Record<CustomerPageKey, string> = {
   customers: 'Cari Hesaplar', 'customer-create': 'Yeni Cari Kart', 'customer-edit': 'Cari Kart Düzenle',
-  'customer-ledger': 'Cari Hesap Hareketleri', 'customer-card': 'Cari hesap görüntüleme', 'customer-balance-report': 'Cari Bakiye Listesi', 'customer-aging-report': 'Vade Yaşlandırma',
+  'customer-ledger': 'Cari Hesap Hareketleri', 'customer-card': 'Cari hesap görüntüleme', 'customer-balance-report': 'Cari Bakiye Listesi', 'customer-aging-report': 'Vade Yaşlandırma', 'customer-payment-terms': 'Ödeme vadeleri',
 }
 
 export const shellText: Record<Locale, Record<string, string>> = {
@@ -13,10 +13,10 @@ export const shellText: Record<Locale, Record<string, string>> = {
 }
 
 export const inventoryPageTitles: Record<InventoryPageKey, string> = {
-  'inventory-stock':'Stok Kartları', 'inventory-stock-create':'Yeni stok kartı', 'inventory-categories':'Kategoriler', 'inventory-stock-card':'Stok kartı görüntüleme', 'inventory-stock-movements':'Stok Hareketleri', 'inventory-cost':'Stok Değerleme', 'inventory-warehouses':'Depo Yönetimi', 'inventory-transfers':'Depolar arası transferler', 'inventory-transfer-document':'Depo transferi belgesi', 'inventory-locations':'Raf ve Konumlar', 'inventory-tracking':'Lot / Seri İzleme', 'inventory-stock-balance-report':'Depo Bazlı Stok Bakiyesi', 'inventory-stock-movement-report':'Stok Hareket Özeti', 'warehouse-location-report':'Raf ve Konum Bazında Stok', 'warehouse-transfer-report':'Depolar Arası Transfer Raporu'
+  'inventory-stock':'Stok Kartları', 'inventory-stock-create':'Yeni stok kartı', 'inventory-categories':'Kategoriler', 'inventory-units':'Ölçü birimleri', 'inventory-vat-rates':'KDV oranları', 'inventory-stock-card':'Stok kartı görüntüleme', 'inventory-stock-movements':'Stok Hareketleri', 'inventory-cost':'Stok Değerleme', 'inventory-warehouses':'Depo Yönetimi', 'inventory-transfers':'Depolar arası transferler', 'inventory-transfer-document':'Depo transferi belgesi', 'inventory-locations':'Raf ve Konumlar', 'inventory-tracking':'Lot / Seri İzleme', 'inventory-stock-balance-report':'Depo Bazlı Stok Bakiyesi', 'inventory-stock-movement-report':'Stok Hareket Özeti', 'warehouse-location-report':'Raf ve Konum Bazında Stok', 'warehouse-transfer-report':'Depolar Arası Transfer Raporu'
 }
 const inventoryPageTitlesEn: Record<InventoryPageKey, string> = {
-  'inventory-stock':'Stock items', 'inventory-stock-create':'Create stock item', 'inventory-categories':'Categories', 'inventory-stock-card':'Stock item view', 'inventory-stock-movements':'Stock movements', 'inventory-cost':'Stock valuation', 'inventory-warehouses':'Warehouses', 'inventory-transfers':'Inter-warehouse transfers', 'inventory-transfer-document':'Warehouse transfer document', 'inventory-locations':'Shelf and locations', 'inventory-tracking':'Lot / serial tracking', 'inventory-stock-balance-report':'Warehouse stock balances', 'inventory-stock-movement-report':'Stock movement summary', 'warehouse-location-report':'Stock by shelf and location', 'warehouse-transfer-report':'Inter-warehouse transfer report'
+  'inventory-stock':'Stock items', 'inventory-stock-create':'Create stock item', 'inventory-categories':'Categories', 'inventory-units':'Units of measure', 'inventory-vat-rates':'VAT rates', 'inventory-stock-card':'Stock item view', 'inventory-stock-movements':'Stock movements', 'inventory-cost':'Stock valuation', 'inventory-warehouses':'Warehouses', 'inventory-transfers':'Inter-warehouse transfers', 'inventory-transfer-document':'Warehouse transfer document', 'inventory-locations':'Shelf and locations', 'inventory-tracking':'Lot / serial tracking', 'inventory-stock-balance-report':'Warehouse stock balances', 'inventory-stock-movement-report':'Stock movement summary', 'warehouse-location-report':'Stock by shelf and location', 'warehouse-transfer-report':'Inter-warehouse transfer report'
 }
 
 export const manufacturingPageTitles: Record<ManufacturingPageKey, string> = {
@@ -54,6 +54,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   modules: { tr: 'Modül pazaryeri', en: 'Module marketplace' },
   'address-definitions': { tr: 'Adres tanımları', en: 'Address definitions' },
   'customer-groups': { tr: 'Cari Grupları', en: 'Customer groups' },
+  'customer-payment-terms': { tr: 'Ödeme vadeleri', en: 'Payment terms' },
   'screen-views': { tr: 'Ekran Düzenleri', en: 'Screen layouts' },
   'custom-lists': { tr: 'Dinamik Listeler', en: 'Dynamic lists' },
   'custom-menus': { tr: 'Özel Menüler', en: 'Custom menus' },

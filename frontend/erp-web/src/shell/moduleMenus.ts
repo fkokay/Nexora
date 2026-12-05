@@ -78,7 +78,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "customers",
     title: ["Cari Hesaplar", "Customer accounts"],
-    pages: ["customers", "customer-create", "customer-edit", "customer-ledger", "customer-card", "customer-balance-report", "customer-aging-report", "customer-groups", "crm-opportunities", "crm-opportunity-create"],
+    pages: ["customers", "customer-create", "customer-edit", "customer-ledger", "customer-card", "customer-balance-report", "customer-aging-report", "customer-groups", "customer-payment-terms", "crm-opportunities", "crm-opportunity-create"],
   },
   {
     railId: "inventory",
@@ -118,7 +118,7 @@ export const moduleMenus: ModuleMenu[] = [
   { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card", "fixed-asset-depreciation-run", "fixed-asset-assignments", "fixed-asset-depreciation-report", "fixed-asset-categories"] },
   { railId: "foreign-trade", title: ["Dış Ticaret", "Foreign trade"], pages: ["foreign-trade", "foreign-trade-case", "foreign-trade-reports"] },
   { railId: "reports", title: ["Raporlar", "Reports"], pages: ["reports", "ready-reports"] },
-  { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["address-definitions", "customer-groups", "inventory-categories", "fixed-asset-categories", "manufacturing-work-centers", "manufacturing-setup-families", "hr-workplace-calendar", "settings-series"] },
+  { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["address-definitions", "customer-groups", "customer-payment-terms", "inventory-categories", "inventory-units", "inventory-vat-rates", "fixed-asset-categories", "manufacturing-work-centers", "manufacturing-setup-families", "hr-workplace-calendar", "settings-series"] },
 ];
 
 /**

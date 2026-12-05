@@ -318,6 +318,7 @@ internal static partial class ErpOperationCatalog
         operations.AddRange(BuildStockScreens(paging));
         operations.AddRange(BuildWarehouseTransfers(paging));
         operations.AddRange(BuildCustomers(paging));
+        operations.AddRange(BuildDefinitions(id));
         operations.AddRange(InModule(code => CrmLabels.GetValueOrDefault(code), () => BuildCrm(paging)));
         operations.AddRange(InModule(PurchasingLabel, () => BuildPurchasing(paging)));
         operations.AddRange(InModule(code => SalesLabelMap.GetValueOrDefault(code), () => BuildSales(paging)));

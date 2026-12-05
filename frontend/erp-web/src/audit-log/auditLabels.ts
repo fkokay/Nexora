@@ -158,6 +158,9 @@ const actionFamilies: Record<string, string> = {
   "inventory-landed-cost": "Stok ek maliyeti",
   "inventory-transaction": "Stok hareketi",
   "inventory-transfer": "Stok transferi",
+  "measure-unit": "Ölçü birimi",
+  "payment-term": "Ödeme vadesi",
+  "vat-rate": "KDV oranı",
   district: "İlçe",
   location: "Adres tanımı",
   "location-definition": "Adres tanımı",
@@ -486,6 +489,9 @@ const pageLabels: Record<string, string> = {
   "inventory-stock-movements": "Stok Hareketleri",
   "inventory-tracking": "Lot / Seri İzleme",
   "inventory-categories": "Kategoriler",
+  "inventory-units": "Ölçü birimleri",
+  "inventory-vat-rates": "KDV oranları",
+  "customer-payment-terms": "Ödeme vadeleri",
   "inventory-transfers": "Depolar arası transferler",
   "inventory-warehouses": "Depo Yönetimi",
   "manufacturing-cost-variance": "Maliyet analizi",
@@ -521,6 +527,9 @@ function readableActionPart(value: string): string {
 }
 
 const actionLabels: Record<string, string> = {
+  "measure-unit.seeded": "Ölçü birimi listesi hazırlandı",
+  "payment-term.seeded": "Ödeme vadesi listesi hazırlandı",
+  "vat-rate.seeded": "KDV oranı listesi hazırlandı",
   "system-page.standard-updated": "Standart güncellendi",
   "system-page.reset": "Standarda sıfırlandı",
 };
