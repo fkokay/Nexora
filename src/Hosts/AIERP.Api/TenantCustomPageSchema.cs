@@ -82,7 +82,7 @@ internal static partial class TenantCustomPageSchema
       "assignments", "rowOpenAction", "steps", "activeWhen", "subtitle", "fieldFormats", "fieldUnits", "buttons",
       // Satırlı kayıt pencereleri: kendiliğinden istek kimliği (autoId), seçenek koşulu (optionsWhen), bağımlı temizleme
       // (clearsOnChange), ızgarada en az satır ve seçim sütunlarının koşul/sabit seçenekleri, istemde açıklama ve uzunluk sınırı.
-      "autoId", "optionsWhen", "clearsOnChange", "minRows", "columnOptionsWhen", "columnStaticOptions", "promptText", "promptMaxLength",
+      "autoId", "optionsWhen", "clearsOnChange", "defaultOptionWhen", "fillsInput", "minRows", "columnOptionsWhen", "columnStaticOptions", "promptText", "promptMaxLength",
       // actionBar İşlemler › "Kaydet ve yeni": kaydı çalıştırır, başarıda kaydettikten sonra eylemi yerine Yeni komutunu çalıştırır.
       "saveAndNew",
       // Sayfa parametresiyle kayıt açma (dataTable openParam: sayfa.parametre.<ad> doluysa o kimliği seçip satır açma eylemini
@@ -327,6 +327,8 @@ internal static partial class TenantCustomPageSchema
         public List<(string HeaderId, List<string> Ids)> PendingHeaderButtons { get; } = [];
         /// <summary>input <c>clearsOnChange</c> targets (input id, target); resolved after the component loop.</summary>
         public List<(string InputId, string Target)> PendingClears { get; } = [];
+        /// <summary>input <c>fillsInput</c> targets (input id, target); resolved after the component loop.</summary>
+        public List<(string InputId, string Target)> PendingFills { get; } = [];
         /// <summary>Queries whose <c>runOn</c> is a list of component names; resolved after the component loop.</summary>
         public List<(string Query, List<string> Names)> PendingRunOn { get; } = [];
         /// <summary>Computed (calc) grid columns (grid name, column code, source); resolved after the collection bindings.</summary>
@@ -1633,6 +1635,18 @@ internal static partial class TenantCustomPageSchema
                 return Fail("'optionsWhen' yalnız açılır liste veya arama kutusu (inputType: select, lookup) girişinde kullanılabilir.", out error);
             if (!QueueOptionCondition("optionsWhen", optionsWhen.ValueKind == JsonValueKind.String ? optionsWhen.GetString() : null, context, out error)) return false;
         }
+        if (props.TryGetProperty("defaultOptionWhen", out var defaultOption))
+        {
+            if (inputType is not ("select" or "lookup") || !(props.TryGetProperty("defaultFirst", out var first) && first.ValueKind == JsonValueKind.True))
+                return Fail("'defaultOptionWhen' yalnız 'defaultFirst' açık olan açılır liste veya arama kutusu girişinde kullanılabilir.", out error);
+            if (!QueueOptionCondition("defaultOptionWhen", defaultOption.ValueKind == JsonValueKind.String ? defaultOption.GetString() : null, context, out error)) return false;
+        }
+        if (props.TryGetProperty("fillsInput", out var fills))
+        {
+            if (inputType != "select" || fills.ValueKind != JsonValueKind.String || fills.GetString() is not { Length: > 0 } filled || filled == id)
+                return Fail("'fillsInput' yalnız açılır liste (inputType: select) girişinde, başka bir girişin kimliği olabilir.", out error);
+            context.PendingFills.Add((id, filled));
+        }
         if (props.TryGetProperty("clearsOnChange", out var clears))
         {
             if (!TryReadIds(clears, MaxClearsOnChange, out var targets))
@@ -1992,7 +2006,7 @@ internal static partial class TenantCustomPageSchema
         ["subtitle"] = ["recordHeader"], ["fieldFormats"] = ["recordHeader"], ["fieldUnits"] = ["recordHeader"], ["buttons"] = ["recordHeader"],
         ["promptText"] = ["button"], ["promptMaxLength"] = ["button"], ["minRows"] = ["editableGrid"],
         ["columnOptionsWhen"] = ["editableGrid"], ["columnStaticOptions"] = ["editableGrid"],
-        ["autoId"] = ["input"], ["optionsWhen"] = ["input"], ["clearsOnChange"] = ["input"],
+        ["autoId"] = ["input"], ["optionsWhen"] = ["input"], ["clearsOnChange"] = ["input"], ["defaultOptionWhen"] = ["input"], ["fillsInput"] = ["input"],
         ["openParam"] = ["dataTable"], ["legacyScreen"] = ["button"], ["bulkDeleteQuery"] = ["dataTable"], ["detailToggleInput"] = ["dataTable"],
         ["selectableRows"] = ["dataTable"], ["tabVisibleWhen"] = ["tabs"], ["selectionFields"] = ["dataTable"], ["selectionValueInput"] = ["dataTable"], ["selectionValueField"] = ["dataTable"],
         ["fillQuery"] = ["editableGrid"], ["fillColumns"] = ["editableGrid"], ["skipWhenZero"] = ["editableGrid"],
@@ -2822,6 +2836,9 @@ internal static partial class TenantCustomPageSchema
         foreach (var (buttonId, inputId) in context.PendingAssignments)
             if (!context.InputIds.Contains(inputId))
                 return Fail($"'{buttonId}' düğmesinin 'assignments' listesindeki giriş sayfada yok: {inputId}", out error);
+        foreach (var (inputId, target) in context.PendingFills)
+            if (!context.InputIds.Contains(target))
+                return Fail($"'{inputId}' girişinin 'fillsInput' değeri sayfadaki başka bir giriş olmalıdır: {target}", out error);
         foreach (var (inputId, target) in context.PendingClears)
         {
             var dot = target.IndexOf('.');
@@ -3021,7 +3038,7 @@ internal static partial class TenantCustomPageSchema
     }
     /// <summary>Props holding condition text (or, for sequenceWhen, "query=condition" items); validated by the condition parser.</summary>
     private static readonly HashSet<string> ConditionTextProps = new(StringComparer.Ordinal)
-    { "visibleWhen", "disabledWhen", "requiredWhen", "defaultWhen", "widthWhen", "sequenceWhen", "countWhen", "activeWhen", "optionsWhen", "columnOptionsWhen", "lockColumnsWhen", "tabVisibleWhen", "badgeVisibleWhen" };
+    { "visibleWhen", "disabledWhen", "requiredWhen", "defaultWhen", "widthWhen", "sequenceWhen", "countWhen", "activeWhen", "optionsWhen", "defaultOptionWhen", "columnOptionsWhen", "lockColumnsWhen", "tabVisibleWhen", "badgeVisibleWhen" };
 
     /// <summary>
     /// <see cref="SafeValue"/> for condition text: the ordering operators (&lt;, &lt;=, &gt;, &gt;=) are allowed outside quoted

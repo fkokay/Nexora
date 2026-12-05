@@ -199,6 +199,8 @@ export function buildOperationRequest(op: ErpOperation, values: Record<string, u
     const clearedByUser = value === null && (blankText || cleared?.has(parameter.name) === true);
     const present = Object.keys(target).some((key) => key.toLowerCase() === lower);
     if ((value === null || value === undefined) && !clearedByUser && present) continue;
+    // Null kabul etmeyen, zorunlu olmayan sayı/tarih/kimlik alanı boşsa hiç yazılmaz: sunucu null'u çözemez (400), kendi varsayılanını uygular.
+    if (isEmpty(value) && parameter.type !== "text" && !isCollection(parameter) && parameter.nullable !== true && !parameter.required && !present && !dotted) continue;
     // İç içe nesnede boş bağlı alan yazılmaz (sunucu varsayılanı geçerli); kaynakta olan alanı kullanıcı boşalttıysa null yazılır.
     if (dotted && isEmpty(value) && !(clearedByUser && present)) continue;
     if (dotted) {

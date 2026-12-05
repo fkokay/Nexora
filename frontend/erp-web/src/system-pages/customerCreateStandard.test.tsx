@@ -46,6 +46,9 @@ const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<Wo
 
 function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
+  if (method === 'GET' && path === '/api/customers/payment-terms') {
+    return [[0, 'Peşin'], [30, '30 gün'], [60, '60 gün']].map(([days, name]) => ({ id: `t${days}`, code: `V${days}`, name, days, isActive: true, usageCount: 0 }));
+  }
   if (method === 'GET') {
     if (path === '/api/customer-groups') return [{ id: 'g1', code: 'BAY', name: 'Bayiler', isActive: true }];
     if (path === '/api/location-definitions/provinces') return [{ id: 42, name: 'Konya', isActive: true }, { id: 6, name: 'Ankara', isActive: true }];
@@ -214,6 +217,21 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(writes().filter((call) => call.method === 'PUT')).toEqual([]);
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toEqual({ page: 'customers', params: {}, replace: true, from: KEY, refresh: true });
+  });
+
+  it('picking a payment term fills the days, which stay editable', async () => {
+    await openCard();
+    goTo('Finans ve vergi');
+    await waitFor(() => expect(input('vadeSecimi').value).toBe('30'), T);
+    type('vadeSecimi', '60');
+    expect(input('vadeGunu').value).toBe('60');
+    type('vadeSecimi', '');
+    expect(input('vadeGunu').value).toBe('60');
+    type('vadeGunu', '45');
+    expect(input('vadeSecimi').value).toBe('45');
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
+    expect(JSON.parse(writes()[0].body!)).toMatchObject({ paymentTermDays: 45 });
   });
 
   it('il and ilçe are searchable lists: districts follow the province, a foreign city can be typed', async () => {

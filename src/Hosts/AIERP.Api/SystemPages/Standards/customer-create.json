@@ -1,5 +1,5 @@
 {
-  "screenKey": "customer-create", "title": "Yeni Cari Kart", "description": "Cari kart oluşturma ve düzenleme: kimlik, iletişim ve birincil adres, finans ve muhasebe, vergi ve e-Fatura, özel alanlar ve adresler.", "module": "Satış & cari", "version": 7, "stage": "preview",
+  "screenKey": "customer-create", "title": "Yeni Cari Kart", "description": "Cari kart oluşturma ve düzenleme: kimlik, iletişim ve birincil adres, finans ve muhasebe, vergi ve e-Fatura, özel alanlar ve adresler.", "module": "Satış & cari", "version": 8, "stage": "preview",
   "aliases": [{"key": "customer-edit", "param": "customerId"}],
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["query:kart", "query:olustur", "query:guncelle"]},
@@ -40,6 +40,7 @@
     "component:adresEtiketi": {"since": 1, "label": "Alan: Adres etiketi", "requires": ["component:ulke", "component:il", "component:ilce", "component:postaKodu", "component:adresSatiri", "query:kart"]},
     "component:doviz": {"since": 1, "label": "Alan: Döviz", "requires": ["query:kart", "query:dovizler"]},
     "component:vadeGunu": {"since": 1, "label": "Alan: Vade (gün)", "requires": ["query:kart"]},
+    "component:vadeSecimi": {"since": 8, "label": "Alan: Vade seçimi", "requires": ["query:vadeListesi", "component:vadeGunu"]},
     "component:riskLimiti": {"since": 1, "label": "Alan: Risk limiti", "requires": ["query:kart"]},
     "component:fiyatListesi": {"since": 1, "label": "Alan: Fiyat listesi kodu", "requires": ["query:kart", "query:fiyatListeleri"]},
     "component:aliciHesabi": {"since": 1, "label": "Alan: Alıcı muhasebe hesabı", "requires": ["query:kart"]},
@@ -86,6 +87,7 @@
     "query:adresDuzIlceleri": {"since": 6, "label": "İlçeler (adres düzenleme)", "requires": ["component:adresDuzIl"]},
     "query:dovizler": {"since": 6, "label": "Döviz seçenekleri (ana para birimi ve kurlu dövizler)"},
     "query:fiyatListeleri": {"since": 6, "label": "Kullanılan fiyat listesi kodları"},
+    "query:vadeListesi": {"since": 8, "label": "Ödeme vadesi listesi"},
     "query:anaFirmalar": {"since": 1, "label": "Ana firma seçenekleri", "requires": ["component:anaFirma", "query:kart"]},
     "query:adresler": {"since": 1, "label": "Açılan kartın adresleri", "requires": ["query:kart"]},
     "query:olustur": {"since": 1, "label": "Cari kartı oluştur", "requires": ["component:kod", "component:unvan", "component:cariTuru", "component:cariGrubu", "component:anaFirma", "component:telefon", "component:eposta", "component:webSitesi", "component:yetkiliKisi", "component:yetkiliTelefon", "component:yetkiliEposta", "component:ulke", "component:il", "component:ilce", "component:postaKodu", "component:adresSatiri", "component:adresEtiketi", "component:doviz", "component:vadeGunu", "component:riskLimiti", "component:fiyatListesi", "component:aliciHesabi", "component:saticiHesabi", "component:bankaAdi", "component:subeKodu", "component:iban", "component:vergiDairesi", "component:vergiNo", "component:tcKimlikNo", "component:eFaturaMukellefi", "component:eFaturaEtiketi"]},
@@ -110,7 +112,7 @@
       {"id": "vergiKarti", "type": "formCard", "name": "vergiKarti", "props": {"title": "Vergi ve e-Fatura", "columns": 3, "inputs": ["vergiDairesi", "vergiNo", "tcKimlikNo", "eFaturaMukellefi", "eFaturaEtiketi"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
       {"id": "iletisimKarti", "type": "formCard", "name": "iletisimKarti", "props": {"title": "İletişim · Yetkili kişi", "columns": 3, "inputs": ["telefon", "eposta", "webSitesi", "yetkiliKisi", "yetkiliTelefon", "yetkiliEposta"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
       {"id": "adresKarti", "type": "formCard", "name": "adresKarti", "props": {"title": "Birincil adres", "columns": 3, "inputs": ["ulke", "il", "ilce", "postaKodu", "adresSatiri", "adresEtiketi"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
-      {"id": "finansKarti", "type": "formCard", "name": "finansKarti", "props": {"title": "Finans", "columns": 3, "inputs": ["doviz", "vadeGunu", "riskLimiti", "fiyatListesi"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
+      {"id": "finansKarti", "type": "formCard", "name": "finansKarti", "props": {"title": "Finans", "columns": 3, "inputs": ["doviz", "vadeGunu", "vadeSecimi", "riskLimiti", "fiyatListesi"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
       {"id": "muhasebeKarti", "type": "formCard", "name": "muhasebeKarti", "props": {"title": "Muhasebe ve banka", "columns": 3, "inputs": ["aliciHesabi", "saticiHesabi", "bankaAdi", "subeKodu", "iban"], "recordKey": "{{kart.rows[0].id}}", "trackChanges": true, "slot": "section"}},
       {"id": "kod", "type": "input", "name": "kod", "props": {"inputType": "text", "label": "Cari kodu", "required": true, "maxLength": 64, "upperCase": true, "defaultValue": "{{kart.rows[0].code}}", "slot": "field"}},
       {"id": "unvan", "type": "input", "name": "unvan", "props": {"inputType": "text", "label": "Ünvan", "required": true, "maxLength": 200, "defaultValue": "{{kart.rows[0].name}}", "slot": "field"}},
@@ -136,6 +138,7 @@
       {"id": "adresEtiketi", "type": "input", "name": "adresEtiketi", "props": {"inputType": "text", "label": "Adres etiketi", "maxLength": 80, "placeholder": "Merkez", "defaultValue": "{{kart.rows[0].defaultAddressLabel}}", "requiredWhen": "ulke.value != null || il.value != null || ilce.value != null || postaKodu.value != null || adresSatiri.value != null", "slot": "field"}},
       {"id": "doviz", "type": "input", "name": "doviz", "props": {"inputType": "select", "label": "Döviz", "required": true, "optionsQuery": "dovizler", "optionValueColumn": "code", "optionLabelColumn": "label", "defaultFirst": true, "defaultValue": "{{kart.rows[0].currencyCode}}", "slot": "field"}},
       {"id": "vadeGunu", "type": "input", "name": "vadeGunu", "props": {"inputType": "number", "label": "Vade (gün)", "min": 0, "max": 3650, "step": 1, "placeholder": "0", "required": true, "defaultValue": "{{kart.rows[0].paymentTermDays}}", "emptyDefault": "0", "slot": "field"}},
+      {"id": "vadeSecimi", "type": "input", "name": "vadeSecimi", "props": {"inputType": "select", "label": "Vade seçimi", "optionsQuery": "vadeListesi", "optionValueColumn": "days", "optionLabelColumn": "name", "optionsWhen": "satir.isActive == true", "fillsInput": "vadeGunu", "slot": "field"}},
       {"id": "riskLimiti", "type": "input", "name": "riskLimiti", "props": {"inputType": "number", "label": "Risk limiti", "min": 0, "step": 0.01, "placeholder": "Belirtilmedi", "defaultValue": "{{kart.rows[0].riskLimit}}", "slot": "field"}},
       {"id": "fiyatListesi", "type": "input", "name": "fiyatListesi", "props": {"inputType": "select", "searchable": true, "allowCustom": true, "label": "Fiyat listesi kodu", "optionsQuery": "fiyatListeleri", "optionValueColumn": "code", "optionLabelColumn": "code", "defaultValue": "{{kart.rows[0].priceListCode}}", "slot": "field"}},
       {"id": "aliciHesabi", "type": "input", "name": "aliciHesabi", "props": {"inputType": "text", "label": "Alıcı muhasebe hesabı", "maxLength": 40, "defaultValue": "{{kart.rows[0].receivableAccountCode}}", "slot": "field"}},
@@ -181,6 +184,7 @@
       {"id": "adresDuzIlceleri", "name": "adresDuzIlceleri", "kind": "read", "operation": "cari.ilceler", "runOn": ["adresDuzIl"], "parameters": [{"name": "provinceName", "binding": "{{adresDuzIl.value}}", "type": "text"}]},
       {"id": "dovizler", "name": "dovizler", "kind": "read", "operation": "cari.dovizler", "runOn": "load", "parameters": []},
       {"id": "fiyatListeleri", "name": "fiyatListeleri", "kind": "read", "operation": "cari.fiyatListeleri", "runOn": "load", "parameters": []},
+      {"id": "vadeListesi", "name": "vadeListesi", "kind": "read", "operation": "tanim.vade.listele", "runOn": "load", "parameters": []},
       {"id": "yeniAdresIlceleri", "name": "yeniAdresIlceleri", "kind": "read", "operation": "cari.ilceler", "runOn": ["yeniAdresIl"], "parameters": [{"name": "provinceName", "binding": "{{yeniAdresIl.value}}", "type": "text"}]},
       {"id": "anaFirmalar", "name": "anaFirmalar", "kind": "read", "operation": "cari.anaFirmaSecenekleri", "runOn": "load", "parameters": [{"name": "q", "binding": "{{anaFirma.search}}", "type": "text"}, {"name": "excludeId", "binding": "{{kart.rows[0].id}}", "type": "guid"}]},
       {"id": "adresler", "name": "adresler", "kind": "read", "operation": "cari.adresleri", "runOn": "load", "parameters": [{"name": "id", "binding": "{{kart.rows[0].id}}", "type": "guid"}]},
@@ -196,6 +200,7 @@
     ]
   },
   "updates": [
+    {"id": "v8-vade", "label": "Vade günü tanımlı ödeme vadelerinden seçilebilir", "below": 8, "add": ["component:vadeSecimi", "query:vadeListesi"], "set": [{"component": "finansKarti", "prop": "inputs", "from": [["doviz", "vadeGunu", "riskLimiti", "fiyatListesi"]]}]},
     {"id": "v7-adres", "label": "Yeni adres d\u00fc\u011fmesi Adresler sekmesine ta\u015f\u0131nd\u0131", "below": 6, "set": [{"component": "yeniAdresDugmesi", "prop": "slot", "from": ["actions"]}, {"component": "kartSekmeleri", "prop": "tabs", "from": [["Genel=vergiKarti,eFaturaUyarisi,zorunluNotu", "\u0130leti\u015fim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "\u00d6zel alanlar=ozelAlanlar", "Adresler=adresTablosu"]]}]},
     {"id": "v5-ana-alanlar", "label": "Cari kimliği sekmelerin üstüne taşındı", "below": 5, "set": [{"component": "kimlikKarti", "prop": "slot", "from": ["section"]}, {"component": "kartSekmeleri", "prop": "tabs", "from": [["Genel=kimlikKarti,vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "Özel alanlar=ozelAlanlar", "Adresler=adresTablosu"], ["Genel=kimlikKarti,vergiKarti,eFaturaUyarisi,zorunluNotu", "İletişim ve adres=iletisimKarti,adresKarti", "Finans ve vergi=finansKarti,muhasebeKarti", "Özel alanlar=ozelAlanlar", "Adresler=adresTablosu,yeniAdresDugmesi"]]}]},
     {"id": "v6-adres-cok", "label": "Adres alanları çok satırlı", "below": 6, "set": [{"component": "adresSatiri", "prop": "multiline", "from": [null]}, {"component": "yeniAdresSatiri", "prop": "multiline", "from": [null]}]},

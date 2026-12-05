@@ -38,6 +38,19 @@ describe('Ölçü birimleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.bodyOf(h.writes()[0])).toMatchObject({ code: 'PKT', name: 'Paket', decimalPlaces: 0 });
   });
 
+  it('offers the row actions in the detail panel of the selected unit', async () => {
+    h.setup(respond);
+    await h.select('Adet');
+    const footer = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>('.tenant-page-detail .nx-detail-foot');
+      expect(element).toBeTruthy();
+      return element!;
+    }, T);
+    for (const name of ['Stok kartlarını aç', 'Pasifleştir']) expect(within(footer).getByRole('button', { name })).toBeTruthy();
+    expect(within(footer).queryByRole('button', { name: 'Etkinleştir' })).toBeNull();
+    expect(within(footer).queryByRole('button', { name: 'Aç' })).toBeNull();
+  });
+
   it('deactivates the selected unit keeping the other fields', async () => {
     h.setup(respond);
     await h.select('Adet');

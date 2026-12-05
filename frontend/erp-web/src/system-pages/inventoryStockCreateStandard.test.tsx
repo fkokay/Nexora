@@ -51,6 +51,13 @@ let valuesGate: Promise<void> | null = null;
 let navigations: WorkspaceOpenRequest[] = [];
 /** Kategoriler okuması (pencereden eklenen kategori sonraki okumada gelir). */
 let categories: { id: string; name: string; isActive: boolean }[] = [];
+const unit = (code: string, name: string) => ({ id: `u-${code}`, code, name, eInvoiceCode: null, decimalPlaces: 0, isActive: true, usageCount: 0 });
+const rate = (percent: number, extra: Record<string, unknown> = {}) => ({ id: `v-${percent}`, code: `KDV${percent}`, name: `Oran ${percent}`, percent, isDefaultSales: false, isDefaultPurchase: false, defaultText: '—', isActive: true, usageCount: 0, ...extra });
+/** Varsayılan oranlar bilerek listenin ilk satırı değildir. */
+const standardRates = () => [rate(20), rate(18, { isDefaultSales: true }), rate(10, { isDefaultPurchase: true }), rate(8, { isActive: false })];
+let vatRates = standardRates();
+/** Kayıtlı S1 kartına eklenen alanlar. */
+let cardExtra: Record<string, unknown> = {};
 const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
 function respond(url: string, method: string): unknown {
@@ -62,7 +69,9 @@ function respond(url: string, method: string): unknown {
     if (path === '/api/stock/items/custom-fields') {
       return [{ id: 'd1', code: 'RENK', label: 'Renk', dataType: 'Text', maxLength: 40, version: 1, isRequired: false, isActive: true }];
     }
-    if (path === `/api/stock/items/${S1}`) return card(S1, 'KLM', 'Kalem');
+    if (path === '/api/stock/units') return [unit('ADET', 'Adet'), unit('KOLI', 'Koli'), unit('PK', 'Paket')];
+    if (path === '/api/stock/vat-rates') return vatRates;
+    if (path === `/api/stock/items/${S1}`) return card(S1, 'KLM', 'Kalem', cardExtra);
     if (path === `/api/stock/items/${S2}`) return card(S2, 'DFT', 'Defter');
     if (/^\/api\/stock\/items\/[^/]+\/units$/.test(path)) return { baseUnitCode: 'ADET', conversions: [{ id: U1, unitCode: 'KOLI', factorToBase: 12 }] };
     if (/^\/api\/stock\/items\/[^/]+\/custom-fields$/.test(path)) {
@@ -160,6 +169,7 @@ let definition: Definition = standard.definition;
 beforeEach(() => {
   definition = standard.definition;
   calls = []; failures = []; valuesGate = null; operations = catalog.operations; navigations = []; api.mockReset();
+  vatRates = standardRates(); cardExtra = {};
   categories = [{ id: 'k1', name: 'Kırtasiye', isActive: true }, { id: 'k0', name: 'Eski', isActive: false }];
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
 });
@@ -198,7 +208,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(input('kod').value).toBe('');
     type('kod', 'yeni-1');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'adet');
+    type('anaBirim', 'ADET');
     ctrlS();
     await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
     await settle(100);
@@ -257,7 +267,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await screen.findByText('KOLI', {}, T);
     fireEvent.click(screen.getByRole('button', { name: 'Birim ekle' }));
     const dialog = await screen.findByRole('dialog', { name: 'Birim ekle' }, T);
-    type('yeniBirimKodu', 'pk');
+    type('yeniBirimKodu', 'PK');
     type('yeniBirimKatsayisi', '6');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Birim ekle' }));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
@@ -315,6 +325,45 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect({ reorderPoint: body.reorderPoint, minimumStock: body.minimumStock }).toEqual({ reorderPoint: 15, minimumStock: 10 });
   });
 
+  const postedCard = async () => {
+    ctrlS();
+    await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
+    return JSON.parse(writes()[0].body!);
+  };
+
+  it('a new card starts with the default VAT rates, not the first of the list', async () => {
+    await openNew();
+    type('kod', 'yeni-1');
+    type('ad', 'Yeni kart');
+    type('anaBirim', 'ADET');
+    fireEvent.click(tab('Fiyat ve vergi'));
+    await waitFor(() => expect([input('alisKdv').value, input('satisKdv').value]).toEqual(['10', '18']), T);
+    expect(await postedCard()).toMatchObject({ unitCode: 'ADET', purchaseVatPercent: '10', salesVatPercent: '18' });
+  });
+
+  it('a new card without a default rate leaves VAT to the server', async () => {
+    vatRates = [rate(20), rate(10)];
+    await openNew();
+    type('kod', 'yeni-1');
+    type('ad', 'Yeni kart');
+    type('anaBirim', 'ADET');
+    const body = await postedCard();
+    // Null kabul etmeyen boş sayı alanları hiç gitmez (sunucu null'u 400 ile reddeder); takip türü ve döviz dolu başlar.
+    for (const key of ['purchaseVatPercent', 'salesVatPercent', 'minimumStock', 'safetyStock', 'procurementLeadTimeDays', 'withholdingTaxPercent']) expect(body).not.toHaveProperty(key);
+    expect(body).toMatchObject({ trackingMode: 'None', priceCurrencyCode: 'TRY' });
+  });
+
+  it('keeps a unit and VAT values that the lists do not offer', async () => {
+    cardExtra = { unitCode: 'KUTU', purchaseVatPercent: 8.5, salesVatPercent: 8 };
+    await openCard();
+    expect(input('anaBirim').value).toBe('KUTU');
+    fireEvent.click(tab('Fiyat ve vergi'));
+    await waitFor(() => expect([input('alisKdv').value, input('satisKdv').value]).toEqual(['8.5', '8']), T);
+    fireEvent.click(tab('Genel'));
+    type('ad', 'Kalem 2');
+    expect(await postedCard()).toMatchObject({ name: 'Kalem 2', unitCode: 'KUTU', purchaseVatPercent: '8.5', salesVatPercent: '8' });
+  });
+
   it('clearing a non-nullable number on edit is required', async () => {
     await openCard();
     fireEvent.click(tab('Fiyat ve vergi'));
@@ -336,7 +385,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(input('kod')).toBeTruthy(), T);
     type('kod', 'yeni-1');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'adet');
+    type('anaBirim', 'ADET');
     ctrlS();
     await screen.findByText('Kayıt okunamadı; hiçbir değişiklik kaydedilmedi. Kaydı yeniden açıp deneyin.', {}, T);
     ctrlS();
@@ -408,7 +457,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(tab('Genel'));
     type('kod', 'yeni-2');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'adet');
+    type('anaBirim', 'ADET');
     await settle(450);
     fireEvent.click(tab('Özel alanlar'));
     expect(renk().value).toBe('Yeşil');
@@ -487,7 +536,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     type('kod', 'yeni-3');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'adet');
+    type('anaBirim', 'ADET');
     fireEvent.click(command('save'));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
     expect(writes()[0].url).toBe('/api/stock/items');

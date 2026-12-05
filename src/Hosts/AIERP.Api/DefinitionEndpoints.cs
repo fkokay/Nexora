@@ -276,7 +276,10 @@ public static class DefinitionEndpoints
         (await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId)
             .GroupBy(x => new { x.PurchaseVatPercent, x.SalesVatPercent })
             .Select(x => new { x.Key.PurchaseVatPercent, x.Key.SalesVatPercent, Count = x.Count() }).ToListAsync(ct))
-        .Select(x => new VatPair(x.PurchaseVatPercent, x.SalesVatPercent, x.Count)).ToList();
+        // Tanım iki ondalık tutar; stok kartı dört ondalık kabul eder. Yuvarlanmazsa her okumada aynı oran yeniden eklenir.
+        .Select(x => new VatPair(Round(x.PurchaseVatPercent), Round(x.SalesVatPercent), x.Count)).ToList();
+
+    private static decimal Round(decimal percent) => decimal.Round(percent, 2, MidpointRounding.AwayFromZero);
 
     private static int Count(List<VatPair> usage, decimal percent) => usage.Where(x => x.Purchase == percent || x.Sales == percent).Sum(x => x.Count);
 
