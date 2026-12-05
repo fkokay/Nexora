@@ -106,4 +106,5 @@ public sealed record InventoryTransferTotals(int LineCount, decimal TotalQuantit
 
 /// <summary>A warehouse transfer as its Belge page needs it: the transfer and its lines, totals, what this user may do now and the işlem günlüğü.</summary>
 public sealed record InventoryTransferDocumentView(AIERP.Platform.Application.InventoryTransferDetailView Transfer, InventoryTransferTotals Totals,
-    IReadOnlyList<string> AllowedTransitions, IReadOnlyList<AIERP.Platform.Application.DocumentActivityView> Activity, bool ActivityStartedLate);
+    IReadOnlyList<string> AllowedTransitions, IReadOnlyList<AIERP.Platform.Application.DocumentActivityView> Activity, bool ActivityStartedLate,
+    Guid? ProjectId = null, string? ProjectName = null);

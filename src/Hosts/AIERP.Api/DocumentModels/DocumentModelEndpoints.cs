@@ -50,7 +50,9 @@ internal static class DocumentModelEndpoints
                 var activity = await DocumentActivityLog.ReadAsync(db, tenantId, InventoryTransferDocumentModel.Code, transferId, ct);
                 var allowed = await DocumentModelPermissions.ExecutableAsync(authorizer, principal, tenantId, "erp.inventory-transfers", transferId,
                     detail.Transfer.Status.ToString(), null, InventoryTransferDocumentModel.Candidates(detail.Transfer.Status), ct);
-                return Results.Ok(InventoryTransferDocumentModel.View(detail, allowed, activity));
+                var project = await db.InventoryTransfers.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == transferId && x.Project != null)
+                    .Select(x => new { x.Project!.Id, Name = x.Project.Code + " · " + x.Project.Name }).SingleOrDefaultAsync(ct);
+                return Results.Ok(InventoryTransferDocumentModel.View(detail, allowed, activity, project?.Id, project?.Name));
             });
 
         app.MapGet("/api/manufacturing/boms/{id:guid}/document", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>

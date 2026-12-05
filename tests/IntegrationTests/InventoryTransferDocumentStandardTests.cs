@@ -11,14 +11,14 @@ public sealed class InventoryTransferDocumentStandardTests
     public void Transfer_document_standard_is_valid_and_contains_the_model_fields()
     {
         var standard = SystemPageStandards.All["inventory-transfer-document"];
-        Assert.Equal((1, "preview"), (standard.Version, standard.Stage));
+        Assert.Equal((2, "preview"), (standard.Version, standard.Stage));
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Contains("inventory-transfer-document", StandardMenuEndpoints.NavigablePageKeys);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         using var json = JsonDocument.Parse(standard.DefinitionJson);
         var definition = json.RootElement;
         Assert.Equal("stok.transfer", definition.GetProperty("template").GetProperty("document").GetString());
-        Assert.Equal(new[] { "code", "transferDate", "fromWarehouseId", "toWarehouseId" },
+        Assert.Equal(new[] { "code", "transferDate", "fromWarehouseId", "toWarehouseId", "projectId" },
             definition.GetProperty("components")[0].GetProperty("props").GetProperty("fields").EnumerateArray().Select(x => x.GetString()).ToArray());
     }
 

@@ -8,13 +8,14 @@ describe("stok.transfer Belge bağı", () => {
   it("transfer görünümünü ortak Belge biçimine çevirir", () => {
     const binding = bindingOf("stok.transfer")!;
     const normalized = normalizeDocument(binding, {
-      transfer: { id: "t-1", code: "TRF-1", status: "Posted", transferDate: "2026-11-28", lines: [
-        { stockItemId: "s-1", stockCode: "SKU", stockName: "Ürün", displayQuantity: 3, displayUnitCode: "KOLI" },
-      ] },
+      transfer: { transfer: { id: "t-1", code: "TRF-1", status: "Posted", transferDate: "2026-11-28", fromWarehouseId: "w-1", fromWarehouseName: "Merkez",
+        toWarehouseId: "w-2", toWarehouseName: "Şube" }, lines: [
+        { stockItemId: "s-1", code: "SKU", name: "Ürün", displayQuantity: 3, displayUnitCode: "KOLI" },
+      ] }, projectId: "p-1", projectName: "PRJ · Proje",
       totals: { lineCount: 1, totalQuantity: 3 }, allowedTransitions: ["iptal"], activity: [], activityStartedLate: false,
     } as never);
-    expect(normalized.doc).toMatchObject({ id: "t-1", code: "TRF-1", status: "Posted", values: { transferDate: "2026-11-28" } });
-    expect(normalized.doc.lines[0]).toMatchObject({ stockItemId: "s-1", quantity: 3, unitCode: "KOLI" });
+    expect(normalized.doc).toMatchObject({ id: "t-1", code: "TRF-1", status: "Posted", values: { transferDate: "2026-11-28", fromWarehouseIdLabel: "Merkez", toWarehouseIdLabel: "Şube", projectId: "p-1", projectIdLabel: "PRJ · Proje" } });
+    expect(normalized.doc.lines[0]).toMatchObject({ stockItemId: "s-1", stockCode: "SKU", stockName: "Ürün", quantity: 3, unitCode: "KOLI" });
     expect(normalized.amounts.grandTotal).toBe(3);
   });
 

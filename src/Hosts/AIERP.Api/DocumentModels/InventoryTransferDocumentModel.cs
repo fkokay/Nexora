@@ -28,7 +28,8 @@ internal static class InventoryTransferDocumentModel
             new("code", "Transfer no", "text", false, null, ReadOnly: true),
             new("transferDate", "Tarih", "date", true, null),
             new("fromWarehouseId", "Kaynak depo", "lookup", true, "depo.listele"),
-            new("toWarehouseId", "Hedef depo", "lookup", true, "depo.listele")
+            new("toWarehouseId", "Hedef depo", "lookup", true, "depo.listele"),
+            new("projectId", "Proje", "lookup", false, "proje.listele")
         ],
         [
             new("stockItemId", "Stok", "lookup", true, false, "stok.kart.listele"),
@@ -61,8 +62,9 @@ internal static class InventoryTransferDocumentModel
     }
 
     internal static InventoryTransferDocumentView View(InventoryTransferDetailView detail, IReadOnlyList<string> allowed,
-        IReadOnlyList<DocumentActivityView> activity) =>
-        new(detail, new InventoryTransferTotals(detail.Lines.Count, detail.Lines.Sum(x => x.Quantity)), allowed, activity, activity.Count == 0);
+        IReadOnlyList<DocumentActivityView> activity, Guid? projectId = null, string? projectName = null) =>
+        new(detail, new InventoryTransferTotals(detail.Lines.Count, detail.Lines.Sum(x => x.Quantity)), allowed, activity, activity.Count == 0,
+            projectId, projectName);
 
     /// <summary>The Studio canvas' sample transfer in <paramref name="state"/>: fixed values, nothing read or written.</summary>
     internal static InventoryTransferDocumentView Sample(InventoryTransferStatus state)

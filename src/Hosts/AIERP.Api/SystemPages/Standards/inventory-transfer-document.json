@@ -3,7 +3,7 @@
   "title": "Depo transferi (belge)",
   "description": "Depolar arası stok transferini oluşturun veya kaydedilmiş transferi ve iptal günlüğünü salt okunur görüntüleyin.",
   "module": "Stok & Depo",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:baslik": {
@@ -36,7 +36,8 @@
             "code",
             "transferDate",
             "fromWarehouseId",
-            "toWarehouseId"
+            "toWarehouseId",
+            "projectId"
           ],
           "labels": {
             "fromWarehouseId": "Kaynak depo",
@@ -68,5 +69,8 @@
         }
       }
     ]
-  }
+  },
+  "updates": [
+    {"id": "project-field", "label": "Proje alanı eklendi", "below": 2, "set": [{"component": "baslik", "prop": "fields", "from": [["code", "transferDate", "fromWarehouseId", "toWarehouseId"]]}]}
+  ]
 }
