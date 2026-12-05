@@ -850,6 +850,29 @@ public sealed class CustomerSystemPagesTests
     }
 
     [Fact]
+    public void Sales_standards_carry_open_label_chips_and_dialog_save_and_new()
+    {
+        Assert.Equal("Aç", (string)Props(Definition("sales-promotions"), "komutlar")["openLabel"]!);
+        Assert.Contains("state|select|row||Durum||chips", Props(Definition("sales-promotions"), "suzgec")["filters"]!.AsArray().Select(x => (string)x!));
+        Assert.Equal("acDugmesi", (string)Props(Definition("sales-returns"), "komutlar")["openButton"]!);
+        Assert.True((bool)Props(Definition("sales-customer-requests"), "yeniPenceresi")["saveAndNew"]!);
+
+        var definition = Definition("sales-customer-requests");
+        Props(definition, "yeniPenceresi")["saveAndNew"] = "evet";
+        Assert.False(TenantCustomPageSchema.Validate(definition.ToJsonString(), out var error));
+        Assert.Contains("saveAndNew", error);
+
+        definition = Definition("sales-customer-requests");
+        Props(definition, "yeniPenceresi").Remove("saveQuery");
+        Assert.False(TenantCustomPageSchema.Validate(definition.ToJsonString(), out error));
+
+        definition = Definition("sales-promotions");
+        Props(definition, "komutlar")["openLabel"] = new string('a', 41);
+        Assert.False(TenantCustomPageSchema.Validate(definition.ToJsonString(), out error));
+        Assert.Contains("openLabel", error);
+    }
+
+    [Fact]
     public void Schema_erp_page_buttons_take_params_and_navigable_screens()
     {
         var definition = Definition("customers");

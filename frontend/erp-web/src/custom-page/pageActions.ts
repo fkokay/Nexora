@@ -323,7 +323,7 @@ export function buildPageCommands(props: Record<string, unknown>, deps: PageActi
   const built: PageCommands = {
     new: newSpec,
     // Studio sayfalarında Aç "Düzenle"dir (yanında Görüntüle); bağlanmamışken de aynı adla soluk çizilir.
-    open: { ...openCommand, label: EDIT_LABEL },
+    open: { ...openCommand, label: str(props.openLabel).trim() || EDIT_LABEL },
     view: viewCommand,
     save: saveSpec,
     delete: !deleteBound ? unbound

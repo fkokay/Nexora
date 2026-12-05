@@ -20,7 +20,7 @@ internal static class PageTemplateRules
     {
         "hiddenCommands", "commandWhen", "newAction", "newPageCode", "newTarget", "newInputs", "newButton", "openAction", "openPageCode",
         "openTarget", "openTable", "openParams", "openButton", "saveQuery", "saveSequence", "sequenceWhen", "stopOnError", "afterSaveAction",
-        "afterSavePageCode", "afterSaveTarget", "afterSaveRefresh", "afterSaveButton", "saveAndNew", "deleteQuery", "deleteConfirmText",
+        "afterSavePageCode", "afterSaveTarget", "afterSaveRefresh", "afterSaveButton", "saveAndNew", "deleteQuery", "deleteConfirmText", "openLabel",
         "exportTable", "titleCount", "focusInput", "moreButtons", "slot"
     };
 

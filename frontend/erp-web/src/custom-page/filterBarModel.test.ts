@@ -21,6 +21,12 @@ describe('süzgeç alanı modeli', () => {
     expect(specs.map(formatFilterEntry)).toEqual(['warehouseId|select|row|warehouseId|Depo|depolar:id:name', 'status|auto|more', 'x|range|row']);
   });
 
+  it('chips bayrağı seçim süzgecinde okunur ve geri yazılır', () => {
+    const specs = parseFilterEntries(['state|select|row||Durum||chips']);
+    expect(specs[0]).toMatchObject({ key: 'state', kind: 'select', chips: true });
+    expect(specs.map(formatFilterEntry)).toEqual(['state|select|row||Durum||chips']);
+  });
+
   it('auto türü sütun biçiminden, değer etiketinden ve veri türünden çıkar', () => {
     const auto = parseFilterEntries(['k|auto|row'])[0];
     expect(resolveKind(auto, { format: 'money' })).toBe('range');

@@ -109,6 +109,13 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
           onChange={(next) => onChange(filter.key, next || undefined)} />
       </div>;
     }
+    if (filter.kind === "select" && filter.chips && !inPopover) {
+      return <div className="list-v2-chips" role="group" aria-label={filter.label}>
+        {[{ value: "", label: "Tümü" }, ...filter.choices].map((choice) => <button key={choice.value} type="button"
+          className={`list-v2-chip${text === choice.value ? " is-active" : ""}`} aria-pressed={text === choice.value}
+          onClick={() => onChange(filter.key, choice.value || undefined)}>{choice.label}</button>)}
+      </div>;
+    }
     if (filter.kind === "select") {
       const orphan = text !== "" && !filter.choices.some((choice) => choice.value === text);
       return <div className="tenant-page-input tenant-page-input-select">

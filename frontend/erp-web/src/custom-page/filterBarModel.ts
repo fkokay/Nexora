@@ -16,6 +16,8 @@ export type FilterSpec = {
   options?: { query: string; valueColumn?: string; labelColumn?: string; descriptionColumn?: string };
   /** Yazarak aranan açılır liste (`searchable` bayrağı). */
   searchable?: boolean;
+  /** Açılır liste yerine "Tümü + seçenekler" çipleri (`chips` bayrağı). */
+  chips?: boolean;
   /** Değer yokken ilk seçenek seçilir (`defaultFirst` bayrağı). */
   defaultFirst?: boolean;
 };
@@ -30,7 +32,7 @@ export type ResolvedFilter = FilterSpec & { kind: FilterKind; label: string; opt
 const KINDS = new Set(["auto", "text", "range", "date", "select", "toggle"]);
 const PARAM = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 const OPTIONS = /^([A-Za-z0-9_-]{1,64})(?::([^:|=]{1,128}))?(?::([^:|=]{1,128}))?(?::([^:|=]{1,128}))?$/;
-const FLAGS = new Set(["searchable", "defaultFirst"]);
+const FLAGS = new Set(["searchable", "defaultFirst", "chips"]);
 /** Bayrak bölümü: virgülle ayrılmış bilinen, yinelenmeyen adlar; bozuksa null (öğe atlanır). */
 const parseFlags = (text: string): Set<string> | null => {
   if (text === "") return new Set();
@@ -77,6 +79,7 @@ export function parseFilterEntries(value: unknown): FilterSpec[] {
         ...(source[4] ? { descriptionColumn: source[4] } : {}) } } : {}),
       ...(flags.has("searchable") ? { searchable: true } : {}),
       ...(flags.has("defaultFirst") ? { defaultFirst: true } : {}),
+      ...(flags.has("chips") ? { chips: true } : {}),
     });
   }
   return result;
@@ -85,7 +88,7 @@ export function parseFilterEntries(value: unknown): FilterSpec[] {
 /** Bir öğenin metni (Studio aynı biçimi yazar); boş kalan sondaki bölümler atılır. */
 export function formatFilterEntry(spec: FilterSpec): string {
   const options = spec.options ? [spec.options.query, spec.options.valueColumn, spec.options.labelColumn, spec.options.descriptionColumn].filter(Boolean).join(":") : "";
-  const flags = [spec.searchable ? "searchable" : "", spec.defaultFirst ? "defaultFirst" : ""].filter(Boolean).join(",");
+  const flags = [spec.searchable ? "searchable" : "", spec.defaultFirst ? "defaultFirst" : "", spec.chips ? "chips" : ""].filter(Boolean).join(",");
   const parts = [spec.key, spec.kind, spec.place, spec.param ?? "", spec.label ?? "", options, flags];
   while (parts.length > 3 && parts[parts.length - 1] === "") parts.pop();
   return parts.join("|");

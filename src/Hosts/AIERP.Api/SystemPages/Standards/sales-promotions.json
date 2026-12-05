@@ -3,7 +3,7 @@
   "title": "Kampanyalar ve promosyonlar",
   "description": "Tarih aralığına bağlı yüzde indirimleri taslak satış tekliflerine uygulayın.",
   "module": "Satış & cari",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -340,6 +340,7 @@
         "type": "actionBar",
         "name": "komutlar",
         "props": {
+          "openLabel": "Aç",
           "newButton": "yeniDugmesi",
           "openButton": "duzenleDugmesi",
           "focusInput": "suzgec",
@@ -423,7 +424,7 @@
             "name"
           ],
           "filters": [
-            "state|select|row||Durum"
+            "state|select|row||Durum||chips"
           ],
           "slot": "filters"
         }
@@ -1327,5 +1328,8 @@
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id": "taslak-31", "label": "Aç komutu ve durum çipleri", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "suzgec", "prop": "filters", "from": [["state|select|row||Durum"]]}]}
+  ]
 }
