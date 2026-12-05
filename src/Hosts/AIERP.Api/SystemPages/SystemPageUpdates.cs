@@ -37,7 +37,7 @@ internal static class SystemPageUpdates
     private static readonly HashSet<string> ParameterKeys = new(StringComparer.Ordinal) { "query", "names" };
 
     /// <summary>
-    /// <c>updates</c>: 0–8 entries. <c>below</c> is 2..version; <c>add</c> lists item keys with <c>since ≥ below</c> (so an
+    /// <c>updates</c>: 0–12 entries. <c>below</c> is 2..version; <c>add</c> lists item keys with <c>since ≥ below</c> (so an
     /// item the firm deleted from a copy at or above its version is never brought back); at least one <c>set</c>, whose
     /// <c>from</c> values never include the standard's current value (not required for a children-only update or a
     /// <c>parameters</c> update without <c>add</c>).
@@ -47,8 +47,8 @@ internal static class SystemPageUpdates
     {
         var updates = new List<SystemPageUpdate>();
         if (!root.TryGetProperty("updates", out var element)) return updates;
-        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() > 8)
-        { errors.Add($"{file}: updates en fazla 8 öğeli bir dizi olmalıdır."); return updates; }
+        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() > 12)
+        { errors.Add($"{file}: updates en fazla 12 öğeli bir dizi olmalıdır."); return updates; }
         var itemsByKey = items.ToDictionary(x => x.Key, StringComparer.Ordinal);
         foreach (var entry in element.EnumerateArray())
         {

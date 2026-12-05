@@ -2541,6 +2541,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       raw[input.id] = input.id in touched ? touched[input.id] : defaults[input.id];
       if (input.name) scope[input.name] = inputScope(input, raw[input.id], states);
     }
+    // `fillsInput` seçimi hedef girişin güncel değerini gösterir; hedef elle değişince seçim de izler.
+    for (const input of inputs) {
+      const filled = input.props?.fillsInput;
+      if (typeof filled !== "string" || !(filled in raw)) continue;
+      raw[input.id] = raw[filled];
+      if (input.name) scope[input.name] = inputScope(input, raw[input.id], states);
+    }
     // Düzenlenebilir tablolar ve özel alan blokları girişlerden sonra çözülür (varyant kod/ad önekleri girişlere bağlanır).
     for (const grid of gridComponents) {
       const spec = gridSpecOf(grid);
@@ -2601,7 +2608,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     for (const input of inputs) {
       if (input.props?.defaultFirst !== true || input.id in firstOptions) continue;
       const optionsId = input.props?.optionsQuery;
-      const first = firstInputOption(input.props, filterOptionRows(typeof optionsId === "string" ? states[queryNames[optionsId]] : undefined, input.props?.optionsWhen, scope));
+      const shown = filterOptionRows(typeof optionsId === "string" ? states[queryNames[optionsId]] : undefined, input.props?.optionsWhen, scope);
+      const first = firstInputOption(input.props, filterOptionRows(shown, input.props?.defaultOptionWhen, scope));
       if (first !== null) found[input.id] = first;
     }
     if (Object.keys(found).length > 0) setFirstOptions((previous) => ({ ...found, ...previous }));
@@ -2939,6 +2947,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     }
   };
   const changeInput = (componentId: string, value: InputRaw) => {
+    // `fillsInput`: seçim kendi değerini tutmaz, hedef girişi doldurur ("Seçin" hedefe dokunmaz).
+    const filled = inputById[componentId]?.props?.fillsInput;
+    if (typeof filled === "string") {
+      if (value !== "" && inputById[filled]) changeInput(filled, value);
+      return;
+    }
     const previous = inputValues[componentId] ?? "";
     setInput(componentId, value);
     if (previous !== value) applyClears(componentId);
@@ -4223,11 +4237,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const count = listState && !listState.loading && !listState.error && !neverRan(listState) ? runtime.visibleRows(list, listState).rowCount : null;
     const pageButtons = shellActionsFor(withoutBarButtons(listLayout.actions, runtime), runtime);
     const detailOpen = !!list.name && !!runtime.selections[list.name];
+    // Panelin `actionIds`i satır eylemi düğmelerini de adlandırabilir; bunlar kalıp dizilimlerinden ayıklanır, o yüzden tüm düğmeler verilir.
     // Detay panelinin tablosu yazılmamışsa listenin kendisidir.
     const renderSlot = (component: ComponentDefinition, isDetail = false) => renderComponent(
       component.type === "contextPanel" && typeof component.props?.table !== "string" ? { ...component, props: { ...component.props, table: list.id } } : component,
       page.forms ?? [], token, page.code, runtime,
-      isDetail && list.name ? () => runtime.select(list.name!, null) : undefined, isDetail ? listLayout.actions : undefined);
+      isDetail && list.name ? () => runtime.select(list.name!, null) : undefined, isDetail ? components.filter((item) => item.type === "button") : undefined);
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir: `> *` kuralları (dar ekranda span 6) kalıbı daraltmasın.
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}

@@ -36,7 +36,7 @@ public sealed class InventoryStockCreateStandardTests
     public void Header_is_preview_version_1()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(7, standard.Version);
+        Assert.Equal(8, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Empty(standard.ScreenViews);
@@ -51,7 +51,7 @@ public sealed class InventoryStockCreateStandardTests
         var components = AllComponents().ToArray();
         var queries = Definition()["queries"]!.AsArray().OfType<JsonObject>().ToArray();
         Assert.Equal(59, components.Length);
-        Assert.Equal(14, queries.Length);
+        Assert.Equal(16, queries.Length);
         var size = Encoding.UTF8.GetByteCount(standard.DefinitionJson);
         Assert.True(size <= 100 * 1024, $"Tanım boyutu {size} bayt > 100 KiB");
         foreach (var component in components)
@@ -75,7 +75,7 @@ public sealed class InventoryStockCreateStandardTests
         new("kimlikKarti", "barkod", "barcode", "text", "Barkod", MaxLength: 64),
         new("kimlikKarti", "kategori", "category", "select", "Kategori", Options: "kategoriler"),
         new("kimlikKarti", "takipTuru", "trackingMode", "select", "Lot / seri takibi", Options: "None=Yok|Lot=Lot|Serial=Seri"),
-        new("kimlikKarti", "anaBirim", "unitCode", "text", "Ana birim", Required: true, MaxLength: 8, UpperCase: true),
+        new("kimlikKarti", "anaBirim", "unitCode", "select", "Ana birim", Required: true, Options: "birimListesi"),
         new("stokKarti", "minimumStok", "minimumStock", "number", "Minimum stok", Min: 0, Step: 0.0001),
         new("stokKarti", "maksimumStok", "maximumStock", "number", "Maksimum stok", Min: 0, Step: 0.0001),
         new("stokKarti", "yenidenSiparisNoktasi", "reorderPoint", "number", "Yeniden sipariş noktası", Min: 0, Step: 0.0001),
@@ -87,8 +87,8 @@ public sealed class InventoryStockCreateStandardTests
         new("fiyatKarti", "fiyatParaBirimi", "priceCurrencyCode", "text", "Fiyat para birimi", MaxLength: 3, UpperCase: true, Pattern: "^[A-Z]{3}$"),
         new("fiyatKarti", "alisIndirimi", "purchaseDiscountPercent", "number", "Alış iskonto %", Min: 0, Max: 100, Step: 0.0001),
         new("fiyatKarti", "satisIndirimi", "salesDiscountPercent", "number", "Satış iskonto %", Min: 0, Max: 100, Step: 0.0001),
-        new("vergiKarti", "alisKdv", "purchaseVatPercent", "number", "Alış KDV %", Min: 0, Max: 100, Step: 0.0001),
-        new("vergiKarti", "satisKdv", "salesVatPercent", "number", "Satış KDV %", Min: 0, Max: 100, Step: 0.0001),
+        new("vergiKarti", "alisKdv", "purchaseVatPercent", "select", "Alış KDV %", Options: "kdvListesi"),
+        new("vergiKarti", "satisKdv", "salesVatPercent", "select", "Satış KDV %", Options: "kdvListesi"),
         new("vergiKarti", "otv", "exciseTaxPercent", "number", "ÖTV %", Min: 0, Max: 100, Step: 0.0001),
         new("vergiKarti", "oiv", "communicationTaxPercent", "number", "ÖİV %", Min: 0, Max: 100, Step: 0.0001),
         new("vergiKarti", "tevkifat", "withholdingTaxPercent", "number", "Tevkifat %", Min: 0, Max: 100, Step: 0.0001),
@@ -212,8 +212,11 @@ public sealed class InventoryStockCreateStandardTests
         var currency = Props("fiyatParaBirimi");
         Assert.Equal("Üç harfli para birimi kodu girin (ör. TRY).", (string)currency["patternMessage"]!);
         Assert.Equal("TRY", (string)currency["placeholder"]!);
-        Assert.Equal("20", (string)Props("alisKdv")["placeholder"]!);
-        Assert.Equal("20", (string)Props("satisKdv")["placeholder"]!);
+        Assert.Equal("satir.isDefaultPurchase == true", (string)Props("alisKdv")["defaultOptionWhen"]!);
+        Assert.Equal("satir.isDefaultSales == true", (string)Props("satisKdv")["defaultOptionWhen"]!);
+        Assert.Equal("TRY", (string)currency["emptyDefault"]!);
+        Assert.Equal("tanim.birim.listele", (string)Query("birimListesi")["operation"]!);
+        Assert.Equal("tanim.kdv.listele", (string)Query("kdvListesi")["operation"]!);
         Assert.Equal("https://…", (string)Props("gorsel")["placeholder"]!);
     }
 

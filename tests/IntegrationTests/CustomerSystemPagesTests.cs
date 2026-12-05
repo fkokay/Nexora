@@ -630,7 +630,7 @@ public sealed class CustomerSystemPagesTests
     [Theory]
     // Satış & cari 1. dalga: customers v3 (Liste), customer-create v2 (Kayıt kartı), customer-ledger v3 (Liste) kalıplarına çizildi.
     [InlineData("customers", "Cari Hesaplar", 7)]
-    [InlineData("customer-create", "Yeni Cari Kart", 7)]
+    [InlineData("customer-create", "Yeni Cari Kart", 8)]
     [InlineData("customer-ledger", "Cari Hesap Hareketleri", 3)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {
@@ -639,7 +639,7 @@ public sealed class CustomerSystemPagesTests
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since >= 1 && x.Since <= version && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
-        Assert.All(operations, name => Assert.True(name.StartsWith("cari.", StringComparison.Ordinal) && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
+        Assert.All(operations, name => Assert.True((name.StartsWith("cari.", StringComparison.Ordinal) || name == "tanim.vade.listele") && ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated, name));
     }
 
     [Fact]

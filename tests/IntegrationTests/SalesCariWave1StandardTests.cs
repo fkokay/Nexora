@@ -15,7 +15,7 @@ public sealed class SalesCariWave1StandardTests
         { "customers", "list", 7 },
         { "customer-ledger", "list", 3 },
         { "crm-opportunities", "list", 3 },
-        { "customer-create", "record", 7 },
+        { "customer-create", "record", 8 },
         { "crm-opportunity-create", "record", 4 },
     };
 
@@ -70,7 +70,7 @@ public sealed class SalesCariWave1StandardTests
     [InlineData("crm-opportunities", "crm.firsat.listele,crm.firsat.ozet",
         "crm.firsat.sil,crm.firsat.nitelikliYap,crm.firsat.teklifeGecir,crm.firsat.muzakereyeGecir,crm.firsat.kazanildi,crm.firsat.kaybedildi")]
     [InlineData("customer-create",
-        "cari.getir,cari.bakiye,cari.gruplar,cari.iller,cari.ilceler,cari.anaFirmaSecenekleri,cari.adresleri,cari.ozelAlanTanimlari,cari.ozelAlanDegerleri,cari.dovizler,cari.fiyatListeleri",
+        "cari.getir,cari.bakiye,cari.gruplar,cari.iller,cari.ilceler,cari.anaFirmaSecenekleri,cari.adresleri,cari.ozelAlanTanimlari,cari.ozelAlanDegerleri,cari.dovizler,cari.fiyatListeleri,tanim.vade.listele",
         "cari.olustur,cari.guncelle,cari.ozelAlanKaydet,cari.adres.ekle,cari.adres.guncelle,cari.adres.pasifeAl,cari.adres.aktifEt")]
     [InlineData("crm-opportunity-create", "crm.firsat.getir,cari.listele", "crm.firsat.olustur,crm.firsat.guncelle")]
     public void Workflow_keeps_its_reads_and_writes(string key, string reads, string writes)

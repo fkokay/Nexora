@@ -30,7 +30,7 @@ public class DefinitionListsTests
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-            db.StockItems.Add(new StockItem { TenantId = ErpOperationCatalogTests.TenantA, Code = "STK-1", Name = "Ürün", UnitCode = "KUTU", PurchaseVatPercent = 8m });
+            db.StockItems.Add(new StockItem { TenantId = ErpOperationCatalogTests.TenantA, Code = "STK-1", Name = "Ürün", UnitCode = "KUTU", PurchaseVatPercent = 8m, SalesVatPercent = 17.125m });
             await db.SaveChangesAsync();
         }
 
@@ -45,7 +45,9 @@ public class DefinitionListsTests
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/stock/units/{Single(units, "KG").GetProperty("id").GetGuid()}")).StatusCode);
 
         var rates = await ListAsync(client, "/api/stock/vat-rates");
-        Assert.Equal([20m, 10m, 8m, 1m, 0m], rates.Select(x => x.GetProperty("percent").GetDecimal()).ToArray());
+        Assert.Equal([20m, 17.13m, 10m, 8m, 1m, 0m], rates.Select(x => x.GetProperty("percent").GetDecimal()).ToArray());
+        Assert.Equal(1, Single(rates, "KDV17.13").GetProperty("usageCount").GetInt32());
+        Assert.Equal(rates.Length, (await ListAsync(client, "/api/stock/vat-rates")).Length);
         Assert.Equal("Satış · Alış", Single(rates, "KDV20").GetProperty("defaultText").GetString());
         using var added = await client.PostAsJsonAsync("/api/stock/vat-rates", new { code = "yeni", name = "Yeni oran", percent = 18, isDefaultSales = true });
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
