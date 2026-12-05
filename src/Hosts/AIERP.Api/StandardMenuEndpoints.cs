@@ -38,18 +38,22 @@ public static class StandardMenuEndpoints
     public static void MapStandardMenuEndpoints(this WebApplication app)
     {
         var menus = app.MapGroup("/api/custom-menus/standard").RequireAuthorization();
-        menus.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>
+        menus.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, PlatformDbContext platform, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>
         {
             if (!TryTenant(user, out var tenant, out var userId, out var role)
                 || !await IsAllowedAsync(authorizer, tenant, userId, role, "read", ct)) return Results.Forbid();
             var saved = await db.TenantStandardMenuLayouts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant, ct);
             var stored = saved is null ? [] : JsonSerializer.Deserialize<StandardMenuItem[]>(saved.LayoutJson, JsonOptions) ?? [];
             var byPage = stored.ToDictionary(x => x.Page, StringComparer.Ordinal);
+            // Firma menüyü hiç kaydetmediyse görünürlük sektör profilinden gelir; ilk kayıttan sonra yalnız kayıtlı düzen geçerlidir.
+            var hidden = saved is null
+                ? SectorProfiles.HiddenPages(await platform.Tenants.AsNoTracking().Where(x => x.Id == tenant).Select(x => x.SectorProfile).SingleOrDefaultAsync(ct))
+                : null;
             var groups = Catalog.Select(x => x.Group).Distinct(StringComparer.Ordinal).ToArray();
             var ordered = Catalog.Select((item, index) => new { item, index })
                 .OrderBy(x => Array.IndexOf(groups, x.item.Group))
                 .ThenBy(x => Array.FindIndex(stored, y => y.Page == x.item.Page) is var rank && rank >= 0 ? rank : stored.Length + x.index)
-                .Select(x => new StandardMenuView(x.item.Page, x.item.Label, x.item.Group, byPage.GetValueOrDefault(x.item.Page)?.Label, byPage.GetValueOrDefault(x.item.Page)?.Hidden ?? false, x.index)).ToArray();
+                .Select(x => new StandardMenuView(x.item.Page, x.item.Label, x.item.Group, byPage.GetValueOrDefault(x.item.Page)?.Label, byPage.GetValueOrDefault(x.item.Page)?.Hidden ?? hidden?.Contains(x.item.Page) ?? false, x.index)).ToArray();
             return Results.Ok(new StandardMenuLayoutView(saved?.Revision ?? 0, ordered));
         });
         menus.MapPut("/", async (StandardMenuUpdate request, ClaimsPrincipal user, TenantDbContext db, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>

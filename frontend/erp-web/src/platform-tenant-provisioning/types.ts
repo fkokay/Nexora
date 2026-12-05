@@ -17,6 +17,7 @@ export type ProvisioningRequest = {
   baseCurrencyCode: string
   adminEmail: string
   adminDisplayName: string
+  sectorProfile: string
 }
 
 export type PlatformTenantSummary = {

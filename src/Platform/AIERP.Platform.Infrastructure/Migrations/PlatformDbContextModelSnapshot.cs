@@ -20020,6 +20020,11 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("SectorProfile")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)

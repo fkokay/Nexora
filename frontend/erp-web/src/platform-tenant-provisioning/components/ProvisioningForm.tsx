@@ -8,6 +8,8 @@ import {
 import "../../platform-record-forms.css";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
+const SECTOR_PROFILES = [["general", "Genel"], ["manufacturing", "Üretim"], ["distribution", "Dağıtım"], ["service", "Hizmet"]] as const;
+
 type Props = {
   form: ProvisioningRequest;
   error: string;
@@ -44,6 +46,7 @@ export default function ProvisioningForm({
         facts={[
           { label: "Firma kısa adı", value: form.slug || "—" },
           { label: "Temel para birimi", value: form.baseCurrencyCode || "—" },
+          { label: "Sektör profili", value: SECTOR_PROFILES.find(([value]) => value === form.sectorProfile)?.[1] ?? "—" },
           { label: "Firma yöneticisi", value: form.adminDisplayName || "—" },
           { label: "Yönetici e-posta", value: form.adminEmail || "—" },
         ]}
@@ -103,7 +106,20 @@ export default function ProvisioningForm({
             required
           />
         </label>
+        <label>
+          <span>Sektör profili</span>
+          <select
+            value={form.sectorProfile}
+            onChange={(event) => onChange("sectorProfile", event.target.value)}
+          >
+            {SECTOR_PROFILES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
       </RecordFormGroup>
+      <p className="prf-note">
+        Profil yalnız başlangıç ayarıdır: menüde görünen ekranları ve ilk tanım listelerini belirler. Yetkileri ve
+        verileri değiştirmez; hepsi sonradan elle değiştirilebilir.
+      </p>
       <RecordFormGroup title="Firma Yöneticisi" bodyClassName="rf-pair">
         <label>
           <span>

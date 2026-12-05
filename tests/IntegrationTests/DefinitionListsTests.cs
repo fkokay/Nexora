@@ -63,4 +63,60 @@ public class DefinitionListsTests
         Assert.NotEmpty(await ListAsync(client, "/api/stock/units"));
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/stock/units", new { code = "X", name = "X", decimalPlaces = 0 })).StatusCode);
     }
+
+    [Fact]
+    public async Task Sector_profile_sets_the_starting_units_and_payment_terms()
+    {
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, _ => { });
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            (await platform.Tenants.FindAsync(ErpOperationCatalogTests.TenantA))!.SectorProfile = SectorProfiles.Service;
+            await platform.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+
+        var units = await ListAsync(client, "/api/stock/units");
+        Assert.Equal(["AY", "EA", "GUN", "SAAT"], units.Select(x => x.GetProperty("code").GetString()!).Order(StringComparer.Ordinal).ToArray());
+        var terms = await ListAsync(client, "/api/customers/payment-terms");
+        Assert.Equal([0, 15, 30], terms.Select(x => x.GetProperty("days").GetInt32()).Order().ToArray());
+    }
+
+    [Theory]
+    [InlineData(SectorProfiles.Manufacturing, "Adet,Gram,Kilogram,Litre,Metre,Metrekare,Metreküp,Ton")]
+    [InlineData(SectorProfiles.Distribution, "Adet,Kilogram,Koli,Litre,Metre,Paket")]
+    public async Task Sector_profile_starting_units_have_readable_names(string profile, string names)
+    {
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, _ => { });
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            (await platform.Tenants.FindAsync(ErpOperationCatalogTests.TenantA))!.SectorProfile = profile;
+            await platform.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+
+        var units = await ListAsync(client, "/api/stock/units");
+        Assert.Equal(names.Split(',').Order(StringComparer.Ordinal), units.Select(x => x.GetProperty("name").GetString()!).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void General_profile_does_not_change_the_provisioning_payload() =>
+        Assert.DoesNotContain("SectorProfile", JsonSerializer.Serialize(
+            TenantProvisioningRequestNormalizer.Normalize("Firma", "firma", "TRY", "a@example.invalid", "Yönetici", "general")));
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(" General ", null)]
+    [InlineData("Service", "service")]
+    public void Sector_profile_is_normalized_and_the_general_profile_is_not_stored(string? value, string? expected) =>
+        Assert.Equal(expected, TenantProvisioningRequestNormalizer.Normalize("Firma", "firma", "TRY", "a@example.invalid", "Yönetici", value).SectorProfile);
+
+    [Fact]
+    public void Unknown_sector_profile_is_rejected() =>
+        Assert.Throws<ArgumentException>(() => SectorProfiles.Normalize("retail"));
 }

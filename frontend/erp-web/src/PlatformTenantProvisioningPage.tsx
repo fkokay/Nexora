@@ -51,6 +51,7 @@ export default function PlatformTenantProvisioningPage({
     baseCurrencyCode: "TRY",
     adminEmail: "",
     adminDisplayName: "",
+    sectorProfile: "general",
   });
   const [job, setJob] = useState<ProvisioningStatus | null>(null);
   const [companies, setCompanies] = useState<PlatformTenantSummary[]>([]);
@@ -124,6 +125,7 @@ export default function PlatformTenantProvisioningPage({
       baseCurrencyCode: form.baseCurrencyCode.trim().toUpperCase(),
       adminEmail: form.adminEmail.trim().toLowerCase(),
       adminDisplayName: form.adminDisplayName.trim(),
+      sectorProfile: form.sectorProfile,
     };
     const fingerprint = JSON.stringify(payload);
     if (
