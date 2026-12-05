@@ -39,6 +39,12 @@ export function WorkspaceTabs({
   const homeActive = activeId === "launcher" || activeId === "dashboard";
   const [allTabsOpen, setAllTabsOpen] = useState(false);
   const [tabsOverflow, setTabsOverflow] = useState(false);
+  useEffect(() => {
+    if (!allTabsOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setAllTabsOpen(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [allTabsOpen]);
   // The strip scrolls sideways inside the top bar; keep the active screen's tab in view.
   const stripRef = useRef<HTMLElement>(null);
   useEffect(() => {

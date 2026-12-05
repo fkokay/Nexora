@@ -33,7 +33,7 @@ internal static class DocumentModelEndpoints
         models.MapPost("/" + SalesQuoteDocumentModel.Code + "/fill", SalesDocumentModelParts.FillAsync);
         models.MapGet("/" + PurchaseOrderDocumentModel.Code + "/sample", () => Results.Ok(new { order = new { code = "", supplierName = "Örnek Tedarikçi", targetWarehouseId = (Guid?)null, currencyCode = "TRY", status = "Draft", lines = Array.Empty<object>() }, amounts = new DocumentAmounts("TRY", 0, 0, 0, 0, []) }));
         models.MapGet("/" + PurchaseInvoiceDocumentModel.Code + "/sample", () => Results.Ok(new { invoice = new { invoiceNumber = "", supplierName = "Örnek Tedarikçi", receiptCode = "", currencyCode = "TRY", status = "Draft", lines = Array.Empty<object>() }, amounts = new DocumentAmounts("TRY", 0, 0, 0, 0, []) }));
-        models.MapPost("/" + PurchaseOrderDocumentModel.Code + "/fill", () => Results.Ok(new DocumentFillResult(new Dictionary<string, object?>())));
+        models.MapPost("/" + PurchaseOrderDocumentModel.Code + "/fill", PurchaseOrderDocumentModel.FillAsync);
         models.MapPost("/" + PurchaseInvoiceDocumentModel.Code + "/fill", () => Results.Ok(new DocumentFillResult(new Dictionary<string, object?>())));
         models.MapPost("/" + PurchaseOrderDocumentModel.Code + "/calculate", (PurchaseDocumentCalculationRequest request) => Results.Ok(Calculate(request)));
         models.MapPost("/" + PurchaseInvoiceDocumentModel.Code + "/calculate", (PurchaseDocumentCalculationRequest request) => Results.Ok(Calculate(request)));

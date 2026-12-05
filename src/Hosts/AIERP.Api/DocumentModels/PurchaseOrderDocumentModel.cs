@@ -1,4 +1,7 @@
+using System.Security.Claims;
 using AIERP.Platform.Domain;
+using AIERP.Platform.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace AIERP.Api.DocumentModels;
 
@@ -17,6 +20,20 @@ internal static class PurchaseOrderDocumentModel
          new("lineTotal", "Satır toplamı", "number", false, true, null)],
         [new("Draft", "Taslak", false), new("Open", "Açık", false), new("PartiallyReceived", "Kısmen teslim alındı", false),
          new("Received", "Teslim alındı", true), new("Cancelled", "İptal", true), new("PendingApproval", "Onay bekliyor", false), new("Rejected", "Reddedildi", true)],
-        [], "satinalma.siparis.belge", "satinalma.siparis.hesapla", "satinalma.siparis.doldur", new Dictionary<string, IReadOnlyList<string>>(),
+        [], "satinalma.siparis.belge", "satinalma.siparis.hesapla", "satinalma.siparis.doldur", new Dictionary<string, IReadOnlyList<string>> { ["stockItemId"] = ["unitCode", "vatPercent"] },
         "satinalma.siparis.olustur", "");
+
+    /// <summary>
+    /// <c>POST /api/document-models/satinalma.siparis/fill</c>: choosing a stock card fills the line's unit and purchase VAT.
+    /// The price is not filled: the card's price currency may differ from the order's. Read-only.
+    /// </summary>
+    internal static async Task<IResult> FillAsync(DocumentFillRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct)
+    {
+        if (!Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
+        if (request.Field != "stockItemId") return Results.Ok(new DocumentFillResult(new Dictionary<string, object?>()));
+        if (!Guid.TryParse(request.Value, out var stockItemId)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["value"] = ["Stok kartı seçin."] });
+        var item = await db.StockItems.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == stockItemId && x.IsActive, ct);
+        if (item is null) return Results.NotFound();
+        return Results.Ok(new DocumentFillResult(new Dictionary<string, object?> { ["unitCode"] = item.UnitCode, ["vatPercent"] = item.PurchaseVatPercent }));
+    }
 }
