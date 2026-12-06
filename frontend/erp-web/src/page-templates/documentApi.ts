@@ -138,7 +138,7 @@ const PURCHASE_ORDER_BINDING: DocumentBinding = {
   code: "satinalma.siparis", noun: "sipariş", newTitle: "Yeni satınalma siparişi", entity: "order", creationRoutes: {}, pageKey: "purchase-order-document",
   base: "/api/purchasing/orders", documentRoute: (id) => `/api/purchasing/orders/${encodeURIComponent(id)}/document`,
   calculateRoute: "/api/document-models/satinalma.siparis/calculate", customFieldRoute: "/api/purchasing/orders/custom-fields", maxLines: 200,
-  transitionRoutes: {}, dateFields: ["orderDate", "expectedReceiptDate"], textFields: ["notes"],
+  transitionRoutes: { onayla: "approve", iptal: "cancel" }, dateFields: ["orderDate", "expectedReceiptDate"], textFields: ["notes"],
   newValues: () => ({ orderDate: today(), expectedReceiptDate: "", targetWarehouseId: "", targetWarehouseIdLabel: "", projectId: "", projectIdLabel: "", notes: "" }),
   valuesOf: (e) => ({ orderDate: str(e.orderDate) || today(), expectedReceiptDate: str(e.expectedReceiptDate),
     targetWarehouseId: str(e.targetWarehouseId), targetWarehouseIdLabel: str(e.targetWarehouseName), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode), notes: str(e.notes) }),

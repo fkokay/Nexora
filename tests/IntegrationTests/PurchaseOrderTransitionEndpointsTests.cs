@@ -43,6 +43,45 @@ public sealed class PurchaseOrderTransitionEndpointsTests
         Assert.Equal(1, order.GetProperty("lines").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData(PurchaseOrderStatus.Draft, "onayla,iptal")]
+    [InlineData(PurchaseOrderStatus.Open, "iptal")]
+    [InlineData(PurchaseOrderStatus.Cancelled, "")]
+    public async Task Document_offers_the_transitions_the_state_allows(PurchaseOrderStatus status, string expected)
+    {
+        await using var factory = new SalesOrderApiFactory();
+        var seed = await factory.SeedAsync();
+        var id = await SeedOrder(factory, seed, status);
+        using var client = factory.Client(seed);
+
+        var body = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/purchasing/orders/{id}/document");
+
+        Assert.Equal(expected, string.Join(",", body.GetProperty("allowedTransitions").EnumerateArray().Select(x => x.GetString())));
+    }
+
+    [Fact]
+    public async Task Document_shows_the_activity_after_a_transition_and_hides_cancel_once_a_receipt_exists()
+    {
+        await using var factory = new SalesOrderApiFactory();
+        var seed = await factory.SeedAsync();
+        var id = await SeedOrder(factory, seed);
+        using var client = factory.Client(seed);
+        (await Post(client, id, "approve")).EnsureSuccessStatusCode();
+        await factory.WithTenantDbAsync(async db =>
+        {
+            var order = await db.PurchaseOrders.SingleAsync(x => x.Id == id);
+            db.PurchaseReceipts.Add(new PurchaseReceipt { TenantId = seed.TenantId, PurchaseOrderId = id, PurchaseOrder = order,
+                WarehouseId = seed.WarehouseId, Code = "GR-PO-2", RequestId = Guid.NewGuid(), ReceiptDate = new DateOnly(2026, 11, 2) });
+            await db.SaveChangesAsync();
+        });
+
+        var body = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/purchasing/orders/{id}/document");
+
+        Assert.Equal(0, body.GetProperty("allowedTransitions").GetArrayLength());
+        Assert.Equal("onayla", Assert.Single(body.GetProperty("activity").EnumerateArray()).GetProperty("transition").GetString());
+        Assert.False(body.GetProperty("activityStartedLate").GetBoolean());
+    }
+
     [Fact]
     public async Task Approve_draft_moves_to_open_and_writes_audit_and_activity()
     {

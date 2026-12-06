@@ -20,7 +20,9 @@ internal static class PurchaseOrderDocumentModel
          new("lineTotal", "Satır toplamı", "number", false, true, null)],
         [new("Draft", "Taslak", false), new("Open", "Açık", false), new("PartiallyReceived", "Kısmen teslim alındı", false),
          new("Received", "Teslim alındı", true), new("Cancelled", "İptal", true), new("PendingApproval", "Onay bekliyor", false), new("Rejected", "Reddedildi", true)],
-        [], "satinalma.siparis.belge", "satinalma.siparis.hesapla", "satinalma.siparis.doldur", new Dictionary<string, IReadOnlyList<string>> { ["stockItemId"] = ["unitCode", "vatPercent"] },
+        [new("onayla", "Onayla", ["Draft"], "Open", "satinalma.siparis.onayla", false),
+         new("iptal", "İptal et", ["Draft", "PendingApproval", "Open"], "Cancelled", "satinalma.siparis.iptal", true)],
+        "satinalma.siparis.belge", "satinalma.siparis.hesapla", "satinalma.siparis.doldur", new Dictionary<string, IReadOnlyList<string>> { ["stockItemId"] = ["unitCode", "vatPercent"] },
         "satinalma.siparis.olustur", "");
 
     /// <summary>
