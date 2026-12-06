@@ -47,7 +47,7 @@ public static class TenantDocumentNumbering
             var type = documentType.Trim();
             var scenario = string.IsNullOrWhiteSpace(scenarioCode) ? null : scenarioCode.Trim().ToUpperInvariant();
             if (!Types.Contains(type) || !Scenarios(type).Contains(scenario, StringComparer.OrdinalIgnoreCase)) return Results.NotFound();
-            var documentDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var documentDate = date ?? BusinessDate.Today;
             var code = await NextAsync(db, tenantId, type, scenario, documentDate, ct);
             return Results.Ok(new { documentType = type, scenarioCode = scenario, code, length = code.Length });
         });

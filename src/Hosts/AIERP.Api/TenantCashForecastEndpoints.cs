@@ -12,7 +12,7 @@ public static class TenantCashForecastEndpoints
             TenantDbContext db, CancellationToken ct) =>
         {
             if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
-            var start = from ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var start = from ?? BusinessDate.Today;
             var horizon = months ?? 12;
             if (horizon is < 1 or > 24) return Results.BadRequest(new { error = "Tahmin ufku 1–24 ay arasında olmalıdır." });
             if (start < new DateOnly(2000, 1, 1)) return Results.BadRequest(new { error = "Başlangıç tarihi 01.01.2000 veya sonrası olmalıdır." });

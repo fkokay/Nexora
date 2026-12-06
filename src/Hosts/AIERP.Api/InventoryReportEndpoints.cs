@@ -21,7 +21,7 @@ public static class InventoryReportEndpoints
         ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct)
     {
         if (!TryTenant(principal, out var tenant)) return Results.Forbid();
-        var cutoff = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var cutoff = asOfDate ?? BusinessDate.Today;
         var items = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenant);
         if (!string.IsNullOrWhiteSpace(category)) items = items.Where(x => x.Category == category);
         var itemRows = await items.Select(x => new { x.Id, x.Code, x.Name, x.UnitCode, x.Category }).ToListAsync(ct);
@@ -47,7 +47,7 @@ public static class InventoryReportEndpoints
         ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct)
     {
         if (!TryTenant(principal, out var tenant)) return Results.Forbid();
-        var from = fromDate ?? new DateOnly(DateTime.UtcNow.Year, 1, 1); var to = toDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var from = fromDate ?? new DateOnly(DateTime.UtcNow.Year, 1, 1); var to = toDate ?? BusinessDate.Today;
         var items = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenant);
         if (!string.IsNullOrWhiteSpace(category)) items = items.Where(x => x.Category == category);
         if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); items = items.Where(x => x.Code.Contains(term) || x.Name.Contains(term)); }
@@ -74,7 +74,7 @@ public static class InventoryReportEndpoints
     private static async Task<IResult> Locations(DateOnly? asOfDate, Guid? warehouseId, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct)
     {
         if (!TryTenant(principal, out var tenant)) return Results.Forbid();
-        var cutoff = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var cutoff = asOfDate ?? BusinessDate.Today;
         var moves = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenant && x.StorageLocationId != null && x.EntryDate <= cutoff
                 && (warehouseId == null || x.WarehouseId == warehouseId))
             .Select(x => new { x.StockItemId, x.WarehouseId, LocationId = x.StorageLocationId!.Value, x.Direction, x.Quantity, x.UnitCostBase }).ToListAsync(ct);
@@ -96,7 +96,7 @@ public static class InventoryReportEndpoints
         string? q, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct)
     {
         if (!TryTenant(principal, out var tenant)) return Results.Forbid();
-        var from = fromDate ?? new DateOnly(DateTime.UtcNow.Year, 1, 1); var to = toDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var from = fromDate ?? new DateOnly(DateTime.UtcNow.Year, 1, 1); var to = toDate ?? BusinessDate.Today;
         var query = db.InventoryTransfers.AsNoTracking().Where(x => x.TenantId == tenant && x.Status == InventoryTransferStatus.Posted
             && x.TransferDate >= from && x.TransferDate <= to && (sourceWarehouseId == null || x.FromWarehouseId == sourceWarehouseId)
             && (targetWarehouseId == null || x.ToWarehouseId == targetWarehouseId));

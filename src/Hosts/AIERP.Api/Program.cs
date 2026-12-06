@@ -1884,7 +1884,7 @@ customers.MapPost("/{id:guid}/ledger/{entryId:guid}/reverse", async (Guid id, Gu
     if (original.SupplierReturnId is not null) return Results.Conflict(new { error = "Alış iadesi kaynaklı cari hareket, alış iadesi iptal işlemiyle geri alınmalıdır." });
     if (await db.CustomerLedgerEntries.AnyAsync(x => x.TenantId == tenantId && x.ReversalOfId == original.Id))
         return Results.Conflict(new { error = "Bu hareket daha önce ters kayıtla iptal edildi." });
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedPeriod, "cari hareket ters kaydı") is { } closedReversalConflict)
         return closedReversalConflict;
@@ -2918,7 +2918,7 @@ warehouses.MapPost("/transfers/{transferId:guid}/void", async (Guid transferId, 
     if (errors is not null) return Results.ValidationProblem(errors);
     await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "depo transferi iptali") is { } transferVoidConflict)
         return transferVoidConflict;
@@ -3268,7 +3268,7 @@ warehouses.MapPost("/{warehouseId:guid}/stock/{stockItemId:guid}/transactions/{e
     if (errors is not null) return Results.ValidationProblem(errors);
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "stok hareketi ters kaydı") is { } movementReversalConflict)
         return movementReversalConflict;
@@ -3343,7 +3343,7 @@ warehouses.MapPost("/{warehouseId:guid}/stock/{stockItemId:guid}/revaluations", 
     if (warehouse is null) return Results.NotFound();
     var item = await db.StockItems.FromSqlInterpolated($"SELECT * FROM [dbo].[StockItems] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {stockItemId}").SingleOrDefaultAsync();
     if (item is null) return Results.NotFound();
-    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    var today = BusinessDate.Today;
     var latestMovementDate = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.StockItemId == stockItemId)
         .Select(x => (DateOnly?)x.EntryDate).MaxAsync();
     var latestAdjustmentDate = await db.InventoryCostAdjustmentLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.StockItemId == stockItemId)
@@ -3383,7 +3383,7 @@ warehouses.MapPost("/cost-adjustments/{id:guid}/reverse", async (Guid id, Invent
     if (errors is not null) return Results.ValidationProblem(errors);
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "stok değerleme ters kaydı") is { } costReversalConflict)
         return costReversalConflict;
@@ -3865,7 +3865,7 @@ salesQuotes.MapPost("/{id:guid}/send", async (Guid id, ClaimsPrincipal principal
         : await db.SalesQuotes.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id);
     if (quote is null) return Results.NotFound();
     if (quote.Status != SalesQuoteStatus.Draft) return Results.Conflict(new { error = "Yalnızca taslak teklif iletildi durumuna alınabilir." });
-    if (quote.ValidUntil < DateOnly.FromDateTime(DateTime.UtcNow)) return Results.Conflict(new { error = "Geçerlilik tarihi geçmiş teklif iletilemez." });
+    if (quote.ValidUntil < BusinessDate.Today) return Results.Conflict(new { error = "Geçerlilik tarihi geçmiş teklif iletilemez." });
     quote.Status = SalesQuoteStatus.Sent;
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-quote.sent", Resource = quote.Code });
     DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.SalesQuote, quote.Id, "ilet", "Müşteriye iletildi", "core", "done", null, GetUserId(principal));
@@ -3914,9 +3914,9 @@ salesQuotes.MapPost("/{id:guid}/convert-to-order", async (Guid id, ClaimsPrincip
     }
     var sourceLines = await db.SalesQuoteLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.QuoteId == id).OrderBy(x => x.LineNumber).ToListAsync();
     if (sourceLines.Count == 0) return Results.Conflict(new { error = "Satır içermeyen teklif siparişe dönüştürülemez." });
-    var orderCode = await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesOrder", null, DateOnly.FromDateTime(DateTime.UtcNow), CancellationToken.None);
+    var orderCode = await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesOrder", null, BusinessDate.Today, CancellationToken.None);
     var order = new SalesOrder { TenantId = tenantId, ProjectId = quote.ProjectId, QuoteId = quote.Id, CustomerId = orderCustomerId, SalespersonEmployeeId = quote.SalespersonEmployeeId, Code = orderCode,
-        OrderDate = DateOnly.FromDateTime(DateTime.UtcNow), CurrencyCode = quote.CurrencyCode, Status = SalesOrderStatus.Draft,
+        OrderDate = BusinessDate.Today, CurrencyCode = quote.CurrencyCode, Status = SalesOrderStatus.Draft,
         Subtotal = quote.Subtotal, DiscountTotal = quote.DiscountTotal, TaxTotal = quote.TaxTotal, GrandTotal = quote.GrandTotal };
     foreach (var source in sourceLines)
         order.Lines.Add(new SalesOrderLine { TenantId = tenantId, Order = order, LineNumber = source.LineNumber,
@@ -4422,7 +4422,7 @@ salesDeliveries.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal princ
     if (identity is null) return Results.NotFound();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "satış irsaliyesi iptali") is { } deliveryVoidConflict)
         return deliveryVoidConflict;
@@ -4528,7 +4528,7 @@ salesDeliveries.MapPost("/{id:guid}/invoice", async (Guid id, ClaimsPrincipal pr
     var requestedInvoiceDate = request?.InvoiceDate;
     var invoiceDate = requestedInvoiceDate is { } suppliedInvoiceDate && suppliedInvoiceDate != default
         ? suppliedInvoiceDate
-        : DateOnly.FromDateTime(DateTime.UtcNow);
+        : BusinessDate.Today;
     var closedPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, invoiceDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedPeriod, "satış faturası") is { } closedInvoiceConflict)
         return closedInvoiceConflict;
@@ -5391,7 +5391,7 @@ salesInvoices.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal princip
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "satış faturası iptali") is { } invoiceVoidConflict)
         return invoiceVoidConflict;
@@ -5438,7 +5438,7 @@ customerCollections.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal p
     if (context is null) return Results.NotFound();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "tahsilat iptali") is { } collectionVoidConflict)
         return collectionVoidConflict;
@@ -5492,7 +5492,7 @@ salesReturns.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal principa
     if (invoiceId is null) return Results.NotFound();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "satış iadesi iptali") is { } returnVoidConflict)
         return returnVoidConflict;
@@ -5541,12 +5541,12 @@ salesReturns.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal principa
     if (await db.CustomerLedgerEntries.AnyAsync(x => x.TenantId == tenantId && x.ReversalOfId == originalLedger.Id)) return Results.Conflict(new { error = "İade cari hareketi daha önce ters kayıtla kapatılmış." });
     foreach (var movement in movements)
         db.InventoryTransactions.Add(new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouse.Id, StockItemId = movement.StockItemId,
-            EntryDate = DateOnly.FromDateTime(DateTime.UtcNow), Direction = InventoryDirection.Issue, Quantity = movement.Quantity,
+            EntryDate = BusinessDate.Today, Direction = InventoryDirection.Issue, Quantity = movement.Quantity,
             UnitCostBase = movement.UnitCostBase, StorageLocationId = movement.StorageLocationId,
             Description = $"Satış iadesi iptali {salesReturn.Code}", ReversalOfId = movement.Id, SalesReturnLineId = movement.SalesReturnLineId,
             Tracking = await CopyTrackingAsync(db, tenantId, movement) });
     db.CustomerLedgerEntries.Add(new CustomerLedgerEntry { TenantId = tenantId, CustomerId = customer.Id, SalesReturnId = salesReturn.Id,
-        EntryDate = DateOnly.FromDateTime(DateTime.UtcNow), Direction = CustomerLedgerDirection.Debit, Amount = originalLedger.Amount,
+        EntryDate = BusinessDate.Today, Direction = CustomerLedgerDirection.Debit, Amount = originalLedger.Amount,
         CurrencyCode = originalLedger.CurrencyCode, Description = $"Satış iadesi iptali {salesReturn.Code}", ReversalOfId = originalLedger.Id });
     salesReturn.Status = SalesReturnStatus.Voided;
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-return.voided", Resource = salesReturn.Code });
@@ -6149,7 +6149,7 @@ purchaseRequests.MapPost("/{id:guid}/order", async (Guid id, PurchaseRequestOrde
         if (sourceQuote is null) return Results.NotFound();
         if (sourceQuote.Status != PurchaseSupplierQuoteStatus.Submitted || sourceQuote.SupplierId != input.SupplierId)
             return Results.Conflict(new { error = "Seçilen tedarikçi teklifi bu talep için siparişe uygun değil." });
-        if (sourceQuote.ValidUntil is not null && sourceQuote.ValidUntil < DateOnly.FromDateTime(DateTime.UtcNow))
+        if (sourceQuote.ValidUntil is not null && sourceQuote.ValidUntil < BusinessDate.Today)
             return Results.Conflict(new { error = "Seçilen tedarikçi teklifinin geçerlilik süresi dolmuş." });
     }
     var supplier = await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == input.SupplierId);
@@ -6863,7 +6863,7 @@ purchaseReceipts.MapPost("/{id:guid}/landed-costs", async (Guid id, LandedCostWr
     var receipt = await db.PurchaseReceipts.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseReceipts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync();
     if (receipt is null) return Results.NotFound();
     if (receipt.Status != PurchaseReceiptStatus.Posted) return Results.Conflict(new { error = "Yalnızca işlenmiş mal kabullere ek maliyet dağıtılabilir." });
-    if (request.EntryDate < receipt.ReceiptDate || request.EntryDate > DateOnly.FromDateTime(DateTime.UtcNow))
+    if (request.EntryDate < receipt.ReceiptDate || request.EntryDate > BusinessDate.Today)
         return Results.Conflict(new { error = "Ek maliyet tarihi mal kabul tarihinden önce veya bugünden ileri olamaz." });
     var sourceLines = await db.PurchaseReceiptLines.AsNoTracking().Include(x => x.OrderLine)
         .Where(x => x.TenantId == tenantId && x.ReceiptId == id).OrderBy(x => x.OrderLineNumber).ToListAsync();
@@ -6920,7 +6920,7 @@ purchaseReceipts.MapPost("/{id:guid}/landed-costs/{adjustmentId:guid}/reverse", 
     if (errors is not null) return Results.ValidationProblem(errors);
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "stok ek maliyeti ters kaydı") is { } landedCostReversalConflict)
         return landedCostReversalConflict;
@@ -6953,7 +6953,7 @@ purchaseReceipts.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     if (identity is null) return Results.NotFound();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "mal kabul iptali") is { } receiptVoidConflict)
         return receiptVoidConflict;
@@ -7488,7 +7488,7 @@ purchaseInvoices.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     if (identity is null) return Results.NotFound();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "alış faturası iptali") is { } invoiceVoidConflict)
         return invoiceVoidConflict;
@@ -7529,7 +7529,7 @@ supplierReturns.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal princ
     if (identity is null) return Results.NotFound();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "alış iadesi iptali") is { } returnVoidConflict)
         return returnVoidConflict;
@@ -7580,7 +7580,7 @@ supplierPayments.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     if (identity is null) return Results.NotFound();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "tedarikçi ödemesi iptali") is { } paymentVoidConflict)
         return paymentVoidConflict;
@@ -7659,7 +7659,7 @@ app.MapGet("/api/finance/fx-exposure", async (ClaimsPrincipal principal, TenantD
     var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId)
         .Select(x => x.BaseCurrencyCode).SingleOrDefaultAsync();
     if (baseCurrency is null) return Results.NotFound();
-    var asOf = DateOnly.FromDateTime(DateTime.UtcNow);
+    var asOf = BusinessDate.Today;
     var sales = await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesInvoiceStatus.Posted)
         .Select(x => new { x.Id, x.Code, Counterparty = x.Customer.Name, x.InvoiceDate, x.CurrencyCode, x.GrandTotal }).ToListAsync();
     var collected = await db.CustomerCollectionAllocations.AsNoTracking()
@@ -7734,7 +7734,7 @@ fxRevaluations.MapPost("/", async (FxRevaluationCreateRequest request, ClaimsPri
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     if (principal.FindFirstValue("role") != "TenantAdmin") return Results.Forbid();
-    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    var today = BusinessDate.Today;
     if (request.AsOfDate > today)
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["asOfDate"] = ["Değerleme tarihi bugün veya geçmiş bir tarih olmalıdır."] });
 
@@ -8412,7 +8412,7 @@ generalLedger.MapGeneralLedgerTransferEndpoints();
 app.MapGet("/api/finance/maturities", async (DateOnly? asOfDate, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var asOf = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+    var asOf = asOfDate ?? BusinessDate.Today;
     var sales = await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesInvoiceStatus.Posted)
         .Select(x => new SalesInvoiceReceivableCalculator.Source(x.Id, x.Code, x.Customer.Name, x.InvoiceDate, x.CurrencyCode,
             x.GrandTotal, x.Customer.PaymentTermDays))
@@ -8485,7 +8485,7 @@ financeAccounts.MapPost("/", async (FinancialAccountWriteRequest request, Claims
     {
         if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
         if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId,
-                DateOnly.FromDateTime(DateTime.UtcNow)), "açılış bakiyesi") is { } closedOpeningConflict)
+                BusinessDate.Today), "açılış bakiyesi") is { } closedOpeningConflict)
             return closedOpeningConflict;
     }
     var account = new FinancialAccount { TenantId = tenantId, Code = code, Name = request.Name.Trim(), Type = request.Type,
@@ -8493,7 +8493,7 @@ financeAccounts.MapPost("/", async (FinancialAccountWriteRequest request, Claims
     db.FinancialAccounts.Add(account);
     if (request.OpeningBalance != 0)
         db.FinancialAccountTransactions.Add(new FinancialAccountTransaction { TenantId = tenantId, FinancialAccount = account,
-            CurrencyCode = account.CurrencyCode, TransactionDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            CurrencyCode = account.CurrencyCode, TransactionDate = BusinessDate.Today,
             Direction = request.OpeningBalance > 0 ? FinancialDirection.Inflow : FinancialDirection.Outflow,
             CashFlowCategory = CashFlowCategory.OpeningBalance, Amount = Math.Abs(request.OpeningBalance), Description = "Açılış bakiyesi" });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "financial-account.created", Resource = code });
@@ -8643,7 +8643,7 @@ financeAccounts.MapPost("/{id:guid}/transactions/{transactionId:guid}/void", asy
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "finans hareketi ters kaydı") is { } movementReversalConflict)
         return movementReversalConflict;
@@ -8769,7 +8769,7 @@ financialTransfers.MapPost("/{transferId:guid}/void", async (Guid transferId, Cl
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     await using var transaction = await db.Database.BeginTransactionAsync();
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var reversalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var reversalDate = BusinessDate.Today;
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "hesap transferi ters kaydı") is { } transferReversalConflict)
         return transferReversalConflict;
@@ -9137,7 +9137,7 @@ static async Task<IResult> UpdateSalesQuoteStatusAsync(Guid id, SalesQuoteStatus
         : await db.SalesQuotes.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id);
     if (quote is null) return Results.NotFound();
     if (!SalesQuoteWorkflow.CanTransition(quote.Status, target)) return Results.Conflict(new { error = "Teklif durumu bu işlem için uygun değil." });
-    if (target == SalesQuoteStatus.Accepted && quote.ValidUntil < DateOnly.FromDateTime(DateTime.UtcNow))
+    if (target == SalesQuoteStatus.Accepted && quote.ValidUntil < BusinessDate.Today)
         return Results.Conflict(new { error = "Geçerlilik tarihi geçmiş teklif kabul edilemez." });
     if (target == SalesQuoteStatus.Accepted && quote.CustomerId is null)
     {

@@ -145,7 +145,7 @@ internal static class ForeignTradeCostEndpoints
         if (await db.PurchaseInvoiceDrafts.AnyAsync(x => x.TenantId == tenantId && pending.Select(c => c.PurchaseInvoiceDraftId).Contains(x.Id) && x.Status != PurchaseInvoiceDraftStatus.Posted, ct))
             return Results.Conflict(new { error = "Masraf satırlarının tüm faturaları kayıtlı olmalıdır." });
         var latestInvoiceDate = await db.PurchaseInvoiceDrafts.Where(x => x.TenantId == tenantId && pending.Select(c => c.PurchaseInvoiceDraftId).Contains(x.Id)).MaxAsync(x => (DateOnly?)x.InvoiceDate, ct);
-        if (request.EntryDate > DateOnly.FromDateTime(DateTime.UtcNow) || request.EntryDate < receipt.ReceiptDate || latestInvoiceDate.HasValue && request.EntryDate < latestInvoiceDate.Value) return Results.Conflict(new { error = "Dağıtım tarihi mal kabul ve fatura tarihlerinden önce veya bugünden ileri olamaz." });
+        if (request.EntryDate > BusinessDate.Today || request.EntryDate < receipt.ReceiptDate || latestInvoiceDate.HasValue && request.EntryDate < latestInvoiceDate.Value) return Results.Conflict(new { error = "Dağıtım tarihi mal kabul ve fatura tarihlerinden önce veya bugünden ileri olamaz." });
         var allocated = new List<(PurchaseReceiptLine Line, InventoryTransaction Movement, decimal Amount)>();
         var total = pending.Sum(x => x.AmountBase); var remaining = total;
         var receiptLines = receipt.Lines.OrderBy(x => x.Id).ToList();
@@ -196,7 +196,7 @@ internal static class ForeignTradeCostEndpoints
         var original = await db.ForeignTradeCostDistributions.Include(x => x.Items).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ForeignTradeCaseId == id && x.Id == distributionId && x.ReversalOfId == null, ct);
         if (original is null) return Results.NotFound();
         if (await db.ForeignTradeCostDistributions.AnyAsync(x => x.TenantId == tenantId && x.ReversalOfId == original.Id, ct)) return Results.Conflict(new { error = "Bu dağıtım daha önce ters kayıtla iptal edilmiştir." });
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today;
         var closedPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, today);
         if (closedPeriod is not null) return Results.Conflict(new { error = $"{closedPeriod.Value.FromDate:yyyy-MM-dd}–{closedPeriod.Value.ToDate:yyyy-MM-dd} dönemi kapalı; ters kayıt yapılamaz." });
         var code = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.ForeignTradeCostDistributionReversal, null, today, ct);

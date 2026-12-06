@@ -26,7 +26,7 @@ public static class StatutoryCashFlowStatementEndpoints
             var reportBasis = TrialBalanceEndpoints.NormalizeBasis(basis);
             if (reportBasis is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["basis"] = ["Rapor standardı TDHP, IFRS veya UFRS olmalıdır."] });
             var start = from ?? new DateOnly(DateTime.UtcNow.Year, 1, 1);
-            var end = to ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var end = to ?? BusinessDate.Today;
             if (start > end || end.DayNumber - start.DayNumber > 365)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateRange"] = ["Tarih aralığı sıralı olmalı ve en fazla 366 takvim günü kapsamalıdır."] });
             var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleOrDefaultAsync(cancellationToken);

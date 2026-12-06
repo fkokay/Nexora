@@ -18,7 +18,7 @@ public static class CustomerReportEndpoints
         int? page, int? pageSize, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct)
     {
         if (!TryScope(principal, out var tenantId, out var userId, out var role)) return Results.Forbid();
-        var asOf = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var asOf = asOfDate ?? BusinessDate.Today;
         var accounts = db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId);
         accounts = await CustomerCollectionPermissionFilter.ApplyAsync(platformDb, tenantId, userId, role, accounts, ct);
         if (type?.ToLowerInvariant() is "customer" or "müşteri") accounts = accounts.Where(x => x.Type == CounterpartyType.Customer);
@@ -56,7 +56,7 @@ public static class CustomerReportEndpoints
         int? page, int? pageSize, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct)
     {
         if (!TryScope(principal, out var tenantId, out var userId, out var role)) return Results.Forbid();
-        var asOf = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var asOf = asOfDate ?? BusinessDate.Today;
         var accounts = db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId);
         accounts = await CustomerCollectionPermissionFilter.ApplyAsync(platformDb, tenantId, userId, role, accounts, ct);
         var wanted = direction?.Equals("Borçlar", StringComparison.OrdinalIgnoreCase) == true || direction?.Equals("payables", StringComparison.OrdinalIgnoreCase) == true;
