@@ -33,6 +33,11 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
   // Several deletes may land before the next render (bulk delete): the handler reads and advances these, not the render's values.
   const latestTabs = useRef({ moduleTabs, page })
   latestTabs.current = { moduleTabs, page }
+  // The screen the tab limit refused, and when each tab was last in front: the limit notice lists the least recently used
+  // tabs, and closing one from there opens the refused screen.
+  const blockedOpen = useRef<{ page: string; label?: string } | null>(null)
+  const openAfterClose = useRef<{ page: string; label?: string } | null>(null)
+  const tabLastUsed = useRef<Record<string, number>>({})
   /** Opens (or switches to) a tab; false when the tab limit refused it. */
   const setPage = useCallback((nextPage: string, labelOverride?: string): boolean => {
     if (nextPage === 'launcher' || nextPage === 'dashboard') {
@@ -53,9 +58,11 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     // The latest tabs, not the render's: a tab closed by an event just before this open (CLOSE_PAGE_EVENT) no longer counts.
     const openTabs = latestTabs.current.moduleTabs
     if (!pendingCustomerAction && !openTabs.some(tab => tab.id === nextPage) && openTabs.length >= 12) {
+      blockedOpen.current = { page: nextPage, label: labelOverride }
       setNotice(tabLimitNotice(locale))
       return false
     }
+    blockedOpen.current = null
     clearTabLimitNotice()
     setActivePage(nextPage)
     setModuleTabs(current => current.some(tab => tab.id === nextPage)
@@ -198,6 +205,22 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     removeModuleTab(tabId)
   }, [dirtyTabs, removeModuleTab])
 
+  /** Closes a tab from the tab-limit notice; the screen the limit refused opens once the tab is gone. Not for tabs with unsaved changes. */
+  const closeTabForBlockedOpen = useCallback((tabId: string) => {
+    if (dirtyTabs.has(tabId)) return
+    openAfterClose.current = blockedOpen.current
+    blockedOpen.current = null
+    removeModuleTab(tabId)
+  }, [dirtyTabs, removeModuleTab])
+  useEffect(() => {
+    const pending = openAfterClose.current
+    if (!pending || moduleTabs.length >= 12) return
+    openAfterClose.current = null
+    setPage(pending.page, pending.label)
+  }, [moduleTabs, setPage])
+  useEffect(() => { tabLastUsed.current[page] = Date.now() }, [page])
+  const dismissNotice = useCallback(() => { blockedOpen.current = null; setNotice('') }, [])
+
   const confirmCloseModuleTab = useCallback(() => {
     if (pendingCloseTab) removeModuleTab(pendingCloseTab)
     setPendingCloseTab(null)
@@ -253,5 +276,5 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     return () => window.removeEventListener('nexora:workspace-clean', markTabClean)
   }, [markTabClean])
 
-  return { page, setActivePage, setPage, moduleTabs, setModuleTabs, dirtyTabs, setDirtyTabs, notice, setNotice, closeModuleTab, confirmCloseModuleTab, pendingCloseTab, cancelCloseModuleTab: () => setPendingCloseTab(null), moveModuleTab, resetWorkspace }
+  return { page, setActivePage, setPage, moduleTabs, setModuleTabs, dirtyTabs, setDirtyTabs, notice, setNotice, closeModuleTab, closeTabForBlockedOpen, dismissNotice, tabLastUsed: tabLastUsed.current, confirmCloseModuleTab, pendingCloseTab, cancelCloseModuleTab: () => setPendingCloseTab(null), moveModuleTab, resetWorkspace }
 }

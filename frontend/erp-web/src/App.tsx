@@ -576,8 +576,10 @@ function AppContent() {
     dirtyTabs,
     setDirtyTabs,
     notice,
-    setNotice,
     closeModuleTab,
+    closeTabForBlockedOpen,
+    dismissNotice,
+    tabLastUsed,
     confirmCloseModuleTab,
     pendingCloseTab,
     cancelCloseModuleTab,
@@ -1114,7 +1116,9 @@ function AppContent() {
       onCancelCloseTab={cancelCloseModuleTab}
       onMoveTab={moveModuleTab}
       onDismissError={() => setError("")}
-      onDismissNotice={() => setNotice("")}
+      onDismissNotice={dismissNotice}
+      tabLastUsed={tabLastUsed}
+      onCloseTabForOpen={closeTabForBlockedOpen}
       onMarkDirty={(dirtyPage) =>
         setDirtyTabs((current) =>
           current.has(dirtyPage) ? current : new Set(current).add(dirtyPage),
