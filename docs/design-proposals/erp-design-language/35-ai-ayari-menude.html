@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI sağlayıcı ayarı Ayarlar menüsünde</title>
+<style>
+:root{--line:#e3e1ee;--mut:#667085;--tx:#1b2430;--pri:#1f5fd1;--pri-soft:#e8f0fd;--ok:#157347}
+*{box-sizing:border-box}body{margin:0;background:#e9ecf1;font-family:"Segoe UI",Inter,system-ui,sans-serif;color:var(--tx);padding:18px;font-size:12.5px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 16px;font-size:13.5px;max-width:980px;line-height:1.5}
+.lbl{font-size:11px;letter-spacing:.08em;color:var(--mut);font-weight:700;margin:26px 0 8px}
+.note{font-size:12.5px;color:#475467;margin:10px 0 0;max-width:980px;line-height:1.55}.note li{margin:3px 0}
+.erp{display:flex;max-width:1100px;height:420px;background:#f6f8fb;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.side{width:250px;background:#fff;border-right:1px solid var(--line);padding:14px}
+.side h3{margin:0 0 2px;font-size:15px}.side p{margin:0 0 10px;color:var(--mut)}
+.grp{font-size:11px;letter-spacing:.08em;color:var(--mut);font-weight:700;margin:12px 0 4px}
+.it{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:7px;color:#344054}
+.it.on{background:var(--pri-soft);color:var(--pri);font-weight:600}
+.it.new{outline:2px dashed #d9a400;outline-offset:1px;background:#fffbe9}
+.tag{margin-left:auto;font-size:10.5px;background:#fff6d6;color:#9a6700;border:1px solid #f0d98a;border-radius:9px;padding:0 6px}
+.main{flex:1;padding:18px 22px}
+.main h2{margin:0 0 4px;font-size:17px}.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eef0f5}.row:last-child{border:0}
+.st{color:var(--ok);font-weight:600}
+</style></head><body>
+<h1>AI sağlayıcı ayarı Ayarlar menüsünde</h1>
+<p class="sub">Bugün: "AI sağlayıcı ayarları" ekranı var ama Ayarlar menüsünde yok; yalnız Ctrl+K aramasıyla (“sağlayıcı”) bulunuyor. Önerilen: Ayarlar sol menüsünde <b>İşlemler</b> grubuna, Entegrasyonlar'ın altına bir satır eklenir. Satır mevcut ekranı kendi sekmesinde açar; ekran, yetki ve davranış değişmez.</p>
+
+<div class="lbl">ÖNERİLEN</div>
+<div class="erp">
+  <div class="side">
+    <h3>Ayarlar</h3><p>Sistem ve uygulama yapılandırması</p>
+    <div class="grp">ÇALIŞMA ALANI</div>
+    <div class="it">Genel Ayarlar</div><div class="it">Bildirim Ayarları</div>
+    <div class="grp">FİRMA VE ERİŞİM</div>
+    <div class="it">Şirket Bilgileri</div><div class="it">Kullanıcılar ve yetkiler</div><div class="it">İzin politikaları</div>
+    <div class="grp">İŞLEMLER</div>
+    <div class="it">Dinamik Listeler</div><div class="it">Numara Serileri</div><div class="it">E-İşlemler</div><div class="it">Entegrasyonlar</div>
+    <div class="it new">✦ AI sağlayıcı ayarları <span class="tag">yeni</span></div>
+    <div class="grp">SİSTEM</div>
+    <div class="it">Lisans ve kota</div><div class="it">Yedekleme</div><div class="it">Sistem Bilgileri</div>
+  </div>
+  <div class="main">
+    <h2>Ayarlar</h2>
+    <div style="color:var(--mut)">Satıra tıklayınca “AI sağlayıcı ayarları” ekranı kendi sekmesinde açılır (bugün aramayla açılan aynı ekran).</div>
+    <div class="card">
+      <b>Yapay zekâ sağlayıcı ayarları</b>
+      <div class="row"><span>Aktif sağlayıcı</span><span>OpenAI</span></div>
+      <div class="row"><span>Anahtar</span><span class="st">Kayıtlı</span></div>
+    </div>
+  </div>
+</div>
+
+<ul class="note">
+<li>Satırı yalnız ekranı görme yetkisi olan kullanıcılar görür (bugünkü arama sonucuyla aynı kural).</li>
+<li>Menü kullanıcı özelleştirmesi (adı değiştirme, sıra) mevcut Ayarlar menüsü gibi çalışır.</li>
+<li>Alternatif: Sistem grubunda Lisans ve kota'nın üstüne koymak. Entegrasyonlar'ın altı tercih edildi çünkü AI de bir dış hizmet bağlantısı.</li>
+</ul>
+</body></html>
