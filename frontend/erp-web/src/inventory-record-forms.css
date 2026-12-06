@@ -183,14 +183,14 @@
 
 /* Kart türü: Mal / Hizmet segmenti */
 .inventory-item-record-form .stock-kind-segment { display: flex; align-items: center; gap: 0; margin: 0 0 12px; flex-wrap: wrap; }
-.inventory-item-record-form .stock-kind-segment button { border: 1px solid var(--nx-line, #d0d5dd); background: transparent; padding: 6px 18px; font: inherit; cursor: pointer; }
+.inventory-item-record-form .stock-kind-segment button { border: 1px solid var(--nx-line); background: transparent; padding: 6px 18px; font: inherit; cursor: pointer; }
 .inventory-item-record-form .stock-kind-segment button:first-of-type { border-radius: 6px 0 0 6px; }
 .inventory-item-record-form .stock-kind-segment button:nth-of-type(2) { border-radius: 0 6px 6px 0; margin-left: -1px; }
-.inventory-item-record-form .stock-kind-segment button.is-active { background: var(--nx-accent, #2563eb); color: #fff; border-color: var(--nx-accent, #2563eb); }
+.inventory-item-record-form .stock-kind-segment button.is-active { background: var(--nx-primary); color: var(--nx-primary-on-ink); border-color: var(--nx-primary); }
 .inventory-item-record-form .stock-kind-segment button:disabled { cursor: not-allowed; opacity: 0.7; }
 .inventory-item-record-form .stock-kind-segment small { margin-left: 12px; opacity: 0.75; }
-.stock-kind-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; background: var(--nx-accent-soft, #e0e7ff); color: var(--nx-accent, #2563eb); }
+.stock-kind-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; background: var(--nx-primary-soft); color: var(--nx-primary); }
 .service-item-list { margin: 12px 0; }
 .service-item-list table { width: 100%; border-collapse: collapse; }
-.service-item-list th, .service-item-list td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--nx-line, #e4e7ec); }
+.service-item-list th, .service-item-list td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--nx-line); }
 .service-item-list tbody tr { cursor: pointer; }
