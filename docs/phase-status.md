@@ -1868,7 +1868,7 @@ Plan `docs/superpowers/plans/2026-11-26-belge-kurallari-3-kurallar.md`; onaylı 
 
 - `TenantCustomPageRevision.MigrationBatch` (toplu şablon taşıma aracının revizyon grubu) artık kodda yok: entity property'si, Platform ve Tenant eşlemesi ve `(TenantId, MigrationBatch)` indeks tanımı kaldırıldı; taşıma aracı daha önce silinmişti.
 - Expand → contract (`docs/release-migrations.md`): `20261128145535_RemoveMigrationBatchFromModel` (Platform) ve `20261128145545_RemoveTenantMigrationBatchFromModel` (Tenant) boş gövdelidir; sütun ve indeks bu sürümde veritabanında kalır, önceki sürüm onları okuyabilir.
-- **Sonraki sürüm (yapılmadı):** elle yazılacak migration önce `IX_TenantCustomPageRevisions_TenantId_MigrationBatch` indeksini, sonra `MigrationBatch` sütununu düşürür (Platform + her tenant DB), yedek + prova ile.
+- **Sonraki sürüm (2026-12-06, DropMigrationBatchColumn):** elle yazılacak migration önce `IX_TenantCustomPageRevisions_TenantId_MigrationBatch` indeksini, sonra `MigrationBatch` sütununu düşürür (Platform + her tenant DB), yedek + prova ile.
 - Doğrulanan: `dotnet ef migrations has-pending-model-changes` iki bağlamda temiz, çözüm derleniyor. Doğrulanmayan: SQL Server'da boş migration'ların uygulanması (yalnız geçmiş kaydı).
 
 ### Standartlar tüm firmalara açık (2026-11-28)
