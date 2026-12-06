@@ -11,6 +11,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Users,
 } from "lucide-react";
 import type { Locale } from "./WorkspaceComponents";
@@ -165,6 +166,13 @@ export function WorkspaceSettingsPage({
       icon: Link2,
     },
     {
+      id: "ai-settings",
+      group: "operations",
+      label: "AI sağlayıcı ayarları",
+      en: "AI provider settings",
+      icon: Sparkles,
+    },
+    {
       id: "notifications",
       group: "workspace",
       label: "Bildirim Ayarları",
@@ -191,6 +199,8 @@ export function WorkspaceSettingsPage({
         category={category}
         english={english}
         onSelect={(item) => {
+          // Opens the AI provider settings screen in its own tab; the category stays where it was.
+          if (item.id === "ai-settings") { onNavigate("ai-settings"); return; }
           setCategory(item.id);
           if (item.id === "notifications") setTab("notifications");
           if (item.id === "storage") setTab("storage");
