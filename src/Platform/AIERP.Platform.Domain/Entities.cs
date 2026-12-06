@@ -944,6 +944,7 @@ public sealed class StockItem
     public int ProcurementLeadTimeDays { get; set; }
     public int ManufacturingLeadTimeDays { get; set; }
     public InventoryTrackingMode TrackingMode { get; set; }
+    public StockItemKind ItemKind { get; set; } = StockItemKind.Goods;
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public byte[] RowVersion { get; set; } = [];
@@ -973,6 +974,7 @@ public sealed class StockItemCategory
 }
 
 public enum InventoryTrackingMode { None = 0, Lot = 1, Serial = 2 }
+public enum StockItemKind { Goods = 0, Service = 1 }
 
 public enum ManufacturingOrderStatus { Planned = 1, Released = 2, Completed = 3, Cancelled = 4 }
 public enum ManufacturingOperationStatus { Planned = 1, InProgress = 2, Completed = 3 }

@@ -173,7 +173,8 @@ public sealed record StockItemView(Guid Id, string Code, string Name, string? Ba
     decimal? ReorderPoint = null, decimal SafetyStock = 0m, decimal? NetWeight = null, decimal? GrossWeight = null,
     decimal? Length = null, decimal? Width = null, decimal? Height = null, string? ProductImageUrl = null,
     string? PurchaseAccountCode = null, string? SalesAccountCode = null, string? CostAccountCode = null, string? MarketplaceProductId = null,
-    Guid? ParentStockItemId = null, bool IsVariantParent = false, decimal WithholdingTaxPercent = 0m, decimal StampTaxPercent = 0m);
+    Guid? ParentStockItemId = null, bool IsVariantParent = false, decimal WithholdingTaxPercent = 0m, decimal StampTaxPercent = 0m,
+    StockItemKind ItemKind = StockItemKind.Goods);
 public sealed record StockItemVariantWriteRequest(string Code, string Name, string? Barcode, IReadOnlyDictionary<string, string> Attributes);
 public sealed record StockItemVariantView(Guid Id, string Code, string Name, string? Barcode, IReadOnlyDictionary<string, string> Attributes, bool IsActive);
 public sealed record InventoryTrackingAllocationRequest(string TrackingCode, decimal Quantity, DateOnly? ExpiryDate = null);
@@ -210,7 +211,7 @@ public sealed record StockItemWriteRequest(string Code, string Name, string? Bar
     decimal? GrossWeight = null, decimal? Length = null, decimal? Width = null, decimal? Height = null,
     string? ProductImageUrl = null, string? PurchaseAccountCode = null, string? SalesAccountCode = null,
     string? CostAccountCode = null, string? MarketplaceProductId = null, IReadOnlyList<StockItemVariantWriteRequest>? Variants = null,
-    decimal WithholdingTaxPercent = 0m, decimal StampTaxPercent = 0m);
+    decimal WithholdingTaxPercent = 0m, decimal StampTaxPercent = 0m, StockItemKind ItemKind = StockItemKind.Goods);
 public sealed record StockItemUpdateRequest(string Code, string Name, string? Barcode, string UnitCode, string? Category, decimal MinimumStock, byte[]? RowVersion,
     InventoryTrackingMode? TrackingMode = null, int ProcurementLeadTimeDays = 0, int ManufacturingLeadTimeDays = 0,
     decimal? PurchaseListPrice = null, decimal? SalesListPrice = null, string PriceCurrencyCode = "TRY",
@@ -219,7 +220,7 @@ public sealed record StockItemUpdateRequest(string Code, string Name, string? Ba
     decimal? MaximumStock = null, decimal? ReorderPoint = null, decimal SafetyStock = 0m, decimal? NetWeight = null,
     decimal? GrossWeight = null, decimal? Length = null, decimal? Width = null, decimal? Height = null,
     string? ProductImageUrl = null, string? PurchaseAccountCode = null, string? SalesAccountCode = null,
-    string? CostAccountCode = null, string? MarketplaceProductId = null, decimal WithholdingTaxPercent = 0m, decimal StampTaxPercent = 0m);
+    string? CostAccountCode = null, string? MarketplaceProductId = null, decimal WithholdingTaxPercent = 0m, decimal StampTaxPercent = 0m, StockItemKind? ItemKind = null);
 public sealed record StockItemStateChangeRequest(byte[]? RowVersion, bool Confirmation);
 public sealed record WarehouseView(Guid Id, string Code, string Name, bool IsActive, byte[] RowVersion);
 public sealed record WarehouseLocationView(Guid Id, Guid WarehouseId, string Code, string Name, Guid? ParentLocationId, bool IsActive, byte[] RowVersion);
@@ -1313,6 +1314,8 @@ public static class CustomerLedgerBalanceCalculator
 
 public static class InventoryValidation
 {
+    public const string ServiceNotAllowedMessage = "Hizmet kartları stok hareketi oluşturamaz; yalnızca fatura satırlarında kullanılabilir.";
+
     public static Dictionary<string, string[]>? Validate(StockItemWriteRequest request)
     {
         var errors = new Dictionary<string, string[]>();
@@ -1336,6 +1339,16 @@ public static class InventoryValidation
         if (request.ProductImageUrl?.Trim().Length > 1000) errors["productImageUrl"] = ["Görsel bağlantısı en fazla 1000 karakter olabilir."];
         if (request.PurchaseAccountCode?.Trim().Length > 40 || request.SalesAccountCode?.Trim().Length > 40 || request.CostAccountCode?.Trim().Length > 40) errors["accountCodes"] = ["Muhasebe hesap kodları en fazla 40 karakter olabilir."];
         if (request.MarketplaceProductId?.Trim().Length > 120) errors["marketplaceProductId"] = ["Pazaryeri ürün kimliği en fazla 120 karakter olabilir."];
+        if (!Enum.IsDefined(request.ItemKind)) errors["itemKind"] = ["Kart türü Goods (Mal) veya Service (Hizmet) olmalıdır."];
+        else if (request.ItemKind == StockItemKind.Service)
+        {
+            if (request.TrackingMode != InventoryTrackingMode.None) errors["trackingMode"] = ["Hizmet kartında lot/seri takibi kullanılamaz."];
+            if (request.Variants is { Count: > 0 }) errors["variants"] = ["Hizmet kartında varyant tanımlanamaz."];
+            if (request.MinimumStock != 0 || request.MaximumStock is { } mx && mx != 0 || request.ReorderPoint is { } rp && rp != 0 || request.SafetyStock != 0)
+                errors["minimumStock"] = ["Hizmet kartında minimum/azami stok, yeniden sipariş noktası ve emniyet stoğu kullanılamaz."];
+            if (request.NetWeight is { } nw && nw != 0 || request.GrossWeight is { } gw && gw != 0 || request.Length is { } ln && ln != 0 || request.Width is { } wd && wd != 0 || request.Height is { } ht && ht != 0)
+                errors["netWeight"] = ["Hizmet kartında ağırlık ve boyut bilgisi kullanılamaz."];
+        }
         return errors.Count == 0 ? null : errors;
     }
 

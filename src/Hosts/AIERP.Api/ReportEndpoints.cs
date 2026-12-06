@@ -1444,7 +1444,7 @@ public static class ReportEndpoints
             .Union(db.SalesOrderReservations.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesOrderReservationStatus.Active)
                 .Select(x => new { StockItemId = x.OrderLine.StockItemId, x.WarehouseId }));
         return from key in keys.Distinct()
-               join item in db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId) on key.StockItemId equals item.Id
+               join item in db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods) on key.StockItemId equals item.Id
                join warehouse in db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId) on key.WarehouseId equals warehouse.Id
                let onHand = db.InventoryTransactions.Where(x => x.TenantId == tenantId && x.StockItemId == item.Id && x.WarehouseId == warehouse.Id)
                    .Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity)

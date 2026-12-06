@@ -1,3 +1,4 @@
+using AIERP.Platform.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace AIERP.Api;
@@ -15,6 +16,19 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
                 code = "license.storage_limit",
                 usedBytes = exceeded.UsedBytes,
                 maxBytes = exceeded.MaxBytes
+            }, cancellationToken);
+            return true;
+        }
+
+        if (exception is ServiceStockItemMovementException serviceMovement)
+        {
+            httpContext.Response.Clear();
+            httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await httpContext.Response.WriteAsJsonAsync(new
+            {
+                title = "Hizmet kartı stok hareketi oluşturamaz.",
+                status = 400,
+                errors = new Dictionary<string, string[]> { ["stockItemId"] = [serviceMovement.Message] }
             }, cancellationToken);
             return true;
         }
