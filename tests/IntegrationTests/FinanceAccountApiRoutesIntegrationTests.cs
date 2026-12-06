@@ -257,6 +257,7 @@ public sealed class FinanceAccountApiRoutesIntegrationTests
         using var applied = await apply.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.NotNull(applied);
         Assert.Equal(242, applied.RootElement.GetProperty("addedCount").GetInt32());
+        Assert.Equal(10, applied.RootElement.GetProperty("defaultMappingCount").GetInt32());
         Assert.Equal(1, applied.RootElement.GetProperty("preservedExistingCount").GetInt32());
 
         using var repeatedApply = await client.PostAsync("/api/finance/general-ledger/accounts/standard-chart/apply", content: null);
@@ -264,6 +265,7 @@ public sealed class FinanceAccountApiRoutesIntegrationTests
         using var repeated = await repeatedApply.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.NotNull(repeated);
         Assert.Equal(0, repeated.RootElement.GetProperty("addedCount").GetInt32());
+        Assert.Equal(0, repeated.RootElement.GetProperty("defaultMappingCount").GetInt32());
         Assert.Equal(243, repeated.RootElement.GetProperty("preservedExistingCount").GetInt32());
 
         using var accountsResponse = await client.GetAsync("/api/finance/general-ledger/accounts");

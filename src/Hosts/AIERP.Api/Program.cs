@@ -7971,7 +7971,8 @@ generalLedger.MapPost("/accounts/standard-chart/apply", async (ClaimsPrincipal p
         IsActive = true,
         StatementSection = x.Section
     }));
-    if (additions.Length > 0)
+    var defaultMappingCount = await StandardChartDefaultMappings.AddMissingAsync(db, tenantId);
+    if (additions.Length > 0 || defaultMappingCount > 0)
     {
         db.AuditEvents.Add(new AuditEvent
         {
@@ -7986,6 +7987,7 @@ generalLedger.MapPost("/accounts/standard-chart/apply", async (ClaimsPrincipal p
     {
         template = "TurkishUniformChartOfAccounts",
         addedCount = additions.Length,
+        defaultMappingCount,
         preservedExistingCount = existing.Count(x => TurkishUniformChartOfAccounts.Accounts.Any(a => string.Equals(a.Code, x, StringComparison.OrdinalIgnoreCase))),
         totalAccounts = TurkishUniformChartOfAccounts.Accounts.Length
     });

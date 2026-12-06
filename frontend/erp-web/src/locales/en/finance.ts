@@ -1257,7 +1257,7 @@ export const englishPatterns: Array<[RegExp, string]> = [
   [/^Mizan hareketleri ve kapanış bakiyeleri dengeli · (.+?)\.$/, 'Trial balance movements and closing balances are balanced · $1.'],
   [/^(.+?) hareketli hesapta (.+?) eşlemesi eksik\. Profil tamamlanmadan rapor eksiksiz değildir\.$/, '$2 mapping is missing on $1 accounts with activity. The report is incomplete until the profile is completed.'],
   [/^(.+?) hesabı eklendi\.$/, 'Account $1 added.'],
-  [/^Tek Düzen Hesap Planı uygulandı: (.+?) hesap eklendi, (.+?) mevcut hesap korundu\. Muhasebe eşleştirmeleri ayrıca yapılmalıdır\.$/, 'Uniform Chart of Accounts applied: $1 accounts added, $2 existing accounts preserved. Accounting mappings must be set up separately.'],
+  [/^Tek Düzen Hesap Planı uygulandı: (.+?) hesap eklendi, (.+?) mevcut hesap korundu, (.+?) varsayılan muhasebe eşleştirmesi kuruldu\. Kasa\/banka ve kalan eşleştirmeler ayrıca yapılmalıdır\.$/, 'Uniform Chart of Accounts applied: $1 accounts added, $2 existing accounts preserved, $3 default accounting mappings created. Cash/bank and remaining mappings must be set up separately.'],
   [/^(.+?) manuel yevmiye fişi kaydedildi\.$/, 'Manual journal entry $1 saved.'],
   [/^(.+?) ters kayıt oluşturuldu\.$/, 'Reversal $1 created.'],
   [/^(.+?) kaynak aktarıldı, (.+?) kaynak aktarılamadı\.$/, '$1 sources posted, $2 sources could not be posted.'],
