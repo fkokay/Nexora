@@ -519,7 +519,7 @@ html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .main-area 
 #root .nx-shell-toast-tabs b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nx-text); }
 #root .nx-shell-toast-tabs small { color: var(--nx-muted); white-space: nowrap; }
 #root .nx-shell-toast-tabs li.is-dirty b::after { content: " •"; color: var(--nx-warn); }
-#root .nx-shell-toast-tabs button { min-height: 0; padding: 2px 9px; border: 1px solid var(--nx-line); border-radius: 6px; background: var(--nx-surface); color: var(--nx-danger, #c4321f); font: inherit; cursor: pointer; }
+#root .nx-shell-toast-tabs button { min-height: 0; padding: 2px 9px; border: 1px solid var(--nx-line); border-radius: 6px; background: var(--nx-surface); color: var(--nx-bad); font: inherit; cursor: pointer; }
 #root .nx-shell-toast-tabs button:disabled { color: var(--nx-muted); border-style: dashed; cursor: not-allowed; }
 @keyframes nx-shell-toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #root .nx-shell-toast { animation: none; } }
