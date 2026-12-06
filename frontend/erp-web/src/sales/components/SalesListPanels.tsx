@@ -1,12 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type {
   SalesDeliverySummary,
-  SalesInvoiceDetail,
-  SalesInvoiceSummary,
-  SalesOrderDetail,
-  SalesOrderSummary,
-  SalesQuoteDetail,
-  SalesQuoteSummary,
 } from "../../erp-types";
 import { StatusTag } from "../../list-page/StatusTag";
 import type { RecordDetailFact, RecordDetailMetric, RecordDetailRelated } from "../../list-page/RecordDetailPanel";
@@ -21,7 +15,6 @@ import {
   SalesPanelLines,
   SalesPanelLinesPreview,
   SalesPanelRows,
-  SalesPanelSection,
   SalesPanelStats,
   panelMoney,
   type SalesChainItem,
@@ -113,159 +106,6 @@ function amounts(detail: { grandTotal: number; subtotal: number; discountTotal: 
     { label: "İskonto", value: money(detail.discountTotal) },
     { label: "KDV", value: money(detail.taxTotal) },
   ];
-}
-
-export function QuoteListPanel({ row, onOpenOrder, ...controls }: SalesPanelControls<SalesQuoteDetail> & { row: SalesQuoteSummary; onOpenOrder?: (id: string) => void }) {
-  return (
-    <PanelFrame
-      {...controls}
-      label="Satış teklifi özeti"
-      code={row.code}
-      title={row.customerName}
-      tags={<Tag kind="quote" status={row.status} />}
-      tabs={SUMMARY_TABS}
-      render={(tab, detail, showTab) => {
-        const lines = linesOf(detail).map((line) => ({ key: String(line.lineNumber), ...line }));
-        if (tab === "lines") return <SalesPanelLines currency={detail.currencyCode} lines={lines} />;
-        const chain: SalesChainItem[] = [];
-        if (detail.salesRequestCode) chain.push({ key: "request", code: detail.salesRequestCode, label: "Satış talebi" });
-        chain.push({ key: "self", code: row.code, label: "Bu teklif", current: true });
-        if (row.salesOrderCode) chain.push({ key: "order", code: row.salesOrderCode, label: "Satış siparişi", onOpen: row.salesOrderId ? () => onOpenOrder?.(row.salesOrderId!) : undefined });
-        return (
-          <>
-            <SalesPanelStats items={amounts(detail)} />
-            <SalesPanelFacts
-              items={[
-                { label: "Teklif tarihi", value: date(row.quoteDate) },
-                { label: "Geçerlilik", value: date(row.validUntil) },
-                { label: "Plasiyer", value: row.salespersonName || "—" },
-                { label: "Revizyon", value: row.revisionNumber },
-              ]}
-            />
-            <SalesPanelChain items={chain} />
-            <SalesPanelLinesPreview lines={lines} currency={detail.currencyCode} onShowAll={() => showTab("lines")} />
-          </>
-        );
-      }}
-    />
-  );
-}
-
-export function OrderListPanel({ row, deliveries = [], onOpenQuote, onOpenDelivery, ...controls }: SalesPanelControls<SalesOrderDetail> & { row: SalesOrderSummary; deliveries?: SalesDeliverySummary[]; onOpenQuote?: (id: string) => void; onOpenDelivery?: (id: string) => void }) {
-  return (
-    <PanelFrame
-      {...controls}
-      label="Satış siparişi özeti"
-      code={row.code}
-      title={row.customerName}
-      tags={<Tag kind="order" status={row.status} />}
-      tabs={SUMMARY_TABS}
-      render={(tab, detail, showTab) => {
-        const lines = linesOf(detail).map((line) => ({ key: String(line.lineNumber), ...line }));
-        if (tab === "lines") return <SalesPanelLines currency={detail.currencyCode} lines={lines} />;
-        const chain: SalesChainItem[] = [];
-        if (row.quoteCode) chain.push({ key: "quote", code: row.quoteCode, label: "Satış teklifi", onOpen: row.quoteId ? () => onOpenQuote?.(row.quoteId!) : undefined });
-        chain.push({ key: "self", code: row.code, label: "Bu sipariş", current: true });
-        chain.push(...deliveries.map((delivery) => ({
-          key: `delivery-${delivery.id}`,
-          code: delivery.code,
-          label: "Satış irsaliyesi",
-          meta: date(delivery.deliveryDate),
-          status: salesListTag("delivery", delivery.status),
-          onOpen: delivery.id ? () => onOpenDelivery?.(delivery.id) : undefined,
-        })));
-        return (
-          <>
-            <SalesPanelStats items={amounts(detail)} />
-            <SalesPanelFacts
-              items={[
-                { label: "Sipariş tarihi", value: date(row.orderDate) },
-                { label: "Teslim tarihi", value: date(row.requestedDeliveryDate) },
-              ]}
-            />
-            <SalesPanelChain items={chain} />
-            <SalesPanelLinesPreview lines={lines} currency={detail.currencyCode} onShowAll={() => showTab("lines")} />
-          </>
-        );
-      }}
-    />
-  );
-}
-
-const paymentMethods: Record<string, string> = { Cash: "Nakit", "Bank transfer": "Havale / EFT", Card: "Kart", Check: "Çek" };
-
-export function InvoiceListPanel({ row, ...controls }: SalesPanelControls<SalesInvoiceDetail> & { row: SalesInvoiceSummary }) {
-  return (
-    <PanelFrame
-      {...controls}
-      label="Satış faturası özeti"
-      code={row.code}
-      title={row.customerName}
-      tags={<Tag kind="invoice" status={row.status} />}
-      tabs={[...SUMMARY_TABS, { id: "collections", label: "Tahsilat" }]}
-      render={(tab, detail, showTab) => {
-        const money = (value: number) => panelMoney(value, detail.currencyCode);
-        const lines = linesOf(detail).map((line) => ({ key: line.id, ...line }));
-        if (tab === "lines") return <SalesPanelLines currency={detail.currencyCode} lines={lines} />;
-        if (tab === "collections") {
-          const collections = Array.isArray(detail.collections) ? detail.collections : [];
-          return (
-            <>
-              <SalesPanelFacts
-                items={[
-                  { label: "Tahsil edilen", value: money(detail.paidAmount) },
-                  { label: "İade edilen", value: money(detail.returnedAmount) },
-                  { label: "Kalan", value: money(detail.outstandingAmount) },
-                ]}
-              />
-              <SalesPanelSection title="Tahsilat">
-                <SalesPanelRows
-                  empty="Henüz tahsilat yok."
-                  rows={collections.map((collection) => ({
-                    key: collection.id,
-                    label: <span className="nx-code">{collection.code}</span>,
-                    meta: (
-                      <>
-                        <span>{date(collection.collectionDate)}</span> · <span>{paymentMethods[collection.paymentMethod] ?? collection.paymentMethod}</span>
-                        {collection.status === "Voided" && (
-                          <>
-                            {" "}
-                            · <span>İptal</span>
-                          </>
-                        )}
-                      </>
-                    ),
-                    value: panelMoney(collection.amount, collection.currencyCode),
-                  }))}
-                />
-              </SalesPanelSection>
-            </>
-          );
-        }
-        const chain: SalesChainItem[] = [];
-        if (row.orderCode) chain.push({ key: "order", code: row.orderCode, label: "Satış siparişi" });
-        if (row.deliveryCode) chain.push({ key: "delivery", code: row.deliveryCode, label: "Satış irsaliyesi" });
-        chain.push({ key: "self", code: row.code, label: "Bu fatura", current: true });
-        for (const item of Array.isArray(detail.returns) ? detail.returns : [])
-          chain.push({ key: `return-${item.id}`, code: item.code, label: "Satış iadesi", status: salesListTag("return", item.status) });
-        return (
-          <>
-            <SalesPanelStats
-              items={[
-                { label: "Genel toplam", value: money(detail.grandTotal) },
-                // Neutral: without a due date an unpaid amount is not a warning.
-                { label: "Kalan", value: money(detail.outstandingAmount) },
-                { label: "Matrah", value: money(detail.subtotal - detail.discountTotal) },
-                { label: "KDV", value: money(detail.taxTotal) },
-              ]}
-            />
-            <SalesPanelChain items={chain} />
-            <SalesPanelLinesPreview lines={lines} currency={detail.currencyCode} onShowAll={() => showTab("lines")} />
-          </>
-        );
-      }}
-    />
-  );
 }
 
 type DeliveryDetail = {

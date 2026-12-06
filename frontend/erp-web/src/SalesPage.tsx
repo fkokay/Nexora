@@ -44,10 +44,8 @@ import {
   listAmount,
   listTag,
 } from "./sales/components/salesListCells";
-import { useSalesListPanel } from "./sales/useSalesListPanel";
 import { SalesListPanelToggle } from "./sales/components/SalesListDetailPanel";
 import { SalesListFooter, pageAmount, pageAmountHint } from "./sales/components/SalesListFooter";
-import { InvoiceListPanel, OrderListPanel, QuoteListPanel, SalesListPanelEmpty } from "./sales/components/SalesListPanels";
 import { PURCHASE_REQUEST_CODE_FIELDS, PURCHASE_REQUEST_LIST_WIDTHS, PURCHASE_REQUEST_NUMBER_FIELDS, PURCHASE_REQUEST_OPEN_EVENT, PurchaseRequestFlow, PurchaseRequestListEmpty, PurchaseRequestListPanel, PurchaseRequestTag, purchaseRequestSummaryCards, supplierQuoteDocumentStatus, takePurchaseRequestOpen, usePurchaseListPanel } from "./purchasing/purchaseRequestList";
 import { PURCHASE_ORDER_CODE_FIELDS, PURCHASE_ORDER_LIST_WIDTHS, PURCHASE_ORDER_NUMBER_FIELDS, PurchaseOrderFlow, PurchaseOrderListEmpty, PurchaseOrderListPanel, PurchaseOrderTag, isPurchaseOrderOverdue, purchaseOrderSummaryCards } from "./purchasing/purchaseOrderList";
 import type { BulkAction } from "./list-page/BulkActionBar";
@@ -359,7 +357,6 @@ export function SalesPage({
   }, [actionCustomerId, token]);
   const [salesListPage, setSalesListPage] = useState(1),
     [salesListTotal, setSalesListTotal] = useState(0);
-  const [orderDeliveries, setOrderDeliveries] = useState<SalesDeliverySummary[]>([]);
   const [invoiceCreateOpen, setInvoiceCreateOpen] = useState(openInvoiceCreate);
   const [quoteStatusFilter, setQuoteStatusFilter] = useState("");
   const [quoteDateFrom, setQuoteDateFrom] = useState("");
@@ -2054,31 +2051,10 @@ export function SalesPage({
         ? visibleInvoices
         : [];
   const listCurrent = listRows.find((row) => row.id === selectedSalesId);
-  const currentOrderId = orderListScreen ? listCurrent?.id ?? null : null;
-  useEffect(() => {
-    setOrderDeliveries([]);
-    if (!currentOrderId) return;
-    let active = true;
-    void loadSalesOrderDeliveries(currentOrderId, token).then((deliveries) => {
-      if (active) {
-        setOrderDeliveries(deliveries);
-      }
-    }).catch(() => {
-      if (active) setOrderDeliveries([]);
-    });
-    return () => { active = false; };
-  }, [currentOrderId, token]);
   const listTarget = listCurrent ?? (salesTicked.length === 1 ? listRows.find((row) => row.id === salesTicked[0]) : undefined);
   const salesListActive =
     (quoteListScreen || orderListScreen || invoiceListScreen) &&
     !detail && !orderDetail && !invoiceId && !salesPageDialogOpen && !invoiceCreateOpen;
-  const salesPanel = useSalesListPanel<SalesQuoteDetail | SalesOrderDetail | AppTypes.SalesInvoiceDetail>({
-    active: salesListActive,
-    token,
-    currentId: listCurrent?.id ?? null,
-    path: (id) => `/api/sales/${quoteListScreen ? "quotes" : orderListScreen ? "orders" : "invoices"}/${id}`,
-    reloadKey: listCurrent ? JSON.stringify(listCurrent) : undefined,
-  });
   const ownsActionBar =
     !orderDetail && !invoiceId && (createQuotePage || createOrderPage || quoteListScreen || orderListScreen);
   const salesNewCommand: CommandSpec | undefined = salesPageDialogOpen
@@ -2253,53 +2229,6 @@ export function SalesPage({
       />
     );
   }
-  const salesPanelOpen = salesPanel.open && salesListActive;
-  const panelControls = {
-    error: salesPanel.error,
-    onClose: salesPanel.close,
-    takeFocus: salesPanel.takeFocus,
-    openDisabled: busy,
-  };
-  let salesListPanel: React.ReactNode = null;
-  if (salesPanelOpen) {
-    if (quoteListScreen)
-      salesListPanel = listCurrent ? (
-        <QuoteListPanel
-          {...panelControls}
-          row={listCurrent as SalesQuoteSummary}
-          detail={salesPanel.detail as SalesQuoteDetail | null}
-          onOpen={() => void openQuote(listCurrent.id)}
-          onOpenOrder={(id) => { setPageParams("sales-order-document", { id }); onNavigate("sales-order-document"); }}
-        />
-      ) : (
-        <SalesListPanelEmpty kind="quote" />
-      );
-    else if (orderListScreen)
-      salesListPanel = listCurrent ? (
-        <OrderListPanel
-          {...panelControls}
-          row={listCurrent as SalesOrderSummary}
-          detail={salesPanel.detail as SalesOrderDetail | null}
-          onOpen={() => void openOrder(listCurrent.id)}
-          onOpenQuote={(id) => { setPageParams("sales-quote-document", { id }); onNavigate("sales-quote-document"); }}
-          deliveries={orderDeliveries}
-          onOpenDelivery={(id) => { setPageParams("sales-delivery-document", { id }); onNavigate("sales-delivery-document"); }}
-        />
-      ) : (
-        <SalesListPanelEmpty kind="order" />
-      );
-    else if (invoiceListScreen)
-      salesListPanel = listCurrent ? (
-        <InvoiceListPanel
-          {...panelControls}
-          row={listCurrent as SalesInvoiceSummary}
-          detail={salesPanel.detail as AppTypes.SalesInvoiceDetail | null}
-          onOpen={() => void openInvoice(listCurrent.id)}
-        />
-      ) : (
-        <SalesListPanelEmpty kind="invoice" />
-      );
-  }
   const salesListFooter = (
     <SalesListFooter
       ticked={salesTicked.length}
@@ -2321,7 +2250,7 @@ export function SalesPage({
     bulkActions: salesListActive ? salesBulkActions : undefined,
     onOpen: (id: string) => void (quoteListScreen ? openQuote(id) : openOrder(id)),
   };
-  const salesListBodyClass = `sales-list-body${salesListPanel ? " has-detail" : ""}`;
+  const salesListBodyClass = "sales-list-body";
   return (
     <div className="list-v2 sales-lv2-root">
       {ownsActionBar && <PageCommandsSlot commands={salesCommands} />}
@@ -2366,7 +2295,6 @@ export function SalesPage({
               onQuoteDateToChange={setQuoteDateTo}
               toolsSlotRef={setSalesGridToolsSlot}
               onRefresh={() => void load()}
-              extra={<SalesListPanelToggle open={salesPanel.open} onToggle={salesPanel.toggle} />}
             />
             {activeTab === "invoices" && invoiceCustomer && (
               <div className="notice sales-customer-filter" role="status">
@@ -2466,8 +2394,6 @@ export function SalesPage({
             ticked={salesTicked}
             onTickedChange={setSalesTicked}
             listFooter={salesListFooter}
-            listPanel={salesListPanel}
-            listBodyRef={salesPanel.rootRef}
             listBodyClass={salesListBodyClass}
             search={search}
             fields={invoiceScreenFields}
@@ -2498,7 +2424,7 @@ export function SalesPage({
             commandsSuspended={!!invoiceId || !!orderDetail}
           />
         ) : activeTab === "quotes" ? (
-          <div ref={salesPanel.rootRef} className={salesListBodyClass}>
+          <div className={salesListBodyClass}>
             <section
               className="sales-document-list-card list-v2-list"
               aria-label="Satış teklifi listesi"
@@ -2523,10 +2449,9 @@ export function SalesPage({
                 codeFields={SALES_CODE_FIELDS}
               />
             </section>
-            {salesListPanel}
           </div>
         ) : (
-          <div ref={salesPanel.rootRef} className={salesListBodyClass}>
+          <div className={salesListBodyClass}>
             <section
               className="sales-document-list-card list-v2-list"
               aria-label="Satış siparişi listesi"
@@ -2551,7 +2476,6 @@ export function SalesPage({
                 codeFields={SALES_CODE_FIELDS}
               />
             </section>
-            {salesListPanel}
           </div>
         ))}
       {quoteFieldCatalogOpen && (
@@ -10912,8 +10836,6 @@ function SalesInvoiceTable({
   ticked = [],
   onTickedChange,
   listFooter,
-  listPanel,
-  listBodyRef,
   listBodyClass = "sales-list-body",
 }: {
   invoices: SalesInvoiceSummary[];
@@ -10945,8 +10867,6 @@ function SalesInvoiceTable({
   onTickedChange?: (ids: string[]) => void;
   /** Footer and detail panel of the list (owned by SalesPage, which also renders the summary cards). */
   listFooter?: React.ReactNode;
-  listPanel?: React.ReactNode;
-  listBodyRef?: React.Ref<HTMLDivElement>;
   listBodyClass?: string;
 }) {
   const [busy, setBusy] = useState(false),
@@ -11168,7 +11088,7 @@ function SalesInvoiceTable({
         </div>
       )}
       {!entryPage && (
-        <div ref={listBodyRef} className={listBodyClass}>
+        <div className={listBodyClass}>
           <section className="sales-invoice-list-card list-v2-list" aria-label="Satış faturası listesi">
             <SalesDocumentGrid
               gridId="sales-invoices"
@@ -11199,7 +11119,6 @@ function SalesInvoiceTable({
               codeFields={SALES_CODE_FIELDS}
             />
           </section>
-          {listPanel}
         </div>
       )}
       {createOpen && (

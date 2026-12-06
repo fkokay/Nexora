@@ -251,64 +251,6 @@ describe('Satış Faturaları list', () => {
     await waitFor(() => expect(document.querySelector('.doc-surface')).not.toBeNull());
   });
 
-  it('the detail panel (Ctrl+.) shows the current invoice: Özet, belge zinciri, Satırlar, Tahsilat', async () => {
-    renderScreen(<SalesInvoicesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
-    await settle();
-    togglePanel();
-    await waitFor(() => expect(panel()).not.toBeNull());
-    expect(panel().textContent).toContain('Özetini görmek için listeden bir fatura seçin.');
-    expect(fetched('/api/sales/invoices/i1')).toBe(0);
-    fireEvent.click(row('F-i1'));
-    await waitFor(() => expect(within(panel()).getByText('Kalan')).toBeTruthy());
-    const p = within(panel());
-    expect(p.getByRole('heading', { name: 'Acme' })).toBeTruthy();
-    expect(panel().querySelector('.nx-status-tag.is-ok')?.textContent).toBe('Kesildi');
-    expect(p.getByText('Genel toplam').nextElementSibling?.textContent).toBe('1.200,00 TRY');
-    expect(p.getByText('Kalan').nextElementSibling?.textContent).toBe('800,00 TRY');
-    const chain = Array.from(panel().querySelectorAll('.sales-ld-chain li')).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
-    expect(chain).toEqual(['S-o1 Satış siparişi', 'I-d1 Satış irsaliyesi', 'F-i1 Bu fatura']);
-    // Özet previews the first lines; "tümü" opens the Satırlar tab.
-    expect(within(p.getByRole('region', { name: 'Satırlar' })).getByText('Koli 40x30')).toBeTruthy();
-    fireEvent.click(p.getByRole('button', { name: 'tümü' }));
-    expect(p.getByRole('tab', { name: 'Satırlar' }).getAttribute('aria-selected')).toBe('true');
-    expect(p.getByText(/Koli 40x30/)).toBeTruthy();
-    expect(p.getByText(/Streç film/)).toBeTruthy();
-    fireEvent.click(p.getByRole('tab', { name: 'Tahsilat' }));
-    expect(p.getByText('TAH-1')).toBeTruthy();
-    expect(p.getByText('Tahsil edilen').nextElementSibling?.textContent).toBe('400,00 TRY');
-    // Aç in the panel opens the document; while it is open the panel loads nothing.
-    await act(async () => {
-      fireEvent.click(p.getByRole('button', { name: /Aç/ }));
-    });
-    await waitFor(() => expect(document.querySelector('.doc-surface')).not.toBeNull());
-  });
-
-  it('loads only the row the user settles on, and a late answer for an earlier row is dropped', async () => {
-    let releaseFirst: (value: unknown) => void = () => undefined;
-    overrides.set('/api/sales/invoices/i1', () => new Promise((resolve) => { releaseFirst = resolve; }));
-    renderScreen(<SalesInvoicesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
-    await settle();
-    togglePanel();
-    // Quick moves: only the last row is fetched.
-    fireEvent.click(row('F-i2'));
-    fireEvent.click(row('F-i3'));
-    await settle();
-    expect(fetched('/api/sales/invoices/i2')).toBe(0);
-    expect(fetched('/api/sales/invoices/i3')).toBe(1);
-    // i1 is slow; the user moves on to i3 before it answers.
-    fireEvent.click(row('F-i1'));
-    await settle();
-    expect(fetched('/api/sales/invoices/i1')).toBe(1);
-    fireEvent.click(row('F-i3'));
-    await settle();
-    await act(async () => {
-      releaseFirst(invoiceDetail('i1', 'Posted', 1200));
-    });
-    await settle(50);
-    expect(within(panel()).getByText('Kalan').nextElementSibling?.textContent).toBe('400,00 TRY');
-    expect(panel().textContent).toContain('F-i3');
-  });
-
   it('ticked rows get the bulk bar with only Excel (seçilenler); Aç and Sil need one record', async () => {
     renderScreen(<SalesInvoicesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
     await settle();
@@ -321,29 +263,6 @@ describe('Satış Faturaları list', () => {
     expect(enabled('open')).toBe(false);
     expect(enabled('delete')).toBe(false);
     expect(reason('delete')).toContain('Önce bir kayıt seçin');
-  });
-
-  it('an open document hides the list panel and the bulk bar; Ctrl+. does not bring them back', async () => {
-    renderScreen(<SalesInvoicesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
-    await settle();
-    togglePanel();
-    await waitFor(() => expect(panel()).not.toBeNull());
-    fireEvent.click(within(row('F-i1')).getByRole('checkbox'));
-    fireEvent.click(within(row('F-i2')).getByRole('checkbox'));
-    expect(screen.getByRole('toolbar', { name: 'Toplu işlemler' })).toBeTruthy();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'F-i3 fatura ayrıntılarını aç' }));
-    });
-    await waitFor(() => expect(document.querySelector('.doc-surface')).not.toBeNull());
-    expect(panel()).toBeNull();
-    expect(screen.queryByRole('toolbar', { name: 'Toplu işlemler' })).toBeNull();
-    togglePanel();
-    await settle();
-    expect(panel()).toBeNull();
-    // The open invoice is fetched by the document only, not by a hidden panel.
-    expect(fetched('/api/sales/invoices/i3')).toBe(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Listeye dön' }));
-    await waitFor(() => expect(screen.getByRole('toolbar', { name: 'Toplu işlemler' })).toBeTruthy());
   });
 
   it('Enter after ↑/↓ opens the new current row, not the row that had the focus', async () => {
@@ -392,18 +311,6 @@ describe('Satış Teklifleri list', () => {
     await waitFor(() => expect(apiMock.mock.calls.some(([url]) => String(url).startsWith('/api/sales/quotes/?') && String(url).includes('status=Sent'))).toBe(true));
   });
 
-  it('the panel shows the quote with its chain (talep → teklif → sipariş) and lines', async () => {
-    renderScreen(<SalesQuotesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
-    await settle();
-    togglePanel();
-    fireEvent.click(row('T-q3'));
-    await waitFor(() => expect(panel().querySelector('.sales-ld-chain')).not.toBeNull());
-    const chain = Array.from(panel().querySelectorAll('.sales-ld-chain li')).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
-    expect(chain).toEqual(['TLP-r1 Satış talebi', 'T-q3 Bu teklif', 'S-o1 Satış siparişi']);
-    expect(within(panel()).getByText('Genel toplam').nextElementSibling?.textContent).toBe('100,00 TRY');
-    fireEvent.click(within(panel()).getByRole('tab', { name: 'Satırlar' }));
-    expect(within(panel()).getByText(/Koli 40x30/)).toBeTruthy();
-  });
 });
 
 describe('Satış Siparişleri list', () => {
@@ -414,18 +321,13 @@ describe('Satış Siparişleri list', () => {
     expect(cards()[0]).toBe('Sipariş tutarı 750,00 TRY bu sayfa · iptaller hariç');
   });
 
-  it('cards, tags and the panel with the order chain; the row menu stays (Düzenle has no bar command)', async () => {
+  it('cards and tags; the row menu stays (Düzenle has no bar command)', async () => {
     renderScreen(<SalesOrdersPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
     await settle();
     expect(cards()).toEqual(['Sipariş tutarı 500,00 TRY bu sayfa · iptaller hariç', 'Sevk bekleyen 1 bu sayfa']);
     expect(tagOf(row('S-o1'))?.className).toContain('is-warn');
     expect(tagOf(row('S-o2'))?.className).toContain('is-ok');
     expect(document.querySelectorAll('.sales-row-actions-trigger').length).toBe(2);
-    togglePanel();
-    fireEvent.click(row('S-o1'));
-    await waitFor(() => expect(panel().querySelector('.sales-ld-chain')).not.toBeNull());
-    const chain = Array.from(panel().querySelectorAll('.sales-ld-chain li')).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
-    expect(chain).toEqual(['T-q3 Satış teklifi', 'S-o1 Bu sipariş', 'I-d1 Satış irsaliyesi01.11.2026 Sevk edildi', 'I-d2 Satış irsaliyesi01.11.2026 İptal', 'I-d3 Satış irsaliyesi01.11.2026 Sevk edildi']);
   });
 });
 
