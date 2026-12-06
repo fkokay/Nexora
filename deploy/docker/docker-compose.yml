@@ -93,7 +93,7 @@ services:
       # These are endpoint/TLS templates only. Tenant SQL credentials come from
       # the tenant-scoped Vault reader and are applied for the current request/job.
       ConnectionStrings__Tenant: Server=sqlserver,1433;Database=AIERPPlatform;Encrypt=True;TrustServerCertificate=True
-      ConnectionStrings__AIStudio: Server=sqlserver,1433;Database=AIERPStudio;Encrypt=True;TrustServerCertificate=True
+      ConnectionStrings__AIStudio: Server=sqlserver,1433;Database=AIERPStudioTenantTemplate;Encrypt=True;TrustServerCertificate=True
       Database__SeparationEnabled: "true"
       # Kalıplı sistem standartları kopyası olmayan firmalara da sunulur ("*" = hepsi).
       SystemPages__StandardEnabled__0: ${SYSTEM_PAGES_STANDARD_ENABLED:-*}
@@ -383,9 +383,9 @@ services:
       ASPNETCORE_ENVIRONMENT: ${AI_SERVICE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Platform: Server=sqlserver,1433;Database=AIERPPlatform;User Id=aierp_platform_runtime;Password=${AIERP_PLATFORM_RUNTIME_PASSWORD:?Set AIERP_PLATFORM_RUNTIME_PASSWORD};Encrypt=True;TrustServerCertificate=True
-      # AIERPStudio is the shared Studio service database; tenant ERP database
-      # credentials are still resolved per tenant from Vault.
-      ConnectionStrings__AIStudio: Server=sqlserver,1433;Database=AIERPStudio;User Id=aierp_data_runtime;Password=${AIERP_DATA_RUNTIME_PASSWORD:?Set AIERP_DATA_RUNTIME_PASSWORD};Encrypt=True;TrustServerCertificate=True
+      # Şablon yalnız sunucu/şifreleme ayarlarını taşır; veritabanı adı ve kimlik bilgisi firma bazında
+      # Vault ve katalogdan yazılır (TenantDatabaseRouting.BuildComponentConnectionString). Bu ad bir veritabanı değildir.
+      ConnectionStrings__AIStudio: Server=sqlserver,1433;Database=AIERPStudioTenantTemplate;User Id=aierp_data_runtime;Password=${AIERP_DATA_RUNTIME_PASSWORD:?Set AIERP_DATA_RUNTIME_PASSWORD};Encrypt=True;TrustServerCertificate=True
       Database__SeparationEnabled: "true"
       Vault__Address: ${VAULT_ADDRESS:?Set VAULT_ADDRESS in .env}
       Vault__Mount: ${VAULT_MOUNT:-secret}
