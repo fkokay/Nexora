@@ -9,9 +9,14 @@ ENV VITE_STUDIO_URL=${VITE_STUDIO_URL}
 RUN npm run build
 
 FROM nginx:1.30-alpine3.24-slim
+ARG OCI_IMAGE_REVISION=unknown
+ARG OCI_IMAGE_VERSION=unknown
 # nginx stays the nginx.org build from the base image: Alpine's package of the same name
 # ships a different nginx.conf that rejects our conf.d/default.conf and the container restart-loops.
 RUN apk upgrade --no-cache --ignore nginx && grep -q 'include /etc/nginx/conf.d/' /etc/nginx/nginx.conf && ! grep -q http.d /etc/nginx/nginx.conf
 COPY deploy/docker/erp-web.nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /workspace/frontend/erp-web/dist /usr/share/nginx/html
+LABEL org.opencontainers.image.source="https://github.com/fkokay/Nexora" \
+      org.opencontainers.image.revision="${OCI_IMAGE_REVISION}" \
+      org.opencontainers.image.version="${OCI_IMAGE_VERSION}"
 EXPOSE 80
