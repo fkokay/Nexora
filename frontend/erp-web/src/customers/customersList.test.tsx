@@ -265,7 +265,7 @@ describe('Cari Hesaplar list', () => {
     const p = within(panel()!);
     expect(p.getByText('Borç')).toBeTruthy();
     expect(panel()!.textContent).toContain('400.000,00 TRY');
-    expect(panel()!.textContent).toContain('%46,6');
+    expect(panel()!.textContent).not.toContain('Limit kullanımı');
     expect(p.getByText('e-Fatura').className).toContain('is-ok');
     expect(p.getByRole('tab', { name: 'Genel Bilgiler' })).toBeTruthy();
     expect(p.getByRole('tab', { name: 'İletişim' })).toBeTruthy();
@@ -281,7 +281,7 @@ describe('English labels of the new Cari texts', () => {
     for (const text of [
       'Cari silinmez, pasife alınır', 'Satış işlemleri yalnız müşteri ve bayi kartlarında', 'Cari mutabakatı', 'Gruplar',
       'CSV olarak dışa aktar', 'Cari kartı', 'e-Fatura mükellefi', 'Risk limiti tanımlı', 'tüm kayıtlar', 'aramayla eşleşen',
-      'aktif', 'e-Fatura', 'Limit kullanımı', 'Özetini görmek için listeden bir cari seçin.', 'Cari özeti', 'Alış faturaları',
+      'aktif', 'e-Fatura', 'Özetini görmek için listeden bir cari seçin.', 'Cari özeti', 'Alış faturaları',
       '↑↓ gez · Boşluk işaretle · Enter kartı aç · Çift tık aç · Ctrl+. detay paneli', 'Cari kayıtları',
       '— yeni sipariş, teklif, irsaliye, fatura ve pasife alma', 'Müşteri & Tedarikçi',
       'cari dövizi; farklı dövizli hareketler ayrıştırılmaz', 'e-Fatura alıcı etiketi', 'Harita konumu:',
@@ -305,19 +305,16 @@ describe('Cari kartı (kayıt formu v3)', () => {
   });
 });
 
-describe('Cari paneli döviz dürüstlüğü', () => {
-  it('Limit kullanımı only when the balance is in the card currency; alias in İletişim', () => {
+describe('Cari paneli', () => {
+  it('has no Limit kullanımı gauge; alias in İletişim', () => {
     const props = {
       tab: 'contact', fields: [], address: null, addressLoaded: true, balanceError: '', onTabChange: vi.fn(), onOpen: vi.fn(),
       onClose: vi.fn(), onInvoices: vi.fn(), onPurchaseInvoices: vi.fn(), onLedger: vi.fn(), onAddresses: vi.fn(), onFields: vi.fn(),
     };
     const card = { ...customers[0], currencyCode: 'EUR', eInvoiceRecipientAlias: 'urn:mail:pk@akdeniz' } as never;
     render(<CustomerDetailPanel {...props} customer={card} balance={{ currencyCode: 'TRY', balance: 1000, balanceSide: 'Debit', riskLimit: 2000 }} />);
-    expect(screen.getByText('Limit kullanımı').parentElement!.textContent).toBe('Limit kullanımı—');
+    expect(screen.queryByText('Limit kullanımı')).toBeNull();
     expect(screen.getByText('urn:mail:pk@akdeniz')).toBeTruthy();
-    cleanup();
-    render(<CustomerDetailPanel {...props} customer={{ ...customers[0] } as never} balance={{ currencyCode: 'TRY', balance: 1000, balanceSide: 'Debit', riskLimit: 2000 }} />);
-    expect(screen.getByText('Limit kullanımı').parentElement!.textContent).toBe('Limit kullanımı%50');
   });
 });
 
