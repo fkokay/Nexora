@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useWorkspaceTabs } from './useWorkspaceTabs';
+import { workspaceStorageKey } from './workspace-storage';
+
+const TENANT = 'tenant-1';
+const pages = Array.from({ length: 12 }, (_, i) => ({ id: `manufacturing-t${i}`, label: `Ekran ${i}` }));
+
+function setup() {
+  return renderHook(() => useWorkspaceTabs({
+    standaloneStudio: false, embeddedStudioTool: false, tenantId: TENANT, platformSession: false,
+    locale: 'tr', pageResults: [], onSelectModule: () => {},
+  }));
+}
+
+describe('tab limit refused screen', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    sessionStorage.setItem(workspaceStorageKey(TENANT), JSON.stringify({ tabs: pages, activePage: pages[0].id }));
+  });
+
+  it('opens the refused screen after a tab is closed from the limit notice', () => {
+    const { result } = setup();
+    expect(result.current.moduleTabs).toHaveLength(12);
+    act(() => { expect(result.current.setPage('customers')).toBe(false); });
+    expect(result.current.notice).toContain('önce bir çalışma sekmesini kapatın');
+    act(() => result.current.closeTabForBlockedOpen(result.current.moduleTabs[3].id));
+    expect(result.current.moduleTabs.some((tab) => tab.id === 'customers')).toBe(true);
+    expect(result.current.moduleTabs).toHaveLength(12);
+    expect(result.current.page).toBe('customers');
+    expect(result.current.notice).toBe('');
+  });
+
+  it('does not open anything when the notice was dismissed or a tab was closed elsewhere', () => {
+    const { result } = setup();
+    expect(result.current.moduleTabs).toHaveLength(12);
+    act(() => { result.current.setPage('customers'); });
+    act(() => result.current.dismissNotice());
+    act(() => result.current.closeModuleTab(result.current.moduleTabs[2].id));
+    expect(result.current.moduleTabs.some((tab) => tab.id === 'customers')).toBe(false);
+  });
+
+  it('does not close a tab with unsaved changes from the notice', () => {
+    const { result } = setup();
+    expect(result.current.moduleTabs).toHaveLength(12);
+    const dirtyId = result.current.moduleTabs[1].id;
+    act(() => { result.current.setDirtyTabs(new Set([dirtyId])); });
+    act(() => { result.current.setPage('customers'); });
+    act(() => result.current.closeTabForBlockedOpen(dirtyId));
+    expect(result.current.moduleTabs).toHaveLength(12);
+    expect(result.current.moduleTabs.some((tab) => tab.id === dirtyId)).toBe(true);
+  });
+});

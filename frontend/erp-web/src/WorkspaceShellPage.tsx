@@ -266,6 +266,8 @@ type Props = {
   onMoveTab: (draggedId: string, targetId: string) => void;
   onDismissError: () => void;
   onDismissNotice: () => void;
+  tabLastUsed: Record<string, number>;
+  onCloseTabForOpen: (tabId: string) => void;
   onMarkDirty: (page: string) => void;
   onSearchItems: (items: GlobalSearchResult[]) => void;
   onSelectModule: (item: ModuleMenuSelection) => void;
@@ -337,6 +339,8 @@ export function WorkspaceShellPage(props: Props) {
     onMoveTab,
     onDismissError,
     onDismissNotice,
+    tabLastUsed,
+    onCloseTabForOpen,
     onMarkDirty,
     onSearchItems,
     onSelectModule,
@@ -538,7 +542,9 @@ export function WorkspaceShellPage(props: Props) {
               </button>
             </div>
           )}
-          <ShellNoticeToast notice={notice} locale={locale} onDismiss={onDismissNotice} />
+          <ShellNoticeToast notice={notice} locale={locale} onDismiss={onDismissNotice}
+            tabs={moduleTabs.filter((tab) => tab.id !== page).map((tab) => ({ id: tab.id, label: tab.label, dirty: dirtyTabs.has(tab.id), lastUsed: tabLastUsed[tab.id] ?? 0 }))}
+            onCloseTab={onCloseTabForOpen} />
           {/* Standalone Studio has no ERP commands; its forms keep their own buttons. */}
           {!standaloneStudio && page !== "launcher" && page !== "dashboard" && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
           <KeepAliveViews

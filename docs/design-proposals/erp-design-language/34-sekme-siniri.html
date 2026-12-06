@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sekme sınırı uyarısı</title>
+<style>
+:root{--line:#e3e1ee;--mut:#667085;--tx:#1b2430;--pri:#1f5fd1;--pri-soft:#e8f0fd;--dan:#c4321f;--warn:#9a6700;--warn-bg:#fff6d6;--warn-line:#f0d98a}
+*{box-sizing:border-box}body{margin:0;background:#e9ecf1;font-family:"Segoe UI",Inter,system-ui,sans-serif;color:var(--tx);padding:18px;font-size:12.5px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 16px;font-size:13.5px;max-width:980px;line-height:1.5}
+.lbl{font-size:11px;letter-spacing:.08em;color:var(--mut);font-weight:700;margin:26px 0 8px}
+.note{font-size:12.5px;color:#475467;margin:10px 0 0;max-width:980px;line-height:1.55}.note li{margin:3px 0}
+.erp{position:relative;max-width:1100px;height:330px;background:#f6f8fb;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tabs{display:flex;gap:2px;background:#fff;border-bottom:1px solid var(--line);padding:6px 8px 0;overflow:hidden}
+.tab{background:#eef1f7;border-radius:6px 6px 0 0;padding:6px 10px;white-space:nowrap;color:#475467}.tab.on{background:var(--pri-soft);color:var(--pri);font-weight:600}
+.body{padding:14px;color:#98a2b3}
+.toast{position:absolute;right:14px;top:46px;width:380px;background:#fff;border:1px solid var(--warn-line);border-left:4px solid #d9a400;border-radius:10px;box-shadow:0 8px 24px rgba(16,24,40,.16);padding:12px 14px}
+.toast h3{margin:0 0 2px;font-size:13.5px;display:flex;justify-content:space-between}.toast h3 span{color:var(--mut);font-weight:400;cursor:default}
+.toast p{margin:0 0 8px;color:#475467}
+.list{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #eef0f5}.row:last-child{border-bottom:0}
+.row b{font-weight:600;flex:1}.row small{color:var(--mut)}
+.row button{border:1px solid #d8e2ec;background:#fff;border-radius:6px;padding:2px 9px;font:inherit;color:var(--dan);cursor:pointer}
+.row.dirty b::after{content:" •";color:#d9a400}.row.dirty button{color:#98a2b3;border-style:dashed}
+.foot{display:flex;justify-content:space-between;margin-top:8px;color:var(--mut);font-size:12px}
+.foot a{color:var(--pri);font-weight:600}
+</style></head><body>
+<h1>Sekme sınırı uyarısı</h1>
+<p class="sub">Bugün: yeni ekran açılamayınca yalnız “Sekme sınırına ulaşıldı. Yeni ekran açmak için önce bir çalışma sekmesini kapatın.” yazan küçük bir bildirim çıkıyor; kapatılacak sekmeyi bulmak için tüm sekmeleri gezmek gerekiyor. Önerilen: aynı bildirim, kapatılabilecek sekmeleri listeleyip tek tıkla kapattırır.</p>
+
+<div class="lbl">ÖNERİLEN</div>
+<div class="erp">
+  <div class="tabs"><span class="tab on">Satış İadeleri</span><span class="tab">Dağıtım planı</span><span class="tab">Kampanya Performansı</span><span class="tab">Ölçü birimleri</span><span class="tab">KDV oranları</span><span class="tab">Ödeme vadeleri</span><span class="tab">Yeni stok kartı</span><span class="tab">Duran Varlıklar</span>…</div>
+  <div class="body">Çalışma alanı</div>
+  <div class="toast" role="status">
+    <h3>Sekme sınırına ulaşıldı <span>✕</span></h3>
+    <p>Yeni ekran açmak için bir sekme kapatın. En uzun süredir kullanılmayanlar üstte:</p>
+    <div class="list">
+      <div class="row"><b>Kampanya Performansı</b><small>2 sa önce</small><button>Kapat</button></div>
+      <div class="row"><b>Ölçü birimleri</b><small>1 sa önce</small><button>Kapat</button></div>
+      <div class="row dirty"><b>Yeni stok kartı</b><small>kaydedilmemiş</small><button disabled>Kapat</button></div>
+      <div class="row"><b>Duran Varlıklar</b><small>40 dk önce</small><button>Kapat</button></div>
+    </div>
+    <div class="foot"><span>Kapatınca istediğiniz ekran açılır</span><a>Tüm açık ekranları göster</a></div>
+  </div>
+</div>
+
+<ul class="note">
+<li>Liste kullanım sırasına göre dizilir; en eski kullanılan en üstte.</li>
+<li>Kaydedilmemiş değişikliği olan sekmenin yanında nokta ve “kaydedilmemiş” yazar; Kapat düğmesi pasiftir, yanlışlıkla veri kaybı olmaz.</li>
+<li>Kapat'a basınca sekme kapanır ve kullanıcının açmak istediği ekran otomatik açılır; bildirim kendiliğinden kaybolur.</li>
+<li>Sınır sayısı ve diğer sekme davranışları değişmez; yalnız bildirimin içeriği genişler.</li>
+</ul>
+</body></html>
