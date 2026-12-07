@@ -245,7 +245,7 @@ public sealed class FinanceAccountApiRoutesIntegrationTests
         Assert.Equal(245, preview.RootElement.GetProperty("totalAccounts").GetInt32());
         Assert.Equal(1, preview.RootElement.GetProperty("existingAccounts").GetInt32());
         Assert.Equal(244, preview.RootElement.GetProperty("accountsToAdd").GetInt32());
-        Assert.Equal(29, preview.RootElement.GetProperty("defaultMappingCount").GetInt32());
+        Assert.Equal(31, preview.RootElement.GetProperty("defaultMappingCount").GetInt32());
         Assert.Equal("https://www.gib.gov.tr/mevzuat/kanun/434/teblig/8181", preview.RootElement.GetProperty("sourceUrl").GetString());
 
         using var forbidden = await client.PostAsync("/api/finance/general-ledger/accounts/standard-chart/apply", content: null);
@@ -258,7 +258,7 @@ public sealed class FinanceAccountApiRoutesIntegrationTests
         using var applied = await apply.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.NotNull(applied);
         Assert.Equal(244, applied.RootElement.GetProperty("addedCount").GetInt32());
-        Assert.Equal(29, applied.RootElement.GetProperty("defaultMappingCount").GetInt32());
+        Assert.Equal(31, applied.RootElement.GetProperty("defaultMappingCount").GetInt32());
         Assert.Equal(1, applied.RootElement.GetProperty("preservedExistingCount").GetInt32());
 
         using var repeatedApply = await client.PostAsync("/api/finance/general-ledger/accounts/standard-chart/apply", content: null);

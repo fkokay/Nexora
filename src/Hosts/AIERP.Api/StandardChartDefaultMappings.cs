@@ -1,3 +1,4 @@
+using AIERP.Api;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +52,23 @@ internal static class StandardChartDefaultMappings
     {
         var financialAccounts = await db.FinancialAccounts.Where(x => x.TenantId == tenantId && x.IsActive)
             .Select(x => new { x.Id, x.Type }).ToListAsync();
-        return [.. Defaults, .. financialAccounts.Select(x => (FinancialAccountKey(x.Id), CashOrBankCode(x.Type)))];
+        return [.. Defaults, .. financialAccounts.Select(x => (FinancialAccountKey(x.Id), CashOrBankCode(x.Type))),
+            .. await VatRuleCandidatesAsync(db, tenantId)];
+    }
+
+    /// <summary>Türkiye mevzuat profillerinin KDV kuralı: satış → 391, alış → 191.</summary>
+    private static async Task<IEnumerable<(string Key, string Code)>> VatRuleCandidatesAsync(TenantDbContext db, Guid tenantId)
+    {
+        var profiles = await db.AccountingRuleProfiles.AsNoTracking().Where(x => x.TenantId == tenantId)
+            .Select(x => new { x.ProfileCode, x.JurisdictionCode, x.IsActive }).ToListAsync();
+        // Profili henüz oluşmamış firmaya sonradan varsayılan TR-LOCAL profili kurulur; anahtarı yalnız koda bağlıdır.
+        string[] codes = profiles.Count == 0 ? ["TR-LOCAL"]
+            : [.. profiles.Where(x => x.IsActive && x.JurisdictionCode == "TR").Select(x => x.ProfileCode)];
+        return codes.SelectMany(code => new[]
+        {
+            (AccountingRuleProfileEndpoints.TaxRuleMappingKey(code, "Sales", "VAT"), "391"),
+            (AccountingRuleProfileEndpoints.TaxRuleMappingKey(code, "Purchase", "VAT"), "191"),
+        });
     }
 
     /// <summary>Plan uygulanırsa kurulacak eşleştirme sayısı (önizleme). Pasif hesaba eşleştirme kurulmaz.</summary>

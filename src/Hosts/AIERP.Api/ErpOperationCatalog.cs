@@ -205,7 +205,7 @@ internal static partial class ErpOperationCatalog
         ["hasMovements"] = "Hareketli", ["accountType"] = "Hesap tipi", ["normalBalance"] = "Çalışma şekli",
         ["ifrsAccountCode"] = "IFRS hesap kodu", ["ifrsAccountName"] = "IFRS hesap adı", ["ifrsStatementSection"] = "IFRS tablo sınıfı",
         ["template"] = "Şablon", ["sourceUrl"] = "Kaynak bağlantısı", ["totalAccounts"] = "Şablondaki hesap", ["existingAccounts"] = "Mevcut hesap",
-        ["accountsToAdd"] = "Eklenecek hesap", ["addedCount"] = "Eklenen hesap", ["preservedExistingCount"] = "Korunan hesap",
+        ["accountsToAdd"] = "Eklenecek hesap", ["addedCount"] = "Eklenen hesap", ["defaultMappingCount"] = "Varsayılan eşleştirme", ["preservedExistingCount"] = "Korunan hesap",
         ["sourceId"] = "Kaynak kimliği", ["accountingBasis"] = "Muhasebe standardı", ["totalDebit"] = "Toplam borç",
         ["totalCredit"] = "Toplam alacak", ["isSourced"] = "Kaynaklı", ["canReverse"] = "Ters çevrilebilir", ["sourceLabel"] = "Kaynak adı",
         ["reversedByEntryId"] = "Ters kayıt fişi kimliği", ["reversedByEntryCode"] = "Ters kayıt fişi", ["reversalOfEntryCode"] = "Ters çevrilen fiş",
@@ -802,10 +802,10 @@ internal static partial class ErpOperationCatalog
         yield return Write(FinanceModule, "finans.muhasebe.hesap.sil", "Muhasebe hesabını sil", "delete", "DELETE", ledgerAccountRoute, [id], None,
             null, null, requiresTenantAdmin: true);
         yield return Read(FinanceModule, "finans.muhasebe.tekDuzen.onizle", "Tek Düzen Hesap Planı önizlemesi", ledgerRoute + "/accounts/standard-chart", [],
-            Record(Cols("template:text", "version:text", "sourceUrl:text", "totalAccounts:int", "existingAccounts:int", "accountsToAdd:int")));
+            Record(Cols("template:text", "version:text", "sourceUrl:text", "totalAccounts:int", "existingAccounts:int", "accountsToAdd:int", "defaultMappingCount:int")));
         yield return Write(FinanceModule, "finans.muhasebe.tekDuzen.uygula", "Tek Düzen Hesap Planı eksik hesaplarını ekle", "insert", "POST",
             ledgerRoute + "/accounts/standard-chart/apply", [],
-            Record(Cols("template:text", "addedCount:int", "preservedExistingCount:int", "totalAccounts:int")), null, null, requiresTenantAdmin: true);
+            Record(Cols("template:text", "addedCount:int", "defaultMappingCount:int", "preservedExistingCount:int", "totalAccounts:int")), null, null, requiresTenantAdmin: true);
 
         // ---- Yevmiye ----
         (string, string)[] entryLabels = [("entryDate", "Fiş tarihi"), ("code", "Fiş no")];

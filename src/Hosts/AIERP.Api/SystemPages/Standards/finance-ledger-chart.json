@@ -409,15 +409,15 @@
           "actionType": "query",
           "queryId": "tekDuzenUygula",
           "confirmEnabled": true,
-          "confirmText": "Tek Düzen Hesap Planı'ndaki eksik {{tekDuzen.rows[0].accountsToAdd}} hesap eklensin mi? Var olan {{tekDuzen.rows[0].existingAccounts}} hesap değişmez; eşleştirme kurulmaz.",
-          "successMessage": "Eksik Tek Düzen hesapları eklendi.",
+          "confirmText": "Tek Düzen Hesap Planı'ndaki eksik {{tekDuzen.rows[0].accountsToAdd}} hesap eklensin ve {{tekDuzen.rows[0].defaultMappingCount}} varsayılan muhasebe eşleştirmesi kurulsun mu? Var olan hesaplar ve eşleştirmeler değişmez.",
+          "successMessage": "Tek Düzen hesapları ve varsayılan eşleştirmeler uygulandı.",
           "refreshQueries": [
             "hesaplar",
             "tekDuzen"
           ],
           "visibleWhen": "kullanici.rol == 'TenantAdmin'",
-          "disabledWhen": "tekDuzen.rows[0].accountsToAdd == 0",
-          "disabledReason": "Tek Düzen Hesap Planı'nın bütün hesapları tanımlı.",
+          "disabledWhen": "tekDuzen.rows[0].accountsToAdd == 0 && tekDuzen.rows[0].defaultMappingCount == 0",
+          "disabledReason": "Bütün hesaplar ve varsayılan eşleştirmeler tanımlı.",
           "slot": "actions"
         }
       },
