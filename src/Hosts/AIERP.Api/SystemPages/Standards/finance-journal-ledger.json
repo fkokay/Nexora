@@ -640,7 +640,7 @@
   "updates": [
     {
       "id": "fis-belgesi",
-      "label": "Fi? sat?r?n? belge ekran?nda a?; Yeni fi?i Belge ekran?nda olu?tur",
+      "label": "Fiş satırını belge ekranında aç; Yeni fişi Belge ekranında oluştur",
       "below": 2,
       "set": [
         {
