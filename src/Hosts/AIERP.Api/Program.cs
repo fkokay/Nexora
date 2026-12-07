@@ -8492,6 +8492,7 @@ financeAccounts.MapPost("/", async (FinancialAccountWriteRequest request, Claims
     var account = new FinancialAccount { TenantId = tenantId, Code = code, Name = request.Name.Trim(), Type = request.Type,
         CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant() };
     db.FinancialAccounts.Add(account);
+    await StandardChartDefaultMappings.AddForFinancialAccountAsync(db, account);
     if (request.OpeningBalance != 0)
         db.FinancialAccountTransactions.Add(new FinancialAccountTransaction { TenantId = tenantId, FinancialAccount = account,
             CurrencyCode = account.CurrencyCode, TransactionDate = BusinessDate.Today,

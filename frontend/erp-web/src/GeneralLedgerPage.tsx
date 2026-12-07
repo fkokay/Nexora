@@ -405,10 +405,12 @@ export default function GeneralLedgerPage({
     if (
       !chartPreview ||
       !(await confirmDialog({
-        title: "Eksik hesaplar eklensin mi?",
-        message: `Türkiye Tek Düzen Hesap Planı'ndaki ${chartPreview.accountsToAdd} eksik hesap bu firmaya eklenecek. Var olan hesaplar ve muhasebe eşleştirmeleri değiştirilmez; eşleştirmesi olmayan temel satış, alış ve stok anahtarları için varsayılan hesaplar kurulur.`,
+        title: chartPreview.accountsToAdd > 0 ? "Eksik hesaplar eklensin mi?" : "Varsayılan eşleştirmeler kurulsun mu?",
+        message: chartPreview.accountsToAdd > 0
+          ? `Türkiye Tek Düzen Hesap Planı'ndaki ${chartPreview.accountsToAdd} eksik hesap bu firmaya eklenecek. Var olan hesaplar ve muhasebe eşleştirmeleri değiştirilmez; eşleştirmesi olmayan anahtarlar ve kasa/banka hesapları için varsayılan eşleştirmeler kurulur.`
+          : "Eşleştirmesi olmayan anahtarlar ve kasa/banka hesapları için varsayılan eşleştirmeler kurulacak. Var olan eşleştirmeler değiştirilmez.",
         tone: "default",
-        confirmLabel: "Hesapları ekle",
+        confirmLabel: chartPreview.accountsToAdd > 0 ? "Hesapları ekle" : "Eşleştirmeleri kur",
       }))
     )
       return;
@@ -425,7 +427,7 @@ export default function GeneralLedgerPage({
       });
       setChartPreview(null);
       setNotice(
-        `Tek Düzen Hesap Planı uygulandı: ${result.addedCount} hesap eklendi, ${result.preservedExistingCount} mevcut hesap korundu, ${result.defaultMappingCount} varsayılan muhasebe eşleştirmesi kuruldu. Kasa/banka ve kalan eşleştirmeler ayrıca yapılmalıdır.`,
+        `Tek Düzen Hesap Planı uygulandı: ${result.addedCount} hesap eklendi, ${result.preservedExistingCount} mevcut hesap korundu, ${result.defaultMappingCount} varsayılan muhasebe eşleştirmesi kuruldu. Kalan eşleştirmeler ayrıca yapılmalıdır.`,
       );
       await load();
     } catch (e) {

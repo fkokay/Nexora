@@ -242,10 +242,10 @@ public sealed class FinanceAccountApiRoutesIntegrationTests
         await AssertStatusCodeAsync(HttpStatusCode.OK, previewResponse);
         using var preview = await previewResponse.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.NotNull(preview);
-        Assert.Equal(243, preview.RootElement.GetProperty("totalAccounts").GetInt32());
+        Assert.Equal(245, preview.RootElement.GetProperty("totalAccounts").GetInt32());
         Assert.Equal(1, preview.RootElement.GetProperty("existingAccounts").GetInt32());
-        Assert.Equal(242, preview.RootElement.GetProperty("accountsToAdd").GetInt32());
-        Assert.Equal(10, preview.RootElement.GetProperty("defaultMappingCount").GetInt32());
+        Assert.Equal(244, preview.RootElement.GetProperty("accountsToAdd").GetInt32());
+        Assert.Equal(29, preview.RootElement.GetProperty("defaultMappingCount").GetInt32());
         Assert.Equal("https://www.gib.gov.tr/mevzuat/kanun/434/teblig/8181", preview.RootElement.GetProperty("sourceUrl").GetString());
 
         using var forbidden = await client.PostAsync("/api/finance/general-ledger/accounts/standard-chart/apply", content: null);
@@ -257,8 +257,8 @@ public sealed class FinanceAccountApiRoutesIntegrationTests
         await AssertStatusCodeAsync(HttpStatusCode.OK, apply);
         using var applied = await apply.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.NotNull(applied);
-        Assert.Equal(242, applied.RootElement.GetProperty("addedCount").GetInt32());
-        Assert.Equal(10, applied.RootElement.GetProperty("defaultMappingCount").GetInt32());
+        Assert.Equal(244, applied.RootElement.GetProperty("addedCount").GetInt32());
+        Assert.Equal(29, applied.RootElement.GetProperty("defaultMappingCount").GetInt32());
         Assert.Equal(1, applied.RootElement.GetProperty("preservedExistingCount").GetInt32());
 
         using var repeatedApply = await client.PostAsync("/api/finance/general-ledger/accounts/standard-chart/apply", content: null);
@@ -267,13 +267,25 @@ public sealed class FinanceAccountApiRoutesIntegrationTests
         Assert.NotNull(repeated);
         Assert.Equal(0, repeated.RootElement.GetProperty("addedCount").GetInt32());
         Assert.Equal(0, repeated.RootElement.GetProperty("defaultMappingCount").GetInt32());
-        Assert.Equal(243, repeated.RootElement.GetProperty("preservedExistingCount").GetInt32());
+        Assert.Equal(245, repeated.RootElement.GetProperty("preservedExistingCount").GetInt32());
+
+        // Plan yüklüyken açılan banka hesabı 102'ye kendiliğinden eşlenir.
+        using var newBank = await client.PostAsJsonAsync("/api/finance/accounts",
+            new { code = "B1", name = "Ana banka", type = "Bank", currencyCode = "TRY" });
+        await AssertStatusCodeAsync(HttpStatusCode.Created, newBank);
+        var bankId = (await newBank.Content.ReadFromJsonAsync<JsonDocument>())!.RootElement.GetProperty("id").GetGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var mapping = Assert.Single(db.LedgerAccountMappings.Where(x => x.TenantId == tenantId && x.MappingKey == "financial-account." + bankId.ToString("D")).ToList());
+            Assert.Equal("102", db.LedgerAccounts.Single(x => x.Id == mapping.AccountId).Code);
+        }
 
         using var accountsResponse = await client.GetAsync("/api/finance/general-ledger/accounts");
         await AssertStatusCodeAsync(HttpStatusCode.OK, accountsResponse);
         using var accounts = await accountsResponse.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.NotNull(accounts);
-        Assert.Equal(243, accounts.RootElement.GetArrayLength());
+        Assert.Equal(245, accounts.RootElement.GetArrayLength());
         var preservedAccount = Assert.Single(accounts.RootElement.EnumerateArray(), x => x.GetProperty("id").GetGuid() == existingAccountId);
         Assert.Equal("Firma kasa hesabı", preservedAccount.GetProperty("name").GetString());
         Assert.Equal("Expense", preservedAccount.GetProperty("statementSection").GetString());
