@@ -25,7 +25,7 @@ public sealed class OperationalProjectEndpointsIntegrationTests
         var userB = Guid.NewGuid();
         var projectId = Guid.NewGuid();
         var taskId = Guid.NewGuid();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today;
         var from = today.AddDays(-6);
         var database = $"project-assistant-summary-{Guid.NewGuid():N}";
         var builder = WebApplication.CreateBuilder();
@@ -198,7 +198,7 @@ public sealed class OperationalProjectEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.Created, allocation.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/projects/{id}/status", new { status = "Active" })).StatusCode);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessDate.Today;
         var timeResponse = await client.PostAsJsonAsync($"/api/projects/{id}/time-entries", new { taskId = (Guid?)null, workDate = today, hours = 1.25m, description = "Implementation" });
         Assert.Equal(HttpStatusCode.Created, timeResponse.StatusCode);
         using var timeJson = JsonDocument.Parse(await timeResponse.Content.ReadAsStringAsync());

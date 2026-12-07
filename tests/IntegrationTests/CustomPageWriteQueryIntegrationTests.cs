@@ -187,7 +187,7 @@ public sealed class CustomPageWriteQueryIntegrationTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync($"/api/custom-pages/{Code}/queries/benim/run", new { parameters = new { } })).StatusCode);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync($"/api/custom-pages/{Code}/queries/benim/run", new { parameters = new { kullanan = Admin } })).StatusCode);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var today = BusinessDate.Today.ToString("yyyy-MM-dd");
         var audits = await WriteAuditsAsync(app);
         Assert.Equal(2, audits.Count);
         foreach (var audit in audits)

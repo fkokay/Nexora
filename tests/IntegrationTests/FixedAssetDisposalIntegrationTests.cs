@@ -163,7 +163,7 @@ public sealed class FixedAssetDisposalIntegrationTests
         }
         using var client = app.GetTestClient();
         client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantId.ToString("D"));
-        var futureDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+        var futureDate = BusinessDate.Today.AddDays(1);
         using var future = await client.PostAsJsonAsync($"/api/fixed-assets/{asset.Id}/disposals", new { disposalDate = futureDate, reason = "future", proceedsBase = 0m, idempotencyKey = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
         using var emptyReason = await client.PostAsJsonAsync($"/api/fixed-assets/{asset.Id}/disposals", new { disposalDate = "2025-01-01", reason = " ", proceedsBase = 0m, idempotencyKey = Guid.NewGuid() });

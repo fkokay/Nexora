@@ -203,12 +203,12 @@ public sealed class ForeignTradeEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Booked" })).StatusCode);
         client.DefaultRequestHeaders.Remove("X-Test-Role");
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Booked" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Shipped", actualDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1).ToString("yyyy-MM-dd") })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Shipped", actualDate = BusinessDate.Today.AddDays(1).ToString("yyyy-MM-dd") })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Shipped", actualDate = "2026-10-07" })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "CustomsClearance" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "CustomsClearance", customsReference = new string('X', 101), carrierReference = new string('Y', 101) })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "CustomsClearance", customsReference = "CUSTOMS-1" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Arrived", actualDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1).ToString("yyyy-MM-dd") })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Arrived", actualDate = BusinessDate.Today.AddDays(1).ToString("yyyy-MM-dd") })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Arrived", actualDate = "2026-10-15" })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/foreign-trade/cases/{caseId}/transition", new { status = "Closed" })).StatusCode);
         var inventoryDocuments = await client.GetFromJsonAsync<JsonElement[]>($"/api/foreign-trade/cases/{caseId}/inventory-documents");
