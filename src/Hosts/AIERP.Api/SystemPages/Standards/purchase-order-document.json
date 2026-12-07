@@ -2,7 +2,7 @@
   "screenKey": "purchase-order-document",
   "title": "Yeni Satınalma siparişi",
   "description": "Belge kalıbıyla satınalma siparişi (belge): taslak, satırlar, sunucu hesabı ve durum.",
-  "module": "Sat?n Alma",
+  "module": "Satın Alma",
   "version": 3,
   "stage": "preview",
   "items": {
