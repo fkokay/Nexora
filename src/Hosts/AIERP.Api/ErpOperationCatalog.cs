@@ -111,6 +111,7 @@ internal static partial class ErpOperationCatalog
         ["costAccountCode"] = "Maliyet hesap kodu", ["marketplaceProductId"] = "Pazaryeri ürün kimliği",
         ["parentStockItemId"] = "Ana stok kartı", ["isVariantParent"] = "Varyant ana kartı", ["withholdingTaxPercent"] = "Tevkifat %",
         ["stampTaxPercent"] = "Damga vergisi %",
+        ["itemKind"] = "Kart türü",
         ["entryDate"] = "Hareket tarihi", ["direction"] = "Yön", ["quantity"] = "Miktar", ["description"] = "Açıklama",
         ["reversalOfId"] = "Ters kaydı yapılan hareket", ["isReversal"] = "Ters kayıt", ["hasReversal"] = "Ters kaydı var",
         ["unitCostBase"] = "Birim maliyet", ["enteredQuantity"] = "Girilen miktar", ["enteredUnitCode"] = "Girilen birim",
@@ -353,7 +354,7 @@ internal static partial class ErpOperationCatalog
         const string transactionsRoute = "/api/warehouses/{warehouseId}/stock/{stockItemId}/transactions";
         string[] hiddenStockColumns = ["stockItem.code", "stockItem.name", "stockItem.unitCode", "stockItem.minimumStock"];
         var balanceColumns = Columns<InventoryBalanceView>("balance")
-            .Concat(Columns<StockItemView>("stockItem").Where(x => !hiddenStockColumns.Contains(x.Code, StringComparer.Ordinal)))
+            .Concat(Columns<StockItemView>("stockItem").Where(x => x.Code != "stockItem.itemKind" && !hiddenStockColumns.Contains(x.Code, StringComparer.Ordinal)))
             .Append(new ErpOperationColumn("status", Label("status"), "text")).ToArray();
         var balanceResult = List(balanceColumns, "items") with
         {

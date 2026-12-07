@@ -288,6 +288,7 @@ app.MapInventoryTrackingInquiryEndpoints();
 app.MapInventoryStockWidgetEndpoints();
 app.MapSalesOrderEndpoints();
 app.MapSalesOrderTransitionEndpoints();
+app.MapSalesServiceInvoiceEndpoints();
 app.MapPurchaseOrderTransitionEndpoints();
 app.MapDocumentModelEndpoints();
 app.MapDocumentRuleEndpoints();
@@ -1920,22 +1921,28 @@ stockCategories.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principa
     await db.SaveChangesAsync();
     return Results.NoContent();
 });
-stockItems.MapGet("/", async (string? q, ClaimsPrincipal principal, TenantDbContext db, int page = 1, int pageSize = 50) =>
+stockItems.MapGet("/", async (string? q, ClaimsPrincipal principal, TenantDbContext db, int page = 1, int pageSize = 50, string? kind = null) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
     var query = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId);
     if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || x.Name.Contains(term) || (x.Barcode != null && x.Barcode.Contains(term))); }
+    if (!string.IsNullOrWhiteSpace(kind))
+    {
+        if (!Enum.TryParse<StockItemKind>(kind.Trim(), true, out var kindFilter) || !Enum.IsDefined(kindFilter))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["kind"] = ["Kart türü Goods veya Service olmalıdır."] });
+        query = query.Where(x => x.ItemKind == kindFilter);
+    }
     var total = await query.CountAsync();
     var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Code).Skip((page - 1) * pageSize).Take(pageSize)
-        .Select(x => new StockItemView(x.Id, x.Code, x.Name, x.Barcode, x.UnitCode, x.Category, x.MinimumStock, x.IsActive, x.CreatedAt, x.RowVersion, x.TrackingMode, x.ProcurementLeadTimeDays, x.ManufacturingLeadTimeDays, x.PurchaseListPrice, x.SalesListPrice, x.PriceCurrencyCode, x.PurchaseVatPercent, x.SalesVatPercent, x.ExciseTaxPercent, x.CommunicationTaxPercent, x.PurchaseDiscountPercent, x.SalesDiscountPercent, x.MaximumStock, x.ReorderPoint, x.SafetyStock, x.NetWeight, x.GrossWeight, x.Length, x.Width, x.Height, x.ProductImageUrl, x.PurchaseAccountCode, x.SalesAccountCode, x.CostAccountCode, x.MarketplaceProductId, x.ParentStockItemId, x.IsVariantParent, x.WithholdingTaxPercent, x.StampTaxPercent)).ToListAsync();
+        .Select(x => new StockItemView(x.Id, x.Code, x.Name, x.Barcode, x.UnitCode, x.Category, x.MinimumStock, x.IsActive, x.CreatedAt, x.RowVersion, x.TrackingMode, x.ProcurementLeadTimeDays, x.ManufacturingLeadTimeDays, x.PurchaseListPrice, x.SalesListPrice, x.PriceCurrencyCode, x.PurchaseVatPercent, x.SalesVatPercent, x.ExciseTaxPercent, x.CommunicationTaxPercent, x.PurchaseDiscountPercent, x.SalesDiscountPercent, x.MaximumStock, x.ReorderPoint, x.SafetyStock, x.NetWeight, x.GrossWeight, x.Length, x.Width, x.Height, x.ProductImageUrl, x.PurchaseAccountCode, x.SalesAccountCode, x.CostAccountCode, x.MarketplaceProductId, x.ParentStockItemId, x.IsVariantParent, x.WithholdingTaxPercent, x.StampTaxPercent, ItemKind: x.ItemKind)).ToListAsync();
     return Results.Ok(new StockItemPage(items, page, pageSize, total));
 });
 stockItems.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var item = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id)
-        .Select(x => new StockItemView(x.Id, x.Code, x.Name, x.Barcode, x.UnitCode, x.Category, x.MinimumStock, x.IsActive, x.CreatedAt, x.RowVersion, x.TrackingMode, x.ProcurementLeadTimeDays, x.ManufacturingLeadTimeDays, x.PurchaseListPrice, x.SalesListPrice, x.PriceCurrencyCode, x.PurchaseVatPercent, x.SalesVatPercent, x.ExciseTaxPercent, x.CommunicationTaxPercent, x.PurchaseDiscountPercent, x.SalesDiscountPercent, x.MaximumStock, x.ReorderPoint, x.SafetyStock, x.NetWeight, x.GrossWeight, x.Length, x.Width, x.Height, x.ProductImageUrl, x.PurchaseAccountCode, x.SalesAccountCode, x.CostAccountCode, x.MarketplaceProductId, x.ParentStockItemId, x.IsVariantParent, x.WithholdingTaxPercent, x.StampTaxPercent))
+        .Select(x => new StockItemView(x.Id, x.Code, x.Name, x.Barcode, x.UnitCode, x.Category, x.MinimumStock, x.IsActive, x.CreatedAt, x.RowVersion, x.TrackingMode, x.ProcurementLeadTimeDays, x.ManufacturingLeadTimeDays, x.PurchaseListPrice, x.SalesListPrice, x.PriceCurrencyCode, x.PurchaseVatPercent, x.SalesVatPercent, x.ExciseTaxPercent, x.CommunicationTaxPercent, x.PurchaseDiscountPercent, x.SalesDiscountPercent, x.MaximumStock, x.ReorderPoint, x.SafetyStock, x.NetWeight, x.GrossWeight, x.Length, x.Width, x.Height, x.ProductImageUrl, x.PurchaseAccountCode, x.SalesAccountCode, x.CostAccountCode, x.MarketplaceProductId, x.ParentStockItemId, x.IsVariantParent, x.WithholdingTaxPercent, x.StampTaxPercent, ItemKind: x.ItemKind))
         .SingleOrDefaultAsync();
     return item is null ? Results.NotFound() : Results.Ok(item);
 });
@@ -1979,7 +1986,7 @@ stockItems.MapPost("/", async (StockItemWriteRequest request, ClaimsPrincipal pr
     if (variantBarcodes.Count > 0 && await db.StockItems.AnyAsync(x => x.TenantId == tenantId && x.Barcode != null && variantBarcodes.Contains(x.Barcode))) return Results.Conflict(new { error = "Varyant barkodlarından biri bu firmada zaten kullanılıyor." });
     var item = new StockItem { TenantId = tenantId, Code = code, Name = request.Name.Trim(), Barcode = barcode, IsVariantParent = variants.Count > 0,
         UnitCode = request.UnitCode.Trim().ToUpperInvariant(), Category = string.IsNullOrWhiteSpace(request.Category) ? null : request.Category.Trim(),
-        MinimumStock = request.MinimumStock, IsActive = request.IsActive, TrackingMode = request.TrackingMode,
+        MinimumStock = request.MinimumStock, IsActive = request.IsActive, TrackingMode = request.TrackingMode, ItemKind = request.ItemKind,
         ProcurementLeadTimeDays = request.ProcurementLeadTimeDays, ManufacturingLeadTimeDays = request.ManufacturingLeadTimeDays,
         PurchaseListPrice = request.PurchaseListPrice, SalesListPrice = request.SalesListPrice,
         PriceCurrencyCode = request.PriceCurrencyCode.Trim().ToUpperInvariant(), PurchaseVatPercent = request.PurchaseVatPercent,
@@ -2001,7 +2008,7 @@ stockItems.MapPost("/", async (StockItemWriteRequest request, ClaimsPrincipal pr
             TenantId = tenantId, ParentStockItemId = item.Id, Code = variant.Code.Trim().ToUpperInvariant(),
             Name = variant.Name.Trim(), Barcode = string.IsNullOrWhiteSpace(variant.Barcode) ? null : variant.Barcode.Trim(),
             UnitCode = item.UnitCode, Category = item.Category, MinimumStock = item.MinimumStock, IsActive = item.IsActive,
-            TrackingMode = item.TrackingMode, ProcurementLeadTimeDays = item.ProcurementLeadTimeDays,
+            TrackingMode = item.TrackingMode, ItemKind = item.ItemKind, ProcurementLeadTimeDays = item.ProcurementLeadTimeDays,
             ManufacturingLeadTimeDays = item.ManufacturingLeadTimeDays, PurchaseListPrice = item.PurchaseListPrice,
             SalesListPrice = item.SalesListPrice, PriceCurrencyCode = item.PriceCurrencyCode,
             PurchaseVatPercent = item.PurchaseVatPercent, SalesVatPercent = item.SalesVatPercent,
@@ -2024,7 +2031,7 @@ stockItems.MapPost("/", async (StockItemWriteRequest request, ClaimsPrincipal pr
     try { await db.SaveChangesAsync(); }
     catch (DbUpdateException ex) when (IsUniqueViolation(ex)) { return Results.Conflict(new { error = "Stok kodu veya barkod başka bir kayıtta kullanılıyor." }); }
     await transaction.CommitAsync();
-    return Results.Created($"/api/stock/items/{item.Id}", new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive, item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, item.ParentStockItemId, item.IsVariantParent, item.WithholdingTaxPercent, item.StampTaxPercent));
+    return Results.Created($"/api/stock/items/{item.Id}", new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive, item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, item.ParentStockItemId, item.IsVariantParent, item.WithholdingTaxPercent, item.StampTaxPercent, ItemKind: item.ItemKind));
 });
 stockItems.MapGet("/{id:guid}/variants", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -2045,7 +2052,7 @@ stockItems.MapPut("/{id:guid}", async (Guid id, StockItemUpdateRequest request, 
         MaximumStock: request.MaximumStock, ReorderPoint: request.ReorderPoint, SafetyStock: request.SafetyStock, NetWeight: request.NetWeight,
         GrossWeight: request.GrossWeight, Length: request.Length, Width: request.Width, Height: request.Height, ProductImageUrl: request.ProductImageUrl,
         PurchaseAccountCode: request.PurchaseAccountCode, SalesAccountCode: request.SalesAccountCode, CostAccountCode: request.CostAccountCode, MarketplaceProductId: request.MarketplaceProductId,
-        WithholdingTaxPercent: request.WithholdingTaxPercent, StampTaxPercent: request.StampTaxPercent));
+        WithholdingTaxPercent: request.WithholdingTaxPercent, StampTaxPercent: request.StampTaxPercent, ItemKind: request.ItemKind ?? StockItemKind.Goods));
     if (errors is not null) return Results.ValidationProblem(errors);
     if (request.RowVersion is null || request.RowVersion.Length == 0) return Results.BadRequest(new { error = "RowVersion alanı zorunludur; güncel olmayan düzenlemeler reddedilir." });
     var code = request.Code.Trim().ToUpperInvariant();
@@ -2057,8 +2064,24 @@ stockItems.MapPut("/{id:guid}", async (Guid id, StockItemUpdateRequest request, 
         return Results.Conflict(new { error = "Stok kartı başka bir kullanıcı tarafından güncellendi. Güncel kaydı yeniden açın." });
     if (request.TrackingMode is { } mode && mode != item.TrackingMode && await db.InventoryTransactions.AnyAsync(x => x.TenantId == tenantId && x.StockItemId == id))
         return Results.Conflict(new { error = "Hareket geçmişi olan stok kartının lot/seri takip modu değiştirilemez." });
+    var effectiveKind = request.ItemKind ?? item.ItemKind;
+    if (effectiveKind != item.ItemKind)
+    {
+        if (await StockItemKindGuard.HasMovementOrDocumentUsageAsync(db, tenantId, id))
+            return Results.Conflict(new { error = "Hareketi veya belge satırı olan kartın türü (Mal/Hizmet) değiştirilemez." });
+        if (item.IsVariantParent || item.ParentStockItemId is not null)
+            return Results.Conflict(new { error = "Varyantlı kartın türü (Mal/Hizmet) değiştirilemez." });
+    }
+    if (effectiveKind == StockItemKind.Service && request.ItemKind is null)
+    {
+        var serviceErrors = InventoryValidation.Validate(new StockItemWriteRequest(request.Code, request.Name, request.Barcode, request.UnitCode, request.Category, request.MinimumStock, TrackingMode: request.TrackingMode ?? item.TrackingMode,
+            MaximumStock: request.MaximumStock, ReorderPoint: request.ReorderPoint, SafetyStock: request.SafetyStock, NetWeight: request.NetWeight,
+            GrossWeight: request.GrossWeight, Length: request.Length, Width: request.Width, Height: request.Height, ItemKind: StockItemKind.Service));
+        if (serviceErrors is not null) return Results.ValidationProblem(serviceErrors);
+    }
     if (await db.StockItems.AnyAsync(x => x.TenantId == tenantId && x.Id != id && x.Code == code)) return Results.Conflict(new { error = "Bu stok kodu bu firmada zaten kullanılıyor." });
     if (barcode is not null && await db.StockItems.AnyAsync(x => x.TenantId == tenantId && x.Id != id && x.Barcode == barcode)) return Results.Conflict(new { error = "Bu barkod bu firmada zaten kullanılıyor." });
+    item.ItemKind = effectiveKind;
     item.Code = code; item.Name = request.Name.Trim(); item.Barcode = barcode; item.UnitCode = request.UnitCode.Trim().ToUpperInvariant();
     item.Category = string.IsNullOrWhiteSpace(request.Category) ? null : request.Category.Trim(); item.MinimumStock = request.MinimumStock;
     item.ProcurementLeadTimeDays = request.ProcurementLeadTimeDays; item.ManufacturingLeadTimeDays = request.ManufacturingLeadTimeDays;
@@ -2080,7 +2103,7 @@ stockItems.MapPut("/{id:guid}", async (Guid id, StockItemUpdateRequest request, 
     try { await db.SaveChangesAsync(); }
     catch (DbUpdateException ex) when (IsUniqueViolation(ex)) { return Results.Conflict(new { error = "Stok kodu veya barkod başka bir kayıtta kullanılıyor." }); }
     await transaction.CommitAsync();
-    return Results.Ok(new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive, item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, item.ParentStockItemId, item.IsVariantParent, item.WithholdingTaxPercent, item.StampTaxPercent));
+    return Results.Ok(new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive, item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, item.ParentStockItemId, item.IsVariantParent, item.WithholdingTaxPercent, item.StampTaxPercent, ItemKind: item.ItemKind));
 });
 stockItems.MapPost("/{id:guid}/deactivate", async (Guid id, StockItemStateChangeRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -2103,7 +2126,7 @@ stockItems.MapPost("/{id:guid}/deactivate", async (Guid id, StockItemStateChange
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "stock-item.deactivated", Resource = item.Code });
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
-    return Results.Ok(new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive, item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, item.ParentStockItemId, item.IsVariantParent, item.WithholdingTaxPercent, item.StampTaxPercent));
+    return Results.Ok(new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive, item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, item.ParentStockItemId, item.IsVariantParent, item.WithholdingTaxPercent, item.StampTaxPercent, ItemKind: item.ItemKind));
 });
 stockItems.MapPost("/{id:guid}/activate", async (Guid id, StockItemStateChangeRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -2119,7 +2142,7 @@ stockItems.MapPost("/{id:guid}/activate", async (Guid id, StockItemStateChangeRe
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "stock-item.activated", Resource = item.Code });
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
-    return Results.Ok(new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive, item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, item.ParentStockItemId, item.IsVariantParent, item.WithholdingTaxPercent, item.StampTaxPercent));
+    return Results.Ok(new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive, item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, item.ParentStockItemId, item.IsVariantParent, item.WithholdingTaxPercent, item.StampTaxPercent, ItemKind: item.ItemKind));
 });
 stockItems.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
@@ -2890,7 +2913,7 @@ warehouses.MapGet("/balances/page", async (string? q, ClaimsPrincipal principal,
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
     var warehouseIds = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).Select(x => x.Id).ToArrayAsync();
-    var query = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && (includeInactive || x.IsActive));
+    var query = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && (includeInactive || x.IsActive));
     // stok.bakiye.kart: one stock card's balance.
     if (stockItemId is { } onlyStockItemId) query = query.Where(x => x.Id == onlyStockItemId);
     if (!string.IsNullOrWhiteSpace(q))
@@ -2937,7 +2960,7 @@ warehouses.MapGet("/balances/page", async (string? q, ClaimsPrincipal principal,
         .GroupBy(x => x.OrderLine.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Quantity - x.FulfilledQuantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity);
     var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleAsync();
-    var activeItems = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).Select(x => new { x.Id, x.MinimumStock }).ToListAsync();
+    var activeItems = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && x.IsActive).Select(x => new { x.Id, x.MinimumStock }).ToListAsync();
     var belowTotals = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && warehouseIds.Contains(x.WarehouseId))
         .GroupBy(x => x.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity);
@@ -2949,7 +2972,7 @@ warehouses.MapGet("/balances/page", async (string? q, ClaimsPrincipal principal,
         var balance = new InventoryBalanceView(item.Id, item.Code, item.Name, item.UnitCode, item.MinimumStock, quantity, quantity < item.MinimumStock,
             reservedQuantity, Math.Max(0m, quantity - reservedQuantity), (total?.Valuation ?? 0m) + valueAdjustments.GetValueOrDefault(item.Id), Math.Max(0m, total?.Unvalued ?? 0m), baseCurrency);
         var stockItem = new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive,
-            item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId);
+            item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, ItemKind: item.ItemKind);
         return new InventoryBalancePageItem(balance, stockItem, InventoryBalancePageSummary.Status(item.IsActive, balance));
     }).ToList();
     return Results.Ok(InventoryBalancePageSummary.Page(result, page, pageSize, totalCount, belowMinimumCount, baseCurrency));
@@ -2960,7 +2983,7 @@ warehouses.MapGet("/{warehouseId:guid}/balances/page", async (Guid warehouseId, 
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     if (!await db.Warehouses.AnyAsync(x => x.TenantId == tenantId && x.Id == warehouseId)) return Results.NotFound();
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
-    var query = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && (includeInactive || x.IsActive));
+    var query = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && (includeInactive || x.IsActive));
     // stok.bakiye.kart: one stock card's balance.
     if (stockItemId is { } onlyStockItemId) query = query.Where(x => x.Id == onlyStockItemId);
     if (!string.IsNullOrWhiteSpace(q))
@@ -3018,7 +3041,7 @@ warehouses.MapGet("/{warehouseId:guid}/balances/page", async (Guid warehouseId, 
         var balance = new InventoryBalanceView(item.Id, item.Code, item.Name, item.UnitCode, item.MinimumStock, quantity, quantity < item.MinimumStock,
             reservedQuantity, Math.Max(0m, quantity - reservedQuantity), (total?.Valuation ?? 0m) + valueAdjustments.GetValueOrDefault(item.Id), Math.Max(0m, total?.Unvalued ?? 0m), baseCurrency);
         var stockItem = new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive,
-            item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId);
+            item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, ItemKind: item.ItemKind);
         return new InventoryBalancePageItem(balance, stockItem, InventoryBalancePageSummary.Status(item.IsActive, balance));
     }).ToList();
     return Results.Ok(InventoryBalancePageSummary.Page(result, page, pageSize, totalCount, belowMinimumCount, baseCurrency));
@@ -3028,7 +3051,7 @@ warehouses.MapGet("/{warehouseId:guid}/balances", async (Guid warehouseId, Claim
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     if (!await db.Warehouses.AnyAsync(x => x.TenantId == tenantId && x.Id == warehouseId)) return Results.NotFound();
-    var items = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive)
+    var items = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && x.IsActive)
         .OrderBy(x => x.Name).Select(x => new { x.Id, x.Code, x.Name, x.UnitCode, x.MinimumStock }).ToListAsync();
     var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleAsync();
     var totals = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId)
@@ -4029,6 +4052,10 @@ salesOrders.MapPost("/{id:guid}/reservations", async (Guid id, SalesOrderReserva
     var stockItems = await db.StockItems.Where(x => x.TenantId == tenantId && stockIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
     if (stockItems.Count != stockIds.Length || stockItems.Values.Any(x => !x.IsActive))
         return Results.Conflict(new { error = "Sipariş satırlarından en az bir stok kartı bulunamadı veya pasif." });
+    // Hizmet satırları stok ayırmaz; yalnızca mal satırları rezerve edilir.
+    toReserve = toReserve.Where(x => stockItems[x.Line.StockItemId].ItemKind != StockItemKind.Service).ToList();
+    if (toReserve.Count == 0) return Results.Conflict(new { error = "Siparişte stok ayrılabilecek mal satırı yok (hizmet satırları stok ayırmaz)." });
+    stockIds = toReserve.Select(x => x.Line.StockItemId).Distinct().ToArray();
     var requiredByStock = toReserve.GroupBy(x => x.Line.StockItemId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
     var activeReserved = await db.SalesOrderReservations.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouse.Id
             && x.Status == SalesOrderReservationStatus.Active && stockIds.Contains(x.OrderLine.StockItemId))
@@ -4126,6 +4153,7 @@ salesOrders.MapPost("/{id:guid}/deliveries", async (Guid id, SalesDeliveryWriteR
     var stockItems = await db.StockItems.Where(x => x.TenantId == tenantId && requestedStockIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
     if (stockItems.Count != requestedStockIds.Length || stockItems.Values.Any(x => !x.IsActive))
         return Results.Conflict(new { error = "Sevkiyat satırlarından en az birinin stok kartı bulunamadı veya pasif." });
+    if (stockItems.Values.FirstOrDefault(x => x.ItemKind == StockItemKind.Service) is { } serviceItem) return StockItemKindGuard.Reject(serviceItem.Code);
     var enteredQuantities = request.Lines.ToDictionary(x => x.OrderLineNumber, x => (x.Quantity, UnitCode: string.IsNullOrWhiteSpace(x.UnitCode) ? orderLinesByNumber[x.OrderLineNumber].UnitCode : x.UnitCode.Trim().ToUpperInvariant()));
     var normalizedLines = new List<SalesDeliveryLineWriteRequest>(request.Lines.Count);
     foreach (var input in request.Lines)
@@ -4726,6 +4754,24 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     await using var transaction = await db.Database.BeginTransactionAsync(ct);
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
     var priorDelivery = await db.SalesDeliveries.FromSqlInterpolated($"SELECT * FROM [dbo].[SalesDeliveries] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [RequestId] = {request.RequestId}").SingleOrDefaultAsync(ct);
+    // Yalnız hizmet satırlı faturanın irsaliyesi yoktur: istek anahtarı işlem günlüğünden aranır.
+    if (priorDelivery is null && await db.TenantDocumentActivities.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.DocumentType == DocumentActivityLog.SalesInvoice && x.Transition == "kes" && x.RequestId == request.RequestId)
+            .Select(x => (Guid?)x.DocumentId).FirstOrDefaultAsync(ct) is { } priorServiceInvoiceId)
+    {
+        var prior = await db.SalesInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.Customer).Include(x => x.Lines)
+            .SingleAsync(x => x.TenantId == tenantId && x.Id == priorServiceInvoiceId, ct);
+        var priorServiceLines = prior.Lines.OrderBy(x => x.OrderLineNumber).ToArray();
+        if (prior.DeliveryId is not null || prior.CustomerId != request.CustomerId || prior.InvoiceDate != request.InvoiceDate || prior.InvoiceType != request.InvoiceType
+            || priorServiceLines.Length != request.Lines.Count
+            || priorServiceLines.Where((line, index) => line.StockItemId != request.Lines[index].StockItemId || line.Quantity != request.Lines[index].Quantity
+                || line.UnitPrice != request.Lines[index].UnitPrice || line.DiscountPercent != request.Lines[index].DiscountPercent
+                || line.VatPercent != request.Lines[index].VatPercent).Any())
+            return Results.Conflict(new { error = "Bu requestId farklı içerikle daha önce kullanılmış. Yeni bir requestId oluşturun." });
+        return Results.Ok(new SalesInvoiceSummary(prior.Id, prior.Code, null, null, null, null, prior.CustomerId, prior.Customer.Name, prior.InvoiceDate,
+            prior.CurrencyCode, prior.Status, prior.GrandTotal, priorServiceLines.Length, prior.CreatedAt,
+            InvoiceType: prior.InvoiceType, ProjectId: prior.ProjectId, ProjectCode: prior.Project?.Code, ProjectName: prior.Project?.Name));
+    }
     if (priorDelivery is not null)
     {
         var priorInvoice = await db.SalesInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.Delivery).Include(x => x.Order).Include(x => x.Customer)
@@ -4763,7 +4809,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
                 var input = request.Lines[index];
                 return line.StockItemId == input.StockItemId && line.Quantity == input.Quantity && line.UnitPrice == input.UnitPrice &&
                     line.DiscountPercent == input.DiscountPercent && line.VatPercent == input.VatPercent &&
-                    line.DeliveryLine?.InventoryTransactions.FirstOrDefault(movement => movement.ReversalOfId == null)?.WarehouseId == (input.WarehouseId ?? request.WarehouseId) &&
+                    (line.DeliveryLineId is null || line.DeliveryLine?.InventoryTransactions.FirstOrDefault(movement => movement.ReversalOfId == null)?.WarehouseId == (input.WarehouseId ?? request.WarehouseId)) &&
                     (string.IsNullOrWhiteSpace(input.UnitCode) || string.Equals(line.UnitCode, input.UnitCode.Trim(), StringComparison.OrdinalIgnoreCase));
             }).All(matches => matches);
         if (!samePayload)
@@ -4813,7 +4859,8 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     try { totals = SalesQuoteValidation.Sum(invoiceLines.Select(x => x.Amounts)); }
     catch (OverflowException) { return Results.Conflict(new { error = "Fatura toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }
     if (totals.GrandTotal <= 0) return Results.Conflict(new { error = "Cari borç kaydı oluşturulabilmesi için fatura toplamı sıfırdan büyük olmalıdır." });
-    var requiredByStock = invoiceLines.GroupBy(x => x.Item.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Input.Quantity));
+    var hasGoods = invoiceLines.Any(x => x.Item.ItemKind != StockItemKind.Service);
+    var requiredByStock = invoiceLines.Where(x => x.Item.ItemKind != StockItemKind.Service).GroupBy(x => x.Item.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Input.Quantity));
     var currentBalances = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouse.Id && stockIds.Contains(x.StockItemId))
         .GroupBy(x => x.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity, ct);
@@ -4841,9 +4888,9 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     }
     var invoiceSeries = TenantDocumentNumbering.InvoiceSeries(eDocument?.Scenario);
     var code = await TenantDocumentNumbering.NextAsync(db, tenantId, invoiceSeries.Type, invoiceSeries.Scenario, request.InvoiceDate, ct);
-    var deliveryCode = await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesDelivery", null, request.InvoiceDate, ct);
-    var delivery = new SalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, WarehouseId = warehouse.Id,
-        Code = deliveryCode, DeliveryDate = request.InvoiceDate, CurrencyCode = customer.CurrencyCode };
+    var deliveryCode = hasGoods ? await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesDelivery", null, request.InvoiceDate, ct) : null;
+    var delivery = hasGoods ? new SalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, WarehouseId = warehouse.Id,
+        Code = deliveryCode!, DeliveryDate = request.InvoiceDate, CurrencyCode = customer.CurrencyCode } : null;
     var invoice = new SalesInvoice { TenantId = tenantId, ProjectId = request.ProjectId, Delivery = delivery, CustomerId = customer.Id, Code = code, InvoiceDate = request.InvoiceDate,
         InvoiceType = request.InvoiceType,
         CurrencyCode = customer.CurrencyCode, AccountingProfileCode = taxProfile?.ProfileCode,
@@ -4864,7 +4911,17 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     for (var i = 0; i < invoiceLines.Count; i++)
     {
         var row = invoiceLines[i];
-        var deliveryLine = new SalesDeliveryLine { TenantId = tenantId, Delivery = delivery, OrderLineNumber = i + 1,
+        if (row.Item.ItemKind == StockItemKind.Service)
+        {
+            // Hizmet satırı: irsaliye satırı ve stok hareketi yazılmaz.
+            invoice.Lines.Add(new SalesInvoiceLine { TenantId = tenantId, Invoice = invoice, OrderLineNumber = i + 1,
+                StockItemId = row.Item.Id, StockCode = row.Item.Code, StockName = row.Item.Name, UnitCode = row.Item.UnitCode,
+                Quantity = row.Input.Quantity, UnitPrice = row.Input.UnitPrice, DiscountPercent = row.Input.DiscountPercent, VatPercent = row.Input.VatPercent,
+                LineSubtotal = row.Amounts.LineSubtotal, DiscountAmount = row.Amounts.DiscountAmount, TaxAmount = row.Amounts.TaxAmount,
+                TaxBreakdownJson = row.TaxBreakdownJson, LineTotal = row.Amounts.LineTotal });
+            continue;
+        }
+        var deliveryLine = new SalesDeliveryLine { TenantId = tenantId, Delivery = delivery!, OrderLineNumber = i + 1,
             StockItemId = row.Item.Id, StockCode = row.Item.Code, StockName = row.Item.Name, UnitCode = row.Item.UnitCode, Quantity = row.Input.Quantity,
             EnteredQuantity = row.Input.Quantity, EnteredUnitCode = row.Item.UnitCode,
             // The delivery an invoice writes carries the invoice's own prices (base unit = entered unit here), VAT-exclusive like
@@ -4872,7 +4929,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
             UnitPrice = DeliveryLinePricing.FromInvoiceLinePrice(row.Input.UnitPrice, row.Input.VatPercent, row.Input.IsVatIncluded,
                 row.Input.Quantity, row.Input.Quantity),
             DiscountPercent = row.Input.DiscountPercent, VatPercent = row.Input.VatPercent };
-        delivery.Lines.Add(deliveryLine);
+        delivery!.Lines.Add(deliveryLine);
         invoice.Lines.Add(new SalesInvoiceLine { TenantId = tenantId, Invoice = invoice, DeliveryLine = deliveryLine, OrderLineNumber = i + 1,
             StockItemId = row.Item.Id, StockCode = row.Item.Code, StockName = row.Item.Name, UnitCode = row.Item.UnitCode,
             Quantity = row.Input.Quantity, UnitPrice = row.Input.UnitPrice, DiscountPercent = row.Input.DiscountPercent, VatPercent = row.Input.VatPercent,
@@ -4889,14 +4946,14 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     db.CustomerLedgerEntries.Add(new CustomerLedgerEntry { TenantId = tenantId, CustomerId = customer.Id, SalesInvoice = invoice,
         EntryDate = invoice.InvoiceDate, Direction = CustomerLedgerDirection.Debit, Amount = totals.GrandTotal,
         CurrencyCode = invoice.CurrencyCode, Description = $"Satış faturası {code}" });
-    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-delivery.posted", Resource = deliveryCode });
+    if (delivery is not null) db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-delivery.posted", Resource = deliveryCode! });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-invoice.posted", Resource = code });
     DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.SalesInvoice, invoice.Id, "kes", "Fatura kesildi", "core", "done", null, GetUserId(principal), request.RequestId);
     await db.SaveChangesAsync(ct);
     SalesInvoiceCustomFieldSupport.AddValues(db, tenantId, invoice.Id, customFields.Values, GetUserId(principal));
     if (customFields.Values.Count > 0) await db.SaveChangesAsync(ct);
     await transaction.CommitAsync(ct);
-    return Results.Created($"/api/sales/invoices/{invoice.Id}", new SalesInvoiceSummary(invoice.Id, invoice.Code, delivery.Id, delivery.Code, null, null,
+    return Results.Created($"/api/sales/invoices/{invoice.Id}", new SalesInvoiceSummary(invoice.Id, invoice.Code, delivery?.Id, delivery?.Code, null, null,
         customer.Id, customer.Name, invoice.InvoiceDate, invoice.CurrencyCode, invoice.Status, invoice.GrandTotal, invoice.Lines.Count, invoice.CreatedAt, InvoiceType: invoice.InvoiceType,
         ProjectId: invoice.ProjectId, ProjectCode: invoice.ProjectId is { } standaloneProjectCodeId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectCodeId).Select(x => x.Code).SingleAsync(ct) : null,
         ProjectName: invoice.ProjectId is { } standaloneProjectNameId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectNameId).Select(x => x.Name).SingleAsync(ct) : null));
@@ -5186,7 +5243,8 @@ salesInvoices.MapPost("/{id:guid}/returns", async (Guid id, SalesReturnWriteRequ
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedPeriod, "satış iadesi") is { } closedReturnConflict)
         return closedReturnConflict;
     if (invoice.Status != SalesInvoiceStatus.Posted) return Results.Conflict(new { error = "İptal edilmiş faturadan iade oluşturulamaz." });
-    if (await db.SalesInvoiceLines.AnyAsync(x => x.TenantId == tenantId && x.InvoiceId == invoice.Id && x.DeliveryLineId == null))
+    if (await db.SalesInvoiceLines.AnyAsync(x => x.TenantId == tenantId && x.InvoiceId == invoice.Id && x.DeliveryLineId == null
+            && !db.StockItems.Any(item => item.TenantId == tenantId && item.Id == x.StockItemId && item.ItemKind == StockItemKind.Service)))
         return Results.Conflict(new { error = "İrsaliyesiz faturalar için stok iade akışı desteklenmiyor; bu fatura için iade kaydı oluşturulamaz." });
     var customer = await db.CustomerAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {invoice.CustomerId}").SingleOrDefaultAsync();
     if (customer is null) return Results.NotFound();
@@ -5250,6 +5308,8 @@ salesInvoices.MapPost("/{id:guid}/returns", async (Guid id, SalesReturnWriteRequ
             DiscountPercent = invoiceLine.DiscountPercent, VatPercent = invoiceLine.VatPercent, LineSubtotal = row.Amounts.LineSubtotal,
             DiscountAmount = row.Amounts.DiscountAmount, TaxAmount = row.Amounts.TaxAmount, LineTotal = row.Amounts.LineTotal };
         salesReturn.Lines.Add(line);
+        // Hizmet iadesi yalnız cari alacak yazar; stok girişi yoktur.
+        if (returnStockItems[invoiceLine.StockItemId].ItemKind == StockItemKind.Service) continue;
         var unitCostBase = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId
             && x.SalesDeliveryLineId == invoiceLine.DeliveryLineId && x.ReversalOfId == null).Select(x => x.UnitCostBase).SingleOrDefaultAsync();
         var stockItem = await db.StockItems.AsNoTracking().SingleAsync(x => x.TenantId == tenantId && x.Id == invoiceLine.StockItemId);

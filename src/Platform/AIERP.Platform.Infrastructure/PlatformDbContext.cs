@@ -221,6 +221,12 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         EnsurePayrollRunSnapshotsImmutable();
+        var addedStockItemIds = AddedMovementStockItemIds();
+        if (addedStockItemIds.Count > 0)
+        {
+            var serviceCode = StockItems.AsNoTracking().Where(x => addedStockItemIds.Contains(x.Id) && x.ItemKind == StockItemKind.Service).Select(x => x.Code).FirstOrDefault();
+            if (serviceCode is not null) throw new ServiceStockItemMovementException(serviceCode);
+        }
         AddFallbackMutationAuditEvents();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
@@ -228,12 +234,21 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
         SaveChangesAsync(true, cancellationToken);
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         EnsurePayrollRunSnapshotsImmutable();
+        var addedStockItemIds = AddedMovementStockItemIds();
+        if (addedStockItemIds.Count > 0)
+        {
+            var serviceCode = await StockItems.AsNoTracking().Where(x => addedStockItemIds.Contains(x.Id) && x.ItemKind == StockItemKind.Service).Select(x => x.Code).FirstOrDefaultAsync(cancellationToken);
+            if (serviceCode is not null) throw new ServiceStockItemMovementException(serviceCode);
+        }
         AddFallbackMutationAuditEvents();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
+
+    private List<Guid> AddedMovementStockItemIds() => ChangeTracker.Entries<InventoryTransaction>()
+        .Where(x => x.State == EntityState.Added).Select(x => x.Entity.StockItemId).Distinct().ToList();
 
     private void EnsurePayrollRunSnapshotsImmutable()
     {
@@ -1423,6 +1438,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.VariantAttributesJson).HasMaxLength(2000);
             e.ToTable(t => t.HasCheckConstraint("CK_StockItems_LeadTimesNonNegative", "[ProcurementLeadTimeDays] >= 0 AND [ManufacturingLeadTimeDays] >= 0"));
             e.Property(x => x.TrackingMode).HasConversion<string>().HasMaxLength(16).HasDefaultValue(InventoryTrackingMode.None);
+            e.Property(x => x.ItemKind).HasConversion<string>().HasMaxLength(16).HasDefaultValue(StockItemKind.Goods);
             e.Property(x => x.RowVersion).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("CK_StockItems_MinimumStockNonNegative", "[MinimumStock] >= 0"));
             e.HasOne(x => x.Tenant).WithMany(x => x.StockItems).HasForeignKey(x => x.TenantId);
@@ -3335,4 +3351,12 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         });
     }
+}
+
+
+/// <summary>Hizmet kartı (StockItemKind.Service) için stok hareketi yazılmaya çalışıldı.</summary>
+public sealed class ServiceStockItemMovementException(string stockCode)
+    : InvalidOperationException($"{stockCode}: Hizmet kartları stok hareketi oluşturamaz; yalnızca fatura satırlarında kullanılabilir.")
+{
+    public string StockCode { get; } = stockCode;
 }

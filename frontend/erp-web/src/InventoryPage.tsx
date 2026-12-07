@@ -1,3 +1,4 @@
+import ServiceItemList from "./inventory/components/ServiceItemList";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { setPageParams, usePageParams } from "./pageNavigation";
 import { createPortal } from "react-dom";
@@ -259,6 +260,7 @@ export function InventoryPage({
     [manufacturingLeadTimeDays, setManufacturingLeadTimeDays] = useState("0"),
     [trackingMode, setTrackingMode] =
       useState<StockItem["trackingMode"]>("None"),
+    [itemKind, setItemKind] = useState<"Goods" | "Service">("Goods"),
     [trackingCodes, setTrackingCodes] = useState(""),
     [trackingExpiry, setTrackingExpiry] = useState("");
   const stockCategoryOptions = useMemo(
@@ -1042,6 +1044,7 @@ export function InventoryPage({
     setItemSaveAttempted(false);
     setItemFormNotice("");
     setItemCreateTab("basic");
+    setItemKind("Goods");
     setVariantDimensions([{ name: "", values: "" }]); setExistingVariants([]); setItemRecipes([]);
     setItemUnitConversions([]);
     setItemUnitRemovals([]);
@@ -1112,6 +1115,7 @@ export function InventoryPage({
     setItemUnitFactor("1");
     const loaded = stockCardValuesOf(item);
     applyStockCardValues(loaded);
+    setItemKind(item.itemKind === "Service" ? "Service" : "Goods");
     setItemBaseline({ values: loaded, custom: null });
     setItemCustomFieldDefinitions([]);
     setItemCustomFieldValues({});
@@ -1279,6 +1283,7 @@ export function InventoryPage({
     setBusy(true);
     try {
       const prior = editingItem;
+      const isService = itemKind === "Service";
       const body = {
         code,
         name,
@@ -1300,9 +1305,15 @@ export function InventoryPage({
         length: length === "" ? null : Number(length), width: width === "" ? null : Number(width), height: height === "" ? null : Number(height),
         productImageUrl: productImageUrl || null, purchaseAccountCode: purchaseAccountCode || null,
         salesAccountCode: salesAccountCode || null, costAccountCode: costAccountCode || null, marketplaceProductId: marketplaceProductId || null,
-        trackingMode,
-        variants: prior ? undefined : makeVariantDrafts(code, name, variantDimensions),
+        trackingMode: isService ? "None" : trackingMode,
+        itemKind,
+        variants: prior || isService ? undefined : makeVariantDrafts(code, name, variantDimensions),
       };
+      if (isService)
+        Object.assign(body, {
+          minimumStock: 0, maximumStock: null, reorderPoint: null, safetyStock: 0,
+          netWeight: null, grossWeight: null, length: null, width: null, height: null,
+        });
       const saved = prior
         ? await api<StockItem>(`/api/stock/items/${prior.id}`, token, {
             method: "PUT",
@@ -2141,8 +2152,9 @@ export function InventoryPage({
     !!editingItem ||
     itemSaveAttempted ||
     itemCustomFieldDefinitions.some((field) => field.isRequired && itemTouched.has(`custom:${field.code}`) && !String(itemCustomFieldValues[field.code] || "").trim());
-  const itemFormTabs: RecordFormTab[] = [
-    { key: "basic", label: "Genel ve Stok Yönetimi", state: stockCardSectionState(stockCardValues, STOCK_CARD_SECTION_FIELDS.basic, newCardRules) },
+  const isServiceCard = itemKind === "Service";
+  const allItemFormTabs: RecordFormTab[] = [
+    { key: "basic", label: isServiceCard ? "Genel" : "Genel ve Stok Yönetimi", state: stockCardSectionState(stockCardValues, STOCK_CARD_SECTION_FIELDS.basic, newCardRules) },
     { key: "pricing", label: "Fiyat ve Vergi", state: stockCardSectionState(stockCardValues, STOCK_CARD_SECTION_FIELDS.pricing, newCardRules) },
     { key: "logistics", label: "Lojistik ve Muhasebe", state: stockCardSectionState(stockCardValues, STOCK_CARD_SECTION_FIELDS.logistics, newCardRules) },
     {
@@ -2167,6 +2179,10 @@ export function InventoryPage({
       count: editingItem && itemRelationsLoaded ? itemRecipes.length : undefined,
     },
   ];
+  // Hizmet kartında varyant ve üretim reçetesi yoktur.
+  const itemFormTabs: RecordFormTab[] = isServiceCard
+    ? allItemFormTabs.filter((tab) => tab.key !== "variants" && tab.key !== "recipes")
+    : allItemFormTabs;
   const itemCompletion = stockCardCompletion(stockCardValues, filledCustomValues);
   // The list row of the open card: stock status in the header and the context panel.
   const editingBalance = editingItem ? balances.find((row) => row.stockItemId === editingItem.id) : undefined;
@@ -2583,6 +2599,9 @@ export function InventoryPage({
               exportActionsRef={gridExportRef}
               {...costList.grid}
             />
+          )}
+          {section === "inventory-stock" && (
+            <ServiceItemList token={token} reloadKey={items.length} onOpen={(item) => void editItem(item)} />
           )}
           {section === "inventory-stock" && (
             <div
@@ -3322,7 +3341,7 @@ export function InventoryPage({
                 </select>
               </label>,
             )}
-            {trackField(
+            {!isServiceCard && trackField(
               "trackingMode",
               <label>
                 Takip yöntemi
@@ -3357,6 +3376,25 @@ export function InventoryPage({
             )}
           </RecordFormGroup>
 
+          <div className="stock-kind-segment" role="radiogroup" aria-label="Kart türü">
+            {([["Goods", "Mal"], ["Service", "Hizmet"]] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={itemKind === value}
+                className={itemKind === value ? "is-active" : undefined}
+                disabled={!!editingItem}
+                title={editingItem ? "Kayıtlı kartın türü değiştirilemez." : undefined}
+                onClick={() => {
+                  setItemKind(value);
+                  if (value === "Service") setTrackingMode("None");
+                }}
+              >{label}</button>
+            ))}
+            {isServiceCard && <small>Hizmet kartı stok hareketi oluşturmaz; yalnızca fatura, teklif ve sipariş satırlarında kullanılır.</small>}
+          </div>
+
           <RecordFormTabs
             tabs={itemFormTabs}
             active={activeItemTab}
@@ -3366,7 +3404,7 @@ export function InventoryPage({
           >
             {activeItemTab === "basic" && (
               <div className="rf-columns">
-                <RecordFormGroup
+                {!isServiceCard && <RecordFormGroup
                   title="Stok yönetimi"
                   hint={editingItem ? "Değişen alanlar sarı çizgiyle işaretlenir" : undefined}
                 >
@@ -3433,7 +3471,7 @@ export function InventoryPage({
                   <div className="inv-card-rule-cell">
                     <NegativeStockRuleLine token={token} />
                   </div>
-                </RecordFormGroup>
+                </RecordFormGroup>}
                 {renderItemUnitConversions()}
               </div>
             )}
@@ -3475,7 +3513,7 @@ export function InventoryPage({
             )}
             {activeItemTab === "logistics" && (
               <div className="rf-columns">
-                <RecordFormGroup title="Ağırlık ve Boyut">
+                {!isServiceCard && <RecordFormGroup title="Ağırlık ve Boyut">
                   <div className="rf-pair">
                     {trackField("netWeight", <label>Net ağırlık (kg)<input className="rf-num" type="number" min="0" step="0.0001" value={netWeight} onChange={(event) => setNetWeight(event.target.value)} /></label>)}
                     {trackField("grossWeight", <label>Brüt ağırlık (kg)<input className="rf-num" type="number" min="0" step="0.0001" value={grossWeight} onChange={(event) => setGrossWeight(event.target.value)} /></label>)}
@@ -3487,7 +3525,7 @@ export function InventoryPage({
                   <div className="rf-pair">
                     {trackField("height", <label>Yükseklik (cm)<input className="rf-num" type="number" min="0" step="0.0001" value={height} onChange={(event) => setHeight(event.target.value)} /></label>)}
                   </div>
-                </RecordFormGroup>
+                </RecordFormGroup>}
                 <RecordFormGroup title="Muhasebe Hesapları">
                   {trackField("purchaseAccountCode", <label>Alış muhasebe hesap kodu<input className="rf-mono" value={purchaseAccountCode} onChange={(event) => setPurchaseAccountCode(event.target.value)} maxLength={40} /></label>)}
                   {trackField("salesAccountCode", <label>Satış muhasebe hesap kodu<input className="rf-mono" value={salesAccountCode} onChange={(event) => setSalesAccountCode(event.target.value)} maxLength={40} /></label>)}

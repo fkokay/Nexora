@@ -10,7 +10,7 @@ public static class CustomMenuEndpoints
     private const string CustomPageTargetPrefix = "custom-page:";
     private static readonly IReadOnlyDictionary<string, string> Targets = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["dashboard"] = "Genel Bakış", ["customers"] = "Cari Hesaplar", ["inventory-stock"] = "Stok Kartları",
+        ["dashboard"] = "Genel Bakış", ["customers"] = "Cari Hesaplar", ["inventory-stock"] = "Stok Kartları", ["inventory-services"] = "Hizmet Kartları",
         ["inventory-warehouses"] = "Depo Yönetimi", ["sales-quotes"] = "Satış Teklifleri", ["sales-requests"] = "Satın Alma Talepleri",
         ["sales-orders"] = "Satış Siparişleri", ["sales-invoices"] = "Satış Faturaları", ["sales-purchasing"] = "Satın Alma",
         ["finance-accounts"] = "Kasa & Banka", ["finance-statements"] = "Banka Ekstreleri", ["finance-fx"] = "Kur & Değerleme",

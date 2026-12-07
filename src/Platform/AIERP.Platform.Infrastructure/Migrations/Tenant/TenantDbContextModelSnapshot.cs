@@ -17457,6 +17457,13 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Property<bool>("IsVariantParent")
                         .HasColumnType("bit");
 
+                    b.Property<string>("ItemKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("Goods");
+
                     b.Property<decimal?>("Length")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");

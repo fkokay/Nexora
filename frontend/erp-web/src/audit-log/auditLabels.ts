@@ -486,6 +486,7 @@ const pageLabels: Record<string, string> = {
   "inventory-cost": "Stok Değerleme",
   "inventory-locations": "Raf ve Konumlar",
   "inventory-stock": "Stok Kartları",
+  "inventory-services": "Hizmet Kartları",
   "inventory-stock-movements": "Stok Hareketleri",
   "inventory-tracking": "Lot / Seri İzleme",
   "inventory-categories": "Kategoriler",

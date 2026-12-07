@@ -55,6 +55,7 @@ public static class StandaloneInventoryDocumentEndpoints
             var ids = request.Lines!.Select(x => x.StockItemId).Distinct().ToArray();
             var stock = await db.StockItems.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
             if (stock.Count != ids.Length || stock.Values.Any(x => !x.IsActive)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Etkin stok kartları seçin."] });
+            if (stock.Values.FirstOrDefault(x => x.ItemKind == StockItemKind.Service) is { } serviceItem) return StockItemKindGuard.Reject(serviceItem.Code);
             var doc = new StandaloneSalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, CustomerId = request.CustomerId, WarehouseId = request.WarehouseId,
                 Code = request.Code.Trim(), DeliveryDate = request.DeliveryDate, CurrencyCode = customerCurrency };
             var salesLines = request.Lines!;
@@ -150,6 +151,7 @@ public static class StandaloneInventoryDocumentEndpoints
             var purchaseLines = request.Lines!;
             var ids = purchaseLines.Select(x => x.StockItemId).Distinct().ToArray(); var stock = await db.StockItems.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
             if (stock.Count != ids.Length || stock.Values.Any(x => !x.IsActive)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Etkin stok kartları seçin."] });
+            if (stock.Values.FirstOrDefault(x => x.ItemKind == StockItemKind.Service) is { } serviceItem) return StockItemKindGuard.Reject(serviceItem.Code);
             var doc = new StandalonePurchaseReceipt { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, SupplierId = request.SupplierId, WarehouseId = request.WarehouseId,
                 Code = request.Code.Trim(), ReceiptDate = request.ReceiptDate, CurrencyCode = supplierCurrency };
             foreach (var (line, i) in purchaseLines.Select((x, i) => (x, i)))
@@ -355,6 +357,7 @@ public static class StandaloneInventoryDocumentEndpoints
         var input = request.Lines!; var ids = input.Select(x => x.StockItemId).Distinct().ToArray();
         var stock = await db.StockItems.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
         if (stock.Count != ids.Length || stock.Values.Any(x => !x.IsActive)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Etkin stok kartları seçin."] });
+        if (stock.Values.FirstOrDefault(x => x.ItemKind == StockItemKind.Service) is { } serviceItem) return StockItemKindGuard.Reject(serviceItem.Code);
         var existingLines = doc.Lines.OrderBy(x => x.LineNumber).ToList();
         doc.Code = request.Code.Trim(); doc.ProjectId = request.ProjectId; doc.CustomerId = request.CustomerId; doc.WarehouseId = request.WarehouseId; doc.DeliveryDate = request.DeliveryDate;
         doc.CurrencyCode = customerCurrency;
@@ -406,6 +409,7 @@ public static class StandaloneInventoryDocumentEndpoints
         var input = request.Lines!; var ids = input.Select(x => x.StockItemId).Distinct().ToArray();
         var stock = await db.StockItems.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
         if (stock.Count != ids.Length || stock.Values.Any(x => !x.IsActive)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Etkin stok kartları seçin."] });
+        if (stock.Values.FirstOrDefault(x => x.ItemKind == StockItemKind.Service) is { } serviceItem) return StockItemKindGuard.Reject(serviceItem.Code);
         var existingLines = doc.Lines.OrderBy(x => x.LineNumber).ToList();
         doc.Code = request.Code.Trim(); doc.ProjectId = request.ProjectId; doc.SupplierId = request.SupplierId; doc.WarehouseId = request.WarehouseId; doc.ReceiptDate = request.ReceiptDate;
         doc.CurrencyCode = supplierCurrency;

@@ -246,6 +246,7 @@ export const TRACKING_LABELS: Record<StockItem["trackingMode"], string> = {
 /** Meta line summary of a saved card: "Kategori · Birim · Lot takipli" (only the parts that exist). */
 export function stockCardSummary(item: StockItem): string {
   return [
+    item.itemKind === "Service" ? "Hizmet kartı" : null,
     item.category,
     item.unitCode,
     item.trackingMode === "Lot" ? "Lot takipli" : item.trackingMode === "Serial" ? "Seri no takipli" : null,

@@ -70,7 +70,7 @@ export default function AsyncStockItemPicker({
               setQuery(`${item.code} · ${item.name}`);
               setOpen(false);
             }}>
-              <b>{item.code} · {item.name}</b><small>{item.unitCode}</small>
+              <b>{item.code} · {item.name}{item.itemKind === "Service" && <span className="stock-kind-badge">Hizmet</span>}</b><small>{item.unitCode}</small>
             </button>
           ))}
           {!searching && results.length === 0 && <div className="async-stock-picker-empty">Eşleşen aktif stok kartı bulunamadı.</div>}

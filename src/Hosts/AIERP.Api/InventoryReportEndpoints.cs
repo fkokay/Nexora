@@ -22,7 +22,7 @@ public static class InventoryReportEndpoints
     {
         if (!TryTenant(principal, out var tenant)) return Results.Forbid();
         var cutoff = asOfDate ?? BusinessDate.Today;
-        var items = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenant);
+        var items = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenant && x.ItemKind == StockItemKind.Goods);
         if (!string.IsNullOrWhiteSpace(category)) items = items.Where(x => x.Category == category);
         var itemRows = await items.Select(x => new { x.Id, x.Code, x.Name, x.UnitCode, x.Category }).ToListAsync(ct);
         var warehouses = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenant && x.IsActive && (warehouseId == null || x.Id == warehouseId))
@@ -48,7 +48,7 @@ public static class InventoryReportEndpoints
     {
         if (!TryTenant(principal, out var tenant)) return Results.Forbid();
         var from = fromDate ?? new DateOnly(DateTime.UtcNow.Year, 1, 1); var to = toDate ?? BusinessDate.Today;
-        var items = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenant);
+        var items = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenant && x.ItemKind == StockItemKind.Goods);
         if (!string.IsNullOrWhiteSpace(category)) items = items.Where(x => x.Category == category);
         if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); items = items.Where(x => x.Code.Contains(term) || x.Name.Contains(term)); }
         var itemRows = await items.Select(x => new { x.Id, x.Code, x.Name, x.UnitCode, x.Category }).ToListAsync(ct);

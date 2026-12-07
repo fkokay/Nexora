@@ -143,6 +143,8 @@ const openNew = async () => {
   setup();
   await waitFor(() => expect(input('kod')).toBeTruthy(), T);
   await ready('save');
+  // Birim seçenekleri gelmeden yapılan seçim kaybolur (select'te seçenek yoktur) ve Kaydet zorunlu alanda durur.
+  await waitFor(() => expect(input('anaBirim').querySelector('option[value="ADET"]')).toBeTruthy(), T);
 };
 /** Kayıtlı kart: kaynak okumaları (kart, özel alan değerleri) yüklenir. */
 const openCard = async (id = S1, role = 'TenantAdmin') => {
@@ -309,6 +311,22 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(tab('Varyantlar ve re\u00e7eteler'));
     expect(await screen.findByText('Kalem reçetesi', {}, T)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Satır ekle' })).toBeNull();
+  });
+
+  it('choosing Hizmet hides the stock-only fields and posts the service kind', async () => {
+    await openNew();
+    expect(input('takipTuru')).toBeTruthy();
+    expect(input('minimumStok')).toBeTruthy();
+    type('kartTuru', 'Service');
+    await waitFor(() => expect(input('takipTuru')).toBeNull(), T);
+    expect(input('minimumStok')).toBeNull();
+    type('kod', 'HZM-1');
+    type('ad', 'Montaj');
+    type('anaBirim', 'ADET');
+    await ready('save');
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
+    expect(JSON.parse(writes()[0].body!)).toMatchObject({ itemKind: 'Service', trackingMode: 'None' });
   });
 
   it('clearing an optional field on edit', async () => {

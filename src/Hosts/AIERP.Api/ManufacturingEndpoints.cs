@@ -920,6 +920,8 @@ public static class ManufacturingEndpoints
             var components = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && componentIds.Contains(x.Id) && x.IsActive).ToListAsync(ct);
             if (components.Count != componentIds.Length)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Bileşenlerden biri bu tenantta bulunamadı veya pasif."] });
+            if (product.ItemKind == StockItemKind.Service || components.Any(x => x.ItemKind == StockItemKind.Service))
+                return StockItemKindGuard.Reject((product.ItemKind == StockItemKind.Service ? product : components.First(x => x.ItemKind == StockItemKind.Service)).Code);
             var bom = new BillOfMaterial { TenantId = tenantId, Code = code!, Name = name!, ProductStockItemId = product.Id,
                 OutputQuantity = request.OutputQuantity, IsActive = true };
             bom.Lines = request.Lines.Select(x => new BillOfMaterialLine { TenantId = tenantId, ComponentStockItemId = x.ComponentStockItemId,
@@ -978,6 +980,7 @@ public static class ManufacturingEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Bileşenler tekrarsız olmalı ve mamulün kendisini içermemelidir."] });
             var components = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && componentIds.Contains(x.Id) && x.IsActive).ToListAsync(ct);
             if (components.Count != componentIds.Length) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Bileşenlerden biri bu tenantta bulunamadı veya pasif."] });
+            if (components.FirstOrDefault(x => x.ItemKind == StockItemKind.Service) is { } serviceComponent) return StockItemKindGuard.Reject(serviceComponent.Code);
 
             db.BillOfMaterialLines.RemoveRange(bom.Lines);
             db.BillOfMaterialOperations.RemoveRange(bom.Operations);

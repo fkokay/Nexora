@@ -108,6 +108,7 @@ const SupplierInvoiceDraftsPage = lazy(
 const OperationalProjectsPage = lazy(() => import("./OperationalProjectsPage"));
 const InventoryStockPage = lazy(() => import("./InventoryStockPage"));
 const InventoryCostPage = lazy(() => import("./InventoryCostPage"));
+const InventoryServicesPage = lazy(() => import("./inventory/InventoryServicesPage"));
 const InventoryWarehousesPage = lazy(() => import("./InventoryWarehousesPage"));
 const InventoryTransfersPage = lazy(() => import("./InventoryTransfersPage"));
 const InventoryReportsPage = lazy(() => import("./InventoryReportsPage").then((module) => ({ default: module.InventoryReportsPage })));
@@ -423,6 +424,8 @@ function LegacyPageRouter({
   // Kategoriler has no legacy screen; the legacy Stok Kartları list keeps its category manager.
   if (page === "inventory-categories" || page === "inventory-units" || page === "inventory-vat-rates")
     return <InventoryStockPage token={token} role={tenant.role} section="inventory-stock" onNavigate={onNavigate} />;
+  if (page === "inventory-services")
+    return <InventoryServicesPage token={token} onNavigate={onNavigate} />;
   if (page === "inventory-stock" || page === "inventory-stock-create")
     return (
       <InventoryStockPage
