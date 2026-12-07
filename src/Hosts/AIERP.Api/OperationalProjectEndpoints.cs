@@ -29,7 +29,7 @@ internal static partial class OperationalProjectEndpoints
             if (!string.IsNullOrWhiteSpace(taskCompletion) && taskCompletion is not ("has-open" or "all-complete" or "no-tasks")) return Results.BadRequest(new { error = "Görev filtresi geçersiz." });
             if (upcomingWithinDays is < 1 or > 365) return Results.BadRequest(new { error = "Yaklaşan tarih aralığı 1–365 gün arasında olmalıdır." });
             if (timeEntryDays is not (null or 7 or 30 or 90)) return Results.BadRequest(new { error = "Süre kaydı dönemi geçersiz." });
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             var upcomingThrough = upcomingWithinDays.HasValue ? today.AddDays(upcomingWithinDays.Value) : (DateOnly?)null;
             var timeSince = timeEntryDays.HasValue ? today.AddDays(-timeEntryDays.Value) : (DateOnly?)null;
             var query = db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId);
@@ -100,7 +100,7 @@ internal static partial class OperationalProjectEndpoints
         {
             if (!TryContext(user, out var tenantId, out var userId, out var role)) return Results.Forbid();
             if (timeEntryDays is not (null or 7 or 30 or 90)) return Results.BadRequest(new { error = "Süre kaydı dönemi geçersiz." });
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             var projects = db.OperationalProjects.AsNoTracking().Where(x => x.TenantId == tenantId);
             var tasks = db.OperationalProjectTasks.AsNoTracking().Where(x => x.TenantId == tenantId);
             var openTasks = tasks.Where(x => x.Status == ProjectTaskStatus.Open || x.Status == ProjectTaskStatus.InProgress || x.Status == ProjectTaskStatus.Blocked);
@@ -123,7 +123,7 @@ internal static partial class OperationalProjectEndpoints
             var code = projectCode?.Trim();
             if (string.IsNullOrWhiteSpace(code) || code.Length > 40 || !ProjectCodeRegex().IsMatch(code) || !from.HasValue || !to.HasValue)
                 return Results.BadRequest(new { error = "Proje kodu ve açık bir süre aralığı gereklidir." });
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             if (from.Value > to.Value || to.Value > today || from.Value < to.Value.AddDays(-365))
                 return Results.BadRequest(new { error = "Süre aralığı geçmiş veya bugünü kapsayan en fazla 366 gün olabilir." });
 
@@ -394,7 +394,7 @@ internal static partial class OperationalProjectEndpoints
             var employeeName = "";
             if (request.EmployeeId.HasValue)
             {
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var today = BusinessDate.Today;
                 var employee = await db.EmployeeRecords.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == request.EmployeeId.Value &&
                     (x.TerminationDate == null || x.TerminationDate >= today), ct);
                 if (employee is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["employeeId"] = ["Aktif personel bulunamadı veya bu firmaya ait değil."] });
@@ -476,7 +476,7 @@ internal static partial class OperationalProjectEndpoints
         var e = new Dictionary<string, string[]>();
         if (r.Hours < 0.25m || r.Hours > 24m || r.Hours * 4m != decimal.Truncate(r.Hours * 4m)) e["hours"] = ["Süre 0,25–24 saat aralığında ve 15 dakikalık adımlarla girilmelidir."];
         if (r.WorkDate == default) e["workDate"] = ["Çalışma tarihi zorunludur."];
-        if (r.WorkDate > DateOnly.FromDateTime(DateTime.UtcNow)) e["workDate"] = ["Çalışma tarihi gelecekte olamaz (UTC tarihine göre)."];
+        if (r.WorkDate > BusinessDate.Today) e["workDate"] = ["Çalışma tarihi gelecekte olamaz (UTC tarihine göre)."];
         if (r.Description?.Length > 500) e["description"] = ["Açıklama en fazla 500 karakter olabilir."];
         return e.Count == 0 ? null : e;
     }

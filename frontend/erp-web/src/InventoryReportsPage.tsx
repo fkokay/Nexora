@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./erpApi";
+import { localDateString } from "./dateUtils";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -12,7 +13,7 @@ type Row = Record<string, string | number>;
 type Result = { rows: Row[]; total: number; totalQuantity?: number; totalValue?: number };
 type Warehouse = { id: string; code: string; name: string; isActive?: boolean };
 type Category = { id: string; name: string; isActive?: boolean };
-const today = new Date().toISOString().slice(0, 10);
+const today = localDateString();
 const columns: Record<Kind, [string, string][]> = {
   balance: [["stockCode", "Stok kodu"], ["stockName", "Stok adı"], ["warehouseName", "Depo"], ["quantity", "Miktar"], ["unitCode", "Birim"], ["unitCost", "Birim maliyet"], ["value", "Değer"]],
   movement: [["stockCode", "Stok"], ["opening", "Açılış"], ["inQuantity", "Giriş"], ["outQuantity", "Çıkış"], ["closing", "Kapanış"], ["value", "Değer"]],

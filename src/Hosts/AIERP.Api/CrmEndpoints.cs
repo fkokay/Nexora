@@ -73,7 +73,7 @@ public static class CrmEndpoints
             // holds is skipped. NextAsync saves its counter, so it runs before the opportunity is added.
             if (string.IsNullOrEmpty(code))
             {
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var today = BusinessDate.Today;
                 for (var attempt = 0; attempt < MaximumCodeAttempts && string.IsNullOrEmpty(code); attempt++)
                 {
                     var candidate = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.CrmOpportunity, null, today, ct);

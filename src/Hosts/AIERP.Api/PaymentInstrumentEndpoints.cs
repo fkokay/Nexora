@@ -30,7 +30,7 @@ internal static class PaymentInstrumentEndpoints
             if (dueFrom is { } from) query = query.Where(x => x.DueDate >= from);
             if (dueTo is { } to) query = query.Where(x => x.DueDate <= to);
             var totalCount = await query.CountAsync(ct);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             var openByCurrency = await query.Where(x => x.Status == PaymentInstrumentStatus.Portfolio || x.Status == PaymentInstrumentStatus.Endorsed)
                 .GroupBy(x => x.CurrencyCode).Select(g => new { currencyCode = g.Key, amount = g.Sum(x => x.Amount) }).ToListAsync(ct);
             var dueCount = await query.CountAsync(x => (x.Status == PaymentInstrumentStatus.Portfolio || x.Status == PaymentInstrumentStatus.Endorsed) && x.DueDate <= today, ct);
@@ -228,7 +228,7 @@ internal static class PaymentInstrumentEndpoints
             if (string.IsNullOrWhiteSpace(request.EndorsedTo) || request.EndorsedTo.Trim().Length > 160)
                 return Validation("endorsedTo", "Ciro edilen kişi/kurum 1–160 karakter olmalıdır.");
             if (!Version(item, request.RowVersion)) return VersionConflict(item);
-            var before = item.Status; var date = request.EventDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var before = item.Status; var date = request.EventDate ?? BusinessDate.Today;
             var closedPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, date, ct);
             if (closedPeriod is { } closed) return ClosedPeriodConflict(closed.FromDate, closed.ToDate);
             var endorsementKeys = new[] { LedgerMappingKeys.InstrumentReceivablePortfolio, LedgerMappingKeys.InstrumentEndorsementOffset };
@@ -261,7 +261,7 @@ internal static class PaymentInstrumentEndpoints
             var account = await db.FinancialAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[FinancialAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {request.FinancialAccountId}").SingleOrDefaultAsync(ct);
             if (account is null || !account.IsActive || account.CurrencyCode != item.CurrencyCode)
                 return Validation("financialAccountId", "Aynı firma ve para birimindeki etkin kasa/banka hesabını seçin.");
-            var date = request.EventDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var date = request.EventDate ?? BusinessDate.Today;
             var closedPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, date, ct);
             if (closedPeriod is { } closed) return ClosedPeriodConflict(closed.FromDate, closed.ToDate);
             var portfolioKey = item.Direction == PaymentInstrumentDirection.Receivable
@@ -315,7 +315,7 @@ internal static class PaymentInstrumentEndpoints
             if (string.IsNullOrWhiteSpace(request.Note) || request.Note.Trim().Length > 500)
                 return Validation("note", "Karşılıksız işlem nedeni zorunludur (en fazla 500 karakter).");
             if (!Version(item, request.RowVersion)) return VersionConflict(item);
-            var before = item.Status; var date = request.EventDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var before = item.Status; var date = request.EventDate ?? BusinessDate.Today;
             var closedPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, date, ct);
             if (closedPeriod is { } closed) return ClosedPeriodConflict(closed.FromDate, closed.ToDate);
             Guid? reversalId = null;
@@ -374,7 +374,7 @@ internal static class PaymentInstrumentEndpoints
             if (replay is not null) return replay;
             if (item.Status != PaymentInstrumentStatus.Portfolio) return Results.Conflict(new { error = "Yalnız ciro edilmemiş ve tahsil/ödeme görmemiş portföy kaydı iptal edilebilir." });
             if (!Version(item, request.RowVersion)) return VersionConflict(item);
-            var before = item.Status; var date = request.EventDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var before = item.Status; var date = request.EventDate ?? BusinessDate.Today;
             var closedPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, date, ct);
             if (closedPeriod is { } closed) return ClosedPeriodConflict(closed.FromDate, closed.ToDate);
             var createdEvent = await db.PaymentInstrumentEvents.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.PaymentInstrumentId == id && x.EventType == "Created", ct);
