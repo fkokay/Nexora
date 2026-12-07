@@ -2160,7 +2160,7 @@ stockItems.MapPut("/{id:guid}", async (Guid id, StockItemUpdateRequest request, 
     {
         var serviceErrors = InventoryValidation.Validate(new StockItemWriteRequest(request.Code, request.Name, request.Barcode, request.UnitCode, request.Category, request.MinimumStock, TrackingMode: request.TrackingMode ?? item.TrackingMode,
             MaximumStock: request.MaximumStock, ReorderPoint: request.ReorderPoint, SafetyStock: request.SafetyStock, NetWeight: request.NetWeight,
-            GrossWeight: request.GrossWeight, Length: request.Length, Width: request.Width, ItemKind: StockItemKind.Service));
+            GrossWeight: request.GrossWeight, Length: request.Length, Width: request.Width, Height: request.Height, ItemKind: StockItemKind.Service));
         if (serviceErrors is not null) return Results.ValidationProblem(serviceErrors);
     }
     if (await db.StockItems.AnyAsync(x => x.TenantId == tenantId && x.Id != id && x.Code == code)) return Results.Conflict(new { error = "Bu stok kodu bu firmada zaten kullanılıyor." });
