@@ -125,7 +125,7 @@ public sealed class InventoryStockCreateStandardTests
     [Fact]
     public void Every_create_field_has_an_input()
     {
-        var fields = ScalarParameters<StockItemWriteRequest>("isActive", "customFields");
+        var fields = ScalarParameters<StockItemWriteRequest>("isActive", "customFields", "itemKind");
         Assert.Equal(33, fields.Length);
         Assert.Equal(fields.Order(StringComparer.Ordinal), FieldMap.Select(x => x.Name).Order(StringComparer.Ordinal));
         foreach (var field in FieldMap)
@@ -142,7 +142,7 @@ public sealed class InventoryStockCreateStandardTests
     [Fact]
     public void Every_update_field_has_an_input()
     {
-        var fields = ScalarParameters<StockItemUpdateRequest>("rowVersion");
+        var fields = ScalarParameters<StockItemUpdateRequest>("rowVersion", "itemKind");
         Assert.Equal(fields.Order(StringComparer.Ordinal), FieldMap.Select(x => x.Name).Order(StringComparer.Ordinal));
         foreach (var field in FieldMap) Assert.Equal($"{{{{{field.Input}.value}}}}", Binding("guncelle", field.Name));
         Assert.Equal("{{kart.rows[0].id}}", Binding("guncelle", "id"));
