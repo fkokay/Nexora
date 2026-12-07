@@ -245,6 +245,7 @@ public sealed class FinanceAccountApiRoutesIntegrationTests
         Assert.Equal(243, preview.RootElement.GetProperty("totalAccounts").GetInt32());
         Assert.Equal(1, preview.RootElement.GetProperty("existingAccounts").GetInt32());
         Assert.Equal(242, preview.RootElement.GetProperty("accountsToAdd").GetInt32());
+        Assert.Equal(10, preview.RootElement.GetProperty("defaultMappingCount").GetInt32());
         Assert.Equal("https://www.gib.gov.tr/mevzuat/kanun/434/teblig/8181", preview.RootElement.GetProperty("sourceUrl").GetString());
 
         using var forbidden = await client.PostAsync("/api/finance/general-ledger/accounts/standard-chart/apply", content: null);

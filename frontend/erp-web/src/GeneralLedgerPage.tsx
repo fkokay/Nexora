@@ -225,6 +225,7 @@ export default function GeneralLedgerPage({
       totalAccounts: number;
       existingAccounts: number;
       accountsToAdd: number;
+      defaultMappingCount?: number;
       sourceUrl: string;
     } | null>(null),
     [accountCreateOpen, setAccountCreateOpen] = useState(false);
@@ -390,6 +391,7 @@ export default function GeneralLedgerPage({
           totalAccounts: number;
           existingAccounts: number;
           accountsToAdd: number;
+          defaultMappingCount?: number;
           sourceUrl: string;
         }>("/api/finance/general-ledger/accounts/standard-chart", token),
       );
@@ -1131,8 +1133,8 @@ export default function GeneralLedgerPage({
                       {chartPreview.accountsToAdd} eklenecek
                     </p>
                     <small>
-                      Mevcut hesaplar korunur. Hesap eşleştirmeleri otomatik
-                      yapılmaz.{" "}
+                      Mevcut hesaplar korunur. Eksik temel eşleştirmeler
+                      kurulur.{" "}
                       <a
                         href={chartPreview.sourceUrl}
                         target="_blank"
@@ -1145,12 +1147,14 @@ export default function GeneralLedgerPage({
                   <button
                     type="button"
                     className="primary"
-                    disabled={busy || chartPreview.accountsToAdd === 0}
+                    disabled={busy || (chartPreview.accountsToAdd === 0 && !chartPreview.defaultMappingCount)}
                     onClick={() => void applyStandardChart()}
                   >
-                    {chartPreview.accountsToAdd === 0
-                      ? "Hesap planı güncel"
-                      : "Eksik hesapları ekle"}
+                    {chartPreview.accountsToAdd > 0
+                      ? "Eksik hesapları ekle"
+                      : chartPreview.defaultMappingCount
+                        ? "Varsayılan eşleştirmeleri kur"
+                        : "Hesap planı güncel"}
                   </button>
                   <button
                     type="button"

@@ -19,6 +19,14 @@ internal static class StandardChartDefaultMappings
         (LedgerMappingKeys.PayrollNetPayPayable, "335"),
     ];
 
+    /// <summary>Plan uygulanırsa kurulacak eşleştirme sayısı (önizleme). Pasif hesaba eşleştirme kurulmaz.</summary>
+    public static async Task<int> CountMissingAsync(TenantDbContext db, Guid tenantId)
+    {
+        var mapped = await db.LedgerAccountMappings.Where(x => x.TenantId == tenantId).Select(x => x.MappingKey).ToListAsync();
+        var inactive = await db.LedgerAccounts.Where(x => x.TenantId == tenantId && !x.IsActive).Select(x => x.Code).ToListAsync();
+        return Defaults.Count(x => !mapped.Contains(x.Key) && !inactive.Contains(x.Code));
+    }
+
     /// <summary>Eşleştirmesi olmayan anahtarlar için hesap varsa ekler; eklenen sayıyı döndürür. SaveChanges çağıranındır.</summary>
     public static async Task<int> AddMissingAsync(TenantDbContext db, Guid tenantId)
     {

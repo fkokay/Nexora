@@ -7953,7 +7953,8 @@ generalLedger.MapGet("/accounts/standard-chart", async (ClaimsPrincipal principa
         sourceUrl = TurkishUniformChartOfAccounts.SourceUrl,
         totalAccounts = TurkishUniformChartOfAccounts.Accounts.Length,
         existingAccounts = TurkishUniformChartOfAccounts.Accounts.Count(x => existing.Contains(x.Code)),
-        accountsToAdd = TurkishUniformChartOfAccounts.Accounts.Count(x => !existing.Contains(x.Code))
+        accountsToAdd = TurkishUniformChartOfAccounts.Accounts.Count(x => !existing.Contains(x.Code)),
+        defaultMappingCount = await StandardChartDefaultMappings.CountMissingAsync(db, tenantId)
     });
 });
 generalLedger.MapPost("/accounts/standard-chart/apply", async (ClaimsPrincipal principal, TenantDbContext db) =>
