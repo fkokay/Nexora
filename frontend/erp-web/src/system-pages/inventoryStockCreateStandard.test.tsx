@@ -320,6 +320,9 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     type('kartTuru', 'Service');
     await waitFor(() => expect(input('takipTuru')).toBeNull(), T);
     expect(input('minimumStok')).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Genel' })).toBeNull();
+    expect(screen.queryByText('Negatif stok kuralı')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Yeni hizmet kartı' })).toBeTruthy();
     type('kod', 'HZM-1');
     type('ad', 'Montaj');
     type('anaBirim', 'ADET');
