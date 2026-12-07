@@ -209,7 +209,7 @@ public static class CommercialContractEndpoints
             var contract = await db.Set<CommercialContract>().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (contract is null) return Results.NotFound();
             if (contract.Revision != request.Revision) return Results.Conflict(new { error = "Sözleşme başka bir işlemde değişti; yenileyip tekrar deneyin.", currentRevision = contract.Revision });
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             if (!CanTransition(contract.Status, request.Status, contract.EffectiveFrom, contract.EffectiveThrough, today, out var reason))
                 return Results.Conflict(new { error = reason });
             var transition = new CommercialContractStatusTransition { TenantId = tenantId, ContractId = id,

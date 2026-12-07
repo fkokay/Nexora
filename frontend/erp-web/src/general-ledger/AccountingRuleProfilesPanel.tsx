@@ -8,6 +8,7 @@ import {
   RequiredMark,
 } from "../record-form/RecordForm";
 import { RecordDetailPanel } from "../list-page/RecordDetailPanel";
+import { localDateString } from "../dateUtils";
 import "./accounting-rule-profiles.css";
 import "../finance-record-forms.css";
 
@@ -107,7 +108,7 @@ export function AccountingRuleProfilesPanel({ token }: { token: string }) {
     setPreviewBusy(true); setError(""); setPreview(null);
     try {
       const result = await api<typeof preview>(`/api/finance/general-ledger/rule-profiles/${encodeURIComponent(profile.profileCode)}/tax-preview`, token, {
-        method: "POST", body: JSON.stringify({ taxableAmount: Number(previewAmount), documentDate: new Date().toISOString().slice(0, 10), operationType: previewOperation }),
+        method: "POST", body: JSON.stringify({ taxableAmount: Number(previewAmount), documentDate: localDateString(), operationType: previewOperation }),
       });
       setPreview(result);
     } catch (e) { setError((e as Error).message); }

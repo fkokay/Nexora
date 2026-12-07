@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import type * as AppTypes from "../../erp-types";
 import { api } from "../../erpApi";
+import { localDateString } from "../../dateUtils";
 import SearchableRecordPicker from "../../SearchableRecordPicker";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
 import { PageCommandsSlot, confirmStartNew } from "../../commands/PageCommandsSlot";
@@ -24,7 +25,7 @@ type Props = {
   editing?: SalesRequestDetail;
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDateString();
 const emptyLine = (): Line => ({ stockItemId: "", quantity: "1" });
 
 function mergeById<T extends { id: string }>(current: T[], incoming: T[]): T[] {

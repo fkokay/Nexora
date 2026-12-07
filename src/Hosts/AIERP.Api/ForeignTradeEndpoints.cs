@@ -263,7 +263,7 @@ internal static partial class ForeignTradeEndpoints
                 return Results.Conflict(new { error = "Ters kaydı yapılmamış masraf dağıtımı varken dış ticaret dosyası iptal edilemez." });
             var transitionValidation = ValidateTransition(request);
             if (transitionValidation is not null) return Results.ValidationProblem(transitionValidation);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             if (next == ForeignTradeStatus.Shipped)
             {
                 if (!record.PlannedShipDate.HasValue || record.DeclaredValue <= 0 || string.IsNullOrWhiteSpace(record.IncotermsCode))
@@ -329,7 +329,7 @@ internal static partial class ForeignTradeEndpoints
         var errors = new Dictionary<string, string[]>();
         if (request.CarrierReference?.Length > 100) errors["carrierReference"] = ["Taşıyıcı referansı en fazla 100 karakter olmalıdır."];
         if (request.CustomsReference?.Length > 100) errors["customsReference"] = ["Gümrük referansı en fazla 100 karakter olmalıdır."];
-        if (request.ActualDate is { } actualDate && actualDate > DateOnly.FromDateTime(DateTime.UtcNow))
+        if (request.ActualDate is { } actualDate && actualDate > BusinessDate.Today)
             errors["actualDate"] = ["Gerçek sevkiyat veya varış tarihi gelecekte olamaz."];
         return errors.Count == 0 ? null : errors;
     }

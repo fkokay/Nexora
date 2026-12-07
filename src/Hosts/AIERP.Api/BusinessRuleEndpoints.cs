@@ -255,7 +255,7 @@ internal static class BusinessRuleEndpoints
             ["projectCode"] = project.Code,
             ["projectName"] = project.Name,
             ["plannedHours"] = task.PlannedHours.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["completionDate"] = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["completionDate"] = BusinessDate.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             ["completedByUserId"] = actorUserId.ToString("D")
         };
         return EvaluateAndRouteAsync(db, project.TenantId, task.Id, TenantBusinessRuleEngine.ProjectTaskCompleted,

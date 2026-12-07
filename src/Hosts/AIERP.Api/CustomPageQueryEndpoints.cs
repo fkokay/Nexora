@@ -147,7 +147,7 @@ internal static class CustomPageQueryParameters
 internal sealed record CustomPageSession(string UserId, string DisplayName, string Today)
 {
     internal static CustomPageSession From(ClaimsPrincipal user) => new(user.FindFirstValue("sub") ?? "", user.FindFirstValue("name") ?? "",
-        DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        BusinessDate.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 }
 
 /// <summary>

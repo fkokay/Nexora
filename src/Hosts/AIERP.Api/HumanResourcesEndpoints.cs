@@ -56,7 +56,7 @@ public static partial class HumanResourcesEndpoints
         {
             if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
             var admin = IsTenantAdmin(user);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             var query = db.EmployeeRecords.AsNoTracking().Where(x => x.TenantId == tenantId && (admin || x.UserId == userId));
             if (Clean(q) is { } search)
                 query = query.Where(x => x.PersonnelCode.Contains(search) || x.FullName.Contains(search) ||
@@ -88,7 +88,7 @@ public static partial class HumanResourcesEndpoints
         {
             if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
             var admin = IsTenantAdmin(user);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             // Same row rule as the list: a non-admin reads only the personnel record linked to their own user.
             var employee = await db.EmployeeRecords.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id && (admin || x.UserId == userId))
                 .Select(x => new EmployeeView(x.Id, x.PersonnelCode, x.FullName, x.Department, x.JobTitle, x.EmploymentCategory, x.WorkEmail,
@@ -103,7 +103,7 @@ public static partial class HumanResourcesEndpoints
             var validation = ValidateEmployee(request);
             if (validation is not null) return Results.ValidationProblem(validation);
             var code = request.PersonnelCode!.Trim().ToUpperInvariant();
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             if (await db.EmployeeRecords.AnyAsync(x => x.TenantId == tenantId && (x.PersonnelCode == code ||
                     request.UserId != null && x.UserId == request.UserId), ct))
                 return Results.Conflict(new { error = "Personel kodu veya kullanıcı eşlemesi bu firmada zaten kullanılıyor." });
@@ -134,7 +134,7 @@ public static partial class HumanResourcesEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["rowVersion"] = ["Güncel kayıt sürümü zorunludur."] });
             db.Entry(employee).Property(x => x.RowVersion).OriginalValue = rowVersion;
             var code = request.PersonnelCode!.Trim().ToUpperInvariant();
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             if (await db.EmployeeRecords.AnyAsync(x => x.TenantId == tenantId && x.Id != id &&
                     (x.PersonnelCode == code || request.UserId != null && x.UserId == request.UserId), ct))
                 return Results.Conflict(new { error = "Personel kodu veya kullanıcı eşlemesi bu firmada zaten kullanılıyor." });
@@ -202,7 +202,7 @@ public static partial class HumanResourcesEndpoints
                 request.EndDate >= request.StartDate && requestedDays > request.EndDate.DayNumber - request.StartDate.DayNumber + 1 ||
                 type is not ("Annual" or "Health" or "Unpaid" or "Excuse" or "Other") || (request.Note?.Length ?? 0) > 1000)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["leaveRequest"] = ["Çalışan, standart izin türü (Annual/Health/Unpaid/Excuse/Other), geçerli tarih aralığı ve pozitif izin günü girin; gün sayısı tarih aralığındaki takvim gününü aşamaz."] });
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             var employee = await db.EmployeeRecords.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == request.EmployeeId &&
                 (x.TerminationDate == null || x.TerminationDate >= today), ct);
             if (employee is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["employeeId"] = ["Aktif personel bulunamadı."] });

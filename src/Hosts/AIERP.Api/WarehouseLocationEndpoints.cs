@@ -95,7 +95,7 @@ public static class WarehouseLocationEndpoints
             var location = await db.WarehouseLocations.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.Id == locationId)
                 .Select(x => new { x.Id, x.WarehouseId, x.Code, x.Name }).SingleOrDefaultAsync();
             if (location is null) return Results.NotFound();
-            var cutoff = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var cutoff = asOfDate ?? BusinessDate.Today;
             // Sums first, then the stock cards: SQL Server cannot translate a GroupBy followed by a Join (500 on live).
             var sums = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId
                     && x.StorageLocationId == locationId && x.EntryDate <= cutoff)
@@ -116,7 +116,7 @@ public static class WarehouseLocationEndpoints
             var warehouse = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == warehouseId)
                 .Select(x => new { x.Id, x.Code, x.Name }).SingleOrDefaultAsync();
             if (warehouse is null) return Results.NotFound();
-            var cutoff = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var cutoff = asOfDate ?? BusinessDate.Today;
             var balances = await db.InventoryTransactions.AsNoTracking()
                 .Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.EntryDate <= cutoff)
                 .GroupBy(x => x.StockItemId)

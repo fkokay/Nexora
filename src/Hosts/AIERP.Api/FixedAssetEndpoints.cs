@@ -74,7 +74,7 @@ public static class FixedAssetEndpoints
             if (SearchError(q) is { } searchError) return searchError;
             var assets = await Search(db.FixedAssets.AsNoTracking().Where(x => x.TenantId == tenantId), q)
                 .ToListAsync(ct);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             var month = new DateOnly(today.Year, today.Month, 1);
             var preview = await FixedAssetDepreciationRunEndpoints.BuildPreviewAsync(db, tenantId, month, true, null, ct);
             var matchingIds = assets.Select(x => x.Id).ToHashSet();
@@ -277,8 +277,8 @@ public static class FixedAssetEndpoints
             if (!TryIdentity(user, out var tenantId, out _)) return Results.Forbid();
             var asset = await db.FixedAssets.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (asset is null) return Results.NotFound();
-            var endMonth = through ?? DateOnly.FromDateTime(DateTime.UtcNow);
-            if (endMonth > DateOnly.FromDateTime(DateTime.UtcNow).AddYears(20))
+            var endMonth = through ?? BusinessDate.Today;
+            if (endMonth > BusinessDate.Today.AddYears(20))
                 return Results.BadRequest(new { error = "Bitiş tarihi 20 yıldan fazla ileride olamaz." });
             var firstMonth = new DateOnly(asset.InServiceDate.Year, asset.InServiceDate.Month, 1).AddMonths(1);
             var finalMonth = firstMonth.AddMonths(asset.UsefulLifeMonths - 1);
@@ -315,8 +315,8 @@ public static class FixedAssetEndpoints
             if (!HasVukProfile(asset) || asset.VukUsefulLifeMonths is not { } usefulLife || asset.VukTaxDepreciationStartDate is not { } startDate ||
                 asset.VukNormalDepreciationRatePercent is not { } rate)
                 return Results.Conflict(new { error = "Bu kıymette mali müşavir tarafından doğrulanmış VUK faydalı ömür profili yok.", requiresApprovedVukProfile = true });
-            var endMonth = through ?? DateOnly.FromDateTime(DateTime.UtcNow);
-            if (endMonth > DateOnly.FromDateTime(DateTime.UtcNow).AddYears(20)) return Results.BadRequest(new { error = "Bitiş tarihi 20 yıldan fazla ileride olamaz." });
+            var endMonth = through ?? BusinessDate.Today;
+            if (endMonth > BusinessDate.Today.AddYears(20)) return Results.BadRequest(new { error = "Bitiş tarihi 20 yıldan fazla ileride olamaz." });
             var firstMonth = new DateOnly(startDate.Year, startDate.Month, 1).AddMonths(1);
             var finalMonth = firstMonth.AddMonths(usefulLife - 1);
             var lastMonth = new DateOnly(endMonth.Year, endMonth.Month, 1);
@@ -485,7 +485,7 @@ public static class FixedAssetEndpoints
             var reason = request.Reason?.Trim();
             var proceeds = decimal.Round(request.ProceedsBase, 2, MidpointRounding.AwayFromZero);
             if (request.IdempotencyKey == Guid.Empty || request.DisposalDate == default ||
-                request.DisposalDate > DateOnly.FromDateTime(DateTime.UtcNow) || string.IsNullOrWhiteSpace(reason) || reason.Length > 500 ||
+                request.DisposalDate > BusinessDate.Today || string.IsNullOrWhiteSpace(reason) || reason.Length > 500 ||
                 request.ProceedsBase < 0 || request.ProceedsBase > 9999999999999999.99m)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["disposal"] = ["İşlem anahtarı, bugünü aşmayan geçerli tarih, açıklama ve sıfır veya daha yüksek tahsilat tutarı zorunludur."] });
 
@@ -631,7 +631,7 @@ public static class FixedAssetEndpoints
         {
             if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
             var assetExists = await db.FixedAssets.AnyAsync(x => x.TenantId == tenantId && x.Id == id && x.Status == FixedAssetStatus.Active, ct);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = BusinessDate.Today;
             var employeeExists = await db.EmployeeRecords.AnyAsync(x => x.TenantId == tenantId && x.Id == request.EmployeeId &&
                 (x.TerminationDate == null || x.TerminationDate >= today), ct);
             if (!assetExists || !employeeExists) return Results.ValidationProblem(new Dictionary<string, string[]> { ["assignment"] = ["Etkin kıymet ve etkin tenant personeli seçilmelidir."] });
