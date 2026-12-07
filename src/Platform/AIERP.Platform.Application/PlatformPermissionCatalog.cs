@@ -189,6 +189,12 @@ public static class PlatformPermissionCatalog
             resource = Resources.First(x => x.ResourceType == "erp.sales-invoices");
             explicitCreateAction = true;
         }
+        else if (method.Equals("POST", StringComparison.OrdinalIgnoreCase)
+            && normalizedRoute.Equals("/api/purchasing/orders/{id:guid}/service-invoice", StringComparison.OrdinalIgnoreCase))
+        {
+            resource = Resources.First(x => x.ResourceType == "erp.purchase-invoices");
+            explicitCreateAction = true;
+        }
         else if (path.TrimEnd('/').Equals("/api/purchasing/standalone-invoices/suppliers", StringComparison.OrdinalIgnoreCase)
             && normalizedRoute.Equals("/api/purchasing/standalone-invoices/suppliers", StringComparison.OrdinalIgnoreCase)
             && method.Equals("GET", StringComparison.OrdinalIgnoreCase))

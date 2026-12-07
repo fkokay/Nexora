@@ -289,6 +289,7 @@ app.MapInventoryStockWidgetEndpoints();
 app.MapSalesOrderEndpoints();
 app.MapSalesOrderTransitionEndpoints();
 app.MapSalesServiceInvoiceEndpoints();
+app.MapPurchaseServiceInvoiceEndpoints();
 app.MapPurchaseOrderTransitionEndpoints();
 app.MapDocumentModelEndpoints();
 app.MapDocumentRuleEndpoints();
@@ -6572,8 +6573,11 @@ purchaseOrders.MapGet("/", async (string? q, ClaimsPrincipal principal, TenantDb
         {
             ProjectId = x.ProjectId, ProjectCode = x.Project == null ? null : x.Project.Code, ProjectName = x.Project == null ? null : x.Project.Name,
             OrderedQuantity = x.Lines.Sum(l => (decimal?)l.Quantity) ?? 0m,
-            ReceivedQuantity = db.PurchaseReceiptLines.Where(l => l.TenantId == tenantId && l.PurchaseOrderId == x.Id && l.Receipt.Status == PurchaseReceiptStatus.Posted)
-                .Sum(l => (decimal?)l.Quantity) ?? 0m
+            ReceivedQuantity = (db.PurchaseReceiptLines.Where(l => l.TenantId == tenantId && l.PurchaseOrderId == x.Id && l.Receipt.Status == PurchaseReceiptStatus.Posted)
+                .Sum(l => (decimal?)l.Quantity) ?? 0m)
+                // Services are not received: their posted invoices count instead.
+                + (db.PurchaseInvoiceLines.Where(l => l.TenantId == tenantId && l.PurchaseReceiptLineId == null && l.PurchaseInvoice.PurchaseOrderId == x.Id
+                    && l.PurchaseInvoice.Status == PurchaseInvoiceStatus.Posted).Sum(l => (decimal?)l.Quantity) ?? 0m)
         }).ToListAsync();
     return Results.Ok(new PurchaseOrderPage(rows, page, pageSize, total));
 });
@@ -6585,6 +6589,7 @@ purchaseOrders.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, T
     if (order is null) return Results.NotFound();
     var received = await db.PurchaseReceiptLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == id && x.Receipt.Status == PurchaseReceiptStatus.Posted)
         .GroupBy(x => x.OrderLineNumber).Select(g => new { LineNumber = g.Key, Quantity = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.LineNumber, x => x.Quantity);
+    await PurchaseServiceInvoiceEndpoints.AddServiceInvoicedAsync(db, tenantId, id, received);
     var lineStockIds = order.Lines.Select(x => x.StockItemId).Distinct().ToArray();
     var trackingModes = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && lineStockIds.Contains(x.Id))
         .ToDictionaryAsync(x => x.Id, x => x.TrackingMode);
@@ -6593,7 +6598,7 @@ purchaseOrders.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, T
         x.TaxAmount, x.LineTotal, received.GetValueOrDefault(x.LineNumber), Math.Max(0m, x.Quantity - received.GetValueOrDefault(x.LineNumber)))
         { TrackingMode = trackingModes.TryGetValue(x.StockItemId, out var trackingMode) ? trackingMode : null }).ToList();
     var activeInvoices = await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == id && x.Status == PurchaseInvoiceStatus.Posted)
-        .Select(x => new { x.Id, x.Code, x.PurchaseReceiptId, ReceiptCode = x.PurchaseReceipt.Code, x.PurchaseOrderId, OrderCode = x.PurchaseReceipt.PurchaseOrder.Code,
+        .Select(x => new { x.Id, x.Code, x.PurchaseReceiptId, ReceiptCode = x.PurchaseReceipt == null ? null : x.PurchaseReceipt.Code, x.PurchaseOrderId, OrderCode = x.PurchaseOrder.Code,
             x.SupplierId, SupplierName = x.Supplier.Name, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status, x.GrandTotal,
             Paid = x.Payments.Where(p => p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m,
             Returned = x.Returns.Where(r => r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m,
@@ -6790,6 +6795,7 @@ purchaseOrders.MapPost("/{id:guid}/receipts", async (Guid id, PurchaseReceiptWri
     db.PurchaseReceipts.Add(receipt);
     var receivedAfter = new Dictionary<int, decimal>(received);
     foreach (var input in request.Lines) receivedAfter[input.OrderLineNumber] = receivedAfter.GetValueOrDefault(input.OrderLineNumber) + input.Quantity;
+    await PurchaseServiceInvoiceEndpoints.AddServiceInvoicedAsync(db, tenantId, order.Id, receivedAfter);
     order.Status = PurchaseOrderWorkflow.GetStatus(orderLines.Select(x => (x.Quantity, receivedAfter.GetValueOrDefault(x.LineNumber))));
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "purchase-receipt.posted", Resource = code });
     try { await db.SaveChangesAsync(); }
@@ -6997,6 +7003,7 @@ purchaseReceipts.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     var orderLines = await db.PurchaseOrderLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == order.Id).ToListAsync();
     var received = await db.PurchaseReceiptLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == order.Id && x.Receipt.Status == PurchaseReceiptStatus.Posted && x.ReceiptId != receipt.Id)
         .GroupBy(x => x.OrderLineNumber).Select(g => new { Number = g.Key, Quantity = g.Sum(x => x.Quantity) }).ToDictionaryAsync(x => x.Number, x => x.Quantity);
+    await PurchaseServiceInvoiceEndpoints.AddServiceInvoicedAsync(db, tenantId, order.Id, received);
     order.Status = PurchaseOrderWorkflow.GetStatus(orderLines.Select(x => (x.Quantity, received.GetValueOrDefault(x.LineNumber))));
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "purchase-receipt.voided", Resource = receipt.Code });
     await db.SaveChangesAsync(); await transaction.CommitAsync();
@@ -7116,11 +7123,11 @@ purchaseInvoices.MapGet("/", async (string? q, Guid? supplierId, ClaimsPrincipal
     var query = db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId);
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!, "erp.purchase-invoices.read", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId) ?? query;
     if (supplierId.HasValue) query = query.Where(x => x.SupplierId == supplierId.Value);
-    if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || x.Supplier.Name.Contains(term) || x.PurchaseReceipt.Code.Contains(term)); }
+    if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || x.Supplier.Name.Contains(term) || x.PurchaseReceipt!.Code.Contains(term)); }
     var total = await query.CountAsync();
     var rows = await query.OrderByDescending(x => x.InvoiceDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
-        .Select(x => new PurchaseInvoiceSummary(x.Id, x.Code, x.PurchaseReceiptId, x.PurchaseReceipt.Code, x.PurchaseOrderId,
-            x.PurchaseReceipt.PurchaseOrder.Code, x.SupplierId, x.Supplier.Name, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status,
+        .Select(x => new PurchaseInvoiceSummary(x.Id, x.Code, x.PurchaseReceiptId, x.PurchaseReceipt == null ? null : x.PurchaseReceipt.Code, x.PurchaseOrderId,
+            x.PurchaseOrder.Code, x.SupplierId, x.Supplier.Name, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status,
             x.GrandTotal, x.Payments.Where(p => p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m,
             Math.Max(0m, x.GrandTotal - (x.Payments.Where(p => p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m)
                 - (x.Returns.Where(r => r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m)),
@@ -7140,7 +7147,7 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, ClaimsPrincipal p
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!,
         "erp.purchase-invoices.read", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId,
         cancellationToken: cancellationToken) ?? query;
-    query = query.Where(x => x.Code.Contains(term) || x.PurchaseReceipt.Code.Contains(term)
+    query = query.Where(x => x.Code.Contains(term) || x.PurchaseReceipt!.Code.Contains(term)
         || x.PurchaseOrder.Code.Contains(term) || x.Supplier.Name.Contains(term) || x.Supplier.Code.Contains(term));
     var total = await query.CountAsync(cancellationToken);
     if (total != 1)
@@ -7183,7 +7190,7 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, ClaimsPrincipal p
 purchaseInvoices.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var invoice = await db.PurchaseInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.PurchaseReceipt).ThenInclude(x => x.PurchaseOrder)
+    var invoice = await db.PurchaseInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.PurchaseReceipt).Include(x => x.PurchaseOrder)
         .Include(x => x.Supplier).Include(x => x.Lines).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id);
     if (invoice is null) return Results.NotFound();
     var payments = await db.SupplierPayments.AsNoTracking().Include(x => x.FinancialAccount).Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == id)
@@ -7207,8 +7214,8 @@ purchaseInvoices.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal,
     var lines = invoice.Lines.OrderBy(x => x.OrderLineNumber).Select(x => new PurchaseInvoiceLineView(x.Id, x.PurchaseReceiptLineId,
         x.OrderLineNumber, x.StockCode, x.StockName, x.UnitCode, x.Quantity, x.UnitPrice, x.DiscountPercent, x.VatPercent,
         x.LineSubtotal, x.DiscountAmount, x.TaxAmount, x.LineTotal, x.StockItemId, x.TaxBreakdownJson)).ToList();
-    return Results.Ok(new PurchaseInvoiceView(invoice.Id, invoice.Code, invoice.PurchaseReceiptId, invoice.PurchaseReceipt.Code,
-        invoice.PurchaseOrderId, invoice.PurchaseReceipt.PurchaseOrder.Code, invoice.SupplierId, invoice.Supplier.Name,
+    return Results.Ok(new PurchaseInvoiceView(invoice.Id, invoice.Code, invoice.PurchaseReceiptId, invoice.PurchaseReceipt?.Code,
+        invoice.PurchaseOrderId, invoice.PurchaseOrder.Code, invoice.SupplierId, invoice.Supplier.Name,
         invoice.InvoiceDate, invoice.DueDate, invoice.CurrencyCode, invoice.Status, invoice.Subtotal, invoice.DiscountTotal, invoice.TaxTotal,
         invoice.GrandTotal, paid, PurchaseInvoiceWorkflow.Outstanding(invoice.GrandTotal, paid, returned), invoice.CreatedAt, lines, payments, returnSummaries,
         invoice.ProviderInvoiceUuid, invoice.ProviderScenario, invoice.ProviderInvoiceTypeCode, invoice.ProviderSenderAlias,
@@ -7350,6 +7357,9 @@ purchaseInvoices.MapPost("/{id:guid}/returns", async (Guid id, SupplierReturnWri
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["İade konumları etkin olmalı ve seçilen depoya ait olmalıdır."] });
     var invoiceLines = await db.PurchaseInvoiceLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == invoice.Id).ToDictionaryAsync(x => x.Id);
     if (returnRequests.Any(x => !invoiceLines.ContainsKey(x.PurchaseInvoiceLineId))) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["İade satırlarından biri bu alış faturasına ait değil."] });
+    // A return takes goods out of a warehouse; a service line has none. Voiding the invoice is the correction.
+    if (returnRequests.Any(x => invoiceLines[x.PurchaseInvoiceLineId].PurchaseReceiptLineId is null))
+        return Results.Conflict(new { error = "Hizmet satırı iade edilemez; düzeltmek için alış faturasını iptal edin." });
     var returnStockIds = returnRequests.Select(x => invoiceLines[x.PurchaseInvoiceLineId].StockItemId).Distinct().ToArray();
     var returnStockItems = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && returnStockIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
     var normalizedReturnRequests = new List<SupplierReturnLineWriteRequest>(returnRequests.Count);
@@ -7476,8 +7486,9 @@ purchaseInvoices.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
         return invoiceVoidConflict;
     var order = await db.PurchaseOrders.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseOrders] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {identity.PurchaseOrderId}").SingleOrDefaultAsync();
     if (order is null) return Results.NotFound();
-    var receipt = await db.PurchaseReceipts.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseReceipts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {identity.PurchaseReceiptId}").SingleOrDefaultAsync();
-    if (receipt is null) return Results.NotFound();
+    if (identity.PurchaseReceiptId is { } voidReceiptId
+        && await db.PurchaseReceipts.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseReceipts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {voidReceiptId}").SingleOrDefaultAsync() is null)
+        return Results.NotFound();
     var invoice = await db.PurchaseInvoices.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseInvoices] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync();
     if (invoice is null) return Results.NotFound();
     if (invoice.Status != PurchaseInvoiceStatus.Posted) return Results.Conflict(new { error = "Alış faturası daha önce iptal edildi." });
@@ -7499,7 +7510,13 @@ purchaseInvoices.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     }
     invoice.Status = PurchaseInvoiceStatus.Voided;
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "purchase-invoice.voided", Resource = invoice.Code });
-    await db.SaveChangesAsync(); await transaction.CommitAsync();
+    await db.SaveChangesAsync();
+    if (invoice.PurchaseReceiptId is null)
+    {
+        await PurchaseServiceInvoiceEndpoints.RecomputeOrderStatusAsync(db, order, CancellationToken.None);
+        await db.SaveChangesAsync();
+    }
+    await transaction.CommitAsync();
     return Results.Ok(new { invoice.Id, invoice.Code, invoice.Status });
 });
 var supplierReturns = app.MapGroup("/api/purchasing/returns").RequireAuthorization();
@@ -8117,7 +8134,7 @@ generalLedger.MapGet("/sources", async (ClaimsPrincipal principal, TenantDbConte
         requiredMappings = new[] { LedgerMappingKeys.PurchasePayable, LedgerMappingKeys.PurchaseCost }
             .Concat(RequiredInvoiceTaxMappingKeys(x.AccountingProfileCode, "Purchase", x.TaxBreakdownJson, x.TaxTotal,
                 LedgerMappingKeys.PurchaseTaxRecoverable, LedgerMappingKeys.PurchaseWithholdingPayable))
-            .Concat(purchaseReceiptDone.Contains(x.PurchaseReceiptId) ? new[] { LedgerMappingKeys.PurchaseReceiptAccrual } : Array.Empty<string>()).Distinct().ToArray()
+            .Concat(x.PurchaseReceiptId is { } accruedReceipt && purchaseReceiptDone.Contains(accruedReceipt) ? new[] { LedgerMappingKeys.PurchaseReceiptAccrual } : Array.Empty<string>()).Distinct().ToArray()
     }).ToList();
     var purchaseReceipts = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseReceiptStatus.Posted
             && !purchaseReceiptDone.Contains(x.Id) && !x.Invoices.Any(i => i.Status == PurchaseInvoiceStatus.Posted && purchaseDone.Contains(i.Id)))

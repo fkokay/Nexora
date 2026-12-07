@@ -2260,9 +2260,13 @@ public static class ReportEndpoints
         join supplier in db.CustomerAccounts.AsNoTracking() on new { order.TenantId, order.SupplierId } equals new { supplier.TenantId, SupplierId = supplier.Id }
         where line.TenantId == tenantId && order.TenantId == tenantId &&
             (order.Status == PurchaseOrderStatus.Open || order.Status == PurchaseOrderStatus.PartiallyReceived)
-        let received = db.PurchaseReceiptLines.Where(x => x.TenantId == tenantId && x.PurchaseOrderId == line.PurchaseOrderId &&
+        let goods = db.PurchaseReceiptLines.Where(x => x.TenantId == tenantId && x.PurchaseOrderId == line.PurchaseOrderId &&
             x.OrderLineNumber == line.LineNumber && db.PurchaseReceipts.Any(r => r.TenantId == tenantId && r.Id == x.ReceiptId && r.Status == PurchaseReceiptStatus.Posted))
             .Sum(x => (decimal?)x.Quantity) ?? 0m
+        let services = db.PurchaseInvoiceLines.Where(x => x.TenantId == tenantId && x.PurchaseReceiptLineId == null && x.OrderLineNumber == line.LineNumber &&
+            db.PurchaseInvoices.Any(i => i.TenantId == tenantId && i.Id == x.PurchaseInvoiceId && i.PurchaseOrderId == line.PurchaseOrderId && i.Status == PurchaseInvoiceStatus.Posted))
+            .Sum(x => (decimal?)x.Quantity) ?? 0m
+        let received = goods + services
         select new PurchaseOrderFulfillmentReportRow
         {
             OrderCode = order.Code,
@@ -4149,7 +4153,7 @@ public static class ReportEndpoints
         {
             case "code": query = filter.Operator == "contains" ? query.Where(x => x.Code.Contains(value)) : query.Where(x => x.Code == value); return true;
             case "orderCode": query = filter.Operator == "contains" ? query.Where(x => x.PurchaseOrder.Code.Contains(value)) : query.Where(x => x.PurchaseOrder.Code == value); return true;
-            case "receiptCode": query = filter.Operator == "contains" ? query.Where(x => x.PurchaseReceipt.Code.Contains(value)) : query.Where(x => x.PurchaseReceipt.Code == value); return true;
+            case "receiptCode": query = filter.Operator == "contains" ? query.Where(x => x.PurchaseReceipt!.Code.Contains(value)) : query.Where(x => x.PurchaseReceipt!.Code == value); return true;
             case "supplierCode": query = filter.Operator == "contains" ? query.Where(x => x.Supplier.Code.Contains(value)) : query.Where(x => x.Supplier.Code == value); return true;
             case "supplierName": query = filter.Operator == "contains" ? query.Where(x => x.Supplier.Name.Contains(value)) : query.Where(x => x.Supplier.Name == value); return true;
             case "currencyCode": query = filter.Operator == "contains" ? query.Where(x => x.CurrencyCode.Contains(value)) : query.Where(x => x.CurrencyCode == value); return true;
@@ -4705,7 +4709,7 @@ public static class ReportEndpoints
     {
         ("code", false) => query.OrderBy(x => x.Code).ThenBy(x => x.Id), ("code", true) => query.OrderByDescending(x => x.Code).ThenBy(x => x.Id),
         ("orderCode", false) => query.OrderBy(x => x.PurchaseOrder.Code).ThenBy(x => x.Id), ("orderCode", true) => query.OrderByDescending(x => x.PurchaseOrder.Code).ThenBy(x => x.Id),
-        ("receiptCode", false) => query.OrderBy(x => x.PurchaseReceipt.Code).ThenBy(x => x.Id), ("receiptCode", true) => query.OrderByDescending(x => x.PurchaseReceipt.Code).ThenBy(x => x.Id),
+        ("receiptCode", false) => query.OrderBy(x => x.PurchaseReceipt!.Code).ThenBy(x => x.Id), ("receiptCode", true) => query.OrderByDescending(x => x.PurchaseReceipt!.Code).ThenBy(x => x.Id),
         ("supplierCode", false) => query.OrderBy(x => x.Supplier.Code).ThenBy(x => x.Id), ("supplierCode", true) => query.OrderByDescending(x => x.Supplier.Code).ThenBy(x => x.Id),
         ("supplierName", false) => query.OrderBy(x => x.Supplier.Name).ThenBy(x => x.Id), ("supplierName", true) => query.OrderByDescending(x => x.Supplier.Name).ThenBy(x => x.Id),
         ("invoiceDate", false) => query.OrderBy(x => x.InvoiceDate).ThenBy(x => x.Id), ("invoiceDate", true) => query.OrderByDescending(x => x.InvoiceDate).ThenBy(x => x.Id),
@@ -4724,7 +4728,7 @@ public static class ReportEndpoints
 
     private static object? ReadPurchaseInvoiceValue(PurchaseInvoice x, string code) => code switch
     {
-        "code" => x.Code, "orderCode" => x.PurchaseOrder.Code, "receiptCode" => x.PurchaseReceipt.Code,
+        "code" => x.Code, "orderCode" => x.PurchaseOrder.Code, "receiptCode" => x.PurchaseReceipt?.Code,
         "supplierCode" => x.Supplier.Code, "supplierName" => x.Supplier.Name, "invoiceDate" => x.InvoiceDate,
         "dueDate" => x.DueDate, "currencyCode" => x.CurrencyCode, "status" => x.Status.ToString(),
         "subtotal" => x.Subtotal, "discountTotal" => x.DiscountTotal, "taxTotal" => x.TaxTotal,

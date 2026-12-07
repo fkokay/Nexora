@@ -362,12 +362,19 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     if (!doc || !definition) return;
     if (dirty && !(await confirmDialog({ title: "Kaydedilmemiş değişiklikler var", message: "Önce Kaydet'e basın; yoksa değişiklikler yeni belgeye girmez.", confirmLabel: "Yine de devam et" }))) return;
     const target = bindingOf(definition.target);
+    const prompt = binding.creationPrompts?.[code];
+    let entered: string | null = null;
+    if (prompt) {
+      entered = await promptDialog({ title: `${doc.doc.code}: ${definition.label}`, label: prompt.label, required: true, maxLength: prompt.maxLength, confirmLabel: definition.label });
+      if (entered === null) return;
+    }
     setBusy(true); setMessage(null);
     try {
-      const created = await runCreation(binding, doc.doc.id, code, token);
+      const created = await runCreation(binding, doc.doc.id, code, token, entered === null ? undefined : { code: entered });
       setDirty(false);
       setReload((n) => n + 1);
       if (target && created?.id) onOpenDocument?.(target.pageKey, created.id);
+      else if (prompt) setMessage({ tone: "info", text: prompt.done });
     } catch (failure) {
       setMessage({ tone: "error", text: failure instanceof Error ? failure.message : "Belge oluşturulamadı." });
     } finally { setBusy(false); }

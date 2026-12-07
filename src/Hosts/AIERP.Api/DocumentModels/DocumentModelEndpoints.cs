@@ -165,7 +165,12 @@ internal static class DocumentModelEndpoints
                 && !await db.PurchaseReceipts.AnyAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == id, ct)
                 && !await db.PurchaseInvoices.AnyAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == id, ct)) candidates.Add("iptal");
             var allowed = await DocumentModelPermissions.ExecutableAsync(authorizer, principal, tenantId, "erp.purchase-orders", id, order.Status.ToString(), null, candidates, ct);
-            return Results.Ok(new { order = view, amounts, allowedTransitions = allowed, activity,
+            IReadOnlyList<string> allowedCreations = [];
+            if (order.Status is PurchaseOrderStatus.Open or PurchaseOrderStatus.PartiallyReceived
+                && (await PurchaseServiceInvoiceEndpoints.OpenServiceLinesAsync(db, tenantId, id, ct)).Count > 0)
+                allowedCreations = await DocumentModelPermissions.ExecutableAsync(authorizer, principal, tenantId, "erp.purchase-invoices", id,
+                    order.Status.ToString(), null, [PurchaseOrderDocumentModel.CreateServiceInvoice], ct, "create");
+            return Results.Ok(new { order = view, amounts, allowedTransitions = allowed, allowedCreations, activity,
                 activityStartedLate = activity.Count == 0 && order.Status != PurchaseOrderStatus.Draft });
         });
 
@@ -196,7 +201,7 @@ internal static class DocumentModelEndpoints
             if (invoice is null) return Results.NotFound();
             var value = new { id = invoice.Id, code = invoice.Code, invoiceNumber = invoice.Code, supplierId = invoice.SupplierId, supplierName = invoice.Supplier.Name,
                 currencyCode = invoice.CurrencyCode, status = invoice.Status.ToString(), invoiceDate = invoice.InvoiceDate, dueDate = invoice.DueDate,
-                receiptCode = invoice.PurchaseReceipt.Code,
+                receiptCode = invoice.PurchaseReceipt?.Code,
                 lines = invoice.Lines.OrderBy(x => x.OrderLineNumber).Select(x => new { LineNumber = x.OrderLineNumber, Description = x.StockName, x.Quantity, x.UnitCode, x.UnitPrice,
                     Subtotal = x.LineSubtotal, x.DiscountAmount, x.TaxAmount, Total = x.LineTotal, ExpenseAccountId = (Guid?)null, VatRate = (decimal?)x.VatPercent }).ToArray() };
             var vat = invoice.Lines.GroupBy(x => x.VatPercent).Select(g => new DocumentVatRow(g.Key, g.Sum(x => x.LineSubtotal - x.DiscountAmount), g.Sum(x => x.TaxAmount))).ToArray();

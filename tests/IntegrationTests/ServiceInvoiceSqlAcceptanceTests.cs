@@ -93,4 +93,93 @@ public sealed class ServiceInvoiceSqlAcceptanceTests
         await using (var db = harness.NewTenantDb())
             Assert.Equal(SalesOrderStatus.Open, (await db.SalesOrders.AsNoTracking().SingleAsync(x => x.Id == order)).Status);
     }
+
+    [SqlServerAcceptanceFact]
+    public async Task Purchase_service_lines_are_invoiced_without_goods_receipt()
+    {
+        await using var harness = await FiscalCloseRouteSqlAcceptanceHarness.CreateAsync("ServicePurchase");
+        var tenantId = harness.TenantId;
+        var supplier = new CustomerAccount { TenantId = tenantId, Code = "T-SRV", Name = "Synthetic supplier", Type = CounterpartyType.Supplier, CurrencyCode = "TRY", IsActive = true };
+        var warehouse = new Warehouse { TenantId = tenantId, Code = "WH-SRV", Name = "Synthetic warehouse" };
+        var goods = new StockItem { TenantId = tenantId, Code = "S-MAL", Name = "Synthetic goods", UnitCode = "EA" };
+        var service = new StockItem { TenantId = tenantId, Code = "S-HZM", Name = "Synthetic service", UnitCode = "SAAT", ItemKind = StockItemKind.Service };
+        await using (var seedDb = harness.NewTenantDb())
+        {
+            seedDb.Tenants.Add(harness.Tenant);
+            seedDb.CustomerAccounts.Add(supplier);
+            seedDb.Warehouses.Add(warehouse);
+            seedDb.StockItems.AddRange(goods, service);
+            await seedDb.SaveChangesAsync();
+        }
+        harness.StartApi();
+
+        async Task<JsonElement> Send(string url, object? body, HttpStatusCode expected)
+        {
+            using var response = await harness.Client.PostAsJsonAsync(url, body ?? new { });
+            var text = await response.Content.ReadAsStringAsync();
+            Assert.True(response.StatusCode == expected, $"{url} {response.StatusCode}: {text}");
+            return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
+        }
+        object Line(Guid itemId, decimal quantity) => new { stockItemId = itemId, quantity, unitPrice = 10m, vatPercent = 20m };
+        async Task<Guid> OpenOrder(params object[] lines)
+        {
+            var id = (await Send("/api/purchasing/orders", new { code = "PO-" + Guid.NewGuid().ToString("N")[..8], supplierId = supplier.Id, orderDate = "2026-11-20", currencyCode = "TRY", lines },
+                HttpStatusCode.Created)).GetProperty("id").GetGuid();
+            // Yeni satınalma siparişi onay kuralı yoksa doğrudan açık oluşur.
+            Assert.Equal(PurchaseOrderStatus.Open, await Status(id));
+            return id;
+        }
+        async Task<PurchaseOrderStatus> Status(Guid orderId)
+        {
+            await using var db = harness.NewTenantDb();
+            return (await db.PurchaseOrders.AsNoTracking().SingleAsync(x => x.Id == orderId)).Status;
+        }
+        async Task<string?[]> Creations(Guid orderId)
+        {
+            var document = await harness.Client.GetFromJsonAsync<JsonElement>($"/api/purchasing/orders/{orderId}/document");
+            return document.GetProperty("allowedCreations").EnumerateArray().Select(x => x.GetString()).ToArray();
+        }
+
+        // Karma sipariş: hizmet mal kabulsüz faturalanır, mal ayrıca kabul edilir.
+        var mixed = await OpenOrder(Line(goods.Id, 3m), Line(service.Id, 4m));
+        Assert.Equal(["hizmetFaturasi"], await Creations(mixed));
+        await Send($"/api/purchasing/orders/{mixed}/service-invoice", new { code = "" }, HttpStatusCode.BadRequest);
+        var body = new { code = "HZM-1", invoiceDate = "2026-11-21" };
+        var first = await Send($"/api/purchasing/orders/{mixed}/service-invoice", body, HttpStatusCode.Created);
+        var firstId = first.GetProperty("id").GetGuid();
+        Assert.Equal(48m, first.GetProperty("grandTotal").GetDecimal());
+        Assert.Equal(firstId, (await Send($"/api/purchasing/orders/{mixed}/service-invoice", body, HttpStatusCode.OK)).GetProperty("id").GetGuid());
+        await Send($"/api/purchasing/orders/{mixed}/service-invoice", new { code = "HZM-X", invoiceDate = "2026-11-21" }, HttpStatusCode.Conflict);
+        Assert.Empty(await Creations(mixed));
+        Assert.Equal(PurchaseOrderStatus.PartiallyReceived, await Status(mixed));
+        await Send($"/api/purchasing/orders/{mixed}/receipts", new { requestId = Guid.NewGuid(), warehouseId = warehouse.Id, receiptDate = "2026-11-22",
+            lines = new[] { new { orderLineNumber = 1, quantity = 3m } } }, HttpStatusCode.Created);
+        Assert.Equal(PurchaseOrderStatus.Received, await Status(mixed));
+
+        // İkinci mal kabulsüz fatura (filtreli benzersiz indeks NULL'ları saymaz); iptal siparişi açar.
+        var serviceOnly = await OpenOrder(Line(service.Id, 2m));
+        var second = (await Send($"/api/purchasing/orders/{serviceOnly}/service-invoice", new { code = "HZM-2", invoiceDate = "2026-11-21" },
+            HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        Assert.Equal(PurchaseOrderStatus.Received, await Status(serviceOnly));
+
+        // Okuma uçları mal kabulsüz faturayla çalışır; hizmet iade edilemez.
+        var detail = await harness.Client.GetFromJsonAsync<JsonElement>($"/api/purchasing/invoices/{firstId}");
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("receiptCode").ValueKind);
+        var list = await harness.Client.GetStringAsync("/api/purchasing/invoices?q=HZM");
+        Assert.Contains("HZM-1", list);
+        Assert.Contains("HZM-2", list);
+        await harness.Client.GetFromJsonAsync<JsonElement>($"/api/purchasing/orders/{mixed}");
+        await harness.Client.GetFromJsonAsync<JsonElement>("/api/purchasing/orders");
+        await Send($"/api/purchasing/invoices/{firstId}/returns", new { requestId = Guid.NewGuid(), warehouseId = warehouse.Id, returnDate = "2026-11-23",
+            lines = new[] { new { purchaseInvoiceLineId = detail.GetProperty("lines")[0].GetProperty("id").GetGuid(), quantity = 1m } } }, HttpStatusCode.Conflict);
+
+        await Send($"/api/purchasing/invoices/{second}/void", null, HttpStatusCode.OK);
+        Assert.Equal(PurchaseOrderStatus.Open, await Status(serviceOnly));
+        Assert.Equal(["hizmetFaturasi"], await Creations(serviceOnly));
+        await using (var db = harness.NewTenantDb())
+        {
+            Assert.False(await db.InventoryTransactions.AnyAsync(x => x.TenantId == tenantId && x.StockItemId == service.Id));
+            Assert.Equal(3, await db.CustomerLedgerEntries.CountAsync(x => x.TenantId == tenantId));
+        }
+    }
 }

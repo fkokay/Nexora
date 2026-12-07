@@ -8,6 +8,8 @@ namespace AIERP.Api.DocumentModels;
 internal static class PurchaseOrderDocumentModel
 {
     internal const string Code = DocumentActivityLog.PurchaseOrder;
+    /// <summary>"Belgeden belge": the uninvoiced service lines become one purchase invoice, without a goods receipt.</summary>
+    internal const string CreateServiceInvoice = "hizmetFaturasi";
     internal static readonly DocumentModelView Model = new(Code, "Satınalma siparişi",
         [new("code", "Sipariş no", "text", false, null, true), new("supplierId", "Tedarikçi", "lookup", true, "satinalma.faturaTaslagi.tedarikciler", LinkPage: "customer-create", LinkIdField: "supplierId"),
          new("orderDate", "Sipariş tarihi", "date", true, null), new("expectedReceiptDate", "Beklenen teslim", "date", false, null),
@@ -23,7 +25,9 @@ internal static class PurchaseOrderDocumentModel
         [new("onayla", "Onayla", ["Draft"], "Open", "satinalma.siparis.onayla", false),
          new("iptal", "İptal et", ["Draft", "PendingApproval", "Open"], "Cancelled", "satinalma.siparis.iptal", true)],
         "satinalma.siparis.belge", "satinalma.siparis.hesapla", "satinalma.siparis.doldur", new Dictionary<string, IReadOnlyList<string>> { ["stockItemId"] = ["unitCode", "vatPercent"] },
-        "satinalma.siparis.olustur", "");
+        "satinalma.siparis.olustur", "",
+        // No target: the posted purchase invoice is not a document-template record (that binding is for standalone drafts).
+        [new(CreateServiceInvoice, "Hizmet faturası kes", ["Open", "PartiallyReceived"], "satinalma.siparis.hizmetFaturasiKes", "")]);
 
     /// <summary>
     /// <c>POST /api/document-models/satinalma.siparis/fill</c>: choosing a stock card fills the line's unit and purchase VAT.

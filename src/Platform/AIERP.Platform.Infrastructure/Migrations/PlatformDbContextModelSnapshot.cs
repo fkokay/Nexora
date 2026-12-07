@@ -15138,7 +15138,7 @@ namespace AIERP.Platform.Infrastructure.Migrations
                     b.Property<Guid>("PurchaseOrderId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("PurchaseReceiptId")
+                    b.Property<Guid?>("PurchaseReceiptId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("Status")
@@ -15171,7 +15171,7 @@ namespace AIERP.Platform.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "PurchaseReceiptId")
                         .IsUnique()
-                        .HasFilter("[Status] = 1");
+                        .HasFilter("[Status] = 1 AND [PurchaseReceiptId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "PurchaseOrderId", "SupplierId");
 
@@ -15213,10 +15213,10 @@ namespace AIERP.Platform.Infrastructure.Migrations
                     b.Property<Guid>("PurchaseInvoiceId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("PurchaseReceiptId")
+                    b.Property<Guid?>("PurchaseReceiptId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("PurchaseReceiptLineId")
+                    b.Property<Guid?>("PurchaseReceiptLineId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Quantity")
@@ -15271,6 +15271,8 @@ namespace AIERP.Platform.Infrastructure.Migrations
                     b.ToTable("PurchaseInvoiceLines", t =>
                         {
                             t.HasCheckConstraint("CK_PurchaseInvoiceLines_QuantityPositive", "[Quantity] > 0");
+
+                            t.HasCheckConstraint("CK_PurchaseInvoiceLines_ReceiptPair", "([PurchaseReceiptId] IS NULL AND [PurchaseReceiptLineId] IS NULL) OR ([PurchaseReceiptId] IS NOT NULL AND [PurchaseReceiptLineId] IS NOT NULL)");
                         });
                 });
 
@@ -23478,8 +23480,7 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .WithMany("Invoices")
                         .HasForeignKey("TenantId", "PurchaseReceiptId", "PurchaseOrderId")
                         .HasPrincipalKey("TenantId", "Id", "PurchaseOrderId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Project");
 
@@ -23505,8 +23506,7 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "PurchaseReceiptId", "PurchaseReceiptLineId")
                         .HasPrincipalKey("TenantId", "ReceiptId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("PurchaseInvoice");
 

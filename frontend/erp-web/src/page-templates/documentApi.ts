@@ -122,6 +122,8 @@ export type DocumentBinding = {
   transitionRoutes: Record<string, string>;
   /** "Belgeden belge" eylemlerinin uçları: `{base}/{id}/{route}` (POST); yanıt yaratılan belgenin kaydıdır (`id`). */
   creationRoutes: Record<string, string>;
+  /** Eylem, kullanıcıdan bir değer ister (gövdede `code`); hedef belge sayfası yoksa `done` iletisi gösterilir. */
+  creationPrompts?: Record<string, { label: string; maxLength: number; done: string }>;
   /** Belgeyi gösteren sistem sayfasının anahtarı (belgeden belge yeni belgeyi bu sayfada açar). */
   pageKey: string;
   maxLines: number;
@@ -135,7 +137,8 @@ export type DocumentBinding = {
 };
 
 const PURCHASE_ORDER_BINDING: DocumentBinding = {
-  code: "satinalma.siparis", noun: "sipariş", newTitle: "Yeni satınalma siparişi", entity: "order", creationRoutes: {}, pageKey: "purchase-order-document",
+  code: "satinalma.siparis", noun: "sipariş", newTitle: "Yeni satınalma siparişi", entity: "order", creationRoutes: { hizmetFaturasi: "service-invoice" }, pageKey: "purchase-order-document",
+  creationPrompts: { hizmetFaturasi: { label: "Tedarikçi fatura numarası", maxLength: 64, done: "Hizmet faturası oluşturuldu." } },
   base: "/api/purchasing/orders", documentRoute: (id) => `/api/purchasing/orders/${encodeURIComponent(id)}/document`,
   calculateRoute: "/api/document-models/satinalma.siparis/calculate", customFieldRoute: "/api/purchasing/orders/custom-fields", maxLines: 200,
   transitionRoutes: { onayla: "approve", iptal: "cancel" }, dateFields: ["orderDate", "expectedReceiptDate"], textFields: ["notes"],
@@ -351,9 +354,9 @@ export const runTransition = (binding: DocumentBinding, id: string, code: string
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: crypto.randomUUID(), reason, ...(binding.kind === "inventory-transfer" ? { confirmation: true } : {}) }) });
 };
 /** Belgeden belge: modelin eylemini çağırır (var olan ERP işlemi); yaratılan belgenin kimliğini döner. */
-export const runCreation = (binding: DocumentBinding, id: string, code: string, token?: string) =>
+export const runCreation = (binding: DocumentBinding, id: string, code: string, token?: string, extra?: Record<string, unknown>) =>
   api<{ id: string }>(`${binding.base}/${encodeURIComponent(id)}/${binding.creationRoutes[code] ?? code}`, token,
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: crypto.randomUUID() }) });
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: crypto.randomUUID(), ...extra }) });
 
 export async function searchOptions(operation: string, text: string, token?: string): Promise<LookupRow[]> {
   const route = OPTION_ROUTES[operation];
