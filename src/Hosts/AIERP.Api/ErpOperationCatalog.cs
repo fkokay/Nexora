@@ -270,7 +270,7 @@ internal static partial class ErpOperationCatalog
 
     private static IReadOnlyList<ErpOperation> Build()
     {
-        var stockItemColumns = Columns<StockItemView>().Where(x => x.Code != "itemKind").ToArray();
+        var stockItemColumns = Columns<StockItemView>();
         var id = Route("id");
         var paging = new[] { Query("page", "int"), Query("pageSize", "int") };
         var stateChangeBody = new Dictionary<string, object?>(StringComparer.Ordinal) { ["confirmation"] = true };
@@ -280,11 +280,11 @@ internal static partial class ErpOperationCatalog
                 List(stockItemColumns, "items")),
             Read(StockModule, StockItemRead, "Stok kartı getir", StockItemRoute, [id], new ErpOperationResult("record", null, stockItemColumns)),
             Write(StockModule, "stok.kart.olustur", "Stok kartı oluştur", "insert", "POST", "/api/stock/items",
-                [.. BodyParameters<StockItemWriteRequest>(sourceBacked: false, exclude: "itemKind"), MapParameter("customFields"),
+                [.. BodyParameters<StockItemWriteRequest>(sourceBacked: false), MapParameter("customFields"),
                     ListParameter<StockItemVariantWriteRequest>("variants")], Record(stockItemColumns), null, null),
             // Update and state changes return the updated StockItemView; unbound body fields come from the source read.
             Write(StockModule, "stok.kart.guncelle", "Stok kartı güncelle", "update", "PUT", StockItemRoute,
-                [id, .. BodyParameters<StockItemUpdateRequest>(sourceBacked: true, exclude: "itemKind")], Record(stockItemColumns), StockItemRead, null),
+                [id, .. BodyParameters<StockItemUpdateRequest>(sourceBacked: true)], Record(stockItemColumns), StockItemRead, null),
             // The DELETE handler itself only accepts TenantAdmin, whatever the permission rules say.
             Write(StockModule, "stok.kart.sil", "Stok kartı sil", "delete", "DELETE", StockItemRoute, [id], None, null, null, requiresTenantAdmin: true),
             // confirmation is fixed: a page cannot bind it to false, and it is not offered as a parameter.

@@ -36,7 +36,7 @@ public sealed class InventoryStockCreateStandardTests
     public void Header_is_preview_version_1()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(8, standard.Version);
+        Assert.Equal(9, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Empty(standard.ScreenViews);
@@ -50,7 +50,7 @@ public sealed class InventoryStockCreateStandardTests
         var standard = SystemPageStandards.All[Key];
         var components = AllComponents().ToArray();
         var queries = Definition()["queries"]!.AsArray().OfType<JsonObject>().ToArray();
-        Assert.Equal(59, components.Length);
+        Assert.Equal(60, components.Length);
         Assert.Equal(16, queries.Length);
         var size = Encoding.UTF8.GetByteCount(standard.DefinitionJson);
         Assert.True(size <= 100 * 1024, $"Tanım boyutu {size} bayt > 100 KiB");
@@ -67,13 +67,14 @@ public sealed class InventoryStockCreateStandardTests
         bool Required = false, int? MaxLength = null, bool UpperCase = false, double? Min = null, double? Max = null, double? Step = null,
         string? Pattern = null, string? Options = null);
 
-    /// <summary>The 33-row card field map of the wire contract. Options: an optionsQuery id, or the joined staticOptions.</summary>
+    /// <summary>The 34-row card field map of the wire contract. Options: an optionsQuery id, or the joined staticOptions.</summary>
     private static readonly Field[] FieldMap =
     [
         new("kimlikKarti", "kod", "code", "text", "Stok kodu", Required: true, MaxLength: 64, UpperCase: true),
         new("kimlikKarti", "ad", "name", "text", "Stok adı", Required: true, MaxLength: 200),
         new("kimlikKarti", "barkod", "barcode", "text", "Barkod", MaxLength: 64),
         new("kimlikKarti", "kategori", "category", "select", "Kategori", Options: "kategoriler"),
+        new("kimlikKarti", "kartTuru", "itemKind", "select", "Kart türü", Options: "Goods=Mal|Service=Hizmet"),
         new("kimlikKarti", "takipTuru", "trackingMode", "select", "Lot / seri takibi", Options: "None=Yok|Lot=Lot|Serial=Seri"),
         new("kimlikKarti", "anaBirim", "unitCode", "select", "Ana birim", Required: true, Options: "birimListesi"),
         new("stokKarti", "minimumStok", "minimumStock", "number", "Minimum stok", Min: 0, Step: 0.0001),
@@ -125,8 +126,8 @@ public sealed class InventoryStockCreateStandardTests
     [Fact]
     public void Every_create_field_has_an_input()
     {
-        var fields = ScalarParameters<StockItemWriteRequest>("isActive", "customFields", "itemKind");
-        Assert.Equal(33, fields.Length);
+        var fields = ScalarParameters<StockItemWriteRequest>("isActive", "customFields");
+        Assert.Equal(34, fields.Length);
         Assert.Equal(fields.Order(StringComparer.Ordinal), FieldMap.Select(x => x.Name).Order(StringComparer.Ordinal));
         foreach (var field in FieldMap)
         {
@@ -134,7 +135,7 @@ public sealed class InventoryStockCreateStandardTests
             Assert.Equal("input", (string)Component(field.Input)["type"]!);
         }
         Assert.Equal("{{ozelAlanlar.degerler}}", Binding("olustur", "customFields"));
-        Assert.Equal(34, Query("olustur")["parameters"]!.AsArray().Count);
+        Assert.Equal(35, Query("olustur")["parameters"]!.AsArray().Count);
         Assert.Equal("stok.kart.olustur", (string)Query("olustur")["operation"]!);
         Assert.Equal("insert", (string)Query("olustur")["kind"]!);
     }
@@ -142,12 +143,12 @@ public sealed class InventoryStockCreateStandardTests
     [Fact]
     public void Every_update_field_has_an_input()
     {
-        var fields = ScalarParameters<StockItemUpdateRequest>("rowVersion", "itemKind");
+        var fields = ScalarParameters<StockItemUpdateRequest>("rowVersion");
         Assert.Equal(fields.Order(StringComparer.Ordinal), FieldMap.Select(x => x.Name).Order(StringComparer.Ordinal));
         foreach (var field in FieldMap) Assert.Equal($"{{{{{field.Input}.value}}}}", Binding("guncelle", field.Name));
         Assert.Equal("{{kart.rows[0].id}}", Binding("guncelle", "id"));
         Assert.Null(Binding("guncelle", "rowVersion"));
-        Assert.Equal(34, Query("guncelle")["parameters"]!.AsArray().Count);
+        Assert.Equal(35, Query("guncelle")["parameters"]!.AsArray().Count);
         Assert.Equal("stok.kart.guncelle", (string)Query("guncelle")["operation"]!);
         Assert.Equal("update", (string)Query("guncelle")["kind"]!);
     }
