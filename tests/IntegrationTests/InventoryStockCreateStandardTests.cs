@@ -452,7 +452,7 @@ public sealed class InventoryStockCreateStandardTests
     {
         var props = Props("negatifStokNotu");
         Assert.Equal("alert", (string)Component("negatifStokNotu")["type"]!);
-        Assert.Equal("negatifStok.rows[0].allowNegativeStock != null", (string)props["visibleWhen"]!);
+        Assert.Equal("negatifStok.rows[0].allowNegativeStock != null && kartTuru.value != 'Service'", (string)props["visibleWhen"]!);
         Assert.Equal("above", (string)props["slot"]!);
         Assert.Equal("ayar.negatifStok", (string)Query("negatifStok")["operation"]!);
     }
