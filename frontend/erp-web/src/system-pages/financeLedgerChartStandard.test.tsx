@@ -44,7 +44,7 @@ function respond(url: string, method: string): unknown {
   const one = new RegExp(`^${ACCOUNTS}/([0-9a-f-]{36})$`).exec(path);
   if (method === 'GET') {
     if (path === ACCOUNTS) return accounts();
-    if (path === `${ACCOUNTS}/standard-chart`) return { template: 'TDHP', version: '2026', sourceUrl: null, totalAccounts: 300, existingAccounts: 3, accountsToAdd: 297 };
+    if (path === `${ACCOUNTS}/standard-chart`) return { template: 'TDHP', version: '2026', sourceUrl: null, totalAccounts: 300, existingAccounts: 3, accountsToAdd: 297, defaultMappingCount: 31 };
     if (one) return accounts().find((item) => item.id === one[1]);
     if (/\/statement$/.test(path)) {
       return { from: null, to: null, openingDebit: 0, openingCredit: 0, openingBalanceDebit: 0, openingBalanceCredit: 0, totalDebit: 0, totalCredit: 0,
