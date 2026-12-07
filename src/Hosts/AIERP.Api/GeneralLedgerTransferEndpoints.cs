@@ -435,10 +435,13 @@ internal static class GeneralLedgerTransferEndpoints
             if (invoiceBase <= 0 || taxBase < 0 || costBase < 0 || invoiceBase > 9999999999999999.99m
                 || taxBase > 9999999999999999.99m || costBase > 9999999999999999.99m || withholdingBase > 9999999999999999.99m)
                 return Blocked("Alış faturası baz para birimi tutarları yevmiye sınırları dışında.");
-            var receiptEntry = await db.JournalEntries.AsNoTracking().Include(x => x.Lines)
-                .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.SourceType == "PurchaseReceipt" && x.SourceId == source.PurchaseReceiptId);
+            // A service invoice has no goods receipt, so there is no accrual to clear.
+            var receiptEntry = source.PurchaseReceiptId is { } accruedReceiptId
+                ? await db.JournalEntries.AsNoTracking().Include(x => x.Lines)
+                    .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.SourceType == "PurchaseReceipt" && x.SourceId == accruedReceiptId)
+                : null;
             var clearReceiptAccrual = receiptEntry is not null
-                && await HasUnreversedJournalEntryAsync(db, tenantId, "PurchaseReceipt", source.PurchaseReceiptId);
+                && await HasUnreversedJournalEntryAsync(db, tenantId, "PurchaseReceipt", receiptEntry.SourceId);
             entryDate = source.InvoiceDate; sourceCode = source.Code;
             description = source.CurrencyCode == baseCurrency ? $"Alış faturası · {source.Code}" : $"Alış faturası · {source.Code} · {source.CurrencyCode}/{baseCurrency} {exchangeRate}";
             if (!map.TryGetValue(LedgerMappingKeys.PurchasePayable, out var payableId)

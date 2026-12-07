@@ -52,7 +52,7 @@ public sealed record DocumentAmounts(string CurrencyCode, decimal Subtotal, deci
 /// <summary>A sales order as its Belge page needs it: the order, amounts, what this user may do now and the işlem günlüğü.</summary>
 public sealed record SalesOrderDocumentView(AIERP.Platform.Application.SalesOrderView Order, DocumentAmounts Amounts,
     IReadOnlyList<string> AllowedTransitions, IReadOnlyList<AIERP.Platform.Application.DocumentActivityView> Activity, bool ActivityStartedLate,
-    DocumentApprovalView? Approval = null);
+    DocumentApprovalView? Approval = null, IReadOnlyList<string>? AllowedCreations = null);
 
 /// <summary>A sales quote as its Belge page needs it: the quote, amounts, what this user may do now and the işlem günlüğü.</summary>
 public sealed record SalesQuoteDocumentView(AIERP.Platform.Application.SalesQuoteView Quote, DocumentAmounts Amounts,

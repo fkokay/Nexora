@@ -2156,8 +2156,9 @@ public sealed class PurchaseInvoice
     public Guid? ProjectId { get; set; }
     public OperationalProject? Project { get; set; }
     public Tenant Tenant { get; set; } = null!;
-    public Guid PurchaseReceiptId { get; set; }
-    public PurchaseReceipt PurchaseReceipt { get; set; } = null!;
+    /// <summary>Null for a service invoice: services are not received.</summary>
+    public Guid? PurchaseReceiptId { get; set; }
+    public PurchaseReceipt? PurchaseReceipt { get; set; }
     public Guid PurchaseOrderId { get; set; }
     public PurchaseOrder PurchaseOrder { get; set; } = null!;
     public Guid SupplierId { get; set; }
@@ -2190,9 +2191,10 @@ public sealed class PurchaseInvoiceLine
     public Guid TenantId { get; set; }
     public Guid PurchaseInvoiceId { get; set; }
     public PurchaseInvoice PurchaseInvoice { get; set; } = null!;
-    public Guid PurchaseReceiptLineId { get; set; }
-    public Guid PurchaseReceiptId { get; set; }
-    public PurchaseReceiptLine PurchaseReceiptLine { get; set; } = null!;
+    /// <summary>Both null on a service line, both set on a received goods line.</summary>
+    public Guid? PurchaseReceiptLineId { get; set; }
+    public Guid? PurchaseReceiptId { get; set; }
+    public PurchaseReceiptLine? PurchaseReceiptLine { get; set; }
     public int OrderLineNumber { get; set; }
     public Guid StockItemId { get; set; }
     public string StockCode { get; set; } = "";

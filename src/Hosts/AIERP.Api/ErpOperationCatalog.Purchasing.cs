@@ -255,6 +255,11 @@ internal static partial class ErpOperationCatalog
             [id, .. BodyParameters<PurchaseReceiptWriteRequest>(sourceBacked: false, "lines", "customFields", "trackingAllocations"), Lines<PurchaseReceiptLineWriteRequest>(),
                 ListParameter<PurchaseReceiptTrackingAllocationWriteRequest>("trackingAllocations"), customFields],
             Record(Columns<PurchaseReceiptSummary>()), null, null);
+        // Resolves to erp.purchase-invoices.create. Invoices the order's open service lines without a goods receipt; the same
+        // number on the same order again returns that invoice (200).
+        yield return Write(PurchasingModule, "satinalma.siparis.hizmetFaturasiKes", "Siparişten hizmet faturası kes", "insert", "POST", order + "/service-invoice",
+            [id, .. BodyParameters<PurchaseServiceInvoiceWriteRequest>(sourceBacked: false).Select(x => x.Name == "code" ? x with { Required = true } : x)],
+            Record(Columns<PurchaseInvoiceSummary>()), null, null);
         // Siparişsiz kabuller taslak olarak kaydedilir; izleme dağılımı post adımında satır kimliğiyle gönderilir.
         yield return Write(PurchasingModule, "satinalma.malKabul.siparissizOlustur", "Siparişsiz mal kabul taslağı oluştur", "insert", "POST", "/api/purchasing/standalone-receipts",
             [.. BodyParameters<StandalonePurchaseReceiptWrite>(sourceBacked: false), Lines<StandalonePurchaseReceiptLineWrite>()],

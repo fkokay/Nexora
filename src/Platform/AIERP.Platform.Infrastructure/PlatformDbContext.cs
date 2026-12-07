@@ -2427,7 +2427,8 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.HasAlternateKey(x => new { x.TenantId, x.Id });
             e.HasAlternateKey(x => new { x.TenantId, x.Id, x.SupplierId });
             e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
-            e.HasIndex(x => new { x.TenantId, x.PurchaseReceiptId }).IsUnique().HasFilter("[Status] = 1");
+            // SQL Server counts NULLs as equal: receiptless (service) invoices stay out of the one-invoice-per-receipt index.
+            e.HasIndex(x => new { x.TenantId, x.PurchaseReceiptId }).IsUnique().HasFilter("[Status] = 1 AND [PurchaseReceiptId] IS NOT NULL");
             e.HasIndex(x => new { x.TenantId, x.SupplierId, x.InvoiceDate, x.CreatedAt });
             e.Property(x => x.Code).HasMaxLength(64);
             e.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
@@ -2439,7 +2440,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.GrandTotal).HasPrecision(18, 2);
             e.ToTable(t => t.HasCheckConstraint("CK_PurchaseInvoices_GrandTotalPositive", "[GrandTotal] > 0"));
             e.HasOne(x => x.Tenant).WithMany(x => x.PurchaseInvoices).HasForeignKey(x => x.TenantId);
-            e.HasOne(x => x.PurchaseReceipt).WithMany(x => x.Invoices).HasForeignKey(x => new { x.TenantId, x.PurchaseReceiptId, x.PurchaseOrderId }).HasPrincipalKey(x => new { x.TenantId, x.Id, x.PurchaseOrderId }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.PurchaseReceipt).WithMany(x => x.Invoices).HasForeignKey(x => new { x.TenantId, x.PurchaseReceiptId, x.PurchaseOrderId }).HasPrincipalKey(x => new { x.TenantId, x.Id, x.PurchaseOrderId }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.PurchaseOrder).WithMany().HasForeignKey(x => new { x.TenantId, x.PurchaseOrderId, x.SupplierId }).HasPrincipalKey(x => new { x.TenantId, x.Id, x.SupplierId }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => new { x.TenantId, x.SupplierId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         });
@@ -2463,8 +2464,9 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.TaxBreakdownJson).HasColumnType("nvarchar(max)");
             e.Property(x => x.LineTotal).HasPrecision(18, 2);
             e.ToTable(t => t.HasCheckConstraint("CK_PurchaseInvoiceLines_QuantityPositive", "[Quantity] > 0"));
+            e.ToTable(t => t.HasCheckConstraint("CK_PurchaseInvoiceLines_ReceiptPair", "([PurchaseReceiptId] IS NULL AND [PurchaseReceiptLineId] IS NULL) OR ([PurchaseReceiptId] IS NOT NULL AND [PurchaseReceiptLineId] IS NOT NULL)"));
             e.HasOne(x => x.PurchaseInvoice).WithMany(x => x.Lines).HasForeignKey(x => new { x.TenantId, x.PurchaseInvoiceId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne(x => x.PurchaseReceiptLine).WithMany().HasForeignKey(x => new { x.TenantId, x.PurchaseReceiptId, x.PurchaseReceiptLineId }).HasPrincipalKey(x => new { x.TenantId, x.ReceiptId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.PurchaseReceiptLine).WithMany().HasForeignKey(x => new { x.TenantId, x.PurchaseReceiptId, x.PurchaseReceiptLineId }).HasPrincipalKey(x => new { x.TenantId, x.ReceiptId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<SupplierPayment>(e =>
         {

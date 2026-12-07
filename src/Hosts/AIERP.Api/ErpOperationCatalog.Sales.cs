@@ -112,6 +112,9 @@ internal static partial class ErpOperationCatalog
             [id], Record(quoteSummary), null, null);
         yield return Write(SalesModule, "satis.teklif.siparisOlustur", "Satış teklifinden sipariş oluştur", "insert", "POST",
             quoteRoute + "/convert-to-order", [id], Record(Columns<SalesOrderSummary>()), null, null);
+        yield return Write(SalesModule, "satis.siparis.hizmetFaturasiKes", "Siparişten hizmet faturası kes", "insert", "POST",
+            "/api/sales/orders/{id}/service-invoice", [id, .. BodyParameters<AIERP.Api.SalesServiceInvoiceWriteRequest>(sourceBacked: false)],
+            Record(Columns<SalesInvoiceSummary>()), null, null);
         // The DELETE handler itself only accepts TenantAdmin (and only a draft without an order).
         yield return Write(SalesModule, "satis.teklif.sil", "Satış teklifini sil", "delete", "DELETE", quoteRoute, [id], None, null, null,
             requiresTenantAdmin: true);

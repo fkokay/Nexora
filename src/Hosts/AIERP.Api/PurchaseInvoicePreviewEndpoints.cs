@@ -30,9 +30,9 @@ internal static class PurchaseInvoiceCalculation
     internal static Task<Dictionary<int, (decimal Quantity, SalesQuoteLineAmounts Amounts)>> LoadInvoicedAsync(TenantDbContext db, Guid tenantId,
         Guid orderId, CancellationToken ct = default) =>
         db.PurchaseInvoiceLines.AsNoTracking()
-            .Where(x => x.TenantId == tenantId && x.PurchaseReceiptLine.PurchaseOrderId == orderId && x.PurchaseInvoice.Status == PurchaseInvoiceStatus.Posted
-                && x.UnitPrice == x.PurchaseReceiptLine.OrderLine.UnitPrice && x.DiscountPercent == x.PurchaseReceiptLine.OrderLine.DiscountPercent
-                && x.VatPercent == x.PurchaseReceiptLine.OrderLine.VatPercent)
+            .Where(x => x.TenantId == tenantId && x.PurchaseReceiptLine!.PurchaseOrderId == orderId && x.PurchaseInvoice.Status == PurchaseInvoiceStatus.Posted
+                && x.UnitPrice == x.PurchaseReceiptLine!.OrderLine.UnitPrice && x.DiscountPercent == x.PurchaseReceiptLine!.OrderLine.DiscountPercent
+                && x.VatPercent == x.PurchaseReceiptLine!.OrderLine.VatPercent)
             .GroupBy(x => x.OrderLineNumber)
             .Select(g => new { Number = g.Key, Quantity = g.Sum(x => x.Quantity), Subtotal = g.Sum(x => x.LineSubtotal), Discount = g.Sum(x => x.DiscountAmount), Tax = g.Sum(x => x.TaxAmount), Total = g.Sum(x => x.LineTotal) })
             .ToDictionaryAsync(x => x.Number, x => (Quantity: x.Quantity, Amounts: new SalesQuoteLineAmounts(x.Subtotal, x.Discount, x.Tax, x.Total)), ct);

@@ -32,7 +32,8 @@ internal static class SalesInvoiceDocumentModel
             new("code", "Fatura no", "text", false, null, ReadOnly: true),
             new("customerId", "Müşteri", "lookup", true, "cari.listele", LinkPage: "customer-create", LinkIdField: "customerId"),
             new("invoiceDate", "Fatura tarihi", "date", true, null),
-            new("warehouseId", "Depo", "lookup", true, "depo.listele"),
+            // Yalnız hizmet satırlı faturada depo gerekmez; mal satırı için sunucu ister.
+            new("warehouseId", "Depo", "lookup", false, "depo.listele"),
             new("invoiceType", "Fatura türü", "select", true, null, Options:
                 [new("Wholesale", "Toptan"), new("Retail", "Perakende (KDV dâhil)")]),
             new("accountingProfileCode", "Vergi profili", "lookup", false, "satinalma.faturaGirisi.mevzuatProfilleri"),

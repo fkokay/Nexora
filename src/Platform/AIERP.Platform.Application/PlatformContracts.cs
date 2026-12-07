@@ -969,7 +969,7 @@ public sealed record PurchaseInvoiceLinePriceRequest(int OrderLineNumber, decima
 {
     public DeliveryLinePriceInput Price => new(UnitPrice, DiscountPercent, VatPercent);
 }
-public sealed record PurchaseInvoiceLineView(Guid Id, Guid PurchaseReceiptLineId, int OrderLineNumber, string StockCode,
+public sealed record PurchaseInvoiceLineView(Guid Id, Guid? PurchaseReceiptLineId, int OrderLineNumber, string StockCode,
     string StockName, string UnitCode, decimal Quantity, decimal UnitPrice, decimal DiscountPercent, decimal VatPercent,
     decimal LineSubtotal, decimal DiscountAmount, decimal TaxAmount, decimal LineTotal, Guid StockItemId, string TaxBreakdownJson = "[]");
 public sealed record SupplierPaymentSummary(Guid Id, string Code, Guid PurchaseInvoiceId, string InvoiceCode,
@@ -985,7 +985,7 @@ public sealed record SupplierReturnLineView(Guid PurchaseInvoiceLineId, int Orde
 public sealed record SupplierReturnSummary(Guid Id, string Code, Guid PurchaseInvoiceId, string InvoiceCode,
     Guid WarehouseId, string WarehouseName, DateOnly ReturnDate, SupplierReturnStatus Status, decimal GrandTotal,
     int LineCount, DateTimeOffset CreatedAt, IReadOnlyList<SupplierReturnLineView> Lines);
-public sealed record PurchaseInvoiceSummary(Guid Id, string Code, Guid PurchaseReceiptId, string ReceiptCode,
+public sealed record PurchaseInvoiceSummary(Guid Id, string Code, Guid? PurchaseReceiptId, string? ReceiptCode,
     Guid PurchaseOrderId, string PurchaseOrderCode, Guid SupplierId, string SupplierName, DateOnly InvoiceDate,
     DateOnly DueDate, string CurrencyCode, PurchaseInvoiceStatus Status, decimal GrandTotal, decimal PaidAmount, decimal OutstandingAmount,
     int LineCount, DateTimeOffset CreatedAt, Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null)
@@ -995,7 +995,7 @@ public sealed record PurchaseInvoiceSummary(Guid Id, string Code, Guid PurchaseR
     public int OverdueDays => PurchasingDisplay.OverdueDays(Status, DueDate, OutstandingAmount, PurchasingDisplay.Today);
     public decimal? DisplayOutstanding => PurchasingDisplay.DisplayOutstanding(Status, OutstandingAmount);
 }
-public sealed record PurchaseInvoiceView(Guid Id, string Code, Guid PurchaseReceiptId, string ReceiptCode,
+public sealed record PurchaseInvoiceView(Guid Id, string Code, Guid? PurchaseReceiptId, string? ReceiptCode,
     Guid PurchaseOrderId, string PurchaseOrderCode, Guid SupplierId, string SupplierName, DateOnly InvoiceDate,
     DateOnly DueDate, string CurrencyCode, PurchaseInvoiceStatus Status, decimal Subtotal, decimal DiscountTotal, decimal TaxTotal,
     decimal GrandTotal, decimal PaidAmount, decimal OutstandingAmount, DateTimeOffset CreatedAt,

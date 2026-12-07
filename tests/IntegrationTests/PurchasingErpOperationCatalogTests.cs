@@ -45,7 +45,7 @@ public sealed class PurchasingErpOperationCatalogTests
     /// <summary>Satınalma Faz 2: line document writes and the reads that prefill their line grids.</summary>
     internal static readonly string[] Faz2Operations =
     [
-        "satinalma.talep.olustur", "satinalma.talep.teklifKaydet", "satinalma.talep.siparisOlustur", "satinalma.siparis.olustur",
+        "satinalma.talep.olustur", "satinalma.talep.teklifKaydet", "satinalma.talep.siparisOlustur", "satinalma.siparis.olustur", "satinalma.siparis.hizmetFaturasiKes",
         "satinalma.malKabul.olustur", "satinalma.malKabul.siparissizOlustur", "satinalma.malKabul.siparissizKaydet", "satinalma.malKabul.siparisSatirlari",
         "satinalma.irsaliye.olustur", "satinalma.irsaliye.siparisIrsaliyeleri", "satinalma.irsaliye.siparisSatirlari",
         "satinalma.irsaliye.malKabulBagla", "satinalma.irsaliye.malKabulBaglantisiKaldir",
@@ -460,6 +460,8 @@ public sealed class PurchasingErpOperationCatalogTests
             "id:route:guid*,code:body:text*,supplierId:body:guid*,orderDate:body:date*,notes:body:text,supplierQuoteId:body:guid,expectedReceiptDate:body:date,targetWarehouseId:body:guid,projectId:body:guid,lines:body:list[lineNumber:int*|unitPrice:decimal*|discountPercent:decimal*|vatPercent:decimal],customFields:body:map", "record", null },
         { "satinalma.siparis.olustur", "POST", "/api/purchasing/orders",
             "code:body:text*,supplierId:body:guid*,orderDate:body:date*,currencyCode:body:text*,notes:body:text,expectedReceiptDate:body:date,targetWarehouseId:body:guid,projectId:body:guid,lines:body:list[stockItemId:guid*|quantity:decimal*|unitPrice:decimal*|discountPercent:decimal|vatPercent:decimal|unitCode:text],customFields:body:map", "record", null },
+        { "satinalma.siparis.hizmetFaturasiKes", "POST", "/api/purchasing/orders/{id}/service-invoice",
+            "id:route:guid*,code:body:text*,invoiceDate:body:date,accountingProfileCode:body:text", "record", null },
         { "satinalma.malKabul.olustur", "POST", "/api/purchasing/orders/{id}/receipts",
             "id:route:guid*,requestId:body:guid*,warehouseId:body:guid*,receiptDate:body:date*,projectId:body:guid,lines:body:list[orderLineNumber:int*|quantity:decimal*|unitCode:text|storageLocationId:guid|unitPrice:decimal|discountPercent:decimal|vatPercent:decimal|isFreeOfCharge:bool],trackingAllocations:body:list[orderLineNumber:int*|trackingCode:text*|quantity:decimal*|expiryDate:date],customFields:body:map", "record", null },
         { "satinalma.malKabul.siparissizOlustur", "POST", "/api/purchasing/standalone-receipts",

@@ -106,6 +106,28 @@ public sealed class ServiceStockItemIntegrationTests
         Assert.DoesNotContain("HZM-1", movementCodes);
     }
 
+    [Fact]
+    public async Task Goods_card_can_become_service_only_with_zero_balance_and_no_document_usage()
+    {
+        var (app, client, seed) = await StartAsync();
+        await using var _ = app; using var __ = client;
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Task<string?> Blocker() => StockItemKindGuard.GoodsToServiceBlockerAsync(db, seed.TenantId, seed.GoodsId);
+
+        Assert.Contains("bakiyesi", await Blocker());
+
+        // Elle girilen hareketler kalır; bakiye karşı hareketle sıfırlanınca çevrilebilir.
+        db.InventoryTransactions.Add(new InventoryTransaction { TenantId = seed.TenantId, WarehouseId = seed.WarehouseId, StockItemId = seed.GoodsId,
+            EntryDate = new DateOnly(2026, 11, 1), Direction = InventoryDirection.Issue, Quantity = 10m, Description = "Sıfırlama" });
+        await db.SaveChangesAsync();
+        Assert.Null(await Blocker());
+
+        db.SalesQuoteLines.Add(new SalesQuoteLine { TenantId = seed.TenantId, QuoteId = Guid.NewGuid(), StockItemId = seed.GoodsId, StockCode = "MAL-1", StockName = "Mal", UnitCode = "EA", Quantity = 1m });
+        await db.SaveChangesAsync();
+        Assert.Contains("Belge", await Blocker());
+    }
+
     private sealed class ServiceTestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {

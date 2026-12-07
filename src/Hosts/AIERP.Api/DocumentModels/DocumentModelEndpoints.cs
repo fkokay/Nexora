@@ -139,7 +139,8 @@ internal static class DocumentModelEndpoints
                     new DocumentAmounts(order.CurrencyCode, order.Subtotal, order.DiscountTotal, order.TaxTotal, order.GrandTotal, vat.OrderBy(x => x.Rate).ToList()),
                     await AllowedTransitionsAsync(db, authorizer, principal, tenantId, order, ct), activity,
                     activity.Count == 0 && order.Status != SalesOrderStatus.Draft,
-                    order.Status == SalesOrderStatus.PendingApproval ? await ApprovalAsync(db, platform, principal, tenantId, id, ct) : null));
+                    order.Status == SalesOrderStatus.PendingApproval ? await ApprovalAsync(db, platform, principal, tenantId, id, ct) : null,
+                    await AllowedCreationsAsync(db, authorizer, principal, tenantId, order, ct)));
             });
 
         var purchaseOrders = app.MapGroup("/api/purchasing/orders").RequireAuthorization();
@@ -164,7 +165,12 @@ internal static class DocumentModelEndpoints
                 && !await db.PurchaseReceipts.AnyAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == id, ct)
                 && !await db.PurchaseInvoices.AnyAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == id, ct)) candidates.Add("iptal");
             var allowed = await DocumentModelPermissions.ExecutableAsync(authorizer, principal, tenantId, "erp.purchase-orders", id, order.Status.ToString(), null, candidates, ct);
-            return Results.Ok(new { order = view, amounts, allowedTransitions = allowed, activity,
+            IReadOnlyList<string> allowedCreations = [];
+            if (order.Status is PurchaseOrderStatus.Open or PurchaseOrderStatus.PartiallyReceived
+                && (await PurchaseServiceInvoiceEndpoints.OpenServiceLinesAsync(db, tenantId, id, ct)).Count > 0)
+                allowedCreations = await DocumentModelPermissions.ExecutableAsync(authorizer, principal, tenantId, "erp.purchase-invoices", id,
+                    order.Status.ToString(), null, [PurchaseOrderDocumentModel.CreateServiceInvoice], ct, "create");
+            return Results.Ok(new { order = view, amounts, allowedTransitions = allowed, allowedCreations, activity,
                 activityStartedLate = activity.Count == 0 && order.Status != PurchaseOrderStatus.Draft });
         });
 
@@ -195,7 +201,7 @@ internal static class DocumentModelEndpoints
             if (invoice is null) return Results.NotFound();
             var value = new { id = invoice.Id, code = invoice.Code, invoiceNumber = invoice.Code, supplierId = invoice.SupplierId, supplierName = invoice.Supplier.Name,
                 currencyCode = invoice.CurrencyCode, status = invoice.Status.ToString(), invoiceDate = invoice.InvoiceDate, dueDate = invoice.DueDate,
-                receiptCode = invoice.PurchaseReceipt.Code,
+                receiptCode = invoice.PurchaseReceipt?.Code,
                 lines = invoice.Lines.OrderBy(x => x.OrderLineNumber).Select(x => new { LineNumber = x.OrderLineNumber, Description = x.StockName, x.Quantity, x.UnitCode, x.UnitPrice,
                     Subtotal = x.LineSubtotal, x.DiscountAmount, x.TaxAmount, Total = x.LineTotal, ExpenseAccountId = (Guid?)null, VatRate = (decimal?)x.VatPercent }).ToArray() };
             var vat = invoice.Lines.GroupBy(x => x.VatPercent).Select(g => new DocumentVatRow(g.Key, g.Sum(x => x.LineSubtotal - x.DiscountAmount), g.Sum(x => x.TaxAmount))).ToArray();
@@ -242,6 +248,16 @@ internal static class DocumentModelEndpoints
         var names = await platform.Users.AsNoTracking().Where(x => people.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
         Guid.TryParse(principal.FindFirstValue("sub") ?? principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId);
         return new DocumentApprovalView(instance.Id, step.Name, people.Select(x => names.GetValueOrDefault(x) ?? x.ToString("D")).ToList(), people.Contains(userId));
+    }
+
+    /// <summary>"Hizmet faturası kes" is offered while an approved order still has an uninvoiced service quantity.</summary>
+    private static async Task<IReadOnlyList<string>> AllowedCreationsAsync(TenantDbContext db, IPlatformPermissionAuthorizer authorizer,
+        ClaimsPrincipal principal, Guid tenantId, SalesOrderView order, CancellationToken ct)
+    {
+        if (order.Status is not (SalesOrderStatus.Open or SalesOrderStatus.Fulfilled)
+            || (await SalesServiceInvoiceEndpoints.OpenServiceLinesAsync(db, tenantId, order.Id, ct)).Count == 0) return [];
+        return await DocumentModelPermissions.ExecutableAsync(authorizer, principal, tenantId, "erp.sales-invoices", order.Id, order.Status.ToString(),
+            order.CustomerId, [SalesOrderDocumentModel.CreateServiceInvoice], ct, "create");
     }
 
     private static async Task<IReadOnlyList<string>> AllowedTransitionsAsync(TenantDbContext db, IPlatformPermissionAuthorizer authorizer,

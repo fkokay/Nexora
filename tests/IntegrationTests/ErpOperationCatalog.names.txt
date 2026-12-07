@@ -256,6 +256,7 @@ satinalma.siparis.belge
 satinalma.siparis.doldur
 satinalma.siparis.getir
 satinalma.siparis.hesapla
+satinalma.siparis.hizmetFaturasiKes
 satinalma.siparis.iptal
 satinalma.siparis.listele
 satinalma.siparis.malKabulleri
@@ -328,6 +329,7 @@ satis.siparis.getir
 satis.siparis.guncelle
 satis.siparis.hesapla
 satis.siparis.hesaplaVergileri
+satis.siparis.hizmetFaturasiKes
 satis.siparis.iptal
 satis.siparis.irsaliyeOlustur
 satis.siparis.irsaliyeleri
