@@ -66,7 +66,7 @@ export function lookupOptionsWithValue(props: Record<string, unknown>, state: Qu
  * Arama kutusu (combobox). Seçimde etiket saklanır; değer dışarıdan değişirse (varsayılan, setInput) eşleşen seçeneğin
  * etiketi, eşleşme yoksa ham değer gösterilir; değer hiçbir zaman seçeneklere göre temizlenmez.
  */
-export function LookupInput({ inputId, label, raw, onChange, onSearch, options, loading, error, allowClear, disabled, placeholder, selected, appearance = "search", ariaLabel, floating = false }: {
+export function LookupInput({ inputId, label, raw, onChange, onSearch, options, loading, error, allowClear, disabled, placeholder, selected, appearance = "search", ariaLabel, floating = false, onOpen }: {
   inputId: string; label: string; raw: string; onChange: (value: string, row: Record<string, unknown> | null, label: string) => void;
   onSearch: (text: string) => void; options: LookupOption[];
   loading: boolean; error?: string; allowClear: boolean; disabled: boolean; placeholder: string;
@@ -84,6 +84,8 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
    * aşağıda yer yoksa girişin üstüne açılır. Düzenlenebilir tablonun seçim hücreleri kullanır.
    */
   floating?: boolean;
+  /** Liste açılırken bir kez: seçeneklerini yazmadan da gösterecek çağıran ilk listeyi burada ister. */
+  onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   // Yazılan arama metni; null iken kutuda seçili etiket görünür.
@@ -100,6 +102,10 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
   // Açılır liste görünümünde boş değerli seçenek temizleme işini görür; ✕ yalnız böyle bir seçenek yoksa çizilir.
   const showClear = allowClear && raw !== "" && !disabled && !(isSelect && options.some((option) => option.value === ""));
 
+  const show = () => {
+    if (!open) onOpen?.();
+    setOpen(true);
+  };
   const close = () => {
     setOpen(false);
     setHighlight(-1);
@@ -118,7 +124,7 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setOpen(true);
+      show();
       setHighlight((current) => Math.min(current + 1, options.length - 1));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
@@ -160,7 +166,7 @@ export function LookupInput({ inputId, label, raw, onChange, onSearch, options, 
       <input id={inputId} type="text" role="combobox" autoComplete="off" aria-label={label || ariaLabel || undefined} aria-autocomplete="list" aria-expanded={listOpen} aria-controls={listId}
         aria-activedescendant={active} disabled={disabled} placeholder={placeholder} value={text ?? display}
         onChange={(event) => { setText(event.target.value); setOpen(true); setHighlight(-1); onSearch(event.target.value); }}
-        onClick={() => { if (!disabled) setOpen(true); }}
+        onClick={() => { if (!disabled) show(); }}
         onFocus={isSelect ? (event) => event.currentTarget.select() : undefined}
         onKeyDown={onKeyDown} onBlur={close} />
       {isSelect && <ChevronDown className="tenant-page-lookup-chevron" size={16} aria-hidden="true" />}
