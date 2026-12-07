@@ -60,10 +60,6 @@ export function CustomerDetailPanel({ customer, tab, fields, address, addressLoa
       default: return "—";
     }
   };
-  const limit = balance?.riskLimit ?? null;
-  const usage = balance && balance.currencyCode === customer.currencyCode && limit && limit > 0
-    ? balance.balanceSide === "Debit" ? (Math.abs(balance.balance) / limit) * 100 : 0
-    : null;
   const amount = balance ? `${money2(balance.balanceSide === "Balanced" ? 0 : Math.abs(balance.balance))} ${balance.currencyCode}` : "—";
   const facts: RecordDetailFact[] = activeTab === "contact" ? [
     { label: "Telefon", value: customer.phone }, { label: "Kurumsal e-posta", value: customer.email },
@@ -85,7 +81,6 @@ export function CustomerDetailPanel({ customer, tab, fields, address, addressLoa
     tags={<><StatusTag tone={customerTypeTone(customer.type)}>{customerTypeLabel(customer.type)}</StatusTag><StatusTag tone={customer.isActive ? "ok" : "off"}>{customer.isActive ? "Aktif" : "Pasif"}</StatusTag>{customer.isEInvoiceRegistered && <StatusTag tone="ok">e-Fatura</StatusTag>}</>}
     metrics={[
       { label: "Bakiye", value: amount, subline: balance?.balanceSide === "Debit" ? "Borç" : balance?.balanceSide === "Credit" ? "Alacak" : balance ? "Dengede" : undefined },
-      { label: "Limit kullanımı", value: usage == null ? "—" : `%${usage.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`, tone: usage != null && usage > 100 ? "bad" : undefined },
     ]}
     tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} facts={facts}
     relatedLabel="İlgili kayıtlar" related={related}
