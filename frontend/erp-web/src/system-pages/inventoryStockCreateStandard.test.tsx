@@ -143,6 +143,8 @@ const openNew = async () => {
   setup();
   await waitFor(() => expect(input('kod')).toBeTruthy(), T);
   await ready('save');
+  // Birim seçenekleri gelmeden yapılan seçim kaybolur (select'te seçenek yoktur) ve Kaydet zorunlu alanda durur.
+  await waitFor(() => expect(input('anaBirim').querySelector('option[value="ADET"]')).toBeTruthy(), T);
 };
 /** Kayıtlı kart: kaynak okumaları (kart, özel alan değerleri) yüklenir. */
 const openCard = async (id = S1, role = 'TenantAdmin') => {
