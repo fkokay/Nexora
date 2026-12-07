@@ -52,7 +52,7 @@ public static class FinancialStatementEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["method"] = ["Yöntem Direct veya Indirect olmalıdır."] });
             selectedMethod = selectedMethod.Equals("Direct", StringComparison.OrdinalIgnoreCase) ? "Direct" : "Indirect";
             var start = from ?? new DateOnly(DateTime.UtcNow.Year, 1, 1);
-            var end = to ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var end = to ?? BusinessDate.Today;
             if (start > end || end.DayNumber - start.DayNumber > 365)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateRange"] = ["Tarih aralığı sıralı olmalı ve en fazla 366 takvim günü kapsamalıdır."] });
             var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleOrDefaultAsync();
@@ -178,7 +178,7 @@ public static class FinancialStatementEndpoints
         {
             if (!Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
             var start = from ?? new DateOnly(DateTime.UtcNow.Year, 1, 1);
-            var end = to ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var end = to ?? BusinessDate.Today;
             if (start > end) return Results.BadRequest(new { error = "Başlangıç tarihi bitiş tarihinden sonra olamaz." });
             var tenantExists = await db.Tenants.AsNoTracking().AnyAsync(x => x.Id == tenantId);
             if (!tenantExists) return Results.Forbid();
@@ -222,7 +222,7 @@ public static class FinancialStatementEndpoints
             var reportBasis = TrialBalanceEndpoints.NormalizeBasis(basis);
             if (reportBasis is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["basis"] = ["Rapor standardı TDHP, IFRS veya UFRS olmalıdır."] });
             var start = from ?? new DateOnly(DateTime.UtcNow.Year, 1, 1);
-            var end = to ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var end = to ?? BusinessDate.Today;
             if (start > end) return Results.BadRequest(new { error = "Başlangıç tarihi bitiş tarihinden sonra olamaz." });
             var baseCurrencyCode = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId)
                 .Select(x => x.BaseCurrencyCode).SingleOrDefaultAsync();
@@ -270,7 +270,7 @@ public static class FinancialStatementEndpoints
             if (!Guid.TryParse(principal.FindFirstValue("tenant_id"), out var tenantId)) return Results.Forbid();
             var reportBasis = TrialBalanceEndpoints.NormalizeBasis(basis);
             if (reportBasis is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["basis"] = ["Rapor standardı TDHP, IFRS veya UFRS olmalıdır."] });
-            var date = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var date = asOfDate ?? BusinessDate.Today;
             var baseCurrencyCode = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId)
                 .Select(x => x.BaseCurrencyCode).SingleOrDefaultAsync();
             if (baseCurrencyCode is null) return Results.Forbid();

@@ -552,7 +552,7 @@ public static class StandaloneInventoryDocumentEndpoints
     {
         if (!Tenant(user, out var tenantId)) return Results.Forbid(); await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-        var date = DateOnly.FromDateTime(DateTime.UtcNow); var closed = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, date);
+        var date = BusinessDate.Today; var closed = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, date);
         if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closed, sales ? "satış irsaliyesi iptali" : "siparişsiz mal kabul iptali") is { } conflict) return conflict;
         var originals = sales
             ? await db.InventoryTransactions.Where(x => x.TenantId == tenantId && x.StandaloneSalesDeliveryLine != null && x.StandaloneSalesDeliveryLine.DeliveryId == id && x.ReversalOfId == null).Include(x => x.Tracking).ToListAsync(ct)

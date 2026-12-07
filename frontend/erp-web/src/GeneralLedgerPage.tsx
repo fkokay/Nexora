@@ -225,6 +225,7 @@ export default function GeneralLedgerPage({
       totalAccounts: number;
       existingAccounts: number;
       accountsToAdd: number;
+      defaultMappingCount?: number;
       sourceUrl: string;
     } | null>(null),
     [accountCreateOpen, setAccountCreateOpen] = useState(false);
@@ -390,6 +391,7 @@ export default function GeneralLedgerPage({
           totalAccounts: number;
           existingAccounts: number;
           accountsToAdd: number;
+          defaultMappingCount?: number;
           sourceUrl: string;
         }>("/api/finance/general-ledger/accounts/standard-chart", token),
       );
@@ -404,7 +406,7 @@ export default function GeneralLedgerPage({
       !chartPreview ||
       !(await confirmDialog({
         title: "Eksik hesaplar eklensin mi?",
-        message: `Türkiye Tek Düzen Hesap Planı'ndaki ${chartPreview.accountsToAdd} eksik hesap bu firmaya eklenecek. Var olan hesaplar ve muhasebe eşleştirmeleri değiştirilmez.`,
+        message: `Türkiye Tek Düzen Hesap Planı'ndaki ${chartPreview.accountsToAdd} eksik hesap bu firmaya eklenecek. Var olan hesaplar ve muhasebe eşleştirmeleri değiştirilmez; eşleştirmesi olmayan temel satış, alış ve stok anahtarları için varsayılan hesaplar kurulur.`,
         tone: "default",
         confirmLabel: "Hesapları ekle",
       }))
@@ -417,12 +419,13 @@ export default function GeneralLedgerPage({
       const result = await api<{
         addedCount: number;
         preservedExistingCount: number;
+        defaultMappingCount: number;
       }>("/api/finance/general-ledger/accounts/standard-chart/apply", token, {
         method: "POST",
       });
       setChartPreview(null);
       setNotice(
-        `Tek Düzen Hesap Planı uygulandı: ${result.addedCount} hesap eklendi, ${result.preservedExistingCount} mevcut hesap korundu. Muhasebe eşleştirmeleri ayrıca yapılmalıdır.`,
+        `Tek Düzen Hesap Planı uygulandı: ${result.addedCount} hesap eklendi, ${result.preservedExistingCount} mevcut hesap korundu, ${result.defaultMappingCount} varsayılan muhasebe eşleştirmesi kuruldu. Kasa/banka ve kalan eşleştirmeler ayrıca yapılmalıdır.`,
       );
       await load();
     } catch (e) {
@@ -1130,8 +1133,8 @@ export default function GeneralLedgerPage({
                       {chartPreview.accountsToAdd} eklenecek
                     </p>
                     <small>
-                      Mevcut hesaplar korunur. Hesap eşleştirmeleri otomatik
-                      yapılmaz.{" "}
+                      Mevcut hesaplar korunur. Eksik temel eşleştirmeler
+                      kurulur.{" "}
                       <a
                         href={chartPreview.sourceUrl}
                         target="_blank"
@@ -1144,12 +1147,14 @@ export default function GeneralLedgerPage({
                   <button
                     type="button"
                     className="primary"
-                    disabled={busy || chartPreview.accountsToAdd === 0}
+                    disabled={busy || (chartPreview.accountsToAdd === 0 && !chartPreview.defaultMappingCount)}
                     onClick={() => void applyStandardChart()}
                   >
-                    {chartPreview.accountsToAdd === 0
-                      ? "Hesap planı güncel"
-                      : "Eksik hesapları ekle"}
+                    {chartPreview.accountsToAdd > 0
+                      ? "Eksik hesapları ekle"
+                      : chartPreview.defaultMappingCount
+                        ? "Varsayılan eşleştirmeleri kur"
+                        : "Hesap planı güncel"}
                   </button>
                   <button
                     type="button"

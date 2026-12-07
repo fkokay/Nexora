@@ -431,7 +431,7 @@ public static class FinanceCreditFacilityEndpoints
         {
             if (!TryGetTenantId(user, out var tenantId) || !IsTenantAdmin(user)) return Results.Forbid();
             if (request.RequestId == Guid.Empty || !ValidMoney(request.PrincipalAmount) || request.TransactionDate < new DateOnly(2000, 1, 1) ||
-                request.TransactionDate > DateOnly.FromDateTime(DateTime.UtcNow).AddYears(10) || (request.Notes?.Length ?? 0) > 500)
+                request.TransactionDate > BusinessDate.Today.AddYears(10) || (request.Notes?.Length ?? 0) > 500)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["drawdown"] = ["Tekrar gönderim anahtarı, kullandırım tarihi ve tutar geçerli olmalıdır."] });
             var note = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
             var existing = await db.CreditFacilityMovements.Include(x => x.FinancialAccountTransaction)
@@ -498,7 +498,7 @@ public static class FinanceCreditFacilityEndpoints
             if (!TryGetTenantId(user, out var tenantId) || !IsTenantAdmin(user)) return Results.Forbid();
             if (request.RequestId == Guid.Empty || !ValidMoney(request.PrincipalAmount) || !ValidNonNegativeMoney(request.InterestAmount) ||
                 !ValidNonNegativeMoney(request.FeeAmount) || request.TransactionDate < new DateOnly(2000, 1, 1) ||
-                request.TransactionDate > DateOnly.FromDateTime(DateTime.UtcNow).AddYears(10) || (request.Notes?.Length ?? 0) > 500 ||
+                request.TransactionDate > BusinessDate.Today.AddYears(10) || (request.Notes?.Length ?? 0) > 500 ||
                 request.PrincipalAmount + request.InterestAmount + request.FeeAmount > 9999999999999999.99m)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["repayment"] = ["Tekrar gönderim anahtarı, ödeme tarihi ve tutarlar geçerli olmalıdır."] });
             var note = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
@@ -588,7 +588,7 @@ public static class FinanceCreditFacilityEndpoints
         {
             if (!TryGetTenantId(user, out var tenantId) || !IsTenantAdmin(user)) return Results.Forbid();
             if (request.RequestId == Guid.Empty || request.TransactionDate < new DateOnly(2000, 1, 1) ||
-                request.TransactionDate > DateOnly.FromDateTime(DateTime.UtcNow).AddYears(10) || (request.Notes?.Length ?? 0) > 500)
+                request.TransactionDate > BusinessDate.Today.AddYears(10) || (request.Notes?.Length ?? 0) > 500)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["reversal"] = ["Tekrar gönderim anahtarı, ters kayıt tarihi ve açıklama geçerli olmalıdır."] });
             var note = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
             var priorRequest = await db.CreditFacilityMovements.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId, ct);

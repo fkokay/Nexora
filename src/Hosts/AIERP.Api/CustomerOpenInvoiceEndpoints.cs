@@ -14,7 +14,7 @@ public static class CustomerOpenInvoiceEndpoints
             if (!await db.CustomerAccounts.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Id == id, cancellationToken))
                 return Results.NotFound();
 
-            var asOf = asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var asOf = asOfDate ?? BusinessDate.Today;
             var invoices = await db.SalesInvoices.AsNoTracking()
                 .Where(x => x.TenantId == tenantId && x.CustomerId == id && x.Status == SalesInvoiceStatus.Posted)
                 .Select(x => new SalesInvoiceReceivableCalculator.Source(x.Id, x.Code, x.Customer.Name, x.InvoiceDate,
