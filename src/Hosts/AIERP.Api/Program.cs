@@ -2068,7 +2068,11 @@ stockItems.MapPut("/{id:guid}", async (Guid id, StockItemUpdateRequest request, 
     var effectiveKind = request.ItemKind ?? item.ItemKind;
     if (effectiveKind != item.ItemKind)
     {
-        if (await StockItemKindGuard.HasMovementOrDocumentUsageAsync(db, tenantId, id))
+        if (effectiveKind == StockItemKind.Service)
+        {
+            if (await StockItemKindGuard.GoodsToServiceBlockerAsync(db, tenantId, id) is { } blocker) return Results.Conflict(new { error = blocker });
+        }
+        else if (await StockItemKindGuard.HasMovementOrDocumentUsageAsync(db, tenantId, id))
             return Results.Conflict(new { error = "Hareketi veya belge satırı olan kartın türü (Mal/Hizmet) değiştirilemez." });
         if (item.IsVariantParent || item.ParentStockItemId is not null)
             return Results.Conflict(new { error = "Varyantlı kartın türü (Mal/Hizmet) değiştirilemez." });

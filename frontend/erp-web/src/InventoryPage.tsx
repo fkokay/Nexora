@@ -3384,14 +3384,15 @@ export function InventoryPage({
                 role="radio"
                 aria-checked={itemKind === value}
                 className={itemKind === value ? "is-active" : undefined}
-                disabled={!!editingItem}
-                title={editingItem ? "Kayıtlı kartın türü değiştirilemez." : undefined}
+                disabled={editingItem?.itemKind === "Service"}
+                title={editingItem?.itemKind === "Service" ? "Kayıtlı hizmet kartının türü değiştirilemez." : undefined}
                 onClick={() => {
                   setItemKind(value);
                   if (value === "Service") setTrackingMode("None");
                 }}
               >{label}</button>
             ))}
+            {isServiceCard && editingItem && editingItem.itemKind !== "Service" && <small>Mal kartı yalnız her depoda bakiyesi sıfırsa ve hiçbir belgede kullanılmadıysa Hizmet'e çevrilir.</small>}
             {isServiceCard && <small>Hizmet kartı stok hareketi oluşturmaz; yalnızca fatura, teklif ve sipariş satırlarında kullanılır.</small>}
           </div>
 

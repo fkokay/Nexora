@@ -155,6 +155,11 @@ public sealed class ServiceInvoiceSqlAcceptanceTests
         await Send($"/api/purchasing/orders/{mixed}/receipts", new { requestId = Guid.NewGuid(), warehouseId = warehouse.Id, receiptDate = "2026-11-22",
             lines = new[] { new { orderLineNumber = 1, quantity = 3m } } }, HttpStatusCode.Created);
         Assert.Equal(PurchaseOrderStatus.Received, await Status(mixed));
+        Guid receiptId;
+        await using (var db = harness.NewTenantDb())
+            receiptId = (await db.PurchaseReceipts.AsNoTracking().SingleAsync(x => x.TenantId == tenantId && x.PurchaseOrderId == mixed)).Id;
+        await Send($"/api/purchasing/receipts/{receiptId}/void", null, HttpStatusCode.OK);
+        Assert.Equal(PurchaseOrderStatus.PartiallyReceived, await Status(mixed));
 
         // İkinci mal kabulsüz fatura (filtreli benzersiz indeks NULL'ları saymaz); iptal siparişi açar.
         var serviceOnly = await OpenOrder(Line(service.Id, 2m));
@@ -173,7 +178,21 @@ public sealed class ServiceInvoiceSqlAcceptanceTests
         await Send($"/api/purchasing/invoices/{firstId}/returns", new { requestId = Guid.NewGuid(), warehouseId = warehouse.Id, returnDate = "2026-11-23",
             lines = new[] { new { purchaseInvoiceLineId = detail.GetProperty("lines")[0].GetProperty("id").GetGuid(), quantity = 1m } } }, HttpStatusCode.Conflict);
 
+        // Mal kabulü olmayan satır içeren yeni SQL çevirileri: raporlar ve defter aktarımı.
+        foreach (var source in new[] { "purchaseInvoices", "purchaseOrderFulfillment" })
+        {
+            var invoices = source == "purchaseInvoices";
+            await Send("/api/reports/run", new { source, columns = invoices ? new[] { "code", "receiptCode" } : new[] { "orderCode", "receivedQuantity", "outstandingQuantity" },
+                filters = Array.Empty<object>(), sortBy = invoices ? "receiptCode" : "receivedQuantity", descending = false }, HttpStatusCode.OK);
+        }
+        await Send("/api/reports/run", new { source = "purchaseInvoices", columns = new[] { "code", "receiptCode" },
+            filters = new[] { new { field = "receiptCode", @operator = "contains", value = "MK" } }, descending = false }, HttpStatusCode.OK);
+        await harness.Client.GetFromJsonAsync<JsonElement>("/api/finance/general-ledger/sources");
+        await Send("/api/finance/general-ledger/transfer/preview", new { sourceType = "PurchaseInvoice", sourceId = firstId }, HttpStatusCode.OK);
+
         await Send($"/api/purchasing/invoices/{second}/void", null, HttpStatusCode.OK);
+        // İptal edilen numara, mal faturasındaki gibi yeniden kullanılamaz.
+        await Send($"/api/purchasing/orders/{serviceOnly}/service-invoice", new { code = "HZM-2", invoiceDate = "2026-11-21" }, HttpStatusCode.Conflict);
         Assert.Equal(PurchaseOrderStatus.Open, await Status(serviceOnly));
         Assert.Equal(["hizmetFaturasi"], await Creations(serviceOnly));
         await using (var db = harness.NewTenantDb())
