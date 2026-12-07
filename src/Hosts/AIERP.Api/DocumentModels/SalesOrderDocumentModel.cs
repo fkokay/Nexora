@@ -8,6 +8,9 @@ internal static class SalesOrderDocumentModel
 {
     internal const string Code = DocumentActivityLog.SalesOrder;
 
+    /// <summary>"Belgeden belge": the uninvoiced service lines of an approved order become one invoice (no delivery).</summary>
+    internal const string CreateServiceInvoice = "hizmetFaturasi";
+
     private static DocumentStateView State(SalesOrderStatus status, bool terminal = false) =>
         new(status.ToString(), SalesOrderLifecycle.Label(status), terminal);
 
@@ -31,7 +34,8 @@ internal static class SalesOrderDocumentModel
         ],
         "satis.siparis.belge", "satis.siparis.hesapla", "satis.siparis.doldur",
         SalesDocumentModelParts.StockFills(),
-        "satis.siparis.olustur", "satis.siparis.guncelle");
+        "satis.siparis.olustur", "satis.siparis.guncelle",
+        [new(CreateServiceInvoice, "Hizmet faturası kes", ["Open", "Fulfilled"], "satis.siparis.hizmetFaturasiKes", SalesInvoiceDocumentModel.Code)]);
 
     /// <summary>
     /// The Studio canvas' sample order in <paramref name="state"/>: fixed values, amounts worked out line by line, nothing read or written.

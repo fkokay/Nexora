@@ -73,9 +73,16 @@ public sealed class ServiceInvoiceSqlAcceptanceTests
         // Sipariş: mal sevk edilir, hizmet siparişten faturalanır; ikinci istek reddedilir.
         var order = (await Send("/api/sales/orders", new { code = "", customerId = customer.Id, orderDate = "2026-11-20", currencyCode = "TRY",
             lines = new[] { Line(service.Id, 4m) } }, HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        async Task<string?[]> Creations()
+        {
+            var document = await harness.Client.GetFromJsonAsync<JsonElement>($"/api/sales/orders/{order}/document");
+            return document.GetProperty("allowedCreations").EnumerateArray().Select(x => x.GetString()).ToArray();
+        }
         await Send($"/api/sales/orders/{order}/service-invoice", null, HttpStatusCode.Conflict);
         await Send($"/api/sales/orders/{order}/approve", new { requestId = Guid.NewGuid() }, HttpStatusCode.OK);
+        Assert.Equal(["hizmetFaturasi"], await Creations());
         var fromOrder = await Send($"/api/sales/orders/{order}/service-invoice", new { invoiceDate = "2026-11-21" }, HttpStatusCode.Created);
+        Assert.Empty(await Creations());
         Assert.Equal(48m, fromOrder.GetProperty("grandTotal").GetDecimal());
         await using (var db = harness.NewTenantDb())
             Assert.Equal(SalesOrderStatus.Invoiced, (await db.SalesOrders.AsNoTracking().SingleAsync(x => x.Id == order)).Status);

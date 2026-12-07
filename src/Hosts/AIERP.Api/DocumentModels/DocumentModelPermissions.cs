@@ -12,18 +12,18 @@ internal static class DocumentModelPermissions
     /// document has one).
     /// </summary>
     internal static async Task<IReadOnlyList<string>> ExecutableAsync(IPlatformPermissionAuthorizer authorizer, ClaimsPrincipal principal, Guid tenantId,
-        string resourceType, Guid recordId, string status, Guid? customerId, List<string> candidates, CancellationToken ct)
+        string resourceType, Guid recordId, string status, Guid? customerId, List<string> candidates, CancellationToken ct, string action = "execute")
     {
         if (candidates.Count == 0) return candidates;
         var role = principal.FindFirstValue("role") ?? "";
         if (!Guid.TryParse(principal.FindFirstValue("sub") ?? principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return [];
-        var execute = PlatformPermissionCatalog.Definitions.Single(x => x.ResourceType == resourceType && x.Action == "execute");
+        var execute = PlatformPermissionCatalog.Definitions.Single(x => x.ResourceType == resourceType && x.Action == action);
         var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["subject.userId"] = userId.ToString("D"), ["subject.role"] = role,
             ["resource.type"] = execute.ResourceType, ["resource.tenantId"] = tenantId.ToString("D"),
             ["resource.route.id"] = recordId.ToString("D"), ["resource.status"] = status,
-            ["request.method"] = "POST", ["request.action"] = "execute"
+            ["request.method"] = "POST", ["request.action"] = action
         };
         if (customerId is { } customer) attributes["resource.customerId"] = customer.ToString("D");
         return await authorizer.IsAllowedAsync(tenantId, userId, role, new ResolvedPlatformPermission(execute, attributes), ct) ? candidates : [];

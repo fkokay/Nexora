@@ -19,6 +19,21 @@ internal static class SalesServiceInvoiceEndpoints
                 SalesServiceInvoiceWriteRequest? request = null) => await CreateAsync(id, request, principal, db, ct));
     }
 
+    /// <summary>The order's service lines with the quantity no posted invoice covers yet.</summary>
+    internal static async Task<List<(SalesOrderLine Line, decimal Quantity)>> OpenServiceLinesAsync(TenantDbContext db, Guid tenantId, Guid orderId, CancellationToken ct)
+    {
+        var orderLines = await db.SalesOrderLines.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.OrderId == orderId
+                && db.StockItems.Any(item => item.TenantId == tenantId && item.Id == x.StockItemId && item.ItemKind == StockItemKind.Service))
+            .OrderBy(x => x.LineNumber).ToListAsync(ct);
+        if (orderLines.Count == 0) return [];
+        var invoiced = await db.SalesInvoiceLines.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.Invoice.OrderId == orderId && x.Invoice.Status == SalesInvoiceStatus.Posted)
+            .GroupBy(x => x.OrderLineNumber).Select(g => new { LineNumber = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToDictionaryAsync(x => x.LineNumber, x => x.Quantity, ct);
+        return orderLines.Select(x => (Line: x, Quantity: x.Quantity - invoiced.GetValueOrDefault(x.LineNumber))).Where(x => x.Quantity > 0m).ToList();
+    }
+
     private static async Task<IResult> CreateAsync(Guid id, SalesServiceInvoiceWriteRequest? request, ClaimsPrincipal principal,
         TenantDbContext db, CancellationToken ct)
     {
@@ -39,15 +54,7 @@ internal static class SalesServiceInvoiceEndpoints
         if (!customer.IsActive) return Results.ValidationProblem(new Dictionary<string, string[]> { ["customerId"] = ["Aktif bir müşteri seçilmelidir."] });
         if (customer.CurrencyCode != order.CurrencyCode) return Results.Conflict(new { error = "Müşteri dövizi sipariş dövizinden farklı; fatura oluşturulamadı." });
 
-        var orderLines = await db.SalesOrderLines.AsNoTracking()
-            .Where(x => x.TenantId == tenantId && x.OrderId == id
-                && db.StockItems.Any(item => item.TenantId == tenantId && item.Id == x.StockItemId && item.ItemKind == StockItemKind.Service))
-            .OrderBy(x => x.LineNumber).ToListAsync(ct);
-        var invoiced = await db.SalesInvoiceLines.AsNoTracking()
-            .Where(x => x.TenantId == tenantId && x.Invoice.OrderId == id && x.Invoice.Status == SalesInvoiceStatus.Posted)
-            .GroupBy(x => x.OrderLineNumber).Select(g => new { LineNumber = g.Key, Quantity = g.Sum(x => x.Quantity) })
-            .ToDictionaryAsync(x => x.LineNumber, x => x.Quantity, ct);
-        var open = orderLines.Select(x => (Line: x, Quantity: x.Quantity - invoiced.GetValueOrDefault(x.LineNumber))).Where(x => x.Quantity > 0m).ToList();
+        var open = await OpenServiceLinesAsync(db, tenantId, id, ct);
         if (open.Count == 0) return Results.Conflict(new { error = "Siparişte faturalanacak hizmet satırı yok." });
 
         var (taxProfile, taxProfileError) = await AccountingRuleProfileEndpoints.ResolveDocumentProfileAsync(db, tenantId, invoiceDate, request?.AccountingProfileCode, ct);

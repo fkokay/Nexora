@@ -139,7 +139,8 @@ internal static class DocumentModelEndpoints
                     new DocumentAmounts(order.CurrencyCode, order.Subtotal, order.DiscountTotal, order.TaxTotal, order.GrandTotal, vat.OrderBy(x => x.Rate).ToList()),
                     await AllowedTransitionsAsync(db, authorizer, principal, tenantId, order, ct), activity,
                     activity.Count == 0 && order.Status != SalesOrderStatus.Draft,
-                    order.Status == SalesOrderStatus.PendingApproval ? await ApprovalAsync(db, platform, principal, tenantId, id, ct) : null));
+                    order.Status == SalesOrderStatus.PendingApproval ? await ApprovalAsync(db, platform, principal, tenantId, id, ct) : null,
+                    await AllowedCreationsAsync(db, authorizer, principal, tenantId, order, ct)));
             });
 
         var purchaseOrders = app.MapGroup("/api/purchasing/orders").RequireAuthorization();
@@ -242,6 +243,16 @@ internal static class DocumentModelEndpoints
         var names = await platform.Users.AsNoTracking().Where(x => people.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
         Guid.TryParse(principal.FindFirstValue("sub") ?? principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId);
         return new DocumentApprovalView(instance.Id, step.Name, people.Select(x => names.GetValueOrDefault(x) ?? x.ToString("D")).ToList(), people.Contains(userId));
+    }
+
+    /// <summary>"Hizmet faturası kes" is offered while an approved order still has an uninvoiced service quantity.</summary>
+    private static async Task<IReadOnlyList<string>> AllowedCreationsAsync(TenantDbContext db, IPlatformPermissionAuthorizer authorizer,
+        ClaimsPrincipal principal, Guid tenantId, SalesOrderView order, CancellationToken ct)
+    {
+        if (order.Status is not (SalesOrderStatus.Open or SalesOrderStatus.Fulfilled)
+            || (await SalesServiceInvoiceEndpoints.OpenServiceLinesAsync(db, tenantId, order.Id, ct)).Count == 0) return [];
+        return await DocumentModelPermissions.ExecutableAsync(authorizer, principal, tenantId, "erp.sales-invoices", order.Id, order.Status.ToString(),
+            order.CustomerId, [SalesOrderDocumentModel.CreateServiceInvoice], ct, "create");
     }
 
     private static async Task<IReadOnlyList<string>> AllowedTransitionsAsync(TenantDbContext db, IPlatformPermissionAuthorizer authorizer,

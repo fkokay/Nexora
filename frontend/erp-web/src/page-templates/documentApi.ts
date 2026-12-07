@@ -171,7 +171,7 @@ const str = (value: unknown) => (typeof value === "string" ? value : "");
 
 const ORDER_BINDING: DocumentBinding = {
   code: "satis.siparis", noun: "sipariş", newTitle: "Yeni sipariş", entity: "order", base: "/api/sales/orders",
-  transitionRoutes: { onayla: "approve", onayiGeriAl: "unapprove", iptal: "cancel" }, creationRoutes: {}, pageKey: "sales-order-document", maxLines: 200,
+  transitionRoutes: { onayla: "approve", onayiGeriAl: "unapprove", iptal: "cancel" }, creationRoutes: { hizmetFaturasi: "service-invoice" }, pageKey: "sales-order-document", maxLines: 200,
   dateFields: ["orderDate", "requestedDeliveryDate"], textFields: [],
   newValues: () => ({ orderDate: today(), requestedDeliveryDate: "", projectId: "", projectIdLabel: "" }),
   valuesOf: (e) => ({ orderDate: str(e.orderDate) || today(), requestedDeliveryDate: str(e.requestedDeliveryDate), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode) }),
