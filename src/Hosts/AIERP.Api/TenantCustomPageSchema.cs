@@ -111,6 +111,8 @@ internal static partial class TenantCustomPageSchema
       "members", "badgeText", "badgeVisibleWhen", "sumValueQuery", "sumField", "positiveToneColumns",
       // Stok kartı özetinde (recordHeader) ana resim.
       "stockImageHeader",
+      // Yeni kayıtta özet başlığı: "Başlık=koşul"; koşulu tutan ilk başlık "Yeni <sayfa adı>" yerine yazılır.
+      "newTitleWhen",
       // İşlem Çubuğu Aç komutunun adı (openLabel; yoksa "Düzenle").
       "openLabel" };
     /// <summary>Metin girişi maskeleri (ERP Web inputValidation INPUT_MASKS ile aynı küme).</summary>
@@ -1994,6 +1996,7 @@ internal static partial class TenantCustomPageSchema
         ["matrixCode"] = ["editableGrid"], ["matrixName"] = ["editableGrid"],
         ["definitionsQuery"] = ["customFieldsBlock"], ["valuesQuery"] = ["customFieldsBlock"],
         ["stockImageHeader"] = ["recordHeader"],
+        ["newTitleWhen"] = ["recordHeader"],
         ["contains"] = ["dialog"], ["presentation"] = ["dialog"], ["saveLabel"] = ["dialog"], ["closeOnSave"] = ["dialog"], ["resetOnOpen"] = ["dialog"], ["backdropClose"] = ["dialog"], ["assignOnSave"] = ["dialog"],
         ["height"] = ["image"], ["fit"] = ["image"],
         ["recordKey"] = ["formCard"], ["trackChanges"] = ["formCard"], ["layout"] = ["formCard"], ["valueLabels"] = ["dataTable"],
@@ -2085,6 +2088,21 @@ internal static partial class TenantCustomPageSchema
                 if (!PageConditionExpression.TryParse(text[(separator + 1)..].Trim(), out var roots, out var reason))
                     return Fail($"'tabVisibleWhen' koşulu geçersiz: {reason}", out error);
                 context.PendingConditionRoots.Add(("tabVisibleWhen", roots));
+            }
+        }
+        if (props.TryGetProperty("newTitleWhen", out var newTitleWhen))
+        {
+            if (newTitleWhen.ValueKind != JsonValueKind.Array || newTitleWhen.GetArrayLength() is < 1 or > 4)
+                return Fail("'newTitleWhen' 1–4 adet başlık=koşul öğesi içermelidir.", out error);
+            foreach (var item in newTitleWhen.EnumerateArray())
+            {
+                var text = item.ValueKind == JsonValueKind.String ? item.GetString()! : "";
+                var separator = text.IndexOf('=');
+                if (separator <= 0 || separator > 64 || string.IsNullOrWhiteSpace(text[..separator]))
+                    return Fail("'newTitleWhen' öğeleri başlık=koşul biçiminde olmalıdır.", out error);
+                if (!PageConditionExpression.TryParse(text[(separator + 1)..].Trim(), out var roots, out var reason))
+                    return Fail($"'newTitleWhen' koşulu geçersiz: {reason}", out error);
+                context.PendingConditionRoots.Add(("newTitleWhen", roots));
             }
         }
         if (typeText == "dataTable")

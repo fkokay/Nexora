@@ -5,7 +5,7 @@ import ServiceItemList from "./components/ServiceItemList";
 export default function InventoryServicesPage({ token, onNavigate }: { token: string; onNavigate: (page: string) => void }) {
   return (
     <div className="panel">
-      <button type="button" onClick={() => { setPageParams("inventory-stock-create", {}); onNavigate("inventory-stock-create"); }}>Yeni stok kartı</button>
+      <button type="button" className="primary" onClick={() => { setPageParams("inventory-stock-create", {}); onNavigate("inventory-stock-create"); }}>Yeni stok kartı</button>
       <ServiceItemList
         token={token}
         onOpen={(item) => {

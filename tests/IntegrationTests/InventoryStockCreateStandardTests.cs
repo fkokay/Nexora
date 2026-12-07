@@ -36,7 +36,7 @@ public sealed class InventoryStockCreateStandardTests
     public void Header_is_preview_version_1()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(9, standard.Version);
+        Assert.Equal(10, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Empty(standard.ScreenViews);

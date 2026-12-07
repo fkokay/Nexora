@@ -1329,6 +1329,12 @@ function renderComponent(component: ComponentDefinition, forms: EmbeddedForm[], 
   return body === null || body === undefined ? body : <Anchored key={component.id} id={component.id}>{body}</Anchored>;
 }
 
+/** `newTitleWhen` ("Başlık=koşul"): koşulu tutan ilk başlık, yeni kayıtta "Yeni <sayfa adı>" yerine yazılır. */
+function conditionalNewTitle(value: unknown, scope: PageScope): string | undefined {
+  return idList(value, 4).map((item) => ({ title: item.slice(0, item.indexOf("=")).trim(), when: item.slice(item.indexOf("=") + 1).trim() }))
+    .find((item) => item.title && conditionHolds(item.when, scope, false))?.title;
+}
+
 function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void, detailActions: ComponentDefinition[] = []): ReactNode {
   // `visibleWhen` her şeyden önce uygulanır (formCard, sekmeler ve iç içe bileşenler dahil).
   if (!componentVisible(component, runtime)) return null;
@@ -1541,7 +1547,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const fresh = runtime.record?.isNew === true;
       const imageItemId = raw.stockImageHeader === true ? templateText("{{kart.rows[0].id}}", runtime.scope) : undefined;
       return <RecordHeader key={component.id} icon={textValue(raw.icon) || undefined} style={style} record={runtime.record ? { isNew: runtime.record.isNew } : undefined}
-        title={fresh ? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
+        title={fresh ? conditionalNewTitle(raw.newTitleWhen, runtime.scope) ?? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
         subtitle={fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope)}
         fields={fresh ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
         token={imageItemId ? token : undefined} imageItemId={imageItemId}
