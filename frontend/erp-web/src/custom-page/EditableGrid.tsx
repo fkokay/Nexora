@@ -7,6 +7,7 @@ import { formatGridTotal } from "./gridTotals";
 
 /** Seçim (lookup) hücresinin çizim verisi: seçenekler, seçili değerin görünen metni ve arama/seçim geri çağrıları. */
 export type GridPicker = {
+  onOpen?: () => void;
   options: LookupOption[]; loading: boolean; error?: string; selected: { value: string; label: string } | null;
   onSearch: (text: string) => void; onChange: (value: string, row: Record<string, unknown> | null, label: string) => void;
 };
@@ -67,7 +68,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
       return <td key={column.code} className={`tenant-page-grid-picker${message ? " is-invalid" : ""}`}>
         <LookupInput inputId={inputId} label="" ariaLabel={label} raw={value} placeholder="" allowClear={!column.rules.required} disabled={disabled} floating
           options={picker.options} loading={picker.loading} error={picker.error} selected={picker.selected}
-          onChange={picker.onChange} onSearch={picker.onSearch} />
+          onChange={picker.onChange} onSearch={picker.onSearch} onOpen={picker.onOpen} />
         {message && <small className="tenant-page-input-error">{message}</small>}
       </td>;
     }
@@ -137,7 +138,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
       {matrixPreviewCount > MATRIX_CAP ? MATRIX_OVER : `${matrixPreviewCount} varyant oluşturulacak`}</p>}
     <div className="tenant-page-grid-footer">
       <button type="button" className="tenant-page-button is-secondary" disabled={disabled || blocked !== null} onClick={() => dispatch({ type: "add" })}>{addLabel}</button>
-      {blocked && <small className="tenant-page-disabled-reason">{blocked}</small>}
+      {blocked && !disabled && <small className="tenant-page-disabled-reason">{blocked}</small>}
     </div>
   </section>;
 }

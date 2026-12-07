@@ -2732,13 +2732,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const movedButtons = useMemo(() => (bar ? movedButtonIds(flat, (button) => buttonActionOf(button.props ?? {}, queryById, dialogIds, inputIds) !== null, moreHidden)
     : new Set<string>()), [bar, flat, queryById, dialogIds, inputIds, moreHidden]);
   const loadIds = useMemo(() => queryDefinitions.filter((query) => query.kind === "read" && query.runOn === "load").map((query) => query.id), [queryDefinitions]);
-  // Açık sekme beklerken başka ekranda proje açılmış olabilir: sekmeye dönünce yalnız proje listesi yeniden okunur.
+  // Açık sekme beklerken başka sekmede proje ya da depo transferi kaydedilmiş olabilir: dönünce yalnız bu listeler yeniden okunur.
   const tabActive = useContext(ViewActiveContext);
   const tabWasActive = useRef(tabActive);
   useEffect(() => {
     const returned = tabActive && !tabWasActive.current;
     tabWasActive.current = tabActive;
-    const ids = returned ? queryDefinitions.filter((query) => query.kind === "read" && query.runOn === "load" && query.operation === "proje.listele").map((query) => query.id) : [];
+    const ids = returned ? queryDefinitions.filter((query) => query.kind === "read" && query.runOn === "load" && (query.operation === "proje.listele" || query.operation === "depo.transfer.listele")).map((query) => query.id) : [];
     if (ids.length > 0) rerun(ids);
   }, [tabActive, queryDefinitions, rerun]);
 

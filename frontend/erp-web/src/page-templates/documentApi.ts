@@ -242,7 +242,7 @@ const DELIVERY_BINDING: DocumentBinding = {
 /** Bağı olan belge modelleri; bilinmeyen kod için null döner (çağıran hata gösterir, sipariş bağına düşmez). */
 const TRANSFER_BINDING: DocumentBinding = {
   code: "stok.transfer", noun: "transfer", newTitle: "Yeni depo transferi", entity: "transfer", base: "/api/warehouses/transfers",
-  kind: "inventory-transfer",
+  kind: "inventory-transfer", savedMessage: "Transfer kaydedildi.",
   transitionRoutes: { iptal: "void" }, creationRoutes: {}, pageKey: "inventory-transfer-document", maxLines: 100,
   dateFields: ["transferDate"], textFields: [], newValues: () => ({ transferDate: today(), fromWarehouseId: "", toWarehouseId: "", projectId: "", projectIdLabel: "" }),
   valuesOf: (e) => ({ transferDate: str(e.transferDate), fromWarehouseId: str(e.fromWarehouseId), fromWarehouseIdLabel: str(e.fromWarehouseName),
@@ -365,6 +365,11 @@ export async function searchOptions(operation: string, text: string, token?: str
     const needle = text.trim().toLocaleLowerCase("tr-TR");
     return (rows as unknown as { profileCode: string; name: string }[]).filter((r) => !needle || `${r.profileCode} ${r.name}`.toLocaleLowerCase("tr-TR").includes(needle))
       .map((r) => ({ id: r.profileCode, code: r.profileCode, name: r.name }));
+  }
+  // Depo ucu aramayı uygulamaz: liste burada süzülür.
+  if (operation === "depo.listele") {
+    const needle = text.trim().toLocaleLowerCase("tr-TR");
+    return needle ? rows.filter((r) => lookupLabel(r).toLocaleLowerCase("tr-TR").includes(needle)) : rows;
   }
   return rows;
 }

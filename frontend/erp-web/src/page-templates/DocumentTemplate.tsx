@@ -286,6 +286,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     return {
       ...picker, selected: value ? { value, label: draft.labels?.[column.code] ?? value } : null,
       onSearch: (text) => operation && search(id, operation, text),
+      onOpen: () => operation && search(id, operation, ""),
       onChange: (next, _row, label) => {
         if (column.code === "stockItemId") { pickStock(draft, next, label); return; }
         edit(draft.key, column.code, next, label);
@@ -420,9 +421,10 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const heading = doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle;
   const statusBadge = <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span>;
   const head = <div className="belge-head">
-    <ol className="belge-chain" aria-label="Durum">
+    {/* Transferde taslak adımı yoktur: kaydedilmemiş belgede zincir yalnız "Kaydedildi" derdi. */}
+    {(binding.kind !== "inventory-transfer" || doc) && <ol className="belge-chain" aria-label="Durum">
       {chain.map((s, i) => <li key={s.code} className={i < at ? "is-done" : i === at ? "is-current" : ""} aria-current={i === at ? "step" : undefined}>{s.label}</li>)}
-    </ol>
+    </ol>}
     {doc?.approval && <p className="belge-approval" role="status" data-testid="belge-onay">
       Onay bekliyor · karar: {doc.approval.approvers.join(" veya ") || "—"}{doc.approval.canDecide ? " · sıra sizde" : ""}</p>}
     {renderExtra && layout.actions.length > 0 && <div className="belge-extra-actions">{renderExtra(layout.actions)}</div>}
@@ -458,6 +460,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       control = <LookupInput inputId={id} label="" ariaLabel={label} raw={value} options={picker.options} loading={picker.loading} error={picker.error}
         allowClear={!definition.required} disabled={!canEdit} placeholder="Ara…" selected={value ? { value, label: shown || value } : null}
         onSearch={(text) => search(code, definition.optionsOperation!, text)}
+        onOpen={() => search(code, definition.optionsOperation!, "")}
         onChange={(next, row, nextLabel) => set(isCustomer
           ? { customerId: next, customerLabel: nextLabel, currencyCode: typeof row?.currencyCode === "string" ? row.currencyCode : "" }
           : own ? { salespersonEmployeeId: next, salespersonLabel: nextLabel }
