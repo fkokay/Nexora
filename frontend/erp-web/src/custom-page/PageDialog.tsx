@@ -10,13 +10,12 @@ export type DialogSize = "sm" | "md" | "lg" | "xl" | "full";
 const FIELD_SELECTOR = "input:not([disabled]):not([readonly]):not([type=hidden]), select:not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])";
 const BUSY_TEXT = "Kaydediliyor…";
 
-const NO_DIALOG_SAVE = "Bu pencerede kaydedilecek bir şey yok";
 /**
  * Açık pencerenin Ctrl+S kaydı: `form` kaynağı İşlem Çubuğu'nun `page` kaydını geçer; pencere kapanınca kayıt kalkar.
- * Kaydı olmayan pencere de pasif bir kayıt bırakır: pencere açıkken sayfanın kaydı Ctrl+S ile çalışmaz.
+ * Kaydı olmayan pencere de gizli bir kayıt bırakır: pencere açıkken sayfanın kaydı Ctrl+S ile çalışmaz, çubukta da Kaydet çizilmez.
  */
 function DialogSaveCommands({ save, root }: { save?: DialogSave; root: RefObject<HTMLDivElement | null> }) {
-  usePageCommands({ save: !save ? { disabledReason: NO_DIALOG_SAVE } : save.busy ? { disabledReason: "İşlem sürüyor…" } : { run: save.run, primary: true } }, "form", root);
+  usePageCommands({ save: !save ? { hidden: true } : save.busy ? { disabledReason: "İşlem sürüyor…" } : { run: save.run, primary: true } }, "form", root);
   return null;
 }
 

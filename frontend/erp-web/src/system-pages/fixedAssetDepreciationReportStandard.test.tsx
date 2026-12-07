@@ -46,6 +46,8 @@ describe('Amortisman raporu standart tanımı', { timeout: 30000 }, () => {
     });
     render(<CommandProvider><ActionBar locale="tr" /><KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage systemScreenKey={KEY} token={jwt} onOpenLegacy={() => {}} /></KeepAliveViews></CommandProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Parametreler' }, { timeout: 10000 }));
+    // Kaydı olmayan parametre penceresi çubuğa Kaydet koymaz.
+    expect(screen.queryByRole('button', { name: /Kaydet/ })).toBeNull();
     for (const [id, iso] of [['donem', '2026-01-01'], ['bitis', '2026-02-01']]) {
       const input = document.getElementById(`page-input-${id}`) as HTMLInputElement;
       fireEvent.change(input, { target: { value: isoToDisplay(iso) } });
