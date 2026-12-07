@@ -18,7 +18,6 @@ public sealed class DocumentProjectWave2Tests
     [Theory]
     [InlineData("inventory-stock-card")]
     [InlineData("inventory-stock")]
-    [InlineData("inventory-transfers")]
     [InlineData("finance-accounts")]
     [InlineData("finance-banks")]
     [InlineData("manufacturing-order-create")]

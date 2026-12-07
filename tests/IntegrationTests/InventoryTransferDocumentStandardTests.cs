@@ -26,12 +26,13 @@ public sealed class InventoryTransferDocumentStandardTests
     public void Transfer_list_routes_new_open_and_row_open_to_the_belge_page()
     {
         var standard = SystemPageStandards.All["inventory-transfers"];
-        Assert.Equal(3, standard.Version);
+        Assert.Equal(4, standard.Version);
         var definition = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
         var components = definition["components"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["id"]!);
         var bar = components["komutlar"]["props"]!;
         Assert.Equal(("page", "@inventory-transfer-document", "page", "@inventory-transfer-document"),
             ((string)bar["newAction"]!, (string)bar["newPageCode"]!, (string)bar["openAction"]!, (string)bar["openPageCode"]!));
-        Assert.Equal("@inventory-transfer-document", (string)components["kalemlerDugmesi"]["props"]!["pageCode"]!);
+        Assert.Equal("acDugmesi", (string)components["liste"]["props"]!["rowOpenAction"]!);
+        Assert.Equal("@inventory-transfer-document", (string)components["acDugmesi"]["props"]!["pageCode"]!);
     }
 }

@@ -3,23 +3,28 @@
   "title": "Depolar arası transferler",
   "description": "Depolar arasındaki stok aktarım kayıtlarını ve iptal geçmişini yönetin.",
   "module": "Stok & Depo",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
       "since": 1,
-      "label": "İşlem çubuğu",
+      "label": "İşlem çubuğu (Yeni ve Aç transfer Belgesi sayfasını açar)",
       "requires": [
         "component:suzgec",
         "component:liste",
-        "component:kalemlerDugmesi",
-        "component:iptalMenuDugmesi",
+        "query:transferler"
+      ]
+    },
+    "component:iptalSayisiGostergesi": {
+      "since": 4,
+      "label": "İptal sayısı göstergesi (bu sayfa)",
+      "requires": [
         "query:transferler"
       ]
     },
     "component:suzgec": {
       "since": 1,
-      "label": "Süzgeç alanı (arama, durum)",
+      "label": "Süzgeç alanı (arama, durum, tarih)",
       "requires": [
         "component:liste"
       ]
@@ -29,120 +34,20 @@
       "label": "Transfer listesi",
       "requires": [
         "query:transferler",
-        "component:kalemlerDugmesi",
+        "component:acDugmesi",
         "component:iptalDugmesi"
       ]
     },
-    "component:kalemlerDugmesi": {
+    "component:acDugmesi": {
       "since": 1,
-      "label": "Kalemler düğmesi",
-      "requires": [
-        "component:kalemlerPenceresi"
-      ]
+      "label": "Aç satır eylemi"
     },
     "component:iptalDugmesi": {
       "since": 1,
-      "label": "Transferi iptal et satır düğmesi",
+      "label": "Transferi iptal et satır eylemi (yalnız Kaydedildi)",
       "requires": [
         "query:transferIptal",
         "query:transferler"
-      ]
-    },
-    "component:iptalMenuDugmesi": {
-      "since": 1,
-      "label": "Transferi iptal et menü komutu",
-      "requires": [
-        "query:transferIptalMenu",
-        "query:transferler",
-        "component:liste"
-      ]
-    },
-    "component:kalemlerPenceresi": {
-      "since": 1,
-      "label": "Transfer kalemleri penceresi",
-      "requires": [
-        "component:liste",
-        "component:kalemlerBilgisi",
-        "component:kalemTablosu"
-      ]
-    },
-    "component:kalemlerBilgisi": {
-      "since": 1,
-      "label": "Kalemler penceresi notu"
-    },
-    "component:kalemTablosu": {
-      "since": 1,
-      "label": "Transfer kalemleri tablosu",
-      "requires": [
-        "query:kalemDetayi"
-      ]
-    },
-    "component:yeniTransferPenceresi": {
-      "since": 1,
-      "label": "Yeni transfer penceresi",
-      "requires": [
-        "component:transferBilgileri",
-        "component:istekKimligi",
-        "component:transferNotu",
-        "component:kalemler",
-        "component:durumSatiri",
-        "query:transferOlustur",
-        "query:transferler"
-      ]
-    },
-    "component:transferBilgileri": {
-      "since": 1,
-      "label": "Transfer bilgileri (depolar, tarih)",
-      "requires": [
-        "component:kaynakDepo",
-        "component:hedefDepo",
-        "component:transferTarihi"
-      ]
-    },
-    "component:kaynakDepo": {
-      "since": 1,
-      "label": "Transfer alanı: Kaynak depo",
-      "requires": [
-        "query:depolar",
-        "component:kalemler"
-      ]
-    },
-    "component:hedefDepo": {
-      "since": 1,
-      "label": "Transfer alanı: Hedef depo",
-      "requires": [
-        "query:depolar",
-        "component:kaynakDepo",
-        "component:kalemler"
-      ]
-    },
-    "component:transferTarihi": {
-      "since": 1,
-      "label": "Transfer alanı: Transfer tarihi"
-    },
-    "component:istekKimligi": {
-      "since": 1,
-      "label": "Tekrar deneme kimliği (gizli)"
-    },
-    "component:transferNotu": {
-      "since": 1,
-      "label": "Transfer bilgi notu"
-    },
-    "component:kalemler": {
-      "since": 1,
-      "label": "Transfer kalemleri",
-      "requires": [
-        "query:stoklar",
-        "query:birimler",
-        "query:kaynakKonumlar",
-        "query:hedefKonumlar"
-      ]
-    },
-    "component:durumSatiri": {
-      "since": 1,
-      "label": "Kalem sayacı ve bakiye notu",
-      "requires": [
-        "component:kalemler"
       ]
     },
     "query:transferler": {
@@ -150,56 +55,6 @@
       "label": "Depo transferlerini listele",
       "requires": [
         "component:liste"
-      ]
-    },
-    "query:kalemDetayi": {
-      "since": 1,
-      "label": "Seçili transferin kalemleri",
-      "requires": [
-        "component:liste"
-      ]
-    },
-    "query:depolar": {
-      "since": 1,
-      "label": "Depoları listele"
-    },
-    "query:kaynakKonumlar": {
-      "since": 1,
-      "label": "Kaynak depo konumları",
-      "requires": [
-        "component:kaynakDepo"
-      ]
-    },
-    "query:hedefKonumlar": {
-      "since": 1,
-      "label": "Hedef depo konumları",
-      "requires": [
-        "component:hedefDepo"
-      ]
-    },
-    "query:stoklar": {
-      "since": 1,
-      "label": "Stok kartı arama",
-      "requires": [
-        "component:kalemler"
-      ]
-    },
-    "query:birimler": {
-      "since": 1,
-      "label": "Satırdaki stok kartının birimleri",
-      "requires": [
-        "component:kalemler"
-      ]
-    },
-    "query:transferOlustur": {
-      "since": 1,
-      "label": "Depo transferi oluştur",
-      "requires": [
-        "component:istekKimligi",
-        "component:kaynakDepo",
-        "component:hedefDepo",
-        "component:transferTarihi",
-        "component:kalemler"
       ]
     },
     "query:transferIptal": {
@@ -210,16 +65,13 @@
         "component:iptalDugmesi"
       ]
     },
-    "query:transferIptalMenu": {
-      "since": 1,
-      "label": "Depo transferini iptal et (menü)",
+    "component:buAyTransferGostergesi": {
+      "since": 4,
+      "label": "Bu ay transfer göstergesi (bu sayfa)",
       "requires": [
-        "component:liste",
-        "component:iptalMenuDugmesi"
+        "query:transferler"
       ]
-    },
-      "component:transferProjesi": {"since": 3, "label": "Proje seçimi", "requires": ["query:projeListesi"]},
-      "query:projeListesi": {"since": 3, "label": "Proje seçenekleri", "requires": []}
+    }
   },
   "screenViews": [
     {
@@ -244,9 +96,6 @@
         "type": "actionBar",
         "name": "komutlar",
         "props": {
-          "moreButtons": [
-            "iptalMenuDugmesi"
-          ],
           "focusInput": "suzgec",
           "exportTable": "liste",
           "titleCount": "{{transferler.meta.totalCount}}",
@@ -264,7 +113,36 @@
           "openTable": "liste",
           "openParams": [
             "id={{liste.seciliSatir.id}}"
-          ]
+          ],
+          "slot": "commands"
+        }
+      },
+      {
+        "id": "buAyTransferGostergesi",
+        "type": "metric",
+        "name": "buAyTransferGostergesi",
+        "props": {
+          "title": "Bu ay transfer",
+          "query": "transferler",
+          "countWhen": "transferler.satir.transferDate >= tarih.ayBasi && transferler.satir.transferDate <= bugun",
+          "format": "number",
+          "icon": "truck",
+          "description": "bu sayfa",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "iptalSayisiGostergesi",
+        "type": "metric",
+        "name": "iptalSayisiGostergesi",
+        "props": {
+          "title": "İptal sayısı",
+          "query": "transferler",
+          "countWhen": "transferler.satir.status == 'Voided'",
+          "format": "number",
+          "icon": "ban",
+          "description": "bu sayfa",
+          "slot": "indicators"
         }
       },
       {
@@ -273,7 +151,6 @@
         "name": "suzgec",
         "props": {
           "table": "liste",
-          "width": 12,
           "search": true,
           "searchPlaceholder": "Kod veya depo adıyla ara",
           "searchColumns": [
@@ -282,8 +159,10 @@
             "toWarehouseName"
           ],
           "filters": [
-            "status|select|row||Durum"
-          ]
+            "status|select|row||Durum",
+            "transferDate|date|row||Tarih"
+          ],
+          "slot": "filters"
         }
       },
       {
@@ -295,7 +174,6 @@
           "query": "transferler",
           "paging": "server",
           "pageSize": 50,
-          "width": 12,
           "columns": [
             "code",
             "transferDate",
@@ -329,27 +207,29 @@
             "İptal edildi=info"
           ],
           "rowActions": [
-            "kalemlerDugmesi",
+            "acDugmesi",
             "iptalDugmesi"
           ],
-          "rowOpenAction": "kalemlerDugmesi",
-          "emptyText": "Henüz transfer kaydı yok. Bir depodan diğerine stok aktardığınızda geçmiş burada görünür."
+          "rowOpenAction": "acDugmesi",
+          "emptyText": "Henüz transfer kaydı yok. Bir depodan diğerine stok aktardığınızda geçmiş burada görünür.",
+          "slot": "list"
         }
       },
       {
-        "id": "kalemlerDugmesi",
+        "id": "acDugmesi",
         "type": "button",
-        "name": "kalemlerDugmesi",
+        "name": "acDugmesi",
         "props": {
-          "text": "Kalemler",
+          "text": "Aç",
+          "icon": "open",
           "actionType": "page",
-          "disabledWhen": "liste.seciliSatir.id == null",
-          "disabledReason": "Önce bir kayıt seçin",
           "pageCode": "@inventory-transfer-document",
           "target": "newTab",
           "params": [
             "id={{liste.seciliSatir.id}}"
-          ]
+          ],
+          "visibleWhen": "liste.seciliSatir.id != null",
+          "slot": "rowActions"
         }
       },
       {
@@ -357,7 +237,7 @@
         "type": "button",
         "name": "iptalDugmesi",
         "props": {
-          "text": "Transferi iptal et",
+          "text": "İptal et",
           "actionType": "query",
           "queryId": "transferIptal",
           "promptLabel": "İptal nedeni",
@@ -368,238 +248,10 @@
           "successMessage": "Depo transferi iki depoda ters hareketlerle iptal edildi.",
           "refreshQueries": [
             "transferler"
-          ]
-        }
-      },
-      {
-        "id": "iptalMenuDugmesi",
-        "type": "button",
-        "name": "iptalMenuDugmesi",
-        "props": {
-          "text": "Transferi iptal et",
-          "actionType": "query",
-          "queryId": "transferIptalMenu",
-          "promptLabel": "İptal nedeni",
-          "promptRequired": true,
-          "promptMaxLength": 160,
-          "promptText": "{{liste.seciliSatir.code}} · Kaynak ve hedef depodaki tüm transfer hareketleri birlikte ters kayıtla iptal edilecek. Hedef stok kullanılmışsa işlem reddedilir.",
-          "visibleWhen": "liste.seciliSatir.status == 'Posted'",
-          "successMessage": "Depo transferi iki depoda ters hareketlerle iptal edildi.",
-          "refreshQueries": [
-            "transferler"
-          ]
-        }
-      },
-      {
-        "id": "kalemlerPenceresi",
-        "type": "dialog",
-        "name": "kalemlerPenceresi",
-        "props": {
-          "presentation": "dialog",
-          "size": "xl",
-          "title": "{{liste.seciliSatir.code}} · {{liste.seciliSatir.fromWarehouseName}} → {{liste.seciliSatir.toWarehouseName}}",
-          "contains": [
-            "kalemlerBilgisi",
-            "kalemTablosu"
-          ]
-        }
-      },
-      {
-        "id": "kalemlerBilgisi",
-        "type": "text",
-        "name": "kalemlerBilgisi",
-        "props": {
-          "text": "Kaynak ve hedef hareketler tek transfer kaydına bağlıdır."
-        }
-      },
-      {
-        "id": "kalemTablosu",
-        "type": "dataTable",
-        "name": "kalemTablosu",
-        "props": {
-          "title": "Transfer kalemleri",
-          "query": "kalemDetayi",
-          "width": 12,
-          "showGridSearch": false,
-          "showColumnFilters": false,
-          "showColumnChooser": false,
-          "showExport": false,
-          "showPivot": false,
-          "showCsv": false,
-          "showSelectedExport": false,
-          "columns": [
-            "code",
-            "name",
-            "displayQuantity",
-            "quantity",
-            "fromStorageLocationCode",
-            "toStorageLocationCode"
           ],
-          "columnLabels": [
-            "code=Stok kodu",
-            "name=Stok adı",
-            "displayQuantity=Miktar",
-            "quantity=Ana birim miktarı",
-            "fromStorageLocationCode=Kaynak konum",
-            "toStorageLocationCode=Hedef konum"
-          ],
-          "columnUnits": [
-            "displayQuantity=displayUnitCode",
-            "quantity=unitCode",
-            "fromStorageLocationCode=fromStorageLocationName",
-            "toStorageLocationCode=toStorageLocationName"
-          ],
-          "columnFormats": [
-            "code=code",
-            "displayQuantity=number",
-            "quantity=number"
-          ],
-          "emptyText": "Transfer kalemi yok."
+          "slot": "rowActions"
         }
-      },
-      {
-        "id": "yeniTransferPenceresi",
-        "type": "dialog",
-        "name": "yeniTransferPenceresi",
-        "props": {
-          "presentation": "dialog",
-          "size": "lg",
-          "title": "Depolar arası transfer",
-          "contains": [
-            "transferBilgileri",
-            "istekKimligi",
-            "transferNotu",
-            "kalemler",
-            "durumSatiri"
-          ],
-          "saveQuery": "transferOlustur",
-          "saveLabel": "Transferi kaydet",
-          "closeOnSave": true,
-          "resetOnOpen": true,
-          "refreshQueries": [
-            "transferler"
-          ]
-        }
-      },
-      {
-        "id": "transferBilgileri",
-        "type": "formCard",
-        "name": "transferBilgileri",
-        "props": {
-          "title": "Transfer bilgileri",
-          "columns": 3,
-          "inputs": [
-            "kaynakDepo",
-            "hedefDepo",
-            "transferTarihi", "transferProjesi"]
-        }
-      },
-      {
-        "id": "kaynakDepo",
-        "type": "input",
-        "name": "kaynakDepo",
-        "props": {
-          "inputType": "lookup",
-          "label": "Kaynak depo",
-          "required": true,
-          "optionsQuery": "depolar",
-          "optionValueColumn": "id",
-          "optionLabelColumn": "name",
-          "optionDescriptionColumn": "code",
-          "minChars": 0,
-          "defaultFirst": true,
-          "optionsWhen": "satir.isActive == true",
-          "clearsOnChange": [
-            "kalemler.fromStorageLocationId"
-          ]
-        }
-      },
-      {
-        "id": "hedefDepo",
-        "type": "input",
-        "name": "hedefDepo",
-        "props": {
-          "inputType": "lookup",
-          "label": "Hedef depo",
-          "required": true,
-          "optionsQuery": "depolar",
-          "optionValueColumn": "id",
-          "optionLabelColumn": "name",
-          "optionDescriptionColumn": "code",
-          "minChars": 0,
-          "optionsWhen": "satir.isActive == true && satir.id != kaynakDepo.value",
-          "clearsOnChange": [
-            "kalemler.toStorageLocationId"
-          ]
-        }
-      },
-      {
-        "id": "transferTarihi",
-        "type": "input",
-        "name": "transferTarihi",
-        "props": {
-          "inputType": "date",
-          "label": "Transfer tarihi",
-          "required": true,
-          "defaultValue": "{{bugun}}"
-        }
-      },
-      {
-        "id": "istekKimligi",
-        "type": "input",
-        "name": "istekKimligi",
-        "props": {
-          "inputType": "text",
-          "label": "Tekrar deneme kimliği",
-          "hidden": true,
-          "autoId": true
-        }
-      },
-      {
-        "id": "transferNotu",
-        "type": "text",
-        "name": "transferNotu",
-        "props": {
-          "text": "Transfer tek işlemde kaynak depodan düşer ve hedef depoya ekler. Aynı stok kalemi bir kez girilebilir."
-        }
-      },
-      {
-        "id": "kalemler",
-        "type": "editableGrid",
-        "name": "kalemler",
-        "props": {
-          "gridMode": "list",
-          "title": "Transfer kalemleri",
-          "addLabel": "Kalem ekle",
-          "maxRows": 100,
-          "minRows": 1,
-          "gridColumns": [
-            "stockItemId|Stok kartı|lookup:stoklar:id:code:name|required,unique",
-            "unitCode|Birim|lookup:birimler:unitCode:unitCode",
-            "quantity|Miktar|number|required,min:0.0001,step:0.0001",
-            "fromStorageLocationId|Kaynak konum|lookup:kaynakKonumlar:id:code:name",
-            "toStorageLocationId|Hedef konum|lookup:hedefKonumlar:id:code:name"
-          ],
-          "columnOptionsWhen": [
-            "stockItemId=satir.isActive == true",
-            "unitCode=satir.isActive == true",
-            "fromStorageLocationId=satir.isActive == true",
-            "toStorageLocationId=satir.isActive == true"
-          ],
-          "columnStaticOptions": [
-            "unitCode==Ana birim"
-          ]
-        }
-      },
-      {
-        "id": "durumSatiri",
-        "type": "text",
-        "name": "durumSatiri",
-        "props": {
-          "text": "Kalem: {{kalemler.satirSayisi}} / 100 · Kaynak depo bakiyesi API tarafından kilit altında doğrulanır."
-        }
-      },
-      {"id": "transferProjesi", "type": "input", "name": "transferProjesi", "props": {"inputType": "lookup", "label": "Proje", "optionsQuery": "projeListesi", "optionValueColumn": "id", "optionLabelColumn": "name", "optionDescriptionColumn": "code", "minChars": 0, "allowClear": true, "placeholder": "Proje yok", "slot": "dialog"}}
+      }
     ],
     "queries": [
       {
@@ -622,119 +274,6 @@
         ]
       },
       {
-        "id": "kalemDetayi",
-        "name": "kalemDetayi",
-        "kind": "read",
-        "operation": "depo.transfer.kalemleri",
-        "runOn": "load",
-        "parameters": [
-          {
-            "name": "transferId",
-            "binding": "{{liste.seciliSatir.id}}",
-            "type": "guid"
-          }
-        ]
-      },
-      {
-        "id": "depolar",
-        "name": "depolar",
-        "kind": "read",
-        "operation": "depo.listele",
-        "runOn": "load",
-        "parameters": []
-      },
-      {
-        "id": "kaynakKonumlar",
-        "name": "kaynakKonumlar",
-        "kind": "read",
-        "operation": "depo.konumlari",
-        "runOn": "load",
-        "parameters": [
-          {
-            "name": "warehouseId",
-            "binding": "{{kaynakDepo.value}}",
-            "type": "guid"
-          }
-        ]
-      },
-      {
-        "id": "hedefKonumlar",
-        "name": "hedefKonumlar",
-        "kind": "read",
-        "operation": "depo.konumlari",
-        "runOn": "load",
-        "parameters": [
-          {
-            "name": "warehouseId",
-            "binding": "{{hedefDepo.value}}",
-            "type": "guid"
-          }
-        ]
-      },
-      {
-        "id": "stoklar",
-        "name": "stoklar",
-        "kind": "read",
-        "operation": "stok.kart.listele",
-        "runOn": "load",
-        "parameters": [
-          {
-            "name": "q",
-            "binding": "{{kalemler.arama}}",
-            "type": "text"
-          }
-        ]
-      },
-      {
-        "id": "birimler",
-        "name": "birimler",
-        "kind": "read",
-        "operation": "stok.kart.birimleri",
-        "runOn": "load",
-        "parameters": [
-          {
-            "name": "id",
-            "binding": "{{kalemler.satir.stockItemId}}",
-            "type": "guid"
-          }
-        ]
-      },
-      {
-        "id": "transferOlustur",
-        "name": "transferOlustur",
-        "kind": "insert",
-        "operation": "depo.transfer.olustur",
-        "runOn": "manual",
-        "parameters": [
-          {
-            "name": "requestId",
-            "binding": "{{istekKimligi.value}}",
-            "type": "guid"
-          },
-          {
-            "name": "fromWarehouseId",
-            "binding": "{{kaynakDepo.value}}",
-            "type": "guid"
-          },
-          {
-            "name": "toWarehouseId",
-            "binding": "{{hedefDepo.value}}",
-            "type": "guid"
-          },
-          {
-            "name": "transferDate",
-            "binding": "{{transferTarihi.value}}",
-            "type": "date"
-          },
-          {
-            "name": "lines",
-            "binding": "{{kalemler.satirlar}}",
-            "type": "list"
-          },
-      {"name": "projectId", "binding": "{{transferProjesi.value}}", "type": "guid"}
-        ]
-      },
-      {
         "id": "transferIptal",
         "name": "transferIptal",
         "kind": "update",
@@ -752,121 +291,11 @@
             "type": "text"
           }
         ]
-      },
-      {
-        "id": "transferIptalMenu",
-        "name": "transferIptalMenu",
-        "kind": "update",
-        "operation": "depo.transfer.iptal",
-        "runOn": "manual",
-        "parameters": [
-          {
-            "name": "transferId",
-            "binding": "{{liste.seciliSatir.id}}",
-            "type": "guid"
-          },
-          {
-            "name": "reason",
-            "binding": "{{iptalMenuDugmesi.yanit}}",
-            "type": "text"
-          }
-        ]
-      },
-      {"id": "projeListesi", "name": "projeListesi", "kind": "read", "operation": "proje.listele", "runOn": "load", "parameters": []}
-    ]
+      }
+    ],
+    "template": {
+      "name": "list"
+    }
   },
-  "updates": [
-    {
-      "id": "belge",
-      "label": "Yeni ve Aç komutları transfer Belge sayfasına gider",
-      "below": 2,
-      "set": [
-        {
-          "component": "komutlar",
-          "prop": "newAction",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "komutlar",
-          "prop": "newPageCode",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "komutlar",
-          "prop": "newTarget",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "komutlar",
-          "prop": "openAction",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "komutlar",
-          "prop": "openPageCode",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "komutlar",
-          "prop": "openTarget",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "komutlar",
-          "prop": "openTable",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "komutlar",
-          "prop": "openParams",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "kalemlerDugmesi",
-          "prop": "actionType",
-          "from": [
-            "openDialog"
-          ]
-        },
-        {
-          "component": "kalemlerDugmesi",
-          "prop": "pageCode",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "kalemlerDugmesi",
-          "prop": "target",
-          "from": [
-            null
-          ]
-        },
-        {
-          "component": "kalemlerDugmesi",
-          "prop": "params",
-          "from": [
-            null
-          ]
-        }
-      ]
-    },
-      {"id": "project-field", "label": "Proje alanı eklendi", "below": 3, "set": [{"component": "transferBilgileri", "prop": "inputs", "from": [["kaynakDepo", "hedefDepo", "transferTarihi"]]}], "add": ["component:transferProjesi", "query:projeListesi"], "parameters": [{"query": "transferOlustur", "names": ["projectId"]}]}
-  ]
+  "updates": []
 }
