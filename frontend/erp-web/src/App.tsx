@@ -46,6 +46,7 @@ import {
   salesNavigationPages,
   purchasingNavigationPages,
   salesPageTitle,
+  standalonePageTitle,
 } from "./workspace-navigation";
 import type {
   Theme,
@@ -544,9 +545,20 @@ function AppContent() {
           locale === "en" ? "Platform Customization" : "Platform Uyarlama",
       },
     ];
+    // Screens opened from a module sub-menu or the settings panel; without these rows search cannot find them.
+    const adminPages = ["company-settings", "settings-members", "license-settings", "settings-series", "address-definitions", "custom-lists", "integrations", "settings-e-transactions", "settings-notifications", "settings-storage", "settings-system"];
+    const listed = (pages: string[], description: string) =>
+      pages.map((key) => ({ page: key, label: standalonePageTitle(key, locale) ?? key, description }));
+    pageResults.push(
+      ...listed(["fixed-asset-depreciation-run", "fixed-asset-assignments", "fixed-asset-depreciation-report", "fixed-asset-categories"], locale === "en" ? "Fixed assets" : "Duran Varlık"),
+      ...listed(["hr-workplace-calendar"], locale === "en" ? "Human resources" : "İnsan Kaynakları"),
+      ...listed(["foreign-trade-reports"], locale === "en" ? "Foreign trade" : "Dış Ticaret"),
+      ...listed(["ready-reports"], tx("reports")),
+      ...listed(adminPages, tx("settings")),
+    );
     const visible = [...pageResults, ...tenantModuleSearchItems, ...customMenuSearchItems].filter(
       (result) =>
-        !["audit", "access", "settings"].includes(result.page || "") ||
+        !["audit", "access", "settings", ...adminPages].includes(result.page || "") ||
         tenant?.role === "TenantAdmin",
     );
     if (!standardMenu || standardMenu.revision === 0) return visible;
