@@ -2,7 +2,7 @@
   "screenKey": "purchase-invoice-document",
   "title": "Yeni Satınalma faturası",
   "description": "Belge kalıbıyla satınalma faturası (belge): taslak, satırlar, sunucu hesabı ve durum.",
-  "module": "Sat?n Alma",
+  "module": "Satın Alma",
   "version": 3,
   "stage": "preview",
   "items": {

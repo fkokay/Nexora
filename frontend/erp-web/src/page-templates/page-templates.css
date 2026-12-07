@@ -251,6 +251,7 @@
 /* Ana alanlar kartı (head): orta sütun iki kat geniş (ör. Stok kodu | Stok adı | Barkod), ad alanı sığar. */
 .record-template-page .record-template-head .tenant-page-form-card-grid.is-cols-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
 @container (max-width: 720px) { .record-template-page .record-template-head .tenant-page-form-card-grid.is-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .record-template-page .record-template-head .tenant-page-form-card-grid.is-cols-3 { grid-template-columns: minmax(0, 1fr); } }
 /* Görüntüleme kartı (bütün alanları salt okunur formCard): alanlar kutu değil, soluk etiket altında kalın düz değer. */
 #root .record-template-page .tenant-page-form-card.is-readonly :is(input, select, textarea),
 .record-template-page .tenant-page-form-card.is-readonly :is(input, select, textarea) {
