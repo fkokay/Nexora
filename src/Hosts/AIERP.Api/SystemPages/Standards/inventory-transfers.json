@@ -34,8 +34,13 @@
       "label": "Transfer listesi",
       "requires": [
         "query:transferler",
+        "component:acDugmesi",
         "component:iptalDugmesi"
       ]
+    },
+    "component:acDugmesi": {
+      "since": 1,
+      "label": "Aç satır eylemi"
     },
     "component:iptalDugmesi": {
       "since": 1,
@@ -62,7 +67,7 @@
     },
     "component:buAyTransferGostergesi": {
       "since": 4,
-      "label": "Bu ay transfer g?stergesi (bu sayfa)",
+      "label": "Bu ay transfer göstergesi (bu sayfa)",
       "requires": [
         "query:transferler"
       ]
@@ -202,10 +207,29 @@
             "İptal edildi=info"
           ],
           "rowActions": [
+            "acDugmesi",
             "iptalDugmesi"
           ],
+          "rowOpenAction": "acDugmesi",
           "emptyText": "Henüz transfer kaydı yok. Bir depodan diğerine stok aktardığınızda geçmiş burada görünür.",
           "slot": "list"
+        }
+      },
+      {
+        "id": "acDugmesi",
+        "type": "button",
+        "name": "acDugmesi",
+        "props": {
+          "text": "Aç",
+          "icon": "open",
+          "actionType": "page",
+          "pageCode": "@inventory-transfer-document",
+          "target": "newTab",
+          "params": [
+            "id={{liste.seciliSatir.id}}"
+          ],
+          "visibleWhen": "liste.seciliSatir.id != null",
+          "slot": "rowActions"
         }
       },
       {

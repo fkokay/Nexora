@@ -21,13 +21,13 @@ public sealed class InventoryTransfersStandardTests
     public void Header_is_preview_version_1_on_the_standard_menu()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((3, "preview"), (standard.Version, standard.Stage));
+        Assert.Equal((4, "preview"), (standard.Version, standard.Stage));
         Assert.Equal("Depolar arası transferler", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
         Assert.Contains(Key, StandardMenuEndpoints.PageKeys);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 3 && x.Label.Length is > 0 and <= 80, x.Key));
-        Assert.Single(standard.Updates, x => x.Id == "belge");
+        Assert.All(standard.Items, x => Assert.True(x.Since is >= 1 and <= 4 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.Empty(standard.Updates);
         Assert.True(TenantCustomPageSchema.Validate(SystemPageStandards.Restrict(standard, 1), out var oldVersion), oldVersion);
     }
 
@@ -35,48 +35,39 @@ public sealed class InventoryTransfersStandardTests
     public void Queries_use_catalog_operations()
     {
         var queries = Definition()["queries"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["id"]!, x => (string)x["operation"]!);
-        Assert.Equal(new Dictionary<string, string>
-        {
-            ["transferler"] = "depo.transfer.listele", ["kalemDetayi"] = "depo.transfer.kalemleri", ["depolar"] = "depo.listele",
-            ["kaynakKonumlar"] = "depo.konumlari", ["hedefKonumlar"] = "depo.konumlari", ["stoklar"] = "stok.kart.listele",
-            ["birimler"] = "stok.kart.birimleri", ["transferOlustur"] = "depo.transfer.olustur", ["transferIptal"] = "depo.transfer.iptal",
-            ["transferIptalMenu"] = "depo.transfer.iptal", ["projeListesi"] = "proje.listele"
-        }, queries);
+        Assert.Equal(new Dictionary<string, string> { ["transferler"] = "depo.transfer.listele", ["transferIptal"] = "depo.transfer.iptal" }, queries);
         Assert.All(queries.Values, name => Assert.True(ErpOperationCatalog.TryGet(name, out var op) && !op.Deprecated && !op.RequiresTenantAdmin, name));
-        Assert.Equal(("insert", "manual"), ((string)Query("transferOlustur")["kind"]!, (string)Query("transferOlustur")["runOn"]!));
-        foreach (var id in new[] { "transferIptal", "transferIptalMenu" })
-            Assert.Equal(("update", "manual"), ((string)Query(id)["kind"]!, (string)Query(id)["runOn"]!));
+        Assert.Equal(("update", "manual"), ((string)Query("transferIptal")["kind"]!, (string)Query("transferIptal")["runOn"]!));
     }
 
     [Fact]
-    public void Action_bar_opens_dialogs_and_voids_from_the_menu()
+    public void Action_bar_goes_to_the_document_page()
     {
+        Assert.Equal("list", (string)Definition()["template"]!["name"]!);
         var bar = Props("komutlar");
         Assert.Equal("{{transferler.meta.totalCount}}", (string)bar["titleCount"]!);
-        Assert.False(bar.ContainsKey("openButton"));
-        Assert.False(bar.ContainsKey("newButton"));
-        Assert.Equal(new[] { "iptalMenuDugmesi" }, Strings(bar["moreButtons"]));
+        Assert.False(bar.ContainsKey("moreButtons"));
         Assert.Equal(new[] { "save", "delete", "print" }, Strings(bar["hiddenCommands"]));
         // CSV is on by default (Studio stores only false), so the standard leaves it out.
         Assert.False(bar.ContainsKey("exportCsv"));
         Assert.Equal(("liste", "suzgec"), ((string)bar["exportTable"]!, (string)bar["focusInput"]!));
         Assert.Equal(("page", "@inventory-transfer-document"), ((string)bar["newAction"]!, (string)bar["newPageCode"]!));
-        Assert.Equal(("page", "@inventory-transfer-document"), ((string)Props("kalemlerDugmesi")["actionType"]!, (string)Props("kalemlerDugmesi")["pageCode"]!));
+        Assert.Equal(("page", "@inventory-transfer-document"), ((string)bar["openAction"]!, (string)bar["openPageCode"]!));
 
         var filter = Props("suzgec");
         Assert.Equal(new[] { "code", "fromWarehouseName", "toWarehouseName" }, Strings(filter["searchColumns"]));
-        Assert.Equal(new[] { "status|select|row||Durum" }, Strings(filter["filters"]));
+        Assert.Equal(new[] { "status|select|row||Durum", "transferDate|date|row||Tarih" }, Strings(filter["filters"]));
     }
 
     [Fact]
-    public void List_is_server_paged_with_row_actions()
+    public void List_is_server_paged_with_the_void_row_action()
     {
         var props = Props("liste");
         Assert.Equal(("transferler", "server", 50), ((string)props["query"]!, (string)props["paging"]!, (int)props["pageSize"]!));
         Assert.Equal("{{liste.sayfa}}", Binding("transferler", "page"));
         Assert.Equal("{{liste.sayfaBoyutu}}", Binding("transferler", "pageSize"));
-        Assert.Equal(new[] { "kalemlerDugmesi", "iptalDugmesi" }, Strings(props["rowActions"]));
-        Assert.Equal("kalemlerDugmesi", (string)props["rowOpenAction"]!);
+        Assert.Equal(new[] { "acDugmesi", "iptalDugmesi" }, Strings(props["rowActions"]));
+        Assert.Equal("acDugmesi", (string)props["rowOpenAction"]!);
         Assert.Equal(new[] { "status:Posted=Kaydedildi", "status:Voided=İptal edildi" }, Strings(props["valueLabels"]));
         Assert.Equal(new[] { "Kaydedildi=success", "İptal edildi=info" }, Strings(props["toneMap"]));
         Assert.True(ErpOperationCatalog.TryGet("depo.transfer.listele", out var op));
@@ -116,74 +107,15 @@ public sealed class InventoryTransfersStandardTests
     }
 
     [Fact]
-    public void Lines_dialog_reads_the_selected_transfer()
+    public void Void_button_asks_a_reason_and_shows_the_warning()
     {
-        var dialog = Props("kalemlerPenceresi");
-        Assert.Equal(new[] { "kalemlerBilgisi", "kalemTablosu" }, Strings(dialog["contains"]));
-        Assert.StartsWith("{{liste.seciliSatir.code}}", (string)dialog["title"]!);
-        Assert.Equal("{{liste.seciliSatir.id}}", Binding("kalemDetayi", "transferId"));
-        var table = Props("kalemTablosu");
-        Assert.Equal(new[] { "displayQuantity=displayUnitCode", "quantity=unitCode",
-            "fromStorageLocationCode=fromStorageLocationName", "toStorageLocationCode=toStorageLocationName" }, Strings(table["columnUnits"]));
-        Assert.True(ErpOperationCatalog.TryGet("depo.transfer.kalemleri", out var op));
-        var columns = Strings(table["columns"]).Concat(Strings(table["columnUnits"]).Select(x => x.Split('=')[1]));
-        Assert.All(columns, column => Assert.Contains(op.Result.Columns, x => x.Code == column));
-    }
-
-    [Fact]
-    public void New_transfer_dialog_posts_grid_lines_with_a_page_request_id()
-    {
-        var dialog = Props("yeniTransferPenceresi");
-        Assert.Equal(new[] { "transferBilgileri", "istekKimligi", "transferNotu", "kalemler", "durumSatiri" }, Strings(dialog["contains"]));
-        Assert.Equal(("transferOlustur", true, true), ((string)dialog["saveQuery"]!, (bool)dialog["closeOnSave"]!, (bool)dialog["resetOnOpen"]!));
-        Assert.Equal(new[] { "transferler" }, Strings(dialog["refreshQueries"]));
-
-        var requestId = Props("istekKimligi");
-        Assert.Equal((true, true), ((bool)requestId["hidden"]!, (bool)requestId["autoId"]!));
-        Assert.Equal(new Dictionary<string, string>
-        {
-            ["requestId"] = "{{istekKimligi.value}}", ["fromWarehouseId"] = "{{kaynakDepo.value}}", ["toWarehouseId"] = "{{hedefDepo.value}}",
-            ["transferDate"] = "{{transferTarihi.value}}", ["lines"] = "{{kalemler.satirlar}}", ["projectId"] = "{{transferProjesi.value}}"
-        }, Query("transferOlustur")["parameters"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["name"]!, x => (string)x["binding"]!));
-
-        Assert.Equal("satir.isActive == true", (string)Props("kaynakDepo")["optionsWhen"]!);
-        Assert.Equal("satir.isActive == true && satir.id != kaynakDepo.value", (string)Props("hedefDepo")["optionsWhen"]!);
-        Assert.Equal(new[] { "kalemler.fromStorageLocationId" }, Strings(Props("kaynakDepo")["clearsOnChange"]));
-        Assert.Equal(new[] { "kalemler.toStorageLocationId" }, Strings(Props("hedefDepo")["clearsOnChange"]));
-
-        var grid = Props("kalemler");
-        Assert.Equal(("list", 100, 1), ((string)grid["gridMode"]!, (int)grid["maxRows"]!, (int)grid["minRows"]!));
-        Assert.Equal(new[] { "unitCode==Ana birim" }, Strings(grid["columnStaticOptions"]));
-        var lookups = Strings(grid["gridColumns"]).Select(x =>
-        {
-            Assert.True(GridColumnSpec.TryParse(x, out var code, out var type, out var lookup, out var reason), reason);
-            return (code, type, lookup);
-        }).ToArray();
-        Assert.Equal(new[] { "stockItemId", "unitCode", "quantity", "fromStorageLocationId", "toStorageLocationId" }, lookups.Select(x => x.code));
-        Assert.Equal(new[] { "stoklar", "birimler", null, "kaynakKonumlar", "hedefKonumlar" }, lookups.Select(x => x.lookup?.QueryId));
-        // Every grid column is an item of the lines list parameter.
-        Assert.True(ErpOperationCatalog.TryGet("depo.transfer.olustur", out var create));
-        var items = create.Parameters.Single(x => x.Name == "lines").Items!;
-        Assert.All(lookups, column => Assert.Contains(items, x => x.Code == column.code));
-        // Units are row-scoped (the row's stock card); stock search follows the focused picker cell.
-        Assert.Equal("{{kalemler.satir.stockItemId}}", Binding("birimler", "id"));
-        Assert.Equal("{{kalemler.arama}}", Binding("stoklar", "q"));
-        Assert.Contains("{{kalemler.satirSayisi}}", (string)Props("durumSatiri")["text"]!);
-    }
-
-    [Fact]
-    public void Void_buttons_ask_a_reason_and_show_the_warning()
-    {
-        foreach (var (button, query) in new[] { ("iptalDugmesi", "transferIptal"), ("iptalMenuDugmesi", "transferIptalMenu") })
-        {
-            var props = Props(button);
-            Assert.Equal(("query", query, "İptal nedeni", true, 160), ((string)props["actionType"]!, (string)props["queryId"]!,
-                (string)props["promptLabel"]!, (bool)props["promptRequired"]!, (int)props["promptMaxLength"]!));
-            Assert.Equal(VoidText, (string)props["promptText"]!);
-            Assert.Equal("liste.seciliSatir.status == 'Posted'", (string)props["visibleWhen"]!);
-            Assert.Equal("{{liste.seciliSatir.id}}", Binding(query, "transferId"));
-            Assert.Equal($"{{{{{button}.yanit}}}}", Binding(query, "reason"));
-        }
+        var props = Props("iptalDugmesi");
+        Assert.Equal(("query", "transferIptal", "İptal nedeni", true, 160), ((string)props["actionType"]!, (string)props["queryId"]!,
+            (string)props["promptLabel"]!, (bool)props["promptRequired"]!, (int)props["promptMaxLength"]!));
+        Assert.Equal(VoidText, (string)props["promptText"]!);
+        Assert.Equal("liste.seciliSatir.status == 'Posted'", (string)props["visibleWhen"]!);
+        Assert.Equal("{{liste.seciliSatir.id}}", Binding("transferIptal", "transferId"));
+        Assert.Equal("{{iptalDugmesi.yanit}}", Binding("transferIptal", "reason"));
     }
 
     [Fact]
@@ -238,7 +170,7 @@ public sealed class InventoryTransfersStandardTests
             Assert.True(JsonNode.DeepEquals(live[(string)operation!["name"]!], operation), (string)operation["name"]!);
     }
 
-    // ---- Schema (v2) features used by the standard: E1–E6 ----
+    // ---- Schema (v2) features E1–E6, checked on the former dialog definition (fixture) ----
 
     [Theory]
     [InlineData("sku|Stok|lookup:stoklar:id:code:name|required,unique,readOnly", true)]
@@ -301,7 +233,7 @@ public sealed class InventoryTransfersStandardTests
     public void Schema_rejects_invalid_feature_props(string change, string expected)
     {
         var spec = JsonNode.Parse(change)!;
-        var definition = Definition();
+        var definition = DialogDefinition();
         var props = definition["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == (string)spec["c"]!)["props"]!.AsObject();
         props[(string)spec["p"]!] = spec["v"]!.DeepClone();
         Assert.False(TenantCustomPageSchema.Validate(definition.ToJsonString(), out var error), change);
@@ -311,12 +243,12 @@ public sealed class InventoryTransfersStandardTests
     [Fact]
     public void Schema_rejects_overlong_prompt_text_and_min_rows_above_max()
     {
-        var definition = Definition();
+        var definition = DialogDefinition();
         Component(definition, "iptalDugmesi")["promptText"] = new string('a', 301);
         Assert.False(TenantCustomPageSchema.Validate(definition.ToJsonString(), out var error));
         Assert.Contains("promptText", error);
 
-        definition = Definition();
+        definition = DialogDefinition();
         Component(definition, "kalemler")["maxRows"] = 5;
         Component(definition, "kalemler")["minRows"] = 6;
         Assert.False(TenantCustomPageSchema.Validate(definition.ToJsonString(), out error));
@@ -326,12 +258,12 @@ public sealed class InventoryTransfersStandardTests
     [Fact]
     public void Schema_rejects_grid_row_bindings_outside_read_queries_and_grid_columns()
     {
-        var definition = Definition();
+        var definition = DialogDefinition();
         Parameter(definition, "birimler", "id")["binding"] = "{{kalemler.satir.yokSutun}}";
         Assert.False(TenantCustomPageSchema.Validate(definition.ToJsonString(), out var error));
         Assert.Contains("yokSutun", error);
 
-        definition = Definition();
+        definition = DialogDefinition();
         Parameter(definition, "transferIptal", "reason")["binding"] = "{{kalemler.arama}}";
         Assert.False(TenantCustomPageSchema.Validate(definition.ToJsonString(), out error));
         Assert.Contains("okuma sorgusunda", error);
@@ -340,7 +272,7 @@ public sealed class InventoryTransfersStandardTests
     [Fact]
     public void Schema_accepts_feature_variants()
     {
-        var definition = Definition();
+        var definition = DialogDefinition();
         Component(definition, "kalemler")["minRows"] = 0;
         Component(definition, "iptalDugmesi")["promptMaxLength"] = 4000;
         Component(definition, "hedefDepo")["clearsOnChange"] = new JsonArray("kalemler.toStorageLocationId", "transferTarihi");
@@ -369,6 +301,9 @@ public sealed class InventoryTransfersStandardTests
     }
 
     private static JsonObject Definition() => JsonNode.Parse(SystemPageStandards.All[Key].DefinitionJson)!.AsObject();
+
+    private static JsonObject DialogDefinition() => JsonNode.Parse(File.ReadAllText(
+        Path.Combine(RepositoryRoot(), "tests", "IntegrationTests", "Fixtures", "inventory-transfers-dialogs.json")))!.AsObject();
 
     private static JsonObject Props(string id) => Component(Definition(), id);
 
