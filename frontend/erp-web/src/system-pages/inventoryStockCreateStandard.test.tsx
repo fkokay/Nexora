@@ -311,6 +311,22 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByRole('button', { name: 'Satır ekle' })).toBeNull();
   });
 
+  it('choosing Hizmet hides the stock-only fields and posts the service kind', async () => {
+    await openNew();
+    expect(input('takipTuru')).toBeTruthy();
+    expect(input('minimumStok')).toBeTruthy();
+    type('kartTuru', 'Service');
+    await waitFor(() => expect(input('takipTuru')).toBeNull(), T);
+    expect(input('minimumStok')).toBeNull();
+    type('kod', 'HZM-1');
+    type('ad', 'Montaj');
+    type('anaBirim', 'ADET');
+    await ready('save');
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
+    expect(JSON.parse(writes()[0].body!)).toMatchObject({ itemKind: 'Service', trackingMode: 'None' });
+  });
+
   it('clearing an optional field on edit', async () => {
     await openCard();
     expect(input('barkod').value).toBe('869KLM');

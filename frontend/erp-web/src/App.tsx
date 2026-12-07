@@ -742,6 +742,7 @@ function AppContent() {
       "manufacturing-completions": "Üretim bildirimleri",
       "manufacturing-oee": "Verimlilik (OEE)",
       "inventory-stock": "Stok Kartları",
+      "inventory-services": "Hizmet Kartları",
       "inventory-stock-create": "Yeni stok kartı",
       "inventory-categories": "Kategoriler",
       "inventory-units": "Ölçü birimleri",
