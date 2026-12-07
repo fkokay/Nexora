@@ -182,6 +182,13 @@ public static class PlatformPermissionCatalog
             resource = Resources.First(x => x.ResourceType == "erp.purchase-receipts");
             explicitCreateAction = true;
         }
+        else if (method.Equals("POST", StringComparison.OrdinalIgnoreCase)
+            && normalizedRoute.Equals("/api/sales/orders/{id:guid}/service-invoice", StringComparison.OrdinalIgnoreCase))
+        {
+            // Siparişten hizmet faturası kesmek fatura oluşturma iznine bağlıdır.
+            resource = Resources.First(x => x.ResourceType == "erp.sales-invoices");
+            explicitCreateAction = true;
+        }
         else if (path.TrimEnd('/').Equals("/api/purchasing/standalone-invoices/suppliers", StringComparison.OrdinalIgnoreCase)
             && normalizedRoute.Equals("/api/purchasing/standalone-invoices/suppliers", StringComparison.OrdinalIgnoreCase)
             && method.Equals("GET", StringComparison.OrdinalIgnoreCase))

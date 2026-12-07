@@ -288,6 +288,7 @@ app.MapInventoryTrackingInquiryEndpoints();
 app.MapInventoryStockWidgetEndpoints();
 app.MapSalesOrderEndpoints();
 app.MapSalesOrderTransitionEndpoints();
+app.MapSalesServiceInvoiceEndpoints();
 app.MapPurchaseOrderTransitionEndpoints();
 app.MapDocumentModelEndpoints();
 app.MapDocumentRuleEndpoints();
@@ -4838,6 +4839,24 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     await using var transaction = await db.Database.BeginTransactionAsync(ct);
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
     var priorDelivery = await db.SalesDeliveries.FromSqlInterpolated($"SELECT * FROM [dbo].[SalesDeliveries] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [RequestId] = {request.RequestId}").SingleOrDefaultAsync(ct);
+    // Yalnız hizmet satırlı faturanın irsaliyesi yoktur: istek anahtarı işlem günlüğünden aranır.
+    if (priorDelivery is null && await db.TenantDocumentActivities.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.DocumentType == DocumentActivityLog.SalesInvoice && x.Transition == "kes" && x.RequestId == request.RequestId)
+            .Select(x => (Guid?)x.DocumentId).FirstOrDefaultAsync(ct) is { } priorServiceInvoiceId)
+    {
+        var prior = await db.SalesInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.Customer).Include(x => x.Lines)
+            .SingleAsync(x => x.TenantId == tenantId && x.Id == priorServiceInvoiceId, ct);
+        var priorServiceLines = prior.Lines.OrderBy(x => x.OrderLineNumber).ToArray();
+        if (prior.DeliveryId is not null || prior.CustomerId != request.CustomerId || prior.InvoiceDate != request.InvoiceDate || prior.InvoiceType != request.InvoiceType
+            || priorServiceLines.Length != request.Lines.Count
+            || priorServiceLines.Where((line, index) => line.StockItemId != request.Lines[index].StockItemId || line.Quantity != request.Lines[index].Quantity
+                || line.UnitPrice != request.Lines[index].UnitPrice || line.DiscountPercent != request.Lines[index].DiscountPercent
+                || line.VatPercent != request.Lines[index].VatPercent).Any())
+            return Results.Conflict(new { error = "Bu requestId farklı içerikle daha önce kullanılmış. Yeni bir requestId oluşturun." });
+        return Results.Ok(new SalesInvoiceSummary(prior.Id, prior.Code, null, null, null, null, prior.CustomerId, prior.Customer.Name, prior.InvoiceDate,
+            prior.CurrencyCode, prior.Status, prior.GrandTotal, priorServiceLines.Length, prior.CreatedAt,
+            InvoiceType: prior.InvoiceType, ProjectId: prior.ProjectId, ProjectCode: prior.Project?.Code, ProjectName: prior.Project?.Name));
+    }
     if (priorDelivery is not null)
     {
         var priorInvoice = await db.SalesInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.Delivery).Include(x => x.Order).Include(x => x.Customer)
@@ -4875,7 +4894,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
                 var input = request.Lines[index];
                 return line.StockItemId == input.StockItemId && line.Quantity == input.Quantity && line.UnitPrice == input.UnitPrice &&
                     line.DiscountPercent == input.DiscountPercent && line.VatPercent == input.VatPercent &&
-                    line.DeliveryLine?.InventoryTransactions.FirstOrDefault(movement => movement.ReversalOfId == null)?.WarehouseId == (input.WarehouseId ?? request.WarehouseId) &&
+                    (line.DeliveryLineId is null || line.DeliveryLine?.InventoryTransactions.FirstOrDefault(movement => movement.ReversalOfId == null)?.WarehouseId == (input.WarehouseId ?? request.WarehouseId)) &&
                     (string.IsNullOrWhiteSpace(input.UnitCode) || string.Equals(line.UnitCode, input.UnitCode.Trim(), StringComparison.OrdinalIgnoreCase));
             }).All(matches => matches);
         if (!samePayload)
@@ -4925,7 +4944,8 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     try { totals = SalesQuoteValidation.Sum(invoiceLines.Select(x => x.Amounts)); }
     catch (OverflowException) { return Results.Conflict(new { error = "Fatura toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }
     if (totals.GrandTotal <= 0) return Results.Conflict(new { error = "Cari borç kaydı oluşturulabilmesi için fatura toplamı sıfırdan büyük olmalıdır." });
-    var requiredByStock = invoiceLines.GroupBy(x => x.Item.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Input.Quantity));
+    var hasGoods = invoiceLines.Any(x => x.Item.ItemKind != StockItemKind.Service);
+    var requiredByStock = invoiceLines.Where(x => x.Item.ItemKind != StockItemKind.Service).GroupBy(x => x.Item.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Input.Quantity));
     var currentBalances = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouse.Id && stockIds.Contains(x.StockItemId))
         .GroupBy(x => x.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity, ct);
@@ -4953,9 +4973,9 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     }
     var invoiceSeries = TenantDocumentNumbering.InvoiceSeries(eDocument?.Scenario);
     var code = await TenantDocumentNumbering.NextAsync(db, tenantId, invoiceSeries.Type, invoiceSeries.Scenario, request.InvoiceDate, ct);
-    var deliveryCode = await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesDelivery", null, request.InvoiceDate, ct);
-    var delivery = new SalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, WarehouseId = warehouse.Id,
-        Code = deliveryCode, DeliveryDate = request.InvoiceDate, CurrencyCode = customer.CurrencyCode };
+    var deliveryCode = hasGoods ? await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesDelivery", null, request.InvoiceDate, ct) : null;
+    var delivery = hasGoods ? new SalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, WarehouseId = warehouse.Id,
+        Code = deliveryCode!, DeliveryDate = request.InvoiceDate, CurrencyCode = customer.CurrencyCode } : null;
     var invoice = new SalesInvoice { TenantId = tenantId, ProjectId = request.ProjectId, Delivery = delivery, CustomerId = customer.Id, Code = code, InvoiceDate = request.InvoiceDate,
         InvoiceType = request.InvoiceType,
         CurrencyCode = customer.CurrencyCode, AccountingProfileCode = taxProfile?.ProfileCode,
@@ -4976,7 +4996,17 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     for (var i = 0; i < invoiceLines.Count; i++)
     {
         var row = invoiceLines[i];
-        var deliveryLine = new SalesDeliveryLine { TenantId = tenantId, Delivery = delivery, OrderLineNumber = i + 1,
+        if (row.Item.ItemKind == StockItemKind.Service)
+        {
+            // Hizmet satırı: irsaliye satırı ve stok hareketi yazılmaz.
+            invoice.Lines.Add(new SalesInvoiceLine { TenantId = tenantId, Invoice = invoice, OrderLineNumber = i + 1,
+                StockItemId = row.Item.Id, StockCode = row.Item.Code, StockName = row.Item.Name, UnitCode = row.Item.UnitCode,
+                Quantity = row.Input.Quantity, UnitPrice = row.Input.UnitPrice, DiscountPercent = row.Input.DiscountPercent, VatPercent = row.Input.VatPercent,
+                LineSubtotal = row.Amounts.LineSubtotal, DiscountAmount = row.Amounts.DiscountAmount, TaxAmount = row.Amounts.TaxAmount,
+                TaxBreakdownJson = row.TaxBreakdownJson, LineTotal = row.Amounts.LineTotal });
+            continue;
+        }
+        var deliveryLine = new SalesDeliveryLine { TenantId = tenantId, Delivery = delivery!, OrderLineNumber = i + 1,
             StockItemId = row.Item.Id, StockCode = row.Item.Code, StockName = row.Item.Name, UnitCode = row.Item.UnitCode, Quantity = row.Input.Quantity,
             EnteredQuantity = row.Input.Quantity, EnteredUnitCode = row.Item.UnitCode,
             // The delivery an invoice writes carries the invoice's own prices (base unit = entered unit here), VAT-exclusive like
@@ -4984,7 +5014,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
             UnitPrice = DeliveryLinePricing.FromInvoiceLinePrice(row.Input.UnitPrice, row.Input.VatPercent, row.Input.IsVatIncluded,
                 row.Input.Quantity, row.Input.Quantity),
             DiscountPercent = row.Input.DiscountPercent, VatPercent = row.Input.VatPercent };
-        delivery.Lines.Add(deliveryLine);
+        delivery!.Lines.Add(deliveryLine);
         invoice.Lines.Add(new SalesInvoiceLine { TenantId = tenantId, Invoice = invoice, DeliveryLine = deliveryLine, OrderLineNumber = i + 1,
             StockItemId = row.Item.Id, StockCode = row.Item.Code, StockName = row.Item.Name, UnitCode = row.Item.UnitCode,
             Quantity = row.Input.Quantity, UnitPrice = row.Input.UnitPrice, DiscountPercent = row.Input.DiscountPercent, VatPercent = row.Input.VatPercent,
@@ -5001,14 +5031,14 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     db.CustomerLedgerEntries.Add(new CustomerLedgerEntry { TenantId = tenantId, CustomerId = customer.Id, SalesInvoice = invoice,
         EntryDate = invoice.InvoiceDate, Direction = CustomerLedgerDirection.Debit, Amount = totals.GrandTotal,
         CurrencyCode = invoice.CurrencyCode, Description = $"Satış faturası {code}" });
-    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-delivery.posted", Resource = deliveryCode });
+    if (delivery is not null) db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-delivery.posted", Resource = deliveryCode! });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-invoice.posted", Resource = code });
     DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.SalesInvoice, invoice.Id, "kes", "Fatura kesildi", "core", "done", null, GetUserId(principal), request.RequestId);
     await db.SaveChangesAsync(ct);
     SalesInvoiceCustomFieldSupport.AddValues(db, tenantId, invoice.Id, customFields.Values, GetUserId(principal));
     if (customFields.Values.Count > 0) await db.SaveChangesAsync(ct);
     await transaction.CommitAsync(ct);
-    return Results.Created($"/api/sales/invoices/{invoice.Id}", new SalesInvoiceSummary(invoice.Id, invoice.Code, delivery.Id, delivery.Code, null, null,
+    return Results.Created($"/api/sales/invoices/{invoice.Id}", new SalesInvoiceSummary(invoice.Id, invoice.Code, delivery?.Id, delivery?.Code, null, null,
         customer.Id, customer.Name, invoice.InvoiceDate, invoice.CurrencyCode, invoice.Status, invoice.GrandTotal, invoice.Lines.Count, invoice.CreatedAt, InvoiceType: invoice.InvoiceType,
         ProjectId: invoice.ProjectId, ProjectCode: invoice.ProjectId is { } standaloneProjectCodeId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectCodeId).Select(x => x.Code).SingleAsync(ct) : null,
         ProjectName: invoice.ProjectId is { } standaloneProjectNameId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectNameId).Select(x => x.Name).SingleAsync(ct) : null));
@@ -5298,7 +5328,8 @@ salesInvoices.MapPost("/{id:guid}/returns", async (Guid id, SalesReturnWriteRequ
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedPeriod, "satış iadesi") is { } closedReturnConflict)
         return closedReturnConflict;
     if (invoice.Status != SalesInvoiceStatus.Posted) return Results.Conflict(new { error = "İptal edilmiş faturadan iade oluşturulamaz." });
-    if (await db.SalesInvoiceLines.AnyAsync(x => x.TenantId == tenantId && x.InvoiceId == invoice.Id && x.DeliveryLineId == null))
+    if (await db.SalesInvoiceLines.AnyAsync(x => x.TenantId == tenantId && x.InvoiceId == invoice.Id && x.DeliveryLineId == null
+            && !db.StockItems.Any(item => item.TenantId == tenantId && item.Id == x.StockItemId && item.ItemKind == StockItemKind.Service)))
         return Results.Conflict(new { error = "İrsaliyesiz faturalar için stok iade akışı desteklenmiyor; bu fatura için iade kaydı oluşturulamaz." });
     var customer = await db.CustomerAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {invoice.CustomerId}").SingleOrDefaultAsync();
     if (customer is null) return Results.NotFound();
@@ -5362,6 +5393,8 @@ salesInvoices.MapPost("/{id:guid}/returns", async (Guid id, SalesReturnWriteRequ
             DiscountPercent = invoiceLine.DiscountPercent, VatPercent = invoiceLine.VatPercent, LineSubtotal = row.Amounts.LineSubtotal,
             DiscountAmount = row.Amounts.DiscountAmount, TaxAmount = row.Amounts.TaxAmount, LineTotal = row.Amounts.LineTotal };
         salesReturn.Lines.Add(line);
+        // Hizmet iadesi yalnız cari alacak yazar; stok girişi yoktur.
+        if (returnStockItems[invoiceLine.StockItemId].ItemKind == StockItemKind.Service) continue;
         var unitCostBase = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId
             && x.SalesDeliveryLineId == invoiceLine.DeliveryLineId && x.ReversalOfId == null).Select(x => x.UnitCostBase).SingleOrDefaultAsync();
         var stockItem = await db.StockItems.AsNoTracking().SingleAsync(x => x.TenantId == tenantId && x.Id == invoiceLine.StockItemId);
