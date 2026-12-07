@@ -1883,3 +1883,9 @@ Plan `docs/superpowers/plans/2026-11-26-belge-kurallari-3-kurallar.md`; onaylı 
 - **Sapmalar:** Masraf türü pencerede seçili satırların tümü için tek seçilir (satır başına değil); işlem düğmeleri kayıt başlığındadır.
 - **Doğrulanan:** çözüm derlemesi; Tenant/Platform migration ve `has-pending-model-changes`; ERP vitest (`foreignTradeCase`, 12/12) ve `npm run build`. .NET testleri CI'da.
 - **Doğrulanmayan:** yerelde .NET testleri (paylaşılan test kilidi başka koşuda), SQL kapalı dönem kabul testi yazılmadı, canlıda görsel kontrol. Açık nokta: fatura yevmiyesi elle ters çevrilirse bağ denetimi yok; doğrudan ödenen gümrük vergileri kapsam dışı.
+
+### 2026-12-07 `inventory-transfers` Liste kalıbı (son kalıpsız standart)
+
+- **Ne değişti:** standart v4: `list` kalıbı, iki gösterge (yalnız yüklü sayfayı sayar, "bu sayfa" yazar), satır eylemi "İptal et"; eski Kalemler ve Yeni transfer pencereleri ile menü komutu kalktı (Yeni/Aç Belge sayfasına gider). Eski firma kopyaları için `updates` kaydı yok.
+- **Doğrulanan:** ERP Vitest (`inventoryTransfersStandard`, 3/3), `npm run build`, SystemPage/TemplatedStandards/PageTemplate .NET filtresi (ilk koşuda 473 geçti, 3 atlandı, 8 zaman aşımı; etkilenen testlerin yeniden koşusu 32/32).
+- **Doğrulanmayan:** canlıda görsel kontrol (dağıtılmadı), SQL Server yolu.

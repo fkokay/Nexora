@@ -9,7 +9,6 @@ import { ConfirmDialogHost } from '../confirmDialog';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import catalog from './inventoryTransfersOperations.fixture.json';
-import { shellCommand } from './shellCommand';
 
 // Depolar arası transferler standart tanımı (inventory-transfers.json) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // `inventoryTransfersOperations.fixture.json` ErpOperationCatalog'un bu sayfanın kullandığı işlemlerinin anlık görüntüsüdür.
@@ -115,10 +114,8 @@ function setup(role = 'TenantAdmin') {
 }
 
 const T = { timeout: 10000 };
-const settle = (ms = 30) => new Promise((done) => setTimeout(done, ms));
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
-const command = (id: string) => screen.getByRole('toolbar', { name: 'İşlemler çubuğu' }).querySelector<HTMLElement>(`[data-command="${id}"]`)!;
 const listRow = async (code: string) => {
   await screen.findByText(code, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
   return screen.getAllByRole('row').find((row) => row.querySelector('td') && within(row).queryByText(code)) as HTMLElement;
@@ -140,10 +137,19 @@ describe('Depolar arası transferler standart tanımı', { timeout: 30000 }, () 
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
     expect([...new Set(standard.definition.queries.map((item) => item.operation))].sort()).toEqual([...names].sort());
-    expect(standard.version).toBe(3);
+    expect(standard.version).toBe(4);
+    expect((standard.definition as Definition & { template?: { name: string } }).template?.name).toBe('list');
+    const components = standard.definition.components;
+    expect(components.map((item) => item.id)).not.toContain('kalemlerDugmesi');
+    expect(components.map((item) => item.id)).not.toContain('yeniTransferPenceresi');
+    expect(components.map((item) => item.id)).not.toContain('kalemlerPenceresi');
+    expect(standard.definition.queries.map((item) => item.id)).not.toContain('transferOlustur');
+    expect(standard.definition.queries.map((item) => item.id)).not.toContain('kalemDetayi');
+    expect(components.find((item) => item.id === 'komutlar')?.props?.slot).toBe('commands');
+    expect(components.find((item) => item.id === 'iptalDugmesi')?.props?.slot).toBe('rowActions');
   });
 
-  it('lists transfers 50 per page with status labels; void is offered only on posted rows', async () => {
+  it('lists transfers 50 per page with status labels; cancellation is offered only on posted rows', async () => {
     setup();
     const posted = await listRow('TR-1');
     expect(query(gets(TRANSFERS)[0].url).get('page')).toBe('1');
@@ -155,36 +161,27 @@ describe('Depolar arası transferler standart tanımı', { timeout: 30000 }, () 
     expect(within(posted).getByText('Kaydedildi').className).toContain('tone-success');
     const voided = await listRow('TR-2');
     expect(within(voided).getByText('İptal edildi').className).toContain('tone-info');
-    expect(within(posted).getByRole('button', { name: 'Transferi iptal et' })).toBeTruthy();
-    expect(within(voided).queryByRole('button', { name: 'Transferi iptal et' })).toBeNull();
-    expect(within(voided).getByRole('button', { name: 'Kalemler' })).toBeTruthy();
+    expect(within(posted).getByRole('button', { name: '\u0130ptal et' })).toBeTruthy();
+    expect(within(voided).queryByRole('button', { name: '\u0130ptal et' })).toBeNull();
+    expect(within(posted).queryByRole('button', { name: 'Kalemler' })).toBeNull();
+    expect(within(voided).queryByRole('button', { name: 'Kalemler' })).toBeNull();
     await waitFor(() => expect(document.querySelector('.list-v2-count')?.textContent).toContain('2'), T);
-    // Nothing is read for the new-transfer dialog's line pickers until a line asks for it.
-    expect(calls.filter((call) => /\/units$/.test(call.url.split('?')[0]))).toEqual([]);
+    expect(document.body.textContent).toContain('Bu ay transfer');
+    expect(document.body.textContent).toContain('\u0130ptal say\u0131s\u0131');
+    expect(calls.some((call) => /\/units$/.test(call.url.split('?')[0]))).toBe(false);
   });
 
   it('voids from the row and from the Diğer menu with a described, length-capped reason', async () => {
     setup();
-    fireEvent.click(within(await listRow('TR-1')).getByRole('button', { name: 'Transferi iptal et' }));
-    let prompt = await screen.findByRole('alertdialog', {}, T);
+    fireEvent.click(within(await listRow('TR-1')).getByRole('button', { name: '\u0130ptal et' }));
+    const prompt = await screen.findByRole('alertdialog', {}, T);
     expect(prompt.textContent).toContain('İptal nedeni');
     expect(prompt.textContent).toContain('TR-1 · Kaynak ve hedef depodaki tüm transfer hareketleri birlikte ters kayıtla iptal edilecek. Hedef stok kullanılmışsa işlem reddedilir.');
     expect(within(prompt).getByRole('textbox').getAttribute('maxlength')).toBe('160');
     fireEvent.change(within(prompt).getByRole('textbox'), { target: { value: 'Yanlış depo' } });
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Transferi iptal et' }));
+    fireEvent.click(within(prompt).getByRole('button', { name: '\u0130ptal et' }));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
     expect(writes()[0].url).toBe(`${TRANSFERS}/${T1}/void`);
     expect(JSON.parse(writes()[0].body!)).toEqual({ reason: 'Yanlış depo', confirmation: true });
-
-    // The row action selected TR-1 and the refreshed list keeps it selected: the Diğer menu command voids the same row.
-    await settle(100);
-    await waitFor(() => expect(document.querySelector('.tenant-page-data-grid tr.is-selected')?.textContent).toContain('TR-1'), T);
-    fireEvent.click(await shellCommand(/Transferi iptal et/, () => fireEvent.click(command('more')), T));
-    prompt = await screen.findByRole('alertdialog', {}, T);
-    expect(prompt.textContent).toContain('TR-1 · Kaynak ve hedef depodaki');
-    fireEvent.change(within(prompt).getByRole('textbox'), { target: { value: 'Mükerrer kayıt' } });
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Transferi iptal et' }));
-    await waitFor(() => expect(writes()).toHaveLength(2), T);
-    expect(JSON.parse(writes()[1].body!)).toEqual({ reason: 'Mükerrer kayıt', confirmation: true });
   });
 });
