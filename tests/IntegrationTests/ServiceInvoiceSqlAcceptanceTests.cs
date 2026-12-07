@@ -50,6 +50,13 @@ public sealed class ServiceInvoiceSqlAcceptanceTests
         var replay = await Send("/api/sales/invoices", request, HttpStatusCode.OK);
         Assert.Equal(serviceOnly.GetProperty("id").GetGuid(), replay.GetProperty("id").GetGuid());
 
+        // Depo yalnız mal satırı için zorunludur.
+        var noWarehouse = new { requestId = Guid.NewGuid(), customerId = customer.Id, invoiceDate = "2026-11-20", lines = new[] { Line(service.Id, 1m) } };
+        var withoutWarehouse = await Send("/api/sales/invoices", noWarehouse, HttpStatusCode.Created);
+        Assert.Equal(withoutWarehouse.GetProperty("id").GetGuid(), (await Send("/api/sales/invoices", noWarehouse, HttpStatusCode.OK)).GetProperty("id").GetGuid());
+        await Send("/api/sales/invoices", new { requestId = Guid.NewGuid(), customerId = customer.Id, invoiceDate = "2026-11-20",
+            lines = new[] { Line(goods.Id, 1m) } }, HttpStatusCode.BadRequest);
+
         // Karma: irsaliye yalnız mal satırını taşır.
         var mixed = await Send("/api/sales/invoices", new { requestId = Guid.NewGuid(), customerId = customer.Id, warehouseId = warehouse.Id, invoiceDate = "2026-11-20",
             lines = new[] { Line(goods.Id, 3m), Line(service.Id, 1m) } }, HttpStatusCode.Created);
@@ -60,7 +67,7 @@ public sealed class ServiceInvoiceSqlAcceptanceTests
             Assert.Equal(1, await db.SalesDeliveryLines.CountAsync(x => x.TenantId == tenantId));
             Assert.False(await db.InventoryTransactions.AnyAsync(x => x.TenantId == tenantId && x.StockItemId == service.Id));
             Assert.Equal(2, await db.SalesInvoiceLines.CountAsync(x => x.TenantId == tenantId && x.InvoiceId == mixedId));
-            Assert.Equal(2, await db.CustomerLedgerEntries.CountAsync(x => x.TenantId == tenantId));
+            Assert.Equal(3, await db.CustomerLedgerEntries.CountAsync(x => x.TenantId == tenantId));
         }
 
         // Sipariş: mal sevk edilir, hizmet siparişten faturalanır; ikinci istek reddedilir.

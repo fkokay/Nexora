@@ -4743,11 +4743,8 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     var invoiceNotes = SalesInvoiceNotesValidation.Normalize(request.Notes);
     if (request.CustomerId == Guid.Empty || request.Lines is null || request.Lines.Count == 0 || request.Lines.Count > 200)
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["invoice"] = ["Müşteri seçin ve 1–200 fatura satırı ekleyin."] });
-    if (request.RequestId == Guid.Empty || request.WarehouseId == Guid.Empty)
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["delivery"] = ["İrsaliye isteği için geçerli bir istek anahtarı ve depo seçilmelidir."] });
-    var warehouseIdsByLine = request.Lines.Select(line => line.WarehouseId ?? request.WarehouseId).ToArray();
-    if (warehouseIdsByLine.Any(id => id == Guid.Empty))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Her fatura satırı için bir depo seçilmelidir."] });
+    if (request.RequestId == Guid.Empty)
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["requestId"] = ["Tekrar deneme güvenliği için geçerli bir istek anahtarı zorunludur."] });
     if (request.Lines.Any(x => x.StockItemId == Guid.Empty || x.Quantity <= 0 || x.Quantity > 99999999999999.9999m || x.Quantity != decimal.Round(x.Quantity, 4)
         || x.UnitPrice < 0 || x.UnitPrice > 99999999999999.9999m || x.DiscountPercent is < 0 or > 100 || x.VatPercent is < 0 or > 100))
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Satır miktarı, fiyat, iskonto veya KDV oranı geçersiz."] });
@@ -4826,18 +4823,28 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     if (customer is null || !customer.IsActive || customer.Type is not (CounterpartyType.Customer or CounterpartyType.Both or CounterpartyType.Dealer)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["customerId"] = ["Aktif bir müşteri seçilmelidir."] });
     var (taxProfile, taxProfileError) = await AccountingRuleProfileEndpoints.ResolveDocumentProfileAsync(db, tenantId, request.InvoiceDate, request.AccountingProfileCode, ct);
     if (taxProfileError is not null) return Results.Conflict(new { error = taxProfileError });
-    var warehouseIds = warehouseIdsByLine.Distinct().ToArray();
-    var warehousesById = await db.Warehouses.Where(x => x.TenantId == tenantId && warehouseIds.Contains(x.Id))
-        .ToDictionaryAsync(x => x.Id, ct);
-    if (warehousesById.Count != warehouseIds.Length) return Results.NotFound();
-    if (warehousesById.Values.Any(x => !x.IsActive)) return Results.Conflict(new { error = "Pasif depodan satış sevkiyatı yapılamaz." });
-    var warehouse = warehousesById.GetValueOrDefault(request.WarehouseId);
-    if (warehouse is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Belge başlığındaki depo satır depolarından biri olmalıdır."] });
     var stockIds = request.Lines.Select(x => x.StockItemId).Distinct().ToArray();
     var stockItems = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && stockIds.Contains(x.Id) && x.IsActive).ToDictionaryAsync(x => x.Id, ct);
     if (stockItems.Count != stockIds.Length) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Fatura satırlarından biri bulunamadı veya aktif değil."] });
     if (request.Lines.GroupBy(x => x.StockItemId).Any(group => group.Count() > 1 && stockItems[group.Key].TrackingMode != InventoryTrackingMode.None))
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Lot/seri takibi olan bir stok faturada birden fazla satırda seçilemez; miktarları tek satırda birleştirin."] });
+    // Depo yalnız mal satırı için gerekir: yalnız hizmet satırlı faturada irsaliye ve stok hareketi yoktur.
+    var hasGoods = stockItems.Values.Any(x => x.ItemKind != StockItemKind.Service);
+    Warehouse? warehouse = null;
+    if (hasGoods)
+    {
+        if (request.WarehouseId == Guid.Empty)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Mal satırı olan fatura için depo seçilmelidir."] });
+        var warehouseIds = request.Lines.Select(line => line.WarehouseId ?? request.WarehouseId).Distinct().ToArray();
+        if (warehouseIds.Contains(Guid.Empty))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Her fatura satırı için bir depo seçilmelidir."] });
+        var warehousesById = await db.Warehouses.Where(x => x.TenantId == tenantId && warehouseIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, ct);
+        if (warehousesById.Count != warehouseIds.Length) return Results.NotFound();
+        if (warehousesById.Values.Any(x => !x.IsActive)) return Results.Conflict(new { error = "Pasif depodan satış sevkiyatı yapılamaz." });
+        warehouse = warehousesById.GetValueOrDefault(request.WarehouseId);
+        if (warehouse is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Belge başlığındaki depo satır depolarından biri olmalıdır."] });
+    }
     var customFields = await SalesInvoiceCustomFieldSupport.PrepareAsync(db, tenantId, request.CustomFields, ct);
     if (customFields.Errors.Count > 0) return Results.ValidationProblem(customFields.Errors);
     var invoiceLines = new List<(SalesQuoteLineWriteRequest Input, StockItem Item, SalesQuoteLineAmounts Amounts, string TaxBreakdownJson)>();
@@ -4859,12 +4866,12 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     try { totals = SalesQuoteValidation.Sum(invoiceLines.Select(x => x.Amounts)); }
     catch (OverflowException) { return Results.Conflict(new { error = "Fatura toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }
     if (totals.GrandTotal <= 0) return Results.Conflict(new { error = "Cari borç kaydı oluşturulabilmesi için fatura toplamı sıfırdan büyük olmalıdır." });
-    var hasGoods = invoiceLines.Any(x => x.Item.ItemKind != StockItemKind.Service);
+    var stockWarehouseId = warehouse?.Id ?? Guid.Empty;
     var requiredByStock = invoiceLines.Where(x => x.Item.ItemKind != StockItemKind.Service).GroupBy(x => x.Item.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Input.Quantity));
-    var currentBalances = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouse.Id && stockIds.Contains(x.StockItemId))
+    var currentBalances = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == stockWarehouseId && stockIds.Contains(x.StockItemId))
         .GroupBy(x => x.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity, ct);
-    var reservedByStock = await db.SalesOrderReservations.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == warehouse.Id
+    var reservedByStock = await db.SalesOrderReservations.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == stockWarehouseId
             && x.Status == SalesOrderReservationStatus.Active && stockIds.Contains(x.OrderLine.StockItemId))
         .GroupBy(x => x.OrderLine.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Quantity - x.FulfilledQuantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity, ct);
@@ -4889,7 +4896,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     var invoiceSeries = TenantDocumentNumbering.InvoiceSeries(eDocument?.Scenario);
     var code = await TenantDocumentNumbering.NextAsync(db, tenantId, invoiceSeries.Type, invoiceSeries.Scenario, request.InvoiceDate, ct);
     var deliveryCode = hasGoods ? await TenantDocumentNumbering.NextAsync(db, tenantId, "SalesDelivery", null, request.InvoiceDate, ct) : null;
-    var delivery = hasGoods ? new SalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, WarehouseId = warehouse.Id,
+    var delivery = hasGoods ? new SalesDelivery { TenantId = tenantId, ProjectId = request.ProjectId, RequestId = request.RequestId, WarehouseId = warehouse!.Id,
         Code = deliveryCode!, DeliveryDate = request.InvoiceDate, CurrencyCode = customer.CurrencyCode } : null;
     var invoice = new SalesInvoice { TenantId = tenantId, ProjectId = request.ProjectId, Delivery = delivery, CustomerId = customer.Id, Code = code, InvoiceDate = request.InvoiceDate,
         InvoiceType = request.InvoiceType,
@@ -4935,10 +4942,10 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
             Quantity = row.Input.Quantity, UnitPrice = row.Input.UnitPrice, DiscountPercent = row.Input.DiscountPercent, VatPercent = row.Input.VatPercent,
             LineSubtotal = row.Amounts.LineSubtotal, DiscountAmount = row.Amounts.DiscountAmount, TaxAmount = row.Amounts.TaxAmount,
             TaxBreakdownJson = row.TaxBreakdownJson, LineTotal = row.Amounts.LineTotal });
-        var tracking = await AllocateAvailableTrackingAsync(db, tenantId, warehouse.Id, row.Item, row.Input.Quantity);
+        var tracking = await AllocateAvailableTrackingAsync(db, tenantId, warehouse!.Id, row.Item, row.Input.Quantity);
         if (tracking is null) return Results.Conflict(new { error = $"{row.Item.Code} için lot/seri bazında sevk edilebilir miktar yok." });
         var unitCostBase = await GetWeightedAverageUnitCostBaseAsync(db, tenantId, row.Item.Id, request.InvoiceDate);
-        db.InventoryTransactions.Add(new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouse.Id, StockItemId = row.Item.Id,
+        db.InventoryTransactions.Add(new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouse!.Id, StockItemId = row.Item.Id,
             EntryDate = request.InvoiceDate, Direction = InventoryDirection.Issue, Quantity = row.Input.Quantity, UnitCostBase = unitCostBase,
             Description = $"Satış irsaliyesi {deliveryCode}", SalesDeliveryLine = deliveryLine, Tracking = ToTraceEntities(tenantId, row.Item, tracking) });
     }

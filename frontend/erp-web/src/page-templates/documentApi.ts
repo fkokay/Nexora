@@ -220,7 +220,7 @@ const INVOICE_BINDING: DocumentBinding = {
   writeBody: (h, lines, customFields) => {
     const eDocument = { scenario: h.values.eDocumentScenario || null, typeCode: h.values.eDocumentTypeCode || null, recipientAlias: h.values.eDocumentRecipientAlias || null };
     return {
-      requestId: h.requestId, customerId: h.customerId, warehouseId: h.values.warehouseId, invoiceDate: h.values.invoiceDate,
+      requestId: h.requestId, customerId: h.customerId, warehouseId: h.values.warehouseId || undefined, invoiceDate: h.values.invoiceDate,
       invoiceType: h.values.invoiceType || "Wholesale", accountingProfileCode: h.values.accountingProfileCode || null,
       eDocument: Object.values(eDocument).some(Boolean) ? eDocument : null, notes: h.values.notes || null, projectId: h.values.projectId || null, customFields, lines };
   },
