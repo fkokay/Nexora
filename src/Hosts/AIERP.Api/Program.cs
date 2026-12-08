@@ -1089,7 +1089,7 @@ customers.MapCustomerCountsEndpoint();
 customers.MapCustomerDeleteEndpoint();
 customers.MapCustomerBulkImportEndpoint();
 app.MapCustomerLocationDefinitionEndpoints();
-var customerGroups = app.MapGroup("/api/customer-groups").WithTags("Cari Grupları").RequireAuthorization();
+app.MapCustomerGroupEndpoints();
 customers.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
@@ -1288,59 +1288,6 @@ customers.MapPut("/{id:guid}/custom-fields", async (Guid id, CustomerCustomField
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
     return Results.Ok(definitions.Select(x => new CustomerCustomFieldValueView(x.Id, x.Code, x.Label, x.DataType, x.MaxLength, x.Version, x.IsRequired, normalized.GetValueOrDefault(x.Id).Value ?? "", x.OptionsJson)).ToArray());
-});
-customerGroups.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db) =>
-{
-    if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var items = await db.CustomerGroups.AsNoTracking().Where(x => x.TenantId == tenantId)
-        .OrderBy(x => x.Name).Select(x => new CustomerGroupView(x.Id, x.Code, x.Name, x.IsActive)).ToListAsync();
-    return Results.Ok(items);
-});
-customerGroups.MapPost("/", async (CustomerGroupWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
-{
-    if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var code = request.Code?.Trim().ToUpperInvariant() ?? ""; var name = request.Name?.Trim() ?? "";
-    var errors = new Dictionary<string, string[]>();
-    if (code.Length is 0 or > 40) errors["code"] = ["Grup kodu zorunludur ve en fazla 40 karakter olabilir."];
-    if (name.Length is 0 or > 120) errors["name"] = ["Grup adı zorunludur ve en fazla 120 karakter olabilir."];
-    if (errors.Count > 0) return Results.ValidationProblem(errors);
-    if (await db.CustomerGroups.AnyAsync(x => x.TenantId == tenantId && x.Code == code)) return Results.Conflict(new { error = "Bu grup kodu bu firmada zaten kullanılıyor." });
-    var group = new CustomerGroup { TenantId = tenantId, Code = code, Name = name };
-    db.CustomerGroups.Add(group);
-    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "customer-group.created", Resource = code });
-    try { await db.SaveChangesAsync(); }
-    catch (DbUpdateException ex) when (IsUniqueViolation(ex)) { return Results.Conflict(new { error = "Bu grup kodu bu firmada zaten kullanılıyor." }); }
-    return Results.Created($"/api/customer-groups/{group.Id}", new CustomerGroupView(group.Id, group.Code, group.Name, group.IsActive));
-});
-customerGroups.MapPut("/{id:guid}", async (Guid id, CustomerGroupWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
-{
-    if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var group = await db.CustomerGroups.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id);
-    if (group is null) return Results.NotFound();
-    var code = request.Code?.Trim().ToUpperInvariant() ?? ""; var name = request.Name?.Trim() ?? "";
-    var errors = new Dictionary<string, string[]>();
-    if (code.Length is 0 or > 40) errors["code"] = ["Grup kodu zorunludur ve en fazla 40 karakter olabilir."];
-    if (name.Length is 0 or > 120) errors["name"] = ["Grup adı zorunludur ve en fazla 120 karakter olabilir."];
-    if (errors.Count > 0) return Results.ValidationProblem(errors);
-    if (await db.CustomerGroups.AnyAsync(x => x.TenantId == tenantId && x.Id != id && x.Code == code))
-        return Results.Conflict(new { error = "Bu grup kodu bu firmada zaten kullanılıyor." });
-    group.Code = code; group.Name = name;
-    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "customer-group.updated", Resource = code });
-    try { await db.SaveChangesAsync(); }
-    catch (DbUpdateException ex) when (IsUniqueViolation(ex)) { return Results.Conflict(new { error = "Bu grup kodu bu firmada zaten kullanılıyor." }); }
-    return Results.Ok(new CustomerGroupView(group.Id, group.Code, group.Name, group.IsActive));
-});
-customerGroups.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
-{
-    if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var group = await db.CustomerGroups.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id);
-    if (group is null) return Results.NotFound();
-    if (await db.CustomerAccounts.AnyAsync(x => x.TenantId == tenantId && x.GroupId == id))
-        return Results.Conflict(new { error = "Bu gruba bağlı cari kartları var. Önce bu kartları başka bir gruba taşıyın veya grup alanını boşaltın." });
-    db.CustomerGroups.Remove(group);
-    db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "customer-group.deleted", Resource = group.Code });
-    await db.SaveChangesAsync();
-    return Results.NoContent();
 });
 customers.MapGet("/company-options", async (string? q, Guid? excludeId, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct) =>
 {
