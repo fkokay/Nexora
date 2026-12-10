@@ -416,3 +416,165 @@ html[data-theme="dark"] .app-shell .advanced-grid { --grid-frame: var(--erp-bord
   border-top-width: 0 !important;
   border-radius: 0 0 var(--grid-frame-radius) var(--grid-frame-radius) !important;
 }
+
+/* Shared ERP grid surface: neutral navigation chrome; selection and keyboard focus are distinct. */
+.app-shell:not(.standalone-studio) :is(.advanced-grid, .advanced-grid-toolbar.is-external) {
+  --grid-head: #f1f3f6;
+  --grid-filter-surface: #f8f9fa;
+  --grid-stripe: #fafbfc;
+  --grid-hover: #eef3f9;
+  --grid-selection: #fff5d8;
+  --grid-accent: #f6c23e;
+  --grid-accent-ink: #705000;
+  --grid-focus: #825800;
+  --grid-check-ink: #0a192f;
+}
+html[data-theme="dark"] .app-shell:not(.standalone-studio) :is(.advanced-grid, .advanced-grid-toolbar.is-external) {
+  --grid-head: var(--nx-table-head);
+  --grid-filter-surface: var(--erp-surface-soft);
+  --grid-stripe: color-mix(in srgb, var(--nx-text) 4%, var(--nx-surface));
+  --grid-hover: color-mix(in srgb, var(--nx-text) 8%, var(--nx-surface));
+  --grid-selection: color-mix(in srgb, #f6c23e 18%, var(--nx-surface));
+  --grid-accent-ink: #ffe393;
+  --grid-focus: #ffe393;
+}
+.advanced-grid { grid-template-columns: minmax(0, 1fr); }
+.advanced-grid-scroll { min-height: 0; }
+.advanced-grid.is-fullscreen { display: flex; flex-direction: column; }
+.advanced-grid.is-fullscreen > .advanced-grid-scroll { flex: 1 1 auto; height: auto; max-height: none !important; }
+.advanced-grid.is-fullscreen > .advanced-grid-toolbar { flex: none; }
+.advanced-grid.is-fullscreen > :is(.advanced-grid-import, .advanced-grid-pivot) { min-height: 0; overflow: auto; }
+.app-shell:not(.standalone-studio) .advanced-grid-toolbar :is(.advanced-grid-action, summary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  line-height: 1.15;
+}
+.app-shell:not(.standalone-studio) .advanced-grid-toolbar > .advanced-grid-icon-action { min-width: 32px; padding-inline: 7px; }
+.app-shell:not(.standalone-studio) .advanced-grid-search > svg { flex: none; }
+.app-shell:not(.standalone-studio) .advanced-grid-menu > summary.has-filters {
+  border-color: color-mix(in srgb, var(--grid-accent) 74%, var(--grid-border));
+  background: var(--grid-selection);
+  color: var(--grid-accent-ink);
+}
+.app-shell:not(.standalone-studio) .advanced-grid-menu > summary.has-filters b {
+  background: var(--grid-accent);
+  color: var(--grid-check-ink);
+}
+.advanced-grid-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--grid-frame, var(--grid-border));
+  background: var(--grid-filter-surface, var(--erp-surface-soft));
+  color: var(--grid-ink);
+}
+.advanced-grid > .advanced-grid-toolbar:not(.is-external) ~ .advanced-grid-active-filters { border-top-width: 0; }
+.app-shell .advanced-grid > .advanced-grid-active-filters ~ .advanced-grid-scroll {
+  border-top-width: 0 !important;
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+.advanced-grid:not(:has(> .advanced-grid-toolbar:not(.is-external))) > .advanced-grid-active-filters {
+  border-radius: var(--grid-frame-radius, 8px) var(--grid-frame-radius, 8px) 0 0;
+}
+.advanced-grid-active-label, .advanced-grid-filter-item { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
+.advanced-grid-active-label { font-weight: 600; white-space: nowrap; }
+.advanced-grid-filter-logic { font-size: 11px; color: var(--grid-muted); }
+.advanced-grid .advanced-grid-active-filters :is(.advanced-grid-filter-chip, .advanced-grid-clear-filters) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 27px;
+  padding: 2px 7px;
+  border: 1px solid var(--grid-border);
+  border-radius: 5px;
+  background: var(--erp-surface);
+  color: var(--grid-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.advanced-grid-filter-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.advanced-grid-filter-chip > svg { flex: none; }
+.advanced-grid .advanced-grid-active-filters .advanced-grid-clear-filters {
+  margin-inline-start: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--grid-accent-ink, var(--grid-ink));
+  font-weight: 600;
+}
+.advanced-grid .advanced-grid-active-filters :is(button:hover, button:focus-visible) { background: var(--grid-hover, var(--erp-surface)); }
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > thead > tr > th {
+  background: var(--grid-head);
+  color: var(--grid-ink);
+  font-size: 12px;
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table :is(th, td):not(:last-child) {
+  border-inline-end: 1px solid var(--nx-line-soft);
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr:not(:has(> .advanced-grid-virtual-spacer)) > td:not([colspan]) { background: var(--nx-surface); }
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr:nth-child(even):not(:has(> .advanced-grid-virtual-spacer)) > td:not([colspan]) { background: var(--grid-stripe); }
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-scroll .advanced-grid-table > tbody > tr:hover > td:not([colspan]) { background: var(--grid-hover); }
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-scroll .advanced-grid-table > tbody > tr:is(.advanced-grid-row-selected, .erp-selected-row, [aria-current="true"], [aria-selected="true"], :focus-visible) > td:not([colspan]) {
+  background: var(--grid-selection);
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-scroll .advanced-grid-table > tbody > tr:is(.advanced-grid-row-selected, .erp-selected-row, [aria-current="true"], [aria-selected="true"], :focus-visible) > td:first-child:not([colspan])::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--grid-accent);
+  pointer-events: none;
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr:focus-visible > td.advanced-grid-select-cell + td:not([colspan])::after,
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr:focus-visible > td:first-child:not(.advanced-grid-select-cell, [colspan])::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 2px solid var(--grid-focus);
+  border-radius: 3px;
+  pointer-events: none;
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table input.nx-check:is(:checked, :indeterminate) {
+  border-color: var(--grid-accent);
+  background: var(--grid-accent);
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table input.nx-check:checked::after { border-color: var(--grid-check-ink); }
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table input.nx-check:indeterminate::after { background: var(--grid-check-ink); }
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table .advanced-grid-sort {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.advanced-grid-sort > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.advanced-grid-sort > svg { flex: none; color: var(--grid-muted); }
+#root .app-shell:not(.standalone-studio) .advanced-grid :is(.advanced-grid-sort, summary, button, input, select):focus-visible {
+  outline-color: var(--grid-focus);
+}
+.advanced-grid-footer { gap: 6px 12px; font-size: 12px; }
+.advanced-grid-status { flex: 1 1 auto; font-variant-numeric: tabular-nums; }
+.advanced-grid-pagination { align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.advanced-grid-pagination button { display: inline-grid; min-width: 28px; padding: 0 4px; place-items: center; }
+.advanced-grid-pagination > span { padding-inline: 3px; white-space: nowrap; }
+@media (forced-colors: active) {
+  #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table input.nx-check { appearance: auto; }
+  #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table input.nx-check::after { display: none; }
+}
+@media print { .advanced-grid-active-filters { display: none !important; } }

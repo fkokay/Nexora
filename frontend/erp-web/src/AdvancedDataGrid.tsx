@@ -18,7 +18,7 @@ import {
   type MutableRefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Download, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Download, FileSpreadsheet, FileText, Filter, Maximize2, Minimize2, Printer, Search, SlidersHorizontal, Table2, X } from "lucide-react";
 import "./advanced-data-grid.css";
 import { openModals, usePageCommands } from "./commands/CommandProvider";
 import { BulkActionBar, type BulkAction } from "./list-page/BulkActionBar";
@@ -81,6 +81,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   externalPagination?: boolean;
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
   fixedPageSize?: number;
+  /** Multiline data varies in height; keep every row in the scroll surface rather than estimating spacers. */
+  variableRowHeight?: boolean;
   hideSearch?: boolean;
   enableRowSelection?: boolean;
   /**
@@ -489,6 +491,7 @@ export default function AdvancedDataGrid({
   minimumColumnWidths,
   fillColumns = false,
   externalPagination = false,
+  variableRowHeight = false,
   fixedPageSize,
   hideSearch = false,
   enableRowSelection = true,
@@ -923,7 +926,7 @@ export default function AdvancedDataGrid({
     });
     setCurrentKey((current) => (current !== null && !keys.has(current) ? null : current));
   }, [pageKeySignature, selectable]);
-  const virtualized = pageRows.length > 180,
+  const virtualized = !variableRowHeight && pageRows.length > 180,
     // Estimated row height for the virtual spacers: the single-line minimum per density in advanced-data-grid.css
     // (compact 26px, normal --nx-row-h-dense, comfortable --nx-row-h-comfort); taller (wrapping) rows make it approximate.
     rowHeight =
@@ -1071,14 +1074,12 @@ export default function AdvancedDataGrid({
     setScrollTop(0);
     scrollRef.current?.scrollTo({ top: 0 });
   }
+  function canSort(index: number) {
+    return !serverData || (serverData.supported?.sorting !== false &&
+      (!serverData.sortableColumns || serverData.sortableColumns.includes(index)));
+  }
   function toggleSort(index: number, event: ReactMouseEvent) {
-    if (
-      serverData &&
-      (serverData.supported?.sorting === false ||
-        (serverData.sortableColumns &&
-          !serverData.sortableColumns.includes(index)))
-    )
-      return;
+    if (!canSort(index)) return;
     const existing = sorts.find((rule) => rule.index === index);
     const next: SortRule = existing
       ? { index, direction: existing.direction === "asc" ? "desc" : "asc" }
@@ -1407,6 +1408,21 @@ export default function AdvancedDataGrid({
     resetScroll();
     remoteQuery({ filters: updated, page: 1 });
   }
+  function replaceFilters(updated: Record<number, FilterRule>, clearSearch = false) {
+    setFilters(updated);
+    if (clearSearch) setQuery("");
+    setPage(1);
+    resetScroll();
+    remoteQuery({ filters: updated, ...(clearSearch ? { search: "" } : {}), page: 1 });
+  }
+  function removeFilter(index: number) {
+    const updated = { ...filters };
+    delete updated[index];
+    replaceFilters(updated);
+  }
+  function focusFilterTool() {
+    toolbarRef.current?.querySelector<HTMLElement>(toolsCollapsed ? ".advanced-grid-view-trigger" : ".advanced-grid-filters-menu > summary")?.focus();
+  }
   function goPage(next: number) {
     const target = Math.max(1, Math.min(pageCount, next));
     resetScroll();
@@ -1639,7 +1655,8 @@ export default function AdvancedDataGrid({
           if (!cell) return null;
           const sort = sorts.find((rule) => rule.index === index),
             column = columns[index],
-            isFirst = index === visibleColumns[0];
+            isFirst = index === visibleColumns[0],
+            hasSortButton = canSort(index) && typeof cell.props.children === "string" && !cell.props.onClick;
           const content = (
             <>
               {isFirst && inlineSelection && (
@@ -1654,9 +1671,19 @@ export default function AdvancedDataGrid({
                 </span>
               )}
               <span className="advanced-grid-heading">
-                <span>{cell.props.children}</span>
-                {sort && (
-                  <small>
+                {hasSortButton ? (
+                  <button
+                    className="advanced-grid-sort"
+                    type="button"
+                    onClick={(event) => { event.stopPropagation(); updateSortFromHeader(index, event); }}
+                  >
+                    <span>{cell.props.children}</span>
+                    {!sort && <ChevronsUpDown size={12} aria-hidden="true" />}
+                    {sort && <small aria-hidden="true">{sort.direction === "asc" ? "↑" : "↓"}{sorts.length > 1 ? sorts.indexOf(sort) + 1 : ""}</small>}
+                  </button>
+                ) : <span>{cell.props.children}</span>}
+                {sort && !hasSortButton && (
+                  <small aria-hidden="true">
                     {sort.direction === "asc" ? "↑" : "↓"}
                     {sorts.length > 1 ? sorts.indexOf(sort) + 1 : ""}
                   </small>
@@ -1676,6 +1703,7 @@ export default function AdvancedDataGrid({
                 .filter(Boolean)
                 .join(" "),
               style: { ...cell.props.style, ...cellStyle(index, true) },
+              scope: cell.props.scope ?? (cell.type === "th" ? "col" : undefined),
               draggable: !headerComplex,
               onDragStart: (event: ReactDragEvent) => {
                 event.dataTransfer.setData("text/plain", String(index));
@@ -1991,7 +2019,7 @@ export default function AdvancedDataGrid({
         serverData?.hideFooter || externalPagination || undefined
       }
       role="region"
-      aria-label={tableProps["aria-label"] || "Data grid"}
+      aria-label={tableProps["aria-label"] || tableElement?.props["aria-label"] || (locale === "en" ? "Data grid" : "Veri tablosu")}
     >
       {headerExport}
       {placeToolbar(
@@ -2001,20 +2029,22 @@ export default function AdvancedDataGrid({
       >
         {!hideSearch && (
           <label className="advanced-grid-search">
-            <span aria-hidden="true">⌕</span>
+            <Search size={15} aria-hidden="true" />
             <input
               className="input-field"
               type="search"
               value={query}
               onChange={(event) => updateQuery(event.target.value)}
               placeholder={labels.search}
+              aria-label={labels.search}
             />
             <kbd>/</kbd>
           </label>
         )}
         {!hideFilters && (!serverData || serverData.supported?.filters !== false) && (
-          <details className="advanced-grid-menu" data-grid-tool ref={filtersMenuRef}>
-            <summary>
+          <details className="advanced-grid-menu advanced-grid-filters-menu" data-grid-tool ref={filtersMenuRef}>
+            <summary className={filterEntries.length ? "has-filters" : undefined}>
+              <Filter size={15} aria-hidden="true" />
               {labels.filters}
               {filterEntries.length > 0 && <b>{filterEntries.length}</b>}
             </summary>
@@ -2088,12 +2118,7 @@ export default function AdvancedDataGrid({
                 </label>
                 <button
                   type="button"
-                  onClick={() => {
-                    setFilters({});
-                    setQuery("");
-                    setPage(1);
-                    remoteQuery({ filters: {}, search: "", page: 1 });
-                  }}
+                  onClick={() => replaceFilters({}, true)}
                 >
                   {labels.clear}
                 </button>
@@ -2103,7 +2128,7 @@ export default function AdvancedDataGrid({
         )}
         {!hideColumnChooser && (
         <details className="advanced-grid-menu" data-grid-tool ref={columnsMenuRef}>
-          <summary>{labels.columns}</summary>
+          <summary><Columns3 size={15} aria-hidden="true" />{labels.columns}</summary>
           <div className="advanced-grid-popover advanced-grid-columns">
             <h3>{labels.columns}</h3>
             <label className="advanced-grid-density">
@@ -2255,7 +2280,7 @@ export default function AdvancedDataGrid({
           onClick={() => void exportExcel()}
           title={labels.exportExcel}
         >
-          XLSX
+          <FileSpreadsheet size={15} aria-hidden="true" /> XLSX
         </button>
         {!hideCsv && (
         <button
@@ -2266,7 +2291,7 @@ export default function AdvancedDataGrid({
           onClick={exportCsv}
           title={labels.exportCsv}
         >
-          CSV
+          <FileText size={15} aria-hidden="true" /> CSV
         </button>
         )}
           </>
@@ -2302,8 +2327,9 @@ export default function AdvancedDataGrid({
           disabled={filteredRows.length === 0}
           onClick={() => setPivotOpen((value) => !value)}
           title={labels.pivot}
+          aria-pressed={pivotOpen}
         >
-          {labels.pivot}
+          <Table2 size={15} aria-hidden="true" /> {labels.pivot}
         </button>
         )}
         <button
@@ -2312,8 +2338,9 @@ export default function AdvancedDataGrid({
           data-grid-tool
           onClick={() => window.print()}
           title={labels.print}
+          aria-label={labels.print}
         >
-          ▤
+          <Printer size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -2321,8 +2348,9 @@ export default function AdvancedDataGrid({
           data-grid-tool
           onClick={() => setFullscreen((value) => !value)}
           title={fullscreen ? labels.exitFullscreen : labels.fullscreen}
+          aria-label={fullscreen ? labels.exitFullscreen : labels.fullscreen}
         >
-          ⛶
+          {fullscreen ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
         </button>
         <div className="advanced-grid-view-menu">
           <button
@@ -2439,6 +2467,38 @@ export default function AdvancedDataGrid({
           )}
         </div>
       </div>,
+      )}
+      {!hideFilters && (!serverData || serverData.supported?.filters !== false) && filterEntries.length > 0 && (
+        <div className="advanced-grid-active-filters" role="group" aria-label={locale === "en" ? "Active column filters" : "Etkin sütun filtreleri"}>
+          <span className="advanced-grid-active-label"><Filter size={14} aria-hidden="true" />{locale === "en" ? "Active filters" : "Etkin filtreler"}</span>
+          {filterEntries.map(([index, rule], position) => {
+            const columnLabel = columns[Number(index)]?.label;
+            if (!columnLabel) return null;
+            return (
+              <span className="advanced-grid-filter-item" key={index}>
+                {position > 0 && <span className="advanced-grid-filter-logic">{labels[filterLogic]}</span>}
+                <button type="button" className="advanced-grid-filter-chip"
+                  aria-label={locale === "en" ? `Remove ${columnLabel} filter` : `${columnLabel} filtresini kaldır`}
+                  onClick={(event) => {
+                    const band = event.currentTarget.closest(".advanced-grid-active-filters");
+                    const chips = Array.from(band?.querySelectorAll<HTMLButtonElement>(".advanced-grid-filter-chip") ?? []);
+                    const target = chips[position + 1] ?? chips[position - 1];
+                    removeFilter(Number(index));
+                    if (target) target.focus();
+                    else focusFilterTool();
+                  }}
+                >
+                  <span><strong>{columnLabel}:</strong> {getOperatorLabel(rule.operator)} {rule.value}{rule.operator === "between" && rule.valueTo ? ` – ${rule.valueTo}` : ""}</span>
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </span>
+            );
+          })}
+          <button type="button" className="advanced-grid-clear-filters" onClick={() => {
+            replaceFilters({});
+            focusFilterTool();
+          }}>{labels.clear}</button>
+        </div>
       )}
       {importPreview && (
         <section className="advanced-grid-import">
@@ -2563,7 +2623,7 @@ export default function AdvancedDataGrid({
         aria-label={
           tableProps["aria-label"] ||
           tableElement?.props["aria-label"] ||
-          "Grid rows"
+          (locale === "en" ? "Grid rows" : "Tablo satırları")
         }
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
         onKeyDown={(event) => {
@@ -2702,13 +2762,11 @@ export default function AdvancedDataGrid({
         </section>
       )}
       <div className="advanced-grid-footer">
-        <span>
-          {labels.page} {currentPage} {labels.of} {pageCount} ·{" "}
-          {totalRows ? start + 1 : 0}–{Math.min(start + pageSize, totalRows)}{" "}
-          {labels.of} {totalRows}
+        <span className="advanced-grid-status" aria-live="polite">
+          {totalRows ? start + 1 : 0}–{Math.min(start + pageSize, totalRows)} / {totalRows} {labels.rows}
           {virtualized && <b> · {labels.virtualized}</b>}
         </span>
-        {!fixedPageSize && <label>
+        {!fixedPageSize && <label className="advanced-grid-page-size">
           <span>
             {locale === "en" ? "Rows per page" : "Sayfa başına kayıt"}
           </span>
@@ -2729,16 +2787,21 @@ export default function AdvancedDataGrid({
             className={currentPage <= 1 || serverData?.loading ? "is-disabled" : undefined}
             disabled={currentPage <= 1 || serverData?.loading}
             onClick={() => goPage(currentPage - 1)}
+            aria-label={labels.previous}
+            title={labels.previous}
           >
-            {labels.previous}
+            <ChevronLeft size={16} aria-hidden="true" />
           </button>
+          <span aria-label={`${labels.page} ${currentPage} ${labels.of} ${pageCount}`}>{currentPage} / {pageCount}</span>
           <button
             type="button"
             className={currentPage >= pageCount || serverData?.loading ? "is-disabled" : undefined}
             disabled={currentPage >= pageCount || serverData?.loading}
             onClick={() => goPage(currentPage + 1)}
+            aria-label={labels.next}
+            title={labels.next}
           >
-            {labels.next}
+            <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
