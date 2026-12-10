@@ -1,24 +1,29 @@
-import { Building2, ShieldCheck } from "lucide-react";
+import { List, Plus } from "lucide-react";
 
-export default function ProvisioningHeader() {
+type Props = {
+  listMode: boolean;
+  nextViewId: string;
+  onSwitchView: () => void;
+};
+
+export default function ProvisioningHeader({ listMode, nextViewId, onSwitchView }: Props) {
   return (
-    <div className="platform-provisioning-heading platform-provisioning-commandbar">
+    <header className="platform-provisioning-heading">
       <div>
-        <p className="eyebrow">PLATFORM YÖNETİMİ</p>
-        <h1>Yeni firma</h1>
-        <p className="muted">
-          Firma kaydı sıraya alınır. Veritabanı hazır olduğunda firma kullanıma
-          açılır.
-        </p>
+        <h1>{listMode ? "Tanımlı firmalar" : "Yeni firma"}</h1>
+        <p>{listMode
+          ? "Platforma kayıtlı firmaları, hazırlık ve lisans durumlarını görüntüleyin."
+          : "Firma bilgilerini girin, kurulum durumunu takip edin."}</p>
       </div>
-      <div className="platform-provisioning-command-actions">
-        <span className="platform-provisioning-mark">
-          <Building2 size={20} />
-        </span>
-        <span className="platform-provisioning-security">
-          <ShieldCheck size={15} /> Platform erişimi
-        </span>
-      </div>
-    </div>
+      <button
+        type="button"
+        className="platform-provisioning-list-toggle"
+        aria-controls={nextViewId}
+        onClick={onSwitchView}
+      >
+        {listMode ? <Plus size={21} aria-hidden="true" /> : <List size={21} aria-hidden="true" />}
+        {listMode ? "Yeni firma" : "Tanımlı firmalar"}
+      </button>
+    </header>
   );
 }

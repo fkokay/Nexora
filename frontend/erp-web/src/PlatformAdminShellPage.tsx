@@ -22,8 +22,9 @@ export function PlatformAdminShellPage({
   onSignOut,
 }: Props) {
   const english = locale === "en";
+  const companyWorkspace = page === "platform-tenants";
   return (
-    <div className="platform-admin-shell">
+    <div className={companyWorkspace ? "platform-admin-shell is-company-workspace" : "platform-admin-shell"}>
       <aside className="platform-admin-sidebar">
         <div className="side-brand">
           <span className="brand-mark small">
@@ -42,16 +43,20 @@ export function PlatformAdminShellPage({
           <button
             className={`nav-item ${page === "platform-tenants" ? "active" : ""}`}
             onClick={() => onNavigate("platform-tenants")}
+            aria-current={companyWorkspace ? "page" : undefined}
+            title={english ? "Companies" : "Firmalar"}
           >
-            <Building2 size={18} />
-            {english ? "Companies" : "Firmalar"}
+            <Building2 size={18} aria-hidden="true" />
+            <span>{english ? "Companies" : "Firmalar"}</span>
           </button>
           <button
             className={`nav-item ${page === "platform-license-issuance" ? "active" : ""}`}
             onClick={() => onNavigate("platform-license-issuance")}
+            aria-current={page === "platform-license-issuance" ? "page" : undefined}
+            title={english ? "Licenses" : "Lisanslar"}
           >
-            <KeyRound size={18} />
-            {english ? "Licenses" : "Lisanslar"}
+            <KeyRound size={18} aria-hidden="true" />
+            <span>{english ? "Licenses" : "Lisanslar"}</span>
           </button>
         </nav>
         <div className="platform-admin-sidebar-bottom">
@@ -78,19 +83,19 @@ export function PlatformAdminShellPage({
       <main className="platform-admin-main">
         <header className="platform-admin-topbar">
           <div>
-            <span>{english ? "Platform Admin" : "Platform yönetimi"}</span>
-            <b>
-              {page === "platform-license-issuance"
-                ? english
-                  ? "License issuance"
-                  : "Lisans oluştur"
-                : english
-                  ? "Companies"
-                  : "Firmalar"}
-            </b>
+            {companyWorkspace && (
+              <span className="platform-admin-company-brand">
+                <span aria-hidden="true">N</span>
+                Nexora ERP
+              </span>
+            )}
+            <span>{english ? "Platform Admin" : companyWorkspace ? "Platform Yönetimi" : "Platform yönetimi"}</span>
+            {!companyWorkspace && (
+              <b>{english ? "License issuance" : "Lisans oluştur"}</b>
+            )}
           </div>
           <div
-            className="locale-switch"
+            className={companyWorkspace ? "platform-admin-company-utilities" : "locale-switch"}
             role="group"
             aria-label={english ? "Language" : "Dil"}
           >
@@ -110,10 +115,14 @@ export function PlatformAdminShellPage({
             </button>
             <button
               type="button"
-              className="secondary small-button"
+              className={companyWorkspace ? undefined : "secondary small-button"}
+              aria-label={english ? "Sign out" : "Oturumu kapat"}
+              title={english ? "Sign out" : "Oturumu kapat"}
               onClick={onSignOut}
             >
-              {english ? "Sign out" : "Oturumu kapat"}
+              {companyWorkspace
+                ? <LogOut size={16} aria-hidden="true" />
+                : english ? "Sign out" : "Oturumu kapat"}
             </button>
           </div>
         </header>

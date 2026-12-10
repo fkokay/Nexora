@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import ProvisioningCompanyList from "./platform-tenant-provisioning/components/ProvisioningCompanyList";
 import ProvisioningForm from "./platform-tenant-provisioning/components/ProvisioningForm";
@@ -56,6 +56,9 @@ export default function PlatformTenantProvisioningPage({
   const [job, setJob] = useState<ProvisioningStatus | null>(null);
   const [companies, setCompanies] = useState<PlatformTenantSummary[]>([]);
   const [companySearch, setCompanySearch] = useState("");
+  const [view, setView] = useState<"create" | "list">("create");
+  const companyListId = useId();
+  const companyFormId = useId();
   const [companiesLoading, setCompaniesLoading] = useState(true);
   const [companiesError, setCompaniesError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -178,34 +181,42 @@ export default function PlatformTenantProvisioningPage({
   };
 
   return (
-    <div className="page-heading platform-provisioning-page">
-      <ProvisioningHeader />
-      <ProvisioningSteps job={job} />
-      <ProvisioningCompanyList
-        companies={companies}
-        search={companySearch}
-        loading={companiesLoading}
-        error={companiesError}
-        onSearchChange={setCompanySearch}
+    <div className="platform-provisioning-page">
+      <ProvisioningHeader
+        listMode={view === "list"}
+        nextViewId={view === "list" ? companyFormId : companyListId}
+        onSwitchView={() => setView((previous) => previous === "list" ? "create" : "list")}
       />
-      <ProvisioningForm
-        form={form}
-        error={error}
-        busy={busy}
-        onChange={update}
-        onSubmit={submit}
-      />
-      {job && (
-        <ProvisioningJobStatus
-          job={job}
-          pollError={pollError}
-          busy={busy}
-          errorText={(code) =>
-            errorText[code] ?? "Hazırlık işlemi tamamlanamadı."
-          }
-          onRetry={() => void retry()}
+      <div id={companyListId} hidden={view !== "list"}>
+        <ProvisioningCompanyList
+          companies={companies}
+          search={companySearch}
+          loading={companiesLoading}
+          error={companiesError}
+          onSearchChange={setCompanySearch}
         />
-      )}
+      </div>
+      <div id={companyFormId} className="platform-provisioning-create" hidden={view !== "create"}>
+        <ProvisioningSteps job={job} />
+        <ProvisioningForm
+          form={form}
+          error={error}
+          busy={busy}
+          onChange={update}
+          onSubmit={submit}
+        />
+        {job && (
+          <ProvisioningJobStatus
+            job={job}
+            pollError={pollError}
+            busy={busy}
+            errorText={(code) =>
+              errorText[code] ?? "Hazırlık işlemi tamamlanamadı."
+            }
+            onRetry={() => void retry()}
+          />
+        )}
+      </div>
     </div>
   );
 }
