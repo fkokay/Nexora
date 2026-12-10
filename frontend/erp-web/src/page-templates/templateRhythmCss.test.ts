@@ -6,6 +6,10 @@ const css = readFileSync(resolve(process.cwd(), "src/page-templates/page-templat
 
 // jsdom yerleşim ölçmez; ritim ve yükseklik kuralları CSS metninden doğrulanır.
 describe("kalıp dikey ritmi ve denetim yüksekliği", () => {
+  it("caps ordinary grid height without making short lists fill unused vertical space", () => {
+    expect(css).toMatch(/\.advanced-grid:not\(\.is-fullscreen\) \.advanced-grid-scroll:not\(\.is-virtualized\) \{ height: auto; max-height: var\(--list-fill-h\); \}/);
+    expect(css).toMatch(/\.advanced-grid:not\(\.is-fullscreen\) \.advanced-grid-scroll\.is-virtualized \{ height: var\(--list-fill-h\); max-height: var\(--list-fill-h\); \}/);
+  });
   it("ortak değişkenleri tanımlar", () => {
     expect(css).toMatch(/:root \{ --nx-page-pad: 20px; --nx-section-gap: 12px; --nx-tpl-control-h: var\(--nx-control-h, 31px\); \}/);
   });

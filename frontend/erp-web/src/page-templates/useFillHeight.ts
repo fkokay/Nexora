@@ -5,10 +5,8 @@ const MIN_SCROLL = 220;
 /** Sayfanın altında bırakılan boşluk (çalışma alanının alt iç boşluğu 20 px). */
 const BOTTOM_GAP = 24;
 
-/**
- * Liste kalıbında ızgaranın satır alanını pencerenin altına kadar uzatır, sayfa kaydırması oluşturmaz: kabuğun alt kenarı ile
- * pencere alt kenarı arasındaki boşluk ızgaranın kaydırma alanına eklenir (`--list-fill-h`). Uzun listede satırlar ızgaranın
- * içinde kayar. Kart kipinde (dar ekran) ya da ızgara yoksa değişken silinir, ızgara kendi yüksekliğinde kalır.
+/** Calculates the available grid-scroll height, as a cap for ordinary lists and a viewport for virtualized lists.
+ * Cards and full-screen grids retain their own height rules.
  */
 export function useFillHeight(listRef: RefObject<HTMLDivElement | null>, enabled: boolean) {
   useEffect(() => {

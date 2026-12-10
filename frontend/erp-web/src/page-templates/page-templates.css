@@ -266,7 +266,9 @@
 .page-shell-action { display: inline-flex; align-items: center; gap: 6px; }
 .page-shell-action-icon { flex: 0 0 auto; }
 /* Liste ızgarası pencerenin altına kadar uzar (useFillHeight); satırlar ızgaranın içinde kayar, sayfa kaymaz. */
-.list-template-list[data-fill] .advanced-grid:not(.is-fullscreen) .advanced-grid-scroll { height: var(--list-fill-h); max-height: var(--list-fill-h); }
+/* Ordinary lists use natural content height up to the workspace cap. Virtualized lists still need an explicit viewport. */
+.list-template-list[data-fill] .advanced-grid:not(.is-fullscreen) .advanced-grid-scroll:not(.is-virtualized) { height: auto; max-height: var(--list-fill-h); }
+.list-template-list[data-fill] .advanced-grid:not(.is-fullscreen) .advanced-grid-scroll.is-virtualized { height: var(--list-fill-h); max-height: var(--list-fill-h); }
 /* Kayıt kartının bilgi kutusu tek satırlık ince şerittir: başlık ve metin yan yana. */
 .record-template-page .record-template-above > .tenant-page-alert { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; padding: 7px 12px !important; font-size: 12.5px; line-height: 1.4; }
 .record-template-page .record-template-above > .tenant-page-alert > strong { font-size: 12.5px; }
