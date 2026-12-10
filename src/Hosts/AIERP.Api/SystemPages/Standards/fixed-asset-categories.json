@@ -3,7 +3,7 @@
   "title": "Duran varlık kategorileri",
   "description": "Kategori varsayılanlarını tanımlayın ve kullanım sayılarını izleyin.",
   "module": "Duran Varlık",
-  "version": 1,
+  "version": 2,
   "stage": "preview",
   "items": {
     "component:suzgec": {
@@ -33,6 +33,14 @@
       "requires": [
         "component:duzenleDialog",
         "component:liste"
+      ]
+    },
+    "component:kategoriSil": {
+      "since": 2,
+      "label": "Kullanılmayan kategoriyi sil",
+      "requires": [
+        "component:liste",
+        "query:sil"
       ]
     },
     "component:pasiflestir": {
@@ -134,8 +142,37 @@
     "query:pasifeAl": {
       "since": 1,
       "label": "Kategoriyi pasifleştir"
+    },
+    "query:sil": {
+      "since": 2,
+      "label": "Kullanılmayan kategoriyi sil"
     }
   },
+  "updates": [
+    {
+      "id": "kategori-islem",
+      "label": "Kategori satır işlemleri ve kullanılmayan kategoriyi silme",
+      "below": 2,
+      "add": ["component:kategoriSil", "query:sil"],
+      "set": [
+        { "component": "liste", "prop": "rowActions", "from": [["pasiflestir"]] },
+        { "component": "duzenle", "prop": "slot", "from": ["actions"] }
+      ]
+    },
+    {
+      "id": "kategori-liste",
+      "label": "Kategori tablosu başlığı, araması ve kalıntı değer etiketi",
+      "below": 2,
+      "set": [
+        { "component": "liste", "prop": "title", "from": [null] },
+        { "component": "liste", "prop": "showGridSearch", "from": [null] },
+        {
+          "component": "liste", "prop": "columnLabels",
+          "from": [["code=Kod", "name=Ad", "defaultUsefulLifeMonths=Faydalı ömür (ay)", "defaultResidualPercent=Kılıntı değer %", "defaultVukUsefulLifeCode=VUK kodu", "assetCount=Kıymet sayısı", "isActive=Durum"]]
+        }
+      ]
+    }
+  ],
   "definition": {
     "schemaVersion": 2,
     "components": [
@@ -162,7 +199,9 @@
         "type": "dataTable",
         "name": "liste",
         "props": {
+          "title": "Kategoriler",
           "query": "kategoriler",
+          "showGridSearch": false,
           "columns": [
             "code",
             "name",
@@ -176,7 +215,7 @@
             "code=Kod",
             "name=Ad",
             "defaultUsefulLifeMonths=Faydalı ömür (ay)",
-            "defaultResidualPercent=Kılıntı değer %",
+            "defaultResidualPercent=Kalıntı değer (%)",
             "defaultVukUsefulLifeCode=VUK kodu",
             "assetCount=Kıymet sayısı",
             "isActive=Durum"
@@ -194,7 +233,9 @@
             "Pasif=info"
           ],
           "rowActions": [
-            "pasiflestir"
+            "duzenle",
+            "pasiflestir",
+            "kategoriSil"
           ],
           "slot": "list"
         }
@@ -222,7 +263,7 @@
           "dialogId": "duzenleDialog",
           "disabledWhen": "liste.seciliSatir.id == null",
           "disabledReason": "Önce bir kategori seçin.",
-          "slot": "actions"
+          "slot": "rowActions"
         }
       },
       {
@@ -242,6 +283,25 @@
           "visibleWhen": "liste.seciliSatir.isActive == true",
           "disabledWhen": "kullanici.rol != 'TenantAdmin'",
           "disabledReason": "Kategorileri yalnız firma yöneticisi değiştirebilir.",
+          "slot": "rowActions"
+        }
+      },
+      {
+        "id": "kategoriSil",
+        "type": "button",
+        "name": "kategoriSil",
+        "props": {
+          "text": "Sil",
+          "variant": "danger",
+          "actionType": "query",
+          "queryId": "sil",
+          "confirmEnabled": true,
+          "confirmText": "“{{liste.seciliSatir.name}}” ({{liste.seciliSatir.code}}) kategorisi kalıcı olarak silinsin mi?",
+          "successMessage": "Kategori silindi.",
+          "refreshQueries": ["kategoriler"],
+          "visibleWhen": "liste.seciliSatir.id != null",
+          "disabledWhen": "kullanici.rol != 'TenantAdmin' || liste.seciliSatir.assetCount != 0 || liste.seciliSatir.rowVersion == null",
+          "disabledReason": "Yalnızca hiçbir kıymete bağlı olmayan ve güncel kategoriler silinebilir.",
           "slot": "rowActions"
         }
       },
@@ -540,6 +600,25 @@
             "name": "id",
             "binding": "{{liste.seciliSatir.id}}",
             "type": "guid"
+          }
+        ]
+      },
+      {
+        "id": "sil",
+        "name": "sil",
+        "kind": "delete",
+        "operation": "duranVarlik.kategori.sil",
+        "runOn": "manual",
+        "parameters": [
+          {
+            "name": "id",
+            "binding": "{{liste.seciliSatir.id}}",
+            "type": "guid"
+          },
+          {
+            "name": "rowVersion",
+            "binding": "{{liste.seciliSatir.rowVersion}}",
+            "type": "text"
           }
         ]
       }

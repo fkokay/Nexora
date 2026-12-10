@@ -129,6 +129,8 @@ internal static partial class ErpOperationCatalog
         yield return Write(FixedAssetModule, "duranVarlik.kategori.olustur", "Duran varlık kategorisi oluştur", "insert", "POST", cats, BodyParameters<FixedAssetRegisterEndpoints.CategoryRequest>(sourceBacked: false, exclude: "rowVersion"), Record(Cols("id:guid", "code:text", "name:text", "defaultUsefulLifeMonths:int", "defaultResidualPercent:decimal", "defaultVukUsefulLifeCode:text", "isActive:bool", "rowVersion:text")), null, null);
         yield return Write(FixedAssetModule, "duranVarlik.kategori.guncelle", "Duran varlık kategorisini güncelle", "update", "PUT", cats + "/{id}", [Route("id"), .. BodyParameters<FixedAssetRegisterEndpoints.CategoryRequest>(sourceBacked: false, exclude: "code")], Record(Cols("id:guid", "code:text", "name:text", "defaultUsefulLifeMonths:int", "defaultResidualPercent:decimal", "defaultVukUsefulLifeCode:text", "isActive:bool", "rowVersion:text")), null, null);
         yield return Write(FixedAssetModule, "duranVarlik.kategori.pasiflestir", "Duran varlık kategorisini pasifleştir", "update", "POST", cats + "/{id}/deactivate", [Route("id")], Record(Cols("id:guid", "code:text", "isActive:bool")), null, null);
+        yield return Write(FixedAssetModule, "duranVarlik.kategori.sil", "Kullanılmayan duran varlık kategorisini sil", "delete", "DELETE", cats + "/{id}",
+            [Route("id"), Query("rowVersion", "text") with { Required = true }], None, null, null, requiresTenantAdmin: true);
         // ---- Zimmet ----
         yield return Read(FixedAssetModule, "duranVarlik.zimmet.listele", "Duran varlık zimmet geçmişi", asset + "/assignments", [id],
             List(Columns<AssetAssignmentView>(), null));

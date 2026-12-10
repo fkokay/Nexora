@@ -99,6 +99,7 @@ duranVarlik.kategori.guncelle
 duranVarlik.kategori.listele
 duranVarlik.kategori.olustur
 duranVarlik.kategori.pasiflestir
+duranVarlik.kategori.sil
 duranVarlik.kiymet.getir
 duranVarlik.kiymet.listele
 duranVarlik.kiymet.olustur

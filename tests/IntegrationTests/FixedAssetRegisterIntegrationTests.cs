@@ -1,8 +1,9 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -116,6 +117,62 @@ public sealed class FixedAssetRegisterIntegrationTests
         Assert.DoesNotContain(isolatedBody.RootElement.EnumerateArray(), x => x.GetProperty("code").GetString() == "YAB");
     }
 
+    [Fact]
+    public async Task Category_delete_requires_current_admin_and_blocks_active_and_disposed_asset_links()
+    {
+        await using var factory = await SeededFactoryAsync();
+        var versionBytes = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var unused = new FixedAssetCategory { TenantId = Tenant, Code = "BOS", Name = "Boş kategori", DefaultUsefulLifeMonths = 12, RowVersion = versionBytes };
+        var foreign = new FixedAssetCategory { TenantId = ErpOperationCatalogTests.TenantB, Code = "YAB", Name = "Başka firma", DefaultUsefulLifeMonths = 12, RowVersion = versionBytes };
+        var tenantUser = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"); // Reader from shared fixture.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.FixedAssetCategories.AddRange(unused, foreign);
+            await db.SaveChangesAsync();
+            var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            platform.TenantPermissionRules.Add(new TenantPermissionRule
+            {
+                TenantId = Tenant, SubjectType = TenantPermissionSubjectType.User, SubjectUserId = tenantUser,
+                PermissionCode = "erp.fixed-assets.delete", ResourceType = "erp.fixed-assets", Effect = TenantPermissionEffect.Allow, IsActive = true
+            });
+            await platform.SaveChangesAsync();
+        }
+        var version = Convert.ToBase64String(versionBytes);
+        static string Route(Guid id, string version) => $"/api/fixed-assets/categories/{id}?rowVersion={Uri.EscapeDataString(version)}";
+        using var client = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.DeleteAsync(Route(unused.Id, version))).StatusCode);
+        ErpOperationCatalogTests.SetIdentity(client, tenantUser, "TenantUser");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(Route(unused.Id, version))).StatusCode);
+        ErpOperationCatalogTests.SetIdentity(client, tenantUser, "TenantAdmin");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(Route(unused.Id, version))).StatusCode);
+
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(Route(foreign.Id, version))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.DeleteAsync($"/api/fixed-assets/categories/{unused.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(Route(unused.Id, "old-revision"))).StatusCode);
+        foreach (var linked in new[] { CategoryA, CategoryB })
+        {
+            using var rejected = await client.DeleteAsync(Route(linked, version));
+            Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+            using var body = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync());
+            Assert.Contains("bir kıymete bağlı", body.RootElement.GetProperty("error").GetString());
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(Route(unused.Id, version))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(Route(unused.Id, version))).StatusCode);
+
+        await using var finalScope = factory.Services.CreateAsyncScope();
+        var finalDb = finalScope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Equal(new[] { CategoryA, CategoryB }, await finalDb.FixedAssets.Where(x => x.TenantId == Tenant)
+            .OrderBy(x => x.Id).Select(x => x.CategoryId!.Value).ToArrayAsync());
+        Assert.True(await finalDb.FixedAssetCategories.AnyAsync(x => x.Id == foreign.Id));
+        Assert.Equal(2, await finalDb.FixedAssetCategories.CountAsync(x => x.TenantId == Tenant));
+        var audit = Assert.Single(await finalDb.AuditEvents.Where(x => x.Action == "fixed-asset.category-deleted").ToListAsync());
+        Assert.Equal(Tenant, audit.TenantId);
+        Assert.Equal(ErpOperationCatalogTests.Admin, audit.UserId);
+        Assert.Equal("BOS", audit.Resource);
+    }
+
     private static async Task<ErpOperationCatalogTests.ErpOperationApiFactory> SeededFactoryAsync()
     {
         var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
@@ -125,7 +182,7 @@ public sealed class FixedAssetRegisterIntegrationTests
         var active = new EmployeeRecord { Id = EmployeeActive, TenantId = Tenant, PersonnelCode = "P-A", FullName = "Active Person", Department = "IT", HireDate = new DateOnly(2020, 1, 1) };
         var exited = new EmployeeRecord { Id = EmployeeTerminated, TenantId = Tenant, PersonnelCode = "P-T", FullName = "Exited Person", Department = "IT", Status = EmployeeEmploymentStatus.Terminated, HireDate = new DateOnly(2020, 1, 1) };
         db.EmployeeRecords.AddRange(active, exited);
-        db.FixedAssetCategories.AddRange(new FixedAssetCategory { Id = CategoryA, TenantId = Tenant, Code = "MAK", Name = "Makine", DefaultUsefulLifeMonths = 60 }, new FixedAssetCategory { Id = CategoryB, TenantId = Tenant, Code = "TAS", Name = "Taşıt", DefaultUsefulLifeMonths = 60 });
+        db.FixedAssetCategories.AddRange(new FixedAssetCategory { Id = CategoryA, TenantId = Tenant, Code = "MAK", Name = "Makine", DefaultUsefulLifeMonths = 60, RowVersion = [1, 2, 3, 4, 5, 6, 7, 8] }, new FixedAssetCategory { Id = CategoryB, TenantId = Tenant, Code = "TAS", Name = "Taşıt", DefaultUsefulLifeMonths = 60, RowVersion = [1, 2, 3, 4, 5, 6, 7, 8] });
         db.FixedAssets.AddRange(new FixedAsset { Id = Asset, TenantId = Tenant, AssetCode = "DV-REG", Name = "Test asset", Category = "Makine", CategoryId = CategoryA, AcquisitionDate = new DateOnly(2024, 1, 1), InServiceDate = new DateOnly(2024, 1, 1), AcquisitionCostBase = 1000m, AccumulatedDepreciationBase = 300m, UsefulLifeMonths = 60 },
             new FixedAsset { Id = AssetDisposed, TenantId = Tenant, AssetCode = "DV-DISP", Name = "Disposed", Category = "Taşıt", CategoryId = CategoryB, AcquisitionDate = new DateOnly(2024, 1, 1), InServiceDate = new DateOnly(2024, 1, 1), AcquisitionCostBase = 500m, AccumulatedDepreciationBase = 100m, UsefulLifeMonths = 60, Status = FixedAssetStatus.Disposed });
         db.FixedAssetAssignments.AddRange(new FixedAssetAssignment { TenantId = Tenant, AssetId = Asset, EmployeeId = EmployeeActive, AssignedDate = new DateOnly(2024, 1, 1) }, new FixedAssetAssignment { TenantId = Tenant, AssetId = Asset, EmployeeId = EmployeeTerminated, AssignedDate = new DateOnly(2024, 2, 1) }, new FixedAssetAssignment { TenantId = Tenant, AssetId = AssetDisposed, EmployeeId = EmployeeActive, AssignedDate = new DateOnly(2024, 1, 1), ReturnedDate = new DateOnly(2024, 6, 1) });
