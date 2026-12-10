@@ -1,3 +1,4 @@
+import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, Circle, CircleAlert } from "lucide-react";
 import { FinancePage } from "./FinancePages";
@@ -141,18 +142,14 @@ function LedgerOverview({
 
   return (
     <div className="finance-page finance-workbench-page fh-page list-v2 ledger-overview-page">
-      <div className="page-heading list-v2-heading fh-head">
-        <div className="fh-head-main">
-          <span className="fh-eyebrow">Genel muhasebe</span>
-          <div className="list-v2-title">
-            <h1 title="Hesap planı, fiş ve mali raporlar için muhasebe çalışma alanı.">
-              Muhasebe özeti
-            </h1>
-          </div>
-        </div>
-        <div className="heading-actions">
+      <PageHeadingFrame
+        identity={<>
+          <PageHeadingIdentity title="Muhasebe özeti" description="Hesap planı, fiş ve mali raporlar için muhasebe çalışma alanı." />
+          <p className="nx-page-heading__description">Genel muhasebe</p>
+        </>}
+        actions={<>
           {tab === "profiles" && (
-            <button type="button" className="primary" onClick={() => {
+            <button type="button" className="primary page-shell-action page-shell-action--primary" onClick={() => {
               const form = document.querySelector<HTMLFormElement>(".ledger-overview-page .accounting-rule-form-host form");
               // Kayıt sürerken formun gönder düğmesi pasiftir; ikinci gönderim yapılmaz.
               if (form && !form.querySelector('[type="submit"]:disabled')) form.requestSubmit();
@@ -160,21 +157,21 @@ function LedgerOverview({
               Kaydet
             </button>
           )}
-          <button type="button" className="secondary" onClick={() => go("finance-trial-balance")}>
+          <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={() => go("finance-trial-balance")}>
             Mizan
           </button>
-          <button type="button" className="secondary" onClick={() => go("finance-balance-sheet")}>
+          <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={() => go("finance-balance-sheet")}>
             Bilanço
           </button>
-          <button type="button" className="secondary" onClick={() => go("finance-transfer-sources")}>
+          <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={() => go("finance-transfer-sources")}>
             <span>Aktar</span>
             {isReady(sources) && <span>({sourceRows.length.toLocaleString("tr-TR")})</span>}
           </button>
-          <button type="button" className={tab === "profiles" ? "secondary" : "primary"} onClick={() => go("finance-journal-voucher-document")}>
+          <button type="button" className={tab === "profiles" ? "secondary page-shell-action page-shell-action--normal" : "primary page-shell-action page-shell-action--primary"} onClick={() => go("finance-journal-voucher-document")}>
             Yeni yevmiye fişi
           </button>
-        </div>
-      </div>
+        </>}
+      />
 
       <div className="dd-tabs" role="tablist" aria-label="Genel muhasebe bölümleri">
         <button

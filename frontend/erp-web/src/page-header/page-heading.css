@@ -142,3 +142,13 @@
   margin-left: 0;
   white-space: normal;
 }
+
+/* Visible descriptions and existing native toolbar group semantics. */
+#root .nx-page-heading__description { margin: 4px 0 0; color: var(--nx-muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+#root .nx-native-heading-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+@container nx-page-heading (max-width: 680px) {
+  #root .nx-native-heading-toolbar { justify-content: flex-start; }
+}
+
+/* Keep native text legible in the existing dark theme; gold controls keep dark ink. */
+html[data-theme="dark"] #root .nx-page-heading { --nx-heading-title: var(--nx-text); }

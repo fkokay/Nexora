@@ -1,3 +1,4 @@
+import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import React, { useState } from "react";
 import { Send, ShieldCheck, Sparkles } from "lucide-react";
 import { api } from "./erpApi";
@@ -48,22 +49,14 @@ export function ERPAssistantPage({ token }: { token: string }) {
   }
   return (
     <section className="erp-assistant-page">
-      <div className="erp-assistant-hero screen-page-header">
-        <div className="erp-assistant-mark">
-          <Sparkles size={22} />
-        </div>
-        <div>
-          <p className="eyebrow">GELİŞTİRME VE UYARLAMA · AI ARAÇLARI</p>
-          <h1>AI ERP Asistanı</h1>
-          <p>
-            Stok ve depo bilgilerini doğal dille sorun. Asistan yalnızca
-            hesabınızın erişebildiği kayıtları okur.
-          </p>
-        </div>
-        <span className="erp-assistant-readonly">
-          <ShieldCheck size={15} /> Salt okunur
-        </span>
-      </div>
+      <PageHeadingFrame
+        identity={<>
+          <PageHeadingIdentity title="AI ERP Asistanı" aside={
+            <span className="erp-assistant-readonly"><ShieldCheck size={15} aria-hidden="true" /> Salt okunur</span>
+          } />
+          <p className="nx-page-heading__description">Stok ve depo bilgilerini doğal dille sorun. Asistan yalnızca hesabınızın erişebildiği kayıtları okur.</p>
+        </>}
+      />
       <div className="erp-assistant-workspace">
         <div className="erp-assistant-conversation" aria-live="polite">
           {turns.length === 0 && !busy ? (

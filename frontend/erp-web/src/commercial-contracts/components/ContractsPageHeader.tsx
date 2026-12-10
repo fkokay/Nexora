@@ -1,3 +1,4 @@
+import { PageHeadingFrame, PageHeadingIdentity } from "../../page-header/PageHeadingFrame";
 import { Download, Plus, RefreshCw } from "lucide-react";
 import type { Translate } from "../types";
 
@@ -24,45 +25,26 @@ export default function ContractsPageHeader({
   onExportCsv,
 }: Props) {
   return (
-    <>
-    <div className="page-heading list-v2-heading">
-      <div className="list-v2-title">
-        <h1 title={tx("Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.")}>{tx("Ticari sözleşmeler")}</h1>
-        {total != null && <span className="list-v2-count"><span>{total.toLocaleString("tr-TR")}</span> <span>{tx("kayıt")}</span></span>}
-      </div>
-    </div>
-    <div className="page-shell-bar" role="toolbar" aria-label={tx("İşlemler")}>
-      <div className="page-shell-bar-left">
-      {canEdit && (
-        <button type="button" className="primary" onClick={onCreate}>
+    <PageHeadingFrame
+      identity={<PageHeadingIdentity title={tx("Ticari sözleşmeler")}
+        description={tx("Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.")}
+        aside={total != null ? <span className="list-v2-count"><span>{total.toLocaleString("tr-TR")}</span> <span>{tx("kayıt")}</span></span> : undefined} />}
+      actions={<div className="nx-native-heading-toolbar" role="toolbar" aria-label={tx("İşlemler")}>
+        {canEdit && <button type="button" className="primary page-shell-action page-shell-action--primary" onClick={onCreate}>
           <Plus size={17} aria-hidden="true" /> {tx("Yeni sözleşme")}
+        </button>}
+        <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={onRefresh}>
+          <RefreshCw size={15} aria-hidden="true" /> {tx("Yenile")}
         </button>
-      )}
-      <button type="button" className="secondary" onClick={onRefresh}>
-        <RefreshCw size={15} aria-hidden="true" /> {tx("Yenile")}
-      </button>
-      </div>
-      <div className="page-shell-bar-right">
-      <button
-        type="button"
-        className="secondary"
-        onClick={onExportXlsx}
-        disabled={!canExport}
-        title={tx("Listelenen sözleşmeleri XLSX olarak indir")}
-      >
-        <Download size={15} aria-hidden="true" /> XLSX
-      </button>
-      <button
-        type="button"
-        className="secondary"
-        onClick={onExportCsv}
-        disabled={!canExport}
-        title={tx("Listelenen sözleşmeleri CSV olarak indir")}
-      >
-        <Download size={15} aria-hidden="true" /> CSV
-      </button>
-      </div>
-    </div>
-    </>
+        <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={onExportXlsx}
+          disabled={!canExport} title={tx("Listelenen sözleşmeleri XLSX olarak indir")}>
+          <Download size={15} aria-hidden="true" /> XLSX
+        </button>
+        <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={onExportCsv}
+          disabled={!canExport} title={tx("Listelenen sözleşmeleri CSV olarak indir")}>
+          <Download size={15} aria-hidden="true" /> CSV
+        </button>
+      </div>}
+    />
   );
 }

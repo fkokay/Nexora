@@ -1,3 +1,4 @@
+import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GridExportActions } from "./AdvancedDataGrid";
 import { csvExportCommand } from "./commands/gridCommands";
@@ -999,16 +1000,13 @@ export default function GeneralLedgerPage({
         >
         </ListPageHeader>
       ) : accountFormOpen || view === "voucher" || isReportView || ownsHeader ? null : (
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">GENEL MUHASEBE</p>
-            <h1>{viewTitles[view]}</h1>
-            <p>{viewDescriptions[view]}</p>
-          </div>
-          <div className="heading-actions">
-            <button className="secondary small-button" onClick={() => void load()}>Yenile</button>
-          </div>
-        </div>
+        <PageHeadingFrame
+          identity={<>
+            <PageHeadingIdentity title={viewTitles[view]} />
+            <p className="nx-page-heading__description">{viewDescriptions[view]}</p>
+          </>}
+          actions={<button type="button" className="secondary small-button page-shell-action page-shell-action--normal" onClick={() => void load()}>Yenile</button>}
+        />
       )}
       {/* The voucher form shows its own notice under its header and its errors next to the save bar. */}
       {error && !accountFormOpen && view !== "voucher" && <p className="error-banner">{error}</p>}

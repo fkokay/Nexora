@@ -1,3 +1,4 @@
+import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { localizedText } from "./locale";
 import {
@@ -926,18 +927,13 @@ export function TenantModuleScreen({
 
   return (
     <div className="module-menu-screen">
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">
-            TENANT MODÜLÜ · {selection.moduleCode} · v{selection.version}
-          </p>
-          <h1>{selection.entry.label}</h1>
-          <p className="muted">
-            Bu modül eylemi izole WASM çalışma alanında yürütülür. Modüller ERP
-            veritabanına veya ağa doğrudan erişemez.
-          </p>
-        </div>
-      </div>
+      <PageHeadingFrame identity={<>
+        <PageHeadingIdentity title={selection.entry.label} />
+        <p className="nx-page-heading__description">TENANT MODÜLÜ · {selection.moduleCode} · v{selection.version}</p>
+        <p className="nx-page-heading__description">
+          Bu modül eylemi izole WASM çalışma alanında yürütülür. Modüller ERP veritabanına veya ağa doğrudan erişemez.
+        </p>
+      </>} />
       <section className="panel module-menu-panel">
         <div>
           <b>Modül eylemi</b>

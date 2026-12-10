@@ -1,4 +1,5 @@
-import { Plus, Settings2 } from "lucide-react";
+import { PageHeadingFrame, PageHeadingIdentity } from "../../page-header/PageHeadingFrame";
+import { Plus } from "lucide-react";
 
 type Props = {
   admin: boolean;
@@ -21,24 +22,17 @@ export function BusinessRulesHeader({
 }: Props) {
   return (
     <>
-      <header className="rules-hero screen-page-header">
-        <div className="rules-hero-icon">
-          <Settings2 size={22} />
-        </div>
-        <div>
-          <p className="eyebrow">OTOMASYON · ERP OLAYLARI</p>
-          <h1>İş kuralları</h1>
-          <p>
-            Desteklenen ERP olaylarını koşullara göre onay akışlarına
-            yönlendirin.
-          </p>
-        </div>
-        {canCreate && (
-          <button className="primary" onClick={onCreate}>
-            <Plus size={16} /> Yeni kural
+      <PageHeadingFrame
+        identity={<>
+          <PageHeadingIdentity title="İş kuralları" />
+          <p className="nx-page-heading__description">Desteklenen ERP olaylarını koşullara göre onay akışlarına yönlendirin.</p>
+        </>}
+        actions={canCreate ? (
+          <button type="button" className="primary page-shell-action page-shell-action--primary" onClick={onCreate}>
+            <Plus size={16} aria-hidden="true" /> Yeni kural
           </button>
-        )}
-      </header>
+        ) : undefined}
+      />
       {admin && (
         <section className="rules-kpis" aria-label="İş kuralları özeti">
           <article>
