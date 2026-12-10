@@ -38,8 +38,8 @@ it("keeps the filter and all 12 report columns in their own layout without chang
   const visibleHeaders = screen.getAllByRole("columnheader");
   expect(visibleHeaders).toHaveLength(12);
   expect(visibleHeaders.some(header => header.textContent?.includes("Fiili varış"))).toBe(true);
-  fireEvent.change(filters.getByRole("textbox", { name: "Ara", exact: true }), { target: { value: "QA-TRADE" } });
-  fireEvent.change(filters.getByRole("combobox", { name: "Durum", exact: true }), { target: { value: "Draft" } });
+  fireEvent.change(filters.getByRole("textbox", { name: /^Ara$/ }), { target: { value: "QA-TRADE" } });
+  fireEvent.change(filters.getByRole("combobox", { name: /^Durum$/ }), { target: { value: "Draft" } });
   await waitFor(() => expect(api).toHaveBeenCalledWith("/api/foreign-trade/reports/cases?q=QA-TRADE&status=Draft", "mock-token"));
 });
 
