@@ -1,15 +1,22 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderPlain, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { BankStatementList } from "./finance/components/BankStatementList";
 import type { BankStatement } from "./erp-types";
+import { CommandProvider } from "./commands/CommandProvider";
+
+const render = (ui: Parameters<typeof renderPlain>[0]) => renderPlain(ui, { wrapper: CommandProvider });
 
 const headers = <thead><tr><th>Kod</th><th>Departman</th></tr></thead>;
 const rows = <tbody><tr key="2"><td>KYM-02</td><td>Finans</td></tr><tr key="1"><td>KYM-01</td><td>Operasyon</td></tr></tbody>;
 const bodyRows = (root: ParentNode) => Array.from(root.querySelectorAll("tbody tr")).map(row => row.textContent);
 
-beforeEach(() => { localStorage.clear(); });
-afterEach(cleanup);
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  HTMLElement.prototype.scrollTo = vi.fn();
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("standard ERP grid", () => {
   it("sorts using native header buttons and preserves checkbox selection", () => {
@@ -54,4 +61,3 @@ describe("standard ERP grid", () => {
     expect(onOpen).toHaveBeenCalledWith(statement);
   });
 });
-

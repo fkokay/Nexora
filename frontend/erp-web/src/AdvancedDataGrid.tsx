@@ -81,8 +81,6 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   externalPagination?: boolean;
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
   fixedPageSize?: number;
-  /** Multiline data varies in height; keep every row in the scroll surface rather than estimating spacers. */
-  variableRowHeight?: boolean;
   hideSearch?: boolean;
   enableRowSelection?: boolean;
   /**
@@ -115,6 +113,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   hideCsv?: boolean;
   /** Hides the column filters tool (toolbar and view menu). */
   hideFilters?: boolean;
+  /** The page never offered export; do not register a fallback action with the page command bar. */
+  hideExportCommand?: boolean;
   /** Hides the column chooser tool (toolbar and view menu). */
   hideColumnChooser?: boolean;
   /** Hides the pivot view tool (toolbar and view menu). */
@@ -491,7 +491,6 @@ export default function AdvancedDataGrid({
   minimumColumnWidths,
   fillColumns = false,
   externalPagination = false,
-  variableRowHeight = false,
   fixedPageSize,
   hideSearch = false,
   enableRowSelection = true,
@@ -508,6 +507,7 @@ export default function AdvancedDataGrid({
   hideExport = false,
   hideCsv = false,
   hideFilters = false,
+  hideExportCommand = false,
   hideColumnChooser = false,
   hidePivot = false,
   exportActionsRef,
@@ -926,7 +926,7 @@ export default function AdvancedDataGrid({
     });
     setCurrentKey((current) => (current !== null && !keys.has(current) ? null : current));
   }, [pageKeySignature, selectable]);
-  const virtualized = !variableRowHeight && pageRows.length > 180,
+  const virtualized = pageRows.length > 180,
     // Estimated row height for the virtual spacers: the single-line minimum per density in advanced-data-grid.css
     // (compact 26px, normal --nx-row-h-dense, comfortable --nx-row-h-comfort); taller (wrapping) rows make it approximate.
     rowHeight =
@@ -1278,7 +1278,7 @@ export default function AdvancedDataGrid({
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  usePageCommands({ export: { run: () => exportExcel() } }, "grid");
+  usePageCommands(hideExportCommand ? {} : { export: { run: () => exportExcel() } }, "grid");
   // Refreshed after every render so the page always calls the export over the current rows.
   useLayoutEffect(() => {
     if (!exportActionsRef) return;
@@ -1704,6 +1704,7 @@ export default function AdvancedDataGrid({
                 .join(" "),
               style: { ...cell.props.style, ...cellStyle(index, true) },
               scope: cell.props.scope ?? (cell.type === "th" ? "col" : undefined),
+              "aria-label": cell.props["aria-label"] ?? (hasSortButton ? column?.label : undefined),
               draggable: !headerComplex,
               onDragStart: (event: ReactDragEvent) => {
                 event.dataTransfer.setData("text/plain", String(index));
@@ -2628,10 +2629,11 @@ export default function AdvancedDataGrid({
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
         onKeyDown={(event) => {
           if (event.key === "/" && event.target === event.currentTarget) {
-            event.preventDefault();
-            event.currentTarget
-              .querySelector<HTMLInputElement>(".advanced-grid-search input")
-              ?.focus();
+            const search = toolbarRef.current?.querySelector<HTMLInputElement>(".advanced-grid-search input");
+            if (search) {
+              event.preventDefault();
+              search.focus();
+            }
           }
           if (selectable) handleSelectionKey(event);
         }}
