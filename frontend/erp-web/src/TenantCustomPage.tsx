@@ -71,6 +71,7 @@ import { countedGridState, filledGridState, gridEngineReducer, lockedColumns, lo
 import { customFieldSpecs, customFieldValues, validateCustomFields, type CustomFieldSpec } from "./custom-page/customFields";
 import { countVariantDrafts } from "./inventory/variantDrafts";
 import { PageDialog, type ActionStatus } from "./custom-page/PageDialog";
+import { SalesInvoiceDetailHeader, SalesInvoiceDetailLines } from "./sales/SalesInvoiceDetailPresentation";
 import { PageImage } from "./custom-page/PageImage";
 import { CompactList, compactCell } from "./custom-page/CompactList";
 import { FilterBar } from "./custom-page/FilterBar";
@@ -107,6 +108,7 @@ type PublishedPage = {
   id: string; code: string; name: string; description?: string | null; revision: number;
   definitionJson: string; forms: EmbeddedForm[];
   rights?: { view?: boolean; insert?: boolean; update?: boolean; delete?: boolean };
+  source?: "standard" | "override";
 };
 
 const textValue = (value: unknown, fallback = "") =>
@@ -117,6 +119,9 @@ const BINDABLE_PROPS = ["text", "title", "description", "label", "value", "place
 type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
 type PageRuntime = {
+  /** Presentation is limited to the built-in standard, never a firm override. */
+  salesInvoiceStandard?: boolean;
+  compactSalesInvoice?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
   states: Record<string, QueryState>;
@@ -1539,6 +1544,27 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "recordHeader": {
       if (!runtime) return null;
       const raw = component.props ?? {};
+      if (runtime.compactSalesInvoice && component.id === "faturaBasligi") {
+        const selectedId = runtime.selections.liste?.id;
+        const invoiceState = runtime.states[runtime.queryNames.fatura];
+        const source = invoiceState?.rows[0];
+        const invoice = source && selectedId && source.id === selectedId ? source : undefined;
+        const status = runtime.topLevelById.faturaDurumu;
+        const compactAction = (id: string, cleanLabel?: string) => {
+          if (!invoice || !idList(raw.buttons, 3).includes(id)) return null;
+          const button = runtime.buttonById[id];
+          return button && componentVisible(button, runtime) && actionAllowed(runtime.buttonAction(button), runtime.rights)
+            ? renderPageButton(button, { ...bindProps(button.props ?? {}, runtime.scope), ...(cleanLabel ? { text: cleanLabel } : {}) }, {}, token, pageCode, runtime)
+            : null;
+        };
+        const extra = status && componentVisible(status, runtime)
+          ? renderComponent({ ...status, children: status.children?.filter(({ id }) => id !== "rozetKesildi" && id !== "rozetIptal") }, forms, token, pageCode, runtime)
+          : null;
+        return <SalesInvoiceDetailHeader key={component.id} invoice={invoice}
+          pending={!!selectedId && (!invoiceState?.ran || invoiceState.loading || (!!source && !invoice))}
+          error={invoiceState?.error} extra={extra}
+          returnAction={compactAction("iadeEkleDugmesi", "İade ekle")} cancelAction={compactAction("faturaIptalDugmesi")} />;
+      }
       // Özetin düğmeleri sayfa düğmesi gibi çalışır (koşulları dahil); en fazla 3.
       const buttons = idList(raw.buttons, 3).map((id) => runtime.buttonById[id])
         .filter((button): button is ComponentDefinition => !!button && componentVisible(button, runtime))
@@ -1593,6 +1619,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "dataTable": {
       const columns = Array.isArray(props.columns) ? props.columns.filter((column): column is string => typeof column === "string").slice(0, 20) : [];
       const queryName = runtime && typeof props.query === "string" ? runtime.queryNames[props.query] : undefined;
+      if (runtime?.compactSalesInvoice && component.id === "satirTablosu" && queryName) {
+        const lines = runtime.states[queryName];
+        const selected = runtime.selections.liste;
+        const invoice = runtime.states[runtime.queryNames.fatura]?.rows[0];
+        const stale = !selected?.id || (lines?.ranWith?.id !== undefined && lines.ranWith.id !== selected.id);
+        return <SalesInvoiceDetailLines key={String(selected?.id ?? "")} state={lines}
+          currency={invoice?.id === selected?.id ? invoice?.currencyCode : selected?.currencyCode} stale={stale} />;
+      }
       if (runtime && queryName && runtime.states[queryName]) {
         const tableName = component.name;
         if (props.variant === "bars" || props.variant === "list") {
@@ -1719,8 +1753,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const saveQueries = saveIds.map((id) => runtime.queryById[id]);
       const canSave = !runtime.readOnly && saveQueries.length > 0 && saveQueries.every((query) => query && query.kind !== "read" && runtime.rights[query.kind] === true);
       // Kayıt kartı kalıbındaki pencerenin içeriği kartın bölüm/satır/not kurallarıyla (yeni kayıt kipi dahil) çizilmez.
-      const inner: PageRuntime = runtime.record ? { ...runtime, record: undefined } : runtime;
+      const compactInvoice = runtime.salesInvoiceStandard && component.id === "faturaPenceresi"
+        && !canSave && props.presentation === "dialog" && ids.length === 3
+        && ["faturaBasligi", "faturaDurumu", "faturaSekmeleri"].every((id) => ids.includes(id));
+      const inner: PageRuntime = runtime.record || compactInvoice ? { ...runtime, record: undefined, compactSalesInvoice: compactInvoice } : runtime;
       const renderOwned = (id: string) => {
+        if (compactInvoice && id === "faturaDurumu") return null; // Özete taşındı.
         const owned = runtime.topLevelById[id];
         // Pencere yalnız üst düzey bileşen sahiplenir; pencere içinde pencere ve İşlem Çubuğu çizilmez.
         if (!owned || owned.type === "dialog" || owned.type === "actionBar") return null;
@@ -1740,8 +1778,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const footerStart = parts && parts.footer.length > 0 ? parts.footer.map((id) => <Fragment key={id}>{renderOwned(id)}</Fragment>) : undefined;
       // Kayıt penceresi açıkken (kısayollar pencere içinde çalışmaz) F2 İşlem Çubuğu'nun Yeni komutunu çalıştırır.
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
-      return <PageDialog key={component.id} id={component.id} title={title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
-        size={props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
+      return <PageDialog key={component.id} id={component.id} title={compactInvoice ? "Satış faturası" : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
+        size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
+        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : undefined} hideCloseFooter={compactInvoice}
         open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned} ids={parts ? parts.body : ids} onNew={onNew}
         skeleton={parts !== null} footerStart={footerStart}
         save={canSave ? { label: textValue(props.saveLabel).trim() || "Kaydet", busy: runtime.dialogBusy[component.id] === true, run: () => runtime.saveDialog(component.id),
@@ -3960,6 +3999,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const isNewRecord = !recordParam || (pageParams[recordParam] ?? "").trim() === "";
   const recordBlocks = recordLayout ? recordBlockRuntime(recordLayout, isNewRecord, queryDefinitions, (id) => states[queryNames[id]], page.name) : undefined;
   const runtime: PageRuntime | undefined = isV2 ? {
+    salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
     unplaced,
     record: recordBlocks,
     free: freeBlocks,
