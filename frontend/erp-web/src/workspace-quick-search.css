@@ -1,0 +1,15 @@
+/* The existing search dialog expands without consuming tab-strip width. */
+#root .app-shell:not(.standalone-studio) .topbar .global-search.is-collapsible {
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+
+#root .app-shell:not(.standalone-studio) .topbar .global-search.is-collapsible[aria-expanded="true"] {
+  color: var(--nx-primary);
+  border-color: var(--nx-primary);
+}

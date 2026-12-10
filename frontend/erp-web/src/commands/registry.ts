@@ -17,6 +17,7 @@ export type GlobalCommand = {
   run: (e: KeyboardEvent) => void;
   allowWhileTyping?: boolean;
   allowInModal?: boolean;
+  when?: (event: KeyboardEvent) => boolean;
 };
 
 /**
@@ -278,7 +279,7 @@ export function createCommandRegistry(): CommandRegistry {
       cacheValid = false;
       if (env.modalOpen) {
         for (const command of globals) {
-          if (command.allowInModal && matchesShortcut(event, parseShortcut(command.shortcut))) {
+          if (command.allowInModal && matchesShortcut(event, parseShortcut(command.shortcut)) && (command.when?.(event) ?? true)) {
             runCommand(event, () => command.run(event));
             return true;
           }
@@ -296,7 +297,7 @@ export function createCommandRegistry(): CommandRegistry {
 
       for (const command of globals) {
         if (env.typing && !command.allowWhileTyping) continue;
-        if (matchesShortcut(event, parseShortcut(command.shortcut))) {
+        if (matchesShortcut(event, parseShortcut(command.shortcut)) && (command.when?.(event) ?? true)) {
           runCommand(event, () => command.run(event));
           return true;
         }

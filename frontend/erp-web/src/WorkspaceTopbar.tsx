@@ -5,6 +5,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -28,6 +29,7 @@ import type { Tenant, Theme } from "./erp-types";
 import { api } from "./erpApi";
 import "./notification-alerts.css";
 import "./password-change.css";
+import "./workspace-quick-search.css";
 
 type SecurityAlert = {
   id: string;
@@ -58,6 +60,9 @@ type Props = {
   onToggleRightWidgets: () => void;
   developerModeOpen: boolean;
   onOpenSearch: () => void;
+  searchOpen: boolean;
+  searchDialogId: string;
+  searchTriggerRef: RefObject<HTMLButtonElement | null>;
   onThemeChange: (theme: Theme) => void;
   onLocaleChange: (locale: Locale) => void;
   onOpenDeveloperMode: () => void;
@@ -78,6 +83,9 @@ export function WorkspaceTopbar({
   rightWidgetsOpen,
   onToggleRightWidgets,
   onOpenSearch,
+  searchOpen,
+  searchDialogId,
+  searchTriggerRef,
   onThemeChange,
   onLocaleChange,
   onOpenDeveloperMode,
@@ -237,15 +245,20 @@ export function WorkspaceTopbar({
     <header className="topbar">
       <button
         type="button"
-        className="global-search"
+        ref={searchTriggerRef}
+        className={standaloneStudio ? "global-search" : "global-search is-collapsible"}
+        title={english ? "Search (Ctrl + K)" : "Hızlı ara (Ctrl + K)"}
+        aria-haspopup="dialog"
+        aria-expanded={searchOpen}
+        aria-controls={searchOpen ? searchDialogId : undefined}
+        aria-keyshortcuts="Control+K"
         aria-label={
           english ? "Search pages and customers" : "Ekran ve cari ara"
         }
         onClick={onOpenSearch}
       >
-        <Search size={16} />
-        <span>{english ? "Search" : "Hızlı ara"}</span>
-        <kbd>Ctrl + K</kbd>
+        <Search size={16} aria-hidden="true" />
+        {standaloneStudio && <><span>{english ? "Search" : "Hızlı ara"}</span><kbd>Ctrl + K</kbd></>}
       </button>
       {tabs && <div className="topbar-tabs">{tabs}</div>}
       <div className="top-actions">

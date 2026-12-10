@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type RefObject } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -359,6 +359,8 @@ export function WorkspaceShellPage(props: Props) {
     onShowMarketplace,
     requestApi,
   } = props;
+  const searchDialogId = useId();
+  const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const [subrouteTitle, setSubrouteTitle] = useState<{ page: string; title: string } | null>(null);
   useEffect(() => {
     const onSubrouteTitle = (event: Event) => {
@@ -487,6 +489,9 @@ export function WorkspaceShellPage(props: Props) {
           onToggleRightWidgets={() => setRightWidgetsOpen((open) => !open)}
           developerModeOpen={developerModeOpen}
           onOpenSearch={onOpenSearch}
+          searchOpen={globalSearchOpen}
+          searchDialogId={searchDialogId}
+          searchTriggerRef={searchTriggerRef}
           onThemeChange={onThemeChange}
           onLocaleChange={onLocaleChange}
           onOpenDeveloperMode={onOpenDeveloperMode}
@@ -585,6 +590,8 @@ export function WorkspaceShellPage(props: Props) {
           </ActionBarSlotProvider>
           <WorkspaceSearchDialog
             open={globalSearchOpen}
+            id={searchDialogId}
+            returnFocusRef={searchTriggerRef}
             locale={locale}
             query={globalSearchQuery}
             results={globalSearchResults}
