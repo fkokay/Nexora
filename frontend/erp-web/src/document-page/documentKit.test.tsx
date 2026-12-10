@@ -107,6 +107,17 @@ describe('DocumentSurface header', () => {
     expect(within(flow as HTMLElement).getByText('Açık').closest('li')!.getAttribute('aria-current')).toBe('step');
   });
 
+  it('uses the common heading without breaking the surface name or document metadata', () => {
+    inView(surface({ code: 'F-2026-01', subtitle: 'Örnek Cari', status: { label: 'Kesildi', tone: 'success' } }));
+    const region = screen.getByRole('region', { name: 'Satış faturası F-2026-01' });
+    const header = region.querySelector('header.doc-surface-head.nx-page-heading')!;
+    const heading = within(header as HTMLElement).getByRole('heading', { level: 1, name: 'Satış faturası F-2026-01' });
+    expect(region.getAttribute('aria-labelledby')).toBe(heading.id);
+    expect(within(header as HTMLElement).getByText('Örnek Cari')).toBeTruthy();
+    expect(within(header as HTMLElement).getByText('Kesildi')).toBeTruthy();
+    expect(header.nextElementSibling?.hasAttribute('data-nx-action-bar-slot')).toBe(true);
+  });
+
   it('keeps the action bar slot right after the header', () => {
     inView(surface());
     expect(document.querySelector('.doc-surface-head + [data-nx-action-bar-slot]')).not.toBeNull();

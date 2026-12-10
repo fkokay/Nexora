@@ -44,16 +44,14 @@
   position: sticky;
   top: var(--doc-sticky-top, 0px);
   z-index: 3;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-  margin: 0;
-  padding: 2px 0 12px;
-  border: 0;
   background: var(--nx-canvas);
 }
 /* İşlem çubuğu başlığın altında; boşluğu başlığın alt boşluğu verir. */
+.doc-surface-heading-identity { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.doc-surface-heading-identity > .doc-surface-title { flex: 1 1 auto; }
+.doc-surface-heading-identity .doc-surface-party { max-width: 100%; }
+.doc-surface > .doc-surface-head .doc-surface-side { margin-inline-start: 0; }
+
 .doc-surface > .nx-action-bar-slot:not(:empty) { padding-top: 0; margin: 0 0 12px; }
 #root .app-shell .doc-surface .doc-surface-back {
   display: inline-grid;
@@ -88,7 +86,7 @@
 #root :is(.doc-surface, .doc-form) .doc-surface-eyebrow > .doc-surface-crumb > .workspace-breadcrumb { margin: 0; min-height: 0; }
 :is(.doc-surface, .doc-form) .doc-surface-crumb + span::before { content: "› "; }
 :is(.doc-surface, .doc-form) .doc-surface-code-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
-#root .app-shell :is(.doc-surface, .doc-form) .doc-surface-title h1 {
+#root .app-shell .doc-form .doc-surface-title h1 {
   margin: 0;
   color: var(--doc-ink) !important;
   font-size: 18px !important;
@@ -299,7 +297,7 @@
   .doc-surface > .doc-surface-foot { grid-row: 5; }
 }
 @media (max-width: 720px) {
-  #root .app-shell :is(.doc-surface, .doc-form) .doc-surface-title h1 { font-size: 16px !important; }
+  #root .app-shell .doc-form .doc-surface-title h1 { font-size: 16px !important; }
   :is(.doc-surface, .doc-form) .doc-surface-party { font-size: 14px; }
   :is(.doc-surface, .doc-form) .doc-surface-flow { flex-basis: 100%; order: 3; overflow-x: auto; }
   .doc-flow { flex-wrap: nowrap; }

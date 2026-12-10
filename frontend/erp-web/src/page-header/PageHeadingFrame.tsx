@@ -17,11 +17,11 @@ export function PageHeadingFrame({ crumbs, identity, actions, className }: Frame
   </header>;
 }
 
-export function PageHeadingIdentity({ title, description, aside, className, id }: {
-  title: string; description?: string; aside?: ReactNode; className?: string; id?: string;
+export function PageHeadingIdentity({ title, description, aside, className, id, accessibleName }: {
+  title: ReactNode; description?: string; aside?: ReactNode; className?: string; id?: string; accessibleName?: string;
 }) {
   return <div className={`nx-page-heading__title${className ? ` ${className}` : ""}`}>
-    <h1 id={id} title={description}>{title}</h1>
+    <h1 id={id} title={description} aria-label={accessibleName}>{title}</h1>
     {aside}
   </div>;
 }

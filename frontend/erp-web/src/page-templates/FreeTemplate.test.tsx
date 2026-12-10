@@ -73,6 +73,29 @@ describe('serbest gövde kalıbı', () => {
     expect([...container.querySelectorAll('.free-section > h3')].map((h) => h.textContent)).toEqual(['Özet', 'Notlar']);
   });
 
+  it('a report section reuses its page title and owns one results surface outside Studio', async () => {
+    const components = freeComponents.map((component) => component.id === 'blk1'
+      ? { ...component, props: { ...component.props, title: 'Satış panosu', members: ['m_liste', 'm_metin'] } }
+      : component.id === 'm_liste' ? { ...component, props: { ...component.props, title: 'Satış panosu' } } : component);
+    publish(freeDefinition(components));
+    const live = render(<TenantCustomPage code="p" token="t" />);
+    await screen.findByText('TK-1042', undefined, T);
+    const section = live.container.querySelector('.free-section')!;
+    expect(screen.getAllByRole('heading', { name: 'Satış panosu', level: 1 })).toHaveLength(1);
+    expect(section.querySelector(':scope > h3')).toBeNull();
+    expect(section.classList.contains('free-section--table')).toBe(true);
+    expect(section.getAttribute('aria-label')).toBe('Satış panosu');
+    expect(section.querySelector('.free-cell--shared-table-heading .tenant-page-data-grid')).toBeTruthy();
+    expect(screen.getByText('Merhaba serbest gövde')).toBeTruthy();
+
+    live.unmount();
+    const canvas = render(<CanvasAnchorContext.Provider value={true}><TenantCustomPage code="p" token="t" /></CanvasAnchorContext.Provider>);
+    await screen.findByText('TK-1042', undefined, T);
+    expect(canvas.container.querySelector('.free-section > h3')?.textContent).toBe('Satış panosu');
+    expect(canvas.container.querySelector('.free-section--table')).toBeNull();
+    expect(canvas.container.querySelector('template[data-cp-anchor="m_liste"]')).toBeTruthy();
+  });
+
   it('tab is chosen by the tab page parameter', async () => {
     publish(freeDefinition([...freeTabbedComponents.filter((c) => c.id !== 'blk2'),
       { id: 'blk2', type: 'section', props: { slot: 'block', title: 'Ayrıntı', members: ['m_not'] } },

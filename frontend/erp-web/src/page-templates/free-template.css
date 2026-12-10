@@ -1,0 +1,4 @@
+/* A report table owns its surface. A repeated table caption is still its accessible name, not a second heading. */
+.free-template-page .free-section.free-section--table { padding: 0; }
+.free-template-page .free-section--table > h3 { margin-block: 0 8px; }
+.free-template-page .free-cell--shared-table-heading > .tenant-page-data-grid > h3 { display: none; }
