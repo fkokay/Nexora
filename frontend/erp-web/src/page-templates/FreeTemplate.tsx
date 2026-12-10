@@ -67,9 +67,9 @@ export function FreeSection<C extends Component>({ block, title, members, render
  * `render` sayfanın kendi çizicisidir (tuval işaretleri onunla gelir). Sekmeli sayfada sekme bileşeni çizilir: bölümleri
  * kendi panellerinde taşır, sekme seçimi `tabParam` ve tuvalin `showTab`'ıyla çalışır. Basamak her zaman 3.
  */
-export function FreeTemplate<C extends Component>({ layout, render, title, crumbs, actions, notices, count, commands }: {
+export function FreeTemplate<C extends Component>({ layout, render, title, crumbs, actions, notices, count, commands, reportBody }: {
   layout: FreeLayout<C>; render: (component: C) => ReactNode; title: string; crumbs: string[];
-  actions: ShellAction[]; notices?: ReactNode;
+  actions: ShellAction[]; notices?: ReactNode; reportBody?: ReactNode;
   /** Başlıktaki kayıt sayısı (komut çubuğunun `titleCount`'u); yoksa gösterilmez. */
   count?: number | null;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
@@ -84,11 +84,11 @@ export function FreeTemplate<C extends Component>({ layout, render, title, crumb
       <div ref={ref} className="free-template-body">
         <FreeNarrowContext.Provider value={narrow}>
           <FreePageTitleContext.Provider value={title.trim()}>
-            {layout.tabsComponent ? render(layout.tabsComponent) : layout.blocks.map((entry) => render(entry.block))}
+            {reportBody ?? (layout.tabsComponent ? render(layout.tabsComponent) : layout.blocks.map((entry) => render(entry.block)))}
           </FreePageTitleContext.Provider>
         </FreeNarrowContext.Provider>
       </div>
-      {layout.dialogs.map(render)}
+      {reportBody == null && layout.dialogs.map(render)}
     </PageShell>
   </div>;
 }

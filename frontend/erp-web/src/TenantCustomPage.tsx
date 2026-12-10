@@ -14,6 +14,8 @@ import { hasRecordSlot, layoutRecordTemplate, recordKeyParam } from "./page-temp
 import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/RecordTemplate";
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
+import { ReportTemplate } from "./page-templates/ReportTemplate";
+import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
 import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
@@ -1960,13 +1962,15 @@ const CATALOG_WAIT_MS = 10_000;
  * Sayfadaki `actionBar` bileşeninin komutlarını kabuğun İşlem Çubuğu'na kaydeder (yalnız actionBar varken bağlanır;
  * kalkınca kayıt da kalkar). Tüm yazma yolları tek uçuş kilidini paylaşır.
  */
-function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onStatus, onBusy, busy, rootRef, shell = false, afterSaveFallback, afterDeleteFallback, hide = [] }: {
+function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onStatus, onBusy, busy, rootRef, shell = false, afterSaveFallback, afterDeleteFallback, hide = [], exportRequiresRows = false }: {
   barProps: Record<string, unknown>; runtime: PageRuntime; page: PublishedPage; token: string; flat: ComponentDefinition[];
   loadIds: string[]; onStatus: (status: ActionStatus | null) => void; onBusy: (busy: boolean) => void; busy: boolean;
   /** Sayfa içeriği: gizli (arka plandaki) sekmede ya da açık pencere varken Ctrl+F2 çalışmaz. */
   rootRef?: { current: HTMLElement | null };
   /** Kalıplı sayfa: komutları ortak çubuk değil sayfanın kabuğu çizer (`PageCommands.shell`). */
   shell?: boolean;
+  /** A read-only report never exports until it has visible result rows (including keyboard commands). */
+  exportRequiresRows?: boolean;
   /** Kayıttan sonrası seçilmemişken (`afterSave` kapalı) başarılı Kaydet'ten sonra çalışır (Kayıt kartının kuralı). */
   afterSaveFallback?: () => void;
   /** Başarılı Sil'den sonra çalışır (Kayıt kartı: açan sekmeye dönüş). */
@@ -2099,6 +2103,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     // `limit`: aktarım da yalnız çizilen satırları kullanır.
     const limit = tableLimit(table.props?.limit);
     const rows = limit !== undefined ? state.rows.slice(0, limit) : state.rows;
+    if (exportRequiresRows && (loaded.loading || loaded.error || rows.length === 0)) return;
     onStatus(null);
     try {
       // CSV: eski listelerle aynı yardımcı (UTF-8 BOM, virgül ayraç, formül korumalı hücreler).
@@ -2120,7 +2125,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     tableState: (tableId) => {
       const table = runtime.tableById[tableId];
       const state = table && typeof table.props?.query === "string" ? runtime.states[runtime.queryNames[table.props.query]] : undefined;
-      return state ? { loading: state.loading || neverRan(state), error: state.error || undefined, rowCount: state.rowCount } : undefined;
+      const noRows = !!table && !!state && exportRequiresRows && runtime.visibleRows(table, state).rows.length === 0;
+      return state ? { loading: state.loading || neverRan(state), error: state.error || (noRows ? "Aktarılacak rapor satırı yok." : undefined), rowCount: state.rowCount } : undefined;
     },
     buttonLabel,
     inlineButtonIds: !shell ? undefined : new Set(flat.filter((component) => component.type === "button"
@@ -2274,6 +2280,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
 }) {
   // Görüntüleme kipi: başka bir sayfanın Görüntüle komutu bu sayfayı `mode=view` ile açtı (kayıt salt okunur).
   const [activeTabLabel, setActiveTabLabel] = useState("");
+  const onCanvas = useContext(CanvasAnchorContext);
   const readOnly = isV2 && pageParams[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;
   const [touched, setTouched] = useState<Record<string, InputRaw>>({});
   // Sayfa içerik alanının genişliği (`{{sayfa.genislik}}`, px); ölçülemezse 0. Eski liste ekranları detay panelini yalnız
@@ -4226,7 +4233,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
    * (`shell`: kabuk çizer, ortak çubuk çizmez); yoksa sayfa bugünkü gibi çizilir ve komut kaydetmez (Karar 5).
    */
   const templateBar = listLayout || recordLayout || freeLayout ? commandsBarOf(components) : null;
-  const templateCommands = (runtime: PageRuntime, extra: { afterSaveFallback?: () => void; afterDeleteFallback?: () => void; hide?: StandardCommandId[] } = {}) =>
+  const templateCommands = (runtime: PageRuntime, extra: { afterSaveFallback?: () => void; afterDeleteFallback?: () => void; hide?: StandardCommandId[]; exportRequiresRows?: boolean } = {}) =>
     templateBar && <PageActionCommands barProps={templateBarProps(templateBar.props ?? {})} runtime={runtime} page={page} token={token} flat={flat}
       loadIds={loadIds} onStatus={setActionStatus} onBusy={setActionBusy} busy={actionBusy} rootRef={contentRef} shell {...extra} />;
   /** Komut çubuğunun çalıştırdığı düğmeler (moreButtons, newButton, openButton, afterSaveButton) kabukta ayrıca çizilmez. */
@@ -4269,6 +4276,39 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     </div>;
   }
   if (freeLayout && runtime) {
+    const inlineReport = templateBar && !previewId && !onCanvas && page.source === "standard"
+      ? inlineReportOf(freeLayout, components, queryDefinitions, templateBar)
+      : null;
+    if (inlineReport) {
+      const state = runtime.states[inlineReport.query.name];
+      const tableState = state ? runtime.visibleRows(inlineReport.table, state) : undefined;
+      const monthStart = /\s*\(ayın ilk günü\)$/i;
+      const dateFields = inlineReport.fields.filter(({ props }) => props?.inputType === "date");
+      const dateHelp = dateFields.length === 2 && dateFields.every(({ props }) => monthStart.test(textValue(props?.label)));
+      const input = (component: ComponentDefinition) => {
+        const props = { ...bindProps(component.props ?? {}, runtime.scope) };
+        if (dateHelp && props.inputType === "date") props.label = textValue(props.label).replace(monthStart, "");
+        if (props.inputType === "text" && props.required !== true && !props.placeholder) props.placeholder = "Tümü";
+        return renderPageInput(component, props, {}, runtime);
+      };
+      const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, runtime);
+      const report = <ReportTemplate
+        fields={inlineReport.fields.map((component) => ({ id: component.id, element: input(component) }))}
+        toggle={inlineReport.toggle ? input(inlineReport.toggle) : undefined} dateHelp={dateHelp}
+        run={renderSlot(inlineReport.run)}
+        result={renderSlot({ ...inlineReport.table, props: { ...inlineReport.table.props, title: "Sonuçlar" } })}
+        notes={inlineReport.notes.map(renderSlot)}
+        state={state?.loading ? "loading" : state?.error ? "error" : !state || neverRan(state) ? "waiting" : tableState?.rows.length ? "results" : "empty"} />;
+      return <div className="free-template-page" ref={contentRef}>
+        {templateCommands(runtime, { exportRequiresRows: true })}
+        <FreeTemplate layout={freeLayout} render={renderSlot} title={pageTitle || page.name} crumbs={[]} actions={[]} reportBody={report}
+          notices={<>
+            {viewModeStrip}
+            {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
+            {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}
+          </>} />
+      </div>;
+    }
     const pageButtons = shellActionsFor(withoutBarButtons(freeLayout.actions, runtime), runtime);
     const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, runtime);
     const free = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
