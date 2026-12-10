@@ -35,6 +35,26 @@ describe('tab-limit notice tab list', () => {
     expect(onCloseTab).not.toHaveBeenCalled();
   });
 
+  it('uses a follow-up heading, live count and close-only labels after space was made', () => {
+    const onCloseTab = vi.fn();
+    const onDismiss = vi.fn();
+    const cleanupNotice = 'Sekmeleri kapatmaya devam edebilirsiniz.';
+    const { rerender } = render(<ShellNoticeToast notice={cleanupNotice} locale="tr" onDismiss={onDismiss} tabs={tabs} onCloseTab={onCloseTab} openTabCount={12} />);
+    expect(screen.getByText('Çalışma sekmeleri')).toBeTruthy();
+    expect(screen.queryByText('Sekme sınırına ulaşıldı')).toBeNull();
+    expect(screen.getByText(/12 sekme açık/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ölçü birimleri sekmesini kapat' }));
+    expect(onCloseTab).toHaveBeenCalledWith('b');
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    rerender(<ShellNoticeToast notice={cleanupNotice} locale="tr" onDismiss={onDismiss} tabs={tabs.filter(tab => tab.id !== 'b')} onCloseTab={onCloseTab} openTabCount={11} />);
+    expect(screen.getByText(/11 sekme açık/)).toBeTruthy();
+    expect(screen.queryByText('Ölçü birimleri')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Yeni stok kartı sekmesini kapat' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Kapat', exact: true }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
   it('lists at most five tabs and no list for other notices', () => {
     const many = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, label: `Ekran ${i}`, dirty: false, lastUsed: now - i * 60000 }));
     const { rerender } = render(<ShellNoticeToast notice={LIMIT} locale="tr" onDismiss={() => {}} tabs={many} onCloseTab={() => {}} />);
