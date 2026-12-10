@@ -3,7 +3,7 @@ import type { Locale } from "./WorkspaceComponents";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import type * as AppTypes from "./erp-types";
 import type { SystemPageMap } from "./system-pages/useSystemPageMap";
-import { canBeSystemPage, canBeSystemPageAlias } from "./system-pages/systemPageKeys";
+import { canBeSystemPage, canBeSystemPageAlias, HR_EMPLOYEE_VIEW_TAB } from "./system-pages/systemPageKeys";
 import { requestClosePage, setPageParams, usePageParams } from "./pageNavigation";
 import { useEffect } from "react";
 import { LegacyScreenBar } from "./system-pages/LegacyScreenBar";
@@ -182,6 +182,15 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   // with the alias tab's page params. Without the required param (a tab restored after reload) it stays on the legacy screen.
   const aliasMap = systemPages && canBeSystemPageAlias(key) ? systemPages : undefined;
   const aliasParams = usePageParams(aliasMap ? key : undefined);
+  // The employee view must never fall back to a writable form or replace an open edit tab.
+  if (key === HR_EMPLOYEE_VIEW_TAB) {
+    if (aliasMap?.status === "loading") return <div className="panel page-loading" role="status">Sayfa yükleniyor…</div>;
+    const alias = aliasMap?.aliases[key];
+    if (alias?.screenKey !== "hr-employee-create" || alias.param !== "employeeId" || !aliasMap?.screens[alias.screenKey]
+      || aliasMap.legacy.has(alias.screenKey) || !aliasParams.employeeId || aliasParams.mode !== "view")
+      return <div className="panel" role="status">Personel kartını görüntülemek için Personel listesinden bir kayıt açın.</div>;
+    return <TenantCustomPage token={props.token} systemScreenKey={alias.screenKey} tabKey={key} />;
+  }
   if (aliasMap) {
     if (aliasMap.status === "loading")
       return <div className="panel page-loading" role="status">Sayfa yükleniyor…</div>;

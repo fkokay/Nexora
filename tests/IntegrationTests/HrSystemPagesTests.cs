@@ -324,7 +324,7 @@ public sealed class HrSystemPagesTests
     {
         var standard = SystemPageStandards.All[key];
         // Kalıba taşınan ekranlar (2. sürüm); kalan ekranlar henüz kalıpsız (1. sürüm).
-        var version = key == "hr-employee-create" ? 4 : key == "hr-attendance" ? 3 : key == "hr-period-summary" ? 3 : key is "hr-employees" or "hr-leave-requests" ? 2 : 1;
+        var version = key == "hr-employee-create" ? 5 : key == "hr-attendance" ? 3 : key == "hr-period-summary" ? 3 : key == "hr-employees" ? 3 : key == "hr-leave-requests" ? 2 : 1;
         Assert.Equal((version, "preview", title, "İnsan Kaynakları"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since >= 1 && x.Since <= standard.Version && x.Label.Length is > 0 and <= 80, x.Key));
@@ -369,6 +369,15 @@ public sealed class HrSystemPagesTests
         Assert.Contains("delete", Strings(bar["hiddenCommands"]));
         Assert.Equal("kullanici.rol != 'TenantAdmin'", (string)Props("hr-employees", "yeniDugmesi")["disabledWhen"]!);
         Assert.Equal(new[] { "employeeId={{liste.seciliSatir.id}}" }, Strings(Props("hr-employees", "acDugmesi")["params"]));
+        Assert.Contains("goruntuleDugmesi", Strings(bar["moreButtons"]));
+        var view = Props("hr-employees", "goruntuleDugmesi");
+        Assert.Equal(("@hr-employee-view", "newTab"), ((string)view["pageCode"]!, (string)view["target"]!));
+        var alias = Assert.Single(SystemPageStandards.All["hr-employee-create"].Aliases);
+        Assert.Equal(("hr-employee-view", "employeeId"), (alias.Key, alias.Param));
+        Assert.Contains(alias.Key, StandardMenuEndpoints.NavigablePageKeys);
+        Assert.DoesNotContain(alias.Key, StandardMenuEndpoints.PageKeys);
+        Assert.Equal(new[] { "employeeId={{liste.seciliSatir.id}}", "mode=view" }, Strings(view["params"]));
+        Assert.Contains("kullanici.rol != 'TenantAdmin'", (string)Props("hr-employees", "acDugmesi")["disabledWhen"]!);
         Assert.Equal("acDugmesi", (string)Props("hr-employees", "liste")["rowOpenAction"]!);
         Assert.Equal(("rowActions", "actions"), ((string)Props("hr-employees", "acDugmesi")["slot"]!, (string)Props("hr-employees", "yeniDugmesi")["slot"]!));
 

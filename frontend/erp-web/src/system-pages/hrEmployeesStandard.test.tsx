@@ -26,7 +26,7 @@ beforeEach(() => {
   h.before();
   items = [employee(E1, 'P-0001', 'Ayşe Yılmaz'), employee(E2, 'P-0002', 'Mehmet Kaya', { terminationDate: '2026-06-30', status: 'Terminated', department: 'Satış' })];
 });
-afterEach(() => h.after(['hr-employee-create', 'hr-leave-requests', 'hr-attendance']));
+afterEach(() => h.after(['hr-employee-create', 'hr-employee-view', 'hr-leave-requests', 'hr-attendance']));
 
 describe('Personel standart tanımı', { timeout: 30000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
@@ -73,6 +73,33 @@ describe('Personel standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(h.command('new'));
     await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
     expect(h.state.navigations[1]).toMatchObject({ page: 'hr-employee-create', params: {} });
+  });
+
+  it('opens the selected personnel card in view mode independently of edit authorization', async () => {
+    items = [employee(E1, 'P-0001', 'Ayşe Yılmaz')];
+    h.setup(respond, { role: 'TenantUser' });
+    await h.cell('Ayşe Yılmaz');
+    expect(screen.queryByRole('button', { name: 'Görüntüle' })).toBeNull();
+    await h.select('Ayşe Yılmaz');
+    await waitFor(() => expect(h.command('open').getAttribute('aria-disabled')).toBe('true'), T);
+    fireEvent.doubleClick(await h.row('Ayşe Yılmaz'));
+    fireEvent.keyDown(await h.row('Ayşe Yılmaz'), { key: 'Enter' });
+    expect(h.state.navigations).toEqual([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Görüntüle' }));
+    await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
+    expect(h.state.navigations[0]).toMatchObject({ page: 'hr-employee-view', replace: false, params: { employeeId: E1, mode: 'view' } });
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('keeps view and edit independent for an administrator', async () => {
+    h.setup(respond);
+    await h.select('Ayşe Yılmaz');
+    await h.ready('open');
+    fireEvent.click(await screen.findByRole('button', { name: 'Görüntüle' }));
+    fireEvent.click(h.command('open'));
+    await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
+    expect(h.state.navigations[0]).toMatchObject({ page: 'hr-employee-view', params: { employeeId: E1, mode: 'view' } });
+    expect(h.state.navigations[1].params).toEqual({ employeeId: E1 });
   });
 
   it('Yeni is disabled for a non-admin, with the reason', async () => {
