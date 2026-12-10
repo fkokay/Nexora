@@ -5,6 +5,7 @@ import { useOptionalCommandRegistry, ViewKeyContext } from "../commands/CommandP
 import { formatShortcut, MORE_MENU_SHORTCUT } from "../commands/shortcuts";
 import { ListFooter } from "../list-page/ListFooter";
 import { ListPageHeader } from "../list-page/ListPageHeader";
+import { PageHeadingFrame, PageHeadingIdentity } from "../page-header/PageHeadingFrame";
 import { Download, FilePlus2, Filter, FolderOpen, Plus, Printer, RotateCw, Save, Trash2, type LucideIcon } from "lucide-react";
 import "./page-templates.css";
 
@@ -119,18 +120,16 @@ function PlainCrumbs({ crumbs }: { crumbs: string[] }) {
   return crumbs.length > 0 ? <nav className="page-shell-crumbs" aria-label="Konum">{crumbs.map((crumb, index) => <span key={`${index}:${crumb}`}>{crumb}</span>)}</nav> : null;
 }
 
-/**
- * Kayıt kartının başlık yeri (taslak 08: konum satırından hemen sonra özet): başlık yalnız ekran okuyucuya görünür. Çalışma
- * alanının işlem çubuğu yuvası yine bu sayfada kaydedilir ki çubuk ve çalışma alanının ikinci konum satırı sayfanın üstüne
- * düşmesin; yuva öğesinin kendisi CSS ile gizlidir (`.page-shell.is-record .nx-action-bar-slot`). Gizleyen `hidden` niteliği ya
- * da gizli bir ata olamaz: `ActionBarSlot` onları görmez sayar ve çubuğu çalışma alanının yerine geri koyar.
- */
-function RecordTitle({ title, crumbs }: { title: string; crumbs: string[] }) {
+/** Keep the shell slot registered for its breadcrumb without replacing record-owned actions. */
+function RecordTitle({ title, crumbs, summary, toolbar }: { title: string; crumbs: string[]; summary?: ReactNode; toolbar: ReactNode }) {
   const { slotRef, breadcrumb } = useSlotBreadcrumb();
-  // Çalışma alanının tıklanır konum satırı (Ana Sayfa › Liste › Yeni kayıt) varsa o; yoksa (tuval, test) sayfanın düz satırı.
   return <>
-    {breadcrumb ? <div className="page-shell-crumbs is-workspace">{breadcrumb}</div> : <PlainCrumbs crumbs={crumbs} />}
-    <h1 className="page-shell-sr-title">{title}</h1>
+    <PageHeadingFrame
+      className="nx-page-heading--record"
+      crumbs={breadcrumb ? <div className="page-shell-crumbs is-workspace">{breadcrumb}</div> : (crumbs.length ? <PlainCrumbs crumbs={crumbs} /> : undefined)}
+      identity={summary ? <><h1 className="page-shell-sr-title">{title}</h1>{summary}</> : <PageHeadingIdentity title={title} />}
+      actions={toolbar}
+    />
     <ActionBarSlot slotRef={slotRef} />
   </>;
 }
@@ -144,8 +143,8 @@ function RecordTitle({ title, crumbs }: { title: string; crumbs: string[] }) {
  * başlığıyla bu öğeleri gösterir; `moreMenuHidden` `Diğer` kısmını kaldırır, taşanlar kalır. `menu` verilmişken ve "⋯"
  * çiziliyken kabuk kendi görünümünün Alt+İ'sini üstlenir (`claimMoreMenu`); arka plandaki görünümün kabuğu yanıt vermez.
  */
-export function PageShell({ title, crumbs, count, titleAside, actions, search, head, footer, children, variant = "list", menu, moreMenuHidden = false, barAnchor }: {
-  title: string; crumbs: string[]; count?: number | null; titleAside?: ReactNode; actions: ShellAction[]; search?: ReactNode; head?: ReactNode; footer?: ReactNode; children?: ReactNode;
+export function PageShell({ title, crumbs, count, titleAside, actions, search, head, summary, footer, children, variant = "list", menu, moreMenuHidden = false, barAnchor }: {
+  title: string; crumbs: string[]; count?: number | null; titleAside?: ReactNode; actions: ShellAction[]; search?: ReactNode; head?: ReactNode; summary?: ReactNode; footer?: ReactNode; children?: ReactNode;
   variant?: "list" | "record"; menu?: ShellMenuItem[]; moreMenuHidden?: boolean;
   /** Çubuğun hemen önüne konan görünmez işaret (Studio tuvali: sayfanın komut çubuğu bileşeni; işaret sonraki öğeyi seçer). */
   barAnchor?: ReactNode;
@@ -215,11 +214,7 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
     else if (event.key === "End") focusAt(entries.length - 1);
   };
 
-  return <div className={`page-shell list-v2${variant === "record" ? " is-record" : ""}`}>
-    {variant !== "record" && <PlainCrumbs crumbs={crumbs} />}
-    {variant === "record" ? <RecordTitle title={title} crumbs={crumbs} /> : <ListPageHeader title={title} count={count} titleAside={titleAside} />}
-    {head}
-    {barAnchor}
+  const toolbar = <>{barAnchor}
     <div className="page-shell-bar" ref={barRef} role="toolbar" aria-label="İşlemler">
       <div className="page-shell-bar-left">{shownLeft.map((action) => <ActionButton key={action.id} action={action} />)}</div>
       {search != null && <div className="page-shell-bar-search">{search}</div>}
@@ -249,6 +244,14 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
         {shownRight.map((action) => <ActionButton key={action.id} action={action} />)}
       </div>
     </div>
+  </>;
+  return <div className={`page-shell list-v2${variant === "record" ? " is-record" : ""}`}>
+    {variant === "record"
+      ? <RecordTitle title={title} crumbs={crumbs} summary={summary} toolbar={toolbar} />
+      : <ListPageHeader title={title} count={count} titleAside={titleAside} fallbackCrumbs={crumbs.length ? <PlainCrumbs crumbs={crumbs} /> : undefined} shellSlotBelow>
+          {toolbar}
+        </ListPageHeader>}
+    {head}
     <div className="page-shell-body">{children}</div>
     {footer != null && <ListFooter>{footer}</ListFooter>}
   </div>;

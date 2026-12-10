@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ActionBarSlot, useSlotBreadcrumb } from "../action-bar/ActionBarSlot";
+import { PageHeadingFrame, PageHeadingIdentity } from "../page-header/PageHeadingFrame";
 import "./list-page-v2.css";
 
 type Props = {
@@ -12,6 +13,8 @@ type Props = {
   titleAside?: ReactNode;
   countLabel?: string;
   className?: string;
+  fallbackCrumbs?: ReactNode;
+  shellSlotBelow?: boolean;
   /** Page actions (buttons, export menus). The primary action goes last. */
   children?: ReactNode;
 };
@@ -24,29 +27,32 @@ export function ListPageHeader({
   titleAside,
   countLabel = "kayıt",
   className,
+  fallbackCrumbs,
+  shellSlotBelow = false,
   children,
 }: Props) {
   const { slotRef, breadcrumb } = useSlotBreadcrumb();
-  return (
-    <>
-    <div className={`page-heading list-v2-heading${className ? ` ${className}` : ""}`}>
-      <div className={`list-v2-title${breadcrumb ? " list-v2-title--crumb" : ""}`}>
-        {breadcrumb}
-        <h1 title={description}>{title}</h1>
-        {count != null && (
-          <span className="list-v2-count">
-            <span>{count.toLocaleString("tr-TR")}</span> <span>{countLabel}</span>
-          </span>
-        )}
-        {titleAside}
-      </div>
-      <div className="heading-actions">
-        {/* AdvancedDataGrid portals its XLSX/CSV buttons here when its tools live in this page's toolbar. */}
-        <span className="list-v2-export-slot" />
-        {children}
-      </div>
-    </div>
-    <ActionBarSlot slotRef={slotRef} />
-    </>
-  );
+  const countAndStatus = <>
+    {count != null && (
+      <span className="list-v2-count">
+        <span>{count.toLocaleString("tr-TR")}</span> <span>{countLabel}</span>
+      </span>
+    )}
+    {titleAside}
+  </>;
+  return <>
+    <PageHeadingFrame
+      className={`list-v2-heading${className ? ` ${className}` : ""}`}
+      crumbs={breadcrumb ?? fallbackCrumbs}
+      identity={<PageHeadingIdentity className="list-v2-title" title={title} description={description} aside={countAndStatus} />}
+      actions={<>
+        {!shellSlotBelow && <ActionBarSlot slotRef={slotRef} />}
+        <div className="heading-actions">
+          <span className="list-v2-export-slot" />
+          {children}
+        </div>
+      </>}
+    />
+    {shellSlotBelow && <ActionBarSlot slotRef={slotRef} />}
+  </>;
 }

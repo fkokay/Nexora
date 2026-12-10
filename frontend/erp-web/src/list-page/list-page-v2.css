@@ -16,41 +16,6 @@
   --lv2-accent: var(--nexora-gold);
 }
 
-/* Header: a plain title row instead of a card, so the list starts higher. */
-#root .app-shell .list-v2 .list-v2-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 0 !important;
-  margin: 0;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-/* Title row → action bar → toolbar (mockup: about 10px each). The page stack's gap (12px) spaces them, so
-   the heading keeps no bottom margin (screen-title / module-workspace rules give .page-heading 14px with a
-   more specific selector) and the bar slot adds no padding of its own here. */
-#root .app-shell .list-v2 .list-v2-heading { margin-bottom: 0 !important; }
-#root .list-v2 .nx-action-bar-slot:not(:empty) { padding-top: 0; }
-#root .list-v2 .list-v2-title {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  min-width: 0;
-}
-#root .list-v2 .list-v2-title h1 {
-  margin: 0;
-  color: var(--lv2-text);
-  /* !important: global-components.css sets every .app-shell h1 to 24px/600 with !important. */
-  font-size: 19px !important;
-  font-weight: 650 !important;
-  line-height: 1.25;
-  letter-spacing: 0;
-}
 #root .list-v2 .list-v2-count {
   color: var(--lv2-muted);
   font-size: 12.5px;
