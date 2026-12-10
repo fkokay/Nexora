@@ -44,7 +44,10 @@ public sealed record CustomerWriteRequest(string Code, string Name, Counterparty
     string? Phone = null, string? Email = null, string? Website = null, string? ContactName = null,
     string? ContactPhone = null, string? ContactEmail = null, string? PriceListCode = null,
     string? ReceivableAccountCode = null, string? PayableAccountCode = null, string? BankName = null,
-    string? BankBranchCode = null, string? Iban = null);
+    string? BankBranchCode = null, string? Iban = null)
+{
+    public string? CodeSeries { get; init; }
+}
 public sealed record CustomerCompanyOption(Guid Id, string Code, string Name);
 /// <summary>Cari kartın döviz seçeneği: firmanın ana para birimi ve kur tanımlanmış dövizler (cari.dovizler).</summary>
 public sealed record CustomerCurrencyOption(string Code, string Label, bool IsBase);

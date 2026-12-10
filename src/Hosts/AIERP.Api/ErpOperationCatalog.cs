@@ -604,6 +604,7 @@ internal static partial class ErpOperationCatalog
         // isActive is fixed (a new card is active); rowVersion belongs to updates, which take it from the source record.
         yield return Write(CustomerModule, "cari.olustur", "Cari kartı oluştur", "insert", "POST", customersRoute,
             [.. BodyParameters<CustomerWriteRequest>(sourceBacked: false, exclude: ["isActive", "rowVersion"]), MapParameter("customFields"),
+                new ErpOperationParameter("codeSeries", "body", "text", false) { Nullable = true },
                 .. primaryAddress],
             Record(customerColumns), null, Fixed([("isActive", true), .. primaryAddressFixed]));
         yield return Write(CustomerModule, "cari.guncelle", "Cari kartı güncelle", "update", "PUT", customerRoute,

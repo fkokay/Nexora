@@ -71,6 +71,7 @@ function respond(url: string, method: string): unknown {
       return [{ id: A1, kind: 'General', label: 'Merkez', addressLine: 'Feritpaşa Mah.', city: 'Konya', district: 'Selçuklu', postalCode: '42000', countryCode: 'TR', isDefault: true, isActive: true, latitude: null, longitude: null }];
     }
   } else {
+    if (path === '/api/customers/code-series/preview' && method === 'POST') return { series: '120', code: '120.01.046' };
     if (path === '/api/customers' && method === 'POST') return { ...card(), id: NEW };
     if (path === `/api/customers/${C1}` && method === 'PUT') return card();
     if (path === `/api/customers/${C1}/addresses/${A1}` && method === 'PUT') return {};
@@ -198,6 +199,38 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(tab('Adresler')!);
     // Kayıt kartı kalıbı: yeni kayıtta adres tablosu yerine "kaydedilince görünür" notu çizilir.
     expect(await screen.findByText('Kayıt kaydedilince burada görünür.', {}, T)).toBeTruthy();
+  });
+
+  it('uses the automatic series preview and sends the series to be checked on save', async () => {
+    await openNew();
+    await fillNew('120', 'Seri Cari');
+    goTo('Genel');
+    fireEvent.click(screen.getByRole('button', { name: 'Otomatik kod' }));
+    await waitFor(() => expect(input('kod').value).toBe('120.01.046'), T);
+    expect(JSON.parse(calls.find((call) => call.url === '/api/customers/code-series/preview')!.body!)).toEqual({ series: '120' });
+    expect(posts()).toHaveLength(0);
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(posts()).toHaveLength(1), T);
+    expect(JSON.parse(posts()[0].body!)).toMatchObject({ code: '120.01.046', codeSeries: '120' });
+  });
+
+  it('keeps the manually edited code instead of the previously suggested series', async () => {
+    await openNew();
+    await fillNew('120', 'Manuel Cari');
+    goTo('Genel');
+    fireEvent.click(screen.getByRole('button', { name: 'Otomatik kod' }));
+    await waitFor(() => expect(input('kod').value).toBe('120.01.046'), T);
+    type('kod', 'MAN-1');
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(posts()).toHaveLength(1), T);
+    const body = JSON.parse(posts()[0].body!);
+    expect(body.code).toBe('MAN-1');
+    expect(body).not.toHaveProperty('codeSeries');
+  });
+
+  it('does not offer series generation for an existing card', async () => {
+    await openCard();
+    expect(screen.queryByRole('button', { name: 'Otomatik kod' })).toBeNull();
   });
 
   it('new card with a primary address posts one request with the nested address and returns to the list', async () => {

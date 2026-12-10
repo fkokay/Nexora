@@ -123,6 +123,7 @@ type InputRaw = string | boolean;
 type PageRuntime = {
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
+  customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
@@ -1239,11 +1240,22 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   const props = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
   // İstemci doğrulama iletisi sunucunun alan hatasından önce gelir.
   const error = runtime ? runtime.validationErrors[component.id] ?? (component.name ? runtime.inputErrors[component.name] : undefined) : undefined;
-  return <PageInput key={component.id} component={component} props={props} style={style}
+  const series = component.id === "kod" ? runtime?.customerCodeSeries : undefined;
+  const input = <PageInput key={component.id} component={component} props={props} style={series ? {} : style}
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
     error={error} disabled={componentDisabled(component, runtime)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
     lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} />;
+  if (!series) return input;
+  return <div key={component.id} style={style}>
+    {input}
+    <button type="button" className="tenant-page-button is-secondary" onClick={series.suggest}
+      disabled={series.pending || componentDisabled(component, runtime)} aria-describedby="customer-code-series-hint">
+      {series.pending ? "Kod aranıyor…" : "Otomatik kod"}
+    </button>
+    <small id="customer-code-series-hint" className="tenant-page-disabled-reason">Seri önekini yazın (ör. 120), ardından Otomatik kod’u seçin.</small>
+    {series.error && <small role="alert" className="tenant-page-field-error">{series.error}</small>}
+  </div>;
 }
 
 /**
@@ -2691,6 +2703,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const inputErrors = operationInputErrors(queryDefinitions, states);
   const events = useMemo(() => createPageEvents(), []);
   const rights = page.rights ?? { view: true };
+  const hasCustomerCodeSeries = !previewId && page.source === "standard" && page.code === "@customer-create"
+    && !pageParams.customerId && rights.insert === true;
+  const [customerCodePending, setCustomerCodePending] = useState(false);
+  const [customerCodeError, setCustomerCodeError] = useState("");
+  const customerCodeRequest = useRef<AbortController | null>(null);
+  const customerCodeProposal = useRef<{ code: string; series: string } | null>(null);
+  useEffect(() => () => customerCodeRequest.current?.abort(), []);
   const isPreview = Boolean(previewId);
   /**
    * Düzenleme (bodyMap) eşlemi kaynak satırların üzerine birleştirilir: yalnız kullanıcının yazdığı kodlar ve kaynakta değeri
@@ -2742,6 +2761,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Başarılı yazma `{{<tablo>.satirlar}}` bağlıyorsa o list/matrix tablosunun satırları sıfırlanır (her yazma yolu buradan geçer).
   const trackedWrite = async (query: PageQueryDefinition, resolved: Record<string, unknown>, confirmWrite: boolean, options?: WriteOptions) => {
     const values = editMapValues(query, resolved);
+    if (hasCustomerCodeSeries && query.operation === "cari.olustur") {
+      if (customerCodeRequest.current) throw new Error("Otomatik kodun gelmesini bekleyin.");
+      const proposal = customerCodeProposal.current;
+      if (proposal && values.code === proposal.code) values.codeSeries = proposal.series;
+    }
     // Gönderilen satırların taslak anahtarları: sunucunun `<liste>[i]` hataları sonradan silinen/atlanan satırlarda kaymasın.
     sentKeys.current[query.name] = Object.fromEntries(gridComponents.filter((grid) => bindsGrid(query, grid.name!, "satirlar")).map((grid) => {
       const spec = gridSpecOf(grid);
@@ -3009,7 +3033,38 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       if (grid) dispatchGrid(gridSpecOf(grid), { type: "clearColumn", code: target.slice(dot + 1) });
     }
   };
+  const suggestCustomerCode = async () => {
+    const series = (customerCodeProposal.current?.series ?? String(inputValues.kod ?? "")).trim();
+    if (!series) { setCustomerCodeError("Önce bir cari kodu serisi yazın (ör. 120)."); return; }
+    const request = new AbortController();
+    customerCodeRequest.current?.abort();
+    customerCodeRequest.current = request;
+    setCustomerCodeError("");
+    setCustomerCodePending(true);
+    try {
+      const proposal = await api<{ code: string; series: string }>("/api/customers/code-series/preview", token, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ series }), signal: request.signal,
+      });
+      if (request.signal.aborted) return;
+      customerCodeProposal.current = proposal;
+      setInput("kod", proposal.code);
+    } catch (error) {
+      if (!request.signal.aborted) setCustomerCodeError(error instanceof Error ? error.message : "Otomatik kod alınamadı.");
+    } finally {
+      if (customerCodeRequest.current === request) {
+        customerCodeRequest.current = null;
+        if (!request.signal.aborted) setCustomerCodePending(false);
+      }
+    }
+  };
   const changeInput = (componentId: string, value: InputRaw) => {
+    if (hasCustomerCodeSeries && componentId === "kod" && value !== inputValues.kod) {
+      customerCodeRequest.current?.abort();
+      customerCodeRequest.current = null;
+      customerCodeProposal.current = null;
+      setCustomerCodePending(false);
+      setCustomerCodeError("");
+    }
     // `fillsInput`: seçim kendi değerini tutmaz, hedef girişi doldurur ("Seçin" hedefe dokunmaz).
     const filled = inputById[componentId]?.props?.fillsInput;
     if (typeof filled === "string") {
@@ -4008,6 +4063,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const isNewRecord = !recordParam || (pageParams[recordParam] ?? "").trim() === "";
   const recordBlocks = recordLayout ? recordBlockRuntime(recordLayout, isNewRecord, queryDefinitions, (id) => states[queryNames[id]], page.name) : undefined;
   const runtime: PageRuntime | undefined = isV2 ? {
+    customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
     unplaced,
     record: recordBlocks,
