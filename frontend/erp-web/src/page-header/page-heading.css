@@ -44,8 +44,7 @@
   min-width: 0;
 }
 #root .nx-page-heading__actions :is(.heading-actions, .nx-action-bar-slot:not(:empty)) { margin: 0; padding: 0; }
-#root .nx-page-heading__actions .nx-action-bar-slot:empty,
-#root .nx-page-heading__actions .heading-actions:not(:has(button, a, [role], [data-export])):has(.list-v2-export-slot:empty) { display: none; }
+#root .nx-page-heading__actions .nx-action-bar-slot:empty { display: none; }
 #root .nx-page-heading__actions .nx-action-bar {
   min-width: 0;
   padding: 0;
@@ -55,6 +54,9 @@
   box-shadow: none;
 }
 #root .app-shell .nx-page-heading__actions :is(.nx-action-bar__button[data-primary="true"], .page-shell-action--primary):not([aria-disabled="true"]):not(:disabled) {
+  border: 1px solid var(--nx-heading-accent) !important;
+  border-radius: var(--nx-radius-control);
+  box-shadow: none;
   background: var(--nx-heading-accent) !important;
   border-color: var(--nx-heading-accent) !important;
   color: var(--nx-heading-title) !important;
@@ -67,6 +69,14 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+#root .nx-page-heading__actions .page-shell-more > button {
+  min-width: var(--nx-control-h);
+  min-height: var(--nx-control-h);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-heading-title);
+  background: transparent;
 }
 #root .nx-page-heading__actions .page-shell-bar-left { margin-left: auto; }
 #root .nx-page-heading__actions .page-shell-bar-right { margin-left: 0; }
