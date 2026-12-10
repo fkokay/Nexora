@@ -42,6 +42,39 @@
 #root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell:has(.tenant-page-input-select) { flex: 0 1 220px; width: 220px; max-width: 220px; }
 #root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell label:not(.list-v2-search):not(.list-v2-chip) { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; width: 100%; white-space: nowrap; }
 #root .app-shell .list-template-above-control.is-form-card:has(> .tenant-page-form-card.is-inline) .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell label:not(.list-v2-search):not(.list-v2-chip) > :is(input, select, textarea) { flex: 1 1 auto; width: auto; min-width: 0; max-width: 220px; }
+/* Cari Hesap Hareketleri: paylaşılan süzgeçleri değiştirmeden yalnız cari seçimine genişlik ver. */
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .list-template-above-control.is-form-card:has(#page-input-cariSecimi) {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .list-template-above-control.is-form-card .tenant-page-form-card-grid.is-inline:has(#page-input-cariSecimi) {
+  width: 100%;
+}
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .list-template-above-control.is-form-card .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell:has(#page-input-cariSecimi) {
+  flex: 0 1 480px;
+  min-width: min(100%, 250px);
+  max-width: 100%;
+}
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .tenant-page-form-card-cell:has(#page-input-cariSecimi) .tenant-page-lookup {
+  width: 100%;
+}
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .list-template-above-control.is-form-card .tenant-page-form-card-grid.is-inline .tenant-page-lookup > label[for="page-input-cariSecimi"] {
+  flex: none;
+  width: auto !important; /* Override the inline form-card label width. */
+}
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .tenant-page-lookup-control:has(> #page-input-cariSecimi) {
+  flex: 1 1 0%;
+  width: auto;
+}
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] #page-input-cariSecimi-listbox [role="option"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container list-template (max-width: 690px) {
+  #root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .list-template-above-control.is-form-card .tenant-page-form-card-grid.is-inline > .tenant-page-form-card-cell:has(#page-input-cariSecimi) {
+    flex-basis: 100%;
+  }
+}
 .list-template-control-row > .list-template-filters { flex: 2 1 320px; min-width: min(100%, 320px); }
 .list-template-title-badges { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .list-template-main { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-width: 0; }
