@@ -58,6 +58,23 @@
   white-space: nowrap;
 }
 
+/* Shared surface for real filter controls, not table or generic form panels. */
+#root .list-v2.nx-filter-panel,
+#root .list-v2 .nx-filter-panel,
+#root .app-shell .tenant-page-form-card.is-inline.nx-filter-panel {
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background-color: var(--nx-filter-panel);
+}
+/* A filter bar uses inline form-card layout, whose shell reset is intentionally strong. */
+#root .app-shell .tenant-page-form-card.is-inline.nx-filter-panel {
+  padding: 8px 10px !important;
+  border: 1px solid var(--nx-line) !important;
+  background-color: var(--nx-filter-panel) !important;
+}
+
 /* Toolbar: search, type chips, status chips, refresh. */
 #root .list-v2 .list-v2-toolbar {
   display: flex;

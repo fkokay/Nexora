@@ -8,6 +8,7 @@
   --nx-primary-soft: #e8f0fd;
   --nx-canvas: #f3f5f8;
   --nx-surface: #ffffff;
+  --nx-filter-panel: #F8F9FA;
   --nx-line: #dfe3e9;
   --nx-line-soft: #eef1f4;
   --nx-text: #1b2430;
@@ -42,6 +43,7 @@ html[data-theme="dark"] {
   --nx-primary-soft: #1b2c4d;
   --nx-canvas: #0e1520;
   --nx-surface: #151e2c;
+  --nx-filter-panel: var(--nx-line-soft);
   --nx-line: #2a3649;
   --nx-line-soft: #1f2a3b;
   --nx-text: #e5eaf2;

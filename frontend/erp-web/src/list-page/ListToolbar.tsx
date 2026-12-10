@@ -128,7 +128,7 @@ export function ListToolbar({
   }, [search, searchDelayMs]);
 
   return (
-    <div className="list-v2-toolbar">
+    <div className={children ? "list-v2-toolbar nx-filter-panel" : "list-v2-toolbar"}>
       {search !== undefined && (
         <form
           className="list-v2-search"

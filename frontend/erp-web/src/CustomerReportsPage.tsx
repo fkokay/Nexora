@@ -71,7 +71,7 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   return <main className="customer-reports-page list-v2">
     <PageCommandsSlot commands={{ refresh: { run: () => setReload(x => x + 1) }, export: { run: () => void exportExcel() } }} />
     <ListPageHeader title={titles.title} description={titles.desc} count={data.total} countLabel="cari">{exporting ? <span role="status">Excel hazırlanıyor…</span> : null}</ListPageHeader>
-    <div className="customer-report-filters">
+    <div className="customer-report-filters nx-filter-panel">
       <label>Tarih itibarıyla<input aria-label="Tarih itibarıyla" type="date" value={asOf} onChange={e => { setAsOf(e.target.value); setQueryState({ page: 1, pageSize: 50 }); }} /></label>
       {aging ? <><label>Yön<select aria-label="Alacaklar/Borçlar" value={direction} onChange={e => { setDirection(e.target.value); resetPage(); }}><option value="receivables">Alacaklar</option><option value="payables">Borçlar</option></select></label>
         <label>Cari ara<input aria-label="Cari ara" value={search} onChange={e => { setSearch(e.target.value); resetPage(); }} placeholder="Kod veya unvan" /></label></>

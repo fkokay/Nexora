@@ -6,3 +6,41 @@
 #root .operational-projects.list-v2 > .list-v2-toolbar {
   margin-bottom: 12px;
 }
+
+#root .operational-projects .list-v2-toolbar > .list-v2-search { flex-basis: 180px; }
+#root .operational-projects .op-project-filter-options {
+  display: flex;
+  flex: 1 1 34rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+#root .operational-projects .op-project-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+#root .operational-projects .op-project-filter-caption {
+  color: var(--nx-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+#root .operational-projects .op-project-filter-group .list-v2-chips + .list-v2-chips {
+  padding-left: 0;
+  border-left: 0;
+}
+#root .operational-projects .op-project-filter-options :is(.list-v2-chip, .list-v2-filter) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+#root .operational-projects .op-project-filter-options .list-v2-chip {
+  min-height: 26px;
+  height: auto;
+  padding-block: 4px;
+}
+#root .operational-projects .op-project-filter-options .list-v2-filter select { min-width: 0; }

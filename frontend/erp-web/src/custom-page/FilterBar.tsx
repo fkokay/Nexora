@@ -136,7 +136,7 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
   };
   const hintId = `${baseId}-hint`;
   const searchId = searchInputId || `${baseId}-search`;
-  return <section className="tenant-page-block tenant-page-form-card is-inline list-v2 tenant-page-filter-bar" style={style} aria-label="Süzgeçler">
+  return <section className="tenant-page-block tenant-page-form-card is-inline list-v2 tenant-page-filter-bar nx-filter-panel" style={style} aria-label="Süzgeçler">
     <div ref={rowRef} className="tenant-page-form-card-grid is-inline list-v2-toolbar tenant-page-filter-row">
       {search && <div ref={searchCellRef} className="tenant-page-form-card-cell tenant-page-filter-search">
         <div className="tenant-page-input tenant-page-input-text">
