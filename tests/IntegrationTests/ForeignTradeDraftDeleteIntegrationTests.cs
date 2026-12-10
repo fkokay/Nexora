@@ -21,12 +21,15 @@ public sealed class ForeignTradeDraftDeleteIntegrationTests
         var otherTenantId = Guid.NewGuid();
         var adminId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var memberId = Guid.NewGuid();
-        var order = new PurchaseOrder { TenantId = tenantId, Code = "ORDER-KEEP" };
         var tenant = new Tenant { Id = tenantId, Name = "Trade A", Slug = "trade-a", IsActive = true };
         var otherTenant = new Tenant { Id = otherTenantId, Name = "Trade B", Slug = "trade-b", IsActive = true };
+        var supplier = new CustomerAccount { TenantId = tenantId, Tenant = tenant, Code = "SUP-1", Name = "Synthetic supplier", Type = CounterpartyType.Supplier };
+        var otherSupplier = new CustomerAccount { TenantId = otherTenantId, Tenant = otherTenant, Code = "SUP-2", Name = "Other synthetic supplier", Type = CounterpartyType.Supplier };
+        var order = new PurchaseOrder { TenantId = tenantId, Tenant = tenant, SupplierId = supplier.Id, Supplier = supplier, Code = "ORDER-KEEP" };
+        var otherOrder = new PurchaseOrder { TenantId = otherTenantId, Tenant = otherTenant, SupplierId = otherSupplier.Id, Supplier = otherSupplier, Code = "OTHER-ORDER" };
         ForeignTradeCase File(string reference, ForeignTradeStatus stage = ForeignTradeStatus.Draft, Guid? scope = null) =>
             new() { TenantId = scope ?? tenantId, Direction = ForeignTradeDirection.Import, Status = stage,
-                PurchaseOrderId = order.Id, ReferenceCode = reference, OriginCountryCode = "DE", DestinationCountryCode = "TR" };
+                PurchaseOrderId = scope == otherTenantId ? otherOrder.Id : order.Id, ReferenceCode = reference, OriginCountryCode = "DE", DestinationCountryCode = "TR" };
         var single = File("SINGLE");
         var draft1 = File("DRAFT-1");
         var draft2 = File("DRAFT-2");
@@ -56,10 +59,18 @@ public sealed class ForeignTradeDraftDeleteIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
             db.Tenants.AddRange(tenant, otherTenant);
-            db.PurchaseOrders.Add(order);
+            db.CustomerAccounts.AddRange(supplier, otherSupplier);
+            db.PurchaseOrders.AddRange(order, otherOrder);
             db.Set<ForeignTradeCase>().AddRange(single, draft1, draft2, booked, cancelled, otherFile, inventory, hasCost, hasDistribution);
-            db.ForeignTradeCostLines.Add(new ForeignTradeCostLine { TenantId = tenantId, ForeignTradeCaseId = hasCost.Id });
-            db.ForeignTradeCostDistributions.Add(new ForeignTradeCostDistribution { TenantId = tenantId, ForeignTradeCaseId = hasDistribution.Id });
+            db.ForeignTradeCostLines.Add(new ForeignTradeCostLine
+            {
+                TenantId = tenantId, ForeignTradeCaseId = hasCost.Id, PurchaseInvoiceDraftId = Guid.NewGuid(), PurchaseInvoiceDraftLineId = Guid.NewGuid(),
+                SupplierId = supplier.Id, ExpenseAccountId = Guid.NewGuid(), AmountBase = 100m
+            });
+            db.ForeignTradeCostDistributions.Add(new ForeignTradeCostDistribution
+            {
+                TenantId = tenantId, ForeignTradeCaseId = hasDistribution.Id, RequestId = Guid.NewGuid(), Code = "COST-KEEP"
+            });
             await db.SaveChangesAsync();
             var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
             var admin = new AppUser { Id = adminId, Email = "admin@example.invalid", DisplayName = "Admin", IsActive = true };
