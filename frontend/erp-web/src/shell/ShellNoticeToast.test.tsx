@@ -51,7 +51,7 @@ describe('tab-limit notice tab list', () => {
     expect(screen.getByText(/11 sekme açık/)).toBeTruthy();
     expect(screen.queryByText('Ölçü birimleri')).toBeNull();
     expect((screen.getByRole('button', { name: 'Yeni stok kartı sekmesini kapat' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Kapat', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Kapat$/ }));
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
