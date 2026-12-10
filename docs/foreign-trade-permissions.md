@@ -11,6 +11,10 @@ Dış ticaret erişimi seçili firma ve üyelik kapsamında denetlenir. `TenantA
 | `erp.foreign-trade.update` | Taslak veya planlanmış dosyanın temel bilgilerini güncelleme. |
 | `erp.foreign-trade.execute` | Dosya durumunu ilerletme veya taslak/planlanmış dosyayı iptal etme; ithalat dosyasına masraf faturası satırı bağlama, bağı kaldırma, masrafları maliyete dağıtma ve dağıtımı ters kayıtla geri alma. `read` ile birlikte verin. |
 
+| `erp.foreign-trade.delete` | Stok belgesi, fiilî sevkiyatı veya masraf bağlantısı bulunmayan taslak dosyaları tek tek ya da toplu silme. Bağlı siparişi silmez. |
+
+Toplu silmede seçimde silinemeyen tek bir dosya varsa hiçbir dosya silinmez. Silinen taslaklar denetim geçmişinde kayıt altına alınır.
+
 ## Firma yöneticisinin yapacağı işlem
 
 1. Yetkili bir `TenantAdmin`, **Yönetim → İzin politikaları** ekranını açar.

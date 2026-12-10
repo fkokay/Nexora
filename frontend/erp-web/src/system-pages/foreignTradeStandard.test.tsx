@@ -51,6 +51,7 @@ const rows = () => [
   fileOf(8, 'EXP-008', 'Export', 'Arrived', { actualArrivalDate: '2026-11-21', salesDeliveryId: 'd1' }),
   fileOf(9, 'EXP-009', 'Export', 'Cancelled'),
   fileOf(10, 'IMP-010', 'Import', 'Arrived', { purchaseReceiptId: 'r1' }),
+  fileOf(11, 'IMP-011', 'Import', 'Draft'),
 ];
 const summary = { totalCount: 9, importCount: 4, exportCount: 5, draftCount: 1, bookedCount: 2, shippedCount: 2, customsClearanceCount: 1,
   arrivedCount: 2, closedCount: 0, cancelledCount: 1 };
@@ -61,7 +62,7 @@ let calls: Call[] = [];
 let navigations: WorkspaceOpenRequest[] = [];
 const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
-function respond(url: string, method: string): unknown {
+function respond(url: string, method: string, body?: string): unknown {
   const [path] = url.split('?');
   const byId = (value: string) => rows().find((row) => row.id === value);
   if (method === 'GET') {
@@ -71,7 +72,14 @@ function respond(url: string, method: string): unknown {
     if (docs) return documents;
     const one = /^\/api\/foreign-trade\/cases\/([^/]+)$/.exec(path);
     if (one && byId(one[1])) return byId(one[1]);
+  } else if (method === 'DELETE' && path === `/api/foreign-trade/cases/${id(1)}`) {
+    return { affectedRows: 1 };
   } else if (method === 'POST') {
+    if (path === '/api/foreign-trade/cases/bulk-delete') {
+      const files = JSON.parse(body!).files as { id: string }[];
+      if (files.some((file) => byId(file.id)?.status !== 'Draft')) throw new Error('Hiçbir dosya silinmedi: EXP-002');
+      return { affectedRows: files.length };
+    }
     const write = /^\/api\/foreign-trade\/cases\/([^/]+)\/(transition|inventory-document)$/.exec(path);
     if (write && byId(write[1])) return byId(write[1]);
   }
@@ -87,7 +95,7 @@ function setup(role = 'TenantAdmin') {
     if (endpoint === '/api/custom-pages/erp-operations') return catalog;
     const method = init?.method ?? 'GET';
     calls.push({ url: endpoint, method, body: typeof init?.body === 'string' ? init.body : undefined });
-    return respond(endpoint, method);
+    return respond(endpoint, method, typeof init?.body === "string" ? init.body : undefined);
   });
   return render(
     <CommandProvider>
@@ -416,6 +424,45 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     fireEvent.click(within(dialog).getAllByRole('button').at(-1)!);
     await waitFor(() => expect(writes()).toHaveLength(1), T);
     expect(JSON.parse(writes()[0].body!)).toEqual({ status: 'Cancelled' });
+  });
+
+  it('confirms a single draft delete by reference and never offers it for a booked file', async () => {
+    setup();
+    await select('EXP-002', 2);
+    await namesWhen((names) => expect(names).not.toContain('Taslağı sil'));
+    await select('EXP-001', 1);
+    fireEvent.click(await enabledItem(/^Taslağı sil$/));
+    const dialog = await screen.findByRole('alertdialog', {}, T);
+    expect(dialog.textContent).toContain('EXP-001');
+    expect(writes()).toEqual([]);
+    fireEvent.click(within(dialog).getAllByRole('button').at(-1)!);
+    await waitFor(() => expect(writes()).toHaveLength(1), T);
+    expect(writes()[0]).toMatchObject({ method: 'DELETE', url: `/api/foreign-trade/cases/${id(1)}` });
+  });
+
+  it('sends one confirmed checkbox batch, shows the failure and exact successes', async () => {
+    setup();
+    await cell('EXP-001');
+    const check = (code: string) => fireEvent.click(within(rowOf(code)).getByRole('checkbox'));
+    const submit = async () => {
+      fireEvent.click(await enabledItem(/Seçilen taslakları sil/));
+      const dialog = await screen.findByRole('alertdialog', {}, T);
+      expect(dialog.textContent).toContain('Seçili 2 dosya');
+      fireEvent.click(within(dialog).getAllByRole('button').at(-1)!);
+    };
+    check('EXP-001');
+    check('EXP-002');
+    await submit();
+    expect(await screen.findByText(/Hiçbir dosya silinmedi: EXP-002/, {}, T)).toBeTruthy();
+    expect(writes()).toHaveLength(1);
+    check('EXP-002');
+    check('IMP-011');
+    await submit();
+    expect(await screen.findByText(/Seçilen taslaklar silindi\. \(2 kayıt\)/, {}, T)).toBeTruthy();
+    expect(writes()).toHaveLength(2);
+    const last = writes().at(-1)!;
+    expect(last).toMatchObject({ method: 'POST', url: '/api/foreign-trade/cases/bulk-delete' });
+    expect(JSON.parse(last.body!)).toEqual({ files: [{ id: id(1) }, { id: id(11) }] });
   });
 
   it('detail card: hidden until a row is selected, then stage badge, details, cancelled note, legal note', async () => {

@@ -41,6 +41,10 @@ internal static partial class ErpOperationCatalog
         // PUT replaces the case: unbound fields come from disTicaret.dosya.getir; direction and order cannot change.
         yield return Write(ForeignTradeModule, "disTicaret.dosya.guncelle", "Dış ticaret dosyasını güncelle", "update", "PUT", caseRoute,
             [id, .. BodyParameters<ForeignTradeCaseWriteRequest>(sourceBacked: true)], Record(columns), caseRead, null);
+        yield return Write(ForeignTradeModule, "disTicaret.dosya.taslakSil", "Taslak dış ticaret dosyasını sil", "delete", "DELETE",
+            caseRoute, [id], None, null, null);
+        yield return Write(ForeignTradeModule, "disTicaret.dosya.taslaklariSil", "Seçilen taslak dış ticaret dosyalarını sil", "delete", "POST",
+            casesRoute + "/bulk-delete", [ListParameter<ForeignTradeDraftDeleteItem>("files")], None, null, null);
         foreach (var (name, label, status, body) in new (string, string, string, string[])[]
                  {
                      ("disTicaret.dosya.planla", "Dış ticaret dosyasını Planlandı aşamasına geçir", "Booked", []),

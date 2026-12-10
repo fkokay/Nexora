@@ -281,7 +281,10 @@ export function usePageQueries(options: {
     try {
       const json = await api<unknown>(request.url, token, operationInit(request));
       setStates((current) => ({ ...current, [query.name]: { ...emptyState(false), ran: true, sonuc: json } }));
-      return { affectedRows: 1, sonuc: json };
+      // Atomic bulk-delete operations return the exact committed count.
+      const count = op.pageKind === "delete" && op.method === "POST" && json && typeof json === "object"
+        && "affectedRows" in json ? json.affectedRows : undefined;
+      return { affectedRows: typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : 1, sonuc: json };
     } catch (cause) {
       const failure = cause as Error & { fieldErrors?: Record<string, string[]> };
       const fieldErrors = fieldErrorsByParameter(op, failure.fieldErrors);

@@ -90,7 +90,7 @@ import "./system-pages/system-pages.css";
 import "./custom-page/detail-panel.css";
 
 /** Yazmanın kaynağı: `recordDelete` İşlem Çubuğu "Sil" komutudur (sayfanın gösterdiği kaydın silmesi). */
-type WriteOptions = { recordDelete?: boolean };
+type WriteOptions = { recordDelete?: boolean; bindingScope?: PageScope };
 type DynamicField = {
   code: string; label: string; dataType: "Text" | "Decimal" | "Date" | "Boolean" | "Choice";
   isRequired: boolean; maxLength?: number; options?: string[] | null; placeholder?: string | null;
@@ -2082,7 +2082,9 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     void writeThroughBar(query, {
       enabled: props.confirmEnabled === true, text: bound("confirmText"),
       tone: query.kind === "delete" || query.kind === "update" ? "danger" : "default",
-    }, bound("successMessage") || "İşlem tamamlandı.", bound("errorMessage"), refresh);
+    }, bound("successMessage") || "İşlem tamamlandı.", bound("errorMessage"), refresh, undefined,
+      // Confirm and write the very same selection, even if a refresh completes while the dialog is open.
+      query.kind === "delete" ? { bindingScope: latest.current.scope } : undefined);
   };
 
   const exportTable = async (tableId: string, format: "xlsx" | "csv" = "xlsx") => {
@@ -2756,7 +2758,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     }
     return result;
   };
-  const writeFor = (query: PageQueryDefinition, confirmWrite: boolean, options?: WriteOptions) => trackedWrite(query, resolveQueryParameters(query, scope), confirmWrite, options);
+  const writeFor = (query: PageQueryDefinition, confirmWrite: boolean, options?: WriteOptions) => trackedWrite(query, resolveQueryParameters(query, options?.bindingScope ?? scope), confirmWrite, options);
   const writeWith = (query: PageQueryDefinition, values: Record<string, unknown>, confirmWrite: boolean) => trackedWrite(query, values, confirmWrite);
   // Bekleyen işlemler (dizi adımları, istem/onay sonrası) render anındaki değil en güncel kapsamı okur.
   const scopeRef = useRef(scope);
