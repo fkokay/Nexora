@@ -15,6 +15,11 @@ describe("ManufacturingRecipeDocument", () => {
         isActive: true, rowVersion: "", lines: [], operations: [] } as never;
     });
     render(<ManufacturingRecipeDocument id={null} token="tok" />);
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("heading", { name: "Yeni üretim reçetesi", level: 1 })).toBeTruthy();
+    expect(within(header).getByText("Aktif")).toBeTruthy();
+    expect(within(header).getByRole("button", { name: "Kaydet" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pasife al" })).toBeNull();
     expect(screen.getByRole("region", { name: "Bileşenler" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Rota" })).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Satır ekle" })[0]);
