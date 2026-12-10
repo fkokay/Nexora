@@ -16,7 +16,6 @@ import { useWorkspaceSearch } from "./useWorkspaceSearch";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./service-status.css";
-import "./erp-assistant.css";
 import "./erp-redesign.css";
 import "./inventory-management.css";
 import "./finance-workbench.css";

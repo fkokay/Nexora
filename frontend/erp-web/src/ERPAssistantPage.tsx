@@ -1,15 +1,25 @@
 import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
-import React, { useState } from "react";
-import { Send, ShieldCheck, Sparkles } from "lucide-react";
+import React, { useId, useRef, useState } from "react";
+import { ArrowRight, LockKeyhole, Send } from "lucide-react";
 import { api } from "./erpApi";
 import type * as AppTypes from "./erp-types";
+import { AssistantTemplate } from "./page-templates/AssistantTemplate";
 type ERPAssistantTurn = AppTypes.ERPAssistantTurn;
+
+const EXAMPLES = [
+  "Depoları listele",
+  "STK-001 kodlu ürünün stok durumunu göster",
+  "CR-001 kodlu cari hesabı bul",
+  "CR-001 kodlu cari hesabın bakiyesi nedir?",
+];
 
 export function ERPAssistantPage({ token }: { token: string }) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<ERPAssistantTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const questionId = useId();
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   async function sendQuestion(event: React.FormEvent) {
     event.preventDefault();
     const content = question.trim();
@@ -47,120 +57,43 @@ export function ERPAssistantPage({ token }: { token: string }) {
       setBusy(false);
     }
   }
-  return (
-    <section className="erp-assistant-page">
-      <PageHeadingFrame
-        identity={<>
-          <PageHeadingIdentity title="AI ERP Asistanı" aside={
-            <span className="erp-assistant-readonly"><ShieldCheck size={15} aria-hidden="true" /> Salt okunur</span>
-          } />
-          <p className="nx-page-heading__description">Stok ve depo bilgilerini doğal dille sorun. Asistan yalnızca hesabınızın erişebildiği kayıtları okur.</p>
-        </>}
-      />
-      <div className="erp-assistant-workspace">
-        <div className="erp-assistant-conversation" aria-live="polite">
-          {turns.length === 0 && !busy ? (
-            <div className="erp-assistant-empty">
-              <span>
-                <Sparkles size={20} />
-              </span>
-              <h2>ERP verileriniz hakkında soru sorun</h2>
-              <p>
-                Örneğin “Kahve kodlu ürünün stok durumunu kontrol et” veya
-                “Depoları listele”.
-              </p>
-              <div className="erp-assistant-prompts">
-                {[
-                  "Stok kodu veya ada göre ürün ara",
-                  "Depoları listele",
-                  "Cari hesap ara",
-                  "Seçili depoda kullanılabilir miktarı bul",
-                  "Cari bakiye sorgula",
-                ].map((item) => (
-                  <button key={item} onClick={() => setQuestion(item)}>
-                    {item}
-                    <span>↗</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="erp-assistant-messages">
-              {turns.map((turn, index) => (
-                <article
-                  key={index}
-                  className={`erp-assistant-message ${turn.role}`}
-                >
-                  <span className="message-avatar">
-                    {turn.role === "assistant" ? (
-                      <Sparkles size={15} />
-                    ) : (
-                      (localStorage.getItem("aierp.user") || "K")
-                        .slice(0, 1)
-                        .toUpperCase()
-                    )}
-                  </span>
-                  <div>
-                    <small>
-                      {turn.role === "assistant" ? "Nexora AI" : "Siz"}
-                    </small>
-                    <p>{turn.content}</p>
-                  </div>
-                </article>
-              ))}
-              {busy && (
-                <article
-                  className="erp-assistant-message assistant"
-                  role="status"
-                  aria-live="polite"
-                >
-                  <span className="message-avatar">
-                    <Sparkles size={15} />
-                  </span>
-                  <div>
-                    <small>Nexora AI</small>
-                    <p className="assistant-thinking">
-                      Yetkili ERP kayıtları inceleniyor…
-                    </p>
-                  </div>
-                </article>
-              )}
-            </div>
-          )}
+  return <AssistantTemplate
+    title="AI ERP Asistanı"
+    description="Stok, depo ve cari hesaplar hakkında soru sorun."
+    status={<span className="assistant-template-status"><LockKeyhole size={15} aria-hidden="true" /> Salt okunur</span>}
+    hasConversation={turns.length > 0 || busy}
+    conversation={<>
+      {turns.map((turn, index) => <article key={index} className={`assistant-template-message ${turn.role}`}>
+        <small>{turn.role === "assistant" ? "Nexora AI" : "Siz"}</small>
+        <p>{turn.content}</p>
+      </article>)}
+      {busy && <article className="assistant-template-message assistant" role="status">
+        <small>Nexora AI</small>
+        <p>Yetkili ERP kayıtları inceleniyor…</p>
+      </article>}
+    </>}
+    composer={<form className="assistant-template-composer" onSubmit={sendQuestion}>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <label className="assistant-template-label" htmlFor={questionId}>Sorunuz</label>
+      <div className="assistant-template-editor">
+        <textarea id={questionId} ref={inputRef} value={question} onChange={(event) => setQuestion(event.target.value)}
+          placeholder="ERP verileriniz hakkında bir soru yazın…" maxLength={2000} rows={4} disabled={busy} />
+        <div className="assistant-template-editor-actions">
+          <span>{question.length}/2000</span>
+          <button className="assistant-template-submit" type="submit" disabled={busy || !question.trim()}>
+            <Send size={16} aria-hidden="true" /> {busy ? "Gönderiliyor…" : "Gönder"}
+          </button>
         </div>
-        <form className="erp-assistant-composer" onSubmit={sendQuestion}>
-          {error && (
-            <div className="alert" role="alert">
-              {error}
-            </div>
-          )}
-          <div className="erp-assistant-input-row">
-            <textarea
-              value={question}
-              onChange={(event) => setQuestion(event.target.value)}
-              placeholder="ERP verileriniz hakkında sorun…"
-              maxLength={2000}
-              rows={1}
-              disabled={busy}
-            />
-            <button
-              className="primary"
-              type="submit"
-              aria-label="Soruyu gönder"
-              disabled={busy || !question.trim()}
-            >
-              {busy ? "…" : <Send size={17} />}
-            </button>
-          </div>
-          <div className="erp-assistant-footnote">
-            <span>
-              <ShieldCheck size={14} /> Sadece okuma araçları · Değişiklik
-              yapılmaz
-            </span>
-            <span>{question.length}/2000</span>
-          </div>
-        </form>
       </div>
-    </section>
-  );
+      <p className="assistant-template-footnote">Yalnızca erişebildiğiniz kayıtlar okunur; değişiklik yapılmaz.</p>
+    </form>}
+    prompts={<section className="assistant-template-examples">
+      <h2>Örnek sorular</h2>
+      <div className="assistant-template-prompts">
+        {EXAMPLES.map((item) => <button type="button" key={item} onClick={() => { setQuestion(item); inputRef.current?.focus(); }}>
+          {item}<ArrowRight size={16} aria-hidden="true" />
+        </button>)}
+      </div>
+    </section>}
+  />;
 }
