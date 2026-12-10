@@ -59,12 +59,12 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       {notices}
       {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(draw)}</div> : remainingAbove.map(draw)}
       {claimed.map(draw)}
-      {(aboveControls.length > 0 || (filters && aboveControlsWithFilters)) && <div className="list-template-control-row">
+      {indicators.length > 0 && <div className="list-template-indicators">{indicators.map(draw)}</div>}
+      {aboveControls.length > 0 && <div className="list-template-control-row">
         {aboveControls.map((item) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>)}
         {filters && <div className="list-template-filters">{draw(filters)}</div>}
       </div>}
       {afterControlAlerts.length > 0 && <div className="list-template-above list-template-after-controls">{afterControlAlerts.map(draw)}</div>}
-      {indicators.length > 0 && <div className="list-template-indicators">{indicators.map(draw)}</div>}
       {filters && !aboveControlsWithFilters && <div className="list-template-filters">{draw(filters)}</div>}
       <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
         <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}>{render(layout.list)}</ListModeContext.Provider></ShellSearchContext.Provider></div>
