@@ -622,6 +622,27 @@ public sealed class ErpOperationCatalogTests
     private static readonly HashSet<string> ScalarTypes =new(StringComparer.Ordinal) { "text", "int", "decimal", "date", "bool", "guid" };
 
     [Fact]
+    public void Quality_close_describes_optional_rejected_lot_and_serial_quantities()
+    {
+        const string route = "/api/manufacturing/quality-inspections/{id}/close";
+        Assert.True(ErpOperationCatalog.TryGet("uretim.kalite.kapat", out var op));
+        Assert.Equal(("write", "update", "POST", route), (op.Kind, op.PageKind, op.Method, op.Route));
+        var id = Assert.Single(op.Parameters, x => x.Name == "id");
+        Assert.Equal(("route", "guid", true), (id.In, id.Type, id.Required));
+        var traces = Assert.Single(op.Parameters, x => x.Name == "rejectedTracking");
+        Assert.Equal(("body", "list", false), (traces.In, traces.Type, traces.Required));
+        Assert.Collection(traces.Items!,
+            x => Assert.Equal(("trackingCode", "text", true), (x.Code, x.DataType, x.Required)),
+            x => Assert.Equal(("quantity", "decimal", true), (x.Code, x.DataType, x.Required)));
+
+        var inspectionId = Guid.NewGuid().ToString("D");
+        Assert.True(PlatformPermissionCatalog.TryResolve(route.Replace("{id}", inspectionId), "POST",
+            route.Replace("{id}", "{id:guid}"), new Dictionary<string, string?> { ["id"] = inspectionId },
+            TenantA, Writer, "TenantUser", out var resolved));
+        Assert.Equal("erp.manufacturing.execute", resolved!.Permission.Code);
+    }
+
+    [Fact]
     public void Collection_parameters_are_body_and_optional()
     {
         var collections = ErpOperationCatalog.All.SelectMany(op => op.Parameters.Select(p => (op, p)))
@@ -636,7 +657,8 @@ public sealed class ErpOperationCatalogTests
         // + disTicaret.masraf.bagla lines (ForeignTradeSystemPagesTests).
         // + satis.talep (olustur, guncelle lines).
         // + disTicaret.dosya.taslaklariSil files. The endpoint still rejects an empty selection.
-        Assert.Equal(56, collections.Length);
+        // + uretim.kalite.kapat rejectedTracking. Tracked final rejections require quantities per lot/serial.
+        Assert.Equal(57, collections.Length);
         Assert.Contains(collections, x => x.op.Name == "disTicaret.dosya.taslaklariSil" && x.p.Name == "files" && x.p.Type == "list");
         foreach (var (op, parameter) in collections)
         {
