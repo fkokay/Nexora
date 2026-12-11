@@ -538,7 +538,7 @@
 .platform-provisioning-list-controls button[aria-pressed="true"] { font-weight: 700; }
 .platform-provisioning-company-state .platform-provisioning-lifecycle-button { justify-self: end; }
 .platform-provisioning-company-state .platform-provisioning-lifecycle-button[aria-label^="Firmayı sil"] {
-  color: var(--danger-text, #b42318);
+  color: var(--nx-bad);
 }
 .platform-provisioning-list-controls button:disabled,
 .platform-provisioning-company-state .platform-provisioning-lifecycle-button:disabled { opacity: .55; cursor: default; }
