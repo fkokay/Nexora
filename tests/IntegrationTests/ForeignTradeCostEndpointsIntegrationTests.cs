@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,8 +17,8 @@ using Xunit;
 namespace AIERP.Api.IntegrationTests;
 
 /// <summary>
-/// Import cost distribution (bağlama, dağıtım, ters kayıt, yevmiye taslağı). Runs on the in-memory provider; the SQL
-/// acceptance case for the fiscal-close route of the new source type is not covered here.
+/// Import cost distribution (bağlama, dağıtım, ters kayıt, yevmiye taslağı). Mostly runs on the in-memory provider; the
+/// opt-in SQL case verifies bidirectional links, rollback and replay against real relational foreign keys.
 /// </summary>
 public sealed class ForeignTradeCostEndpointsIntegrationTests
 {
@@ -453,6 +454,80 @@ public sealed class ForeignTradeCostEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.Created, transfer.StatusCode);
     }
 
+
+    [SqlServerAcceptanceFact]
+    public async Task SqlServer_distribution_and_reversal_stage_both_links_and_roll_back_if_adjustment_fails()
+    {
+        var sql = Environment.GetEnvironmentVariable("AIERP_REPORT_TEST_SQL_CONNECTION_STRING")!;
+        await using var env = await Env.CreateAsync([(4m, 29550m), (2m, 17976.25m)], sql);
+        var invoice = await env.AddInvoiceAsync("AF-SQL-EUR", "EUR", 49.25m, [(100m, env.ExpenseA), (50m, env.ExpenseB)]);
+        using (var link = await env.LinkAsync(env.CaseId, (invoice.LineIds[0], "Freight"), (invoice.LineIds[1], "Insurance")))
+            Assert.Equal(HttpStatusCode.OK, link.StatusCode);
+
+        // NOCHECK leaves the existing original untouched during the reversal failure probe.
+        const string rejectAdjustment = """
+            ALTER TABLE dbo.InventoryCostAdjustments WITH NOCHECK ADD CONSTRAINT CK_Test_RejectNewDistributionAdjustment
+            CHECK (ForeignTradeCostDistributionId IS NULL);
+            """;
+        const string allowAdjustment = "ALTER TABLE dbo.InventoryCostAdjustments DROP CONSTRAINT CK_Test_RejectNewDistributionAdjustment;";
+        var requestId = Guid.NewGuid();
+        var date = new DateOnly(2026, 11, 1);
+
+        // A constraint failure on the second insert must roll back the staged header, its items, and the audit.
+        await env.WithDbAsync(db => db.Database.ExecuteSqlRawAsync(rejectAdjustment));
+        var postFailure = await Assert.ThrowsAsync<DbUpdateException>(() => env.DistributeAsync(env.CaseId, requestId, date, "Value"));
+        Assert.Equal(547, Assert.IsType<SqlException>(postFailure.InnerException).Number);
+        await env.WithDbAsync(async db =>
+        {
+            Assert.Empty(await db.ForeignTradeCostDistributions.ToListAsync());
+            Assert.Empty(await db.ForeignTradeCostDistributionItems.ToListAsync());
+            Assert.Empty(await db.InventoryCostAdjustments.ToListAsync());
+            Assert.DoesNotContain(await db.AuditEvents.ToListAsync(), x => x.Action == "foreign-trade-cost.distributed");
+            await db.Database.ExecuteSqlRawAsync(allowAdjustment);
+        });
+
+        using var posted = await env.DistributeAsync(env.CaseId, requestId, date, "Value");
+        Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
+        var id = (await Json(posted)).GetProperty("distributions")[0].GetProperty("id").GetGuid();
+        using var retry = await env.DistributeAsync(env.CaseId, requestId, date, "Value");
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        Assert.Equal(id, (await Json(retry)).GetProperty("distributions")[0].GetProperty("id").GetGuid());
+
+        await env.WithDbAsync(async db =>
+        {
+            var stored = await db.ForeignTradeCostDistributions.SingleAsync();
+            var adjustment = await db.InventoryCostAdjustments.Include(x => x.Lines).SingleAsync();
+            Assert.Equal(adjustment.Id, stored.InventoryCostAdjustmentId);
+            Assert.Equal(id, adjustment.ForeignTradeCostDistributionId);
+            Assert.Equal(7387.50m, stored.TotalBase);
+            Assert.Equal(new[] { 1722.96m, 5664.54m }, adjustment.Lines.Select(x => x.AmountBase).OrderBy(x => x).ToArray());
+            await db.Database.ExecuteSqlRawAsync(rejectAdjustment);
+        });
+        var reverseFailure = await Assert.ThrowsAsync<DbUpdateException>(() => env.ReverseAsync(env.CaseId, id, "Forced rollback"));
+        Assert.Equal(547, Assert.IsType<SqlException>(reverseFailure.InnerException).Number);
+        await env.WithDbAsync(async db =>
+        {
+            Assert.Equal(id, (await db.ForeignTradeCostDistributions.SingleAsync()).Id);
+            Assert.Single(await db.InventoryCostAdjustments.ToListAsync());
+            Assert.DoesNotContain(await db.AuditEvents.ToListAsync(), x => x.Action == "foreign-trade-cost.reversed");
+            await db.Database.ExecuteSqlRawAsync(allowAdjustment);
+        });
+
+        using var reversal = await env.ReverseAsync(env.CaseId, id, "Test reversal");
+        Assert.Equal(HttpStatusCode.Created, reversal.StatusCode);
+        using var duplicateReversal = await env.ReverseAsync(env.CaseId, id, "Second reversal");
+        Assert.Equal(HttpStatusCode.Conflict, duplicateReversal.StatusCode);
+        await env.WithDbAsync(async db =>
+        {
+            var reverse = await db.ForeignTradeCostDistributions.SingleAsync(x => x.ReversalOfId == id);
+            var adjustment = await db.InventoryCostAdjustments.Include(x => x.Lines).SingleAsync(x => x.Id == reverse.InventoryCostAdjustmentId);
+            Assert.Equal(reverse.Id, adjustment.ForeignTradeCostDistributionId);
+            Assert.Equal(-7387.50m, adjustment.Lines.Sum(x => x.AmountBase));
+            Assert.Equal(1, await db.AuditEvents.CountAsync(x => x.Action == "foreign-trade-cost.distributed"));
+            Assert.Equal(1, await db.AuditEvents.CountAsync(x => x.Action == "foreign-trade-cost.reversed"));
+        });
+    }
+
     private static async Task<JsonElement> Json(HttpResponseMessage response)
     {
         var text = await response.Content.ReadAsStringAsync();
@@ -470,6 +545,7 @@ public sealed class ForeignTradeCostEndpointsIntegrationTests
     private sealed class Env : IAsyncDisposable
     {
         private WebApplication app = null!;
+        private string? ownedSqlConnection;
         public HttpClient Client { get; private set; } = null!;
         public Guid TenantId { get; } = Guid.NewGuid();
         public Guid OtherTenantId { get; } = Guid.NewGuid();
@@ -485,13 +561,20 @@ public sealed class ForeignTradeCostEndpointsIntegrationTests
         public Guid[] ReceiptLineIds { get; private set; } = [];
         public Guid[] StockItemIds { get; private set; } = [];
 
-        public static async Task<Env> CreateAsync((decimal Quantity, decimal UnitCost)[] receiptLines)
+        public static async Task<Env> CreateAsync((decimal Quantity, decimal UnitCost)[] receiptLines, string? sqlConnection = null)
         {
             var env = new Env();
             var dbName = $"foreign-trade-costs-{Guid.NewGuid():N}";
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseTestServer();
-            builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(dbName).ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+            if (sqlConnection is null)
+                builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(dbName).ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+            else
+            {
+                var connection = new SqlConnectionStringBuilder(sqlConnection) { InitialCatalog = $"AIERP_ForeignTradeCosts_{Guid.NewGuid():N}", AttachDBFilename = "" };
+                env.ownedSqlConnection = connection.ConnectionString;
+                builder.Services.AddDbContext<TenantDbContext>(options => options.UseSqlServer(env.ownedSqlConnection));
+            }
             builder.Services.AddDbContext<PlatformDbContext>(options => options.UseInMemoryDatabase($"{dbName}-platform").ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
             builder.Services.AddScoped<IPlatformPermissionAuthorizer, AllowAllPermissions>();
             builder.Services.AddAuthentication("trade-test").AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("trade-test", _ => { });
@@ -504,7 +587,7 @@ public sealed class ForeignTradeCostEndpointsIntegrationTests
             env.Client = env.app.GetTestClient();
             env.Client.DefaultRequestHeaders.Add("X-Test-Tenant", env.TenantId.ToString("D"));
             env.Client.DefaultRequestHeaders.Add("X-Test-Role", "TenantAdmin");
-            await env.SeedAsync(receiptLines);
+            try { await env.SeedAsync(receiptLines); } catch { await env.DisposeAsync(); throw; }
             return env;
         }
 
@@ -609,7 +692,15 @@ public sealed class ForeignTradeCostEndpointsIntegrationTests
         public async ValueTask DisposeAsync()
         {
             Client.Dispose();
-            await app.DisposeAsync();
+            try
+            {
+                if (ownedSqlConnection is not null)
+                {
+                    await using var scope = app.Services.CreateAsyncScope();
+                    await scope.ServiceProvider.GetRequiredService<TenantDbContext>().Database.EnsureDeletedAsync();
+                }
+            }
+            finally { await app.DisposeAsync(); }
         }
     }
 }
