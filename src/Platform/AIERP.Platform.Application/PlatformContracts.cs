@@ -654,7 +654,7 @@ public sealed record SalesReturnLineView(Guid SalesInvoiceLineId, int OrderLineN
 public sealed record SalesReturnSummary(Guid Id, string Code, Guid SalesInvoiceId, string InvoiceCode, Guid WarehouseId,
     string WarehouseName, DateOnly ReturnDate, SalesReturnStatus Status, decimal GrandTotal, int LineCount,
     DateTimeOffset CreatedAt, IReadOnlyList<SalesReturnLineView> Lines);
-public sealed record PurchaseOrderWriteRequest(string Code, Guid SupplierId, DateOnly OrderDate, string CurrencyCode,
+public sealed record PurchaseOrderWriteRequest(string? Code, Guid SupplierId, DateOnly OrderDate, string CurrencyCode,
     string? Notes, IReadOnlyList<SalesQuoteLineWriteRequest> Lines, IReadOnlyDictionary<string, string?>? CustomFields = null,
     DateOnly? ExpectedReceiptDate = null, Guid? TargetWarehouseId = null, Guid? ProjectId = null);
 public sealed record PurchaseRequestLineWriteRequest(Guid StockItemId, decimal Quantity, string? UnitCode = null);
@@ -1612,14 +1612,13 @@ public static class PurchaseOrderValidation
 {
     public static Dictionary<string, string[]>? Validate(PurchaseOrderWriteRequest request)
     {
-        var errors = SalesQuoteValidation.Validate(new SalesQuoteWriteRequest(request.Code, request.SupplierId,
+        var errors = SalesQuoteValidation.Validate(new SalesQuoteWriteRequest(request.Code ?? string.Empty, request.SupplierId,
             request.OrderDate, request.OrderDate, request.CurrencyCode, request.Notes, request.Lines));
-        if (errors is not null)
-        {
-            if (errors.Remove("customerId")) errors["supplierId"] = ["Tedarikçi seçilmelidir."];
-            if (errors.ContainsKey("code")) errors["code"] = ["Satın alma sipariş numarası zorunludur ve en fazla 40 karakter olabilir."];
-        }
-        return errors;
+        errors ??= [];
+        if (errors.Remove("customerId")) errors["supplierId"] = ["Tedarikçi seçilmelidir."];
+        if (errors.ContainsKey("code")) errors["code"] = ["Satınalma sipariş numarası en fazla 40 karakter olabilir."];
+        if (request.OrderDate == default) errors["orderDate"] = ["Sipariş tarihi zorunludur."];
+        return errors.Count == 0 ? null : errors;
     }
 }
 

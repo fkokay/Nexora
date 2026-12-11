@@ -4040,16 +4040,13 @@ function PurchaseOrderCreatePage({
       >
         <RecordFormGroup title="Belge bilgileri" hint="* zorunlu alan" bodyClassName="rf-identity doc-form-fields">
           <label>
-            <span>
-              Sipariş no <RequiredMark />
-            </span>
+            <span>Sipariş no</span>
             <input
-              className="rf-must rf-mono"
+              className="rf-mono"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              required
               maxLength={40}
-              placeholder="SA-2026-0001"
+              placeholder="Boş bırakılırsa kayıtta verilir"
             />
           </label>
           <label className="rf-span-2">

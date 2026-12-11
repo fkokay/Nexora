@@ -6425,7 +6425,7 @@ purchaseOrders.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{re
     await db.SaveChangesAsync(); await tx.CommitAsync();
     return Results.Ok(new PurchaseOrderCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
-purchaseOrders.MapPost("/", async (PurchaseOrderWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
+purchaseOrders.MapPost("/", async (PurchaseOrderWriteRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     if (request.ProjectId is { } projectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == projectId))
@@ -6473,7 +6473,14 @@ purchaseOrders.MapPost("/", async (PurchaseOrderWriteRequest request, ClaimsPrin
     SalesQuoteTotals totals;
     try { totals = SalesQuoteValidation.Sum(normalizedLines.Select(SalesQuoteValidation.Calculate)); }
     catch (OverflowException ex) { return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = [ex.Message] }); }
-    var order = new PurchaseOrder { TenantId = tenantId, ProjectId = request.ProjectId, SupplierId = supplier.Id, Code = request.Code.Trim(), OrderDate = request.OrderDate,
+    var code = request.Code?.Trim();
+    if (string.IsNullOrEmpty(code))
+    {
+        code = await TenantDocumentNumbering.NextPurchaseOrderAsync(db, tenantId, request.OrderDate, ct);
+        if (code is null)
+            return Results.Conflict(new { error = "Satınalma siparişi numarası üretilemedi. Firma ayarlarındaki Satınalma siparişi numara şablonunu kontrol edin veya bir numara girin.", code = "purchase_order.number_series_unavailable" });
+    }
+    var order = new PurchaseOrder { TenantId = tenantId, ProjectId = request.ProjectId, SupplierId = supplier.Id, Code = code, OrderDate = request.OrderDate,
         ExpectedReceiptDate = request.ExpectedReceiptDate, TargetWarehouseId = request.TargetWarehouseId,
         CurrencyCode = currency, Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
         Subtotal = totals.Subtotal, DiscountTotal = totals.DiscountTotal, TaxTotal = totals.TaxTotal, GrandTotal = totals.GrandTotal };
