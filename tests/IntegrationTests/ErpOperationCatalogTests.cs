@@ -635,7 +635,9 @@ public sealed class ErpOperationCatalogTests
         // + the standalone receipt post tracking and the order receipt trackingAllocations, and the standalone receipt draft lines.
         // + disTicaret.masraf.bagla lines (ForeignTradeSystemPagesTests).
         // + satis.talep (olustur, guncelle lines).
-        Assert.Equal(55, collections.Length);
+        // + disTicaret.dosya.taslaklariSil files. The endpoint still rejects an empty selection.
+        Assert.Equal(56, collections.Length);
+        Assert.Contains(collections, x => x.op.Name == "disTicaret.dosya.taslaklariSil" && x.p.Name == "files" && x.p.Type == "list");
         foreach (var (op, parameter) in collections)
         {
             Assert.Equal("body", parameter.In);
