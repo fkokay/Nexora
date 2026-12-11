@@ -77,7 +77,7 @@ public static class TenantDocumentNumbering
         public const string LandedCost = "LandedCost";
         public const string LandedCostReversal = "LandedCostReversal";
         public const string ForeignTradeCostDistribution = "ForeignTradeCostDistribution";
-        public const string ForeignTradeCostDistributionReversal = "ForeignTradeCostDistributionReversal";
+        public const string ForeignTradeCostDistributionReversal = "ForeignTradeCostReversal"; // Counter key is stored as varchar(32).
         public const string InvoiceCostDifference = "InvoiceCostDifference";
         public const string BankStatement = "BankStatement";
         public const string CrmOpportunity = "CrmOpportunity";
