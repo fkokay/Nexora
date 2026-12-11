@@ -59,7 +59,7 @@ RUN cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/ && \
 USER builder
 RUN PACKAGER='Nexora Build <build@nexora.invalid>' abuild -F
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24
 # Alpine 3.24 does not yet provide the CVE-fixed libcurl package; update only libcurl from edge.
 # Alpine edge carries upstream security patches for Cargo's dynamically linked libssh2.
 COPY deploy/pip-patches/requirements.txt /tmp/pip-patches-requirements.txt

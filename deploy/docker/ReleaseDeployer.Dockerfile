@@ -14,7 +14,7 @@ WORKDIR /src
 COPY . .
 RUN dotnet publish src/AI/AIERP.ReleaseDeployer/AIERP.ReleaseDeployer.csproj -c Release -o /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24
 RUN apk upgrade --no-cache
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx

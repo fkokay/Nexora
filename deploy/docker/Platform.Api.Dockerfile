@@ -28,7 +28,7 @@ COPY . .
 # Shared libraries are already compiled from identical sources above.
 RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish src/Hosts/AIERP.Api/AIERP.Api.csproj -c Release --no-restore -p:BuildProjectReferences=false -o /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 ARG OCI_IMAGE_REVISION=unknown
 ARG OCI_IMAGE_VERSION=unknown
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
