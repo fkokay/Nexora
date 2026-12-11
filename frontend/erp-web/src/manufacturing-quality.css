@@ -6,7 +6,7 @@
 #root .quality-form :is(input,select,textarea,button):disabled{background:color-mix(in srgb,var(--nx-muted) 14%,var(--nx-surface))!important;color:var(--nx-muted);cursor:not-allowed}
 
 .quality-release {
-  border: 1px solid var(--border, #dce2e9);
+  border: 1px solid var(--nx-line);
   border-radius: 8px;
   min-width: 0;
   margin: 8px 0;

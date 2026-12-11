@@ -70,13 +70,19 @@ function respond(url: string): unknown {
       },
     ];
   if (path === '/api/manufacturing/work-centers/') return workCenters;
-  if (path.startsWith('/api/manufacturing/capacity-load')) return {
-    from: '2026-11-30', to: '2026-12-02', workCenters: [{ id: 'wc1', code: 'WC-01', name: 'Dolum hattı', isActive: true, days: [
-      { date: '2026-11-30', availableMinutes: 100, allocatedMinutes: 60, utilizationPercent: 60 },
-      { date: '2026-12-01', availableMinutes: 100, allocatedMinutes: 80, utilizationPercent: 80 },
-      { date: '2026-12-02', availableMinutes: 100, allocatedMinutes: 100, utilizationPercent: 100 },
-    ] }], allocations: [{ date: '2026-11-30', workCenterId: 'wc1', minutes: 60, startMinuteOfDay: 480, endMinuteOfDay: 540, orderId: 'o1', orderCode: 'UE-o1', productName: 'Salça', operationSequence: 2, operationStatus: 'Planned' }],
-  };
+  if (path === '/api/manufacturing/capacity-load') {
+    const { searchParams } = new URL(url, 'http://fixture.invalid');
+    const from = searchParams.get('from')!;
+    const to = searchParams.get('to')!;
+    const withinRange = ({ date }: { date: string }) => date >= from && date <= to;
+    return {
+      from, to, workCenters: [{ id: 'wc1', code: 'WC-01', name: 'Dolum hattı', isActive: true, days: [
+        { date: '2026-11-30', availableMinutes: 100, allocatedMinutes: 60, utilizationPercent: 60 },
+        { date: '2026-12-01', availableMinutes: 100, allocatedMinutes: 80, utilizationPercent: 80 },
+        { date: '2026-12-02', availableMinutes: 100, allocatedMinutes: 100, utilizationPercent: 100 },
+      ].filter(withinRange) }], allocations: [{ date: '2026-11-30', workCenterId: 'wc1', minutes: 60, startMinuteOfDay: 480, endMinuteOfDay: 540, orderId: 'o1', orderCode: 'UE-o1', productName: 'Salça', operationSequence: 2, operationStatus: 'Planned' }].filter(withinRange),
+    };
+  }
   if (path.startsWith('/api/manufacturing/work-centers/') && path.endsWith('/calendar'))
     return { workCenterId: 'wc1', workingDaysMask: 31, shiftStartMinuteOfDay: 480, shiftEndMinuteOfDay: 960, capacityOverrides: [], annualCapacityRules: [], shiftRotations: [] };
   if (path.endsWith('/setup-rules')) return [];
@@ -249,13 +255,17 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
 
   it('capacity load fetches, selects a day for detail and maps load bands to cell content', async () => {
     const onNavigate = vi.fn(); renderScreen(<ManufacturingCapacityPage token="t" onNavigate={onNavigate}/>);
-    const first = await screen.findByRole('button', { name: /WC-01 2026-11-30/ });
+    // The fixture dates must fall inside the requested range, regardless of the CI runner's clock.
+    fireEvent.change(screen.getByLabelText('Başlangıç tarihi'), { target: { value: '2026-11-30' } });
+    const first = await screen.findByRole('button', { name: /WC-01 2026-11-30/, pressed: false });
     expect(first.textContent).toContain('60 / 100 dk'); expect(first.className).toContain('is-neutral');
     const warning = screen.getByRole('button', { name: /WC-01 2026-12-01/ }); expect(warning.textContent).toContain('%80'); expect(warning.className).toContain('is-warning');
     const danger = screen.getByRole('button', { name: /WC-01 2026-12-02/ }); expect(danger.textContent).toContain('%100'); expect(danger.className).toContain('is-danger');
     fireEvent.click(first);
-    expect(await screen.findByText('Salça')).toBeTruthy(); expect(screen.getByText('08:00–09:00')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'UE-o1' })); expect(onNavigate).toHaveBeenCalledWith('manufacturing-orders');
+    expect(screen.getByRole('button', { name: /WC-01 2026-11-30/, pressed: true })).toBe(first);
+    const detail = within(await screen.findByRole('table', { name: 'Günlük tahsis kayıtları' }));
+    expect(detail.getByText('Salça')).toBeTruthy(); expect(detail.getByText('08:00–09:00')).toBeTruthy();
+    fireEvent.click(detail.getByRole('button', { name: 'UE-o1' })); expect(onNavigate).toHaveBeenCalledWith('manufacturing-orders');
   });
   it('İş merkezleri (definition screen): no pane while unselected; a row opens its record', async () => {
     const onNavigate = vi.fn();
