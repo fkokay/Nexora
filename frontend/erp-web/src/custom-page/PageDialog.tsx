@@ -19,7 +19,7 @@ function DialogSaveCommands({ save, root }: { save?: DialogSave; root: RefObject
   return null;
 }
 
-function OpenDialog({ id, title, presentation, size, backdropClose, onClose, renderOwned, ids, save, status, returnFocus, onNew, skeleton, footerStart }:Omit<PageDialogProps, "open">) {
+function OpenDialog({ id, title, presentation, size, backdropClose, onClose, renderOwned, ids, save, status, returnFocus, onNew, skeleton, footerStart, className, hideCloseFooter }:Omit<PageDialogProps, "open">) {
   const ref = useRef<HTMLDivElement>(null);
   // Dışarı tıklama yalnız basma ve bırakma ikisi de arka planda olursa kapatır (pencere içinden sürükleyip dışarıda bırakmak kapatmaz).
   const backdropDown = useRef(false);
@@ -28,7 +28,7 @@ function OpenDialog({ id, title, presentation, size, backdropClose, onClose, ren
   useEffect(() => {
     // Açılışta ilk alana (yoksa ilk düğmeye) odaklanılır; kapanınca odak açan öğeye döner.
     const root = ref.current;
-    (root?.querySelector<HTMLElement>(`.tenant-page-dialog-body :is(${FIELD_SELECTOR}):not(.advanced-grid-footer *)`) ?? root?.querySelector<HTMLElement>(".tenant-page-dialog-title"))?.focus();
+    (root?.querySelector<HTMLElement>(`.tenant-page-dialog-body :is(${FIELD_SELECTOR}):not(.advanced-grid-footer *, [hidden] *)`) ?? root?.querySelector<HTMLElement>(".tenant-page-dialog-title"))?.focus();
     return () => { if (focusBack.current?.isConnected) focusBack.current.focus(); };
   }, []);
   // Esc yalnız pencerenin kendi öğelerinden gelirse kapatır (üstte açılan onay/istem kutusu sayfa dışındadır).
@@ -59,18 +59,18 @@ function OpenDialog({ id, title, presentation, size, backdropClose, onClose, ren
   const titleId = `page-dialog-${id}-title`;
   const sizeAttr = size && size !== "md" ? size : undefined;
   return <div className="tenant-page-dialog-backdrop" onMouseDown={backdropClose ? onBackdropMouseDown : undefined} onClick={backdropClose ? onBackdropClick : undefined}>
-    <div ref={ref} className={`tenant-page-dialog${presentation === "drawer" ? " is-drawer" : ""}`} data-size={sizeAttr} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}>
+    <div ref={ref} className={["tenant-page-dialog", presentation === "drawer" && "is-drawer", className].filter(Boolean).join(" ")} data-size={sizeAttr} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}>
       <header className="tenant-page-dialog-header"><h2 id={titleId} className="tenant-page-dialog-title" tabIndex={-1}>{title}</h2><button type="button" className="tenant-page-dialog-close" aria-label="Kapat" onClick={onClose}><X size={16} aria-hidden="true" /></button></header>
       <div className={`tenant-page-dialog-body${skeleton ? " is-skeleton" : ""}`}>{ids.map((owned) => <Fragment key={owned}>{renderOwned(owned)}</Fragment>)}</div>
       {status && <p className={`tenant-page-action-status is-${status.tone}`} role={status.tone === "error" ? "alert" : "status"}>{status.text}</p>}
-      <footer className="tenant-page-dialog-footer">
+      {(!hideCloseFooter || save || footerStart !== undefined) && <footer className="tenant-page-dialog-footer">
         {footerStart !== undefined && <div className="tenant-page-dialog-footer-start">{footerStart}</div>}
         {save ? <>
           <button type="button" className="tenant-page-button is-secondary" onClick={onClose}>Vazgeç</button>
           {save.andNew && <button type="button" className="tenant-page-button is-secondary" disabled={save.busy} onClick={save.andNew}>Kaydet ve Yeni</button>}
           <button type="button" className="tenant-page-button" disabled={save.busy} onClick={save.run}>{save.busy ? BUSY_TEXT : save.label}</button>
         </> : <button type="button" className="tenant-page-button is-secondary" onClick={onClose}>Kapat</button>}
-      </footer>
+      </footer>}
       <DialogSaveCommands save={save} root={ref} />
     </div>
   </div>;
@@ -90,6 +90,10 @@ type PageDialogProps = {
   skeleton?: boolean;
   /** Alt satırın solu (Kaydet / Vazgeç'in solunda): kalıplı sayfada pencerenin üst düzey düğmeleri. */
   footerStart?: ReactNode;
+  /** Optional styling for a specific screen. */
+  className?: string;
+  /** Read-only details with a header close button don't need a duplicate footer. */
+  hideCloseFooter?: boolean;
 };
 
 /** Sayfa penceresi (`dialog`): görünüm içinde çizilir (portal yok); sahiplendiği bileşenler yalnız açıkken çizilir. */

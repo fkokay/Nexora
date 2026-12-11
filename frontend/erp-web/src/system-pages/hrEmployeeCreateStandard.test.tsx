@@ -49,6 +49,27 @@ afterEach(() => h.after(['hr-employees']));
 describe('Personel kartı standart tanımı', { timeout: 30000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  it('view mode renders the existing card and never exposes mutation buttons or start/save shortcuts', async () => {
+    h.setup(respond, { params: { employeeId: E1, mode: 'view' } });
+    await waitFor(() => expect(input('ad')?.value).toBe('Ayşe Yılmaz'), T);
+    expect(input('ad').readOnly || input('ad').disabled).toBe(true);
+    goTo('Görev');
+    expect(input('departman').value).toBe('Depo');
+    expect(input('departman').readOnly || input('departman').disabled).toBe(true);
+    goTo('Çalışma');
+    expect(input('isEpostasi').value).toBe('ayse@firma.com.tr');
+    expect(input('isEpostasi').readOnly || input('isEpostasi').disabled).toBe(true);
+    expect(h.command('new')).toBeNull();
+    expect(h.command('save')).toBeNull();
+    expect(document.querySelector('[data-command="save-and-new"]')).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 's', ctrlKey: true });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'F2' });
+    fireEvent.keyDown(input('isEpostasi'), { key: 'Enter' });
+    expect(h.gets(`/api/hr/employees/${E1}`)).toHaveLength(1);
+    expect(h.writes()).toEqual([]);
+    expect(h.state.navigations).toEqual([]);
+  });
+
   it('new: title, hire date today, linked user GUID input, no termination date and no card read', async () => {
     await openNew();
     expect(title()).toBe('Yeni personel');

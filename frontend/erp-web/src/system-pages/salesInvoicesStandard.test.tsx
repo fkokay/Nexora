@@ -61,7 +61,9 @@ const openInvoice = async (code: string) => {
   const rowOf = () => screen.getAllByRole('row').find((item) => within(item).queryByText(code))!;
   await h.selectRow(code);
   fireEvent.click(within(rowOf()).getByRole('button', { name: 'Tahsilat ve iadeler' }));
-  return h.dialog(new RegExp(`Satış faturası · ${code}`));
+  const dialog = await h.dialog(/^Satış faturası$/);
+  await within(dialog).findByText(code, {}, T);
+  return dialog;
 };
 
 describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
@@ -88,6 +90,29 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByText('Seçili carinin faturaları gösteriliyor.')).toBeNull();
   });
 
+  it('shows two primary totals and four line columns, with other details on demand', async () => {
+    h.setup();
+    const opened = await openInvoice('F-1');
+    expect(within(opened).getByText('Genel toplam')).toBeTruthy();
+    expect(within(opened).getByText('Açık bakiye')).toBeTruthy();
+    expect(within(opened).getByText('1.200,00 TRY', { selector: '.invoice-detail-amount strong' })).toBeTruthy();
+    const summary = within(opened).getByText('Fatura özeti').closest('details')!;
+    expect(summary.open).toBe(false);
+    fireEvent.click(summary.querySelector('summary')!);
+    expect(summary.open).toBe(true);
+    expect(within(summary).getByText('Ara toplam')).toBeTruthy();
+    expect(within(summary).getByText('S-1')).toBeTruthy();
+    const table = await within(opened).findByRole('table', { name: 'Fatura satırları' }, T);
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Kalem', 'Miktar', 'Birim fiyat', 'Toplam', 'Satır işlemleri']);
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+    expect(within(opened).queryByRole('button', { name: 'Sonraki' })).toBeNull();
+    fireEvent.click(within(table).getByRole('button', { name: 'Koli · Detaylar' }));
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getByText('STK-1')).toBeTruthy();
+    expect(within(table).getByText('(%20)')).toBeTruthy();
+    expect(h.writes()).toHaveLength(0);
+  });
+
   it('Tahsilatı kaydet posts with a stable requestId and the selected account', async () => {
     h.setup();
     const opened = await openInvoice('F-1');
@@ -106,7 +131,11 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
   it('collection and return rows cancel after confirmation; fatura iptal is admin-only with the agreed text', async () => {
     h.setup();
     const opened = await openInvoice('F-1');
-    const cancelInvoice = within(opened).getByRole('button', { name: /iptal et/i });
+    const actions = within(opened).getByText('İşlemler', { selector: 'summary' });
+    expect(actions.closest('details')?.open).toBe(false);
+    fireEvent.click(actions);
+    const cancelInvoice = within(opened).getByRole('button', { name: 'Faturayı iptal et' });
+    expect((cancelInvoice as HTMLButtonElement).disabled).toBe(true);
     expect(cancelInvoice.classList.contains('is-danger')).toBe(true);
     expect(cancelInvoice.classList.contains('is-secondary')).toBe(true);
     expect(within(opened).queryByRole('button', { name: 'Faturayı iptal et' })).toBeTruthy();
@@ -122,7 +151,7 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
     await h.confirm('“IADE-1” iadesi iptal edilsin mi?');
     await h.waitWrites(2);
     expect(h.writes()[1]).toMatchObject({ method: 'POST', url: `/api/sales/returns/${R1}/void` });
-    fireEvent.click(opened.querySelector('.tenant-page-dialog-footer button')!);
+    fireEvent.click(within(opened).getByRole('button', { name: 'Kapat' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T);
     fireEvent.click(await h.menuItem(/İptal et/));
     await h.confirm('“F-1” iptal edilecek ve cari hareketi ters kayıtla kapatılacak.');
@@ -147,6 +176,7 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
     h.setup('TenantUser');
     const opened = await openInvoice('F-1');
     expect(within(opened).queryByRole('button', { name: 'Faturayı iptal et' })).toBeNull();
+    expect(within(opened).queryByText('İşlemler', { selector: 'summary' })).toBeNull();
     fireEvent.click(within(opened).getByRole('button', { name: /İade ekle/ }));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
     expect(h.state.navigations[0]).toMatchObject({ page: KEY, params: { invoiceId: I1 }, legacy: true });

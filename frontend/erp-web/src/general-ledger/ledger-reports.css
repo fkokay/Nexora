@@ -274,7 +274,7 @@
   padding: 12px 14px;
   border: 1px solid var(--nx-line);
   border-radius: var(--nx-radius-card);
-  background: var(--nx-surface);
+  background: var(--nx-filter-panel);
 }
 #root :is(.general-ledger-panel.list-v2, .ledger-report-host) .glrp-params-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--nx-text); font-size: 13px; }
 #root :is(.general-ledger-panel.list-v2, .ledger-report-host) .glrp-param { display: grid; gap: 6px; min-width: 0; }

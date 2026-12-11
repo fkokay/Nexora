@@ -35,7 +35,7 @@ public sealed class FixedAssetSystemPagesTests
         "duranVarlik.amortisman.topluOnizleme", "duranVarlik.amortisman.topluAtlanan", "duranVarlik.amortisman.topluKayitli",
         "duranVarlik.amortisman.topluKaydet", "duranVarlik.amortisman.topluGecmis", "duranVarlik.amortisman.topluDetay",
         "duranVarlik.vergiAmortismani.kaydet", "duranVarlik.eldenCikarma.kaydet", "duranVarlik.zimmet.listele", "duranVarlik.zimmet.iadeAl", "duranVarlik.zimmet.liste", "duranVarlik.zimmet.ozet",
-        "duranVarlik.amortisman.rapor", "duranVarlik.amortisman.raporSatirlari", "duranVarlik.kategori.etkinler", "duranVarlik.kategori.listele", "duranVarlik.kategori.olustur", "duranVarlik.kategori.guncelle", "duranVarlik.kategori.pasiflestir"
+        "duranVarlik.amortisman.rapor", "duranVarlik.amortisman.raporSatirlari", "duranVarlik.kategori.etkinler", "duranVarlik.kategori.listele", "duranVarlik.kategori.olustur", "duranVarlik.kategori.guncelle", "duranVarlik.kategori.pasiflestir", "duranVarlik.kategori.sil"
     ];
     private static readonly string[] Reads =
     [
@@ -54,7 +54,7 @@ public sealed class FixedAssetSystemPagesTests
         foreach (var name in Operations)
         {
             var op = Op(name);
-            Assert.Equal(("Duran Varlık", false, false), (op.Module, op.Deprecated, op.RequiresTenantAdmin));
+            Assert.Equal(("Duran Varlık", false, name == "duranVarlik.kategori.sil"), (op.Module, op.Deprecated, op.RequiresTenantAdmin));
             Assert.Null(ErpOperationCatalog.ParameterShapeError(op));
             Assert.Equal(Reads.Contains(name) ? "read" : "write", op.Kind);
         }
@@ -256,7 +256,7 @@ public sealed class FixedAssetSystemPagesTests
     [InlineData("fixed-asset-create", "Yeni edinim", 4, "record")]
     [InlineData("fixed-asset-card", "Kıymet kartı", 2, "record")]
     [InlineData("fixed-asset-assignments", "Zimmet listesi", 1, "list")]
-    [InlineData("fixed-asset-categories", "Duran varlık kategorileri", 1, "list")]
+    [InlineData("fixed-asset-categories", "Duran varlık kategorileri", 2, "list")]
     [InlineData("fixed-asset-depreciation-report", "Amortisman raporu", 2, "free")]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version, string? template)
     {
@@ -285,6 +285,31 @@ public sealed class FixedAssetSystemPagesTests
         Assert.Equal("satirlar", (string)table["props"]!["query"]!);
         Assert.Contains(copy["queries"]!.AsArray().OfType<JsonObject>(), x => (string)x["id"]! == "satirlar");
         Assert.False(SystemPageUpdates.TryApply(update, current, copy));
+    }
+
+    [Fact]
+    public void Category_v2_upgrades_default_copies_once_but_does_not_replace_custom_actions()
+    {
+        const string key = "fixed-asset-categories";
+        var standard = SystemPageStandards.All[key];
+        var current = Definition(key);
+        var before = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "SystemPageCopies", key + "-v1.json"));
+        var copy = JsonNode.Parse(before)!.AsObject();
+        Assert.Equal(2, standard.Updates.Count);
+        foreach (var update in standard.Updates)
+        {
+            Assert.True(SystemPageUpdates.TryApply(update, current, copy), update.Id);
+            Assert.False(SystemPageUpdates.TryApply(update, current, copy), update.Id);
+        }
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
+        Assert.Equal(new[] { "duzenle", "pasiflestir", "kategoriSil" }, Strings(SystemPageUpdates.Find(copy, "liste")!["props"]!["rowActions"]));
+        Assert.Equal("{{liste.seciliSatir.rowVersion}}", Binding(key, "sil", "rowVersion"));
+
+        var customised = JsonNode.Parse(before)!.AsObject();
+        SystemPageUpdates.Find(customised, "liste")!["props"]!["rowActions"] = new JsonArray("duzenle", "pasiflestir");
+        var actions = Assert.Single(standard.Updates, x => x.Id == "kategori-islem");
+        Assert.False(SystemPageUpdates.TryApply(actions, current, customised));
+        Assert.Null(SystemPageUpdates.Find(customised, "kategoriSil"));
     }
 
     [Fact]

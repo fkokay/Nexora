@@ -17,17 +17,16 @@ export default function ProvisioningJobStatus({
   onRetry,
 }: Props) {
   return (
-    <section className="panel platform-provisioning-status" aria-live="polite">
-      <div className="panel-heading">
+    <section className="platform-provisioning-status" aria-live="polite">
+      <div className="platform-provisioning-status-heading">
         <div>
-          <p className="eyebrow">HAZIRLAMA DURUMU</p>
-          <h3>
+          <h2>
             {job.status === "Completed"
               ? "Firma hazır"
               : job.status === "Failed"
                 ? "Hazırlık tamamlanamadı"
                 : "Firma hazırlanıyor"}
-          </h3>
+          </h2>
         </div>
         <span
           className={`platform-provisioning-badge is-${job.status.toLowerCase()}`}

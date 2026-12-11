@@ -1,5 +1,5 @@
 .customer-reports-page { display: flex; flex-direction: column; gap: 16px; }
-.customer-report-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 14px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 10px; }
+.customer-report-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
 .customer-report-filters label { display: grid; gap: 5px; color: var(--nx-muted); font-size: 12px; }
 .customer-report-filters input:not([type=checkbox]), .customer-report-filters select { min-height: 36px; min-width: 132px; padding: 6px 9px; border: 1px solid var(--nx-line); border-radius: 6px; background: var(--nx-surface); color: inherit; }
 .customer-report-filters button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--nx-primary); color: white; cursor: pointer; }

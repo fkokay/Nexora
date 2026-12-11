@@ -1,3 +1,4 @@
+import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { lazy, useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
 import { api, parseBankStatementCsv, localDateString } from "./erpApi";
@@ -826,13 +827,10 @@ function FinancePage({
       )}
       {!ledgerViews[section] && !showListHeader && !accountFormOpen && !isReportSection && (
         // Kasalar / Bankalar never reach this heading (list header, or the account form): it serves the other sections.
-        <div className="page-heading">
-          <div>
-            <p className="eyebrow">FİNANS YÖNETİMİ</p>
-            <h1>{financePageTitles[section]}</h1>
-            <p className="muted">{financePageDescriptions[section]}</p>
-          </div>
-        </div>
+        <PageHeadingFrame identity={<>
+          <PageHeadingIdentity title={financePageTitles[section]} />
+          <p className="nx-page-heading__description">{financePageDescriptions[section]}</p>
+        </>} />
       )}
       {accountFormOpen && (
         <section className="finance-account-record-form">

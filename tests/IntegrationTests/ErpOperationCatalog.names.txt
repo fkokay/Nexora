@@ -67,6 +67,8 @@ disTicaret.dosya.planla
 disTicaret.dosya.sevkEt
 disTicaret.dosya.stokBelgeleri
 disTicaret.dosya.stokBelgesiBagla
+disTicaret.dosya.taslakSil
+disTicaret.dosya.taslaklariSil
 disTicaret.dosya.varisKaydet
 disTicaret.masraf.adaylari
 disTicaret.masraf.bagKaldir
@@ -97,6 +99,7 @@ duranVarlik.kategori.guncelle
 duranVarlik.kategori.listele
 duranVarlik.kategori.olustur
 duranVarlik.kategori.pasiflestir
+duranVarlik.kategori.sil
 duranVarlik.kiymet.getir
 duranVarlik.kiymet.listele
 duranVarlik.kiymet.olustur

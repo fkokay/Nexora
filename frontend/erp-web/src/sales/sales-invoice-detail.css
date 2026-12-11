@@ -1,0 +1,115 @@
+/* Only the built-in Sales Invoices detail window; other dialogs/grids keep their styles. */
+:is(#root .app-shell, body) .tenant-page-dialog.tenant-page-dialog--sales-invoice {
+  --invoice-ink: var(--nx-brand-ink);
+  --invoice-paper: #f8f9fa;
+  --invoice-gold: var(--nx-brand-accent);
+  --invoice-line: #d5dce5;
+  --invoice-band: #e7ecf2;
+  --invoice-muted: #47586c;
+  color: var(--invoice-ink);
+  background: var(--invoice-paper) !important;
+  box-shadow: none !important;
+  border: 1px solid var(--invoice-line);
+  border-radius: 10px !important;
+}
+:is(#root .app-shell, body) .tenant-page-dialog-backdrop:has(> .tenant-page-dialog--sales-invoice) {
+  background-color: rgba(10, 25, 47, .88) !important;
+}
+.tenant-page-dialog--sales-invoice .tenant-page-dialog-header { padding: 16px 22px 5px; border-bottom: 0; }
+.tenant-page-dialog--sales-invoice .tenant-page-dialog-header h2 { font-size: 25px; line-height: 1.2; font-weight: 720; letter-spacing: -.02em; }
+.tenant-page-dialog--sales-invoice .tenant-page-dialog-close { border-color: transparent; background: transparent; color: var(--invoice-ink); }
+.tenant-page-dialog--sales-invoice .tenant-page-dialog-close svg { width: 21px; height: 21px; }
+.tenant-page-dialog--sales-invoice .tenant-page-dialog-body { gap: 12px; padding: 11px 22px 22px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-overview { display: grid; gap: 17px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-record { min-width: 0; }
+.tenant-page-dialog--sales-invoice .invoice-detail-record p { margin: 4px 0 0; color: var(--invoice-muted); font-size: 13px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-identity > strong { font-size: 18px; overflow-wrap: anywhere; }
+.tenant-page-dialog--sales-invoice .invoice-detail-badge { padding: 3px 8px; border-radius: 5px; background: var(--invoice-gold); color: var(--invoice-ink); font-size: 12px; font-weight: 700; }
+.tenant-page-dialog--sales-invoice .invoice-detail-badge[data-voided] { background: var(--invoice-band); }
+.tenant-page-dialog--sales-invoice .invoice-detail-actions { display: flex; align-items: flex-start; gap: 10px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-actions :is(summary, .tenant-page-button) {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px;
+  border: 1px solid var(--invoice-ink); border-radius: 6px; color: var(--invoice-ink); background: var(--invoice-paper);
+  font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap; cursor: pointer;
+}
+.tenant-page-dialog--sales-invoice details > summary { list-style: none; }
+.tenant-page-dialog--sales-invoice details > summary::-webkit-details-marker { display: none; }
+.tenant-page-dialog--sales-invoice :is(summary, button):focus-visible { outline: 2px solid var(--invoice-ink); outline-offset: 2px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-actions :is(summary, button:hover:not(:disabled)) { background: var(--invoice-paper); }
+.tenant-page-dialog--sales-invoice .invoice-detail-actions .tenant-page-button:disabled { opacity: .58; cursor: not-allowed; }
+.tenant-page-dialog--sales-invoice .invoice-detail-action-menu { position: relative; }
+.tenant-page-dialog--sales-invoice .invoice-detail-action-menu-content {
+  position: absolute; z-index: 2; inset: auto 0 auto auto; margin-top: 6px; min-width: 188px;
+  max-width: min(260px, 82vw); padding: 7px; border: 1px solid var(--invoice-line); border-radius: 6px; background: var(--invoice-paper);
+}
+.tenant-page-dialog--sales-invoice .invoice-detail-action-menu-content .tenant-page-button { width: 100%; border: 0; justify-content: flex-start; }
+.tenant-page-dialog--sales-invoice .invoice-detail-action-menu-content .tenant-page-disabled-reason { max-width: 180px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-summary { background: var(--invoice-band); border-radius: 6px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-summary > summary {
+  display: grid; grid-template-columns: 1fr 1fr auto; gap: 13px; padding: 12px 16px; align-items: center; cursor: pointer;
+}
+.tenant-page-dialog--sales-invoice .invoice-detail-amount { display: grid; gap: 2px; min-width: 0; }
+.tenant-page-dialog--sales-invoice .invoice-detail-amount:first-child { border-right: 1px solid #bfcad8; padding-right: 9px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-amount > span { color: var(--invoice-muted); font-size: 13px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-amount strong { font-size: 21px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tenant-page-dialog--sales-invoice .invoice-detail-disclosure { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 670; white-space: nowrap; }
+.tenant-page-dialog--sales-invoice :is(details[open] > summary .invoice-detail-disclosure, button[aria-expanded="true"]) svg { transform: rotate(90deg); }
+.tenant-page-dialog--sales-invoice .invoice-detail-summary-extra { padding: 11px 16px 14px; border-top: 1px solid var(--invoice-line); }
+.tenant-page-dialog--sales-invoice :is(.invoice-detail-summary-extra, .invoice-detail-line-extra) dl { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 0; }
+.tenant-page-dialog--sales-invoice :is(.invoice-detail-summary-extra, .invoice-detail-line-extra) dt { color: var(--invoice-muted); font-size: 12px; }
+.tenant-page-dialog--sales-invoice :is(.invoice-detail-summary-extra, .invoice-detail-line-extra) dd { margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.tenant-page-dialog--sales-invoice .invoice-detail-summary-extra .tenant-page-group { width: fit-content; margin: 10px 0 0; border: 0; padding: 0; }
+.tenant-page-dialog--sales-invoice .tenant-page-tabs { gap: 10px; }
+.tenant-page-dialog--sales-invoice .tenant-page-tablist { gap: 4px; }
+.tenant-page-dialog--sales-invoice .tenant-page-tab { padding: 9px 13px; font-size: 13px; color: var(--invoice-muted); background: transparent !important; }
+.tenant-page-dialog--sales-invoice .tenant-page-tab.is-active { border-bottom: 2px solid var(--invoice-gold); color: var(--invoice-ink); font-weight: 700; }
+.tenant-page-dialog--sales-invoice .tenant-page-tab .tenant-page-tab-count { min-width: auto; padding: 0 2px; color: inherit; background: transparent !important; }
+.tenant-page-dialog--sales-invoice .tenant-page-tabpanel > * { grid-column: 1 / -1 !important; }
+.tenant-page-dialog--sales-invoice .invoice-detail-message { margin: 0; padding: 12px 0; color: var(--invoice-muted); }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines { overflow: hidden; border: 1px solid var(--invoice-line); border-radius: 6px; }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; color: var(--invoice-ink); }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines thead { background: var(--invoice-band); }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines :is(th, td) { padding: 10px 12px; vertical-align: middle; }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines tbody th { font-weight: 550; }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines tbody tr:not([hidden]) + tr:not([hidden]) { border-top: 1px solid var(--invoice-line); }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines tbody td { font-variant-numeric: tabular-nums; }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines td:last-child { text-align: right; }
+.tenant-page-dialog--sales-invoice .invoice-detail-lines button[aria-expanded] {
+  display: inline-flex; align-items: center; gap: 3px; padding: 1px 0; min-height: 23px; border: 0;
+  background: transparent; color: var(--invoice-ink); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.tenant-page-dialog--sales-invoice .invoice-detail-line-extra td { text-align: left !important; background: var(--invoice-band); }
+.tenant-page-dialog--sales-invoice .invoice-detail-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 560px) {
+  :is(#root .app-shell, body) .tenant-page-dialog-backdrop:has(> .tenant-page-dialog--sales-invoice) { padding: 8px; place-items: center; }
+  :is(#root .app-shell, body) .tenant-page-dialog.tenant-page-dialog--sales-invoice { max-height: calc(100dvh - 16px); border-radius: 8px !important; }
+  .tenant-page-dialog--sales-invoice .tenant-page-dialog-header { padding: 13px 14px 2px; }
+  .tenant-page-dialog--sales-invoice .tenant-page-dialog-header h2 { font-size: 21px; }
+  .tenant-page-dialog--sales-invoice .tenant-page-dialog-body { padding: 10px 14px 16px; }
+  .tenant-page-dialog--sales-invoice .invoice-detail-summary > summary { grid-template-columns: 1fr 1fr; padding: 9px 11px; gap: 8px; }
+  .tenant-page-dialog--sales-invoice .invoice-detail-disclosure { grid-column: 1 / -1; justify-self: start; }
+  .tenant-page-dialog--sales-invoice .invoice-detail-amount strong { font-size: 17px; }
+  .tenant-page-dialog--sales-invoice .tenant-page-tab { padding-inline: 7px; }
+  .tenant-page-dialog--sales-invoice .invoice-detail-lines :is(table, tbody) { display: block; }
+  .tenant-page-dialog--sales-invoice .invoice-detail-lines thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tenant-page-dialog--sales-invoice .invoice-detail-lines tbody tr:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 9px; }
+  .tenant-page-dialog--sales-invoice .invoice-detail-lines tbody :is(th, td) { padding: 0; }
+  .tenant-page-dialog--sales-invoice .invoice-detail-lines tbody :is(th, td:last-child) { grid-column: 1 / -1; }
+  .tenant-page-dialog--sales-invoice .invoice-detail-lines td[data-label]::before { content: attr(data-label); display: block; color: var(--invoice-muted); font-size: 11px; }
+}
+
+/* The app shell has strong global control defaults. Keep the approved look within this dialog. */
+#root .app-shell .tenant-page-dialog--sales-invoice .tenant-page-dialog-title { font-size: 25px !important; font-weight: 720 !important; }
+#root .app-shell .tenant-page-dialog--sales-invoice .tenant-page-tab[role="tab"] { background: transparent !important; color: var(--invoice-muted) !important; }
+#root .app-shell .tenant-page-dialog--sales-invoice .tenant-page-tab.is-active[role="tab"] { color: var(--invoice-ink) !important; }
+#root .app-shell .tenant-page-dialog--sales-invoice .invoice-detail-actions .tenant-page-button {
+  min-height: 36px !important; padding-inline: 13px !important; border-color: var(--invoice-ink) !important;
+  background: var(--invoice-paper) !important; color: var(--invoice-ink) !important; font-size: 13px !important; font-weight: 650 !important;
+}
+#root .app-shell .tenant-page-dialog--sales-invoice .invoice-detail-action-menu-content .tenant-page-button { border-color: transparent !important; }
+#root .app-shell .tenant-page-dialog--sales-invoice .invoice-detail-lines thead th { color: var(--invoice-ink); font-weight: 650; }
+@media (max-width: 560px) {
+  #root .app-shell .tenant-page-dialog--sales-invoice .tenant-page-dialog-title { font-size: 21px !important; }
+}

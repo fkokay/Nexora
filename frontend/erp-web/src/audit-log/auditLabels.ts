@@ -251,6 +251,7 @@ const actionVerbs: Record<string, string> = {
   "category-created": "kategorisi oluşturuldu",
   "category-deactivated": "kategorisi devre dışı bırakıldı",
   "category-updated": "kategorisi güncellendi",
+  "category-deleted": "kategorisi silindi",
   "comments-imported": "yorumları içe aktarıldı",
   "comments-synced": "yorumları eşitlendi",
   "connected": "bağlandı",

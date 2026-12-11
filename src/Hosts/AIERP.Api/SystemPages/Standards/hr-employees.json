@@ -1,11 +1,12 @@
 {
   "screenKey": "hr-employees", "title": "Personel",
   "description": "Personel kayıtlarını kod, ad, departman ve duruma göre arayın; kartı ayrı sekmede açın.", "module": "İnsan Kaynakları",
-  "version": 2, "stage": "preview",
+  "version": 3, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:suzgec", "component:liste", "component:yeniDugmesi", "component:acDugmesi", "query:personeller"]},
     "component:yeniDugmesi": {"since": 1, "label": "Yeni personel (yalnız yönetici)"},
     "component:acDugmesi": {"since": 1, "label": "Satırı aç (personel kartı)", "requires": ["component:liste"]},
+    "component:goruntuleDugmesi": {"since": 3, "label": "Personel kartını görüntüle", "requires": ["component:komutlar", "component:liste"]},
     "component:suzgec": {"since": 1, "label": "Süzgeç alanı (arama, durum, departman)", "requires": ["component:liste"]},
     "component:liste": {"since": 1, "label": "Personel listesi", "requires": ["component:acDugmesi", "query:personeller"]},
     "component:detayKarti": {"since": 1, "label": "Detay: kimlik özeti ve bağlantılar", "requires": ["component:liste"]},
@@ -19,7 +20,7 @@
     "components": [
       { "id": "komutlar", "type": "actionBar", "name": "komutlar",
         "props": { "focusInput": "suzgec", "exportTable": "liste", "titleCount": "{{personeller.meta.totalCount}}",
-                   "newButton": "yeniDugmesi", "openButton": "acDugmesi",
+                   "newButton": "yeniDugmesi", "openButton": "acDugmesi", "moreButtons": ["goruntuleDugmesi"],
                    "hiddenCommands": ["save", "delete", "print"], "slot": "commands" } },
       { "id": "yeniDugmesi", "type": "button", "name": "yeniDugmesi",
         "props": { "text": "Yeni personel", "icon": "plus", "actionType": "page", "pageCode": "@hr-employee-create", "target": "newTab",
@@ -27,8 +28,11 @@
                    "slot": "actions" } },
       { "id": "acDugmesi", "type": "button", "name": "acDugmesi",
         "props": { "text": "Aç", "icon": "open", "actionType": "page", "pageCode": "@hr-employee-create", "target": "newTab",
-                   "params": ["employeeId={{liste.seciliSatir.id}}"], "disabledWhen": "liste.seciliSatir.id == null",
-                   "disabledReason": "Önce bir kayıt seçin", "slot": "rowActions" } },
+                   "params": ["employeeId={{liste.seciliSatir.id}}"], "disabledWhen": "liste.seciliSatir.id == null || kullanici.rol != 'TenantAdmin'",
+                   "disabledReason": "Düzenlemek için bir personel seçin ve firma yöneticisi yetkisine sahip olun.", "slot": "rowActions" } },
+      { "id": "goruntuleDugmesi", "type": "button", "name": "goruntuleDugmesi",
+        "props": { "text": "Görüntüle", "icon": "eye", "actionType": "page", "pageCode": "@hr-employee-view", "target": "newTab",
+                   "params": ["employeeId={{liste.seciliSatir.id}}", "mode=view"], "visibleWhen": "liste.seciliSatir.id != null", "slot": "actions" } },
 
       { "id": "suzgec", "type": "filterBar", "name": "suzgec",
         "props": { "table": "liste", "search": true, "searchPlaceholder": "Kod, ad, departman veya görev", "searchParam": "q",
@@ -77,5 +81,12 @@
           { "name": "pageSize", "binding": "{{liste.sayfaBoyutu}}", "type": "int" } ] }
     ],
     "template": { "name": "list" }
-  }
+  },
+  "updates": [
+    {"id": "personel-view", "label": "Personel kartını salt okunur görüntüleme", "below": 3,
+     "add": ["component:goruntuleDugmesi"],
+     "set": [{"component": "acDugmesi", "prop": "disabledWhen", "from": ["liste.seciliSatir.id == null"]},
+             {"component": "acDugmesi", "prop": "disabledReason", "from": ["Önce bir kayıt seçin"]}],
+     "append": [{"component": "komutlar", "prop": "moreButtons", "values": ["goruntuleDugmesi"]}]}
+  ]
 }

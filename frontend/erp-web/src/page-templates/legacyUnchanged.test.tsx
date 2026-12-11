@@ -8,7 +8,7 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import TenantCustomPage from '../TenantCustomPage';
 import catalog from '../system-pages/customersOperations.fixture.json';
 
-// Kalıpsız (eski) sayfaların çizimi anlık görüntüyle sabitlenir: kalıp desteği eklenirken eski sayfalar değişmemeli.
+// Kalıpsız sayfalar eski gövde düzenini korur; ortak başlık iyileştirmelerini kullanabilir.
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
@@ -72,20 +72,21 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 const T = { timeout: 10000 };
 // React useId kimlikleri (_r_1k_) çizim sırasına bağlıdır; ilk görülme sırasıyla numaralanır ki anlık görüntü kararlı olsun.
 const markup = (container: HTMLElement) => {
+  expect(container.querySelector('.page-shell')).toBeNull();
   const seen = new Map<string, string>();
   return container.innerHTML.replace(/_r_[0-9a-z]+_/g, (id) => { if (!seen.has(id)) seen.set(id, `_r_${seen.size}_`); return seen.get(id)!; });
 };
 const settle = async () => { await new Promise((done) => setTimeout(done, 300)); };
 
-describe('kalıpsız sayfalar değişmeden çizilir', { timeout: 30000 }, () => {
-  it('legacy custom page renders the same markup as before', async () => {
+describe('kalıpsız sayfalar eski gövde düzenini korur', { timeout: 30000 }, () => {
+  it('legacy custom page keeps its table and metric layout', async () => {
     const { container } = setup(legacy);
     await screen.findByText('Toplam', undefined, T);
     await settle();
     expect(markup(container)).toMatchSnapshot();
   });
 
-  it('customers system standard renders unchanged', async () => {
+  it('frozen customers standard keeps its list and count', async () => {
     const { container } = setup(standard.definition, true);
     await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
     await waitFor(() => expect(document.body.textContent).toContain('tüm kayıtlar · 121 aktif'), T);
@@ -93,7 +94,7 @@ describe('kalıpsız sayfalar değişmeden çizilir', { timeout: 30000 }, () => 
     expect(markup(container)).toMatchSnapshot();
   });
 
-  it('customer-create system standard renders unchanged', async () => {
+  it('frozen customer-create standard keeps its form fields', async () => {
     const create = loadStandard('customer-create-v1');
     const { container } = setup(create.definition, true, 'customer-create', create.title);
     await screen.findByText('Cari kimliği', undefined, T);
@@ -109,7 +110,7 @@ describe('kalıpsız sayfalar değişmeden çizilir', { timeout: 30000 }, () => 
     expect(markup(container)).toMatchSnapshot();
   });
 
-  it('legacy page with formCard tabs and inputs renders unchanged', async () => {
+  it('legacy page keeps its form card, tabs and inputs', async () => {
     const card = {
       schemaVersion: 2,
       components: [

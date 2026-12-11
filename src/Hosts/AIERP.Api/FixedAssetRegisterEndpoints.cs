@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 public static class FixedAssetRegisterEndpoints
@@ -65,6 +66,37 @@ public static class FixedAssetRegisterEndpoints
             var x = await db.FixedAssetCategories.SingleOrDefaultAsync(x => x.TenantId == tid && x.Id == id, ct); if (x is null) return Results.NotFound();
             x.IsActive = false; db.AuditEvents.Add(new AuditEvent { TenantId = tid, UserId = uid, Action = "fixed-asset.category-deactivated", Resource = x.Code }); await db.SaveChangesAsync(ct); return Results.Ok(new { x.Id, x.Code, x.IsActive });
         });
+        g.MapDelete("/categories/{id:guid}", async (Guid id, string? rowVersion, ClaimsPrincipal user,
+            PlatformDbContext platformDb, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!Tenant(user, out var tid) || !UserId(user, out var uid)
+                || !await CustomPageAccessEndpoints.IsVerifiedTenantAdminAsync(platformDb, tid, uid, user.FindFirstValue("role") ?? "", ct))
+                return Results.Forbid();
+
+            var category = await db.FixedAssetCategories.SingleOrDefaultAsync(x => x.TenantId == tid && x.Id == id, ct);
+            if (category is null) return Results.NotFound();
+            if (string.IsNullOrWhiteSpace(rowVersion)) return Results.BadRequest(new { error = "Kategoriyi yeniden seçin; satır sürümü eksik." });
+            if (!string.Equals(Convert.ToBase64String(category.RowVersion), rowVersion, StringComparison.Ordinal)) return CategoryChanged();
+            // Elden çıkarılan kıymetler de tarihsel bağı korur. Eşzamanlı yeni bir bağlantıyı SQL'deki Restrict FK durdurur.
+            if (await db.FixedAssets.AnyAsync(x => x.TenantId == tid && x.CategoryId == id, ct)) return CategoryInUse();
+
+            db.FixedAssetCategories.Remove(category);
+            db.AuditEvents.Add(new AuditEvent { TenantId = tid, UserId = uid, Action = "fixed-asset.category-deleted", Resource = category.Code });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return CategoryChanged();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 547 } sql
+                && sql.Message.Contains("FK_FixedAssets_FixedAssetCategories_TenantId_CategoryId", StringComparison.Ordinal))
+            {
+                return CategoryInUse();
+            }
+            return Results.NoContent();
+        });
         // Ekran tablosu için kategori başına bir düz satır; toplam satırını tablo hesaplar.
         g.MapGet("/depreciation-report/rows", async (DateOnly from, DateOnly to, string? book, string? category, bool? includeDisposed, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
@@ -113,6 +145,9 @@ public static class FixedAssetRegisterEndpoints
         var pending = await db.FixedAssets.CountAsync(a => a.TenantId == tid && a.Status == FixedAssetStatus.Active && !db.FixedAssetDepreciationPostings.Any(p => p.TenantId == tid && p.AssetId == a.Id && p.PeriodStart == currentMonth), ct);
         return new DepreciationReportData(book, groups, pending);
     }
+    private static IResult CategoryInUse() => Results.Conflict(new { error = "Bu kategori bir kıymete bağlı olduğu için silinemez. Bunun yerine pasifleştirebilirsiniz." });
+    private static IResult CategoryChanged() => Results.Conflict(new { error = "Kategori değişti. Listeyi yenileyip tekrar deneyin." });
+
     private static bool Tenant(ClaimsPrincipal u, out Guid id) => Guid.TryParse(u.FindFirstValue("tenant_id"), out id);
     private static bool UserId(ClaimsPrincipal u, out Guid id) => Guid.TryParse(u.FindFirstValue(ClaimTypes.NameIdentifier) ?? u.FindFirstValue("sub"), out id);
     private static string? Clean(string? x, int max) { var s = AuditResourceSanitizer.Sanitize(x)?.Trim(); return string.IsNullOrWhiteSpace(s) ? null : s[..Math.Min(max, s.Length)]; }

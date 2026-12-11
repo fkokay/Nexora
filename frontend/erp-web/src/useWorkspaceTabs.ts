@@ -19,6 +19,10 @@ type Props = {
 const tabLimitNotice = (locale: Locale) =>
   locale === 'en' ? 'Close a workspace tab before opening another screen.' : 'Yeni ekran açmak için önce bir çalışma sekmesini kapatın.'
 export const isTabLimitNotice = (text: string) => text === tabLimitNotice('en') || text === tabLimitNotice('tr')
+const tabCleanupNotice = (locale: Locale) =>
+  locale === 'en' ? 'You can keep closing tabs.' : 'Sekmeleri kapatmaya devam edebilirsiniz.'
+export const isTabCleanupNotice = (text: string) => text === tabCleanupNotice('en') || text === tabCleanupNotice('tr')
+const TAB_LIMIT = 12
 
 export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantId, platformSession, locale, pageResults, onSelectModule }: Props) {
   const [page, setActivePage] = useState<string>(() => getInitialPage(standaloneStudio, embeddedStudioTool))
@@ -26,8 +30,6 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
   const [dirtyTabs, setDirtyTabs] = useState<Set<string>>(() => new Set())
   const [notice, setNotice] = useState('')
   const [pendingCloseTab, setPendingCloseTab] = useState<string | null>(null)
-  // The tab-limit warning is only true while the limit blocks a screen: opening one or closing a tab removes it.
-  const clearTabLimitNotice = useCallback(() => setNotice(current => isTabLimitNotice(current) ? '' : current), [])
   // The tab that opened each tab through a page action (list → card): closing a deleted record's card returns there.
   const openers = useRef(new Map<string, string>())
   // Several deletes may land before the next render (bulk delete): the handler reads and advances these, not the render's values.
@@ -36,11 +38,17 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
   // The screen the tab limit refused, and when each tab was last in front: the limit notice lists the least recently used
   // tabs, and closing one from there opens the refused screen.
   const blockedOpen = useRef<{ page: string; label?: string } | null>(null)
+  // Ordinary navigation clears a blocked-open warning, not the follow-up cleanup panel.
+  const clearTabLimitNotice = useCallback(() => {
+    blockedOpen.current = null
+    setNotice(current => isTabLimitNotice(current) ? '' : current)
+  }, [])
   const openAfterClose = useRef<{ page: string; label?: string } | null>(null)
   const tabLastUsed = useRef<Record<string, number>>({})
   /** Opens (or switches to) a tab; false when the tab limit refused it. */
   const setPage = useCallback((nextPage: string, labelOverride?: string): boolean => {
     if (nextPage === 'launcher' || nextPage === 'dashboard') {
+      clearTabLimitNotice()
       setActivePage('launcher')
       return true
     }
@@ -57,12 +65,11 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     } catch { /* Session storage is optional; keep the normal tab limit if unavailable. */ }
     // The latest tabs, not the render's: a tab closed by an event just before this open (CLOSE_PAGE_EVENT) no longer counts.
     const openTabs = latestTabs.current.moduleTabs
-    if (!pendingCustomerAction && !openTabs.some(tab => tab.id === nextPage) && openTabs.length >= 12) {
+    if (!pendingCustomerAction && !openTabs.some(tab => tab.id === nextPage) && openTabs.length >= TAB_LIMIT) {
       blockedOpen.current = { page: nextPage, label: labelOverride }
       setNotice(tabLimitNotice(locale))
       return false
     }
-    blockedOpen.current = null
     clearTabLimitNotice()
     setActivePage(nextPage)
     setModuleTabs(current => current.some(tab => tab.id === nextPage)
@@ -115,9 +122,11 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
   }, [clearTabLimitNotice])
 
   const removeModuleTab = useCallback((tabId: string) => {
-    if (tabId === 'dashboard') return
-    const nextTabs = moduleTabs.filter(tab => tab.id !== tabId)
-    setModuleTabs(nextTabs)
+    const { moduleTabs: currentTabs, page: currentPage } = latestTabs.current
+    if (tabId === 'dashboard' || !currentTabs.some(tab => tab.id === tabId)) return false
+    const nextTabs = currentTabs.filter(tab => tab.id !== tabId)
+    latestTabs.current = { moduleTabs: nextTabs, page: currentPage }
+    setModuleTabs(current => current.filter(tab => tab.id !== tabId))
     // A closed tab forgets its page params: reopening it from the menu or the rail starts without the last record (e.g. a
     // card opened for editing with `customerId` reopens as a new card).
     setPageParams(tabId, {})
@@ -125,8 +134,9 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     forgetOpener(tabId)
     clearTabLimitNotice()
     setDirtyTabs(current => { const next = new Set(current); next.delete(tabId); return next })
-    if (page === tabId) setPage(nextTabs.at(-1)?.id || 'launcher')
-  }, [moduleTabs, page, setPage, clearTabLimitNotice])
+    if (currentPage === tabId) setPage(nextTabs.at(-1)?.id || 'launcher')
+    return true
+  }, [setPage, clearTabLimitNotice])
 
   /**
    * A deleted record's tabs close without the unsaved-changes prompt (the record no longer exists); other tabs keep their
@@ -205,21 +215,29 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     removeModuleTab(tabId)
   }, [dirtyTabs, removeModuleTab])
 
-  /** Closes a tab from the tab-limit notice; the screen the limit refused opens once the tab is gone. Not for tabs with unsaved changes. */
+  /** Frees space for the refused screen, then lets the user continue closing clean tabs in the same panel. */
   const closeTabForBlockedOpen = useCallback((tabId: string) => {
-    if (dirtyTabs.has(tabId)) return
-    openAfterClose.current = blockedOpen.current
+    const pending = blockedOpen.current
+    if (dirtyTabs.has(tabId) || !removeModuleTab(tabId)) return
+    // A shortcut can occasionally leave more than TAB_LIMIT tabs open. Keep the original request and warning until
+    // closing enough tabs really makes a slot available.
+    if (pending && latestTabs.current.moduleTabs.length >= TAB_LIMIT) {
+      blockedOpen.current = pending
+      setNotice(tabLimitNotice(locale))
+      return
+    }
+    if (pending) openAfterClose.current = pending
     blockedOpen.current = null
-    removeModuleTab(tabId)
-  }, [dirtyTabs, removeModuleTab])
+    setNotice(tabCleanupNotice(locale))
+  }, [dirtyTabs, removeModuleTab, locale])
   useEffect(() => {
     const pending = openAfterClose.current
-    if (!pending || moduleTabs.length >= 12) return
+    if (!pending) return
     openAfterClose.current = null
-    setPage(pending.page, pending.label)
+    if (moduleTabs.length < TAB_LIMIT) setPage(pending.page, pending.label)
   }, [moduleTabs, setPage])
   useEffect(() => { tabLastUsed.current[page] = Date.now() }, [page])
-  const dismissNotice = useCallback(() => { blockedOpen.current = null; setNotice('') }, [])
+  const dismissNotice = useCallback(() => { blockedOpen.current = null; openAfterClose.current = null; setNotice('') }, [])
 
   const confirmCloseModuleTab = useCallback(() => {
     if (pendingCloseTab) removeModuleTab(pendingCloseTab)
@@ -243,7 +261,8 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     setModuleTabs([])
     setActivePage('launcher')
     setDirtyTabs(new Set())
-  }, [])
+    dismissNotice()
+  }, [dismissNotice])
 
   const markTabClean = useCallback(() => setDirtyTabs(current => { const next = new Set(current); next.delete(page); return next }), [page])
 

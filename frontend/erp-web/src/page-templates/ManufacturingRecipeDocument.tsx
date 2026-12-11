@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, loadAllPages } from "../erpApi";
+import { PageShell, type ShellAction } from "./PageShell";
 import "./page-templates.css";
 import "./manufacturing-recipe-document.css";
 
@@ -52,10 +53,15 @@ export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string
   const activeCenters = workCenters.filter(x => x.isActive);
   const stockLabel = (id: string, fallback?: string) => recordLabel(stockItems.find(x => x.id === id) ?? { code: "", name: fallback || "Pasif veya erişilemeyen stok kartı" });
   const centerLabel = (id: string, fallback?: string) => recordLabel(workCenters.find(x => x.id === id) ?? { code: "", name: fallback || "Pasif veya erişilemeyen iş merkezi" });
-  return <main className="belge-template-page mrd-page"><header className="mrd-head"><h1>{recipe.code || "Yeni üretim reçetesi"}</h1><span className={`belge-badge${recipe.isActive ? " is-Open" : ""}`}>{recipe.isActive ? "Aktif" : "Pasif"}</span></header>
-    <div className="mrd-bar"><button type="button" className="is-primary" disabled={busy} onClick={() => void save()}>Kaydet</button>
-      {id && recipe.isActive && <button type="button" disabled={busy} onClick={() => void transition("deactivate")}>Pasife al</button>}
-      {id && !recipe.isActive && <button type="button" disabled={busy} onClick={() => void transition("activate")}>Etkinleştir</button>}</div>
+  const actions: ShellAction[] = [{ id: "save", label: "Kaydet", kind: "primary", disabled: busy, run: () => void save() }];
+  if (id) {
+    actions.push(recipe.isActive
+      ? { id: "deactivate", label: "Pasife al", kind: "normal", disabled: busy, run: () => void transition("deactivate") }
+      : { id: "activate", label: "Etkinleştir", kind: "normal", disabled: busy, run: () => void transition("activate") });
+  }
+  const status = <span className={`belge-badge${recipe.isActive ? " is-Open" : ""}`}>{recipe.isActive ? "Aktif" : "Pasif"}</span>;
+  return <div className="belge-template-page mrd-page">
+    <PageShell title={recipe.code || "Yeni üretim reçetesi"} titleAside={status} crumbs={[]} actions={actions}>
     {message && <p role="status" className="mrd-message">{message}</p>}
     <section className="belge-fields" aria-label="Reçete alanları">{cell("Kod", recipe.code, v => edit("code", v))}{cell("Ad", recipe.name, v => edit("name", v))}
       <label>Mamul stok kartı<select aria-label="Mamul stok kartı" value={recipe.productStockItemId} onChange={e => edit("productStockItemId", e.target.value)} required>
@@ -71,7 +77,9 @@ export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string
     <p>Her operasyon için tercih edilen iş merkezi zorunludur. Alternatif iş merkezleri isteğe bağlıdır ve aynı operasyonu yapabilen diğer merkezler olarak seçilir.</p>
     <section className="belge-totals mrd-summary"><h2>Özet</h2><p>Bileşen sayısı: {recipe.lines.length} · Operasyon sayısı: {recipe.operations.length}</p>
       <p>Toplam standart maliyet: {recipe.lines.reduce((sum, x) => sum + num(x.quantity) * (1 + num(x.scrapPercent) / 100) * num(x.standardUnitCostBase), 0).toLocaleString("tr-TR")}</p></section>
-    <section className="belge-activity" aria-label="İşlem günlüğü"><h2>İşlem günlüğü</h2><ul>{activity.map((item, i) => <li key={`${item.createdAt}-${i}`}><strong>{item.step}</strong>{item.message ? ` — ${item.message}` : ""}</li>)}</ul></section></main>;
+    <section className="belge-activity" aria-label="İşlem günlüğü"><h2>İşlem günlüğü</h2><ul>{activity.map((item, i) => <li key={`${item.createdAt}-${i}`}><strong>{item.step}</strong>{item.message ? ` — ${item.message}` : ""}</li>)}</ul></section>
+    </PageShell>
+  </div>;
 }
 
 function RecipeGrid({ title, labels, rows, fields, onRows, max = 200, options = [], displayValue, workCenters = [] }: { title: string; labels: string[]; rows: Record<string, unknown>[]; fields: string[]; onRows: (rows: Record<string, unknown>[]) => void; max?: number; options?: { id: string; label: string }[]; displayValue?: (row: Record<string, unknown>) => string; workCenters?: WorkCenterOption[] }) {

@@ -780,7 +780,6 @@ export default function OperationalProjectsPage({
             onSelect={(project) => void loadDetail(project.id)}
             onPageChange={setPageNumber}
             onClearFilters={clearProjectFilters}
-            onCreate={() => setProjectFormOpen(true)}
             onImportRows={canManage ? importProjectRows : undefined}
           />
         </aside>

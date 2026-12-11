@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -7,10 +7,13 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { ownsModalShortcut } from "./commands/modals";
 import type { GlobalSearchResult, Locale } from "./WorkspaceComponents";
 
 type Props = {
   open: boolean;
+  id?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   initialShowAll?: boolean;
   locale: Locale;
   query: string;
@@ -31,6 +34,8 @@ type Props = {
 };
 export function WorkspaceSearchDialog({
   open,
+  id,
+  returnFocusRef,
   initialShowAll = false,
   locale,
   query,
@@ -82,12 +87,29 @@ export function WorkspaceSearchDialog({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [open, showAll, query, activeIndex, expandedGroups]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const dialog = dialogRef.current;
+    const before = document.activeElement;
+    inputRef.current?.focus({ preventScroll: true });
+    return () => {
+      const current = document.activeElement;
+      if (current !== document.body && !dialog?.contains(current)) return;
+      const target = before instanceof HTMLElement && before !== document.body && before.isConnected
+        && !dialog?.contains(before) ? before : returnFocusRef?.current;
+      target?.focus({ preventScroll: true });
+    };
+  }, [open, inputRef, returnFocusRef]);
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && ownsModalShortcut(dialogRef.current, event)) {
+        // The workspace command registry may already have closed this dialog. Prevent
+        // the same key from dismissing any page-level form beneath the search.
+        const handled = event.defaultPrevented;
         event.preventDefault();
-        onClose();
+        event.stopPropagation();
+        if (!handled) onClose();
       }
     };
     const handlePointerDown = (event: PointerEvent) => {
@@ -150,6 +172,7 @@ export function WorkspaceSearchDialog({
     >
       <section
         ref={dialogRef}
+        id={id}
         className="global-search-dialog"
         role="dialog"
         aria-modal="true"

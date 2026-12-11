@@ -1,6 +1,6 @@
 import { AlertTriangle, Info, X } from "lucide-react";
 import type { Locale } from "../WorkspaceComponents";
-import { isTabLimitNotice } from "../useWorkspaceTabs";
+import { isTabCleanupNotice, isTabLimitNotice } from "../useWorkspaceTabs";
 
 export type ToastTab = { id: string; label: string; dirty: boolean; lastUsed: number };
 
@@ -16,17 +16,18 @@ function ago(lastUsed: number, locale: Locale): string {
 /**
  * The shell's notice (e.g. the tab-limit warning) as a floating toast under the top bar, top right: it stays in view
  * however far the page is scrolled, where the old in-page box at the top of the content could be out of sight.
- * The tab-limit warning also lists the least recently used tabs with a Close button; closing one opens the refused screen.
- * A tab with unsaved changes is listed but cannot be closed from here.
+ * The warning lists the least recently used tabs. The first closure that frees a slot opens the refused screen;
+ * after that the panel stays available to close more tabs. Tabs with unsaved changes cannot be closed from here.
  */
-export function ShellNoticeToast({ notice, locale, onDismiss, tabs, onCloseTab }: {
-  notice: string; locale: Locale; onDismiss: () => void; tabs?: ToastTab[]; onCloseTab?: (tabId: string) => void;
+export function ShellNoticeToast({ notice, locale, onDismiss, tabs, onCloseTab, openTabCount }: {
+  notice: string; locale: Locale; onDismiss: () => void; tabs?: ToastTab[]; onCloseTab?: (tabId: string) => void; openTabCount?: number;
 }) {
   if (!notice) return null;
   const tabLimit = isTabLimitNotice(notice);
+  const tabCleanup = isTabCleanupNotice(notice);
   const Icon = tabLimit ? AlertTriangle : Info;
   const en = locale === "en";
-  const listed = tabLimit && onCloseTab && tabs
+  const listed = (tabLimit || tabCleanup) && onCloseTab && tabs
     ? [...tabs].sort((a, b) => a.lastUsed - b.lastUsed).slice(0, MAX_LISTED)
     : [];
   return (
@@ -34,14 +35,19 @@ export function ShellNoticeToast({ notice, locale, onDismiss, tabs, onCloseTab }
       <Icon size={17} className="nx-shell-toast-icon" aria-hidden="true" />
       <div className="nx-shell-toast-text">
         {tabLimit && <b>{en ? "Tab limit reached" : "Sekme sınırına ulaşıldı"}</b>}
-        <span>{notice}</span>
+        {tabCleanup && <b>{en ? "Workspace tabs" : "Çalışma sekmeleri"}</b>}
+        <span>{tabCleanup && openTabCount !== undefined
+          ? (en ? `${openTabCount} ${openTabCount === 1 ? "tab" : "tabs"} open. ${notice}` : `${openTabCount} sekme açık. ${notice}`)
+          : notice}</span>
         {listed.length > 0 && (
           <ul className="nx-shell-toast-tabs" aria-label={en ? "Tabs you can close" : "Kapatılabilecek sekmeler"}>
             {listed.map((tab) => (
               <li key={tab.id} className={tab.dirty ? "is-dirty" : undefined}>
                 <b>{tab.label}</b>
                 <small>{tab.dirty ? (en ? "unsaved" : "kaydedilmemiş") : ago(tab.lastUsed, locale)}</small>
-                <button type="button" disabled={tab.dirty} aria-label={en ? `Close ${tab.label} and open the new screen` : `${tab.label} sekmesini kapat ve yeni ekranı aç`} onClick={() => onCloseTab?.(tab.id)}>
+                <button type="button" disabled={tab.dirty} aria-label={tabLimit
+                  ? (en ? `Close ${tab.label} and open the new screen` : `${tab.label} sekmesini kapat ve yeni ekranı aç`)
+                  : (en ? `Close ${tab.label}` : `${tab.label} sekmesini kapat`)} onClick={() => onCloseTab?.(tab.id)}>
                   {en ? "Close" : "Kapat"}
                 </button>
               </li>

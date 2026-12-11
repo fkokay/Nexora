@@ -1,4 +1,4 @@
-import { FolderKanban, Plus, RotateCcw } from "lucide-react";
+import { FolderKanban, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
@@ -27,7 +27,6 @@ type Props = {
   onSelect: (project: ProjectSummary) => void;
   onPageChange: (page: number) => void;
   onClearFilters: () => void;
-  onCreate: () => void;
   onImportRows?: (rows: Record<string, unknown>[]) => Promise<void>;
 };
 
@@ -48,7 +47,6 @@ export function ProjectRegister({
   onSelect,
   onPageChange,
   onClearFilters,
-  onCreate,
   onImportRows,
 }: Props) {
   return (
@@ -77,9 +75,9 @@ export function ProjectRegister({
                 ? en
                   ? "Clear or adjust filters to see more projects."
                   : "Daha fazla proje görmek için filtreleri temizleyin veya değiştirin."
-                : en
-                  ? "Create your first project using the button above."
-                  : "İlk projenizi üstteki düğmeyle oluşturabilirsiniz."}
+                : canManage
+                  ? en ? "Create your first project using the button above." : "İlk projenizi üstteki düğmeyle oluşturabilirsiniz."
+                  : en ? "Projects will appear here when created." : "Oluşturulan projeler burada görünür."}
             </p>
             {hasFilters && (
               <button
@@ -183,19 +181,6 @@ export function ProjectRegister({
           {en ? "Next" : "Sonraki"}
         </button>
       </div>
-      {page?.total === 0 && canManage && (
-        <div className="op-project-empty-create">
-          <p>
-            {en
-              ? "Start with a project to organize tasks, resources and time."
-              : "Görevleri, kaynakları ve çalışma sürelerini düzenlemek için ilk projenizi oluşturun."}
-          </p>
-          <button type="button" className="primary" onClick={onCreate}>
-            <Plus size={15} />
-            {en ? "Create project" : "Proje oluştur"}
-          </button>
-        </div>
-      )}
     </>
   );
 }

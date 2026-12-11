@@ -8,6 +8,7 @@
   --nx-primary-soft: #e8f0fd;
   --nx-canvas: #f3f5f8;
   --nx-surface: #ffffff;
+  --nx-filter-panel: #F8F9FA;
   --nx-line: #dfe3e9;
   --nx-line-soft: #eef1f4;
   --nx-text: #1b2430;
@@ -20,6 +21,13 @@
   --nx-bad-bg: #fde9e6;
   --nx-changed: #e0a100;
   --nx-primary-on-ink: #9dbcff;
+  /* Approved Nexora surfaces and selected-row accents share one brand palette. */
+  --nx-brand-ink: #0a192f;
+  --nx-brand-accent: #f6c23e;
+  --nx-brand-selection: #fff5d8;
+  --nx-brand-selection-ink: #705000;
+  --nx-brand-focus: #825800;
+  --nx-brand-on-dark: #ffe393;
   --nx-primary-hover: #1846a3;
   --nx-on-primary: #ffffff;
   --nx-table-head: #f7f8fa;
@@ -42,6 +50,7 @@ html[data-theme="dark"] {
   --nx-primary-soft: #1b2c4d;
   --nx-canvas: #0e1520;
   --nx-surface: #151e2c;
+  --nx-filter-panel: var(--nx-line-soft);
   --nx-line: #2a3649;
   --nx-line-soft: #1f2a3b;
   --nx-text: #e5eaf2;

@@ -3,9 +3,11 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { moduleForPage, moduleMenus, STANDALONE_PAGES, SUBROUTE_PARENTS, subNavRows } from './moduleMenus'
 import { workbenchRailItems } from './railItems'
+import { HR_EMPLOYEE_VIEW_TAB } from '../system-pages/systemPageKeys'
 
 const routerSource = readFileSync(resolve(__dirname, '../WorkspacePageRouter.tsx'), 'utf8')
-const routedPages = [...new Set([...routerSource.matchAll(/page === "([^"]+)"/g)].map((match) => match[1]))]
+const readOnlyAliasRoutes = /key === HR_EMPLOYEE_VIEW_TAB\b/.test(routerSource) ? [HR_EMPLOYEE_VIEW_TAB] : []
+const routedPages = [...new Set([...routerSource.matchAll(/page === "([^"]+)"/g)].map((match) => match[1]).concat(readOnlyAliasRoutes))]
 
 describe('module menus', () => {
   it('reads a non-trivial set of routed pages from the router', () => {

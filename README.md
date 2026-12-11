@@ -44,6 +44,8 @@ npm run dev -- --port 5175
 
 Yerel API, bu geliştirme adresinden gelen istekleri kabul edecek şekilde yapılandırılmıştır.
 
+Yeni ERP ekranları için [ortak sayfa şablonları](docs/erp-sayfa-sablonlari.md) kullanılır.
+
 ## Uygulamadaki temel alanlar
 
 - **Cari hesaplar:** Şirkete özel müşteri ve tedarikçi kartları, adres ve gruplar, para birimi, risk limiti, ödeme vadesi, borç/alacak hareketleri ve bakiye takibi.

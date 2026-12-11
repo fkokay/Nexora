@@ -128,6 +128,23 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(calls.some((call) => call.url.split('?')[0] === '/api/customers')).toBe(true);
   });
 
+  it('scopes the wide cari lookup to the ledger screen and preserves keyboard selection and dates', async () => {
+    setup();
+    const cari = await screen.findByRole('combobox', { name: 'Cari' }, T);
+    expect(cari.closest('[data-system-screen="customer-ledger"]')).toBeTruthy();
+    expect(cari.closest('.tenant-page-form-card-cell')).toBeTruthy();
+    expect(input('baslangic').required).toBe(true);
+    expect(input('bitis').required).toBe(true);
+    fireEvent.click(cari);
+    const option = await screen.findByRole('option', { name: /^FATİH KOKAY/ }, T);
+    fireEvent.keyDown(cari, { key: 'ArrowDown' });
+    expect(cari.getAttribute('aria-activedescendant')).toBe(option.id);
+    fireEvent.keyDown(cari, { key: 'Enter' });
+    expect(cari.getAttribute('aria-expanded')).toBe('false');
+    expect((cari as HTMLInputElement).value).toBe('FATİH KOKAY');
+    await waitFor(() => expect(statements()).toHaveLength(1), T);
+    expect(range(statements()[0].url)).toEqual([pageDateScope().yilBasi, today()]);
+  });
   it('customerId page param shows the statement directly with the header, B/A columns and reversal status columns', async () => {
     setup(C1);
     await waitFor(() => expect(statements()).toHaveLength(1), T);

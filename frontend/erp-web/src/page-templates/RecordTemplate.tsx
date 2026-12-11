@@ -89,13 +89,13 @@ export function RecordTemplate<C extends Component>({ layout, render, title, cru
   // `above` bileşenleri (rozet, uyarı) yerinde kalır. Gizli göstergeler çizilmez, hepsi gizliyse ızgara da çıkmaz.
   const above = layout.above.filter((component) => component.type !== "metric").map(render).filter(drawnNode);
   const indicators = layout.above.filter((component) => component.type === "metric").map(render).filter(drawnNode);
+  const summary = layout.summary ? render(layout.summary) : null;
   const head = <>
-    {layout.summary && <RecordSummary>{render(layout.summary)}</RecordSummary>}
     {above.length > 0 && <div className="record-template-above">{above}</div>}
     {indicators.length > 0 && <div className="record-template-indicators list-template-indicators">{indicators}</div>}
   </>;
   return <div className="record-template" data-level={recordTemplateLevel(layout)} data-record-mode={isNew ? "new" : "existing"}>
-    <PageShell variant="record" title={title} crumbs={crumbs} actions={shown} head={head} {...commands}>
+    <PageShell variant="record" title={title} crumbs={crumbs} actions={shown} summary={drawnNode(summary) ? <RecordSummary>{summary}</RecordSummary> : undefined} head={head} {...commands}>
       {notices}
       {layout.head.length > 0 && <div className="record-template-head">{layout.head.map(render)}</div>}
       {layout.tabs && <div className="record-template-tabs">{render(layout.tabs)}</div>}

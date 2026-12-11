@@ -24,15 +24,11 @@ export default function ProvisioningCompanyList({
 
   return (
     <section
-      className="panel platform-provisioning-companies"
+      className="platform-provisioning-companies"
       aria-live="polite"
     >
-      <div className="panel-heading">
-        <div>
-          <p className="eyebrow">KAYITLI FİRMALAR</p>
-          <h3>Tanımlı firmalar</h3>
-          <p>Platforma kayıtlı şirketler ve hazırlık durumları.</p>
-        </div>
+      <div className="platform-provisioning-companies-heading">
+        <h2>Firma listesi</h2>
         {!loading && (
           <span className="platform-provisioning-company-count">
             {companies.length}

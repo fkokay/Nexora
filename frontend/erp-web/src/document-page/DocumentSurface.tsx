@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, X } from "lucide-react";
 import { ActionBarSlot, useSlotBreadcrumb } from "../action-bar/ActionBarSlot";
 import type { RecordNav } from "../record-form/RecordForm";
+import { PageHeadingFrame, PageHeadingIdentity } from "../page-header/PageHeadingFrame";
 import { isInScrollableRegion, isTextEntry, openDialogs, useWindowKeyDown } from "../record-form/recordFormKeys";
 import "./document-page.css";
 
@@ -194,80 +195,65 @@ export function DocumentSurface({
       aria-modal={floating ? true : undefined}
       aria-labelledby={titleId}
     >
-      <header className="doc-surface-head">
-        <button type="button" className="doc-surface-back" onClick={onClose} aria-label={closeLabel} title={closeLabel}>
-          <ArrowLeft size={18} aria-hidden="true" />
-        </button>
-        <div className="doc-surface-title">
-          <div className="doc-surface-eyebrow">
-            {showBreadcrumb && <span className="doc-surface-crumb">{breadcrumb}</span>}
-            <span>{eyebrow ?? title}</span>
-          </div>
-          <div className="doc-surface-code-row">
-            {/* Until the number is known (loading) the heading is the plain document type. */}
-            <h1 id={titleId}>
-              {code ? (
-                <>
-                  <span className="doc-surface-sr">{title} </span>
-                  <b>{code}</b>
-                </>
-              ) : (
-                <b>{title}</b>
-              )}
-            </h1>
-            {subtitle && (
-              <>
-                <span className="doc-surface-sep" aria-hidden="true">·</span>
-                <div className="doc-surface-party">{subtitle}</div>
-              </>
-            )}
-          </div>
-          {(status || meta) && (
-            <div className="doc-surface-meta">
+      <PageHeadingFrame className="doc-surface-head"
+        crumbs={(showBreadcrumb || eyebrow != null || code) && <div className="doc-surface-eyebrow">
+          {showBreadcrumb && <span className="doc-surface-crumb">{breadcrumb}</span>}
+          {(eyebrow != null || code) && <span>{eyebrow ?? title}</span>}
+        </div>}
+        identity={<div className="doc-surface-heading-identity">
+          <button type="button" className="doc-surface-back" onClick={onClose} aria-label={closeLabel} title={closeLabel}>
+            <ArrowLeft size={18} aria-hidden="true" />
+          </button>
+          <div className="doc-surface-title">
+            <PageHeadingIdentity id={titleId} accessibleName={code ? `${title} ${code}` : undefined}
+              title={code ? <><span className="doc-surface-sr">{title} </span><b>{code}</b></> : title}
+              aside={subtitle && <div className="doc-surface-party">{subtitle}</div>} />
+            {(status || meta) && <div className="doc-surface-meta">
               {status && <span className={`doc-surface-status is-${status.tone}`}>{status.label}</span>}
               {meta}
-            </div>
-          )}
-        </div>
-        {statusFlow && <div className="doc-surface-flow">{statusFlow}</div>}
-        <div className="doc-surface-side">
-          {dirtyText && (
-            <span className="doc-surface-dirty">
-              <i aria-hidden="true" />
-              {dirtyText}
-            </span>
-          )}
-          {recordNav && (
-            <div className="doc-surface-rnav" role="group" aria-label="Belgeler arası gezinme">
-              <button
-                type="button"
-                aria-label="Önceki belge"
-                disabled={!recordNav.onPrev}
-                title={!recordNav.onPrev ? recordNav.prevDisabledReason : undefined}
-                onClick={recordNav.onPrev}
-              >
-                ‹ <kbd>PgUp</kbd>
+            </div>}
+          </div>
+        </div>}
+        actions={statusFlow || dirtyText || recordNav || onCancel ? <>
+          {statusFlow && <div className="doc-surface-flow">{statusFlow}</div>}
+          <div className="doc-surface-side">
+            {dirtyText && (
+              <span className="doc-surface-dirty">
+                <i aria-hidden="true" />
+                {dirtyText}
+              </span>
+            )}
+            {recordNav && (
+              <div className="doc-surface-rnav" role="group" aria-label="Belgeler arası gezinme">
+                <button
+                  type="button"
+                  aria-label="Önceki belge"
+                  disabled={!recordNav.onPrev}
+                  title={!recordNav.onPrev ? recordNav.prevDisabledReason : undefined}
+                  onClick={recordNav.onPrev}
+                >
+                  ‹ <kbd>PgUp</kbd>
+                </button>
+                <span>{`${recordNav.index} / ${recordNav.total}`}</span>
+                <button
+                  type="button"
+                  aria-label="Sonraki belge"
+                  disabled={!recordNav.onNext}
+                  title={!recordNav.onNext ? recordNav.nextDisabledReason : undefined}
+                  onClick={recordNav.onNext}
+                >
+                  <kbd>PgDn</kbd> ›
+                </button>
+              </div>
+            )}
+            {onCancel && (
+              <button type="button" className="doc-surface-cancel" onClick={onCancel}>
+                <X size={16} aria-hidden="true" />
+                Vazgeç
               </button>
-              <span>{`${recordNav.index} / ${recordNav.total}`}</span>
-              <button
-                type="button"
-                aria-label="Sonraki belge"
-                disabled={!recordNav.onNext}
-                title={!recordNav.onNext ? recordNav.nextDisabledReason : undefined}
-                onClick={recordNav.onNext}
-              >
-                <kbd>PgDn</kbd> ›
-              </button>
-            </div>
-          )}
-          {onCancel && (
-            <button type="button" className="doc-surface-cancel" onClick={onCancel}>
-              <X size={16} aria-hidden="true" />
-              Vazgeç
-            </button>
-          )}
-        </div>
-      </header>
+            )}
+          </div>
+        </> : undefined} />
       {/* The open document hides the list (and its header slot), so the action bar moves here, under the title row.
           Not when floating over another window: its backdrop covers the bar. */}
       {!floating && <ActionBarSlot slotRef={slotRef} />}

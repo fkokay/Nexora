@@ -1088,6 +1088,7 @@ customers.MapCustomerOpenInvoiceEndpoint();
 customers.MapCustomerCountsEndpoint();
 customers.MapCustomerDeleteEndpoint();
 customers.MapCustomerBulkImportEndpoint();
+customers.MapCustomerCodeSeriesPreview();
 app.MapCustomerLocationDefinitionEndpoints();
 app.MapCustomerGroupEndpoints();
 customers.MapGet("/custom-fields", async (ClaimsPrincipal principal, TenantDbContext db) =>
@@ -1404,10 +1405,13 @@ customers.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, Tenant
         DefaultAddressLatitude = primary.Latitude, DefaultAddressLongitude = primary.Longitude
     });
 });
-customers.MapPost("/", async (CustomerWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
+customers.MapPost("/", async (CustomerWriteRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var validation = CustomerValidation.Validate(request);
+    var series = "";
+    if (request.CodeSeries is not null && !CustomerCodeSeries.TryNormalize(request.CodeSeries, out series))
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["code"] = [CustomerCodeSeries.InvalidSeries] });
+    var validation = CustomerValidation.Validate(request.CodeSeries is null ? request : request with { Code = series });
     if (validation is not null) return Results.ValidationProblem(validation);
     if (request.Address is { } newAddressRequest)
     {
@@ -1415,7 +1419,7 @@ customers.MapPost("/", async (CustomerWriteRequest request, ClaimsPrincipal prin
         if (addressErrors is not null) return Results.ValidationProblem(addressErrors);
     }
     var code = request.Code?.Trim().ToUpperInvariant() ?? "";
-    if (await db.CustomerAccounts.AnyAsync(x => x.TenantId == tenantId && x.Code == code)) return Results.Conflict(new { error = "Bu cari kodu bu firmada zaten kullanılıyor." });
+    if (request.CodeSeries is null && await db.CustomerAccounts.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct)) return Results.Conflict(new { error = "Bu cari kodu bu firmada zaten kullanılıyor." });
     if (request.GroupId is { } groupId && !await db.CustomerGroups.AnyAsync(x => x.TenantId == tenantId && x.Id == groupId && x.IsActive))
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["groupId"] = ["Seçilen cari grubu bulunamadı veya pasif."] });
     if (request.ParentCompanyId is { } parentCompanyId && !await db.CustomerAccounts.AnyAsync(x => x.TenantId == tenantId && x.Id == parentCompanyId && x.IsActive && x.Type != CounterpartyType.Supplier && x.Type != CounterpartyType.Employee))
@@ -1437,6 +1441,12 @@ customers.MapPost("/", async (CustomerWriteRequest request, ClaimsPrincipal prin
     }
     var missingRequired = definitions.FirstOrDefault(x => x.IsRequired && !normalizedValues.ContainsKey(x.Id));
     if (missingRequired is not null) return Results.ValidationProblem(new Dictionary<string, string[]> { [$"customFields.{missingRequired.Code}"] = [$"'{missingRequired.Label}' alanı zorunludur."] });
+    if (request.CodeSeries is not null)
+    {
+        var codes = await CustomerCodeSeries.ReadCodesAsync(db, tenantId, series, lockForWrite: true, ct);
+        if (!CustomerCodeSeries.TrySuggest(series, codes, out code, out var seriesError))
+            return Results.Conflict(new { error = seriesError });
+    }
     var customer = new CustomerAccount { TenantId = tenantId, Code = code, Name = request.Name.Trim(), Type = request.Type,
         TaxNumber = NormalizeTaxNumber(request.TaxNumber), IdentityNumber = NormalizeTaxNumber(request.IdentityNumber), TaxOffice = NormalizeTaxNumber(request.TaxOffice), IsActive = request.IsActive, GroupId = request.GroupId,
         ParentCompanyId = request.ParentCompanyId, CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(), RiskLimit = request.RiskLimit, PaymentTermDays = request.PaymentTermDays,

@@ -524,13 +524,45 @@ html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .main-area 
 @keyframes nx-shell-toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #root .nx-shell-toast { animation: none; } }
 
-.workspace-subnav-accordion { border-bottom: 1px solid var(--nx-border); }
-.workspace-subnav-accordion summary { cursor: pointer; padding: 10px 12px; font-size: 12px; font-weight: 650; list-style-position: inside; }
-.workspace-subnav-accordion .workspace-subnav-item { width: 100%; padding-left: 26px; }
 #root .app-shell:not(.standalone-studio) .profile-dropdown { width: min(320px, calc(100vw - 24px)); }
-#root .workspace-subnav-accordion { margin: 2px 0; }
-#root .workspace-subnav-accordion > summary { padding: 8px 10px; color: var(--nx-muted); font-size: 11px; font-weight: 700; cursor: pointer; }
-#root .workspace-subnav-accordion > .workspace-subnav-item { width: calc(100% - 10px); margin-left: 10px; }
+#root .workspace-subnav-accordion { min-width: 0; margin: 2px 0; }
+#root .workspace-subnav-accordion > summary {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-text);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  list-style: none;
+  cursor: pointer;
+}
+#root .workspace-subnav-accordion > summary::-webkit-details-marker { display: none; }
+#root .workspace-subnav-accordion > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-inline-start: 1px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+#root .workspace-subnav-accordion[open] > summary::before { transform: rotate(135deg); }
+#root .workspace-subnav-accordion > summary:hover { background: var(--nx-canvas); }
+#root .workspace-subnav-accordion > summary:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: -2px; }
+#root .workspace-subnav-accordion:has(> [aria-current="page"]) > summary {
+  background: var(--nx-canvas);
+  color: var(--nx-primary-strong);
+}
+#root .workspace-subnav-accordion > .workspace-subnav-item {
+  width: calc(100% - 16px);
+  margin: 2px 0 0 16px;
+  padding-inline-start: 9px;
+}
 @media (max-width: 760px) {
   #root .app-shell:not(.standalone-studio) .topbar-company-name { display: none; }
 }

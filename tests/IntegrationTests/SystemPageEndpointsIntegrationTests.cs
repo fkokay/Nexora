@@ -173,6 +173,68 @@ public sealed class SystemPageEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Quotations_use_v4_cards_for_standard_and_preserve_published_company_layout()
+    {
+        const string quotes = "sales-purchase-quotes";
+        var indicators = new[] { "degerlendirilenTeklifGostergesi", "secilenTeklifGostergesi", "secilmeyenTeklifGostergesi" };
+        Assert.True(SystemPageStandards.TryGet(quotes, out var standard));
+        await using var app = await StartApplicationAsync(enabled: [quotes], standards: new EmbeddedSystemPageStandardSet());
+        using var client = app.GetTestClient();
+        SetIdentity(client, Admin, "TenantAdmin");
+        var published = $"/api/system-pages/{quotes}/published";
+
+        var clean = await client.GetFromJsonAsync<JsonElement>(published);
+        Assert.Equal("standard", clean.GetProperty("source").GetString());
+        Assert.Equal(4, clean.GetProperty("standardVersion").GetInt32());
+        Assert.Equal(indicators, IndicatorIds(Definition(clean)));
+
+        var custom = JsonNode.Parse(SystemPageStandards.Restrict(standard, 3))!;
+        var columns = Component(custom, "liste")["props"]!;
+        columns["columns"] = JsonNode.Parse("""["supplierName","code","status"]""");
+        Component(custom, "suzgec")["props"]!["searchPlaceholder"] = "Firmaya özel arama";
+        var save = Component(custom, "yeniTeklifPenceresi")["props"]!.AsObject();
+        Assert.True(save.Remove("saveSequence"));
+        save["saveQuery"] = "yeniTeklifKaydet";
+        save["refreshQueries"] = JsonNode.Parse("""["teklifler"]""");
+        Assert.True(TenantCustomPageSchema.Validate(custom.ToJsonString(), out var error), error);
+        var savedJson = custom.ToJsonString();
+        var id = await SeedRowAsync(app, savedJson, published: true, standardVersion: 3, revision: 7,
+            name: "Firmaya özel teklifler", screenKey: quotes);
+
+        var runtime = (await client.GetFromJsonAsync<JsonElement>("/api/system-pages/runtime")).GetProperty("screens").GetProperty(quotes);
+        Assert.Equal("override", runtime.GetProperty("mode").GetString());
+        Assert.Equal(7, runtime.GetProperty("revision").GetInt32());
+        var copy = await client.GetFromJsonAsync<JsonElement>(published);
+        Assert.Equal(id, copy.GetProperty("id").GetGuid());
+        Assert.Equal("override", copy.GetProperty("source").GetString());
+        Assert.Equal(3, copy.GetProperty("standardVersion").GetInt32());
+        Assert.Empty(IndicatorIds(Definition(copy)));
+        Assert.True(JsonNode.DeepEquals(columns, Component(Definition(copy), "liste")["props"]));
+        Assert.True(JsonNode.DeepEquals(Component(custom, "suzgec"), Component(Definition(copy), "suzgec")));
+        Assert.True(JsonNode.DeepEquals(save, Component(Definition(copy), "yeniTeklifPenceresi")["props"]));
+
+        var preview = await client.GetFromJsonAsync<JsonElement>($"/api/system-pages/{quotes}/new-items");
+        Assert.Equal(4, preview.GetProperty("standardVersion").GetInt32());
+        Assert.Equal(3, preview.GetProperty("baseVersion").GetInt32());
+        var keys = preview.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("key").GetString()).ToArray();
+        Assert.Equal(10, keys.Length);
+        Assert.All(indicators, indicator => Assert.Contains($"component:{indicator}", keys));
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var stored = await db.TenantCustomPages.AsNoTracking().SingleAsync(x => x.Id == id);
+        Assert.Equal(7, stored.Revision);
+        Assert.Equal(savedJson, stored.DefinitionJson);
+        Assert.Equal(1, await db.TenantCustomPageRevisions.CountAsync(x => x.CustomPageId == id));
+
+        static JsonNode Definition(JsonElement page) => JsonNode.Parse(page.GetProperty("definitionJson").GetString()!)!;
+        static JsonNode Component(JsonNode definition, string id) =>
+            definition["components"]!.AsArray().Single(x => (string?)x?["id"] == id)!;
+        static string?[] IndicatorIds(JsonNode definition) => definition["components"]!.AsArray()
+            .Where(x => (string?)x?["props"]?["slot"] == "indicators").Select(x => (string?)x?["id"]).ToArray();
+    }
+
+    [Fact]
     public async Task Published_returns_override_without_sql_for_non_admin()
     {
         await using var app = await StartApplicationAsync();
@@ -724,14 +786,14 @@ public sealed class SystemPageEndpointsIntegrationTests
     }
 
     private static async Task<Guid> SeedRowAsync(WebApplication app, string definitionJson, bool published, int standardVersion,
-        int revision = 1, bool archived = false, string name = "Depo Yönetimi")
+        int revision = 1, bool archived = false, string name = "Depo Yönetimi", string screenKey = ScreenKey)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
         var now = DateTimeOffset.UtcNow;
         var page = new TenantCustomPage
         {
-            TenantId = TenantA, Code = SystemCode, ScreenKey = ScreenKey, StandardVersion = standardVersion, Name = name,
+            TenantId = TenantA, Code = $"@{screenKey}", ScreenKey = screenKey, StandardVersion = standardVersion, Name = name,
             Description = "Depo tanımlarının listesi.", DefinitionJson = definitionJson, Revision = revision,
             IsPublished = published, IsArchived = archived, CreatedByUserId = Admin, UpdatedByUserId = Admin, CreatedAt = now, UpdatedAt = now
         };

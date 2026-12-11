@@ -9,7 +9,8 @@ export const systemPageScreenKeys: ReadonlySet<string> = new Set(["crm-opportuni
  * Built-in keys a standard declares as `aliases` (e.g. `customer-edit` opens `customer-create` with `customerId`). They
  * wait for the runtime map like system-page keys; `systemPageKeys.test.ts` keeps this list in sync with the standards.
  */
-export const systemPageAliasKeys: ReadonlySet<string> = new Set(["customer-edit"]);
+export const HR_EMPLOYEE_VIEW_TAB = "hr-employee-view";
+export const systemPageAliasKeys: ReadonlySet<string> = new Set(["customer-edit", HR_EMPLOYEE_VIEW_TAB]);
 
 export const canBeSystemPage = (key: string) => systemPageScreenKeys.has(key);
 export const canBeSystemPageAlias = (key: string) => systemPageAliasKeys.has(key);

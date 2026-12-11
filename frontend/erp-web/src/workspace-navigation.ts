@@ -42,6 +42,7 @@ export const purchasingNavigationPages: SalesPageKey[] = ['sales-requests','sale
  * sekme başlığı olarak ham sayfa anahtarını gösterir.
  */
 const standalonePageTitles: Record<string, Record<Locale, string>> = {
+  'hr-employee-view': { tr: 'Personel görüntüleme', en: 'View employee' },
   'inventory-stock-balance-report': { tr: 'Depo Bazlı Stok Bakiyesi', en: 'Warehouse stock balances' },
   'inventory-stock-movement-report': { tr: 'Stok Hareket Özeti', en: 'Stock movement summary' },
   'warehouse-location-report': { tr: 'Raf ve Konum Bazında Stok', en: 'Stock by shelf and location' },

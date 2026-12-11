@@ -1,3 +1,4 @@
+import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { useEffect, useState } from "react";
 import { authenticatedFetch } from "./authApi";
 import {
@@ -180,23 +181,14 @@ export default function TenantLicensePage({
         : null;
   return (
     <div className="page-content company-settings-page license-page tenant-license-workbench">
-      <div className="page-heading tenant-license-commandbar">
-        <div>
-          <h1>Firma lisansı</h1>
-        </div>
-        <div className="company-settings-actions">
-          <button className="secondary" onClick={onBack}>
-            Firma ayarları
-          </button>
-          <button
-            className="secondary"
-            onClick={() => void load()}
-            disabled={loading || busy}
-          >
-            <span aria-hidden>↻</span> Yenile
-          </button>
-        </div>
-      </div>
+      <PageHeadingFrame identity={<PageHeadingIdentity title="Firma lisansı" />} actions={<>
+        <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={onBack}>
+          Firma ayarları
+        </button>
+        <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={() => void load()} disabled={loading || busy}>
+          <span aria-hidden>↻</span> Yenile
+        </button>
+      </>} />
       <div className="tenant-license-command-summary">
         <span>
           <i className={license?.status === "Active" ? "is-active" : ""} />

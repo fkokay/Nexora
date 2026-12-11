@@ -64,6 +64,9 @@ describe('liste kalıbı', () => {
     expect(row.querySelector('.list-template-above-control.is-form-card .tenant-page-input')).toBeTruthy();
     expect(row.querySelector('.list-template-above-control.is-form-card h3')?.textContent).toBe('Tarih aralığı');
     expect(row.querySelector('.list-template-filters .tenant-page-filter-bar')).toBeTruthy();
+    expect(row.previousElementSibling?.classList.contains('list-template-indicators')).toBe(true);
+    expect(row.previousElementSibling?.textContent).toContain('Toplam alacak');
+    expect(row.nextElementSibling?.classList.contains('list-template-main')).toBe(true);
     expect([...row.children].map((child) => child.className.split(' ')[0])).toEqual(['list-template-above-control', 'list-template-filters']);
     expect(container.querySelector('.list-template-above')).toBeNull();
   });

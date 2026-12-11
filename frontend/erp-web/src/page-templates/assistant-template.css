@@ -1,0 +1,135 @@
+/* The shared assistant template, using the application heading and design tokens. */
+.assistant-template {
+  container: nx-assistant / inline-size;
+  width: min(100%, 1120px);
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--nx-text);
+}
+.assistant-template-intro { margin: 6px 0 0; color: var(--nx-muted); font-size: 14px; line-height: 1.45; }
+.assistant-template-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nx-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.assistant-template-body { min-width: 0; padding-top: 16px; }
+.assistant-template-composer { display: grid; min-width: 0; gap: 8px; }
+.assistant-template-label { font-size: 14px; font-weight: 650; }
+.assistant-template-editor {
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card, 10px);
+  background: var(--nx-surface);
+}
+.assistant-template-editor:focus-within {
+  outline: 2px solid var(--nx-primary);
+  outline-offset: 1px;
+}
+#root .assistant-template .assistant-template-editor textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 104px;
+  max-height: 240px;
+  padding: 12px;
+  resize: vertical;
+  border: 0;
+  border-radius: var(--nx-radius-card, 10px) var(--nx-radius-card, 10px) 0 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--nx-text);
+  font: inherit;
+  line-height: 1.5;
+}
+#root .assistant-template-editor textarea::placeholder { color: var(--nx-muted); }
+.assistant-template-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--nx-line);
+  color: var(--nx-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#root .app-shell .assistant-template button.assistant-template-submit {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  color: var(--nx-brand-ink);
+  background: var(--nx-brand-accent);
+  border: 1px solid var(--nx-brand-accent);
+  border-radius: var(--nx-radius-control);
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 650;
+}
+#root .app-shell .assistant-template button.assistant-template-submit:disabled {
+  color: var(--nx-muted);
+  background: color-mix(in srgb, var(--nx-brand-accent) 22%, var(--nx-surface));
+  border-color: var(--nx-line);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.assistant-template-footnote {
+  margin: 0;
+  color: var(--nx-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.assistant-template-examples { margin-top: 20px; }
+.assistant-template-examples h2 { margin: 0 0 8px; font-size: 16px; }
+.assistant-template-prompts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#root .assistant-template .assistant-template-prompts button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-surface);
+  color: var(--nx-text);
+  box-shadow: none;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  white-space: normal;
+}
+#root .assistant-template .assistant-template-prompts button:hover { border-color: var(--nx-primary); }
+.assistant-template-prompts svg { flex: 0 0 auto; }
+.assistant-template-conversation { min-width: 0; }
+.assistant-template-conversation.is-active { display: grid; gap: 10px; margin-bottom: 16px; }
+.assistant-template-message { max-width: min(88%, 800px); min-width: 0; }
+.assistant-template-message.user { justify-self: end; }
+.assistant-template-message small { display: block; margin-bottom: 4px; color: var(--nx-muted); font-size: 12px; }
+.assistant-template-message.user small { text-align: end; }
+.assistant-template-message p {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--nx-text);
+  background: var(--nx-surface);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-template-message.user p { background: var(--nx-line-soft); }
+@container nx-assistant (max-width: 520px) {
+  .assistant-template-prompts { grid-template-columns: minmax(0,1fr); }
+}

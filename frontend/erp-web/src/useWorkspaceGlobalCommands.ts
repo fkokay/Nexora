@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useCommandRegistry } from './commands/CommandProvider'
+import { openModals, ownsModalShortcut } from './commands/modals'
 
 type Tab = { id: string; label: string }
 type Props = {
@@ -69,6 +70,12 @@ export function useWorkspaceGlobalCommands(props: Props) {
       shortcut: 'Escape',
       allowWhileTyping: true,
       allowInModal: true,
+      when: (event) => {
+        const modals = openModals()
+        return !modals.length || ownsModalShortcut(
+          modals.find((modal) => modal.classList.contains('global-search-dialog')) ?? null, event, modals
+        )
+      },
       run: () => latest.current.onCloseSearch(),
     })
   }, [registry, searchOpen])

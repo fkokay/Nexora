@@ -283,7 +283,7 @@ describe('workspace global commands', () => {
 
   it('keeps Ctrl+K and Escape working while the search modal is open', () => {
     const h = makeHandlers(true);
-    render(<CommandProvider><Host handlers={h} /><div role="dialog" aria-modal="true" /></CommandProvider>);
+    render(<CommandProvider><Host handlers={h} /><div className="global-search-dialog" role="dialog" aria-modal="true" /></CommandProvider>);
     fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
     expect(h.onClearSearch).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(screen.getByLabelText('field'));

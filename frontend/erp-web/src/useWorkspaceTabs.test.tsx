@@ -29,7 +29,43 @@ describe('tab limit refused screen', () => {
     expect(result.current.moduleTabs.some((tab) => tab.id === 'customers')).toBe(true);
     expect(result.current.moduleTabs).toHaveLength(12);
     expect(result.current.page).toBe('customers');
+    expect(result.current.notice).toBe('Sekmeleri kapatmaya devam edebilirsiniz.');
+
+    act(() => {
+      result.current.closeTabForBlockedOpen(pages[4].id);
+      result.current.closeTabForBlockedOpen(pages[5].id);
+    });
+    expect(result.current.moduleTabs).toHaveLength(10);
+    expect(result.current.moduleTabs.some((tab) => tab.id === 'customers')).toBe(true);
+    expect(result.current.moduleTabs.some((tab) => tab.id === pages[4].id || tab.id === pages[5].id)).toBe(false);
+    expect(result.current.notice).toBe('Sekmeleri kapatmaya devam edebilirsiniz.');
+    act(() => result.current.dismissNotice());
     expect(result.current.notice).toBe('');
+  });
+
+  it('retains the pending screen if the first closure optimistically leaves the workspace at the limit', () => {
+    const { result } = setup();
+    act(() => result.current.setModuleTabs([...pages, { id: 'sales-order-create', label: 'Yeni Sipariş' }]));
+    act(() => { expect(result.current.setPage('customers')).toBe(false); });
+    act(() => result.current.closeTabForBlockedOpen(pages[2].id));
+    expect(result.current.moduleTabs).toHaveLength(12);
+    expect(result.current.notice).toContain('önce bir çalışma sekmesini kapatın');
+    expect(result.current.moduleTabs.some((tab) => tab.id === 'customers')).toBe(false);
+    act(() => result.current.closeTabForBlockedOpen(pages[3].id));
+    expect(result.current.moduleTabs).toHaveLength(12);
+    expect(result.current.page).toBe('customers');
+    expect(result.current.notice).toContain('kapatmaya devam');
+  });
+
+  it('clears a stale blocked screen when a tab is closed using the ordinary tab bar', () => {
+    const { result } = setup();
+    act(() => { expect(result.current.setPage('customers')).toBe(false); });
+    act(() => result.current.closeModuleTab(pages[2].id));
+    expect(result.current.notice).toBe('');
+    expect(result.current.moduleTabs.some((tab) => tab.id === 'customers')).toBe(false);
+    act(() => result.current.setNotice('Kaydedildi.'));
+    act(() => result.current.closeModuleTab(pages[3].id));
+    expect(result.current.notice).toBe('Kaydedildi.');
   });
 
   it('does not open anything when the notice was dismissed or a tab was closed elsewhere', () => {

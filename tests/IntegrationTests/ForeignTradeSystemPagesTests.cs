@@ -28,7 +28,7 @@ public sealed class ForeignTradeSystemPagesTests
     private static readonly string[] Operations =
     [
         "disTicaret.dosya.listele", "disTicaret.dosya.getir", "disTicaret.dosya.ozet", "disTicaret.dosya.olustur", "disTicaret.dosya.guncelle",
-        "disTicaret.dosya.planla", "disTicaret.dosya.sevkEt", "disTicaret.dosya.gumrugeGecir", "disTicaret.dosya.varisKaydet",
+        "disTicaret.dosya.taslakSil", "disTicaret.dosya.taslaklariSil", "disTicaret.dosya.planla", "disTicaret.dosya.sevkEt", "disTicaret.dosya.gumrugeGecir", "disTicaret.dosya.varisKaydet",
         "disTicaret.dosya.kapat", "disTicaret.dosya.iptalEt", "disTicaret.dosya.stokBelgeleri", "disTicaret.dosya.stokBelgesiBagla",
         "disTicaret.masraf.dosyaGetir", "disTicaret.masraf.satirlari", "disTicaret.masraf.dagitimlari", "disTicaret.masraf.adaylari",
         "disTicaret.masraf.bagla", "disTicaret.masraf.bagKaldir", "disTicaret.masraf.dagit", "disTicaret.masraf.tersKayit",
@@ -90,6 +90,14 @@ public sealed class ForeignTradeSystemPagesTests
             Assert.DoesNotContain(op.Parameters, x => x.In == "body" && x.Required);
             Assert.Equal(new Dictionary<string, object?> { ["status"] = status }, op.FixedBody);
         }
+
+        var remove = Op("disTicaret.dosya.taslakSil");
+        Assert.Equal(("DELETE", "/api/foreign-trade/cases/{id}", "delete"), (remove.Method, remove.Route, remove.PageKind));
+        var removeMany = Op("disTicaret.dosya.taslaklariSil");
+        Assert.Equal(("POST", "/api/foreign-trade/cases/bulk-delete", "delete"), (removeMany.Method, removeMany.Route, removeMany.PageKind));
+        var files = Assert.Single(removeMany.Parameters);
+        Assert.Equal(("files", "list"), (files.Name, files.Type));
+        Assert.Equal(("id", "guid"), (Assert.Single(files.Items!).Code, Assert.Single(files.Items!).DataType));
 
         var documents = Op("disTicaret.dosya.stokBelgeleri");
         Assert.Equal(("GET", "/api/foreign-trade/cases/{id}/inventory-documents", "list", null), (documents.Method, documents.Route, documents.Result.Shape, documents.Result.RowsPath));
@@ -282,10 +290,10 @@ public sealed class ForeignTradeSystemPagesTests
     [Theory]
     [InlineData("foreign-trade", "Dış Ticaret Dosyaları")]
     [InlineData("foreign-trade-case", "Dış ticaret dosyası")]
-    public void Standard_is_preview_version_2_and_uses_catalog_operations(string key, string title)
+    public void Standard_is_preview_and_uses_catalog_operations(string key, string title)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((4, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((key == "foreign-trade" ? 5 : 4, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Since >= 1 && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
@@ -326,8 +334,45 @@ public sealed class ForeignTradeSystemPagesTests
         Assert.Equal("{{gumrukReferansi.value}}", Binding(key, "gumrugeGecir", "customsReference"));
         Assert.Equal("{{belgeListesi.seciliSatir.id}}", Binding(key, "bagla", "documentId"));
         Assert.True((bool)Props(key, "iptalDugmesi")["confirmEnabled"]!);
+        Assert.True((bool)Props(key, "taslakSilDugmesi")["confirmEnabled"]!);
+        Assert.True((bool)Props(key, "taslaklariSilDugmesi")["confirmEnabled"]!);
+        Assert.Contains("taslakSilDugmesi", Strings(bar["moreButtons"]));
+        Assert.Contains("taslaklariSilDugmesi", Strings(bar["moreButtons"]));
+        Assert.Equal("{{liste.seciliSatirler}}", Binding(key, "taslaklariSil", "files"));
         foreach (var id in new[] { "planlaDugmesi", "kapatDugmesi", "iptalDugmesi", "sevkPenceresi", "gumrukPenceresi", "varisPenceresi", "belgePenceresi" })
             Assert.Equal(new[] { "dosyalar", "ozet", "dosya", "belgeler" }, Strings(Props(key, id)["refreshQueries"]));
+    }
+
+    [Fact]
+    public void Draft_delete_update_adds_actions_to_existing_copies_without_replacing_custom_actions()
+    {
+        const string key = "foreign-trade";
+        var standard = SystemPageStandards.All[key];
+        var update = Assert.Single(standard.Updates, item => item.Id == "taslak-silme");
+        var definition = Definition(key);
+        var copy = (JsonObject)definition.DeepClone();
+        var components = copy["components"]!.AsArray();
+        foreach (var action in components.OfType<JsonObject>().Where(item => ((string)item["id"]!).StartsWith("taslak")).ToArray())
+            components.Remove(action);
+        var queries = copy["queries"]!.AsArray();
+        foreach (var action in queries.OfType<JsonObject>().Where(item => ((string)item["id"]!).StartsWith("taslak")).ToArray())
+            queries.Remove(action);
+        var table = components.OfType<JsonObject>().Single(item => (string)item["id"]! == "liste")["props"]!.AsObject();
+        table.Remove("selectableRows");
+        table.Remove("selectionFields");
+        table["title"] = "Özel dosya listesi";
+        var menu = components.OfType<JsonObject>().Single(item => (string)item["id"]! == "komutlar")["props"]!["moreButtons"]!.AsArray();
+        menu.RemoveAt(menu.Count - 1);
+        menu.RemoveAt(menu.Count - 1);
+        menu.Add("planlaDugmesi");
+
+        Assert.True(SystemPageUpdates.TryApply(update, definition, copy));
+        Assert.Contains("planlaDugmesi", Strings(menu));
+        Assert.Contains("taslakSilDugmesi", Strings(menu));
+        Assert.Contains("taslaklariSilDugmesi", Strings(menu));
+        Assert.Equal("Özel dosya listesi", (string)table["title"]!);
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
+        Assert.False(SystemPageUpdates.TryApply(update, definition, copy));
     }
 
     [Fact]

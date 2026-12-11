@@ -1,0 +1,154 @@
+/* Page identity and commands share the same baseline. The application keeps the outer page gutter. */
+#root .nx-page-heading {
+  --nx-heading-title: var(--nx-brand-ink);
+  --nx-heading-accent: var(--nx-brand-accent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--nx-line);
+  color: var(--nx-heading-title);
+  container: nx-page-heading / inline-size;
+}
+#root .nx-page-heading__crumbs {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+#root .nx-page-heading__crumbs .workspace-breadcrumb { margin: 0; padding: 0; }
+#root .nx-page-heading__identity { min-width: 0; }
+#root .nx-page-heading__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+#root .app-shell .nx-page-heading .nx-page-heading__title h1,
+#root .nx-page-heading .nx-page-heading__title h1 {
+  margin: 0;
+  color: var(--nx-heading-title);
+  font-size: 20px !important;
+  font-weight: 650 !important;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+#root .nx-page-heading__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#root .nx-page-heading__actions :is(.heading-actions, .nx-action-bar-slot:not(:empty)) { margin: 0; padding: 0; }
+#root .nx-page-heading__actions .nx-action-bar-slot:empty { display: none; }
+#root .nx-page-heading__actions .nx-action-bar {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar__button[data-primary="true"], .page-shell-action--primary):not([aria-disabled="true"]):not(:disabled) {
+  border: 1px solid var(--nx-heading-accent) !important;
+  border-radius: var(--nx-radius-control);
+  box-shadow: none;
+  background: var(--nx-heading-accent) !important;
+  border-color: var(--nx-heading-accent) !important;
+  color: var(--nx-brand-ink) !important;
+}
+#root .nx-page-heading:has(.page-shell-bar) { grid-template-columns: minmax(0, 1fr) minmax(0, 59%); }
+#root .nx-page-heading__actions .page-shell-bar {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#root .nx-page-heading__actions .page-shell-more > button {
+  min-width: var(--nx-control-h);
+  min-height: var(--nx-control-h);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-heading-title);
+  background: transparent;
+}
+#root .nx-page-heading__actions .page-shell-bar-left { margin-left: auto; }
+#root .nx-page-heading__actions .page-shell-bar-right { margin-left: 0; }
+#root .nx-page-heading__actions .page-shell-bar-right:empty { display: none; }
+#root .nx-page-heading__actions .page-shell-bar:has(.page-shell-bar-search) .page-shell-bar-left { margin-left: 0; }
+@container nx-page-heading (max-width: 680px) {
+  #root .nx-page-heading__identity,
+  #root .nx-page-heading__actions { grid-column: 1 / -1; }
+  #root .nx-page-heading__actions,
+  #root .nx-page-heading__actions .page-shell-bar { justify-content: flex-start; }
+  #root .nx-page-heading__actions .page-shell-bar-left { margin-left: 0; }
+}
+
+/* Native and template-owned secondary controls use the same visible, flat outline. */
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar__button:not([data-primary="true"]), .page-shell-action--normal) {
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-heading-title);
+  background: transparent;
+}
+#root .app-shell .nx-page-heading__actions :is(.nx-action-bar__button, .page-shell-action):hover:not([aria-disabled="true"]):not(:disabled) {
+  border-color: var(--nx-brand-ink) !important;
+}
+#root .nx-page-heading__actions .heading-actions:has(.page-shell-bar) { width: 100%; }
+#root .nx-page-heading__actions .nx-action-bar-slot { max-width: 100%; }
+#root .nx-page-heading--record .record-template-summary > .tenant-page-record-header {
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 0 !important;
+  background: transparent;
+  box-shadow: none;
+}
+#root .nx-page-heading--record .tenant-page-record-header[data-new] > .tenant-page-record-header-icon { display: none; }
+#root .nx-page-heading--record .tenant-page-record-header-title {
+  flex: 1 1 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+#root .nx-page-heading--record .tenant-page-record-header-title > b {
+  color: var(--nx-heading-title);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#root .nx-page-heading--record .tenant-page-record-header[data-new] .tenant-page-record-header-title > small {
+  padding: 2px 6px;
+  border: 1px solid var(--nx-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--nx-heading-title);
+  font-weight: 500;
+}
+#root .nx-page-heading--record .tenant-page-record-header[data-new] .tenant-page-record-header-title > small::before { content: none; }
+#root .nx-page-heading--record .tenant-page-record-header-hint {
+  flex: 1 0 100%;
+  margin-left: 0;
+  white-space: normal;
+}
+
+/* Visible descriptions and existing native toolbar group semantics. */
+#root .nx-page-heading__description { margin: 4px 0 0; color: var(--nx-muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+#root .nx-native-heading-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+@container nx-page-heading (max-width: 680px) {
+  #root .nx-native-heading-toolbar { justify-content: flex-start; }
+}
+
+/* Keep native text legible in the existing dark theme; gold controls keep dark ink. */
+html[data-theme="dark"] #root .nx-page-heading { --nx-heading-title: var(--nx-text); }
