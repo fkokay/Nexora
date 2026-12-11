@@ -43,7 +43,7 @@ internal static class ManufacturingQualityEndpoints
             var rejected = await all.Where(x => x.Status == ManufacturingQualityStatus.Closed).SumAsync(x => (decimal?)x.RejectedQuantity, ct) ?? 0;
             return Results.Ok(new { items, page = p, pageSize = size, totalCount, openCount, closedCount, totalInspectedQuantity = inspected, totalAcceptedQuantity = accepted, totalRejectedQuantity = rejected, rejectionRatePercent = inspected == 0 ? 0 : decimal.Round(rejected * 100m / inspected, 2) });
         });
-        group.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        group.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, TenantDbContext db, IPlatformPermissionAuthorizer permissions, CancellationToken ct) =>
         {
             if (!Identity(user, out var tenantId, out _)) return Results.Forbid();
             var item = await db.ManufacturingQualityInspections.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id).Select(x => new { inspection = x,
@@ -77,7 +77,8 @@ internal static class ManufacturingQualityEndpoints
             if (item.inspection.QuarantineTransferId is { } transferId)
                 quarantineTransferCode = await db.InventoryTransfers.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == transferId)
                     .Select(x => x.Code).SingleOrDefaultAsync(ct);
-            return Results.Ok(new { cancelReason, quarantineTracking, quarantineTrackingRequired, quarantineSourceError,
+            var quarantineRelease = await FinalQualityRelease.DescribeAsync(db, item.inspection, user, permissions, ct);
+            return Results.Ok(new { cancelReason, quarantineTracking, quarantineTrackingRequired, quarantineSourceError, quarantineRelease,
                 quarantineTransferCode, item.inspection.QuarantineTransferId, item.inspection.QuarantineSourceReceiptId, item.inspection.Id, item.inspection.TenantId, item.inspection.Code, item.inspection.Stage, item.inspection.StockItemId, item.stockCode, item.stockName, item.inspection.ManufacturingOrderId, item.orderCode, item.inspection.ManufacturingOrderOperationId, item.inspection.SupplierId, item.supplierName, item.inspection.WarehouseId, item.inspection.InspectedQuantity, item.inspection.AcceptedQuantity, item.inspection.RejectedQuantity, item.inspection.Result, item.inspection.DefectReason, item.inspection.Notes, item.inspection.InspectedByEmployeeId, item.inspectorName, item.inspection.Status, item.inspection.CreatedAt, item.inspection.CreatedByUserId, item.inspection.ClosedAt, item.inspection.ClosedByUserId, item.inspection.RowVersion });
         });
         group.MapPost("", async (QualityInspectionCreateRequest r, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
@@ -137,6 +138,7 @@ internal static class ManufacturingQualityEndpoints
             if (transaction is not null) await transaction.CommitAsync(ct);
             return Results.Ok(row);
         });
+        FinalQualityRelease.Map(group);
         group.MapPost("/{id:guid}/cancel", async (Guid id, QualityInspectionCancelRequest r, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!Identity(user, out var tenantId, out var userId)) return Results.Forbid(); var row = await db.ManufacturingQualityInspections.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct); if (row is null) return Results.NotFound();

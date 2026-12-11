@@ -4,3 +4,16 @@
 .quality-cancelled{margin:0;padding:10px 12px;border:1px solid #f1b8b4;border-radius:8px;background:#fdeceb;color:#9b1c14;overflow-wrap:anywhere}
 /* Kabuğun genel giriş zemini !important ile verildiği için kilitli alan zemini de !important ister. */
 #root .quality-form :is(input,select,textarea,button):disabled{background:color-mix(in srgb,var(--nx-muted) 14%,var(--nx-surface))!important;color:var(--nx-muted);cursor:not-allowed}
+
+.quality-release {
+  border: 1px solid var(--border, #dce2e9);
+  border-radius: 8px;
+  min-width: 0;
+  margin: 8px 0;
+  padding: 10px 12px;
+}
+.quality-release legend { padding: 0 5px; font-weight: 600; }
+.quality-release p, .quality-release li { overflow-wrap: anywhere; }
+.quality-release label.quality-release-check { display: flex; align-items: flex-start; gap: 8px; }
+.quality-release-check input { flex: none; margin-top: .25em; }
+.quality-release-actions { display: flex; gap: 8px; flex-wrap: wrap; }

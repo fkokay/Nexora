@@ -1129,6 +1129,22 @@ public sealed class ManufacturingQualityInspection
     public byte[] RowVersion { get; set; } = [];
 }
 
+/// <summary>Separately records a full reinspection and one controlled release; the original rejection remains unchanged.</summary>
+public sealed class ManufacturingQuarantineRelease
+{
+    public Guid TenantId { get; set; }
+    public Guid InspectionId { get; set; }
+    public Guid ReinspectedByUserId { get; set; }
+    public DateTimeOffset ReinspectedAt { get; set; }
+    public string ReinspectionReason { get; set; } = "";
+    public Guid? ReleasedByUserId { get; set; }
+    public DateTimeOffset? ReleasedAt { get; set; }
+    public string? ReleaseReason { get; set; }
+    public Guid? ReleaseTransferId { get; set; }
+    public Guid? ReleaseRequestId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
 public sealed class BillOfMaterialOperation
 {
     public Guid Id { get; set; } = Guid.NewGuid();

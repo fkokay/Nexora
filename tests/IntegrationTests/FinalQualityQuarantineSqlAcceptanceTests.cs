@@ -208,6 +208,145 @@ public sealed class FinalQualityQuarantineSqlAcceptanceTests
         Assert.Equal("Open", later.GetProperty("status").GetString());
     }
 
+
+    [SqlServerAcceptanceFact]
+    public async Task Approved_full_serial_hold_requires_two_permissions_people_and_releases_once_at_same_cost()
+    {
+        await using var harness = await FiscalCloseRouteSqlAcceptanceHarness.CreateAsync("QualityReleaseSerial");
+        var seed = await Seed(harness, InventoryTrackingMode.Serial);
+        var foreign = await harness.AddCompanyAsync();
+        var inspector = Guid.NewGuid(); var warehouseOnly = Guid.NewGuid(); var executor = Guid.NewGuid();
+        await AddQualityReleaseUsers(harness, (inspector, new[] { "erp.manufacturing.execute", "erp.manufacturing.read" }),
+            (warehouseOnly, new[] { "erp.inventory-transfers.execute", "erp.manufacturing.read" }),
+            (executor, new[] { "erp.inventory-transfers.execute", "erp.manufacturing.execute", "erp.manufacturing.read" }));
+        harness.StartApi();
+        using var inspectorClient = ReleaseUser(harness, inspector);
+        using var warehouseClient = ReleaseUser(harness, warehouseOnly);
+        using var executorClient = ReleaseUser(harness, executor);
+        using var foreignClient = harness.ClientFor(foreign.UserId, foreign.TenantId);
+        await Post(harness.Client, $"/api/manufacturing/orders/{seed.Order}/complete", new {
+            actualGoodQuantity = 2m, finishedGoodsStorageLocationId = seed.Location, finishedGoodsTracking = new[]
+            {
+                new { trackingCode = "REL-SN-01", quantity = 1m },
+                new { trackingCode = "REL-SN-02", quantity = 1m }
+            } }, HttpStatusCode.OK);
+        var inspection = await Inspect(harness.Client, seed.Order, seed.Item, 2m);
+        await Close(harness.Client, inspection, 1m, 1m, HttpStatusCode.OK, [new("REL-SN-02", 1m)]);
+        var root = $"{Quality}/{Id(inspection)}";
+        var closed = await Send(harness.Client, HttpMethod.Get, root, null, HttpStatusCode.OK);
+        var holdTransferId = closed.GetProperty("quarantineTransferId").GetGuid();
+        var version = closed.GetProperty("rowVersion").GetString();
+        var approval = new { allPassed = true, reason = "Second bench verified the held serial", rowVersion = version };
+        var startRelease = new { confirmed = true, reason = "Approved release", requestId = Guid.NewGuid(), rowVersion = version };
+        await Post(executorClient, $"{root}/quarantine/release", startRelease, HttpStatusCode.Conflict);
+        await Post(warehouseClient, $"{root}/quarantine/approve", approval, HttpStatusCode.Forbidden);
+        Assert.Equal(0, (await Send(foreignClient, HttpMethod.Get, Quality, null, HttpStatusCode.OK)).GetProperty("totalCount").GetInt32());
+        await Post(foreignClient, $"{root}/quarantine/approve", approval, HttpStatusCode.NotFound);
+        await Post(inspectorClient, $"{root}/quarantine/approve", new { allPassed = false, approval.reason, rowVersion = version }, HttpStatusCode.BadRequest);
+        await Post(inspectorClient, $"{root}/quarantine/approve", new { approval.allPassed, reason = " ", rowVersion = version }, HttpStatusCode.BadRequest);
+        var approved = await Post(inspectorClient, $"{root}/quarantine/approve", approval, HttpStatusCode.OK);
+        Assert.Equal(approved.GetProperty("releaseRowVersion").GetString(), (await Post(inspectorClient, $"{root}/quarantine/approve", approval, HttpStatusCode.OK)).GetProperty("releaseRowVersion").GetString());
+        var ready = (await Send(executorClient, HttpMethod.Get, root, null, HttpStatusCode.OK)).GetProperty("quarantineRelease");
+        Assert.True(ready.GetProperty("canRelease").GetBoolean());
+        Assert.Equal("REL-SN-02", Assert.Single(ready.GetProperty("tracking").EnumerateArray()).GetProperty("trackingCode").GetString());
+        var hold = Guid.Empty;
+        await using (var db = harness.NewTenantDb()) hold = (await db.Warehouses.SingleAsync(x => x.IsQualityQuarantine)).Id;
+        Assert.Equal((1m, 1m, 111.25m), Values(await Balance(harness.Client, seed.Warehouse, seed.Item)));
+        Assert.Equal((1m, 0m, 111.25m), Values(await Balance(harness.Client, hold, seed.Item)));
+
+        var release = new { startRelease.confirmed, startRelease.reason, startRelease.requestId, rowVersion = approved.GetProperty("releaseRowVersion").GetString() };
+        await Post(warehouseClient, $"{root}/quarantine/release", release, HttpStatusCode.Forbidden);
+        await Post(inspectorClient, $"{root}/quarantine/release", release, HttpStatusCode.Forbidden);
+        await Post(foreignClient, $"{root}/quarantine/release", release, HttpStatusCode.NotFound);
+        await Post(executorClient, $"{root}/quarantine/release", startRelease, HttpStatusCode.Conflict);
+        var results = await Task.WhenAll(Post(executorClient, $"{root}/quarantine/release", release, HttpStatusCode.OK),
+            Post(executorClient, $"{root}/quarantine/release", release, HttpStatusCode.OK));
+        var transferId = results[0].GetProperty("releaseTransferId").GetGuid();
+        Assert.Equal(transferId, results[1].GetProperty("releaseTransferId").GetGuid());
+        await Post(executorClient, $"{root}/quarantine/release", new { release.confirmed, release.reason, requestId = Guid.NewGuid(), release.rowVersion }, HttpStatusCode.Conflict);
+        await Post(harness.Client, $"/api/warehouses/transfers/{transferId}/void", new { reason = "No generic void", confirmation = true }, HttpStatusCode.Conflict);
+        Assert.Equal((2m, 2m, 222.50m), Values(await Balance(harness.Client, seed.Warehouse, seed.Item)));
+        Assert.Equal((0m, 0m, 0m), Values(await Balance(harness.Client, hold, seed.Item)));
+        var after = await Send(harness.Client, HttpMethod.Get, root, null, HttpStatusCode.OK);
+        Assert.Equal(version, after.GetProperty("rowVersion").GetString());
+        Assert.Equal(1m, after.GetProperty("rejectedQuantity").GetDecimal());
+        Assert.Equal(holdTransferId, after.GetProperty("quarantineTransferId").GetGuid());
+        Assert.False(after.GetProperty("quarantineRelease").GetProperty("canRelease").GetBoolean());
+        await using var final = harness.NewTenantDb();
+        var legs = await final.InventoryTransactions.Include(x => x.Tracking).Where(x => x.InventoryTransferId == transferId).OrderBy(x => x.Direction).ToListAsync();
+        Assert.Equal(2, legs.Count);
+        Assert.Equal(seed.Location, legs[0].StorageLocationId);
+        Assert.All(legs, x =>
+        {
+            Assert.Equal(111.25m, x.UnitCostBase);
+            Assert.Equal("REL-SN-02", Assert.Single(x.Tracking).TrackingCode);
+        });
+        Assert.Equal(2, await final.InventoryTransfers.CountAsync());
+        Assert.Single(await final.AuditEvents.Where(x => x.Action == "manufacturing.quality-inspection.quarantine-reinspection-approved").ToListAsync());
+        var evt = Assert.Single(await final.AuditEvents.Where(x => x.Action == "manufacturing.quality-inspection.quarantine-released").ToListAsync());
+        Assert.Equal(executor, evt.UserId);
+    }
+
+    [SqlServerAcceptanceFact]
+    public async Task Approved_hold_stays_held_if_original_rack_is_inactive_and_same_admin_cannot_bypass_two_people()
+    {
+        await using var harness = await FiscalCloseRouteSqlAcceptanceHarness.CreateAsync("QualityReleaseRack");
+        var seed = await Seed(harness, InventoryTrackingMode.None);
+        var second = Guid.NewGuid(); var qualityOnly = Guid.NewGuid();
+        await AddQualityReleaseUsers(harness,
+            (second, new[] { "erp.inventory-transfers.execute", "erp.manufacturing.execute", "erp.manufacturing.read" }),
+            (qualityOnly, new[] { "erp.manufacturing.execute", "erp.manufacturing.read" }));
+        harness.StartApi();
+        using var secondClient = ReleaseUser(harness, second);
+        using var qualityOnlyClient = ReleaseUser(harness, qualityOnly);
+        await Post(harness.Client, $"/api/manufacturing/orders/{seed.Order}/complete", new {
+            actualGoodQuantity = 2m, finishedGoodsStorageLocationId = seed.Location }, HttpStatusCode.OK);
+        var inspection = await Inspect(harness.Client, seed.Order, seed.Item, 2m);
+        await Close(harness.Client, inspection, 1m, 1m, HttpStatusCode.OK);
+        var root = $"{Quality}/{Id(inspection)}";
+        var closed = await Send(harness.Client, HttpMethod.Get, root, null, HttpStatusCode.OK);
+        var approved = await Post(harness.Client, $"{root}/quarantine/approve", new { allPassed = true,
+            reason = "Full held item complies", rowVersion = closed.GetProperty("rowVersion").GetString() }, HttpStatusCode.OK);
+        var release = new { confirmed = true, reason = "Controlled exact return", requestId = Guid.NewGuid(),
+            rowVersion = approved.GetProperty("releaseRowVersion").GetString() };
+        await Post(harness.Client, $"{root}/quarantine/release", release, HttpStatusCode.Forbidden);
+        await Post(qualityOnlyClient, $"{root}/quarantine/release", release, HttpStatusCode.Forbidden);
+        var hold = Guid.Empty;
+        await using (var db = harness.NewTenantDb())
+        {
+            hold = (await db.Warehouses.SingleAsync(x => x.IsQualityQuarantine)).Id;
+            (await db.WarehouseLocations.SingleAsync(x => x.Id == seed.Location)).IsActive = false;
+            await db.SaveChangesAsync();
+        }
+        await Post(secondClient, $"{root}/quarantine/release", release, HttpStatusCode.Conflict);
+        Assert.Equal((1m, 0m, 111.25m), Values(await Balance(harness.Client, hold, seed.Item)));
+        await using var final = harness.NewTenantDb();
+        Assert.Equal(1, await final.InventoryTransfers.CountAsync());
+        Assert.Null((await final.ManufacturingQuarantineReleases.SingleAsync()).ReleaseTransferId);
+    }
+
+    private static async Task AddQualityReleaseUsers(FiscalCloseRouteSqlAcceptanceHarness harness,
+        params (Guid Id, string[] Codes)[] users)
+    {
+        await using var platform = harness.NewPlatformDb();
+        foreach (var user in users)
+        {
+            platform.Users.Add(new AppUser { Id = user.Id, Email = $"{user.Id:N}@example.invalid", DisplayName = "Synthetic quality test user", PasswordHash = "test" });
+            platform.TenantMemberships.Add(new TenantMembership { TenantId = harness.TenantId, UserId = user.Id, Role = "TenantUser" });
+            foreach (var code in user.Codes)
+                platform.TenantPermissionRules.Add(new TenantPermissionRule { TenantId = harness.TenantId, SubjectType = TenantPermissionSubjectType.User, SubjectUserId = user.Id,
+                    PermissionCode = code, Effect = TenantPermissionEffect.Allow });
+        }
+        await platform.SaveChangesAsync();
+    }
+
+    private static HttpClient ReleaseUser(FiscalCloseRouteSqlAcceptanceHarness harness, Guid user)
+    {
+        var client = harness.ClientFor(user);
+        client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+        return client;
+    }
+
     private static DateOnly Today => BusinessDate.Today;
     private static Guid Id(JsonElement item) => item.GetProperty("id").GetGuid();
     private static object Issue(decimal quantity) => new { entryDate = Today, direction = "Issue", quantity, description = "Synthetic ordinary issue" };

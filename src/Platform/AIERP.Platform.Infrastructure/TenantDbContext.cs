@@ -39,6 +39,7 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     public DbSet<PayrollEmployeeWorkCalendarOverride> PayrollEmployeeWorkCalendarOverrides => Set<PayrollEmployeeWorkCalendarOverride>();
     public DbSet<PayrollPriorEmployerTaxBaseDeclaration> PayrollPriorEmployerTaxBaseDeclarations => Set<PayrollPriorEmployerTaxBaseDeclaration>();
     public DbSet<CreditSecurityAlertDismissal> CreditSecurityAlertDismissals => Set<CreditSecurityAlertDismissal>();
+    public DbSet<ManufacturingQuarantineRelease> ManufacturingQuarantineReleases => Set<ManufacturingQuarantineRelease>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -56,6 +57,22 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             e.ToTable("ManufacturingQualityInspections", t => t.HasCheckConstraint("CK_ManufacturingQualityInspections_QuarantinePair",
                 "([QuarantineSourceReceiptId] IS NULL AND [QuarantineTransferId] IS NULL) OR ([QuarantineSourceReceiptId] IS NOT NULL AND [QuarantineTransferId] IS NOT NULL)"));
+        });
+        modelBuilder.Entity<ManufacturingQuarantineRelease>(e =>
+        {
+            e.HasKey(x => new { x.TenantId, x.InspectionId });
+            e.HasOne<ManufacturingQualityInspection>().WithOne().HasForeignKey<ManufacturingQuarantineRelease>(x => new { x.TenantId, x.InspectionId })
+                .HasPrincipalKey<ManufacturingQualityInspection>(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<InventoryTransfer>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReleaseTransferId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.TenantId, x.ReleaseTransferId }).IsUnique().HasFilter("[ReleaseTransferId] IS NOT NULL");
+            e.HasIndex(x => new { x.TenantId, x.ReleaseRequestId }).IsUnique().HasFilter("[ReleaseRequestId] IS NOT NULL");
+            e.Property(x => x.ReinspectionReason).HasMaxLength(500);
+            e.Property(x => x.ReleaseReason).HasMaxLength(500);
+            e.Property(x => x.RowVersion).HasMaxLength(8).IsConcurrencyToken().ValueGeneratedNever();
+            e.ToTable("ManufacturingQuarantineReleases", t => t.HasCheckConstraint("CK_ManufacturingQuarantineReleases_Posting",
+                "([ReleaseTransferId] IS NULL AND [ReleaseRequestId] IS NULL AND [ReleasedAt] IS NULL AND [ReleasedByUserId] IS NULL AND [ReleaseReason] IS NULL) OR " +
+                "([ReleaseTransferId] IS NOT NULL AND [ReleaseRequestId] IS NOT NULL AND [ReleasedAt] IS NOT NULL AND [ReleasedByUserId] IS NOT NULL AND [ReleasedByUserId] <> [ReinspectedByUserId] AND [ReleaseReason] IS NOT NULL)"));
         });
         modelBuilder.Entity<InventoryCostAdjustment>(e =>
         {

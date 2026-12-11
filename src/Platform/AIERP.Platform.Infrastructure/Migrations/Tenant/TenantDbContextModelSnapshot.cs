@@ -11584,8 +11584,6 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("TenantId", "Id");
-
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
@@ -11606,6 +11604,63 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                             t.HasCheckConstraint("CK_ManufacturingQualityInspections_QuarantinePair", "([QuarantineSourceReceiptId] IS NULL AND [QuarantineTransferId] IS NULL) OR ([QuarantineSourceReceiptId] IS NOT NULL AND [QuarantineTransferId] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_ManufacturingQualityInspections_Text", "[DefectReason] IS NULL OR LEN([DefectReason]) <= 500");
+                        });
+                });
+
+            modelBuilder.Entity("AIERP.Platform.Domain.ManufacturingQuarantineRelease", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InspectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ReinspectedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ReinspectedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReinspectionReason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReleaseReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("ReleaseRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ReleaseTransferId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ReleasedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.HasKey("TenantId", "InspectionId");
+
+                    b.HasIndex("TenantId", "ReleaseRequestId")
+                        .IsUnique()
+                        .HasFilter("[ReleaseRequestId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ReleaseTransferId")
+                        .IsUnique()
+                        .HasFilter("[ReleaseTransferId] IS NOT NULL");
+
+                    b.ToTable("ManufacturingQuarantineReleases", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ManufacturingQuarantineReleases_Posting", "([ReleaseTransferId] IS NULL AND [ReleaseRequestId] IS NULL AND [ReleasedAt] IS NULL AND [ReleasedByUserId] IS NULL AND [ReleaseReason] IS NULL) OR ([ReleaseTransferId] IS NOT NULL AND [ReleaseRequestId] IS NOT NULL AND [ReleasedAt] IS NOT NULL AND [ReleasedByUserId] IS NOT NULL AND [ReleasedByUserId] <> [ReinspectedByUserId] AND [ReleaseReason] IS NOT NULL)");
                         });
                 });
 
@@ -19235,8 +19290,8 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .HasColumnType("varchar(16)");
 
                     b.Property<string>("RequestFingerprint")
-                        .IsUnicode(false)
                         .HasMaxLength(80)
+                        .IsUnicode(false)
                         .HasColumnType("varchar(80)");
 
                     b.Property<Guid?>("RequestId")
@@ -21675,6 +21730,22 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.HasOne("AIERP.Platform.Domain.InventoryTransfer", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "QuarantineTransferId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AIERP.Platform.Domain.ManufacturingQuarantineRelease", b =>
+                {
+                    b.HasOne("AIERP.Platform.Domain.ManufacturingQualityInspection", null)
+                        .WithOne()
+                        .HasForeignKey("AIERP.Platform.Domain.ManufacturingQuarantineRelease", "TenantId", "InspectionId")
+                        .HasPrincipalKey("AIERP.Platform.Domain.ManufacturingQualityInspection", "TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AIERP.Platform.Domain.InventoryTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReleaseTransferId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
