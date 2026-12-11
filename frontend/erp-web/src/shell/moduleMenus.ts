@@ -21,6 +21,9 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "inventory-stock-create": "inventory-stock",
   "inventory-stock-card": "inventory-stock",
   "sales-quote-create": "sales-quotes",
+  "sales-customer-request-create": "sales-customer-requests",
+  "purchase-request-create": "sales-requests",
+  "commercial-contract-create": "commercial-contracts",
   "sales-order-create": "sales-orders",
   "sales-order-document": "sales-orders",
   "finance-journal-voucher-document": "finance-journal-ledger",
@@ -99,12 +102,12 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "sales",
     title: ["Satış", "Sales"],
-    pages: [...salesNavigationPages, "sales-quote-create", "sales-order-create", "sales-order-document", "sales-quote-document", "sales-invoice-document", "sales-delivery-document", "sales-delivery-create", "sales-campaign-performance"],
+    pages: [...salesNavigationPages, "sales-customer-request-create", "sales-quote-create", "sales-order-create", "sales-order-document", "sales-quote-document", "sales-invoice-document", "sales-delivery-document", "sales-delivery-create", "sales-campaign-performance"],
   },
   {
     railId: "purchasing",
     title: ["Satın Alma", "Purchasing"],
-    pages: purchasingNavigationPages,
+    pages: [...purchasingNavigationPages, "purchase-request-create", "commercial-contract-create"],
   },
   {
     railId: "finance",

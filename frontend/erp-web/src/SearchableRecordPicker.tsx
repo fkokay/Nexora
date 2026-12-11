@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, MoreHorizontal, Search, X } from "lucide-react";
 import "./searchable-record-picker.css";
@@ -30,6 +30,11 @@ type Props = {
   maxVisibleOptions?: number;
   totalCount?: number;
   triggerVariant?: "dropdown" | "ellipsis";
+  triggerLabel?: string;
+  locale?: "tr" | "en";
+  /** For remote search results that can match server-only fields such as a tax number. */
+  serverFiltered?: boolean;
+  footer?: ReactNode;
 };
 
 export default function SearchableRecordPicker({
@@ -52,7 +57,12 @@ export default function SearchableRecordPicker({
   maxVisibleOptions = 50,
   totalCount,
   triggerVariant = "dropdown",
+  triggerLabel,
+  locale = "tr",
+  serverFiltered = false,
+  footer,
 }: Props) {
+  const en = locale === "en";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -61,14 +71,14 @@ export default function SearchableRecordPicker({
   const normalizedQuery = query.trim().toLocaleLowerCase("tr-TR");
   const filtered = useMemo(
     () =>
-      options.filter(
+      serverFiltered ? options : options.filter(
         (option) =>
           !normalizedQuery ||
           `${option.label} ${option.description ?? ""} ${option.searchText ?? ""}`
             .toLocaleLowerCase("tr-TR")
             .includes(normalizedQuery),
       ),
-    [options, normalizedQuery],
+    [options, normalizedQuery, serverFiltered],
   );
   const visible = filtered.slice(0, Math.max(1, maxVisibleOptions));
   const selected = options.find((option) => option.id === selectedId);
@@ -92,6 +102,7 @@ export default function SearchableRecordPicker({
         id={id}
         type="button"
         className={`customer-popup-trigger searchable-record-trigger${triggerVariant === "ellipsis" ? " searchable-record-trigger--ellipsis" : ""}`}
+        aria-label={triggerLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? dialogId : undefined}
@@ -140,13 +151,13 @@ export default function SearchableRecordPicker({
             >
               <div className="modal-head">
                 <div>
-                  <p className="eyebrow">KAYIT SEÇİMİ</p>
+                  <p className="eyebrow">{en ? "RECORD PICKER" : "KAYIT SEÇİMİ"}</p>
                   <h2 id={`${dialogId}-title`}>{title}</h2>
                 </div>
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label="Seçim penceresini kapat"
+                  aria-label={en ? "Close picker" : "Seçim penceresini kapat"}
                   onClick={() => setOpen(false)}
                 >
                   <X size={19} />
@@ -170,11 +181,11 @@ export default function SearchableRecordPicker({
                 className="searchable-record-results-heading"
                 aria-live="polite"
               >
-                <span>Sonuçlar</span>
+                <span>{en ? "Results" : "Sonuçlar"}</span>
                 <small>
-                  {totalCount ?? filtered.length} kayıt
+                  {totalCount ?? filtered.length} {en ? "records" : "kayıt"}
                   {(totalCount ?? filtered.length) > visible.length
-                    ? ` · ilk ${visible.length} gösteriliyor`
+                    ? en ? ` · first ${visible.length} shown` : ` · ilk ${visible.length} gösteriliyor`
                     : ""}
                 </small>
               </div>
@@ -201,7 +212,7 @@ export default function SearchableRecordPicker({
                     </span>
                     {!selectedId && (
                       <span className="customer-picker-selected">
-                        <Check size={12} /> Seçili
+                        <Check size={12} /> {en ? "Selected" : "Seçili"}
                       </span>
                     )}
                   </button>
@@ -239,7 +250,7 @@ export default function SearchableRecordPicker({
                       </span>
                       {option.id === selectedId && (
                         <span className="customer-picker-selected">
-                          <Check size={12} /> Seçili
+                          <Check size={12} /> {en ? "Selected" : "Seçili"}
                         </span>
                       )}
                     </button>
@@ -247,13 +258,14 @@ export default function SearchableRecordPicker({
                 })}
                 {filtered.length > visible.length && (
                   <div className="customer-picker-empty">
-                    İlk {visible.length} sonuç gösteriliyor. Aramayı daraltın.
+                    {en ? `Showing the first ${visible.length} results. Refine your search.` : `İlk ${visible.length} sonuç gösteriliyor. Aramayı daraltın.`}
                   </div>
                 )}
                 {filtered.length === 0 && (
                   <div className="customer-picker-empty">{emptyMessage}</div>
                 )}
               </div>
+              {footer && <div className="searchable-record-footer">{footer}</div>}
             </section>
           </div>,
           document.body,

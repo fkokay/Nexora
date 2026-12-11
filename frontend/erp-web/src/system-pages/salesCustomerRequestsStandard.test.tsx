@@ -38,6 +38,16 @@ afterEach(() => h.after(['sales-quote-document']));
 describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  it('Yeni opens the sales request form in a separate workspace tab without a modal or POST', async () => {
+    h.setup(respond);
+    await h.cell('ST-0011');
+    await h.ready('new');
+    fireEvent.click(h.command('new'));
+    await waitFor(() => expect(h.state.navigations).toContainEqual(expect.objectContaining({ page: 'sales-customer-request-create', from: 'sales-customer-requests', replace: false })), T);
+    expect(screen.queryByRole('dialog', { name: 'Yeni satış talebi' })).toBeNull();
+    expect(h.writes()).toEqual([]);
+  });
+
   it('Teklif hazırla opens the quote document with the request', async () => {
     h.setup(respond);
     await h.select('ST-0011');

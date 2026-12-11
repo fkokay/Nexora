@@ -1,0 +1,95 @@
+/* Shared full-page request and contract surfaces. The surrounding workspace stays unchanged. */
+#root .nx-create-document {
+  --create-stroke: color-mix(in srgb, var(--nx-line) 55%, var(--nx-muted));
+  --create-panel-line: color-mix(in srgb, var(--nx-line) 78%, var(--nx-muted));
+  --create-band: color-mix(in srgb, var(--nx-canvas) 83%, var(--nx-line));
+  --create-gold: #be9035;
+  --create-gold-ink: #151008;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  width: 100%;
+  min-width: 0;
+  gap: 24px;
+  margin: 0;
+  padding: 2px 0 28px;
+  color: var(--nx-text);
+}
+#root .nx-create-document .nx-create-document-heading { padding: 6px 0 2px; border: 0; gap: 12px 16px; }
+#root .nx-create-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#root .nx-create-title h1 {
+  margin: 0; color: var(--nx-text); font-size: clamp(21px, 2.1vw, 30px) !important;
+  line-height: 1.18; font-weight: 700; letter-spacing: -.025em; overflow-wrap: anywhere;
+}
+#root .nx-create-document .nx-create-back {
+  display: grid; place-items: center; flex: 0 0 auto; width: 34px; height: 38px;
+  margin: 0; padding: 0; border: 0; color: var(--nx-text); background: transparent; box-shadow: none;
+}
+#root .nx-create-document .nx-create-back:hover { background: var(--nx-line-soft); }
+#root .nx-create-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#root .nx-create-document :is(.nx-create-actions button, .nx-create-add) {
+  min-height: 40px; margin: 0; padding: 7px 17px; border: 1px solid var(--create-stroke);
+  border-radius: var(--nx-radius-control); box-shadow: none; white-space: nowrap; font-size: 14px; font-weight: 600;
+  background: var(--nx-surface); color: var(--nx-text);
+}
+#root .nx-create-document :is(.nx-create-draft, .nx-create-add) { border-color: color-mix(in srgb, var(--nx-text) 80%, var(--nx-line)); }
+#root .nx-create-document .nx-create-actions .nx-create-primary { border-color: var(--create-gold); background: var(--create-gold) !important; color: var(--create-gold-ink) !important; }
+#root .nx-create-document .nx-create-actions .nx-create-primary:hover:not(:disabled) { filter: brightness(.94); }
+#root .nx-create-document :is(.nx-create-actions button, .nx-create-add):disabled { opacity: .56; cursor: not-allowed; }
+
+#root .nx-create-fields { display: grid; gap: 16px 24px; min-width: 0; align-items: start; }
+#root .nx-create-identity { padding: 16px 18px 20px; border: 1px solid var(--create-panel-line); border-radius: var(--nx-radius-card); background: var(--nx-filter-panel); }
+#root .nx-create-sales, #root .nx-create-contract { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#root .nx-create-purchase { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#root .nx-create-customer { grid-column: span 2; }
+#root .nx-create-document label, #root .nx-create-party, #root .nx-create-customer {
+  display: grid; min-width: 0; gap: 6px; font-size: 14px; font-weight: 620;
+}
+#root .nx-create-document :is(input:not([type="search"], .searchable-record-validity), select, textarea, .searchable-record-trigger) {
+  display: block; width: 100%; min-width: 0; min-height: 38px; margin: 0; padding: 6px 10px;
+  border-radius: var(--nx-radius-control); border: 1px solid var(--create-stroke);
+  box-shadow: none; font: 400 14px/1.35 var(--nx-font); background: var(--nx-surface); color: var(--nx-text);
+}
+#root .nx-create-document .searchable-record-trigger { display: flex !important; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
+#root .nx-create-document .searchable-record-trigger > svg { margin-left: auto; flex: 0 0 auto; }
+#root .nx-create-document :is(input, select, textarea, button):focus-visible { outline: 2px solid var(--nx-brand-focus); outline-offset: 2px; }
+#root .nx-create-document :is(input, select, textarea, .searchable-record-trigger):disabled { opacity: .62; cursor: not-allowed; }
+#root .nx-create-document textarea { min-height: 81px; resize: vertical; }
+#root .nx-create-document .nx-create-lines { display: block; min-width: 0; margin: 0; padding: 0; border: 1px solid var(--create-panel-line); border-radius: var(--nx-radius-card); background: var(--nx-surface); }
+#root .nx-create-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-radius: var(--nx-radius-card) var(--nx-radius-card) 0 0; background: var(--create-band); }
+#root .nx-create-document h2 { margin: 0; color: var(--nx-text); font-size: 19px; line-height: 1.25; font-weight: 690; }
+#root .nx-create-document .nx-create-add { display: inline-flex; align-items: center; gap: 6px; }
+#root .nx-create-document .nx-create-grid-scroll { min-width: 0; overflow-x: auto; }
+#root .nx-create-document .nx-create-grid { width: 100%; min-width: 565px; table-layout: fixed; border-collapse: collapse; }
+#root .nx-create-grid :is(th, td) { text-align: left; padding: 6px 10px; border: 1px solid var(--create-panel-line); }
+#root .nx-create-grid thead th { color: var(--nx-text); font-size: 14px; background: var(--create-band); }
+#root .nx-create-grid :is(th, td):first-child { border-left: 0; }
+#root .nx-create-grid :is(th, td):last-child { border-right: 0; }
+#root .nx-create-grid tbody tr:last-child td { border-bottom: 0; }
+#root .nx-create-grid .dd-ix { width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+#root .nx-create-grid th:nth-child(2) { width: 54%; }
+#root .nx-create-grid .dd-num { width: 19%; text-align: right; font-variant-numeric: tabular-nums; }
+#root .nx-create-grid .dd-num input { text-align: right; }
+#root .nx-create-grid .dd-menu { width: 44px; text-align: center; }
+#root .nx-create-grid tr td.dd-menu button { display: inline-flex; align-items: center; justify-content: center; color: var(--nx-muted); padding: 3px; }
+#root .nx-create-document .nx-create-source { padding-top: 21px; border-top: 1px solid var(--create-panel-line); }
+#root .nx-create-document :is(.nx-create-source, .nx-create-custom) h2 { margin-bottom: 18px; }
+#root .nx-create-document .nx-create-note { margin: 0; color: var(--nx-muted); font-size: 14px; }
+.searchable-record-footer > .nx-create-paging { padding: 6px 14px 10px; }
+.nx-create-paging { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--nx-muted); }
+#root .nx-create-document .nx-create-feedback { margin: 0; }
+#root .nx-create-notice { padding: 9px 12px; border-radius: var(--nx-radius-control); background: var(--nx-ok-bg); color: var(--nx-ok); font-size: 14px; }
+
+@media (max-width: 960px) {
+  #root .nx-create-document { gap: 18px; }
+  #root .nx-create-sales, #root .nx-create-contract { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  #root .nx-create-document .nx-create-document-heading { grid-template-columns: minmax(0, 1fr); }
+  #root .nx-create-document .nx-page-heading__actions { justify-content: flex-start; }
+  #root .nx-create-document .nx-create-fields { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  #root .nx-create-customer { grid-column: auto; }
+  #root .nx-create-identity { padding: 12px; }
+  #root .nx-create-document .nx-create-actions button { padding-inline: 12px; min-height: 38px; }
+  #root .nx-create-actions { gap: 6px; }
+}

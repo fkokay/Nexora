@@ -1,3 +1,4 @@
+import { openRequestCreate, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { createElement, Fragment, useCallback, useContext, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
@@ -123,6 +124,7 @@ type InputRaw = string | boolean;
 type PageRuntime = {
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
+  requestCreateStandard?: boolean;
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
   scope: PageScope;
@@ -750,7 +752,13 @@ async function runButtonClick(component: ComponentDefinition, props: Record<stri
   const refreshIds = stringList(props.refreshQueries);
   const bound = (key: string) => interpolate(textValue(props[key]), runtime.scope).trim();
   setFeedback(null);
-  if (action.type === "openDialog") { runtime.openDialog(props.dialogId as string, opener); if (Array.isArray(props.assignments)) runtime.applyAssignments(props, {}); return; }
+  if (action.type === "openDialog") {
+    const createKind = runtime.requestCreateStandard && !runtime.isPreview && !props.assignments && standardRequestCreateKind(runtime.tabKey, component.id, props.dialogId);
+    if (createKind) { openRequestCreate(createKind); return; }
+    runtime.openDialog(props.dialogId as string, opener);
+    if (Array.isArray(props.assignments)) runtime.applyAssignments(props, {});
+    return;
+  }
   if (action.type === "setInput") { runtime.applyAssignments(component.props ?? {}, {}); return; }
   if (action.type === "navigate") {
     if (inFlight.current) return;
@@ -2075,6 +2083,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     const action = latest.current.buttonAction(component);
     if (!actionAllowed(action, latest.current.rights) || operationBlocked(action, latest.current)) return;
     if (action?.type === "openDialog") {
+      const createKind = latest.current.requestCreateStandard && !latest.current.isPreview && !props.assignments && standardRequestCreateKind(latest.current.tabKey, id, props.dialogId);
+      if (createKind) { openRequestCreate(createKind); return; }
       latest.current.openDialog(props.dialogId as string, document.activeElement instanceof HTMLElement ? document.activeElement : null);
       if (Array.isArray(props.assignments)) latest.current.applyAssignments(props, {});
       return;
@@ -4065,6 +4075,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const runtime: PageRuntime | undefined = isV2 ? {
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
+    requestCreateStandard: !previewId && page.source === "standard",
     unplaced,
     record: recordBlocks,
     free: freeBlocks,

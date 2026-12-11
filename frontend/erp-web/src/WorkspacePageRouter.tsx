@@ -1,3 +1,4 @@
+import { requestCreateKind } from "./request-create/requestCreateNavigation";
 import { lazy } from "react";
 import type { Locale } from "./WorkspaceComponents";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
@@ -100,6 +101,8 @@ const SupplierOrdersPage = lazy(() => import("./SupplierOrdersPage"));
 const PurchaseInvoicesPage = lazy(() => import("./PurchaseInvoicesPage"));
 const PurchaseReceiptsPage = lazy(() => import("./PurchaseReceiptsPage"));
 const SalesReturnsPage = lazy(() => import("./SalesReturnsPage"));
+const RequestCreatePage = lazy(() => import("./request-create/RequestCreatePage"));
+const ContractCreatePage = lazy(() => import("./request-create/ContractCreatePage"));
 const SalesCustomerRequestsPage = lazy(() => import("./sales-customer-requests/SalesCustomerRequestsPage"));
 const PurchaseReturnsPage = lazy(() => import("./PurchaseReturnsPage"));
 const SupplierInvoiceDraftsPage = lazy(
@@ -157,6 +160,7 @@ type Props = {
   pendingPurchaseSupplier: { id: string; name: string } | null;
   onInitialSupplierOpened: () => void;
   onNavigate: (page: string, label?: string) => void;
+  onFormDirty?: (page: string, dirty: boolean) => void;
   onLocaleChange: (locale: Locale) => void;
   onThemeChange: (theme: AppTypes.Theme) => void;
   requestApi: ApiRequest;
@@ -178,10 +182,17 @@ const isBuiltInPageKey = (key: string) => !nonBuiltInPrefixes.some((prefix) => k
 
 export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   const key = props.page;
+  const createKind = requestCreateKind(key);
   // An alias key (a standard's `aliases`, e.g. customer-edit → customer-create) opens the target's system page in its own tab,
   // with the alias tab's page params. Without the required param (a tab restored after reload) it stays on the legacy screen.
   const aliasMap = systemPages && canBeSystemPageAlias(key) ? systemPages : undefined;
   const aliasParams = usePageParams(aliasMap ? key : undefined);
+  if (createKind) {
+    const dirty = (value: boolean) => props.onFormDirty?.(key, value);
+    return createKind === "contract"
+      ? <ContractCreatePage key={props.tenant.id} token={props.token} role={props.tenant.role} locale={props.locale} onDirty={dirty} />
+      : <RequestCreatePage key={props.tenant.id + ":" + createKind} kind={createKind} token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={dirty} />;
+  }
   // The employee view must never fall back to a writable form or replace an open edit tab.
   if (key === HR_EMPLOYEE_VIEW_TAB) {
     if (aliasMap?.status === "loading") return <div className="panel page-loading" role="status">Sayfa yükleniyor…</div>;

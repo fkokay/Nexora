@@ -1,3 +1,4 @@
+import { openRequestCreate, REQUEST_CREATED_EVENT } from "../request-create/requestCreateNavigation";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type * as AppTypes from "../erp-types";
@@ -52,7 +53,6 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
-  const [creating, setCreating] = useState(false);
   const [editingRequest, setEditingRequest] = useState<SalesRequestDetail | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<SalesRequestDetail | null>(null);
@@ -63,7 +63,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   const [ticked, setTicked] = useState<string[]>([]);
   // The row the user chose (click, ↑/↓); never an implicit first row.
   const current = items.find((item) => item.id === selectedId);
-  const listActive = !creating && !detail;
+  const listActive = !detail;
   const panel = useSalesListPanel<SalesRequestDetail>({
     active: listActive,
     token,
@@ -109,7 +109,6 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   useEffect(() => {
     if (!paramRequestId) return;
     setPageParams("sales-customer-requests", {});
-    setCreating(false);
     setEditingRequest(null);
     void openDetail(paramRequestId);
   }, [paramRequestId]);
@@ -207,7 +206,18 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
     });
     observer.observe(root);
     return () => observer.disconnect();
-  }, [token, page, filter, creating]);
+  }, [token, page, filter]);
+
+  useEffect(() => {
+    function created(event: Event) {
+      const { kind, recordId } = (event as CustomEvent<{ kind: string; recordId?: string }>).detail;
+      if (kind !== "sales") return;
+      if (page !== 1) setPage(1); else void load();
+      if (recordId) void openDetail(recordId);
+    }
+    window.addEventListener(REQUEST_CREATED_EVENT, created);
+    return () => window.removeEventListener(REQUEST_CREATED_EVENT, created);
+  }, [token, page, filter]);
 
   if (editingRequest) {
     return (
@@ -220,22 +230,6 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
           setEditingRequest(null);
           void load();
           void openDetail(saved.id, "Talep güncellendi.");
-        }}
-      />
-    );
-  }
-
-  if (creating) {
-    return (
-      <SalesRequestCreateForm
-        token={token}
-        onCancel={() => { setCreating(false); void load(); }}
-        onSaved={(created, stayForNext) => {
-          if (stayForNext) return;
-          setCreating(false);
-          setPage(1);
-          void load();
-          void openDetail(created.id, "Talep kaydedildi.");
         }}
       />
     );
@@ -261,7 +255,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
 
   // Action bar of the request list and of an open request. Requests without quotes can be edited and deleted.
   const selected = current ?? (ticked.length === 1 ? items.find((item) => item.id === ticked[0]) : undefined);
-  const commands: PageCommands = { new: { primary: !detail, run: () => setCreating(true) } };
+  const commands: PageCommands = { new: { primary: !detail, run: () => openRequestCreate("sales") } };
   const more: MenuCommand[] = [];
   if (detail) {
     Object.assign(commands, documentOpenCommands(() => openDetail(detail.id)));

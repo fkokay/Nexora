@@ -1131,6 +1131,12 @@ function AppContent() {
       onDismissNotice={dismissNotice}
       tabLastUsed={tabLastUsed}
       onCloseTabForOpen={closeTabForBlockedOpen}
+      onFormDirty={(formPage, dirty) => setDirtyTabs((current) => {
+        if (current.has(formPage) === dirty) return current;
+        const next = new Set(current);
+        if (dirty) next.add(formPage); else next.delete(formPage);
+        return next;
+      })}
       onMarkDirty={(dirtyPage) =>
         setDirtyTabs((current) =>
           current.has(dirtyPage) ? current : new Set(current).add(dirtyPage),

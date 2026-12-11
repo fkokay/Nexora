@@ -117,27 +117,14 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.writes()).toEqual([]);
   });
 
-  it('Yeni talep posts the header and the stock lines; the stock pick fills the unit and an empty code is left out', async () => {
+  it('Yeni opens the purchase request form in a separate workspace tab without a modal or POST', async () => {
     h.setup(respond);
     await h.cell('TLP-0001');
     await h.ready('new');
     fireEvent.click(h.command('new'));
-    const dialog = await screen.findByRole('dialog', { name: 'Yeni satınalma talebi' }, T);
-    h.type(h.input('talepAciklamasi'), 'Ambalaj ihtiyacı');
-    h.type(h.input('ihtiyacTarihi'), '2026-12-15');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Kalem ekle' }));
-    await h.pick(h.gridCell('talepKalemleri', 'yeni-1', 'stockItemId')!, 'AMB-1');
-    h.type(h.gridCell('talepKalemleri', 'yeni-1', 'unitCode')!, 'ADET');
-    h.type(h.gridCell('talepKalemleri', 'yeni-1', 'quantity')!, '150');
-    expect(await within(dialog).findByText(/Kalem: 1 \/ 100/, {}, T)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Talebi gönder' }));
-    await waitFor(() => expect(h.sent('/api/purchasing/requests')).toHaveLength(1), T);
-    // Boş talep no "" gider: sunucu boş kodda numara verir (Program.cs IsNullOrWhiteSpace).
-    expect(h.bodyOf(h.sent('/api/purchasing/requests')[0])).toMatchObject({
-      code: '', requestDate: today(), neededByDate: '2026-12-15', description: 'Ambalaj ihtiyacı',
-      lines: [{ stockItemId: S1, quantity: 150 }],
-    });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Yeni satınalma talebi' })).toBeNull(), T);
+    await waitFor(() => expect(h.state.navigations).toContainEqual(expect.objectContaining({ page: 'purchase-request-create', from: 'sales-requests', replace: false })), T);
+    expect(screen.queryByRole('dialog', { name: 'Yeni satınalma talebi' })).toBeNull();
+    expect(h.sent('/api/purchasing/requests')).toHaveLength(0);
   });
 
   it('Teklif ekle fills the request lines and posts the entered quote prices', async () => {
