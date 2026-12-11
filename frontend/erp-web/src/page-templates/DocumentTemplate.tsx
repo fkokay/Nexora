@@ -174,6 +174,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const [grid, setGrid] = useState<GridState>(() => emptyGridState());
   const [available, setAvailable] = useState<Record<string, string>>({});
   const [pickers, setPickers] = useState<Record<string, Picker>>({});
+  const projectSearch = useRef<symbol | null>(null);
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
@@ -183,6 +184,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
 
   useEffect(() => {
     let alive = true;
+    projectSearch.current = null;
     if (!known) { setLoadError(`Bilinmeyen belge modeli: ${documentCode}`); setLoading(false); return () => { alive = false; }; }
     setLoading(true); setLoadError("");
     const sampleState = binding.kind === "inventory-transfer" ? previewState === "Voided" ? "Voided" : "Posted" : previewState!;
@@ -257,11 +259,19 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const edit = (key: string, code: string, value: string | boolean, label?: string) => { setDirty(true); requestId.current = crypto.randomUUID(); dispatch({ type: "edit", key, code, value, label }); };
 
   const search = (id: string, operation: string, text: string) => {
+    // The initial project list can arrive after a typed search; only the latest project response belongs to this picker.
+    const ticket = operation === "proje.listele" ? Symbol() : null;
+    if (ticket) projectSearch.current = ticket;
+    const current = () => ticket === null || projectSearch.current === ticket;
     setPickers((p) => ({ ...p, [id]: { ...(p[id] ?? { options: [] }), loading: true, error: undefined } }));
     searchOptions(operation, text, token)
-      .then((rows) => setPickers((p) => ({ ...p, [id]: { loading: false, options: rows.map((row) => ({
-        value: row.id, label: lookupLabel(row), description: "", row: row as unknown as Record<string, unknown> })) } })))
-      .catch((failure: unknown) => setPickers((p) => ({ ...p, [id]: { options: [], loading: false, error: failure instanceof Error ? failure.message : "Arama yapılamadı." } })));
+      .then((rows) => {
+        if (current()) setPickers((p) => ({ ...p, [id]: { loading: false, options: rows.map((row) => ({
+          value: row.id, label: lookupLabel(row), description: "", row: row as unknown as Record<string, unknown> })) } }));
+      })
+      .catch((failure: unknown) => {
+        if (current()) setPickers((p) => ({ ...p, [id]: { options: [], loading: false, error: failure instanceof Error ? failure.message : "Arama yapılamadı." } }));
+      });
   };
 
   /** Stok seçilince modelin "dolanlar" listesi sunucudan doldurulur (birim, fiyat, KDV, iskonto, döviz, kullanılabilir). */
