@@ -63,6 +63,8 @@ export type DataTableGridProps = {
   onOpenRow?: (row: Record<string, unknown>) => void;
   formats?: Record<string, ColumnFormat>; toneMap?: { key: string; tone: Tone }[]; totals?: string[]; density?: "dense" | "comfort";
   paging?: TablePaging;
+  /** Hide only the grid's built-in footer; a server-paged table keeps its own controls. */
+  hideFooter?: boolean;
   rowActions?: RowAction[];
   /** `bulkDeleteQuery` bağlıysa İşlemler çubuğunda "Seçilenleri sil". */
   bulkDelete?: BulkDelete;
@@ -102,7 +104,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, rowActions = [], bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, hideFooter, rowActions = [], bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
@@ -266,7 +268,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
             {state.loading && <div className="tenant-report-state" role="status">Yükleniyor…</div>}
             {mode === "cards" ? cards : <div ref={wrapRef} className={`customer-table-wrap tenant-page-data-grid-wrap${density === "comfort" ? " is-comfort" : ""}`}>
               <AdvancedDataGrid className="customer-table tenant-page-grid-table" gridId={gridId} aria-label={title || "Kayıtlar"} initialColumnWidths={actionFit ? [...columnWidths, actionFit.width] : columnWidths} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
-                externalPagination={!!paging} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
+                externalPagination={!!paging} hideFooter={hideFooter} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!tools.pivot}
                 bulkActions={bulkActions} exportActionsRef={exportRef} toolbarToggles={toolbarToggles}
                 onSelectionChange={onSelectedRowsChange ? (keys) => onSelectedRowsChange(keys.map(keyIndex).map((index) => drawn[index]).filter((row): row is Record<string, unknown> => !!row)) : undefined}

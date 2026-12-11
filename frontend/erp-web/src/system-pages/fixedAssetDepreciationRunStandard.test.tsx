@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { createHarness, T } from './purchasingStandardHarness';
 import catalog from './fixedAssetDepreciationRunOperations.fixture.json';
 
+vi.mock('../erpApi', () => ({ api: vi.fn() }));
+const KEY = 'fixed-asset-depreciation-run';
 const standard = JSON.parse(readFileSync(resolve(process.cwd(), '../../src/Hosts/AIERP.Api/SystemPages/Standards/fixed-asset-depreciation-run.json'), 'utf8')) as {
   title: string;
   version: number;
@@ -13,6 +17,30 @@ const standard = JSON.parse(readFileSync(resolve(process.cwd(), '../../src/Hosts
     queries: { id: string; operation: string }[];
   };
 };
+
+const harness = createHarness(KEY, catalog);
+const runId = '77777777-0000-0000-0000-000000000001';
+const assetId = '77777777-0000-0000-0000-000000000002';
+const blockedReason = 'Önizleme: işlenecek amortisman yok.';
+const emptyText = 'Bu döneme kadar kaydedilecek amortisman yok.';
+const respond = (populated: boolean) => (path: string, method: string, url: string) => {
+  if (method !== 'GET') return undefined;
+  if (path === '/api/fixed-assets/depreciation-runs/preview') return {
+    canPost: populated, blockingReason: populated ? null : blockedReason,
+    toPost: populated ? [{ assetId, assetCode: 'DV-01', name: 'Montaj masası', category: 'Makineler',
+      periods: ['2026-11-01'], months: 1, amountBase: 125, netBookAfterBase: 1000 }] : [],
+    skipped: [{ assetId, assetCode: 'DV-02', name: 'El aleti', reason: 'FullyDepreciated', detail: 'Atlama gerekçesi korunuyor.' }],
+    alreadyPosted: [], totals: { assetCount: populated ? 1 : 0, amountBase: populated ? 125 : 0 },
+  };
+  if (path === '/api/fixed-assets/depreciation-runs') {
+    const page = Number(new URLSearchParams(url.split('?')[1]).get('page') ?? 1);
+    return { items: [{ id: runId, through: '2026-11-01', assetCount: 1, amountBase: 125, postedAt: '2026-11-11', journalEntryCodes: ['FIŞ-1'] }],
+      page, pageSize: 25, totalCount: 41 };
+  }
+  return undefined;
+};
+beforeEach(harness.before);
+afterEach(() => harness.after());
 
 describe('Toplu dönem amortismanı standart tanımı', () => {
   it('uses registered operations and exposes preview, skipped, posted, and history views', () => {
@@ -38,5 +66,35 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
       confirmText: expect.stringContaining('geri alınamayacak'),
     });
     expect(components.get('engeller')?.props).toMatchObject({ variant: 'danger' });
+  });
+  it('omits only the empty preview pager and keeps the reason, the skipped detail and server history paging', async () => {
+    harness.setup(respond(false));
+    const empty = await screen.findByText(emptyText, {}, T);
+    const grid = empty.closest('.advanced-grid')!;
+    expect(grid.querySelector('.advanced-grid-footer')).toBeNull();
+    expect(within(grid as HTMLElement).queryByRole('button', { name: 'Sonraki' })).toBeNull();
+    expect(await screen.findByText(blockedReason, {}, T)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /^Atlanacak/ }));
+    expect(await screen.findByText('Atlama gerekçesi korunuyor.', {}, T)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /^Çalıştırma geçmişi/ }));
+    expect(await screen.findByText(/Sayfa 1 \/ 2/, {}, T)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sonraki' }));
+    await waitFor(() => expect(harness.gets('/api/fixed-assets/depreciation-runs').some(x => x.url.includes('page=2'))).toBe(true), T);
+    expect(harness.writes()).toEqual([]);
+  });
+
+  it('retains the populated preview grid pager', async () => {
+    harness.setup(respond(true));
+    const item = await screen.findByText('Montaj masası', {}, T);
+    expect(item.closest('.advanced-grid')?.querySelector('.advanced-grid-footer')?.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('leaves a different published preview table as saved', async () => {
+    const custom = structuredClone(harness.standard.definition);
+    custom.components.find(component => component.id === 'kaydedilecekTablo')!.props!.pageSize = 10;
+    harness.setup(respond(false), { publishedOverride: custom });
+    const empty = await screen.findByText(emptyText, {}, T);
+    expect(empty.closest('.advanced-grid')?.querySelector('.advanced-grid-footer')?.hasAttribute('hidden')).toBe(false);
+    expect(harness.writes()).toEqual([]);
   });
 });
