@@ -4698,8 +4698,6 @@ salesInvoices.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal,
 salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    if (request.ProjectId is { } standaloneProjectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == standaloneProjectId, ct))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
     if (SalesInvoiceEDocumentFieldsValidation.Validate(request.EDocument) is { } metadataErrors) return Results.ValidationProblem(metadataErrors);
     if (SalesInvoiceNotesValidation.Validate(request.Notes) is { } notesErrors) return Results.ValidationProblem(notesErrors);
     var eDocument = SalesInvoiceEDocumentFieldsValidation.Normalize(request.EDocument);
@@ -4708,108 +4706,76 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["invoice"] = ["Müşteri seçin ve 1–200 fatura satırı ekleyin."] });
     if (request.RequestId == Guid.Empty)
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["requestId"] = ["Tekrar deneme güvenliği için geçerli bir istek anahtarı zorunludur."] });
-    if (request.Lines.Any(x => x.StockItemId == Guid.Empty || x.Quantity <= 0 || x.Quantity > 99999999999999.9999m || x.Quantity != decimal.Round(x.Quantity, 4)
+    if (request.CustomFields is { } fields && fields.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != fields.Count)
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["customFields"] = ["Aynı özel alan birden fazla gönderilemez."] });
+    if (request.Lines.Any(x => x is null || x.StockItemId == Guid.Empty || x.Quantity <= 0 || x.Quantity > 99999999999999.9999m || x.Quantity != decimal.Round(x.Quantity, 4)
         || x.UnitPrice < 0 || x.UnitPrice > 99999999999999.9999m || x.DiscountPercent is < 0 or > 100 || x.VatPercent is < 0 or > 100))
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Satır miktarı, fiyat, iskonto veya KDV oranı geçersiz."] });
     await using var transaction = await db.Database.BeginTransactionAsync(ct);
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
-    var priorDelivery = await db.SalesDeliveries.FromSqlInterpolated($"SELECT * FROM [dbo].[SalesDeliveries] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [RequestId] = {request.RequestId}").SingleOrDefaultAsync(ct);
-    // Yalnız hizmet satırlı faturanın irsaliyesi yoktur: istek anahtarı işlem günlüğünden aranır.
-    if (priorDelivery is null && await db.TenantDocumentActivities.AsNoTracking()
-            .Where(x => x.TenantId == tenantId && x.DocumentType == DocumentActivityLog.SalesInvoice && x.Transition == "kes" && x.RequestId == request.RequestId)
-            .Select(x => (Guid?)x.DocumentId).FirstOrDefaultAsync(ct) is { } priorServiceInvoiceId)
+    var fingerprint = StandaloneSalesInvoiceReplay.Fingerprint(request);
+    var priorActivities = await db.TenantDocumentActivities.AsNoTracking()
+        .Where(x => x.TenantId == tenantId && x.DocumentType == DocumentActivityLog.SalesInvoice && x.Transition == "kes" && x.RequestId == request.RequestId)
+        .Select(x => new { x.DocumentId, x.RequestFingerprint }).Take(2).ToListAsync(ct);
+    var priorDelivery = await db.SalesDeliveries.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId, ct);
+    if (priorActivities.Count > 1)
+        return Results.Conflict(new { code = "sales_invoice_request_unavailable", error = "Önceki fatura kaydı doğrulanamadı. Satış faturaları listesini kontrol edin." });
+    if (priorActivities.Count > 0 || priorDelivery is not null)
     {
-        var prior = await db.SalesInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.Customer).Include(x => x.Lines)
-            .SingleAsync(x => x.TenantId == tenantId && x.Id == priorServiceInvoiceId, ct);
-        var priorServiceLines = prior.Lines.OrderBy(x => x.OrderLineNumber).ToArray();
-        if (prior.DeliveryId is not null || prior.CustomerId != request.CustomerId || prior.InvoiceDate != request.InvoiceDate || prior.InvoiceType != request.InvoiceType
-            || priorServiceLines.Length != request.Lines.Count
-            || priorServiceLines.Where((line, index) => line.StockItemId != request.Lines[index].StockItemId || line.Quantity != request.Lines[index].Quantity
-                || line.UnitPrice != request.Lines[index].UnitPrice || line.DiscountPercent != request.Lines[index].DiscountPercent
-                || line.VatPercent != request.Lines[index].VatPercent).Any())
-            return Results.Conflict(new { error = "Bu requestId farklı içerikle daha önce kullanılmış. Yeni bir requestId oluşturun." });
-        return Results.Ok(new SalesInvoiceSummary(prior.Id, prior.Code, null, null, null, null, prior.CustomerId, prior.Customer.Name, prior.InvoiceDate,
-            prior.CurrencyCode, prior.Status, prior.GrandTotal, priorServiceLines.Length, prior.CreatedAt,
+        if (priorActivities.SingleOrDefault() is not { } activity)
+            return Results.Conflict(new { code = "sales_invoice_request_unavailable", error = "Bu anahtar bir sevkiyatta kullanılmış. Yeni fatura kesmeden önce satış faturaları listesini kontrol edin." });
+        var prior = await db.SalesInvoices.AsNoTracking().AsSplitQuery().Include(x => x.Project).Include(x => x.Customer)
+            .Include(x => x.Lines).ThenInclude(x => x.DeliveryLine).ThenInclude(x => x.InventoryTransactions)
+            .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == activity.DocumentId, ct);
+        if (prior is null || prior.Status != SalesInvoiceStatus.Posted || prior.OrderId is not null || prior.StandaloneDeliveryId is not null
+            || prior.DeliveryId != priorDelivery?.Id || (priorDelivery is not null && priorDelivery.Status != SalesDeliveryStatus.Posted))
+            return Results.Conflict(new { code = "sales_invoice_request_unavailable", error = "Önceki fatura artık kullanılabilir durumda değil. Satış faturaları listesini kontrol edin." });
+        var samePayload = activity.RequestFingerprint is { } original
+            ? string.Equals(original, fingerprint, StringComparison.Ordinal)
+            : await StandaloneSalesInvoiceReplay.MatchesLegacyAsync(db, tenantId, prior, priorDelivery, request, ct);
+        if (!samePayload)
+            return Results.Conflict(new { code = "sales_invoice_request_conflict",
+                error = $"Bu anahtara ait {prior.Code} numaralı fatura var. Gönderilen bilgiler önceki kayıtla eşleşmiyor veya eşitlik doğrulanamadı. Satış faturaları listesini kontrol edin." });
+        return Results.Ok(new SalesInvoiceSummary(prior.Id, prior.Code, prior.DeliveryId, priorDelivery?.Code, null, null,
+            prior.CustomerId, prior.Customer.Name, prior.InvoiceDate, prior.CurrencyCode, prior.Status, prior.GrandTotal, prior.Lines.Count, prior.CreatedAt,
             InvoiceType: prior.InvoiceType, ProjectId: prior.ProjectId, ProjectCode: prior.Project?.Code, ProjectName: prior.Project?.Name));
     }
-    if (priorDelivery is not null)
-    {
-        var priorInvoice = await db.SalesInvoices.AsNoTracking().Include(x => x.Project).Include(x => x.Delivery).Include(x => x.Order).Include(x => x.Customer)
-            .Include(x => x.Lines).ThenInclude(x => x.DeliveryLine).ThenInclude(x => x.InventoryTransactions)
-            .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.DeliveryId == priorDelivery.Id, ct);
-        if (priorInvoice is null || priorDelivery.Status != SalesDeliveryStatus.Posted)
-            return Results.Conflict(new { error = "Bu istek anahtarı daha önce farklı veya iptal edilmiş bir sevkiyatta kullanılmış." });
-        var priorLines = priorInvoice.Lines.OrderBy(x => x.OrderLineNumber).ToArray();
-        var samePayload = priorDelivery.WarehouseId == request.WarehouseId && priorDelivery.DeliveryDate == request.InvoiceDate &&
-            priorInvoice.CustomerId == request.CustomerId && priorInvoice.InvoiceDate == request.InvoiceDate &&
-            priorInvoice.InvoiceType == request.InvoiceType &&
-            (string.IsNullOrWhiteSpace(request.AccountingProfileCode) || string.Equals(priorInvoice.AccountingProfileCode, request.AccountingProfileCode.Trim(), StringComparison.OrdinalIgnoreCase)) &&
-            string.Equals(priorInvoice.EDocumentScenario, eDocument?.Scenario, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.EDocumentTypeCode, eDocument?.TypeCode, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.EDocumentRecipientAlias, eDocument?.RecipientAlias, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommercePurchaseUrl, eDocument?.PurchaseUrl, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommercePaymentTaxId, eDocument?.PaymentTaxId, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommercePaymentTitle, eDocument?.PaymentTitle, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommercePaymentAlias, eDocument?.PaymentAlias, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommercePaymentAgentName, eDocument?.PaymentAgentName, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommercePaymentType, eDocument?.PaymentType, StringComparison.Ordinal) &&
-            priorInvoice.ECommercePaymentDate == eDocument?.PaymentDate && priorInvoice.ECommercePaymentDueDate == eDocument?.PaymentDueDate &&
-            string.Equals(priorInvoice.ECommercePaymentMeans, eDocument?.PaymentMeans, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommercePaymentInstructionNote, eDocument?.PaymentInstructionNote, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommerceIntermediaryCountry, eDocument?.IntermediaryCountry, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommerceIntermediaryCountryCode, eDocument?.IntermediaryCountryCode, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommerceIntermediaryCity, eDocument?.IntermediaryCity, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.ECommerceIntermediaryDistrict, eDocument?.IntermediaryDistrict, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.DeliveryCarrierTaxId, eDocument?.CarrierTaxId, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.DeliveryCarrierName, eDocument?.CarrierName, StringComparison.Ordinal) &&
-            string.Equals(priorInvoice.DeliveryCarrierSurname, eDocument?.CarrierSurname, StringComparison.Ordinal) &&
-            priorInvoice.DeliverySentAt == eDocument?.SentAt &&
-            priorLines.Length == request.Lines.Count && priorLines.Select((line, index) =>
-            {
-                var input = request.Lines[index];
-                return line.StockItemId == input.StockItemId && line.Quantity == input.Quantity && line.UnitPrice == input.UnitPrice &&
-                    line.DiscountPercent == input.DiscountPercent && line.VatPercent == input.VatPercent &&
-                    (line.DeliveryLineId is null || line.DeliveryLine?.InventoryTransactions.FirstOrDefault(movement => movement.ReversalOfId == null)?.WarehouseId == (input.WarehouseId ?? request.WarehouseId)) &&
-                    (string.IsNullOrWhiteSpace(input.UnitCode) || string.Equals(line.UnitCode, input.UnitCode.Trim(), StringComparison.OrdinalIgnoreCase));
-            }).All(matches => matches);
-        if (!samePayload)
-            return Results.Conflict(new { error = "Bu requestId farklı içerikle daha önce kullanılmış. Yeni bir requestId oluşturun." });
-        return Results.Ok(new SalesInvoiceSummary(priorInvoice.Id, priorInvoice.Code, priorInvoice.DeliveryId, priorInvoice.Delivery?.Code,
-            priorInvoice.OrderId, priorInvoice.Order?.Code, priorInvoice.CustomerId, priorInvoice.Customer.Name, priorInvoice.InvoiceDate,
-            priorInvoice.CurrencyCode, priorInvoice.Status, priorInvoice.GrandTotal,
-            await db.SalesInvoiceLines.CountAsync(x => x.TenantId == tenantId && x.InvoiceId == priorInvoice.Id, ct), priorInvoice.CreatedAt,
-            InvoiceType: priorInvoice.InvoiceType, ProjectId: priorInvoice.ProjectId, ProjectCode: priorInvoice.Project?.Code, ProjectName: priorInvoice.Project?.Name));
-    }
+    // Only validation after the serialized replay lookup can certify that this command did not post.
+    static IResult PostingValidationProblem(Dictionary<string, string[]> errors) =>
+        Results.ValidationProblem(errors, extensions: new Dictionary<string, object?> { ["code"] = "sales_invoice_not_posted" });
+    if (request.ProjectId is { } standaloneProjectId && !await db.OperationalProjects.AnyAsync(x => x.TenantId == tenantId && x.Id == standaloneProjectId, ct))
+        return PostingValidationProblem(new Dictionary<string, string[]> { ["projectId"] = ["Proje bu tenant içinde bulunamadı."] });
     var closedPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, request.InvoiceDate);
-    if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedPeriod, "satış faturası") is { } closedConflict) return closedConflict;
+    if (closedPeriod is { } closed) return Results.Conflict(new { code = "sales_invoice_not_posted",
+        error = $"{closed.FromDate:yyyy-MM-dd}-{closed.ToDate:yyyy-MM-dd} dönemi kapalı; satış faturası kaydedilemez." });
     var customer = await db.CustomerAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {request.CustomerId}").SingleOrDefaultAsync(ct);
-    if (customer is null || !customer.IsActive || customer.Type is not (CounterpartyType.Customer or CounterpartyType.Both or CounterpartyType.Dealer)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["customerId"] = ["Aktif bir müşteri seçilmelidir."] });
+    if (customer is null || !customer.IsActive || customer.Type is not (CounterpartyType.Customer or CounterpartyType.Both or CounterpartyType.Dealer)) return PostingValidationProblem(new Dictionary<string, string[]> { ["customerId"] = ["Aktif bir müşteri seçilmelidir."] });
     var (taxProfile, taxProfileError) = await AccountingRuleProfileEndpoints.ResolveDocumentProfileAsync(db, tenantId, request.InvoiceDate, request.AccountingProfileCode, ct);
-    if (taxProfileError is not null) return Results.Conflict(new { error = taxProfileError });
+    if (taxProfileError is not null) return Results.Conflict(new { code = "sales_invoice_not_posted", error = taxProfileError });
     var stockIds = request.Lines.Select(x => x.StockItemId).Distinct().ToArray();
     var stockItems = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && stockIds.Contains(x.Id) && x.IsActive).ToDictionaryAsync(x => x.Id, ct);
-    if (stockItems.Count != stockIds.Length) return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Fatura satırlarından biri bulunamadı veya aktif değil."] });
+    if (stockItems.Count != stockIds.Length) return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Fatura satırlarından biri bulunamadı veya aktif değil."] });
     if (request.Lines.GroupBy(x => x.StockItemId).Any(group => group.Count() > 1 && stockItems[group.Key].TrackingMode != InventoryTrackingMode.None))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Lot/seri takibi olan bir stok faturada birden fazla satırda seçilemez; miktarları tek satırda birleştirin."] });
+        return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Lot/seri takibi olan bir stok faturada birden fazla satırda seçilemez; miktarları tek satırda birleştirin."] });
     // Depo yalnız mal satırı için gerekir: yalnız hizmet satırlı faturada irsaliye ve stok hareketi yoktur.
     var hasGoods = stockItems.Values.Any(x => x.ItemKind != StockItemKind.Service);
     Warehouse? warehouse = null;
     if (hasGoods)
     {
         if (request.WarehouseId == Guid.Empty)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Mal satırı olan fatura için depo seçilmelidir."] });
+            return PostingValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Mal satırı olan fatura için depo seçilmelidir."] });
         var warehouseIds = request.Lines.Select(line => line.WarehouseId ?? request.WarehouseId).Distinct().ToArray();
         if (warehouseIds.Contains(Guid.Empty))
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Her fatura satırı için bir depo seçilmelidir."] });
+            return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Her fatura satırı için bir depo seçilmelidir."] });
         var warehousesById = await db.Warehouses.Where(x => x.TenantId == tenantId && warehouseIds.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, ct);
-        if (warehousesById.Count != warehouseIds.Length) return Results.NotFound();
-        if (warehousesById.Values.Any(x => !x.IsActive)) return Results.Conflict(new { error = "Pasif depodan satış sevkiyatı yapılamaz." });
+        if (warehousesById.Count != warehouseIds.Length) return Results.Json(new { code = "sales_invoice_not_posted", error = "Fatura depolarından biri bulunamadı." }, statusCode: 404);
+        if (warehousesById.Values.Any(x => !x.IsActive)) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Pasif depodan satış sevkiyatı yapılamaz." });
         warehouse = warehousesById.GetValueOrDefault(request.WarehouseId);
-        if (warehouse is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Belge başlığındaki depo satır depolarından biri olmalıdır."] });
+        if (warehouse is null) return PostingValidationProblem(new Dictionary<string, string[]> { ["warehouseId"] = ["Belge başlığındaki depo satır depolarından biri olmalıdır."] });
     }
     var customFields = await SalesInvoiceCustomFieldSupport.PrepareAsync(db, tenantId, request.CustomFields, ct);
-    if (customFields.Errors.Count > 0) return Results.ValidationProblem(customFields.Errors);
+    if (customFields.Errors.Count > 0) return PostingValidationProblem(customFields.Errors);
     var invoiceLines = new List<(SalesQuoteLineWriteRequest Input, StockItem Item, SalesQuoteLineAmounts Amounts, string TaxBreakdownJson)>();
     try
     {
@@ -4817,18 +4783,18 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
         {
             var item = stockItems[input.StockItemId];
             if (!string.IsNullOrWhiteSpace(input.UnitCode) && !string.Equals(input.UnitCode.Trim(), item.UnitCode, StringComparison.OrdinalIgnoreCase))
-                return Results.ValidationProblem(new Dictionary<string, string[]> { [$"lines[{input.StockItemId}].unitCode"] = ["Bağımsız faturada stok kartının temel birimi kullanılmalıdır."] });
+                return PostingValidationProblem(new Dictionary<string, string[]> { [$"lines[{input.StockItemId}].unitCode"] = ["Bağımsız faturada stok kartının temel birimi kullanılmalıdır."] });
             // Shared with POST /api/sales/invoices/preview (satis.fatura.onizle).
             var normalized = SalesDocumentCalculator.NormalizeInvoiceLine(input, item, request.WarehouseId, request.InvoiceType);
             var (amounts, taxBreakdownJson) = SalesDocumentCalculator.InvoiceLine(normalized, taxProfile, request.InvoiceDate);
             invoiceLines.Add((normalized, item, amounts, taxBreakdownJson));
         }
     }
-    catch (OverflowException) { return Results.Conflict(new { error = "Fatura satır toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }
+    catch (OverflowException) { return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Fatura satır toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }
     SalesQuoteTotals totals;
     try { totals = SalesQuoteValidation.Sum(invoiceLines.Select(x => x.Amounts)); }
-    catch (OverflowException) { return Results.Conflict(new { error = "Fatura toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }
-    if (totals.GrandTotal <= 0) return Results.Conflict(new { error = "Cari borç kaydı oluşturulabilmesi için fatura toplamı sıfırdan büyük olmalıdır." });
+    catch (OverflowException) { return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Fatura toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }
+    if (totals.GrandTotal <= 0) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Cari borç kaydı oluşturulabilmesi için fatura toplamı sıfırdan büyük olmalıdır." });
     var stockWarehouseId = warehouse?.Id ?? Guid.Empty;
     var requiredByStock = invoiceLines.Where(x => x.Item.ItemKind != StockItemKind.Service).GroupBy(x => x.Item.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Input.Quantity));
     var currentBalances = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == stockWarehouseId && stockIds.Contains(x.StockItemId))
@@ -4845,7 +4811,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
         var item = stockItems[required.Key];
         if (required.Value > available && !TenantOperationalSettingsEndpoints.CanPostNegativeBalance(allowNegativeStock,
                 reservedByStock.GetValueOrDefault(required.Key), item.TrackingMode, false))
-            return Results.Conflict(new { error = $"{item.Code} için depoda rezervasyonlar düşüldükten sonra yeterli stok yok.", stockItemId = item.Id,
+            return Results.Conflict(new { code = "sales_invoice_not_posted", error = $"{item.Code} için depoda rezervasyonlar düşüldükten sonra yeterli stok yok.", stockItemId = item.Id,
                 currentBalance = currentBalances.GetValueOrDefault(item.Id), reservedQuantity = reservedByStock.GetValueOrDefault(item.Id),
                 availableQuantity = available, requestedQuantity = required.Value });
     }
@@ -4854,7 +4820,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
         var currentDebit = await db.CustomerLedgerEntries.Where(x => x.TenantId == tenantId && x.CustomerId == customer.Id && x.Direction == CustomerLedgerDirection.Debit).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
         var currentCredit = await db.CustomerLedgerEntries.Where(x => x.TenantId == tenantId && x.CustomerId == customer.Id && x.Direction == CustomerLedgerDirection.Credit).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
         var projectedBalance = currentDebit - currentCredit + totals.GrandTotal;
-        if (projectedBalance > limit) return Results.Conflict(new { error = "Fatura tutarı müşteri risk limitini aşacağı için kaydedilmedi.", currentBalance = currentDebit - currentCredit, projectedBalance, riskLimit = limit });
+        if (projectedBalance > limit) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Fatura tutarı müşteri risk limitini aşacağı için kaydedilmedi.", currentBalance = currentDebit - currentCredit, projectedBalance, riskLimit = limit });
     }
     var invoiceSeries = TenantDocumentNumbering.InvoiceSeries(eDocument?.Scenario);
     var code = await TenantDocumentNumbering.NextAsync(db, tenantId, invoiceSeries.Type, invoiceSeries.Scenario, request.InvoiceDate, ct);
@@ -4906,7 +4872,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
             LineSubtotal = row.Amounts.LineSubtotal, DiscountAmount = row.Amounts.DiscountAmount, TaxAmount = row.Amounts.TaxAmount,
             TaxBreakdownJson = row.TaxBreakdownJson, LineTotal = row.Amounts.LineTotal });
         var tracking = await AllocateAvailableTrackingAsync(db, tenantId, warehouse!.Id, row.Item, row.Input.Quantity);
-        if (tracking is null) return Results.Conflict(new { error = $"{row.Item.Code} için lot/seri bazında sevk edilebilir miktar yok." });
+        if (tracking is null) return Results.Conflict(new { code = "sales_invoice_not_posted", error = $"{row.Item.Code} için lot/seri bazında sevk edilebilir miktar yok." });
         var unitCostBase = await GetWeightedAverageUnitCostBaseAsync(db, tenantId, row.Item.Id, request.InvoiceDate);
         db.InventoryTransactions.Add(new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouse!.Id, StockItemId = row.Item.Id,
             EntryDate = request.InvoiceDate, Direction = InventoryDirection.Issue, Quantity = row.Input.Quantity, UnitCostBase = unitCostBase,
@@ -4918,7 +4884,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
         CurrencyCode = invoice.CurrencyCode, Description = $"Satış faturası {code}" });
     if (delivery is not null) db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-delivery.posted", Resource = deliveryCode! });
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-invoice.posted", Resource = code });
-    DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.SalesInvoice, invoice.Id, "kes", "Fatura kesildi", "core", "done", null, GetUserId(principal), request.RequestId);
+    DocumentActivityLog.Add(db, tenantId, DocumentActivityLog.SalesInvoice, invoice.Id, "kes", "Fatura kesildi", "core", "done", null, GetUserId(principal), request.RequestId, fingerprint);
     await db.SaveChangesAsync(ct);
     SalesInvoiceCustomFieldSupport.AddValues(db, tenantId, invoice.Id, customFields.Values, GetUserId(principal));
     if (customFields.Values.Count > 0) await db.SaveChangesAsync(ct);

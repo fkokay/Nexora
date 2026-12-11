@@ -343,10 +343,14 @@ export const previewDocument = async (binding: DocumentBinding, body: Record<str
   return { ...result, lines: [], taxes: result.vat.map((row) => ({ code: "VAT", name: `KDV %${row.rate}`, rate: row.rate, treatment: "Taxable", taxableAmount: row.taxableAmount, amount: row.amount })) };
 };
 
-export const saveDocument = (binding: DocumentBinding, id: string | null, body: Record<string, unknown>, token?: string) =>
-  id && binding.kind === "inventory-transfer" ? Promise.reject(new Error("Kaydedilmiş transfer salt okunurdur."))
-    : api<{ id: string }>(id ? `${binding.writeBase ?? binding.base}/${encodeURIComponent(id)}` : binding.writeBase ?? binding.base, token,
-      { method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const saveDocument = (binding: DocumentBinding, id: string | null, body: Record<string, unknown>, token?: string,
+  acceptsToken?: (token: string | undefined) => boolean) => {
+  if (id && binding.kind === "inventory-transfer") return Promise.reject(new Error("Kaydedilmiş transfer salt okunurdur."));
+  const base = binding.writeBase ?? binding.base;
+  const url = id ? `${base}/${encodeURIComponent(id)}` : base;
+  const init = { method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  return acceptsToken ? api<{ id: string }>(url, token, init, acceptsToken) : api<{ id: string }>(url, token, init);
+};
 
 export const runTransition = (binding: DocumentBinding, id: string, code: string, reason: string | null, token?: string) => {
   const base = binding.invoiceDraft && code === "iptal" ? "/api/purchasing/invoices" : (binding.transitionBases?.[code] ?? binding.base);

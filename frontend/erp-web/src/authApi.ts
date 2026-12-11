@@ -106,10 +106,15 @@ function expireSession() {
 }
 
 /** Sends an ERP API request and retries once after a coordinated access-token refresh. */
-export async function authenticatedFetch(url: string, token?: string, init?: RequestInit): Promise<Response> {
+export async function authenticatedFetch(url: string, token?: string, init?: RequestInit, acceptsToken?: (token: string | undefined) => boolean): Promise<Response> {
   const platformRequest = url.startsWith('/api/auth/platform/')
   const platformSelectRequest = url === '/api/auth/platform/select'
+  const assertAcceptedToken = (accessToken?: string) => {
+    if (acceptsToken && !acceptsToken(accessToken)) throw new Error('Firma veya oturum değişti. Önceki faturayı aynı firmada kontrol edin.')
+  }
   const send = (accessToken?: string) => {
+    assertAcceptedToken(accessToken)
+    if (acceptsToken) assertAcceptedToken(localStorage.getItem(accessTokenKey) || accessToken)
     const headers = new Headers(init?.headers)
     if (!headers.has('Content-Type') && !(typeof FormData !== 'undefined' && init?.body instanceof FormData)) headers.set('Content-Type', 'application/json')
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
@@ -124,6 +129,7 @@ export async function authenticatedFetch(url: string, token?: string, init?: Req
   let accessToken = token
   const storedToken = localStorage.getItem(accessTokenKey)
   if (accessToken && storedToken && storedToken !== accessToken) accessToken = storedToken
+  assertAcceptedToken(accessToken)
   // Platform selection consumes a tenant-scoped session and must start with
   // its latest refresh-token rotation, even when the access JWT is not near expiry.
   if (accessToken && (!url.startsWith('/api/auth/') || platformSelectRequest) && (platformSelectRequest || tokenExpiresSoon(accessToken))) {

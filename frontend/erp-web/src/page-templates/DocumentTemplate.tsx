@@ -18,6 +18,7 @@ import {
 import { loadQuotePrefill } from "./quoteFromRequest";
 import { fieldEditable, isEditable, visibleColumns, type BelgeComponent, type BelgeLayout } from "./documentTemplateModel";
 import { useDocumentCalculation } from "./useDocumentCalculation";
+import { INVOICE_RECOVERY_ACTION, INVOICE_RECOVERY_HELP, useStandaloneInvoicePosting } from "./standaloneInvoiceRetry";
 import "./page-templates.css";
 
 export const PREVIEW_WRITE_BLOCKED = "Önizlemede belge kaydedilmez ve durumu değişmez.";
@@ -156,6 +157,10 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   // Satır anahtarı → son istenen stok: geç gelen doldurma yanıtı yeni seçimin üstüne yazmaz.
   const fillFor = useRef<Record<string, string>>({});
   const transferRequestId = useRef(crypto.randomUUID());
+  const standaloneInvoice = documentCode === "satis.fatura" && !orderId && !isPreview;
+  const invoicePosting = useStandaloneInvoicePosting(standaloneInvoice ? token : undefined);
+  const pendingInvoice = standaloneInvoice ? invoicePosting.pending : null;
+  const invoiceLocked = Boolean(pendingInvoice) || (standaloneInvoice && (invoicePosting.saved || invoicePosting.busy));
   // Kaydedilmiş belge açılınca tutarlar kayıttan gelir; kullanıcı bir şey değiştirince sunucu yeniden hesaplar.
   const [dirty, setDirty] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -217,7 +222,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   }, [active, orderId, sample, dirty, busy]);
 
   const status = doc?.doc.status ?? "Draft";
-  const editable = (binding.kind === "inventory-transfer" ? !doc : isEditable(status)) && !loading && !busy;
+  const editable = (binding.kind === "inventory-transfer" ? !doc : isEditable(status)) && !loading && !busy && !invoiceLocked;
   const dispatch = useCallback((action: GridAction) => setGrid((state) => gridReducer(state, action, gridOptions)), [gridOptions]);
 
   const unpricedLines = binding.unpricedLines === true;
@@ -301,6 +306,15 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     return typeof value === "number" ? money(value, currency) : "—";
   };
 
+  const postInvoice = async (body: Record<string, unknown> | null) => {
+    setMessage(null);
+    const id = await invoicePosting.submit((attempt, acceptsToken) => saveDocument(binding, null, attempt, token, acceptsToken), body, header.customerLabel);
+    if (!id) return;
+    setDirty(false);
+    setMessage({ tone: "info", text: binding.savedMessage ?? "Fatura kesildi." });
+    onSaved?.(id);
+  };
+
   const save = async () => {
     if (isPreview) { setMessage({ tone: "info", text: PREVIEW_WRITE_BLOCKED }); return; }
     const sent = lines.filter((x): x is PreviewLineRequest => !!x);
@@ -314,13 +328,15 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     }
     if (sent.length === 0) { setMessage({ tone: "error", text: `${binding.noun[0].toLocaleUpperCase("tr-TR")}${binding.noun.slice(1)} 1–${binding.maxLines} stok satırı içermelidir.` }); return; }
     if (definitionsFailed) { setMessage({ tone: "error", text: "Özel alanlar okunamadı; değerleri silinmesin diye kaydedilmedi. Sayfayı yenileyip yeniden deneyin." }); return; }
+    const body = binding.writeBody({ ...headerValues, requestId: transferRequestId.current, currencyCode: header.currencyCode || currency },
+      sent.map(({ rowKey: _rowKey, ...line }) => line),
+      // Tanımı pasif olsa da kayıtlı değer korunur: sunucu gönderilmeyen değeri siler.
+      Object.fromEntries([...new Set([...definitions.map((d) => d.code), ...(doc?.doc.customFields ?? []).map((f) => f.code)])]
+        .map((code) => [code, header.customFields[code] || null])), doc ? doc.doc as unknown as Record<string, unknown> : undefined);
+    if (standaloneInvoice) { await postInvoice(body); return; }
     setBusy(true); setMessage(null);
     try {
-      const saved = await saveDocument(binding, doc?.doc.id ?? null, binding.writeBody({ ...headerValues, requestId: transferRequestId.current, currencyCode: header.currencyCode || currency },
-        sent.map(({ rowKey: _rowKey, ...line }) => line),
-        // Tanımı pasif olsa da kayıtlı değer korunur: sunucu gönderilmeyen değeri siler.
-        Object.fromEntries([...new Set([...definitions.map((d) => d.code), ...(doc?.doc.customFields ?? []).map((f) => f.code)])]
-          .map((code) => [code, header.customFields[code] || null])), doc ? doc.doc as unknown as Record<string, unknown> : undefined), token);
+      const saved = await saveDocument(binding, doc?.doc.id ?? null, body, token);
       setDirty(false);
       setMessage({ tone: "info", text: binding.savedMessage ?? "Taslak kaydedildi." });
       if (!doc && saved?.id) onSaved?.(saved.id); else setReload((n) => n + 1);
@@ -405,7 +421,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
 
   const stateLabel = (code: string) => binding.kind === "inventory-transfer" && code === "Draft" ? "Taslak" : model.states.find((s) => s.code === code)?.label ?? code;
   const actions: ShellAction[] = [];
-  if (binding.kind === "inventory-transfer" ? !doc : isEditable(status)) actions.push({ id: "kaydet", label: !doc && binding.saveLabel ? binding.saveLabel : "Kaydet", kind: "primary", disabled: busy, run: () => void save() });
+  if (pendingInvoice) actions.push({ id: "onceki-kaydi-yeniden-dene", label: INVOICE_RECOVERY_ACTION, kind: "primary", disabled: invoicePosting.busy,
+    run: () => void postInvoice(null) });
+  else if ((!invoiceLocked || invoicePosting.busy) && (binding.kind === "inventory-transfer" ? !doc : isEditable(status))) actions.push({ id: "kaydet", label: !doc && binding.saveLabel ? binding.saveLabel : "Kaydet", kind: "primary", disabled: busy || invoicePosting.busy, run: () => void save() });
   if (doc?.approval?.canDecide) {
     actions.push({ id: "karar-onayla", label: "Onayla", kind: "primary", disabled: busy, run: () => void decide("Approved") });
     actions.push({ id: "karar-reddet", label: "Reddet", kind: "normal", disabled: busy, run: () => void decide("Rejected") });
@@ -441,7 +459,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     const definition = model.fields.find((f) => f.code === code);
     if (!definition) return null;
     const label = layout.fieldLabels[code] ?? definition.label;
-    const canEdit = fieldEditable(model, code, status) && !busy;
+    const canEdit = fieldEditable(model, code, status) && !busy && !invoiceLocked;
     const id = `belge-alan-${code}`;
     const set = (patch: Partial<Header>) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, ...patch })); };
     let control: ReactNode;
@@ -488,7 +506,12 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   return <div className={`belge-template-page is-${layout.density}`} data-belge-status={status}>
     <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={statusBadge} crumbs={[]} actions={actions}>
       {head}
-      {message && <div className={`belge-message is-${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.text}</div>}
+      {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">
+      {INVOICE_RECOVERY_HELP}
+      {pendingInvoice.customerLabel && <span> {pendingInvoice.customerLabel} • {String(pendingInvoice.body.invoiceDate)}</span>}
+    </div>}
+    {standaloneInvoice && invoicePosting.error && <div className="belge-message is-error" role="alert">{invoicePosting.error}</div>}
+    {message && <div className={`belge-message is-${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.text}</div>}
       {renderExtra && layout.above.length > 0 && renderExtra(layout.above)}
       <Mark id={layout.ids.fields} />
       <section className="belge-fields" aria-label="Başlık alanları">{layout.fields.map(field)}</section>
@@ -499,8 +522,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
             {(() => {
               const change = (value: string) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, customFields: { ...h.customFields, [d.code]: value } })); };
               return d.dataType === "Date"
-                ? <DateInput id={id} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy} onChange={change} />
-                : <input id={id} maxLength={d.maxLength || undefined} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy}
+                ? <DateInput id={id} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy || invoiceLocked} onChange={change} />
+                : <input id={id} maxLength={d.maxLength || undefined} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy || invoiceLocked}
                   type={d.dataType === "Number" || d.dataType === "Decimal" ? "number" : "text"} onChange={(e) => change(e.target.value)} />;
             })()}</div>;
         })}

@@ -18,6 +18,7 @@ internal sealed class DocumentActivityEntityConfiguration : IEntityTypeConfigura
         e.Property(x => x.Source).HasMaxLength(16).IsUnicode(false).IsRequired();
         e.Property(x => x.Outcome).HasMaxLength(16).IsUnicode(false).IsRequired();
         e.Property(x => x.Message).HasMaxLength(500);
+        e.Property(x => x.RequestFingerprint).HasMaxLength(80).IsUnicode(false);
         e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

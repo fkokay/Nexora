@@ -2503,6 +2503,7 @@ public sealed class TenantDocumentActivity
     public string? Message { get; set; }
     public Guid? ActorUserId { get; set; }
     public Guid? RequestId { get; set; }
+    public string? RequestFingerprint { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

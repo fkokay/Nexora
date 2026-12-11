@@ -2,6 +2,7 @@ import { Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { api, localDateString } from "../../erpApi";
+import { INVOICE_RECOVERY_ACTION, INVOICE_RECOVERY_HELP, useStandaloneInvoicePosting } from "../../page-templates/standaloneInvoiceRetry";
 import type {
   SalesCustomer,
   SalesDeliverySummary,
@@ -89,9 +90,10 @@ export default function SalesInvoiceFromDeliveryDialog({
     [orderError, setOrderError] = useState("");
   const [standaloneCustomerId, setStandaloneCustomerId] = useState(initialCustomerId),
     [invoiceDate, setInvoiceDate] = useState(localDateString()),
-    [standaloneBusy, setStandaloneBusy] = useState(false),
     [standaloneError, setStandaloneError] = useState(""),
     [invoiceNotes, setInvoiceNotes] = useState("");
+  const standalonePosting = useStandaloneInvoicePosting(mode === "standalone" ? token : undefined);
+  const standaloneBusy = standalonePosting.busy;
   useEffect(() => {
     if (initialCustomerId) setStandaloneCustomerId(initialCustomerId);
   }, [initialCustomerId]);
@@ -407,47 +409,36 @@ export default function SalesInvoiceFromDeliveryDialog({
   }
   async function createStandaloneInvoice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (standalonePosting.pending) return;
     if (!standaloneCustomerId || standaloneLines.some((line) => !line.stockItemId || !line.warehouseId)) {
       setStandaloneError("Aktif müşteri, stok kartı ve her satır için depo seçin.");
       return;
     }
-    setStandaloneBusy(true);
     setStandaloneError("");
-    try {
-      const invoice = await api<SalesInvoiceSummary>(
-        "/api/sales/invoices/",
-        token,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            requestId: crypto.randomUUID(),
-            customerId: standaloneCustomerId,
-            warehouseId: standaloneLines[0].warehouseId,
-            invoiceDate,
-            accountingProfileCode: accountingProfileCode || null,
-            customFields: customFieldsPayload,
-            eDocument: eDocumentPayload,
-            invoiceType,
-            notes: invoiceNotes.trim() || null,
-            lines: standaloneLines.map((line) => ({
-              stockItemId: line.stockItemId,
-              quantity: Number(line.quantity),
-              unitPrice: Number(line.unitPrice),
-              discountPercent: Number(line.discountPercent),
-              vatPercent: Number(line.vatPercent),
-              isVatIncluded: invoiceType === "Retail",
-              warehouseId: line.warehouseId,
-            })),
-          }),
-        },
-      );
-      onClose();
-      await onInvoiceCreated(invoice.id);
-    } catch (error) {
-      setStandaloneError((error as Error).message);
-    } finally {
-      setStandaloneBusy(false);
-    }
+    const body = {
+      customerId: standaloneCustomerId,
+      warehouseId: standaloneLines[0].warehouseId,
+      invoiceDate,
+      accountingProfileCode: accountingProfileCode || null,
+      customFields: customFieldsPayload,
+      eDocument: eDocumentPayload,
+      invoiceType,
+      notes: invoiceNotes.trim() || null,
+      lines: standaloneLines.map((line) => ({
+        stockItemId: line.stockItemId, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice),
+        discountPercent: Number(line.discountPercent), vatPercent: Number(line.vatPercent),
+        isVatIncluded: invoiceType === "Retail", warehouseId: line.warehouseId,
+      })),
+    };
+    await submitStandaloneInvoice(body);
+  }
+  async function submitStandaloneInvoice(body: Record<string, unknown> | null) {
+    const id = await standalonePosting.submit((attempt, acceptsToken) => api<SalesInvoiceSummary>("/api/sales/invoices/", token,
+      { method: "POST", body: JSON.stringify(attempt) }, acceptsToken), body,
+      customers.find((customer) => customer.id === standaloneCustomerId)?.name);
+    if (!id) return;
+    onClose();
+    await onInvoiceCreated(id);
   }
   const standaloneLineAmounts = (line: (typeof standaloneLines)[number]) => {
     const vatRate = Number(line.vatPercent || 0) / 100;
@@ -687,6 +678,7 @@ export default function SalesInvoiceFromDeliveryDialog({
           <button
             type="button"
             className={mode === "delivery" ? "active" : ""}
+            disabled={mode === "standalone" && (standaloneBusy || !!standalonePosting.pending)}
             onClick={() => setMode("delivery")}
           >
             Mevcut irsaliyeden
@@ -694,6 +686,7 @@ export default function SalesInvoiceFromDeliveryDialog({
           <button
             type="button"
             className={mode === "order" ? "active" : ""}
+            disabled={mode === "standalone" && (standaloneBusy || !!standalonePosting.pending)}
             onClick={() => setMode("order")}
           >
             Siparişten irsaliye oluştur
@@ -962,21 +955,21 @@ export default function SalesInvoiceFromDeliveryDialog({
             saveLabel="İrsaliye ve faturayı oluştur"
             formId="sales-invoice-standalone-form"
             saveDisabledReason={
-              standaloneSaveBlocked
-                ? "Kaydetmek için müşteri ile her satırın stok ve deposunu seçin."
+              standalonePosting.pending ? "Önceki faturayı kurtarma eylemiyle sonuçlandırın."
+                : standaloneSaveBlocked ? "Kaydetmek için müşteri ile her satırın stok ve deposunu seçin."
                 : undefined
             }
             onSubmit={(event) => {
               // The old save button was disabled until a customer and every line's stock/warehouse were chosen.
-              if (standaloneSaveBlocked) {
+              if (standalonePosting.pending || standaloneSaveBlocked) {
                 event.preventDefault();
                 return;
               }
               void createStandaloneInvoice(event as FormEvent<HTMLFormElement>);
             }}
             onCancel={onClose}
-            error={standaloneError}
-            onDismissError={() => setStandaloneError("")}
+            error={standaloneError || standalonePosting.error}
+            onDismissError={() => { setStandaloneError(""); standalonePosting.clearError(); }}
             status={
               <>
                 <span>
@@ -1003,6 +996,13 @@ export default function SalesInvoiceFromDeliveryDialog({
               </>
             }
           >
+            {standalonePosting.pending ? (
+              <div className="belge-message is-error" role={standaloneBusy ? "status" : "alert"}>{standaloneBusy ? "Fatura kaydediliyor…" : INVOICE_RECOVERY_HELP}
+                {standalonePosting.pending.customerLabel && <span> {standalonePosting.pending.customerLabel} • {String(standalonePosting.pending.body.invoiceDate)}</span>}
+                <div><button type="button" className="rf-btn rf-btn--primary" disabled={standaloneBusy}
+                  onClick={() => void submitStandaloneInvoice(null)}>{INVOICE_RECOVERY_ACTION}</button></div>
+              </div>
+            ) : <>
             <RecordFormGroup
               title={fullPage ? "Belge bilgileri" : "Fatura Kimliği"}
               hint={fullPage ? "* zorunlu alan" : undefined}
@@ -1160,6 +1160,7 @@ export default function SalesInvoiceFromDeliveryDialog({
             )}
             {renderInvoiceCustomFields(true)}
             {renderAccountingProfileSelect(true)}
+            </>}
           </RecordFormPage>
         )}
       </section>

@@ -24,18 +24,19 @@ export function problemDetail(body: unknown): string | undefined {
   return undefined
 }
 
-export async function api<T>(url: string, token?: string, init?: RequestInit): Promise<T> {
-  const response = await authenticatedFetch(url, token, init)
+export async function api<T>(url: string, token?: string, init?: RequestInit, acceptsToken?: (token: string | undefined) => boolean): Promise<T> {
+  const response = acceptsToken ? await authenticatedFetch(url, token, init, acceptsToken) : await authenticatedFetch(url, token, init)
   if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { error?: string; title?: string; traceId?: string; errors?: Record<string, string[]> } | null
+    const payload = await response.json().catch(() => null) as { error?: string; code?: string; title?: string; traceId?: string; errors?: Record<string, string[]> } | null
     const validation = Object.values(payload?.errors ?? {}).flat().join(' ')
     const message = payload?.error === 'tenant_context_required'
       ? 'Aktif firma oturumu bulunamadı. Çıkış yapıp doğru firmayı yeniden seçin.'
       : payload?.error || validation || problemDetail(payload) || `İstek başarısız (${response.status}).`
     const trace = payload?.traceId && !message.includes(payload.traceId) ? ` İz kimliği: ${payload.traceId}.` : ''
-    const failure = new Error(response.status === 401 ? 'Oturum geçersiz. Yeniden giriş yapın.' : response.status === 403 ? 'Bu işlem için yetkiniz yok.' : message + trace) as Error & { status?: number; serverError?: string; fieldErrors?: Record<string, string[]> }
+    const failure = new Error(response.status === 401 ? 'Oturum geçersiz. Yeniden giriş yapın.' : response.status === 403 ? 'Bu işlem için yetkiniz yok.' : message + trace) as Error & { status?: number; serverError?: string; serverCode?: string; fieldErrors?: Record<string, string[]> }
     failure.status = response.status
     if (payload?.error) failure.serverError = payload.error
+    if (typeof payload?.code === "string") failure.serverCode = payload.code
     if (payload?.errors && typeof payload.errors === 'object' && !Array.isArray(payload.errors)) failure.fieldErrors = payload.errors
     throw failure
   }
