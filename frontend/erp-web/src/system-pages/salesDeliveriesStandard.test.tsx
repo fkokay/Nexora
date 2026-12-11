@@ -121,8 +121,8 @@ describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
     const chips = within(filters.getByRole('group', { name: 'Etkin süzgeçler' }));
     expect(chips.getByText('Sevk edildi')).toBeTruthy();
     expect(chips.getByText('Faturalanmamış')).toBeTruthy();
-    await waitFor(() => expect((filters.getByRole('button', { name: 'Temizle', exact: true }) as HTMLButtonElement).disabled).toBe(false), T);
-    fireEvent.click(filters.getByRole('button', { name: 'Temizle', exact: true }));
+    await waitFor(() => expect((filters.getByRole('button', { name: /^Temizle$/ }) as HTMLButtonElement).disabled).toBe(false), T);
+    fireEvent.click(filters.getByRole('button', { name: /^Temizle$/ }));
     await waitFor(() => {
       expect(latest().get('q')).toBeNull();
       expect(latest().get('status')).toBe('Posted');
