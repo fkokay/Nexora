@@ -14,6 +14,8 @@ import SalesCustomerRequestsPage from '../sales-customer-requests/SalesCustomerR
 import SalesReturnsPage from '../SalesReturnsPage';
 import SalesDistributionPage from '../SalesDistributionPage';
 import SalesPromotionsPage from '../SalesPromotionsPage';
+import { OPEN_PAGE_EVENT } from '../pageNavigation';
+import { requestCreatePages, requestListPages } from '../request-create/requestCreateNavigation';
 import { commandReason } from '../action-bar/commandReason';
 
 const warehouses = [{ id: 'w1', code: 'D1', name: 'Ana depo', isActive: true }];
@@ -418,17 +420,17 @@ describe('Other Satış screens', () => {
     expect(screen.queryByRole('button', { name: 'Yeni talep' })).toBeNull();
     expect(duplicates()).toEqual([]);
     expect(openMenu()).toEqual(['CSV olarak dışa aktar']);
-    fireEvent.keyDown(window, { key: 'F2' });
-    await waitFor(() => expect(enabled('save')).toBe(true));
-    // Ctrl+S in the open form submits it: the empty required fields stop it at the browser's validation.
-    const field = document.querySelector<HTMLInputElement>('.record-form input:not([type=hidden])')!;
-    const form = field.form!;
-    const attempts: string[] = [];
-    form.addEventListener('invalid', () => attempts.push('invalid'), true);
-    form.addEventListener('submit', () => attempts.push('submit'), true);
-    field.focus();
-    fireEvent.keyDown(field, { key: 's', ctrlKey: true });
-    await waitFor(() => expect(attempts.length).toBeGreaterThan(0));
+    const onOpen = vi.fn();
+    window.addEventListener(OPEN_PAGE_EVENT, onOpen, { once: true });
+    try {
+      fireEvent.keyDown(window, { key: 'F2' });
+      expect(onOpen).toHaveBeenCalledOnce();
+      expect((onOpen.mock.calls[0][0] as CustomEvent).detail).toMatchObject({
+        page: requestCreatePages.sales, from: requestListPages.sales, replace: false,
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('form', { name: 'Yeni satış talebi' })).toBeNull();
+    } finally { window.removeEventListener(OPEN_PAGE_EVENT, onOpen); }
   });
 
   it('Satış İadeleri: Yeni opens the invoice list', async () => {

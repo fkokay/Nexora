@@ -2,21 +2,34 @@ import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
 import { PageHeadingFrame } from "../page-header/PageHeadingFrame";
 import { confirmDialog } from "../confirmDialog";
+import { usePageCommands } from "../commands/CommandProvider";
 import { openDialogs, useWindowKeyDown } from "../record-form/recordFormKeys";
 import "../document-detail/document-detail.css";
 import "./request-create.css";
 
 export type Locale = "tr" | "en";
 
-export function CreateSurface({ title, locale, busy, blocked, dirty, error, clearError, notice, primary, onSubmit, onCancel, onDraft, children }: {
+export function CreateSurface({ title, locale, busy, blocked, dirty, error, clearError, notice, primary, onSubmit, onCancel, onDraft, onClear, children }: {
   title: string; locale: Locale; busy: boolean; blocked?: boolean; dirty: boolean; error: string; clearError: () => void;
   notice?: string; primary: string; onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onCancel: () => void; onDraft?: () => void; children: ReactNode;
+  onCancel: () => void; onDraft?: () => void; onClear?: () => void; children: ReactNode;
 }) {
   const en = locale === "en";
   const form = useRef<HTMLFormElement>(null);
   const leaving = useRef(false);
-  async function cancel() {
+  const actions = useRef<HTMLDetailsElement>(null);
+  const saveAnother = useRef<HTMLButtonElement>(null);
+  function submit(keepOpen = false) {
+    if (!form.current || form.current.closest("[hidden]") || openDialogs().length || busy || blocked || leaving.current) return;
+    if (actions.current) actions.current.open = false;
+    if (keepOpen && saveAnother.current) form.current?.requestSubmit(saveAnother.current);
+    else form.current?.requestSubmit();
+  }
+  function clear() {
+    if (actions.current) actions.current.open = false;
+    if (!busy && !blocked) onClear?.();
+  }
+  async function discard(next: () => void) {
     if (busy || leaving.current) return;
     leaving.current = true;
     try {
@@ -26,20 +39,38 @@ export function CreateSurface({ title, locale, busy, blocked, dirty, error, clea
         confirmLabel: en ? "Discard" : "Vazgeç",
         cancelLabel: en ? "Keep editing" : "Düzenlemeye devam et",
       }))) return;
-      onCancel();
+      next();
     } finally { leaving.current = false; }
   }
+  // The shell reserves Ctrl+S in capture phase even when its visible action bar is hidden.
+  usePageCommands({ save: {
+    run: () => submit(),
+    disabledReason: busy || blocked ? (en ? "Saving is unavailable" : "Kaydetme kullanılamıyor") : undefined,
+  } }, "form", form);
   useWindowKeyDown(true, (event) => {
     if (!form.current || form.current.closest("[hidden]") || openDialogs().length || event.defaultPrevented) return;
+    const command = event.ctrlKey || event.metaKey;
     if (event.key === "Escape") {
       event.preventDefault();
-      void cancel();
-    }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      if (actions.current?.open) {
+        actions.current.open = false;
+        actions.current.querySelector("summary")?.focus();
+      } else void discard(onCancel);
+    } else if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      if (busy) return;
-      if (onDraft) onDraft();
-      else if (!blocked) form.current.requestSubmit();
+      submit();
+    } else if (onClear && !event.altKey && !event.shiftKey && event.key === "F2") {
+      event.preventDefault();
+      if (command) submit(true);
+      else if (!blocked) void discard(clear);
+    } else if (onClear && command && event.shiftKey && !event.altKey && event.key === "Enter") {
+      event.preventDefault();
+      form.current.querySelector<HTMLButtonElement>("[data-line-add-shortcut]")?.click();
+    } else if (onClear && event.altKey && !command && /^[iİıI]$/.test(event.key) && actions.current) {
+      event.preventDefault();
+      actions.current.open = !actions.current.open;
+      if (actions.current.open) actions.current.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
+      else actions.current.querySelector("summary")?.focus();
     }
   });
   useEffect(() => {
@@ -53,15 +84,23 @@ export function CreateSurface({ title, locale, busy, blocked, dirty, error, clea
       <PageHeadingFrame
         className="nx-create-document-heading"
         identity={<div className="nx-create-title">
-          <button type="button" className="nx-create-back" aria-label={en ? "Back to list" : "Listeye dön"} disabled={busy} onClick={() => void cancel()}><ArrowLeft size={24} aria-hidden="true" /></button>
+          <button type="button" className="nx-create-back" aria-label={en ? "Back to list" : "Listeye dön"} disabled={busy} onClick={() => void discard(onCancel)}><ArrowLeft size={24} aria-hidden="true" /></button>
           <h1>{title}</h1>
         </div>}
         actions={<div className="nx-create-actions">
-          <button type="button" className="secondary nx-create-cancel" disabled={busy} onClick={() => void cancel()}>{en ? "Cancel" : "Vazgeç"}</button>
+          <button type="button" className="secondary nx-create-cancel" disabled={busy} onClick={() => void discard(onCancel)}>{en ? "Cancel" : "Vazgeç"}</button>
           {onDraft && <button type="button" className="secondary nx-create-draft" disabled={busy} onClick={onDraft}>{en ? "Save draft" : "Taslak kaydet"}</button>}
+          {onClear && <details className="nx-create-more" ref={actions}>
+            <summary>{en ? "Actions" : "İşlemler"}</summary>
+            <div className="nx-create-more-buttons">
+              <button type="button" disabled={busy || blocked} onClick={() => submit(true)}>{en ? "Save and new" : "Kaydet ve Yeni"} <kbd>Ctrl+F2</kbd></button>
+              <button type="button" disabled={busy || blocked} onClick={clear}>{en ? "Clear" : "Temizle"}</button>
+            </div>
+          </details>}
           <button type="submit" className="primary nx-create-primary" disabled={busy || blocked}>{busy ? (en ? "Saving…" : "Kaydediliyor…") : primary}</button>
         </div>}
       />
+      {onClear && <button ref={saveAnother} type="submit" value="save-and-new" hidden />}
       {error && <div className="alert inline-alert nx-create-feedback" role="alert">{error}<button type="button" aria-label={en ? "Dismiss error" : "Hatayı kapat"} onClick={clearError}><X size={14} /></button></div>}
       {notice && <div className="nx-create-notice" role="status">{notice}</div>}
       {children}

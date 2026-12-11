@@ -5,7 +5,7 @@ import { useErpOperations } from "../custom-page/useErpOperations";
 import { localDateString } from "../dateUtils";
 import SearchableRecordPicker, { type SearchableRecordOption } from "../SearchableRecordPicker";
 import { CreateSurface, RequestLinesGrid, type Locale } from "./CreateSurface";
-import { finishRequestCreate } from "./requestCreateNavigation";
+import { finishRequestCreate, notifyRequestCreated } from "./requestCreateNavigation";
 
 type Choice = { id: string; code: string; name: string; currencyCode?: string };
 type Page<T> = { items: T[]; totalCount?: number };
@@ -79,7 +79,10 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     if (!id || unitLoads.current.has(id)) return;
     unitLoads.current.add(id);
     void api<{ conversions: StockItemUnitConversion[] }>(`/api/stock/items/${encodeURIComponent(id)}/units`, token)
-      .then((data) => { if (active.current) setUnits((current) => ({ ...current, [id]: data.conversions.filter((x) => x.isActive) })); })
+      .then((data) => {
+        const conversions = data.conversions.filter((conversion) => conversion.isActive);
+        if (active.current) setUnits((current) => ({ ...current, [id]: conversions }));
+      })
       .catch((cause: Error) => {
         unitLoads.current.delete(id);
         // Existing Sales creation does not require the separate units-read operation; base units remain usable.
@@ -130,8 +133,17 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
       setError(tr("Taslak bu oturuma kaydedilemedi.", "The draft could not be saved in this session."));
     }
   }
-  async function submit(event: FormEvent) {
+  function reset(message = "") {
+    const blank = fresh();
+    try { if (storageKey) sessionStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
+    setDraft(blank);
+    setSavedSnapshot(JSON.stringify(blank));
+    setError("");
+    setNotice(message);
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const keepOpen = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "save-and-new";
     if (locked.current || lookupLoading || !allowed) return;
     if (sales && !draft.party) { setError(tr("Müşteri seçilmelidir.", "Select a customer.")); return; }
     if (draft.lines.some((line) => !line.stockItemId || !Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0)) {
@@ -148,21 +160,27 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
           requestDate: draft.date,
           neededByDate: draft.due || null,
           description: sales ? draft.description.trim() || null : draft.description,
-          lines: draft.lines.map((line) => ({ stockItemId: line.stockItemId, quantity: Number(line.quantity), unitCode: line.unitCode || line.baseUnit || undefined })),
+          lines: draft.lines.map((line) => ({ stockItemId: line.stockItemId, quantity: Number(line.quantity), unitCode: sales && line.unitCode === line.baseUnit ? undefined : line.unitCode || line.baseUnit || undefined })),
           ...(sales ? { customerId: draft.party!.id } : { projectId: draft.project?.id ?? null, customFields: Object.fromEntries(fields.map((field) => [field.code, draft.custom[field.code] || ""])) }),
         }),
       });
-      try { if (storageKey) sessionStorage.removeItem(storageKey); } catch { /* The server already saved the request. */ }
-      finishRequestCreate(kind, sales
+      const message = sales
         ? tr(`${saved.code} satış talebi kaydedildi.`, `${saved.code} sales request saved.`)
-        : tr(`${saved.code} satınalma talebi onaya gönderildi.`, `${saved.code} purchase request submitted for approval.`), saved.id);
+        : tr(`${saved.code} satınalma talebi onaya gönderildi.`, `${saved.code} purchase request submitted for approval.`);
+      if (keepOpen) {
+        reset(message);
+        notifyRequestCreated(kind);
+      } else {
+        try { if (storageKey) sessionStorage.removeItem(storageKey); } catch { /* The server already saved the request. */ }
+        finishRequestCreate(kind, message, saved.id);
+      }
     } catch (cause) { setError((cause as Error).message); }
     finally { locked.current = false; setBusy(false); }
   }
 
   return <CreateSurface title={sales ? tr("Yeni satış talebi", "New sales request") : tr("Yeni satınalma talebi", "New purchase request")}
     locale={locale} busy={busy} blocked={lookupLoading || !allowed} dirty={dirty} error={error || operations.error || (operations.operations && !allowed ? tr("Bu talebi oluşturma yetkiniz yok.", "You do not have permission to create this request.") : "")} clearError={() => setError("")}
-    notice={notice} primary={tr("Gönder", "Submit")} onSubmit={submit} onCancel={() => finishRequestCreate(kind)} onDraft={allowed ? saveDraft : undefined}>
+    notice={notice} primary={tr("Gönder", "Submit")} onSubmit={submit} onCancel={() => finishRequestCreate(kind)} onDraft={allowed ? saveDraft : undefined} onClear={allowed ? () => reset() : undefined}>
     <div className={`nx-create-fields nx-create-identity ${sales ? "nx-create-sales" : "nx-create-purchase"}`}>
       <label><span>{tr("Talep no", "Request no.")}{sales && <span aria-hidden="true"> *</span>}</span><input value={draft.code} maxLength={40} autoComplete="off" placeholder={sales ? "ST-2026-0001" : tr("Kayıtta verilir", "Assigned on submit")} required={sales} disabled={busy} onChange={(e) => set({ code: e.target.value })} /></label>
       <label><span>{tr("Talep tarihi", "Request date")} <span aria-hidden="true">*</span></span><input type="date" required value={draft.date} disabled={busy} onChange={(e) => set({ date: e.target.value })} /></label>

@@ -3,8 +3,6 @@
   --create-stroke: color-mix(in srgb, var(--nx-line) 55%, var(--nx-muted));
   --create-panel-line: color-mix(in srgb, var(--nx-line) 78%, var(--nx-muted));
   --create-band: color-mix(in srgb, var(--nx-canvas) 83%, var(--nx-line));
-  --create-gold: #be9035;
-  --create-gold-ink: #151008;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -27,15 +25,26 @@
 }
 #root .nx-create-document .nx-create-back:hover { background: var(--nx-line-soft); }
 #root .nx-create-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-#root .nx-create-document :is(.nx-create-actions button, .nx-create-add) {
+#root .nx-create-document :is(.nx-create-actions button, .nx-create-add, .nx-create-more summary) {
   min-height: 40px; margin: 0; padding: 7px 17px; border: 1px solid var(--create-stroke);
   border-radius: var(--nx-radius-control); box-shadow: none; white-space: nowrap; font-size: 14px; font-weight: 600;
   background: var(--nx-surface); color: var(--nx-text);
 }
 #root .nx-create-document :is(.nx-create-draft, .nx-create-add) { border-color: color-mix(in srgb, var(--nx-text) 80%, var(--nx-line)); }
-#root .nx-create-document .nx-create-actions .nx-create-primary { border-color: var(--create-gold); background: var(--create-gold) !important; color: var(--create-gold-ink) !important; }
-#root .nx-create-document .nx-create-actions .nx-create-primary:hover:not(:disabled) { filter: brightness(.94); }
-#root .nx-create-document :is(.nx-create-actions button, .nx-create-add):disabled { opacity: .56; cursor: not-allowed; }
+#root .nx-create-document .nx-create-actions .nx-create-primary { border-color: var(--nx-primary); background: var(--nx-primary) !important; color: var(--nx-on-primary) !important; }
+#root .nx-create-document .nx-create-actions .nx-create-primary:hover:not(:disabled) { border-color: var(--nx-primary-hover); background: var(--nx-primary-hover) !important; color: var(--nx-on-primary) !important; }
+#root .nx-create-document :is(.nx-create-actions button, .nx-create-add, .nx-create-more summary):disabled { opacity: .56; cursor: not-allowed; }
+
+#root .nx-create-more { position: relative; }
+#root .nx-create-more summary { display: flex; align-items: center; cursor: pointer; }
+#root .nx-create-more summary::-webkit-details-marker { display: none; }
+#root .nx-create-more-buttons {
+  position: absolute; inset-block-start: calc(100% + 4px); inset-inline-end: 0; z-index: 5;
+  display: grid; gap: 4px; min-width: max-content; padding: 4px;
+  border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control); background: var(--nx-surface);
+}
+#root .nx-create-more-buttons button { text-align: start; }
+#root .nx-create-more-buttons kbd { margin-inline-start: 6px; color: var(--nx-muted); }
 
 #root .nx-create-fields { display: grid; gap: 16px 24px; min-width: 0; align-items: start; }
 #root .nx-create-identity { padding: 16px 18px 20px; border: 1px solid var(--create-panel-line); border-radius: var(--nx-radius-card); background: var(--nx-filter-panel); }
@@ -90,6 +99,7 @@
   #root .nx-create-document .nx-create-fields { grid-template-columns: minmax(0, 1fr); gap: 13px; }
   #root .nx-create-customer { grid-column: auto; }
   #root .nx-create-identity { padding: 12px; }
-  #root .nx-create-document .nx-create-actions button { padding-inline: 12px; min-height: 38px; }
+  #root .nx-create-document .nx-create-actions :is(button, summary) { padding-inline: 12px; min-height: 38px; }
+  #root .nx-create-more-buttons { inset-inline: 0 auto; }
   #root .nx-create-actions { gap: 6px; }
 }

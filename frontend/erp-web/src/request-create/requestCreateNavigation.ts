@@ -33,7 +33,11 @@ export function finishRequestCreate(kind: RequestCreateKind, notice?: string, re
   // Close first: if the originating list has been closed, reopening it must work at the tab limit.
   requestClosePage(from);
   openWorkspacePage({ page, from, params: {}, replace: false, keepParams: true, refresh: !!notice, notice });
-  if (notice) window.dispatchEvent(new CustomEvent(REQUEST_CREATED_EVENT, { detail: { kind, recordId } }));
+  if (notice) notifyRequestCreated(kind, recordId);
 }
 
 export const REQUEST_CREATED_EVENT = "nexora:request-form-created";
+
+export function notifyRequestCreated(kind: RequestCreateKind, recordId?: string) {
+  window.dispatchEvent(new CustomEvent(REQUEST_CREATED_EVENT, { detail: { kind, recordId } }));
+}

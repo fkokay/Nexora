@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CommandProvider } from "../commands/CommandProvider";
 import { ConfirmDialogHost } from "../confirmDialog";
 import { CLOSE_PAGE_EVENT, OPEN_PAGE_EVENT, type WorkspaceOpenRequest } from "../pageNavigation";
 import RequestCreatePage from "./RequestCreatePage";
@@ -39,7 +40,7 @@ afterEach(() => { cleanup(); window.removeEventListener(OPEN_PAGE_EVENT, onOpen)
 const posts = () => api.mock.calls.filter((call) => call[2]?.method === "POST");
 const body = () => JSON.parse(posts()[0][2].body);
 const getRequest = (kind: "sales" | "purchase", dirty = vi.fn(), tenantId = "company1", user = "user1") =>
-  <><RequestCreatePage kind={kind} token={token(user)} tenantId={tenantId} locale="tr" onDirty={dirty} /><ConfirmDialogHost /></>;
+  <CommandProvider><RequestCreatePage kind={kind} token={token(user)} tenantId={tenantId} locale="tr" onDirty={dirty} /><ConfirmDialogHost /></CommandProvider>;
 function input(name: RegExp | string) { return screen.getByLabelText(name, { selector: "input, textarea, select" }); }
 async function choose(trigger: RegExp, option: RegExp) {
   fireEvent.click(screen.getByRole("button", { name: trigger }));
@@ -116,7 +117,7 @@ describe("full-page entry workflows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
     await waitFor(() => expect(closed).toContain(requestCreatePages.sales));
     expect(posts()[0][0]).toBe("/api/sales/requests/");
-    expect(body()).toMatchObject({ code: "ST-QA-01", customerId: "c1", neededByDate: "2099-01-02", lines: [{ stockItemId: "s1", quantity: 2, unitCode: "ADET" }] });
+    expect(body()).toMatchObject({ code: "ST-QA-01", customerId: "c1", neededByDate: "2099-01-02", lines: [{ stockItemId: "s1", quantity: 2 }] });
     expect(navigation.at(-1)).toMatchObject({ page: "sales-customer-requests", refresh: true, keepParams: true });
   });
 
@@ -139,7 +140,7 @@ describe("full-page entry workflows", () => {
   });
 
   it("contract creates a draft with the tenant lookup and currency-matched optional source, never a stock grid", async () => {
-    render(<ContractCreatePage token={token("user1")} role="TenantAdmin" locale="tr" onDirty={vi.fn()} />);
+    render(<CommandProvider><ContractCreatePage token={token("user1")} role="TenantAdmin" locale="tr" onDirty={vi.fn()} /></CommandProvider>);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByRole("heading", { name: "Yeni ticari sözleşme" })).toBeTruthy();
     fireEvent.change(input(/Sözleşme kodu/), { target: { value: "soz-17" } });
