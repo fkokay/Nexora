@@ -43,7 +43,56 @@ public sealed class InventoryReportEndpointsIntegrationTests
         Assert.Equal(6m, movementRow.GetProperty("closing").GetDecimal());
     }
 
-    private static async Task<WebApplication> StartAsync()
+
+    [Fact]
+    public async Task Stock_balance_values_signed_adjustments_as_of_date_without_reapplying_issued_cost()
+    {
+        await using var app = await StartAsync(addAdjustments: true);
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var mainId = await db.Warehouses.Where(x => x.TenantId == TenantA && x.Code == "W1").Select(x => x.Id).SingleAsync();
+        var secondId = await db.Warehouses.Where(x => x.TenantId == TenantA && x.Code == "W3").Select(x => x.Id).SingleAsync();
+        var emptyId = await db.Warehouses.Where(x => x.TenantId == TenantA && x.Code == "W0").Select(x => x.Id).SingleAsync();
+
+        async Task<JsonElement> Read(string date, Guid warehouseId, string category = "QA-Imported", bool hideZero = true)
+        {
+            using var response = await client.GetAsync($"/api/stock/reports/balances?asOfDate={date}&warehouseId={warehouseId:D}&category={category}&hideZero={hideZero}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var report = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return report.RootElement.Clone();
+        }
+        decimal V(JsonElement obj, string property) => obj.GetProperty(property).GetDecimal();
+
+        var before = await Read("2026-11-30", mainId);
+        Assert.Equal(2m, V(before, "totalQuantity"));
+        Assert.Equal(20m, V(before, "totalValue"));
+        var after = await Read("2026-12-01", mainId);
+        Assert.Equal(7m, V(after, "totalQuantity"));
+        Assert.Equal(84m, V(after, "totalValue")); // 70 movement value + 14 adjustment, counted once.
+        var issued = await Read("2026-12-02", mainId);
+        var issuedRow = Assert.Single(issued.GetProperty("rows").EnumerateArray());
+        Assert.Equal(6m, V(issuedRow, "quantity"));
+        Assert.Equal(72m, V(issuedRow, "value")); // 84 - 12 adjusted issue cost, not 84 - 10.
+        Assert.Equal(12m, V(issuedRow, "unitCost"));
+        var reversed = await Read("2026-12-04", mainId);
+        Assert.Equal(6m, V(reversed, "totalQuantity"));
+        Assert.Equal(58m, V(reversed, "totalValue")); // Previous 72 minus the signed 14 reversal.
+
+        Assert.Equal(72m, V(await Read("2026-12-03", mainId), "totalValue")); // Reversal not backdated.
+        Assert.Equal(27m, V(await Read("2026-12-03", secondId), "totalValue")); // Only this warehouse's +7.
+        Assert.Empty((await Read("2026-12-03", mainId, "missing")).GetProperty("rows").EnumerateArray());
+        Assert.Empty((await Read("2026-12-03", emptyId)).GetProperty("rows").EnumerateArray());
+        var zero = Assert.Single((await Read("2026-12-03", emptyId, hideZero: false)).GetProperty("rows").EnumerateArray());
+        Assert.Equal(0m, V(zero, "quantity"));
+        Assert.Equal(0m, V(zero, "value"));
+        client.DefaultRequestHeaders.Remove("X-Test-Tenant");
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantB.ToString());
+        Assert.Empty((await Read("2026-12-03", mainId)).GetProperty("rows").EnumerateArray());
+    }
+
+    private static async Task<WebApplication> StartAsync(bool addAdjustments = false)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -70,8 +119,31 @@ public sealed class InventoryReportEndpointsIntegrationTests
         db.InventoryTransactions.AddRange(
             new InventoryTransaction { TenantId = TenantA, WarehouseId = warehouse.Id, Warehouse = warehouse, StockItemId = item.Id, StockItem = item, EntryDate = new DateOnly(2026, 11, 30), Direction = InventoryDirection.Receipt, Quantity = 2m, UnitCostBase = 10m },
             new InventoryTransaction { TenantId = TenantA, WarehouseId = warehouse.Id, Warehouse = warehouse, StockItemId = item.Id, StockItem = item, EntryDate = new DateOnly(2026, 12, 1), Direction = InventoryDirection.Receipt, Quantity = 5m, UnitCostBase = 10m },
-            new InventoryTransaction { TenantId = TenantA, WarehouseId = warehouse.Id, Warehouse = warehouse, StockItemId = item.Id, StockItem = item, EntryDate = new DateOnly(2026, 12, 2), Direction = InventoryDirection.Issue, Quantity = 1m, UnitCostBase = 10m },
+            new InventoryTransaction { TenantId = TenantA, WarehouseId = warehouse.Id, Warehouse = warehouse, StockItemId = item.Id, StockItem = item, EntryDate = new DateOnly(2026, 12, 2), Direction = InventoryDirection.Issue, Quantity = 1m, UnitCostBase = addAdjustments ? 12m : 10m },
             new InventoryTransaction { TenantId = TenantB, WarehouseId = otherWarehouse.Id, Warehouse = otherWarehouse, StockItemId = otherItem.Id, StockItem = otherItem, EntryDate = new DateOnly(2026, 12, 1), Direction = InventoryDirection.Receipt, Quantity = 999m, UnitCostBase = 5m });
+        if (addAdjustments)
+        {
+            item.Category = "QA-Imported";
+            var second = new Warehouse { TenantId = TenantA, Tenant = tenant, Code = "W3", Name = "Second" };
+            var empty = new Warehouse { TenantId = TenantA, Tenant = tenant, Code = "W0", Name = "Empty" };
+            db.Warehouses.AddRange(second, empty);
+            db.InventoryTransactions.Add(new InventoryTransaction { TenantId = TenantA, WarehouseId = second.Id, StockItemId = item.Id,
+                EntryDate = new DateOnly(2026, 12, 1), Direction = InventoryDirection.Receipt, Quantity = 2m, UnitCostBase = 10m });
+            InventoryCostAdjustment Adjust(Guid tenantId, Guid stockId, Guid warehouseId, string code, int day, decimal amount,
+                InventoryCostAdjustment? original = null)
+            {
+                var adjustment = new InventoryCostAdjustment { TenantId = tenantId, Code = code, EntryDate = new DateOnly(2026, 12, day),
+                    Kind = original is null ? InventoryCostAdjustmentKind.Revaluation : InventoryCostAdjustmentKind.Reversal,
+                    ReversalOfId = original?.Id, Description = "Test adjustment" };
+                adjustment.Lines.Add(new InventoryCostAdjustmentLine { TenantId = tenantId, Adjustment = adjustment,
+                    WarehouseId = warehouseId, StockItemId = stockId, QuantitySnapshot = 1m, AmountBase = amount });
+                return adjustment;
+            }
+            var original = Adjust(TenantA, item.Id, warehouse.Id, "COST-1", 1, 14m);
+            db.InventoryCostAdjustments.AddRange(original, Adjust(TenantA, item.Id, warehouse.Id, "COST-2", 4, -14m, original),
+                Adjust(TenantA, item.Id, second.Id, "COST-3", 1, 7m), Adjust(TenantB, otherItem.Id, otherWarehouse.Id, "COST-4", 1, 999m));
+        }
+
         await db.SaveChangesAsync();
         return app;
     }

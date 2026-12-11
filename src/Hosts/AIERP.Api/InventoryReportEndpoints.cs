@@ -32,10 +32,20 @@ public static class InventoryReportEndpoints
                 && warehouseIds.Contains(x.WarehouseId) && x.EntryDate <= cutoff)
             .Select(x => new { x.StockItemId, x.WarehouseId, x.Direction, x.Quantity, x.UnitCostBase }).ToListAsync(ct);
         var byKey = moves.ToLookup(m => (m.StockItemId, m.WarehouseId));
+        // Adjustments are signed, append-only value differences. Receipt/issue values
+        // above stay intact (an issue already removes its adjusted cost). Include each
+        // difference once, on its own effective date and only in its item/warehouse.
+        var adjustments = await db.InventoryCostAdjustmentLines.AsNoTracking()
+            .Where(x => x.TenantId == tenant && itemIds.Contains(x.StockItemId) && warehouseIds.Contains(x.WarehouseId)
+                && x.Adjustment.EntryDate <= cutoff)
+            .GroupBy(x => new { x.StockItemId, x.WarehouseId })
+            .Select(g => new { g.Key.StockItemId, g.Key.WarehouseId, Value = g.Sum(x => x.AmountBase) })
+            .ToDictionaryAsync(x => (x.StockItemId, x.WarehouseId), x => x.Value, ct);
         var rows = (from item in itemRows from wh in warehouses
             let ledger = byKey[(item.Id, wh.Id)].ToArray()
             let qty = ledger.Sum(m => m.Direction == InventoryDirection.Receipt ? m.Quantity : -m.Quantity)
             let value = ledger.Sum(m => m.UnitCostBase == null ? 0m : (m.Direction == InventoryDirection.Receipt ? m.Quantity : -m.Quantity) * m.UnitCostBase.Value)
+                + adjustments.GetValueOrDefault((item.Id, wh.Id))
             let quantity = qty
             select new StockBalanceReportRow(item.Id, item.Code, item.Name, wh.Id, wh.Code, wh.Name, quantity, item.UnitCode,
                 quantity == 0 ? 0 : value / quantity, value) { IsQualityQuarantine = wh.IsQualityQuarantine })
