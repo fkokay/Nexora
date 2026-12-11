@@ -140,7 +140,21 @@ export function subNavRows(menu: ModuleMenu, hiddenPages?: ReadonlySet<string>):
 
 const menuByPage = new Map(moduleMenus.flatMap((menu) => menu.pages.map((page) => [page, menu] as const)));
 
-export function moduleForPage(page: string): ModuleMenu | undefined {
+export type WorkCenterRail = "manufacturing" | "modules";
+
+export function isWorkCenterPage(page: string): boolean {
+  return page === "manufacturing-work-centers" || page === "manufacturing-work-center-create";
+}
+
+export function workCenterRailForPage(page: string, rail?: string): WorkCenterRail | undefined {
+  return isWorkCenterPage(page) && (rail === "manufacturing" || rail === "modules") ? rail : undefined;
+}
+
+export function moduleForPage(page: string, workCenterRail?: WorkCenterRail): ModuleMenu | undefined {
+  // Both menus open the exact same route. Unscoped links and bookmarks use its owning module.
+  if (isWorkCenterPage(page)) {
+    return moduleMenus.find((menu) => menu.railId === (workCenterRailForPage(page, workCenterRail) ?? "manufacturing"));
+  }
   return menuByPage.get(page);
 }
 

@@ -3,9 +3,11 @@ import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
 import { getInitialPage, isPersistablePage, readWorkspacePreferences, readWorkspaceTabs, workspaceStorageKey } from './workspace-storage'
 import { knownPageTitle } from './workspace-navigation'
+import { isWorkCenterPage, workCenterRailForPage, type WorkCenterRail } from './shell/moduleMenus'
 import { CLOSE_PAGE_EVENT, forgetOpener, OPEN_PAGE_EVENT, RECORDS_DELETED_EVENT, setPageParams, tabRecordIds, type RecordsDeletedDetail, type WorkspaceOpenRequest } from './pageNavigation'
 
-type Tab = { id: string; label: string }
+type Tab = { id: string; label: string; workCenterRail?: WorkCenterRail }
+type PendingOpen = { page: string; label?: string; workCenterRail?: WorkCenterRail }
 type Props = {
   standaloneStudio: boolean
   embeddedStudioTool: boolean
@@ -37,16 +39,16 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
   latestTabs.current = { moduleTabs, page }
   // The screen the tab limit refused, and when each tab was last in front: the limit notice lists the least recently used
   // tabs, and closing one from there opens the refused screen.
-  const blockedOpen = useRef<{ page: string; label?: string } | null>(null)
+  const blockedOpen = useRef<PendingOpen | null>(null)
   // Ordinary navigation clears a blocked-open warning, not the follow-up cleanup panel.
   const clearTabLimitNotice = useCallback(() => {
     blockedOpen.current = null
     setNotice(current => isTabLimitNotice(current) ? '' : current)
   }, [])
-  const openAfterClose = useRef<{ page: string; label?: string } | null>(null)
+  const openAfterClose = useRef<PendingOpen | null>(null)
   const tabLastUsed = useRef<Record<string, number>>({})
   /** Opens (or switches to) a tab; false when the tab limit refused it. */
-  const setPage = useCallback((nextPage: string, labelOverride?: string): boolean => {
+  const setPage = useCallback((nextPage: string, labelOverride?: string, sourceRail?: WorkCenterRail): boolean => {
     if (nextPage === 'launcher' || nextPage === 'dashboard') {
       clearTabLimitNotice()
       setActivePage('launcher')
@@ -64,17 +66,23 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
       pendingCustomerAction = action?.page === nextPage && Boolean(action.customerId)
     } catch { /* Session storage is optional; keep the normal tab limit if unavailable. */ }
     // The latest tabs, not the render's: a tab closed by an event just before this open (CLOSE_PAGE_EVENT) no longer counts.
-    const openTabs = latestTabs.current.moduleTabs
+    const { moduleTabs: openTabs, page: sourcePage } = latestTabs.current
+    const workCenterRail = workCenterRailForPage(nextPage, sourceRail)
     if (!pendingCustomerAction && !openTabs.some(tab => tab.id === nextPage) && openTabs.length >= TAB_LIMIT) {
-      blockedOpen.current = { page: nextPage, label: labelOverride }
+      blockedOpen.current = { page: nextPage, label: labelOverride, workCenterRail }
       setNotice(tabLimitNotice(locale))
       return false
     }
     clearTabLimitNotice()
+    // A menu click can change the context of an already open tab. Do not replace the list's opener with its own form.
+    if (workCenterRail && sourcePage !== nextPage && sourcePage !== 'manufacturing-work-center-create') {
+      openers.current.set(nextPage, sourcePage)
+    }
+    const context = workCenterRail ? { workCenterRail } : {}
     setActivePage(nextPage)
     setModuleTabs(current => current.some(tab => tab.id === nextPage)
-      ? current.map(tab => tab.id === nextPage ? { ...tab, label: knownLabel || tab.label } : tab)
-      : [...current, { id: nextPage, label }])
+      ? current.map(tab => tab.id === nextPage ? { ...tab, label: knownLabel || tab.label, ...context } : tab)
+      : [...current, { id: nextPage, label, ...context }])
     return true
   }, [pageResults, moduleTabs, locale, onSelectModule, clearTabLimitNotice])
 
@@ -130,11 +138,12 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     // A closed tab forgets its page params: reopening it from the menu or the rail starts without the last record (e.g. a
     // card opened for editing with `customerId` reopens as a new card).
     setPageParams(tabId, {})
+    const opener = isWorkCenterPage(tabId) ? openers.current.get(tabId) : undefined
     openers.current.delete(tabId)
     forgetOpener(tabId)
     clearTabLimitNotice()
     setDirtyTabs(current => { const next = new Set(current); next.delete(tabId); return next })
-    if (currentPage === tabId) setPage(nextTabs.at(-1)?.id || 'launcher')
+    if (currentPage === tabId) setPage(nextTabs.find(tab => tab.id === opener)?.id || nextTabs.at(-1)?.id || 'launcher')
     return true
   }, [setPage, clearTabLimitNotice])
 
@@ -234,7 +243,7 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     const pending = openAfterClose.current
     if (!pending) return
     openAfterClose.current = null
-    if (moduleTabs.length < TAB_LIMIT) setPage(pending.page, pending.label)
+    if (moduleTabs.length < TAB_LIMIT) setPage(pending.page, pending.label, pending.workCenterRail)
   }, [moduleTabs, setPage])
   useEffect(() => { tabLastUsed.current[page] = Date.now() }, [page])
   const dismissNotice = useCallback(() => { blockedOpen.current = null; openAfterClose.current = null; setNotice('') }, [])
@@ -295,5 +304,6 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     return () => window.removeEventListener('nexora:workspace-clean', markTabClean)
   }, [markTabClean])
 
-  return { page, setActivePage, setPage, moduleTabs, setModuleTabs, dirtyTabs, setDirtyTabs, notice, setNotice, closeModuleTab, closeTabForBlockedOpen, dismissNotice, tabLastUsed: tabLastUsed.current, confirmCloseModuleTab, pendingCloseTab, cancelCloseModuleTab: () => setPendingCloseTab(null), moveModuleTab, resetWorkspace }
+  const workCenterRail = workCenterRailForPage(page, moduleTabs.find(tab => tab.id === page)?.workCenterRail)
+  return { page, setActivePage, setPage, moduleTabs, workCenterRail, setModuleTabs, dirtyTabs, setDirtyTabs, notice, setNotice, closeModuleTab, closeTabForBlockedOpen, dismissNotice, tabLastUsed: tabLastUsed.current, confirmCloseModuleTab, pendingCloseTab, cancelCloseModuleTab: () => setPendingCloseTab(null), moveModuleTab, resetWorkspace }
 }
