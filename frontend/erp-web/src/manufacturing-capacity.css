@@ -17,6 +17,7 @@
 .mcap-cell.is-selected { border-color:var(--accent, var(--primary)); box-shadow:0 0 0 1px var(--accent, var(--primary)); }
 .mcap-details { margin-top:16px; padding:16px; border:1px solid var(--border-color, var(--border)); border-radius:10px; background:var(--surface, var(--bg)); }
 .mcap-details h2 { margin:0 0 12px; font-size:15px; }
+.mcap-detail-status { margin:0; color:var(--nx-muted); }
 .mcap-order-link { padding:0; border:0; background:none; color:var(--accent, var(--primary)); text-decoration:underline; cursor:pointer; }
 .mcap-empty { display:grid; justify-items:center; gap:8px; padding:48px 16px; border:1px dashed var(--border-color, var(--border)); border-radius:10px; color:var(--text-secondary, var(--text-muted)); }
 .mcap-error { margin:12px 0; padding:10px; color:var(--nx-bad); }
