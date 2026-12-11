@@ -76,6 +76,17 @@
   }
 }
 .list-template-control-row > .list-template-filters { flex: 2 1 320px; min-width: min(100%, 320px); }
+/* The known delivery layout uses one filter surface, even when the search and selects wrap. */
+.list-template-filter-band > .list-template-filters { flex: 0 1 320px; }
+.list-template-filter-band > .list-template-band-chips { flex: 1 1 100%; min-width: 0; }
+.list-template-filter-band > .list-template-band-chips:empty { display: none; }
+#root .app-shell .list-template-filter-band .tenant-page-filter-bar.is-inline.nx-filter-panel {
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0;
+}
 .list-template-title-badges { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .list-template-main { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-width: 0; }
 .list-template-list { flex: 1 1 0; width: 100%; min-width: 0; container-type: inline-size; container-name: list-box; }

@@ -38,6 +38,35 @@ export function layoutListTemplate<C extends Component>(components: C[]): ListLa
   };
 }
 
+/**
+ * Co-locate just the known delivery filter layout. A firm's custom definition may use these IDs with
+ * a different shape; leave that layout alone. Tenant labels may differ without changing the shape.
+ */
+export function deliveryFilterChips<C extends Component>(screenKey: string | undefined, layout: ListLayout<C>): C | undefined {
+  if (screenKey !== "sales-deliveries" || layout.list.id !== "liste" || layout.above.length !== 4) return;
+  const known = (item: C | null | undefined, id: string, type: string, keys: readonly string[]): item is C =>
+    !!item && item.id === id && item.name === id && item.type === type
+      && Object.keys(item.props ?? {}).every(key => keys.includes(key));
+  const find = (id: string) => layout.above.find(item => item.id === id);
+  const search = layout.filters, card = find("suzgecSecimleri"), chips = find("secimCipleri");
+  const selects = ["durumSecimi", "faturaSecimi"];
+  const hasSelects = (item: C) => {
+    const inputs = item.props?.inputs;
+    return Array.isArray(inputs) && inputs.length === selects.length && selects.every((id, index) => inputs[index] === id);
+  };
+  if (!known(search, "suzgec", "filterBar", ["slot", "table", "search", "searchPlaceholder", "searchParam"])
+    || search.props?.table !== layout.list.id || search.props.search !== true || search.props.searchParam !== "q"
+    || !known(card, "suzgecSecimleri", "formCard", ["slot", "title", "layout", "inputs"])
+    || card.props?.layout !== "inline" || !hasSelects(card)
+    || !known(chips, "secimCipleri", "filterChips", ["slot", "inputs"]) || !hasSelects(chips)) return;
+  for (const id of selects) {
+    const input = find(id);
+    if (!known(input, id, "input", ["slot", "inputType", "label", "staticOptions"])
+      || input.props?.inputType !== "select" || !Array.isArray(input.props.staticOptions)) return;
+  }
+  return chips;
+}
+
 /** Gizli giriş (`input` + `hidden: true`): hiçbir şey çizmez, yalnız değeri kapsamda tutar (ör. sales-orders `sevkSayfaBoyutu`). */
 export const isHiddenInput = (component: Component) => component.type === 'input' && component.props?.hidden === true;
 /** Yalnız gizli girişlerden oluşmayan, yani ekranda bir şey çizen bileşen listesi mi. */

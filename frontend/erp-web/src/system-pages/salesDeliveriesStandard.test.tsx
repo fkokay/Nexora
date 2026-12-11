@@ -75,7 +75,7 @@ const openDelivery = async (code: string) => {
 };
 
 describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v3 preview standard with the customer column and catalog-backed queries', () => {
+  it('is a v5 preview standard with the customer column and catalog-backed queries', () => {
     expect(h.standard).toMatchObject({ screenKey: KEY, version: 5, stage: 'preview' });
     expect(h.standard.definition.components.find((component) => component.id === 'liste')?.props?.columns).toContain('customerName');
     const names = new Set(catalog.operations.map((operation) => operation.name));
@@ -97,6 +97,60 @@ describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(metric.textContent).toContain('1'), T);
     fireEvent.click(metric);
     await waitFor(() => expect(query(h.lastGet('/api/sales/deliveries/all').url).get('unbilledOnly')).toBe('true'), T);
+  });
+
+  it('keeps search, status and invoicing filters and original clear actions in one standard band', async () => {
+    h.setup();
+    const region = await screen.findByRole('group', { name: 'İrsaliye süzgeçleri' }, T);
+    await screen.findByText('SI-3', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
+    expect(region.classList.contains('nx-filter-panel')).toBe(true);
+    expect(region.parentElement?.querySelectorAll('.list-template-filter-band')).toHaveLength(1);
+    const filters = within(region);
+    const type = await filters.findByLabelText('Durum');
+    const invoicing = filters.getByLabelText('Fatura');
+    const search = filters.getByLabelText('Ara');
+    const latest = () => query(h.lastGet('/api/sales/deliveries/all').url);
+    fireEvent.change(search, { target: { value: 'IRS' } });
+    fireEvent.change(type, { target: { value: 'Posted' } });
+    fireEvent.change(invoicing, { target: { value: 'true' } });
+    await waitFor(() => {
+      expect(latest().get('q')).toBe('IRS');
+      expect(latest().get('status')).toBe('Posted');
+      expect(latest().get('unbilledOnly')).toBe('true');
+    }, T);
+    const chips = within(filters.getByRole('group', { name: 'Etkin süzgeçler' }));
+    expect(chips.getByText('Sevk edildi')).toBeTruthy();
+    expect(chips.getByText('Faturalanmamış')).toBeTruthy();
+    await waitFor(() => expect((filters.getByRole('button', { name: 'Temizle', exact: true }) as HTMLButtonElement).disabled).toBe(false), T);
+    fireEvent.click(filters.getByRole('button', { name: 'Temizle', exact: true }));
+    await waitFor(() => {
+      expect(latest().get('q')).toBeNull();
+      expect(latest().get('status')).toBe('Posted');
+      expect(latest().get('unbilledOnly')).toBe('true');
+    }, T);
+    fireEvent.click(chips.getByRole('button', { name: 'Tüm süzgeçleri temizle' }));
+    await waitFor(() => {
+      expect(latest().get('status')).toBeNull();
+      expect(latest().get('unbilledOnly')).not.toBe('true');
+    }, T);
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('lays out compatible published labels unchanged and leaves incompatible saved shapes untouched', async () => {
+    const compatible = structuredClone(h.standard.definition);
+    compatible.components.find(item => item.id === 'durumSecimi')!.props!.label = 'Sevk aşaması';
+    h.setup('TenantAdmin', compatible);
+    const band = await screen.findByRole('group', { name: 'İrsaliye süzgeçleri' }, T);
+    expect(within(band).getByLabelText('Sevk aşaması')).toBeTruthy();
+    cleanup();
+    const different = structuredClone(compatible);
+    const custom = different.components.find(item => item.id === 'secimCipleri')!;
+    custom.props!.inputs = ['durumSecimi'];
+    h.setup('TenantAdmin', different);
+    await screen.findByLabelText('Sevk aşaması', {}, T);
+    expect(screen.queryByRole('group', { name: 'İrsaliye süzgeçleri' })).toBeNull();
+    expect(screen.getByLabelText('Fatura')).toBeTruthy();
+    expect(screen.getByLabelText('Ara')).toBeTruthy();
   });
 
   it('Yeni and Aç open the Belge page for any row (standalone included); the old screen button is gone', async () => {

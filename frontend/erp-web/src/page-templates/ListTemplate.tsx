@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ShellSearchContext, useListMode } from "./listResponsive";
 import { useFillHeight } from "./useFillHeight";
-import { drawsSomething, isHiddenInput, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
+import { deliveryFilterChips, drawsSomething, isHiddenInput, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
 
 const inputIds = (component: Component) => Array.isArray(component.props?.inputs)
   ? component.props.inputs.filter((id): id is string => typeof id === "string") : [];
@@ -15,11 +15,12 @@ const inputIds = (component: Component) => Array.isArray(component.props?.inputs
  * Detay yeri kart grubu da olabilir (aynı yerde çizilir). Yalnız gizli girişler taşıyan `above` / `below` sarmalayıcı çizmez (girişler yine
  * kapsamda kalsın diye çizicisinden geçer). Pencereler gövdenin sonunda çizilir; kapalı pencere bir şey çizmez.
  */
-export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands }: {
+export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey }: {
   layout: ListLayout<C>; render: (component: C, isDetail?: boolean) => ReactNode; title: string; count: number | null;
   actions: ShellAction[]; detailOpen: boolean; notices?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
   commands?: ShellCommandsProps;
+  screenKey?: string;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const mode = useListMode(listRef);
@@ -44,7 +45,8 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       return !!input && !isHiddenInput(input) && input.props?.visibleWhen !== false;
     })));
   const aboveControlIds = new Set(aboveControls.map((item) => item.id));
-  const aboveContent = unclaimed.filter((item) => item.type === "badge" ? false : !aboveControlIds.has(item.id));
+  const bandChips = deliveryFilterChips(screenKey, layout);
+  const aboveContent = unclaimed.filter((item) => item.type !== "badge" && item !== bandChips && !aboveControlIds.has(item.id));
   const indicators = visible(layout.indicators);
   const below = visible(layout.below);
   const titleBadges = above.filter((item) => item.type === "badge");
@@ -60,9 +62,12 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(draw)}</div> : remainingAbove.map(draw)}
       {claimed.map(draw)}
       {indicators.length > 0 && <div className="list-template-indicators">{indicators.map(draw)}</div>}
-      {aboveControls.length > 0 && <div className="list-template-control-row">
+      {aboveControls.length > 0 && <div className={`list-template-control-row${bandChips ? " list-template-filter-band list-v2 nx-filter-panel" : ""}`}
+        role={bandChips ? "group" : undefined} aria-label={bandChips ? "İrsaliye süzgeçleri" : undefined}>
+        {bandChips && filters && <div className="list-template-filters">{draw(filters)}</div>}
         {aboveControls.map((item) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>)}
-        {filters && <div className="list-template-filters">{draw(filters)}</div>}
+        {!bandChips && filters && <div className="list-template-filters">{draw(filters)}</div>}
+        {bandChips && <div className="list-template-band-chips">{draw(bandChips)}</div>}
       </div>}
       {afterControlAlerts.length > 0 && <div className="list-template-above list-template-after-controls">{afterControlAlerts.map(draw)}</div>}
       {filters && !aboveControlsWithFilters && <div className="list-template-filters">{draw(filters)}</div>}
