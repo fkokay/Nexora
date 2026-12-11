@@ -8,6 +8,9 @@ import { moveInGroup, removeFromGroup } from "./dialogsModel";
 import { GROUP_NOTE, GroupPanel } from "./GroupPanel";
 import type { ModelComponent, ModelDefinition } from "./listPanelModel";
 import { TemplateInspector } from "./TemplateInspector";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -43,6 +46,37 @@ describe("GroupPanel (taslak 12)", () => {
     expect(html).toContain(GROUP_NOTE);
     const host = mount(() => {});
     expect(members(host)).toEqual(["Taslak", "Onaylı", "Zincir metni"]);
+  });
+
+  it("edits customer detail fields and actions as ordered arrays through the template inspector", () => {
+    const initial = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../../../src/Hosts/AIERP.Api/SystemPages/Standards/customers.json"), "utf8")).definition as ModelDefinition;
+    const card = initial.components.find((item) => item.id === "detayKarti")!;
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    mounted.push({ root, host });
+    const onChange = vi.fn<(def: ModelDefinition) => void>();
+    const Harness = () => {
+      const [def, setDef] = useState(initial);
+      return <TemplateInspector component={def.components.find((item) => item.id === card.id)!} legacy={null}
+        list={{ definition: def, catalog: null, catalogStatus: "ready", operationOf: () => undefined, isTenantAdmin: true, onChange: (next) => { onChange(next); setDef(next); } }} tokens={[]} onPlace={() => {}}/>;
+    };
+    act(() => root.render(<Harness/>));
+    const fields = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Alt başlık alanları"]')!;
+    const actions = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Alt eylem düğmeleri"]')!;
+    expect(fields.value).toBe((card.props.subtitleFields as string[]).join("\n"));
+    expect(actions.value).toBe((card.props.actionIds as string[]).join("\n"));
+    const write = (field: HTMLTextAreaElement, value: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    write(fields, "groupName\ncode");
+    expect(onChange.mock.lastCall![0].components.find((item) => item.id === card.id)!.props.subtitleFields).toEqual(["groupName", "code"]);
+    write(actions, "yeniSiparis\nyeniTeklif");
+    expect(onChange.mock.lastCall![0].components.find((item) => item.id === card.id)!.props.actionIds).toEqual(["yeniSiparis", "yeniTeklif"]);
+    write(actions, "geçersiz kod");
+    expect(actions.getAttribute("aria-invalid")).toBe("true");
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 
   it("uses the given condition editor instead of Her zaman", () => {

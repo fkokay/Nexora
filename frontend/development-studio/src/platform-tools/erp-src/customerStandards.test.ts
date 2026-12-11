@@ -70,3 +70,25 @@ describe("Toplu silme (bulkDeleteQuery) tasarımcıda", () => {
     expect(listeOf(asUpdate).props).not.toHaveProperty("bulkDeleteQuery");
   });
 });
+
+describe("Vade seçiminin başka bir girişi doldurması", () => {
+  const standard = JSON.parse(customerCreateJson) as Standard;
+  const { definition } = standard;
+  const fillsInputOf = (components: Component[]) => flatten(components).find((component) => component.id === "vadeSecimi")?.props.fillsInput;
+  const reconcile = (components: Component[]) => reconcileDefinition(
+    { ...definition, schemaVersion: 2, components } as never,
+    { catalog: { status: "loading" } },
+  ) as unknown as Standard["definition"];
+
+  it("açılır liste dolacak alanı bağlar, hedef giriş silinince bağ kalkar", () => {
+    expect(fillsInputOf(reconcile(structuredClone(definition.components)).components)).toBe("vadeGunu");
+    const withoutTarget = (components: Component[]): Component[] => components.filter((component) => component.id !== "vadeGunu")
+      .map((component) => component.children ? { ...component, children: withoutTarget(component.children) } : component);
+    expect(fillsInputOf(reconcile(withoutTarget(definition.components)).components)).toBeUndefined();
+  });
+
+  it("giriş türü değişince artık geçersiz olan bağ kaldırılır", () => {
+    expect(designerInternals.inputTypeReset("lookup", { fillsInput: "vadeGunu" })).toHaveProperty("fillsInput", undefined);
+    expect(designerInternals.inputTypeReset("select", { fillsInput: "vadeGunu" })).not.toHaveProperty("fillsInput");
+  });
+});

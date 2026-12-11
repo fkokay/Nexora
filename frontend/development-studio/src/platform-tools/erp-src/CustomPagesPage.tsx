@@ -66,6 +66,7 @@ import { loadCatalog, type ActiveCatalog } from "./page-designer/catalogClient";
 import { definitionNeedsAdmin } from "./page-designer/queryPageLock";
 import { TEMPLATE_CANVAS_FALLBACK, TemplateInspector, usesTemplateInspector } from "./page-designer/panel/TemplateInspector";
 import { fieldTokens } from "./page-designer/panel/consultantText";
+import { DetailCardFields, FillsInputField, StaticOptionsField } from "./page-designer/ReferenceFields";
 import { stringList, withOperationParameters, type ModelComponent, type ModelDefinition } from "./page-designer/panel/listPanelModel";
 import { addField, addLines, addNote, linesSourceUsable, recordPartTab, recordQuery, recordTabs, MAX_SECTION_FIELDS } from "./page-designer/panel/recordModel";
 import type { RecordSelection } from "./page-designer/panel/RecordPanel";
@@ -258,11 +259,13 @@ const managedKeys = new Set(["size", "backdropClose", "text", "title", "label", 
   "search", "searchPlaceholder", "searchColumns", "searchParam", "filters",
   // Aranabilir açılır liste ve ilk seçenek varsayılanı.
   "searchable", "defaultFirst",
+  // Ortak detay panelinin sıralı alt başlık alanları ve düğmeleri.
+  "subtitleFields", "actionIds",
   // Seçim → ayrıntı ekranları: alana değer ata, satır açılınca, Adımlar ve Kayıt özeti.
   "assignments", "rowOpenAction", "steps", "activeWhen", "subtitle", "fieldFormats", "fieldUnits", "buttons",
   // Seçim hücreli kalem tablosu: otomatik istek kimliği, seçenek koşulu, bağımlı temizleme, seçim sütunu ayarları, en az satır
   // ve gerekçe isteminin açıklaması / sınırı.
-  "autoId", "readOnly", "optionsWhen", "clearsOnChange", "columnOptionsWhen", "columnStaticOptions", "minRows", "promptText", "promptMaxLength",
+  "autoId", "readOnly", "optionsWhen", "clearsOnChange", "fillsInput", "columnOptionsWhen", "columnStaticOptions", "minRows", "promptText", "promptMaxLength",
   // Gezinme düğmeleri (bağlantı, ERP ekranı, sayfa): "Eylem" bölümündeki gezinme alanlarında düzenlenir.
   ...Object.values(NAVIGATION_PROPS).flat(), "target",
   // İşlem Çubuğu İşlemler › "Kaydet ve yeni".
@@ -289,7 +292,7 @@ const lookupReset: Record<string, undefined> = { optionDescriptionColumn: undefi
  */
 const inputTypeReset = (value: string, props: Record<string, PropValue>): Record<string, PropValue | undefined> => ({
   ...(value !== "lookup" ? { ...lookupReset, ...(value === "select" ? { staticOptions: props.staticOptions, optionDescriptionColumn: props.optionDescriptionColumn } : {}) } : {}),
-  ...(value !== "select" ? { searchable: undefined, allowCustom: undefined } : {}),
+  ...(value !== "select" ? { searchable: undefined, allowCustom: undefined, fillsInput: undefined } : {}),
   ...(value !== "text" ? { multiline: undefined } : {}),
   ...(value !== "text" && value !== "number" ? { presets: undefined } : {}),
   ...(value !== "select" && value !== "lookup" ? { defaultFirst: undefined, optionsWhen: undefined } : {}),
@@ -491,17 +494,26 @@ function clearTargetOk(entry: string, selfId: string, inputIds: ReadonlySet<stri
   if (dot < 0) return entry !== selfId && inputIds.has(entry);
   return gridColumns.get(entry.slice(0, dot))?.has(entry.slice(dot + 1)) === true;
 }
-/** Girişin `clearsOnChange` listesi: silinen giriş ve tabloda olmayan sütun kalkar; liste boşalınca özellik silinir. Değişmezse aynı nesne. */
+/** Silinen giriş ve tablo sütunlarına kalan bağları temizler. */
 function cleanInputProps(component: PageComponent, inputIds: ReadonlySet<string>, gridColumns: ReadonlyMap<string, ReadonlySet<string>>): PageComponent {
-  if (component.type !== "input" || !("clearsOnChange" in component.props)) return component;
-  const raw = Array.isArray(component.props.clearsOnChange) ? component.props.clearsOnChange : [];
-  const seen = new Set<string>();
-  const kept = raw.filter((entry): entry is string => typeof entry === "string" && !seen.has(entry) && !!seen.add(entry)
-    && clearTargetOk(entry, component.id, inputIds, gridColumns)).slice(0, MAX_CLEARS_ON_CHANGE);
-  if (sameList(raw, kept)) return component;
+  if (component.type !== "input") return component;
   const props = { ...component.props };
-  if (kept.length > 0) props.clearsOnChange = kept; else delete props.clearsOnChange;
-  return { ...component, props };
+  let changed = false;
+  if ("clearsOnChange" in props) {
+    const raw = props.clearsOnChange;
+    const seen = new Set<string>();
+    const kept = (Array.isArray(raw) ? raw : []).filter((entry): entry is string => typeof entry === "string" && !seen.has(entry) && !!seen.add(entry)
+      && clearTargetOk(entry, component.id, inputIds, gridColumns)).slice(0, MAX_CLEARS_ON_CHANGE);
+    if (!sameList(raw, kept)) {
+      if (kept.length > 0) props.clearsOnChange = kept; else delete props.clearsOnChange;
+      changed = true;
+    }
+  }
+  if ("fillsInput" in props && (props.inputType !== "select" || typeof props.fillsInput !== "string" || props.fillsInput === component.id || !inputIds.has(props.fillsInput))) {
+    delete props.fillsInput;
+    changed = true;
+  }
+  return changed ? { ...component, props } : component;
 }
 /** Adlı düzenlenebilir tabloların sütun kodları (bağımlı temizleme hedefleri için). */
 const gridColumnCodes = (components: PageComponent[]) => new Map(cardTree.flattenComponents(components)
@@ -1126,29 +1138,6 @@ const templates: Template[] = [
     }),
   },
 ];
-
-/**
- * Arama kutusunun sabit seçenekleri: metin yerelde tutulur (yeni satır yazılabilsin); kaydedilen değer boş satırları
- * içermez ve en çok 20 öğedir. Fazlası için uyarı gösterilir. Değer dışarıdan değişirse (geri al) metin yeniden kurulur.
- */
-function StaticOptionsField({ value, onChange, max = MAX_STATIC_OPTIONS, disabled = false }: { value: string[]; onChange: (next: string[]) => void; max?: number; disabled?: boolean }) {
-  const [draft, setDraft] = useState(() => value.join("\n"));
-  const linesOf = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
-  const joined = value.join("\n");
-  // Yalnız dış değer değişince eşitlenir (yazarken taslaktaki boş satırlar korunur).
-  useEffect(() => {
-    if (!sameList(value, linesOf(draft).slice(0, max))) setDraft(joined);
-  }, [joined]);
-  const tooMany = linesOf(draft).length > max;
-  return <>
-    <textarea rows={3} value={draft} spellCheck={false} disabled={disabled} onChange={(event) => {
-      setDraft(event.target.value);
-      const next = linesOf(event.target.value).slice(0, max);
-      if (!sameList(value, next)) onChange(next);
-    }}/>
-    {tooMany && <small className="pd-query-warning">En fazla {max} satır; fazlası kaydedilmez.</small>}
-  </>;
-}
 
 type Props = {
   token: string; role: string; platformOrigin?: string; initialPageId?: string | null; initialCreate?: boolean; embedded?: boolean; onBack?: () => void;
@@ -4350,6 +4339,8 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
               })}
               {Object.entries(selected.props).filter(([key]) => !managedKeys.has(key)).map(([key, value]) => <label key={key} className="pd-field">{key}<input value={Array.isArray(value) ? value.join(", ") : String(value)} onChange={(event) => updateComponent(selected.id, key, event.target.value)}/></label>)}
               {contentFields[selected.type].some((field) => bindableKeys.has(field.key) && field.kind !== "number" && field.kind !== "variant") && <p className="pd-binding-note">Metinlere <code>{"{{"}</code> yazarak ya da aşağıdaki <b>Kullanılabilir değişkenler</b> listesinden tıklayarak değişken ekleyin. {bindingNote}</p>}
+              {selected.type === "card" && <DetailCardFields card={selected} disabled={!canEdit}
+                onChange={(key, value) => patchComponent(selected.id, { [key]: value.length ? value : undefined })}/>}
               {selected.type === "badge" && <div className="pd-field">Değere göre ton<ToneMapEditor value={toneMapEntries} disabled={!canEdit} onChange={(next) => patchComponent(selected.id, { toneMap: next.length ? next : undefined })}/><small>Metin bu değerlerden biriyse ton otomatik seçilir; eşleşmezse yukarıdaki ton kullanılır.</small></div>}
               {selected.type === "text" && <label className="pd-field">Parçalar<small>Her satıra bir parça yazın; " · " ile birleşir ve bütün değişkenleri boş olan parça (etiketiyle) gösterilmez. Doluysa yukarıdaki metnin yerine geçer.</small><textarea rows={4} value={Array.isArray(selected.props.parts) ? selected.props.parts.join("\n") : ""} onChange={(event) => {
                 const parts = event.target.value.split("\n").map((item) => item.trim()).filter(Boolean);
@@ -4389,6 +4380,8 @@ export default function CustomPagesPage({ token, role, platformOrigin, initialPa
                   <small>Seçeneklerde tam karşılığı olmayan yazılan metin de seçilebilir (ör. yurt dışı il adı).</small>
                 </>}
                 {defaultFirstField(selected)}
+                <FillsInputField input={selected} components={allComponents} disabled={!canEdit}
+                  onChange={(value) => patchComponent(selected.id, { fillsInput: value || undefined })}/>
               </>}
               {(selected.props.inputType ?? "text") === "text" && <>
                 <label className="pd-check"><input type="checkbox" checked={selected.props.multiline === true} disabled={!canEdit} onChange={(event) => patchComponent(selected.id, { multiline: event.target.checked ? true : undefined })}/>Çok satırlı</label>

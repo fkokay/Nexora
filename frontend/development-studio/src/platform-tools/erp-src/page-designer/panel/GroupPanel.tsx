@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { fromConsultantText, toConsultantText, type FieldToken } from "./consultantText";
 import { addToGroup, groupAddableTypes, isGroup, moveInGroup, removeFromGroup } from "./dialogsModel";
+import { DetailCardFields, type DetailCardKey } from "../ReferenceFields";
 import { DraftInput } from "./DraftInput";
 import type { ModelComponent, ModelDefinition } from "./listPanelModel";
 import "./component-panel.css";
@@ -43,9 +44,9 @@ export function GroupPanel({ def, groupId, disabled, onChange, visibility, token
   if (!isGroup(group)) return null;
   const children = (group.children as ModelComponent[]).filter((child) => !!child && typeof child === "object");
   const change = (components: ModelComponent[]) => { if (!disabled && components !== def.components) onChange({ ...def, components }); };
-  const patch = (key: "title" | "description", value: string) => {
+  const patch = (key: "title" | "description" | DetailCardKey, value: string | string[]) => {
     const props = { ...group.props };
-    if (value.trim()) props[key] = value; else delete props[key];
+    if (typeof value === "string" ? value.trim() : value.length) props[key] = value; else delete props[key];
     change(def.components.map((component) => component === group ? { ...component, props } : component));
   };
   const [dragId, setDragId] = useState<string | null>(null);
@@ -66,6 +67,7 @@ export function GroupPanel({ def, groupId, disabled, onChange, visibility, token
       {humanText(title, tokens).startsWith("Seçili satırdan") && <small className="cpanel-note">{humanText(title, tokens)}</small>}
       <DraftInput label="Açıklama" value={shownDescription.unknown ? "" : shownDescription.text} maxLength={MAX_DESCRIPTION} disabled={disabled} onCommit={(value) => patch("description", fromConsultantText(value, tokens, description))}/>
       {humanText(description, tokens).startsWith("Seçili satırdan") && <small className="cpanel-note">{humanText(description, tokens)}</small>}
+      <DetailCardFields card={group} disabled={disabled} className="cpanel-q" controlClassName="cpanel-txt" onChange={patch}/>
       <div className="cpanel-q">Ne zaman görünsün</div>
       {visibility ?? <div className="cpanel-seg"><button type="button" className="on" disabled>Her zaman</button></div>}
       <div className="cpanel-q">Üyeler</div>

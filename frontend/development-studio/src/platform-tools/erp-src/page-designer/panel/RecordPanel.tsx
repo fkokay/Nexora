@@ -2,6 +2,8 @@ import { Children, useEffect, useState, type DragEvent, type MouseEvent, type Re
 import type { ActiveCatalog, CatalogAction, CatalogColumn, CatalogDataSource } from "../catalogClient";
 import { RECORD_SOURCE_HINT } from "../pageTemplates";
 import type { ConditionPath } from "../ConditionBuilder";
+import { flattenComponents } from "../cardChildren";
+import { FillsInputField } from "../ReferenceFields";
 import { CommandsSection, type CommandsPage } from "./CommandsSection";
 import { saveSteps } from "./commandsModel";
 import { CustomFieldsPanel } from "./ExtrasPanels";
@@ -354,6 +356,8 @@ function FieldPanel(props: PartProps) {
       {(locks?.required || locks?.readOnly) && <p className="cpanel-note">{RECORD_LOCK_NOTE}</p>}
       <DraftText label="Yardım metni" value={text(field.props.description)} maxLength={300} placeholder="Kullanıcıya küçük bir ipucu" disabled={disabled}
         onCommit={(value) => change(setFieldProps(def, id, { description: value }, catalog ?? undefined))}/>
+      <FillsInputField input={field} components={flattenComponents(def.components)} disabled={disabled} className="cpanel-q"
+        onChange={(fillsInput) => change(setFieldProps(def, id, { fillsInput }, catalog ?? undefined))}/>
       {developer !== null ? <div className="cpanel-dev">{`Yazılımcının hazırladığı · ${developer}`}</div>
         : catalog && <p className="cpanel-warn" role="status">{RECORD_MISSING_IN_CATALOG}</p>}
     </section>
