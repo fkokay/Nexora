@@ -20013,6 +20013,22 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(365);
 
+                    b.Property<Guid?>("ArchiveRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("ArchivedErpState")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ArchivedStudioState")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("ArchivedWasActive")
+                        .HasColumnType("bit");
+
                     b.Property<string>("BaseCurrencyCode")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -20023,6 +20039,11 @@ namespace AIERP.Platform.Infrastructure.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("IsTest")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Name")
                         .IsRequired()

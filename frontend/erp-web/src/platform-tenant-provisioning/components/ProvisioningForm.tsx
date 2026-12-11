@@ -14,12 +14,13 @@ type Props = {
   error: string;
   busy: boolean;
   onChange: (field: keyof ProvisioningRequest, value: string) => void;
+  onTestChange: (checked: boolean) => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
 };
 
 const RequiredMark = () => <span aria-hidden="true"> *</span>;
 
-export default function ProvisioningForm({ form, error, busy, onChange, onSubmit }: Props) {
+export default function ProvisioningForm({ form, error, busy, onChange, onTestChange, onSubmit }: Props) {
   const sectorLabelId = useId();
   const sectorNoteId = useId();
   const adminNoteId = useId();
@@ -98,6 +99,11 @@ export default function ProvisioningForm({ form, error, busy, onChange, onSubmit
             </label>
           </div>
         </fieldset>
+
+        <label className="platform-provisioning-test-toggle">
+          <input type="checkbox" checked={form.isTest === true} onChange={(event) => onTestChange(event.target.checked)} />
+          Test firması olarak işaretle
+        </label>
 
         <fieldset className="platform-provisioning-admin-fields" aria-describedby={adminNoteId}>
           <legend>Firma yöneticisi</legend>

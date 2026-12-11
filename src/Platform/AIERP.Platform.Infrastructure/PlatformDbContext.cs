@@ -384,6 +384,8 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.Slug).HasMaxLength(100);
             e.Property(x => x.BaseCurrencyCode).HasMaxLength(3).IsFixedLength().HasDefaultValue("TRY");
             e.Property(x => x.SectorProfile).HasMaxLength(16).IsUnicode(false);
+            e.Property(x => x.IsTest).HasDefaultValue(false);
+            e.Property(x => x.ArchiveRevision).IsConcurrencyToken();
             e.Property(x => x.AuditRetentionDays).HasDefaultValue(365);
             e.ToTable(t => t.HasCheckConstraint("CK_Tenants_AuditRetentionDays", "[AuditRetentionDays] >= 30 AND [AuditRetentionDays] <= 3650"));
         });

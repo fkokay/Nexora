@@ -232,7 +232,7 @@ public sealed class IntegrationQueueIntegrationTests
         var deliveryId = Guid.NewGuid();
         await using (var scope = app.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
             var tenant = await db.Tenants.SingleAsync(x => x.Id == TenantA);
             var customer = new CustomerAccount { TenantId = TenantA, Tenant = tenant, Code = "C-DISP-1", Name = "Synthetic Buyer", TaxNumber = "1111111111" };
             customer.Addresses.Add(new CustomerAddress
@@ -275,8 +275,9 @@ public sealed class IntegrationQueueIntegrationTests
         {
             ["IntegrationQueue:EncryptionKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         });
-        builder.Services.AddDbContext<PlatformDbContext>(options => options.UseInMemoryDatabase(databaseName));
-        builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(databaseName));
+        // Platform and tenant tables intentionally use different EF models; do not share an InMemory store.
+        builder.Services.AddDbContext<PlatformDbContext>(options => options.UseInMemoryDatabase(databaseName + "-platform"));
+        builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(databaseName + "-tenant"));
         builder.Services.AddHttpClient();
         builder.Services.AddAuthentication("report-test")
             .AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("report-test", _ => { });
@@ -301,6 +302,13 @@ public sealed class IntegrationQueueIntegrationTests
             new Tenant { Id = TenantA, Name = "Tenant A", Slug = "tenant-a" },
             new Tenant { Id = TenantB, Name = "Tenant B", Slug = "tenant-b" });
         await db.SaveChangesAsync();
+
+        var tenantDb = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        await tenantDb.Database.EnsureCreatedAsync();
+        tenantDb.Tenants.AddRange(
+            new Tenant { Id = TenantA, Name = "Tenant A", Slug = "tenant-a" },
+            new Tenant { Id = TenantB, Name = "Tenant B", Slug = "tenant-b" });
+        await tenantDb.SaveChangesAsync();
         return app;
     }
 

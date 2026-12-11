@@ -18,6 +18,7 @@ export type ProvisioningRequest = {
   adminEmail: string
   adminDisplayName: string
   sectorProfile: string
+  isTest?: boolean
 }
 
 export type PlatformTenantSummary = {
@@ -30,4 +31,15 @@ export type PlatformTenantSummary = {
   licenseStatus: 'Unlicensed' | 'Active' | 'Expired' | 'Invalid'
   licenseTier: string | null
   licenseExpiresAt: string | null
+  isTest?: boolean
+  archivedAt?: string | null
+}
+
+export type CompanyLifecyclePreview = {
+  id: string
+  name: string
+  slug: string
+  action: 'archive' | 'restore'
+  confirmationToken: string | null
+  blockers: string[]
 }

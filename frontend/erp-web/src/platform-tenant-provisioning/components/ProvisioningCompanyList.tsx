@@ -7,6 +7,10 @@ type Props = {
   loading: boolean;
   error: string;
   onSearchChange: (value: string) => void;
+  archived: boolean;
+  lifecycleBusy: boolean;
+  onArchiveFilterChange: (archived: boolean) => void;
+  onLifecycle: (company: PlatformTenantSummary) => void;
 };
 
 export default function ProvisioningCompanyList({
@@ -15,6 +19,10 @@ export default function ProvisioningCompanyList({
   loading,
   error,
   onSearchChange,
+  archived,
+  lifecycleBusy,
+  onArchiveFilterChange,
+  onLifecycle,
 }: Props) {
   const filteredCompanies = companies.filter((company) =>
     `${company.name} ${company.slug}`
@@ -28,12 +36,16 @@ export default function ProvisioningCompanyList({
       aria-live="polite"
     >
       <div className="platform-provisioning-companies-heading">
-        <h2>Firma listesi</h2>
+        <h2>{archived ? "Arşivlenen firmalar" : "Firma listesi"}</h2>
         {!loading && (
           <span className="platform-provisioning-company-count">
             {companies.length}
           </span>
         )}
+      </div>
+      <div className="platform-provisioning-list-controls" role="group" aria-label="Firma durumuna göre liste">
+        <button type="button" aria-pressed={!archived} disabled={lifecycleBusy} onClick={() => onArchiveFilterChange(false)}>Tanımlı firmalar</button>
+        <button type="button" aria-pressed={archived} disabled={lifecycleBusy} onClick={() => onArchiveFilterChange(true)}>Arşivlenen firmalar</button>
       </div>
       {!loading && !error && companies.length > 0 && (
         <label className="platform-provisioning-company-search">
@@ -59,7 +71,7 @@ export default function ProvisioningCompanyList({
         </div>
       ) : companies.length === 0 ? (
         <div className="platform-provisioning-companies-empty">
-          Henüz tanımlı firma yok.
+          {archived ? "Arşivlenen firma yok." : "Henüz tanımlı firma yok."}
         </div>
       ) : filteredCompanies.length === 0 ? (
         <div className="platform-provisioning-companies-empty">
@@ -69,7 +81,7 @@ export default function ProvisioningCompanyList({
         <div className="platform-provisioning-company-list">
           {filteredCompanies.map((company) => {
             const databaseLabel =
-              company.provisioningState === "Ready"
+              company.archivedAt ? "ERP ve Studio verileri saklanıyor" : company.provisioningState === "Ready"
                 ? "Veritabanı hazır"
                 : company.provisioningState === "Failed"
                   ? "Veritabanı hatası"
@@ -98,14 +110,16 @@ export default function ProvisioningCompanyList({
                 <div className="platform-provisioning-company-info">
                   <b>{company.name}</b>
                   <small>
-                    {company.slug} · {company.baseCurrencyCode}
+                    {company.slug} · {company.baseCurrencyCode}{company.isTest ? " · Test firması" : ""}
                   </small>
                 </div>
                 <div className="platform-provisioning-company-state">
                   <span
                     className={`platform-provisioning-company-badge ${company.isActive ? "is-active" : company.provisioningState === "Failed" ? "is-failed" : "is-pending"}`}
                   >
-                    {company.isActive
+                    {company.archivedAt
+                      ? "Arşivlendi"
+                      : company.isActive
                       ? "Aktif"
                       : company.provisioningState === "Failed"
                         ? "Başarısız"
@@ -118,6 +132,15 @@ export default function ProvisioningCompanyList({
                     {licenseLabel}
                   </span>
                   <small>{licenseDetails}</small>
+                  <button
+                    className="platform-provisioning-lifecycle-button"
+                    type="button"
+                    disabled={lifecycleBusy}
+                    aria-label={(archived ? "Geri yükle: " : "Firmayı sil: ") + company.name}
+                    onClick={() => onLifecycle(company)}
+                  >
+                    {archived ? "Geri yükle" : "Firmayı sil"}
+                  </button>
                 </div>
               </article>
             );

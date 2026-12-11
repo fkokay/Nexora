@@ -80,6 +80,14 @@ public sealed class Tenant
     public string Slug { get; set; } = "";
     public bool IsActive { get; set; } = true;
     public string BaseCurrencyCode { get; set; } = "TRY";
+    /// <summary>Yalnız PlatformDB'de, açılışta açıkça belirtilen test firması işareti.</summary>
+    public bool IsTest { get; init; }
+    /// <summary>Platform-only reversible removal. Operational databases are retained.</summary>
+    public DateTimeOffset? ArchivedAt { get; set; }
+    public Guid? ArchiveRevision { get; set; }
+    public bool? ArchivedWasActive { get; set; }
+    public TenantDatabaseProvisioningState? ArchivedErpState { get; set; }
+    public TenantDatabaseProvisioningState? ArchivedStudioState { get; set; }
     /// <summary>Firma açılırken seçilen sektör profili; null "Genel". Yalnız PlatformDB'de tutulur.</summary>
     public string? SectorProfile { get; set; }
     public int AuditRetentionDays { get; set; } = 365;
@@ -359,7 +367,7 @@ public sealed class TenantAIProviderSettings
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-public enum TenantDatabaseProvisioningState { Provisioning = 1, Copying = 2, Ready = 3, Failed = 4 }
+public enum TenantDatabaseProvisioningState { Provisioning = 1, Copying = 2, Ready = 3, Failed = 4, Archived = 5 }
 
 public sealed class TenantDatabaseCatalogEntry
 {
