@@ -72,7 +72,10 @@ export type BelgeDocument = {
   allowedCreations: string[];
 };
 
-export type PreviewLine = { rowKey: string | null; lineSubtotal: number; discountAmount: number; taxAmount: number; lineTotal: number };
+export type PreviewLine = {
+  rowKey: string | null; lineSubtotal: number; discountAmount: number; taxAmount: number; lineTotal: number;
+  enteredCurrencyCode?: string; exchangeRate?: number;
+};
 export type PreviewTax = { code: string; name: string; rate: number; treatment: string; taxableAmount: number; amount: number };
 export type OrderPreview = {
   currencyCode: string; subtotal: number; discountTotal: number; taxTotal: number; grandTotal: number; lines: PreviewLine[]; taxes: PreviewTax[];

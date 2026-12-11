@@ -209,6 +209,7 @@
 .belge-activity ul { list-style: none; margin: 0; padding: 0; }
 .belge-activity li { font-size: 12px; padding: 4px 0; border-bottom: 1px dashed var(--nx-line-soft); display: flex; flex-wrap: wrap; gap: 4px; }
 .belge-activity time { color: var(--nx-muted); margin-left: auto; }
+.belge-template-page .tenant-page-grid-field-hint { display: block; margin-top: 4px; white-space: normal; color: var(--nx-muted); font-size: 11px; }
 .belge-note { color: var(--nx-muted); font-size: 12px; margin: 0 0 6px; }
 .belge-totals dl { margin: 0; }
 .belge-totals dl > div { display: flex; justify-content: space-between; padding: 3px 0; font-variant-numeric: tabular-nums; }

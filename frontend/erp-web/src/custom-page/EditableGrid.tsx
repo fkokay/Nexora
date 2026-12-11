@@ -28,7 +28,7 @@ function sourceCell(row: Record<string, unknown>, code: string): string {
  * üzere işaretlenir, "Geri al" ile geri alınır), yeni satırlar düzenlenir; `list`/`matrix` kiplerinde tüm satırlar düzenlenir.
  */
 export function EditableGrid({ id, title, description, mode, columns, state, sourceRows, rowKey, dispatch, errors, fixedRowLabel, addLabel, maxRows,
-  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, pickerLabel, totals = {}, calcText, lockedFor }: {
+  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, pickerLabel, totals = {}, calcText, hintFor, lockedFor }: {
   id: string; title: string; /** Başlığın altındaki açıklama (kalıplı pencerede satır tablosu); boşsa çizilmez. */ description?: string; mode: "stage" | "list" | "matrix"; columns: GridColumn[];
   state: GridState; sourceRows: Record<string, unknown>[]; rowKey: string; dispatch: (action: GridAction) => void;
   errors: Record<string, Record<string, string>>; fixedRowLabel: string; addLabel: string; maxRows: number;
@@ -41,6 +41,8 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
   totals?: Record<string, number>;
   /** Hesaplanan (`calc`) hücrenin metni (sunucu önizlemesinden; yoksa "—"). */
   calcText?: (column: GridColumn, draft: GridDraft) => string;
+  /** Optional context for an entered value, visible and read by assistive technology. */
+  hintFor?: (column: GridColumn, draft: GridDraft) => string | undefined;
   /** Satırın kilitli sütunları (`lockColumnsWhen`): hücre salt okunur "—" olarak çizilir. */
   lockedFor?: (draft: GridDraft) => ReadonlySet<string>;
 }) {
@@ -72,15 +74,18 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
         {message && <small className="tenant-page-input-error">{message}</small>}
       </td>;
     }
+    const hint = hintFor?.(column, draft);
+    const hintId = hint ? `${inputId}-hint` : undefined;
     const control = column.inputType === "checkbox"
       ? <input {...common} type="checkbox" checked={raw === true || raw === "true"} onChange={(event) => dispatch({ type: "edit", key: draft.key, code: column.code, value: event.target.checked })} />
-      : <input {...common} type={column.inputType === "text" ? "text" : column.inputType} value={typeof raw === "string" ? raw : ""}
+      : <input {...common} aria-describedby={hintId} type={column.inputType === "text" ? "text" : column.inputType} value={typeof raw === "string" ? raw : ""}
         step={column.inputType === "number" ? column.rules.step ?? "any" : undefined}
         min={column.inputType === "number" ? column.rules.min : undefined} max={column.inputType === "number" ? column.rules.max : undefined}
         maxLength={column.inputType === "text" ? column.rules.maxLength : undefined}
         onChange={(event) => dispatch({ type: "edit", key: draft.key, code: column.code, value: column.rules.upperCase ? event.target.value.toUpperCase() : event.target.value })} />;
     return <td key={column.code} className={message ? "is-invalid" : undefined}>
       {control}
+      {hint && <small id={hintId} className="tenant-page-grid-field-hint">{hint}</small>}
       {message && <small className="tenant-page-input-error">{message}</small>}
     </td>;
   };
