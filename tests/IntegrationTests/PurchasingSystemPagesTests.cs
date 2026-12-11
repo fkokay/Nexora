@@ -34,7 +34,7 @@ public sealed class PurchasingSystemPagesTests
     /// <summary>Current version per standard: quote creation was added as a request-backed dialog.</summary>
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 5, ["sales-purchase-quotes"] = 3, ["sales-purchasing"] = 9, ["sales-purchase-delivery-notes"] = 4,
+        ["sales-requests"] = 5, ["sales-purchase-quotes"] = 4, ["sales-purchasing"] = 9, ["sales-purchase-delivery-notes"] = 4,
     };
 
     /// <summary>Non-purchasing reads a purchasing standard may bind (pickers of the Faz 2 line forms).</summary>
@@ -191,7 +191,9 @@ public sealed class PurchasingSystemPagesTests
             var op = Op((string)query["operation"]!);
             Assert.Equal("write", op.Kind);
             var buttons = components.Where(x => (string?)x["props"]?["queryId"] == id).ToArray();
-            var dialogs = components.Where(x => (string)x["type"]! == "dialog" && (string?)x["props"]?["saveQuery"] == id).ToArray();
+            var dialogs = components.Where(x => (string)x["type"]! == "dialog" &&
+                ((string?)x["props"]?["saveQuery"] == id ||
+                 (x["props"]?["saveSequence"] as JsonArray)?.Any(step => (string?)step == id) == true)).ToArray();
             Assert.True(buttons.Length + dialogs.Length > 0, $"{key}/{id}: yazma sorgusu bir düğmeye bağlı değil");
             foreach (var button in buttons)
             {

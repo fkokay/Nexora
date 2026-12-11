@@ -3,9 +3,73 @@
   "title": "Satınalma teklifleri",
   "description": "Taleplere gelen tedarikçi tekliflerini, geçerlilik tarihlerini ve seçilen teklifleri izleyin.",
   "module": "Satın Alma",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
+    "component:teklifSayacSayfaBoyutu": {
+      "since": 4,
+      "label": "Teklif sayacı sayfa boyutu"
+    },
+    "component:degerlendirilenTeklifDurumu": {
+      "since": 4,
+      "label": "Değerlendiriliyor sayaç durumu"
+    },
+    "query:degerlendirilenTeklifSayisi": {
+      "since": 4,
+      "label": "Değerlendiriliyor teklif sayısı",
+      "requires": [
+        "component:suzgec",
+        "component:degerlendirilenTeklifDurumu",
+        "component:teklifSayacSayfaBoyutu"
+      ]
+    },
+    "component:degerlendirilenTeklifGostergesi": {
+      "since": 4,
+      "label": "Değerlendiriliyor teklif göstergesi",
+      "requires": [
+        "query:degerlendirilenTeklifSayisi"
+      ]
+    },
+    "component:secilenTeklifDurumu": {
+      "since": 4,
+      "label": "Seçildi sayaç durumu"
+    },
+    "query:secilenTeklifSayisi": {
+      "since": 4,
+      "label": "Seçildi teklif sayısı",
+      "requires": [
+        "component:suzgec",
+        "component:secilenTeklifDurumu",
+        "component:teklifSayacSayfaBoyutu"
+      ]
+    },
+    "component:secilenTeklifGostergesi": {
+      "since": 4,
+      "label": "Seçildi teklif göstergesi",
+      "requires": [
+        "query:secilenTeklifSayisi"
+      ]
+    },
+    "component:secilmeyenTeklifDurumu": {
+      "since": 4,
+      "label": "Seçilmedi sayaç durumu"
+    },
+    "query:secilmeyenTeklifSayisi": {
+      "since": 4,
+      "label": "Seçilmedi teklif sayısı",
+      "requires": [
+        "component:suzgec",
+        "component:secilmeyenTeklifDurumu",
+        "component:teklifSayacSayfaBoyutu"
+      ]
+    },
+    "component:secilmeyenTeklifGostergesi": {
+      "since": 4,
+      "label": "Seçilmedi teklif göstergesi",
+      "requires": [
+        "query:secilmeyenTeklifSayisi"
+      ]
+    },
     "component:komutlar": {
       "since": 1,
       "label": "İşlem çubuğu",
@@ -256,6 +320,96 @@
   "definition": {
     "schemaVersion": 2,
     "components": [
+      {
+        "id": "teklifSayacSayfaBoyutu",
+        "type": "input",
+        "name": "teklifSayacSayfaBoyutu",
+        "props": {
+          "inputType": "text",
+          "label": "Teklif sayacı sayfa boyutu",
+          "hidden": true,
+          "defaultValue": "1",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "degerlendirilenTeklifDurumu",
+        "type": "input",
+        "name": "degerlendirilenTeklifDurumu",
+        "props": {
+          "inputType": "text",
+          "label": "Değerlendiriliyor sayaç durumu",
+          "hidden": true,
+          "defaultValue": "Submitted",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "degerlendirilenTeklifGostergesi",
+        "type": "metric",
+        "name": "degerlendirilenTeklifGostergesi",
+        "props": {
+          "title": "Değerlendiriliyor",
+          "value": "{{degerlendirilenTeklifSayisi.meta.totalCount}}",
+          "format": "number",
+          "icon": "hourglass",
+          "variant": "info",
+          "description": "Aramaya uyan teklifler",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "secilenTeklifDurumu",
+        "type": "input",
+        "name": "secilenTeklifDurumu",
+        "props": {
+          "inputType": "text",
+          "label": "Seçildi sayaç durumu",
+          "hidden": true,
+          "defaultValue": "Selected",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "secilenTeklifGostergesi",
+        "type": "metric",
+        "name": "secilenTeklifGostergesi",
+        "props": {
+          "title": "Seçildi",
+          "value": "{{secilenTeklifSayisi.meta.totalCount}}",
+          "format": "number",
+          "icon": "check",
+          "variant": "success",
+          "description": "Aramaya uyan teklifler",
+          "slot": "indicators"
+        }
+      },
+      {
+        "id": "secilmeyenTeklifDurumu",
+        "type": "input",
+        "name": "secilmeyenTeklifDurumu",
+        "props": {
+          "inputType": "text",
+          "label": "Seçilmedi sayaç durumu",
+          "hidden": true,
+          "defaultValue": "NotSelected",
+          "slot": "above"
+        }
+      },
+      {
+        "id": "secilmeyenTeklifGostergesi",
+        "type": "metric",
+        "name": "secilmeyenTeklifGostergesi",
+        "props": {
+          "title": "Seçilmedi",
+          "value": "{{secilmeyenTeklifSayisi.meta.totalCount}}",
+          "format": "number",
+          "icon": "x-circle",
+          "variant": "warning",
+          "description": "Aramaya uyan teklifler",
+          "slot": "indicators"
+        }
+      },
       {
         "id": "yeniTeklifDugmesi",
         "type": "button",
@@ -864,13 +1018,12 @@
             "yeniTeklifToplami",
             "yeniTeklifBilgileri"
           ],
-          "saveQuery": "yeniTeklifKaydet",
+          "saveSequence": [
+            "yeniTeklifKaydet"
+          ],
           "saveLabel": "Teklifi kaydet",
           "closeOnSave": true,
           "resetOnOpen": true,
-          "refreshQueries": [
-            "teklifler"
-          ],
           "slot": "dialogs"
         }
       },
@@ -933,6 +1086,78 @@
       }
     ],
     "queries": [
+      {
+        "id": "degerlendirilenTeklifSayisi",
+        "name": "degerlendirilenTeklifSayisi",
+        "kind": "read",
+        "operation": "satinalma.teklif.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "search",
+            "binding": "{{suzgec.search}}",
+            "type": "text"
+          },
+          {
+            "name": "status",
+            "binding": "{{degerlendirilenTeklifDurumu.value}}",
+            "type": "text"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{teklifSayacSayfaBoyutu.value}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "secilenTeklifSayisi",
+        "name": "secilenTeklifSayisi",
+        "kind": "read",
+        "operation": "satinalma.teklif.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "search",
+            "binding": "{{suzgec.search}}",
+            "type": "text"
+          },
+          {
+            "name": "status",
+            "binding": "{{secilenTeklifDurumu.value}}",
+            "type": "text"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{teklifSayacSayfaBoyutu.value}}",
+            "type": "int"
+          }
+        ]
+      },
+      {
+        "id": "secilmeyenTeklifSayisi",
+        "name": "secilmeyenTeklifSayisi",
+        "kind": "read",
+        "operation": "satinalma.teklif.listele",
+        "runOn": "load",
+        "parameters": [
+          {
+            "name": "search",
+            "binding": "{{suzgec.search}}",
+            "type": "text"
+          },
+          {
+            "name": "status",
+            "binding": "{{secilmeyenTeklifDurumu.value}}",
+            "type": "text"
+          },
+          {
+            "name": "pageSize",
+            "binding": "{{teklifSayacSayfaBoyutu.value}}",
+            "type": "int"
+          }
+        ]
+      },
       {
         "id": "teklifler",
         "name": "teklifler",

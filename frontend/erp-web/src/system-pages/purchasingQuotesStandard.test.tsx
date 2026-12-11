@@ -21,7 +21,14 @@ const quote = { id: SQ1, code: 'TT-0001', purchaseRequestId: REQ, requestCode: '
 function respond(url: string, method: string, body?: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
-    if (path === '/api/purchasing/supplier-quotes') return page(created ? [quote, created] : [quote]);
+    if (path === '/api/purchasing/supplier-quotes') {
+      const params = query(url);
+      if (params.get('pageSize') === '1') {
+        const totals: Record<string, number> = { Submitted: created ? 8 : 7, Selected: 12, NotSelected: 0 };
+        return { items: params.get('status') === 'Selected' ? [quote] : [], page: 1, pageSize: 1, totalCount: totals[params.get('status') ?? ''] ?? 0 };
+      }
+      return page(created ? [quote, created] : [quote]);
+    }
     if (path === '/api/purchasing/requests') return page([request]);
     if (path === `/api/purchasing/requests/${REQ}`) return { ...request, lines: [{ lineNumber: 1, stockCode: 'AMB-1', stockName: 'Koli 40x30', unitCode: 'ADET', quantity: 200 }] };
     if (path === '/api/customers') return page([supplier]);
@@ -41,12 +48,33 @@ beforeEach(() => { api.mockReset(); localStorage.clear(); created = null; h.list
 afterEach(() => { h.reset(); cleanup(); });
 
 describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v3 preview Liste standard that uses operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 3, stage: 'preview' });
+  it('is a v4 preview Liste standard that uses operations from the catalog fixture', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 4, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
     expect((h.standard.definition.queries as unknown as { kind: string }[]).filter((item) => item.kind !== 'read').length).toBe(1);
     expect((h.standard.definition as unknown as { template: unknown }).template).toEqual({ name: 'list' });
+  });
+
+  it('places real status totals from the API above filters, including an empty status', async () => {
+    const { container } = h.setup();
+    await waitFor(() => {
+      const cards = container.querySelector('.list-template-indicators');
+      const filters = container.querySelector('.list-template-filters');
+      expect(cards).not.toBeNull();
+      expect(filters).not.toBeNull();
+      expect(cards!.compareDocumentPosition(filters!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const values = within(cards as HTMLElement).getAllByText(/^(7|12|0)$/).map(element => element.textContent);
+      expect(values).toEqual(['7', '12', '0']);
+    }, T);
+    const sizeOne = h.gets('/api/purchasing/supplier-quotes').map(x => query(x.url)).filter(p => p.get('pageSize') === '1');
+    expect(new Set(sizeOne.map(p => p.get('status')))).toEqual(new Set(['Submitted', 'Selected', 'NotSelected']));
+    fireEvent.change(screen.getByPlaceholderText('Teklif no, talep veya tedarikçi ile ara'), { target: { value: 'Ege' } });
+    await waitFor(() => {
+      const filtered = h.gets('/api/purchasing/supplier-quotes').map(x => query(x.url))
+        .filter(p => p.get('pageSize') === '1' && p.get('search') === 'Ege');
+      expect(new Set(filtered.map(p => p.get('status')))).toEqual(new Set(['Submitted', 'Selected', 'NotSelected']));
+    }, T);
   });
 
   it('Yeni teklif selects an approved request, supplier and line price, then posts to that request', async () => {
@@ -72,14 +100,18 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(h.writes().some((call) => call.url === `/api/purchasing/requests/${REQ}/supplier-quotes`)).toBe(true), T);
     const write = h.writes().find((call) => call.url === `/api/purchasing/requests/${REQ}/supplier-quotes`)!;
     expect(JSON.parse(write.body!)).toMatchObject({ code: 'TKL-9', supplierId: 's1', lines: [{ requestLineNumber: 1, unitPrice: 35, discountPercent: 0, vatPercent: 20 }] });
-    await waitFor(() => expect(h.gets('/api/purchasing/supplier-quotes').length).toBeGreaterThan(1), T);
+    await waitFor(() => {
+      const cards = document.querySelector('.list-template-indicators') as HTMLElement;
+      expect(within(cards).getByText('8')).toBeTruthy();
+      expect(h.gets('/api/purchasing/supplier-quotes').filter(call => query(call.url).get('pageSize') === '50').length).toBeGreaterThan(1);
+    }, T);
   });
 
   it('lists the quotes with the first page size; a selected quote loads its detail and fills the panel', async () => {
     h.setup();
     await h.selectRow('TT-0001');
     await waitFor(() => expect(h.gets(`/api/purchasing/supplier-quotes/${SQ1}`).length).toBeGreaterThan(0), T);
-    expect(query(h.gets('/api/purchasing/supplier-quotes')[0].url).get('pageSize')).toBe('50');
+    expect(h.gets('/api/purchasing/supplier-quotes').some(call => query(call.url).get('pageSize') === '50')).toBe(true);
     await waitFor(() => expect(document.body.textContent).toContain('Teslim 5 iş günü'), T);
     expect(screen.getAllByText('Ege Ambalaj').length).toBeGreaterThan(0);
   });
