@@ -34,4 +34,36 @@ describe("manufacturing quality inspections",()=>{
    await waitFor(()=>expect(calls.some(x=>x.url.includes("page=1")&&x.url.includes("q=KK"))).toBe(true));
    expect(await screen.findByRole("button",{name:"KK-1"})).toBeTruthy();
  });
+
+ it.each([{isSerial:true,trackingCode:"SER-B",quantity:1},{isSerial:false,trackingCode:"LOT-2",quantity:0.75}])(
+   "requires an explicit trace selection in final rejection, and submits only the selected quantity", async option=>{
+     const detail={...row,stage:"Final",inspectedQuantity:2,manufacturingOrderId:"mo-1",orderCode:"MO-1",
+       quarantineTrackingRequired:true,quarantineTracking:[{...option,expiryDate:null}]};
+     let saved=false;
+     vi.mocked((await import("../authApi")).authenticatedFetch).mockImplementation(async(url:string,_token?:string,init?:RequestInit)=>{
+       const body=init?.body?JSON.parse(String(init.body)):null;
+       calls.push({url,method:init?.method??"GET",body});
+       if(url.includes("/quality-inspections?"))return Response.json({items:[detail],page:1,pageSize:200,totalCount:1,openCount:1,closedCount:0,totalRejectedQuantity:0,rejectionRatePercent:0});
+       if(url.endsWith("/close")){saved=true;return Response.json({});}
+       if(url.endsWith("/quality-inspections/qi1"))return Response.json(saved?{...detail,status:"Closed",rejectedQuantity:option.quantity,quarantineTransferCode:"TR-2026-0022"}:detail);
+       return Response.json([]);
+     });
+     renderPage();
+     fireEvent.click(await screen.findByRole("button",{name:"KK-2026-00001"}));
+     fireEvent.click(await screen.findByRole("button",{name:"Kapat"}));
+     const dialog=within(await screen.findByRole("dialog",{name:"Kontrolü kapat"}));
+     fireEvent.change(dialog.getByLabelText("Kabul"),{target:{value:String(2-option.quantity)}});
+     fireEvent.change(dialog.getByLabelText("Red"),{target:{value:String(option.quantity)}});
+     fireEvent.change(dialog.getByLabelText("Red nedeni"),{target:{value:"Yüzey kusuru"}});
+     const button=dialog.getByRole("button",{name:"Kapat"}) as HTMLButtonElement;
+     expect(button.disabled).toBe(true);
+     if(option.isSerial) fireEvent.click(dialog.getByLabelText("Seri SER-B"));
+     else fireEvent.change(dialog.getByLabelText("Lot LOT-2 miktarı"),{target:{value:String(option.quantity)}});
+     expect(button.disabled).toBe(false);
+     fireEvent.click(button);
+     await waitFor(()=>expect(calls.find(x=>x.url.endsWith("/close"))?.body.rejectedTracking)
+       .toEqual([{trackingCode:option.trackingCode,quantity:option.quantity}]));
+     expect(await screen.findByText(/Karantinaya ayrılan:.*TR-2026-0022/)).toBeTruthy();
+   });
+
 });

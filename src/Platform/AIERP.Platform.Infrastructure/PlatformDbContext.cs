@@ -3272,6 +3272,9 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
                 if (property is not null) property.SetMaxLength(500);
             }
         }
+        modelBuilder.Entity<Warehouse>().Ignore(x => x.IsQualityQuarantine);
+        modelBuilder.Entity<ManufacturingQualityInspection>().Ignore(x => x.QuarantineSourceReceiptId);
+        modelBuilder.Entity<ManufacturingQualityInspection>().Ignore(x => x.QuarantineTransferId);
         // Custom logical data belongs to isolated tenant databases, not the shared platform database.
         modelBuilder.Ignore<TenantCustomDataEntity>();
         modelBuilder.Ignore<TenantCustomDataRecord>();

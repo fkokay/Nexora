@@ -42,6 +42,21 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Warehouse>(e =>
+        {
+            e.HasIndex(x => x.TenantId, "IX_Warehouses_QualityQuarantine").IsUnique().HasFilter("[IsQualityQuarantine] = 1");
+            e.ToTable("Warehouses", t => t.HasCheckConstraint("CK_Warehouses_QualityQuarantineInactive", "[IsQualityQuarantine] = 0 OR [IsActive] = 0"));
+        });
+        modelBuilder.Entity<ManufacturingQualityInspection>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.QuarantineTransferId }).IsUnique().HasFilter("[QuarantineTransferId] IS NOT NULL");
+            e.HasOne<InventoryTransfer>().WithMany().HasForeignKey(x => new { x.TenantId, x.QuarantineTransferId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<InventoryTransaction>().WithMany().HasForeignKey(x => new { x.TenantId, x.QuarantineSourceReceiptId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable("ManufacturingQualityInspections", t => t.HasCheckConstraint("CK_ManufacturingQualityInspections_QuarantinePair",
+                "([QuarantineSourceReceiptId] IS NULL AND [QuarantineTransferId] IS NULL) OR ([QuarantineSourceReceiptId] IS NOT NULL AND [QuarantineTransferId] IS NOT NULL)"));
+        });
         modelBuilder.Entity<InventoryCostAdjustment>(e =>
         {
             e.HasIndex(x => new { x.TenantId, x.ForeignTradeCostDistributionId });

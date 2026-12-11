@@ -132,7 +132,7 @@ internal static partial class ErpOperationCatalog
         yield return Write(ManufacturingModule, "uretim.kalite.guncelle", "Kalite kontrol kaydını güncelle", "update", "PUT", quality + "/{id}",
             [id, .. BodyParameters<QualityInspectionWriteRequest>(sourceBacked: false)], Record(qualityRow), null, null);
         yield return Write(ManufacturingModule, "uretim.kalite.kapat", "Kalite kontrolü kapat", "update", "POST", quality + "/{id}/close",
-            [id, .. BodyParameters<QualityInspectionCloseRequest>(sourceBacked: false)], Record(qualityRow), null, null);
+            [id, .. BodyParameters<QualityInspectionCloseRequest>(sourceBacked: false), ListParameter<QualityRejectedTrace>("rejectedTracking")], Record(qualityRow), null, null);
         yield return Write(ManufacturingModule, "uretim.kalite.iptal", "Kalite kontrolünü iptal et", "update", "POST", quality + "/{id}/cancel",
             [id, .. BodyParameters<QualityInspectionCancelRequest>(sourceBacked: false)], Record(qualityRow), null, null);
 

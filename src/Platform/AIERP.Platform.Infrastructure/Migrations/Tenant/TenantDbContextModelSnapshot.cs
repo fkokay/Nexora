@@ -11545,6 +11545,12 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<Guid?>("QuarantineSourceReceiptId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("QuarantineTransferId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("RejectedQuantity")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -11585,11 +11591,19 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
                     b.HasIndex("TenantId", "ManufacturingOrderId");
 
+                    b.HasIndex("TenantId", "QuarantineSourceReceiptId");
+
+                    b.HasIndex("TenantId", "QuarantineTransferId")
+                        .IsUnique()
+                        .HasFilter("[QuarantineTransferId] IS NOT NULL");
+
                     b.HasIndex("TenantId", "Stage", "Status");
 
                     b.ToTable("ManufacturingQualityInspections", null, t =>
                         {
                             t.HasCheckConstraint("CK_ManufacturingQualityInspections_Quantities", "[InspectedQuantity] > 0 AND [AcceptedQuantity] >= 0 AND [RejectedQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_ManufacturingQualityInspections_QuarantinePair", "([QuarantineSourceReceiptId] IS NULL AND [QuarantineTransferId] IS NULL) OR ([QuarantineSourceReceiptId] IS NOT NULL AND [QuarantineTransferId] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_ManufacturingQualityInspections_Text", "[DefectReason] IS NULL OR LEN([DefectReason]) <= 500");
                         });
@@ -20030,6 +20044,9 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsQualityQuarantine")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -20049,7 +20066,14 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("Warehouses");
+                    b.HasIndex(new[] { "TenantId" }, "IX_Warehouses_QualityQuarantine")
+                        .IsUnique()
+                        .HasFilter("[IsQualityQuarantine] = 1");
+
+                    b.ToTable("Warehouses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Warehouses_QualityQuarantineInactive", "[IsQualityQuarantine] = 0 OR [IsActive] = 0");
+                        });
                 });
 
             modelBuilder.Entity("AIERP.Platform.Domain.WarehouseCustomFieldDefinition", b =>
@@ -21641,6 +21665,18 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AIERP.Platform.Domain.InventoryTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "QuarantineSourceReceiptId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AIERP.Platform.Domain.InventoryTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "QuarantineTransferId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AIERP.Platform.Domain.ManufacturingSetupFamily", b =>

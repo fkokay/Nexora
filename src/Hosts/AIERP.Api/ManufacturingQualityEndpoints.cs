@@ -58,7 +58,27 @@ internal static class ManufacturingQualityEndpoints
                 var resource = await db.AuditEvents.AsNoTracking().Where(x => x.TenantId == tenantId && x.Action == "manufacturing.quality-inspection.cancelled" && x.Resource.StartsWith(prefix)).Select(x => x.Resource).FirstOrDefaultAsync(ct);
                 cancelReason = resource?[prefix.Length..];
             }
-            return item is null ? Results.NotFound() : Results.Ok(new { cancelReason, item.inspection.Id, item.inspection.TenantId, item.inspection.Code, item.inspection.Stage, item.inspection.StockItemId, item.stockCode, item.stockName, item.inspection.ManufacturingOrderId, item.orderCode, item.inspection.ManufacturingOrderOperationId, item.inspection.SupplierId, item.supplierName, item.inspection.WarehouseId, item.inspection.InspectedQuantity, item.inspection.AcceptedQuantity, item.inspection.RejectedQuantity, item.inspection.Result, item.inspection.DefectReason, item.inspection.Notes, item.inspection.InspectedByEmployeeId, item.inspectorName, item.inspection.Status, item.inspection.CreatedAt, item.inspection.CreatedByUserId, item.inspection.ClosedAt, item.inspection.ClosedByUserId, item.inspection.RowVersion });
+            if (item is null) return Results.NotFound();
+            QualityQuarantineTraceOption[] quarantineTracking = [];
+            var quarantineTrackingRequired = false;
+            string? quarantineSourceError = null;
+            if (item.inspection.Stage == ManufacturingQualityStage.Final && item.inspection.Status == ManufacturingQualityStatus.Open)
+            {
+                var trackingMode = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == item.inspection.StockItemId)
+                    .Select(x => x.TrackingMode).SingleOrDefaultAsync(ct);
+                quarantineTrackingRequired = trackingMode != InventoryTrackingMode.None;
+                var (receipt, sourceError) = await FinalQualityQuarantine.FindSourceAsync(db, item.inspection, ct);
+                quarantineSourceError = sourceError;
+                if (receipt is not null)
+                    quarantineTracking = receipt.Tracking.OrderBy(x => x.TrackingCode)
+                        .Select(x => new QualityQuarantineTraceOption(x.TrackingCode, x.Quantity, x.ExpiryDate, x.TrackingMode == InventoryTrackingMode.Serial)).ToArray();
+            }
+            string? quarantineTransferCode = null;
+            if (item.inspection.QuarantineTransferId is { } transferId)
+                quarantineTransferCode = await db.InventoryTransfers.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == transferId)
+                    .Select(x => x.Code).SingleOrDefaultAsync(ct);
+            return Results.Ok(new { cancelReason, quarantineTracking, quarantineTrackingRequired, quarantineSourceError,
+                quarantineTransferCode, item.inspection.QuarantineTransferId, item.inspection.QuarantineSourceReceiptId, item.inspection.Id, item.inspection.TenantId, item.inspection.Code, item.inspection.Stage, item.inspection.StockItemId, item.stockCode, item.stockName, item.inspection.ManufacturingOrderId, item.orderCode, item.inspection.ManufacturingOrderOperationId, item.inspection.SupplierId, item.supplierName, item.inspection.WarehouseId, item.inspection.InspectedQuantity, item.inspection.AcceptedQuantity, item.inspection.RejectedQuantity, item.inspection.Result, item.inspection.DefectReason, item.inspection.Notes, item.inspection.InspectedByEmployeeId, item.inspectorName, item.inspection.Status, item.inspection.CreatedAt, item.inspection.CreatedByUserId, item.inspection.ClosedAt, item.inspection.ClosedByUserId, item.inspection.RowVersion });
         });
         group.MapPost("", async (QualityInspectionCreateRequest r, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
@@ -88,17 +108,34 @@ internal static class ManufacturingQualityEndpoints
         });
         group.MapPost("/{id:guid}/close", async (Guid id, QualityInspectionCloseRequest r, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
-            if (!Identity(user, out var tenantId, out var userId)) return Results.Forbid(); var row = await db.ManufacturingQualityInspections.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct); if (row is null) return Results.NotFound();
+            if (!Identity(user, out var tenantId, out var userId)) return Results.Forbid();
+            var isFinalRejection = r.Rejected > 0 && await db.ManufacturingQualityInspections.AsNoTracking()
+                .AnyAsync(x => x.TenantId == tenantId && x.Id == id && x.Stage == ManufacturingQualityStage.Final, ct);
+            if (isFinalRejection && !db.Database.IsSqlServer())
+                return Results.Conflict(new { error = "Karantina için işlem destekleyen stok veritabanı gerekir. Kalite kontrol açık kaldı." });
+            await using var transaction = isFinalRejection ? await db.Database.BeginTransactionAsync(ct) : null;
+            // Use the same tenant posting mutex as production completion and inventory issues.
+            if (isFinalRejection && !await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId, ct)) return Results.NotFound();
+            var row = isFinalRejection && db.Database.IsSqlServer()
+                ? await db.ManufacturingQualityInspections.FromSqlInterpolated($"SELECT * FROM [dbo].[ManufacturingQualityInspections] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync(ct)
+                : await db.ManufacturingQualityInspections.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+            if (row is null) return Results.NotFound();
             if (row.Status != ManufacturingQualityStatus.Open) return Results.Conflict(new { error = "Kapalı veya iptal edilmiş kalite kontrol değiştirilemez." });
             if (r.RowVersion is not { Length: > 0 } || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(row.RowVersion, r.RowVersion)) return Results.Conflict(new { error = "Kalite kontrol başka bir kullanıcı tarafından değiştirildi. Yenileyip tekrar deneyin." });
-            if (r.Accepted < 0 || r.Rejected < 0 || decimal.Round(r.Accepted, 4) != r.Accepted || decimal.Round(r.Rejected, 4) != r.Rejected || decimal.Round(r.Accepted + r.Rejected, 4) != decimal.Round(row.InspectedQuantity, 4)) return Results.BadRequest(new { error = "Kabul ve red miktarlarının toplamı kontrol miktarına eşit olmalıdır." });
+            if (r.Accepted < 0 || r.Rejected < 0 || r.Accepted > row.InspectedQuantity || r.Rejected > row.InspectedQuantity || decimal.Round(r.Accepted, 4) != r.Accepted || decimal.Round(r.Rejected, 4) != r.Rejected || decimal.Round(r.Accepted + r.Rejected, 4) != decimal.Round(row.InspectedQuantity, 4)) return Results.BadRequest(new { error = "Kabul ve red miktarlarının toplamı kontrol miktarına eşit olmalıdır." });
             if (r.Rejected > 0 && string.IsNullOrWhiteSpace(r.DefectReason)) return Results.BadRequest(new { error = "Red miktarı için red nedeni zorunludur." });
             if ((r.DefectReason?.Length ?? 0) > 500) return Results.BadRequest(new { error = "Red nedeni en fazla 500 karakter olabilir." });
             if (r.InspectedByEmployeeId.HasValue && !await ActiveEmployee(db, tenantId, r.InspectedByEmployeeId.Value, ct)) return Results.BadRequest(new { error = "Kontrol eden personel aktif değil veya bulunamadı." });
+            if (isFinalRejection && await FinalQualityQuarantine.MoveAsync(db, row, r, userId, ct) is { } moveError)
+                return moveError;
             row.AcceptedQuantity = r.Accepted; row.RejectedQuantity = r.Rejected; row.DefectReason = r.DefectReason?.Trim(); row.InspectedByEmployeeId = r.InspectedByEmployeeId; row.Result = r.Rejected == 0 ? ManufacturingQualityResult.Accepted : r.Accepted == 0 ? ManufacturingQualityResult.Rejected : ManufacturingQualityResult.PartiallyAccepted; row.Status = ManufacturingQualityStatus.Closed; row.ClosedAt = DateTimeOffset.UtcNow; row.ClosedByUserId = userId;
             row.RowVersion = System.Security.Cryptography.RandomNumberGenerator.GetBytes(8);
             db.Entry(row).Property(x => x.RowVersion).OriginalValue = r.RowVersion; Audit(db, tenantId, userId, "closed", row.Code);
-            try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "Kalite kontrol başka bir kullanıcı tarafından değiştirildi. Yenileyip tekrar deneyin." }); } return Results.Ok(row);
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return Results.Conflict(new { error = "Kalite kontrol başka bir kullanıcı tarafından değiştirildi. Yenileyip tekrar deneyin." }); }
+            catch (DbUpdateException) when (isFinalRejection) { return Results.Conflict(new { error = "Karantina hareketi kaydedilemedi. Kalite kontrol açık kaldı; yenileyip tekrar deneyin." }); }
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            return Results.Ok(row);
         });
         group.MapPost("/{id:guid}/cancel", async (Guid id, QualityInspectionCancelRequest r, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
@@ -144,5 +181,8 @@ internal static class ManufacturingQualityEndpoints
 
 public sealed record QualityInspectionCreateRequest(ManufacturingQualityStage Stage, Guid StockItemId, Guid? ManufacturingOrderId, Guid? ManufacturingOrderOperationId, Guid? SupplierId, Guid? WarehouseId, decimal InspectedQuantity, string? Notes);
 public sealed record QualityInspectionWriteRequest(ManufacturingQualityStage Stage, Guid StockItemId, Guid? ManufacturingOrderId, Guid? ManufacturingOrderOperationId, Guid? SupplierId, Guid? WarehouseId, decimal InspectedQuantity, string? Notes, byte[] RowVersion);
-public sealed record QualityInspectionCloseRequest(decimal Accepted, decimal Rejected, string? DefectReason, Guid? InspectedByEmployeeId, byte[] RowVersion);
+public sealed record QualityInspectionCloseRequest(decimal Accepted, decimal Rejected, string? DefectReason, Guid? InspectedByEmployeeId, byte[] RowVersion,
+    IReadOnlyList<QualityRejectedTrace>? RejectedTracking = null);
+public sealed record QualityRejectedTrace(string TrackingCode, decimal Quantity);
+internal sealed record QualityQuarantineTraceOption(string TrackingCode, decimal Quantity, DateOnly? ExpiryDate, bool IsSerial);
 public sealed record QualityInspectionCancelRequest(string? Reason);
