@@ -24,6 +24,10 @@
 .list-template-above, .list-template-below { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .list-template-indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; min-width: 0; }
 .list-template-indicators > * { grid-column: auto !important; }
+.list-template-indicators.is-compact { grid-template-columns: minmax(0, 18rem); }
+@container list-template (max-width: 440px) {
+  .list-template-indicators.is-compact { grid-template-columns: minmax(0, 1fr); }
+}
 @container list-template (max-width: 719px) { .list-template-indicators { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .list-template-control-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 10px 12px; min-width: 0; }
 .list-template-above-control { flex: 0 1 auto; min-width: min(100%, 160px); }

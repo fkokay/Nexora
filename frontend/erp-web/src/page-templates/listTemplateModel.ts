@@ -67,6 +67,16 @@ export function deliveryFilterChips<C extends Component>(screenKey: string | und
   return chips;
 }
 
+/** Keep the firm's layout when its purchase return indicators differ from the built-in single counter. */
+export function hasSinglePurchaseReturnIndicator(screenKey: string | undefined, layout: ListLayout): boolean {
+  if (screenKey !== "sales-purchase-returns" || layout.indicators.length !== 1) return false;
+  const [metric] = layout.indicators;
+  const props = metric.props;
+  return metric.id === "iptalGostergesi" && metric.name === metric.id && metric.type === "metric"
+    && props?.query === "iadeler" && props.countWhen === "iadeler.satir.status == 'Voided'"
+    && Object.keys(props).every(key => ["slot","title","query","countWhen","icon","description"].includes(key));
+}
+
 /** Gizli giriş (`input` + `hidden: true`): hiçbir şey çizmez, yalnız değeri kapsamda tutar (ör. sales-orders `sevkSayfaBoyutu`). */
 export const isHiddenInput = (component: Component) => component.type === 'input' && component.props?.hidden === true;
 /** Yalnız gizli girişlerden oluşmayan, yani ekranda bir şey çizen bileşen listesi mi. */
