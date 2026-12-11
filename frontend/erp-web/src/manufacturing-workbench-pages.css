@@ -9,3 +9,23 @@
   .mwb-list-filters > label:not(.mwb-check) { flex: 1 1 100%; justify-content: space-between; }
   .mwb-list-filters label > :is(input:not([type="checkbox"]), select) { min-width: 0; max-width: 70%; }
 }
+
+/* The operation form uses the browser's modal stack; the other workbench overlays are unchanged. */
+.mwb-operation-dialog {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(calc(100% - 32px), 460px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--nx-surface);
+  color: var(--nx-text);
+  box-shadow: var(--nx-shadow);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mwb-operation-dialog::backdrop { background: color-mix(in srgb, var(--nx-text) 35%, transparent); }
+.mwb-operation-dialog .mwb-dialog { box-sizing: border-box; width: 100%; box-shadow: none; }
+.mwb-operation-dialog .mwb-dialog-actions { flex-wrap: wrap; }
