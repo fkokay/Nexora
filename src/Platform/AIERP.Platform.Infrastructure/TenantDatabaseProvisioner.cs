@@ -71,8 +71,9 @@ public sealed class TenantDatabaseProvisioner(string platformConnection, string?
         {
             await platformConnectionHandle.OpenAsync(cancellationToken);
             await using var platform = new PlatformDbContext(new DbContextOptionsBuilder<PlatformDbContext>().UseSqlServer(entryBuilder.ConnectionString).Options);
-            _ = await platform.Tenants.AsNoTracking().SingleOrDefaultAsync(x => x.Id == tenantId, cancellationToken)
+            var tenant = await platform.Tenants.AsNoTracking().SingleOrDefaultAsync(x => x.Id == tenantId, cancellationToken)
                 ?? throw new InvalidOperationException("Tenant does not exist in PlatformDB.");
+            if (tenant.ArchivedAt is not null) throw new InvalidOperationException("An archived company cannot be provisioned.");
             var entry = await platform.TenantDatabaseCatalog.FindAsync([tenantId], cancellationToken);
             if (entry is not null)
             {
@@ -612,6 +613,7 @@ public sealed class TenantDatabaseProvisioner(string platformConnection, string?
         {
             var tenant = await platform.Tenants.AsNoTracking().SingleOrDefaultAsync(x => x.Id == tenantId, cancellationToken)
                 ?? throw new InvalidOperationException("Tenant does not exist in PlatformDB.");
+            if (tenant.ArchivedAt is not null) throw new InvalidOperationException("An archived company cannot be provisioned.");
             if (tenant.IsActive)
                 throw new InvalidOperationException("AIStudio database bootstrap is restricted to inactive tenant provisioning jobs.");
             var erpReady = await platform.TenantDatabaseCatalog.AsNoTracking()

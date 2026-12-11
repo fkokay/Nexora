@@ -223,7 +223,7 @@ app.MapGet("/health", async (PlatformDbContext platformDb, IConfiguration config
     {
         if (!await platformDb.Database.CanConnectAsync(cancellationToken))
             return Results.Json(new { status = "not_ready", service = "ai-development-service", scope = "platform-database-only", dependency = "platform-database" }, statusCode: StatusCodes.Status503ServiceUnavailable);
-        var tenantIds = await platformDb.Tenants.AsNoTracking().Select(x => x.Id).OrderBy(x => x).ToListAsync(cancellationToken);
+        var tenantIds = await platformDb.Tenants.AsNoTracking().Where(x => x.ArchivedAt == null).Select(x => x.Id).OrderBy(x => x).ToListAsync(cancellationToken);
         var studioStates = await platformDb.DatabaseSeparationComponentStates.AsNoTracking()
             .Where(x => x.Component.StartsWith("AIStudio:"))
             .ToDictionaryAsync(x => x.Component, cancellationToken);

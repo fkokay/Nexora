@@ -357,6 +357,12 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
         modelBuilder.Ignore<TenantProvisioningJob>();
         // Sektör profili yalnız PlatformDB'deki firma kaydındadır.
         modelBuilder.Entity<Tenant>().Ignore(x => x.SectorProfile);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.IsTest);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedAt);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchiveRevision);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedWasActive);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedErpState);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedStudioState);
         modelBuilder.Entity<TenantOperationalSettings>(e =>
         {
             e.HasKey(x => x.TenantId);

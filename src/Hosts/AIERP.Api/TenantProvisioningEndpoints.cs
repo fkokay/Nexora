@@ -26,16 +26,19 @@ public static class TenantProvisioningEndpoints
         tenants.MapGet("/", ListAsync);
         tenants.MapPost("/", CreateAsync);
         tenants.MapGet("/{tenantId:guid}/provisioning", GetStatusAsync);
+        tenants.MapGet("/{tenantId:guid}/cleanup-preflight", CleanupPreflightAsync);
         tenants.MapPost("/{tenantId:guid}/provisioning/retry", RetryAsync);
+        tenants.MapTenantLifecycleEndpoints();
         return app;
     }
 
-    private static async Task<IResult> ListAsync(PlatformDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(bool? archived, PlatformDbContext db, CancellationToken cancellationToken)
     {
         var tenants = await (from tenant in db.Tenants.AsNoTracking()
             join storedLicense in db.TenantLicenses.AsNoTracking()
                 on tenant.Id equals storedLicense.TenantId into tenantLicenses
             from license in tenantLicenses.DefaultIfEmpty()
+            where archived == true ? tenant.ArchivedAt != null : tenant.ArchivedAt == null
             orderby tenant.Name
             select new
             {
@@ -58,7 +61,29 @@ public static class TenantProvisioningEndpoints
             row.ProvisioningState,
             GetLicenseStatus(row.License, now),
             row.License?.Tier,
-            row.License?.ExpiresAt)));
+            row.License?.ExpiresAt,
+            row.Tenant.IsTest,
+            row.Tenant.ArchivedAt)));
+    }
+
+    private static async Task<IResult> CleanupPreflightAsync(Guid tenantId, HttpContext context, PlatformDbContext db, CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        var tenant = await db.Tenants.AsNoTracking()
+            .Where(x => x.Id == tenantId)
+            .Select(x => new { x.Id, x.Name, x.Slug, x.IsActive, x.IsTest })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (tenant is null) return Results.NotFound();
+
+        var blockers = new List<string>();
+        if (!tenant.IsTest) blockers.Add("not_explicitly_designated_test");
+        if (tenant.IsActive) blockers.Add("company_active");
+        if (await db.TenantProvisioningJobs.AsNoTracking().AnyAsync(x => x.TenantId == tenantId &&
+                (x.Status == TenantProvisioningJobStatus.Queued || x.Status == TenantProvisioningJobStatus.Running), cancellationToken))
+            blockers.Add("provisioning_in_progress");
+        // This is a read-only diagnostic, not proof of backup, storage inventory or authorization to delete.
+        blockers.Add("cleanup_execution_unavailable");
+        return Results.Ok(new { tenant.Id, tenant.Name, tenant.Slug, tenant.IsTest, canDelete = false, blockers });
     }
 
     private static string GetLicenseStatus(TenantLicense? license, DateTimeOffset now)
@@ -86,7 +111,7 @@ public static class TenantProvisioningEndpoints
         try
         {
             normalized = TenantProvisioningRequestNormalizer.Normalize(
-                request.Name, request.Slug, request.BaseCurrencyCode, request.AdminEmail, request.AdminDisplayName, request.SectorProfile);
+                request.Name, request.Slug, request.BaseCurrencyCode, request.AdminEmail, request.AdminDisplayName, request.SectorProfile, request.IsTest);
         }
         catch (ArgumentException exception)
         {
@@ -121,6 +146,7 @@ public static class TenantProvisioningEndpoints
                 Slug = normalized.Slug,
                 BaseCurrencyCode = normalized.BaseCurrencyCode,
                 SectorProfile = normalized.SectorProfile,
+                IsTest = normalized.IsTest,
                 IsActive = false
             };
             db.Tenants.Add(tenant);
@@ -138,6 +164,15 @@ public static class TenantProvisioningEndpoints
                 Action = "tenant.provisioning.requested",
                 Resource = tenant.Slug
             });
+
+            if (tenant.IsTest)
+                db.AuditEvents.Add(new AuditEvent
+                {
+                    UserId = requestedByUserId,
+                    TenantId = tenant.Id,
+                    Action = "tenant.provisioning.test-designated",
+                    Resource = tenant.Slug
+                });
 
             await db.SaveChangesAsync(cancellationToken);
             await TenantPermissionDefaults.AddTenantUserBaselineAsync(db, tenant.Id, admin.Id, cancellationToken);
@@ -185,6 +220,8 @@ public static class TenantProvisioningEndpoints
             return Results.Unauthorized();
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var tenant = await TenantLifecycleEndpoints.ReadTenantForChangeAsync(db, tenantId, cancellationToken);
+        if (tenant?.ArchivedAt is not null) return Results.Conflict(new { error = "company_archived" });
         var job = await ReadJobAsync(db, "TenantId", tenantId, lockForUpdate: true, cancellationToken);
         if (job is null) return Results.NotFound();
 
@@ -307,7 +344,8 @@ public static class TenantProvisioningEndpoints
         string? BaseCurrencyCode,
         string? AdminEmail,
         string? AdminDisplayName,
-        string? SectorProfile = null);
+        string? SectorProfile = null,
+        bool IsTest = false);
 
     public sealed record ProvisioningStatusResponse(
         Guid JobId,
@@ -330,5 +368,7 @@ public static class TenantProvisioningEndpoints
         TenantDatabaseProvisioningState? ProvisioningState,
         string LicenseStatus,
         string? LicenseTier,
-        DateTimeOffset? LicenseExpiresAt);
+        DateTimeOffset? LicenseExpiresAt,
+        bool IsTest,
+        DateTimeOffset? ArchivedAt);
 }

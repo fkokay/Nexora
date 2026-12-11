@@ -97,6 +97,7 @@ builder.Services.AddScoped<ITenantQueryConnectionFactory>(sp => new TenantQueryC
     sp.GetService<ILogger<TenantQueryConnectionFactory>>()));
 builder.Services.AddScoped<ITenantStorageLimitProvider, TenantStorageLimitProvider>();
 builder.Services.AddScoped<TenantStorageQuotaInterceptor>();
+builder.Services.AddDataProtection();
 builder.Services.AddDbContext<TenantDbContext>((services, options) =>
 {
     var http = services.GetRequiredService<IHttpContextAccessor>().HttpContext;

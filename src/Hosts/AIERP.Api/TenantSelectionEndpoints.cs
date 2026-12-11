@@ -1,3 +1,4 @@
+using System.Data;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using AIERP.Platform.Application;
@@ -163,6 +164,14 @@ public static class TenantSelectionEndpoints
             if (TenantPermissionDefaults.HasRoleBaseline(membership.Role))
                 await TenantPermissionDefaults.AddMissingRoleBaselineAsync(db, membership.TenantId, membership.Role, userId, cancellationToken);
 
+            // Serialize the final active-state check and issuance with company archival so an in-flight
+            // tenant selection cannot create a refresh session after the archive transaction revoked them.
+            await using var admission = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+                : null;
+            if (!await db.Tenants.AsNoTracking().AnyAsync(t => t.Id == membership.TenantId && t.IsActive && t.ArchivedAt == null, cancellationToken))
+                return Results.Forbid();
+
             var claims = new[]
             {
                 new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
@@ -186,6 +195,7 @@ public static class TenantSelectionEndpoints
                 Resource = membership.Tenant.Slug
             });
             await db.SaveChangesAsync(cancellationToken);
+            if (admission is not null) await admission.CommitAsync(cancellationToken);
             if (cookieTransport)
             {
                 context.Response.Cookies.Append(StudioRefreshCookieName, refreshToken,

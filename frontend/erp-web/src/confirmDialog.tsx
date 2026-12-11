@@ -34,6 +34,8 @@ export type PromptOptions = ConfirmOptions & {
   multiline?: boolean;
   /** Upper bound on the answer length (the field's maxLength). */
   maxLength?: number;
+  /** Require an exact case-sensitive confirmation, e.g. an irreversible action target. */
+  expectedValue?: string;
 };
 
 type Request = { id: number } & (
@@ -91,6 +93,8 @@ function ConfirmDialogView({ current, onDone }: { current: Request; onDone: () =
   const { options } = current;
   const tone = options.tone ?? "warning";
   const missing = current.kind === "prompt" && current.options.required && !value.trim();
+  const mismatch = current.kind === "prompt" && current.options.expectedValue !== undefined
+    && value !== current.options.expectedValue;
   function finish(accepted: boolean) {
     // Yalnız çizilen istek kapanır (çift tıklama sıradaki isteği kapatmaz).
     if (queue[0] !== current) return;
@@ -102,7 +106,7 @@ function ConfirmDialogView({ current, onDone }: { current: Request; onDone: () =
   function submit(event: FormEvent) {
     event.preventDefault();
     setTouched(true);
-    if (missing) return;
+    if (missing || mismatch) return;
     finish(true);
   }
   const Icon = tone === "danger" ? Trash2 : tone === "warning" ? AlertTriangle : RotateCcw;
@@ -168,7 +172,7 @@ function ConfirmDialogView({ current, onDone }: { current: Request; onDone: () =
             {t(options.cancelLabel ?? "Vazgeç")}
             {options.keyHints && <kbd className="app-confirm-key">Esc</kbd>}
           </button>
-          <button ref={confirmRef} type="submit" className={tone === "danger" ? "danger" : "app-confirm-primary"}>
+          <button ref={confirmRef} type="submit" disabled={mismatch} className={tone === "danger" ? "danger" : "app-confirm-primary"}>
             {t(options.confirmLabel ?? "Onayla")}
             {options.keyHints && <kbd className="app-confirm-key">Enter</kbd>}
           </button>

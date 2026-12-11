@@ -1,0 +1,20 @@
+# Firma yaşam döngüsü: listeden kaldırma ve geri yükleme
+
+**Platform Yönetimi → Tanımlı firmalar → Firmayı sil** seçilen şirketi normal yönetim listesinden ve oturumdaki firma seçiminden kaldırır; bu işlem bir **arşivleme** işlemidir. İşletme kayıtları, ERP/Studio veritabanları, dosyalar, lisans ve denetim kaydı korunur. Disk alanı serbest bırakmaz ve kişisel veri imhası değildir. Ayrı **Arşivlenen firmalar** filtresinden tek firmayı geri yükleyebilirsiniz. Bir firmanın daha önce pasif olması korunur. Şirketin yöneticisi, paylaşılan kullanıcı hesabı veya platform yöneticisi hesabı silinmez; platform oturumu son firma arşivlense de kullanılabilir.
+
+- İşlem test işaretinden bağımsız şirket başına çalışır; toplu düğme yoktur. Sadece bağımsız ve canlı platform süper yöneticisi oturumuyla çalışır. Sistem tarafından otomatik sağlanan, açıkça yapılandırılmış ReleaseDeployer staging firması normal firma değildir ve bu ekrandan yönetilmez.
+- Sunucu tenant kimliğini, durumunu, ERP/Studio katalog sahipliğini ve çalışan hazırlık/entegrasyon işlerini yeniden okur. Kısa adlı onay hedefe, operatöre, eyleme ve durum revizyonuna bağlıdır; üç dakikada dolar, değişik firma veya tekrar gönderimde çalışmaz.
+- Arşivleme ve geri yükleme, PlatformDB üzerindeki firma ve katalog güncellemelerini tek işlemde yazar; firma oturumu yenileme jetonları arşiv sırasında iptal edilir ve geri yüklemede canlandırılmaz. ERP ve Studio katalog durumları Archived olur. Ready olmayan katalog normal ERP ve Studio isteklerini, özel sorguları ve Ready kayıtları tarayan arka plan görevlerini başlatmaz. Arşiv öncesinde tamamlanma aşamasına gelmiş bir istek işletim sistemi düzeyinde kesilmez. Veritabanı adları ve Vault/SQL erişim kayıtları yerinde kalır. Denetim olayları tenant.company.archived ve tenant.company.restored.
+- Yeni firma formundaki isteğe bağlı test işareti PlatformDB'ye kaydedilir. Mevcut firmaları addan veya kısa addan otomatik işaretlemez ve arşiv yetkisini değiştirmez.
+- Yerel değişiklik: önce PlatformDB migration genişletmesi uygulanır, ardından Platform API, ERP Web ve AI Service birbiriyle uyumlu sürümde yayınlanır. AI Service sağlık kontrolünün arşivleri atlayan sürümü hazır olmadan arşiv butonu operatöre açılmamalı. Arşivli firma varken migration geri alma reddedilir. Bu dokümanın değişmesi yayın veya gerçek bir firmanın kaldırıldığı anlamına gelmez.
+
+## Fiziksel imha neden ayrı?
+
+Platform API/var olan hazırlık çalışanı SQL veritabanı, Vault sırrı veya Docker kaynaklarını kalıcı olarak silme yetkisine sahip değildir; bu özellik o yetkiyi açmaz. Mevcut legacy purge aracı firma silme değildir: doğrulanmış kopyaları olan ortak Platform veritabanındaki eski işletme satırlarını temizler.
+
+Gerçek fiziksel imha açılmadan önce, seçenek olarak ayrı ve geçici ayrıcalıklı bir operatör işi aşağıdaki kanıtların tümünü zorunlu tutmalıdır:
+1. Tek firma GUID'i, SQL sunucu kimliği ve kesin katalog adı bağımsız olarak sabitlenmeli; ERP ve Studio veritabanlarının firma kimliği içinden doğrulanmalı. Ayrıca Vault, SQL kullanıcıları, dosya/ekler, çalışma alanları ve dağıtımların aidiyeti ve paylaşılan varlıklar kontrol edilmeli. Eksik/karışık aidiyet durdurmalı.
+2. Firma önce arşivlenmeli; yazıcılar, çalışan işlemler ve o firmaya ait kaynaklar bağımsız olarak durdurulmalı. ERP, Studio ve diğer kalıcı kaynaklar için, yalnızca yedek dosyasının varlığını değil, ayrı bir ortamda geri yüklemeyi ve aidiyeti doğrulayan kanıt gerekli. Yedek saklama/imha süresi belirlenmeli.
+3. Kalıcı işlem için tek firma kısa adı ve GUID'iyle ayrı, süreli operatör onayı alınmalı. SQL/Vault uygulama erişimi genişletilmemeli; yalıtılmış operatör işlemi tam hedefleri ve en son revizyonu yeniden doğrulamalı.
+4. SQL veritabanını düşürme, Vault ve dosya silme tek EF işlemi değildir. Her adım kalıcı iş durumuna ve denetime yazılmalı, kısmi hata tamamlandı görünmemeli, yeniden deneme ve provadan geri dönüş desteklenmeli. Platform kullanıcıları ve komşu firmalar korunmalı.
+5. Yalnızca açıkça doğrulanmış atıl bir kabul ortamında komşu firma, kısmi hata ve gerçek geri yükleme senaryosu başarıyla gösterildikten sonra bu seçenek ayrı tasarımla açılabilir.

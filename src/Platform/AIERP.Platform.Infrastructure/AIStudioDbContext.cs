@@ -12,6 +12,12 @@ public sealed class AIStudioDbContext(DbContextOptions<AIStudioDbContext> option
         base.OnModelCreating(modelBuilder);
         // Sektör profili yalnız PlatformDB'deki firma kaydındadır.
         modelBuilder.Entity<Tenant>().Ignore(x => x.SectorProfile);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.IsTest);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedAt);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchiveRevision);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedWasActive);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedErpState);
+        modelBuilder.Entity<Tenant>().Ignore(x => x.ArchivedStudioState);
         var keep = new HashSet<Type>
         {
             typeof(Tenant), typeof(AuditEvent), typeof(DevelopmentRequest), typeof(DevelopmentProject),

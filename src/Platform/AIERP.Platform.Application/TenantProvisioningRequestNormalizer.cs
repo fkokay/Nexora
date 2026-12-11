@@ -10,7 +10,9 @@ public sealed record TenantProvisioningRequestData(
     string AdminEmail,
     string AdminDisplayName,
     // Genel profil yazılmaz: eski isteklerin yük özeti değişmez.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SectorProfile = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SectorProfile = null,
+    // false omitted: retries of older provisioning requests keep their existing idempotency hash.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsTest = false);
 
 public static partial class TenantProvisioningRequestNormalizer
 {
@@ -20,7 +22,8 @@ public static partial class TenantProvisioningRequestNormalizer
         string? baseCurrencyCode,
         string? adminEmail,
         string? adminDisplayName,
-        string? sectorProfile = null)
+        string? sectorProfile = null,
+        bool isTest = false)
     {
         name = name?.Trim();
         slug = slug?.Trim().ToLowerInvariant();
@@ -39,7 +42,7 @@ public static partial class TenantProvisioningRequestNormalizer
         if (string.IsNullOrWhiteSpace(displayName) || displayName.Length > 160)
             throw new ArgumentException("TenantProvisioning:AdminDisplayName is required and must be at most 160 characters.");
 
-        return new TenantProvisioningRequestData(name, slug, currency, email, displayName, SectorProfiles.Normalize(sectorProfile));
+        return new TenantProvisioningRequestData(name, slug, currency, email, displayName, SectorProfiles.Normalize(sectorProfile), isTest);
     }
 
     [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]

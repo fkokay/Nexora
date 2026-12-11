@@ -526,3 +526,20 @@
   .platform-provisioning-company-state { grid-column: 2; }
   .platform-provisioning-details { grid-template-columns: minmax(0, 1fr); }
 }
+
+.platform-provisioning-list-controls {
+  display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .75rem;
+}
+.platform-provisioning-list-controls button,
+.platform-provisioning-company-state .platform-provisioning-lifecycle-button {
+  padding: .4rem .6rem; border: 1px solid currentColor; border-radius: .35rem;
+  background: transparent; font: inherit; cursor: pointer;
+}
+.platform-provisioning-list-controls button[aria-pressed="true"] { font-weight: 700; }
+.platform-provisioning-company-state .platform-provisioning-lifecycle-button { justify-self: end; }
+.platform-provisioning-company-state .platform-provisioning-lifecycle-button[aria-label^="Firmayı sil"] {
+  color: var(--danger-text, #b42318);
+}
+.platform-provisioning-list-controls button:disabled,
+.platform-provisioning-company-state .platform-provisioning-lifecycle-button:disabled { opacity: .55; cursor: default; }
+.platform-provisioning-test-toggle { display: flex; align-items: center; gap: .4rem; }
