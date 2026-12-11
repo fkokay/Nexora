@@ -1,3 +1,4 @@
+import { openRequestCreate, REQUEST_CREATED_EVENT } from "./request-create/requestCreateNavigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { approveSalesOrder, decideSalesOrder, warningsText } from "./sales/orderApproval";
 import type { DocumentApproval } from "./page-templates/documentApi";
@@ -4040,16 +4041,13 @@ function PurchaseOrderCreatePage({
       >
         <RecordFormGroup title="Belge bilgileri" hint="* zorunlu alan" bodyClassName="rf-identity doc-form-fields">
           <label>
-            <span>
-              Sipariş no <RequiredMark />
-            </span>
+            <span>Sipariş no</span>
             <input
-              className="rf-must rf-mono"
+              className="rf-mono"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              required
               maxLength={40}
-              placeholder="SA-2026-0001"
+              placeholder="Boş bırakılırsa kayıtta verilir"
             />
           </label>
           <label className="rf-span-2">
@@ -4476,22 +4474,10 @@ function PurchasingPanel({
     >([]),
     [requestPage, setRequestPage] = useState(1),
     [requestTotal, setRequestTotal] = useState(0),
-    [requestEditor, setRequestEditor] = useState(false),
     [requestDetail, setRequestDetail] = useState<PurchaseRequestDetail | null>(
       null,
     ),
-    [requestCode, setRequestCode] = useState(""),
-    [requestDate, setRequestDate] = useState(today),
-    [requestProjectId, setRequestProjectId] = useState(""),
     [operationalProjects, setOperationalProjects] = useState<{ id: string; code: string; name: string }[]>([]),
-    [neededByDate, setNeededByDate] = useState(""),
-    [requestDescription, setRequestDescription] = useState(""),
-    [requestLines, setRequestLines] = useState([
-      { stockItemId: "", quantity: "1", unitCode: "" },
-    ]),
-    [requestUnits, setRequestUnits] = useState<
-      Record<string, StockItemUnitConversion[]>
-    >({}),
     [orderConversion, setOrderConversion] = useState(false),
     [conversionCode, setConversionCode] = useState(""),
     [conversionSupplierId, setConversionSupplierId] = useState(""),
@@ -5473,31 +5459,18 @@ function PurchasingPanel({
       return null;
     }
   }
-  async function loadRequestUnits(itemId: string) {
-    if (!itemId || requestUnits[itemId]) return;
-    try {
-      const result = await api<{ conversions: StockItemUnitConversion[] }>(
-        `/api/stock/items/${itemId}/units`,
-        token,
-      );
-      setRequestUnits((current) => ({
-        ...current,
-        [itemId]: result.conversions,
-      }));
-    } catch (e) {
-      setError((e as Error).message);
+  function beginRequestCreate() {
+    openRequestCreate("purchase", requestsOnly ? "sales-requests" : "sales-purchasing");
+  }
+  const onRequestCreated = useRef<() => void>(() => undefined);
+  onRequestCreated.current = () => { if (requestsOnly) void load(1); };
+  useEffect(() => {
+    function created(event: Event) {
+      if ((event as CustomEvent<{ kind: string }>).detail.kind === "purchase") onRequestCreated.current();
     }
-  }
-  async function beginRequestCreate() {
-    setRequestLines([{ stockItemId: "", quantity: "1", unitCode: "" }]);
-    setRequestUnits({});
-    setRequestFieldValues(
-      Object.fromEntries(
-        requestFieldDefinitions.map((field) => [field.code, ""]),
-      ),
-    );
-    setRequestEditor(true);
-  }
+    window.addEventListener(REQUEST_CREATED_EVENT, created);
+    return () => window.removeEventListener(REQUEST_CREATED_EVENT, created);
+  }, []);
   async function createRequestCustomField(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -5906,48 +5879,6 @@ function PurchasingPanel({
       );
       setRequestDetail({ ...requestDetail, customFields: fields });
       setNotice("Satın alma talebi özel alanları kaydedildi.");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function createRequest(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const saved = await api<PurchaseRequestSummary>(
-        "/api/purchasing/requests/",
-        token,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            code: requestCode,
-            requestDate,
-            projectId: requestProjectId || null,
-            neededByDate: neededByDate || null,
-            description: requestDescription,
-            lines: requestLines.map((x) => ({
-              stockItemId: x.stockItemId,
-              quantity: Number(x.quantity),
-              unitCode:
-                x.unitCode ||
-                stockItems.find((item) => item.id === x.stockItemId)?.unitCode,
-            })),
-            customFields: requestFieldValues,
-          }),
-        },
-      );
-      setRequestEditor(false);
-      setRequestCode("");
-      setRequestProjectId("");
-      setNeededByDate("");
-      setRequestDescription("");
-      setRequestLines([{ stockItemId: "", quantity: "1", unitCode: "" }]);
-      setNotice(`${saved.code} satın alma talebi onaya gönderildi.`);
-      await load(1);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -7408,8 +7339,8 @@ function PurchasingPanel({
   // click / the number link open it. The page owns the bar while it is on screen; an open alış faturası owns its own.
   const busyReason = busy ? "Kaydediliyor…" : undefined;
   const purchaseListActive = requestsOnly
-    ? !requestDetail && !detail && !requestEditor && !requestFieldSettingsOpen
-    : !detail && !requestEditor && !orderFieldsOpen;
+    ? !requestDetail && !detail && !requestFieldSettingsOpen
+    : !detail && !orderFieldsOpen;
   const purchasePanel = usePurchaseListPanel(purchaseListActive);
   const purchaseRows: Array<PurchaseRequestSummary | PurchaseOrderSummary> = requestsOnly ? purchaseRequests : displayedOrders;
   const purchaseTarget = requestsOnly
@@ -7520,7 +7451,7 @@ function PurchasingPanel({
   }
   if (purchaseMore.length) purchaseCommands.more = purchaseMore;
   // As in Satış (salesPageDialogOpen): no Yeni while a dialog of this page (Alanlar, talep formu, Faturala) is open.
-  if (requestFieldSettingsOpen || orderFieldsOpen || requestEditor || invoiceReceiptId) delete purchaseCommands.new;
+  if (requestFieldSettingsOpen || orderFieldsOpen || invoiceReceiptId) delete purchaseCommands.new;
   let purchaseListPanel: React.ReactNode = null;
   if (purchasePanel.open && purchaseListActive) {
     if (requestsOnly) {
@@ -8413,276 +8344,6 @@ function PurchasingPanel({
           </DocumentSurface>
         );
       })()}
-      {requestEditor && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !busy) setRequestEditor(false);
-          }}
-        >
-          <div className="modal quote-modal sales-rf-host" role="dialog" aria-modal="true" aria-label="Satın alma talebi">
-            <RecordFormPage
-              variant="dialog"
-              className="sales-rf"
-              title="Satın alma talebi"
-              mode="create"
-              busy={busy}
-              saveLabel="Onaya gönder"
-              onSubmit={createRequest}
-              onCancel={() => setRequestEditor(false)}
-              error={error}
-              onDismissError={() => setError("")}
-              status={
-                <>
-                  <span>
-                    Talep TenantAdmin onayına gönderilir; talep sahibi kendi
-                    talebini karara bağlayamaz.
-                  </span>
-                  <span className="rf-status-end">Kalem: <b>{requestLines.length}</b></span>
-                </>
-              }
-            >
-              <RecordFormGroup title="Talep Kimliği" bodyClassName="rf-identity sales-rf-identity-even">
-                <label>
-                  <span>Talep no <RequiredMark /></span>
-                  <input
-                    className="rf-must rf-mono"
-                    value={requestCode}
-                    onChange={(e) => setRequestCode(e.target.value)}
-                    required
-                    maxLength={40}
-                    placeholder="ST-2026-0001"
-                  />
-                </label>
-                <label>
-                  <span>Talep tarihi <RequiredMark /></span>
-                  <input
-                    type="date"
-                    value={requestDate}
-                    onChange={(e) => setRequestDate(e.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  <span>Proje <span className="optional-label">İsteğe bağlı</span></span>
-                  <select value={requestProjectId} onChange={(e) => setRequestProjectId(e.target.value)}>
-                    <option value="">Proje yok</option>
-                    {operationalProjects.map((project) => <option key={project.id} value={project.id}>{project.code} · {project.name}</option>)}
-                  </select>
-                </label>
-              <label>
-                <span>
-                  İhtiyaç tarihi{" "}
-                  <span className="optional-label">İsteğe bağlı</span>
-                </span>
-                <input
-                  type="date"
-                  value={neededByDate}
-                  min={requestDate}
-                  onChange={(e) => setNeededByDate(e.target.value)}
-                />
-              </label>
-              <label className="rf-columns-wide">
-                <span>Talep açıklaması <RequiredMark /></span>
-                <textarea
-                  value={requestDescription}
-                  onChange={(e) => setRequestDescription(e.target.value)}
-                  maxLength={1000}
-                  rows={2}
-                  required
-                  placeholder="Satın alma gerekçesi"
-                />
-              </label>
-              </RecordFormGroup>
-              <RecordFormGroup title="Talep Özel Alanları">
-                    <small>
-                      Firma tarafından tanımlanmış alanlar talep ile birlikte
-                      saklanır.
-                    </small>
-                <div className="rf-custom-grid">
-                  {requestFieldDefinitions.map((field) => (
-                    <label key={field.id}>
-                      {field.label}
-                      {field.isRequired ? " *" : ""}
-                      <small>
-                        {field.code} · {field.dataType}
-                      </small>
-                      {field.dataType === "Boolean" ? (
-                        <select
-                          required={field.isRequired}
-                          value={requestFieldValues[field.code] || ""}
-                          onChange={(e) =>
-                            setRequestFieldValues((current) => ({
-                              ...current,
-                              [field.code]: e.target.value,
-                            }))
-                          }
-                        >
-                          <option value="">Seçin</option>
-                          <option value="true">Evet</option>
-                          <option value="false">Hayır</option>
-                        </select>
-                      ) : (
-                        <input
-                          type={
-                            field.dataType === "Decimal"
-                              ? "number"
-                              : field.dataType === "Date"
-                                ? "date"
-                                : "text"
-                          }
-                          step={
-                            field.dataType === "Decimal" ? "any" : undefined
-                          }
-                          maxLength={
-                            field.dataType === "Text"
-                              ? field.maxLength
-                              : undefined
-                          }
-                          required={field.isRequired}
-                          value={requestFieldValues[field.code] || ""}
-                          onChange={(e) =>
-                            setRequestFieldValues((current) => ({
-                              ...current,
-                              [field.code]: e.target.value,
-                            }))
-                          }
-                        />
-                      )}
-                    </label>
-                  ))}
-                </div>
-                {requestFieldDefinitions.length === 0 && (
-                  <div className="empty-small">
-                    Firma yöneticisi henüz özel alan tanımlamadı.
-                  </div>
-                )}
-              </RecordFormGroup>
-              <RecordFormGroup title="İstenen Stok Kalemleri">
-              <div className="quote-lines-heading sales-rf-group-actions">
-                <span className="muted">
-                  İstenen miktar seçilen birim üzerinden temel birime çevrilir.
-                </span>
-                <button
-                  type="button"
-                  className="secondary small-button"
-                  disabled={requestLines.length >= 100}
-                  onClick={() =>
-                    setRequestLines((current) => [
-                      ...current,
-                      { stockItemId: "", quantity: "1", unitCode: "" },
-                    ])
-                  }
-                >
-                  <Plus size={14} /> Kalem ekle
-                </button>
-              </div>
-              {requestLines.map((line, index) => (
-                <div className="quote-line" key={index}>
-                  <div className="quote-line-title">
-                    <b>Kalem {index + 1}</b>
-                    {requestLines.length > 1 && (
-                      <button
-                        type="button"
-                        className="row-action"
-                        onClick={() =>
-                          setRequestLines((current) =>
-                            current.filter((_, i) => i !== index),
-                          )
-                        }
-                      >
-                        Kaldır
-                      </button>
-                    )}
-                  </div>
-                  <div className="form-two">
-                    <label>
-                      Stok kartı
-                      <AsyncStockItemPicker
-                        token={token}
-                        selectedId={line.stockItemId}
-                        initialItems={stockItems}
-                        onSelect={(item) => {
-                          void loadRequestUnits(item.id);
-                          setRequestLines((current) =>
-                            current.map((row, i) =>
-                              i === index
-                                ? {
-                                    ...row,
-                                    stockItemId: item.id,
-                                    unitCode: item.unitCode || "",
-                                  }
-                                : row,
-                            ),
-                          );
-                        }}
-                      />
-                    </label>
-                    <label>
-                      Birim
-                      <select
-                        value={
-                          line.unitCode ||
-                          stockItems.find((x) => x.id === line.stockItemId)
-                            ?.unitCode ||
-                          ""
-                        }
-                        onChange={(e) =>
-                          setRequestLines((current) =>
-                            current.map((row, i) =>
-                              i === index
-                                ? { ...row, unitCode: e.target.value }
-                                : row,
-                            ),
-                          )
-                        }
-                        required
-                      >
-                        <option
-                          value={
-                            stockItems.find((x) => x.id === line.stockItemId)
-                              ?.unitCode || line.unitCode || ""
-                          }
-                        >
-                          {stockItems.find((x) => x.id === line.stockItemId)
-                            ?.unitCode || line.unitCode || "Temel birim"}
-                        </option>
-                        {(requestUnits[line.stockItemId] || [])
-                          .filter((x) => x.isActive)
-                          .map((unit) => (
-                            <option key={unit.id} value={unit.unitCode}>
-                              {unit.unitCode} (×{unit.factorToBase})
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    <label>
-                      Miktar
-                      <input
-                        type="number"
-                        min="0.0001"
-                        step="0.0001"
-                        value={line.quantity}
-                        onChange={(e) =>
-                          setRequestLines((current) =>
-                            current.map((row, i) =>
-                              i === index
-                                ? { ...row, quantity: e.target.value }
-                                : row,
-                            ),
-                          )
-                        }
-                        required
-                      />
-                    </label>
-                  </div>
-                </div>
-              ))}
-              </RecordFormGroup>
-            </RecordFormPage>
-          </div>
-        </div>
-      )}
       {requestDetail && (
           <DocumentSurface
             variant="detail"

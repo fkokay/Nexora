@@ -22,13 +22,13 @@ internal static class DocumentActivityLog
     internal const string ManufacturingRecipe = "uretim.recete";
 
     internal static void Add(TenantDbContext db, Guid tenantId, string documentType, Guid documentId, string transition, string step,
-        string source, string outcome, string? message, Guid? actorUserId, Guid? requestId = null) =>
+        string source, string outcome, string? message, Guid? actorUserId, Guid? requestId = null, string? requestFingerprint = null) =>
         db.TenantDocumentActivities.Add(new TenantDocumentActivity
         {
             TenantId = tenantId, DocumentType = documentType, DocumentId = documentId, Transition = transition,
             Step = AuditResourceSanitizer.Sanitize(step, 200), Source = source, Outcome = outcome,
             Message = string.IsNullOrWhiteSpace(message) ? null : AuditResourceSanitizer.Sanitize(message, 500),
-            ActorUserId = actorUserId, RequestId = requestId
+            ActorUserId = actorUserId, RequestId = requestId, RequestFingerprint = requestFingerprint
         });
 
     internal static async Task<IReadOnlyList<DocumentActivityView>> ReadAsync(TenantDbContext db, Guid tenantId, string documentType,

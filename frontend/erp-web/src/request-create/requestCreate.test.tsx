@@ -1,0 +1,158 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CommandProvider } from "../commands/CommandProvider";
+import { ConfirmDialogHost } from "../confirmDialog";
+import { CLOSE_PAGE_EVENT, OPEN_PAGE_EVENT, type WorkspaceOpenRequest } from "../pageNavigation";
+import RequestCreatePage from "./RequestCreatePage";
+import ContractCreatePage from "./ContractCreatePage";
+import { openRequestCreate, requestCreateKind, requestCreatePages, standardRequestCreateKind } from "./requestCreateNavigation";
+import { subrouteCrumbs } from "../shell/breadcrumb";
+import { knownPageTitle } from "../workspace-navigation";
+
+const api = vi.hoisted(() => vi.fn());
+vi.mock("../erpApi", () => ({ api }));
+const token = (sub: string) => `a.${btoa(JSON.stringify({ sub })).replace(/=+$/, "")}.b`;
+const stock = { id: "s1", code: "MM-01", name: "Dolum makinesi", unitCode: "ADET", isActive: true };
+const client = { id: "c1", code: "120.01", name: "Rota Makine", currencyCode: "TRY" };
+const project = { id: "p1", code: "PRJ-26-041", name: "Montaj hattı" };
+const navigation: WorkspaceOpenRequest[] = [];
+const closed: string[] = [];
+const onOpen = (event: Event) => navigation.push((event as CustomEvent<WorkspaceOpenRequest>).detail);
+const onClose = (event: Event) => closed.push((event as CustomEvent<{ page: string }>).detail.page);
+
+beforeEach(() => {
+  navigation.length = 0; closed.length = 0; sessionStorage.clear(); api.mockReset();
+  window.addEventListener(OPEN_PAGE_EVENT, onOpen); window.addEventListener(CLOSE_PAGE_EVENT, onClose);
+  api.mockImplementation(async (url: string, _token: string, init?: RequestInit) => {
+    if (url === "/api/custom-pages/erp-operations") return { operations: ["satis.talep.olustur", "satinalma.talep.olustur"].map(name => ({ name, allowed: true })) };
+    if (init?.method === "POST") return { id: "saved", code: "ST-0001" };
+    if (url.startsWith("/api/customers/")) return { items: url.includes("type=Both") ? [] : [client] };
+    if (url.startsWith("/api/stock/items/?")) return { items: [stock] };
+    if (url.startsWith("/api/stock/items/s1/units")) return { conversions: [{ id: "u2", unitCode: "PAK", factorToBase: 5, isActive: true }] };
+    if (url.startsWith("/api/projects/lookup")) return [project];
+    if (url.endsWith("custom-fields")) return [{ id: "f1", code: "acil", label: "Acil", dataType: "Boolean", isRequired: true }];
+    if (url.includes("/counterparties?")) return { items: [{ ...client, type: "Customer" }], total: 1, page: 1, pageSize: 25 };
+    if (url.includes("/sources?")) return { items: [{ id: "so1", code: "SO-2026-17", counterpartyName: client.name, counterpartyId: client.id, currencyCode: "TRY" }], total: 1, page: 1, pageSize: 25 };
+    throw new Error(`Unexpected mock URL: ${url}`);
+  });
+});
+afterEach(() => { cleanup(); window.removeEventListener(OPEN_PAGE_EVENT, onOpen); window.removeEventListener(CLOSE_PAGE_EVENT, onClose); });
+const posts = () => api.mock.calls.filter((call) => call[2]?.method === "POST");
+const body = () => JSON.parse(posts()[0][2].body);
+const getRequest = (kind: "sales" | "purchase", dirty = vi.fn(), tenantId = "company1", user = "user1") =>
+  <CommandProvider><RequestCreatePage kind={kind} token={token(user)} tenantId={tenantId} locale="tr" onDirty={dirty} /><ConfirmDialogHost /></CommandProvider>;
+function input(name: RegExp | string) { return screen.getByLabelText(name, { selector: "input, textarea, select" }); }
+async function choose(trigger: RegExp, option: RegExp) {
+  fireEvent.click(screen.getByRole("button", { name: trigger }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(await within(dialog).findByRole("option", { name: option }));
+}
+async function canSubmit() {
+  await waitFor(() => expect((screen.getByRole("button", { name: "Gönder" }) as HTMLButtonElement).disabled).toBe(false));
+}
+
+describe("full-page entry workflows", () => {
+  it("maps only standard create actions, sets route parents, and opens a distinct tab", () => {
+    expect(standardRequestCreateKind("sales-customer-requests", "yeniDugmesi", "yeniPenceresi")).toBe("sales");
+    expect(standardRequestCreateKind("sales-requests", "yeniTalepDugmesi", "yeniTalepPenceresi")).toBe("purchase");
+    expect(standardRequestCreateKind("custom-page:x", "yeniDugmesi", "yeniPenceresi")).toBeUndefined();
+    expect(standardRequestCreateKind("sales-requests", "custom", "yeniTalepPenceresi")).toBeUndefined();
+    for (const [kind, page] of Object.entries(requestCreatePages)) {
+      expect(requestCreateKind(page)).toBe(kind);
+      expect(subrouteCrumbs({ page, locale: "tr", labelOf: (key) => knownPageTitle(key, "tr") ?? "" })).toHaveLength(2);
+    }
+    openRequestCreate("purchase", "sales-purchasing");
+    expect(navigation[0]).toMatchObject({ page: requestCreatePages.purchase, from: "sales-purchasing", replace: false });
+  });
+
+  it("draft saves locally without a POST, preserves tenant/user boundaries, and protects cancel", async () => {
+    const dirty = vi.fn();
+    const first = render(getRequest("sales", dirty));
+    expect(screen.getByRole("heading", { name: "Yeni satış talebi" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await canSubmit();
+    fireEvent.change(input(/Talep no/), { target: { value: "ST-SESSION-1" } });
+    expect(dirty).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "Taslak kaydet" }));
+    expect(screen.getByRole("status").textContent).toContain("henüz gönderilmedi");
+    expect(dirty).toHaveBeenLastCalledWith(false);
+    expect(posts()).toHaveLength(0);
+    first.unmount();
+    const reopened = render(getRequest("sales"));
+    await canSubmit();
+    expect((input(/Talep no/) as HTMLInputElement).value).toBe("ST-SESSION-1");
+    fireEvent.change(input(/Talep no/), { target: { value: "ST-UNSAVED" } });
+    fireEvent.click(screen.getByRole("button", { name: "Listeye dön" }));
+    const cancelDialog = screen.getByRole("alertdialog", { name: /Kaydedilmemiş değişiklikler/ });
+    fireEvent.click(within(cancelDialog).getByRole("button", { name: "Düzenlemeye devam et" }));
+    expect(closed).toEqual([]);
+    expect((input(/Talep no/) as HTMLInputElement).value).toBe("ST-UNSAVED");
+    reopened.unmount();
+    const otherTenant = render(getRequest("sales", vi.fn(), "company2"));
+    expect((input(/Talep no/) as HTMLInputElement).value).toBe("");
+    otherTenant.unmount();
+    render(getRequest("sales", vi.fn(), "company1", "user2"));
+    expect((input(/Talep no/) as HTMLInputElement).value).toBe("");
+  });
+
+  it("a direct route cannot POST when the operation catalog denies creation", async () => {
+    const respond = api.getMockImplementation()!;
+    api.mockImplementation((url, ...args) => url === "/api/custom-pages/erp-operations" ? Promise.resolve({ operations: [{ name: "satis.talep.olustur", allowed: false }] }) : respond(url, ...args));
+    render(getRequest("sales"));
+    await screen.findByText("Bu talebi oluşturma yetkiniz yok.");
+    expect((screen.getByRole("button", { name: "Gönder" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Taslak kaydet" })).toBeNull();
+    fireEvent.submit(screen.getByRole("form", { name: "Yeni satış talebi" }));
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("sales submits a customer, required existing code, delivery date and stock using the current API", async () => {
+    render(getRequest("sales"));
+    await canSubmit();
+    fireEvent.change(input(/Talep no/), { target: { value: "ST-QA-01" } });
+    fireEvent.change(input(/Teslim tarihi/), { target: { value: "2099-01-02" } });
+    await choose(/^Müşteri/, /Rota Makine/);
+    await choose(/Satır 1: Stok/, /Dolum makinesi/);
+    fireEvent.change(input(/Satır 1: Miktar/), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
+    await waitFor(() => expect(closed).toContain(requestCreatePages.sales));
+    expect(posts()[0][0]).toBe("/api/sales/requests/");
+    expect(body()).toMatchObject({ code: "ST-QA-01", customerId: "c1", neededByDate: "2099-01-02", lines: [{ stockItemId: "s1", quantity: 2 }] });
+    expect(navigation.at(-1)).toMatchObject({ page: "sales-customer-requests", refresh: true, keepParams: true });
+  });
+
+  it("purchase uses server numbering, project, alternate units and required custom fields; sends exactly once", async () => {
+    render(getRequest("purchase"));
+    await canSubmit();
+    await choose(/^Proje$/, /Montaj hattı/);
+    await choose(/Satır 1: Stok/, /Dolum makinesi/);
+    await screen.findByRole("option", { name: "PAK (×5)" });
+    fireEvent.change(input(/Satır 1: Birim/), { target: { value: "PAK" } });
+    fireEvent.change(input(/Satır 1: Miktar/), { target: { value: "3" } });
+    fireEvent.change(input(/Açıklama/), { target: { value: "Montaj planı" } });
+    fireEvent.change(input(/Acil/), { target: { value: "true" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
+    await waitFor(() => expect(closed).toContain(requestCreatePages.purchase));
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0][0]).toBe("/api/purchasing/requests/");
+    expect(body()).not.toHaveProperty("code");
+    expect(body()).toMatchObject({ projectId: "p1", description: "Montaj planı", lines: [{ stockItemId: "s1", quantity: 3, unitCode: "PAK" }], customFields: { acil: "true" } });
+  });
+
+  it("contract creates a draft with the tenant lookup and currency-matched optional source, never a stock grid", async () => {
+    render(<CommandProvider><ContractCreatePage token={token("user1")} role="TenantAdmin" locale="tr" onDirty={vi.fn()} /></CommandProvider>);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Yeni ticari sözleşme" })).toBeTruthy();
+    fireEvent.change(input(/Sözleşme kodu/), { target: { value: "soz-17" } });
+    await choose(/^Cari hesap$/, /Rota Makine/);
+    fireEvent.change(input("Kaynak belge türü"), { target: { value: "sales-order" } });
+    await waitFor(() => expect(api.mock.calls.some(([url]) => url.includes("kind=SalesOrder") && url.includes("counterpartyId=c1") && url.includes("currencyCode=TRY"))).toBe(true));
+    const sourceTrigger = screen.getByRole("button", { name: "Kaynak belge" });
+    fireEvent.click(sourceTrigger);
+    fireEvent.click(await within(await screen.findByRole("dialog", { name: "Kaynak belge seçin" })).findByRole("option", { name: /SO-2026-17/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Taslak oluştur" }));
+    await waitFor(() => expect(closed).toContain(requestCreatePages.contract));
+    expect(posts()[0][0]).toBe("/api/commercial-contracts");
+    expect(body()).toMatchObject({ code: "SOZ-17", type: "Sales", currencyCode: "TRY", counterpartyId: "c1", salesOrderId: "so1", purchaseOrderId: null, idempotencyKey: expect.any(String) });
+  });
+});

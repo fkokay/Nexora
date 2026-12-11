@@ -459,7 +459,7 @@ public sealed class PurchasingErpOperationCatalogTests
         { "satinalma.talep.siparisOlustur", "POST", "/api/purchasing/requests/{id}/order",
             "id:route:guid*,code:body:text*,supplierId:body:guid*,orderDate:body:date*,notes:body:text,supplierQuoteId:body:guid,expectedReceiptDate:body:date,targetWarehouseId:body:guid,projectId:body:guid,lines:body:list[lineNumber:int*|unitPrice:decimal*|discountPercent:decimal*|vatPercent:decimal],customFields:body:map", "record", null },
         { "satinalma.siparis.olustur", "POST", "/api/purchasing/orders",
-            "code:body:text*,supplierId:body:guid*,orderDate:body:date*,currencyCode:body:text*,notes:body:text,expectedReceiptDate:body:date,targetWarehouseId:body:guid,projectId:body:guid,lines:body:list[stockItemId:guid*|quantity:decimal*|unitPrice:decimal*|discountPercent:decimal|vatPercent:decimal|unitCode:text],customFields:body:map", "record", null },
+            "code:body:text,supplierId:body:guid*,orderDate:body:date*,currencyCode:body:text*,notes:body:text,expectedReceiptDate:body:date,targetWarehouseId:body:guid,projectId:body:guid,lines:body:list[stockItemId:guid*|quantity:decimal*|unitPrice:decimal*|discountPercent:decimal|vatPercent:decimal|unitCode:text],customFields:body:map", "record", null },
         { "satinalma.siparis.hizmetFaturasiKes", "POST", "/api/purchasing/orders/{id}/service-invoice",
             "id:route:guid*,code:body:text*,invoiceDate:body:date,accountingProfileCode:body:text", "record", null },
         { "satinalma.malKabul.olustur", "POST", "/api/purchasing/orders/{id}/receipts",

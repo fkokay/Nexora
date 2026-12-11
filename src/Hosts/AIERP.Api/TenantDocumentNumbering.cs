@@ -8,7 +8,10 @@ namespace AIERP.Api;
 
 public static class TenantDocumentNumbering
 {
-    private static readonly string[] Types = ["SalesQuote", "PurchaseRequest", "SalesOrder", "SalesDelivery", "SalesInvoice", "EInvoice", "EDelivery", "EArchive"];
+    public const string PurchaseOrder = "PurchaseOrder";
+    private const int PurchaseOrderCodeLength = 40;
+    private const int PurchaseOrderCandidateLimit = 100;
+    private static readonly string[] Types = ["SalesQuote", "PurchaseRequest", PurchaseOrder, "SalesOrder", "SalesDelivery", "SalesInvoice", "EInvoice", "EDelivery", "EArchive"];
     private static readonly Regex Tokens = new(@"\{(YYYY|YY|SEQ:[1-9][0-9]?)\}", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static void MapTenantDocumentNumbering(this WebApplication app)
@@ -31,6 +34,7 @@ public static class TenantDocumentNumbering
             var scenario = string.IsNullOrWhiteSpace(request.ScenarioCode) ? null : request.ScenarioCode.Trim().ToUpperInvariant();
             if (type is null || !Types.Contains(type) || !Scenarios(type).Contains(scenario, StringComparer.OrdinalIgnoreCase))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["documentType"] = ["Belge türü veya senaryo geçersiz."] });
+            if (type == PurchaseOrder && user.FindFirstValue("role") != "TenantAdmin") return Results.Forbid();
             if (!ValidPattern(type!, request.Pattern)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["pattern"] = [IsElectronic(type!) ? "E-belge şablonu 3 harf/rakam + {YYYY} + {SEQ:9} biçiminde olmalı ve tam 16 karakter üretmelidir." : "Şablon {YYYY}, {YY}, sabit metin ve tek bir {SEQ:n} belirteci içerebilir."] });
             var row = await db.TenantDocumentNumberTemplates.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.DocumentType == type && x.ScenarioCode == scenario, ct);
             if (row is null) db.TenantDocumentNumberTemplates.Add(new TenantDocumentNumberTemplate { TenantId = tenantId, DocumentType = type, ScenarioCode = scenario, Pattern = request.Pattern.Trim(), ResetsYearly = request.ResetsYearly });
@@ -46,7 +50,8 @@ public static class TenantDocumentNumbering
             if (!GetTenant(user, out var tenantId)) return Results.Json(new { error = "tenant_context_required", message = "An active company session is required." }, statusCode: StatusCodes.Status403Forbidden);
             var type = documentType.Trim();
             var scenario = string.IsNullOrWhiteSpace(scenarioCode) ? null : scenarioCode.Trim().ToUpperInvariant();
-            if (!Types.Contains(type) || !Scenarios(type).Contains(scenario, StringComparer.OrdinalIgnoreCase)) return Results.NotFound();
+            // A purchase order gets its number only when the document itself is saved.
+            if (type == PurchaseOrder || !Types.Contains(type) || !Scenarios(type).Contains(scenario, StringComparer.OrdinalIgnoreCase)) return Results.NotFound();
             var documentDate = date ?? BusinessDate.Today;
             var code = await NextAsync(db, tenantId, type, scenario, documentDate, ct);
             return Results.Ok(new { documentType = type, scenarioCode = scenario, code, length = code.Length });
@@ -85,24 +90,63 @@ public static class TenantDocumentNumbering
     /// </summary>
     public static async Task<string> NextAsync(TenantDbContext db, Guid tenantId, string type, string? scenario, DateOnly date, CancellationToken ct)
     {
+        if (type == PurchaseOrder) throw new ArgumentException("Purchase order numbers must be reserved with their document.", nameof(type));
+        return (await ReserveAsync(db, tenantId, type, scenario, date, ct))!;
+    }
+
+    internal static Task<string?> NextPurchaseOrderAsync(TenantDbContext db, Guid tenantId, DateOnly date, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Purchase order numbering requires the document transaction.");
+        return ReserveAsync(db, tenantId, PurchaseOrder, null, date, ct);
+    }
+
+    private static async Task<string?> ReserveAsync(TenantDbContext db, Guid tenantId, string type, string? scenario, DateOnly date, CancellationToken ct)
+    {
         await using var ownTransaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var template = await db.TenantDocumentNumberTemplates.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.DocumentType == type && x.ScenarioCode == scenario, ct);
         var pattern = template?.Pattern ?? DefaultPattern(type);
+        if (type == PurchaseOrder && !ValidPattern(type, pattern)) return null;
         var period = template?.ResetsYearly ?? true ? date.Year.ToString("0000") : "GLOBAL";
         var scenarioKey = type == "EInvoice" ? "" : scenario ?? "";
         var counter = db.Database.IsSqlServer()
             ? await db.TenantDocumentNumberCounters.FromSqlInterpolated($"SELECT * FROM [dbo].[TenantDocumentNumberCounters] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [DocumentType] = {type} AND [ScenarioKey] = {scenarioKey} AND [PeriodKey] = {period}").SingleOrDefaultAsync(ct)
             : await db.TenantDocumentNumberCounters.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.DocumentType == type && x.ScenarioKey == scenarioKey && x.PeriodKey == period, ct);
-        if (counter is null)
+        var value = counter?.LastValue ?? 0L;
+        var documentDate = date.ToDateTime(TimeOnly.MinValue);
+        string result;
+        if (type == PurchaseOrder)
         {
-            counter = new TenantDocumentNumberCounter { TenantId = tenantId, DocumentType = type, ScenarioKey = scenarioKey, PeriodKey = period, LastValue = 1 };
-            db.TenantDocumentNumberCounters.Add(counter);
+            // Under the tenant/series lock, skip codes already used by older or manual orders.
+            // Persist only the selected counter; a bad series or failed document consumes nothing.
+            var found = false;
+            result = "";
+            for (var attempt = 0; attempt < PurchaseOrderCandidateLimit && value < long.MaxValue; attempt++)
+            {
+                var candidate = Render(pattern.Trim(), documentDate, ++value);
+                if (candidate.Length > PurchaseOrderCodeLength) return null;
+                // Lock the order-code key too: a simultaneous manual write (including from another
+                // purchase flow) cannot claim a free candidate between this read and insertion.
+                var occupied = db.Database.IsSqlServer()
+                    ? await db.PurchaseOrders.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseOrders] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Code] = {candidate}").AnyAsync(ct)
+                    : await db.PurchaseOrders.AnyAsync(x => x.TenantId == tenantId && x.Code == candidate, ct);
+                if (occupied) continue;
+                result = candidate;
+                found = true;
+                break;
+            }
+            if (!found) return null;
         }
-        else counter.LastValue = checked(counter.LastValue + 1);
+        else
+        {
+            value = checked(value + 1);
+            if (IsElectronic(type) && value > 999_999_999) throw new InvalidOperationException("Bu e-belge serisinde 9 haneli sıra numarası tükendi; yeni bir seri tanımlayın.");
+            result = Render(pattern, documentDate, value);
+            if (IsElectronic(type) && result.Length != 16) throw new InvalidOperationException("E-belge numarası 16 karakter olmalıdır.");
+        }
+        if (counter is null)
+            db.TenantDocumentNumberCounters.Add(new TenantDocumentNumberCounter { TenantId = tenantId, DocumentType = type, ScenarioKey = scenarioKey, PeriodKey = period, LastValue = value });
+        else counter.LastValue = value;
         await db.SaveChangesAsync(ct);
-        if (IsElectronic(type) && counter.LastValue > 999_999_999) throw new InvalidOperationException("Bu e-belge serisinde 9 haneli sıra numarası tükendi; yeni bir seri tanımlayın.");
-        var result = Render(pattern, date.ToDateTime(TimeOnly.MinValue), counter.LastValue);
-        if (IsElectronic(type) && result.Length != 16) throw new InvalidOperationException("E-belge numarası 16 karakter olmalıdır.");
         if (ownTransaction is not null) await ownTransaction.CommitAsync(ct);
         return result;
     }
@@ -127,6 +171,7 @@ public static class TenantDocumentNumbering
     {
         "EArchive" => "NXA{YYYY}{SEQ:9}", "EDelivery" => "NXD{YYYY}{SEQ:9}",
         "EInvoice" => "NXR{YYYY}{SEQ:9}",
+        PurchaseOrder => "SA-{YYYY}-{SEQ:4}",
         Internal.PurchaseReceipt => "GR-{YYYY}-{SEQ:6}", Internal.SalesReturn => "RET-{YYYY}-{SEQ:6}",
         Internal.SupplierReturn => "SRT-{YYYY}-{SEQ:6}", Internal.JournalEntry => "YV-{YYYY}-{SEQ:6}",
         Internal.CustomerCollection => "RCPT-{YYYY}-{SEQ:6}", Internal.SupplierPayment => "PAY-{YYYY}-{SEQ:6}",
@@ -144,6 +189,7 @@ public static class TenantDocumentNumbering
     {
         if (string.IsNullOrWhiteSpace(pattern) || pattern.Length > 80) return false;
         if (IsElectronic(type)) return Regex.IsMatch(pattern, @"^[A-Za-z0-9]{3}\{YYYY\}\{SEQ:9\}$", RegexOptions.CultureInvariant);
+        if (type == PurchaseOrder && Render(pattern.Trim(), new DateTime(2000, 1, 1), 1).Length > PurchaseOrderCodeLength) return false;
         return Tokens.Matches(pattern).Count(m => m.Groups[1].Value.StartsWith("SEQ:", StringComparison.Ordinal)) == 1 && Regex.Replace(pattern, @"\{(YYYY|YY|SEQ:[1-9][0-9]?)\}", "", RegexOptions.CultureInvariant).IndexOfAny(['{', '}']) < 0;
     }
     private static string Render(string pattern, DateTime date, long value) => Tokens.Replace(pattern, m => m.Groups[1].Value switch

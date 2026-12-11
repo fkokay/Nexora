@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { openRequestCreate, REQUEST_CREATED_EVENT } from "./request-create/requestCreateNavigation";
+import { useCallback, useEffect, useState } from "react";
 import { authenticatedFetch } from "./authApi";
 import { X } from "lucide-react";
 import { localDateString } from "./dateUtils";
 import ContractRegister, {
   type ContractTab,
 } from "./commercial-contracts/components/ContractRegister";
-import ContractCreateDialog from "./commercial-contracts/components/ContractCreateDialog";
 import ContractsPageHeader from "./commercial-contracts/components/ContractsPageHeader";
 import {
   dateLabel,
@@ -14,13 +14,8 @@ import {
   type Contract,
   type ContractStatus,
   type ContractType,
-  type Counterparty,
-  type CounterpartyPage,
   type Detail,
   type Page,
-  type SourceKind,
-  type SourceOption,
-  type SourcePage,
   type Transition,
 } from "./commercial-contracts/types";
 import { downloadCsv, downloadXlsx } from "./general-ledger/ledgerReportUtils";
@@ -230,16 +225,7 @@ export default function CommercialContractsPage({
   const en = locale === "en";
   const labels = en ? statusLabelsEn : statusLabel;
   const tx = (value: string) => translateUi(value, en);
-  const [contracts, setContracts] = useState<Contract[]>([]),
-    [counterpartyPageData, setCounterpartyPageData] =
-      useState<CounterpartyPage | null>(null),
-    [counterpartyLoading, setCounterpartyLoading] = useState(false),
-    [counterpartySearch, setCounterpartySearch] = useState(""),
-    [counterpartyPage, setCounterpartyPage] = useState(1),
-    [selectedCounterparty, setSelectedCounterparty] =
-      useState<Counterparty | null>(null),
-    [sourcePageData, setSourcePageData] = useState<SourcePage | null>(null),
-    [sourceLoading, setSourceLoading] = useState(false);
+  const [contracts, setContracts] = useState<Contract[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(""),
     [detail, setDetail] = useState<Detail | null>(null),
     [detailLoading, setDetailLoading] = useState(false),
@@ -250,19 +236,7 @@ export default function CommercialContractsPage({
     [notice, setNotice] = useState("");
   const [typeFilter, setTypeFilter] = useState<ContractType | "">(""),
     [statusFilter, setStatusFilter] = useState<ContractStatus | "">(""),
-    [search, setSearch] = useState(""),
-    [showCreate, setShowCreate] = useState(false);
-  const [type, setType] = useState<"Sales" | "Purchase">("Sales"),
-    [counterpartyId, setCounterpartyId] = useState(""),
-    [code, setCode] = useState(""),
-    [currency, setCurrency] = useState("TRY"),
-    [from, setFrom] = useState(localDateString()),
-    [through, setThrough] = useState(`${new Date().getFullYear()}-12-31`),
-    [sourceKind, setSourceKind] = useState<SourceKind>("none"),
-    [sourceId, setSourceId] = useState(""),
-    [sourceQuery, setSourceQuery] = useState(""),
-    [sourcePage, setSourcePage] = useState(1),
-    [selectedSource, setSelectedSource] = useState<SourceOption | null>(null);
+    [search, setSearch] = useState("");
   const canEdit = role === "TenantAdmin";
   const today = localDateString();
   // Loads every contract (newest first) so the status chips can show exact counts.
@@ -298,98 +272,16 @@ export default function CommercialContractsPage({
     void load();
   }, [load]);
   useEffect(() => {
-    let cancelled = false;
-    setCounterpartyPageData(null);
-    if (!showCreate) {
-      setCounterpartyLoading(false);
-      return;
+    function created(event: Event) {
+      const { kind, recordId } = (event as CustomEvent<{ kind: string; recordId?: string }>).detail;
+      if (kind !== "contract") return;
+      setSearch(""); setTypeFilter(""); setStatusFilter(""); setTab("summary");
+      if (recordId) setSelectedId(recordId);
+      void load();
     }
-    setCounterpartyLoading(true);
-    setError("");
-    void (async () => {
-      try {
-        const params = new URLSearchParams({
-          type,
-          page: String(counterpartyPage),
-          pageSize: "25",
-        });
-        if (counterpartySearch.trim())
-          params.set("q", counterpartySearch.trim());
-        const data = await request<CounterpartyPage>(
-          `/api/commercial-contracts/counterparties?${params}`,
-          token,
-          undefined,
-          locale,
-        );
-        if (!cancelled) setCounterpartyPageData(data);
-      } catch (e) {
-        if (!cancelled) setError((e as Error).message);
-      } finally {
-        if (!cancelled) setCounterpartyLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [showCreate, type, counterpartySearch, counterpartyPage, token, locale]);
-  useEffect(() => {
-    let cancelled = false;
-    setSourcePageData(null);
-    if (
-      !showCreate ||
-      sourceKind === "none" ||
-      !counterpartyId ||
-      currency.trim().length !== 3
-    ) {
-      setSourceLoading(false);
-      return;
-    }
-    setSourceLoading(true);
-    setError("");
-    void (async () => {
-      try {
-        const kind =
-          sourceKind === "sales-quote"
-            ? "SalesQuote"
-            : sourceKind === "sales-order"
-              ? "SalesOrder"
-              : sourceKind === "purchase-quote"
-                ? "PurchaseSupplierQuote"
-                : "PurchaseOrder";
-        const params = new URLSearchParams({
-          kind,
-          counterpartyId,
-          currencyCode: currency.trim().toUpperCase(),
-          page: String(sourcePage),
-          pageSize: "25",
-        });
-        if (sourceQuery.trim()) params.set("q", sourceQuery.trim());
-        const data = await request<SourcePage>(
-          `/api/commercial-contracts/sources?${params}`,
-          token,
-          undefined,
-          locale,
-        );
-        if (!cancelled) setSourcePageData(data);
-      } catch (e) {
-        if (!cancelled) setError((e as Error).message);
-      } finally {
-        if (!cancelled) setSourceLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    showCreate,
-    sourceKind,
-    counterpartyId,
-    currency,
-    sourcePage,
-    sourceQuery,
-    token,
-    locale,
-  ]);
+    window.addEventListener(REQUEST_CREATED_EVENT, created);
+    return () => window.removeEventListener(REQUEST_CREATED_EVENT, created);
+  }, [load]);
   const normalizedSearch = search.trim().toLocaleLowerCase("tr-TR");
   const visibleContracts = contracts.filter(
     (item) =>
@@ -435,53 +327,6 @@ export default function CommercialContractsPage({
       cancelled = true;
     };
   }, [selectedContractId, selectedRevision, token, locale]);
-  async function create(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    setNotice("");
-    const source = {
-      salesQuoteId: sourceKind === "sales-quote" && sourceId ? sourceId : null,
-      salesOrderId: sourceKind === "sales-order" && sourceId ? sourceId : null,
-      purchaseSupplierQuoteId:
-        sourceKind === "purchase-quote" && sourceId ? sourceId : null,
-      purchaseOrderId:
-        sourceKind === "purchase-order" && sourceId ? sourceId : null,
-    };
-    try {
-      const created = await request<Contract>(
-        "/api/commercial-contracts",
-        token,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            code,
-            type,
-            counterpartyId,
-            effectiveFrom: from,
-            effectiveThrough: through,
-            currencyCode: currency,
-            ...source,
-            idempotencyKey: crypto.randomUUID(),
-          }),
-        },
-        locale,
-      );
-      setShowCreate(false);
-      setNotice(tx("Sözleşme taslak olarak oluşturuldu."));
-      // Clear the filters so the new draft is listed and selected.
-      setSearch("");
-      setTypeFilter("");
-      setStatusFilter("");
-      setSelectedId(created.id);
-      setTab("summary");
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
   async function transition(status: ContractStatus) {
     // Only act on the detail that belongs to the contract on screen (its id and revision).
     if (!detail || detail.contract.id !== selectedContractId) return;
@@ -561,7 +406,7 @@ export default function CommercialContractsPage({
         canEdit={canEdit}
         canExport={visibleContracts.length > 0}
         tx={tx}
-        onCreate={() => setShowCreate(true)}
+        onCreate={() => openRequestCreate("contract")}
         onRefresh={() => { if (!loading) void load(); }}
         onExportXlsx={() =>
           void downloadXlsx(`${exportName}.xlsx`, tx("Sözleşmeler"), exportRows()).catch(
@@ -570,7 +415,7 @@ export default function CommercialContractsPage({
         }
         onExportCsv={() => downloadCsv(`${exportName}.csv`, exportRows())}
       />
-      {error && !showCreate && (
+      {error && (
         <div className="contracts-alert" role="alert">
           {error}
           <button
@@ -626,50 +471,8 @@ export default function CommercialContractsPage({
           setTypeFilter("");
           setStatusFilter("");
         }}
-        onCreate={() => setShowCreate(true)}
+        onCreate={() => openRequestCreate("contract")}
       />
-      {showCreate && (
-        <ContractCreateDialog
-          error={error}
-          setError={setError}
-          tx={tx}
-          busy={busy}
-          setShowCreate={setShowCreate}
-          create={create}
-          type={type}
-          setType={setType}
-          code={code}
-          setCode={setCode}
-          counterpartySearch={counterpartySearch}
-          setCounterpartySearch={setCounterpartySearch}
-          counterpartyId={counterpartyId}
-          setCounterpartyId={setCounterpartyId}
-          selectedCounterparty={selectedCounterparty}
-          setSelectedCounterparty={setSelectedCounterparty}
-          counterpartyPageData={counterpartyPageData}
-          counterpartyLoading={counterpartyLoading}
-          counterpartyPage={counterpartyPage}
-          setCounterpartyPage={setCounterpartyPage}
-          sourceKind={sourceKind}
-          setSourceKind={setSourceKind}
-          sourceId={sourceId}
-          setSourceId={setSourceId}
-          selectedSource={selectedSource}
-          setSelectedSource={setSelectedSource}
-          sourcePageData={sourcePageData}
-          sourceLoading={sourceLoading}
-          sourcePage={sourcePage}
-          setSourcePage={setSourcePage}
-          sourceQuery={sourceQuery}
-          setSourceQuery={setSourceQuery}
-          currency={currency}
-          setCurrency={setCurrency}
-          from={from}
-          setFrom={setFrom}
-          through={through}
-          setThrough={setThrough}
-        />
-      )}
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { Eye, Hash, Save } from "lucide-react";
 
 type Template = { documentType: string; scenarioCode: string | null; pattern: string; resetsYearly: boolean };
 const types = [
-  ["SalesQuote", "Satış teklifi"], ["PurchaseRequest", "Satın alma talebi"], ["SalesOrder", "Satış siparişi"],
+  ["SalesQuote", "Satış teklifi"], ["PurchaseRequest", "Satın alma talebi"], ["PurchaseOrder", "Satınalma siparişi"], ["SalesOrder", "Satış siparişi"],
   ["SalesDelivery", "Satış irsaliyesi"], ["SalesInvoice", "Satış faturası"], ["EInvoice", "e-Fatura"],
   ["EDelivery", "e-İrsaliye"], ["EArchive", "e-Arşiv fatura"],
 ] as const;

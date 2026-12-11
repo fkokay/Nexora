@@ -1,0 +1,238 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { PurchaseRequestFieldDefinition, StockItem, StockItemUnitConversion } from "../erp-types";
+import { api } from "../erpApi";
+import { useErpOperations } from "../custom-page/useErpOperations";
+import { localDateString } from "../dateUtils";
+import SearchableRecordPicker, { type SearchableRecordOption } from "../SearchableRecordPicker";
+import { CreateSurface, RequestLinesGrid, type Locale } from "./CreateSurface";
+import { finishRequestCreate, notifyRequestCreated } from "./requestCreateNavigation";
+
+type Choice = { id: string; code: string; name: string; currencyCode?: string };
+type Page<T> = { items: T[]; totalCount?: number };
+type Line = { key: string; stockItemId: string; stockLabel: string; baseUnit: string; unitCode: string; quantity: string };
+type Draft = { code: string; date: string; due: string; description: string; party: Choice | null; project: Choice | null; lines: Line[]; custom: Record<string, string> };
+type Props = { kind: "sales" | "purchase"; token: string; tenantId: string; locale: Locale; onDirty: (dirty: boolean) => void };
+
+const newLine = (): Line => ({ key: crypto.randomUUID(), stockItemId: "", stockLabel: "", baseUnit: "", unitCode: "", quantity: "1" });
+const fresh = (): Draft => ({ code: "", date: localDateString(), due: "", description: "", party: null, project: null, lines: [newLine()], custom: {} });
+function draftKey(token: string, tenantId: string, kind: Props["kind"]) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { sub } = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "=")));
+    return typeof sub === "string" && sub ? `nexora.request-create.v1:${tenantId}:${sub}:${kind}` : null;
+  } catch { return null; }
+}
+function readDraft(key: string | null): Draft {
+  try {
+    const stored = key ? JSON.parse(sessionStorage.getItem(key) ?? "null") as Draft | null : null;
+    if (stored?.date && stored.lines?.length > 0 && stored.lines.length <= 100 && stored.custom) return stored;
+  } catch { /* Storage is optional. */ }
+  return fresh();
+}
+const lookupOption = (item: Choice): SearchableRecordOption => ({ id: item.id, label: `${item.code} · ${item.name}`, description: item.currencyCode });
+const stockOption = (item: StockItem): SearchableRecordOption => ({ id: item.id, label: `${item.code} · ${item.name}`, description: item.unitCode });
+const merge = <T extends { id: string },>(previous: T[], next: T[]) => [...new Map([...previous, ...next].map((item) => [item.id, item])).values()];
+
+export default function RequestCreatePage({ kind, token, tenantId, locale, onDirty }: Props) {
+  const en = locale === "en";
+  const tr = (turkish: string, english: string) => en ? english : turkish;
+  const sales = kind === "sales";
+  const storageKey = draftKey(token, tenantId, kind);
+  const operations = useErpOperations(token, true);
+  const allowed = operations.operations?.get(sales ? "satis.talep.olustur" : "satinalma.talep.olustur")?.allowed === true;
+  const [draft, setDraft] = useState(() => readDraft(storageKey));
+  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(draft));
+  const [customers, setCustomers] = useState<Choice[]>([]);
+  const [stocks, setStocks] = useState<StockItem[]>([]);
+  const [projects, setProjects] = useState<Choice[]>([]);
+  const [fields, setFields] = useState<PurchaseRequestFieldDefinition[]>([]);
+  const [units, setUnits] = useState<Record<string, StockItemUnitConversion[]>>({});
+  const [busy, setBusy] = useState(false);
+  const [lookupLoading, setLookupLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const locked = useRef(false);
+  const active = useRef(true);
+  const searches = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const unitLoads = useRef(new Set<string>());
+  const dirty = JSON.stringify(draft) !== savedSnapshot;
+  useEffect(() => { onDirty(dirty || busy); }, [dirty, busy, onDirty]);
+
+  const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+  const patchLine = (index: number, patch: Partial<Line>) => setDraft((current) => ({
+    ...current, lines: current.lines.map((line, idx) => idx === index ? { ...line, ...patch } : line),
+  }));
+  function getCustomers(term = "") {
+    const q = term ? `&q=${encodeURIComponent(term)}` : "";
+    return Promise.all(["Customer", "Both"].map(type => api<Page<Choice>>(`/api/customers/?type=${type}&status=Active&page=1&pageSize=${term ? 50 : 100}${q}`, token)))
+      .then(([customer, both]) => merge(customer.items, both.items));
+  }
+  function getStock(term = "") {
+    const q = term ? `&q=${encodeURIComponent(term)}` : "";
+    return api<Page<StockItem>>(`/api/stock/items/?page=1&pageSize=${term ? 50 : 100}${q}`, token)
+      .then((data) => data.items.filter((item) => item.isActive));
+  }
+  function getProjects(term = "") {
+    return api<Choice[]>(`/api/projects/lookup${term ? `?q=${encodeURIComponent(term)}` : ""}`, token);
+  }
+  function getUnits(id: string) {
+    if (!id || unitLoads.current.has(id)) return;
+    unitLoads.current.add(id);
+    void api<{ conversions: StockItemUnitConversion[] }>(`/api/stock/items/${encodeURIComponent(id)}/units`, token)
+      .then((data) => {
+        const conversions = data.conversions.filter((conversion) => conversion.isActive);
+        if (active.current) setUnits((current) => ({ ...current, [id]: conversions }));
+      })
+      .catch((cause: Error) => {
+        unitLoads.current.delete(id);
+        // Existing Sales creation does not require the separate units-read operation; base units remain usable.
+        if (active.current && !sales) setError(cause.message);
+      });
+  }
+  useEffect(() => {
+    active.current = true;
+    let cancelled = false;
+    const onFailure = (cause: Error) => { if (!cancelled) setError(cause.message); };
+    const tasks = [getStock().then((list) => { if (!cancelled) setStocks(list); }, onFailure)];
+    if (sales) tasks.push(getCustomers().then((list) => { if (!cancelled) setCustomers(list); }, onFailure));
+    else tasks.push(
+      getProjects().then((list) => { if (!cancelled) setProjects(list); }, () => undefined),
+      api<PurchaseRequestFieldDefinition[]>("/api/purchasing/requests/custom-fields", token).then((list) => { if (!cancelled) setFields(list); }, (cause: Error & { status?: number }) => { if (cause.status !== 403) onFailure(cause); }),
+    );
+    void Promise.all(tasks).then(() => { if (!cancelled) setLookupLoading(false); });
+    return () => {
+      cancelled = true;
+      active.current = false;
+      for (const timer of Object.values(searches.current)) clearTimeout(timer);
+      searches.current = {};
+    };
+  }, [token, sales]);
+  useEffect(() => {
+    // Restored draft rows need their active conversion selections too.
+    for (const line of draft.lines) if (line.stockItemId) getUnits(line.stockItemId);
+  }, [draft.lines, token]);
+  function search<T>(key: string, input: string, run: (value: string) => Promise<T[]>, setter: (result: T[]) => void) {
+    clearTimeout(searches.current[key]);
+    const value = input.trim();
+    if (value.length < 2) return;
+    searches.current[key] = setTimeout(() => {
+      void run(value).then((rows) => { if (active.current) setter(rows); }).catch((cause: Error) => { if (active.current) setError(cause.message); });
+    }, 325);
+  }
+  function saveDraft() {
+    if (locked.current) return;
+    setError("");
+    try {
+      if (!storageKey) throw new Error();
+      const snapshot = JSON.stringify(draft);
+      sessionStorage.setItem(storageKey, snapshot);
+      setSavedSnapshot(snapshot);
+      setNotice(tr("Taslak bu tarayıcı oturumuna kaydedildi; henüz gönderilmedi.", "Draft saved for this browser session. It has not been submitted."));
+    } catch {
+      setNotice("");
+      setError(tr("Taslak bu oturuma kaydedilemedi.", "The draft could not be saved in this session."));
+    }
+  }
+  function reset(message = "") {
+    const blank = fresh();
+    try { if (storageKey) sessionStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
+    setDraft(blank);
+    setSavedSnapshot(JSON.stringify(blank));
+    setError("");
+    setNotice(message);
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const keepOpen = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "save-and-new";
+    if (locked.current || lookupLoading || !allowed) return;
+    if (sales && !draft.party) { setError(tr("Müşteri seçilmelidir.", "Select a customer.")); return; }
+    if (draft.lines.some((line) => !line.stockItemId || !Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0)) {
+      setError(tr("Her kalem için stok veya hizmet ve sıfırdan büyük miktar girin.", "Select stock or a service and enter a positive quantity for each line.")); return;
+    }
+    locked.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await api<{ id: string; code: string }>(sales ? "/api/sales/requests/" : "/api/purchasing/requests/", token, {
+        method: "POST", body: JSON.stringify({
+          ...(sales || draft.code.trim() ? { code: draft.code.trim() } : {}),
+          requestDate: draft.date,
+          neededByDate: draft.due || null,
+          description: sales ? draft.description.trim() || null : draft.description,
+          lines: draft.lines.map((line) => ({ stockItemId: line.stockItemId, quantity: Number(line.quantity), unitCode: sales && line.unitCode === line.baseUnit ? undefined : line.unitCode || line.baseUnit || undefined })),
+          ...(sales ? { customerId: draft.party!.id } : { projectId: draft.project?.id ?? null, customFields: Object.fromEntries(fields.map((field) => [field.code, draft.custom[field.code] || ""])) }),
+        }),
+      });
+      const message = sales
+        ? tr(`${saved.code} satış talebi kaydedildi.`, `${saved.code} sales request saved.`)
+        : tr(`${saved.code} satınalma talebi onaya gönderildi.`, `${saved.code} purchase request submitted for approval.`);
+      if (keepOpen) {
+        reset(message);
+        notifyRequestCreated(kind);
+      } else {
+        try { if (storageKey) sessionStorage.removeItem(storageKey); } catch { /* The server already saved the request. */ }
+        finishRequestCreate(kind, message, saved.id);
+      }
+    } catch (cause) { setError((cause as Error).message); }
+    finally { locked.current = false; setBusy(false); }
+  }
+
+  return <CreateSurface title={sales ? tr("Yeni satış talebi", "New sales request") : tr("Yeni satınalma talebi", "New purchase request")}
+    locale={locale} busy={busy} blocked={lookupLoading || !allowed} dirty={dirty} error={error || operations.error || (operations.operations && !allowed ? tr("Bu talebi oluşturma yetkiniz yok.", "You do not have permission to create this request.") : "")} clearError={() => setError("")}
+    notice={notice} primary={tr("Gönder", "Submit")} onSubmit={submit} onCancel={() => finishRequestCreate(kind)} onDraft={allowed ? saveDraft : undefined} onClear={allowed ? () => reset() : undefined}>
+    <div className={`nx-create-fields nx-create-identity ${sales ? "nx-create-sales" : "nx-create-purchase"}`}>
+      <label><span>{tr("Talep no", "Request no.")}{sales && <span aria-hidden="true"> *</span>}</span><input value={draft.code} maxLength={40} autoComplete="off" placeholder={sales ? "ST-2026-0001" : tr("Kayıtta verilir", "Assigned on submit")} required={sales} disabled={busy} onChange={(e) => set({ code: e.target.value })} /></label>
+      <label><span>{tr("Talep tarihi", "Request date")} <span aria-hidden="true">*</span></span><input type="date" required value={draft.date} disabled={busy} onChange={(e) => set({ date: e.target.value })} /></label>
+      <label><span>{sales ? tr("Teslim tarihi", "Delivery date") : tr("İhtiyaç tarihi", "Needed by")}</span><input type="date" min={draft.date || undefined} disabled={busy} value={draft.due} onChange={(e) => set({ due: e.target.value })} /></label>
+      {sales ? <div className="nx-create-customer">
+        <label htmlFor="new-sales-request-customer"><span>{tr("Müşteri", "Customer")} <span aria-hidden="true">*</span></span></label>
+        <SearchableRecordPicker locale={locale} id="new-sales-request-customer" options={customers.map(lookupOption)} selectedId={draft.party?.id ?? ""} selectedLabel={draft.party ? lookupOption(draft.party).label : undefined}
+          required disabled={busy} title={tr("Müşteri seçin", "Select customer")} placeholder={tr("Müşteri seçin", "Select customer")} searchPlaceholder={tr("Cari kodu veya adıyla ara", "Search by customer code or name")} emptyMessage={tr("Eşleşen müşteri bulunamadı.", "No matching customer.")}
+          onSelect={(id) => set({ party: customers.find((item) => item.id === id) ?? null })} clearable clearLabel={tr("Müşteri seçimini kaldır", "Clear customer")}
+          onSearchChange={(value) => search("customer", value, getCustomers, (found) => setCustomers((items) => merge(items, found)))} />
+      </div> : <div className="nx-create-party">
+        <label htmlFor="new-purchase-request-project">{tr("Proje", "Project")}</label>
+        <SearchableRecordPicker locale={locale} id="new-purchase-request-project" options={projects.map(lookupOption)} selectedId={draft.project?.id ?? ""} selectedLabel={draft.project ? lookupOption(draft.project).label : undefined}
+          disabled={busy} title={tr("Proje seçin", "Select project")} placeholder={tr("Proje yok", "No project")} searchPlaceholder={tr("Proje kodu veya adıyla ara", "Search project code or name")} emptyMessage={tr("Eşleşen proje bulunamadı.", "No matching project.")}
+          onSelect={(id) => set({ project: projects.find((item) => item.id === id) ?? null })} clearable clearLabel={tr("Proje seçimini kaldır", "Clear project")}
+          onSearchChange={(value) => search("project", value, getProjects, (found) => setProjects((items) => merge(items, found)))} />
+      </div>}
+    </div>
+    <RequestLinesGrid title={sales ? tr("Talep kalemleri", "Request lines") : tr("İstenen kalemler", "Requested lines")} locale={locale} busy={busy} lines={draft.lines}
+      onAdd={() => setDraft((current) => current.lines.length < 100 ? { ...current, lines: [...current.lines, newLine()] } : current)}
+      onRemove={(index) => setDraft((current) => ({ ...current, lines: current.lines.filter((_, i) => i !== index) }))}
+      cells={(index) => {
+        const line = draft.lines[index];
+        const lineName = tr(`Satır ${index + 1}`, `Line ${index + 1}`);
+        const conversions = units[line.stockItemId] ?? [];
+        return <>
+          <td className="dd-stock-cell"><SearchableRecordPicker locale={locale} options={stocks.map(stockOption)} selectedId={line.stockItemId} selectedLabel={line.stockLabel || undefined} triggerLabel={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`}
+            required disabled={busy} title={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`} placeholder={tr("Stok veya hizmet seçin", "Select stock or service")} searchPlaceholder={tr("Stok kodu veya adıyla ara", "Search stock code or name")} emptyMessage={tr("Eşleşen aktif kart bulunamadı.", "No matching active item.")}
+            onSelect={(id) => {
+              const item = stocks.find((entry) => entry.id === id);
+              if (item) patchLine(index, { stockItemId: item.id, stockLabel: stockOption(item).label, baseUnit: item.unitCode, unitCode: item.unitCode });
+            }}
+            onSearchChange={(value) => search(`stock:${line.key}`, value, getStock, (found) => setStocks((items) => merge(items, found)))} /></td>
+          <td><select disabled={busy || !line.stockItemId} value={line.unitCode} aria-label={`${lineName}: ${tr("Birim", "Unit")}`} onChange={(e) => patchLine(index, { unitCode: e.target.value })}>
+            <option value={line.baseUnit}>{line.baseUnit || tr("Temel birim", "Base unit")}</option>
+            {line.unitCode !== line.baseUnit && !conversions.some(unit => unit.unitCode === line.unitCode) && <option value={line.unitCode}>{line.unitCode}</option>}
+            {conversions.filter((unit) => unit.unitCode !== line.baseUnit).map((unit) => <option key={unit.id} value={unit.unitCode}>{unit.unitCode} (×{unit.factorToBase})</option>)}
+          </select></td>
+          <td className="dd-num"><input disabled={busy} type="number" min="0.0001" step="0.0001" required value={line.quantity} aria-label={`${lineName}: ${tr("Miktar", "Quantity")}`} onChange={(e) => patchLine(index, { quantity: e.target.value })} /></td>
+        </>;
+      }} />
+    {!sales && fields.length > 0 && <section className="nx-create-custom"><h2>{tr("Talep özel alanları", "Request custom fields")}</h2><div className="nx-create-fields nx-create-purchase">
+      {fields.map((field) => {
+        const value = draft.custom[field.code] ?? "";
+        const update = (next: string) => setDraft((current) => ({ ...current, custom: { ...current.custom, [field.code]: next } }));
+        return <label key={field.id}><span>{field.label}{field.isRequired && " *"}</span>{field.dataType === "Boolean"
+          ? <select required={field.isRequired} disabled={busy} value={value} onChange={(event) => update(event.target.value)}><option value="">{tr("Seçin", "Select")}</option><option value="true">{tr("Evet", "Yes")}</option><option value="false">{tr("Hayır", "No")}</option></select>
+          : <input required={field.isRequired} disabled={busy} type={field.dataType === "Decimal" ? "number" : field.dataType === "Date" ? "date" : "text"} step={field.dataType === "Decimal" ? "any" : undefined} maxLength={field.dataType === "Text" ? field.maxLength : undefined} value={value} onChange={(event) => update(event.target.value)} />}
+        </label>;
+      })}
+    </div></section>}
+    <label className="nx-create-description"><span>{tr("Açıklama", "Description")}{!sales && " *"}</span><textarea maxLength={1000} rows={3} required={!sales} disabled={busy} value={draft.description} onChange={(e) => set({ description: e.target.value })} /></label>
+    {!sales && <p className="nx-create-note">{tr("Gönder seçeneği talebi şirket içi onaya iletir.", "Submit sends the request for internal approval.")}</p>}
+  </CreateSurface>;
+}

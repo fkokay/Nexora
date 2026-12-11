@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { Suspense, useEffect, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
 import { CommandProvider } from '../commands/CommandProvider';
@@ -12,6 +12,9 @@ import SalesDeliveriesScreenPage from '../SalesDeliveriesScreenPage';
 import SalesCustomerRequestsPage from '../sales-customer-requests/SalesCustomerRequestsPage';
 import { loadEnglishDictionaries, localizedUiText } from '../locale';
 import { setPageParams } from '../pageNavigation';
+import { WorkspacePageRouter } from '../WorkspacePageRouter';
+import { useWorkspaceTabs } from '../useWorkspaceTabs';
+import { requestCreatePages, requestListPages } from '../request-create/requestCreateNavigation';
 
 /*
  * Satış belge oluşturma ekranları (taslak 02, belge düzenlenirken): kayıt formu davranışı (Ctrl+S, Esc, Enter) aynı,
@@ -30,11 +33,13 @@ const stockItems = [stockItem('s1', 'STK-1', 'Koli 40x30', 100, 20), stockItem('
 
 function respond(url: string, init?: { method?: string }): unknown {
   const path = url.split('?')[0];
+  if (path === '/api/custom-pages/erp-operations') return { operations: [{ name: 'satis.talep.olustur', allowed: true }] };
   if (init?.method === 'POST' || init?.method === 'PUT') return { id: 'new1', code: 'NEW-1' };
   if (path === '/api/warehouses/') return warehouses;
   if (path.startsWith('/api/screen-views/')) return { fields: [] };
   if (path.endsWith('/custom-fields') || path === '/api/hr/employees/' || path === '/api/finance/accounts') return [];
-  if (path.endsWith('/units') || path.endsWith('/locations')) return [];
+  if (path.endsWith('/units')) return { conversions: [] };
+  if (path.endsWith('/locations')) return [];
   if (path === '/api/sales/quotes/exchange-rates') return { baseCurrencyCode: 'TRY', rates: [] };
   if (path === '/api/customers/') return page(url.includes('type=Both') ? [] : customers);
   if (path === '/api/stock/items/') return page(stockItems);
@@ -78,6 +83,7 @@ afterEach(() => {
   apiMock.mockClear();
   sessionStorage.clear();
   localStorage.clear();
+  vi.mocked(globalThis.crypto.randomUUID).mockRestore?.();
 });
 
 function renderScreen(view: ReactNode) {
@@ -89,6 +95,45 @@ function renderScreen(view: ReactNode) {
     </CommandProvider>,
   );
 }
+
+const noop = () => {};
+let requestLineKey = 0;
+function SalesRequestWorkspace() {
+  const ws = useWorkspaceTabs({ standaloneStudio: false, embeddedStudioTool: false, tenantId: undefined,
+    platformSession: false, locale: "tr", pageResults: [], onSelectModule: noop });
+  useEffect(() => { ws.setPage(requestListPages.sales); }, []);
+  const create = ws.page === requestCreatePages.sales;
+  return <>
+    {!create && <ActionBar locale="tr" />}
+    <KeepAliveViews activeKey={ws.page} openKeys={ws.moduleTabs.map((tab) => tab.id)}>
+      {create ? <Suspense fallback={null}>
+        <WorkspacePageRouter page={ws.page} token="t" tenant={{ id: "t1", name: "Firma", role: "TenantAdmin" } as never}
+          locale="tr" platformStatus="" selectedModuleMenu={null} pendingCustomerInvoiceId={null} initialCustomerSearch=""
+          onOpenSalesInvoice={noop} onOpenPurchaseInvoices={noop} onInitialInvoiceOpened={noop} pendingPurchaseSupplier={null}
+          onInitialSupplierOpened={noop} onNavigate={ws.setPage} onLocaleChange={noop} onThemeChange={noop}
+          requestApi={(async () => ({})) as never} onOpenStudio={noop} onDevelopModuleStarter={noop} />
+      </Suspense> : <SalesCustomerRequestsPage token="t" onNavigate={ws.setPage} />}
+    </KeepAliveViews>
+    <ConfirmDialogHost />
+  </>;
+}
+async function openSalesRequestForm() {
+  vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(() => `00000000-0000-4000-8000-${String(++requestLineKey).padStart(12, '0')}`);
+  render(<CommandProvider><SalesRequestWorkspace /></CommandProvider>);
+  await waitFor(() => expect(enabled('new')).toBe(true));
+  fireEvent.keyDown(window, { key: 'F2' });
+  const input = await screen.findByPlaceholderText<HTMLInputElement>('ST-2026-0001');
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Gönder' }) as HTMLButtonElement).disabled).toBe(false));
+  return input;
+}
+const requestForm = () => screen.getByRole('form', { name: 'Yeni satış talebi' });
+async function chooseRequestStock(option: RegExp) {
+  fireEvent.click(within(requestForm()).getByRole('button', { name: 'Satır 1: Stok / Hizmet' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Satır 1: Stok / Hizmet' });
+  fireEvent.click(within(dialog).getByRole('option', { name: option }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Satır 1: Stok / Hizmet' })).toBeNull());
+}
+const discardDialog = () => screen.findByRole('alertdialog', { name: 'Kaydedilmemiş değişiklikler silinsin mi?' });
 
 const bar = () => screen.getByRole('toolbar', { name: 'İşlemler çubuğu' });
 const command = (id: string) => bar().querySelector<HTMLElement>(`[data-command="${id}"]`)!;
@@ -226,15 +271,11 @@ describe('Sipariş oluşturma', () => {
 });
 
 describe('Talep oluşturma', () => {
-  it('Ctrl+S posts the same request body', async () => {
-    renderScreen(<SalesCustomerRequestsPage token="t" onNavigate={vi.fn()} />);
-    await settle();
-    fireEvent.keyDown(window, { key: 'F2' });
-    await waitFor(() => expect(screen.getByPlaceholderText('ST-2026-0001')).toBeTruthy());
-    await settle();
-    fireEvent.change(screen.getByPlaceholderText('ST-2026-0001'), { target: { value: 'ST-9' } });
+  it('Ctrl+S posts the same request body from its full-page tab', async () => {
+    const input = await openSalesRequestForm();
+    fireEvent.change(input, { target: { value: 'ST-9' } });
     await pick('Müşteri seçin', /Acme/);
-    await pick('Stok seçin', /Koli 40x30/);
+    await chooseRequestStock(/Koli 40x30/);
     await act(async () => ctrlS());
     await waitFor(() => expect(sentBody('/api/sales/requests/')).toBeDefined());
     const body = sentBody('/api/sales/requests/');
@@ -242,74 +283,61 @@ describe('Talep oluşturma', () => {
       code: 'ST-9', customerId: 'c1', requestDate: body.requestDate, neededByDate: null, description: null,
       lines: [{ stockItemId: 's1', quantity: 1 }],
     });
+    expect(apiMock.mock.calls.filter(([url, , init]) => url === '/api/sales/requests/' && init?.method === 'POST')).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Yeni satış talebi' })).toBeNull());
   });
 
   it('Esc on a touched request asks before leaving', async () => {
-    renderScreen(<SalesCustomerRequestsPage token="t" onNavigate={vi.fn()} />);
-    await settle();
-    fireEvent.keyDown(window, { key: 'F2' });
-    const input = await screen.findByPlaceholderText('ST-2026-0001');
-    await escapeAsksAndStays(input);
-    expect(screen.getByPlaceholderText('ST-2026-0001')).toBeTruthy();
+    const input = await openSalesRequestForm();
+    fireEvent.change(input, { target: { value: 'ST-9' } });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    const dialog = await discardDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Düzenlemeye devam et' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(input.value).toBe('ST-9');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(within(await discardDialog()).getByRole('button', { name: 'Vazgeç' }));
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Yeni satış talebi' })).toBeNull());
+    expect(apiMock.mock.calls.some(([, , init]) => init?.method === 'POST')).toBe(false);
   });
 
-  // The document header replaces only the record header: Kaydet ve Yeni (Ctrl+F2), Temizle and F2 work as before.
   it('Ctrl+F2 saves and keeps an empty request form open (Kaydet ve Yeni)', async () => {
-    renderScreen(<SalesCustomerRequestsPage token="t" onNavigate={vi.fn()} />);
-    await settle();
-    fireEvent.keyDown(window, { key: 'F2' });
-    const input = await screen.findByPlaceholderText<HTMLInputElement>('ST-2026-0001');
-    await settle();
+    const input = await openSalesRequestForm();
     fireEvent.change(input, { target: { value: 'ST-9' } });
     await pick('Müşteri seçin', /Acme/);
-    await pick('Stok seçin', /Koli 40x30/);
-    await act(async () => {
-      fireEvent.keyDown(window, { key: 'F2', ctrlKey: true });
-    });
+    await chooseRequestStock(/Koli 40x30/);
+    await act(async () => { fireEvent.keyDown(window, { key: 'F2', ctrlKey: true }); });
     await waitFor(() => expect(sentBody('/api/sales/requests/')).toBeDefined());
     expect(sentBody('/api/sales/requests/').code).toBe('ST-9');
-    await waitFor(() => expect(screen.getByText('NEW-1 kaydedildi.')).toBeTruthy());
-    // Still the create form (no detail opened), reset for the next request.
-    expect(document.querySelector('.doc-form')).not.toBeNull();
-    expect(document.querySelector('.doc-surface')).toBeNull();
-    expect(screen.getByPlaceholderText<HTMLInputElement>('ST-2026-0001').value).toBe('');
-    expect(screen.getByText('Müşteri seçin', { selector: 'button > span' })).toBeTruthy();
+    expect(await within(requestForm()).findByText('NEW-1 satış talebi kaydedildi.')).toBeTruthy();
+    expect(input.value).toBe('');
+    expect(within(requestForm()).getByText('Müşteri seçin', { selector: 'button > span' })).toBeTruthy();
     expect(apiMock.mock.calls.some(([url]) => url === '/api/sales/requests/new1')).toBe(false);
   });
 
-  it('İşlemler › Temizle clears the request form', async () => {
-    renderScreen(<SalesCustomerRequestsPage token="t" onNavigate={vi.fn()} />);
-    await settle();
-    fireEvent.keyDown(window, { key: 'F2' });
-    const input = await screen.findByPlaceholderText<HTMLInputElement>('ST-2026-0001');
-    await settle();
+  it('İşlemler > Temizle clears the request form without a network write', async () => {
+    const input = await openSalesRequestForm();
     fireEvent.change(input, { target: { value: 'ST-9' } });
     await pick('Müşteri seçin', /Acme/);
-    // Temizle is a bar button next to Kaydet.
-    fireEvent.click(command('record-form-reset'));
-    await waitFor(() => expect(screen.getByPlaceholderText<HTMLInputElement>('ST-2026-0001').value).toBe(''));
-    expect(screen.getByText('Müşteri seçin', { selector: 'button > span' })).toBeTruthy();
+    fireEvent.click(within(requestForm()).getByText('İşlemler', { selector: 'summary' }));
+    fireEvent.click(within(requestForm()).getByRole('button', { name: 'Temizle' }));
+    await waitFor(() => expect(input.value).toBe(''));
+    expect(within(requestForm()).getByText('Müşteri seçin', { selector: 'button > span' })).toBeTruthy();
     expect(apiMock.mock.calls.some(([, , init]) => init?.method === 'POST')).toBe(false);
   });
 
   it('F2 over a changed request form asks first; declining keeps the values, accepting starts afresh', async () => {
-    renderScreen(<SalesCustomerRequestsPage token="t" onNavigate={vi.fn()} />);
-    await settle();
-    fireEvent.keyDown(window, { key: 'F2' });
-    const input = await screen.findByPlaceholderText<HTMLInputElement>('ST-2026-0001');
-    await settle();
+    const input = await openSalesRequestForm();
     fireEvent.change(input, { target: { value: 'ST-9' } });
     fireEvent.keyDown(window, { key: 'F2' });
-    expect(await screen.findByText(confirmText)).toBeTruthy();
-    fireEvent.click(document.querySelector<HTMLElement>('.workspace-confirm-actions button.secondary')!);
-    await waitFor(() => expect(screen.queryByText(confirmText)).toBeNull());
-    expect(screen.getByPlaceholderText<HTMLInputElement>('ST-2026-0001').value).toBe('ST-9');
+    fireEvent.click(within(await discardDialog()).getByRole('button', { name: 'Düzenlemeye devam et' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(input.value).toBe('ST-9');
     fireEvent.keyDown(window, { key: 'F2' });
-    expect(await screen.findByText(confirmText)).toBeTruthy();
-    fireEvent.click(document.querySelector<HTMLElement>('.workspace-confirm-actions button:not(.secondary)')!);
-    await waitFor(() => expect(screen.queryByText(confirmText)).toBeNull());
-    expect(screen.getByPlaceholderText<HTMLInputElement>('ST-2026-0001').value).toBe('');
-    expect(document.querySelector('.doc-form')).not.toBeNull();
+    fireEvent.click(within(await discardDialog()).getByRole('button', { name: 'Vazgeç' }));
+    await waitFor(() => expect(input.value).toBe(''));
+    expect(requestForm()).toBeTruthy();
+    expect(apiMock.mock.calls.some(([, , init]) => init?.method === 'POST')).toBe(false);
   });
 });
 
@@ -554,17 +582,18 @@ describe('Belge ekranı görünümü', () => {
     ]);
   });
 
-  it('request create: no current step before save, lines grid without prices (no totals)', async () => {
-    renderScreen(<SalesCustomerRequestsPage token="t" onNavigate={vi.fn()} />);
-    await settle();
-    fireEvent.keyDown(window, { key: 'F2' });
-    await screen.findByPlaceholderText('ST-2026-0001');
-    expectKitChrome('Satış talebi');
-    expect(barItems()).toEqual(['Kaydet ve Yeni', 'Temizle']);
-    expect(openMenu()).toEqual([]);
-    expect(footKeys()).toEqual(['Tab sonraki alan', 'Ctrl+S kaydet', 'Ctrl+Shift+Enter satır ekle', 'Alt+İ işlemler', 'Esc kapat']);
-    expect(flowSteps()).toEqual(['Açık', 'Kısmen teklif verildi', 'Teklif verildi']);
-    expect(form().querySelector('.dd-totals')).toBeNull();
+  it('request create is full-page and starts with unpriced compact lines, no totals or current step', async () => {
+    await openSalesRequestForm();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(requestForm()).getByRole('heading', { level: 1, name: 'Yeni satış talebi' })).toBeTruthy();
+    const grid = within(requestForm()).getByRole('table', { name: 'Talep kalemleri' });
+    expect(within(grid).getAllByRole('columnheader').map((header) => header.getAttribute('aria-label') || header.textContent))
+      .toEqual(['Satır', 'Stok / Hizmet', 'Birim', 'Miktar', 'Satır işlemleri']);
+    expect(within(grid).getAllByRole('row')).toHaveLength(2);
+    expect(within(requestForm()).queryByText(/KDV|Genel toplam/)).toBeNull();
+    expect(requestForm().querySelector('[aria-current="step"]')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true });
+    expect(within(grid).getAllByRole('row')).toHaveLength(3);
   });
 
   it('delivery create: Taslak current (a draft is posted later), lines grid', async () => {

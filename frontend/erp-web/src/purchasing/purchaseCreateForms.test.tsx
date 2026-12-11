@@ -160,7 +160,7 @@ describe('Yeni satınalma siparişi', () => {
     renderOrder();
     await waitFor(() => expect(enabled('save')).toBe(true));
     await settle();
-    type(screen.getByPlaceholderText('SA-2026-0001'), 'SA-9');
+    type(screen.getByPlaceholderText('Boş bırakılırsa kayıtta verilir'), 'SA-9');
     await pick('Tedarikçi seçin', /Ege Ambalaj/);
     await pickStock();
     await waitFor(() => expect((screen.getByLabelText('Satır 1 birim fiyat') as HTMLInputElement).value).toBe('35'));
@@ -175,11 +175,28 @@ describe('Yeni satınalma siparişi', () => {
     });
   });
 
+  it('saves with the number blank and uses only the number returned by the server', async () => {
+    const onNavigate = vi.fn();
+    renderOrder(onNavigate);
+    await waitFor(() => expect(enabled('save')).toBe(true));
+    await settle();
+    const number = screen.getByRole('textbox', { name: 'Sipariş no' }) as HTMLInputElement;
+    expect(number.required).toBe(false);
+    expect(number.value).toBe('');
+    await pick('Tedarikçi seçin', /Ege Ambalaj/);
+    await pickStock();
+    await act(async () => ctrlS());
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('sales-purchasing'));
+    expect(sent('/api/purchasing/orders/')).toMatchObject({ code: '', supplierId: 's1' });
+    expect(JSON.parse(sessionStorage.getItem('nexora.purchase-order.created')!)).toEqual({ id: 'po9', code: 'SA-9' });
+    expect(calls.some((call) => call.url.includes('/api/document-number-templates/'))).toBe(false);
+  });
+
   it('keeps the missing-supplier check before the request', async () => {
     renderOrder();
     await waitFor(() => expect(enabled('save')).toBe(true));
     await settle();
-    type(screen.getByPlaceholderText('SA-2026-0001'), 'SA-9');
+    type(screen.getByPlaceholderText('Boş bırakılırsa kayıtta verilir'), 'SA-9');
     // The supplier picker is required; submitting the form itself (no browser validation in jsdom) reaches the check.
     fireEvent.submit(document.querySelector('form.rf-form')!);
     expect(await screen.findByText('Tedarikçi seçin.')).toBeTruthy();
@@ -190,7 +207,7 @@ describe('Yeni satınalma siparişi', () => {
     const onNavigate = vi.fn();
     renderOrder(onNavigate);
     await waitFor(() => expect(enabled('save')).toBe(true));
-    await escapeAsksAndStays(screen.getByPlaceholderText('SA-2026-0001'));
+    await escapeAsksAndStays(screen.getByPlaceholderText('Boş bırakılırsa kayıtta verilir'));
     expect(onNavigate).not.toHaveBeenCalledWith('sales-purchasing');
   });
 });
@@ -350,7 +367,7 @@ describe('Yeni satınalma siparişi: belge oluşturma görünümü', () => {
     expect(head().querySelector('[aria-current]')).toBeNull();
     expect(footKeys()).toEqual(['Tab sonraki alan', 'Ctrl+S kaydet', 'Ctrl+Shift+Enter satır ekle', 'Esc kapat']);
     expect(openMenu()).toEqual([]);
-    type(screen.getByPlaceholderText('SA-2026-0001'), 'SA-9');
+    type(screen.getByPlaceholderText('Boş bırakılırsa kayıtta verilir'), 'SA-9');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Satınalma siparişi SA-9');
     await pick('Tedarikçi seçin', /Ege Ambalaj/);
     await waitFor(() => expect(head().querySelector('.doc-surface-party')?.textContent).toBe('Ege Ambalaj'));

@@ -20907,6 +20907,11 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(16)");
 
+                    b.Property<string>("RequestFingerprint")
+                        .IsUnicode(false)
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
                     b.Property<Guid?>("RequestId")
                         .HasColumnType("uniqueidentifier");
 
