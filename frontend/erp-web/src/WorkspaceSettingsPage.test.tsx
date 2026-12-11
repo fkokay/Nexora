@@ -87,7 +87,7 @@ describe('Tarayıcıdaki oturum süresi tercihi', () => {
 
   it('uses the same validation in Security and explains the local, unenforced preference in English', () => {
     settings('en');
-    fireEvent.click(screen.getByRole('button', { name: 'Security', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Security$/ }));
     const input = screen.getByRole('spinbutton', { name: 'Session timeout' });
     expect(screen.getByText('Saved only in this browser. This preference does not sign you out automatically.')).toBeTruthy();
     fireEvent.change(input, { target: { value: '481' } });
