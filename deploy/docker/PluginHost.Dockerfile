@@ -28,7 +28,7 @@ COPY . .
 # Shared libraries are already compiled from identical sources above.
 RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish src/Extensions/AIERP.PluginHost/AIERP.PluginHost.csproj -c Release --no-restore -p:BuildProjectReferences=false -o /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish .

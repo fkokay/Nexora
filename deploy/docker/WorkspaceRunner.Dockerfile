@@ -28,7 +28,7 @@ COPY . .
 # Shared libraries are already compiled from identical sources above.
 RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish src/AI/AIERP.WorkspaceRunner/AIERP.WorkspaceRunner.csproj -c Release --no-restore -p:BuildProjectReferences=false -o /app/publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates && rm -rf /var/lib/apt/lists/* && \
     mkdir -p /workspaces /test-jobs && chown -R app:app /workspaces /test-jobs
 WORKDIR /app

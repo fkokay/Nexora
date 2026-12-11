@@ -8,6 +8,9 @@ import { newRecordTemplateDefinition } from "../pageTemplates";
 import type { ModelDefinition } from "./listPanelModel";
 import { addLines, addNote, chooseRecordSource, fieldKey, RECORD_SOURCE_NEEDS_KEY, recordTabs, saveActions, setSaveActions, setSectionColumns } from "./recordModel";
 import { RECORD_LOCK_NOTE, RecordPanel, recordSelectionOf, type RecordSelection } from "./RecordPanel";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -97,6 +100,21 @@ describe("RecordPanel", () => {
     expect(free.querySelector<HTMLInputElement>('input[aria-label="Zorunlu"]')!.disabled).toBe(false);
     expect(free.textContent).not.toContain(RECORD_LOCK_NOTE);
   });
+  it("customer vade selector can clear its target or fill another input", () => {
+    const def = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../../../src/Hosts/AIERP.Api/SystemPages/Standards/customer-create.json"), "utf8")).definition as ModelDefinition;
+    const onChange = vi.fn<(def: ModelDefinition) => void>();
+    const host = mount(def, { kind: "field", id: "vadeSecimi" }, onChange);
+    const select = host.querySelector<HTMLSelectElement>('select[aria-label="Seçimi bu girişe yaz"]')!;
+    expect(select.value).toBe("vadeGunu");
+    expect([...select.options].map((option) => option.value)).not.toContain("vadeSecimi");
+    const change = (value: string) => act(() => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    change("");
+    expect(onChange.mock.lastCall![0].components.find((item) => item.id === "vadeSecimi")!.props).not.toHaveProperty("fillsInput");
+    const other = def.components.find((item) => item.type === "input" && item.id !== "vadeSecimi" && item.id !== "vadeGunu")!;
+    change(other.id);
+    expect(onChange.mock.lastCall![0].components.find((item) => item.id === "vadeSecimi")!.props.fillsInput).toBe(other.id);
+  });
+
   it("green note lists type, key, required and max length", () => {
     expect(render(built, { kind: "field", id: fieldId(built, "unvan") })).toContain("Yazılımcının hazırladığı · Metin · zorunlu · en çok 200 karakter");
     expect(render(built, { kind: "field", id: fieldId(built, "kod") })).toContain("Yazılımcının hazırladığı · Metin · anahtar · zorunlu");

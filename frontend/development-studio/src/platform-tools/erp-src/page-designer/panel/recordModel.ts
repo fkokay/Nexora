@@ -487,8 +487,9 @@ export function fieldLocks(def: ModelDefinition, inputId: string, catalog: Activ
  * Boş etiket yok sayılır; boş yardım metni ve koşul kaldırılır.
  */
 export function setFieldProps<D extends ModelDefinition>(def: D, inputId: string,
-  patch: { label?: string; required?: boolean; readOnly?: boolean; description?: string; visibleWhen?: string }, catalog?: ActiveCatalog): D {
-  if (!findField(def, inputId)) return def;
+  patch: { label?: string; required?: boolean; readOnly?: boolean; description?: string; visibleWhen?: string; fillsInput?: string }, catalog?: ActiveCatalog): D {
+  const field = findField(def, inputId);
+  if (!field) return def;
   const locks = catalog ? fieldLocks(def, inputId, catalog) : { required: false, readOnly: fieldKey(def, inputId) === recordKey(def) };
   const props: Record<string, PropValue | undefined> = {};
   if (patch.label !== undefined && patch.label.trim()) props.label = patch.label.trim().slice(0, MAX_TEXT);
@@ -496,6 +497,7 @@ export function setFieldProps<D extends ModelDefinition>(def: D, inputId: string
   if (patch.readOnly !== undefined && !locks.readOnly) props.readOnly = patch.readOnly ? true : undefined;
   if (patch.description !== undefined) props.description = patch.description.trim().slice(0, MAX_DESCRIPTION) || undefined;
   if (patch.visibleWhen !== undefined) props.visibleWhen = patch.visibleWhen.trim() || undefined;
+  if (patch.fillsInput !== undefined && field.props.inputType === "select") props.fillsInput = patch.fillsInput || undefined;
   return Object.keys(props).length === 0 ? def : patchComponent(def, inputId, props);
 }
 

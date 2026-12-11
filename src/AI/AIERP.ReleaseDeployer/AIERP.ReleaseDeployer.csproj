@@ -10,6 +10,7 @@
     <EmbeddedResource Include="../../../deploy/docker/WorkspaceRunner.Dockerfile" LogicalName="WebUpdate.WorkspaceRunner.Dockerfile" />
     <EmbeddedResource Include="../../../deploy/docker/WorkspaceSandbox.Dockerfile" LogicalName="WebUpdate.WorkspaceSandbox.Dockerfile" />
     <ProjectReference Include="..\..\Observability\AIERP.Observability\AIERP.Observability.csproj" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
   </ItemGroup>
   <ItemGroup>
