@@ -1,4 +1,4 @@
-:root{--nexora-navy:var(--nx-ink);--nexora-gold:var(--nx-primary);--nexora-brand-gold:#F6C23E;--nexora-blue:#2563EB;--nexora-bg:#F8F9FA;--nexora-border:#D7DEE7;--nexora-text:#172B45;--nexora-muted:#65758B}
+:root{--nexora-navy:var(--nx-ink);--nexora-gold:var(--nx-primary);--nexora-brand-gold:var(--nx-brand-accent);--nexora-blue:#2563EB;--nexora-bg:#F8F9FA;--nexora-border:#D7DEE7;--nexora-text:#172B45;--nexora-muted:#65758B}
 .app-shell:not(.standalone-studio){min-height:100vh;background:var(--nexora-bg);color:var(--nexora-text)}
 .app-shell:not(.standalone-studio)>.sidebar{width:264px;transform:translateX(-100%);transition:transform .18s ease;z-index:42;background:var(--nexora-navy);border-right:1px solid #25354d;color:#fff;padding-top:16px}
 .app-shell:not(.standalone-studio).drawer-open>.sidebar{transform:translateX(0)}

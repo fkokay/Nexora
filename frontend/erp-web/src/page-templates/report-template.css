@@ -31,9 +31,9 @@
 #root .nx-report-template .nx-report-run .tenant-page-action button {
   min-height: 42px;
   padding-inline: 16px;
-  background: var(--nexora-brand-gold, #f6c23e);
-  border-color: var(--nexora-brand-gold, #f6c23e);
-  color: #0a192f;
+  background: var(--nx-brand-accent);
+  border-color: var(--nx-brand-accent);
+  color: var(--nx-brand-ink);
   box-shadow: none;
   white-space: nowrap;
 }

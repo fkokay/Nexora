@@ -91,7 +91,7 @@ export function LedgerReportFrame({
       <ListPageHeader title={title} description={description} count={count} countLabel={countLabel} />
       <div className={`glrp-frame${paramsOpen ? "" : " is-params-hidden"}`}>
         {paramsOpen && (
-          <aside className="glrp-params" aria-label="Parametreler">
+          <aside className="glrp-params nx-filter-panel" aria-label="Parametreler">
             <div className="glrp-params-head">
               <b>Parametreler</b>
               <button type="button" className="glrp-params-toggle" onClick={() => setParamsOpen(false)} title="Parametreleri gizle (Ctrl+.)">

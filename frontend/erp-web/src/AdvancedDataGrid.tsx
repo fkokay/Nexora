@@ -137,6 +137,11 @@ type Row = {
   sourceIndex: number;
   cells: ReactElement<any>[];
 };
+
+function GridExportCommand({ run }: { run: () => Promise<void> }) {
+  usePageCommands({ export: { run } }, "grid");
+  return null;
+}
 /** Width of the `selectable` checkbox column (approved list draft). */
 const selectColumnWidth = 34;
 const defaultSettings: GridSettings = {
@@ -1278,7 +1283,6 @@ export default function AdvancedDataGrid({
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  usePageCommands(hideExportCommand ? {} : { export: { run: () => exportExcel() } }, "grid");
   // Refreshed after every render so the page always calls the export over the current rows.
   useLayoutEffect(() => {
     if (!exportActionsRef) return;
@@ -2022,6 +2026,7 @@ export default function AdvancedDataGrid({
       role="region"
       aria-label={tableProps["aria-label"] || tableElement?.props["aria-label"] || (locale === "en" ? "Data grid" : "Veri tablosu")}
     >
+      {!hideExportCommand && <GridExportCommand run={exportExcel} />}
       {headerExport}
       {placeToolbar(
       <div
@@ -2763,7 +2768,7 @@ export default function AdvancedDataGrid({
           )}
         </section>
       )}
-      <div className="advanced-grid-footer">
+      <div className="advanced-grid-footer" hidden={serverData?.hideFooter || externalPagination}>
         <span className="advanced-grid-status" aria-live="polite">
           {totalRows ? start + 1 : 0}–{Math.min(start + pageSize, totalRows)} / {totalRows} {labels.rows}
           {virtualized && <b> · {labels.virtualized}</b>}

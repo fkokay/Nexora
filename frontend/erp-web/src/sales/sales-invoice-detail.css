@@ -1,8 +1,8 @@
 /* Only the built-in Sales Invoices detail window; other dialogs/grids keep their styles. */
 :is(#root .app-shell, body) .tenant-page-dialog.tenant-page-dialog--sales-invoice {
-  --invoice-ink: #0a192f;
+  --invoice-ink: var(--nx-brand-ink);
   --invoice-paper: #f8f9fa;
-  --invoice-gold: #f6c23e;
+  --invoice-gold: var(--nx-brand-accent);
   --invoice-line: #d5dce5;
   --invoice-band: #e7ecf2;
   --invoice-muted: #47586c;

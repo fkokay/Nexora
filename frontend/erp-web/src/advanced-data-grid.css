@@ -423,20 +423,20 @@ html[data-theme="dark"] .app-shell .advanced-grid { --grid-frame: var(--erp-bord
   --grid-filter-surface: #f8f9fa;
   --grid-stripe: #fafbfc;
   --grid-hover: #eef3f9;
-  --grid-selection: #fff5d8;
-  --grid-accent: #f6c23e;
-  --grid-accent-ink: #705000;
-  --grid-focus: #825800;
-  --grid-check-ink: #0a192f;
+  --grid-selection: var(--nx-brand-selection);
+  --grid-accent: var(--nx-brand-accent);
+  --grid-accent-ink: var(--nx-brand-selection-ink);
+  --grid-focus: var(--nx-brand-focus);
+  --grid-check-ink: var(--nx-brand-ink);
 }
 html[data-theme="dark"] .app-shell:not(.standalone-studio) :is(.advanced-grid, .advanced-grid-toolbar.is-external) {
   --grid-head: var(--nx-table-head);
   --grid-filter-surface: var(--erp-surface-soft);
   --grid-stripe: color-mix(in srgb, var(--nx-text) 4%, var(--nx-surface));
   --grid-hover: color-mix(in srgb, var(--nx-text) 8%, var(--nx-surface));
-  --grid-selection: color-mix(in srgb, #f6c23e 18%, var(--nx-surface));
-  --grid-accent-ink: #ffe393;
-  --grid-focus: #ffe393;
+  --grid-selection: color-mix(in srgb, var(--nx-brand-accent) 18%, var(--nx-surface));
+  --grid-accent-ink: var(--nx-brand-on-dark);
+  --grid-focus: var(--nx-brand-on-dark);
 }
 .advanced-grid { grid-template-columns: minmax(0, 1fr); }
 .advanced-grid-scroll { min-height: 0; }

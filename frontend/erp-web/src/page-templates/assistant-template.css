@@ -67,9 +67,9 @@
   gap: 8px;
   min-height: 38px;
   padding: 0 14px;
-  color: #0a192f;
-  background: var(--nexora-brand-gold, #f6c23e);
-  border: 1px solid var(--nexora-brand-gold, #f6c23e);
+  color: var(--nx-brand-ink);
+  background: var(--nx-brand-accent);
+  border: 1px solid var(--nx-brand-accent);
   border-radius: var(--nx-radius-control);
   box-shadow: none;
   font-size: 14px;
@@ -77,7 +77,7 @@
 }
 #root .app-shell .assistant-template button.assistant-template-submit:disabled {
   color: var(--nx-muted);
-  background: color-mix(in srgb, var(--nexora-brand-gold, #f6c23e) 22%, var(--nx-surface));
+  background: color-mix(in srgb, var(--nx-brand-accent) 22%, var(--nx-surface));
   border-color: var(--nx-line);
   opacity: 1;
   cursor: not-allowed;

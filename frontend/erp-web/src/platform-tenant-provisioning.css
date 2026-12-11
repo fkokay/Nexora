@@ -19,8 +19,8 @@
 
 .platform-provisioning-page,
 .platform-admin-shell.is-company-workspace {
-  --provisioning-navy: #0a192f;
-  --provisioning-gold: #f6c23e;
+  --provisioning-navy: var(--nx-brand-ink);
+  --provisioning-gold: var(--nx-brand-accent);
   --provisioning-surface: #f8f9fa;
   --provisioning-muted: color-mix(in srgb, var(--provisioning-navy) 76%, var(--provisioning-surface));
   --provisioning-rule: color-mix(in srgb, var(--provisioning-navy) 34%, var(--provisioning-surface));
@@ -37,7 +37,7 @@
   min-width: 0;
   margin: 0 auto;
   color: var(--provisioning-navy);
-  font-family: Inter, var(--nx-font, sans-serif);
+  font-family: var(--nx-font);
 }
 
 .platform-provisioning-page > [hidden] { display: none; }
@@ -382,7 +382,7 @@
   border: 0;
   background: var(--provisioning-navy);
   color: var(--provisioning-surface);
-  font-family: Inter, var(--nx-font, sans-serif);
+  font-family: var(--nx-font);
 }
 
 .is-company-workspace .platform-admin-topbar > div:first-child {

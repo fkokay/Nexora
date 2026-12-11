@@ -1,7 +1,7 @@
 /* Page identity and commands share the same baseline. The application keeps the outer page gutter. */
 #root .nx-page-heading {
-  --nx-heading-title: #0A192F;
-  --nx-heading-accent: var(--nexora-brand-gold, #F6C23E);
+  --nx-heading-title: var(--nx-brand-ink);
+  --nx-heading-accent: var(--nx-brand-accent);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -59,7 +59,7 @@
   box-shadow: none;
   background: var(--nx-heading-accent) !important;
   border-color: var(--nx-heading-accent) !important;
-  color: var(--nx-heading-title) !important;
+  color: var(--nx-brand-ink) !important;
 }
 #root .nx-page-heading:has(.page-shell-bar) { grid-template-columns: minmax(0, 1fr) minmax(0, 59%); }
 #root .nx-page-heading__actions .page-shell-bar {
@@ -98,7 +98,7 @@
   background: transparent;
 }
 #root .app-shell .nx-page-heading__actions :is(.nx-action-bar__button, .page-shell-action):hover:not([aria-disabled="true"]):not(:disabled) {
-  border-color: var(--nx-heading-title) !important;
+  border-color: var(--nx-brand-ink) !important;
 }
 #root .nx-page-heading__actions .heading-actions:has(.page-shell-bar) { width: 100%; }
 #root .nx-page-heading__actions .nx-action-bar-slot { max-width: 100%; }
