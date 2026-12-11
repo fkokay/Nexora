@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   Building2,
@@ -36,6 +36,8 @@ import "./tenant-operational-settings.css";
 type ApiRequest = typeof import("./erpApi").api;
 import {
   defaultPreferences,
+  isSessionTimeout,
+  parseSessionTimeout,
   type Preferences,
   type SettingsTab,
 } from "./workspace-settings/types";
@@ -78,7 +80,18 @@ export function WorkspaceSettingsPage({
   const [savedValues, setSavedValues] = useState<Preferences>(readPreferences);
   const [tab, setTab] = useState<SettingsTab>("application");
   const [category, setCategory] = useState(initialCategory);
-  const dirty = JSON.stringify(values) !== JSON.stringify(savedValues);
+  const [timeoutDraft, setTimeoutDraft] = useState<string | null>(null);
+  const [timeoutFocusRequest, setTimeoutFocusRequest] = useState(0);
+  const timeoutInput = useRef<HTMLInputElement>(null);
+  const parsedTimeout = timeoutDraft === null ? null : parseSessionTimeout(timeoutDraft);
+  const timeoutChanged = timeoutDraft !== null && (parsedTimeout === null || parsedTimeout !== savedValues.sessionTimeout);
+  const legacyInvalidTimeout = timeoutDraft === null && !isSessionTimeout(savedValues.sessionTimeout);
+  const timeoutInvalid = legacyInvalidTimeout || (timeoutDraft !== null && parsedTimeout === null);
+  const timeoutValue = timeoutDraft ?? (typeof values.sessionTimeout === "number" ? String(values.sessionTimeout) : "");
+  const dirty = timeoutChanged || JSON.stringify(values) !== JSON.stringify(savedValues);
+  useEffect(() => {
+    if (timeoutFocusRequest) timeoutInput.current?.focus();
+  }, [timeoutFocusRequest]);
   const english = locale === "en";
   const tabs: Array<{ id: SettingsTab; label: string; en: string }> = [
     {
@@ -95,10 +108,20 @@ export function WorkspaceSettingsPage({
     setValues((current) => ({ ...current, [key]: value }));
   }
   function save() {
-    localStorage.setItem(prefsKey(), JSON.stringify(values));
-    setSavedValues(values);
-    onLocaleChange(values.locale);
-    onThemeChange(values.theme);
+    if (timeoutChanged && parsedTimeout === null) {
+      setCategory("general");
+      setTab(current => current === "security" ? current : "application");
+      setTimeoutFocusRequest(current => current + 1);
+      return;
+    }
+    // An unchanged legacy value is left as stored, including when saving a different preference.
+    const next = parsedTimeout === null ? values : { ...values, sessionTimeout: parsedTimeout };
+    localStorage.setItem(prefsKey(), JSON.stringify(next));
+    setValues(next);
+    setSavedValues(next);
+    setTimeoutDraft(null);
+    onLocaleChange(next.locale);
+    onThemeChange(next.theme);
     window.dispatchEvent(new Event("nexora:preferences-saved"));
   }
   function reset() {
@@ -111,7 +134,8 @@ export function WorkspaceSettingsPage({
       }));
       return;
     }
-    setValues(defaultPreferences);
+    setValues(current => ({ ...defaultPreferences, sessionTimeout: current.sessionTimeout }));
+    setTimeoutDraft(String(defaultPreferences.sessionTimeout));
   }
   const settingNav: SettingsNavigationItem[] = [
     {
@@ -241,6 +265,7 @@ export function WorkspaceSettingsPage({
               english={english}
               onUpdate={update}
               onNavigate={onNavigate}
+              sessionTimeout={{ value: timeoutValue, invalid: timeoutInvalid, legacyInvalid: legacyInvalidTimeout, onChange: setTimeoutDraft, inputRef: timeoutInput }}
             />
           </>
         ) : category === "company-settings" ? (

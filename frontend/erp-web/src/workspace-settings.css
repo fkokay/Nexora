@@ -27,3 +27,7 @@ html[data-theme="dark"] .settings-search{border-color:var(--erp-border);color:va
 .settings-access-screen .access-control-page>section.panel:last-of-type .permission-rule-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .settings-access-screen .access-control-page>section.panel:last-of-type .permission-rule-actions .compact-search{flex:0 1 265px}
 .settings-access-screen .permission-rule-actions>button{white-space:nowrap;flex:none}
+.settings-timeout-field { display: grid; gap: 4px; width: min(100%, 300px); min-width: 0; }
+.workspace-settings .settings-timeout-field .settings-input-unit { width: 100%; max-width: none; }
+.workspace-settings .settings-timeout-field input[aria-invalid="true"] { border-color: var(--nx-bad); }
+.settings-timeout-error { color: var(--nx-bad); font-size: 12px; font-weight: 550; line-height: 1.4; }
