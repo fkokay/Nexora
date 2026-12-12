@@ -32,7 +32,7 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_RetailQuickSaleIntents", x => new { x.TenantId, x.Id });
-                    table.CheckConstraint("CK_RetailQuickSaleIntents_Cash", "([CashRequestId] IS NULL AND [CashAmount] IS NULL AND [CashDate] IS NULL) OR ([CashRequestId] IS NOT NULL AND [CashAmount] > 0 AND [CashDate] IS NOT NULL)");
+                    table.CheckConstraint("CK_RetailQuickSaleIntents_Cash", "([CashRequestId] IS NULL AND [CashAmount] IS NULL AND [CashDate] IS NULL) OR ([CashRequestId] IS NOT NULL AND [CashAmount] IS NOT NULL AND [CashAmount] > 0 AND [CashDate] IS NOT NULL)");
                 });
 
             migrationBuilder.CreateTable(

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AIERP.Platform.Domain;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 using Xunit.Abstractions;
@@ -111,6 +112,18 @@ public sealed class RetailQuickSaleSqlAcceptanceTests(ITestOutputHelper output)
             Assert.Contains(journal.Lines, x => x.AccountId == ledgerCash.Id && x.Debit == 60m);
             Assert.Contains(journal.Lines, x => x.AccountId == receivable.Id && x.Credit == 60m);
         }
+        // SQL Server CHECK constraints accept UNKNOWN. The database must reject
+        // a partial cash request even when its id and date are already present.
+        await using (var invariantDb = harness.NewTenantDb())
+        {
+            var changedId = Guid.NewGuid();
+            var checkViolation = await Assert.ThrowsAsync<SqlException>(() =>
+                invariantDb.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE dbo.RetailQuickSaleIntents SET CashRequestId={changedId}, CashDate=CONVERT(date,'2026-12-12'), CashAmount=NULL WHERE TenantId={tenant} AND Id={newId}"));
+            Assert.Equal(547, checkViolation.Number);
+            Assert.Contains("CK_RetailQuickSaleIntents_Cash", checkViolation.Message, StringComparison.Ordinal);
+        }
+
         output.WriteLine("Quick Sale: 10 stock -> one 100 TRY retail invoice and one 2-unit issue -> 8 stock; response discarded and recovered; 60 TRY cash once, 40 open; altered retry 409 and fresh intent independent.");
     }
 

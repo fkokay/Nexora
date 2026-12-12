@@ -66,7 +66,7 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
             e.Property(x => x.RequestFingerprint).HasMaxLength(64).IsUnicode(false);
             e.Property(x => x.CashAmount).HasPrecision(18, 2);
             e.ToTable("RetailQuickSaleIntents", t => t.HasCheckConstraint("CK_RetailQuickSaleIntents_Cash",
-                "([CashRequestId] IS NULL AND [CashAmount] IS NULL AND [CashDate] IS NULL) OR ([CashRequestId] IS NOT NULL AND [CashAmount] > 0 AND [CashDate] IS NOT NULL)"));
+                "([CashRequestId] IS NULL AND [CashAmount] IS NULL AND [CashDate] IS NULL) OR ([CashRequestId] IS NOT NULL AND [CashAmount] IS NOT NULL AND [CashAmount] > 0 AND [CashDate] IS NOT NULL)"));
         });
 
 

@@ -15437,7 +15437,7 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
 
                     b.ToTable("RetailQuickSaleIntents", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RetailQuickSaleIntents_Cash", "([CashRequestId] IS NULL AND [CashAmount] IS NULL AND [CashDate] IS NULL) OR ([CashRequestId] IS NOT NULL AND [CashAmount] > 0 AND [CashDate] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_RetailQuickSaleIntents_Cash", "([CashRequestId] IS NULL AND [CashAmount] IS NULL AND [CashDate] IS NULL) OR ([CashRequestId] IS NOT NULL AND [CashAmount] IS NOT NULL AND [CashAmount] > 0 AND [CashDate] IS NOT NULL)");
                         });
                 });
 
