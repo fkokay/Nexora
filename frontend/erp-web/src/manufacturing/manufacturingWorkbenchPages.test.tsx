@@ -181,7 +181,7 @@ describe("manufacturing workbench pages",()=>{
     await details.findByRole("button", { name: "UE-66" });
     fireEvent.change(date, { target: { value: "2027-01-01" } });
     expect(details.queryByRole("button", { name: "UE-66" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /WC-1 2026-11-30/, pressed: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: /WC-1 2026-11-30/ })).toBeNull();
     fireEvent.change(date, { target: { value: "2027-01-02" } });
     expect(await details.findByText("Bu tarih aralığında çizelgelenmiş operasyon yok.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /WC-1 2027-01-02/, pressed: false })).toBeTruthy();
@@ -190,5 +190,57 @@ describe("manufacturing workbench pages",()=>{
     fireEvent.change(date, { target: { value: "2026-11-30" } });
     expect(await screen.findByRole("button", { name: /WC-1 2026-11-30/, pressed: false })).toBeTruthy();
     expect(details.queryByRole("button", { name: "UE-66" })).toBeNull();
+  });
+  it("reads a complete calendar month including leap February and restores the previous rolling range", async () => {
+    const result = (from: string, to: string, workCenterId: string | null) => {
+      const dates = Array.from({ length: Number(to.slice(-2)) - Number(from.slice(-2)) + 1 }, (_, i) =>
+        from.slice(0, 8) + String(Number(from.slice(-2)) + i).padStart(2, "0"));
+      return {
+        from, to, allocations: [],
+        workCenters: (workCenterId ? [workCenterId] : ["wc1", "wc2"]).map((id) => ({
+          id, code: id === "wc1" ? "WC-1" : "WC-2", name: "Kesim", isActive: true,
+          days: (dates.length ? dates : [from]).map((date) =>
+            ({ date, availableMinutes: 480, allocatedMinutes: 0, utilizationPercent: 0 })),
+        })),
+      };
+    };
+    const lastQuery = () => new URLSearchParams(calls.at(-1)?.url.split("?")[1]);
+    capacityPayload = (url: string) => {
+      const query = new URLSearchParams(url.split("?")[1]);
+      return result(query.get("from")!, query.get("to")!, query.get("workCenterId"));
+    };
+    render(<CapacityPage token="token" onNavigate={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Başlangıç tarihi"), { target: { value: "2026-12-21" } });
+    const range = screen.getByLabelText("Tarih aralığı");
+    fireEvent.change(range, { target: { value: "month" } });
+    expect(lastQuery().get("from")).toBe("2026-12-01");
+    expect(lastQuery().get("to")).toBe("2026-12-31");
+    const decemberEnd = await screen.findByRole("button", { name: /WC-1 2026-12-31/ });
+    fireEvent.click(decemberEnd);
+    expect(decemberEnd.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.change(screen.getByLabelText("İş merkezi"), { target: { value: "wc2" } });
+    expect(lastQuery().get("workCenterId")).toBe("wc2");
+    const month = screen.getByLabelText("Takvim ayı");
+    fireEvent.change(month, { target: { value: "2027-02" } });
+    expect(lastQuery().get("from")).toBe("2027-02-01");
+    expect(lastQuery().get("to")).toBe("2027-02-28");
+    expect(screen.queryByRole("button", { name: /WC-1 2026-12-31/, pressed: true })).toBeNull();
+    await screen.findByRole("button", { name: /WC-2 2027-02-28/ });
+    fireEvent.change(month, { target: { value: "2028-02" } });
+    expect(lastQuery().get("from")).toBe("2028-02-01");
+    expect(lastQuery().get("to")).toBe("2028-02-29");
+    expect(lastQuery().get("workCenterId")).toBe("wc2");
+    await screen.findByRole("button", { name: /WC-2 2028-02-29/ });
+    const fetched = calls.length;
+    fireEvent.change(month, { target: { value: "" } });
+    expect(calls).toHaveLength(fetched);
+    expect(screen.getByText("Kapasiteyi görmek için bir takvim ayı seçin.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Günlük kapasite tablosu" })).toBeNull();
+    fireEvent.change(range, { target: { value: "7" } });
+    expect((screen.getByLabelText("Başlangıç tarihi") as HTMLInputElement).value).toBe("2026-12-21");
+    expect(lastQuery().get("from")).toBe("2026-12-21");
+    expect(lastQuery().get("to")).toBe("2026-12-27");
+    await screen.findByRole("button", { name: /WC-2 2026-12-27/ });
+    expect(calls.every(({ method }) => method === "GET")).toBe(true);
   });
 });
