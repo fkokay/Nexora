@@ -164,7 +164,7 @@ const PURCHASE_INVOICE_BINDING: DocumentBinding = {
   previewBody: (h, lines) => ({ currencyCode: h.currencyCode || "TRY", lines }),
   writeBody: (h, lines, _custom, existing) => ({ ...(existing ? { expectedRowVersion: existing.rowVersion } : { requestId: crypto.randomUUID() }),
     supplierId: h.customerId, invoiceNumber: h.values.invoiceNumber || h.code, invoiceDate: h.values.invoiceDate, dueDate: h.values.dueDate || null,
-    currencyCode: h.currencyCode || "TRY", notes: h.values.notes || null,
+    currencyCode: h.currencyCode || "TRY", notes: h.values.notes || null, projectId: h.values.projectId || null,
     lines: lines.map((line, i) => ({ lineNumber: i + 1, description: line.description, quantity: line.quantity, unitCode: line.unitCode || null,
       unitPrice: line.unitPrice, subtotal: line.quantity * line.unitPrice, discountAmount: 0, taxAmount: line.quantity * line.unitPrice * line.vatPercent / 100,
       total: line.quantity * line.unitPrice * (1 + line.vatPercent / 100), expenseAccountId: line.expenseAccountId || null,
@@ -205,7 +205,7 @@ const QUOTE_BINDING: DocumentBinding = {
     ...(!existing && h.values.salesRequestId ? { salesRequestId: h.values.salesRequestId } : {}),
     code: h.code, customerId: h.customerId || null, prospectCustomerName: h.customerId ? null : h.prospectCustomerName || null,
     quoteDate: h.values.quoteDate, validUntil: h.values.validUntil, currencyCode: h.currencyCode || "TRY",
-    notes: h.values.notes || null, deliveryTerms: h.values.deliveryTerms || null,
+    notes: h.values.notes || null, deliveryTerms: h.values.deliveryTerms || null, projectId: h.values.projectId || null,
     salespersonEmployeeId: h.salespersonEmployeeId || null, customFields, lines }),
 };
 
@@ -317,6 +317,7 @@ export const OPTION_ROUTES: Record<string, string> = {
   "satinalma.faturaTaslagi.tedarikciler": "/api/purchasing/standalone-invoices/suppliers",
   "satinalma.faturaTaslagi.giderHesaplari": "/api/finance/general-ledger/accounts?statementSection=Expense&activeOnly=true",
   "depo.listele": "/api/warehouses",
+  "proje.listele": "/api/projects/lookup",
   "satinalma.faturaGirisi.mevzuatProfilleri": "/api/finance/general-ledger/rule-profiles",
 };
 

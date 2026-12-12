@@ -16,6 +16,61 @@ namespace AIERP.Api.IntegrationTests;
 
 public sealed class OperationalProjectEndpointsIntegrationTests
 {
+
+    [Fact]
+    public async Task Document_project_lookup_finds_code_and_title_and_preserves_tenant_and_state_contract()
+    {
+        var tenant = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var active = Guid.NewGuid();
+        var draft = Guid.NewGuid();
+        const string code = "QA-PRJ-DOC-9041";
+        const string name = "Synthetic machine & fixture";
+        var database = $"document-project-lookup-{Guid.NewGuid():N}";
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(database));
+        builder.Services.AddAuthentication("project-test").AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("project-test", _ => { });
+        builder.Services.AddAuthorization();
+        await using var app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapOperationalProjectEndpoints();
+        await app.StartAsync();
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.Tenants.AddRange(new Tenant { Id = tenant, Name = "Synthetic tenant", Slug = $"qa-{tenant:N}" },
+                new Tenant { Id = other, Name = "Second synthetic tenant", Slug = $"qa-{other:N}" });
+            db.OperationalProjects.AddRange(
+                new OperationalProject { Id = active, TenantId = tenant, Code = code, Name = name, Status = OperationalProjectStatus.Active,
+                    CreatedByUserId = actor, UpdatedByUserId = actor },
+                new OperationalProject { Id = draft, TenantId = tenant, Code = "QA-PRJ-DRAFT", Name = "Unchanged eligible draft", Status = OperationalProjectStatus.Draft,
+                    CreatedByUserId = actor, UpdatedByUserId = actor },
+                new OperationalProject { TenantId = other, Code = code, Name = name, Status = OperationalProjectStatus.Active,
+                    CreatedByUserId = actor, UpdatedByUserId = actor });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", tenant.ToString("D"));
+        client.DefaultRequestHeaders.Add("X-Test-User", actor.ToString("D"));
+        client.DefaultRequestHeaders.Add("X-Test-Role", "TenantAdmin");
+        foreach (var text in new[] { code, $"  {name}  " })
+        {
+            var rows = await client.GetFromJsonAsync<ProjectLookupView[]>($"/api/projects/lookup?q={Uri.EscapeDataString(text)}&page=1&pageSize=20");
+            var result = Assert.Single(rows!);
+            Assert.Equal((active, code, name), (result.Id, result.Code, result.Name));
+        }
+        var draftRows = await client.GetFromJsonAsync<ProjectLookupView[]>("/api/projects/lookup?q=QA-PRJ-DRAFT");
+        Assert.Equal(draft, Assert.Single(draftRows!).Id);
+        var none = await client.GetFromJsonAsync<ProjectLookupView[]>("/api/projects/lookup?q=unknown-qa-project");
+        Assert.Empty(none!);
+    }
+
     [Fact]
     public async Task Assistant_project_summary_is_tenant_scoped_bounded_and_hides_other_users_time_from_non_admins()
     {

@@ -181,6 +181,10 @@ public sealed class CustomerCollectionFiscalCloseRouteSqlAcceptanceTests
             Assert.Equal(1, journalCount);
             Assert.Equal(1, auditCount);
 
+            using var replayAfterClose = await client.PostAsJsonAsync($"/api/sales/invoices/{invoice.Id}/collections",
+                Collection(raceRequestId, new DateOnly(2025, 4, 15)));
+            Assert.Equal(HttpStatusCode.OK, replayAfterClose.StatusCode);
+
             using var afterClose = await client.PostAsJsonAsync($"/api/sales/invoices/{invoice.Id}/collections", Collection(Guid.NewGuid(), new DateOnly(2025, 7, 1)));
             Assert.Equal(HttpStatusCode.Conflict, afterClose.StatusCode);
             Assert.Contains("dönemi kapalı", await afterClose.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);

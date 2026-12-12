@@ -230,7 +230,10 @@ public static class FinancialStatementEndpoints
             var amounts = await (from entry in db.JournalEntries.AsNoTracking()
                                  join line in db.JournalEntryLines.AsNoTracking()
                                    on new { entry.TenantId, JournalEntryId = entry.Id } equals new { line.TenantId, line.JournalEntryId }
-                                 where entry.TenantId == tenantId && (reportBasis == "TDHP" ? entry.AccountingBasis == "TDHP" : entry.AccountingBasis == "TDHP" || entry.AccountingBasis == "IFRS") && entry.EntryDate >= start && entry.EntryDate <= end
+                                 where entry.TenantId == tenantId && entry.EntryDate >= start && entry.EntryDate <= end
+                                 // Close/open entries transfer balances and are not period income or expenses.
+                                 && !StatutoryCashFlowStatementEndpoints.ExcludedSourceTypes.Contains(entry.SourceType)
+                                 && (reportBasis == "TDHP" ? entry.AccountingBasis == "TDHP" : entry.AccountingBasis == "TDHP" || entry.AccountingBasis == "IFRS")
                                  group line by line.AccountId into grouped
                                  select new { AccountId = grouped.Key, Debit = grouped.Sum(x => x.Debit), Credit = grouped.Sum(x => x.Credit) })
                 .ToDictionaryAsync(x => x.AccountId);

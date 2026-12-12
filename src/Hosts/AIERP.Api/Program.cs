@@ -5071,6 +5071,7 @@ salesInvoices.MapPost("/{id:guid}/collections", async (Guid id, CustomerCollecti
     if ((method is "Cash" or "Bank transfer") && request.FinancialAccountId is null) errors["financialAccountId"] = ["Nakit veya havale tahsilatı için finans hesabı seçilmelidir."];
     if (method is not ("Cash" or "Bank transfer") && request.FinancialAccountId is not null) errors["financialAccountId"] = ["Finans hesabı yalnızca nakit veya havale tahsilatında kullanılabilir."];
     var reference = request.Reference?.Trim();
+    if (string.IsNullOrEmpty(reference)) reference = null;
     if (reference?.Length > 100) errors["reference"] = ["Referans en fazla 100 karakter olabilir."];
     if (errors.Count > 0) return Results.ValidationProblem(errors);
     await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
@@ -5079,11 +5080,21 @@ salesInvoices.MapPost("/{id:guid}/collections", async (Guid id, CustomerCollecti
     var invoice = await db.SalesInvoices.FromSqlInterpolated($"SELECT * FROM [dbo].[SalesInvoices] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync();
     if (invoice is null) return Results.NotFound();
     var existingCollection = await db.CustomerCollections.AsNoTracking().Include(x => x.Customer).Include(x => x.FinancialAccount).Include(x => x.Allocations)
-        .ThenInclude(x => x.SalesInvoice).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId);
+        .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId);
     if (existingCollection is not null)
     {
-        var allocation = existingCollection.Allocations.SingleOrDefault(x => x.SalesInvoiceId == invoice.Id);
-        if (allocation is null) return Results.Conflict(new { error = "requestId başka bir tahsilat işleminde kullanılmış." });
+        // The persisted command is immutable. Exact retries do not revalidate current account settings
+        // or the fiscal period, but another request (including an instrument application) must not replay it.
+        var allocation = existingCollection.Allocations.Count == 1 ? existingCollection.Allocations.Single() : null;
+        if (allocation is null || allocation.TenantId != tenantId || allocation.SalesInvoiceId != invoice.Id
+            || existingCollection.CustomerId != invoice.CustomerId
+            || !string.Equals(existingCollection.CurrencyCode, invoice.CurrencyCode, StringComparison.Ordinal)
+            || existingCollection.CollectionDate != request.CollectionDate
+            || existingCollection.Amount != request.Amount || allocation.Amount != request.Amount
+            || !string.Equals(existingCollection.PaymentMethod, method, StringComparison.Ordinal)
+            || existingCollection.FinancialAccountId != request.FinancialAccountId
+            || !string.Equals(existingCollection.Reference, reference, StringComparison.Ordinal))
+            return Results.Conflict(new { code = "customer_collection_request_conflict", error = "Bu istek kimliği daha önce farklı bir tahsilat için kullanılmış." });
         return Results.Ok(new CustomerCollectionSummary(existingCollection.Id, existingCollection.Code, existingCollection.CustomerId,
             existingCollection.Customer.Name, invoice.Id, invoice.Code, existingCollection.CollectionDate, allocation.Amount,
             existingCollection.CurrencyCode, existingCollection.PaymentMethod, existingCollection.Reference,
@@ -5110,7 +5121,7 @@ salesInvoices.MapPost("/{id:guid}/collections", async (Guid id, CustomerCollecti
     var collectionJournalCode = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.JournalEntry, null, request.CollectionDate, CancellationToken.None);
     var collection = new CustomerCollection { TenantId = tenantId, CustomerId = customer.Id, RequestId = request.RequestId, Code = code,
         CollectionDate = request.CollectionDate, CurrencyCode = invoice.CurrencyCode, Amount = request.Amount,
-        PaymentMethod = method!, Reference = string.IsNullOrWhiteSpace(reference) ? null : reference,
+        PaymentMethod = method!, Reference = reference,
         FinancialAccountId = financialAccount?.Id };
     collection.Allocations.Add(new CustomerCollectionAllocation { TenantId = tenantId, CustomerCollection = collection,
         SalesInvoiceId = invoice.Id, Amount = request.Amount });
@@ -5121,7 +5132,7 @@ salesInvoices.MapPost("/{id:guid}/collections", async (Guid id, CustomerCollecti
     if (financialAccount is not null) db.FinancialAccountTransactions.Add(new FinancialAccountTransaction { TenantId = tenantId,
         FinancialAccount = financialAccount, CurrencyCode = invoice.CurrencyCode, TransactionDate = request.CollectionDate,
         Direction = FinancialDirection.Inflow, CashFlowCategory = CashFlowCategory.Operating, Amount = request.Amount, Description = $"Müşteri tahsilatı {code}",
-        Reference = string.IsNullOrWhiteSpace(reference) ? null : reference, CustomerCollection = collection });
+        Reference = reference, CustomerCollection = collection });
     var collectionJournal = await InvoiceSettlementJournalPosting.CreateAsync(db, tenantId, "CustomerCollection", collection.Id,
         code, customer.Name, request.CollectionDate, invoice.CurrencyCode, request.Amount, method!, financialAccount?.Id, GetUserId(principal), journalCode: collectionJournalCode);
     if (!collectionJournal.Succeeded) return Results.Conflict(new { error = collectionJournal.Error });
@@ -8083,15 +8094,28 @@ generalLedger.MapGet("/sources", async (ClaimsPrincipal principal, TenantDbConte
                 LedgerMappingKeys.PurchaseTaxRecoverable, LedgerMappingKeys.PurchaseWithholdingPayable))
             .Concat(x.PurchaseReceiptId is { } accruedReceipt && purchaseReceiptDone.Contains(accruedReceipt) ? new[] { LedgerMappingKeys.PurchaseReceiptAccrual } : Array.Empty<string>()).Distinct().ToArray()
     }).ToList();
-    var purchaseReceipts = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseReceiptStatus.Posted
+    var purchaseReceiptSources = db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseReceiptStatus.Posted
             && !purchaseReceiptDone.Contains(x.Id) && !x.Invoices.Any(i => i.Status == PurchaseInvoiceStatus.Posted && purchaseDone.Contains(i.Id)))
         .OrderByDescending(x => x.ReceiptDate).Take(200).Select(x => new
         {
             id = x.Id, code = x.Code, entryDate = x.ReceiptDate,
-            amount = x.Lines.SelectMany(l => l.InventoryTransactions).Where(t => t.UnitCostBase.HasValue).Sum(t => t.Quantity * t.UnitCostBase!.Value),
+            costs = x.Lines.SelectMany(l => l.InventoryTransactions).Where(t => t.UnitCostBase.HasValue).Select(t => t.Quantity * t.UnitCostBase!.Value),
             currencyCode = tenantBaseCurrency, description = x.PurchaseOrder.Supplier.Name,
             requiredMappings = new[] { LedgerMappingKeys.InventoryAsset, LedgerMappingKeys.PurchaseReceiptAccrual }
-        }).ToListAsync();
+        });
+    // Receipt journals round each movement to base cents, then sum. SQL ROUND uses the same
+    // away-from-zero midpoint rule; the in-memory provider needs the explicit .NET rule.
+    var purchaseReceipts = db.Database.IsRelational()
+        ? await purchaseReceiptSources.Select(x => new
+        {
+            x.id, x.code, x.entryDate, amount = x.costs.Sum(cost => Math.Round(cost, 2)),
+            x.currencyCode, x.description, x.requiredMappings
+        }).ToListAsync()
+        : (await purchaseReceiptSources.ToListAsync()).Select(x => new
+        {
+            x.id, x.code, x.entryDate, amount = x.costs.Sum(cost => Math.Round(cost, 2, MidpointRounding.AwayFromZero)),
+            x.currencyCode, x.description, x.requiredMappings
+        }).ToList();
     var collectionRows = await db.CustomerCollections.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == CustomerCollectionStatus.Posted
             && !collectionDone.Contains(x.Id))
         .OrderByDescending(x => x.CollectionDate).Take(200).Select(x => new

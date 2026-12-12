@@ -189,13 +189,16 @@ public static partial class TenantBudgetEndpoints
         TenantDbContext db, Guid tenantId, Guid planId, int fiscalYear, CancellationToken ct)
     {
         var start = new DateOnly(fiscalYear, 1, 1); var end = start.AddYears(1);
-        var accountIds = await db.TenantBudgetLines.AsNoTracking().Where(x => x.TenantId == tenantId && x.BudgetPlanId == planId)
-            .Select(x => x.AccountId).Distinct().ToListAsync(ct);
-        if (accountIds.Count == 0) return [];
+        // Plan comparisons share the same account/month scope on the list, detail and assistant views.
+        var plannedLines = db.TenantBudgetLines.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.BudgetPlanId == planId && x.PeriodStart.Day == 1);
         var rows = await (from line in db.JournalEntryLines.AsNoTracking()
                           join entry in db.JournalEntries.AsNoTracking() on new { line.TenantId, line.JournalEntryId } equals new { entry.TenantId, JournalEntryId = entry.Id }
                           join account in db.LedgerAccounts.AsNoTracking() on new { line.TenantId, line.AccountId } equals new { account.TenantId, AccountId = account.Id }
-                          where line.TenantId == tenantId && accountIds.Contains(line.AccountId) && entry.EntryDate >= start && entry.EntryDate < end &&
+                          where line.TenantId == tenantId && entry.EntryDate >= start && entry.EntryDate < end &&
+                                !StatutoryCashFlowStatementEndpoints.ExcludedSourceTypes.Contains(entry.SourceType) &&
+                                plannedLines.Any(plan => plan.AccountId == line.AccountId &&
+                                    plan.PeriodStart.Year == entry.EntryDate.Year && plan.PeriodStart.Month == entry.EntryDate.Month) &&
                                 (account.StatementSection == LedgerAccountStatementSection.Revenue || account.StatementSection == LedgerAccountStatementSection.Expense)
                           group new { line, entry, account } by new { line.AccountId, entry.EntryDate.Year, entry.EntryDate.Month, account.StatementSection } into g
                           select new { g.Key.AccountId, g.Key.Year, g.Key.Month, g.Key.StatementSection,

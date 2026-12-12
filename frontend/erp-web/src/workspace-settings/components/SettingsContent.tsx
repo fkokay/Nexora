@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode, type RefObject } from "react";
 import {
   Bell,
   Database,
@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
-import type { Preferences, SettingsTab } from "../types";
+import { SESSION_TIMEOUT_MAX, SESSION_TIMEOUT_MIN, type Preferences, type SettingsTab } from "../types";
 import { SettingsCard } from "./SettingsCard";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSwitch } from "./SettingsSwitch";
@@ -33,6 +33,7 @@ type Props = {
     value: Preferences[K],
   ) => void;
   onNavigate: (page: string) => void;
+  sessionTimeout?: { value: string; invalid: boolean; legacyInvalid: boolean; onChange: (value: string) => void; inputRef: RefObject<HTMLInputElement | null> };
 };
 
 export function SettingsContent({
@@ -41,6 +42,7 @@ export function SettingsContent({
   english,
   onUpdate,
   onNavigate,
+  sessionTimeout,
 }: Props) {
   const row = (label: string, control: ReactNode, description?: string) => (
     <SettingsRow label={label} description={description}>{control}</SettingsRow>
@@ -52,21 +54,29 @@ export function SettingsContent({
       onChange={() => onUpdate(key, !values[key])}
     />
   );
-  const sessionTimeout = row(
-    english ? "Session timeout" : "Oturum zaman aşımı",
-    <span className="settings-input-unit">
-      <input
-        type="number"
-        min="5"
-        max="480"
-        value={values.sessionTimeout}
-        onChange={(event) =>
-          onUpdate("sessionTimeout", Number(event.target.value))
-        }
-      />
-      <small>{english ? "minutes" : "dakika"}</small>
-    </span>,
-  );
+  const timeoutHelpId = useId();
+  const timeoutErrorId = useId();
+  const timeoutLabel = english ? "Session timeout" : "Oturum zaman aşımı";
+  const enteredRange = english
+    ? `Enter a whole number from ${SESSION_TIMEOUT_MIN} to ${SESSION_TIMEOUT_MAX} minutes.`
+    : `${SESSION_TIMEOUT_MIN} ile ${SESSION_TIMEOUT_MAX} arasında tam dakika girin.`;
+  const timeoutField = sessionTimeout && <SettingsRow label={timeoutLabel} descriptionId={timeoutHelpId}
+    description={english ? "Saved only in this browser. This preference does not sign you out automatically."
+      : "Yalnızca bu tarayıcıda saklanır. Bu tercih oturumu otomatik olarak kapatmaz."}>
+    <div className="settings-timeout-field">
+      <span className="settings-input-unit">
+        <input ref={sessionTimeout.inputRef} type="number" min={SESSION_TIMEOUT_MIN} max={SESSION_TIMEOUT_MAX} step={1}
+          aria-label={timeoutLabel} aria-invalid={sessionTimeout.invalid || undefined}
+          aria-describedby={sessionTimeout.invalid ? `${timeoutHelpId} ${timeoutErrorId}` : timeoutHelpId}
+          value={sessionTimeout.value} onChange={event => sessionTimeout.onChange(event.target.value)} />
+        <small>{english ? "minutes" : "dakika"}</small>
+      </span>
+      {sessionTimeout.invalid && <small id={timeoutErrorId} className="settings-timeout-error" role="alert">
+        {sessionTimeout.legacyInvalid && (english ? "The saved duration is invalid. " : "Kayıtlı süre geçersiz. ")}
+        {enteredRange}
+      </small>}
+    </div>
+  </SettingsRow>;
 
   if (tab === "application")
     return (
@@ -105,7 +115,7 @@ export function SettingsContent({
               </option>
             </select>,
           )}
-          {sessionTimeout}
+          {timeoutField}
         </SettingsCard>
         <SettingsCard
           icon={<Bell size={20} />}
@@ -266,7 +276,7 @@ export function SettingsContent({
           icon={<ShieldCheck size={20} />}
           title={english ? "Session security" : "Güvenlik"}
         >
-          {sessionTimeout}
+          {timeoutField}
           <p className="settings-hint">
             {english
               ? "Access and permissions continue to be enforced by the ERP API."
