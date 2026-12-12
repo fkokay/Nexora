@@ -8,6 +8,7 @@ import { confirmDialog, promptDialog } from "../confirmDialog";
 import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
 import { LookupInput, type LookupOption } from "../custom-page/LookupInput";
 import { emptyGridState, gridReducer, type GridAction, type GridColumn, type GridDraft, type GridState } from "../custom-page/gridState";
+import { DocumentRecordPicker } from "./DocumentRecordPicker";
 import { PageShell, type ShellAction } from "./PageShell";
 import { approveSalesOrder, decideSalesOrder, warningsText } from "../sales/orderApproval";
 import {
@@ -513,14 +514,18 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       const value = isCustomer ? header.customerId : isSalesperson ? header.salespersonEmployeeId : header.values[code] ?? "";
       const shown = isCustomer ? header.customerLabel : isSalesperson ? header.salespersonLabel : header.values[`${code}Label`] ?? "";
       const picker = pickers[code] ?? { options: [], loading: false };
-      control = <LookupInput inputId={id} label="" ariaLabel={label} raw={value} options={picker.options} loading={picker.loading} error={picker.error}
-        allowClear={!definition.required} disabled={!canEdit} placeholder="Ara…" selected={value ? { value, label: shown || value } : null}
-        onSearch={(text) => search(code, definition.optionsOperation!, text)}
-        onOpen={() => search(code, definition.optionsOperation!, "")}
-        onChange={(next, row, nextLabel) => set(isCustomer
-          ? { customerId: next, customerLabel: nextLabel, currencyCode: typeof row?.currencyCode === "string" ? row.currencyCode : "" }
-          : own ? { salespersonEmployeeId: next, salespersonLabel: nextLabel }
-            : { values: { ...header.values, [code]: next, [`${code}Label`]: nextLabel } })} />;
+      const applyChoice: GridPicker["onChange"] = (next, row, nextLabel) => set(isCustomer
+        ? { customerId: next, customerLabel: nextLabel, currencyCode: typeof row?.currencyCode === "string" ? row.currencyCode : "" }
+        : own ? { salespersonEmployeeId: next, salespersonLabel: nextLabel }
+          : { values: { ...header.values, [code]: next, [`${code}Label`]: nextLabel } });
+      control = isCustomer
+        ? <DocumentRecordPicker id={id} label={label} kind={code === "supplierId" ? "supplier" : "customer"}
+            operation={definition.optionsOperation} token={token} value={value} selectedLabel={shown}
+            required={definition.required} disabled={!canEdit} onChange={applyChoice} />
+        : <LookupInput inputId={id} label="" ariaLabel={label} raw={value} options={picker.options} loading={picker.loading} error={picker.error}
+            allowClear={!definition.required} disabled={!canEdit} placeholder="Ara…" selected={value ? { value, label: shown || value } : null}
+            onSearch={(text) => search(code, definition.optionsOperation!, text)}
+            onOpen={() => search(code, definition.optionsOperation!, "")} onChange={applyChoice} />;
     } else control = <input id={id} value={String(header.values[code] ?? (header as unknown as Record<string, unknown>)[code] ?? "")} disabled={!canEdit} readOnly />;
     const record = doc?.doc as unknown as Record<string, unknown> | undefined;
     const linkId = definition.linkIdField === "customerId" ? (header.customerId || String(record?.customerId ?? ""))
@@ -570,6 +575,12 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         dispatch={(action) => { if (action.type !== "add") { setDirty(true); requestId.current = crypto.randomUUID(); } dispatch(action); }} errors={{}} fixedRowLabel="" addLabel="Satır ekle"
         maxRows={editable ? maxLines : grid.rows.length} disabled={!editable} disabledReason={isEditable(status) ? "" : `${stateLabel(status)} belgenin satırları değişmez.`}
         loading={false} style={{}} pickerFor={pickerFor}
+        renderPicker={(column, field) => {
+          const operation = column.code === "stockItemId" && model.lineColumns.find((c) => c.code === column.code)?.optionsOperation;
+          return operation ? <DocumentRecordPicker id={field.id} label={field.label} kind="stock" operation={operation}
+            token={token} value={field.value} selectedLabel={field.picker.selected?.label ?? ""}
+            required={column.rules.required} disabled={!editable} onChange={field.picker.onChange} /> : null;
+        }}
         pickerLabel={(column, value, draft) => draft?.labels?.[column.code] ?? value} calcText={calcText} />
       <div className="belge-bottom">
         {layout.activity && <section className="belge-activity" aria-label="İşlem günlüğü"><h3>İşlem günlüğü</h3>

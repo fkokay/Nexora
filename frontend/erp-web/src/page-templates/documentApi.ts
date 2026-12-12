@@ -366,11 +366,18 @@ export const runCreation = (binding: DocumentBinding, id: string, code: string, 
   api<{ id: string }>(`${binding.base}/${encodeURIComponent(id)}/${binding.creationRoutes[code] ?? code}`, token,
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: crypto.randomUUID(), ...extra }) });
 
-export async function searchOptions(operation: string, text: string, token?: string): Promise<LookupRow[]> {
+export const DOCUMENT_LOOKUP_PAGE_SIZE = 20;
+
+export async function searchOptionsPage(operation: string, text: string, page: number, token?: string): Promise<{ rows: LookupRow[]; totalCount?: number }> {
   const route = OPTION_ROUTES[operation];
-  if (!route) return [];
-  const result = await api<{ items?: LookupRow[] } | LookupRow[]>(`${route}${route.includes("?") ? "&" : "?"}q=${encodeURIComponent(text)}&page=1&pageSize=20`, token);
-  const rows = Array.isArray(result) ? result : result.items ?? [];
+  if (!route) return { rows: [] };
+  const result = await api<{ items?: LookupRow[]; totalCount?: number } | LookupRow[]>(
+    `${route}${route.includes("?") ? "&" : "?"}q=${encodeURIComponent(text)}&page=${page}&pageSize=${DOCUMENT_LOOKUP_PAGE_SIZE}`, token);
+  return Array.isArray(result) ? { rows: result } : { rows: result.items ?? [], totalCount: result.totalCount };
+}
+
+export async function searchOptions(operation: string, text: string, token?: string): Promise<LookupRow[]> {
+  const { rows } = await searchOptionsPage(operation, text, 1, token);
   // Tax profiles are selected by code; filter the unsearched server list locally.
   if (operation === PROFILE_OPERATION) {
     const needle = text.trim().toLocaleLowerCase("tr-TR");

@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../erpApi";
 import { authenticatedFetch } from "../authApi";
@@ -88,6 +89,7 @@ let previewReplies: ((body: { lines: { rowKey: string; quantity: number }[] }) =
 /** Özel alan tanımları ucu hata verirse true. */
 let definitionsFail: boolean;
 let customerCurrency: string;
+let stockLookup: ((url: URL) => Promise<unknown>) | null;
 /** Stok doldurma yanıtları (stok kimliği → elle çözülen söz); yoksa hemen yanıtlanır. */
 let fillReplies: Map<string, Promise<unknown>> | null;
 /** Onayla yanıtı; verilirse sunucunun kural yanıtını taklit eder. */
@@ -106,6 +108,7 @@ beforeEach(() => {
   previewReplies = null;
   definitionsFail = false;
   customerCurrency = "TRY";
+  stockLookup = null;
   fillReplies = null;
   approveReply = null;
   const handler = async (url: string, _token?: string, init?: RequestInit): Promise<unknown> => {
@@ -123,6 +126,7 @@ beforeEach(() => {
     if (url === "/api/document-models/satis.siparis/fill" && fillReplies?.has(body.value)) return fillReplies.get(body.value);
     if (url === "/api/document-models/satis.siparis/fill")
       return { values: { unitCode: "KG", unitPrice: 92.4, vatPercent: 10, discountPercent: 5, currencyCode: "TRY", availableQuantity: 310 } };
+    if (url.startsWith("/api/stock/items") && stockLookup) return stockLookup(new URL(url, "http://x"));
     if (url.startsWith("/api/stock/items")) return { items: [{ id: STOCK, code: "UN-07", name: "Tam buğday unu" }, { id: STOCK2, code: "SKR-02", name: "Toz şeker" }] };
     if (url.startsWith("/api/customers")) return { items: [{ id: CUSTOMER, code: "C-1", name: "Akdeniz Gıda", currencyCode: customerCurrency }] };
     if (url === `/api/sales/orders/${ORDER}/approve`) {
@@ -152,6 +156,12 @@ const show = (props: Partial<Parameters<typeof DocumentTemplate>[0]> = {}) =>
   render(<DocumentTemplate document="satis.siparis" layout={layoutDocumentTemplate(belgeComponents)} orderId={ORDER} isPreview={false} title="Sipariş" {...props} />);
 
 const grid = () => screen.getByRole("table");
+const pickFromPopup = async (label: string, text: string, name: RegExp) => {
+  fireEvent.click(screen.getByRole("button", { name: label }));
+  const popup = screen.getByRole("dialog");
+  if (text) fireEvent.change(within(popup).getByRole("searchbox"), { target: { value: text } });
+  fireEvent.click(await within(popup).findByRole("option", { name }, T));
+};
 
 describe("Belge kalıbı (G-S7/8/9)", () => {
   it("kaydedilmiş belgedeki cari bağlantısı hedef sayfa ve id ile açılır", async () => {
@@ -169,12 +179,94 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect((screen.getByLabelText("Miktar (satır 1)") as HTMLInputElement).value).toBe("2");
     expect((screen.getByLabelText("Birim fiyat (satır 1)") as HTMLInputElement).value).toBe("100");
     expect((screen.getByLabelText("Miktar (satır 1)") as HTMLInputElement).disabled).toBe(false);
-    expect((screen.getByLabelText("Stok (satır 1)") as HTMLInputElement).value).toBe("ZYT-01 · ZYT-01 adı");
+    expect(screen.getByRole("button", { name: "Stok (satır 1)" }).textContent).toBe("ZYT-01 · ZYT-01 adı");
     expect(screen.getByRole("button", { name: "Kaydet" })).toBeTruthy();
     // Arama alanının etiketi yalnız bir kez çizilir (dış etiket); iç denetim erişilebilir adı aria-label ile alır.
     expect(screen.getAllByText(/^Cari/)).toHaveLength(1);
     expect(screen.getByLabelText("Cari")).toBeTruthy();
     expect(within(grid()).queryByText("Sevk edilen")).toBeNull();
+  });
+
+  it("cari ve stok seçimlerini ayrı pencerelerde açar; Escape kaydetmeden odağı geri taşır", async () => {
+    show();
+    await screen.findByText(/SO-7/, undefined, T);
+    const customer = screen.getByRole("button", { name: "Cari" });
+    expect(customer.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(customer);
+    const popup = screen.getByRole("dialog", { name: "Cari seç" });
+    const search = within(popup).getByRole("searchbox", { name: "Cari kodu veya unvanıyla ara" });
+    expect(window.document.activeElement).toBe(search);
+    const option = await within(popup).findByRole("option", { name: /Akdeniz Gıda/ }, T);
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(window.document.activeElement).toBe(option);
+    fireEvent.keyDown(option, { key: "Tab" });
+    expect(window.document.activeElement).toBe(within(popup).getByRole("button", { name: "Seçim penceresini kapat" }));
+    fireEvent.keyDown(window.document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.document.activeElement).toBe(customer);
+    expect(customer.textContent).toBe("C-1 · Akdeniz Gıda");
+    expect(calls.every(({ method }) => method === "GET")).toBe(true);
+  });
+
+  it("stok araması son yanıtı kullanır, aynı sorgunun sonraki sayfasından doğru stoğu seçer", async () => {
+    let finishInitial: (data: unknown) => void = () => {};
+    stockLookup = (url) => {
+      if (url.searchParams.get("q") === "") return new Promise((resolve) => { finishInitial = resolve; });
+      return Promise.resolve(url.searchParams.get("page") === "2"
+        ? { items: [{ id: STOCK2, code: "SKR-02", name: "Toz şeker" }], totalCount: 21 }
+        : { items: [{ id: STOCK, code: "UN-07", name: "Tam buğday unu" }], totalCount: 21 });
+    };
+    show({ orderId: null });
+    await screen.findByText("Yeni sipariş", undefined, T);
+    fireEvent.click(screen.getByRole("button", { name: /Satır ekle/ }));
+    const stock = screen.getByRole("button", { name: "Stok (satır 1)" });
+    fireEvent.click(stock);
+    const popup = within(screen.getByRole("dialog", { name: "Stok seç" }));
+    expect(popup.getByText("Aranıyor…")).toBeTruthy();
+    fireEvent.change(popup.getByRole("searchbox"), { target: { value: "ürün" } });
+    await popup.findByRole("option", { name: /UN-07/ }, T);
+    await act(async () => { finishInitial({ items: [{ id: "old", code: "ESKİ", name: "Eski yanıt" }] }); });
+    expect(popup.queryByRole("option", { name: /Eski yanıt/ })).toBeNull();
+    fireEvent.click(popup.getByRole("button", { name: "Sonraki" }));
+    expect(await popup.findByText("Sayfa 2 / 2", undefined, T)).toBeTruthy();
+    fireEvent.click(await popup.findByRole("option", { name: /SKR-02/ }, T));
+    expect(stock.textContent).toBe("SKR-02 · Toz şeker");
+    expect(window.document.activeElement).toBe(stock);
+    await waitFor(() => expect(calls.find((c) => c.url.endsWith("/fill"))?.body).toEqual({ field: "stockItemId", value: STOCK2 }), T);
+    expect(calls.some(({ url }) => url.includes("q=%C3%BCr%C3%BCn&page=2&pageSize=20"))).toBe(true);
+  });
+
+  it("ilk satırın geç arama yanıtı ikinci satırı etkilemez; klavyeyle yalnız ikinci satır değişir", async () => {
+    const user = userEvent.setup();
+    let finishRowOne: (data: unknown) => void = () => {};
+    stockLookup = (url) => url.searchParams.get("q") === "geç"
+      ? new Promise((resolve) => { finishRowOne = resolve; })
+      : Promise.resolve({ items: [{ id: STOCK2, code: "SKR-02", name: "Toz şeker" }], totalCount: 1 });
+    show();
+    await screen.findByText(/SO-7/, undefined, T);
+    const first = screen.getByRole("button", { name: "Stok (satır 1)" });
+    const second = screen.getByRole("button", { name: "Stok (satır 2)" });
+    fireEvent.change(screen.getByLabelText("Miktar (satır 2)"), { target: { value: "4" } });
+    await user.click(first);
+    const firstSearch = within(screen.getByRole("dialog", { name: "Stok seç" })).getByRole("searchbox");
+    fireEvent.change(firstSearch, { target: { value: "geç" } });
+    await user.keyboard("{Escape}");
+    expect(window.document.activeElement).toBe(first);
+    await user.click(second);
+    const popup = within(screen.getByRole("dialog", { name: "Stok seç" }));
+    await popup.findByRole("option", { name: /SKR-02/ }, T);
+    await act(async () => { finishRowOne({ items: [{ id: STOCK, code: "UN-07", name: "Geç sonuç" }], totalCount: 1 }); });
+    expect(popup.queryByText("Geç sonuç")).toBeNull();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.document.activeElement).toBe(second);
+    expect(first.textContent).toBe("ZYT-01 · ZYT-01 adı");
+    expect(second.textContent).toBe("SKR-02 · Toz şeker");
+    expect(screen.getByLabelText<HTMLInputElement>("Miktar (satır 2)").value).toBe("4");
+    expect(screen.getByLabelText<HTMLInputElement>("Birim fiyat (satır 1)").value).toBe("100");
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Birim fiyat (satır 2)").value).toBe("92.4"), T);
+    expect(calls.filter((c) => c.url.endsWith("/fill")).map((c) => c.body)).toEqual([{ field: "stockItemId", value: STOCK2 }]);
+    expect(calls.some((c) => c.method !== "GET" && /^\/api\/sales\/orders(?:\/[^/]+)?$/.test(c.url) && !c.url.endsWith("/preview"))).toBe(false);
   });
 
   it("miktar değişince sunucunun tutarlarını ve KDV dökümünü gösterir (G-S8)", async () => {
@@ -193,10 +285,7 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     show({ orderId: null });
     await screen.findByText("Yeni sipariş", undefined, T);
     fireEvent.click(screen.getByRole("button", { name: /Satır ekle/ }));
-    const stock = await screen.findByLabelText("Stok (satır 1)");
-    fireEvent.focus(stock);
-    fireEvent.change(stock, { target: { value: "UN" } });
-    fireEvent.click(await screen.findByRole("option", { name: /UN-07/ }, T));
+    await pickFromPopup("Stok (satır 1)", "UN", /UN-07/);
     await waitFor(() => expect((screen.getByLabelText("Birim fiyat (satır 1)") as HTMLInputElement).value).toBe("92.4"), T);
     expect((screen.getByLabelText("KDV % (satır 1)") as HTMLInputElement).value).toBe("10");
     expect((screen.getByLabelText("İsk. % (satır 1)") as HTMLInputElement).value).toBe("5");
@@ -215,16 +304,10 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
         enteredCurrencyCode: "TRY", exchangeRate: lastRate })) });
     show({ orderId: null });
     await screen.findByText("Yeni sipariş", undefined, T);
-    const pick = async (label: string, text: string, name: RegExp) => {
-      const input = screen.getByLabelText(label);
-      fireEvent.focus(input);
-      fireEvent.change(input, { target: { value: text } });
-      fireEvent.click(await screen.findByRole("option", { name }, T));
-    };
-    await pick("Cari", "Akdeniz", /Akdeniz Gıda/);
+    await pickFromPopup("Cari", "Akdeniz", /Akdeniz Gıda/);
     expect(screen.getByText(/Sipariş para birimi: EUR/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Satır ekle/ }));
-    await pick("Stok (satır 1)", "UN", /UN-07/);
+    await pickFromPopup("Stok (satır 1)", "UN", /UN-07/);
     const price = screen.getByLabelText<HTMLInputElement>("Birim fiyat (satır 1)");
     await waitFor(() => expect(price.value).toBe("1226325"), T);
     const priceHint = () => window.document.getElementById(price.getAttribute("aria-describedby") ?? "")?.textContent;
@@ -364,12 +447,7 @@ describe("Belge kalıbı son inceleme düzeltmeleri", () => {
     show({ orderId: null });
     await screen.findByText("Yeni sipariş", undefined, T);
     fireEvent.click(screen.getByRole("button", { name: /Satır ekle/ }));
-    const pick = async (name: RegExp) => {
-      const stock = screen.getByLabelText("Stok (satır 1)");
-      fireEvent.focus(stock);
-      fireEvent.change(stock, { target: { value: "x" } });
-      fireEvent.click(await screen.findByRole("option", { name }, T));
-    };
+    const pick = (name: RegExp) => pickFromPopup("Stok (satır 1)", "", name);
     await pick(/UN-07/);
     await pick(/SKR-02/);
     await waitFor(() => expect((screen.getByLabelText("Birim fiyat (satır 1)") as HTMLInputElement).value).toBe("55"), T);

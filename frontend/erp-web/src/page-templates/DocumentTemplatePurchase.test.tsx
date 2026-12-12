@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../erpApi";
 import { DocumentTemplate } from "./DocumentTemplate";
@@ -33,12 +33,29 @@ describe("Satınalma belge modeli", () => {
   beforeEach(() => mockedApi.mockImplementation((async (url: string, _token?: string, init?: RequestInit) => {
     if (!url) return {};
     if (url === "/api/document-models/satinalma.fatura") return model;
+    if (url.startsWith("/api/purchasing/standalone-invoices/suppliers?")) {
+      return { items: [{ id: "ffffffff-ffff-ffff-ffff-ffffffffffff", code: "320.01.78", name: "Örnek Makine Ltd.", currencyCode: "EUR" }], totalCount: 1 };
+    }
     if (url === `/api/purchasing/standalone-invoices/${DRAFT}/document`) return doc;
     if (url === "/api/document-models/satinalma.fatura/calculate") return { currencyCode: "TRY", subtotal: 300, discountTotal: 0, taxTotal: 60, grandTotal: 360, vat: [{ rate: 20, taxableAmount: 300, amount: 60 }] };
     if (url === `/api/purchasing/standalone-invoices/${DRAFT}` && init?.method === "PUT") return { id: DRAFT };
     throw Object.assign(new Error(`beklenmeyen istek ${String(url)} ${String(init?.method)}`), { status: 404 });
   }) as never));
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+  it("tedarikçiyi kod veya unvan ile aranan ayrı pencereden seçer", async () => {
+    render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)} orderId={DRAFT} isPreview={false} title="Satınalma faturası" />);
+    await screen.findByText(/^GF-77/);
+    const supplier = screen.getByRole("button", { name: "Tedarikçi" });
+    fireEvent.click(supplier);
+    const popup = within(screen.getByRole("dialog", { name: "Tedarikçi seç" }));
+    fireEvent.change(popup.getByRole("searchbox"), { target: { value: "320.01" } });
+    fireEvent.click(await popup.findByRole("option", { name: /Örnek Makine/ }));
+    expect(supplier.textContent).toBe("320.01.78 · Örnek Makine Ltd.");
+    expect(window.document.activeElement).toBe(supplier);
+    expect(mockedApi.mock.calls.some(([url]) => url.includes("q=320.01&page=1&pageSize=20"))).toBe(true);
+    expect(mockedApi.mock.calls.some(([, , init]) => init?.method === "PUT")).toBe(false);
+  });
 
   it("taslak faturayı çizer, değişikliği hesap ucuna gönderir ve PUT ile kaydeder", async () => {
     const recordTitle = vi.fn();
