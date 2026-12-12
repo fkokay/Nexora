@@ -58,6 +58,29 @@
 .tenant-page-button:hover:not(:disabled), .tenant-page-submit:hover:not(:disabled) { background: var(--nx-primary-hover); border-color: var(--nx-primary-hover); }
 .tenant-page-button:focus-visible, .tenant-page-submit:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 2px; }
 .tenant-page-button:disabled { opacity: .38; cursor: not-allowed; }
+.tenant-customer-code-series { min-inline-size: 0; }
+.tenant-customer-code-series-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-block-start: 4px;
+}
+.tenant-customer-code-series-tools .tenant-page-button.is-secondary {
+  min-block-size: 32px;
+  padding-inline: 8px;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.tenant-customer-code-series-tools .tenant-page-button.is-secondary:hover:not(:disabled) {
+  border-color: var(--nx-primary);
+  background: var(--nx-surface);
+}
+.tenant-customer-code-series-tools .tenant-page-disabled-reason { margin: 0; }
+@media (pointer: coarse) {
+  .tenant-customer-code-series-tools .tenant-page-button.is-secondary { min-block-size: 44px; }
+}
 .tenant-page-cell-link { border: 0; padding: 0; background: transparent; color: var(--nx-primary); font: inherit; text-decoration: underline; cursor: pointer; }
 .tenant-page-cell-link:hover { color: var(--nx-primary-hover); }
 .tenant-page-submit:disabled { opacity: .6; cursor: wait; }

@@ -1,5 +1,5 @@
 import { openRequestCreate, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
-import { createElement, Fragment, useCallback, useContext, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
 import { DocumentTemplate } from "./page-templates/DocumentTemplate";
@@ -18,7 +18,7 @@ import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { ReportTemplate } from "./page-templates/ReportTemplate";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Hash, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import TenantReportWidget from "./TenantReportWidget";
 import { MetricCard } from "./custom-page/MetricCard";
@@ -1256,13 +1256,28 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
     lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} />;
   if (!series) return input;
-  return <div key={component.id} style={style}>
+  return <CustomerCodeSeriesField key={component.id} style={style} series={series} disabled={componentDisabled(component, runtime)}>
     {input}
-    <button type="button" className="tenant-page-button is-secondary" onClick={series.suggest}
-      disabled={series.pending || componentDisabled(component, runtime)} aria-describedby="customer-code-series-hint">
-      {series.pending ? "Kod aranıyor…" : "Otomatik kod"}
-    </button>
-    <small id="customer-code-series-hint" className="tenant-page-disabled-reason">Seri önekini yazın (ör. 120), ardından Otomatik kod’u seçin.</small>
+  </CustomerCodeSeriesField>;
+}
+
+function CustomerCodeSeriesField({ children, style, series, disabled }: {
+  children: ReactNode;
+  style: CSSProperties;
+  series: NonNullable<PageRuntime["customerCodeSeries"]>;
+  disabled: boolean;
+}) {
+  const hintId = useId();
+  return <div className="tenant-customer-code-series" style={style}>
+    {children}
+    <div className="tenant-customer-code-series-tools">
+      <button type="button" className="tenant-page-button is-secondary tenant-customer-code-series-button" onClick={series.suggest}
+        disabled={series.pending || disabled} aria-busy={series.pending || undefined} aria-describedby={hintId}>
+        <Hash size={14} aria-hidden="true" />
+        {series.pending ? "Kod aranıyor…" : "Otomatik kod"}
+      </button>
+      <small id={hintId} className="tenant-page-disabled-reason">Seri önekini yazın (ör. 120).</small>
+    </div>
     {series.error && <small role="alert" className="tenant-page-field-error">{series.error}</small>}
   </div>;
 }
