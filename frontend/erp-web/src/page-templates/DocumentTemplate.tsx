@@ -567,7 +567,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       <Mark id={layout.ids.lines} />
       {/* Hesap hatası satırların üstünde gösterilir: ızgaraya verilirse tablo kaybolur ve hatalı değer düzeltilemez. */}
       {calculation.error && <div className="belge-message is-error" role="alert">{calculation.error}</div>}
-      <EditableGrid id="belge-satirlar" title="Satırlar"
+      <EditableGrid id="belge-satirlar" title="Satırlar" addPlacement="header"
         description={explainSalesCurrency
           ? `${documentCode === "satis.siparis" ? "Sipariş" : "Teklif"} para birimi: ${documentCurrency || "henüz belirlenmedi"}. Birim fiyatı satırın para biriminde girin.`
           : undefined}

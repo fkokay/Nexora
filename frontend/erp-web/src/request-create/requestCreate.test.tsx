@@ -95,6 +95,19 @@ describe("full-page entry workflows", () => {
     expect((input(/Talep no/) as HTMLInputElement).value).toBe("");
   });
 
+  it.each(["sales", "purchase"] as const)("adds to the %s grid from the shared header without submitting", async kind => {
+    render(getRequest(kind));
+    await canSubmit();
+    const add = screen.getByRole("button", { name: "Satır ekle" });
+    const header = add.closest(".nx-document-lines-header");
+    expect(header?.textContent).toContain(kind === "sales" ? "Talep kalemleri" : "İstenen kalemler");
+    expect((header!.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
+    expect(add.getAttribute("data-line-add-shortcut")).toBe("true");
+    fireEvent.click(add);
+    expect(screen.getByRole("button", { name: /Satır 2: Stok/ })).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+  });
+
   it("a direct route cannot POST when the operation catalog denies creation", async () => {
     const respond = api.getMockImplementation()!;
     api.mockImplementation((url, ...args) => url === "/api/custom-pages/erp-operations" ? Promise.resolve({ operations: [{ name: "satis.talep.olustur", allowed: false }] }) : respond(url, ...args));

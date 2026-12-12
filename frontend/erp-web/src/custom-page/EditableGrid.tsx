@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
+import { DocumentLinesHeader } from "../document-page/DocumentLinesHeader";
 import { addBlockedMessage, MATRIX_DIMENSION_COLUMNS, type GridAction, type GridColumn, type GridDraft, type GridState } from "./gridState";
 import { displayText } from "./pageBindings";
 import { LookupInput, type LookupOption } from "./LookupInput";
@@ -28,10 +29,12 @@ function sourceCell(row: Record<string, unknown>, code: string): string {
  * üzere işaretlenir, "Geri al" ile geri alınır), yeni satırlar düzenlenir; `list`/`matrix` kiplerinde tüm satırlar düzenlenir.
  */
 export function EditableGrid({ id, title, description, mode, columns, state, sourceRows, rowKey, dispatch, errors, fixedRowLabel, addLabel, maxRows,
-  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor }: {
+  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor, addPlacement = "footer" }: {
   id: string; title: string; /** Başlığın altındaki açıklama (kalıplı pencerede satır tablosu); boşsa çizilmez. */ description?: string; mode: "stage" | "list" | "matrix"; columns: GridColumn[];
   state: GridState; sourceRows: Record<string, unknown>[]; rowKey: string; dispatch: (action: GridAction) => void;
   errors: Record<string, Record<string, string>>; fixedRowLabel: string; addLabel: string; maxRows: number;
+  /** Document forms place their one add action by the section title, not in the scroll area. */
+  addPlacement?: "header" | "footer";
   disabled: boolean; disabledReason: string; loading: boolean; error?: string; matrixPreviewCount?: number; style: CSSProperties;
   /** Seçim sütununun düzenlenebilir hücresi (yoksa hücre metin girişi gibi çizilir). */
   pickerFor?: (column: GridColumn, draft: GridDraft) => GridPicker;
@@ -93,8 +96,12 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
 
   const hasTotal = (code: string) => Object.prototype.hasOwnProperty.call(totals, code);
   const tableError = errors[""]?.[""];
+  const onAdd = () => dispatch({ type: "add" });
+  const addDisabled = disabled || blocked !== null;
   return <section className={`tenant-page-block tenant-page-grid${disabled ? " is-disabled" : ""}`} style={style} data-grid={id}>
-    {title && <h3>{title}</h3>}
+    {addPlacement === "header"
+      ? <DocumentLinesHeader title={title} addLabel={addLabel} disabled={addDisabled} onAdd={onAdd} />
+      : title && <h3>{title}</h3>}
     {description && <p className="tenant-page-text">{description}</p>}
     {disabled && disabledReason && <p className="tenant-page-disabled-reason">{disabledReason}</p>}
     {loading ? <div className="tenant-report-state" role="status">Yükleniyor…</div>
@@ -142,9 +149,9 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
     {tableError && <p className="tenant-page-input-error" role="alert">{tableError}</p>}
     {mode === "matrix" && matrixPreviewCount !== undefined && matrixPreviewCount > 0 && <p className="tenant-page-grid-preview" role="status">
       {matrixPreviewCount > MATRIX_CAP ? MATRIX_OVER : `${matrixPreviewCount} varyant oluşturulacak`}</p>}
-    <div className="tenant-page-grid-footer">
-      <button type="button" className="tenant-page-button is-secondary" disabled={disabled || blocked !== null} onClick={() => dispatch({ type: "add" })}>{addLabel}</button>
+    {(addPlacement === "footer" || (blocked && !disabled)) && <div className="tenant-page-grid-footer">
+      {addPlacement === "footer" && <button type="button" className="tenant-page-button is-secondary" disabled={addDisabled} onClick={onAdd}>{addLabel}</button>}
       {blocked && !disabled && <small className="tenant-page-disabled-reason">{blocked}</small>}
-    </div>
+    </div>}
   </section>;
 }

@@ -218,7 +218,11 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     };
     show({ orderId: null });
     await screen.findByText("Yeni sipariş", undefined, T);
-    fireEvent.click(screen.getByRole("button", { name: /Satır ekle/ }));
+    const add = screen.getByRole("button", { name: "Satır ekle" });
+    const header = add.closest(".nx-document-lines-header");
+    expect(header?.textContent).toContain("Satırlar");
+    expect((header!.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
+    fireEvent.click(add);
     const stock = screen.getByRole("button", { name: "Stok (satır 1)" });
     fireEvent.click(stock);
     const popup = within(screen.getByRole("dialog", { name: "Stok seç" }));
@@ -357,6 +361,7 @@ describe("Belge kalıbı durumlar", () => {
     expect(within(grid()).getByText("Sevk edilen")).toBeTruthy();
     expect(within(grid()).getByText("1 / 2")).toBeTruthy();
     expect(screen.getByTestId("belge-durum").textContent).toBe("Onaylı");
+    expect((screen.getByRole("button", { name: "Satır ekle" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("Onayla geçişi gönderilir ve belge yeniden okunur", async () => {
