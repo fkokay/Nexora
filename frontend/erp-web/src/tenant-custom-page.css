@@ -393,6 +393,13 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 .tenant-page-filter-popover-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px; font-size: 12.5px; }
 .tenant-page-filter-popover-row > span { color: var(--nx-text); }
 .tenant-page-filter-popover-row .tenant-page-filter-range input { width: 80px; }
+@media (max-width: 767px) {
+  /* Use the full toolbar as the anchor in a narrow layout so the panel never clips at the screen edge. */
+  .tenant-page-filter-bar .tenant-page-filter-row { position: relative; }
+  .tenant-page-filter-bar .tenant-page-filter-more-cell { position: static; }
+  .tenant-page-filter-bar .tenant-page-filter-popover { box-sizing: border-box; width: min(360px, 100%); max-width: 100%; }
+  .tenant-page-filter-popover-row:has(.tenant-page-filter-range) { flex-wrap: wrap; }
+}
 .tenant-page-filter-chips .tenant-page-chip strong + button, .tenant-page-filter-chips .tenant-page-chip > strong:first-child { margin-left: 0; }
 /* Zorunlu giriş işareti: etiketten sonra "*" (erişilebilir ad değişmez; zorunluluk `required`/aria ile bildirilir). */
 .tenant-page-input.is-required > label > span::after,
