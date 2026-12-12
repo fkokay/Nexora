@@ -28,13 +28,14 @@ function sourceCell(row: Record<string, unknown>, code: string): string {
  * üzere işaretlenir, "Geri al" ile geri alınır), yeni satırlar düzenlenir; `list`/`matrix` kiplerinde tüm satırlar düzenlenir.
  */
 export function EditableGrid({ id, title, description, mode, columns, state, sourceRows, rowKey, dispatch, errors, fixedRowLabel, addLabel, maxRows,
-  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, pickerLabel, totals = {}, calcText, hintFor, lockedFor }: {
+  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor }: {
   id: string; title: string; /** Başlığın altındaki açıklama (kalıplı pencerede satır tablosu); boşsa çizilmez. */ description?: string; mode: "stage" | "list" | "matrix"; columns: GridColumn[];
   state: GridState; sourceRows: Record<string, unknown>[]; rowKey: string; dispatch: (action: GridAction) => void;
   errors: Record<string, Record<string, string>>; fixedRowLabel: string; addLabel: string; maxRows: number;
   disabled: boolean; disabledReason: string; loading: boolean; error?: string; matrixPreviewCount?: number; style: CSSProperties;
   /** Seçim sütununun düzenlenebilir hücresi (yoksa hücre metin girişi gibi çizilir). */
   pickerFor?: (column: GridColumn, draft: GridDraft) => GridPicker;
+  renderPicker?: (column: GridColumn, control: { id: string; label: string; value: string; picker: GridPicker }) => ReactNode;
   /** Seçim sütununun salt okunur metni: değerin seçenek etiketi (kaynak satırlar ve readOnly sütun). */
   pickerLabel?: (column: GridColumn, value: string, draft?: GridDraft) => string;
   /** Sütun toplamları (`totals`): sütun kodu → toplam; boşsa alt satır çizilmez. */
@@ -67,10 +68,10 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
       const value = typeof raw === "string" ? raw : "";
       if (column.rules.readOnly || !pickerFor) return <td key={column.code}>{(pickerLabel ? pickerLabel(column, value, draft) : value) || "—"}</td>;
       const picker = pickerFor(column, draft);
-      return <td key={column.code} className={`tenant-page-grid-picker${message ? " is-invalid" : ""}`}>
-        <LookupInput inputId={inputId} label="" ariaLabel={label} raw={value} placeholder="" allowClear={!column.rules.required} disabled={disabled} floating
+      return <td key={column.code} data-column={column.code} className={`tenant-page-grid-picker${message ? " is-invalid" : ""}`}>
+        {renderPicker?.(column, { id: inputId, label, value, picker }) ?? <LookupInput inputId={inputId} label="" ariaLabel={label} raw={value} placeholder="" allowClear={!column.rules.required} disabled={disabled} floating
           options={picker.options} loading={picker.loading} error={picker.error} selected={picker.selected}
-          onChange={picker.onChange} onSearch={picker.onSearch} onOpen={picker.onOpen} />
+          onChange={picker.onChange} onSearch={picker.onSearch} onOpen={picker.onOpen} />}
         {message && <small className="tenant-page-input-error">{message}</small>}
       </td>;
     }
@@ -99,7 +100,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
     {loading ? <div className="tenant-report-state" role="status">Yükleniyor…</div>
       : error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{error}</span></div>
       : <div className="tenant-page-table-scroll"><table className="tenant-page-grid-table">
-        <thead><tr>{shown.map((column) => <th scope="col" key={column.code}>{column.label}{column.rules.required && <b aria-hidden="true"> *</b>}</th>)}
+        <thead><tr>{shown.map((column) => <th scope="col" key={column.code} data-column={column.code}>{column.label}{column.rules.required && <b aria-hidden="true"> *</b>}</th>)}
           {statusColumn && <th scope="col" aria-label="Durum" />}<th scope="col" aria-label="İşlem" /></tr></thead>
         <tbody>
           {fixedRowLabel && <tr className="is-fixed"><td colSpan={span}>{fixedRowLabel}</td></tr>}

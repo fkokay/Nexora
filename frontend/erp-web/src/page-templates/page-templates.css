@@ -339,3 +339,42 @@
 .belge-template-page .page-shell > .nx-action-bar-slot { display: none !important; }
 .belge-template-page .page-shell-bar { padding: 8px 10px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
 .belge-template-page .belge-fields { padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); }
+
+/* Stock is the primary field in document lines. Keep the scroll inside the table on narrow workspaces. */
+.belge-template-page [data-grid="belge-satirlar"],
+.belge-template-page [data-grid="belge-satirlar"] .tenant-page-table-scroll { min-width: 0; }
+.belge-template-page [data-grid="belge-satirlar"] th[data-column="stockItemId"] {
+  min-width: clamp(250px, 34vw, 360px);
+  width: 42%;
+}
+.belge-template-page [data-grid="belge-satirlar"] td.tenant-page-grid-picker[data-column="unitCode"] { min-width: 100px; }
+.belge-template-page [data-grid="belge-satirlar"] .tenant-page-grid-actions { min-width: 52px; }
+.belge-template-page .searchable-record-trigger {
+  box-sizing: border-box;
+  min-height: 36px;
+  border-color: var(--nx-line);
+  background: var(--nx-surface);
+  color: var(--nx-text);
+  font-size: 13px;
+}
+.belge-template-page .searchable-record-trigger > svg { flex: none; }
+.belge-template-page .searchable-record-trigger:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--nx-primary);
+  box-shadow: none;
+}
+.belge-template-page .searchable-record-trigger:disabled { cursor: default; }
+.document-record-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--nx-muted); }
+.document-record-pagination button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-surface);
+  color: var(--nx-text);
+}
+.document-record-pagination button:is(:disabled, [aria-disabled="true"]) { color: var(--nx-muted); }
+@media (max-width: 600px) {
+  .belge-template-page [data-grid="belge-satirlar"] th[data-column="stockItemId"] { width: 250px; }
+  .belge-template-page [data-grid="belge-satirlar"] td[data-column="stockItemId"] .searchable-record-trigger > span { max-width: 198px; }
+  .belge-template-page .searchable-record-trigger, .document-record-pagination button { min-height: 44px; }
+}

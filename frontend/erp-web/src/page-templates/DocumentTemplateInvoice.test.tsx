@@ -163,14 +163,14 @@ describe("Belge kalıbı · satış faturası", () => {
 
 async function enterInvoice(note = "İlk kayıt") {
   await screen.findByText("Yeni fatura", undefined, T);
-  fireEvent.click(screen.getByRole("combobox", { name: "Müşteri" }));
+  fireEvent.click(screen.getByRole("button", { name: "Müşteri" }));
   fireEvent.click(await screen.findByRole("option", { name: /Sentetik cari/ }, T));
   if (!serviceOnly) {
     fireEvent.click(screen.getByRole("combobox", { name: "Depo" }));
     fireEvent.click(await screen.findByRole("option", { name: /Sentetik depo/ }, T));
   }
   fireEvent.click(screen.getByRole("button", { name: /satır ekle/i }));
-  fireEvent.click(screen.getByRole("combobox", { name: /stok/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Stok (satır 1)" }));
   fireEvent.click(await screen.findByRole("option", { name: serviceOnly ? /Sentetik hizmet/ : /Sentetik stok/ }, T));
   await waitFor(() => expect((screen.getByLabelText(/Miktar \(satır 1\)/i) as HTMLInputElement).value).toBe("1"), T);
   fireEvent.change(screen.getByLabelText("Fatura notu"), { target: { value: note } });
