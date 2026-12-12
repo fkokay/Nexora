@@ -4,18 +4,19 @@ using System.Text.Json;
 using AIERP.Platform.Domain;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace AIERP.Api.IntegrationTests;
 
 [Collection("SQL Server acceptance")]
-public sealed class AlternateUnitInventorySqlAcceptanceTests
+public sealed class AlternateUnitInventorySqlAcceptanceTests(ITestOutputHelper output)
 {
     [SqlServerAcceptanceFact]
     public async Task Product_unit_definition_preserves_stock_quantity_value_and_reversal()
     {
         await using var harness = await FiscalCloseRouteSqlAcceptanceHarness.CreateAsync("UnitConversion");
         var tenantId = harness.TenantId;
-        Console.WriteLine($"Synthetic fixture: {harness.Suffix}|{tenantId:N}");
+        output.WriteLine($"Synthetic fixture: {harness.Suffix}|{tenantId:N}");
         var customer = new CustomerAccount { TenantId = tenantId, Code = "UOM-CUS", Name = "Synthetic UOM buyer", Type = CounterpartyType.Customer, CurrencyCode = "TRY", IsActive = true };
         var supplier = new CustomerAccount { TenantId = tenantId, Code = "UOM-SUP", Name = "Synthetic UOM supplier", Type = CounterpartyType.Supplier, CurrencyCode = "TRY", IsActive = true };
         var warehouse = new Warehouse { TenantId = tenantId, Code = "UOM-WH", Name = "Synthetic conversion warehouse", IsActive = true };
@@ -144,7 +145,7 @@ public sealed class AlternateUnitInventorySqlAcceptanceTests
     {
         await using var harness = await FiscalCloseRouteSqlAcceptanceHarness.CreateAsync("UnitConversion");
         var tenantId = harness.TenantId;
-        Console.WriteLine($"Synthetic fixture: {harness.Suffix}|{tenantId:N}");
+        output.WriteLine($"Synthetic fixture: {harness.Suffix}|{tenantId:N}");
         var customer = new CustomerAccount { TenantId = tenantId, Code = "COST-CUS", Name = "Synthetic buyer", Type = CounterpartyType.Customer, CurrencyCode = "TRY", IsActive = true };
         var main = new Warehouse { TenantId = tenantId, Code = "COST-A", Name = "Synthetic issue warehouse", IsActive = true };
         var other = new Warehouse { TenantId = tenantId, Code = "COST-B", Name = "Synthetic other warehouse", IsActive = true };
