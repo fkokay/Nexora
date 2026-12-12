@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OperationsPage from "../ManufacturingOperationsPage";
 import CompletionsPage from "../ManufacturingCompletionsPage";
 import OeePage from "../ManufacturingOeePage";
@@ -7,21 +7,40 @@ import CapacityPage from "../ManufacturingCapacityPage";
 
 const calls: {url:string;method:string;body:unknown}[]=[];
 let operationRows: any[]=[];
+let completionRequest: (() => Promise<Response>) | null = null;
 let completionPayload: any;
 let oeePayload: any;
 let capacityPayload: unknown;
 vi.mock("../commands/PageCommandsSlot",()=>({PageCommandsSlot:()=>null}));
 vi.mock("../authApi",()=>({authenticatedFetch:vi.fn(async(url:string,_token:string,init?:RequestInit)=>{
   const method=init?.method??"GET";calls.push({url,method,body:init?.body?JSON.parse(String(init.body)):null});
+  if(url.endsWith("/complete") && completionRequest) return completionRequest();
   if(url.startsWith("/api/manufacturing/operations")) return new Response(JSON.stringify(operationRows),{status:200});
   if(url.startsWith("/api/manufacturing/oee")) return new Response(JSON.stringify(oeePayload),{status:200});
-  if(url.startsWith("/api/manufacturing/capacity-load")) return new Response(JSON.stringify(capacityPayload),{status:200});
+  if(url.startsWith("/api/manufacturing/capacity-load")) {
+    const payload = typeof capacityPayload === "function" ? await capacityPayload(url) : capacityPayload;
+    return new Response(JSON.stringify(payload), { status: 200 });
+  }
   if(url==="/api/manufacturing/work-centers") return new Response(JSON.stringify([{id:"wc1",code:"WC-1",name:"Kesim"}]),{status:200});
   if(url==="/api/manufacturing/operators") return new Response(JSON.stringify([{id:"emp1",personnelCode:"P-1",fullName:"Ayşe Kaya"}]),{status:200});
   return new Response(JSON.stringify(completionPayload),{status:200});
 })}));
 const row=(status="Planned",extra={})=>({id:"op1",orderId:"order1",orderCode:"UE-01",orderStatus:"Released",productCode:"M-1",productName:"Mamul",plannedQuantity:20,sequence:1,workCenterId:"wc1",workCenterCode:"WC-1",workCenterName:"Kesim",status,scheduledStartDate:"2026-11-30",scheduledStartMinuteOfDay:480,scheduledEndDate:"2026-11-30",scheduledEndMinuteOfDay:540,setupMinutes:10,runMinutes:50,actualSetupMinutes:null,actualRunMinutes:null,startedAt:null,completedAt:null,operatorName:null,canStart:true,canComplete:status==="InProgress",startBlockedReason:null,...extra});
-afterEach(()=>{cleanup();calls.length=0;});
+let dialogMethods: PropertyDescriptorMap;
+beforeEach(() => {
+  dialogMethods = Object.getOwnPropertyDescriptors(HTMLDialogElement.prototype);
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } },
+  });
+});
+afterEach(()=>{
+  cleanup(); calls.length = 0; completionRequest = null;
+  for (const key of ["showModal", "close"]) {
+    if (dialogMethods[key]) Object.defineProperty(HTMLDialogElement.prototype, key, dialogMethods[key]);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, key);
+  }
+});
 describe("manufacturing workbench pages",()=>{
   it("starts a queued operation at the existing endpoint and reloads the queue",async()=>{
     operationRows=[row()]; const {container}=render(<OperationsPage token="token" onNavigate={()=>{}}/>);
@@ -43,6 +62,51 @@ describe("manufacturing workbench pages",()=>{
     fireEvent.change(within(dialog).getByLabelText("Operatör"),{target:{value:"emp1"}}); fireEvent.click(within(dialog).getByRole("button",{name:"Kaydet"}));
     await waitFor(()=>expect(calls.some(x=>x.method==="POST"&&x.url.endsWith("/complete"))).toBe(true));
     expect(calls.find(x=>x.method==="POST")?.body).toEqual({actualSetupMinutes:12,actualRunMinutes:45,actualEnergyQuantityKwh:2.5,actualEnergyCostPerKwhBase:4.25,performedByEmployeeId:"emp1"});
+  });
+  it("labels the completion dialog, keeps focus inside and restores the opener on cancel", async () => {
+    operationRows = [row("InProgress")];
+    render(<OperationsPage token="token" onNavigate={() => {}} />);
+    const opener = await screen.findByRole("button", { name: "Tamamla" });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Operasyonu tamamla · UE-01" });
+    const inside = within(dialog);
+    const setup = inside.getByLabelText("Kurulum dk") as HTMLInputElement;
+    expect(document.activeElement).toBe(setup);
+    fireEvent.keyDown(setup, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(inside.getByRole("button", { name: "İptal" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(document.activeElement).toBe(setup);
+    fireEvent.change(setup, { target: { value: "19" } });
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(opener);
+    expect((screen.getByLabelText("Kurulum dk") as HTMLInputElement).value).toBe("10");
+    expect(calls.some(call => call.method === "POST")).toBe(false);
+  });
+  it("guards a pending completion against duplicate submit and Escape, and keeps the draft on failure", async () => {
+    operationRows = [row("InProgress")];
+    let finish: ((response: Response) => void) | undefined;
+    completionRequest = () => new Promise(resolve => { finish = resolve; });
+    render(<OperationsPage token="token" onNavigate={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tamamla" }));
+    const dialog = screen.getByRole("dialog", { name: "Operasyonu tamamla · UE-01" });
+    const inside = within(dialog);
+    const setup = inside.getByLabelText("Kurulum dk") as HTMLInputElement;
+    fireEvent.change(setup, { target: { value: "19" } });
+    await inside.findByRole("option", { name: /Ayşe Kaya/ });
+    fireEvent.change(inside.getByLabelText("Operatör"), { target: { value: "emp1" } });
+    const form = inside.getByRole("form", { name: "Operasyonu tamamla" });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(calls.filter(call => call.method === "POST")).toHaveLength(1);
+    await act(async () => { finish?.(new Response(JSON.stringify({ error: "Test işlemi başarısız." }), { status: 409 })); });
+    expect(inside.getByRole("alert").textContent).toBe("Test işlemi başarısız.");
+    expect(setup.value).toBe("19");
+    expect((inside.getByRole("button", { name: "Kaydet" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it("shows completion totals and grouped scrap reasons",async()=>{
     completionPayload={items:[{id:"o1",orderCode:"UE-11",completedAt:"2026-11-29T10:00:00Z",productCode:"M-1",productName:"Mamul",warehouseName:"Üretim",plannedQuantity:100,actualGoodQuantity:92,scrapQuantity:8,scrapRatePercent:8,scrapReason:"Hatalı kesim",unitCostBase:2.5}],page:1,pageSize:25,totalCount:1,orderCount:1,totalGoodQuantity:92,totalScrapQuantity:8,scrapRatePercent:8,scrapReasons:[{reason:"Hatalı kesim",orderCount:1,scrapQuantity:8}]};
@@ -80,11 +144,51 @@ describe("manufacturing workbench pages",()=>{
     };
     const onNavigate=vi.fn();
     render(<CapacityPage token="token" onNavigate={onNavigate}/>);
+    fireEvent.change(screen.getByLabelText("Başlangıç tarihi"), { target: { value: "2026-11-30" } });
     const calendar=await screen.findByRole("region",{name:"Günlük kapasite tablosu"});
     fireEvent.click(await within(calendar).findByRole("button",{name:/WC-1 2026-11-30/}));
     const table=await screen.findByRole("table",{name:"Günlük tahsis kayıtları"});
     expect(table.closest(".advanced-grid")).not.toBeNull();
     fireEvent.click(within(table).getByRole("button",{name:"UE-66"}));
     expect(onNavigate).toHaveBeenCalledWith("manufacturing-orders");
+  });
+  it("distinguishes capacity detail states and discards a day outside the new filters", async () => {
+    const fullDay = (date: string, allocatedMinutes = 0) => ({ date, availableMinutes: 480, allocatedMinutes, utilizationPercent: allocatedMinutes / 4.8 });
+    const result = (from: string, days: ReturnType<typeof fullDay>[], allocations: object[] = []) =>
+      ({ from, to: days.at(-1)?.date ?? from, workCenters: [{ id: "wc1", code: "WC-1", name: "Kesim", isActive: true, days }], allocations });
+    const initial = result("2026-11-30", [fullDay("2026-11-30", 60), fullDay("2026-12-01")],
+      [{ date: "2026-11-30", workCenterId: "wc1", minutes: 60, startMinuteOfDay: 480, endMinuteOfDay: 540,
+        orderId: "ord", orderCode: "UE-66", productName: "Mamul", operationSequence: 1, operationStatus: "Planned" }]);
+    let returnExcluded: ((payload: unknown) => void) | undefined;
+    capacityPayload = (url: string) => {
+      const query = new URLSearchParams(url.split("?")[1]);
+      if (query.get("from") === "2027-01-01") return new Promise((resolve) => { returnExcluded = resolve; });
+      if (query.get("from") === "2027-01-02") return result("2027-01-02", [fullDay("2027-01-02")]);
+      return initial;
+    };
+    render(<CapacityPage token="token" onNavigate={() => {}} />);
+    const date = screen.getByLabelText("Başlangıç tarihi");
+    fireEvent.change(date, { target: { value: "2026-11-30" } });
+    const details = within(await screen.findByRole("region", { name: "Günlük tahsisler" }));
+    expect(await details.findByText("Tahsisleri görmek için tablodan bir iş merkezi ve gün seçin.")).toBeTruthy();
+    const empty = screen.getByRole("button", { name: /WC-1 2026-12-01/ });
+    empty.focus();
+    fireEvent.click(empty);
+    expect(document.activeElement).toBe(empty);
+    expect(empty.getAttribute("aria-pressed")).toBe("true");
+    expect(details.getByRole("status").textContent).toBe("Seçili iş merkezi ve günde çizelgelenmiş operasyon yok.");
+    fireEvent.click(screen.getByRole("button", { name: /WC-1 2026-11-30/ }));
+    await details.findByRole("button", { name: "UE-66" });
+    fireEvent.change(date, { target: { value: "2027-01-01" } });
+    expect(details.queryByRole("button", { name: "UE-66" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /WC-1 2026-11-30/, pressed: true })).toBeNull();
+    fireEvent.change(date, { target: { value: "2027-01-02" } });
+    expect(await details.findByText("Bu tarih aralığında çizelgelenmiş operasyon yok.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /WC-1 2027-01-02/, pressed: false })).toBeTruthy();
+    await act(async () => returnExcluded?.(result("2027-01-01", [fullDay("2027-01-01")])));
+    expect(screen.queryByRole("button", { name: /WC-1 2027-01-01/ })).toBeNull();
+    fireEvent.change(date, { target: { value: "2026-11-30" } });
+    expect(await screen.findByRole("button", { name: /WC-1 2026-11-30/, pressed: false })).toBeTruthy();
+    expect(details.queryByRole("button", { name: "UE-66" })).toBeNull();
   });
 });

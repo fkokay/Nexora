@@ -103,6 +103,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   /** Keys of the visible page's rows in displayed order (after search, filters and sort); for record navigation. */
   onVisibleRowsChange?: (keys: string[]) => void;
   serverData?: ServerData;
+  /** The host already supplies the result status instead of the built-in footer. */
+  hideFooter?: boolean;
   onImportRows?: (rows: ImportedRow[]) => void | Promise<void>;
   onEditRows?: (rows: EditedRow[]) => void | Promise<void>;
   /** Renders the toolbar into this element (e.g. a page-level toolbar row) instead of above the table. */
@@ -506,6 +508,7 @@ export default function AdvancedDataGrid({
   currentRowKey,
   onVisibleRowsChange,
   serverData,
+  hideFooter,
   onImportRows,
   onEditRows,
   toolbarContainer,
@@ -2768,7 +2771,7 @@ export default function AdvancedDataGrid({
           )}
         </section>
       )}
-      <div className="advanced-grid-footer" hidden={serverData?.hideFooter || externalPagination}>
+      {!hideFooter && <div className="advanced-grid-footer" hidden={serverData?.hideFooter || externalPagination}>
         <span className="advanced-grid-status" aria-live="polite">
           {totalRows ? start + 1 : 0}–{Math.min(start + pageSize, totalRows)} / {totalRows} {labels.rows}
           {virtualized && <b> · {labels.virtualized}</b>}
@@ -2811,7 +2814,7 @@ export default function AdvancedDataGrid({
             <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

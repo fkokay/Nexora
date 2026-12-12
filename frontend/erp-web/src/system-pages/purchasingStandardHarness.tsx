@@ -31,12 +31,12 @@ export function createHarness(key: string, catalog: { operations: { name: string
   const state = { calls: [] as Call[], navigations: [] as WorkspaceOpenRequest[] };
   const onNavigate = (event: Event) => { state.navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
-  function setup(respond: Responder, options: { role?: string; params?: Record<string, string> } = {}) {
+  function setup(respond: Responder, options: { role?: string; params?: Record<string, string>; publishedOverride?: Definition } = {}) {
     if (options.params) setPageParams(key, options.params);
     (api as unknown as Mock).mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
       if (endpoint === `/api/system-pages/${key}/published`) {
         return { id: 'sp', code: `@${key}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
-          screenKey: key, source: 'standard', standardVersion: standard.version, definitionJson: JSON.stringify(standard.definition) };
+          screenKey: key, source: options.publishedOverride ? 'override' : 'standard', standardVersion: standard.version, definitionJson: JSON.stringify(options.publishedOverride ?? standard.definition) };
       }
       if (endpoint === '/api/custom-pages/erp-operations') return catalog;
       const method = init?.method ?? 'GET';

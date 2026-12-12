@@ -24,6 +24,10 @@
 .list-template-above, .list-template-below { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .list-template-indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; min-width: 0; }
 .list-template-indicators > * { grid-column: auto !important; }
+.list-template-indicators.is-compact { grid-template-columns: minmax(0, 18rem); }
+@container list-template (max-width: 440px) {
+  .list-template-indicators.is-compact { grid-template-columns: minmax(0, 1fr); }
+}
 @container list-template (max-width: 719px) { .list-template-indicators { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .list-template-control-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 10px 12px; min-width: 0; }
 .list-template-above-control { flex: 0 1 auto; min-width: min(100%, 160px); }
@@ -76,6 +80,17 @@
   }
 }
 .list-template-control-row > .list-template-filters { flex: 2 1 320px; min-width: min(100%, 320px); }
+/* The known delivery layout uses one filter surface, even when the search and selects wrap. */
+.list-template-filter-band > .list-template-filters { flex: 0 1 320px; }
+.list-template-filter-band > .list-template-band-chips { flex: 1 1 100%; min-width: 0; }
+.list-template-filter-band > .list-template-band-chips:empty { display: none; }
+#root .app-shell .list-template-filter-band .tenant-page-filter-bar.is-inline.nx-filter-panel {
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0;
+}
 .list-template-title-badges { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .list-template-main { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-width: 0; }
 .list-template-list { flex: 1 1 0; width: 100%; min-width: 0; container-type: inline-size; container-name: list-box; }
@@ -209,6 +224,7 @@
 .belge-activity ul { list-style: none; margin: 0; padding: 0; }
 .belge-activity li { font-size: 12px; padding: 4px 0; border-bottom: 1px dashed var(--nx-line-soft); display: flex; flex-wrap: wrap; gap: 4px; }
 .belge-activity time { color: var(--nx-muted); margin-left: auto; }
+.belge-template-page .tenant-page-grid-field-hint { display: block; margin-top: 4px; white-space: normal; color: var(--nx-muted); font-size: 11px; }
 .belge-note { color: var(--nx-muted); font-size: 12px; margin: 0 0 6px; }
 .belge-totals dl { margin: 0; }
 .belge-totals dl > div { display: flex; justify-content: space-between; padding: 3px 0; font-variant-numeric: tabular-nums; }

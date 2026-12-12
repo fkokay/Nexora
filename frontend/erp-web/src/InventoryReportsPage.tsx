@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { CircleDollarSign } from "lucide-react";
 import { api } from "./erpApi";
 import { localDateString } from "./dateUtils";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { ListPageHeader } from "./list-page/ListPageHeader";
+import { ListSummaryCards } from "./list-page/ListSummaryCards";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import "./list-page/list-page-v2.css";
 import "./list-page/action-bar-list-pages.css";
@@ -72,7 +74,14 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
   return <main className="list-v2 inventory-reports-page">
     <PageCommandsSlot commands={{ refresh: { run: () => setReload(x => x + 1) }, export: { run: () => void exportExcel() } }} />
     <ListPageHeader title={titles[kind][english ? 1 : 0]} description={english ? "Review tenant stock and warehouse activity." : "Stok ve depo hareketlerini seçilen ölçütlere göre inceleyin."} count={data.total} countLabel={english ? "rows" : "satır"} />
-    <div className="inventory-report-filters">
+    {kind === "balance" && <ListSummaryCards cards={[{
+      id: "stock-value",
+      label: english ? "Total stock value" : "Toplam stok değeri",
+      value: data.totalValue == null ? "—" : money(data.totalValue),
+      hint: english ? "Entire last report result" : "Son rapor sonucunun tamamı",
+      icon: CircleDollarSign,
+    }]} />}
+    <div className={`inventory-report-filters${kind === "balance" ? " nx-filter-panel" : ""}`} role={kind === "balance" ? "group" : undefined} aria-label={kind === "balance" ? (english ? "Stock balance filters" : "Stok bakiyesi süzgeçleri") : undefined}>
       {kind === "balance" || kind === "location" ? <label>{english ? "As of" : "Tarih itibarıyla"}<input aria-label={english ? "As of date" : "Tarih itibarıyla"} type="date" value={asOf} onChange={e => setAsOf(e.target.value)} /></label> : <><label>{english ? "From" : "Başlangıç"}<input aria-label={english ? "From date" : "Başlangıç tarihi"} type="date" value={from} onChange={e => setFrom(e.target.value)} /></label><label>{english ? "To" : "Bitiş"}<input aria-label={english ? "To date" : "Bitiş tarihi"} type="date" value={to} onChange={e => setTo(e.target.value)} /></label></>}
       {kind !== "transfer" && <label>{english ? "Warehouse" : "Depo"}<select aria-label={english ? "Warehouse" : "Depo"} value={warehouse} onChange={e => setWarehouse(e.target.value)}><option value="">{english ? "All warehouses" : "Tüm depolar"}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label>}
       {kind === "transfer" && <><label>{english ? "Source warehouse" : "Çıkış deposu"}<select aria-label={english ? "Source warehouse" : "Çıkış deposu"} value={source} onChange={e => setSource(e.target.value)}><option value="">{english ? "All" : "Tümü"}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label><label>{english ? "Target warehouse" : "Varış deposu"}<select aria-label={english ? "Target warehouse" : "Varış deposu"} value={target} onChange={e => setTarget(e.target.value)}><option value="">{english ? "All" : "Tümü"}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label><label>{english ? "Search" : "Ara"}<input aria-label={english ? "Search" : "Ara"} value={search} onChange={e => setSearch(e.target.value)} /></label></>}
@@ -81,6 +90,6 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
     </div>
     {error && <div role="alert" className="alert inline-alert">{error}</div>}
     <AdvancedDataGrid gridId={"inventory-report-" + kind} hideExport enableRowSelection={false}><table className="customer-table"><thead><tr>{columns[kind].map(([key, label]) => <th key={key}>{english ? englishLabels[label] ?? label : label}</th>)}</tr></thead><tbody>{data.rows.map((row, i) => <tr key={String(row.id ?? `${row.stockItemId ?? row.stockCode}-${row.warehouseId ?? row.locationCode ?? i}`)}>{columns[kind].map(([key]) => <td key={key}>{typeof row[key] === "number" ? money(row[key] as number) : row[key]}</td>)}</tr>)}</tbody></table></AdvancedDataGrid>
-    {(kind === "balance" || kind === "location") && <section className="inventory-report-totals"><strong>{english ? "Totals" : "Toplamlar"}</strong><span>{english ? "Value" : "Değer"}: {money(data.totalValue ?? 0)}</span></section>}
+    {kind === "location" && <section className="inventory-report-totals"><strong>{english ? "Totals" : "Toplamlar"}</strong><span>{english ? "Value" : "Değer"}: {money(data.totalValue ?? 0)}</span></section>}
   </main>;
 }

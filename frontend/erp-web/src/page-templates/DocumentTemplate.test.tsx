@@ -87,6 +87,7 @@ let current: ReturnType<typeof document>;
 let previewReplies: ((body: { lines: { rowKey: string; quantity: number }[] }) => Promise<unknown>) | null;
 /** Özel alan tanımları ucu hata verirse true. */
 let definitionsFail: boolean;
+let customerCurrency: string;
 /** Stok doldurma yanıtları (stok kimliği → elle çözülen söz); yoksa hemen yanıtlanır. */
 let fillReplies: Map<string, Promise<unknown>> | null;
 /** Onayla yanıtı; verilirse sunucunun kural yanıtını taklit eder. */
@@ -104,6 +105,7 @@ beforeEach(() => {
   current = document("Draft", ["onayla", "iptal"]);
   previewReplies = null;
   definitionsFail = false;
+  customerCurrency = "TRY";
   fillReplies = null;
   approveReply = null;
   const handler = async (url: string, _token?: string, init?: RequestInit): Promise<unknown> => {
@@ -122,7 +124,7 @@ beforeEach(() => {
     if (url === "/api/document-models/satis.siparis/fill")
       return { values: { unitCode: "KG", unitPrice: 92.4, vatPercent: 10, discountPercent: 5, currencyCode: "TRY", availableQuantity: 310 } };
     if (url.startsWith("/api/stock/items")) return { items: [{ id: STOCK, code: "UN-07", name: "Tam buğday unu" }, { id: STOCK2, code: "SKR-02", name: "Toz şeker" }] };
-    if (url.startsWith("/api/customers")) return { items: [{ id: CUSTOMER, code: "C-1", name: "Akdeniz Gıda", currencyCode: "TRY" }] };
+    if (url.startsWith("/api/customers")) return { items: [{ id: CUSTOMER, code: "C-1", name: "Akdeniz Gıda", currencyCode: customerCurrency }] };
     if (url === `/api/sales/orders/${ORDER}/approve`) {
       if (approveReply) return approveReply(body as { acknowledgeWarnings?: boolean });
       current = document("Open", ["onayiGeriAl", "iptal"]); return { status: "Open", warnings: [] };
@@ -132,6 +134,7 @@ beforeEach(() => {
     }
     if (url === `/api/sales/orders/${ORDER}/cancel`) { current = document("Cancelled", []); return {}; }
     if (url === `/api/sales/orders/${ORDER}` && method === "PUT") return { id: ORDER };
+    if (url === "/api/sales/orders" && method === "POST") return { id: ORDER };
     throw Object.assign(new Error(`beklenmeyen istek ${method} ${url}`), { status: 404 });
   };
   mockedApi.mockImplementation(handler as never);
@@ -199,6 +202,48 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect((screen.getByLabelText("İsk. % (satır 1)") as HTMLInputElement).value).toBe("5");
     expect(within(grid()).getByText("310")).toBeTruthy();
     expect(calls.find((c) => c.url.endsWith("/fill"))?.body).toEqual({ field: "stockItemId", value: STOCK });
+  });
+
+  it("yeni EUR siparişinde TRY stok fiyatını ve hesaplanan kur yönünü gösterir, TL girdisini dönüştürmeden kayda yollar", async () => {
+    customerCurrency = "EUR";
+    let lastRate = 1 / 49.25;
+    fillReplies = new Map([[STOCK, Promise.resolve({ values: {
+      unitCode: "ADET", unitPrice: 1226325, vatPercent: 0, discountPercent: 0, currencyCode: "TRY", availableQuantity: 1,
+    } })]]);
+    previewReplies = async (body) => ({ currencyCode: "EUR", subtotal: 24900, discountTotal: 0, taxTotal: 0, grandTotal: 24900,
+      taxes: [], lines: body.lines.map((l) => ({ rowKey: l.rowKey, lineSubtotal: 24900, discountAmount: 0, taxAmount: 0, lineTotal: 24900,
+        enteredCurrencyCode: "TRY", exchangeRate: lastRate })) });
+    show({ orderId: null });
+    await screen.findByText("Yeni sipariş", undefined, T);
+    const pick = async (label: string, text: string, name: RegExp) => {
+      const input = screen.getByLabelText(label);
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.click(await screen.findByRole("option", { name }, T));
+    };
+    await pick("Cari", "Akdeniz", /Akdeniz Gıda/);
+    expect(screen.getByText(/Sipariş para birimi: EUR/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Satır ekle/ }));
+    await pick("Stok (satır 1)", "UN", /UN-07/);
+    const price = screen.getByLabelText<HTMLInputElement>("Birim fiyat (satır 1)");
+    await waitFor(() => expect(price.value).toBe("1226325"), T);
+    const priceHint = () => window.document.getElementById(price.getAttribute("aria-describedby") ?? "")?.textContent;
+    expect(priceHint()).toBe("TRY → EUR");
+    await waitFor(() => expect(priceHint()).toBe("1 TRY ≈ 0,020304568528 EUR"), T);
+    expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("24.900,00 EUR");
+    expect(calls.find((c) => c.url === "/api/sales/orders/preview")?.body).toMatchObject({
+      currencyCode: "EUR", lines: [{ currencyCode: "TRY", unitPrice: 1226325 }],
+    });
+    lastRate = 1 / 50;
+    fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "2" } });
+    expect(priceHint()).toBe("TRY → EUR");
+    await waitFor(() => expect(priceHint()).toBe("1 TRY ≈ 0,02 EUR"), T);
+    fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/sales/orders" && c.method === "POST")).toBe(true), T);
+    const save = calls.find((c) => c.url === "/api/sales/orders" && c.method === "POST");
+    expect(save?.body).toMatchObject({ currencyCode: "EUR", lines: [{ currencyCode: "TRY", quantity: 1, unitPrice: 1226325 }] });
+    expect((save?.body as { lines: Record<string, unknown>[] }).lines[0]).not.toHaveProperty("exchangeRateToQuoteCurrency");
   });
 
   it("eski hesap yanıtı yenisinin üstüne yazılmaz", async () => {

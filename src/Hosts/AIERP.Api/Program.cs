@@ -2439,7 +2439,7 @@ warehouses.MapPost("/custom-fields", async (WarehouseCustomFieldCreateRequest bo
     await using var transaction = await db.Database.BeginTransactionAsync();
     var definition = new WarehouseCustomFieldDefinition { TenantId = tenantId, Code = code, Label = label, DataType = body.DataType,
         MaxLength = body.DataType == CustomFieldDataType.Text ? body.MaxLength : 0, IsRequired = isTenantAdmin && body.IsRequired };
-    if (definition.IsRequired && await db.Warehouses.AnyAsync(x => x.TenantId == tenantId))
+    if (definition.IsRequired && await db.Warehouses.AnyAsync(x => x.TenantId == tenantId && !x.IsQualityQuarantine))
         return Results.Conflict(new { error = "Mevcut depolar doldurulmadan yeni alan zorunlu yapılamaz. Önce isteğe bağlı oluşturun." });
     db.WarehouseCustomFieldDefinitions.Add(definition);
     db.WarehouseCustomFieldDefinitionRevisions.Add(ToWarehouseCustomFieldRevision(definition, GetUserId(principal), "Created"));
@@ -2463,7 +2463,7 @@ warehouses.MapPut("/custom-fields/{definitionId:guid}", async (Guid definitionId
     var required = body.IsRequired ?? definition.IsRequired; var maxLength = definition.DataType == CustomFieldDataType.Text ? body.MaxLength : 0;
     if (definition.DataType == CustomFieldDataType.Text && maxLength < 1) return Results.ValidationProblem(new Dictionary<string, string[]> { ["maxLength"] = ["Metin alanı uzunluğu 1–500 olmalıdır."] });
     if (maxLength < definition.MaxLength && await db.WarehouseCustomFieldValues.AnyAsync(x => x.TenantId == tenantId && x.DefinitionId == definitionId && x.Value.Length > maxLength)) return Results.Conflict(new { error = "Yeni uzunluk mevcut depo değerlerini geçersiz kılıyor." });
-    if (required && await db.Warehouses.AnyAsync(w => w.TenantId == tenantId && !db.WarehouseCustomFieldValues.Any(v => v.TenantId == tenantId && v.WarehouseId == w.Id && v.DefinitionId == definitionId && v.Value != ""))) return Results.Conflict(new { error = "Alan zorunlu yapılmadan önce tüm mevcut depolara değer girin." });
+    if (required && await db.Warehouses.AnyAsync(w => w.TenantId == tenantId && !w.IsQualityQuarantine && !db.WarehouseCustomFieldValues.Any(v => v.TenantId == tenantId && v.WarehouseId == w.Id && v.DefinitionId == definitionId && v.Value != ""))) return Results.Conflict(new { error = "Alan zorunlu yapılmadan önce tüm mevcut depolara değer girin." });
     if (definition.Label == label && definition.MaxLength == maxLength && definition.IsRequired == required) return Results.Ok(new WarehouseCustomFieldDefinitionView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, definition.IsActive));
     definition.Label = label; definition.MaxLength = maxLength; definition.IsRequired = required; definition.Version++;
     db.WarehouseCustomFieldDefinitionRevisions.Add(ToWarehouseCustomFieldRevision(definition, GetUserId(principal), "Updated"));
@@ -2503,7 +2503,7 @@ warehouses.MapPost("/custom-fields/{definitionId:guid}/restore", async (Guid def
     if (revision is null) return Results.NotFound();
     if (revision.DataType != definition.DataType) return Results.Conflict(new { error = "Alan veri türü değiştirilemez." });
     if (revision.DataType == CustomFieldDataType.Text && await db.WarehouseCustomFieldValues.AnyAsync(x => x.TenantId == tenantId && x.DefinitionId == definitionId && x.Value.Length > revision.MaxLength)) return Results.Conflict(new { error = "Bu sürüm mevcut değerleri geçersiz kılıyor." });
-    if (revision.IsRequired && await db.Warehouses.AnyAsync(w => w.TenantId == tenantId && !db.WarehouseCustomFieldValues.Any(v => v.TenantId == tenantId && v.WarehouseId == w.Id && v.DefinitionId == definitionId && v.Value != ""))) return Results.Conflict(new { error = "Zorunlu alanı geri yüklemek için tüm depolarda değer olmalıdır." });
+    if (revision.IsRequired && await db.Warehouses.AnyAsync(w => w.TenantId == tenantId && !w.IsQualityQuarantine && !db.WarehouseCustomFieldValues.Any(v => v.TenantId == tenantId && v.WarehouseId == w.Id && v.DefinitionId == definitionId && v.Value != ""))) return Results.Conflict(new { error = "Zorunlu alanı geri yüklemek için tüm depolarda değer olmalıdır." });
     definition.Label = revision.Label; definition.MaxLength = revision.MaxLength; definition.IsRequired = revision.IsRequired; definition.IsActive = revision.IsActive; definition.Version++;
     db.WarehouseCustomFieldDefinitionRevisions.Add(ToWarehouseCustomFieldRevision(definition, GetUserId(principal), "Restored"));
     await db.SaveChangesAsync(); await transaction.CommitAsync();
@@ -2588,7 +2588,7 @@ warehouses.MapPost("/{warehouseId:guid}/custom-fields/{definitionId:guid}/histor
 warehouses.MapGet("/", async (bool? activeOnly, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    var items = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && (activeOnly != true || x.IsActive)).OrderBy(x => x.Name)
+    var items = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && !x.IsQualityQuarantine && (activeOnly != true || x.IsActive)).OrderBy(x => x.Name)
         .Select(x => new WarehouseView(x.Id, x.Code, x.Name, x.IsActive, x.RowVersion)).ToListAsync();
     return Results.Ok(items);
 });
@@ -2635,6 +2635,7 @@ warehouses.MapPut("/{warehouseId:guid}", async (Guid warehouseId, WarehouseUpdat
     await using var transaction = await db.Database.BeginTransactionAsync();
     var warehouse = await db.Warehouses.FromSqlInterpolated($"SELECT * FROM [dbo].[Warehouses] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {warehouseId}").SingleOrDefaultAsync();
     if (warehouse is null) return Results.NotFound();
+    if (warehouse.IsQualityQuarantine) return Results.Conflict(new { error = "Sistem karantina deposu bu işlemde kullanılamaz." });
     if (!warehouse.RowVersion.SequenceEqual(request.RowVersion!)) return Results.Conflict(new { error = "Depo başka bir işlemde değiştirildi. Güncel kaydı yükleyip yeniden deneyin." });
     if (await db.Warehouses.AnyAsync(x => x.TenantId == tenantId && x.Code == code && x.Id != warehouseId)) return Results.Conflict(new { error = "Bu depo kodu bu firmada zaten kullanılıyor." });
     var name = request.Name.Trim();
@@ -2655,6 +2656,7 @@ warehouses.MapPost("/{warehouseId:guid}/status", async (Guid warehouseId, Wareho
     await using var transaction = await db.Database.BeginTransactionAsync();
     var warehouse = await db.Warehouses.FromSqlInterpolated($"SELECT * FROM [dbo].[Warehouses] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {warehouseId}").SingleOrDefaultAsync();
     if (warehouse is null) return Results.NotFound();
+    if (warehouse.IsQualityQuarantine) return Results.Conflict(new { error = "Sistem karantina deposu bu işlemde kullanılamaz." });
     if (warehouse.IsActive == request.IsActive) return Results.Conflict(new { error = request.IsActive ? "Depo zaten etkin." : "Depo zaten devre dışı." });
     if (!request.IsActive)
     {
@@ -2833,6 +2835,8 @@ warehouses.MapPost("/transfers/{transferId:guid}/void", async (Guid transferId, 
         if (warehouse is null) return Results.Conflict(new { error = "Transfer deposu artık bulunamadı." });
         lockedWarehouses.Add(warehouseId, warehouse);
     }
+    if (lockedWarehouses.Values.Any(x => x.IsQualityQuarantine))
+        return Results.Conflict(new { error = "Kalite karantinası normal depo transferi iptaliyle açılamaz." });
     var originals = await db.InventoryTransactions.Where(x => x.TenantId == tenantId && x.InventoryTransferId == transferRecord.Id)
         .OrderBy(x => x.StockItemId).ThenBy(x => x.WarehouseId).ToListAsync();
     if (originals.Count == 0 || originals.Any(x => db.InventoryTransactions.Any(y => y.TenantId == tenantId && y.ReversalOfId == x.Id)))
@@ -2944,7 +2948,9 @@ warehouses.MapGet("/balances/page", async (string? q, ClaimsPrincipal principal,
 warehouses.MapGet("/{warehouseId:guid}/balances/page", async (Guid warehouseId, string? q, ClaimsPrincipal principal, TenantDbContext db, bool belowMinimumOnly = false, int page = 1, int pageSize = 25, bool includeInactive = false, Guid? stockItemId = null) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    if (!await db.Warehouses.AnyAsync(x => x.TenantId == tenantId && x.Id == warehouseId)) return Results.NotFound();
+    var warehouse = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == warehouseId)
+        .Select(x => new { x.IsQualityQuarantine }).SingleOrDefaultAsync();
+    if (warehouse is null) return Results.NotFound();
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
     var query = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && (includeInactive || x.IsActive));
     // stok.bakiye.kart: one stock card's balance.
@@ -3002,7 +3008,7 @@ warehouses.MapGet("/{warehouseId:guid}/balances/page", async (Guid warehouseId, 
     {
         var total = totals.GetValueOrDefault(item.Id); var quantity = total?.Quantity ?? 0m; var reservedQuantity = reserved.GetValueOrDefault(item.Id);
         var balance = new InventoryBalanceView(item.Id, item.Code, item.Name, item.UnitCode, item.MinimumStock, quantity, quantity < item.MinimumStock,
-            reservedQuantity, Math.Max(0m, quantity - reservedQuantity), (total?.Valuation ?? 0m) + valueAdjustments.GetValueOrDefault(item.Id), Math.Max(0m, total?.Unvalued ?? 0m), baseCurrency);
+            reservedQuantity, warehouse.IsQualityQuarantine ? 0m : Math.Max(0m, quantity - reservedQuantity), (total?.Valuation ?? 0m) + valueAdjustments.GetValueOrDefault(item.Id), Math.Max(0m, total?.Unvalued ?? 0m), baseCurrency);
         var stockItem = new StockItemView(item.Id, item.Code, item.Name, item.Barcode, item.UnitCode, item.Category, item.MinimumStock, item.IsActive,
             item.CreatedAt, item.RowVersion, item.TrackingMode, item.ProcurementLeadTimeDays, item.ManufacturingLeadTimeDays, item.PurchaseListPrice, item.SalesListPrice, item.PriceCurrencyCode, item.PurchaseVatPercent, item.SalesVatPercent, item.ExciseTaxPercent, item.CommunicationTaxPercent, item.PurchaseDiscountPercent, item.SalesDiscountPercent, item.MaximumStock, item.ReorderPoint, item.SafetyStock, item.NetWeight, item.GrossWeight, item.Length, item.Width, item.Height, item.ProductImageUrl, item.PurchaseAccountCode, item.SalesAccountCode, item.CostAccountCode, item.MarketplaceProductId, ItemKind: item.ItemKind);
         return new InventoryBalancePageItem(balance, stockItem, InventoryBalancePageSummary.Status(item.IsActive, balance));
@@ -3013,7 +3019,9 @@ warehouses.MapGet("/{warehouseId:guid}/balances/page", async (Guid warehouseId, 
 warehouses.MapGet("/{warehouseId:guid}/balances", async (Guid warehouseId, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-    if (!await db.Warehouses.AnyAsync(x => x.TenantId == tenantId && x.Id == warehouseId)) return Results.NotFound();
+    var warehouse = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == warehouseId)
+        .Select(x => new { x.IsQualityQuarantine }).SingleOrDefaultAsync();
+    if (warehouse is null) return Results.NotFound();
     var items = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && x.IsActive)
         .OrderBy(x => x.Name).Select(x => new { x.Id, x.Code, x.Name, x.UnitCode, x.MinimumStock }).ToListAsync();
     var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleAsync();
@@ -3033,7 +3041,7 @@ warehouses.MapGet("/{warehouseId:guid}/balances", async (Guid warehouseId, Claim
     {
         var total = totals.GetValueOrDefault(x.Id); var quantity = total?.Quantity ?? 0m; var reservedQuantity = reserved.GetValueOrDefault(x.Id);
         return new InventoryBalanceView(x.Id, x.Code, x.Name, x.UnitCode, x.MinimumStock, quantity, quantity < x.MinimumStock,
-            reservedQuantity, Math.Max(0m, quantity - reservedQuantity), (total?.Valuation ?? 0m) + valueAdjustments.GetValueOrDefault(x.Id), Math.Max(0m, total?.Unvalued ?? 0m), baseCurrency);
+            reservedQuantity, warehouse.IsQualityQuarantine ? 0m : Math.Max(0m, quantity - reservedQuantity), (total?.Valuation ?? 0m) + valueAdjustments.GetValueOrDefault(x.Id), Math.Max(0m, total?.Unvalued ?? 0m), baseCurrency);
     }));
 });
 warehouses.MapGet("/{warehouseId:guid}/stock/{stockItemId:guid}/transactions", async (Guid warehouseId, Guid stockItemId, ClaimsPrincipal principal, TenantDbContext db, int page = 1, int pageSize = 50, DateOnly? from = null, DateOnly? to = null) =>
@@ -3175,9 +3183,12 @@ warehouses.MapPost("/{warehouseId:guid}/stock/{stockItemId:guid}/transactions/{e
         return movementReversalConflict;
     var warehouse = await db.Warehouses.FromSqlInterpolated($"SELECT * FROM [dbo].[Warehouses] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {warehouseId}").SingleOrDefaultAsync();
     if (warehouse is null) return Results.NotFound();
+    if (warehouse.IsQualityQuarantine) return Results.Conflict(new { error = "Sistem karantina deposu bu işlemde kullanılamaz." });
     var original = await db.InventoryTransactions.FromSqlInterpolated($"SELECT * FROM [dbo].[InventoryTransactions] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [WarehouseId] = {warehouseId} AND [StockItemId] = {stockItemId} AND [Id] = {entryId}").SingleOrDefaultAsync();
     if (original is null) return Results.NotFound();
     if (original.InventoryTransferId is not null) return Results.Conflict(new { error = "Depo transferi yalnızca transferin tamamı olarak iptal edilebilir." });
+    if (original.ManufacturingOrderId is not null && await db.ManufacturingQualityInspections.AnyAsync(x => x.TenantId == tenantId && x.QuarantineSourceReceiptId == original.Id))
+        return Results.Conflict(new { error = "Karantinaya bağlı üretim girişi manuel ters kayıtla iptal edilemez." });
     if (original.SalesDeliveryLineId is not null) return Results.Conflict(new { error = "Satış irsaliyesi hareketi, irsaliye iptal işlemiyle geri alınmalıdır." });
     if (original.SalesReturnLineId is not null) return Results.Conflict(new { error = "Satış iadesi hareketi, iade iptal işlemiyle geri alınmalıdır." });
     if (original.PurchaseReceiptLineId is not null) return Results.Conflict(new { error = "Satın alma mal kabul hareketi, mal kabul iptal işlemiyle geri alınmalıdır." });
@@ -3242,6 +3253,7 @@ warehouses.MapPost("/{warehouseId:guid}/stock/{stockItemId:guid}/revaluations", 
         return revaluationConflict;
     var warehouse = await db.Warehouses.FromSqlInterpolated($"SELECT * FROM [dbo].[Warehouses] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {warehouseId}").SingleOrDefaultAsync();
     if (warehouse is null) return Results.NotFound();
+    if (warehouse.IsQualityQuarantine) return Results.Conflict(new { error = "Sistem karantina deposu bu işlemde kullanılamaz." });
     var item = await db.StockItems.FromSqlInterpolated($"SELECT * FROM [dbo].[StockItems] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {stockItemId}").SingleOrDefaultAsync();
     if (item is null) return Results.NotFound();
     var today = BusinessDate.Today;

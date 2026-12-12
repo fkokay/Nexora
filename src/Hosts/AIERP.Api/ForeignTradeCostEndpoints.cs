@@ -178,10 +178,9 @@ internal static class ForeignTradeCostEndpoints
         if (adjustment.Lines.Count > 0)
         {
             adjustment.Code = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.LandedCost, null, request.EntryDate, ct);
-            adjustment.Description = $"{code} · {tradeCase.ReferenceCode}"; adjustment.ForeignTradeCostDistributionId = distribution.Id;
-            db.InventoryCostAdjustments.Add(adjustment); distribution.InventoryCostAdjustmentId = adjustment.Id;
+            adjustment.Description = $"{code} · {tradeCase.ReferenceCode}";
         }
-        db.ForeignTradeCostDistributions.Add(distribution);
+        await StageDistributionAsync(db, distribution, adjustment.Lines.Count > 0 ? adjustment : null, ct);
         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "foreign-trade-cost.distributed", Resource = AuditResourceSanitizer.Sanitize($"{tradeCase.ReferenceCode}:{code}") });
         await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct);
         return Results.Created($"/api/foreign-trade/cases/{id}/cost-distributions/{distribution.Id}", await BuildCostsAsync(db, tenantId, tradeCase, ct));
@@ -202,20 +201,35 @@ internal static class ForeignTradeCostEndpoints
         var code = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.ForeignTradeCostDistributionReversal, null, today, ct);
         var reversal = new ForeignTradeCostDistribution { TenantId = tenantId, ForeignTradeCaseId = id, Code = code, RequestId = Guid.NewGuid(), EntryDate = today, AllocationMethod = original.AllocationMethod, TotalBase = -original.TotalBase, CapitalizedBase = -original.CapitalizedBase, ConsumedBase = -original.ConsumedBase, ReversalOfId = original.Id, Description = request.Reason.Trim(), CreatedByUserId = UserId(user) };
         foreach (var item in original.Items) reversal.Items.Add(new ForeignTradeCostDistributionItem { TenantId = tenantId, DistributionId = reversal.Id, CostLineId = item.CostLineId, AmountBase = -item.AmountBase });
+        InventoryCostAdjustment? invReversal = null;
         if (original.InventoryCostAdjustmentId is { } adjustmentId)
         {
             var source = await db.InventoryCostAdjustments.Include(x => x.Lines).SingleAsync(x => x.TenantId == tenantId && x.Id == adjustmentId, ct);
             var reversalCode = await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.LandedCostReversal, null, today, ct);
-            var invReversal = new InventoryCostAdjustment { TenantId = tenantId, Code = reversalCode, EntryDate = today, Kind = InventoryCostAdjustmentKind.Reversal, PurchaseReceiptId = source.PurchaseReceiptId, ReversalOfId = source.Id, ForeignTradeCostDistributionId = reversal.Id, Description = $"{code} · ters kayıt", CreatedByUserId = UserId(user) };
+            invReversal = new InventoryCostAdjustment { TenantId = tenantId, Code = reversalCode, EntryDate = today, Kind = InventoryCostAdjustmentKind.Reversal, PurchaseReceiptId = source.PurchaseReceiptId, ReversalOfId = source.Id, Description = $"{code} · ters kayıt", CreatedByUserId = UserId(user) };
             foreach (var line in source.Lines) invReversal.Lines.Add(new InventoryCostAdjustmentLine { TenantId = tenantId, Adjustment = invReversal, PurchaseReceiptLineId = line.PurchaseReceiptLineId, WarehouseId = line.WarehouseId, StockItemId = line.StockItemId, QuantitySnapshot = line.QuantitySnapshot, UnitCostSnapshotBase = line.UnitCostSnapshotBase, AmountBase = -line.AmountBase });
-            db.InventoryCostAdjustments.Add(invReversal);
-            reversal.InventoryCostAdjustmentId = invReversal.Id;
         }
-        db.ForeignTradeCostDistributions.Add(reversal);
+        await StageDistributionAsync(db, reversal, invReversal, ct);
         var tradeCase = await db.Set<ForeignTradeCase>().AsNoTracking().SingleAsync(x => x.TenantId == tenantId && x.Id == id, ct);
         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = UserId(user), Action = "foreign-trade-cost.reversed", Resource = AuditResourceSanitizer.Sanitize($"{tradeCase.ReferenceCode}:{code}:{request.Reason}") });
         await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct);
         return Results.Created($"/api/foreign-trade/cases/{id}/cost-distributions/{reversal.Id}", await BuildCostsAsync(db, tenantId, tradeCase, ct));
+    }
+
+    private static async Task StageDistributionAsync(TenantDbContext db, ForeignTradeCostDistribution distribution,
+        InventoryCostAdjustment? adjustment, CancellationToken ct)
+    {
+        db.ForeignTradeCostDistributions.Add(distribution);
+        if (adjustment is null) return;
+
+        // Both composite foreign keys are optional. Inserting both populated creates
+        // a cycle in EF's relational insert order. Stage the links inside the caller's
+        // transaction; the final save also records the audit event before commit.
+        await db.SaveChangesAsync(ct);
+        adjustment.ForeignTradeCostDistributionId = distribution.Id;
+        db.InventoryCostAdjustments.Add(adjustment);
+        await db.SaveChangesAsync(ct);
+        distribution.InventoryCostAdjustmentId = adjustment.Id;
     }
 
     private static async Task<ForeignTradeCostsView> BuildCostsAsync(TenantDbContext db, Guid tenantId, ForeignTradeCase tradeCase, CancellationToken ct)

@@ -3,7 +3,7 @@ import type { GlobalSearchResult, Locale } from "../WorkspaceComponents";
 import type { ModuleMenuSelection } from "../ModuleMarketplacePage";
 import { TenantCustomMenuNavigation } from "../TenantCustomMenuNavigation";
 import { standalonePageTitle } from "../workspace-navigation";
-import { moduleForPage, subNavRowForPage, subNavRows } from "./moduleMenus";
+import { moduleForPage, subNavRowForPage, subNavRows, workCenterRailForPage, type WorkCenterRail } from "./moduleMenus";
 
 const TenantModuleNavigation = lazy(() =>
   import("../ModuleMarketplacePage").then((module) => ({
@@ -19,7 +19,8 @@ type Props = {
   pageLabels: GlobalSearchResult[];
   /** Standard pages the tenant hid from the module sub-menu (Studio → Menüler). */
   hiddenPages?: ReadonlySet<string>;
-  onNavigate: (page: string, label?: string) => void;
+  workCenterRail?: WorkCenterRail;
+  onNavigate: (page: string, label?: string, workCenterRail?: WorkCenterRail) => void;
   onSelectModule: (selection: ModuleMenuSelection) => void;
   onSearchItems: (items: GlobalSearchResult[]) => void;
 };
@@ -29,9 +30,9 @@ type Props = {
  * own entries ("Özel"). It stays mounted on every page and width (CSS hides it below
  * 1280px) because the activated-module list also feeds the global search.
  */
-export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, onNavigate, onSelectModule, onSearchItems }: Props) {
+export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, workCenterRail, onNavigate, onSelectModule, onSearchItems }: Props) {
   const english = locale === "en";
-  const menu = moduleForPage(page);
+  const menu = moduleForPage(page, workCenterRail);
   const activeRow = subNavRowForPage(page);
   const title = menu ? menu.title[english ? 1 : 0] : "";
   const labelFor = (key: string) =>
@@ -60,9 +61,14 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
     [english ? "Workplace and calendar" : "İşyeri ve takvim", ["hr-workplace-calendar"]],
   ];
   const isDefinitions = menu?.railId === "modules";
+  const navigate = (key: string) => {
+    const rail = workCenterRailForPage(key, menu?.railId);
+    if (rail) onNavigate(key, undefined, rail);
+    else onNavigate(key);
+  };
   const renderRow = (key: string) => (
     <button type="button" key={key} className={`workspace-subnav-item${key === activeRow ? " active" : ""}`}
-      aria-current={key === activeRow ? "page" : undefined} onClick={() => onNavigate(key)}>{labelFor(key)}</button>
+      aria-current={key === activeRow ? "page" : undefined} onClick={() => navigate(key)}>{labelFor(key)}</button>
   );
   return (
     <aside className="workspace-subnav" aria-label={english ? "Module menu" : "Modül menüsü"}>
@@ -90,7 +96,7 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
                 key={key}
                 className={`workspace-subnav-item${key === activeRow ? " active" : ""}`}
                 aria-current={key === activeRow ? "page" : undefined}
-                onClick={() => onNavigate(key)}
+                onClick={() => navigate(key)}
               >
                 {labelFor(key)}
               </button>

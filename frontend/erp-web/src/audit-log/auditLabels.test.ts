@@ -26,6 +26,9 @@ describe("audit labels", () => {
   it("translates backend module and entity names for representative audit actions", () => {
     expect(auditActionLabel("hr.payroll-workplace-calendar.list-viewed")).toBe("İşyeri çalışma takvimi: listesi görüntülendi");
     expect(auditActionLabel("finance.exchange-rate.imported")).toBe("Döviz kuru: içe aktarıldı");
+    expect(auditActionLabel("manufacturing.quality-inspection.quarantined")).toBe("Kalite kontrol: karantinaya alındı");
+    expect(auditActionLabel("manufacturing.quality-inspection.quarantine-reinspection-approved")).toBe("Kalite kontrol: karantina yeniden kontrolü onaylandı");
+    expect(auditActionLabel("manufacturing.quality-inspection.quarantine-released")).toBe("Kalite kontrol: karantinadan serbest bırakıldı");
   });
 
   it("translates system and company page resources", () => {

@@ -6,6 +6,7 @@ import { CommandProvider } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import { ConfirmDialogHost } from '../confirmDialog';
 import BankStatementsPage from '../BankStatementsPage';
+import { parseBankStatementCsv } from '../erpApi';
 
 const account = { id: 'b1', code: 'BNK-01', name: 'Ana banka', type: 'Bank', currencyCode: 'TRY', balance: 1000, transactionCount: 4, isActive: true, createdAt: '2026-01-02T09:00:00Z' };
 const summary = (id: string, code: string, status: 'Imported' | 'Reconciled', lineCount: number, matchedLineCount: number) => ({
@@ -186,5 +187,70 @@ describe('Banka Ekstreleri (list and statement surface)', () => {
     toggleMenu();
     expect(item('statement-line-book').getAttribute('aria-disabled')).toBe('true');
     expect(item('statement-line-match').getAttribute('title')).toBe('Satırda bir defter hareketi seçin');
+  });
+});
+
+describe('Banka ekstresi CSV aktarımı', () => {
+  it.each(['externalId', 'externalid', 'EXTERNALID', 'TransactionID', 'BankID', 'İŞLEM NO', 'işlem no', 'ISLEM NO', 'islem no'])(
+    'reads a bank movement identifier from %s',
+    (identifierHeader) => {
+      const [line] = parseBankStatementCsv(
+        '\uFEFFtarih;tutar;açıklama;referans;' + identifierHeader +
+        '\r\n12.12.2026;-1.200,50;"Sevkiyat; navlun"; SHP-0092 ; BANK-00418 ',
+      );
+      expect(line).toEqual({
+        transactionDate: '2026-12-12', signedAmount: -1200.5,
+        description: 'Sevkiyat; navlun', reference: 'SHP-0092', externalId: 'BANK-00418',
+      });
+    },
+  );
+
+  it('accepts an entirely upper-case ASCII CSV header', () => {
+    const [line] = parseBankStatementCsv('DATE,AMOUNT,DESCRIPTION,REFERENCE,EXTERNALID\n2026-10-01,15.50,Banka masrafı,REF-1,TX-1');
+    expect(line).toEqual({
+      transactionDate: '2026-10-01', signedAmount: 15.5, description: 'Banka masrafı',
+      reference: 'REF-1', externalId: 'TX-1',
+    });
+  });
+
+  it('uploads the actual downloadable sample and includes both bank IDs in the import POST', async () => {
+    renderScreen(<BankStatementsPage token="t" role="TenantAdmin" />);
+    await settle();
+    fireEvent.click(bar().querySelector<HTMLElement>('[data-command="new"]')!);
+    const download = await screen.findByRole('link', { name: 'CSV örneği indir' });
+    const href = download.getAttribute('href')!;
+    const file = new File([decodeURIComponent(href.slice(href.indexOf(',') + 1))],
+      download.getAttribute('download')!, { type: 'text/csv' });
+    // jsdom does not implement Blob.text; read the actual File with its FileReader.
+    if (typeof file.text !== 'function') {
+      Object.defineProperty(file, 'text', { value: () => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(file);
+      }) });
+    }
+    const dialog = download.closest('dialog')!;
+    fireEvent.change(dialog.querySelector<HTMLInputElement>('input[type=file]')!, { target: { files: [file] } });
+    expect(await screen.findByText(/banka-ekstresi-ornek\.csv.*2 satır okundu/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Banka hesabı' }), { target: { value: account.id } });
+    fireEvent.change(screen.getByLabelText(/Dönem başlangıcı/), { target: { value: '2026-10-01' } });
+    fireEvent.change(screen.getByLabelText(/Dönem bitişi/), { target: { value: '2026-10-02' } });
+    fireEvent.change(screen.getByLabelText(/Açılış bakiyesi/), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText(/Kapanış bakiyesi/), { target: { value: '2225' } });
+    fireEvent.submit(dialog.querySelector<HTMLFormElement>('form.rf-form')!);
+    const [submission, ...extra] = calls('/api/finance/accounts/b1/statements');
+    expect(extra).toHaveLength(0);
+    expect(submission).toMatchObject({
+      method: 'POST',
+      body: {
+        startDate: '2026-10-01', endDate: '2026-10-02', openingBalance: 1000, closingBalance: 2225,
+        lines: [
+          { transactionDate: '2026-10-01', signedAmount: 1250, description: 'Müşteri tahsilatı', reference: 'REF-01', externalId: 'TX-001' },
+          { transactionDate: '2026-10-02', signedAmount: -25, description: 'Banka masrafı', reference: 'REF-02', externalId: 'TX-002' },
+        ],
+      },
+    });
+    await act(async () => {});
   });
 });

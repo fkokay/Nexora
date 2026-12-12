@@ -33,6 +33,8 @@ internal sealed class FiscalCloseRouteSqlAcceptanceHarness : IAsyncDisposable
     private bool _tenantCreated;
     private bool _studioCreated;
     private SqlAcceptanceTenantCredential? _credential;
+    private readonly List<string> _additionalTenantStores = [];
+    private readonly Dictionary<Guid, SqlAcceptanceTenantCredential> _additionalCredentials = [];
     private RouteCloseApiFactory? _factory;
     private IDisposable? _environment;
 
@@ -74,16 +76,41 @@ internal sealed class FiscalCloseRouteSqlAcceptanceHarness : IAsyncDisposable
         new(new DbContextOptionsBuilder<PlatformDbContext>().UseSqlServer(_platformConnection).Options);
 
     /// <summary>A client acting as another member of the tenant (after <see cref="StartApi"/>).</summary>
-    public HttpClient ClientFor(Guid userId)
+    public HttpClient ClientFor(Guid userId, Guid? tenantId = null)
     {
         var client = _factory!.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantId.ToString("D"));
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", (tenantId ?? TenantId).ToString("D"));
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString("D"));
         return client;
     }
 
     public TenantDbContext NewTenantDb() =>
         new(new DbContextOptionsBuilder<TenantDbContext>().UseSqlServer(_tenantConnection).Options);
+
+    /// <summary>Provisions an independent company, credentials and ERP data store in this test's platform.</summary>
+    public async Task<(Guid TenantId, Guid UserId)> AddCompanyAsync()
+    {
+        if (_factory is not null) throw new InvalidOperationException("Seed companies before starting the test host.");
+        var tenant = new Tenant { Id = Guid.NewGuid(), Name = "Synthetic second company", Slug = $"other-{Guid.NewGuid():N}", BaseCurrencyCode = "TRY" };
+        var user = new AppUser { Id = Guid.NewGuid(), Email = $"{tenant.Slug}@example.invalid", DisplayName = "Synthetic second administrator", PasswordHash = "test" };
+        var databaseName = TenantSqlCredentialPath.DatabaseName(tenant.Id, TenantSqlDatabaseComponent.Erp);
+        var connection = DatabaseConnection(_platformConnection, databaseName);
+        await using var tenantDb = new TenantDbContext(new DbContextOptionsBuilder<TenantDbContext>().UseSqlServer(connection).Options);
+        Assert.True(await tenantDb.Database.EnsureCreatedAsync());
+        _additionalTenantStores.Add(connection);
+        _additionalCredentials.Add(tenant.Id, await SqlAcceptanceTenantCredential.CreateAsync(_platformConnection, tenant.Id));
+        tenantDb.Tenants.Add(tenant);
+        await tenantDb.SaveChangesAsync();
+
+        await using var platform = NewPlatformDb();
+        platform.Tenants.Add(tenant);
+        platform.Users.Add(user);
+        platform.TenantMemberships.Add(new TenantMembership { TenantId = tenant.Id, UserId = user.Id, Role = "TenantAdmin" });
+        platform.TenantDatabaseCatalog.Add(new TenantDatabaseCatalogEntry { TenantId = tenant.Id, Tenant = tenant, DatabaseName = databaseName,
+            State = TenantDatabaseProvisioningState.Ready, ReadyAt = DateTimeOffset.UtcNow });
+        await platform.SaveChangesAsync();
+        return (tenant.Id, user.Id);
+    }
 
     /// <summary>Starts the real API host. Call after seeding so startup sees the tenant catalog entry.</summary>
     public void StartApi()
@@ -97,7 +124,8 @@ internal sealed class FiscalCloseRouteSqlAcceptanceHarness : IAsyncDisposable
             ["ConnectionStrings__AIStudio"] = _studioConnection, ["Database__SeparationEnabled"] = "true",
             ["Database__ApplyMigrationsOnStartup"] = "false"
         });
-        _factory = new RouteCloseApiFactory(_platformConnection, _tenantConnection, _studioConnection, _credential!.CredentialReader);
+        var reader = _additionalCredentials.Count == 0 ? _credential!.CredentialReader : new CompanyCredentialReader(_credential!, _additionalCredentials);
+        _factory = new RouteCloseApiFactory(_platformConnection, _tenantConnection, _studioConnection, reader);
         Client = _factory.CreateClient();
         Client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantId.ToString("D"));
         Client.DefaultRequestHeaders.Add("X-Test-User", UserId.ToString("D"));
@@ -161,6 +189,12 @@ internal sealed class FiscalCloseRouteSqlAcceptanceHarness : IAsyncDisposable
             await cleanup.Database.EnsureDeletedAsync();
         }
         if (_credential is not null) await _credential.DisposeAsync();
+        foreach (var connection in _additionalTenantStores)
+        {
+            await using var cleanup = new TenantDbContext(new DbContextOptionsBuilder<TenantDbContext>().UseSqlServer(connection).Options);
+            await cleanup.Database.EnsureDeletedAsync();
+        }
+        foreach (var extra in _additionalCredentials.Values) await extra.DisposeAsync();
     }
 
     private async Task InitializeAsync(string configuredConnection)
@@ -188,6 +222,14 @@ internal sealed class FiscalCloseRouteSqlAcceptanceHarness : IAsyncDisposable
 
     private static string DatabaseConnection(string source, string databaseName)
         => new SqlConnectionStringBuilder(source) { InitialCatalog = databaseName, ConnectTimeout = 15, TrustServerCertificate = true }.ConnectionString;
+
+    private sealed class CompanyCredentialReader(SqlAcceptanceTenantCredential primary,
+        IReadOnlyDictionary<Guid, SqlAcceptanceTenantCredential> additional) : ITenantSqlCredentialReader
+    {
+        public Task<TenantSqlCredential> ReadAsync(Guid tenantId, TenantSqlDatabaseComponent component, string secretReference, CancellationToken ct = default)
+            => (tenantId == primary.TenantId ? primary.CredentialReader : additional[tenantId].CredentialReader)
+                .ReadAsync(tenantId, component, secretReference, ct);
+    }
 
     private sealed class RouteCloseApiFactory(string platformConnection, string tenantConnection, string studioConnection,
         ITenantSqlCredentialReader credentialReader) : WebApplicationFactory<ApiEntryPointMarker>

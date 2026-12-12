@@ -38,6 +38,7 @@ import type { ExchangeRate } from "./exchange-rates/types";
 import { WorkspaceSearchDialog } from "./WorkspaceSearchDialog";
 import { LauncherAssistantWidget } from "./LauncherAssistantWidget";
 import { LauncherAgendaPanel } from "./LauncherAgendaPanel";
+import { NotificationMenu } from "./NotificationMenu";
 import { LauncherBackgroundPicker } from "./LauncherBackgroundPicker";
 import { launcherBackgroundProps, loadLauncherBackground, saveLauncherBackground, type LauncherBackground } from "./launcher-background";
 import {
@@ -287,11 +288,8 @@ export function ModuleLauncher({
   const [dashboardDropPosition, setDashboardDropPosition] = useState<DashboardGridPosition | null>(null);
   const [dashboardEditorOpen, setDashboardEditorOpen] = useState(false);
   const [launcherBackground, setLauncherBackground] = useState<LauncherBackground>(() => loadLauncherBackground(dashboardPreferenceKey));
-  const [notificationFocused, setNotificationFocused] = useState(false);
   const [notificationsCollapsed, setNotificationsCollapsed] = useState(false);
   const [quickActionsCollapsed, setQuickActionsCollapsed] = useState(false);
-  const notificationTimer = useRef<number | null>(null);
-  const notificationsRef = useRef<HTMLElement>(null);
   const activeDashboardDrag = useRef<{ widget: DashboardWidgetId; pointerId: number; startX: number; startY: number; moved: boolean; grabColumnRatio: number; grabRowRatio: number } | null>(null);
   const companyMenuRef = useRef<HTMLDivElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -563,30 +561,6 @@ export function ModuleLauncher({
       return next;
     });
   };
-  const focusNotifications = () => {
-    if (!visibleWidgets.includes("notifications")) {
-      toggleDashboardWidget("notifications");
-      window.setTimeout(() => {
-        const section = document.getElementById("launcher-notifications");
-        if (!section) return;
-        section.scrollIntoView({ behavior: "smooth", block: "center" });
-        section.focus({ preventScroll: true });
-        setNotificationFocused(true);
-        notificationTimer.current = window.setTimeout(() => setNotificationFocused(false), 1800);
-      }, 0);
-      return;
-    }
-    if (notificationsCollapsed) setNotificationsCollapsed(false);
-    const section = notificationsRef.current;
-    if (!section) return;
-    window.requestAnimationFrame(() => {
-      section.scrollIntoView({ behavior: "smooth", block: "center" });
-      section.focus({ preventScroll: true });
-      setNotificationFocused(true);
-    });
-    if (notificationTimer.current !== null) window.clearTimeout(notificationTimer.current);
-    notificationTimer.current = window.setTimeout(() => setNotificationFocused(false), 1800);
-  };
   const searchWeatherLocations = async () => {
     const query = weatherLocationQuery.trim();
     if (!query) {
@@ -709,8 +683,15 @@ export function ModuleLauncher({
     { page: "inventory-warehouses", label: english ? "Warehouses" : "Depolar", note: english ? "Locations / Stock" : "Konumlar / Stok", icon: <Building2 size={25} />, tone: "violet" },
   ].filter((item) => findPage(item.page));
   const currency = summary?.baseCurrencyCode || "TRY";
-  const formatMoney = (amount: number | null | undefined) =>
-    amount == null ? "—" : new Intl.NumberFormat(english ? "en-US" : "tr-TR", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+  const formatMoney = (amount: number | null | undefined, moneyCurrency: string | null = currency) => {
+    if (amount == null) return "—";
+    const code = moneyCurrency?.trim().toUpperCase() ?? "";
+    // A missing order currency doesn't make its amount a base-currency amount.
+    return new Intl.NumberFormat(english ? "en-US" : "tr-TR", {
+      ...(/^[A-Z]{3}$/.test(code) ? { style: "currency", currency: code } : {}),
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
   const currentDate = new Date();
   const thisMonthSales = summary?.monthlySalesInvoices.find((item) => item.year === currentDate.getFullYear() && item.month === currentDate.getMonth() + 1)?.amount ?? 0;
   const salesTrend = Array.from({ length: 6 }, (_, index) => {
@@ -850,10 +831,9 @@ export function ModuleLauncher({
           )}
         </form>
         <div className="module-launcher-actions">
-          <button type="button" className="icon-button launcher-notification-button" title={english ? "Notifications" : "Bildirimler"} aria-label={english ? "Go to notifications" : "Bildirimlere git"} onClick={focusNotifications}>
-            <Bell size={19} /><i aria-hidden="true" />
-          </button>
-          <button type="button" className="icon-button" title={english ? "Settings" : "Ayarlar"} aria-label={english ? "Settings" : "Ayarlar"} onClick={onOpenSettings}><Settings size={19} /></button>
+          <NotificationMenu key={tenant.id} locale={locale} token={token} launcher
+            onOpenFinance={allItems.some(item => item.page === "finance-credit-facilities") ? () => openPage("finance-credit-facilities") : undefined} />
+          <button type="button" className="icon-button launcher-settings-button" title={english ? "Settings" : "Ayarlar"} aria-label={english ? "Settings" : "Ayarlar"} onClick={onOpenSettings}><Settings size={19} /></button>
           <div
             className="locale-switch"
             role="group"
@@ -1042,8 +1022,8 @@ export function ModuleLauncher({
         </section>
         <aside className="launcher-rail launcher-rail-right" aria-label={english ? "Updates and notifications" : "Güncellemeler ve bildirimler"}>
           {visibleWidgets.includes("rates") && <section className="launcher-panel launcher-rates" data-dashboard-widget="rates" data-selected={selectedWidget === "rates"} style={dashboardWidgetStyle("rates")}><header><span><ArrowLeftRight size={20} />{english ? "Exchange rates" : "Döviz Kurları"}</span><small>{exchangeRatesLoading ? (english ? "Loading…" : "Yükleniyor…") : latestExchangeDate ? new Date(`${latestExchangeDate}T00:00:00`).toLocaleDateString(english ? "en-US" : "tr-TR", { day: "2-digit", month: "short" }) : (english ? "No saved rates" : "Kur kaydı yok")}</small></header>{["USD", "EUR", "GBP"].map((code) => { const rate = latestExchangeRate(code); return <div className="rate-row" key={code}><span className="rate-dot">{code === "USD" ? "🇺🇸" : code === "EUR" ? "🇪🇺" : "🇬🇧"}</span><b>{code} / {currency}</b><strong>{exchangeRatesLoading ? "…" : rate ? new Intl.NumberFormat(english ? "en-US" : "tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(rate.rate) : "—"}</strong><i>{rate ? rate.rateDate : (english ? "No saved rate" : "Kur kaydı yok")}</i></div>; })}</section>}
-          {visibleWidgets.includes("activity") && <section className="launcher-panel launcher-activity" data-dashboard-widget="activity" data-selected={selectedWidget === "activity"} style={dashboardWidgetStyle("activity")}><header><span><Clock3 size={20} />{english ? "Recent activity" : "Son Hareketler"}</span><button type="button" onClick={() => openPage("sales-orders")}>{english ? "All" : "Tümü"}</button></header>{summary?.canReadSalesOrders && summary.recentOpenSalesOrders.length ? summary.recentOpenSalesOrders.slice(0, 3).map((order, index) => <button className="activity-row" type="button" key={order.id} onClick={() => openPage("sales-orders")}><span className={`activity-mark activity-mark-${index}`}><ShoppingCart size={16} /></span><span className="activity-copy"><b>{english ? "Order" : "Sipariş"} (#{order.code})</b><small>{order.customerName}</small></span><span className="activity-amount"><b>{formatMoney(order.grandTotal)}</b><small>{new Date(order.orderDate).toLocaleDateString(english ? "en-US" : "tr-TR", { day: "numeric", month: "short" })}</small></span></button>) : <div className="launcher-empty-state">{summaryLoading ? (english ? "Loading activity…" : "Hareketler yükleniyor…") : summary?.canReadSalesOrders ? (english ? "No open orders to show." : "Gösterilecek açık sipariş yok.") : (english ? "Activity summary is unavailable." : "Hareket özeti kullanılamıyor.")}</div>}</section>}
-          {visibleWidgets.includes("notifications") && <section ref={notificationsRef} tabIndex={-1} className={`launcher-panel launcher-notifications${notificationsCollapsed ? " is-collapsed" : ""}${notificationFocused ? " notification-focused" : ""}`} id="launcher-notifications" data-dashboard-widget="notifications" data-selected={selectedWidget === "notifications"} style={dashboardWidgetStyle("notifications")}><header><span><Bell size={20} />{english ? "Notifications" : "Bildirimler"}</span><button type="button" className="launcher-notifications-collapse" aria-label={notificationsCollapsed ? (english ? "Expand notifications" : "Bildirimleri genişlet") : (english ? "Collapse notifications" : "Bildirimleri daralt")} aria-expanded={!notificationsCollapsed} onClick={() => setNotificationsCollapsed((collapsed) => !collapsed)}>{notificationsCollapsed ? <ChevronDown size={17} /> : <ChevronUp size={17} />}</button></header>{!notificationsCollapsed && <div className="launcher-empty-state">{english ? "You are all caught up." : "Yeni bildirim yok."}</div>}</section>}
+          {visibleWidgets.includes("activity") && <section className="launcher-panel launcher-activity" data-dashboard-widget="activity" data-selected={selectedWidget === "activity"} style={dashboardWidgetStyle("activity")}><header><span><Clock3 size={20} />{english ? "Recent activity" : "Son Hareketler"}</span><button type="button" onClick={() => openPage("sales-orders")}>{english ? "All" : "Tümü"}</button></header>{summary?.canReadSalesOrders && summary.recentOpenSalesOrders.length ? summary.recentOpenSalesOrders.slice(0, 3).map((order, index) => <button className="activity-row" type="button" key={order.id} onClick={() => openPage("sales-orders")}><span className={`activity-mark activity-mark-${index}`}><ShoppingCart size={16} /></span><span className="activity-copy"><b>{english ? "Order" : "Sipariş"} (#{order.code})</b><small>{order.customerName}</small></span><span className="activity-amount"><b>{formatMoney(order.grandTotal, order.currencyCode ?? null)}</b><small>{new Date(order.orderDate).toLocaleDateString(english ? "en-US" : "tr-TR", { day: "numeric", month: "short" })}</small></span></button>) : <div className="launcher-empty-state">{summaryLoading ? (english ? "Loading activity…" : "Hareketler yükleniyor…") : summary?.canReadSalesOrders ? (english ? "No open orders to show." : "Gösterilecek açık sipariş yok.") : (english ? "Activity summary is unavailable." : "Hareket özeti kullanılamıyor.")}</div>}</section>}
+          {visibleWidgets.includes("notifications") && <section className={`launcher-panel launcher-notifications${notificationsCollapsed ? " is-collapsed" : ""}`} id="launcher-notifications" data-dashboard-widget="notifications" data-selected={selectedWidget === "notifications"} style={dashboardWidgetStyle("notifications")}><header><span><Bell size={20} />{english ? "Notifications" : "Bildirimler"}</span><button type="button" className="launcher-notifications-collapse" aria-label={notificationsCollapsed ? (english ? "Expand notifications" : "Bildirimleri genişlet") : (english ? "Collapse notifications" : "Bildirimleri daralt")} aria-expanded={!notificationsCollapsed} onClick={() => setNotificationsCollapsed((collapsed) => !collapsed)}>{notificationsCollapsed ? <ChevronDown size={17} /> : <ChevronUp size={17} />}</button></header>{!notificationsCollapsed && <div className="launcher-empty-state">{english ? "Open the bell above for expiry alerts." : "Vade uyarılarını üstteki çandan açın."}</div>}</section>}
         </aside>
       </main>
       <WorkspaceSearchDialog

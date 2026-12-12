@@ -32,6 +32,11 @@ type Header = {
 
 const money = (value: number | undefined, currency: string) =>
   value === undefined ? "—" : `${value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency === "TRY" ? "₺" : currency}`;
+const currencyCodeOf = (value: string | boolean | undefined) => {
+  const code = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return /^[A-Z]{3}$/.test(code) ? code : "";
+};
+const rateFigure = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 12 });
 const num = (value: string | boolean | undefined) => {
   const parsed = Number(String(value ?? "").replace(",", "."));
   return Number.isFinite(parsed) ? parsed : NaN;
@@ -299,6 +304,22 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       },
     };
   };
+  const explainSalesCurrency = documentCode === "satis.siparis" || documentCode === "satis.teklif";
+  const currentPreview = calculation.currentResult;
+  const documentCurrency = currencyCodeOf(currentPreview?.currencyCode) || currencyCodeOf(header.currencyCode);
+  const previewRates = new Map(currentPreview?.lines.map((line) => [line.rowKey, line]));
+  const priceHint = (column: GridColumn, draft: GridDraft) => {
+    if (column.code !== "unitPrice") return;
+    const line = previewRates.get(draft.key);
+    const entered = typeof draft.cells.currencyCode === "string" ? draft.cells.currencyCode.trim() : "";
+    const source = currencyCodeOf(line?.enteredCurrencyCode) || (entered ? currencyCodeOf(entered) : documentCurrency);
+    if (!source) return "Satır para birimi henüz belirlenmedi";
+    if (!documentCurrency || source === documentCurrency) return source;
+    const rate = line?.exchangeRate ?? (!dirty ? num(draft.cells.exchangeRate) : NaN);
+    return Number.isFinite(rate) && rate > 0
+      ? `1 ${source} ≈ ${rateFigure.format(rate)} ${documentCurrency}`
+      : `${source} → ${documentCurrency}`;
+  };
   const calcText = (column: GridColumn, draft: GridDraft) => {
     if (column.code === "availableQuantity") return available[draft.key] ?? "—";
     if (column.code === "deliveredQuantity") return String(draft.cells.deliveredQuantity ?? "—");
@@ -531,7 +552,11 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       <Mark id={layout.ids.lines} />
       {/* Hesap hatası satırların üstünde gösterilir: ızgaraya verilirse tablo kaybolur ve hatalı değer düzeltilemez. */}
       {calculation.error && <div className="belge-message is-error" role="alert">{calculation.error}</div>}
-      <EditableGrid id="belge-satirlar" title="Satırlar" mode="list" columns={gridColumns} state={grid} sourceRows={[]} rowKey="lineNumber"
+      <EditableGrid id="belge-satirlar" title="Satırlar"
+        description={explainSalesCurrency
+          ? `${documentCode === "satis.siparis" ? "Sipariş" : "Teklif"} para birimi: ${documentCurrency || "henüz belirlenmedi"}. Birim fiyatı satırın para biriminde girin.`
+          : undefined}
+        hintFor={explainSalesCurrency ? priceHint : undefined} mode="list" columns={gridColumns} state={grid} sourceRows={[]} rowKey="lineNumber"
         dispatch={(action) => { if (action.type !== "add") { setDirty(true); requestId.current = crypto.randomUUID(); } dispatch(action); }} errors={{}} fixedRowLabel="" addLabel="Satır ekle"
         maxRows={editable ? maxLines : grid.rows.length} disabled={!editable} disabledReason={isEditable(status) ? "" : `${stateLabel(status)} belgenin satırları değişmez.`}
         loading={false} style={{}} pickerFor={pickerFor}

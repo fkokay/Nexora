@@ -583,6 +583,7 @@ function AppContent() {
     setActivePage,
     setPage,
     moduleTabs,
+    workCenterRail,
     setModuleTabs,
     dirtyTabs,
     setDirtyTabs,
@@ -1083,6 +1084,7 @@ function AppContent() {
       standaloneStudio={standaloneStudio}
       developerModeOpen={developerModeOpen}
       moduleTabs={moduleTabs}
+      workCenterRail={workCenterRail}
       dirtyTabs={dirtyTabs}
       error={error}
       notice={notice}

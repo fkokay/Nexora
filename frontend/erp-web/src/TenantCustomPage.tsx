@@ -127,6 +127,7 @@ type PageRuntime = {
   requestCreateStandard?: boolean;
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
+  depreciationRunPreview?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
   states: Record<string, QueryState>;
@@ -1362,6 +1363,15 @@ function conditionalNewTitle(value: unknown, scope: PageScope): string | undefin
     .find((item) => item.title && conditionHolds(item.when, scope, false))?.title;
 }
 
+/** The built-in run's unsaved results are a local preview, not the paged run history. */
+function isDepreciationRunPreview(component: ComponentDefinition, query: PageQueryDefinition | undefined) {
+  const props = component.props;
+  return component.id === "kaydedilecekTablo" && component.name === component.id
+    && props?.slot === "item" && props.query === "onizleme"
+    && query?.kind === "read" && query.operation === "duranVarlik.amortisman.topluOnizleme"
+    && Object.keys(props).every(key => ["title", "query", "columns", "columnLabels", "columnFormats", "totals", "emptyText", "slot"].includes(key));
+}
+
 function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void, detailActions: ComponentDefinition[] = []): ReactNode {
   // `visibleWhen` her şeyden önce uygulanır (formCard, sekmeler ve iç içe bileşenler dahil).
   if (!componentVisible(component, runtime)) return null;
@@ -1717,6 +1727,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             const selectedRows = rows.map((row) => Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]])));
             runtime.selectMany(tableName, selectedRows);
           } : undefined} paging={paging}
+          hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
+            && isDepreciationRunPreview(component, runtime.queryById[queryName])}
           rowActions={rowActions} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
@@ -4113,6 +4125,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       startNew: startNewInDialog,
     } : null,
     newCommand, openCommand, clearRecordInputs, openTables, openRow, readOnly,
+    depreciationRunPreview: !!freeLayout && !previewId && !onCanvas && tabKey === "fixed-asset-depreciation-run",
     filterBarFor: (filterBar) => {
       const model = filterBarModel(filterBar, states);
       if (!model) return null;
@@ -4410,7 +4423,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir: `> *` kuralları (dar ekranda span 6) kalıbı daraltmasın.
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
-        actions={shellActions} detailOpen={detailOpen} commands={commands}
+        actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey}
         notices={<>
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}

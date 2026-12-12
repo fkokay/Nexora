@@ -72,8 +72,12 @@ export function parseBankStatementCsv(source:string):BankStatementInputLine[] {
   }
   if(field||row.length){row.push(field);if(row.some(x=>x.trim()))rows.push(row)}
   if(rows.length<1)throw new Error('CSV başlık satırı bulunamadı.')
-  const headers=rows[0].map(x=>x.replace(/^\uFEFF/,'').trim().toLocaleLowerCase('tr-TR'))
-  const col=(...names:string[])=>headers.findIndex(h=>names.includes(h))
+  // Match English and Turkish spellings separately: in Turkish, ASCII I becomes dotless ı.
+  const headers=rows[0].map(x=>{
+    const label=x.replace(/^\uFEFF/,'').trim()
+    return [label.toLowerCase(),label.toLocaleLowerCase('tr-TR')]
+  })
+  const col=(...names:string[])=>headers.findIndex(variants=>variants.some(h=>names.includes(h)))
   const dateCol=col('date','tarih'),amountCol=col('amount','tutar','signedamount'),descriptionCol=col('description','açıklama','aciklama','işlem açıklaması','islem aciklamasi')
   if(dateCol<0||amountCol<0||descriptionCol<0)throw new Error('CSV başlıkları date, amount ve description (veya Türkçe karşılıkları) içermeli.')
   const referenceCol=col('reference','referans'),idCol=col('externalid','transactionid','bankid','işlem no','islem no')

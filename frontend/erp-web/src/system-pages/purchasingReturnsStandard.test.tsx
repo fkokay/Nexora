@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingReturnsOperations.fixture.json';
 import { T, createHarness, page } from './purchasingStandardHarness';
@@ -60,6 +60,35 @@ afterEach(() => h.after(['sales-purchase-invoices']));
 
 describe('Alış iadeleri standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
+
+  it('keeps the actual page-local voided count in one compact indicator above the filters', async () => {
+    const { container } = h.setup(respond);
+    await h.cell('AI-0001');
+    const band = container.querySelector<HTMLElement>('.list-template-indicators.is-compact')!;
+    expect(band.querySelectorAll('.tenant-page-metric')).toHaveLength(1);
+    expect(within(band).getByText('İptal', { exact: true })).toBeTruthy();
+    expect(within(band).getByText('1', { exact: true })).toBeTruthy();
+    expect(within(band).getByText('bu sayfa', { exact: true })).toBeTruthy();
+    const filters = container.querySelector('.nx-filter-panel')!;
+    expect(band.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps published title changes and leaves a different set of indicators alone', async () => {
+    const compatible = structuredClone(h.standard.definition);
+    compatible.components.find(item => item.id === 'iptalGostergesi')!.props!.title = 'İptal edilen iadeler';
+    const { container } = h.setup(respond, { publishedOverride: compatible });
+    await screen.findByText('İptal edilen iadeler', {}, T);
+    expect(container.querySelector('.list-template-indicators.is-compact')).toBeTruthy();
+    cleanup();
+    const different = structuredClone(compatible);
+    different.components.push({ id: 'taslakGostergesi', type: 'metric', props: {
+      title: 'Taslak iadeler', query: 'iadeler', countWhen: "iadeler.satir.status == 'Draft'", slot: 'indicators',
+    } });
+    const view = h.setup(respond, { publishedOverride: different });
+    await screen.findByText('Taslak iadeler', {}, T);
+    expect(view.container.querySelector('.list-template-indicators.is-compact')).toBeNull();
+    expect(view.container.querySelectorAll('.list-template-indicators .tenant-page-metric')).toHaveLength(2);
+  });
 
   it('lists the returns and opens the read-only document with its lines', async () => {
     h.setup(respond);

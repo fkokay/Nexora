@@ -160,6 +160,7 @@ type Props = {
   pendingPurchaseSupplier: { id: string; name: string } | null;
   onInitialSupplierOpened: () => void;
   onNavigate: (page: string, label?: string) => void;
+  onNavigateWithinWorkCenters?: (page: string, label?: string) => void;
   onFormDirty?: (page: string, dirty: boolean) => void;
   onLocaleChange: (locale: Locale) => void;
   onThemeChange: (theme: AppTypes.Theme) => void;
@@ -268,6 +269,7 @@ function LegacyPageRouter({
   pendingPurchaseSupplier,
   onInitialSupplierOpened,
   onNavigate,
+  onNavigateWithinWorkCenters = onNavigate,
   onLocaleChange,
   onThemeChange,
   requestApi,
@@ -398,11 +400,11 @@ function LegacyPageRouter({
   if (page === "manufacturing-recipe-document")
     return <LegacyDocumentCard onNavigate={onNavigate} documentKey="manufacturing-recipe-document" noun="Reçete" openKey="manufacturing-recipes" openParam="id" createKey="manufacturing-recipe-document" />;
   if (page === "manufacturing-work-centers")
-    return <ManufacturingWorkCentersPage {...manufacturingPageProps} />;
+    return <ManufacturingWorkCentersPage token={token} onNavigate={onNavigateWithinWorkCenters} />;
   if (page === "manufacturing-setup-families")
     return <ManufacturingSetupFamiliesPage token={token} />;
   if (page === "manufacturing-work-center-create")
-    return <ManufacturingWorkCenterCreatePage {...manufacturingPageProps} />;
+    return <ManufacturingWorkCenterCreatePage token={token} onNavigate={onNavigateWithinWorkCenters} />;
   if (page === "manufacturing-orders")
     return <ManufacturingOrdersPage {...manufacturingPageProps} />;
   if (page === "manufacturing-operations")
@@ -412,7 +414,7 @@ function LegacyPageRouter({
   if (page === "manufacturing-mrp")
     return <ManufacturingMrpPage {...manufacturingPageProps} />;
   if (page === "manufacturing-capacity")
-    return <ManufacturingCapacityPage token={token} onNavigate={onNavigate} />;
+    return <ManufacturingCapacityPage token={token} onNavigate={onNavigateWithinWorkCenters} />;
   if (page === "manufacturing-completions")
     return <ManufacturingCompletionsPage token={token} onNavigate={onNavigate} />;
   if (page === "manufacturing-quality")
