@@ -128,7 +128,7 @@ public sealed class InventoryReportWarehouseScopeTests
         var b = WarehouseFor(tenant, "QA-B");
         var c = WarehouseFor(tenant, "QA-C");
         var closed = WarehouseFor(tenant, "QA-CLOSED", active: false);
-        var quarantine = WarehouseFor(tenant, "QA-HOLD", quarantine: true);
+        var quarantine = WarehouseFor(tenant, "QA-HOLD", active: false, quarantine: true);
         var foreign = WarehouseFor(other, "QA-OTHER");
         db.Warehouses.AddRange(a, b, c, closed, quarantine, foreign);
 
