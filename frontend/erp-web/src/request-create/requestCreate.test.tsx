@@ -119,6 +119,24 @@ describe("full-page entry workflows", () => {
     expect(posts()).toHaveLength(0);
   });
 
+  it("uses the sales document ellipsis affordance to open and search the stock/service dialog", async () => {
+    render(getRequest("sales"));
+    await canSubmit();
+    const trigger = screen.getByRole("button", { name: "Satır 1: Stok / Hizmet" });
+    expect(trigger.classList.contains("searchable-record-trigger--ellipsis")).toBe(true);
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(screen.getByRole("button", { name: /^Müşteri/ }).classList.contains("searchable-record-trigger--ellipsis")).toBe(false);
+    expect(screen.getByRole("combobox", { name: "Satır 1: Birim" }).tagName).toBe("SELECT");
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Satır 1: Stok / Hizmet" });
+    const search = within(dialog).getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "Dolum" } });
+    fireEvent.click(await within(dialog).findByRole("option", { name: /Dolum makinesi/ }));
+    expect(trigger.textContent).toContain("Dolum makinesi");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(posts()).toHaveLength(0);
+  });
+
   it("sales submits a customer, required existing code, delivery date and stock using the current API", async () => {
     render(getRequest("sales"));
     await canSubmit();
