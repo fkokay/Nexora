@@ -1,14 +1,17 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useWorkspaceTabs } from './useWorkspaceTabs';
-import { openWorkspacePage, requestClosePage, setPageParams } from './pageNavigation';
+import { openWorkspacePage, pageParamsOf, requestClosePage, setPageParams } from './pageNavigation';
+import { setWorkspacePageTitle, useWorkspacePageTitles, withPageTitles } from './workspacePageTitles';
 
 // Liste sayfasından "Yeni" ile açılan Belge sekmesi: Türkçe başlıkla açılır, Belge sayfası bu firmada sistem sayfası değilse
 // (eski karta yönlenip kendini kapatınca) etkin sekme açan listede kalır ve sekme listede takılı kalmaz.
 
 const DOCUMENT_KEYS: Record<string, { tr: string; en: string }> = {
-  'sales-order-document': { tr: 'Sipariş Belgesi', en: 'Sales order document' },
-  'sales-quote-document': { tr: 'Teklif Belgesi', en: 'Sales quote document' },
+  'sales-order-document': { tr: 'Yeni satış siparişi', en: 'New sales order' },
+  'sales-customer-request-create': { tr: 'Yeni satış talebi', en: 'New sales request' },
+  'sales-quote-document': { tr: 'Yeni satış teklifi', en: 'New sales quote' },
+  'sales-delivery-document': { tr: 'Yeni satış irsaliyesi', en: 'New sales delivery note' },
   'purchase-order-document': { tr: 'Yeni Satınalma siparişi', en: 'New purchase order' },
   'inventory-transfer-document': { tr: 'Depo transferi belgesi', en: 'Warehouse transfer document' },
   'finance-journal-voucher-document': { tr: 'Yevmiye Fişi Belgesi', en: 'Journal voucher document' },
@@ -16,14 +19,17 @@ const DOCUMENT_KEYS: Record<string, { tr: string; en: string }> = {
 };
 
 function workspace(locale: 'tr' | 'en' = 'tr') {
-  return renderHook(() => useWorkspaceTabs({
-    standaloneStudio: false, embeddedStudioTool: false, tenantId: undefined, platformSession: false, locale, pageResults: [],
-    onSelectModule: () => {},
-  }));
+  return renderHook(() => {
+    const tabs = useWorkspaceTabs({
+      standaloneStudio: false, embeddedStudioTool: false, tenantId: undefined, platformSession: false, locale, pageResults: [],
+      onSelectModule: () => {},
+    });
+    return { ...tabs, visibleTabs: withPageTitles(tabs.moduleTabs, useWorkspacePageTitles()) };
+  });
 }
 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
-afterEach(() => { cleanup(); for (const key of [...Object.keys(DOCUMENT_KEYS), 'sales-orders']) setPageParams(key, {}); });
+afterEach(() => { cleanup(); for (const key of [...Object.keys(DOCUMENT_KEYS), 'sales-orders']) { setPageParams(key, {}); setWorkspacePageTitle(key, null); } });
 
 describe('Belge sekmesi', () => {
   for (const [key, titles] of Object.entries(DOCUMENT_KEYS)) {
@@ -38,6 +44,37 @@ describe('Belge sekmesi', () => {
       }
     });
   }
+
+  it.each([
+    ['sales-order-document', 'Sipariş Belgesi', 'Yeni satış siparişi'],
+    ['sales-quote-document', 'Teklif Belgesi', 'Yeni satış teklifi'],
+    ['sales-delivery-document', 'İrsaliye Belgesi', 'Yeni satış irsaliyesi'],
+  ])('%s uses the document code after saving and keeps existing records distinct', (page, recordLabel, newLabel) => {
+    const { result } = workspace();
+    const recordId = '00000000-aaaa-4bbb-8ccc-000000000001';
+    act(() => { result.current.setPage('sales-orders'); });
+    act(() => { openWorkspacePage({ page, params: { customerId: 'prefilled-customer' }, replace: false, from: 'sales-orders' }); });
+    expect(result.current.visibleTabs.find(tab => tab.id === page)?.label).toBe(newLabel);
+
+    // TenantCustomPage's post-save callback sets the ID without opening a second tab.
+    act(() => { setPageParams(page, { ...pageParamsOf(page), id: recordId }); });
+    expect(result.current.visibleTabs.find(tab => tab.id === page)?.label).toBe(recordLabel);
+    act(() => { setWorkspacePageTitle(page, 'NXR2026000001'); });
+    expect(result.current.visibleTabs.find(tab => tab.id === page)?.label).toBe('NXR2026000001');
+
+    act(() => { setWorkspacePageTitle(page, null); requestClosePage(page); });
+    act(() => { openWorkspacePage({ page, params: { id: recordId, mode: 'view' }, replace: true, from: 'sales-orders' }); });
+    expect(result.current.visibleTabs).toEqual([{ id: page, label: recordLabel }]);
+    act(() => { openWorkspacePage({ page, params: {}, replace: false }); });
+    expect(result.current.visibleTabs).toEqual([{ id: page, label: newLabel }]);
+  });
+
+  it('can give the new form the same title when a clean tab is replaced', () => {
+    const { result } = workspace('en');
+    act(() => { result.current.setPage('sales-orders'); });
+    act(() => { openWorkspacePage({ page: 'sales-order-document', params: {}, replace: true, from: 'sales-orders' }); });
+    expect(result.current.visibleTabs).toEqual([{ id: 'sales-order-document', label: 'New sales order' }]);
+  });
 
   it('eski karta yönlenip kapanan Belge sekmesi etkin sekmeyi açan listede bırakır ve listede takılı kalmaz', () => {
     const { result } = workspace();
