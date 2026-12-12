@@ -45,7 +45,7 @@ const standardListPages = new Set([
   "manufacturing-orders", "manufacturing-operations", "manufacturing-mrp", "manufacturing-capacity", "manufacturing-quality", "manufacturing-completions", "manufacturing-oee", "inventory-tracking", "inventory-stock-movements",
   "inventory-cost", "inventory-locations", "inventory-stock", "inventory-warehouses", "inventory-stock-count", "inventory-transfers",
   "commercial-contracts", "sales-distribution", "sales-promotions", "sales-campaign-performance", "sales-purchase-delivery-notes",
-  "sales-quotes", "sales-requests", "sales-purchase-quotes", "sales-orders", "sales-invoices",
+  "sales-quick-sale", "sales-quotes", "sales-requests", "sales-purchase-quotes", "sales-orders", "sales-invoices",
   "sales-deliveries", "sales-purchasing", "sales-purchase-invoices", "sales-purchase-receipts", "sales-purchase-invoice-entry",
   "sales-returns", "sales-purchase-returns", "sales-customer-requests",
   "sales-purchase-invoice-drafts", "finance-instruments", "finance-budget", "finance-cash-budget",

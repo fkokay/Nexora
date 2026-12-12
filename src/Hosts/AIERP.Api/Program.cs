@@ -4710,7 +4710,9 @@ salesInvoices.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal,
     catch (DbUpdateException) { return Results.Conflict(new { error = "Fatura ilişkili bir kayıt nedeniyle silinemedi. Sayfayı yenileyip bağlı işlemleri kontrol edin." }); }
     return Results.NoContent();
 });
-salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
+salesInvoices.MapPost("/", (StandaloneSalesInvoiceWriteRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
+    CreateStandaloneSalesInvoiceAsync(request, principal, db, ct, null));
+static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvoiceWriteRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct, RetailQuickSaleIntent? quickSale)
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     if (SalesInvoiceEDocumentFieldsValidation.Validate(request.EDocument) is { } metadataErrors) return Results.ValidationProblem(metadataErrors);
@@ -4728,6 +4730,8 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Satır miktarı, fiyat, iskonto veya KDV oranı geçersiz."] });
     await using var transaction = await db.Database.BeginTransactionAsync(ct);
     if (!await FiscalYearCloseEndpoints.LockTenantForPostingAsync(db, tenantId)) return Results.NotFound();
+    if (quickSale is null && await db.RetailQuickSaleIntents.AnyAsync(x => x.TenantId == tenantId && x.Id == request.RequestId, ct))
+        return Results.Conflict(new { error = "Bu istek anahtarı Hızlı Satış kaydına aittir." });
     var fingerprint = StandaloneSalesInvoiceReplay.Fingerprint(request);
     var priorActivities = await db.TenantDocumentActivities.AsNoTracking()
         .Where(x => x.TenantId == tenantId && x.DocumentType == DocumentActivityLog.SalesInvoice && x.Transition == "kes" && x.RequestId == request.RequestId)
@@ -4755,6 +4759,8 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
             prior.CustomerId, prior.Customer.Name, prior.InvoiceDate, prior.CurrencyCode, prior.Status, prior.GrandTotal, prior.Lines.Count, prior.CreatedAt,
             InvoiceType: prior.InvoiceType, ProjectId: prior.ProjectId, ProjectCode: prior.Project?.Code, ProjectName: prior.Project?.Name));
     }
+    if (quickSale is not null && !await RetailQuickSaleEndpoints.IsAllowedToPostAsync(db, quickSale, ct))
+        return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Hızlı Satış mağaza ataması değişti; bu satış kaydedilmedi." });
     // Only validation after the serialized replay lookup can certify that this command did not post.
     static IResult PostingValidationProblem(Dictionary<string, string[]> errors) =>
         Results.ValidationProblem(errors, extensions: new Dictionary<string, object?> { ["code"] = "sales_invoice_not_posted" });
@@ -4769,6 +4775,8 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     if (taxProfileError is not null) return Results.Conflict(new { code = "sales_invoice_not_posted", error = taxProfileError });
     var stockIds = request.Lines.Select(x => x.StockItemId).Distinct().ToArray();
     var stockItems = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && stockIds.Contains(x.Id) && x.IsActive).ToDictionaryAsync(x => x.Id, ct);
+    if (quickSale is not null && (customer.CurrencyCode != "TRY" || await RetailQuickSaleEndpoints.EligibleItemCountAsync(db, tenantId, stockIds, ct) != stockIds.Length))
+        return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Müşteri para birimi veya ürünün Hızlı Satış uygunluğu değişti."] });
     if (stockItems.Count != stockIds.Length) return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Fatura satırlarından biri bulunamadı veya aktif değil."] });
     if (request.Lines.GroupBy(x => x.StockItemId).Any(group => group.Count() > 1 && stockItems[group.Key].TrackingMode != InventoryTrackingMode.None))
         return PostingValidationProblem(new Dictionary<string, string[]> { ["lines"] = ["Lot/seri takibi olan bir stok faturada birden fazla satırda seçilemez; miktarları tek satırda birleştirin."] });
@@ -4810,6 +4818,8 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
     try { totals = SalesQuoteValidation.Sum(invoiceLines.Select(x => x.Amounts)); }
     catch (OverflowException) { return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Fatura toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }
     if (totals.GrandTotal <= 0) return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Cari borç kaydı oluşturulabilmesi için fatura toplamı sıfırdan büyük olmalıdır." });
+    if (quickSale is not null && !RetailQuickSaleEndpoints.MatchesTotals(quickSale, totals))
+        return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Fatura hesabı önizlemeyle artık eşleşmiyor. Fatura kaydedilmedi." });
     var stockWarehouseId = warehouse?.Id ?? Guid.Empty;
     var requiredByStock = invoiceLines.Where(x => x.Item.ItemKind != StockItemKind.Service).GroupBy(x => x.Item.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Input.Quantity));
     var currentBalances = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == stockWarehouseId && stockIds.Contains(x.StockItemId))
@@ -4819,7 +4829,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
             && x.Status == SalesOrderReservationStatus.Active && stockIds.Contains(x.OrderLine.StockItemId))
         .GroupBy(x => x.OrderLine.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Quantity - x.FulfilledQuantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity, ct);
-    var allowNegativeStock = await TenantOperationalSettingsEndpoints.AllowsNegativeStockAsync(db, tenantId);
+    var allowNegativeStock = quickSale is null && await TenantOperationalSettingsEndpoints.AllowsNegativeStockAsync(db, tenantId);
     foreach (var required in requiredByStock)
     {
         var available = currentBalances.GetValueOrDefault(required.Key) - reservedByStock.GetValueOrDefault(required.Key);
@@ -4908,7 +4918,7 @@ salesInvoices.MapPost("/", async (StandaloneSalesInvoiceWriteRequest request, Cl
         customer.Id, customer.Name, invoice.InvoiceDate, invoice.CurrencyCode, invoice.Status, invoice.GrandTotal, invoice.Lines.Count, invoice.CreatedAt, InvoiceType: invoice.InvoiceType,
         ProjectId: invoice.ProjectId, ProjectCode: invoice.ProjectId is { } standaloneProjectCodeId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectCodeId).Select(x => x.Code).SingleAsync(ct) : null,
         ProjectName: invoice.ProjectId is { } standaloneProjectNameId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectNameId).Select(x => x.Name).SingleAsync(ct) : null));
-});
+}
 salesInvoices.MapGet("/", async (string? q, Guid? customerId, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
@@ -5063,7 +5073,10 @@ salesInvoices.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, Te
         invoice.AccountingProfileCode, invoice.TaxBreakdownJson, invoice.InvoiceType, invoice.Notes,
         invoice.ProjectId, invoice.Project?.Code, invoice.Project?.Name));
 });
-salesInvoices.MapPost("/{id:guid}/collections", async (Guid id, CustomerCollectionWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
+salesInvoices.MapPost("/{id:guid}/collections", (Guid id, CustomerCollectionWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
+    CollectInvoicePaymentAsync(id, request, principal, db, null));
+RetailQuickSaleEndpoints.Map(app, CreateStandaloneSalesInvoiceAsync, CollectInvoicePaymentAsync);
+static async Task<IResult> CollectInvoicePaymentAsync(Guid id, CustomerCollectionWriteRequest request, ClaimsPrincipal principal, TenantDbContext db, RetailQuickSaleIntent? quickSale)
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var errors = new Dictionary<string, string[]>();
@@ -5082,6 +5095,8 @@ salesInvoices.MapPost("/{id:guid}/collections", async (Guid id, CustomerCollecti
     if (!tenantExists) return Results.NotFound();
     var invoice = await db.SalesInvoices.FromSqlInterpolated($"SELECT * FROM [dbo].[SalesInvoices] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync();
     if (invoice is null) return Results.NotFound();
+    if (quickSale is null && await db.RetailQuickSaleIntents.AnyAsync(x => x.TenantId == tenantId && x.CashRequestId == request.RequestId))
+        return Results.Conflict(new { error = "Bu tahsilat anahtarı Hızlı Satış kaydına aittir." });
     var existingCollection = await db.CustomerCollections.AsNoTracking().Include(x => x.Customer).Include(x => x.FinancialAccount).Include(x => x.Allocations)
         .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.RequestId == request.RequestId);
     if (existingCollection is not null)
@@ -5103,6 +5118,8 @@ salesInvoices.MapPost("/{id:guid}/collections", async (Guid id, CustomerCollecti
             existingCollection.CurrencyCode, existingCollection.PaymentMethod, existingCollection.Reference,
             existingCollection.Status, existingCollection.CreatedAt, existingCollection.FinancialAccountId, existingCollection.FinancialAccount?.Name));
     }
+    if (quickSale is not null && !await RetailQuickSaleEndpoints.IsAllowedToPostAsync(db, quickSale, CancellationToken.None))
+        return Results.Conflict(new { error = "Hızlı Satış mağaza veya kasa ataması değişti; tahsilat kaydedilmedi." });
     if (invoice.Status != SalesInvoiceStatus.Posted) return Results.Conflict(new { error = "İptal edilmiş faturaya tahsilat alınamaz." });
     var customer = await db.CustomerAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {invoice.CustomerId}").SingleOrDefaultAsync();
     if (customer is null) return Results.NotFound();
@@ -5146,7 +5163,7 @@ salesInvoices.MapPost("/{id:guid}/collections", async (Guid id, CustomerCollecti
         collection.Code, customer.Id, customer.Name, invoice.Id, invoice.Code, collection.CollectionDate, collection.Amount,
         collection.CurrencyCode, collection.PaymentMethod, collection.Reference, collection.Status, collection.CreatedAt,
         financialAccount?.Id, financialAccount?.Name));
-});
+}
 salesInvoices.MapPost("/{id:guid}/returns", async (Guid id, SalesReturnWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
