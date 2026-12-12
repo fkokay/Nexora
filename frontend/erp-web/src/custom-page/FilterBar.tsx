@@ -37,7 +37,12 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
   const hasActiveValues = values.search.trim() !== "" || filters.some((filter) => !isEmptyFilterValue(values.values[filter.key]));
   useEffect(() => {
     if (!moreOpen) return;
-    const close = (event: MouseEvent) => { if (moreRef.current && !moreRef.current.contains(event.target as Node)) setMoreOpen(false); };
+    const close = (event: MouseEvent) => {
+      const target = event.target as Node;
+      // On a narrow row, closing the popover can move Clear before its click is delivered.
+      // Let Clear finish its own click before it closes the popover.
+      if (moreRef.current && !moreRef.current.contains(target) && !clearCellRef.current?.contains(target)) setMoreOpen(false);
+    };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [moreOpen]);
@@ -161,7 +166,7 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
         </div>}
       </div>}
       <div ref={clearCellRef} className="tenant-page-form-card-cell tenant-page-filter-clear-cell">
-        <button type="button" className="tenant-page-filter-clear" disabled={!hasActiveValues} onClick={onClearAll}>Temizle</button>
+        <button type="button" className="tenant-page-filter-clear" disabled={!hasActiveValues} onClick={() => { onClearAll(); setMoreOpen(false); }}>Temizle</button>
       </div>
     </div>
     <div ref={moreProbeRef} className="tenant-page-filter-more-probe" aria-hidden="true"><button type="button" className="tenant-page-filter-more">＋ Daha fazla süzgeç (0)</button></div>
