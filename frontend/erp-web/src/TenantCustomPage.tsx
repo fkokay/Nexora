@@ -75,6 +75,7 @@ import { customFieldSpecs, customFieldValues, validateCustomFields, type CustomF
 import { countVariantDrafts } from "./inventory/variantDrafts";
 import { PageDialog, type ActionStatus } from "./custom-page/PageDialog";
 import { SalesInvoiceDetailHeader, SalesInvoiceDetailLines } from "./sales/SalesInvoiceDetailPresentation";
+import { PurchaseReceiptDetailFacts, PurchaseReceiptDetailStatus, PurchaseReceiptDetailTitle, PURCHASE_RECEIPT_LINE_WIDTHS } from "./purchasing/PurchaseReceiptDetailPresentation";
 import { PageImage } from "./custom-page/PageImage";
 import { CompactList, compactCell } from "./custom-page/CompactList";
 import { FilterBar } from "./custom-page/FilterBar";
@@ -127,6 +128,8 @@ type PageRuntime = {
   requestCreateStandard?: boolean;
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
+  purchaseReceiptStandard?: boolean;
+  compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
@@ -1591,6 +1594,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "recordHeader": {
       if (!runtime) return null;
       const raw = component.props ?? {};
+      if (runtime.compactPurchaseReceipt && component.id === "belgeBasligi") {
+        const selectedId = runtime.selections.liste?.id;
+        const state = runtime.states[runtime.queryNames.kabul];
+        const source = state?.rows[0];
+        const receipt = source && selectedId && source.id === selectedId ? source : undefined;
+        return <PurchaseReceiptDetailFacts key={component.id} receipt={receipt}
+          pending={!!selectedId && (!state?.ran || state.loading || (!!source && !receipt))} error={state?.error} />;
+      }
       if (runtime.compactSalesInvoice && component.id === "faturaBasligi") {
         const selectedId = runtime.selections.liste?.id;
         const invoiceState = runtime.states[runtime.queryNames.fatura];
@@ -1685,7 +1696,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             onCellLink={(row) => { const target = stockDocumentPage(row.documentType); if (target && typeof row.documentId === "string") openWorkspacePage({ page: target, params: { id: row.documentId }, replace: false, from: pageCode }); }} />;
         }
         const totals = Array.isArray(props.totals) ? props.totals.filter((code): code is string => typeof code === "string") : [];
-        const state = runtime.visibleRows(component, runtime.states[queryName]);
+        const queried = runtime.states[queryName];
+        const compactReceiptLines = runtime.compactPurchaseReceipt === true && component.id === "belgeSatirlari";
+        const selectedReceiptId = runtime.selections.liste?.id;
+        // Hide another receipt's rows during a fresh request; keep the existing query error/empty states.
+        const staleReceiptLines = compactReceiptLines && queried.ranWith?.id !== selectedReceiptId && !queried.error;
+        const state = staleReceiptLines ? { ...queried, rows: [], rowCount: 0, loading: true } : runtime.visibleRows(component, queried);
         const pager = runtime.tablePaging(component);
         let paging: TablePaging | undefined;
         if (pager) {
@@ -1735,6 +1751,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
         return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={title || "Kayıtlar"} description={description} style={style}
+          countInHeading={compactReceiptLines}
+          initialWidthsByCode={compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : undefined}
           formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} positiveToneColumns={idList(props.positiveToneColumns, 20)} totals={totals} density={props.density === "comfort" ? "comfort" : "dense"}
           selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined}
           onSelectedRowsChange={props.selectableRows === true && tableName ? (rows) => {
@@ -1805,7 +1823,20 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const compactInvoice = runtime.salesInvoiceStandard && component.id === "faturaPenceresi"
         && !canSave && props.presentation === "dialog" && ids.length === 3
         && ["faturaBasligi", "faturaDurumu", "faturaSekmeleri"].every((id) => ids.includes(id));
-      const inner: PageRuntime = runtime.record || compactInvoice ? { ...runtime, record: undefined, compactSalesInvoice: compactInvoice } : runtime;
+      // This is the built-in read-only receipts list dialog, never a published firm design or edit dialog.
+      const compactReceipt = runtime.purchaseReceiptStandard === true && component.id === "belgePenceresi"
+        && saveIds.length === 0 && props.presentation === "dialog" && ids.length === 3
+        && ["belgeBasligi", "belgeDurumu", "belgeSekmeleri"].every((id) => ids.includes(id))
+        && runtime.topLevelById.belgeBasligi?.type === "recordHeader" && runtime.topLevelById.belgeDurumu?.type === "section"
+        && runtime.topLevelById.belgeSekmeleri?.type === "tabs" && runtime.topLevelById.belgeSatirlari?.type === "dataTable"
+        && parseTabs(runtime.topLevelById.belgeSekmeleri.props?.tabs).length === 1
+        && parseTabs(runtime.topLevelById.belgeSekmeleri.props?.tabs)[0]?.ids.join(",") === "belgeSatirlari";
+      const selectedReceipt = compactReceipt ? runtime.selections.liste : undefined;
+      const detailReceipt = selectedReceipt?.id ? runtime.states[runtime.queryNames.kabul]?.rows[0] : undefined;
+      const receiptCode = detailReceipt && detailReceipt.id === selectedReceipt?.id ? detailReceipt.code : selectedReceipt?.code;
+      const receiptStatus = detailReceipt && detailReceipt.id === selectedReceipt?.id ? detailReceipt.status : undefined;
+      const inner: PageRuntime = runtime.record || compactInvoice || compactReceipt
+        ? { ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt } : runtime;
       const renderOwned = (id: string) => {
         if (compactInvoice && id === "faturaDurumu") return null; // Özete taşındı.
         const owned = runtime.topLevelById[id];
@@ -1827,10 +1858,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const footerStart = parts && parts.footer.length > 0 ? parts.footer.map((id) => <Fragment key={id}>{renderOwned(id)}</Fragment>) : undefined;
       // Kayıt penceresi açıkken (kısayollar pencere içinde çalışmaz) F2 İşlem Çubuğu'nun Yeni komutunu çalıştırır.
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
-      return <PageDialog key={component.id} id={component.id} title={compactInvoice ? "Satış faturası" : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
+      return <PageDialog key={component.id} id={component.id} title={compactInvoice ? "Satış faturası" : compactReceipt ? ["Mal kabul", textValue(receiptCode).trim()].filter(Boolean).join(" · ") : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
-        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : undefined} hideCloseFooter={compactInvoice}
-        open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned} ids={parts ? parts.body : ids} onNew={onNew}
+        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : undefined} hideCloseFooter={compactInvoice}
+        titleContent={compactReceipt ? <PurchaseReceiptDetailTitle code={receiptCode} /> : undefined}
+        headerEnd={compactReceipt ? <PurchaseReceiptDetailStatus status={receiptStatus} /> : undefined}
+        open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned}
+        ids={compactReceipt ? ["belgeBasligi", "belgeSatirlari"] : parts ? parts.body : ids} onNew={onNew}
         skeleton={parts !== null} footerStart={footerStart}
         save={canSave ? { label: textValue(props.saveLabel).trim() || "Kaydet", busy: runtime.dialogBusy[component.id] === true, run: () => runtime.saveDialog(component.id),
           ...(props.saveAndNew === true ? { andNew: () => runtime.saveDialog(component.id, true) } : {}) } : undefined}
@@ -4102,6 +4136,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const runtime: PageRuntime | undefined = isV2 ? {
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
+    purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
     unplaced,
     record: recordBlocks,

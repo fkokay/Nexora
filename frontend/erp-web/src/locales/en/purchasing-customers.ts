@@ -256,6 +256,10 @@ export const english: Record<string, string> = {
   'Tedarikçi faturası': 'Supplier invoice', 'Gönderen etiketi': 'Sender label', 'Çıkış deposu seçin': 'Select source warehouse', 'ödendi': 'paid',
   'Önce ödemeleri iptal edin': 'Cancel payments first', 'Alış faturasını iptal et': 'Cancel purchase invoice',
   // Purchase receipts
+  'Bağlı sipariş yok': 'No linked order',
+  'Bağlı siparişin numarası yok': 'The linked order has no number',
+  'Mal kabul yükleniyor…': 'Loading purchase receipt…',
+  'Mal kabul bulunamadı.': 'Purchase receipt not found.',
   'Tedarikçi siparişi': 'Supplier order', 'Tedarikçi siparişlerinden depoya giren mal kabul belgelerini inceleyin.': 'Review purchase receipt documents for goods received into the warehouse from supplier orders.',
   'Siparişe bağlı mal kabulleri burada listelenir.': 'Purchase receipts linked to orders are listed here.', 'Mal kabullerini belge, sipariş veya depo bilgisine göre daraltın.': 'Narrow purchase receipts by document, order or warehouse.',
   'Mal kabul, sipariş veya depo ara': 'Search purchase receipt, order or warehouse', 'Mal kabul kayıtları': 'Purchase receipt records', 'Mal kabulleri yükleniyor…': 'Loading purchase receipts…',

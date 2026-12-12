@@ -109,6 +109,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   onEditRows?: (rows: EditedRow[]) => void | Promise<void>;
   /** Renders the toolbar into this element (e.g. a page-level toolbar row) instead of above the table. */
   toolbarContainer?: HTMLElement | null;
+  /** Optional heading slot for the live result and selection count. Fullscreen keeps its own count. */
+  countContainer?: HTMLElement | null;
   /** Hides the grid's own XLSX/CSV buttons when the page offers export elsewhere. */
   hideExport?: boolean;
   /** With the grid's own export shown: hides only its CSV button (XLSX stays). */
@@ -512,6 +514,7 @@ export default function AdvancedDataGrid({
   onImportRows,
   onEditRows,
   toolbarContainer,
+  countContainer,
   hideExport = false,
   hideCsv = false,
   hideFilters = false,
@@ -2232,14 +2235,15 @@ export default function AdvancedDataGrid({
             <span>{toggle.label}</span>
           </button>
         ))}
-        <span className="advanced-grid-count">
-          {totalRows} {labels.rows}
-          {selectedRows.length > 0 && (
-            <b>
-              {selectedRows.length} {labels.selected}
-            </b>
-          )}
-        </span>
+        {(() => {
+          const count = <span className="advanced-grid-count">
+            {totalRows} {labels.rows}
+            {selectedRows.length > 0 && <b>{selectedRows.length} {labels.selected}</b>}
+          </span>;
+          return countContainer && !fullscreen
+            ? <><span className="advanced-grid-count-spacer" aria-hidden="true" />{createPortal(count, countContainer)}</>
+            : count;
+        })()}
         {onEditRows && selectionEnabled && (
           <>
             <button
