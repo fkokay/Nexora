@@ -51,7 +51,7 @@ public sealed class InventoryStockCountSqlAcceptanceTests(ITestOutputHelper outp
         var serialMoves = $"/api/warehouses/{warehouse.Id}/stock/{serial.Id}/transactions";
 
         Task<JsonElement> Move(Guid location, decimal quantity, string direction = "Receipt") => Send(operatorClient, HttpMethod.Post, moves,
-            new { entryDate = day, direction, quantity, unitCostBase = 5m, unitCode = "EA", storageLocationId = location, description = "Synthetic bin motion" },
+            new { entryDate = day, direction, quantity, unitCostBase = direction == "Receipt" ? 5m : (decimal?)null, unitCode = "EA", storageLocationId = location, description = "Synthetic bin motion" },
             HttpStatusCode.Created);
 
         await Move(a01.Id, 10);
