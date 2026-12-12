@@ -510,6 +510,7 @@ public static class StandaloneInventoryDocumentEndpoints
                 return Results.Conflict(new { error = $"{item.Code} için seçilen depo gözünde stok yetersiz.", locationBalance, requestedQuantity = requested });
         }
         var documentTrackingCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var salesUnitCosts = new Dictionary<Guid, decimal?>();
         foreach (var line in lines)
         {
             var item = await db.StockItems.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == line.StockItemId && x.IsActive, ct);
@@ -537,9 +538,16 @@ public static class StandaloneInventoryDocumentEndpoints
                 if (item.TrackingMode == InventoryTrackingMode.Lot && prior.Any(x => x.ExpiryDate != allocation.ExpiryDate))
                     return Results.Conflict(new { error = $"Lot {allocation.TrackingCode} için son kullanma tarihi değiştirilemez." });
             }
+            // Use the same dated stock cost snapshot as an order-linked dispatch. Invoicing stays separate.
+            var unitCost = line.UnitCost;
+            if (line.IsSales && !salesUnitCosts.TryGetValue(item.Id, out unitCost))
+            {
+                unitCost = await PurchaseReceiptCosting.WeightedAverageUnitCostBaseAsync(db, tenantId, item.Id, date, ct);
+                salesUnitCosts.Add(item.Id, unitCost);
+            }
             var direction = line.IsSales ? InventoryDirection.Issue : InventoryDirection.Receipt;
             var movement = new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouseId, StorageLocationId = line.StorageLocationId, StockItemId = item.Id, EntryDate = date, Direction = direction,
-                Quantity = line.Quantity, UnitCostBase = line.UnitCost, CostPending = line.CostPending, Description = $"{(line.IsSales ? "Satış irsaliyesi" : "Siparişsiz satın alma mal kabulü")} {code}",
+                Quantity = line.Quantity, UnitCostBase = unitCost, CostPending = line.CostPending, Description = $"{(line.IsSales ? "Satış irsaliyesi" : "Siparişsiz satın alma mal kabulü")} {code}",
                 StandaloneSalesDeliveryLineId = line.IsSales ? line.Id : null, StandalonePurchaseReceiptLineId = line.IsSales ? null : line.Id };
             foreach (var allocation in allocations) movement.Tracking.Add(new InventoryTransactionTrace { TenantId = tenantId, StockItemId = item.Id, TrackingMode = item.TrackingMode,
                 TrackingCode = allocation.TrackingCode.Trim(), Quantity = allocation.Quantity, ExpiryDate = allocation.ExpiryDate });
