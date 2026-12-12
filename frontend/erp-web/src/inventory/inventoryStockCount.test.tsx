@@ -77,7 +77,7 @@ describe("physical stock count",()=>{
     fireEvent.click(await screen.findByRole("button",{name:/Merkez Hammadde · A-03-02/}));
     fireEvent.click(await screen.findByRole("button",{name:"Farkları onayla"}));
     expect(approver).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button",{name:"Onayla",exact:true}));
+    fireEvent.click(screen.getByRole("button",{name:/^Onayla$/}));
     await waitFor(()=>expect(approver).toHaveBeenCalledWith({revision:1}));
     await screen.findByText("Sayım onaylandı. Yalnızca farklar stok hareketine işlendi.");
   });
