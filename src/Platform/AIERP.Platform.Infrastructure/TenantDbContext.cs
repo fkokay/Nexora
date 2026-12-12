@@ -42,9 +42,34 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     public DbSet<ManufacturingQuarantineRelease> ManufacturingQuarantineReleases => Set<ManufacturingQuarantineRelease>();
     public DbSet<InventoryStockCount> InventoryStockCounts => Set<InventoryStockCount>();
     public DbSet<InventoryStockCountLine> InventoryStockCountLines => Set<InventoryStockCountLine>();
+    public DbSet<RetailQuickSaleRegister> RetailQuickSaleRegisters => Set<RetailQuickSaleRegister>();
+    public DbSet<RetailQuickSaleIntent> RetailQuickSaleIntents => Set<RetailQuickSaleIntent>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<RetailQuickSaleRegister>(e =>
+        {
+            e.HasKey(x => new { x.TenantId, x.OperatorId });
+            e.Property(x => x.StoreName).HasMaxLength(100);
+            e.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.WarehouseId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CustomerAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.CustomerId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<FinancialAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.CashAccountId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<RetailQuickSaleIntent>(e =>
+        {
+            e.HasKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.OperatorId, x.CreatedAt });
+            e.HasIndex(x => new { x.TenantId, x.CashRequestId }).IsUnique().HasFilter("[CashRequestId] IS NOT NULL");
+            e.Property(x => x.RequestFingerprint).HasMaxLength(64).IsUnicode(false);
+            e.Property(x => x.CashAmount).HasPrecision(18, 2);
+            e.ToTable("RetailQuickSaleIntents", t => t.HasCheckConstraint("CK_RetailQuickSaleIntents_Cash",
+                "([CashRequestId] IS NULL AND [CashAmount] IS NULL AND [CashDate] IS NULL) OR ([CashRequestId] IS NOT NULL AND [CashAmount] IS NOT NULL AND [CashAmount] > 0 AND [CashDate] IS NOT NULL)"));
+        });
+
+
         modelBuilder.Entity<InventoryStockCount>(e =>
         {
             e.HasKey(x => new { x.TenantId, x.Id });

@@ -24,6 +24,7 @@ describe("audit labels", () => {
   });
 
   it("translates backend module and entity names for representative audit actions", () => {
+    expect(auditActionLabel("retail-quick-sale.register-updated")).toBe("Hızlı satış: kasa ataması güncellendi");
     expect(auditActionLabel("hr.payroll-workplace-calendar.list-viewed")).toBe("İşyeri çalışma takvimi: listesi görüntülendi");
     expect(auditActionLabel("finance.exchange-rate.imported")).toBe("Döviz kuru: içe aktarıldı");
     expect(auditActionLabel("manufacturing.quality-inspection.quarantined")).toBe("Kalite kontrol: karantinaya alındı");

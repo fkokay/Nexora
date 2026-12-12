@@ -239,6 +239,13 @@ public static class PlatformPermissionCatalog
             resource = Resources.First(x => x.ResourceType == "erp.tenant-customizations");
             explicitExecuteAction = true;
         }
+        else if (path.Equals("/api/sales/quick-sale", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/sales/quick-sale/", StringComparison.OrdinalIgnoreCase))
+        {
+            var cash = method.Equals("POST", StringComparison.OrdinalIgnoreCase) && normalizedRoute.EndsWith("/cash", StringComparison.OrdinalIgnoreCase);
+            resource = Resources.First(x => x.ResourceType == (cash ? "erp.customer-collections" : "erp.sales-invoices"));
+            explicitCreateAction = method.Equals("POST", StringComparison.OrdinalIgnoreCase);
+        }
         else if (path.StartsWith("/api/sales/invoices/", StringComparison.OrdinalIgnoreCase)
             && method.Equals("POST", StringComparison.OrdinalIgnoreCase)
             && normalizedRoute.EndsWith("/{id:guid}/returns", StringComparison.OrdinalIgnoreCase))

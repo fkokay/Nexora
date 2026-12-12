@@ -94,6 +94,7 @@ const PurchaseSupplierQuotesScreenPage = lazy(
   () => import("./PurchaseSupplierQuotesScreenPage"),
 );
 const SalesOrdersPage = lazy(() => import("./SalesOrdersPage"));
+const RetailQuickSalePage = lazy(() => import("./RetailQuickSalePage"));
 const SalesInvoicesPage = lazy(() => import("./SalesInvoicesPage"));
 const SalesDeliveriesScreenPage = lazy(
   () => import("./SalesDeliveriesScreenPage"),
@@ -473,6 +474,7 @@ function LegacyPageRouter({
         locale={locale}
       />
     );
+  if (page === "sales-quick-sale") return <RetailQuickSalePage token={token} />;
   if (page === "sales-distribution")
     return <SalesDistributionPage token={token} />;
   if (page === "sales-promotions" || page === "sales-campaign-performance")
