@@ -111,6 +111,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   toolbarContainer?: HTMLElement | null;
   /** Optional heading slot for the live result and selection count. Fullscreen keeps its own count. */
   countContainer?: HTMLElement | null;
+  /** Opt-in grids keep individual tools visible and wrap the toolbar on narrow layouts. */
+  wrapToolbarTools?: boolean;
   /** Hides the grid's own XLSX/CSV buttons when the page offers export elsewhere. */
   hideExport?: boolean;
   /** With the grid's own export shown: hides only its CSV button (XLSX stays). */
@@ -515,6 +517,7 @@ export default function AdvancedDataGrid({
   onEditRows,
   toolbarContainer,
   countContainer,
+  wrapToolbarTools = false,
   hideExport = false,
   hideCsv = false,
   hideFilters = false,
@@ -1483,6 +1486,11 @@ export default function AdvancedDataGrid({
   useEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar) return;
+    if (wrapToolbarTools) {
+      toolbar.classList.remove(collapsedToolsClass);
+      setToolsCollapsed(false);
+      return;
+    }
     let frame = 0;
     const measure = () => {
       frame = 0;
@@ -1516,7 +1524,7 @@ export default function AdvancedDataGrid({
       resizeObserver.disconnect();
       mutationObserver.disconnect();
     };
-  }, [toolbarContainer, fullscreen, externalToolbar, hideExport, exportInHeader, locale, hasGridTable]);
+  }, [toolbarContainer, fullscreen, externalToolbar, hideExport, exportInHeader, locale, hasGridTable, wrapToolbarTools]);
   useEffect(() => {
     if (!toolsCollapsed) setViewMenuOpen(false);
   }, [toolsCollapsed]);
@@ -1994,6 +2002,10 @@ export default function AdvancedDataGrid({
   const toolbarTarget = fullscreen ? null : toolbarContainer ?? null;
   const placeToolbar = (toolbar: ReactElement) =>
     toolbarTarget ? createPortal(toolbar, toolbarTarget) : toolbar;
+  const gridCount = <span className="advanced-grid-count">
+    {totalRows} {labels.rows}
+    {selectedRows.length > 0 && <b>{selectedRows.length} {labels.selected}</b>}
+  </span>;
   const headerExport = exportSlot
     ? createPortal(
         <>
@@ -2235,15 +2247,9 @@ export default function AdvancedDataGrid({
             <span>{toggle.label}</span>
           </button>
         ))}
-        {(() => {
-          const count = <span className="advanced-grid-count">
-            {totalRows} {labels.rows}
-            {selectedRows.length > 0 && <b>{selectedRows.length} {labels.selected}</b>}
-          </span>;
-          return countContainer && !fullscreen
-            ? <><span className="advanced-grid-count-spacer" aria-hidden="true" />{createPortal(count, countContainer)}</>
-            : count;
-        })()}
+        {countContainer && !fullscreen
+          ? <><span className="advanced-grid-count-spacer" aria-hidden="true" />{createPortal(gridCount, countContainer)}</>
+          : gridCount}
         {onEditRows && selectionEnabled && (
           <>
             <button
