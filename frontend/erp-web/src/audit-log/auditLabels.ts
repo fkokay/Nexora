@@ -534,6 +534,7 @@ function readableActionPart(value: string): string {
 }
 
 const actionLabels: Record<string, string> = {
+  "retail-quick-sale.register-updated": "Hızlı satış: kasa ataması güncellendi",
   "measure-unit.seeded": "Ölçü birimi listesi hazırlandı",
   "payment-term.seeded": "Ödeme vadesi listesi hazırlandı",
   "vat-rate.seeded": "KDV oranı listesi hazırlandı",
