@@ -8094,15 +8094,28 @@ generalLedger.MapGet("/sources", async (ClaimsPrincipal principal, TenantDbConte
                 LedgerMappingKeys.PurchaseTaxRecoverable, LedgerMappingKeys.PurchaseWithholdingPayable))
             .Concat(x.PurchaseReceiptId is { } accruedReceipt && purchaseReceiptDone.Contains(accruedReceipt) ? new[] { LedgerMappingKeys.PurchaseReceiptAccrual } : Array.Empty<string>()).Distinct().ToArray()
     }).ToList();
-    var purchaseReceipts = await db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseReceiptStatus.Posted
+    var purchaseReceiptSources = db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseReceiptStatus.Posted
             && !purchaseReceiptDone.Contains(x.Id) && !x.Invoices.Any(i => i.Status == PurchaseInvoiceStatus.Posted && purchaseDone.Contains(i.Id)))
         .OrderByDescending(x => x.ReceiptDate).Take(200).Select(x => new
         {
             id = x.Id, code = x.Code, entryDate = x.ReceiptDate,
-            amount = x.Lines.SelectMany(l => l.InventoryTransactions).Where(t => t.UnitCostBase.HasValue).Sum(t => t.Quantity * t.UnitCostBase!.Value),
+            costs = x.Lines.SelectMany(l => l.InventoryTransactions).Where(t => t.UnitCostBase.HasValue).Select(t => t.Quantity * t.UnitCostBase!.Value),
             currencyCode = tenantBaseCurrency, description = x.PurchaseOrder.Supplier.Name,
             requiredMappings = new[] { LedgerMappingKeys.InventoryAsset, LedgerMappingKeys.PurchaseReceiptAccrual }
-        }).ToListAsync();
+        });
+    // Receipt journals round each movement to base cents, then sum. SQL ROUND uses the same
+    // away-from-zero midpoint rule; the in-memory provider needs the explicit .NET rule.
+    var purchaseReceipts = db.Database.IsRelational()
+        ? await purchaseReceiptSources.Select(x => new
+        {
+            x.id, x.code, x.entryDate, amount = x.costs.Sum(cost => Math.Round(cost, 2)),
+            x.currencyCode, x.description, x.requiredMappings
+        }).ToListAsync()
+        : (await purchaseReceiptSources.ToListAsync()).Select(x => new
+        {
+            x.id, x.code, x.entryDate, amount = x.costs.Sum(cost => Math.Round(cost, 2, MidpointRounding.AwayFromZero)),
+            x.currencyCode, x.description, x.requiredMappings
+        }).ToList();
     var collectionRows = await db.CustomerCollections.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == CustomerCollectionStatus.Posted
             && !collectionDone.Contains(x.Id))
         .OrderByDescending(x => x.CollectionDate).Take(200).Select(x => new
