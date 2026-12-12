@@ -155,4 +155,3 @@ public sealed class IncomeStatementFiscalCloseSqlAcceptanceTests
 
     private static decimal Money(JsonElement item, string property) => item.GetProperty(property).GetDecimal();
 }
-
