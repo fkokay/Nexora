@@ -181,7 +181,7 @@ describe("manufacturing workbench pages",()=>{
     await details.findByRole("button", { name: "UE-66" });
     fireEvent.change(date, { target: { value: "2027-01-01" } });
     expect(details.queryByRole("button", { name: "UE-66" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /WC-1 2026-11-30/, pressed: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: /WC-1 2026-11-30/ })).toBeNull();
     fireEvent.change(date, { target: { value: "2027-01-02" } });
     expect(await details.findByText("Bu tarih aralığında çizelgelenmiş operasyon yok.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /WC-1 2027-01-02/, pressed: false })).toBeTruthy();
