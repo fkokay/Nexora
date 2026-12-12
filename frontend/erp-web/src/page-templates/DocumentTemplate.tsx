@@ -324,12 +324,13 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     const line = previewRates.get(draft.key);
     const entered = typeof draft.cells.currencyCode === "string" ? draft.cells.currencyCode.trim() : "";
     const source = currencyCodeOf(line?.enteredCurrencyCode) || (entered ? currencyCodeOf(entered) : documentCurrency);
-    if (!source) return "Satır para birimi henüz belirlenmedi";
-    if (!documentCurrency || source === documentCurrency) return source;
+    if (!source) return { text: "Satır para birimi henüz belirlenmedi" };
+    if (!documentCurrency || source === documentCurrency) return { text: source, unit: source };
     const rate = line?.exchangeRate ?? (!dirty ? num(draft.cells.exchangeRate) : NaN);
-    return Number.isFinite(rate) && rate > 0
+    const text = Number.isFinite(rate) && rate > 0
       ? `1 ${source} ≈ ${rateFigure.format(rate)} ${documentCurrency}`
       : `${source} → ${documentCurrency}`;
+    return { text, unit: `${source}→${documentCurrency}` };
   };
   const calcText = (column: GridColumn, draft: GridDraft) => {
     if (column.code === "availableQuantity") return available[draft.key] ?? "—";

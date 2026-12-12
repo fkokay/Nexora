@@ -223,6 +223,11 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect(header?.textContent).toContain("Satırlar");
     expect((header!.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
     fireEvent.click(add);
+    const price = screen.getByRole("spinbutton", { name: "Birim fiyat (satır 1)" });
+    const hint = window.document.getElementById(price.getAttribute("aria-describedby")!);
+    expect(hint?.textContent).toBe("Satır para birimi henüz belirlenmedi");
+    expect(hint?.classList.contains("sr-only")).toBe(true);
+    expect(price.parentElement?.querySelector(".tenant-page-grid-unit")).toBeNull();
     const stock = screen.getByRole("button", { name: "Stok (satır 1)" });
     fireEvent.click(stock);
     const popup = within(screen.getByRole("dialog", { name: "Stok seç" }));
@@ -316,7 +321,11 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     await waitFor(() => expect(price.value).toBe("1226325"), T);
     const priceHint = () => window.document.getElementById(price.getAttribute("aria-describedby") ?? "")?.textContent;
     expect(priceHint()).toBe("TRY → EUR");
+    const suffix = price.parentElement!.querySelector(".tenant-page-grid-unit");
+    expect(suffix?.textContent).toBe("TRY→EUR");
+    expect(suffix?.getAttribute("aria-hidden")).toBe("true");
     await waitFor(() => expect(priceHint()).toBe("1 TRY ≈ 0,020304568528 EUR"), T);
+    expect(suffix?.getAttribute("title")).toBe("1 TRY ≈ 0,020304568528 EUR");
     expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("24.900,00 EUR");
     expect(calls.find((c) => c.url === "/api/sales/orders/preview")?.body).toMatchObject({
       currencyCode: "EUR", lines: [{ currencyCode: "TRY", unitPrice: 1226325 }],

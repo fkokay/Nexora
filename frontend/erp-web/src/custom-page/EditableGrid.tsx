@@ -45,8 +45,8 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
   totals?: Record<string, number>;
   /** Hesaplanan (`calc`) hücrenin metni (sunucu önizlemesinden; yoksa "—"). */
   calcText?: (column: GridColumn, draft: GridDraft) => string;
-  /** Optional context for an entered value, visible and read by assistive technology. */
-  hintFor?: (column: GridColumn, draft: GridDraft) => string | undefined;
+  /** Context announced for an entered value; an optional compact unit sits inline with the input. */
+  hintFor?: (column: GridColumn, draft: GridDraft) => { text: string; unit?: string } | undefined;
   /** Satırın kilitli sütunları (`lockColumnsWhen`): hücre salt okunur "—" olarak çizilir. */
   lockedFor?: (draft: GridDraft) => ReadonlySet<string>;
 }) {
@@ -88,8 +88,10 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
         maxLength={column.inputType === "text" ? column.rules.maxLength : undefined}
         onChange={(event) => dispatch({ type: "edit", key: draft.key, code: column.code, value: column.rules.upperCase ? event.target.value.toUpperCase() : event.target.value })} />;
     return <td key={column.code} className={message ? "is-invalid" : undefined}>
-      {control}
-      {hint && <small id={hintId} className="tenant-page-grid-field-hint">{hint}</small>}
+      {hint
+        ? <div className="tenant-page-grid-input-unit">{control}{hint.unit && <span className="tenant-page-grid-unit" aria-hidden="true" title={hint.text}>{hint.unit}</span>}</div>
+        : control}
+      {hint && <span id={hintId} className="sr-only">{hint.text}</span>}
       {message && <small className="tenant-page-input-error">{message}</small>}
     </td>;
   };

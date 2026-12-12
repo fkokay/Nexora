@@ -225,7 +225,14 @@
 .belge-activity li { font-size: 12px; padding: 4px 0; border-bottom: 1px dashed var(--nx-line-soft); display: flex; flex-wrap: wrap; gap: 4px; }
 .belge-activity time { color: var(--nx-muted); margin-left: auto; }
 .belge-template-page .nx-document-lines-header { margin-block-end: 8px; }
-.belge-template-page .tenant-page-grid-field-hint { display: block; margin-top: 4px; white-space: normal; color: var(--nx-muted); font-size: 11px; }
+.belge-template-page .tenant-page-grid-input-unit {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; min-inline-size: 114px;
+}
+.belge-template-page .tenant-page-grid-input-unit > input { min-inline-size: 0; }
+.belge-template-page .tenant-page-grid-unit {
+  padding: 3px 5px; border-radius: 4px; background: var(--nx-canvas); color: var(--nx-muted);
+  font: 600 11px/1.2 var(--nx-font); white-space: nowrap;
+}
 .belge-note { color: var(--nx-muted); font-size: 12px; margin: 0 0 6px; }
 .belge-totals dl { margin: 0; }
 .belge-totals dl > div { display: flex; justify-content: space-between; padding: 3px 0; font-variant-numeric: tabular-nums; }
@@ -340,6 +347,16 @@
 .belge-template-page .page-shell > .nx-action-bar-slot { display: none !important; }
 .belge-template-page .page-shell-bar { padding: 8px 10px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
 .belge-template-page .belge-fields { padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); }
+
+/* Align the document heading fields without altering the calendar buttons or row pickers. */
+#root .belge-template-page .belge-fields { --nx-document-header-control-h: max(36px, var(--nx-tpl-control-h)); }
+#root .belge-template-page .belge-fields :is(.belge-field-control > input:not(.searchable-record-validity), .belge-field-control > select,
+  .belge-field-control > .searchable-record-trigger, .belge-field .erp-date-input > input, .belge-field .tenant-page-lookup-control > input) {
+  box-sizing: border-box; height: var(--nx-document-header-control-h); min-height: var(--nx-document-header-control-h);
+}
+@media (pointer: coarse) {
+  #root .belge-template-page .belge-fields { --nx-document-header-control-h: max(44px, var(--nx-tpl-control-h)); }
+}
 
 /* Stock is the primary field in document lines. Keep the scroll inside the table on narrow workspaces. */
 .belge-template-page [data-grid="belge-satirlar"],
