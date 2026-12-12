@@ -286,6 +286,7 @@ app.MapFinanceSystemPageEndpoints();
 app.MapTenantLicenseEndpoints();
 app.MapPaymentInstrumentEndpoints();
 app.MapInventoryTrackingInquiryEndpoints();
+app.MapInventoryStockCountEndpoints();
 app.MapInventoryStockWidgetEndpoints();
 app.MapSalesOrderEndpoints();
 app.MapSalesOrderTransitionEndpoints();
@@ -3187,6 +3188,8 @@ warehouses.MapPost("/{warehouseId:guid}/stock/{stockItemId:guid}/transactions/{e
     var original = await db.InventoryTransactions.FromSqlInterpolated($"SELECT * FROM [dbo].[InventoryTransactions] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [WarehouseId] = {warehouseId} AND [StockItemId] = {stockItemId} AND [Id] = {entryId}").SingleOrDefaultAsync();
     if (original is null) return Results.NotFound();
     if (original.InventoryTransferId is not null) return Results.Conflict(new { error = "Depo transferi yalnızca transferin tamamı olarak iptal edilebilir." });
+    if (await db.InventoryStockCountLines.AnyAsync(x => x.TenantId == tenantId && x.MovementId == original.Id))
+        return Results.Conflict(new { error = "Sayım hareketi yalnız Stok Sayımı ekranından fişin tamamıyla geri alınabilir." });
     if (original.ManufacturingOrderId is not null && await db.ManufacturingQualityInspections.AnyAsync(x => x.TenantId == tenantId && x.QuarantineSourceReceiptId == original.Id))
         return Results.Conflict(new { error = "Karantinaya bağlı üretim girişi manuel ters kayıtla iptal edilemez." });
     if (original.SalesDeliveryLineId is not null) return Results.Conflict(new { error = "Satış irsaliyesi hareketi, irsaliye iptal işlemiyle geri alınmalıdır." });
@@ -7815,6 +7818,8 @@ var ledgerMappingLabels = new Dictionary<string, string>(StringComparer.Ordinal)
     [LedgerMappingKeys.InventoryAsset] = "Stok maliyet hareketi · stok hesabı",
     [LedgerMappingKeys.InventoryReturnCostOffset] = "İade stok hareketi · maliyet karşı hesabı",
     [LedgerMappingKeys.InventoryRevaluationOffset] = "Stok yeniden değerleme · karşı hesap",
+    [InventoryStockCountEndpoints.ShortageMapping] = "Stok sayım noksanı · karşı hesap",
+    [InventoryStockCountEndpoints.SurplusMapping] = "Stok sayım fazlası · karşı hesap",
     [LedgerMappingKeys.InventoryLandedCostOffset] = "Ek maliyet · karşı hesap",
     [LedgerMappingKeys.InventoryReversalOffset] = "Stok ters kayıt · karşı hesap",
     [LedgerMappingKeys.FixedAssetDepreciationExpense] = "Sabit kıymet · amortisman gideri",

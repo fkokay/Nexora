@@ -40,9 +40,46 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     public DbSet<PayrollPriorEmployerTaxBaseDeclaration> PayrollPriorEmployerTaxBaseDeclarations => Set<PayrollPriorEmployerTaxBaseDeclaration>();
     public DbSet<CreditSecurityAlertDismissal> CreditSecurityAlertDismissals => Set<CreditSecurityAlertDismissal>();
     public DbSet<ManufacturingQuarantineRelease> ManufacturingQuarantineReleases => Set<ManufacturingQuarantineRelease>();
+    public DbSet<InventoryStockCount> InventoryStockCounts => Set<InventoryStockCount>();
+    public DbSet<InventoryStockCountLine> InventoryStockCountLines => Set<InventoryStockCountLine>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<InventoryStockCount>(e =>
+        {
+            e.HasKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.WarehouseId, x.LocationId, x.Status });
+            e.HasIndex(x => new { x.TenantId, x.CutoffAt });
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Revision).IsConcurrencyToken();
+            e.Property(x => x.MovementFingerprint).HasMaxLength(64).IsUnicode(false);
+            e.Property(x => x.PostedFingerprint).HasMaxLength(64).IsUnicode(false);
+            e.Property(x => x.ReversalReason).HasMaxLength(240);
+            e.HasOne<WarehouseLocation>().WithMany().HasForeignKey(x => new { x.TenantId, x.WarehouseId, Id = x.LocationId })
+                .HasPrincipalKey(x => new { x.TenantId, x.WarehouseId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<InventoryStockCountLine>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.TenantId, x.CountId, x.StockItemId, x.TrackingCode }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.MovementId }).IsUnique().HasFilter("[MovementId] IS NOT NULL");
+            e.Property(x => x.ItemCode).HasMaxLength(100);
+            e.Property(x => x.ItemName).HasMaxLength(240);
+            e.Property(x => x.UnitCode).HasMaxLength(8);
+            e.Property(x => x.TrackingCode).HasMaxLength(80);
+            e.Property(x => x.TrackingMode).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.ExpectedQuantity).HasPrecision(18, 4);
+            e.Property(x => x.CountedQuantity).HasPrecision(18, 4);
+            e.Property(x => x.Note).HasMaxLength(240);
+            e.HasOne<InventoryStockCount>().WithMany(x => x.Lines).HasForeignKey(x => new { x.TenantId, Id = x.CountId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<StockItem>().WithMany().HasForeignKey(x => new { x.TenantId, x.StockItemId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<InventoryTransaction>().WithMany().HasForeignKey(x => new { x.TenantId, x.MovementId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        });
+
+
         modelBuilder.Entity<Warehouse>(e =>
         {
             e.HasIndex(x => x.TenantId, "IX_Warehouses_QualityQuarantine").IsUnique().HasFilter("[IsQualityQuarantine] = 1");

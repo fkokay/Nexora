@@ -81,7 +81,7 @@ export const STANDALONE_PAGES: string[] = [
   "sales-purchase-order-create",
 ];
 
-const warehousePages = ["inventory-warehouses", "inventory-transfers", "inventory-transfer-document", "inventory-locations", "warehouse-location-report", "warehouse-transfer-report"];
+const warehousePages = ["inventory-warehouses", "inventory-stock-count", "inventory-transfers", "inventory-transfer-document", "inventory-locations", "warehouse-location-report", "warehouse-transfer-report"];
 
 export const moduleMenus: ModuleMenu[] = [
   {
