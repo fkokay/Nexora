@@ -121,6 +121,6 @@ public sealed class RetailQuickSaleSqlAcceptanceTests(ITestOutputHelper output)
         using var res = await client.SendAsync(req);
         var raw = await res.Content.ReadAsStringAsync();
         Assert.True(res.StatusCode == expected, $"{method} {path}: expected {(int)expected}, got {(int)res.StatusCode}: {raw}");
-        return JsonDocument.Parse(raw).RootElement.Clone();
+        return string.IsNullOrWhiteSpace(raw) ? default : JsonDocument.Parse(raw).RootElement.Clone();
     }
 }
