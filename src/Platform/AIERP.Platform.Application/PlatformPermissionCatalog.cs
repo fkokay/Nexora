@@ -63,6 +63,7 @@ public static class PlatformPermissionCatalog
         new("erp.tenant-company-profile", "/api/tenant-company-profile", "Tenant legal company profile"),
         new("erp.screen-views", "/api/screen-views", "Tenant built-in ERP screen layouts"),
         new("erp.inventory-transfers", "/api/warehouses/transfers", "Warehouse transfers"),
+        new("erp.inventory-stock-counts", "/api/warehouses/stock-counts", "Physical inventory counts"),
         new("erp.inventory-cost-adjustments", "/api/warehouses/cost-adjustments", "Inventory landed costs and revaluation"),
         new("erp.sales-requests", "/api/sales/requests", "Sales requests"),
         new("erp.sales-quotes", "/api/sales/quotes", "Sales quotes"),
@@ -270,6 +271,13 @@ public static class PlatformPermissionCatalog
         {
             resource = Resources.First(x => x.ResourceType == "erp.general-ledger");
             explicitCreateAction = true;
+        }
+        else if (path.StartsWith("/api/warehouses/stock-counts/", StringComparison.OrdinalIgnoreCase)
+            && method.Equals("POST", StringComparison.OrdinalIgnoreCase)
+            && (normalizedRoute.EndsWith("/approve", StringComparison.OrdinalIgnoreCase) || normalizedRoute.EndsWith("/reverse", StringComparison.OrdinalIgnoreCase)))
+        {
+            resource = Resources.First(x => x.ResourceType == "erp.inventory-stock-counts");
+            explicitExecuteAction = true;
         }
         else if (path.StartsWith("/api/warehouses/transfers", StringComparison.OrdinalIgnoreCase))
             resource = Resources.First(x => x.ResourceType == "erp.inventory-transfers");

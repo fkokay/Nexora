@@ -43,7 +43,7 @@ const standardListPages = new Set([
   "hr-employees", "hr-leave-requests", "hr-attendance", "hr-workplace-calendar", "hr-period-summary",
   "manufacturing-cost-variance", "manufacturing-recipes", "manufacturing-work-centers", "manufacturing-setup-families",
   "manufacturing-orders", "manufacturing-operations", "manufacturing-mrp", "manufacturing-capacity", "manufacturing-quality", "manufacturing-completions", "manufacturing-oee", "inventory-tracking", "inventory-stock-movements",
-  "inventory-cost", "inventory-locations", "inventory-stock", "inventory-warehouses", "inventory-transfers",
+  "inventory-cost", "inventory-locations", "inventory-stock", "inventory-warehouses", "inventory-stock-count", "inventory-transfers",
   "commercial-contracts", "sales-distribution", "sales-promotions", "sales-campaign-performance", "sales-purchase-delivery-notes",
   "sales-quotes", "sales-requests", "sales-purchase-quotes", "sales-orders", "sales-invoices",
   "sales-deliveries", "sales-purchasing", "sales-purchase-invoices", "sales-purchase-receipts", "sales-purchase-invoice-entry",

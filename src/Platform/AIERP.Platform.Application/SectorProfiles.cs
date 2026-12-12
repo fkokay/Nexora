@@ -34,7 +34,7 @@ public static class SectorProfiles
     private static readonly string[] Goods =
     [
         "sales-deliveries", "sales-purchase-delivery-notes", "sales-purchase-receipts",
-        "inventory-warehouses", "inventory-transfers", "inventory-locations", "inventory-tracking",
+        "inventory-warehouses", "inventory-stock-count", "inventory-transfers", "inventory-locations", "inventory-tracking",
         "inventory-stock-balance-report", "inventory-stock-movement-report", "warehouse-location-report", "warehouse-transfer-report"
     ];
 

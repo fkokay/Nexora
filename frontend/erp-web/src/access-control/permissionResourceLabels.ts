@@ -20,6 +20,7 @@ export const permissionResourceLabels: Record<string, string> = {
   "erp.customers": "Cari hesaplar",
   "erp.stock-items": "Stok kartları ve birimleri",
   "erp.warehouses": "Depolar ve stok bakiyeleri",
+  "erp.inventory-stock-counts": "Fiziksel stok sayımı",
   "erp.manufacturing": "Üretim ve malzeme planlama",
   "erp.human-resources": "Personel ve insan kaynakları",
   "erp.payroll-compensation": "Ücret ve bordro bilgileri",

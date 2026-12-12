@@ -12974,6 +12974,41 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         },
                         new
                         {
+                            Code = "erp.inventory-stock-counts.read",
+                            Action = "read",
+                            Description = "read · Physical inventory counts",
+                            ResourceType = "erp.inventory-stock-counts"
+                        },
+                        new
+                        {
+                            Code = "erp.inventory-stock-counts.create",
+                            Action = "create",
+                            Description = "create · Physical inventory counts",
+                            ResourceType = "erp.inventory-stock-counts"
+                        },
+                        new
+                        {
+                            Code = "erp.inventory-stock-counts.update",
+                            Action = "update",
+                            Description = "update · Physical inventory counts",
+                            ResourceType = "erp.inventory-stock-counts"
+                        },
+                        new
+                        {
+                            Code = "erp.inventory-stock-counts.delete",
+                            Action = "delete",
+                            Description = "delete · Physical inventory counts",
+                            ResourceType = "erp.inventory-stock-counts"
+                        },
+                        new
+                        {
+                            Code = "erp.inventory-stock-counts.execute",
+                            Action = "execute",
+                            Description = "execute · Physical inventory counts",
+                            ResourceType = "erp.inventory-stock-counts"
+                        },
+                        new
+                        {
                             Code = "erp.inventory-cost-adjustments.read",
                             Action = "read",
                             Description = "read · Inventory landed costs and revaluation",
@@ -20005,14 +20040,6 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTimeOffset?>("AuditLastPurgeAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("AuditRetentionDays")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(365);
-
                     b.Property<Guid?>("ArchiveRevision")
                         .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");
@@ -20028,6 +20055,14 @@ namespace AIERP.Platform.Infrastructure.Migrations
 
                     b.Property<bool?>("ArchivedWasActive")
                         .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("AuditLastPurgeAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("AuditRetentionDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(365);
 
                     b.Property<string>("BaseCurrencyCode")
                         .IsRequired()
@@ -20908,8 +20943,8 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .HasColumnType("varchar(16)");
 
                     b.Property<string>("RequestFingerprint")
-                        .IsUnicode(false)
                         .HasMaxLength(80)
+                        .IsUnicode(false)
                         .HasColumnType("varchar(80)");
 
                     b.Property<Guid?>("RequestId")

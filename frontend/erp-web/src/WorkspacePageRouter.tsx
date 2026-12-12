@@ -70,6 +70,7 @@ const ForeignTradePage = lazy(() => import("./ForeignTradePage"));
 const ForeignTradeReportsPage = lazy(() => import("./ForeignTradeReportsPage"));
 const WarehouseLocationsPage = lazy(() => import("./WarehouseLocationsPage"));
 const InventoryTrackingPage = lazy(() => import("./InventoryTrackingPage"));
+const InventoryStockCountPage = lazy(() => import("./InventoryStockCountPage"));
 const InventoryMovementsPage = lazy(() => import("./InventoryMovementsPage"));
 const FinanceBudgetPage = lazy(() => import("./FinanceBudgetPage"));
 const DirectCashBudgetPage = lazy(() => import("./DirectCashBudgetPage"));
@@ -428,6 +429,7 @@ function LegacyPageRouter({
         onDevelopStarter={onDevelopModuleStarter}
       />
     );
+  if (page === "inventory-stock-count") return <InventoryStockCountPage token={token} />;
   if (page === "inventory-tracking")
     return <InventoryTrackingPage token={token} />;
   if (page === "inventory-stock-balance-report") return <InventoryReportsPage token={token} kind="balance" locale={locale} />;

@@ -23,7 +23,7 @@ public static class JournalReversalRules
         ["PurchaseInvoice"] = "Alış faturası", ["StandaloneInvoiceDraft"] = "Serbest fatura", ["PurchaseReceipt"] = "Mal kabul",
         ["SalesDelivery"] = "Satış irsaliyesi", ["SalesReturn"] = "Satış iadesi", ["SupplierReturn"] = "Alış iadesi",
         ["CustomerCollection"] = "Tahsilat", ["SupplierPayment"] = "Tedarikçi ödemesi", ["FxRevaluation"] = "Kur değerleme",
-        ["InventoryCostAdjustment"] = "Stok maliyet düzeltmesi", ["ForeignTradeCostDistribution"] = "Dış ticaret masraf dağıtımı", ["FiscalYearClose"] = "Dönem kapanışı", ["FiscalYearOpening"] = "Dönem açılışı",
+        ["InventoryStockCount"] = "Stok sayımı", ["InventoryStockCountReversal"] = "Stok sayımı ters fişi", ["InventoryCostAdjustment"] = "Stok maliyet düzeltmesi", ["ForeignTradeCostDistribution"] = "Dış ticaret masraf dağıtımı", ["FiscalYearClose"] = "Dönem kapanışı", ["FiscalYearOpening"] = "Dönem açılışı",
         ["PaymentInstrumentEvent"] = "Çek / senet", ["FixedAssetAcquisition"] = "Sabit kıymet edinimi",
         ["FixedAssetDepreciation"] = "Amortisman", ["FixedAssetDisposal"] = "Sabit kıymet çıkışı",
         ["CreditFacilityInterestAccrual"] = "Kredi faiz tahakkuku", ["CreditFacilityMovementReversal"] = "Kredi hareketi ters kaydı"
