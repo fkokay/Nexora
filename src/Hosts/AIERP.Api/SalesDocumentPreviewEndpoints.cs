@@ -45,18 +45,32 @@ internal static class SalesDocumentPreviewEndpoints
     private static async Task<IResult> PreviewInvoiceAsync(SalesInvoicePreviewRequest request, Guid tenantId, TenantDbContext db, CancellationToken ct)
     {
         var lines = request.Lines?.Select(x => x.ToWrite()).ToArray();
-        if (request.CustomerId == Guid.Empty || lines is null || lines.Length == 0 || lines.Length > MaxInvoiceLines)
+        var provisional = request.Provisional && request.CustomerId == Guid.Empty;
+        if ((!provisional && request.CustomerId == Guid.Empty) || lines is null || lines.Length == 0 || lines.Length > MaxInvoiceLines)
             return Invalid("invoice", "Müşteri seçin ve 1–200 fatura satırı ekleyin.");
         if (lines.Any(x => x.StockItemId == Guid.Empty || x.Quantity <= 0 || x.Quantity > MaxQuantityOrPrice || x.Quantity != decimal.Round(x.Quantity, 4)
             || x.UnitPrice < 0 || x.UnitPrice > MaxQuantityOrPrice || x.DiscountPercent is < 0 or > 100 || x.VatPercent is < 0 or > 100))
             return Invalid("lines", "Satır miktarı, fiyat, iskonto veya KDV oranı geçersiz.");
-        var customer = await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == request.CustomerId, ct);
-        if (!IsSalesCustomer(customer)) return Invalid("customerId", "Aktif bir müşteri seçilmelidir.");
+        var customer = provisional ? null
+            : await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == request.CustomerId, ct);
+        if (!provisional && !IsSalesCustomer(customer)) return Invalid("customerId", "Aktif bir müşteri seçilmelidir.");
         var (taxProfile, taxProfileError) = await AccountingRuleProfileEndpoints.ResolveDocumentProfileAsync(db, tenantId, request.InvoiceDate, request.AccountingProfileCode, ct);
         if (taxProfileError is not null) return Results.Conflict(new { error = taxProfileError });
         var stockIds = lines.Select(x => x.StockItemId).Distinct().ToArray();
         var stockItems = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && stockIds.Contains(x.Id) && x.IsActive).ToDictionaryAsync(x => x.Id, ct);
         if (stockItems.Count != stockIds.Length) return Invalid("lines", "Fatura satırlarından biri bulunamadı veya aktif değil.");
+        // A preliminary estimate can only add prices with one known stock currency. Never infer an exchange rate,
+        // trust an entered currency that differs from the stock card, or change customer-based invoice amounts.
+        var currency = customer?.CurrencyCode;
+        if (provisional)
+        {
+            currency = stockItems[lines[0].StockItemId].PriceCurrencyCode?.Trim().ToUpperInvariant();
+            if (currency is not { Length: 3 } || currency.Any(c => c is < 'A' or > 'Z')
+                || lines.Any(line => line.ExchangeRateToQuoteCurrency is not null
+                    || !string.Equals(line.CurrencyCode?.Trim(), currency, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(stockItems[line.StockItemId].PriceCurrencyCode?.Trim(), currency, StringComparison.OrdinalIgnoreCase)))
+                return Invalid("currencyCode", "Stok dövizleri farklı veya bilinmiyor. Fatura toplamını hesaplamak için aktif bir müşteri seçin.");
+        }
         var normalized = new List<SalesQuoteLineWriteRequest>();
         foreach (var input in lines)
         {
@@ -67,7 +81,7 @@ internal static class SalesDocumentPreviewEndpoints
         }
         try
         {
-            return Results.Ok(SalesDocumentCalculator.InvoicePreview(customer!.CurrencyCode, taxProfile, request.InvoiceDate, normalized,
+            return Results.Ok(SalesDocumentCalculator.InvoicePreview(currency!, taxProfile, request.InvoiceDate, normalized,
                 request.Lines!.Select(x => x.RowKey).ToArray()));
         }
         catch (OverflowException) { return Results.Conflict(new { error = "Fatura toplamı desteklenen decimal(18,2) sınırını aşıyor." }); }

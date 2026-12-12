@@ -237,9 +237,13 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const lines = useMemo(() => grid.rows.map((row) => lineRequest(row, binding)), [grid.rows, binding, unpricedLines]);
   const headerValues = { code: header.code, customerId: header.customerId, salespersonEmployeeId: header.salespersonEmployeeId,
     currencyCode: header.currencyCode, values: header.values, prospectCustomerName: header.prospectCustomerName, requestId: requestId.current };
-  const calculationInput = lines.some(Boolean) ? binding.previewBody(headerValues, lines.filter((x): x is PreviewLineRequest => !!x)) : null;
+  const awaitingInvoiceCustomer = standaloneInvoice && !header.customerId;
+  const linesToCalculate = lines.filter((line, index): line is PreviewLineRequest => !!line &&
+    (!awaitingInvoiceCustomer || String(grid.rows[index].cells.unitPrice ?? "").trim() !== ""));
+  const calculationInput = linesToCalculate.length ? binding.previewBody(headerValues, linesToCalculate) : null;
   const calculation = useDocumentCalculation(binding, calculationInput, token, editable && dirty && !sample);
-  const preview: OrderPreview | null = dirty ? calculation.result : null;
+  // A draft invoice must not retain a provisional or a prior customer's total after any input changes.
+  const preview: OrderPreview | null = dirty ? (standaloneInvoice ? calculation.currentResult : calculation.result) : null;
   // Değişiklik yoksa tutarlar kayıttan, değişiklik varsa yalnız sunucu hesabından gelir (hesap gelene kadar "—").
   const lineAmounts = useMemo(() => {
     const map: Record<string, Record<string, number>> = {};
@@ -281,6 +285,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     // Talep satırı bağı yalnız aynı stokta geçerlidir.
     if (draft.cells.salesRequestLineNumber && value !== draft.cells.stockItemId) dispatch({ type: "edit", key: draft.key, code: "salesRequestLineNumber", value: "" });
     dispatch({ type: "edit", key: draft.key, code: "exchangeRate", value: "" });
+    if (standaloneInvoice && value !== draft.cells.stockItemId)
+      dispatch({ type: "edit", key: draft.key, code: "currencyCode", value: "" });
     fillFor.current[draft.key] = value;
     if (!value || !model) return;
     const fills = model.fills.stockItemId ?? [];
@@ -592,6 +598,11 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         </section>}
         <Mark id={layout.ids.summary} />
         <section className="belge-totals" aria-label="Toplamlar" aria-busy={calculation.pending || undefined}><h3>Toplamlar</h3>
+          {awaitingInvoiceCustomer && <p className="belge-note" role="status">
+            {preview
+              ? `Stok döviziyle ön hesap (${preview.currencyCode}). Fatura tutarı için aktif bir müşteri seçin.`
+              : "Fatura dövizi ve tutarı için aktif bir müşteri seçin."}
+          </p>}
           {binding.kind === "inventory-transfer" ? <dl>
             <div><dt>Satır sayısı</dt><dd>{doc?.doc.lines.length ?? grid.rows.filter((row) => row.cells.stockItemId).length}</dd></div>
             <div className="is-grand"><dt>Toplam miktar</dt><dd>{(doc?.amounts.grandTotal ?? grid.rows.reduce((sum, row) => sum + (Number(String(row.cells.quantity ?? "0").replace(",", ".")) || 0), 0)).toLocaleString("tr-TR")}</dd></div>

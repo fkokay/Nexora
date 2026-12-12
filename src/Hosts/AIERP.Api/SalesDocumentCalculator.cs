@@ -205,7 +205,7 @@ public sealed record SalesPreviewLineRequest(Guid StockItemId, decimal Quantity,
 
 /// <summary>The fields of a standalone invoice write that its amounts depend on (other write fields are accepted and ignored).</summary>
 public sealed record SalesInvoicePreviewRequest(Guid CustomerId, DateOnly InvoiceDate, IReadOnlyList<SalesPreviewLineRequest>? Lines,
-    Guid? WarehouseId = null, string? AccountingProfileCode = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale);
+    Guid? WarehouseId = null, string? AccountingProfileCode = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale, bool Provisional = false);
 
 /// <summary>The fields of a quote write that its amounts depend on (other write fields are accepted and ignored).</summary>
 public sealed record SalesQuotePreviewRequest(DateOnly QuoteDate, DateOnly ValidUntil, string CurrencyCode, IReadOnlyList<SalesPreviewLineRequest>? Lines,

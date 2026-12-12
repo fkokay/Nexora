@@ -134,7 +134,7 @@ export type DocumentBinding = {
   dateFields: string[]; textFields: string[];
   newValues: () => Record<string, string>;
   valuesOf: (entity: Record<string, unknown>) => Record<string, string>;
-  /** Hesap ucunun gövdesi; müşteri (ya da teklif alıcısı) yoksa null. */
+  /** Hesap ucunun gövdesi; bu belge için yeterli girdi yoksa null. */
   previewBody: (h: HeaderValues, lines: PreviewLineRequest[]) => Record<string, unknown> | null;
   writeBody: (h: HeaderValues, lines: WriteLine[], customFields: Record<string, string | null>, existing?: Record<string, unknown>) => Record<string, unknown>;
 };
@@ -219,9 +219,16 @@ const INVOICE_BINDING: DocumentBinding = {
   valuesOf: (e) => ({ invoiceDate: str(e.invoiceDate) || today(), warehouseId: str(e.warehouseId), warehouseIdLabel: str(e.warehouseName),
     invoiceType: str(e.invoiceType) || "Wholesale", accountingProfileCode: str(e.accountingProfileCode), accountingProfileCodeLabel: str(e.accountingProfileCode),
     eDocumentScenario: str(e.eDocumentScenario), eDocumentTypeCode: str(e.eDocumentTypeCode), eDocumentRecipientAlias: str(e.eDocumentRecipientAlias), projectId: str(e.projectId), projectIdLabel: str(e.projectName) || str(e.projectCode), notes: str(e.notes) }),
-  previewBody: (h, lines) => h.customerId
-    ? { customerId: h.customerId, invoiceDate: h.values.invoiceDate, warehouseId: h.values.warehouseId || undefined,
-      accountingProfileCode: h.values.accountingProfileCode || undefined, invoiceType: h.values.invoiceType || "Wholesale", lines } : null,
+  previewBody: (h, lines) => {
+    const stockCurrency = lines[0]?.currencyCode?.trim().toUpperCase();
+    const provisional = !h.customerId && /^[A-Z]{3}$/.test(stockCurrency ?? "")
+      && lines.every((line) => line.currencyCode?.trim().toUpperCase() === stockCurrency && line.exchangeRateToQuoteCurrency === undefined);
+    return h.customerId || provisional
+      ? { ...(h.customerId ? { customerId: h.customerId } : { provisional: true }), invoiceDate: h.values.invoiceDate,
+        warehouseId: h.values.warehouseId || undefined, accountingProfileCode: h.values.accountingProfileCode || undefined,
+        invoiceType: h.values.invoiceType || "Wholesale", lines }
+      : null;
+  },
   // Fatura kesilince değişmez; kayıt tek yazmadır (fatura + irsaliye). e-Arşiv ayrıntıları Belge'de yoktur, gönderilmez.
   writeBody: (h, lines, customFields) => {
     const eDocument = { scenario: h.values.eDocumentScenario || null, typeCode: h.values.eDocumentTypeCode || null, recipientAlias: h.values.eDocumentRecipientAlias || null };
