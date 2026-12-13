@@ -133,12 +133,18 @@ internal static class RetailQuickSaleEndpoints
     {
         if (!Identity(user, out var tenant, out var actor)) return Results.Forbid();
         var assigned = await Assigned(db, tenant, actor, ct);
-        if (assigned is null) return Error(InvalidRegister, 403);
+        if (assigned is null || !await RegisterValid(db, tenant, assigned.WarehouseId, assigned.CustomerId, assigned.CashAccountId, ct))
+            return Error(InvalidRegister, 403);
         var text = q?.Trim() ?? "";
         if (text.Length < 1 || text.Length > 100 || text.Any(char.IsControl)) return Results.Ok(Array.Empty<object>());
         var items = await Eligible(db, tenant).Where(x => x.Code.Contains(text) || x.Barcode == text || x.Name.Contains(text))
             .OrderByDescending(x => x.Barcode == text || x.Code == text).ThenBy(x => x.Code).Take(15).ToListAsync(ct);
-        return Results.Ok(items.Select(x => new { x.Id, x.Code, x.Name, x.Barcode, x.UnitCode, VatPercent = x.SalesVatPercent, GrossPrice = Gross(x) }));
+        var balances = await StockAvailability.ForWarehouseAsync(db, tenant, assigned.WarehouseId, items.Select(x => x.Id).ToArray(), ct);
+        return Results.Ok(items.Select(x => new
+        {
+            x.Id, x.Code, x.Name, x.Barcode, x.UnitCode, VatPercent = x.SalesVatPercent, GrossPrice = Gross(x),
+            AvailableQuantity = Math.Max(0m, balances.GetValueOrDefault(x.Id).Available)
+        }));
     }
 
     private static async Task<IResult> List(ClaimsPrincipal user, TenantDbContext db, CancellationToken ct)
@@ -178,6 +184,7 @@ internal static class RetailQuickSaleEndpoints
         var ids = body.Lines.Select(x => x.StockItemId).ToArray();
         var items = await Eligible(db, tenant).Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
         if (items.Count != ids.Length) return Error("Hızlı Satış yalnızca etkin, TRY fiyatlı ve lot/seri takibi olmayan standart ürünleri kabul eder.", 400);
+        var available = await StockAvailability.ForWarehouseAsync(db, tenant, assigned.WarehouseId, ids, ct);
         var result = new List<FrozenLine>();
         foreach (var row in body.Lines)
         {
@@ -187,6 +194,10 @@ internal static class RetailQuickSaleEndpoints
             var price = row.GrossPrice ?? Gross(item);
             if (price is null or < 0 or > 9999999m) return Error($"{item.Code}: geçerli TRY satış fiyatı bulunamadı.", 400);
             if (row.ExpectedGrossPrice != price || row.ExpectedVat != item.SalesVatPercent) return Error($"{item.Code}: fiyat veya KDV değişti. Ürünü yeniden seçin.");
+            var sellable = Math.Max(0m, available.GetValueOrDefault(item.Id).Available);
+            if (row.Quantity > sellable)
+                return Results.Conflict(new { code = "retail_stock_unavailable", error = $"{item.Code}: mağaza deposunda satılabilir stok yetersiz.",
+                    stockItemId = item.Id, availableQuantity = sellable, requestedQuantity = row.Quantity });
             var previewLine = new SalesQuoteLineWriteRequest(item.Id, row.Quantity, price.Value, VatPercent: item.SalesVatPercent, IsVatIncluded: true);
             var amounts = SalesQuoteValidation.Calculate(previewLine);
             result.Add(new FrozenLine(item.Id, item.Code, item.Name, item.UnitCode, row.Quantity, price.Value, item.SalesVatPercent, manual,
