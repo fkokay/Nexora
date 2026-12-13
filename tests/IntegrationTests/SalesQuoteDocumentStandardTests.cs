@@ -49,7 +49,7 @@ public sealed class SalesQuoteDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-quotes"];
 
-        Assert.Equal(4, standard.Version);
+        Assert.Equal(5, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-quotes.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)
@@ -64,6 +64,16 @@ public sealed class SalesQuoteDocumentStandardTests
         // The old detail card, dialog and revision/print buttons are gone; incoming "quoteId" links still open a row.
         var ids = Definition("sales-quotes")["components"]!.AsArray().Select(x => (string)x!["id"]!).ToArray();
         Assert.All(new[] { "detayKarti", "teklifPenceresi", "revizyonlarDugmesi", "yazdirDugmesi", "duzenleDugmesi", "detayPaneli" }, id => Assert.DoesNotContain(id, ids));
+        // v5 moves the date range into the same filter bar as search and status.
+        Assert.DoesNotContain("tarihKarti", ids);
+        var filters = Props("sales-quotes", "suzgec");
+        Assert.Equal("filters", (string)filters["slot"]!);
+        Assert.Contains("quoteDate|date|row||Teklif tarihi", filters["filters"]!.AsArray().Select(x => (string)x!));
+        var parameters = Definition("sales-quotes")["queries"]!.AsArray().OfType<JsonObject>()
+            .Single(x => (string)x["id"]! == "teklifler")["parameters"]!.AsArray().OfType<JsonObject>()
+            .ToDictionary(x => (string)x["name"]!, x => (string)x["binding"]!);
+        Assert.Equal("{{suzgec.quoteDate.min}}", parameters["dateFrom"]);
+        Assert.Equal("{{suzgec.quoteDate.max}}", parameters["dateTo"]);
         Assert.Equal("quoteId", (string)Props("sales-quotes", "liste")["openParam"]!);
         Assert.Equal(["kabulDugmesi", "reddetDugmesi", "siparisDugmesi", "siparisAcDugmesi"], Props("sales-quotes", "liste")["rowActions"]!.AsArray().Select(x => (string)x!).ToArray());
     }
