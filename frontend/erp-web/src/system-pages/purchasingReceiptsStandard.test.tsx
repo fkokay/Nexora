@@ -20,6 +20,7 @@ const rows = () => [
   receipt(R2, 'MK-0002', 'Voided'),
 ];
 let voidFailure: { status: number; message: string } | null = null;
+let detailPatch: Record<string, unknown> = {};
 const ORDERLESS_ID = '77777777-0000-0000-0000-000000000001';
 
 function respond(url: string, method: string): unknown {
@@ -32,7 +33,8 @@ function respond(url: string, method: string): unknown {
     const one = /^\/api\/purchasing\/receipts\/([^/]+)$/.exec(path);
     if (one) {
       return { ...rows().find((row) => row.id === one[1]), supplierId: 's1', supplierName: 'Ege Ambalaj', invoice: null, customFields: [],
-        lines: [{ orderLineNumber: 1, stockItemId: 'st1', stockCode: 'AMB-1', stockName: 'Koli 40x30', unitCode: 'ADET', quantity: 4, enteredQuantity: 4, enteredUnitCode: 'ADET' }] };
+        lines: [{ orderLineNumber: 1, stockItemId: 'st1', stockCode: 'AMB-1', stockName: 'Koli 40x30', unitCode: 'ADET', quantity: 4, enteredQuantity: 4, enteredUnitCode: 'ADET' }],
+        ...detailPatch };
     }
   }
   if (method === 'POST' && path === '/api/purchasing/standalone-receipts') return { id: ORDERLESS_ID, code: 'GR-OPEN-1', status: 'Draft' };
@@ -49,7 +51,7 @@ function respond(url: string, method: string): unknown {
 }
 
 const h = salesHarness(KEY, api, catalog, respond);
-beforeEach(() => { api.mockReset(); localStorage.clear(); voidFailure = null; h.listen(); });
+beforeEach(() => { api.mockReset(); localStorage.clear(); voidFailure = null; detailPatch = {}; h.listen(); });
 afterEach(() => { h.reset(); cleanup(); });
 
 describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
@@ -119,9 +121,72 @@ describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
     h.setup();
     await h.selectRow('MK-0001');
     await waitFor(() => expect(h.command('open').getAttribute('aria-disabled')).not.toBe('true'), T);
+    h.command('open').focus();
     fireEvent.click(h.command('open'));
     const opened = await h.dialog(/Mal kabul · MK-0001/);
     await waitFor(() => expect(opened.textContent).toContain('AMB-1'), T);
+    const dialog = within(opened);
+    expect(opened.classList.contains('tenant-page-dialog--purchase-receipt')).toBe(true);
+    expect(opened.querySelector('header')?.textContent).toContain('Kabul edildi');
+    expect(dialog.getByText('Ege Ambalaj')).toBeTruthy();
+    expect(dialog.getByText('SA-0001')).toBeTruthy();
+    expect(dialog.getByText('Henüz faturalanmadı.')).toBeTruthy();
+    expect(dialog.queryByRole('tab')).toBeNull();
+    expect(dialog.queryByText('Belge zinciri')).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Kaydet' })).toBeNull();
+    expect(dialog.getByRole('heading', { name: /^Satırlar/ }).textContent).toMatch(/1 kayıt/);
+    const grid = dialog.getByRole('table', { name: 'Satırlar' });
+    expect(within(grid).getByRole('columnheader', { name: /Girilen miktar/ })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'XLSX' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'CSV' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Yazdır / PDF' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Tam ekran' })).toBeTruthy();
+    const search = dialog.getByRole('searchbox', { name: 'Tüm sütunlarda ara' });
+    Object.defineProperty(opened.querySelector('.advanced-grid-scroll')!, 'scrollTo', { value: vi.fn() });
+    fireEvent.change(search, { target: { value: 'not a receipt line' } });
+    await waitFor(() => expect(dialog.getByRole('heading', { name: /^Satırlar/ }).textContent).toMatch(/0 kayıt/), T);
+    fireEvent.keyDown(search, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T);
+    expect(document.activeElement).toBe(h.command('open'));
+    expect(h.writes()).toHaveLength(0);
+  });
+
+  it('shows an explicit orderless state and linked invoice once, and preserves the existing invoice action', async () => {
+    detailPatch = { purchaseOrderId: null, purchaseOrderCode: '', invoice: { id: 'fi-1', code: 'AF-0042', grandTotal: 1123680, currencyCode: 'TRY' } };
+    h.setup();
+    await h.selectRow('MK-0001');
+    h.command('open').focus();
+    fireEvent.click(h.command('open'));
+    const dialog = within(await h.dialog(/Mal kabul · MK-0001/));
+    expect(await dialog.findByText('Bağlı sipariş yok', {}, T)).toBeTruthy();
+    expect(dialog.getAllByText('AF-0042')).toHaveLength(1);
+    expect(dialog.getByText('1.123.680,00 TRY')).toBeTruthy();
+    expect(dialog.queryByText('SA-0001')).toBeNull();
+    expect(dialog.getAllByRole('button', { name: 'Kapat' })).toHaveLength(2);
+    fireEvent.click(dialog.getAllByRole('button', { name: 'Kapat' }).at(-1)!);
+    fireEvent.click(await h.menuItem(/^Alış faturasını aç$/));
+    await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
+    expect(h.state.navigations[0]).toMatchObject({ page: 'sales-purchase-invoices', params: { purchaseInvoiceId: 'fi-1' }, legacy: true });
+    expect(h.writes()).toHaveLength(0);
+  });
+
+  it('states cancellation and keeps the firm published override on its own dialog layout', async () => {
+    h.setup();
+    await h.selectRow('MK-0002');
+    fireEvent.click(h.command('open'));
+    const standard = await h.dialog(/Mal kabul · MK-0002/);
+    await waitFor(() => expect(standard.querySelector('.receipt-detail-status')?.textContent).toBe('İptal'), T);
+    fireEvent.click(within(standard).getAllByRole('button', { name: 'Kapat' }).at(-1)!);
+    cleanup();
+    const override = structuredClone(h.standard.definition);
+    override.components.find((item) => item.id === 'belgeBasligi')!.props!.subtitle = 'Firma özeti';
+    h.setup('TenantAdmin', override);
+    await h.selectRow('MK-0001');
+    fireEvent.click(h.command('open'));
+    const custom = await h.dialog(/Mal kabul · MK-0001/);
+    expect(custom.classList.contains('tenant-page-dialog--purchase-receipt')).toBe(false);
+    expect(within(custom).getByText('Firma özeti')).toBeTruthy();
+    expect(within(custom).getByRole('tab', { name: /Satırlar/ })).toBeTruthy();
   });
 
   it('İptal et asks first and posts the void of the selected receipt', async () => {

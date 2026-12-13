@@ -51,6 +51,7 @@ export type DataTableGridProps = {
   /** Görünüm ayarlarının anahtarı: `custom-page.<sayfaKodu>.<bileşenId>`. */
   gridId: string;
   state: QueryState; columns: string[]; title: string; description: string; style: CSSProperties;
+  countInHeading?: boolean; initialWidthsByCode?: Record<string, number>; wrapToolbarTools?: boolean;
   valueLabels?: Record<string, Record<string, string>>;
   columnLabels?: Record<string, string>; columnUnits?: Record<string, string>; columnSubtexts?: Record<string, string>; positiveToneColumns?: string[];
   cellLinks?: string[]; onCellLink?: (row: Record<string, unknown>) => void;
@@ -104,12 +105,13 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, hideFooter, rowActions = [], bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, hideFooter, rowActions = [], bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
   const shellSearch = useContext(ShellSearchContext);
   const [clientPage, setClientPage] = useState(1);
+  const [countSlot, setCountSlot] = useState<HTMLSpanElement | null>(null);
   // Seçilen sütunlar tasarımcının seçim sırasıyla; başlık `columnLabels` ile değişebilir.
   const chosen = columns.length > 0 ? columns.flatMap((code) => state.columns.filter((column) => column.code === code)
     .map((column) => columnLabels[code] ? { ...column, label: columnLabels[code] } : column)) : [];
@@ -172,6 +174,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   const optionalIndexes = visible.flatMap((column, index) => optionalColumns.includes(column.code) ? [index] : []);
   const initialHidden = optionalIndexes.length > 0 && optionalIndexes.length < visible.length ? optionalIndexes : undefined;
   const columnWidths = visible.map((column) => {
+    if (initialWidthsByCode?.[column.code] !== undefined) return initialWidthsByCode[column.code];
     const format = formats[column.code];
     if (format === "status") return 128;
     if (format === "code" || format === "date" || format === "datetime" || /date|time/i.test(column.dataType ?? "")) return 116;
@@ -255,7 +258,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   const showGrid = !state.error && !neverRan(state) && !(state.loading && state.rows.length === 0);
 
   return <section className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget ${state.error ? "is-error" : ""}`} style={style}>
-    {title && <h3>{title}</h3>}
+    {title && <h3>{title}{countInHeading && <>{" "}<span className="tenant-page-grid-heading-count" ref={setCountSlot} /></>}</h3>}
     {description && <p>{description}</p>}
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}
     {paging?.search && <div className="tenant-page-table-search">{paging.search}</div>}
@@ -267,7 +270,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
           : <>
             {state.loading && <div className="tenant-report-state" role="status">Yükleniyor…</div>}
             {mode === "cards" ? cards : <div ref={wrapRef} className={`customer-table-wrap tenant-page-data-grid-wrap${density === "comfort" ? " is-comfort" : ""}`}>
-              <AdvancedDataGrid className="customer-table tenant-page-grid-table" gridId={gridId} aria-label={title || "Kayıtlar"} initialColumnWidths={actionFit ? [...columnWidths, actionFit.width] : columnWidths} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
+              <AdvancedDataGrid className="customer-table tenant-page-grid-table" gridId={gridId} aria-label={title || "Kayıtlar"} countContainer={countSlot} wrapToolbarTools={wrapToolbarTools} initialColumnWidths={actionFit ? [...columnWidths, actionFit.width] : columnWidths} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
                 externalPagination={!!paging} hideFooter={hideFooter} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!tools.pivot}
                 bulkActions={bulkActions} exportActionsRef={exportRef} toolbarToggles={toolbarToggles}
