@@ -72,3 +72,5 @@
 }
 .nx-pos :is(input,select,button):focus-visible{outline:2px solid var(--nx-brand-focus);outline-offset:1px}
 html[data-theme="dark"] .nx-pos :is(input,select,button):focus-visible{outline-color:var(--nx-brand-on-dark)}
+.nx-pos .nx-pos-availability{display:block;font-size:.78rem;color:var(--nx-muted)}
+.nx-pos .nx-pos-availability.is-error,.nx-pos .nx-pos-stock-warning{color:var(--nx-bad)}

@@ -209,6 +209,25 @@ internal static class CustomerRiskLimit
 /// <summary>Free stock per stock card in base units: balance in active warehouses minus active reservations there (lots and locations ignored).</summary>
 internal static class StockAvailability
 {
+    internal readonly record struct WarehouseAmounts(decimal OnHand, decimal Reserved)
+    {
+        internal decimal Available => OnHand - Reserved;
+    }
+
+    /// <summary>Balance and open order allocations for exactly one authorized warehouse, in base units.</summary>
+    internal static Task<Dictionary<Guid, WarehouseAmounts>> ForWarehouseAsync(TenantDbContext db, Guid tenantId,
+        Guid warehouseId, Guid[] stockItemIds, CancellationToken ct) =>
+        db.StockItems.AsNoTracking().Where(item => item.TenantId == tenantId && stockItemIds.Contains(item.Id))
+            .Select(item => new
+            {
+                item.Id,
+                OnHand = db.InventoryTransactions.Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId && x.StockItemId == item.Id)
+                    .Sum(x => (decimal?)(x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity)) ?? 0m,
+                Reserved = db.SalesOrderReservations.Where(x => x.TenantId == tenantId && x.WarehouseId == warehouseId
+                        && x.Status == SalesOrderReservationStatus.Active && x.OrderLine.StockItemId == item.Id)
+                    .Sum(x => (decimal?)(x.Quantity - x.FulfilledQuantity)) ?? 0m
+            }).ToDictionaryAsync(x => x.Id, x => new WarehouseAmounts(x.OnHand, x.Reserved), ct);
+
     internal static async Task<Dictionary<Guid, decimal>> AvailableAsync(TenantDbContext db, Guid tenantId, IReadOnlyCollection<Guid> stockItemIds, CancellationToken ct)
     {
         var activeWarehouses = db.Warehouses.Where(x => x.TenantId == tenantId && x.IsActive).Select(x => x.Id);

@@ -19,6 +19,12 @@ public sealed class RetailQuickSaleSqlAcceptanceTests(ITestOutputHelper output)
         await using var harness = await FiscalCloseRouteSqlAcceptanceHarness.CreateAsync("RetailQuickSale");
         var tenant = harness.TenantId;
         output.WriteLine($"Synthetic fixture: {harness.Suffix}|{tenant:N}");
+        await using (var baselineDb = harness.NewTenantDb())
+        {
+            Assert.Null(baselineDb.Model.FindEntityType("AIERP.Platform.Domain.RetailCardHold"));
+            Assert.Null(baselineDb.Model.FindEntityType("AIERP.Platform.Domain.RetailQuickSaleCashPart"));
+            Assert.DoesNotContain(baselineDb.Database.GetMigrations(), x => x.Contains("RetailCard") || x.Contains("RetailQuickSaleCashParts"));
+        }
         var otherOperator = Guid.NewGuid();
         await using (var platform = harness.NewPlatformDb())
         {
@@ -55,7 +61,12 @@ public sealed class RetailQuickSaleSqlAcceptanceTests(ITestOutputHelper output)
             warehouseId = warehouse.Id, customerId = customer.Id, cashAccountId = cash.Id, allowManualGrossPrice = false }, HttpStatusCode.OK);
         Assert.Equal("TRY", register.GetProperty("currency").GetString());
         var items = await Send(client, HttpMethod.Get, route + "/items?q=QA-BARCODE", null, HttpStatusCode.OK);
-        Assert.Equal(50m, Assert.Single(items.EnumerateArray()).GetProperty("grossPrice").GetDecimal());
+        var found = Assert.Single(items.EnumerateArray());
+        Assert.Equal(50m, found.GetProperty("grossPrice").GetDecimal());
+        Assert.Equal(10m, found.GetProperty("availableQuantity").GetDecimal());
+        Assert.False(found.TryGetProperty("reservedQuantity", out _));
+        Assert.False(found.TryGetProperty("unitCostBase", out _));
+        await Send(other, HttpMethod.Get, route + "/items?q=QA-BARCODE", null, HttpStatusCode.Forbidden);
 
         var id = Guid.NewGuid();
         object Basket(Guid key, decimal quantity, decimal? manual = null) => new { id = key, lines = new[] {
@@ -124,7 +135,141 @@ public sealed class RetailQuickSaleSqlAcceptanceTests(ITestOutputHelper output)
             Assert.Contains("CK_RetailQuickSaleIntents_Cash", checkViolation.Message, StringComparison.Ordinal);
         }
 
+        await CheckOrderReservationAsync(harness, client, other, customer.Id, warehouse.Id, day, output);
+
         output.WriteLine("Quick Sale: 10 stock -> one 100 TRY retail invoice and one 2-unit issue -> 8 stock; response discarded and recovered; 60 TRY cash once, 40 open; altered retry 409 and fresh intent independent.");
+    }
+
+    private static async Task CheckOrderReservationAsync(FiscalCloseRouteSqlAcceptanceHarness harness, HttpClient client, HttpClient reviewer,
+        Guid customerId, Guid warehouseId, DateOnly day, ITestOutputHelper output)
+    {
+        var tenant = harness.TenantId;
+        var product = new StockItem
+        {
+            TenantId = tenant, Code = "QA-POS-RESERVED", Name = "Synthetic reserved part", UnitCode = "EA",
+            ItemKind = StockItemKind.Goods, SalesListPrice = 41.6667m, SalesVatPercent = 20m, PriceCurrencyCode = "TRY", IsActive = true
+        };
+        var bin = new WarehouseLocation { TenantId = tenant, WarehouseId = warehouseId, Code = "POS-COUNT-01",
+            Name = "Synthetic counting bin", IsActive = true };
+        var elsewhere = new Warehouse { TenantId = tenant, Code = "QA-OTHER-DEPOT", Name = "Other synthetic depot", IsActive = true };
+        var elsewhereOnly = new StockItem { TenantId = tenant, Code = "QA-POS-ELSEWHERE", Name = "Synthetic other-depot item", UnitCode = "EA",
+            ItemKind = StockItemKind.Goods, SalesListPrice = 10m, PriceCurrencyCode = "TRY", IsActive = true };
+        var order = new SalesOrder
+        {
+            TenantId = tenant, CustomerId = customerId, Code = "QA-RES-ORDER-1", OrderDate = day, Status = SalesOrderStatus.Open,
+            CurrencyCode = "TRY", Subtotal = 333.34m, TaxTotal = 66.66m, GrandTotal = 400m
+        };
+        order.Lines.Add(new SalesOrderLine { TenantId = tenant, OrderId = order.Id, LineNumber = 1,
+            StockItemId = product.Id, StockCode = product.Code, StockName = product.Name, UnitCode = "EA", EnteredUnitCode = "EA",
+            Quantity = 8m, EnteredUnitPrice = 50m, UnitPrice = 50m, VatPercent = 20m, IsVatIncluded = true,
+            LineSubtotal = 333.34m, TaxAmount = 66.66m, LineTotal = 400m });
+        await using (var db = harness.NewTenantDb())
+        {
+            db.StockItems.AddRange(product, elsewhereOnly);
+            db.Warehouses.Add(elsewhere);
+            db.SalesOrders.Add(order);
+            db.WarehouseLocations.Add(bin);
+            db.InventoryTransactions.Add(new InventoryTransaction { TenantId = tenant, WarehouseId = warehouseId, StockItemId = product.Id,
+                Direction = InventoryDirection.Receipt, Quantity = 10m, UnitCostBase = 5m, EntryDate = day, StorageLocationId = bin.Id });
+            db.InventoryTransactions.AddRange(
+                new InventoryTransaction { TenantId = tenant, WarehouseId = elsewhere.Id, StockItemId = product.Id,
+                    Direction = InventoryDirection.Receipt, Quantity = 100m, UnitCostBase = 5m, EntryDate = day },
+                new InventoryTransaction { TenantId = tenant, WarehouseId = elsewhere.Id, StockItemId = elsewhereOnly.Id,
+                    Direction = InventoryDirection.Receipt, Quantity = 25m, UnitCostBase = 5m, EntryDate = day });
+            await db.SaveChangesAsync();
+        }
+
+        const string retail = "/api/sales/quick-sale";
+        const string root = retail + "/intents";
+        object Basket(Guid id, decimal quantity) => new { id, lines = new[] {
+            new { stockItemId = product.Id, quantity, expectedGrossPrice = 50m, expectedVat = 20m } } };
+        async Task<decimal> Available(string code) => Assert.Single((await Send(client, HttpMethod.Get,
+            $"{retail}/items?q={code}&warehouseId={elsewhere.Id}", null, HttpStatusCode.OK)).EnumerateArray()).GetProperty("availableQuantity").GetDecimal();
+
+        Assert.Equal(10m, await Available(product.Code));
+        Assert.Equal(0m, await Available(elsewhereOnly.Code));
+        var preparedBeforeReservation = Guid.NewGuid();
+        await Send(client, HttpMethod.Post, root, Basket(preparedBeforeReservation, 3m), HttpStatusCode.OK);
+
+        var reservationPath = $"/api/sales/orders/{order.Id}/reservations";
+        var reservePayload = new { requestId = Guid.NewGuid(), warehouseId };
+        await Send(client, HttpMethod.Post, reservationPath, reservePayload, HttpStatusCode.Created);
+        await Send(client, HttpMethod.Post, reservationPath, reservePayload, HttpStatusCode.OK);
+        Assert.Equal(2m, await Available(product.Code));
+        var tooMany = Guid.NewGuid();
+        var blockedPrepare = await Send(client, HttpMethod.Post, root, Basket(tooMany, 3m), HttpStatusCode.Conflict);
+        Assert.Equal("retail_stock_unavailable", blockedPrepare.GetProperty("code").GetString());
+        Assert.Equal(product.Id, blockedPrepare.GetProperty("stockItemId").GetGuid());
+        Assert.Equal(2m, blockedPrepare.GetProperty("availableQuantity").GetDecimal());
+        await Send(client, HttpMethod.Get, $"{root}/{tooMany}", null, HttpStatusCode.NotFound);
+        const string counts = "/api/warehouses/stock-counts";
+        var countId = Guid.NewGuid();
+        var draft = await Send(client, HttpMethod.Post, counts, new { id = countId, warehouseId, locationId = bin.Id }, HttpStatusCode.OK);
+        var line = Assert.Single(draft.GetProperty("lines").EnumerateArray());
+        Assert.Equal(product.Id, line.GetProperty("stockItemId").GetGuid());
+        Assert.Equal(10m, line.GetProperty("expectedQuantity").GetDecimal());
+        var submitted = await Send(client, HttpMethod.Put, $"{counts}/{countId}/submit", new
+        {
+            revision = draft.GetProperty("revision").GetInt32(),
+            lines = new[] { new { id = line.GetProperty("id").GetGuid(), countedQuantity = 10m, note = "" } }
+        }, HttpStatusCode.OK);
+        Assert.Equal("PendingReview", submitted.GetProperty("status").GetString());
+        var approve = new { revision = submitted.GetProperty("revision").GetInt32() };
+        await Send(client, HttpMethod.Post, $"{counts}/{countId}/approve", approve, HttpStatusCode.Forbidden);
+        var counted = await Send(reviewer, HttpMethod.Post, $"{counts}/{countId}/approve", approve, HttpStatusCode.OK);
+        var countedAgain = await Send(reviewer, HttpMethod.Post, $"{counts}/{countId}/approve", approve, HttpStatusCode.OK);
+        Assert.Equal("Posted", counted.GetProperty("status").GetString());
+        Assert.Equal(counted.GetProperty("revision").GetInt32(), countedAgain.GetProperty("revision").GetInt32());
+        Assert.Equal(JsonValueKind.Null, counted.GetProperty("journalEntryId").ValueKind);
+        var countedLine = Assert.Single(counted.GetProperty("lines").EnumerateArray());
+        Assert.Equal(10m, countedLine.GetProperty("countedQuantity").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, countedLine.GetProperty("movementId").ValueKind);
+        await using (var countDb = harness.NewTenantDb())
+        {
+            var physical = await countDb.InventoryTransactions.SingleAsync(x => x.TenantId == tenant && x.WarehouseId == warehouseId && x.StockItemId == product.Id);
+            Assert.Equal(InventoryDirection.Receipt, physical.Direction);
+            Assert.Equal(bin.Id, physical.StorageLocationId);
+            Assert.Equal(10m, physical.Quantity);
+            Assert.False(await countDb.JournalEntries.AnyAsync(x => x.TenantId == tenant && x.SourceId == countId));
+            var active = await countDb.SalesOrderReservations.SingleAsync(x => x.TenantId == tenant && x.OrderId == order.Id);
+            Assert.Equal(8m, active.Quantity);
+            Assert.Equal(0m, active.FulfilledQuantity);
+            Assert.Equal(SalesOrderReservationStatus.Active, active.Status);
+        }
+
+        var refusal = await Send(client, HttpMethod.Post, $"{root}/{preparedBeforeReservation}/invoice", new { }, HttpStatusCode.Conflict);
+        Assert.Equal("sales_invoice_not_posted", refusal.GetProperty("code").GetString());
+        Assert.Equal(10m, refusal.GetProperty("currentBalance").GetDecimal());
+        Assert.Equal(8m, refusal.GetProperty("reservedQuantity").GetDecimal());
+        Assert.Equal(2m, refusal.GetProperty("availableQuantity").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, (await Send(client, HttpMethod.Get, $"{root}/{preparedBeforeReservation}", null, HttpStatusCode.OK)).GetProperty("invoice").ValueKind);
+        await using (var blockedDb = harness.NewTenantDb())
+        {
+            Assert.False(await blockedDb.InventoryTransactions.AnyAsync(x => x.TenantId == tenant && x.StockItemId == product.Id && x.Direction == InventoryDirection.Issue));
+            Assert.Equal(1, await blockedDb.SalesInvoices.CountAsync(x => x.TenantId == tenant));
+            Assert.Equal(1, await blockedDb.CustomerCollections.CountAsync(x => x.TenantId == tenant));
+        }
+
+        var allowed = Guid.NewGuid();
+        await Send(client, HttpMethod.Post, root, Basket(allowed, 2m), HttpStatusCode.OK);
+        var created = await Send(client, HttpMethod.Post, $"{root}/{allowed}/invoice", new { }, HttpStatusCode.Created);
+        var replay = await Send(client, HttpMethod.Post, $"{root}/{allowed}/invoice", new { }, HttpStatusCode.OK);
+        Assert.Equal(created.GetProperty("id").GetGuid(), replay.GetProperty("id").GetGuid());
+        await using var finalDb = harness.NewTenantDb();
+        var held = await finalDb.SalesOrderReservations.SingleAsync(x => x.TenantId == tenant && x.OrderId == order.Id);
+        Assert.Equal(8m, held.Quantity);
+        Assert.Equal(0m, held.FulfilledQuantity);
+        Assert.Equal(SalesOrderReservationStatus.Active, held.Status);
+        var issue = await finalDb.InventoryTransactions.SingleAsync(x =>
+            x.TenantId == tenant && x.StockItemId == product.Id && x.Direction == InventoryDirection.Issue);
+        Assert.Equal(warehouseId, issue.WarehouseId);
+        Assert.Equal(2m, issue.Quantity);
+        Assert.Equal(8m, await finalDb.InventoryTransactions.Where(x => x.TenantId == tenant && x.WarehouseId == warehouseId && x.StockItemId == product.Id)
+            .SumAsync(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity));
+        Assert.Equal(0m, await Available(product.Code));
+        Assert.Equal(2, await finalDb.SalesInvoices.CountAsync(x => x.TenantId == tenant));
+        Assert.Equal(1, await finalDb.CustomerCollections.CountAsync(x => x.TenantId == tenant));
+        output.WriteLine("STOCK COUNT + POS SQL: book 10 and physical count 10; separate reviewer posted no stock or journal adjustment. Reservation 8 unchanged; prepare and late invoice reject 3; sell 2 once, leaving 8 physical and 8 reserved. Another depot stock never counts.");
     }
 
     private static async Task<JsonElement> Send(HttpClient client, HttpMethod method, string path, object? payload, HttpStatusCode expected)

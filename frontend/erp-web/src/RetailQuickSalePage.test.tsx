@@ -16,7 +16,7 @@ const path="/api/sales/quick-sale";
 const result=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status});
 const key=(token=jwt(),row=register)=>retailShortcutStorageKey(retailIdentity(token),retailRegisterKey(row))!;
 let currentRegister:typeof register;
-let currentItem:{grossPrice:number|null}&Omit<typeof item,"grossPrice">;
+let currentItem:{grossPrice:number|null;availableQuantity?:number}&Omit<typeof item,"grossPrice">;
 let storeReads:number;
 const lookup=()=>screen.getByRole("textbox",{name:"Barkod veya ürün ara"}) as HTMLInputElement;
 const search=(query:string)=>{fireEvent.change(lookup(),{target:{value:query}});fireEvent.submit(lookup().closest("form")!);};
@@ -130,6 +130,71 @@ describe("Hızlı satış kasiyer araması ve hızlı ürünler",()=>{
     expect(screen.queryByRole("textbox",{name:"POS-01 adet"})).toBeNull();
     expect((favorite() as HTMLButtonElement).disabled).toBe(true);
     noWrites();
+  });
+
+  it("shows sellable stock, rejects the third scan and blocks a manually oversized basket",async()=>{
+    currentItem={...item,availableQuantity:2};
+    render(<RetailQuickSalePage token={jwt()}/>);
+    const basket=await screen.findByRole("region",{name:"Satış sepeti"});
+    search("POS-01");
+    await waitFor(()=>expect(qty().value).toBe("1"));
+    expect(within(basket).getByText("Satılabilir: 2 EA")).toBeTruthy();
+    search("POS-01");
+    await waitFor(()=>expect(qty().value).toBe("2"));
+    search(item.barcode);
+    await screen.findByText(/en fazla 2 EA satılabilir/);
+    expect(qty().value).toBe("2");
+    fireEvent.change(qty(),{target:{value:"3"}});
+    expect(qty().getAttribute("aria-invalid")).toBe("true");
+    const preview=screen.getByRole("button",{name:"Faturayı oluştur"}) as HTMLButtonElement;
+    expect(preview.disabled).toBe(true);
+    fireEvent.change(qty(),{target:{value:"2"}});
+    expect(preview.disabled).toBe(false);
+    noWrites();
+  });
+
+  it("does not add a zero-availability item, including a pinned quick product",async()=>{
+    currentItem={...item,availableQuantity:0};
+    writeRetailShortcuts(key(),[item]);
+    render(<RetailQuickSalePage token={jwt()}/>);
+    await waitFor(()=>expect((favorite() as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByText("Satılabilir: 0 EA")).toBeTruthy();
+    fireEvent.click(favorite());
+    await screen.findByText(/mağaza deposunda satılabilir stoğu yok/);
+    expect(screen.queryByRole("textbox",{name:"POS-01 adet"})).toBeNull();
+    noWrites();
+  });
+
+  it("can sell fractional stock when less than one base unit remains",async()=>{
+    currentItem={...item,availableQuantity:.5};
+    render(<RetailQuickSalePage token={jwt()}/>);
+    await screen.findByRole("region",{name:"Satış sepeti"});
+    search(item.barcode);
+    await waitFor(()=>expect(qty().value).toBe("0.5"));
+    expect(screen.getByText("Satılabilir: 0,5 EA")).toBeTruthy();
+    expect((screen.getByRole("button",{name:"Faturayı oluştur"}) as HTMLButtonElement).disabled).toBe(false);
+    noWrites();
+  });
+
+  it("shows the new server quantity if stock changes before saving an intent",async()=>{
+    currentItem={...item,availableQuantity:2};
+    const standard=api.getMockImplementation()!;
+    api.mockImplementation((url,token,init,validate)=>url===path+"/intents"&&init?.method==="POST"
+      ?Promise.resolve(result({code:"retail_stock_unavailable",stockItemId:item.id,availableQuantity:1,error:"Stok değişti"},409))
+      :standard(url,token,init,validate));
+    render(<RetailQuickSalePage token={jwt()}/>);
+    await screen.findByRole("region",{name:"Satış sepeti"});
+    search("POS-01");
+    await waitFor(()=>expect(qty().value).toBe("1"));
+    fireEvent.change(qty(),{target:{value:"2"}});
+    const preview=screen.getByRole("button",{name:"Faturayı oluştur"}) as HTMLButtonElement;
+    fireEvent.click(preview);
+    await screen.findByText("Stok değişti");
+    expect(screen.getByText("Satılabilir: 1 EA")).toBeTruthy();
+    expect(preview.disabled).toBe(true);
+    expect(screen.queryByRole("button",{name:"Faturayı onayla"})).toBeNull();
+    fireEvent.change(qty(),{target:{value:"1"}});
+    expect(preview.disabled).toBe(false);
   });
 
   it("keeps edit, remove and pin controls available in the narrow compact basket",async()=>{

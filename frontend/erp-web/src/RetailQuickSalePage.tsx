@@ -10,7 +10,7 @@ const path="/api/sales/quick-sale";
 type Option={id:string;name:string;code?:string};
 type Register={storeName:string;warehouseId:string;warehouseName:string;customerId:string;customerName:string;cashAccountId:string;cashName:string;allowManualGrossPrice:boolean;currency:string};
 type Options={warehouses:Option[];customers:Option[];cashAccounts:Option[];operators:Option[]};
-type Item={id:string;code:string;name:string;barcode?:string;unitCode:string;vatPercent:number;grossPrice:number|null};
+type Item={id:string;code:string;name:string;barcode?:string;unitCode:string;vatPercent:number;grossPrice:number|null;availableQuantity?:number};
 type Basket={item:Item;quantity:string;price:string;manual:boolean};
 type Frozen={stockItemId:string;code:string;name:string;unitCode:string;quantity:number;grossPrice:number;vatPercent:number;manual:boolean;net:number;tax:number;total:number};
 type Intent={id:string;createdAt:string;lines:Frozen[];invoice:{id:string;code:string;grandTotal:number;status:string;outstanding:number}|null;
@@ -22,13 +22,19 @@ function read(value:string, decimals=2){
 }
 const round=(v:number)=>Math.round((v+Number.EPSILON)*100)/100;
 const noUpdate=()=>{};
-class WriteError extends Error { constructor(message:string, readonly code?:string){super(message);} }
+class WriteError extends Error {
+  constructor(message:string,readonly code?:string,readonly stock?:{id:string;amount:number}){super(message);}
+}
 
 export default function RetailQuickSalePage({token}:{token:string}){
   const identity=retailIdentity(token);
   return <RetailQuickSaleSession key={identity??"unscoped"} token={token} identity={identity}/>;
 }
 const stockPrice=(item:Item)=>typeof item.grossPrice==="number"&&Number.isFinite(item.grossPrice)&&item.grossPrice>=0&&item.grossPrice<=9999999;
+const sellable=(item:Item)=>typeof item.availableQuantity==="number"&&Number.isFinite(item.availableQuantity)
+  ?Math.max(0,item.availableQuantity):undefined;
+const quantityLabel=(amount:number)=>amount.toLocaleString("tr-TR",{maximumFractionDigits:4});
+const overStock=(line:Basket)=>read(line.quantity,4)>(sellable(line.item)??Infinity);
 const sameCode=(a:string,b:string)=>a.toLocaleLowerCase("tr-TR")===b.toLocaleLowerCase("tr-TR");
 type LookupNote={text:string;error?:boolean};
 type FavoriteResult={pin:RetailShortcut;item:Item|null};
@@ -62,7 +68,9 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
     }:undefined);
     const body=await res.json().catch(()=>null);
     if(!res.ok) throw new WriteError(body?.error||Object.values(body?.errors??{}).flat().join(" ")||
-      (res.status===403?"Bu satış işlemi için yetkiniz yok.":"İşlem doğrulanamadı."),body?.code);
+      (res.status===403?"Bu satış işlemi için yetkiniz yok.":"İşlem doğrulanamadı."),body?.code,
+      body?.code==="retail_stock_unavailable"&&typeof body.stockItemId==="string"&&typeof body.availableQuantity==="number"&&Number.isFinite(body.availableQuantity)
+        ?{id:body.stockItemId,amount:body.availableQuantity}:undefined);
     return body as T;
   },[token,identity]);
   const send=(suffix:string,body:unknown,method:"POST"|"PUT"="POST")=>api<unknown>(suffix,{method,body:JSON.stringify(body),headers:{"Content-Type":"application/json"}});
@@ -132,8 +140,16 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
       (!line.manual&&read(line.price)!==item.grossPrice)||(fromShortcut&&line.manual))){
       setLookupNote({text:"Sepetteki fiyat veya birim farklı. Satırı çıkarıp ürünü yeniden ekleyin.",error:true});return;
     }
+    const available=sellable(item);
+    if(available!==undefined&&(available===0||!!line&&newQuantity>available)){
+      if(line)setBasket(rows=>rows.map(row=>row.item.id===item.id?{...row,item:{...row.item,availableQuantity:available}}:row));
+      setLookupNote({text:available===0?"Bu ürünün mağaza deposunda satılabilir stoğu yok."
+        :item.code+": mağaza deposunda en fazla "+quantityLabel(available)+" "+item.unitCode+" satılabilir.",error:true});
+      return;
+    }
+    const firstQuantity=available===undefined?1:Math.min(1,available);
     setBasket(now=>line?now.map(row=>row.item.id===item.id?{...row,item,quantity:String(newQuantity)}:row):
-      [...now,{item,quantity:"1",price:stockPrice(item)?String(item.grossPrice).replace(".",","):"",manual:!stockPrice(item)}]);
+      [...now,{item,quantity:String(firstQuantity),price:stockPrice(item)?String(item.grossPrice).replace(".",","):"",manual:!stockPrice(item)}]);
     updateQuery("");id.current=null;scan.current?.focus();
   };
   const lookup=async(fn:()=>Promise<void>)=>{
@@ -196,10 +212,18 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
   const preview=()=>void run(async()=>{
     if(!basket.length)return;
     id.current??=crypto.randomUUID();
-    await send("/intents",{id:id.current,lines:basket.map(x=>({
-      stockItemId:x.item.id,quantity:read(x.quantity,4),grossPrice:x.manual?read(x.price):null,
-      expectedGrossPrice:read(x.price),expectedVat:x.item.vatPercent,
-    }))});
+    try{
+      await send("/intents",{id:id.current,lines:basket.map(x=>({
+        stockItemId:x.item.id,quantity:read(x.quantity,4),grossPrice:x.manual?read(x.price):null,
+        expectedGrossPrice:read(x.price),expectedVat:x.item.vatPercent,
+      }))});
+    }catch(e){
+      if(e instanceof WriteError&&e.stock){
+        const {id:stockId,amount}=e.stock;
+        setBasket(rows=>rows.map(row=>row.item.id===stockId?{...row,item:{...row.item,availableQuantity:amount}}:row));
+      }
+      throw e;
+    }
     adopt(await api<Intent>("/intents/"+id.current));
     setInfo("Tutarlar doğrulandı. Fatura onayından önce stok düşmez.");
   });
@@ -256,7 +280,8 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
   });
   const sums=(lines:{net:number;tax:number;total:number}[])=>lines.reduce((a,b)=>({net:a.net+b.net,tax:a.tax+b.tax,total:a.total+b.total}),{net:0,tax:0,total:0});
   const totals=sums(intent?.lines??provisional);
-  const invalid=basket.length===0||basket.length>50||basket.some(x=>!(read(x.quantity,4)>0)||read(x.quantity,4)>99999||!(read(x.price)>=0)||read(x.price)>9999999);
+  const stockExceeded=basket.some(overStock);
+  const invalid=stockExceeded||basket.length===0||basket.length>50||basket.some(x=>!(read(x.quantity,4)>0)||read(x.quantity,4)>99999||!(read(x.price)>=0)||read(x.price)>9999999);
   const pinButton=(item:Item)=>{
     if(!shortcutScope||!stockPrice(item))return null;
     const pinned=pins.some(x=>x.id===item.id);
@@ -264,7 +289,11 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
       aria-label={pinned?item.code+" sabitlemesini kaldır":item.code+" hızlı ürünlere sabitle"}
       onClick={()=>changePin(item)}>{pinned?<PinOff size={17}/>:<Pin size={17}/>}</button>;
   };
-  const lineQuantity=(x:Basket)=><input aria-label={x.item.code+" adet"} inputMode="decimal" disabled={busy}
+  const stockHint=(item:Item,invalid=false)=>{
+    const available=sellable(item);
+    return available===undefined?null:<small className={"nx-pos-availability"+(invalid?" is-error":"")}>Satılabilir: {quantityLabel(available)} {item.unitCode}</small>;
+  };
+  const lineQuantity=(x:Basket)=><input aria-label={x.item.code+" adet"} inputMode="decimal" disabled={busy} aria-invalid={overStock(x)||undefined}
     value={x.quantity} onChange={e=>change(x.item.id,{quantity:e.target.value})}/>;
   const linePrice=(x:Basket)=>register?.allowManualGrossPrice?<input aria-label={x.item.code+" birim fiyat"} inputMode="decimal" value={x.price} disabled={busy}
     onChange={e=>change(x.item.id,{price:e.target.value,manual:true})}/>:<span>{money(read(x.price)||0)}</span>;
@@ -303,7 +332,7 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
               {lookupNote&&<p id="retail-lookup-note" className={"nx-pos-lookup-note"+(lookupNote.error?" is-error":"")}
                 role={lookupNote.error?"alert":"status"}>{lookupNote.text}</p>}
               {matches.length>0&&<ul aria-label="Ürün sonuçları">{matches.map(x=><li key={x.id}>
-                <button className="secondary" type="button" disabled={busy} onClick={()=>choose(x)}>{x.code} · {x.name}</button>{pinButton(x)}
+                <button className="secondary" type="button" disabled={busy} onClick={()=>choose(x)}>{x.code} · {x.name}{stockHint(x)}</button>{pinButton(x)}
               </li>)}</ul>}
             </form>
             {shortcutScope&&<section className="nx-pos-shortcuts" aria-label="Hızlı ürünler">
@@ -316,6 +345,7 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
                       aria-label={pin.code+" sepete ekle"} onClick={()=>addFavorite(pin)}>
                       <span>{found?.item?.name??pin.code}</span>
                       <small>{found?.item?.grossPrice!=null?money(found.item.grossPrice):found?"Ürün uygun değil":"Ürün doğrulanıyor"}</small>
+                      {found?.item&&stockHint(found.item)}
                     </button>
                     <button type="button" className="nx-pos-shortcut-remove" disabled={busy}
                       aria-label={pin.code+" hızlı ürünlerden çıkar"} onClick={()=>changePin(pin)}><PinOff size={16}/></button>
@@ -330,7 +360,7 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
                 <div><strong>{x.name}</strong><small>{x.code} · {x.quantity} × {money(x.grossPrice)} · KDV %{x.vatPercent}</small></div>
                 <strong>{money(x.total)}</strong>
               </li>):provisional.map(x=><li key={x.item.id}>
-                <div className="nx-pos-mobile-product"><strong>{x.item.name}</strong><small>{x.item.code} · KDV %{x.item.vatPercent}</small></div>
+                <div className="nx-pos-mobile-product"><strong>{x.item.name}</strong><small>{x.item.code} · KDV %{x.item.vatPercent}</small>{stockHint(x.item,overStock(x))}</div>
                 <strong className="nx-pos-mobile-total">{money(x.total)}</strong>
                 <div className="nx-pos-mobile-edit"><label>Adet{lineQuantity(x)}</label><label>Birim fiyat{linePrice(x)}</label></div>
                 {lineActions(x)}
@@ -340,7 +370,7 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
               <thead><tr><th>Ürün</th><th>Adet</th><th>Birim fiyat</th><th>KDV</th><th>Tutar</th><th>İşlem</th></tr></thead>
               <tbody>{intent?intent.lines.map(x=><tr key={x.stockItemId}><td>{x.code} · {x.name}</td><td>{x.quantity}</td><td>{money(x.grossPrice)}</td>
                 <td>%{x.vatPercent}</td><td>{money(x.total)}</td><td>—</td></tr>):provisional.map(x=><tr key={x.item.id}>
-                <td>{x.item.code} · {x.item.name}</td><td>{lineQuantity(x)}</td><td>{linePrice(x)}</td>
+                <td>{x.item.code} · {x.item.name}{stockHint(x.item,overStock(x))}</td><td>{lineQuantity(x)}</td><td>{linePrice(x)}</td>
                 <td>%{x.item.vatPercent}</td><td>{money(x.total)}</td><td>{lineActions(x)}</td>
               </tr>)}</tbody>
             </AdvancedDataGrid>:<p>Barkod okutun, ürün arayın veya sabit bir hızlı ürün seçin.</p>}
@@ -350,6 +380,7 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
         <section className="nx-pos-summary" aria-label="Satış özeti"><h2>Satış özeti</h2>
           <dl><div><dt>Ara toplam</dt><dd>{money(totals.net)}</dd></div><div><dt>KDV</dt><dd>{money(totals.tax)}</dd></div>
             <div className="nx-pos-total"><dt>Genel toplam</dt><dd>{money(intent?.invoice?.grandTotal??totals.total)}</dd></div></dl>
+          {!intent&&stockExceeded&&<p className="nx-pos-stock-warning" role="status">Sepette satılabilir stoku aşan miktar var. Miktarı azaltın veya ürünü yeniden arayın.</p>}
           {!intent?<button type="button" className="primary" disabled={busy||invalid||totals.total<=0} onClick={preview}>Faturayı oluştur</button>:
             !intent.invoice?<button type="button" className="primary" disabled={busy || canReplace} onClick={post}>{invoiceAttempted?"Aynı faturayı doğrula ve yeniden dene":"Faturayı onayla"}</button>:
               <><div className="nx-pos-invoice"><strong>Fatura: {intent.invoice.code}</strong><span>Kalan bakiye: {money(intent.invoice.outstanding)}</span></div>
@@ -359,7 +390,7 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
                       disabled={busy||!!intent.cashRequest||!!cashKey.current} onChange={e=>setCash(e.target.value)}/></label>
                     <button type="button" className="primary" disabled={busy||!(read(cash)>0)||!intent.cashRequest&&read(cash)>intent.invoice.outstanding}
                       onClick={collect}><Banknote size={16}/> {intent.cashRequest?"Aynı tahsilatı yeniden dene":"Nakit tahsilatı kaydet"}</button></>:null}</>}
-          <p>Stok, fatura onayında doğrulanır. Tahsilat, fatura kaydından sonra ayrı adımda. Dış gönderim yapılmaz.</p>
+          <p>Stok, fatura onayında yeniden doğrulanır. Tahsilat, fatura kaydından sonra ayrı adımda. Dış gönderim yapılmaz.</p>
         </section>
       </div>
     </>}

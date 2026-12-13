@@ -4822,23 +4822,17 @@ static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvo
         return Results.Conflict(new { code = "sales_invoice_not_posted", error = "Fatura hesabı önizlemeyle artık eşleşmiyor. Fatura kaydedilmedi." });
     var stockWarehouseId = warehouse?.Id ?? Guid.Empty;
     var requiredByStock = invoiceLines.Where(x => x.Item.ItemKind != StockItemKind.Service).GroupBy(x => x.Item.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Input.Quantity));
-    var currentBalances = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == stockWarehouseId && stockIds.Contains(x.StockItemId))
-        .GroupBy(x => x.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity) })
-        .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity, ct);
-    var reservedByStock = await db.SalesOrderReservations.AsNoTracking().Where(x => x.TenantId == tenantId && x.WarehouseId == stockWarehouseId
-            && x.Status == SalesOrderReservationStatus.Active && stockIds.Contains(x.OrderLine.StockItemId))
-        .GroupBy(x => x.OrderLine.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Quantity - x.FulfilledQuantity) })
-        .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity, ct);
+    var stockAvailability = await StockAvailability.ForWarehouseAsync(db, tenantId, stockWarehouseId, requiredByStock.Keys.ToArray(), ct);
     var allowNegativeStock = quickSale is null && await TenantOperationalSettingsEndpoints.AllowsNegativeStockAsync(db, tenantId);
     foreach (var required in requiredByStock)
     {
-        var available = currentBalances.GetValueOrDefault(required.Key) - reservedByStock.GetValueOrDefault(required.Key);
+        var balance = stockAvailability.GetValueOrDefault(required.Key);
         var item = stockItems[required.Key];
-        if (required.Value > available && !TenantOperationalSettingsEndpoints.CanPostNegativeBalance(allowNegativeStock,
-                reservedByStock.GetValueOrDefault(required.Key), item.TrackingMode, false))
+        if (required.Value > balance.Available && !TenantOperationalSettingsEndpoints.CanPostNegativeBalance(allowNegativeStock,
+                balance.Reserved, item.TrackingMode, false))
             return Results.Conflict(new { code = "sales_invoice_not_posted", error = $"{item.Code} için depoda rezervasyonlar düşüldükten sonra yeterli stok yok.", stockItemId = item.Id,
-                currentBalance = currentBalances.GetValueOrDefault(item.Id), reservedQuantity = reservedByStock.GetValueOrDefault(item.Id),
-                availableQuantity = available, requestedQuantity = required.Value });
+                currentBalance = balance.OnHand, reservedQuantity = balance.Reserved,
+                availableQuantity = balance.Available, requestedQuantity = required.Value });
     }
     if (customer.RiskLimit is { } limit)
     {
