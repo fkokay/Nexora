@@ -670,7 +670,8 @@ public static class ReportEndpoints
         {
             var plannedLabor = decimal.Round(order.Operations.Sum(operation => (operation.SetupMinutes + operation.RunMinutes) / 60m * operation.LaborCostPerHourBase), 4, MidpointRounding.AwayFromZero);
             var plannedOverhead = decimal.Round(order.Operations.Sum(operation => (operation.SetupMinutes + operation.RunMinutes) / 60m * operation.OverheadCostPerHourBase), 4, MidpointRounding.AwayFromZero);
-            var actualComplete = order.Status == ManufacturingOrderStatus.Completed &&
+            // An empty route supplies no actual conversion evidence; only recorded zero is zero.
+            var actualComplete = order.Status == ManufacturingOrderStatus.Completed && order.Operations.Count > 0 &&
                 order.Operations.All(operation => operation.ActualSetupMinutes is not null && operation.ActualRunMinutes is not null && operation.ActualCostBase is not null);
             decimal? actualLabor = actualComplete ? decimal.Round(order.Operations.Sum(operation =>
                 ((operation.ActualSetupMinutes ?? 0m) + (operation.ActualRunMinutes ?? 0m)) / 60m * operation.LaborCostPerHourBase), 4, MidpointRounding.AwayFromZero) : null;
@@ -707,7 +708,7 @@ public static class ReportEndpoints
         await db.SaveChangesAsync(ct);
         return Results.Ok(new ManufacturingCostVarianceReport(from.Value, to.Value, "plannedDate", baseCurrencyCode,
             page, pageSize, totalCount, pageRows, pageTotals,
-            "Planlanan enerji ve fire dahil malzeme maliyetleri emir anındaki anlık görüntülerden raporlanır. Fiili malzeme yalnızca doğrudan üretim emrine bağlı bileşen hareketlerinden hesaplanır; mamul giriş hareketi bileşen maliyetinden çıkarılır. Eski bağlantısız stok hareketlerinin hangi emre ait olduğu kanıtlanamadığından toplam fiili maliyet ve toplam maliyet farkı ayrıca doğrulanana kadar gösterilmez."));
+            "Planlanan enerji ve fire dahil malzeme maliyetleri emir anındaki anlık görüntülerden raporlanır. Fiili malzeme yalnızca doğrudan üretim emrine bağlı bileşen hareketlerinden hesaplanır; mamul giriş hareketi bileşen maliyetinden çıkarılır. Tamamlanmış fiili operasyon kaydı yoksa dönüşüm maliyeti ve dönüşüm farkı gösterilmez. Eski bağlantısız stok hareketlerinin hangi emre ait olduğu kanıtlanamadığından toplam fiili maliyet ve toplam maliyet farkı ayrıca doğrulanana kadar gösterilmez."));
     }
 
     private static async Task<IResult> RunAsync(ReportRunRequest request, ClaimsPrincipal user, TenantDbContext db, HttpContext context, CancellationToken ct)
