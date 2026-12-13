@@ -382,9 +382,6 @@
 #root .workspace-tab-close:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: -2px; }
 
 /* ---- Narrower widths ---------------------------------------------------- */
-@media (max-width: 1599.98px) {
-  #root .app-shell:not(.standalone-studio) .topbar .topbar-widgets-toggle > span { display: none; }
-}
 @media (max-width: 1439.98px) {
   #root .app-shell:not(.standalone-studio) .topbar .assistant-trigger > span { display: none; }
   #root .app-shell:not(.standalone-studio) .topbar .global-search { flex-basis: 240px; }

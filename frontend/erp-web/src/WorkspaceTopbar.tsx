@@ -195,7 +195,6 @@ export function WorkspaceTopbar({
             {rightWidgetsOpen
               ? <PanelRightClose size={19} strokeWidth={2.25} aria-hidden="true" />
               : <PanelRightOpen size={19} strokeWidth={2.25} aria-hidden="true" />}
-            <span>{english ? (rightWidgetsOpen ? "Hide widgets" : "Show widgets") : (rightWidgetsOpen ? "Widgetleri gizle" : "Widgetleri göster")}</span>
           </button>
         )}
         <div className="profile-menu-wrap" ref={profileRef}>
