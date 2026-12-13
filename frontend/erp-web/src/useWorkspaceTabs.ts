@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
 import { getInitialPage, isPersistablePage, readWorkspacePreferences, readWorkspaceTabs, workspaceStorageKey } from './workspace-storage'
-import { knownPageTitle } from './workspace-navigation'
+import { knownPageTitle, newSalesTabTitle } from './workspace-navigation'
 import { isWorkCenterPage, workCenterRailForPage, type WorkCenterRail } from './shell/moduleMenus'
-import { CLOSE_PAGE_EVENT, forgetOpener, OPEN_PAGE_EVENT, RECORDS_DELETED_EVENT, setPageParams, tabRecordIds, type RecordsDeletedDetail, type WorkspaceOpenRequest } from './pageNavigation'
+import { CLOSE_PAGE_EVENT, forgetOpener, OPEN_PAGE_EVENT, RECORDS_DELETED_EVENT, pageParamsOf, setPageParams, tabRecordIds, usePageParams, type RecordsDeletedDetail, type WorkspaceOpenRequest } from './pageNavigation'
 
 type Tab = { id: string; label: string; workCenterRail?: WorkCenterRail }
 type PendingOpen = { page: string; label?: string; workCenterRail?: WorkCenterRail }
@@ -57,7 +57,7 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     const result = pageResults.find(item => item.page === nextPage)
     if (result?.selection) onSelectModule(result.selection)
     const pageLabel = nextPage === 'erp-assistant' ? (locale === 'en' ? 'AI ERP Assistant' : 'AI ERP Asistanı') : nextPage === 'sales-order-create' ? (locale === 'en' ? 'New sales order' : 'Yeni Sipariş') : nextPage === 'sales-quote-create' ? (locale === 'en' ? 'New quote' : 'Yeni Teklif') : nextPage === 'customer-edit' ? (locale === 'en' ? 'Edit Customer' : 'Cari Düzenle') : undefined
-    const knownLabel = labelOverride || pageLabel || result?.label || knownPageTitle(nextPage, locale) || (nextPage.startsWith('module:') ? nextPage.split(':').at(-1) || 'Modül' : undefined)
+    const knownLabel = labelOverride || newSalesTabTitle(nextPage, locale, pageParamsOf(nextPage).id) || pageLabel || result?.label || knownPageTitle(nextPage, locale) || (nextPage.startsWith('module:') ? nextPage.split(':').at(-1) || 'Modül' : undefined)
     // Başlığı bilinmeyen ekranda ham anahtar yalnızca yeni sekmede kullanılır; var olan sekmenin başlığı ezilmez.
     const label = knownLabel || nextPage.replace(/[-_]/g, ' ')
     let pendingCustomerAction = false
@@ -85,6 +85,19 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
       : [...current, { id: nextPage, label, ...context }])
     return true
   }, [pageResults, moduleTabs, locale, onSelectModule, clearTabLimitNotice])
+
+  const activeDocumentId = usePageParams(page).id
+  useEffect(() => {
+    // Saving a standard sales document sets its ID without re-opening the tab.
+    // While the saved record's number loads, fall back to the existing record title.
+    if (!activeDocumentId) return
+    const newTitle = newSalesTabTitle(page, locale)
+    const recordTitle = knownPageTitle(page, locale)
+    if (!newTitle || !recordTitle || newTitle === recordTitle) return
+    setModuleTabs(current => current.some(tab => tab.id === page && tab.label === newTitle)
+      ? current.map(tab => tab.id === page ? { ...tab, label: recordTitle } : tab)
+      : current)
+  }, [activeDocumentId, locale, page])
 
   // The event listeners below subscribe once and read the latest values from here. A listener that re-subscribes whenever
   // these change is missing for a moment in the commit that follows an open (the children's effects run before the
@@ -114,7 +127,7 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
       }
       const result = pageResults.find(item => item.page === request.page)
       if (result?.selection) onSelectModule(result.selection)
-      const label = result?.label || knownPageTitle(request.page, locale) || request.page.replace(/[-_]/g, ' ')
+      const label = newSalesTabTitle(request.page, locale, pageParamsOf(request.page).id) || result?.label || knownPageTitle(request.page, locale) || request.page.replace(/[-_]/g, ' ')
       clearTabLimitNotice()
       setActivePage(request.page)
       setModuleTabs(current => current.map(tab => tab.id === from ? { id: request.page, label } : tab))

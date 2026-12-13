@@ -70,6 +70,102 @@ public sealed class SalesDocumentPreviewEndpointTests
     }
 
     [Fact]
+    public async Task Invoice_customer_picker_filters_active_sales_accounts_before_paging()
+    {
+        await using var factory = new PreviewApiFactory();
+        var seed = await SeedAsync(factory, "preview-invoice-customer-lookup");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var current = await db.CustomerAccounts.SingleAsync(x => x.Id == seed.CustomerId);
+            current.Name = "C Active buyer"; current.Code = "QA-ACTIVE"; current.IsActive = true;
+            db.CustomerAccounts.AddRange(
+                new CustomerAccount { TenantId = seed.TenantId, Code = "QA-INACTIVE", Name = "A Inactive buyer", Type = CounterpartyType.Customer, IsActive = false },
+                new CustomerAccount { TenantId = seed.TenantId, Code = "QA-SUPPLIER", Name = "B Supplier", Type = CounterpartyType.Supplier, IsActive = true },
+                new CustomerAccount { TenantId = seed.TenantId, Code = "QA-BOTH", Name = "D Dual", Type = CounterpartyType.Both, IsActive = true },
+                new CustomerAccount { TenantId = seed.TenantId, Code = "QA-DEALER", Name = "E Dealer", Type = CounterpartyType.Dealer, IsActive = true });
+            await db.SaveChangesAsync();
+        }
+        using var client = CreateClient(factory, seed.TenantId);
+        const string route = "/api/customers?status=Active&type=Customer%2CBoth%2CDealer&pageSize=2";
+        var first = await client.GetFromJsonAsync<JsonElement>(route + "&page=1");
+        Assert.Equal(3, first.GetProperty("totalCount").GetInt32());
+        Assert.Equal(new[] { "QA-ACTIVE", "QA-BOTH" }, first.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
+        var second = await client.GetFromJsonAsync<JsonElement>(route + "&page=2");
+        Assert.Equal(3, second.GetProperty("totalCount").GetInt32());
+        Assert.Equal("QA-DEALER", Assert.Single(second.GetProperty("items").EnumerateArray()).GetProperty("code").GetString());
+        var none = await client.GetFromJsonAsync<JsonElement>(route + "&page=1&q=QA-INACTIVE");
+        Assert.Equal(0, none.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Preliminary_invoice_preview_uses_one_verified_stock_currency_without_writing()
+    {
+        await using var factory = new PreviewApiFactory();
+        var seed = await SeedAsync(factory, "preview-invoice-provisional");
+        var other = await SeedAsync(factory, "preview-invoice-provisional-other");
+        var secondId = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var item = await db.StockItems.SingleAsync(x => x.Id == seed.StockItemId);
+            item.PriceCurrencyCode = "TRY";
+            var customer = await db.CustomerAccounts.SingleAsync(x => x.Id == seed.CustomerId);
+            customer.CurrencyCode = "EUR";
+            db.StockItems.Add(new StockItem
+            {
+                Id = secondId, TenantId = seed.TenantId, Code = "MAT-2", Name = "Malzeme 2", UnitCode = "KG", PriceCurrencyCode = "TRY"
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = CreateClient(factory, seed.TenantId);
+        var before = await CountsAsync(factory, seed.TenantId);
+        Task<HttpResponseMessage> Preview(Guid customerId = default, decimal firstPrice = 120m, Guid? secondStock = null,
+            string? firstCurrency = "TRY", string? secondCurrency = "TRY", bool provisional = true, decimal? rate = null) =>
+            client.PostAsJsonAsync("/api/sales/invoices/preview", new
+            {
+                customerId, provisional, invoiceDate = "2026-11-20",
+                lines = new object[]
+                {
+                    new { rowKey = "one", stockItemId = seed.StockItemId, quantity = 3m, unitPrice = firstPrice, vatPercent = 20m, currencyCode = firstCurrency, exchangeRateToQuoteCurrency = rate },
+                    new { rowKey = "two", stockItemId = secondStock ?? secondId, quantity = 3m, unitPrice = 45m, vatPercent = 20m, currencyCode = secondCurrency }
+                }
+            });
+
+        using var preliminary = await Preview();
+        Assert.Equal(HttpStatusCode.OK, preliminary.StatusCode);
+        var result = await preliminary.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("TRY", result.GetProperty("currencyCode").GetString());
+        Assert.Equal((495m, 99m, 594m), (D(result, "subtotal"), D(result, "taxTotal"), D(result, "grandTotal")));
+        Assert.Equal((432m, 162m), (D(result.GetProperty("lines")[0], "lineTotal"), D(result.GetProperty("lines")[1], "lineTotal")));
+
+        using var edited = await Preview(firstPrice: 125m);
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        Assert.Equal(612m, D(await edited.Content.ReadFromJsonAsync<JsonElement>(), "grandTotal"));
+        using var selected = await Preview(seed.CustomerId);
+        Assert.Equal(HttpStatusCode.OK, selected.StatusCode);
+        var invoicePreview = await selected.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("EUR", invoicePreview.GetProperty("currencyCode").GetString());
+        Assert.Equal(594m, D(invoicePreview, "grandTotal"));
+
+        async Task Invalid(Task<HttpResponseMessage> pending, string field)
+        {
+            using var response = await pending;
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var errors = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+            Assert.True(errors.TryGetProperty(field, out _));
+        }
+        await Invalid(Preview(provisional: false), "invoice");
+        await Invalid(Preview(seed.SupplierId), "customerId");
+        await Invalid(Preview(secondStock: other.StockItemId), "lines");
+        await Invalid(Preview(firstCurrency: null), "currencyCode");
+        await Invalid(Preview(secondCurrency: "EUR"), "currencyCode");
+        await Invalid(Preview(firstCurrency: "EUR", secondCurrency: "EUR"), "currencyCode");
+        await Invalid(Preview(rate: 2m), "currencyCode");
+        Assert.Equal(before, await CountsAsync(factory, seed.TenantId));
+    }
+
+    [Fact]
     public async Task Invoice_preview_returns_the_write_field_errors_and_stays_in_the_tenant()
     {
         await using var factory = new PreviewApiFactory();

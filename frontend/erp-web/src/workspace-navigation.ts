@@ -33,6 +33,19 @@ const salesPageTitlesEn: Record<SalesPageKey, string> = {
   'sales-customer-requests':'Sales requests', 'sales-customer-request-create':'New sales request', 'purchase-request-create':'New purchase request', 'commercial-contract-create':'New commercial contract', 'sales-requests':'Purchase requests', 'sales-purchase-quotes':'Purchase supplier quotes', 'sales-quotes':'Sales quotes', 'sales-quote-create':'New quote', 'sales-quick-sale':'Quick sale', 'sales-orders':'Sales orders', 'sales-order-create':'New sales order', 'sales-order-document':'Sales order document', 'sales-quote-document':'Sales quote document', 'sales-invoice-document':'Sales invoice document', 'sales-delivery-document':'Sales delivery document', 'sales-campaign-performance':'Campaign performance', 'purchase-order-document':'New purchase order', 'purchase-invoice-document':'New purchase invoice', 'sales-invoices':'Sales invoices', 'sales-deliveries':'Sales deliveries', 'sales-delivery-create':'New delivery', 'sales-promotions':'Sales promotions', 'sales-distribution':'Distribution plan', 'sales-purchasing':'Purchase orders', 'sales-purchase-invoices':'Purchase invoices', 'sales-purchase-invoice-entry':'Purchase invoice entry', 'sales-purchase-receipts':'Goods receipts', 'sales-returns':'Sales returns', 'sales-purchase-returns':'Purchase returns', 'sales-purchase-delivery-notes':'Supplier delivery notes', 'sales-purchase-invoice-drafts':'Independent invoice drafts', 'commercial-contracts':'Commercial contracts'
 }
 
+// The standard document pages serve both new forms and existing records. Only the
+// former use these labels; the saved document code remains the record tab title.
+const newSalesTabTitles: Record<string, Record<Locale, string>> = {
+  'sales-order-document': { tr: 'Yeni satış siparişi', en: 'New sales order' },
+  'sales-customer-request-create': { tr: 'Yeni satış talebi', en: 'New sales request' },
+  'sales-quote-document': { tr: 'Yeni satış teklifi', en: 'New sales quote' },
+  'sales-delivery-document': { tr: 'Yeni satış irsaliyesi', en: 'New sales delivery note' },
+}
+
+export function newSalesTabTitle(page: string, locale: Locale, id?: string): string | undefined {
+  return id ? undefined : newSalesTabTitles[page]?.[locale]
+}
+
 export const salesNavigationPages: SalesPageKey[] = ['sales-quick-sale','sales-customer-requests','sales-quotes','sales-orders','sales-deliveries','sales-invoices','sales-returns','sales-distribution','sales-promotions']
 export const purchasingNavigationPages: SalesPageKey[] = ['sales-requests','sales-purchase-quotes','sales-purchasing','sales-purchase-delivery-notes','sales-purchase-receipts','sales-purchase-invoices','sales-purchase-invoice-entry','sales-purchase-returns','sales-purchase-invoice-drafts','purchase-order-document','purchase-invoice-document','commercial-contracts']
 

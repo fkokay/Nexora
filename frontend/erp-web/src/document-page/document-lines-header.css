@@ -1,0 +1,15 @@
+#root .nx-document-lines-header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  min-inline-size: 0;
+}
+#root .nx-document-lines-header > :is(h2, h3) { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+#root .nx-document-lines-header .nx-document-lines-add {
+  display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px;
+  min-height: 40px; margin: 0; margin-inline-start: auto; padding: 7px 17px;
+  border: 1px solid color-mix(in srgb, var(--nx-text) 80%, var(--nx-line));
+  border-radius: var(--nx-radius-control); background: var(--nx-surface); color: var(--nx-text);
+  box-shadow: none; white-space: nowrap; font-size: 14px; font-weight: 600;
+}
+#root .nx-document-lines-header .nx-document-lines-add:hover:not(:disabled) { background: var(--nx-line-soft); }
+#root .nx-document-lines-header .nx-document-lines-add:focus-visible { outline: 2px solid var(--nx-brand-focus); outline-offset: 2px; }
+#root .nx-document-lines-header .nx-document-lines-add:disabled { opacity: .56; cursor: not-allowed; }

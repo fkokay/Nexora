@@ -121,6 +121,12 @@ describe("Belge kalıbı · satış irsaliyesi", () => {
   it("yeni irsaliye bugünün kodu ve tarihiyle Taslak açılır; depo seçilmeden kaydedilmez", async () => {
     show({ orderId: null });
     await screen.findByText("Yeni irsaliye", undefined, T);
+    const add = screen.getByRole("button", { name: "Satır ekle" });
+    const header = add.closest(".nx-document-lines-header");
+    expect(header?.textContent).toContain("Satırlar");
+    expect((header!.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
+    fireEvent.click(add);
+    expect(screen.getByRole("spinbutton", { name: "Miktar (satır 1)" })).toBeTruthy();
     expect((screen.getByLabelText("İrsaliye no *") as HTMLInputElement).value).toMatch(/^IRS-\d{8}-\d{4}$/);
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     expect((await screen.findByRole("alert", undefined, T)).textContent).toContain("Müşteri seçin");

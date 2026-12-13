@@ -10,7 +10,7 @@ import TenantCustomPage from '../TenantCustomPage';
 import { OPEN_PAGE_EVENT, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import catalog from './salesQuotesOperations.fixture.json';
 
-// "Satış Teklifleri" standart tanımı (sales-quotes.json, v2: Liste kalıbı) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
+// "Satış Teklifleri" standart tanımı (sales-quotes.json, v5: Liste kalıbı) gerçek çalışma zamanıyla çizilir; API sahte yanıtlar döner.
 // Aç ve Yeni teklif Belge sayfasını (sales-quote-document) açar; Kabul et, Reddet ve Siparişe çevir satır eylemidir.
 // `salesQuotesOperations.fixture.json` ErpOperationCatalog'un bu sayfanın kullandığı işlemlerinin anlık görüntüsüdür.
 
@@ -36,8 +36,8 @@ const quote = (id: string, code: string, status: string, extra: Record<string, u
 });
 const rows = () => [
   quote(Q1, 'T-1', 'Draft'),
-  quote(Q2, 'T-2', 'Sent'),
-  quote(Q3, 'T-3', 'Accepted', { hasSalesOrder: true, salesOrderId: O1, salesOrderCode: 'S-1' }),
+  quote(Q2, 'T-2', 'Sent', { quoteDate: '2026-11-15' }),
+  quote(Q3, 'T-3', 'Accepted', { quoteDate: '2026-11-30', hasSalesOrder: true, salesOrderId: O1, salesOrderCode: 'S-1' }),
 ];
 
 type Call = { url: string; method: string; body?: string };
@@ -48,8 +48,12 @@ const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<Wo
 function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET' && path === '/api/sales/quotes') {
-    const status = new URLSearchParams(url.split('?')[1] ?? '').get('status');
-    const items = rows().filter((row) => !status || row.status === status);
+    const params = new URLSearchParams(url.split('?')[1] ?? '');
+    const status = params.get('status'), from = params.get('dateFrom'), to = params.get('dateTo');
+    const term = params.get('q')?.toLowerCase();
+    const items = rows().filter((row) => (!status || row.status === status)
+      && (!from || row.quoteDate >= from) && (!to || row.quoteDate <= to)
+      && (!term || row.code.toLowerCase().includes(term) || row.customerName.toLowerCase().includes(term)));
     return { items, page: 1, pageSize: 25, totalCount: items.length, pageGrandTotal: 1200 * items.length, pageCurrencyCode: 'TRY', pageMixedCurrencies: false };
   }
   if (method === 'POST' && /^\/api\/sales\/quotes\/[^/]+\/(accept|reject|convert-to-order)$/.test(path)) return rows()[0];
@@ -104,8 +108,8 @@ afterEach(() => {
 });
 
 describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v2 preview Liste standard that uses only operations from the catalog fixture', () => {
-    expect(standard).toMatchObject({ version: 4, stage: 'preview' });
+  it('is a v5 preview Liste standard that uses only operations from the catalog fixture', () => {
+    expect(standard).toMatchObject({ version: 5, stage: 'preview' });
     expect(standard.definition.template).toEqual({ name: 'list' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
@@ -120,6 +124,45 @@ describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(metric);
     await waitFor(() => expect(query(gets('/api/sales/quotes').at(-1)!.url).get('status')).toBe('Sent'), T);
     await waitFor(() => expect(screen.queryByText('T-1', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' })).toBeNull(), T);
+  });
+
+  it('puts both date bounds in the common filter panel below the indicators and clears them with the other filters', async () => {
+    setup();
+    await cell('T-1');
+    const filters = screen.getByRole('region', { name: 'Süzgeçler' });
+    expect(screen.getByRole('button', { name: /Yanıt bekleyen/ }).compareDocumentPosition(filters)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const controls = within(filters);
+    const dates = within(controls.getByRole('group', { name: 'Teklif tarihi' }));
+    const from = dates.getByRole<HTMLInputElement>('textbox', { name: 'Teklif tarihi başlangıç' });
+    const to = dates.getByRole<HTMLInputElement>('textbox', { name: 'Teklif tarihi bitiş' });
+    const search = controls.getByPlaceholderText<HTMLInputElement>('Teklif no veya müşteriyle ara');
+    const status = controls.getByLabelText<HTMLSelectElement>('Durum');
+    const clear = controls.getByRole<HTMLButtonElement>('button', { name: 'Temizle' });
+    expect(clear.disabled).toBe(true);
+    const params = () => query(gets('/api/sales/quotes').at(-1)!.url);
+    expect(params().has('dateFrom')).toBe(false);
+    expect(params().has('dateTo')).toBe(false);
+
+    fireEvent.change(from, { target: { value: '15.11.2026' } });
+    await waitFor(() => expect(params().get('dateFrom')).toBe('2026-11-15'), T);
+    expect(params().has('dateTo')).toBe(false);
+    fireEvent.change(to, { target: { value: '15.11.2026' } });
+    await waitFor(() => expect(params().get('dateTo')).toBe('2026-11-15'), T);
+    await cell('T-2');
+    await waitFor(() => expect(screen.queryByText('T-3', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' })).toBeNull(), T);
+    fireEvent.change(search, { target: { value: 'T-2' } });
+    fireEvent.change(status, { target: { value: 'Sent' } });
+    await waitFor(() => expect(Object.fromEntries(params())).toMatchObject({
+      q: 'T-2', status: 'Sent', dateFrom: '2026-11-15', dateTo: '2026-11-15', page: '1',
+    }), T);
+    fireEvent.click(clear);
+    await waitFor(() => expect(['q', 'status', 'dateFrom', 'dateTo'].every((key) => !params().has(key))).toBe(true), T);
+    await cell('T-1');
+    await cell('T-3');
+    expect([from.value, to.value, search.value, status.value]).toEqual(['', '', '', '']);
+    expect(clear.disabled).toBe(true);
+    expect(writes()).toEqual([]);
   });
 
   it('Yeni teklif and Aç open the Belge page; Aç sends the quote id', async () => {

@@ -25,15 +25,15 @@
 }
 #root .nx-create-document .nx-create-back:hover { background: var(--nx-line-soft); }
 #root .nx-create-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-#root .nx-create-document :is(.nx-create-actions button, .nx-create-add, .nx-create-more summary) {
+#root .nx-create-document :is(.nx-create-actions button, .nx-create-more summary) {
   min-height: 40px; margin: 0; padding: 7px 17px; border: 1px solid var(--create-stroke);
   border-radius: var(--nx-radius-control); box-shadow: none; white-space: nowrap; font-size: 14px; font-weight: 600;
   background: var(--nx-surface); color: var(--nx-text);
 }
-#root .nx-create-document :is(.nx-create-draft, .nx-create-add) { border-color: color-mix(in srgb, var(--nx-text) 80%, var(--nx-line)); }
+#root .nx-create-document .nx-create-draft { border-color: color-mix(in srgb, var(--nx-text) 80%, var(--nx-line)); }
 #root .nx-create-document .nx-create-actions .nx-create-primary { border-color: var(--nx-primary); background: var(--nx-primary) !important; color: var(--nx-on-primary) !important; }
 #root .nx-create-document .nx-create-actions .nx-create-primary:hover:not(:disabled) { border-color: var(--nx-primary-hover); background: var(--nx-primary-hover) !important; color: var(--nx-on-primary) !important; }
-#root .nx-create-document :is(.nx-create-actions button, .nx-create-add, .nx-create-more summary):disabled { opacity: .56; cursor: not-allowed; }
+#root .nx-create-document :is(.nx-create-actions button, .nx-create-more summary):disabled { opacity: .56; cursor: not-allowed; }
 
 #root .nx-create-more { position: relative; }
 #root .nx-create-more summary { display: flex; align-items: center; cursor: pointer; }
@@ -65,9 +65,8 @@
 #root .nx-create-document :is(input, select, textarea, .searchable-record-trigger):disabled { opacity: .62; cursor: not-allowed; }
 #root .nx-create-document textarea { min-height: 81px; resize: vertical; }
 #root .nx-create-document .nx-create-lines { display: block; min-width: 0; margin: 0; padding: 0; border: 1px solid var(--create-panel-line); border-radius: var(--nx-radius-card); background: var(--nx-surface); }
-#root .nx-create-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-radius: var(--nx-radius-card) var(--nx-radius-card) 0 0; background: var(--create-band); }
+#root .nx-create-lines > .nx-document-lines-header { padding: 8px 14px; border-radius: var(--nx-radius-card) var(--nx-radius-card) 0 0; background: var(--create-band); }
 #root .nx-create-document h2 { margin: 0; color: var(--nx-text); font-size: 19px; line-height: 1.25; font-weight: 690; }
-#root .nx-create-document .nx-create-add { display: inline-flex; align-items: center; gap: 6px; }
 #root .nx-create-document .nx-create-grid-scroll { min-width: 0; overflow-x: auto; }
 #root .nx-create-document .nx-create-grid { width: 100%; min-width: 565px; table-layout: fixed; border-collapse: collapse; }
 #root .nx-create-grid :is(th, td) { text-align: left; padding: 6px 10px; border: 1px solid var(--create-panel-line); }

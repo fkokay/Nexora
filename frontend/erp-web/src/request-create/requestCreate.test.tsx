@@ -95,6 +95,19 @@ describe("full-page entry workflows", () => {
     expect((input(/Talep no/) as HTMLInputElement).value).toBe("");
   });
 
+  it.each(["sales", "purchase"] as const)("adds to the %s grid from the shared header without submitting", async kind => {
+    render(getRequest(kind));
+    await canSubmit();
+    const add = screen.getByRole("button", { name: "Satır ekle" });
+    const header = add.closest(".nx-document-lines-header");
+    expect(header?.textContent).toContain(kind === "sales" ? "Talep kalemleri" : "İstenen kalemler");
+    expect((header!.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
+    expect(add.getAttribute("data-line-add-shortcut")).toBe("true");
+    fireEvent.click(add);
+    expect(screen.getByRole("button", { name: /Satır 2: Stok/ })).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+  });
+
   it("a direct route cannot POST when the operation catalog denies creation", async () => {
     const respond = api.getMockImplementation()!;
     api.mockImplementation((url, ...args) => url === "/api/custom-pages/erp-operations" ? Promise.resolve({ operations: [{ name: "satis.talep.olustur", allowed: false }] }) : respond(url, ...args));
@@ -103,6 +116,24 @@ describe("full-page entry workflows", () => {
     expect((screen.getByRole("button", { name: "Gönder" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Taslak kaydet" })).toBeNull();
     fireEvent.submit(screen.getByRole("form", { name: "Yeni satış talebi" }));
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("uses the sales document ellipsis affordance to open and search the stock/service dialog", async () => {
+    render(getRequest("sales"));
+    await canSubmit();
+    const trigger = screen.getByRole("button", { name: "Satır 1: Stok / Hizmet" });
+    expect(trigger.classList.contains("searchable-record-trigger--ellipsis")).toBe(true);
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(screen.getByRole("button", { name: /^Müşteri/ }).classList.contains("searchable-record-trigger--ellipsis")).toBe(false);
+    expect(screen.getByRole("combobox", { name: "Satır 1: Birim" }).tagName).toBe("SELECT");
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Satır 1: Stok / Hizmet" });
+    const search = within(dialog).getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "Dolum" } });
+    fireEvent.click(await within(dialog).findByRole("option", { name: /Dolum makinesi/ }));
+    expect(trigger.textContent).toContain("Dolum makinesi");
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(posts()).toHaveLength(0);
   });
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, Trash2, X } from "lucide-react";
+import { DocumentLinesHeader } from "../document-page/DocumentLinesHeader";
 import { PageHeadingFrame } from "../page-header/PageHeadingFrame";
 import { confirmDialog } from "../confirmDialog";
 import { usePageCommands } from "../commands/CommandProvider";
@@ -114,12 +115,8 @@ export function RequestLinesGrid({ title, locale, busy, lines, onAdd, onRemove, 
 }) {
   const en = locale === "en";
   return <section className="dd-box nx-create-lines" aria-label={title}>
-    <div className="nx-create-section-heading">
-      <h2>{title}</h2>
-      <button type="button" className="secondary nx-create-add" data-line-add-shortcut disabled={busy || lines.length >= 100} onClick={onAdd}>
-        <Plus size={17} aria-hidden="true" /> {en ? "Add line" : "Satır ekle"}
-      </button>
-    </div>
+    <DocumentLinesHeader title={title} heading="h2" addLabel={en ? "Add line" : "Satır ekle"}
+      disabled={busy || lines.length >= 100} onAdd={onAdd} shortcut />
     <div className="dd-lines-wrap nx-create-grid-scroll">
       <table className="dd-lines nx-create-grid" aria-label={title}>
         <thead><tr><th scope="col" className="dd-ix" aria-label={en ? "Line" : "Satır"}>#</th><th scope="col">{en ? "Stock / Service" : "Stok / Hizmet"}</th><th scope="col">{en ? "Unit" : "Birim"}</th><th scope="col" className="dd-num">{en ? "Quantity" : "Miktar"}</th><th scope="col" className="dd-menu" aria-label={en ? "Line actions" : "Satır işlemleri"} /></tr></thead>

@@ -65,6 +65,6 @@ sales-purchase-receipts=7
 sales-purchase-returns=3
 sales-purchasing=9
 sales-quote-document=2
-sales-quotes=4
+sales-quotes=5
 sales-requests=5
 sales-returns=2

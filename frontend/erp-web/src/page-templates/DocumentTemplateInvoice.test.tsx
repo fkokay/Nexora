@@ -71,12 +71,15 @@ let calls: Call[];
 let current: ReturnType<typeof invoiceDocument>;
 let post: ((body: Record<string, unknown>) => Promise<{ id: string }>) | null;
 let serviceOnly: boolean;
+let customerFilterFixture: boolean;
+let estimateMode: "same" | "mixed" | "unknown" | null;
+const STOCK_2 = "00000002-0000-0000-0000-000000000000";
 const retryToken = `test.${btoa(JSON.stringify({ sub: "invoice-test-user", tenant_id: "invoice-test-tenant" })).replace(/=+$/, "")}.test`;
 const otherToken = `test.${btoa(JSON.stringify({ sub: "another-user", tenant_id: "another-tenant" })).replace(/=+$/, "")}.test`;
 const writes = () => calls.filter((x) => x.url.replace(/\/$/, "") === "/api/sales/invoices" && x.method === "POST");
 
 beforeEach(() => {
-  calls = []; post = null; serviceOnly = false;
+  calls = []; post = null; serviceOnly = false; estimateMode = null; customerFilterFixture = false;
   current = invoiceDocument("Posted", ["iptal"]);
   mockedApi.mockImplementation((async (url: string, _token?: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
@@ -84,14 +87,40 @@ beforeEach(() => {
     calls.push({ url, method, body });
     if (url === "/api/document-models/satis.fatura") return serviceOnly
       ? { ...model, fields: model.fields.map((f) => f.code === "warehouseId" ? { ...f, required: false } : f) } : model;
-    if (url.startsWith("/api/document-models/satis.fatura/fill")) return { values: { unitCode: "ADET", unitPrice: 100, vatPercent: 20, discountPercent: 0, currencyCode: "TRY" } };
-    if (url.startsWith("/api/") && url.startsWith("/api/customers?")) return [{ id: CUSTOMER, code: "QA-CARI", name: "Sentetik cari" }];
+    if (url.startsWith("/api/document-models/satis.fatura/fill")) return { values: {
+      unitCode: "ADET", unitPrice: estimateMode ? undefined : 100, vatPercent: 20, discountPercent: 0,
+      currencyCode: estimateMode === "unknown" ? undefined : estimateMode === "mixed" && body?.value === STOCK_2 ? "EUR" : "TRY",
+    } };
+    if (url.startsWith("/api/customers?")) {
+      if (!customerFilterFixture) return [{ id: CUSTOMER, code: "QA-CARI", name: "Sentetik cari" }];
+      const filter = new URL(url, "http://test.invalid").searchParams;
+      const types = filter.get("type")?.split(",");
+      const accounts = [
+        { id: CUSTOMER, code: "QA-CARI", name: "Aktif müşteri", type: "Customer", isActive: true },
+        { id: "qa-both", code: "QA-IKILI", name: "Çift yönlü cari", type: "Both", isActive: true },
+        { id: "qa-dealer", code: "QA-BAYI", name: "Aktif bayi", type: "Dealer", isActive: true },
+        { id: "qa-inactive", code: "QA-PASIF", name: "Pasif müşteri", type: "Customer", isActive: false },
+        { id: "qa-supplier", code: "QA-TED", name: "Yalnız tedarikçi", type: "Supplier", isActive: true },
+      ];
+      const items = accounts.filter((x) => (!types || types.includes(x.type)) && (filter.get("status") !== "Active" || x.isActive));
+      return { items, totalCount: items.length };
+    }
     if (url.startsWith("/api/") && url.startsWith("/api/warehouses?")) return [{ id: WAREHOUSE, code: "QA-DEPO", name: "Sentetik depo" }];
-    if (url.startsWith("/api/") && url.startsWith("/api/stock/items?")) return [{ id: STOCK, code: "QA-STK", name: serviceOnly ? "Sentetik hizmet" : "Sentetik stok" }];
+    if (url.startsWith("/api/") && url.startsWith("/api/stock/items?")) return [
+      { id: STOCK, code: "QA-STK", name: serviceOnly ? "Sentetik hizmet" : "Sentetik stok" },
+      ...(estimateMode ? [{ id: STOCK_2, code: "QA-STK-2", name: "Alternatif stok" }] : []),
+    ];
     if (url === `/api/sales/invoices/${INVOICE}/document`) return current;
     if (url.startsWith("/api/document-models/satis.fatura/sample")) return invoiceDocument(new URL(url, "http://x").searchParams.get("state") ?? "Draft", []);
     if (url === "/api/sales/invoices/custom-fields" || url.startsWith("/api/accounting/")) return [];
-    if (url === "/api/sales/invoices/preview") return { currencyCode: "TRY", subtotal: 1, discountTotal: 0, taxTotal: 0, grandTotal: 1, lines: [], taxes: [] };
+    if (url === "/api/sales/invoices/preview") {
+      if (!estimateMode) return { currencyCode: "TRY", subtotal: 1, discountTotal: 0, taxTotal: 0, grandTotal: 1, lines: [], taxes: [] };
+      const lines = (body?.lines as Array<{ rowKey: string; quantity: number; unitPrice: number }>).map((line) =>
+        ({ rowKey: line.rowKey, lineTotal: line.quantity * line.unitPrice * 1.2 }));
+      const subtotal = (body?.lines as Array<{ quantity: number; unitPrice: number }>).reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+      return { currencyCode: body?.customerId ? "EUR" : "TRY", subtotal, discountTotal: 0, taxTotal: subtotal * 0.2,
+        grandTotal: subtotal * 1.2, lines, taxes: [] };
+    }
     if (url.replace(/\/$/, "") === "/api/sales/invoices" && method === "POST") {
       if (post) return post(body);
       return { id: INVOICE };
@@ -140,6 +169,64 @@ describe("Belge kalıbı · satış faturası", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
+  it("fatura müşteri seçicisinde sayfalamadan önce yalnız aktif müşteri, çift yönlü cari ve bayi ister", async () => {
+    customerFilterFixture = true;
+    show({ orderId: null });
+    await screen.findByText("Yeni fatura", undefined, T);
+    fireEvent.click(screen.getByRole("button", { name: "Müşteri" }));
+    expect(await screen.findByRole("option", { name: /Aktif müşteri/ }, T)).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Çift yönlü cari/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Aktif bayi/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /Pasif müşteri|Yalnız tedarikçi/ })).toBeNull();
+    const result = new URL(calls.find((x) => x.url.startsWith("/api/customers?"))!.url, "http://test.invalid").searchParams;
+    expect(Object.fromEntries(result)).toMatchObject({ status: "Active", type: "Customer,Both,Dealer", page: "1", pageSize: "20" });
+    fireEvent.click(screen.getByRole("option", { name: /Aktif bayi/ }));
+    expect(screen.getByRole("button", { name: "Müşteri" }).textContent).toContain("Aktif bayi");
+    expect(writes()).toHaveLength(0);
+  });
+
+  it("tek stok döviziyle ön hesap yapar, müşteri seçilince güncel fatura dövizine geçer", async () => {
+    estimateMode = "same";
+    show({ orderId: null });
+    await screen.findByText("Yeni fatura", undefined, T);
+    expect(screen.getByRole("status").textContent).toContain("aktif bir müşteri seçin");
+    await enterPricedLine(1, /Sentetik stok/, 120);
+    await enterPricedLine(2, /Alternatif stok/, 45);
+    await waitFor(() => expect(screen.getByTestId("belge-ara-toplam").textContent).toBe("495,00 ₺"), T);
+    expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("594,00 ₺");
+    expect(screen.getByText("432,00 ₺")).toBeTruthy();
+    expect(screen.getByText("162,00 ₺")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Stok döviziyle ön hesap (TRY)");
+    const previewCalls = () => calls.filter((x) => x.url === "/api/sales/invoices/preview");
+    expect(previewCalls().at(-1)?.body).toMatchObject({ provisional: true,
+      lines: [{ unitPrice: 120, currencyCode: "TRY" }, { unitPrice: 45, currencyCode: "TRY" }] });
+    expect(previewCalls().at(-1)?.body).not.toHaveProperty("customerId");
+
+    fireEvent.change(screen.getByLabelText(/Birim fiyat \(satır 1\)/i), { target: { value: "125" } });
+    expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("—");
+    await waitFor(() => expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("612,00 ₺"), T);
+
+    fireEvent.click(screen.getByRole("button", { name: "Müşteri" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Sentetik cari/ }, T));
+    expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("—");
+    await waitFor(() => expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("612,00 EUR"), T);
+    expect(screen.queryByText(/Stok döviziyle ön hesap/)).toBeNull();
+    expect(previewCalls().at(-1)?.body).toMatchObject({ customerId: CUSTOMER });
+    expect(previewCalls().at(-1)?.body).not.toHaveProperty("provisional");
+    expect(writes()).toHaveLength(0);
+  });
+
+  it.each(["mixed", "unknown"] as const)("stok dövizi %s ise döviz uydurmaz ve müşteri seçimini açıklar", async (mode) => {
+    estimateMode = mode;
+    show({ orderId: null });
+    await screen.findByText("Yeni fatura", undefined, T);
+    await enterPricedLine(1, /Sentetik stok/, 120);
+    await enterPricedLine(2, /Alternatif stok/, 45);
+    expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("—");
+    expect(screen.getByRole("status").textContent).toContain("aktif bir müşteri seçin");
+    expect(writes()).toHaveLength(0);
+  });
+
   it("Studio örneği fatura örnek ucundan gelir ve kayıt gönderilmez", async () => {
     show({ orderId: null, isPreview: true, previewState: "Posted" });
     await screen.findByText(/^FTR-7/, undefined, T);
@@ -160,6 +247,16 @@ describe("Belge kalıbı · satış faturası", () => {
   });
 });
 
+
+async function enterPricedLine(index: number, item: RegExp, price: number) {
+  fireEvent.click(screen.getByRole("button", { name: /satır ekle/i }));
+  fireEvent.click(screen.getByRole("button", { name: `Stok (satır ${index})` }));
+  fireEvent.click(await screen.findByRole("option", { name: item }, T));
+  const quantity = screen.getByLabelText(`Miktar (satır ${index})`) as HTMLInputElement;
+  await waitFor(() => expect(quantity.value).toBe("1"), T);
+  fireEvent.change(quantity, { target: { value: "3" } });
+  fireEvent.change(screen.getByLabelText(`Birim fiyat (satır ${index})`), { target: { value: String(price) } });
+}
 
 async function enterInvoice(note = "İlk kayıt") {
   await screen.findByText("Yeni fatura", undefined, T);

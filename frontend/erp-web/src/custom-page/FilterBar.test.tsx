@@ -75,8 +75,13 @@ describe('FilterBar', () => {
     expect(chips.textContent).toContain('Depo bakiyesi:10 – 500');
     fireEvent.click(within(chips).getByRole('button', { name: 'Pasifler dahil süzgecini kaldır' }));
     expect(onChange).toHaveBeenCalledWith('inactive', undefined);
-    fireEvent.click(screen.getByRole('button', { name: 'Temizle' }));
-    expect(onClearAll).toHaveBeenCalled();
+    const clear = screen.getByRole('button', { name: 'Temizle' });
+    fireEvent.mouseDown(clear);
+    // Do not move the button before the click completes when the filter row is narrow.
+    expect(screen.getByRole('dialog', { name: 'Daha fazla süzgeç' })).toBe(panel);
+    fireEvent.click(clear);
+    expect(onClearAll).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'Daha fazla süzgeç' })).toBeNull();
   });
 
   it('etkin süzgeç yokken çip satırı çizilmez', () => {

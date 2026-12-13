@@ -3,7 +3,7 @@
  "title": "Satış Teklifleri",
  "description": "Müşteri taleplerini iskonto ve KDV hesaplarıyla teklif taslağına dönüştürün.",
  "module": "Satış & cari",
- "version": 4,
+ "version": 5,
  "stage": "preview",
  "items": {
   "component:komutlar": {
@@ -41,25 +41,9 @@
   },
   "component:suzgec": {
    "since": 1,
-   "label": "Süzgeç alanı (arama, durum)",
+   "label": "Süzgeç alanı (arama, teklif tarihi, durum)",
    "requires": [
     "component:liste"
-   ]
-  },
-  "component:baslangicTarihi": {
-   "since": 1,
-   "label": "Başlangıç tarihi"
-  },
-  "component:bitisTarihi": {
-   "since": 1,
-   "label": "Bitiş tarihi"
-  },
-  "component:tarihKarti": {
-   "since": 1,
-   "label": "Tarih süzgeci",
-   "requires": [
-    "component:baslangicTarihi",
-    "component:bitisTarihi"
    ]
   },
   "component:liste": {
@@ -252,43 +236,10 @@
      "searchPlaceholder": "Teklif no veya müşteriyle ara",
      "searchParam": "q",
      "filters": [
+      "quoteDate|date|row||Teklif tarihi",
       "status|select|row|status|Durum"
      ],
      "slot": "filters"
-    }
-   },
-   {
-    "id": "baslangicTarihi",
-    "type": "input",
-    "name": "baslangicTarihi",
-    "props": {
-     "inputType": "date",
-     "label": "Başlangıç",
-     "slot": "above"
-    }
-   },
-   {
-    "id": "bitisTarihi",
-    "type": "input",
-    "name": "bitisTarihi",
-    "props": {
-     "inputType": "date",
-     "label": "Bitiş",
-     "slot": "above"
-    }
-   },
-   {
-    "id": "tarihKarti",
-    "type": "formCard",
-    "name": "tarihKarti",
-    "props": {
-     "title": "Tarih",
-     "layout": "inline",
-     "inputs": [
-      "baslangicTarihi",
-      "bitisTarihi"
-     ],
-     "slot": "above"
     }
    },
    {
@@ -485,12 +436,12 @@
      },
      {
       "name": "dateFrom",
-      "binding": "{{baslangicTarihi.value}}",
+      "binding": "{{suzgec.quoteDate.min}}",
       "type": "date"
      },
      {
       "name": "dateTo",
-      "binding": "{{bitisTarihi.value}}",
+      "binding": "{{suzgec.quoteDate.max}}",
       "type": "date"
      },
      {

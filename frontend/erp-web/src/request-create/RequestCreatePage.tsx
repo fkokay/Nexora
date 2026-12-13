@@ -207,7 +207,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
         const lineName = tr(`Satır ${index + 1}`, `Line ${index + 1}`);
         const conversions = units[line.stockItemId] ?? [];
         return <>
-          <td className="dd-stock-cell"><SearchableRecordPicker locale={locale} options={stocks.map(stockOption)} selectedId={line.stockItemId} selectedLabel={line.stockLabel || undefined} triggerLabel={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`}
+          <td className="dd-stock-cell"><SearchableRecordPicker locale={locale} triggerVariant={sales ? "ellipsis" : undefined} options={stocks.map(stockOption)} selectedId={line.stockItemId} selectedLabel={line.stockLabel || undefined} triggerLabel={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`}
             required disabled={busy} title={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`} placeholder={tr("Stok veya hizmet seçin", "Select stock or service")} searchPlaceholder={tr("Stok kodu veya adıyla ara", "Search stock code or name")} emptyMessage={tr("Eşleşen aktif kart bulunamadı.", "No matching active item.")}
             onSelect={(id) => {
               const item = stocks.find((entry) => entry.id === id);

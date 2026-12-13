@@ -13,7 +13,7 @@ import { PageShell, type ShellAction } from "./PageShell";
 import { approveSalesOrder, decideSalesOrder, warningsText } from "../sales/orderApproval";
 import {
   bindingOf, DOCUMENT_BINDINGS, fillLine, loadCustomFieldDefinitions, loadDocument, loadDocumentModel, loadSampleDocument, lookupLabel, runCreation, runTransition,
-  saveDocument, searchOptions, type BelgeDocument, type CustomFieldDefinition, type DocumentBinding, type DocumentModel, type OrderPreview,
+  SALES_INVOICE_CUSTOMERS_OPERATION, saveDocument, searchOptions, type BelgeDocument, type CustomFieldDefinition, type DocumentBinding, type DocumentModel, type OrderPreview,
   type PreviewLineRequest,
 } from "./documentApi";
 import { loadQuotePrefill } from "./quoteFromRequest";
@@ -237,9 +237,13 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const lines = useMemo(() => grid.rows.map((row) => lineRequest(row, binding)), [grid.rows, binding, unpricedLines]);
   const headerValues = { code: header.code, customerId: header.customerId, salespersonEmployeeId: header.salespersonEmployeeId,
     currencyCode: header.currencyCode, values: header.values, prospectCustomerName: header.prospectCustomerName, requestId: requestId.current };
-  const calculationInput = lines.some(Boolean) ? binding.previewBody(headerValues, lines.filter((x): x is PreviewLineRequest => !!x)) : null;
+  const awaitingInvoiceCustomer = standaloneInvoice && !header.customerId;
+  const linesToCalculate = lines.filter((line, index): line is PreviewLineRequest => !!line &&
+    (!awaitingInvoiceCustomer || String(grid.rows[index].cells.unitPrice ?? "").trim() !== ""));
+  const calculationInput = linesToCalculate.length ? binding.previewBody(headerValues, linesToCalculate) : null;
   const calculation = useDocumentCalculation(binding, calculationInput, token, editable && dirty && !sample);
-  const preview: OrderPreview | null = dirty ? calculation.result : null;
+  // A draft invoice must not retain a provisional or a prior customer's total after any input changes.
+  const preview: OrderPreview | null = dirty ? (standaloneInvoice ? calculation.currentResult : calculation.result) : null;
   // Değişiklik yoksa tutarlar kayıttan, değişiklik varsa yalnız sunucu hesabından gelir (hesap gelene kadar "—").
   const lineAmounts = useMemo(() => {
     const map: Record<string, Record<string, number>> = {};
@@ -281,6 +285,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     // Talep satırı bağı yalnız aynı stokta geçerlidir.
     if (draft.cells.salesRequestLineNumber && value !== draft.cells.stockItemId) dispatch({ type: "edit", key: draft.key, code: "salesRequestLineNumber", value: "" });
     dispatch({ type: "edit", key: draft.key, code: "exchangeRate", value: "" });
+    if (standaloneInvoice && value !== draft.cells.stockItemId)
+      dispatch({ type: "edit", key: draft.key, code: "currencyCode", value: "" });
     fillFor.current[draft.key] = value;
     if (!value || !model) return;
     const fills = model.fills.stockItemId ?? [];
@@ -324,12 +330,13 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     const line = previewRates.get(draft.key);
     const entered = typeof draft.cells.currencyCode === "string" ? draft.cells.currencyCode.trim() : "";
     const source = currencyCodeOf(line?.enteredCurrencyCode) || (entered ? currencyCodeOf(entered) : documentCurrency);
-    if (!source) return "Satır para birimi henüz belirlenmedi";
-    if (!documentCurrency || source === documentCurrency) return source;
+    if (!source) return { text: "Satır para birimi henüz belirlenmedi" };
+    if (!documentCurrency || source === documentCurrency) return { text: source, unit: source };
     const rate = line?.exchangeRate ?? (!dirty ? num(draft.cells.exchangeRate) : NaN);
-    return Number.isFinite(rate) && rate > 0
+    const text = Number.isFinite(rate) && rate > 0
       ? `1 ${source} ≈ ${rateFigure.format(rate)} ${documentCurrency}`
       : `${source} → ${documentCurrency}`;
+    return { text, unit: `${source}→${documentCurrency}` };
   };
   const calcText = (column: GridColumn, draft: GridDraft) => {
     if (column.code === "availableQuantity") return available[draft.key] ?? "—";
@@ -520,7 +527,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
           : { values: { ...header.values, [code]: next, [`${code}Label`]: nextLabel } });
       control = isCustomer
         ? <DocumentRecordPicker id={id} label={label} kind={code === "supplierId" ? "supplier" : "customer"}
-            operation={definition.optionsOperation} token={token} value={value} selectedLabel={shown}
+            operation={standaloneInvoice && code === "customerId" && definition.optionsOperation === "cari.listele"
+              ? SALES_INVOICE_CUSTOMERS_OPERATION : definition.optionsOperation}
+            token={token} value={value} selectedLabel={shown}
             required={definition.required} disabled={!canEdit} onChange={applyChoice} />
         : <LookupInput inputId={id} label="" ariaLabel={label} raw={value} options={picker.options} loading={picker.loading} error={picker.error}
             allowClear={!definition.required} disabled={!canEdit} placeholder="Ara…" selected={value ? { value, label: shown || value } : null}
@@ -567,7 +576,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       <Mark id={layout.ids.lines} />
       {/* Hesap hatası satırların üstünde gösterilir: ızgaraya verilirse tablo kaybolur ve hatalı değer düzeltilemez. */}
       {calculation.error && <div className="belge-message is-error" role="alert">{calculation.error}</div>}
-      <EditableGrid id="belge-satirlar" title="Satırlar"
+      <EditableGrid id="belge-satirlar" title="Satırlar" addPlacement="header"
         description={explainSalesCurrency
           ? `${documentCode === "satis.siparis" ? "Sipariş" : "Teklif"} para birimi: ${documentCurrency || "henüz belirlenmedi"}. Birim fiyatı satırın para biriminde girin.`
           : undefined}
@@ -591,6 +600,11 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         </section>}
         <Mark id={layout.ids.summary} />
         <section className="belge-totals" aria-label="Toplamlar" aria-busy={calculation.pending || undefined}><h3>Toplamlar</h3>
+          {awaitingInvoiceCustomer && <p className="belge-note" role="status">
+            {preview
+              ? `Stok döviziyle ön hesap (${preview.currencyCode}). Fatura tutarı için aktif bir müşteri seçin.`
+              : "Fatura dövizi ve tutarı için aktif bir müşteri seçin."}
+          </p>}
           {binding.kind === "inventory-transfer" ? <dl>
             <div><dt>Satır sayısı</dt><dd>{doc?.doc.lines.length ?? grid.rows.filter((row) => row.cells.stockItemId).length}</dd></div>
             <div className="is-grand"><dt>Toplam miktar</dt><dd>{(doc?.amounts.grandTotal ?? grid.rows.reduce((sum, row) => sum + (Number(String(row.cells.quantity ?? "0").replace(",", ".")) || 0), 0)).toLocaleString("tr-TR")}</dd></div>
