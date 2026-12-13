@@ -1285,6 +1285,49 @@ public sealed class ReportEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/reports/manufacturing-cost-variance?from=2026-10-20&to=2026-10-20")).StatusCode);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Manufacturing_cost_variance_distinguishes_missing_operations_from_recorded_zero(bool hasRecordedOperation)
+    {
+        await using var app = await StartApplicationAsync();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var order = await db.ManufacturingOrders.SingleAsync(x => x.TenantId == TenantA && x.Code == "MO-A");
+            var operation = await db.ManufacturingOrderOperations.SingleAsync(x => x.TenantId == TenantA && x.ManufacturingOrderId == order.Id);
+            order.Status = ManufacturingOrderStatus.Completed;
+            if (hasRecordedOperation)
+            {
+                operation.SetupMinutes = 0m;
+                operation.RunMinutes = 0m;
+                operation.PlannedEnergyCostBase = 0m;
+                operation.ActualSetupMinutes = 0m;
+                operation.ActualRunMinutes = 0m;
+                operation.ActualEnergyCostBase = 0m;
+                operation.ActualCostBase = 0m;
+            }
+            else
+            {
+                db.ManufacturingOrderOperations.Remove(operation);
+            }
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        using var response = await client.GetAsync("/api/reports/manufacturing-cost-variance?from=2026-10-20&to=2026-10-20");
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var row = Assert.Single(json.RootElement.GetProperty("orders").EnumerateArray(), x => x.GetProperty("orderCode").GetString() == "MO-A");
+        foreach (var field in new[] { "actualLaborBase", "actualOverheadBase", "actualEnergyBase", "actualConversionBase", "conversionVarianceBase" })
+        {
+            var value = row.GetProperty(field);
+            if (hasRecordedOperation) Assert.Equal(0m, value.GetDecimal());
+            else Assert.Equal(JsonValueKind.Null, value.ValueKind);
+        }
+    }
+
     [Fact]
     public async Task Manufacturing_work_center_reports_filter_capacity_export_csv_and_isolate_tenants()
     {
