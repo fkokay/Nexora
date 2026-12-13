@@ -1,6 +1,6 @@
 import { FolderKanban, RotateCcw } from "lucide-react";
-import type { ReactNode } from "react";
-import AdvancedDataGrid from "../../AdvancedDataGrid";
+import type { ReactNode, RefObject } from "react";
+import AdvancedDataGrid, { type GridExportActions } from "../../AdvancedDataGrid";
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
 import type { ProjectPage, ProjectScreenField, ProjectSummary } from "../types";
@@ -16,8 +16,8 @@ type Props = {
   hasFilters: boolean;
   fields: ProjectScreenField[];
   selectedId: string | null;
-  /** Page-level toolbar element that hosts the grid's own tools. */
-  toolbarContainer?: HTMLElement | null;
+  /** The header owns export; do not render duplicate XLSX/CSV buttons in the grid. */
+  exportActionsRef?: RefObject<GridExportActions | null>;
   renderValue: (project: ProjectSummary, key: string) => ReactNode;
   onQueryChange: (query: {
     search: string;
@@ -25,9 +25,13 @@ type Props = {
     sorts: { index: number; direction: "asc" | "desc" }[];
   }) => void;
   onSelect: (project: ProjectSummary) => void;
-  onPageChange: (page: number) => void;
   onClearFilters: () => void;
   onImportRows?: (rows: Record<string, unknown>[]) => Promise<void>;
+};
+
+const projectColumnWidths: Record<string, number> = {
+  code: 118, name: 260, status: 124, startDate: 104, endDate: 104, budgetAmount: 120, currencyCode: 76,
+  taskCount: 78, completedTaskCount: 114, overdueTaskCount: 104, actualHours: 100, nextTaskDate: 112, actions: 92,
 };
 
 export function ProjectRegister({
@@ -41,11 +45,10 @@ export function ProjectRegister({
   hasFilters,
   fields,
   selectedId,
-  toolbarContainer,
+  exportActionsRef,
   renderValue,
   onQueryChange,
   onSelect,
-  onPageChange,
   onClearFilters,
   onImportRows,
 }: Props) {
@@ -93,17 +96,21 @@ export function ProjectRegister({
         ) : (
           <AdvancedDataGrid
             hideSearch
-            toolbarContainer={toolbarContainer}
-            className="op-project-register"
+            hideExport
+            selectable
+            fixedPageSize={100}
+            wrapToolbarTools
+            exportActionsRef={exportActionsRef}
+            className="op-project-grid-table"
+            aria-label={en ? "Project register" : "Proje listesi"}
             gridId="operational-projects"
-            {...screenViewGridDefaults(fields)}
+            {...screenViewGridDefaults(fields, (field) => projectColumnWidths[field.key])}
             serverData={{
               page: page.page ?? pageNumber,
               pageSize: page.pageSize ?? 100,
               total: page.total,
               search,
-              loading,
-              hideFooter: true,
+              loading: loading || busy,
               sortableColumns: fields
                 .map((field, index) => (field.key === "actions" ? -1 : index))
                 .filter((index) => index >= 0),
@@ -127,6 +134,7 @@ export function ProjectRegister({
               {page.items.map((project) => (
                 <tr
                   key={project.id}
+                  data-record-id={project.id}
                   className={selectedId === project.id ? "selected" : ""}
                   onClick={() => onSelect(project)}
                 >
@@ -157,29 +165,6 @@ export function ProjectRegister({
             </tbody>
           </AdvancedDataGrid>
         )}
-      </div>
-      <div
-        className={`op-project-pagination${page?.total === 0 ? " is-empty" : ""}`}
-      >
-        <span>
-          {page
-            ? `${(page.page - 1) * page.pageSize + 1}–${Math.min(page.page * page.pageSize, page.total)} / ${page.total}`
-            : "—"}
-        </span>
-        <button
-          className="secondary"
-          disabled={!page || page.page <= 1 || busy}
-          onClick={() => onPageChange(Math.max(1, pageNumber - 1))}
-        >
-          {en ? "Previous" : "Önceki"}
-        </button>
-        <button
-          className="secondary"
-          disabled={!page || page.page * page.pageSize >= page.total || busy}
-          onClick={() => onPageChange(pageNumber + 1)}
-        >
-          {en ? "Next" : "Sonraki"}
-        </button>
       </div>
     </>
   );

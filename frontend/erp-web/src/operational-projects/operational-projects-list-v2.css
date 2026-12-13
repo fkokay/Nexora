@@ -1,46 +1,76 @@
-/* list-v2 spacing for the projects page: its root is not a grid, so the shared title and
-   toolbar rows (which carry no margins of their own) get their gaps here. */
-#root .app-shell .operational-projects.list-v2 > .list-v2-heading {
-  margin-bottom: 12px;
-}
-#root .operational-projects.list-v2 > .list-v2-toolbar {
+/* Projeler: standard heading/filter rhythm; the shared grid owns its own scroll and footer. */
+#root .app-shell .operational-projects.list-v2 > :is(.list-v2-heading, .list-v2-toolbar) {
   margin-bottom: 12px;
 }
 
-#root .operational-projects .list-v2-toolbar > .list-v2-search { flex-basis: 180px; }
-#root .operational-projects .op-project-filter-options {
-  display: flex;
-  flex: 1 1 34rem;
-  flex-wrap: wrap;
+#root .operational-projects .list-v2-toolbar > .list-v2-search {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+#root .operational-projects .op-project-filter {
+  min-width: 0;
+  max-width: 100%;
+}
+#root .operational-projects .op-project-filter select {
+  min-width: 0;
+  max-width: 100%;
+}
+#root .operational-projects .list-v2-toolbar :is(.op-project-more-filters, .tenant-page-filter-clear) {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--nx-control-h);
+  min-height: 0;
+  padding: 0 10px;
+  border: 1px solid var(--nx-border);
+  border-radius: var(--nx-radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--nx-primary-strong);
+  font: 600 12.5px var(--nx-font);
+  white-space: nowrap;
+}
+#root .operational-projects .list-v2-toolbar .op-project-more-filters {
+  border-style: dashed;
+}
+#root .operational-projects .list-v2-toolbar :is(.op-project-more-filters, .tenant-page-filter-clear):hover:not(:disabled),
+#root .operational-projects .list-v2-toolbar .op-project-more-filters[aria-expanded="true"] {
+  background: var(--nx-primary-soft);
+}
+#root .operational-projects .list-v2-toolbar .tenant-page-filter-clear:disabled {
+  color: var(--nx-muted);
+  opacity: .55;
+  cursor: default;
+}
+#root .operational-projects .op-project-secondary-filters:not([hidden]) {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px 12px;
   min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--nx-border);
 }
-#root .operational-projects .op-project-filter-group {
-  display: flex;
-  flex-wrap: wrap;
+#root .operational-projects .op-project-overdue-filter {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-}
-#root .operational-projects .op-project-filter-caption {
   color: var(--nx-muted);
   font-size: 12px;
-  font-weight: 600;
 }
-#root .operational-projects .op-project-filter-group .list-v2-chips + .list-v2-chips {
-  padding-left: 0;
-  border-left: 0;
-}
-#root .operational-projects .op-project-filter-options :is(.list-v2-chip, .list-v2-filter) {
+
+#root .app-shell .operational-projects.list-v2 .op-project-layout > .op-project-list,
+#root .app-shell .operational-projects.list-v2 .op-project-list > .op-project-register-wrap {
   min-width: 0;
-  max-width: 100%;
-  white-space: normal;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
-#root .operational-projects .op-project-filter-options .list-v2-chip {
-  min-height: 26px;
-  height: auto;
-  padding-block: 4px;
+#root .app-shell .operational-projects.list-v2 .op-project-list .advanced-grid-scroll {
+  max-height: min(62vh, 520px);
 }
-#root .operational-projects .op-project-filter-options .list-v2-filter select { min-width: 0; }

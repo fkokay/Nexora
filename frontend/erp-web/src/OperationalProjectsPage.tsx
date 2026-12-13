@@ -1,6 +1,7 @@
 import SearchableRecordPicker from "./SearchableRecordPicker";
-import AdvancedDataGrid from "./AdvancedDataGrid";
-import { Plus } from "lucide-react";
+import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
+import { usePageCommands } from "./commands/CommandProvider";
+import { csvExportCommand } from "./commands/gridCommands";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
@@ -220,7 +221,6 @@ export default function OperationalProjectsPage({
     // `searchText` is the text in the search box; `search` is the applied search.
     [searchText, setSearchText] = useState(""),
     [search, setSearch] = useState(""),
-    [gridToolsSlot, setGridToolsSlot] = useState<HTMLDivElement | null>(null),
     [statusFilter, setStatusFilter] = useState(""),
     [taskFilter, setTaskFilter] = useState(""),
     [overdueOnly, setOverdueOnly] = useState(false),
@@ -244,6 +244,13 @@ export default function OperationalProjectsPage({
     [notes, setNotes] = useState(""),
     stayAfterCreate = useRef(false),
     [projectFormOpen, setProjectFormOpen] = useState(false);
+  const gridExportRef = useRef<GridExportActions | null>(null);
+  usePageCommands({
+    new: canManage
+      ? { label: en ? "New project" : "Yeni proje", primary: true, run: () => setProjectFormOpen(true) }
+      : { hidden: true },
+    more: page?.items.length ? [csvExportCommand(gridExportRef)] : [],
+  });
   const [taskCode, setTaskCode] = useState(""),
     [taskName, setTaskName] = useState(""),
     [taskHours, setTaskHours] = useState("0"),
@@ -709,14 +716,7 @@ export default function OperationalProjectsPage({
         }
         count={page?.total ?? null}
         countLabel={en ? "records" : "kayıt"}
-      >
-        {canManage && (
-          <button className="primary" onClick={() => setProjectFormOpen(true)}>
-            <Plus size={16} />
-            {en ? "New project" : "Yeni proje"}
-          </button>
-        )}
-      </ListPageHeader>
+      />
       {dashboard && (
         <ProjectDashboardSummary
           summary={dashboard}
@@ -745,7 +745,7 @@ export default function OperationalProjectsPage({
         onUpcoming={setUpcomingWithinDays}
         onTimeEntryDays={setTimeEntryDays}
         onRefresh={() => void load().then(() => selected ? loadDetail(selected.project.id) : undefined)}
-        toolsSlotRef={setGridToolsSlot}
+        onClear={clearProjectFilters}
       />
       <section
         className={`op-project-layout${selected ? " has-selection" : ""}`}
@@ -765,7 +765,7 @@ export default function OperationalProjectsPage({
             hasFilters={hasProjectFilters}
             fields={visibleProjectFields}
             selectedId={selected?.project.id ?? null}
-            toolbarContainer={gridToolsSlot}
+            exportActionsRef={gridExportRef}
             renderValue={projectFieldValue}
             onQueryChange={(gridQuery) => {
               setSearch(gridQuery.search);
@@ -778,7 +778,6 @@ export default function OperationalProjectsPage({
                 setGridSort({ field, direction: sort?.direction ?? "desc" });
             }}
             onSelect={(project) => void loadDetail(project.id)}
-            onPageChange={setPageNumber}
             onClearFilters={clearProjectFilters}
             onImportRows={canManage ? importProjectRows : undefined}
           />
