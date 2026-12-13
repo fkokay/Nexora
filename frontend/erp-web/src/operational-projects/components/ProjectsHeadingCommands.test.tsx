@@ -36,19 +36,19 @@ describe("project commands in the workspace heading", () => {
       </KeepAliveViews>
     </ActionBarSlotProvider></CommandProvider>);
     await screen.findByText("PRJ-001", { selector: "small" });
-    const header = screen.getByRole("heading", { name: "Projeler", exact: true }).closest("header")!;
+    const header = screen.getByRole("heading", { name: /^Projeler$/ }).closest("header")!;
     const actions = within(header);
     const create = await actions.findByRole("button", { name: "Yeni proje" });
     expect(create.getAttribute("data-command")).toBe("new");
     expect(create.closest("[data-nx-action-bar-slot]")).toBeTruthy();
     expect(actions.getByRole("button", { name: "Yenile" }).getAttribute("data-command")).toBe("refresh");
     expect(actions.getByRole("button", { name: "Filtre" }).getAttribute("data-command")).toBe("filter");
-    expect(screen.getAllByRole("button", { name: "Excel", exact: true })).toHaveLength(1);
-    expect(actions.getByRole("button", { name: "Excel", exact: true }).getAttribute("data-command")).toBe("export");
-    fireEvent.click(actions.getByRole("button", { name: "İşlemler", exact: true }));
+    expect(screen.getAllByRole("button", { name: /^Excel$/ })).toHaveLength(1);
+    expect(actions.getByRole("button", { name: /^Excel$/ }).getAttribute("data-command")).toBe("export");
+    fireEvent.click(actions.getByRole("button", { name: /^İşlemler$/ }));
     expect(await screen.findByText("CSV olarak dışa aktar", { exact: true })).toBeTruthy();
     fireEvent.click(create);
-    await screen.findByRole("dialog", { name: "Yeni proje", exact: true });
+    await screen.findByRole("dialog", { name: /^Yeni proje$/ });
     await waitFor(() => expect(requests.every((request) => request.method === "GET")).toBe(true));
   });
 });
