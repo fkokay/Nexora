@@ -71,6 +71,7 @@ let calls: Call[];
 let current: ReturnType<typeof invoiceDocument>;
 let post: ((body: Record<string, unknown>) => Promise<{ id: string }>) | null;
 let serviceOnly: boolean;
+let customerFilterFixture: boolean;
 let estimateMode: "same" | "mixed" | "unknown" | null;
 const STOCK_2 = "00000002-0000-0000-0000-000000000000";
 const retryToken = `test.${btoa(JSON.stringify({ sub: "invoice-test-user", tenant_id: "invoice-test-tenant" })).replace(/=+$/, "")}.test`;
@@ -78,7 +79,7 @@ const otherToken = `test.${btoa(JSON.stringify({ sub: "another-user", tenant_id:
 const writes = () => calls.filter((x) => x.url.replace(/\/$/, "") === "/api/sales/invoices" && x.method === "POST");
 
 beforeEach(() => {
-  calls = []; post = null; serviceOnly = false; estimateMode = null;
+  calls = []; post = null; serviceOnly = false; estimateMode = null; customerFilterFixture = false;
   current = invoiceDocument("Posted", ["iptal"]);
   mockedApi.mockImplementation((async (url: string, _token?: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
@@ -90,7 +91,20 @@ beforeEach(() => {
       unitCode: "ADET", unitPrice: estimateMode ? undefined : 100, vatPercent: 20, discountPercent: 0,
       currencyCode: estimateMode === "unknown" ? undefined : estimateMode === "mixed" && body?.value === STOCK_2 ? "EUR" : "TRY",
     } };
-    if (url.startsWith("/api/") && url.startsWith("/api/customers?")) return [{ id: CUSTOMER, code: "QA-CARI", name: "Sentetik cari" }];
+    if (url.startsWith("/api/customers?")) {
+      if (!customerFilterFixture) return [{ id: CUSTOMER, code: "QA-CARI", name: "Sentetik cari" }];
+      const filter = new URL(url, "http://test.invalid").searchParams;
+      const types = filter.get("type")?.split(",");
+      const accounts = [
+        { id: CUSTOMER, code: "QA-CARI", name: "Aktif müşteri", type: "Customer", isActive: true },
+        { id: "qa-both", code: "QA-IKILI", name: "Çift yönlü cari", type: "Both", isActive: true },
+        { id: "qa-dealer", code: "QA-BAYI", name: "Aktif bayi", type: "Dealer", isActive: true },
+        { id: "qa-inactive", code: "QA-PASIF", name: "Pasif müşteri", type: "Customer", isActive: false },
+        { id: "qa-supplier", code: "QA-TED", name: "Yalnız tedarikçi", type: "Supplier", isActive: true },
+      ];
+      const items = accounts.filter((x) => (!types || types.includes(x.type)) && (filter.get("status") !== "Active" || x.isActive));
+      return { items, totalCount: items.length };
+    }
     if (url.startsWith("/api/") && url.startsWith("/api/warehouses?")) return [{ id: WAREHOUSE, code: "QA-DEPO", name: "Sentetik depo" }];
     if (url.startsWith("/api/") && url.startsWith("/api/stock/items?")) return [
       { id: STOCK, code: "QA-STK", name: serviceOnly ? "Sentetik hizmet" : "Sentetik stok" },
@@ -153,6 +167,22 @@ describe("Belge kalıbı · satış faturası", () => {
     fireEvent.click(screen.getByRole("button", { name: "Faturayı kes" }));
     expect((await screen.findByRole("alert", undefined, T)).textContent).toContain("Müşteri seçin");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("fatura müşteri seçicisinde sayfalamadan önce yalnız aktif müşteri, çift yönlü cari ve bayi ister", async () => {
+    customerFilterFixture = true;
+    show({ orderId: null });
+    await screen.findByText("Yeni fatura", undefined, T);
+    fireEvent.click(screen.getByRole("button", { name: "Müşteri" }));
+    expect(await screen.findByRole("option", { name: /Aktif müşteri/ }, T)).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Çift yönlü cari/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Aktif bayi/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /Pasif müşteri|Yalnız tedarikçi/ })).toBeNull();
+    const result = new URL(calls.find((x) => x.url.startsWith("/api/customers?"))!.url, "http://test.invalid").searchParams;
+    expect(Object.fromEntries(result)).toMatchObject({ status: "Active", type: "Customer,Both,Dealer", page: "1", pageSize: "20" });
+    fireEvent.click(screen.getByRole("option", { name: /Aktif bayi/ }));
+    expect(screen.getByRole("button", { name: "Müşteri" }).textContent).toContain("Aktif bayi");
+    expect(writes()).toHaveLength(0);
   });
 
   it("tek stok döviziyle ön hesap yapar, müşteri seçilince güncel fatura dövizine geçer", async () => {

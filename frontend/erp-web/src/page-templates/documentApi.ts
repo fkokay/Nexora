@@ -315,10 +315,12 @@ export function normalizeDocument(binding: DocumentBinding, raw: RawDocument): B
 }
 
 const PROFILE_OPERATION = "satinalma.faturaGirisi.mevzuatProfilleri";
+export const SALES_INVOICE_CUSTOMERS_OPERATION = "satis.fatura.aktifMusteriler";
 
 /** Seçim alanlarının liste uçları (modelin `optionsOperation` kodları). */
 export const OPTION_ROUTES: Record<string, string> = {
   "cari.listele": "/api/customers",
+  [SALES_INVOICE_CUSTOMERS_OPERATION]: "/api/customers?status=Active&type=Customer%2CBoth%2CDealer",
   "stok.kart.listele": "/api/stock/items",
   "ik.personel.listele": "/api/hr/employees",
   "satinalma.faturaTaslagi.tedarikciler": "/api/purchasing/standalone-invoices/suppliers",

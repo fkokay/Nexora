@@ -13,7 +13,7 @@ import { PageShell, type ShellAction } from "./PageShell";
 import { approveSalesOrder, decideSalesOrder, warningsText } from "../sales/orderApproval";
 import {
   bindingOf, DOCUMENT_BINDINGS, fillLine, loadCustomFieldDefinitions, loadDocument, loadDocumentModel, loadSampleDocument, lookupLabel, runCreation, runTransition,
-  saveDocument, searchOptions, type BelgeDocument, type CustomFieldDefinition, type DocumentBinding, type DocumentModel, type OrderPreview,
+  SALES_INVOICE_CUSTOMERS_OPERATION, saveDocument, searchOptions, type BelgeDocument, type CustomFieldDefinition, type DocumentBinding, type DocumentModel, type OrderPreview,
   type PreviewLineRequest,
 } from "./documentApi";
 import { loadQuotePrefill } from "./quoteFromRequest";
@@ -527,7 +527,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
           : { values: { ...header.values, [code]: next, [`${code}Label`]: nextLabel } });
       control = isCustomer
         ? <DocumentRecordPicker id={id} label={label} kind={code === "supplierId" ? "supplier" : "customer"}
-            operation={definition.optionsOperation} token={token} value={value} selectedLabel={shown}
+            operation={standaloneInvoice && code === "customerId" && definition.optionsOperation === "cari.listele"
+              ? SALES_INVOICE_CUSTOMERS_OPERATION : definition.optionsOperation}
+            token={token} value={value} selectedLabel={shown}
             required={definition.required} disabled={!canEdit} onChange={applyChoice} />
         : <LookupInput inputId={id} label="" ariaLabel={label} raw={value} options={picker.options} loading={picker.loading} error={picker.error}
             allowClear={!definition.required} disabled={!canEdit} placeholder="Ara…" selected={value ? { value, label: shown || value } : null}

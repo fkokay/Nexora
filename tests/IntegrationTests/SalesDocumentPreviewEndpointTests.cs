@@ -70,6 +70,35 @@ public sealed class SalesDocumentPreviewEndpointTests
     }
 
     [Fact]
+    public async Task Invoice_customer_picker_filters_active_sales_accounts_before_paging()
+    {
+        await using var factory = new PreviewApiFactory();
+        var seed = await SeedAsync(factory, "preview-invoice-customer-lookup");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var current = await db.CustomerAccounts.SingleAsync(x => x.Id == seed.CustomerId);
+            current.Name = "C Active buyer"; current.Code = "QA-ACTIVE"; current.IsActive = true;
+            db.CustomerAccounts.AddRange(
+                new CustomerAccount { TenantId = seed.TenantId, Code = "QA-INACTIVE", Name = "A Inactive buyer", Type = CounterpartyType.Customer, IsActive = false },
+                new CustomerAccount { TenantId = seed.TenantId, Code = "QA-SUPPLIER", Name = "B Supplier", Type = CounterpartyType.Supplier, IsActive = true },
+                new CustomerAccount { TenantId = seed.TenantId, Code = "QA-BOTH", Name = "D Dual", Type = CounterpartyType.Both, IsActive = true },
+                new CustomerAccount { TenantId = seed.TenantId, Code = "QA-DEALER", Name = "E Dealer", Type = CounterpartyType.Dealer, IsActive = true });
+            await db.SaveChangesAsync();
+        }
+        using var client = CreateClient(factory, seed.TenantId);
+        const string route = "/api/customers?status=Active&type=Customer%2CBoth%2CDealer&pageSize=2";
+        var first = await client.GetFromJsonAsync<JsonElement>(route + "&page=1");
+        Assert.Equal(3, first.GetProperty("totalCount").GetInt32());
+        Assert.Equal(new[] { "QA-ACTIVE", "QA-BOTH" }, first.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray());
+        var second = await client.GetFromJsonAsync<JsonElement>(route + "&page=2");
+        Assert.Equal(3, second.GetProperty("totalCount").GetInt32());
+        Assert.Equal("QA-DEALER", Assert.Single(second.GetProperty("items").EnumerateArray()).GetProperty("code").GetString());
+        var none = await client.GetFromJsonAsync<JsonElement>(route + "&page=1&q=QA-INACTIVE");
+        Assert.Equal(0, none.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
     public async Task Preliminary_invoice_preview_uses_one_verified_stock_currency_without_writing()
     {
         await using var factory = new PreviewApiFactory();
