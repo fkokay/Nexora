@@ -124,6 +124,8 @@ internal static class ERPAssistantInvoiceTools
             {
                 code = RequiredString(invoice, "code"), invoiceDate = RequiredString(invoice, "invoiceDate"),
                 dueDate = RequiredString(invoice, "dueDate"), currencyCode = RequiredString(invoice, "currencyCode"),
+                receiptCode = invoice.TryGetProperty("receiptCode", out var receiptCode) && receiptCode.ValueKind == JsonValueKind.String
+                    ? receiptCode.GetString() : null,
                 status = RequiredString(invoice, "status"), total = RequiredDecimal(invoice, "total"),
                 paid = RequiredDecimal(invoice, "paid"), returned = RequiredDecimal(invoice, "returned"),
                 outstanding = RequiredDecimal(invoice, "outstanding"), lineCount = RequiredInt32(invoice, "lineCount"),

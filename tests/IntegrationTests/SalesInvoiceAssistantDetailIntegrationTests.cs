@@ -4,6 +4,9 @@ using System.Text.Json;
 using System.Net.Http.Json;
 using System.Text.Encodings.Web;
 using AIERP.Api;
+using AIERP.AIService.AI;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Http;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
@@ -138,6 +141,262 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
         Assert.DoesNotContain("Authorized Supplier", json, StringComparison.Ordinal);
         Assert.DoesNotContain("PAY-PRIVATE", json, StringComparison.Ordinal);
         Assert.DoesNotContain("RET-PRIVATE", json, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("unique")]
+    [InlineData("ambiguous")]
+    [InlineData("denied")]
+    [InlineData("invoice-denied")]
+    [InlineData("missing")]
+    public async Task Receipt_to_invoice_requires_exact_authorized_evidence_through_assistant(string scenario)
+    {
+        var tenant = StudioAccessEndpointsIntegrationTests.TenantId;
+        var user = StudioAccessEndpointsIntegrationTests.UserId;
+        var receiptCode = scenario == "missing" ? "GR-SYNTHETIC-NOT-FOUND" : "GR-SYNTHETIC-041";
+        var supplier = new CustomerAccount
+        {
+            Id = Guid.NewGuid(), TenantId = tenant, Code = "SUP-SYN", Name = "Synthetic supplier identity",
+            Type = CounterpartyType.Supplier
+        };
+        var invoice = CreatePurchaseInvoice(tenant, supplier, "AP-SYN-041", "", "GR-SYNTHETIC-041", 1200m);
+        var decoy = CreatePurchaseInvoice(tenant, supplier, $"AP-{receiptCode}-UNRELATED",
+            "PO-SYN-087", "GR-SYN-087", 9000m);
+        await using var api = new InvoiceApiFactory(enforcePermissionPolicy: true);
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            platform.Tenants.Add(new Tenant { Id = tenant, Name = "Synthetic ERP", Slug = "synthetic-erp" });
+            platform.Users.Add(new AppUser { Id = user, Email = "synthetic-user@example.test" });
+            platform.TenantMemberships.Add(new TenantMembership { TenantId = tenant, UserId = user, Role = "TenantUser" });
+            GrantPurchaseRead(platform, tenant, "erp.purchase-receipts");
+            if (scenario != "invoice-denied")
+                GrantPurchaseRead(platform, tenant, "erp.purchase-invoices");
+            platform.TenantDatabaseCatalog.Add(new TenantDatabaseCatalogEntry
+            {
+                TenantId = tenant, DatabaseName = $"AIERPTenant_{tenant:N}", State = TenantDatabaseProvisioningState.Ready
+            });
+            await platform.SaveChangesAsync();
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.PurchaseInvoices.AddRange(invoice, decoy);
+            if (scenario == "ambiguous")
+                db.PurchaseInvoices.Add(new PurchaseInvoice
+                {
+                    TenantId = tenant, PurchaseReceiptId = invoice.PurchaseReceiptId, PurchaseReceipt = invoice.PurchaseReceipt,
+                    PurchaseOrderId = invoice.PurchaseOrderId, PurchaseOrder = invoice.PurchaseOrder, SupplierId = supplier.Id,
+                    Supplier = supplier, Code = "AP-SYN-VOID", InvoiceDate = invoice.InvoiceDate, DueDate = invoice.DueDate,
+                    CurrencyCode = "EUR", GrandTotal = 1200m, Status = PurchaseInvoiceStatus.Voided
+                });
+            db.SupplierPayments.AddRange(
+                new SupplierPayment { TenantId = tenant, PurchaseInvoiceId = invoice.Id, SupplierId = supplier.Id,
+                    Supplier = supplier, Code = "PAY-SYN-POSTED", Amount = 300m, CurrencyCode = "EUR", Status = SupplierPaymentStatus.Posted },
+                new SupplierPayment { TenantId = tenant, PurchaseInvoiceId = invoice.Id, SupplierId = supplier.Id,
+                    Supplier = supplier, Code = "PAY-SYN-VOID", Amount = 500m, CurrencyCode = "EUR", Status = SupplierPaymentStatus.Voided });
+            await db.SaveChangesAsync();
+        }
+
+        await using var studio = new StudioAccessEndpointsIntegrationTests.StudioFactory(useRealPolicy: false);
+        var upstream = new ReceiptApiCapture(tenant, user, api.Server.CreateHandler());
+        using var provider = new ReceiptResponseScript(scenario, receiptCode);
+        await using var assistant = studio.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Configure<HttpClientFactoryOptions>("platform-api", options =>
+                options.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = upstream));
+            services.RemoveAll<IAIModelProvider>();
+            services.AddScoped<IAIModelProvider>(sp => new OpenAIResponsesProvider(
+                new HttpClient(provider, disposeHandler: false),
+                new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["AI:Provider"] = "OpenAI", ["AI:OpenAI:ApiKey"] = "local-test-only", ["AI:OpenAI:Model"] = "offline-test"
+                }).Build(), sp.GetRequiredService<PlatformDbContext>(), new OfflineProviderContext()));
+        }));
+        await using (var scope = assistant.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            db.Tenants.Add(new Tenant { Id = tenant, Name = "Synthetic Studio", Slug = "synthetic-studio" });
+            db.Users.Add(new AppUser { Id = user, Email = "synthetic-user@example.test" });
+            db.TenantMemberships.Add(new TenantMembership { TenantId = tenant, UserId = user, Role = "TenantUser" });
+            db.DatabaseSeparationComponentStates.Add(new DatabaseSeparationComponentState
+            {
+                Component = TenantDatabaseRouting.StudioComponentKey(tenant),
+                DatabaseName = TenantSqlCredentialPath.DatabaseName(tenant, TenantSqlDatabaseComponent.AiStudio),
+                State = TenantDatabaseProvisioningState.Ready
+            });
+            if (scenario != "denied")
+                GrantPurchaseRead(db, tenant, "erp.purchase-receipts");
+            await db.SaveChangesAsync();
+        }
+
+        using var client = assistant.CreateClient();
+        client.DefaultRequestHeaders.Add(StudioAccessEndpointsIntegrationTests.TestAuthHandler.UserHeader, user.ToString("D"));
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "synthetic-local");
+        using var noConsent = await client.PostAsJsonAsync("/api/ai/erp-assistant",
+            new { question = receiptCode, aiSharingConfirmed = false });
+        Assert.Equal(HttpStatusCode.BadRequest, noConsent.StatusCode);
+        Assert.Equal(0, provider.Requests);
+        Assert.Empty(upstream.Paths);
+        using var response = await client.PostAsJsonAsync("/api/ai/erp-assistant",
+            new { question = $"{receiptCode} mal kabulunun bagli alis faturasi ve acik tutari nedir?", aiSharingConfirmed = true });
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {json}");
+        using var result = JsonDocument.Parse(json);
+        Assert.True(result.RootElement.GetProperty("readOnly").GetBoolean());
+        var answer = result.RootElement.GetProperty("answer").GetString();
+        if (scenario == "denied")
+        {
+            Assert.Contains("TenantAdmin", answer);
+            Assert.Empty(upstream.Paths);
+            Assert.Equal(1, provider.Requests);
+        }
+        else if (scenario == "invoice-denied")
+        {
+            Assert.Contains("TenantAdmin", answer);
+            Assert.Equal(new[] { $"/api/purchasing/receipts/search?q={receiptCode}",
+                $"/api/purchasing/invoices/assistant-detail?q={receiptCode}&exactReceipt=true" }, upstream.Paths);
+            Assert.Equal(2, provider.Requests);
+        }
+        else if (scenario == "missing")
+        {
+            Assert.Equal($"/api/purchasing/receipts/search?q={receiptCode}", Assert.Single(upstream.Paths));
+            Assert.Equal(3, provider.Requests);
+            Assert.Equal("Receipt link not verified.", answer);
+        }
+        else
+        {
+            Assert.Equal(new[] { $"/api/purchasing/receipts/search?q={receiptCode}",
+                $"/api/purchasing/invoices/assistant-detail?q={receiptCode}&exactReceipt=true" }, upstream.Paths);
+            Assert.Equal(3, provider.Requests);
+            Assert.Equal(scenario == "unique"
+                ? "AP-SYN-041: 1200 EUR; paid 300 EUR, open 900 EUR. No order number shown."
+                : "Multiple invoices; specify the invoice code.", answer);
+        }
+        await using var verifyScope = api.Services.CreateAsyncScope();
+        var verify = verifyScope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Equal(scenario == "ambiguous" ? 3 : 2, await verify.PurchaseInvoices.CountAsync());
+        Assert.Equal(2, await verify.SupplierPayments.CountAsync());
+        Assert.Equal(2, await verify.PurchaseReceipts.CountAsync());
+        Assert.Empty(await verify.InventoryTransactions.ToListAsync());
+        await using var auditScope = assistant.Services.CreateAsyncScope();
+        var audit = auditScope.ServiceProvider.GetRequiredService<AIStudioDbContext>();
+        Assert.Equal(scenario is "denied" or "invoice-denied" ? 0 : 1,
+            await audit.AuditEvents.CountAsync(x => x.Action == "erp.ai.read_assistant"));
+    }
+
+    private static void GrantPurchaseRead(PlatformDbContext db, Guid tenant, string resource)
+    {
+        var permission = new PermissionDefinition
+        {
+            Code = $"{resource}.read", ResourceType = resource, Action = "read", Description = "Synthetic purchase read"
+        };
+        db.PermissionDefinitions.Add(permission);
+        db.TenantPermissionRules.Add(new TenantPermissionRule
+        {
+            TenantId = tenant, SubjectType = TenantPermissionSubjectType.Role, SubjectRole = "TenantUser",
+            Permission = permission, PermissionCode = permission.Code, ResourceType = resource, Effect = TenantPermissionEffect.Allow
+        });
+    }
+
+    private sealed class OfflineProviderContext : IHttpContextAccessor
+    {
+        public HttpContext? HttpContext { get; set; }
+    }
+
+    private sealed class ReceiptApiCapture(Guid tenant, Guid user, HttpMessageHandler handler) : DelegatingHandler(handler)
+    {
+        public List<string> Paths { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            Assert.Equal("synthetic-local", request.Headers.Authorization?.Parameter);
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal("platform-api", request.RequestUri!.Host);
+            Paths.Add(request.RequestUri.PathAndQuery);
+            request.Headers.Add("X-Test-Tenant", tenant.ToString("D"));
+            request.Headers.Add("X-Test-User", user.ToString("D"));
+            request.Headers.Add("X-Test-Role", "TenantUser");
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    private sealed class ReceiptResponseScript(string scenario, string receiptCode) : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("api.openai.com", request.RequestUri!.Host);
+            Assert.Equal("local-test-only", request.Headers.Authorization?.Parameter);
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var input = body.RootElement.GetProperty("input");
+            if (++Requests == 1)
+                return Call("search_purchase_receipts", "receipt");
+            if (Requests == 2)
+            {
+                using var receipt = ToolOutput(input, "receipt");
+                var items = receipt.RootElement.GetProperty("items").EnumerateArray();
+                if (scenario == "missing")
+                    Assert.Empty(items);
+                else
+                {
+                    var data = Assert.Single(items);
+                    Assert.Equal(receiptCode, data.GetProperty("code").GetString());
+                    Assert.Equal(JsonValueKind.Null, data.GetProperty("purchaseOrderCode").ValueKind);
+                    Assert.Equal("Posted", data.GetProperty("status").GetString());
+                }
+                return Call("search_purchase_invoice_details", "invoice");
+            }
+
+            Assert.Equal(3, Requests);
+            using var invoice = ToolOutput(input, "invoice");
+            var output = invoice.RootElement;
+            Assert.DoesNotContain("UNRELATED", output.GetRawText(), StringComparison.Ordinal);
+            Assert.DoesNotContain("PAY-SYN", output.GetRawText(), StringComparison.Ordinal);
+            Assert.DoesNotContain("Synthetic supplier identity", output.GetRawText(), StringComparison.Ordinal);
+            if (scenario == "missing")
+            {
+                Assert.Equal("receipt_not_confirmed", output.GetProperty("errorCode").GetString());
+                Assert.True(output.GetProperty("requiresClarification").GetBoolean());
+                return Reply("Receipt link not verified.");
+            }
+            if (scenario == "ambiguous")
+            {
+                Assert.Equal(2, output.GetProperty("totalCount").GetInt32());
+                Assert.False(output.GetProperty("unique").GetBoolean());
+                Assert.False(output.TryGetProperty("invoice", out _));
+                return Reply("Multiple invoices; specify the invoice code.");
+            }
+
+            Assert.Equal(1, output.GetProperty("totalCount").GetInt32());
+            Assert.True(output.GetProperty("unique").GetBoolean());
+            var detail = output.GetProperty("invoice");
+            Assert.Equal("AP-SYN-041", detail.GetProperty("code").GetString());
+            Assert.Equal(receiptCode, detail.GetProperty("receiptCode").GetString());
+            Assert.Equal("EUR", detail.GetProperty("currencyCode").GetString());
+            Assert.Equal(1200m, detail.GetProperty("total").GetDecimal());
+            Assert.Equal(300m, detail.GetProperty("paid").GetDecimal());
+            Assert.Equal(900m, detail.GetProperty("outstanding").GetDecimal());
+            return Reply("AP-SYN-041: 1200 EUR; paid 300 EUR, open 900 EUR. No order number shown.");
+        }
+
+        private HttpResponseMessage Call(string name, string callId) => new(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new { status = "completed", output = new[] {
+                new { type = "function_call", name, call_id = callId, arguments = JsonSerializer.Serialize(new { term = receiptCode }) }
+            } })
+        };
+
+        private static HttpResponseMessage Reply(string text) => new(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new { status = "completed", output = new[] {
+                new { type = "message", content = new[] { new { type = "output_text", text } } }
+            } })
+        };
+
+        private static JsonDocument ToolOutput(JsonElement input, string id) => JsonDocument.Parse(
+            Assert.Single(input.EnumerateArray(), x => x.TryGetProperty("type", out var type)
+                && type.GetString() == "function_call_output" && x.GetProperty("call_id").GetString() == id)
+                .GetProperty("output").GetString()!);
     }
 
     [Fact]
@@ -346,7 +605,7 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
         };
     }
 
-    private sealed class InvoiceApiFactory : WebApplicationFactory<ApiEntryPointMarker>
+    private sealed class InvoiceApiFactory(bool enforcePermissionPolicy = false) : WebApplicationFactory<ApiEntryPointMarker>
     {
         private readonly string _databaseName = $"sales-invoice-assistant-{Guid.NewGuid():N}";
 
@@ -371,9 +630,10 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
                     options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
                     options.DefaultForbidScheme = TestAuthenticationHandler.SchemeName;
                 }).AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
-                services.PostConfigure<AuthorizationOptions>(options =>
-                    options.DefaultPolicy = new AuthorizationPolicyBuilder(TestAuthenticationHandler.SchemeName)
-                        .RequireAuthenticatedUser().Build());
+                if (!enforcePermissionPolicy)
+                    services.PostConfigure<AuthorizationOptions>(options =>
+                        options.DefaultPolicy = new AuthorizationPolicyBuilder(TestAuthenticationHandler.SchemeName)
+                            .RequireAuthenticatedUser().Build());
                 foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService)
                              && x.ImplementationType?.Name is "IntegrationOperationWorker" or "AuditRetentionWorker" or "TcmbExchangeRateWorker").ToArray())
                     services.Remove(worker);

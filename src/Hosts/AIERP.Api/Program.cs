@@ -7051,7 +7051,7 @@ purchaseInvoices.MapGet("/", async (string? q, Guid? supplierId, ClaimsPrincipal
             x.Lines.Count, x.CreatedAt, x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name)).ToListAsync();
     return Results.Ok(new PurchaseInvoicePage(rows, page, pageSize, total));
 });
-purchaseInvoices.MapGet("/assistant-detail", async (string? q, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken cancellationToken) =>
+purchaseInvoices.MapGet("/assistant-detail", async (string? q, bool? exactReceipt, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken cancellationToken) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -7064,8 +7064,10 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, ClaimsPrincipal p
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!,
         "erp.purchase-invoices.read", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId,
         cancellationToken: cancellationToken) ?? query;
-    query = query.Where(x => x.Code.Contains(term) || x.PurchaseReceipt!.Code.Contains(term)
-        || x.PurchaseOrder.Code.Contains(term) || x.Supplier.Name.Contains(term) || x.Supplier.Code.Contains(term));
+    query = exactReceipt == true
+        ? query.Where(x => x.PurchaseReceipt != null && x.PurchaseReceipt.TenantId == tenantId && x.PurchaseReceipt.Code == term)
+        : query.Where(x => x.Code.Contains(term) || x.PurchaseReceipt!.Code.Contains(term)
+            || x.PurchaseOrder.Code.Contains(term) || x.Supplier.Name.Contains(term) || x.Supplier.Code.Contains(term));
     var total = await query.CountAsync(cancellationToken);
     if (total != 1)
     {
@@ -7076,7 +7078,11 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, ClaimsPrincipal p
         return Results.Ok(new { totalCount = total, unique = false, matches });
     }
 
-    var invoice = await query.SingleAsync(cancellationToken);
+    var invoice = await query.Select(x => new
+    {
+        x.Id, x.Code, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status, x.GrandTotal,
+        receiptCode = x.PurchaseReceipt != null && x.PurchaseReceipt.TenantId == tenantId ? x.PurchaseReceipt.Code : null
+    }).SingleAsync(cancellationToken);
     var paid = await db.SupplierPayments.AsNoTracking()
         .Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == invoice.Id && x.Status == SupplierPaymentStatus.Posted)
         .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
@@ -7097,7 +7103,7 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, ClaimsPrincipal p
         unique = true,
         invoice = new
         {
-            code = invoice.Code, invoiceDate = invoice.InvoiceDate, dueDate = invoice.DueDate,
+            code = invoice.Code, invoiceDate = invoice.InvoiceDate, dueDate = invoice.DueDate, receiptCode = invoice.receiptCode,
             currencyCode = invoice.CurrencyCode, status = invoice.Status.ToString(), total = invoice.GrandTotal,
             paid, returned, outstanding = Math.Max(0m, invoice.GrandTotal - paid - returned), lineCount,
             linesTruncated = lineCount > 50, lines = lines.Take(50)
