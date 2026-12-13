@@ -80,6 +80,9 @@ public sealed class RoutedManufacturingSalesCostSqlAcceptanceTests(ITestOutputHe
             plannedQuantity = 2m, plannedDate = date }, HttpStatusCode.Created));
         var work = mfg + $"/orders/{workOrder:D}";
         var scheduled = await Post(work + "/schedule", new { });
+        Assert.Equal(100m, Amount(scheduled, "plannedMaterialCostBase"));
+        Assert.Equal(212m, Amount(scheduled, "plannedOperationCostBase"));
+        Assert.Equal(312m, Amount(scheduled, "plannedCostBase"));
         var op = Id(scheduled.GetProperty("operations")[0]);
         var opRoute = work + $"/operations/{op:D}";
         await Post(work + "/release", new { });
@@ -96,8 +99,13 @@ public sealed class RoutedManufacturingSalesCostSqlAcceptanceTests(ITestOutputHe
         Assert.Equal(167.5m, Amount(completed, "unitCostBase"));
         await Post(work + "/complete", new { actualGoodQuantity = 2m }, HttpStatusCode.Conflict);
 
-        var report = await Send(HttpMethod.Get, $"/api/reports/manufacturing-cost-variance?from={date}&to={date}", HttpStatusCode.OK);
-        var costs = Assert.Single(report.GetProperty("orders").EnumerateArray(), x => x.GetProperty("orderCode").GetString() == "QA-ROUTED-MO");
+        async Task<JsonElement> ReportOrder()
+        {
+            var report = await Send(HttpMethod.Get, $"/api/reports/manufacturing-cost-variance?from={date}&to={date}", HttpStatusCode.OK);
+            return Assert.Single(report.GetProperty("orders").EnumerateArray(), x => x.GetProperty("orderCode").GetString() == "QA-ROUTED-MO");
+        }
+
+        var costs = await ReportOrder();
         Assert.Equal(100m, Amount(costs, "plannedMaterialBase"));
         Assert.Equal(120m, Amount(costs, "actualMaterialBase"));
         Assert.Equal(160m, Amount(costs, "actualLaborBase"));
@@ -105,7 +113,9 @@ public sealed class RoutedManufacturingSalesCostSqlAcceptanceTests(ITestOutputHe
         Assert.Equal(15m, Amount(costs, "actualEnergyBase"));
         Assert.Equal(215m, Amount(costs, "actualConversionBase"));
         Assert.Equal(3m, Amount(costs, "conversionVarianceBase")); // Actual 5 kWh versus planned 4 kWh.
-        Assert.Equal(JsonValueKind.Null, costs.GetProperty("actualTotalCostBase").ValueKind);
+        Assert.Equal(20m, Amount(costs, "actualMaterialBase") - Amount(costs, "plannedMaterialBase"));
+        Assert.Equal(335m, Amount(costs, "actualTotalCostBase"));
+        Assert.Equal(23m, Amount(costs, "totalVarianceBase"));
         await using (var db = fixture.NewTenantDb())
         {
             var manufacturingMovements = await db.InventoryTransactions.AsNoTracking().Where(x => x.ManufacturingOrderId == workOrder).ToListAsync();
@@ -172,6 +182,56 @@ public sealed class RoutedManufacturingSalesCostSqlAcceptanceTests(ITestOutputHe
         Assert.Equal(419.5m, Amount(tb, "totalDebit"));
         Assert.Equal(419.5m, Amount(tb, "totalCredit"));
         Assert.True(tb.GetProperty("isBalanced").GetBoolean());
-        output.WriteLine("SYNTHETIC_ROUTE: material 120 + labor 160 + overhead 40 + energy 15 = 335; two units at 167.50. One sold at net 210; one remains at 167.50. Cost and sales journals posted once, balanced trial balance 419.50.");
+        var afterShipment = await ReportOrder();
+        Assert.Equal(335m, Amount(afterShipment, "actualTotalCostBase")); // Original production, not the remaining 167.50.
+        Assert.Equal(23m, Amount(afterShipment, "totalVarianceBase"));
+        // Simulate legacy missing or inconsistent evidence only inside this disposable database.
+        async Task EditPlannedConversion(decimal amount)
+        {
+            await using var db = fixture.NewTenantDb();
+            var row = await db.ManufacturingOrderOperations.SingleAsync(x => x.TenantId == tenant && x.Id == op);
+            row.PlannedCostBase = amount;
+            await db.SaveChangesAsync();
+        }
+        await EditPlannedConversion(0m);
+        var missingPlan = await ReportOrder();
+        Assert.Equal(335m, Amount(missingPlan, "actualTotalCostBase"));
+        Assert.Equal(20m, Amount(missingPlan, "actualMaterialBase") - Amount(missingPlan, "plannedMaterialBase"));
+        Assert.Equal(JsonValueKind.Null, missingPlan.GetProperty("totalVarianceBase").ValueKind);
+        await EditPlannedConversion(212m);
+
+        async Task<Guid> ChangeMovement(Guid stockItemId, Action<InventoryTransaction> change)
+        {
+            await using var db = fixture.NewTenantDb();
+            var row = await db.InventoryTransactions.SingleAsync(x => x.TenantId == tenant &&
+                x.StockItemId == stockItemId && x.SalesDeliveryLineId == null &&
+                (x.ManufacturingOrderId == workOrder || x.ManufacturingOrderId == null && x.Quantity == 2m));
+            change(row);
+            await db.SaveChangesAsync();
+            return row.Id;
+        }
+        async Task AssertTotalsUnknown()
+        {
+            var unproven = await ReportOrder();
+            Assert.Equal(JsonValueKind.Null, unproven.GetProperty("actualTotalCostBase").ValueKind);
+            Assert.Equal(JsonValueKind.Null, unproven.GetProperty("totalVarianceBase").ValueKind);
+        }
+
+        await ChangeMovement(product.Id, row => row.UnitCostBase = 166m);
+        await AssertTotalsUnknown();
+        await ChangeMovement(product.Id, row => { row.UnitCostBase = 167.5m; row.Quantity = 1m; });
+        await AssertTotalsUnknown();
+        await ChangeMovement(product.Id, row => { row.Quantity = 2m; row.ManufacturingOrderId = null; });
+        await AssertTotalsUnknown();
+        await ChangeMovement(product.Id, row => row.ManufacturingOrderId = workOrder);
+        await ChangeMovement(component.Id, row => row.UnitCostBase = null);
+        await AssertTotalsUnknown();
+        var componentIssue = await ChangeMovement(component.Id, row => row.UnitCostBase = 30m);
+        Assert.Equal(335m, Amount(await ReportOrder(), "actualTotalCostBase"));
+
+        await Post($"/api/warehouses/{wh.Id:D}/stock/{component.Id:D}/transactions/{componentIssue:D}/reverse",
+            new { reason = "Synthetic reversal for production report acceptance" }, HttpStatusCode.Created);
+        await AssertTotalsUnknown();
+        output.WriteLine("SYNTHETIC_ROUTE: material 120 + labor 160 + overhead 40 + energy 15 = 335; full plan 312, total variance +23. One delivery left 167.50 in inventory and did not change the production total. Missing plan leaves variance blank; missing, inconsistent and reversed movements withhold the total.");
     }
 }

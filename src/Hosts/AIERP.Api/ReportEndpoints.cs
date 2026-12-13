@@ -633,7 +633,7 @@ public static class ReportEndpoints
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Include(x => x.Operations).Include(x => x.Lines).AsSplitQuery().ToListAsync(ct);
         var orderIds = pageOrders.Select(x => x.Id).ToArray();
-        var materialCosts = new Dictionary<Guid, (int MovementCount, int UnknownCostCount, decimal? NetCostBase)>();
+        ILookup<Guid, ManufacturingCostMovement> movementsByOrder = Array.Empty<ManufacturingCostMovement>().ToLookup(x => x.OrderId);
         var productStockItemByOrder = new Dictionary<Guid, Guid>();
         if (orderIds.Length > 0)
         {
@@ -642,34 +642,22 @@ public static class ReportEndpoints
                 .Join(db.BillOfMaterials.AsNoTracking(), order => new { order.TenantId, Id = order.BillOfMaterialId },
                     bom => new { bom.TenantId, Id = bom.Id }, (order, bom) => new { order.Id, bom.ProductStockItemId })
                 .ToDictionaryAsync(x => x.Id, x => x.ProductStockItemId, ct);
-            var movementCostRows = await db.InventoryTransactions.AsNoTracking()
+            var movements = await db.InventoryTransactions.AsNoTracking()
                 .Where(x => x.TenantId == tenantId && x.ManufacturingOrderId.HasValue && orderIds.Contains(x.ManufacturingOrderId.Value))
-                .GroupBy(x => new { ManufacturingOrderId = x.ManufacturingOrderId!.Value, x.StockItemId })
-                .Select(group => new
-                {
-                    group.Key.ManufacturingOrderId,
-                    group.Key.StockItemId,
-                    MovementCount = group.Count(),
-                    UnknownCostCount = group.Count(x => x.UnitCostBase == null),
-                    NetCostBase = group.Sum(x => (decimal?)(x.Direction == InventoryDirection.Issue ? 1m : -1m) * x.Quantity * (x.UnitCostBase ?? 0m))
-                }).ToListAsync(ct);
-            foreach (var row in movementCostRows)
-            {
-                // The finished-goods receipt carries the full output valuation. It is not a
-                // component cost and must not be subtracted from material consumption.
-                if (productStockItemByOrder.GetValueOrDefault(row.ManufacturingOrderId) == row.StockItemId) continue;
-                var current = materialCosts.GetValueOrDefault(row.ManufacturingOrderId);
-                materialCosts[row.ManufacturingOrderId] = (
-                    current.MovementCount + row.MovementCount,
-                    current.UnknownCostCount + row.UnknownCostCount,
-                    current.NetCostBase is null ? row.NetCostBase : row.NetCostBase is null ? current.NetCostBase : current.NetCostBase + row.NetCostBase);
-            }
+                .Select(x => new ManufacturingCostMovement(x.ManufacturingOrderId!.Value, x.StockItemId, x.WarehouseId,
+                    x.EntryDate, x.Direction, x.Quantity, x.UnitCostBase, x.CostPending,
+                    x.ReversalOfId != null || db.InventoryTransactions.Any(reversal => reversal.TenantId == tenantId && reversal.ReversalOfId == x.Id),
+                    x.InventoryTransferId != null || x.SalesDeliveryLineId != null || x.SalesReturnLineId != null ||
+                    x.PurchaseReceiptLineId != null || x.SupplierReturnLineId != null ||
+                    x.StandaloneSalesDeliveryLineId != null || x.StandalonePurchaseReceiptLineId != null))
+                .ToListAsync(ct);
+            movementsByOrder = movements.ToLookup(x => x.OrderId);
         }
 
         var details = pageOrders.Select(order =>
         {
-            var plannedLabor = decimal.Round(order.Operations.Sum(operation => (operation.SetupMinutes + operation.RunMinutes) / 60m * operation.LaborCostPerHourBase), 4, MidpointRounding.AwayFromZero);
-            var plannedOverhead = decimal.Round(order.Operations.Sum(operation => (operation.SetupMinutes + operation.RunMinutes) / 60m * operation.OverheadCostPerHourBase), 4, MidpointRounding.AwayFromZero);
+            var plannedLabor = decimal.Round(order.Operations.Sum(operation => (operation.SetupMinutes + operation.RunMinutes + operation.SequenceSetupMinutes) / 60m * operation.LaborCostPerHourBase), 4, MidpointRounding.AwayFromZero);
+            var plannedOverhead = decimal.Round(order.Operations.Sum(operation => (operation.SetupMinutes + operation.RunMinutes + operation.SequenceSetupMinutes) / 60m * operation.OverheadCostPerHourBase), 4, MidpointRounding.AwayFromZero);
             // An empty route supplies no actual conversion evidence; only recorded zero is zero.
             var actualComplete = order.Status == ManufacturingOrderStatus.Completed && order.Operations.Count > 0 &&
                 order.Operations.All(operation => operation.ActualSetupMinutes is not null && operation.ActualRunMinutes is not null && operation.ActualCostBase is not null);
@@ -681,19 +669,25 @@ public static class ReportEndpoints
             var plannedEnergy = decimal.Round(order.Operations.Sum(operation => operation.PlannedEnergyCostBase), 4, MidpointRounding.AwayFromZero);
             // Use the nullable tenant-scoped source FK only. Historical rows and free-text
             // descriptions are intentionally not backfilled or treated as accounting identity.
-            decimal? actualMaterial = materialCosts.TryGetValue(order.Id, out var material) && material.MovementCount > 0 && material.UnknownCostCount == 0
-                ? decimal.Round(material.NetCostBase ?? 0m, 4, MidpointRounding.AwayFromZero)
+            var productId = productStockItemByOrder.GetValueOrDefault(order.Id);
+            var linkedMovements = movementsByOrder[order.Id];
+            var materialMovements = linkedMovements.Where(x => x.StockItemId != productId).ToArray();
+            decimal? actualMaterial = materialMovements.Length > 0 && materialMovements.All(x => x.UnitCostBase is not null)
+                ? decimal.Round(materialMovements.Sum(x => (x.Direction == InventoryDirection.Issue ? 1m : -1m) *
+                    x.Quantity * x.UnitCostBase!.Value), 4, MidpointRounding.AwayFromZero)
                 : null;
             var plannedMaterial = decimal.Round(order.Lines.Sum(line => line.PlannedCostBase), 4, MidpointRounding.AwayFromZero);
             var plannedConversion = plannedLabor + plannedOverhead + plannedEnergy;
             decimal? actualConversion = actualComplete ? actualLabor + actualOverhead + actualEnergy : null;
+            var actualTotal = actualComplete
+                ? VerifiedManufacturingTotal(order, productId, linkedMovements, materialMovements)
+                : null;
             return new ManufacturingCostVarianceOrder(order.Code, order.PlannedDate, order.Status.ToString(), order.PlannedQuantity,
                 order.Operations.Count, baseCurrencyCode, plannedLabor, actualLabor, plannedOverhead, actualOverhead,
                 plannedEnergy, actualEnergy, plannedMaterial, actualMaterial, plannedConversion, actualConversion,
                 actualConversion is not null ? actualConversion - plannedConversion : null,
-                // Keep the total unknown: source-linked material can be reported as a component,
-                // but legacy/unlinked movements prevent proving that it is complete for an order.
-                null, null);
+                actualTotal, actualTotal is not null && VerifiedManufacturingPlan(order) is { } plannedTotal
+                    ? actualTotal - plannedTotal : null);
         }).ToArray();
         var pageRows = details;
         var pageTotals = new ManufacturingCostVarianceTotals(pageRows.Length,
@@ -708,7 +702,61 @@ public static class ReportEndpoints
         await db.SaveChangesAsync(ct);
         return Results.Ok(new ManufacturingCostVarianceReport(from.Value, to.Value, "plannedDate", baseCurrencyCode,
             page, pageSize, totalCount, pageRows, pageTotals,
-            "Planlanan enerji ve fire dahil malzeme maliyetleri emir anındaki anlık görüntülerden raporlanır. Fiili malzeme yalnızca doğrudan üretim emrine bağlı bileşen hareketlerinden hesaplanır; mamul giriş hareketi bileşen maliyetinden çıkarılır. Tamamlanmış fiili operasyon kaydı yoksa dönüşüm maliyeti ve dönüşüm farkı gösterilmez. Eski bağlantısız stok hareketlerinin hangi emre ait olduğu kanıtlanamadığından toplam fiili maliyet ve toplam maliyet farkı ayrıca doğrulanana kadar gösterilmez."));
+            "Planlanan enerji ve fire dahil malzeme maliyetleri emir anındaki anlık görüntülerden raporlanır. Fiili malzeme yalnızca doğrudan üretim emrine bağlı bileşen hareketlerinden hesaplanır; mamul giriş hareketi bileşen maliyetinden çıkarılır. Tamamlanmış fiili operasyon kaydı yoksa dönüşüm maliyeti ve dönüşüm farkı gösterilmez. Toplam fiili maliyet, tamamlanmış operasyonlar ile ters kaydı olmayan bileşen sarfları ve mamul girişi uzlaştığında gösterilir. Toplam fark yalnızca doğrulanabilen maliyet planıyla karşılaştırılır (fiili eksi planlanan)."));
+    }
+
+    private sealed record ManufacturingCostMovement(Guid OrderId, Guid StockItemId, Guid WarehouseId, DateOnly EntryDate,
+        InventoryDirection Direction, decimal Quantity, decimal? UnitCostBase, bool CostPending, bool Reversed, bool OtherSource);
+
+    private static decimal? VerifiedManufacturingTotal(ManufacturingOrder order, Guid productId,
+        IEnumerable<ManufacturingCostMovement> movements, IReadOnlyList<ManufacturingCostMovement> materials)
+    {
+        if (productId == Guid.Empty || order.CompletedAt is not { } completedAt || order.ActualGoodQuantity is not > 0m ||
+            order.ScrapQuantity is not >= 0m || order.ActualGoodQuantity + order.ScrapQuantity != order.PlannedQuantity ||
+            order.Operations.Any(x => x.TenantId != order.TenantId || x.Status != ManufacturingOperationStatus.Completed ||
+                x.CompletedAt is null || x.CompletedAt > completedAt || x.ActualEnergyCostBase is not >= 0m || x.ActualCostBase is not >= 0m))
+            return null;
+
+        var completionDate = AIERP.Api.TcmbExchangeRateImporter.IstanbulLocalDate(completedAt);
+        var output = movements.Where(x => x.StockItemId == productId).Take(2).ToArray();
+        if (output.Length != 1 || output[0].Direction != InventoryDirection.Receipt ||
+            output[0].Quantity != order.ActualGoodQuantity || !IsClosingMovement(output[0]))
+            return null;
+
+        var requirements = order.Lines.GroupBy(x => x.ComponentStockItemId)
+            .ToDictionary(group => group.Key, group => group.Sum(x => x.RequiredQuantity));
+        if (requirements.Count == 0 || order.Lines.Any(x => x.TenantId != order.TenantId) || materials.Count != requirements.Count ||
+            materials.Select(x => x.StockItemId).Distinct().Count() != requirements.Count ||
+            materials.Any(x => x.Direction != InventoryDirection.Issue || !IsClosingMovement(x) ||
+                !requirements.TryGetValue(x.StockItemId, out var required) || required != x.Quantity))
+            return null;
+
+        try
+        {
+            // Reconcile using the same rounding as order completion. Summing the rounded
+            // output unit cost alone could lose precision and current on-hand is unrelated.
+            var total = materials.Sum(x => decimal.Round(x.Quantity * x.UnitCostBase!.Value, 8, MidpointRounding.AwayFromZero)) +
+                order.Operations.Sum(x => x.ActualCostBase!.Value);
+            return decimal.Round(total / output[0].Quantity, 8, MidpointRounding.AwayFromZero) == output[0].UnitCostBase
+                ? decimal.Round(total, 4, MidpointRounding.AwayFromZero) : null;
+        }
+        catch (OverflowException) { return null; }
+
+        bool IsClosingMovement(ManufacturingCostMovement x) =>
+            x.WarehouseId == order.WarehouseId && x.EntryDate == completionDate && x.Quantity > 0m &&
+            x.UnitCostBase is >= 0m && !x.CostPending && !x.Reversed && !x.OtherSource;
+    }
+
+    private static decimal? VerifiedManufacturingPlan(ManufacturingOrder order)
+    {
+        // The legacy non-nullable snapshots cannot distinguish an unpriced zero from
+        // an intentionally free plan. Do not use a material-only or missing plan as full cost.
+        if (order.Lines.Any(x => x.StandardUnitCostBaseSnapshot <= 0m || x.PlannedCostBase <= 0m) ||
+            order.Operations.Any(x => x.ScheduledStartDate is null || x.ScheduledEndDate is null || x.PlannedCostBase <= 0m ||
+                x.PlannedCostBase != decimal.Round((x.SetupMinutes + x.RunMinutes + x.SequenceSetupMinutes) / 60m *
+                    (x.LaborCostPerHourBase + x.OverheadCostPerHourBase) + x.PlannedEnergyCostBase, 4, MidpointRounding.AwayFromZero)))
+            return null;
+        return order.Lines.Sum(x => x.PlannedCostBase) + order.Operations.Sum(x => x.PlannedCostBase);
     }
 
     private static async Task<IResult> RunAsync(ReportRunRequest request, ClaimsPrincipal user, TenantDbContext db, HttpContext context, CancellationToken ct)
