@@ -36,7 +36,7 @@ export default function FxRevaluationVoucherDetail({
       ]}
       onClose={onClose}
     >
-      {tab === "lines" && <div className="ledger-list">
+      {tab === "lines" && <div className="ledger-list nx-record-grid-frame">
         <FinanceStudioGrid
           token={token}
           screenKey="finance-fx-revaluation-lines"

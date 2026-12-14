@@ -72,7 +72,7 @@ export function ForeignTradeDocumentPicker({ direction, caseCode, documents, bus
             <X size={15} aria-hidden="true" />
           </button>
         </header>
-        <div className="foreign-trade-picker-table">
+        <div className="foreign-trade-picker-table nx-record-grid-frame">
           <table aria-label={tr("Kayıtlı stok belgeleri", "Posted inventory documents")}>
             <thead>
               <tr>

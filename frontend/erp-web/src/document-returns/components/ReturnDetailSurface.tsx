@@ -88,7 +88,7 @@ export function ReturnDetailSurface({ detail, config, error, notice, onDismissEr
       </div>
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} />} />
-        <div className="dd-lines-wrap">
+        <div className="dd-lines-wrap nx-record-grid-frame">
           <table className="dd-lines" aria-label="İade satırları">
             <thead>
               <tr>

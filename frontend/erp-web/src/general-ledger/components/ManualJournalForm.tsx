@@ -262,7 +262,7 @@ export function ManualJournalForm({
             },
           ]}
         >
-          <table className="dd-lines gl-voucher-lines">
+          <table className="dd-lines gl-voucher-lines nx-record-grid-frame">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>

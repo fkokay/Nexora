@@ -121,7 +121,7 @@ export function JournalEntryDocument({ summary, detail, error, reversal, reverse
       )}
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={detail ? <span>{`${lines.length} satır`}</span> : undefined} />
-        <div className="dd-lines-wrap">
+        <div className="dd-lines-wrap nx-record-grid-frame">
           <table className="dd-lines" aria-label="Yevmiye satırları">
             <thead>
               <tr>

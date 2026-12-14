@@ -2929,7 +2929,7 @@ export function SalesPage({
               totals={salesFormTotalRows(directOrderTotals, (value) => renderOrderCurrency(value, customers.find((x) => x.id === customerId)?.currencyCode || "TRY"))}
               totalsLabel="Sipariş toplamları"
             >
-                <table className="dd-lines">
+                <table className="nx-record-grid-frame dd-lines">
                   <thead><tr><th className="dd-ix">#</th><th>Stok kartı</th><th className="dd-num">Miktar</th><th>Birim</th><th className="dd-num">Birim fiyat</th><th>Döviz</th><th className="dd-num">Kur</th><th className="dd-num">İskonto %</th><th className="dd-num">KDV %</th><th>KDV türü</th><th className="dd-num">Ara toplam</th><th className="dd-num">İskonto</th><th className="dd-num">KDV tutarı</th><th className="dd-num">Satır toplamı</th></tr></thead>
                   <tbody>
                     {directOrderLines.map((line, index) => {
@@ -3197,7 +3197,7 @@ export function SalesPage({
                 </>
               }
             >
-                <table className="dd-lines">
+                <table className="nx-record-grid-frame dd-lines">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>{requestColumns && <th className="dd-include">Dahil</th>}<th>Stok kartı</th><th className="dd-num">Miktar</th><th>Birim</th>
@@ -3506,8 +3506,8 @@ export function SalesPage({
                     title="Satırlar"
                     meta={<SalesLinesMeta lines={detail.lines.length} extra={usesForeignCurrency ? undefined : detail.currencyCode} />}
                   />
-                  <div className="dd-lines-wrap">
-                    <table className="dd-lines" aria-label="Teklif satırları">
+                  <div className="nx-record-grid-frame dd-lines-wrap">
+                    <table className="nx-record-grid-frame dd-lines" aria-label="Teklif satırları">
                       <thead>
                         <tr>
                           <th className="dd-ix">#</th>
@@ -3696,8 +3696,8 @@ export function SalesPage({
                   )
                 }
               >
-                <div className="dd-lines-wrap">
-                  <table className="dd-lines" aria-label="Revizyon geçmişi">
+                <div className="nx-record-grid-frame dd-lines-wrap">
+                  <table className="nx-record-grid-frame dd-lines" aria-label="Revizyon geçmişi">
                     <thead>
                       <tr>
                         <th>Revizyon</th>
@@ -4163,7 +4163,7 @@ function PurchaseOrderCreatePage({
             </label>
           }
         >
-          <table className="dd-lines po-create-lines">
+          <table className="nx-record-grid-frame dd-lines po-create-lines">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
@@ -7938,8 +7938,8 @@ function PurchasingPanel({
             </div>
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} extra={detail.currencyCode} />} />
-              <div className="dd-lines-wrap">
-                <table className="dd-lines" aria-label="Sipariş satırları">
+              <div className="nx-record-grid-frame dd-lines-wrap">
+                <table className="nx-record-grid-frame dd-lines" aria-label="Sipariş satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -8261,7 +8261,7 @@ function PurchasingPanel({
                     />
                   </span>
                 </div>
-                <div className="ledger-list sales-rf-lines">
+                <div className="ledger-list sales-rf-lines nx-record-grid-frame">
                   <table className="customer-table">
                     <thead>
                       <tr>
@@ -8471,8 +8471,8 @@ function PurchasingPanel({
             </div>
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={requestDetail.lines.length} />} />
-              <div className="dd-lines-wrap">
-                <table className="dd-lines" aria-label="Talep satırları">
+              <div className="nx-record-grid-frame dd-lines-wrap">
+                <table className="nx-record-grid-frame dd-lines" aria-label="Talep satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -8496,8 +8496,8 @@ function PurchasingPanel({
                   </tbody>
                 </table>
               </div>
-              <div className="dd-lines-footer">
-                <div className="dd-lines-aside">
+              <div className="nx-record-grid-frame dd-lines-footer">
+                <div className="nx-record-grid-frame dd-lines-aside">
                   <DetailNotes
                     items={[
                       { label: "Açıklama", value: requestDetail.description },
@@ -8542,8 +8542,8 @@ function PurchasingPanel({
                   }
                 >
                   {supplierQuotes.length > 0 ? (
-                    <div className="dd-lines-wrap">
-                      <table className="dd-lines pr-quotes" aria-label="Tedarikçi teklifleri">
+                    <div className="nx-record-grid-frame dd-lines-wrap">
+                      <table className="nx-record-grid-frame dd-lines pr-quotes" aria-label="Tedarikçi teklifleri">
                         <thead>
                           <tr>
                             <th>Tedarikçi</th>
@@ -8615,7 +8615,7 @@ function PurchasingPanel({
                                 {linesOpen && (
                                   <tr className="pr-quote-lines-row">
                                     <td colSpan={8}>
-                                      <table className="pr-quote-lines" aria-label={`${quote.code} kalem fiyatları`}>
+                                      <table className="pr-quote-lines nx-record-grid-frame" aria-label={`${quote.code} kalem fiyatları`}>
                                         <thead>
                                           <tr>
                                             <th>Kalem</th>
@@ -8710,8 +8710,8 @@ function PurchasingPanel({
                         />
                       </label>
                     </div>
-                    <div className="dd-lines-wrap">
-                      <table className="dd-lines pr-price-lines">
+                    <div className="nx-record-grid-frame dd-lines-wrap">
+                      <table className="nx-record-grid-frame dd-lines pr-price-lines">
                         <thead>
                           <tr>
                             <th>Stok</th>
@@ -8987,8 +8987,8 @@ function PurchasingPanel({
                           />
                         </label>
                       </div>
-                      <div className="dd-lines-wrap">
-                        <table className="dd-lines pr-price-lines">
+                      <div className="nx-record-grid-frame dd-lines-wrap">
+                        <table className="nx-record-grid-frame dd-lines pr-price-lines">
                           <thead>
                             <tr>
                               <th>Stok</th>
@@ -10162,7 +10162,7 @@ function SalesOrderModal({
         )}
         <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={order.lines.length} extra={order.currencyCode} />} />
-        <div className="dd-grid">
+        <div className="dd-grid nx-record-grid-frame">
           <AdvancedDataGrid className="customer-table quote-detail-table" gridId="sales-order-lines" {...screenViewGridDefaults(visibleOrderLineFields)} enableRowSelection={false}>
             <thead>
               <ScreenViewGroupHeader fields={visibleOrderLineFields} />

@@ -243,7 +243,7 @@ export function WarehouseDefinitionForm(p: Props) {
             ) : p.locations.length === 0 ? (
               <div className="empty-small">Bu depoda henüz konum yok.</div>
             ) : (
-              <table className="nx-def-subtable">
+              <table className="nx-def-subtable nx-record-grid-frame">
                 <thead>
                   <tr>
                     <th>Kod</th>

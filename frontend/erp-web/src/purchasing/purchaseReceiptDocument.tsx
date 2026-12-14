@@ -226,7 +226,7 @@ export function PurchaseReceiptDocument({
       </div>
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={lines.length} extra={receipt.warehouseName} />} />
-        <div className="dd-lines-wrap">
+        <div className="dd-lines-wrap nx-record-grid-frame">
           <table className="dd-lines" aria-label="Mal kabul satırları">
             <thead>
               <tr>
