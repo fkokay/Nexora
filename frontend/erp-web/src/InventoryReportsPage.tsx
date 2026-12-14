@@ -1,3 +1,4 @@
+import { DateInput } from "./custom-page/DateInput";
 import { useEffect, useId, useState } from "react";
 import { sessionPreferenceOwner } from "./authApi";
 import { FilterResetButton } from "./list-page/FilterResetButton";
@@ -152,9 +153,9 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
           id: filtersId, label: t("Filtre", "Filter"), open: filtersOpen, leadingToggle: () => setFiltersOpen(value => !value),
           reset: { label: t("Sıfırla", "Reset"), enabled: filtersAltered, run: resetFilters },
           content: <div className="inventory-report-docked-filters">
-            {asOfReport ? <label>{asOfLabel}<input type="date" required value={asOf} onChange={event => setAsOf(event.target.value)} /></label> :
-              <><label>{startLabel}<input aria-label={t("Başlangıç tarihi", "From date")} type="date" required value={from} onChange={event => setFrom(event.target.value)} /></label>
-              <label>{endLabel}<input aria-label={t("Bitiş tarihi", "To date")} type="date" required value={to} onChange={event => setTo(event.target.value)} /></label></>}
+            {asOfReport ? <label>{asOfLabel}<DateInput aria-label={asOfLabel} required value={asOf} locale={locale} onChange={setAsOf} /></label> :
+              <><label>{startLabel}<DateInput aria-label={t("Başlangıç tarihi", "From date")} required value={from} locale={locale} onChange={setFrom} /></label>
+              <label>{endLabel}<DateInput aria-label={t("Bitiş tarihi", "To date")} required value={to} locale={locale} onChange={setTo} /></label></>}
             <WorkspaceFilterSelect id={filtersId + "-warehouse"} label={t("Depo", "Warehouse")} value={warehouse}
               choices={warehouses.map(row => ({ value: row.id, label: row.code + " · " + row.name }))} placeholder={t("Tüm depolar", "All warehouses")} onChange={setWarehouse} />
             <WorkspaceFilterSelect id={filtersId + "-category"} label={t("Kategori", "Category")} value={category}
@@ -187,7 +188,7 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
     <PageCommandsSlot commands={{ refresh: { run: refresh }, export: { run: exportExcel } }} />
     <ListPageHeader title={title} description={description} count={data.total} countLabel={t("satır", "rows")} />
     <div className="inventory-report-filters">
-      {kind === "location" ? <label>{t("Tarih itibarıyla", "As of")}<input aria-label={t("Tarih itibarıyla", "As of date")} type="date" value={asOf} onChange={e => setAsOf(e.target.value)} /></label> : <><label>{t("Başlangıç", "From")}<input aria-label={t("Başlangıç tarihi", "From date")} type="date" value={from} onChange={e => setFrom(e.target.value)} /></label><label>{t("Bitiş", "To")}<input aria-label={t("Bitiş tarihi", "To date")} type="date" value={to} onChange={e => setTo(e.target.value)} /></label></>}
+      {kind === "location" ? <label>{t("Tarih itibarıyla", "As of")}<DateInput aria-label={t("Tarih itibarıyla", "As of date")} value={asOf} locale={locale} onChange={setAsOf} /></label> : <><label>{t("Başlangıç", "From")}<DateInput aria-label={t("Başlangıç tarihi", "From date")} value={from} locale={locale} onChange={setFrom} /></label><label>{t("Bitiş", "To")}<DateInput aria-label={t("Bitiş tarihi", "To date")} value={to} locale={locale} onChange={setTo} /></label></>}
       {kind === "location" ? <label>{t("Depo", "Warehouse")}<select aria-label={t("Depo", "Warehouse")} value={warehouse} onChange={e => setWarehouse(e.target.value)}><option value="">{t("Tüm depolar", "All warehouses")}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label> :
         <><label>{t("Çıkış deposu", "Source warehouse")}<select aria-label={t("Çıkış deposu", "Source warehouse")} value={source} onChange={e => setSource(e.target.value)}><option value="">{t("Tümü", "All")}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label>
         <label>{t("Varış deposu", "Target warehouse")}<select aria-label={t("Varış deposu", "Target warehouse")} value={target} onChange={e => setTarget(e.target.value)}><option value="">{t("Tümü", "All")}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label>

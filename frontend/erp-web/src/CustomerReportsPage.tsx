@@ -1,3 +1,4 @@
+import { DateInput } from "./custom-page/DateInput";
 import { useEffect, useId, useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
 import { api } from "./erpApi";
@@ -135,7 +136,7 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
       filters={{ id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
         reset: { label: "Sıfırla", enabled: asOf !== today || Boolean(currency || search) || type !== "all" || direction !== "receivables" || !hideZero, run: reset },
         content: <div className="customer-report-docked-filters">
-          <label>Tarih itibarıyla<input aria-label="Tarih itibarıyla" type="date" required value={asOf} onChange={(event) => select(setAsOf)(event.target.value)} /></label>
+          <label>Tarih itibarıyla<DateInput aria-label="Tarih itibarıyla" required value={asOf} onChange={(iso) => select(setAsOf)(iso)} /></label>
           <WorkspaceFilterSelect id={filtersId + "-scope"} label={aging ? "Yön" : "Cari türü"} value={aging ? direction : type}
             choices={aging ? directionChoices : typeChoices} placeholder="Tümü" clearable={false} onChange={select(aging ? setDirection : setType)} />
           {aging ? <label>Döviz<input aria-label="Döviz" value={currency} onChange={(event) => select(setCurrency)(event.target.value.toUpperCase())} placeholder="Tümü" maxLength={3} /></label>

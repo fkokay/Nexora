@@ -1,16 +1,51 @@
-.erp-date-input { position: relative; display: flex; align-items: center; width: 100%; }
-.erp-date-input > input { flex: 1; min-width: 0; padding-right: 30px !important; }
-.erp-date-input-toggle { position: absolute; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--nx-muted); cursor: pointer; }
-.erp-date-input-toggle:hover:not(:disabled) { color: var(--nx-primary); background: var(--nx-line-soft); }
-.erp-date-input-popup { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; width: 244px; padding: 8px; border: 1px solid var(--nx-line); border-radius: 8px; background: var(--nx-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .14); }
-.erp-date-input-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font: 600 12.5px var(--nx-font); }
-.erp-date-input-head button, .erp-date-input-foot button { border: 0; border-radius: 4px; background: transparent; color: var(--nx-text); cursor: pointer; padding: 4px 6px; font: 500 12px var(--nx-font); }
-.erp-date-input-head button:hover, .erp-date-input-foot button:hover:not(:disabled) { background: var(--nx-line-soft); }
-.erp-date-input-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
-.erp-date-input-weekday { color: var(--nx-muted); font: 500 11px var(--nx-font); padding: 2px 0; }
-.erp-date-input-day { height: 28px; border: 0; border-radius: 4px; background: transparent; color: var(--nx-text); cursor: pointer; font: 400 12px var(--nx-font); }
+.erp-date-input { position: relative; display: flex; align-items: stretch; width: 100%; min-width: 0; }
+.erp-date-input > input {
+  box-sizing: border-box; flex: 1; min-width: 0; width: 100%; min-height: 28px; padding: 4px 8px;
+  color: var(--nx-text); background: var(--nx-surface); border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control) 0 0 var(--nx-radius-control) !important;
+}
+.erp-date-input-toggle {
+  flex: 0 0 37px; display: inline-grid; place-items: center; padding: 0;
+  border: 1px solid var(--nx-line); border-inline-start: 0; border-radius: 0 var(--nx-radius-control) var(--nx-radius-control) 0;
+  background: var(--nx-line-soft); color: var(--nx-muted); cursor: pointer;
+}
+.erp-date-input-toggle:hover:not(:disabled), .erp-date-input[data-expanded="true"] > .erp-date-input-toggle { color: var(--nx-text); background: var(--nx-surface-2, var(--nx-line-soft)); }
+.erp-date-input-toggle:disabled { opacity: .55; cursor: default; }
+.erp-date-input-popup {
+  position: fixed; z-index: 1400; width: 260px; padding: 10px; box-sizing: border-box;
+  border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface);
+  box-shadow: 0 8px 22px rgba(10, 25, 47, .12); color: var(--nx-text);
+}
+.erp-date-input-popup::before {
+  content: ""; position: absolute; left: var(--erp-calendar-pointer, 50%); top: -5px;
+  width: 8px; height: 8px; background: inherit; border: inherit; border-width: 1px 0 0 1px;
+  transform: translateX(-50%) rotate(45deg); pointer-events: none;
+}
+.erp-date-input-popup[data-placement="above"]::before { top: auto; bottom: -5px; transform: translateX(-50%) rotate(225deg); }
+.erp-date-input-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font: 600 13px var(--nx-font); }
+.erp-date-input-head button, .erp-date-input-foot button, .erp-date-input-day {
+  border: 0; border-radius: 5px; background: transparent; color: inherit; padding: 0; cursor: pointer;
+}
+.erp-date-input-head button { display: grid; place-items: center; width: 30px; height: 30px; }
+.erp-date-input-head button:hover:not(:disabled), .erp-date-input-foot button:hover:not(:disabled),
 .erp-date-input-day:hover:not(:disabled) { background: var(--nx-line-soft); }
-.erp-date-input-day.is-today { box-shadow: inset 0 0 0 1px var(--nx-primary); }
-.erp-date-input-day.is-selected { background: var(--nx-primary); color: #fff; }
-.erp-date-input-day:disabled { opacity: .35; cursor: not-allowed; }
-.erp-date-input-foot { display: flex; justify-content: space-between; margin-top: 6px; }
+.erp-date-input-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.erp-date-input-weekday { color: var(--nx-muted); font: 600 11px var(--nx-font); padding: 4px 0 6px; }
+.erp-date-input-day { position: relative; height: 32px; font: 400 12px var(--nx-font); }
+.erp-date-input-day.is-adjacent { color: var(--nx-muted); opacity: .67; }
+.erp-date-input-day.is-today::after {
+  content: ""; position: absolute; bottom: 5px; width: 13px; height: 2px; left: 50%;
+  transform: translateX(-50%); background: var(--nx-brand-accent); border-radius: 1px;
+}
+.erp-date-input-day.is-selected { background: var(--nx-brand-selection); color: var(--nx-brand-selection-ink); font-weight: 700; }
+html[data-theme="dark"] .erp-date-input-day.is-selected { background: var(--nx-line-soft); color: var(--nx-brand-on-dark); }
+html[data-theme="dark"] .erp-date-input-popup button:focus-visible,
+html[data-theme="dark"] .erp-date-input-toggle:focus-visible { outline-color: var(--nx-brand-accent); }
+.erp-date-input-popup button:disabled { opacity: .35; cursor: not-allowed; }
+.erp-date-input-popup button:focus-visible, .erp-date-input-toggle:focus-visible { outline: 2px solid var(--nx-brand-focus); outline-offset: -2px; }
+.erp-date-input-foot { display: flex; justify-content: center; gap: 8px; margin-top: 7px; }
+.erp-date-input-foot button { padding: 5px 8px; font: 500 12px var(--nx-font); }
+@media (max-height: 350px) {
+  .erp-date-input-popup { overflow: auto; }
+  .erp-date-input-popup::before { display: none; }
+}

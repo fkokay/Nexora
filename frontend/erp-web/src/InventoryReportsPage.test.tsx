@@ -1,3 +1,4 @@
+import { parseDisplayDate } from "./custom-page/dateInputModel";
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -164,7 +165,7 @@ describe("Inventory report workspaces", () => {
     fireEvent.click(reset);
     expect(reset.disabled).toBe(true);
     expect(date.value).toBe(defaultValue);
-    await waitFor(() => expect(latestReport()?.[0]).toContain(parameter + "=" + defaultValue));
+    await waitFor(() => expect(latestReport()?.[0]).toContain(parameter + "=" + parseDisplayDate(defaultValue)));
     expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 
