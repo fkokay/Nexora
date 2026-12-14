@@ -58,6 +58,30 @@ public sealed class DocumentListEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Sales_return_filters_scope_count_before_paging_and_keep_tenant_isolation()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        using var baseline = await GetJsonAsync(client, "/api/sales/returns/?pageSize=1");
+        Assert.Equal("SR-NEW", Assert.Single(baseline.RootElement.GetProperty("items").EnumerateArray()).GetProperty("code").GetString());
+        using var old = await GetJsonAsync(client, "/api/sales/returns/?q=SR-OLD");
+        var warehouseId = Assert.Single(old.RootElement.GetProperty("items").EnumerateArray()).GetProperty("warehouseId").GetGuid();
+        var query = $"/api/sales/returns/?q=Customer&status=Voided&dateFrom=2026-11-02&dateTo=2026-11-02&warehouseId={warehouseId:D}&currencyCode=eur&pageSize=1";
+        using var filtered = await GetJsonAsync(client, query);
+        Assert.Equal(1, filtered.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal("SR-OLD", Assert.Single(filtered.RootElement.GetProperty("items").EnumerateArray()).GetProperty("code").GetString());
+        using var second = await GetJsonAsync(client, query + "&page=2");
+        Assert.Equal(1, second.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Empty(second.RootElement.GetProperty("items").EnumerateArray());
+        using var wrongCurrency = await GetJsonAsync(client, query.Replace("currencyCode=eur", "currencyCode=TRY"));
+        Assert.Equal(0, wrongCurrency.RootElement.GetProperty("totalCount").GetInt32());
+        using var wrongWarehouse = await GetJsonAsync(client, query.Replace(warehouseId.ToString("D"), Guid.NewGuid().ToString("D")));
+        Assert.Equal(0, wrongWarehouse.RootElement.GetProperty("totalCount").GetInt32());
+        using var otherTenantRow = await GetJsonAsync(client, "/api/sales/returns/?dateFrom=2026-11-12&dateTo=2026-11-12");
+        Assert.Equal(0, otherTenantRow.RootElement.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
     public async Task Supplier_returns_are_listed_with_supplier_and_order_links()
     {
         await using var app = await StartAsync();

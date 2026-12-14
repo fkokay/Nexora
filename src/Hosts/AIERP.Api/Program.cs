@@ -4873,7 +4873,9 @@ static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvo
         ProjectId: invoice.ProjectId, ProjectCode: invoice.ProjectId is { } standaloneProjectCodeId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectCodeId).Select(x => x.Code).SingleAsync(ct) : null,
         ProjectName: invoice.ProjectId is { } standaloneProjectNameId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectNameId).Select(x => x.Name).SingleAsync(ct) : null));
 }
-salesInvoices.MapGet("/", async (string? q, Guid? customerId, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
+salesInvoices.MapGet("/", async (string? q, Guid? customerId, SalesInvoiceStatus? status, DateOnly? dateFrom,
+    DateOnly? dateTo, string? currencyCode, bool? hasDelivery, ClaimsPrincipal principal, TenantDbContext db,
+    PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -4882,6 +4884,16 @@ salesInvoices.MapGet("/", async (string? q, Guid? customerId, ClaimsPrincipal pr
     var query = db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId);
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!, "erp.sales-invoices.read", "erp.sales-invoices", query, x => x.Status, x => x.CustomerId) ?? query;
     if (customerId.HasValue) query = query.Where(x => x.CustomerId == customerId.Value);
+    if (status is { } invoiceStatus) query = query.Where(x => x.Status == invoiceStatus);
+    if (dateFrom is { } startDate) query = query.Where(x => x.InvoiceDate >= startDate);
+    if (dateTo is { } endDate) query = query.Where(x => x.InvoiceDate <= endDate);
+    if (!string.IsNullOrWhiteSpace(currencyCode))
+    {
+        var currency = currencyCode.Trim().ToUpperInvariant();
+        query = query.Where(x => x.CurrencyCode == currency);
+    }
+    if (hasDelivery is { } linked)
+        query = query.Where(x => (x.DeliveryId != null || x.StandaloneDeliveryId != null) == linked);
     if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || (x.Delivery != null && x.Delivery.Code.Contains(term))
         || (x.StandaloneDeliveryId != null && db.StandaloneSalesDeliveries.Any(d => d.TenantId == tenantId && d.Id == x.StandaloneDeliveryId && d.Code.Contains(term)))
         || (x.Order != null && x.Order.Code.Contains(term)) || x.Customer.Name.Contains(term)); }

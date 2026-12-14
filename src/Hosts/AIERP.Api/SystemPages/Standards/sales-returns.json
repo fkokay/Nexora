@@ -3,9 +3,10 @@
   "title": "Satış İadeleri",
   "description": "Müşterilerden geri alınan ürünler. İade stok girişi yapar ve müşteri cari hesabına alacak yazar.",
   "module": "Satış & cari",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
+    "query:iadeDepolari": {"since": 3, "label": "İade filtresinin depo seçenekleri"},
     "component:komutlar": {
       "since": 1,
       "label": "İşlem çubuğu",
@@ -18,7 +19,8 @@
     },
     "component:suzgec": {
       "since": 1,
-      "label": "Süzgeç alanı (arama)"
+      "label": "Süzgeç alanı (arama ve filtreler)",
+      "requires": ["query:iadeDepolari"]
     },
     "component:liste": {
       "since": 1,
@@ -228,6 +230,7 @@
           "search": true,
           "searchPlaceholder": "İade no, fatura veya müşteri ara",
           "searchParam": "q",
+          "filters": ["returnDate|date|row||İade tarihi", "status|select|row|status|Durum", "warehouseId|select|row|warehouseId|Depo|iadeDepolari:id:name:code|searchable", "currencyCode|text|row|currencyCode|Para birimi kodu"],
           "slot": "filters"
         }
       },
@@ -532,6 +535,7 @@
       }
     ],
     "queries": [
+      {"id":"iadeDepolari","name":"iadeDepolari","kind":"read","operation":"depo.listele","runOn":"load","parameters":[]},
       {
         "id": "iadeler",
         "name": "iadeler",
@@ -544,6 +548,11 @@
             "binding": "{{suzgec.q}}",
             "type": "text"
           },
+          {"name":"status","binding":"{{suzgec.status}}","type":"text"},
+          {"name":"dateFrom","binding":"{{suzgec.returnDate.min}}","type":"date"},
+          {"name":"dateTo","binding":"{{suzgec.returnDate.max}}","type":"date"},
+          {"name":"warehouseId","binding":"{{suzgec.warehouseId}}","type":"guid"},
+          {"name":"currencyCode","binding":"{{suzgec.currencyCode}}","type":"text"},
           {
             "name": "page",
             "binding": "{{liste.sayfa}}",
@@ -604,6 +613,7 @@
     }
   },
   "updates": [
-    {"id": "taslak-31", "label": "Üst çubuğa Aç komutu", "below": 2, "set": [{"component": "komutlar", "prop": "openButton", "from": [null]}, {"component": "komutlar", "prop": "openLabel", "from": [null]}]}
+    {"id": "taslak-31", "label": "Üst çubuğa Aç komutu", "below": 2, "set": [{"component": "komutlar", "prop": "openButton", "from": [null]}, {"component": "komutlar", "prop": "openLabel", "from": [null]}]},
+    {"id":"liste-filtreleri","label":"Belge listesi filtreleri","below":3,"set":[{"component":"suzgec","prop":"filters","from":[null]}],"parameters":[{"query":"iadeler","names":["status","dateFrom","dateTo","warehouseId","currencyCode"]}],"add":["query:iadeDepolari"]}
   ]
 }

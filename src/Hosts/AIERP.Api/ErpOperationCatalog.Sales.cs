@@ -180,7 +180,8 @@ internal static partial class ErpOperationCatalog
         const string invoicesRoute = "/api/sales/invoices";
         const string invoiceRoute = invoicesRoute + "/{id}";
         yield return Read(SalesModule, "satis.fatura.listele", "Satış faturalarını listele", invoicesRoute,
-            [Query("q", "text"), Query("customerId", "guid"), .. paging],
+            [Query("q", "text"), Query("customerId", "guid"), Query("status", "text"), Query("dateFrom", "date"),
+                Query("dateTo", "date"), Query("currencyCode", "text"), Query("hasDelivery", "bool"), .. paging],
             List(Columns<SalesInvoiceSummary>(), "items") with { MetaPaths = [.. pageTotals, "pagePostedCount"] });
         yield return Read(SalesModule, "satis.fatura.getir", "Satış faturası getir", invoiceRoute, [id], Record(Columns<SalesInvoiceView>()));
         yield return Read(SalesModule, "satis.fatura.satirlari", "Satış faturasının satırları", invoiceRoute, [id],
@@ -236,7 +237,9 @@ internal static partial class ErpOperationCatalog
         yield return Write(SalesModule, "satis.talep.sil", "Satış talebini sil", "delete", "DELETE", requestRoute, [id], None, null, null);
         // ---- Satış iadeleri (liste ve salt okunur belge; iade faturadan oluşturulur, iptali satis.fatura.iadeIptal) ----
         const string returnsRoute = "/api/sales/returns";
-        yield return Read(SalesModule, "satis.iade.listele", "Satış iadelerini listele", returnsRoute, [Query("q", "text"), .. paging],
+        yield return Read(SalesModule, "satis.iade.listele", "Satış iadelerini listele", returnsRoute,
+            [Query("q", "text"), Query("status", "text"), Query("dateFrom", "date"), Query("dateTo", "date"),
+                Query("warehouseId", "guid"), Query("currencyCode", "text"), .. paging],
             List(Columns<SalesReturnListItem>(), "items") with { MetaPaths = pageTotals });
         yield return Read(SalesModule, "satis.iade.getir", "Satış iadesi getir", returnsRoute + "/{id}", [id], Record(Columns<SalesReturnDetail>()));
         yield return Read(SalesModule, "satis.iade.satirlari", "Satış iadesinin satırları", returnsRoute + "/{id}", [id],
