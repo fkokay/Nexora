@@ -28,7 +28,7 @@ export function OrderDeliveryNotesPanel({
   return (
     <div className="dd-box purchase-note-related">
       <DetailLinesHead title="Bu siparişin irsaliyeleri" meta="Mutabık olan belgeler bağlı mal kabul kodunu gösterir." />
-      <div className="dd-grid">
+      <div className="dd-grid nx-record-grid-frame">
         <AdvancedDataGrid
           className="customer-table"
           gridId="purchase-order-delivery-notes"

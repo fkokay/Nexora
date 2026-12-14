@@ -21,7 +21,7 @@ export default function DirectCashBudgetForecast({ rows, loading }: Props) {
         </p>
       </header>
       <div
-        className="ledger-list"
+        className="ledger-list nx-record-grid-frame"
         role="region"
         aria-label="Onaylı planların nakit tahmini tablosu"
         tabIndex={0}

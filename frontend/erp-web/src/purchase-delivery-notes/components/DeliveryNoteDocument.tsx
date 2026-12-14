@@ -89,7 +89,7 @@ export function DeliveryNoteDocument({
         {loading ? (
           <p className="dd-empty">İrsaliye ayrıntısı yükleniyor…</p>
         ) : (
-          <div className="dd-grid">
+          <div className="dd-grid nx-record-grid-frame">
             <AdvancedDataGrid
               className="customer-table"
               gridId="purchase-delivery-note-lines"

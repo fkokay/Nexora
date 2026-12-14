@@ -229,7 +229,7 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
         </label>
       </RecordFormGroup>
       <SalesFormLines label="Talep satırları" lines={lines.length}>
-          <table className="dd-lines sales-request-lines-table">
+          <table className="dd-lines sales-request-lines-table nx-record-grid-frame">
             <thead>
               <tr>
                 <th className="dd-ix">Sıra</th>

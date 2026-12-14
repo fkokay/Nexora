@@ -1,10 +1,16 @@
 /** ERP tarih girişinin saf yardımcıları: görünen biçim gg.aa.yyyy, modele giden değer ISO (yyyy-MM-dd). */
 
+function utcDate(year: number, monthIndex: number, day: number) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, monthIndex, day);
+  return date;
+}
+
 const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
 function validParts(year: number, month: number, day: number): boolean {
   if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1) return false;
-  return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day <= utcDate(year, month, 0).getUTCDate();
 }
 
 /** ISO tarihi (yyyy-MM-dd; saat eki yok sayılır) gg.aa.yyyy olarak gösterir; geçersizse "". */
@@ -28,8 +34,8 @@ export const WEEKDAY_NAMES = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
 /** Ayın takvim ızgarası (pazartesi başlar): boş hücreler null. */
 export function monthGrid(year: number, month: number): (number | null)[] {
-  const first = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
-  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const first = (utcDate(year, month - 1, 1).getUTCDay() + 6) % 7;
+  const days = utcDate(year, month, 0).getUTCDate();
   const cells: (number | null)[] = Array(first).fill(null);
   for (let d = 1; d <= days; d++) cells.push(d);
   while (cells.length % 7) cells.push(null);
@@ -40,4 +46,15 @@ export const toIso = (year: number, month: number, day: number) => `${pad(year, 
 
 export function todayIso(now = new Date()): string {
   return toIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+export function addDays(iso: string, days: number): string | null {
+  const date = utcDate(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8) + days);
+  const year = date.getUTCFullYear();
+  return year >= 1 && year <= 9999 ? toIso(year, date.getUTCMonth() + 1, date.getUTCDate()) : null;
+}
+
+export function calendarCells(year: number, month: number): (string | null)[] {
+  const first = (utcDate(year, month - 1, 1).getUTCDay() + 6) % 7;
+  return Array.from({ length: 42 }, (_, index) => addDays(toIso(year, month, 1), index - first));
 }

@@ -4875,7 +4875,7 @@ static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvo
 }
 salesInvoices.MapGet("/", async (string? q, Guid? customerId, SalesInvoiceStatus? status, DateOnly? dateFrom,
     DateOnly? dateTo, string? currencyCode, bool? hasDelivery, ClaimsPrincipal principal, TenantDbContext db,
-    PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
+    PlatformDbContext platformDb, IPlatformPermissionAuthorizer authorizer, CancellationToken ct, int page = 1, int pageSize = 25) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -4905,7 +4905,9 @@ salesInvoices.MapGet("/", async (string? q, Guid? customerId, SalesInvoiceStatus
     var rows = await query.OrderByDescending(x => x.InvoiceDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
         .Select(x => new SalesInvoiceSummary(x.Id, x.Code, x.DeliveryId, x.Delivery != null ? x.Delivery.Code : db.StandaloneSalesDeliveries.Where(d => d.TenantId == tenantId && d.Id == x.StandaloneDeliveryId).Select(d => d.Code).FirstOrDefault(), x.OrderId, x.Order == null ? null : x.Order.Code, x.CustomerId,
             x.Customer.Name, x.InvoiceDate, x.CurrencyCode, x.Status, x.GrandTotal, x.Lines.Count, x.CreatedAt, x.Customer.TaxNumber, null, x.InvoiceType,
-            x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name)).ToListAsync();
+            x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name)
+            { DeliveryDocumentId = x.DeliveryId ?? x.StandaloneDeliveryId }).ToListAsync(ct);
+    rows = await AIERP.Api.SalesInvoiceDocumentLinks.ApplyAsync(rows, db, authorizer, tenantId, userId.Value, principal.FindFirstValue("role")!, ct);
     var invoiceIds = rows.Select(x => x.Id).ToArray();
     if (invoiceIds.Length > 0)
     {

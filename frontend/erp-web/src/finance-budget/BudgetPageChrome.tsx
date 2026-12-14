@@ -1,7 +1,10 @@
 import { ListPageHeader } from "../list-page/ListPageHeader";
 import type { Plan } from "./types";
 
+export const BUDGET_DESCRIPTION = "Aylık gelir ve gider hedeflerini yevmiye gerçekleşenleriyle aynı ekranda izleyin.";
+
 type Props = {
+  showHeader: boolean;
   plans: Plan[];
   loading: boolean;
   error: string;
@@ -10,6 +13,7 @@ type Props = {
 };
 
 export function BudgetPageChrome({
+  showHeader,
   plans,
   loading,
   error,
@@ -18,13 +22,12 @@ export function BudgetPageChrome({
 }: Props) {
   return (
     <>
-      <ListPageHeader
+      {showHeader && <ListPageHeader
         title="Bütçe planı ve gerçekleşen"
-        description="Aylık gelir ve gider hedeflerini yevmiye gerçekleşenleriyle aynı ekranda izleyin."
+        description={BUDGET_DESCRIPTION}
         count={loading && plans.length === 0 ? null : plans.length}
         countLabel="bütçe"
-      >
-      </ListPageHeader>
+      />}
       {error && (
         <div className="alert inline-alert budget-alert" role="alert">
           <span>{error}</span>

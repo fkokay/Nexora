@@ -7,6 +7,7 @@ import type { StockItem } from "../erp-types";
 import { NativeListSearch, NativeListWorkspace } from "../list-page/NativeListWorkspace";
 import { StatusTag } from "../list-page/StatusTag";
 import { setPageParams } from "../pageNavigation";
+import "./inventory-services-search.css";
 
 type ServicePage = { items: StockItem[]; totalCount: number };
 const BATCH_SIZE = 100;
@@ -60,7 +61,7 @@ function ServiceWorkspace({ token, owner, onNavigate }: { token: string; owner: 
   const initial = loading && items === null;
   const term = search.trim().toLocaleLowerCase("tr-TR");
   const visible = items?.filter((item) => [item.code, item.name, item.barcode].some((field) => field?.toLocaleLowerCase("tr-TR").includes(term))) ?? [];
-  return <NativeListWorkspace title="Hizmet Kartları"
+  return <NativeListWorkspace className="inventory-services-page" title="Hizmet Kartları"
     search={<NativeListSearch label="Hizmet ara" placeholder="Kod veya hizmet adıyla ara" value={search} onChange={setSearch} />}
     notices={error && <p className="alert inline-alert" role="alert">{error}</p>}
     commands={<div className="page-shell-bar"><button type="button" className="page-shell-action page-shell-action--primary primary" onClick={() => open()}>

@@ -18,6 +18,8 @@ const C1 = '22222222-0000-0000-0000-000000000001';
 const A1 = '77777777-0000-0000-0000-000000000001';
 const COL1 = '88888888-0000-0000-0000-000000000001';
 const R1 = '66666666-0000-0000-0000-000000000001';
+const D1 = '33333333-0000-4000-8000-000000000001';
+const O1 = '44444444-0000-4000-8000-000000000001';
 
 const invoice = (id: string, code: string, status: string, extra: Record<string, unknown> = {}) => ({
   id, code, deliveryId: 'd1', deliveryCode: 'IRS-1', orderId: 'o1', orderCode: 'S-1', customerId: C1, customerName: 'Acme', invoiceDate: '2026-11-04',
@@ -40,7 +42,8 @@ function respond(url: string, method: string): unknown {
   if (method === 'GET') {
     if (path === '/api/sales/invoices') {
       const args = query(url);
-      const items = [invoice(I1, 'F-1', 'Posted'), invoice(I2, 'F-2', 'Voided', { deliveryId: null, deliveryCode: null })]
+      const items = [invoice(I1, 'F-1', 'Posted', { deliveryDocumentId: D1, orderDocumentId: O1 }),
+        invoice(I2, 'F-2', 'Voided', { deliveryId: null, deliveryCode: null, orderCode: 'S-2' })]
         .filter((value) => (!args.has('status') || value.status === args.get('status'))
           && (!args.has('currencyCode') || value.currencyCode === args.get('currencyCode')?.toUpperCase())
           && (!args.has('hasDelivery') || Boolean(value.deliveryCode) === (args.get('hasDelivery') === 'true'))
@@ -79,6 +82,26 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
     expect(h.standard).toMatchObject({ screenKey: KEY, version: 7, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
+  });
+
+  it('opens the exact authorized delivery and order cells, without opening the invoice row', async () => {
+    h.setup();
+    const dispatch = await screen.findByRole('button', { name: 'İrsaliyeyi aç: IRS-1' });
+    const invoiceRow = dispatch.closest('tr')!;
+    const appearance = screen.getByLabelText('Görünüm ayarları');
+    fireEvent.click(appearance);
+    const orderToggle = await screen.findByRole('checkbox', { name: 'Sipariş' });
+    if (!(orderToggle as HTMLInputElement).checked) fireEvent.click(orderToggle);
+    fireEvent.click(appearance);
+    const order = within(invoiceRow).getByRole('button', { name: 'Siparişi aç: S-1' });
+    expect(screen.queryByRole('button', { name: 'Siparişi aç: S-2' })).toBeNull();
+    fireEvent.click(dispatch);
+    fireEvent.doubleClick(dispatch);
+    fireEvent.click(order);
+    await waitFor(() => expect(h.state.navigations).toMatchObject([
+      { page: 'sales-delivery-document', params: { id: D1 } },
+      { page: 'sales-order-document', params: { id: O1 } },
+    ]), T);
   });
 
   it('the customerId page param filters the list and invoiceId opens that invoice on the Belge page', async () => {

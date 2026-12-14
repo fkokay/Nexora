@@ -100,7 +100,7 @@ export function DeliveryNoteComposePanel({
             </>
           }
         />
-        <div className="dd-grid">
+        <div className="dd-grid nx-record-grid-frame">
           <AdvancedDataGrid
             className="customer-table"
             gridId="purchase-delivery-order-lines"

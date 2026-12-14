@@ -94,6 +94,7 @@ import { deletedRecordIds } from "./custom-page/deletedRecords";
 import { CanvasAnchorContext, CanvasDialogContext } from "./designer-canvas/anchorContext";
 import { ANCHOR_ATTRIBUTE } from "./designer-canvas/canvasProtocol";
 import "./tenant-custom-page.css";
+import "./custom-page/form-fields.css";
 import "./system-pages/system-pages.css";
 import { isPaymentTermsList, paymentTermRowActionsMenu, restoreStandardPaymentTermRowActions } from "./system-pages/paymentTermsPresentation";
 import "./custom-page/detail-panel.css";
@@ -132,10 +133,15 @@ type InputRaw = string | boolean;
 type PageRuntime = {
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
+  refreshStockCardGrid?: (queryId: "varyantlar" | "receteler") => void;
+  /** Record/dialog visual treatment; not a change to the published layout or data actions. */
+  recordGridFrame?: boolean;
+  allowRecordGridFrame?: boolean;
   requestCreateStandard?: boolean;
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
   purchaseReceiptStandard?: boolean;
+  stockCardSelectStandard?: boolean;
   compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
   scope: PageScope;
@@ -209,6 +215,8 @@ type PageRuntime = {
   tablePaging: (table: ComponentDefinition) => Omit<TablePaging, "meta"> | undefined;
   standardListWorkspace?: StandardListWorkspace;
   workspaceListId?: string;
+  stockEditorStandard?: boolean;
+  standardFormFields?: boolean;
   workspaceDetailActionIds?: string[];
   openWorkspaceRecordFacts?: (row: Record<string, unknown>, opener: HTMLElement | null) => void;
   /** En güncel bağlama kapsamı (ref): bekleyen işlemler render anındaki kapsamı değil bunu okur. */
@@ -1121,16 +1129,18 @@ const INLINE_TOGGLE_ICONS: Record<string, LucideIcon> = { panel: PanelRight, arc
  * yer tutuculu metin girişi büyüteçli arama kutusu (`list-v2-search`), arama kutusu (lookup) açılır liste, onay kutusu çip
  * (`list-v2-chip`; `description` sayaç olur) ya da `icon` verilmişse düz anahtar düğmesi (eski "Detay paneli" düğmesi).
  */
-export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason }: {
+export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit }: {
   component: ComponentDefinition; props: Record<string, unknown>; raw: InputRaw; onChange: (value: InputRaw) => void;
   optionsState?: QueryState; style: CSSProperties; error?: string; disabled?: boolean; onBlur?: () => void; lookup?: LookupBinding;
   inline?: boolean;
   /** Kayıt kartı: kilitli alanın nedeni; sarmalayıcı ve denetim `title`'ında (ipucu) gösterilir. Verilmezse çizim değişmez. */
   lockedReason?: string;
+  trailingUnit?: string;
 }) {
   const inputType = textValue(props.inputType, "text");
   const label = textValue(props.label);
   const inputId = `page-input-${component.id}`;
+  const searchableErrorId = useId();
   // Zorunlu giriş (required veya tutan requiredWhen) etiketin ardında "*" ile işaretlenir (CSS ::after; erişilebilir ad değişmez).
   const requiredClass = props.required === true && inputType !== "checkbox" ? " is-required" : "";
   if (inputType === "lookup" && component[customerLedgerPresentation] === "picker" && lookup) {
@@ -1155,20 +1165,20 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   // Erişilebilir ad sarmalayan etiketten de gelir; `aria-label` onu etiket ağacını izlemeyen araçlar (ve tarih girişinin
   // parçalı denetimi) için de açık kılar.
   const locked = disabled && lockedReason ? lockedReason : undefined;
-  const common = { id: inputId, required: rules.required || undefined, "aria-invalid": invalid || undefined, "aria-label": label || undefined, onBlur, title: locked };
+  const common = { id: inputId, required: rules.required || undefined, "aria-invalid": invalid || undefined, "aria-label": label || undefined, "aria-description": trailingUnit, onBlur, title: locked };
   const limit = (value: number | string | undefined) =>
     value === undefined ? undefined : inputType === "number" ? (typeof value === "number" ? value : undefined) : inputType === "date" ? (typeof value === "string" ? value : undefined) : undefined;
   let control;
   if (inputType === "checkbox") {
     control = <input {...common} type="checkbox" checked={raw === true} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />;
   } else if (inputType === "select" && props.searchable === true) {
-    // Aranabilir açılır liste: yazarak süzülen seçenekler; sarmalayıcı arama kutusunun sınıflarını taşır (aynı görünüm).
-    return <div className={`tenant-page-input tenant-page-input-lookup tenant-page-input-searchable${requiredClass}${invalid ? " is-invalid" : ""}`} style={style} onBlur={onBlur}>
-      <SearchableSelect inputId={inputId} label={label} value={typeof raw === "string" ? raw : ""} choices={selectOptions(props, optionsState)}
-        emptyLabel={optionsState && neverRan(optionsState) && !optionsState.loading ? MANUAL_QUERY_IDLE : selectOptions(props, optionsState).find((option) => option.value === "")?.label || "Seçin"} loading={Boolean(optionsState?.loading)}
-        disabled={disabled} allowCustom={props.allowCustom === true} onChange={(next) => onChange(next)} />
+    const choices = selectOptions(props, optionsState);
+    return <div className={`tenant-page-input tenant-page-input-lookup tenant-page-input-searchable${requiredClass}${invalid ? " is-invalid" : ""}`} style={style}>
+      <SearchableSelect inputId={inputId} label={label} value={typeof raw === "string" ? raw : ""} choices={choices}
+        emptyLabel={optionsState && neverRan(optionsState) && !optionsState.loading ? MANUAL_QUERY_IDLE : choices.find((option) => option.value === "")?.label || "Seçin"} loading={Boolean(optionsState?.loading)}
+        disabled={disabled} required={rules.required} invalid={invalid} describedBy={error ? searchableErrorId : undefined} title={locked} onBlur={onBlur} allowCustom={props.allowCustom === true} onChange={(next) => onChange(next)} />
       {optionsState?.error && <QueryError message={optionsState.error} />}
-      {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
+      {error && <small id={searchableErrorId} className="tenant-page-input-error" role="alert">{error}</small>}
     </div>;
   } else if (inputType === "select") {
     const options = selectOptions(props, optionsState);
@@ -1212,7 +1222,9 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   }
   // Etiket girişi sarar ve `htmlFor` taşımaz: açık tutulan sekmelerde aynı bileşen kimliği (`page-input-kod`) birden çok sayfada
   // bulunabilir; `for` belgedeki ilk kimliğe (gizli sekmedeki girişe) gider ve görünen giriş adsız kalırdı.
-  let field = <label>{label && <span>{label}</span>}{control}</label>;
+  let field = <label>{label && <span>{label}</span>}{trailingUnit
+    ? <span className="stock-price-amount">{control}<span className="stock-price-unit" aria-hidden="true">{trailingUnit}</span></span>
+    : control}</label>;
   if (inline && inputType === "checkbox") {
     const Icon = INLINE_TOGGLE_ICONS[textValue(props.icon)];
     const count = textValue(props.description);
@@ -1264,10 +1276,13 @@ const withConditionalRequired = (props: Record<string, unknown>, raw: Record<str
   props.required !== true && conditionHolds(raw?.requiredWhen, scope, false) ? { ...props, required: true } : props;
 
 function renderPageInput(component: ComponentDefinition, boundProps: Record<string, unknown>, style: CSSProperties, runtime?: PageRuntime, inline = false,
-  lockedReason?: string) {
+  lockedReason?: string, trailingUnit?: string) {
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
-  const props = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
+  const requiredProps = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
+  const props = runtime?.stockCardSelectStandard && requiredProps.inputType === "select" &&
+    (component.id === "anaBirim" || component.id === "kategori" || component.id === "yeniBirimKodu")
+    ? { ...requiredProps, searchable: true } : requiredProps;
   // İstemci doğrulama iletisi sunucunun alan hatasından önce gelir.
   const error = runtime ? runtime.validationErrors[component.id] ?? (component.name ? runtime.inputErrors[component.name] : undefined) : undefined;
   const series = component.id === "kod" ? runtime?.customerCodeSeries : undefined;
@@ -1275,7 +1290,7 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
     error={error} disabled={componentDisabled(component, runtime)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
-    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} />;
+    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} trailingUnit={trailingUnit} />;
   if (!series) return input;
   return <CustomerCodeSeriesField key={component.id} style={style} series={series} disabled={componentDisabled(component, runtime)}>
     {input}
@@ -1434,11 +1449,15 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const owned = runtime ? idList(props.inputs).map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input)) : [];
       const changes = runtime && props.trackChanges === true ? runtime.cardChanges(component) : 0;
       const inline = props.layout === "inline";
+      const stockEditorFields = runtime?.stockEditorStandard === true && !inline
+        && ["fiyatKarti", "vergiKarti", "lojistikKarti"].includes(component.id);
+      const currency = runtime?.inputValues.fiyatParaBirimi;
+      const priceUnit = typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : undefined;
       // Kayıt kartında çok satırlı girdi tam satırdır.
       const wideCells = runtime?.record ? owned.map((input) => input.props?.multiline === true && textValue(input.props?.inputType, "text") === "text") : undefined;
       // Bütün alanları salt okunur kart (görüntüleme ekranı): alanlar kutu değil düz değer olarak çizilir.
       const readOnlyCard = owned.length > 0 && owned.every((input) => input.props?.readOnly === true);
-      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard}>
+      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} labelLayout={stockEditorFields ? "side" : undefined} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
         {owned.map((input) => {
           const bound = bindProps(input.props ?? {}, runtime!.scope);
           if (!runtime?.record) return renderPageInput(input, bound, {}, runtime, inline);
@@ -1455,7 +1474,15 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           }
           // Kayıt kartı: kilitli alanın nedeni ipucunda; tuvalde her alanın kendi işaretçisi (Studio alanı seçer, taşır).
           // Çizilmeyen (gizli) alan sarılmaz: FormCard boş hücre çizmesin.
-          const body = renderPageInput(input, bound, {}, runtime, inline, lockedReason(input, bound, runtime));
+          let unit: string | undefined;
+          if (stockEditorFields && bound.inputType === "number") {
+            if (component.id === "fiyatKarti" && ["alisFiyati", "satisFiyati"].includes(input.id)) unit = priceUnit;
+            if (component.id === "lojistikKarti") {
+              if (["netAgirlik", "brutAgirlik"].includes(input.id)) unit = "kg";
+              if (["uzunluk", "genislik", "yukseklik"].includes(input.id)) unit = "cm";
+            }
+          }
+          const body = renderPageInput(input, bound, {}, runtime, inline, lockedReason(input, bound, runtime), unit);
           return body === null ? null : <Anchored key={input.id} id={input.id}>{body}</Anchored>;
         })}
       </FormCard>;
@@ -1716,6 +1743,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const totals = Array.isArray(props.totals) ? props.totals.filter((code): code is string => typeof code === "string") : [];
         const queried = runtime.states[queryName];
         const compactReceiptLines = runtime.compactPurchaseReceipt === true && component.id === "belgeSatirlari";
+        const stockGridQuery = component.id === "varyantListesi" && props.query === "varyantlar" ? "varyantlar"
+          : component.id === "receteListesi" && props.query === "receteler" ? "receteler" : undefined;
+        const stockGridRefresh = runtime.refreshStockCardGrid;
+        const embeddedStockTitle = stockGridRefresh && stockGridQuery && (stockGridQuery === "varyantlar" ? "Varyantlar" : "Reçeteler");
         const selectedReceiptId = runtime.selections.liste?.id;
         // Hide another receipt's rows during a fresh request; keep the existing query error/empty states.
         const staleReceiptLines = compactReceiptLines && queried.ranWith?.id !== selectedReceiptId && !queried.error;
@@ -1765,7 +1796,16 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         // The document number uses the same visible, enabled and authorized ERP navigation as the row menu.
         const documentActions = component[customerLedgerPresentation] === "document-links"
           ? rowActions.filter(({ id }) => runtime.buttonById[id]?.props?.actionType === "erpPage") : [];
-        const cellAction = documentActions.length > 0
+        const invoiceList = runtime.tabKey === "sales-invoices" && runtime.queryById[queryName]?.operation === "satis.fatura.listele"
+          && runtime.rights.view === true;
+        const cellAction = invoiceList ? (code: string, row: Record<string, unknown>) => {
+          const target = code === "deliveryCode" ? { page: "sales-delivery-document", id: row.deliveryDocumentId, label: "İrsaliyeyi aç" }
+            : code === "orderCode" ? { page: "sales-order-document", id: row.orderDocumentId, label: "Siparişi aç" } : null;
+          // The invoice list API sends these target IDs only after checking permission to read the exact document.
+          if (!target || typeof target.id !== "string" || !target.id || !textValue(row[code]).trim()) return undefined;
+          const id = target.id;
+          return { label: target.label, run: () => openWorkspacePage({ page: target.page, params: { id }, replace: false, from: pageCode }) };
+        } : documentActions.length > 0
           ? (code: string, row: Record<string, unknown>) => code === "sourceCode" && textValue(row.sourceCode).trim()
             ? documentActions.find((action) => action.visible(row) && action.disabled(row) === null) : undefined
           : undefined;
@@ -1827,9 +1867,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           icon: <PanelRight size={15} aria-hidden="true" />,
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
-        return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={title || "Kayıtlar"} description={description} style={style}
+        return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
+          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
+          recordGridFrame={!workbench && runtime.recordGridFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
-          gridSettingsOwner={workbench ? sessionPreferenceOwner(token) : undefined}
+          gridSettingsOwner={workbench || embeddedStockTitle ? sessionPreferenceOwner(token) : undefined}
           initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : undefined}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {
             if (typeof row.expiryDate !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(row.expiryDate)) return undefined;
@@ -1922,8 +1964,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const detailReceipt = selectedReceipt?.id ? runtime.states[runtime.queryNames.kabul]?.rows[0] : undefined;
       const receiptCode = detailReceipt && detailReceipt.id === selectedReceipt?.id ? detailReceipt.code : selectedReceipt?.code;
       const receiptStatus = detailReceipt && detailReceipt.id === selectedReceipt?.id ? detailReceipt.status : undefined;
-      const inner: PageRuntime = runtime.record || compactInvoice || compactReceipt
-        ? { ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt } : runtime;
+      const inner: PageRuntime = {
+        ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt,
+        recordGridFrame: runtime.allowRecordGridFrame,
+      };
       const renderOwned = (id: string) => {
         if (compactInvoice && id === "faturaDurumu") return null; // Özete taşındı.
         const owned = runtime.topLevelById[id];
@@ -1962,6 +2006,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const grid = runtime.gridFor(component);
       const disabled = componentDisabled(component, runtime);
       return <EditableGrid key={component.id} {...grid} title={title} description={runtime.unplaced ? description : ""} style={style} disabled={disabled}
+        recordGridFrame={runtime.recordGridFrame}
         disabledReason={disabled ? disabledReasonOf(component, props, runtime) || BUTTON_UNAVAILABLE : ""}
         fixedRowLabel={textValue(props.fixedRowLabel).trim()} addLabel={textValue(props.addLabel).trim() || "Satır ekle"} />;
     }
@@ -4276,10 +4321,17 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const runtime: PageRuntime | undefined = isV2 ? {
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
+    refreshStockCardGrid: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create" && rights.view
+      ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
+    stockCardSelectStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
+    stockEditorStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
+    standardFormFields: !previewId && !onCanvas && page.source === "standard",
     unplaced,
     record: recordBlocks,
+    allowRecordGridFrame: !previewId && !onCanvas,
+    recordGridFrame: !previewId && !onCanvas && !!recordBlocks,
     free: freeBlocks,
     scope, setActiveTabLabel, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
     validationErrors, validateFor, errorJump,
@@ -4645,6 +4697,21 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const filterView = standardWorkspace ? listFilterView : null;
     const deliveryFilters = filterView && deliveryFilterChips(tabKey, listLayout);
     const deliveryInputs = deliveryFilters ? idList(deliveryFilters.props?.inputs).map((id) => runtime.inputById[id]).filter(Boolean) : [];
+    // The two purchasing standards expose these controls as metric shortcuts; retain their existing query bindings.
+    const purchasingSelects = new Map<ComponentDefinition, { inputId: string; filterValue: string }>();
+    if (standardWorkspace === "standard-list" && (page.code === "@sales-requests" || page.code === "@sales-purchasing")) {
+      const allowedStatuses = page.code === "@sales-requests" ? ["Submitted", "Approved", "Ordered", "Rejected"] : ["Open", "PartiallyReceived"];
+      for (const indicator of listLayout.indicators) {
+        const inputId = indicator.props?.filterInput;
+        const filterValue = indicator.props?.filterValue;
+        if (typeof inputId !== "string" || typeof filterValue !== "string" || !runtime.inputById[inputId] || !componentVisible(indicator, runtime)) continue;
+        if (inputId === "durumSecimi" && allowedStatuses.includes(filterValue)
+          || page.code === "@sales-purchasing" && inputId === "gecikmisSecimi" && filterValue === "true") {
+          purchasingSelects.set(indicator, { inputId, filterValue });
+        }
+      }
+    }
+    const purchasingInputs = [...new Set([...purchasingSelects.values()].map(({ inputId }) => inputId))];
     const filterInputs = listLayout.above.filter((component) => component.type === "input" && component.props?.hidden !== true);
     const filterNames = [listLayout.filters?.name, ...filterInputs.map((component) => component.name)];
     const resultVisibility = textValue(list.props?.visibleWhen);
@@ -4657,6 +4724,22 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         value={filterView.values.search} onChange={(event) => filterView.onSearch(event.target.value)} />
     </label> : undefined;
     const renderSlot = (component: ComponentDefinition, isDetail = false) => {
+      const shortcut = purchasingSelects.get(component);
+      if (shortcut) {
+        const { inputId, filterValue } = shortcut;
+        const active = String(runtime.inputValues[inputId] ?? "") === filterValue;
+        const booleanInput = inputIsCheckbox(runtime.inputById[inputId]);
+        return <div className="list-workspace-metric-select" key={component.id}>
+          <WorkspaceFilterSelect id={factsDialogId + "-shortcut-" + component.id} label={textValue(component.props?.title)}
+            value={active ? "true" : "false"} choices={[{ value: "true", label: "Evet" }, { value: "false", label: "Hayır" }]}
+            placeholder="Hayır" clearable={false} onChange={(value) => {
+              if (value === "true") runtime.changeInput(inputId, booleanInput ? true : filterValue);
+              else if (active) runtime.changeInput(inputId, booleanInput ? false : "");
+            }} />
+        </div>;
+      }
+      // The independent overdue control is already represented by its shortcut above; avoid a duplicate checkbox.
+      if (component === runtime.inputById.gecikmisSecimi && purchasingInputs.includes("gecikmisSecimi")) return null;
       if (filterView && component === listLayout.filters) {
         const dockedFilters = standardWorkspace === "standard-list" && page.code === "@customer-payment-terms"
           ? filterView.filters.map((filter) => filter.key === "isActive" ? { ...filter, chips: false } : filter)
@@ -4713,14 +4796,54 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
         workspaceKind={standardWorkspace} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
-        reportTotals={reportTotals} recordFacts={recordFacts} filterReset={filterView ? {
-          enabled: filterView.values.search.trim() !== "" || filterView.filters.some((field) => !isEmptyFilterValue(filterView.values.values[field.key]))
-            || deliveryInputs.some((input) => String(runtime.inputValues[input.id] ?? "") !== ""),
-          run: () => {
-            filterView.onClearAll();
-            for (const input of deliveryInputs) runtime.changeInput(input.id, "");
-          },
-        } : undefined}
+        reportTotals={reportTotals} recordFacts={recordFacts} filterReset={(inputIds, metricTargets) => {
+          const ids = [...new Set([...inputIds, ...metricTargets]
+            .filter((id) => inputById[id]).map((id) => {
+              const target = inputById[id].props?.fillsInput;
+              return typeof target === "string" && inputById[target] ? target : id;
+            }))];
+          const resets = filterBars.flatMap((bar) => {
+            const isPanelBar = bar.id === listLayout.filters?.id && !!filterView;
+            const metricKeys = metricTargets.filter((target) => target.startsWith(bar.id + ".")).map((target) => target.slice(bar.id.length + 1));
+            if (!isPanelBar && !metricKeys.length) return [];
+            const model = filterBarModel(bar, states);
+            if (!model) return [];
+            const defaults = Object.fromEntries(model.filters.filter((field) => isPanelBar || metricKeys.includes(field.key))
+              .map((field) => [field.key, field.defaultFirst ? firstChoiceValue(field.choices) ?? "" : undefined]));
+            const clearSearch = isPanelBar && model.search;
+            const changed = (clearSearch && model.values.search.trim() !== "") || Object.entries(defaults).some(([key, value]) =>
+              value ? model.values.values[key] !== value : !isEmptyFilterValue(model.values.values[key]));
+            return [{ id: bar.id, defaults, clearSearch, changed }];
+          });
+          if (!ids.length && !resets.length) return undefined;
+          return {
+            enabled: ids.some((id) => runtime.inputValues[id] !== current.defaults[id]) || resets.some((item) => item.changed),
+            run: () => {
+              // Drop overrides so bound date, checkbox, and lookup defaults keep their original behavior.
+              setTouched((previous) => without(previous, ids));
+              setLookupState((previous) => without(previous, ids));
+              setValidationErrors((previous) => without(previous, ids));
+              setFilterValues((previous) => {
+                const next = { ...previous };
+                for (const { id, defaults, clearSearch } of resets) {
+                  const bar = previous[id] ?? EMPTY_FILTER_VALUES;
+                  const values = { ...bar.values };
+                  for (const [key, value] of Object.entries(defaults)) {
+                    if (value === undefined) delete values[key]; else values[key] = value;
+                  }
+                  next[id] = { search: clearSearch ? "" : bar.search, values };
+                }
+                return next;
+              });
+              if (list.name) {
+                const tableName = list.name;
+                setTablePages((previous) => without(previous, [tableName]));
+                runtime.select(tableName, null);
+                runtime.selectMany(tableName, []);
+              }
+            },
+          };
+        }}
         notices={<>
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}

@@ -25,6 +25,9 @@ describe("ManufacturingRecipeDocument", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Satır ekle" })[0]);
     fireEvent.click(screen.getAllByRole("button", { name: "Satır ekle" })[1]);
     await screen.findAllByRole("option", { name: "IM-1 · Montaj" });
+    const route = screen.getByRole("region", { name: "Rota" });
+    expect(within(route).getByRole("button", { name: /^Alternatif iş merkezleri 1:/ }).getAttribute("aria-haspopup")).toBe("listbox");
+    expect(within(route).getByRole("button", { name: "Alternatif iş merkezleri 1 seçim penceresi" }).getAttribute("aria-haspopup")).toBe("dialog");
     fireEvent.change(screen.getByLabelText("Stok kartı 1"), { target: { value: "component-1" } });
     fireEvent.change(screen.getByLabelText("Tercih edilen iş merkezi 1"), { target: { value: "center-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));

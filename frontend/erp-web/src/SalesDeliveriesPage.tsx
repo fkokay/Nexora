@@ -187,9 +187,12 @@ export function SalesDeliveriesScreen({
   // Existing server filter of the list endpoint (shipped, not yet invoiced).
   const [unbilledOnly, setUnbilledOnly] = useState(false);
   const [ticked, setTicked] = useState<string[]>([]);
+  const [gridReset, setGridReset] = useState(0);
+  const listRequest = useRef(0);
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const gridExportRef = useRef<GridExportActions | null>(null);
   async function load() {
+    const request = ++listRequest.current;
     setLoading(true);
     setError("");
     try {
@@ -197,12 +200,13 @@ export function SalesDeliveriesScreen({
         items: SalesDeliverySummary[];
         totalCount: number;
       }>(`/api/sales/deliveries/?page=${page}&pageSize=${pageSize}${filter ? `&q=${encodeURIComponent(filter)}` : ""}${unbilledOnly ? "&unbilledOnly=true" : ""}`, token);
+      if (request !== listRequest.current) return;
       setItems(result.items);
       setTotal(result.totalCount);
     } catch (e) {
-      setError((e as Error).message);
+      if (request === listRequest.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -668,6 +672,19 @@ export function SalesDeliveriesScreen({
             searchLabel="İrsaliye, sipariş veya depo ara"
             searchPlaceholder="İrsaliye, sipariş veya depo ara"
             onSearchApply={() => { setPage(1); setFilter(search.trim()); }}
+            filterReset={{
+              enabled: Boolean(search || filter || unbilledOnly) && listActive,
+              run: () => {
+                if (filter || unbilledOnly) listRequest.current += 1;
+                setSearch("");
+                setFilter("");
+                setUnbilledOnly(false);
+                setPage(1);
+                setSelectedId(null);
+                setTicked([]);
+                setGridReset((key) => key + 1);
+              },
+            }}
             toolsSlotRef={setToolsSlot}
             onRefresh={() => void load()}
           >
@@ -698,6 +715,7 @@ export function SalesDeliveriesScreen({
         <div ref={panel.rootRef} className={`sales-list-body${listPanel ? " has-detail" : ""}`}>
           <section className="list-v2-list">
             <SalesDocumentGrid
+              key={gridReset}
               gridId="sales-deliveries"
               hideExport
               exportActionsRef={gridExportRef}

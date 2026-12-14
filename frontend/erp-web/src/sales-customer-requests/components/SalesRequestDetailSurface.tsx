@@ -103,7 +103,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
       </div>
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} />} />
-        <div className="dd-lines-wrap">
+        <div className="dd-lines-wrap nx-record-grid-frame">
           <table className="dd-lines" aria-label="Talep satırları">
             <thead>
               <tr>
@@ -145,7 +145,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
         {detail.quotes.length === 0 ? (
           <p className="dd-empty">Bu talep için henüz teklif hazırlanmadı.</p>
         ) : (
-          <div className="dd-lines-wrap">
+          <div className="dd-lines-wrap nx-record-grid-frame">
             <table className="dd-lines" aria-label="Bu talepten hazırlanan teklifler">
               <thead>
                 <tr>

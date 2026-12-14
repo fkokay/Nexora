@@ -285,6 +285,26 @@ describe('Yevmiye Defterleri list', () => {
     expect(cards()[3]).toBe('Ters kayıt 1 bu sayfa');
   });
 
+  it('legacy journal reset removes both dates, basis and the page-local source', async () => {
+    renderScreen(<GeneralLedgerPage token="t" role="TenantAdmin" view="journal-ledger" />);
+    await settle();
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Başlangıç'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('Bitiş'), { target: { value: '2026-11-20' } });
+    fireEvent.change(document.querySelector<HTMLSelectElement>('.list-v2-toolbar select[aria-label="Standart"]')!, { target: { value: 'IFRS' } });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Manuel/ }));
+    expect(within(grid()).queryByText('YF-2026-000415')).toBeNull();
+    expect(entryCalls().at(-1)).toContain('from=2026-11-01&to=2026-11-20&accountingBasis=IFRS');
+    fireEvent.click(reset);
+    await settle();
+    expect(entryCalls().at(-1)).toBe('/api/finance/general-ledger/entries?page=1&pageSize=50');
+    expect(within(grid()).getByText('YF-2026-000415')).toBeTruthy();
+    expect(reset.disabled).toBe(true);
+    expect(apiMock.mock.calls.some(([, , init]) => !!(init as RequestInit | undefined)?.method)).toBe(false);
+  });
+
   it('the Standart filter filters on the server from page 1; source chips filter the page only', async () => {
     renderScreen(<GeneralLedgerPage token="t" role="TenantAdmin" view="journal-ledger" />);
     await settle();

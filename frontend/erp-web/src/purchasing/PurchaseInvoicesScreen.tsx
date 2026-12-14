@@ -83,8 +83,11 @@ export function PurchaseInvoicesScreen({
     [ticked, setTicked] = useState<string[]>([]);
   const gridExportRef = useRef<GridExportActions | null>(null);
   const today = localDateString();
+  const [gridReset, setGridReset] = useState(0);
+  const listRequest = useRef(0);
 
   async function load() {
+    const request = ++listRequest.current;
     setLoading(true);
     setError("");
     try {
@@ -94,12 +97,13 @@ export function PurchaseInvoicesScreen({
         `/api/purchasing/invoices/?${params}`,
         token,
       );
+      if (request !== listRequest.current) return;
       setItems(result.items);
       setTotal(result.totalCount);
     } catch (e) {
-      setError((e as Error).message);
+      if (request === listRequest.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -348,6 +352,18 @@ export function PurchaseInvoicesScreen({
             setPage(1);
             setQuery(value);
           }}
+          filterReset={supplierFilter ? {
+            enabled: listActive,
+            run: () => {
+              listRequest.current += 1;
+              setQuery("");
+              setSupplierFilter(null);
+              setPage(1);
+              setCurrentId(null);
+              setTicked([]);
+              setGridReset((key) => key + 1);
+            },
+          } : undefined}
           searchLabel="Fatura numarası, tedarikçi veya mal kabul ara"
           searchPlaceholder="Fatura no, tedarikçi veya mal kabul ara"
           toolsSlotRef={setToolsSlot}
@@ -383,6 +399,7 @@ export function PurchaseInvoicesScreen({
         <section className="purchase-invoice-list list-v2-list" aria-label="Alış faturası listesi">
           <SalesDocumentGrid
             // New id: saved column settings are index-based and the columns changed (12 + ⋯ → taslak 07), so they reset once.
+            key={gridReset}
             gridId="purchase-invoices-v2"
             ariaLabel="Alış faturası kayıtları"
             hideExport

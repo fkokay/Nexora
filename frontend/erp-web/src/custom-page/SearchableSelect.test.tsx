@@ -73,11 +73,11 @@ describe('aranabilir seçim süzgeci (FilterBar)', () => {
     const onChange = vi.fn();
     render(<FilterBar style={{}} search={null} values={{ search: '', values: { warehouseId: W1 } }}
       filters={[resolved('warehouseId|select|row|warehouseId|Depo||searchable', choices)]} onSearch={() => {}} onChange={onChange} onClearAll={() => {}} />);
-    const box = screen.getByRole('combobox', { name: 'Depo' }) as HTMLInputElement;
-    expect(box.value).toBe('D01 · Merkez');
+    const box = screen.getByRole('button', { name: 'Depo' });
+    expect(box.textContent).toBe('D01 · Merkez');
     fireEvent.click(box);
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Tümü', 'D01 · Merkez', 'D02 · Ankara Şube', 'D03 · İzmir']);
-    fireEvent.change(box, { target: { value: 'ANK' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Depo ara' }), { target: { value: 'ANK' } });
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['D02 · Ankara Şube']);
     fireEvent.click(screen.getByRole('option', { name: 'D02 · Ankara Şube' }));
     expect(onChange).toHaveBeenCalledWith('warehouseId', W2);
@@ -92,7 +92,7 @@ describe('aranabilir seçim süzgeci (FilterBar)', () => {
       filters={[{ ...resolved('warehouseId|select|more|||q|searchable', choices) }]} onSearch={() => {}} onChange={() => {}} onClearAll={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: '＋ Daha fazla süzgeç (1)' }));
     const panel = screen.getByRole('dialog', { name: 'Daha fazla süzgeç' });
-    expect((within(panel).getByRole('combobox', { name: 'Depo' }) as HTMLInputElement).value).toBe('Tümü');
+    expect(within(panel).getByRole('button', { name: 'Depo' }).textContent).toBe('Tümü');
   });
 });
 
@@ -127,13 +127,13 @@ describe('ilk seçenek varsayılanı sayfada', () => {
   afterEach(() => { cleanup(); setPageParams('custom-page:p', {}); });
 
   const ENTRY = 'warehouseId|select|row|warehouseId|Depo|q0:id:code:name|searchable,defaultFirst';
-  const depo = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('combobox', { name: 'Depo' }) as HTMLInputElement;
+  const depo = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('button', { name: 'Depo' });
 
   it('değer yokken depolar yüklenince ilk depo seçilir; "Tümü" seçimi saklanır ve yeniden açılışta ezilmez', async () => {
     definition = filterDefinition(ENTRY);
     render(<TenantCustomPage code="p" token="t" />);
     await waitFor(() => expect(runsOf('q1').at(-1)).toEqual({ warehouseId: W1 }));
-    expect(depo().value).toBe('D01 · Merkez');
+    expect(depo().textContent).toBe('D01 · Merkez');
     fireEvent.click(depo());
     fireEvent.click(within(screen.getByRole('listbox', { name: 'Depo' })).getByRole('option', { name: 'Tümü' }));
     await waitFor(() => expect(runsOf('q1').at(-1)).toEqual({ warehouseId: null }));
@@ -142,7 +142,7 @@ describe('ilk seçenek varsayılanı sayfada', () => {
     mockedApi.mockClear();
     render(<TenantCustomPage code="p" token="t" />);
     await screen.findByText('A-01');
-    await waitFor(() => expect(depo().value).toBe('Tümü'));
+    await waitFor(() => expect(depo().textContent).toBe('Tümü'));
     expect(runsOf('q1').every((parameters) => parameters.warehouseId === null)).toBe(true);
   });
 
@@ -151,7 +151,7 @@ describe('ilk seçenek varsayılanı sayfada', () => {
     setPageParams('custom-page:p', { warehouseId: W3 });
     render(<TenantCustomPage code="p" token="t" />);
     await screen.findByText('A-01');
-    await waitFor(() => expect(depo().value).toBe('D03 · İzmir'));
+    await waitFor(() => expect(depo().textContent).toBe('D03 · İzmir'));
     expect(runsOf('q1').every((parameters) => parameters.warehouseId === W3)).toBe(true);
     cleanup();
     setPageParams('custom-page:p', {});
@@ -159,7 +159,7 @@ describe('ilk seçenek varsayılanı sayfada', () => {
     localStorage.setItem('nexora.filterBar.p.f1', JSON.stringify({ search: '', values: { warehouseId: W2 } }));
     render(<TenantCustomPage code="p" token="t" />);
     await screen.findByText('A-01');
-    await waitFor(() => expect(depo().value).toBe('D02 · Ankara Şube'));
+    await waitFor(() => expect(depo().textContent).toBe('D02 · Ankara Şube'));
     expect(runsOf('q1').every((parameters) => parameters.warehouseId === W2)).toBe(true);
   });
 
@@ -189,10 +189,10 @@ describe('ilk seçenek varsayılanı sayfada', () => {
     definition = inputDefinition({ searchable: true, defaultFirst: true });
     render(<TenantCustomPage code="p" token="t" />);
     await waitFor(() => expect(runsOf('q2').at(-1)).toEqual({ w: W1 }));
-    const box = screen.getByRole('combobox', { name: 'Depo' }) as HTMLInputElement;
-    expect(box.value).toBe('D01 · Merkez');
+    const box = screen.getByRole('button', { name: 'Depo' });
+    expect(box.textContent).toBe('D01 · Merkez');
     fireEvent.click(box);
-    fireEvent.change(box, { target: { value: 'izm' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Depo ara' }), { target: { value: 'izm' } });
     fireEvent.click(screen.getByRole('option', { name: 'D03 · İzmir' }));
     await waitFor(() => expect(runsOf('q2').at(-1)).toEqual({ w: W3 }));
     cleanup();

@@ -96,11 +96,6 @@ const listUrls = () => fetchCalls.filter((call) => call.method === 'GET' && call
 const mainListUrls = () => listUrls().filter((query) => query.includes('pageSize=25'));
 const posts = () => fetchCalls.filter((call) => call.method === 'POST').map(({ url, body }) => ({ url, body }));
 const today = localDateString();
-const soon = (() => {
-  const [y, m, d] = today.split('-').map(Number);
-  const value = new Date(y, m - 1, d + 30);
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
-})();
 async function answerDialog(text: string | null, confirmLabel: string) {
   const dialog = screen.getByRole('alertdialog');
   if (text !== null) {
@@ -134,7 +129,7 @@ function chooseAccount(code: string, accountId: string) {
   fireEvent.change(screen.getByLabelText(`${code} finans hesabı`), { target: { value: accountId } });
 }
 async function chip(name: RegExp) {
-  fireEvent.click(screen.getAllByRole('button', { name }).find((node) => node.closest('.list-v2-toolbar'))!);
+  fireEvent.click(screen.getAllByRole('button', { name }).find((node) => node.closest('.list-workspace-filters'))!);
   await settle();
 }
 async function search(text: string) {
@@ -149,7 +144,7 @@ async function directionTab(name: RegExp) {
   await settle();
 }
 async function nextPage() {
-  fireEvent.click(document.querySelector<HTMLElement>('.pi-pagination button:last-child')!);
+  fireEvent.click(screen.getByRole('button', { name: 'Sonraki' }));
   await settle();
 }
 async function startCreate() {
@@ -188,27 +183,23 @@ const actionLabels = () => {
 // ---
 
 describe('Çek ve Senet (characterization)', () => {
-  it('uses the shared detail panel identity and closes the selected list detail', async () => {
+  it('renders the common list and selecting a row does not open details or read history', async () => {
     renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
     await settle(900);
+    expect(document.querySelector('.native-list-page .list-workspace-results .pi-list')).not.toBeNull();
+    expect(document.querySelector('.nx-summary-item')).toBeNull();
     await selectRow('CK-1001');
-    expect(screen.getByRole('complementary', { name: 'Seçili çek/senet' })).toBeTruthy();
-    expect(screen.getByText('Alınan çek')).toBeTruthy();
-    expect(screen.getByText('CS-0001')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Detay panelini kapat' }));
-    expect(screen.getByText('Ayrıntıları görmek için listeden bir kayıt seçin.')).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Seçili çek/senet' })).toBeNull();
+    expect(surface()).toBeNull();
+    expect(fetchCalls.some((call) => call.url.endsWith('/events'))).toBe(false);
+    expect(actionLabels()).toContain('Tahsil et');
   });
 
-  it('on mount: the list, accounts, portfolio tiles, tab / status counts, screen view, base currency; no row is selected by itself (no history request)', async () => {
+  it('on mount: the list, accounts, tab / status counts, screen view, base currency; no row is selected by itself (no history request)', async () => {
     renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
     await settle(900);
     expect(mainListUrls()).toEqual(['page=1&pageSize=25&direction=Receivable']);
     expect(new Set(listUrls().filter((query) => query.includes('pageSize=1&')))).toEqual(new Set([
-      'page=1&pageSize=1&direction=Receivable&status=Portfolio',
-      'page=1&pageSize=1&direction=Payable&status=Portfolio',
-      `page=1&pageSize=1&direction=Receivable&status=Portfolio&dueFrom=${today}&dueTo=${soon}`,
-      `page=1&pageSize=1&direction=Payable&status=Portfolio&dueFrom=${today}&dueTo=${soon}`,
-      'page=1&pageSize=1&status=Bounced',
       'page=1&pageSize=1&direction=Payable',
       'page=1&pageSize=1&direction=Receivable&status=Portfolio',
       'page=1&pageSize=1&direction=Receivable&status=Endorsed',
@@ -221,7 +212,7 @@ describe('Çek ve Senet (characterization)', () => {
     expect(gets).toContain('/api/screen-views/payment-instruments/active');
     expect(gets).toContain('/api/finance/currency');
     expect(gets.some((url) => url.endsWith('/events'))).toBe(false);
-    expect(screen.getByText('Ayrıntıları görmek için listeden bir kayıt seçin.')).toBeTruthy();
+    expect(surface()).toBeNull();
     expect(actionLabels()).toEqual([]);
   });
 
@@ -268,6 +259,8 @@ describe('Çek ve Senet (characterization)', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(posts()).toEqual([]);
     expect(screen.getByText('Tahsilat/ödeme için finans hesabı seçin.')).toBeTruthy();
+    expect(surface()).not.toBeNull();
+    expect(document.activeElement).toBe(within(surface()!).getByLabelText('CS-0001 finans hesabı'));
     chooseAccount('CS-0001', 'f1');
     await runAction('Tahsil et');
     await answerDialog(null, 'Devam');
@@ -330,24 +323,32 @@ describe('Çek ve Senet (characterization)', () => {
     expect(actionLabels()).toEqual(['Tahsil et']);
   });
 
-  it('Portföyde / Verilen cards filter the list with the direction and the Portföyde status (type and search cleared); again clears the status', async () => {
+  it('the compact filter lane toggles, and reset restores the active direction with no other conditions', async () => {
+    listTotal = 30;
     renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
     await settle(900);
+    const toggle = screen.getByRole('button', { name: 'Filtre paneli' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('complementary', { name: 'Filtre' })).toBeNull();
+    fireEvent.click(toggle);
+    const panel = screen.getByRole('complementary', { name: 'Filtre' });
+    const reset = within(panel).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    await chip(/^Portföyde/);
     await chip(/^Çek/);
     await search('Akdeniz');
-    const card = (label: string) =>
-      [...document.querySelectorAll<HTMLElement>('.nx-summary-item')].find((node) => node.textContent?.includes(label))!;
-    fireEvent.click(card('Verilen'));
-    await settle(600);
-    expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Payable&status=Portfolio');
-    expect(card('Verilen').getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(card('Portföyde'));
-    await settle(600);
-    expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Receivable&status=Portfolio');
-    fireEvent.click(card('Portföyde'));
-    await settle(600);
-    expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Receivable');
-    expect(card('Portföyde').getAttribute('aria-pressed')).toBe('false');
+    expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Receivable&status=Portfolio&type=Check&term=Akdeniz');
+    await directionTab(/Verilen/);
+    await nextPage();
+    expect(mainListUrls().at(-1)).toBe('page=2&pageSize=25&direction=Payable&type=Check&term=Akdeniz');
+    expect(reset.disabled).toBe(false);
+    fireEvent.click(reset);
+    await settle();
+    expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Payable');
+    expect(reset.disabled).toBe(true);
+    expect(posts()).toEqual([]);
   });
 });
 
@@ -399,8 +400,7 @@ describe('Çek ve Senet kaydı', () => {
     expect(within(history).getByText('Yetersiz bakiye')).toBeTruthy();
     expect(within(surface()!).getAllByText('Akdeniz Market Ltd.', { selector: 'dd' })).toHaveLength(2);
     expect(fetchCalls.slice(before).filter((call) => call.method !== 'GET')).toEqual([]);
-    // The history of the selected row is already loaded: opening it sends nothing.
-    expect(fetchCalls.slice(before)).toEqual([]);
+    expect(fetchCalls.slice(before).map((call) => call.url)).toEqual(['/api/finance/payment-instruments/i1/events']);
     // The hidden list's Excel / Filtre do not act; Yenile reloads the list (the record's source) and its history.
     expect(barReason('export')).toBe(true);
     expect(barReason('filter')).toBe(true);

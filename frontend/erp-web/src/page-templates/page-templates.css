@@ -103,6 +103,30 @@
 /* Kutu genişliğine göre yerleşim: eşikler listResponsive.ts ile aynıdır (720 ve 480). JS kipi ⋯ menüsünü ve kart çizimini sürer. */
 .list-row-menu { position: relative; display: inline-block; }
 .list-row-menu-trigger { background: transparent; border: 0; padding: 2px 8px; font-size: 18px; line-height: 1; border-radius: 6px; cursor: pointer; }
+/* The row ellipsis stays flat at rest. Reserve its border so highlighting never resizes the row. */
+.list-row-menu > .list-row-menu-trigger {
+  border: 1px solid transparent;
+  padding: 1px 7px;
+  border-radius: var(--nx-radius-control);
+}
+#root .workspace-content.standard-list-screen .workspace-page-main .list-row-menu > .list-row-menu-trigger {
+  border-radius: var(--nx-radius-control);
+}
+.list-row-menu > .list-row-menu-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--nx-text) 13%, transparent);
+  background: color-mix(in srgb, var(--nx-text) 8%, transparent);
+}
+.list-row-menu > .list-row-menu-trigger:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: -2px;
+}
+html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
+  outline-color: var(--nx-brand-on-dark);
+}
+@media (forced-colors: active) {
+  .list-row-menu > .list-row-menu-trigger:is(:hover, [aria-expanded="true"]) { border-color: ButtonText; }
+  .list-row-menu > .list-row-menu-trigger:focus-visible { outline-color: Highlight; }
+}
 .list-row-menu-list { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 150px; padding: 4px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
 .list-row-menu-item { text-align: left; background: transparent; border: 0; padding: 6px 10px; border-radius: 6px; }
 .list-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -139,10 +163,10 @@
 .record-template-page .tenant-page-record-header-fields dd { font-size: 15px; }
 /* Dar özet (≤ 480 px, taslak 08 telefon): değerler başlığın altına, başlıkla aynı hizaya iner. */
 .record-template-page .record-template-summary[data-narrow] .tenant-page-record-header { flex-wrap: wrap; }
-.record-template-page .record-template-summary[data-narrow] .tenant-page-record-header-fields { flex: 1 0 100%; margin-left: 56px; }
+.record-template-page .record-template-summary[data-narrow] .tenant-page-record-header-fields { flex: 1 0 100%; box-sizing: border-box; min-inline-size: 0; margin: 0; padding-inline-start: min(56px, 18%); }
 @container record-summary (max-width: 480px) {
   .record-template-page .tenant-page-record-header { flex-wrap: wrap; }
-  .record-template-page .tenant-page-record-header-fields { flex: 1 0 100%; margin-left: 56px; }
+  .record-template-page .tenant-page-record-header-fields { flex: 1 0 100%; box-sizing: border-box; min-inline-size: 0; margin: 0; padding-inline-start: min(56px, 18%); }
 }
 /* Değiştirilemeyen alan (anahtar, `disabledWhen` / `readOnly`): soluk zemin. Özel sayfanın genel `:disabled` kuralını
    tenant-custom-page.css'teki `.app-shell .tenant-custom-page …` (!important) kuralı eziyor; burada daha özgül seçiciyle geri gelir. */
@@ -435,4 +459,10 @@
     align-items: center;
     align-content: center;
   }
+}
+
+/* Document header fields use the record surface; editable line cells stay dense. */
+#root .app-shell .belge-fields :is(.belge-field, .belge-field-control) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea) {
+  min-block-size: var(--nx-record-field-h);
+  border-radius: var(--nx-record-field-radius) !important;
 }

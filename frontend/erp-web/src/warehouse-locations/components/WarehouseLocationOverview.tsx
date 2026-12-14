@@ -67,6 +67,8 @@ type ToolbarProps = {
   onWarehouseSelect: (warehouseId: string) => void;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: string) => void;
+  defaultWarehouseId: string;
+  onReset: (defaultWarehouseId: string) => void;
   /** Receives the element where the location list's own tools are rendered. */
   toolsSlotRef?: (element: HTMLDivElement | null) => void;
 };
@@ -83,11 +85,15 @@ export function WarehouseLocationToolbar({
   onWarehouseSelect,
   onSearchChange,
   onStatusChange,
+  defaultWarehouseId,
+  onReset,
   toolsSlotRef,
 }: ToolbarProps) {
   const active = locations.filter((row) => row.isActive).length;
   return (
     <ListToolbar
+      filterReset={{ enabled: !warehousesLoading && (!!search || !!statusFilter || warehouseId !== defaultWarehouseId),
+        run: () => onReset(defaultWarehouseId) }}
       search={search}
       onSearchChange={onSearchChange}
       searchLabel="Kod, ad veya üst konum ara"

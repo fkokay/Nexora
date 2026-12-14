@@ -113,7 +113,7 @@ export default function DirectCashBudgetDetail({
               <h3 id="cash-budget-lines-title">Aylık nakit satırları</h3>
               {draft && admin && <span>Onay için farklı bir TenantAdmin gerekir.</span>}
             </header>
-            <div className="ledger-list" role="region" aria-label="Nakit bütçesi satır tablosu" tabIndex={0}>
+            <div className="ledger-list nx-record-grid-frame" role="region" aria-label="Nakit bütçesi satır tablosu" tabIndex={0}>
               <AdvancedDataGrid enableRowSelection={false} className="customer-table">
                 <caption>
                   {selected.name} · {currency} para biriminde planlanan tahsilat ve ödemeler

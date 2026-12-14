@@ -22,6 +22,8 @@ type Props = {
   currentId: string | null;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: string) => void;
+  onResetFilters?: () => void;
+  gridReset?: number;
   onRefresh: () => void;
   onCurrentRowChange: (key: string | null) => void;
   onSelectionChange: (keys: string[]) => void;
@@ -54,6 +56,7 @@ export function WarehouseDefinitionList(p: Props) {
   return (
     <>
       <ListToolbar
+        filterReset={p.onResetFilters ? { enabled: Boolean(p.search || p.status), run: p.onResetFilters } : undefined}
         search={p.search}
         onSearchChange={p.onSearchChange}
         searchLabel="Depo ara"
@@ -86,6 +89,7 @@ export function WarehouseDefinitionList(p: Props) {
         ) : p.visible.length > 0 ? (
           <div className="customer-table-wrap">
             <AdvancedDataGrid
+              key={p.gridReset}
               className="customer-table"
               gridId="inventory-warehouses"
               {...screenViewGridDefaults(p.fields, (field) => WIDTHS[field.key])}

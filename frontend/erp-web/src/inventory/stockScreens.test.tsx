@@ -319,6 +319,18 @@ describe('Lot / seri izleme list', () => {
   }
   const panel = () => document.querySelector<HTMLElement>('.inventory-stock-detail')!;
 
+  it('resets the lot mode and unchecks current tracking rows', async () => {
+    await renderLoaded();
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Lot' }));
+    await waitFor(() => expect(reset.disabled).toBe(false));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tümünü seç' }));
+    fireEvent.click(reset);
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Tümünü seç' }).checked).toBe(false));
+    expect(reset.disabled).toBe(true);
+  });
+
   it('renders the bar, expiry cards and tags, the selectable grid and the footer', async () => {
     await renderLoaded();
     expect(enabled('export')).toBe(true);

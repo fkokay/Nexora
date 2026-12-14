@@ -167,15 +167,24 @@ describe('Krediler & Finansman (characterization)', () => {
 });
 
 describe('Krediler listesi', () => {
-  it('the per-currency footer totals follow the status chip like "Gösterilen n / N"', async () => {
+  it('the per-currency totals follow the standard status filter and reset, not a separate summary card', async () => {
     renderScreen(<CreditFacilitiesPage token="t" role="TenantAdmin" />);
     await settle(900);
     const footer = () => document.querySelector<HTMLElement>('.cf-footer-currency')!.textContent!.replace(/\s+/g, ' ');
     expect(footer()).toContain('Limit 3.000.000,00');
     expect(footer()).toContain('Açık anapara 250.000,00');
-    fireEvent.click(screen.getAllByRole('button', { name: /^Kapalı/ }).find((node) => node.closest('.list-v2-toolbar'))!);
+    const filters = within(screen.getByRole('complementary', { name: 'Filtre' }));
+    expect(document.querySelector('.list-v2-toolbar, .cf-card-lines')).toBeNull();
+    expect(screen.queryByRole('heading', {name: 'KRD-001'})).toBeNull();
+    fireEvent.click(screen.getByRole('combobox', { name: 'Durum' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Kapalı' }));
     await settle(200);
     expect(footer()).toContain('Limit 1.000.000,00');
     expect(footer()).toContain('Açık anapara 0,00');
+    fireEvent.click(filters.getByRole('button', {name: 'Sıfırla'}));
+    await settle(200);
+    expect(footer()).toContain('Limit 3.000.000,00');
+    expect((filters.getByRole('button', {name: 'Sıfırla'}) as HTMLButtonElement).disabled).toBe(true);
+    expect(writes()).toEqual([]);
   });
 });

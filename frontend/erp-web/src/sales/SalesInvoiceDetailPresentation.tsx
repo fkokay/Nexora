@@ -77,7 +77,7 @@ export function SalesInvoiceDetailLines({ state, currency, stale }: { state?: Qu
   if (stale || !state?.ran || state.loading) return <p className="invoice-detail-message" role="status">Fatura satırları yükleniyor…</p>;
   if (state.error) return <p className="invoice-detail-message" role="alert">{state.error}</p>;
   if (!rows.length) return <p className="invoice-detail-message">Fatura satırı yok.</p>;
-  return <div className="invoice-detail-lines">
+  return <div className="invoice-detail-lines nx-record-grid-frame">
     {state.truncated && <p className="invoice-detail-message" role="status">Bazı fatura satırları gösterilemiyor.</p>}
     <table aria-label="Fatura satırları">
       <thead><tr><th scope="col">Kalem</th><th scope="col">Miktar</th><th scope="col">Birim fiyat</th><th scope="col">Toplam</th><th scope="col"><span className="invoice-detail-sr-only">Satır işlemleri</span></th></tr></thead>

@@ -924,6 +924,7 @@ export default function HumanResourcesPage({
   }, [creatingEmployee]);
   // Current row of the visible list tab (list type); reset when the tab changes.
   const [hrCurrent, setHrCurrent] = useState<string | null>(null);
+  const [hrGridReset, setHrGridReset] = useState(0);
   // Definition screens (Bordro kural setleri, İşyeri ve takvim): Yeni (F2) opened the create form in the right pane.
   const [hrCreating, setHrCreating] = useState(false),
     [calendarKind, setCalendarKind] = useState<CalendarKind>("assignments");
@@ -3123,6 +3124,16 @@ export default function HumanResourcesPage({
         more: definitionMore,
       }
     : null;
+  const hrReset = (search: string, status: string, defaultStatus: string, setSearch: (value: string) => void, setStatus: (value: string) => void) => ({
+    label: tr("Sıfırla", "Reset"),
+    enabled: Boolean(search || status !== defaultStatus),
+    run: () => {
+      setSearch("");
+      setStatus(defaultStatus);
+      setHrCurrent(null);
+      setHrGridReset((key) => key + 1);
+    },
+  });
   const hrCurrentRecord = currentEmployee ?? currentLeave ?? currentAttendance ?? currentCompensation ?? currentRun;
   // Dönem özeti is a report (mockup 04): record commands are unavailable, Excel downloads the summary CSV.
   const notInReport = tr("Raporda kullanılamaz", "Not available in a report");
@@ -3358,6 +3369,7 @@ export default function HumanResourcesPage({
               <>
                 <EmployeeFilters
                   search={employeeSearch}
+                    filterReset={hrReset(employeeSearch, employeeStatusFilter, "", setEmployeeSearch, setEmployeeStatusFilter)}
                   onSearchChange={setEmployeeSearch}
                   statusFilter={employeeStatusFilter}
                   onStatusChange={setEmployeeStatusFilter}
@@ -3374,6 +3386,7 @@ export default function HumanResourcesPage({
                     className={`hr-panel hr-employee-directory list-v2-list${employees.length === 0 ? " is-empty" : ""}`}
                   >
                     <EmployeeGrid
+                      selectionResetKey={hrGridReset}
                       rows={employeeRows}
                       fields={employeeVisibleFields}
                       fieldLabel={employeeFieldLabel}
@@ -3714,6 +3727,7 @@ export default function HumanResourcesPage({
                 <div className="hr-side-main">
                   <ListToolbar
                     search={leaveSearch}
+                    filterReset={hrReset(leaveSearch, leaveStatusFilter, "Requested", setLeaveSearch, setLeaveStatusFilter)}
                     onSearchChange={setLeaveSearch}
                     searchLabel={tr("İzin ara", "Search leave")}
                     searchPlaceholder={tr("Personel, izin türü veya tarih", "Employee, leave type or date")}
@@ -3738,7 +3752,7 @@ export default function HumanResourcesPage({
                     <div className="hr-table-wrap">
                       <AdvancedDataGrid
                         className="hr-table hr-leave-table"
-                        gridId="hr-leave-requests-v2"
+                        key={hrGridReset} gridId="hr-leave-requests-v2"
                         {...screenViewGridDefaults(leaveVisibleFields)}
                         hideSearch
                         enableRowSelection={false}
@@ -3958,6 +3972,7 @@ export default function HumanResourcesPage({
               <>
                 <ListToolbar
                   search={attendanceSearch}
+                    filterReset={hrReset(attendanceSearch, attendanceStatusFilter, "", setAttendanceSearch, setAttendanceStatusFilter)}
                   onSearchChange={setAttendanceSearch}
                   searchLabel={tr("Puantaj ara", "Search attendance")}
                   searchPlaceholder={tr("Personel, tarih veya not", "Employee, date or note")}
@@ -3980,7 +3995,7 @@ export default function HumanResourcesPage({
                 <div className={`sales-list-body hr-list-body${hrPanel ? " has-detail" : ""}`}>
                 <div className="hr-panel list-v2-list">
                   <div className="hr-table-wrap">
-                    <AdvancedDataGrid className="hr-table" gridId="hr-attendance" {...screenViewGridDefaults(attendanceVisibleFields)} hideSearch toolbarContainer={gridToolsSlot} {...hrGridSelection(hrCurrent, setHrCurrent, hrGridExportRef, isEn)}>
+                    <AdvancedDataGrid className="hr-table" key={hrGridReset} gridId="hr-attendance" {...screenViewGridDefaults(attendanceVisibleFields)} hideSearch toolbarContainer={gridToolsSlot} {...hrGridSelection(hrCurrent, setHrCurrent, hrGridExportRef, isEn)}>
                       <thead>
                         <tr>
                           {attendanceVisibleFields.map((field) => (
@@ -4289,6 +4304,7 @@ export default function HumanResourcesPage({
                   <>
                   <ListToolbar
                     search={compensationSearch}
+                    filterReset={hrReset(compensationSearch, compensationStatusFilter, "", setCompensationSearch, setCompensationStatusFilter)}
                     onSearchChange={setCompensationSearch}
                     searchLabel={tr("Ücret kaydı ara", "Search compensation")}
                     searchPlaceholder={tr("Personel, para birimi veya durum", "Employee, currency or status")}
@@ -4319,7 +4335,7 @@ export default function HumanResourcesPage({
                     <div className="hr-table-wrap">
                       <AdvancedDataGrid
                         className="hr-table"
-                        gridId="hr-compensation-records"
+                        key={hrGridReset} gridId="hr-compensation-records"
                         {...screenViewGridDefaults(compensationVisibleFields)}
                         hideSearch
                         toolbarContainer={gridToolsSlot}

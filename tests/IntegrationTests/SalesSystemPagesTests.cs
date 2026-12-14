@@ -403,6 +403,52 @@ public sealed class SalesSystemPagesTests
     }
 
     [Fact]
+    public async Task Invoice_document_link_ids_follow_the_exact_link_and_the_destination_permissions()
+    {
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, platform =>
+        {
+            AddUser(platform, NoRuleUser);
+            platform.TenantPermissionRules.Add(Rule("erp.sales-invoices.read", TenantPermissionEffect.Allow, NoRuleUser, null, null));
+            // Row-scoped dispatch access is sufficient only for the standalone document with that customer.
+            platform.TenantPermissionRules.Add(Rule("erp.sales-deliveries.read", TenantPermissionEffect.Allow, NoRuleUser,
+                "resource.customerId", CustomerA.ToString("D")));
+        });
+        await SeedDeliveriesAsync(factory);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.SalesInvoices.Add(new SalesInvoice
+            {
+                TenantId = ErpOperationCatalogTests.TenantA, CustomerId = CustomerA, StandaloneDeliveryId = StandalonePosted,
+                Code = "F-STANDALONE-LINK", InvoiceDate = new DateOnly(2026, 11, 20),
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        async Task<JsonElement> Find(string q) => Assert.Single((await client.GetFromJsonAsync<JsonElement>($"/api/sales/invoices/?q={q}&pageSize=1"))
+            .GetProperty("items").EnumerateArray());
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+        var linked = await Find("F-1");
+        Assert.Equal(OrderA, linked.GetProperty("orderDocumentId").GetGuid());
+        Assert.Equal(OrderDelivery1, linked.GetProperty("deliveryDocumentId").GetGuid());
+        var standalone = await Find("F-STANDALONE-LINK");
+        Assert.Equal(StandalonePosted, standalone.GetProperty("deliveryDocumentId").GetGuid());
+        Assert.Null(standalone.GetProperty("orderDocumentId").GetString());
+        ErpOperationCatalogTests.SetIdentity(client, NoRuleUser, "TenantUser");
+        linked = await Find("F-1");
+        Assert.Equal("IRS-1", linked.GetProperty("deliveryCode").GetString());
+        Assert.Equal("SIP-7", linked.GetProperty("orderCode").GetString());
+        Assert.Null(linked.GetProperty("orderDocumentId").GetString());
+        Assert.Null(linked.GetProperty("deliveryDocumentId").GetString());
+        standalone = await Find("F-STANDALONE-LINK");
+        Assert.Equal(StandalonePosted, standalone.GetProperty("deliveryDocumentId").GetGuid());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/sales/orders/{OrderA:D}/document")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/sales/deliveries/{OrderDelivery1:D}/document")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/sales/deliveries/{StandalonePosted:D}/document")).StatusCode);
+    }
+
+    [Fact]
     public async Task Invoice_filters_scope_counts_and_rows_before_paging_without_relaxing_customer_scope()
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();

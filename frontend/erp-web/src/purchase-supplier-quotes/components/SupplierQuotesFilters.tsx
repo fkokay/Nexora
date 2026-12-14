@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ListChipGroup, ListToolbar } from "../../list-page/ListToolbar";
 
 type Props = {
+  filterReset?: { label?: string; enabled: boolean; run: () => void };
   search: string;
   status: string;
   onSearchChange: (value: string) => void;
@@ -23,6 +24,7 @@ export default function SupplierQuotesFilters({
   onStatusChange,
   toolsSlotRef,
   onRefresh,
+  filterReset,
   children,
 }: Props) {
   return (
@@ -34,6 +36,7 @@ export default function SupplierQuotesFilters({
       searchPlaceholder="Teklif no, talep no veya tedarikçi"
       toolsSlotRef={toolsSlotRef}
       onRefresh={onRefresh}
+      filterReset={filterReset}
     >
       <ListChipGroup
         label="Durum"

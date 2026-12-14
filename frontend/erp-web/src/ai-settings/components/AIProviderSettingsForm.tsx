@@ -183,7 +183,7 @@ function OpenAIModelSettings({
       )}
       <details className="ai-model-comparison">
         <summary>{"GPT-6 model kar\u015f\u0131la\u015ft\u0131rmas\u0131"}</summary>
-        <div className="ai-model-comparison-scroll">
+        <div className="ai-model-comparison-scroll nx-record-grid-frame">
           <AdvancedDataGrid>
             <thead>
               <tr>

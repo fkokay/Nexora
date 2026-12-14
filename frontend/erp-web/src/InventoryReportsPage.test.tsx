@@ -1,54 +1,181 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { parseDisplayDate } from "./custom-page/dateInputModel";
+
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InventoryReportsPage } from "./InventoryReportsPage";
 import { CommandProvider } from "./commands/CommandProvider";
 
 const apiMock = vi.hoisted(() => vi.fn());
 vi.mock("./erpApi", async (importOriginal) => ({ ...(await importOriginal<typeof import("./erpApi")>()), api: apiMock }));
-vi.mock("./list-page/ListPageHeader", () => ({ ListPageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock("./commands/PageCommandsSlot", () => ({ PageCommandsSlot: () => null }));
-afterEach(() => { cleanup(); apiMock.mockReset(); });
-apiMock.mockImplementation((path: string) => path.startsWith("/api/") && !path.includes("/reports/") ? Promise.resolve([]) : Promise.resolve({ rows: [], total: 0 }));
+afterEach(() => { cleanup(); apiMock.mockReset(); localStorage.clear(); });
 
-describe("Inventory reports", () => {
-  it("loads stock balance filters and renders direct grid headers and totals", async () => {
-    apiMock.mockImplementation(async (path: string) => {
-      if (path.startsWith("/api/warehouses/")) return [{ id: "wh1", code: "MRK", name: "Merkez" }];
-      if (path.startsWith("/api/stock/categories/")) return [{ id: "cat1", name: "Hammadde" }];
-      return {
-        rows: [
-          { stockItemId: "i1", stockCode: "ST-1", stockName: "Parça", warehouseName: "Merkez", quantity: 4, unitCode: "EA", unitCost: 3, value: 12 },
-          { stockItemId: "i2", stockCode: "ST-2", stockName: "Çelik", warehouseName: "Merkez", quantity: 8, unitCode: "KG", unitCost: 10, value: 80 },
-        ],
-        total: 2, totalQuantity: 12, totalValue: path.includes("hideZero=false") ? 105 : 92,
-      };
-    });
-    const { container } = render(<InventoryReportsPage token="token" kind="balance" />, { wrapper: CommandProvider });
-    await waitFor(() => expect(screen.getByText("ST-1")).toBeTruthy());
-    expect(apiMock.mock.calls.find(([path]) => String(path).includes("/api/stock/reports/balances?"))).toBeTruthy();
-    expect(container.querySelectorAll("table thead tr > th")).toHaveLength(7);
-    const summary = screen.getByText("Toplam stok değeri").closest(".nx-summary-item") as HTMLElement;
-    const filters = screen.getByRole("group", { name: "Stok bakiyesi süzgeçleri" });
-    expect(filters.classList.contains("nx-filter-panel")).toBe(true);
-    expect(summary.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(summary).getByText("92,00")).toBeTruthy();
-    expect(within(summary).queryByText("12,00")).toBeNull();
-    expect(container.querySelector(".inventory-report-totals")).toBeNull();
-    fireEvent.change(within(filters).getByLabelText("Tarih itibarıyla"), { target: { value: "2026-11-30" } });
-    fireEvent.change(within(filters).getByLabelText("Depo"), { target: { value: "wh1" } });
-    fireEvent.change(within(filters).getByLabelText("Kategori"), { target: { value: "Hammadde" } });
-    fireEvent.click(within(filters).getByLabelText("Sıfır bakiyeleri gizle"));
-    await waitFor(() => expect(within(summary).getByText("105,00")).toBeTruthy());
-    expect(apiMock.mock.calls.at(-1)?.[0]).toBe("/api/stock/reports/balances?asOfDate=2026-11-30&warehouseId=wh1&category=Hammadde&hideZero=false");
+const opts = [
+  [{ id: "wh1", code: "MRK", name: "Merkez" }, { id: "wh0", code: "Old", name: "Kapalı", isActive: false }],
+  [{ id: "cat1", name: "Hammadde" }, { id: "cat0", name: "Arşiv", isActive: false }],
+];
+const balances = [
+  { stockItemId: "i1", stockCode: "ST-1", stockName: "Parça", warehouseName: "Merkez", quantity: 4, unitCode: "EA", unitCost: 3, value: 12 },
+  { stockItemId: "i2", stockCode: "ST-2", stockName: "Çelik", warehouseName: "Merkez", quantity: 8, unitCode: "KG", unitCost: 10, value: 80 },
+];
+const movement = { stockItemId: "i1", stockCode: "ST-1", stockName: "Parça", opening: 4, inQuantity: 5, outQuantity: 2, closing: 7, value: 21 };
+const latestReport = () => apiMock.mock.calls.filter(([path]) => String(path).includes("/reports/")).at(-1);
+function installApi(response: (path: string) => unknown) {
+  apiMock.mockImplementation(async (path: string) => {
+    if (path === "/api/warehouses/") return opts[0];
+    if (path === "/api/stock/categories/") return opts[1];
+    return response(path);
+  });
+}
+async function choose(name: string, option: string) {
+  fireEvent.click(screen.getByRole("combobox", { name }));
+  const popup = await screen.findByRole("listbox", { name });
+  fireEvent.click(within(popup).getByRole("option", { name: option }));
+}
+
+describe("Inventory report workspaces", () => {
+  it.each([
+    ["balance", "Depo Bazlı Stok Bakiyesi", 7],
+    ["movement", "Stok Hareket Özeti", 6],
+  ] as const)("docks the %s filter rail, keeps a single heading search and uses the shared footer", async (kind, title, columns) => {
+    installApi(() => ({ rows: kind === "balance" ? balances : [movement], total: 1, totalValue: 92 }));
+    const { container } = render(<InventoryReportsPage token="token" kind={kind} />, { wrapper: CommandProvider });
+    await screen.findByText("ST-1");
+    expect(screen.getByRole("heading", { name: title, level: 1 })).toBeTruthy();
+    const rail = screen.getByRole("complementary", { name: "Filtre" });
+    const toggle = screen.getByRole("button", { name: "Filtre paneli" });
+    expect(rail.parentElement?.classList.contains("list-workspace")).toBe(true);
+    expect(toggle.closest(".list-workspace-filter-lane")).toBe(container.querySelector(".list-workspace-commands")?.firstElementChild);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.getAttribute("aria-controls")).toBe(rail.id);
+    expect(container.querySelector(".inventory-report-filters,.nx-summary-item")).toBeNull();
+    expect(container.querySelector("table thead tr")?.children).toHaveLength(columns);
+    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+    expect(screen.getByRole("navigation", { name: "Sayfalama" })).toBeTruthy();
+    const before = apiMock.mock.calls.length;
+    fireEvent.click(toggle);
+    expect(rail.hidden).toBe(true);
+    fireEvent.click(toggle);
+    expect(rail.hidden).toBe(false);
+    expect(apiMock.mock.calls).toHaveLength(before);
   });
 
-  it("loads warehouse transfer reports with search filters", async () => {
-    apiMock.mockImplementation((path: string) => path.startsWith("/api/") && !path.includes("/reports/") ? Promise.resolve([]) : Promise.resolve({ rows: [{ id: "t1", code: "TR-1", transferDate: "2026-12-01", sourceWarehouseName: "Merkez", targetWarehouseName: "Şube" }], total: 1 }));
-    const { container } = render(<InventoryReportsPage token="token" kind="transfer" />, { wrapper: CommandProvider });
-    await waitFor(() => expect(screen.getByText("TR-1")).toBeTruthy());
-    expect(apiMock.mock.calls.find(([path]) => String(path).includes("/api/warehouses/reports/transfers?"))).toBeTruthy();
-    expect(container.querySelectorAll("table thead tr > th")).toHaveLength(4);
-    expect(container.querySelector(".inventory-report-filters.nx-filter-panel")).toBeNull();
-    expect(screen.queryByText("Toplam stok değeri")).toBeNull();
+  it("passes existing balance filters and keeps the report total in the footer", async () => {
+    installApi(path => ({ rows: balances, total: 2, totalValue: path.includes("hideZero=false") ? 105 : 92 }));
+    const { container } = render(<InventoryReportsPage token="token" kind="balance" />, { wrapper: CommandProvider });
+    await screen.findByText("ST-1");
+    const total = await screen.findByText("Toplam stok değeri");
+    expect(within(total.closest("dl.list-workspace-report-totals") as HTMLElement).getByText("92,00")).toBeTruthy();
+    await choose("Depo", "MRK · Merkez");
+    await choose("Kategori", "Hammadde");
+    const rail = screen.getByRole("complementary", { name: "Filtre" });
+    fireEvent.change(within(rail).getByLabelText("Tarih itibarıyla"), { target: { value: "2026-11-30" } });
+    fireEvent.click(within(rail).getByRole("checkbox", { name: "Sıfır bakiyeleri gizle" }));
+    await screen.findByText("105,00");
+    expect(latestReport()?.[0]).toBe("/api/stock/reports/balances?asOfDate=2026-11-30&warehouseId=wh1&category=Hammadde&hideZero=false");
+    const count = apiMock.mock.calls.length;
+    fireEvent.change(screen.getByRole("searchbox", { name: "Stok ara" }), { target: { value: "çelik" } });
+    expect(screen.queryByText("ST-1")).toBeNull();
+    expect(screen.getByText("ST-2")).toBeTruthy();
+    expect(within(screen.getByText("Toplam stok değeri").closest("dl.list-workspace-report-totals") as HTMLElement).getByText("80,00")).toBeTruthy();
+    expect(apiMock.mock.calls).toHaveLength(count);
+    fireEvent.click(within(rail).getByRole("button", { name: "Sıfırla" }));
+    await screen.findByText("ST-1");
+    expect(latestReport()?.[0]).toMatch(/asOfDate=\d{4}-\d{2}-\d{2}&hideZero=true$/);
+    expect(container.querySelector(".inventory-report-totals")).toBeNull();
+  });
+
+  it("retains the movement date range, existing server search and refresh", async () => {
+    installApi(path => ({ rows: path.includes("q=ST-2") ? [{ ...movement, stockCode: "ST-2" }] : [movement], total: 1 }));
+    render(<InventoryReportsPage token="token" kind="movement" />, { wrapper: CommandProvider });
+    await screen.findByText("ST-1");
+    const rail = screen.getByRole("complementary", { name: "Filtre" });
+    fireEvent.change(within(rail).getByLabelText("Başlangıç tarihi"), { target: { value: "2026-11-01" } });
+    fireEvent.change(within(rail).getByLabelText("Bitiş tarihi"), { target: { value: "2026-11-30" } });
+    await choose("Depo", "MRK · Merkez");
+    await choose("Kategori", "Hammadde");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Stok ara" }), { target: { value: "ST-2" } });
+    await screen.findByText("ST-2");
+    expect(latestReport()?.[0]).toBe("/api/stock/reports/movements?fromDate=2026-11-01&toDate=2026-11-30&warehouseId=wh1&category=Hammadde&q=ST-2");
+    expect(screen.queryByText("ST-1")).toBeNull();
+    const count = apiMock.mock.calls.length;
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Sayfalama" })).getByRole("button", { name: "Yenile" }));
+    await screen.findByText("ST-2");
+    expect(apiMock.mock.calls).toHaveLength(count + 1);
+    expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
+  it("retains client paging, numeric sorting and page size", async () => {
+    if (!HTMLElement.prototype.scrollTo) Object.defineProperty(HTMLElement.prototype, "scrollTo", { value: () => undefined, configurable: true });
+    const many = [...Array(31)].map((_, i) => ({ ...movement, stockItemId: "i" + i, stockCode: "QA-" + String(i + 1).padStart(2, "0"), value: i === 30 ? 10_000 : i + 2 }));
+    installApi(() => ({ rows: many, total: 31 }));
+    render(<InventoryReportsPage token="token" kind="movement" />, { wrapper: CommandProvider });
+    await screen.findByText("QA-01");
+    expect(screen.queryByText("QA-31")).toBeNull();
+    const count = apiMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Sonraki" }));
+    expect(screen.getByText("QA-31")).toBeTruthy();
+    expect(screen.queryByText("QA-01")).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Sayfa başına" }), { target: { value: "50" } });
+    expect(screen.getByText("QA-01")).toBeTruthy();
+    expect(screen.getByText("QA-31")).toBeTruthy();
+    const sort = screen.getByRole("button", { name: /Değer/ });
+    fireEvent.click(sort);
+    fireEvent.click(sort);
+    expect((screen.getByText("QA-31").closest("tbody")?.firstElementChild?.textContent ?? "").startsWith("QA-31")).toBe(true);
+    expect(apiMock.mock.calls).toHaveLength(count);
+  });
+
+  it("clears stale data on new report requests and errors", async () => {
+    let resolveOld: (value: unknown) => void = () => undefined;
+    installApi(path => {
+      if (path.includes("q=eski")) return new Promise(resolve => { resolveOld = resolve; });
+      if (path.includes("q=yeni")) return Promise.reject(new Error("Rapor erişimi yok."));
+      return { rows: [movement], total: 1 };
+    });
+    render(<InventoryReportsPage token="token" kind="movement" />, { wrapper: CommandProvider });
+    await screen.findByText("ST-1");
+    const search = screen.getByRole("searchbox", { name: "Stok ara" });
+    fireEvent.change(search, { target: { value: "eski" } });
+    expect(screen.queryByText("ST-1")).toBeNull();
+    expect(screen.getByText("Rapor yükleniyor…")).toBeTruthy();
+    const signal = latestReport()?.[2]?.signal as AbortSignal;
+    fireEvent.change(search, { target: { value: "yeni" } });
+    expect((await screen.findByRole("alert")).textContent).toBe("Rapor erişimi yok.");
+    expect(signal.aborted).toBe(true);
+    await act(async () => resolveOld({ rows: [movement], total: 1 }));
+    expect(screen.queryByText("ST-1")).toBeNull();
+  });
+
+  it.each([
+    ["balance", "Tarih itibarıyla", "asOfDate"],
+    ["location", "Tarih itibarıyla", "asOfDate"],
+    ["movement", "Başlangıç tarihi", "fromDate"],
+    ["transfer", "Başlangıç tarihi", "fromDate"],
+  ] as const)("resets the %s filters to the default query", async (kind, label, parameter) => {
+    installApi(() => ({ rows: [], total: 0 }));
+    render(<InventoryReportsPage token="token" kind={kind} />, { wrapper: CommandProvider });
+    const date = screen.getByLabelText<HTMLInputElement>(label);
+    const reset = within(date.closest("aside, .inventory-report-filters")!).getByRole<HTMLButtonElement>("button", { name: "Sıfırla" });
+    const defaultValue = date.value;
+    expect(reset.disabled).toBe(true);
+    fireEvent.change(date, { target: { value: "2025-10-01" } });
+    expect(reset.disabled).toBe(false);
+    await waitFor(() => expect(latestReport()?.[0]).toContain(parameter + "=2025-10-01"));
+    fireEvent.click(reset);
+    expect(reset.disabled).toBe(true);
+    expect(date.value).toBe(defaultValue);
+    await waitFor(() => expect(latestReport()?.[0]).toContain(parameter + "=" + parseDisplayDate(defaultValue)));
+    expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
+  it.each(["transfer", "location"] as const)("leaves the %s report on its existing route and layout", async (kind) => {
+    installApi(() => ({ rows: kind === "transfer" ? [{ id: "t1", code: "TR-1", transferDate: "2026-12-01", sourceWarehouseName: "Merkez", targetWarehouseName: "Şube" }] : [{ stockCode: "TR-1", locationCode: "A1" }], total: 1, totalValue: 4 }));
+    const { container } = render(<InventoryReportsPage token="token" kind={kind} />, { wrapper: CommandProvider });
+    await screen.findByText("TR-1");
+    expect(latestReport()?.[0]).toContain("/api/warehouses/reports/" + (kind === "transfer" ? "transfers" : "locations") + "?");
+    expect(container.querySelectorAll("table thead tr > th")).toHaveLength(kind === "transfer" ? 4 : 8);
+    expect(container.querySelector(".inventory-report-filters")).toBeTruthy();
+    expect(container.querySelector(".list-workspace")).toBeNull();
   });
 });

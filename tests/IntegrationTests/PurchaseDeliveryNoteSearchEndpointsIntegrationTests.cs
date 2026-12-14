@@ -116,6 +116,41 @@ public sealed class PurchaseDeliveryNoteSearchEndpointsIntegrationTests
 
         using var orderSearch = JsonDocument.Parse(await (await client.GetAsync("/api/purchasing/delivery-notes/search?q=PO-NOTE-SEARCH")).Content.ReadAsStringAsync());
         Assert.Equal(14, orderSearch.RootElement.GetProperty("totalCount").GetInt32());
+
+        // The same real scoped list endpoint applies all filters before count and paging.
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var old = await db.PurchaseDeliveryNotes.SingleAsync(x => x.Id == notes[0].Id);
+            var receipt = new PurchaseReceipt
+            {
+                TenantId = tenantAId, PurchaseOrderId = orderA.Id, Code = "QA-MK-001",
+                ReceiptDate = today.AddDays(-2)
+            };
+            db.PurchaseReceipts.Add(receipt);
+            old.DocumentDate = receipt.ReceiptDate;
+            old.PurchaseReceiptId = receipt.Id;
+            await db.SaveChangesAsync();
+        }
+        const string listPath = "/api/purchasing/delivery-notes";
+        async Task<JsonElement> List(string filter)
+        {
+            using var result = await client.GetAsync(listPath + filter);
+            Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+            using var json = JsonDocument.Parse(await result.Content.ReadAsStringAsync());
+            return json.RootElement.Clone();
+        }
+        var firstPage = await List("?pageSize=1&q=SDN-SEARCH");
+        Assert.Equal(12, firstPage.GetProperty("totalCount").GetInt32());
+        Assert.NotEqual("SDN-SEARCH-001", firstPage.GetProperty("items")[0].GetProperty("documentNumber").GetString());
+        var linked = await List("?pageSize=1&q=SDN-SEARCH&dateFrom=2026-10-23&dateTo=2026-10-23&supplier=sup-a&hasReceipt=true");
+        Assert.Equal(1, linked.GetProperty("totalCount").GetInt32());
+        Assert.Equal("SDN-SEARCH-001", linked.GetProperty("items")[0].GetProperty("documentNumber").GetString());
+        var unlinked = await List("?pageSize=1&q=SDN-SEARCH&dateFrom=2026-10-23&dateTo=2026-10-25&supplier=private%20supplier%20a&hasReceipt=false");
+        Assert.Equal(11, unlinked.GetProperty("totalCount").GetInt32());
+        Assert.Equal(0, (await List("?supplier=sup-b")).GetProperty("totalCount").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(listPath + "?dateFrom=2026-10-25&dateTo=2026-10-23")).StatusCode);
+
         client.DefaultRequestHeaders.Remove("X-Test-Tenant");
         client.DefaultRequestHeaders.Add("X-Test-Tenant", tenantBId.ToString());
         using var otherTenantSearch = JsonDocument.Parse(await (await client.GetAsync("/api/purchasing/delivery-notes/search?q=SDN-SEARCH")).Content.ReadAsStringAsync());

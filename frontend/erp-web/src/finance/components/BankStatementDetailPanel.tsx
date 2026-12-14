@@ -242,7 +242,7 @@ export function BankStatementDetailPanel({
               />
               <div className="fin-acc-tools" ref={setToolsSlot} />
               </div>
-              <div className="dd-grid">
+              <div className="dd-grid nx-record-grid-frame">
                 <FinanceStudioGrid
                   token={token}
                   screenKey="finance-statement-lines"
@@ -352,7 +352,7 @@ export function BankStatementDetailPanel({
               />
               <div className="fin-acc-tools" ref={setToolsSlot} />
               </div>
-              <div className="dd-grid">
+              <div className="dd-grid nx-record-grid-frame">
                 <FinanceStudioGrid
                   token={token}
                   screenKey="finance-statement-unmatched-book"

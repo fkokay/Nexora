@@ -29,12 +29,13 @@ function sourceCell(row: Record<string, unknown>, code: string): string {
  * üzere işaretlenir, "Geri al" ile geri alınır), yeni satırlar düzenlenir; `list`/`matrix` kiplerinde tüm satırlar düzenlenir.
  */
 export function EditableGrid({ id, title, description, mode, columns, state, sourceRows, rowKey, dispatch, errors, fixedRowLabel, addLabel, maxRows,
-  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor, addPlacement = "footer" }: {
+  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor, addPlacement = "footer", recordGridFrame = false }: {
   id: string; title: string; /** Başlığın altındaki açıklama (kalıplı pencerede satır tablosu); boşsa çizilmez. */ description?: string; mode: "stage" | "list" | "matrix"; columns: GridColumn[];
   state: GridState; sourceRows: Record<string, unknown>[]; rowKey: string; dispatch: (action: GridAction) => void;
   errors: Record<string, Record<string, string>>; fixedRowLabel: string; addLabel: string; maxRows: number;
   /** Document forms place their one add action by the section title, not in the scroll area. */
   addPlacement?: "header" | "footer";
+  recordGridFrame?: boolean;
   disabled: boolean; disabledReason: string; loading: boolean; error?: string; matrixPreviewCount?: number; style: CSSProperties;
   /** Seçim sütununun düzenlenebilir hücresi (yoksa hücre metin girişi gibi çizilir). */
   pickerFor?: (column: GridColumn, draft: GridDraft) => GridPicker;
@@ -100,7 +101,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
   const tableError = errors[""]?.[""];
   const onAdd = () => dispatch({ type: "add" });
   const addDisabled = disabled || blocked !== null;
-  return <section className={`tenant-page-block tenant-page-grid${disabled ? " is-disabled" : ""}`} style={style} data-grid={id}>
+  return <section className={`tenant-page-block tenant-page-grid${recordGridFrame ? " nx-record-grid-frame" : ""}${disabled ? " is-disabled" : ""}`} style={style} data-grid={id}>
     {addPlacement === "header"
       ? <DocumentLinesHeader title={title} addLabel={addLabel} disabled={addDisabled} onAdd={onAdd} />
       : title && <h3>{title}</h3>}

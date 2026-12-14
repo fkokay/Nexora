@@ -672,11 +672,12 @@ export default function SalesInvoiceFromDeliveryDialog({
         </p>
         </>}
         {!fullPage && <nav
-          className={`sales-quote-detail-tabs invoice-create-tabs${mode === "standalone" ? " sales-rf-mode-tabs" : ""}`}
+          className={`sales-quote-detail-tabs invoice-create-tabs nx-content-mode-tabs${mode === "standalone" ? " sales-rf-mode-tabs" : ""}`}
           aria-label="Fatura oluşturma yöntemi"
         >
           <button
             type="button"
+            aria-current={mode === "delivery" ? "page" : undefined}
             className={mode === "delivery" ? "active" : ""}
             disabled={mode === "standalone" && (standaloneBusy || !!standalonePosting.pending)}
             onClick={() => setMode("delivery")}
@@ -685,6 +686,7 @@ export default function SalesInvoiceFromDeliveryDialog({
           </button>
           <button
             type="button"
+            aria-current={mode === "order" ? "page" : undefined}
             className={mode === "order" ? "active" : ""}
             disabled={mode === "standalone" && (standaloneBusy || !!standalonePosting.pending)}
             onClick={() => setMode("order")}
@@ -693,6 +695,7 @@ export default function SalesInvoiceFromDeliveryDialog({
           </button>
           <button
             type="button"
+            aria-current={mode === "standalone" ? "page" : undefined}
             className={mode === "standalone" ? "active" : ""}
             onClick={() => setMode("standalone")}
           >

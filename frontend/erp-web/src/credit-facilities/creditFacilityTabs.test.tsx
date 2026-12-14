@@ -109,6 +109,11 @@ const closeMenu = () => {
 };
 async function openCredit(code: string) {
   closeMenu();
+  const back = screen.queryByRole('button', { name: 'Listeye dön' });
+  if (back) {
+    fireEvent.click(back);
+    await settle(100);
+  }
   const grid = screen.getByRole('table', { name: 'Krediler' });
   fireEvent.click(within(grid).getByRole('button', { name: `Aç: ${code}` }));
   await settle(100);

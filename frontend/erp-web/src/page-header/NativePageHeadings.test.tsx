@@ -9,20 +9,20 @@ import { SettingsPageHeader } from "../workspace-settings/components/SettingsPag
 afterEach(cleanup);
 
 describe("native shared ERP headings", () => {
-  it("retains both Settings languages, existing status, handlers, and action visibility", () => {
-    const onReset = vi.fn(), onSave = vi.fn();
-    const { container, rerender } = render(<SettingsPageHeader title="Workspace settings" english saved
-      description={<span>Preferences</span>} onReset={onReset} onSave={onSave} />);
+  it("retains the shared settings heading and one localized, draft-aware Save action", () => {
+    const onSave = vi.fn();
+    const { container, rerender } = render(<SettingsPageHeader title="Workspace settings" english dirty
+      description={<span>Preferences</span>} onSave={onSave} />);
     const heading = container.querySelector<HTMLElement>(".nx-page-heading")!;
     expect(within(heading).getByRole("heading", { level: 1, name: "Workspace settings" })).toBeTruthy();
-    fireEvent.click(within(heading).getByRole("button", { name: "Restore defaults" }));
-    fireEvent.click(within(heading).getByRole("button", { name: "Saved" }));
-    expect(onReset).toHaveBeenCalledOnce();
+    expect(within(heading).getByRole("status").textContent).toBe("You have unsaved changes");
+    fireEvent.click(within(heading).getByRole("button", { name: "Save changes" }));
     expect(onSave).toHaveBeenCalledOnce();
-    rerender(<SettingsPageHeader title="Firma ayarları" english={false} saved={false} description="Ayarlar"
-      onReset={onReset} onSave={onSave} showActions={false} />);
+    rerender(<SettingsPageHeader title="Firma ayarları" english={false} dirty={false} description="Ayarlar" onSave={onSave} />);
     expect(screen.getByRole("heading", { level: 1, name: "Firma ayarları" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Değişiklikleri kaydet" }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<SettingsPageHeader title="Firma ayarları" english={false} dirty={false} description="Ayarlar" />);
+    expect(screen.queryByRole("button", { name: "Değişiklikleri kaydet" })).toBeNull();
   });
 
   it("retains contract result count, translated toolbar, disabled export and refresh", () => {

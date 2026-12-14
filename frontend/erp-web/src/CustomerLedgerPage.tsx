@@ -10,6 +10,7 @@ import { csvExportCommand } from "./commands/gridCommands";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
+import { FilterResetButton } from "./list-page/FilterResetButton";
 import { ListSummaryCards } from "./list-page/ListSummaryCards";
 import { ListFooter } from "./list-page/ListFooter";
 import { StatusTag } from "./list-page/StatusTag";
@@ -247,6 +248,13 @@ export default function CustomerLedgerPage({ token }: { token: string }) {
     const range = periodRange(key);
     return range.from === from && range.to === to;
   }) ?? "";
+  const resetFilters = () => {
+    ++paramRequest.current;
+    const range = periodRange("year");
+    setFrom(range.from); setTo(range.to);
+    setSelectedId(""); setSelectedAccount(null); setSearch("");
+    setCustomerPickerOpen(false); setStatement(null); setError("");
+  };
   const currency = statement?.currencyCode ?? "";
   const net = statement ? statement.debitTotal - statement.creditTotal : 0;
   const reversals = statement?.items.filter(isReversalLine).length ?? 0;
@@ -385,6 +393,7 @@ export default function CustomerLedgerPage({ token }: { token: string }) {
           <span>Bitiş tarihi</span>
           <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
         </label>
+        <FilterResetButton enabled={!!selectedId || !!search || period !== "year"} run={resetFilters} />
       </ListToolbar>
 
       {error && <div className="alert inline-alert" role="alert">{error}</div>}

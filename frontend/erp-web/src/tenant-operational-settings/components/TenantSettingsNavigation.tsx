@@ -30,7 +30,7 @@ export function TenantSettingsNavigation({ items, active, onSelect }: Props) {
             onClick={() => onSelect(item.id)}
           >
             <span className="tenant-settings-nav-icon">
-              <Icon size={16} />
+              <Icon size={16} aria-hidden="true" />
             </span>
             <span className="tenant-settings-nav-copy">
               <b>{item.title}</b>

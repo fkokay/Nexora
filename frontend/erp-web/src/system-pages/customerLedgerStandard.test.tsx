@@ -104,6 +104,29 @@ afterEach(() => {
 });
 
 describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
+  it('resets the standalone account and date filters to their defaults without reopening the statement', async () => {
+    setup();
+    const panel = await screen.findByRole('complementary', { name: 'Filtre paneli' }, T);
+    const reset = within(panel).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    const defaultFrom = input('baslangic').value;
+    const defaultTo = input('bitis').value;
+    fireEvent.click(within(panel).getByRole('button', { name: /^Cari$/ }));
+    const popup = screen.getByRole('dialog', { name: 'Cari hesap seç' });
+    fireEvent.click(await within(popup).findByRole('option', { name: /FATİH KOKAY/ }, T));
+    await waitFor(() => expect(statements()).toHaveLength(1), T);
+    fireEvent.change(input('baslangic'), { target: { value: '2026-02-01' } });
+    await waitFor(() => expect(range(statements().at(-1)!.url)[0]).toBe('2026-02-01'), T);
+    expect(reset.disabled).toBe(false);
+    const readCount = statements().length;
+    fireEvent.click(reset);
+    expect(input('baslangic').value).toBe(defaultFrom);
+    expect(input('bitis').value).toBe(defaultTo);
+    expect(reset.disabled).toBe(true);
+    await screen.findByText('Bir cari hesap seçin', {}, T);
+    expect(statements()).toHaveLength(readCount);
+  });
+
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
