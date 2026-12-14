@@ -57,7 +57,7 @@ describe('design tokens', () => {
       '--nx-primary-soft': '#e8f0fd',
       '--nx-ink': '#0f1b2d',
       '--nx-ink-2': '#1a2a40',
-      '--nx-canvas': '#f3f5f8',
+      '--nx-canvas': 'var(--iceblue)',
       '--nx-surface': '#ffffff',
       '--nx-line': '#dfe3e9',
       '--nx-line-soft': '#eef1f4',
@@ -75,6 +75,14 @@ describe('design tokens', () => {
       '--nx-row-h-dense': '30px',
       '--nx-row-h-comfort': '38px',
     })
+  })
+
+  it('shares the ice-blue light canvas with legacy pages while preserving the dark canvas', () => {
+    expect(light['--primary-bg-subtle']).toBe('var(--nx-primary-soft)')
+    expect(light['--white']).toBe('#fff')
+    expect(light['--iceblue']).toBe('#f8fafd')
+    expect(css).toContain('--iceblue: oklch(from color-mix(in srgb, var(--primary-bg-subtle) 35%, var(--white)) l calc(c * .7) h);')
+    expect(dark['--nx-canvas']).toBe('#0e1520')
   })
 
   it('legacy --erp-* aliases point at --nx tokens', () => {

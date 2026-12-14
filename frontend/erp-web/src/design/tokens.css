@@ -6,7 +6,10 @@
   --nx-primary: #1f5fd1;
   --nx-primary-strong: #1846a3;
   --nx-primary-soft: #e8f0fd;
-  --nx-canvas: #f3f5f8;
+  --primary-bg-subtle: var(--nx-primary-soft);
+  --white: #fff;
+  --iceblue: #f8fafd;
+  --nx-canvas: var(--iceblue);
   --nx-surface: #ffffff;
   --nx-filter-panel: #F8F9FA;
   --nx-line: #dfe3e9;
@@ -46,6 +49,13 @@
   --nx-record-field-radius: 7px;
   --nx-row-h-dense: 30px;
   --nx-row-h-comfort: 38px;
+}
+
+/* Keep the static fallback on browsers without relative OKLCH channels. */
+@supports (color: oklch(from white l calc(c * .7) h)) {
+  :root {
+    --iceblue: oklch(from color-mix(in srgb, var(--primary-bg-subtle) 35%, var(--white)) l calc(c * .7) h);
+  }
 }
 
 html[data-theme="dark"] {
