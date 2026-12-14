@@ -6,6 +6,7 @@
   color: var(--nx-text);
 }
 #root .assistant-template .assistant-template-heading {
+  border-block-end: 0;
   padding-block: 4px 16px;
 }
 .assistant-template-heading-content { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
