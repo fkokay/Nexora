@@ -10,6 +10,7 @@
   --white: #fff;
   --iceblue: #f8fafd;
   --nx-canvas: var(--iceblue);
+  --nx-page-canvas: var(--white);
   --nx-surface: #ffffff;
   --nx-filter-panel: #F8F9FA;
   --nx-line: #dfe3e9;
@@ -66,6 +67,7 @@ html[data-theme="dark"] {
   --nx-primary-strong: #9dbcff;
   --nx-primary-soft: #1b2c4d;
   --nx-canvas: #0e1520;
+  --nx-page-canvas: var(--nx-canvas);
   --nx-surface: #151e2c;
   --nx-filter-panel: var(--nx-line-soft);
   --nx-line: #2a3649;

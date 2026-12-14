@@ -33,13 +33,13 @@ html {
   font-family: var(--nx-font);
   font-size: 14px;
   color: var(--erp-color-text);
-  background: var(--erp-color-surface-muted);
+  background: var(--nx-page-canvas);
 }
 
 body,
 .app-shell,
 .main-area {
-  background: var(--erp-color-surface-muted);
+  background: var(--nx-page-canvas);
   color: var(--erp-color-text);
 }
 

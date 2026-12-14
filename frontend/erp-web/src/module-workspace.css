@@ -385,7 +385,7 @@ html[data-theme="dark"] .customer-mobile-actions>div button{color:var(--erp-text
 }
 #root .app-shell:not(.standalone-studio) > .main-area > .content {
   padding: 18px 14px 36px;
-  background: #f3f5fb;
+  background: var(--nx-page-canvas);
 }
 
 /* Customer and stock workbench styling from the new reference screens. */
