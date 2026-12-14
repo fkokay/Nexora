@@ -316,12 +316,12 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
   it('renders the two standard child grids with independent compact controls and read-only refresh', async () => {
     await openCard();
     fireEvent.click(tab('Varyantlar ve re\u00e7eteler'));
-    const variants = await screen.findByRole('region', { name: 'Varyantlar', exact: true }, T);
-    const recipes = await screen.findByRole('region', { name: 'Reçeteler', exact: true }, T);
+    const variants = await screen.findByRole('region', { name: /^Varyantlar$/ }, T);
+    const recipes = await screen.findByRole('region', { name: /^Reçeteler$/ }, T);
     expect(await within(variants).findByText('Bu kartın varyantı yok.', {}, T)).toBeTruthy();
     expect(await within(recipes).findByText('Kalem reçetesi', {}, T)).toBeTruthy();
     expect(within(variants).queryByText('Pivot görünümü')).toBeNull();
-    expect(within(recipes).getByRole('button', { name: 'Excel', exact: true })).toBeTruthy();
+    expect(within(recipes).getByRole('button', { name: /^Excel$/ })).toBeTruthy();
     expect(within(recipes).getByLabelText('Görünüm ayarları')).toBeTruthy();
     expect(document.querySelectorAll('.tenant-page-embedded-grid .advanced-grid-count')).toHaveLength(0);
     const variantReads = gets(`/api/stock/items/${S1}/variants`).length;

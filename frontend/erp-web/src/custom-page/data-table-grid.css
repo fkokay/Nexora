@@ -99,8 +99,17 @@
 }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid-table > tbody > tr > td.table-empty {
   block-size: 49px;
-  padding: 8px;
+  min-block-size: 0;
+  padding: 8px 12px !important;
+  text-align: start !important;
   color: var(--nx-muted);
+}
+#root .app-shell .tenant-page-embedded-grid .embedded-grid-empty-text {
+  position: sticky;
+  inset-inline-start: 8px;
+  display: inline-block;
+  max-inline-size: min(22rem, calc(100vw - 110px));
+  white-space: normal;
 }
 #root .app-shell .tenant-page-embedded-grid .list-workspace-pager {
   display: flex;
