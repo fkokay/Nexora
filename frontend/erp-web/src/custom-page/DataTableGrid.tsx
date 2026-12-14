@@ -78,6 +78,7 @@ export type DataTableGridProps = {
   rowActionsMenuOnly?: boolean;
   listWorkspace?: boolean;
   embedded?: { refresh: () => void };
+  recordGridFrame?: boolean;
   /** A dedicated row-menu column is not a user-configurable data column; its header scrolls vertically. */
   dedicatedRowMenuColumn?: boolean;
   /** `bulkDeleteQuery` bağlıysa İşlemler çubuğunda "Seçilenleri sil". */
@@ -118,7 +119,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, dedicatedRowMenuColumn = false, bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
@@ -301,7 +302,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     </div>}
   </div> : grid;
 
-  return <section className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget${embedded ? " tenant-page-embedded-grid" : ""} ${state.error ? "is-error" : ""}`} style={style}>
+  return <section className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget${embedded ? " tenant-page-embedded-grid" : recordGridFrame ? " nx-record-grid-frame" : ""} ${state.error ? "is-error" : ""}`} style={style}>
     {title && <h3>{title}{countInHeading && <>{" "}<span className="tenant-page-grid-heading-count" ref={setCountSlot} /></>}</h3>}
     {description && <p>{description}</p>}
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}

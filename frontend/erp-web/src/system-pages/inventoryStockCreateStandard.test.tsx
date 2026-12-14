@@ -321,7 +321,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(await within(variants).findByText('Bu kartın varyantı yok.', {}, T)).toBeTruthy();
     expect(await within(recipes).findByText('Kalem reçetesi', {}, T)).toBeTruthy();
     expect(within(variants).queryByText('Pivot görünümü')).toBeNull();
-    expect(within(recipes).getByRole('button', { name: 'Excel' })).toBeTruthy();
+    expect(within(recipes).getByRole('button', { name: 'Excel', exact: true })).toBeTruthy();
     expect(within(recipes).getByLabelText('Görünüm ayarları')).toBeTruthy();
     expect(document.querySelectorAll('.tenant-page-embedded-grid .advanced-grid-count')).toHaveLength(0);
     const variantReads = gets(`/api/stock/items/${S1}/variants`).length;
@@ -337,6 +337,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Varyantlar ve reçeteler' }, T));
     expect(await screen.findByText('Kalem reçetesi', {}, T)).toBeTruthy();
     expect(document.querySelector('.tenant-page-embedded-grid')).toBeNull();
+    expect(document.querySelectorAll('.nx-record-grid-frame')).toHaveLength(2);
   });
 
   it('choosing Hizmet hides the stock-only fields and posts the service kind', async () => {

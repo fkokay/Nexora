@@ -133,6 +133,9 @@ type PageRuntime = {
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
   refreshStockCardGrid?: (queryId: "varyantlar" | "receteler") => void;
+  /** Record/dialog visual treatment; not a change to the published layout or data actions. */
+  recordGridFrame?: boolean;
+  allowRecordGridFrame?: boolean;
   requestCreateStandard?: boolean;
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
@@ -1843,6 +1846,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }] : undefined;
         return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
+          recordGridFrame={!workbench && runtime.recordGridFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
           gridSettingsOwner={workbench || embeddedStockTitle ? sessionPreferenceOwner(token) : undefined}
           initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : undefined}
@@ -1937,8 +1941,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const detailReceipt = selectedReceipt?.id ? runtime.states[runtime.queryNames.kabul]?.rows[0] : undefined;
       const receiptCode = detailReceipt && detailReceipt.id === selectedReceipt?.id ? detailReceipt.code : selectedReceipt?.code;
       const receiptStatus = detailReceipt && detailReceipt.id === selectedReceipt?.id ? detailReceipt.status : undefined;
-      const inner: PageRuntime = runtime.record || compactInvoice || compactReceipt
-        ? { ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt } : runtime;
+      const inner: PageRuntime = {
+        ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt,
+        recordGridFrame: runtime.allowRecordGridFrame,
+      };
       const renderOwned = (id: string) => {
         if (compactInvoice && id === "faturaDurumu") return null; // Özete taşındı.
         const owned = runtime.topLevelById[id];
@@ -1977,6 +1983,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const grid = runtime.gridFor(component);
       const disabled = componentDisabled(component, runtime);
       return <EditableGrid key={component.id} {...grid} title={title} description={runtime.unplaced ? description : ""} style={style} disabled={disabled}
+        recordGridFrame={runtime.recordGridFrame}
         disabledReason={disabled ? disabledReasonOf(component, props, runtime) || BUTTON_UNAVAILABLE : ""}
         fixedRowLabel={textValue(props.fixedRowLabel).trim()} addLabel={textValue(props.addLabel).trim() || "Satır ekle"} />;
     }
@@ -4297,6 +4304,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     requestCreateStandard: !previewId && page.source === "standard",
     unplaced,
     record: recordBlocks,
+    allowRecordGridFrame: !previewId && !onCanvas,
+    recordGridFrame: !previewId && !onCanvas && !!recordBlocks,
     free: freeBlocks,
     scope, setActiveTabLabel, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
     validationErrors, validateFor, errorJump,

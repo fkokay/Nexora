@@ -2151,7 +2151,7 @@ export default function AdvancedDataGrid({
   const footerSettings = dockSettingsInFooter ? settingsContainer ?? clientSettingsHost : null;
   const toolbarTarget = fullscreen || dockSettingsInFooter ? null : toolbarContainer ?? null;
   const placeToolbar = (toolbar: ReactElement) =>
-    toolbarTarget ? createPortal(toolbar, toolbarTarget) : dockSettingsInFooter ? null : toolbar;
+    toolbarTarget ? createPortal(toolbar, toolbarTarget) : dockSettingsInFooter && !embedded ? null : toolbar;
   const pivotAllowed = !hidePivot && filteredRows.length > 0;
   useImperativeHandle(pivotToggleRef, () => () => { if (pivotAllowed) setPivotOpen((value) => !value); }, [pivotAllowed]);
   const workspaceView = settings.workspaceView ?? workspaceDefaults;

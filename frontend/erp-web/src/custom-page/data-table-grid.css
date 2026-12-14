@@ -133,3 +133,38 @@
   .tenant-page-embedded-grid .list-workspace-pager > .tenant-page-pager-range { grid-area: range; text-align: start; }
   .tenant-page-embedded-grid .list-workspace-pager > .list-workspace-page-size { grid-area: size; }
 }
+
+/* Shared inner-table appearance. Native controls retain their own paging, actions and sizing. */
+#root .app-shell .nx-record-grid-frame {
+  --record-grid-head: var(--nx-table-head);
+  --record-grid-line: var(--nx-line);
+  min-inline-size: 0;
+}
+#root .app-shell .nx-record-grid-frame.tenant-page-report-widget {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#root .app-shell .nx-record-grid-frame .advanced-grid {
+  --grid-border: var(--record-grid-line);
+  min-inline-size: 0;
+}
+#root .app-shell .nx-record-grid-frame .advanced-grid > .advanced-grid-scroll {
+  min-block-size: 0;
+  max-block-size: min(22rem, 60vh);
+}
+#root .app-shell .nx-record-grid-frame .advanced-grid-toolbar,
+#root .app-shell .nx-record-grid-frame .advanced-grid-footer {
+  background: var(--record-grid-head);
+}
+#root .app-shell :is(.nx-record-grid-frame table, table.nx-record-grid-frame) > thead > tr > th {
+  background: var(--nx-table-head);
+  border-block-end: 1px solid var(--nx-line);
+  font: var(--nx-grid-heading-weight, 600) var(--nx-grid-text-size, 13px)/1.5 var(--nx-font);
+}
+#root .app-shell :is(.nx-record-grid-frame table, table.nx-record-grid-frame) > tbody > tr > td {
+  border-block-end: 1px solid var(--nx-line);
+  font-family: var(--nx-font);
+  font-size: var(--nx-grid-text-size, 13px);
+}
