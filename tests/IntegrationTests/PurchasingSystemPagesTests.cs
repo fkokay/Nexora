@@ -34,7 +34,7 @@ public sealed class PurchasingSystemPagesTests
     /// <summary>Current version per standard: quote creation was added as a request-backed dialog.</summary>
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 5, ["sales-purchase-quotes"] = 4, ["sales-purchasing"] = 9, ["sales-purchase-delivery-notes"] = 4,
+        ["sales-requests"] = 5, ["sales-purchase-quotes"] = 4, ["sales-purchasing"] = 9, ["sales-purchase-delivery-notes"] = 5,
     };
 
     /// <summary>Non-purchasing reads a purchasing standard may bind (pickers of the Faz 2 line forms).</summary>

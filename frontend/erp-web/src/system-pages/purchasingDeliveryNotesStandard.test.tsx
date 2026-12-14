@@ -4,10 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingDeliveryNotesOperations.fixture.json';
 import { T, createHarness, page } from './purchasingStandardHarness';
 
-// "Gelen irsaliyeler" standart tanımı (sales-purchase-delivery-notes.json, v3): Liste kalıbı, salt okunur pencere, bağlı kayıtlara geçiş,
+// "Gelen irsaliyeler" standart tanımı: Liste kalıbı, salt okunur pencere, bağlı kayıtlara geçiş,
 // siparişin irsaliyelenmemiş kalanından yeni irsaliye (fill + skipWhenZero) ve mal kabul bağlama / bağlantı kaldırma.
 
 vi.mock('../erpApi', () => ({ api: vi.fn() }));
+const { downloadXlsx } = vi.hoisted(() => ({ downloadXlsx: vi.fn() }));
+vi.mock('../general-ledger/ledgerReportUtils', async (load) => ({
+  ...await load<typeof import('../general-ledger/ledgerReportUtils')>(), downloadXlsx,
+}));
 
 const KEY = 'sales-purchase-delivery-notes';
 const N1 = 'cccccccc-0000-0000-0000-000000000001';
@@ -52,6 +56,40 @@ afterEach(() => h.after(['sales-purchasing', 'sales-purchase-receipts']));
 
 describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
+
+  it('filters the server list by date, supplier and receipt link; Excel exports only the filtered visible page', async () => {
+    downloadXlsx.mockReset();
+    const path = '/api/purchasing/delivery-notes';
+    h.setup((target, method, url) => {
+      if (target !== path) return respond(target, method);
+      const filters = new URL(url, 'https://fixture.invalid').searchParams;
+      return page(filters.get('hasReceipt') === 'false' ? [unlinked] : [note, unlinked]);
+    });
+    await h.cell('IRS-0001');
+    const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const reset = within(panel).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Belge tarihi başlangıç' }), { target: { value: '03.11.2026' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Belge tarihi bitiş' }), { target: { value: '04.11.2026' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Tedarikçi' }), { target: { value: 'Ege' } });
+    fireEvent.click(within(panel).getByRole('combobox', { name: 'Mal kabul bağlantısı' }));
+    const choices = await screen.findByRole('listbox', { name: 'Mal kabul bağlantısı' }, T);
+    fireEvent.click(within(choices).getByRole('option', { name: 'Bağlantısı yok' }));
+    const latest = () => Object.fromEntries(new URL(h.gets(path).at(-1)!.url, 'https://fixture.invalid').searchParams);
+    await waitFor(() => expect(latest()).toMatchObject({
+      page: '1', dateFrom: '2026-11-03', dateTo: '2026-11-04', supplier: 'Ege', hasReceipt: 'false',
+    }), T);
+    await waitFor(() => expect(screen.queryByText('IRS-0001')).toBeNull(), T);
+    await h.ready('export');
+    fireEvent.click(h.command('export'));
+    await waitFor(() => expect(downloadXlsx).toHaveBeenCalledOnce(), T);
+    expect(JSON.stringify(downloadXlsx.mock.calls[0][2])).toContain('IRS-0002');
+    expect(JSON.stringify(downloadXlsx.mock.calls[0][2])).not.toContain('IRS-0001');
+    fireEvent.click(reset);
+    await waitFor(() => expect(Object.keys(latest()).sort()).toEqual(['page', 'pageSize']), T);
+    expect(reset.disabled).toBe(true);
+    expect(h.writes()).toEqual([]);
+  });
 
   it('lists the notes and opens the read-only document with its lines', async () => {
     h.setup(respond);
