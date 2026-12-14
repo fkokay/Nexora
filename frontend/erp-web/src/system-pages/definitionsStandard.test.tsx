@@ -265,6 +265,24 @@ describe('KDV oranları standart tanımı', { timeout: 60000 }, () => {
 
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  it('filters VAT rates with the common Durum select and resets to all', async () => {
+    const active = { id: 'aaaaaaaa-6666-0000-0000-000000000081', code: 'QA20', name: 'Sentetik etkin oran', percent: 20, isActive: true };
+    const inactive = { ...active, id: 'aaaaaaaa-6666-0000-0000-000000000082', code: 'QA10', name: 'Sentetik pasif oran', isActive: false };
+    const { container } = h.setup((path, method) => path === '/api/stock/vat-rates' && method === 'GET' ? [active, inactive] : undefined);
+    await h.cell(active.name);
+    await h.cell(inactive.name);
+    expect(container.querySelector('[data-vat-rates-standard]')).not.toBeNull();
+    const picker = screen.getByRole('combobox', { name: 'Durum' });
+    expect(picker.textContent).toContain('Tümü');
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('option', { name: 'Pasif' }));
+    expect(screen.queryByText(active.name)).toBeNull();
+    await h.cell(inactive.name);
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
+    await h.cell(active.name);
+    expect(h.writes()).toHaveLength(0);
+  });
+
   it('creates a rate with its default flags', async () => {
     h.setup((path, method) => {
       if (method === 'GET' && path === '/api/stock/vat-rates') {

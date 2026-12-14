@@ -4913,7 +4913,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       // The independent overdue control is already represented by its shortcut above; avoid a duplicate checkbox.
       if (component === runtime.inputById.gecikmisSecimi && purchasingInputs.includes("gecikmisSecimi")) return null;
       if (filterView && component === listLayout.filters) {
-        const dockedFilters = standardWorkspace === "standard-list" && page.code === "@customer-payment-terms"
+        const dockedFilters = standardWorkspace === "standard-list" && ["@customer-payment-terms", "@inventory-vat-rates"].includes(page.code)
           ? filterView.filters.map((filter) => filter.key === "isActive" ? { ...filter, chips: false } : filter)
           : filterView.filters;
         return <FilterBar key={component.id} {...filterView} filters={dockedFilters} style={{}} placement="sidebar" toggleAsSelect={standardWorkspace === "inventory-stock"} />;
@@ -5255,6 +5255,7 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     && page.source === "override" && page.code === "@sales-deliveries" && compatibleDeliveryListOverride(components);
   return <main className={`tenant-custom-page${previewId ? " is-preview" : ""}`} data-system-screen={systemScreenKey === "customer-ledger" || systemScreenKey === "crm-opportunities" ? systemScreenKey : undefined} data-ledger-standard={standardLedger ? "" : undefined}
     data-payment-terms-standard={standardPaymentTerms && pageTemplate?.name === "list" ? "" : undefined}
+    data-vat-rates-standard={systemScreenKey === "inventory-vat-rates" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-flat-standard-list={(page.source === "standard" || adaptDeliveryOverride) && !previewId && systemScreenKey && isV2
       && pageTemplate?.name === "list" && hasListSlot(components)
       ? FLAT_STANDARD_LIST_KEYS.has(systemScreenKey) ? systemScreenKey : "standard-list"

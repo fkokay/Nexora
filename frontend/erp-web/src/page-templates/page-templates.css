@@ -453,8 +453,8 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
   border-radius: 0 !important;
 }
 
-/* A standalone dialog supplies the frame; its payment-term fields don't need a second inner panel. */
-#root .app-shell .tenant-custom-page[data-payment-terms-standard] .tenant-page-dialog-body > .tenant-page-form-card {
+/* The dialog supplies the frame; these definition fields don't need a second inner panel. */
+#root .app-shell .tenant-custom-page:is([data-payment-terms-standard], [data-vat-rates-standard]) .tenant-page-dialog-body > .tenant-page-form-card {
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
