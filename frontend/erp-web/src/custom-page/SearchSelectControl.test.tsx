@@ -65,8 +65,12 @@ describe("shared dropdown search selection", () => {
 
   it("popup changes are staged, discarded by Escape and committed only by apply", () => {
     const onChange = vi.fn();
-    const show = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) { this.open = true; });
-    const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) { this.open = false; });
+    // jsdom does not implement native dialog opening; Chromium covers the real modal/focus behavior.
+    const prototype = HTMLDialogElement.prototype;
+    const savedShow = Object.getOwnPropertyDescriptor(prototype, "showModal");
+    const savedClose = Object.getOwnPropertyDescriptor(prototype, "close");
+    Object.defineProperty(prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
+    Object.defineProperty(prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
     try {
       render(<SearchMultiSelect mode="popup" label="Merkezler" values={["EA"]} choices={choices} onChange={onChange} />);
       const button = screen.getByRole("button", { name: /Merkezler/ });
@@ -82,6 +86,11 @@ describe("shared dropdown search selection", () => {
       fireEvent.click(screen.getByRole("option", { name: "Paket" }));
       fireEvent.click(screen.getByRole("button", { name: "Seçimi uygula" }));
       expect(onChange).toHaveBeenCalledExactlyOnceWith(["EA", "PK"]);
-    } finally { show.mockRestore(); close.mockRestore(); }
+    } finally {
+      if (savedShow) Object.defineProperty(prototype, "showModal", savedShow);
+      else Reflect.deleteProperty(prototype, "showModal");
+      if (savedClose) Object.defineProperty(prototype, "close", savedClose);
+      else Reflect.deleteProperty(prototype, "close");
+    }
   });
 });
