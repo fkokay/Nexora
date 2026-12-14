@@ -236,11 +236,21 @@ public sealed class SystemPageRequiredUpdateTests
         Assert.Equal(6, await db.TenantCustomPageRevisions.CountAsync(x => x.ChangeKind.StartsWith("Update:")));
     }
 
-    [Fact]
-    public async Task Untouched_v6_customer_list_gets_the_shared_detail_panel_layout_once()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Untouched_v6_customer_list_gets_the_shared_detail_panel_layout_once(bool customized)
     {
         await using var app = await StartApplicationAsync();
-        var pageId = await SeedRowAsync(app, TenantA, "customers", Fixture("customers-v6.json"), published: true, 6);
+        const string customizedTitle = "Firma cari görünümü";
+        const string customizedFilter = "type|select|row|type|Firma cari türü";
+        var legacy = JsonNode.Parse(Fixture("customers-v6.json"))!;
+        if (customized)
+        {
+            Find(legacy, "liste")!["props"]!["title"] = customizedTitle;
+            Find(legacy, "suzgec")!["props"]!["filters"]!.AsArray()[0] = customizedFilter;
+        }
+        var pageId = await SeedRowAsync(app, TenantA, "customers", legacy.ToJsonString(), published: true, 6);
         using var client = Client(app, Admin, "TenantAdmin");
 
         var definition = await PublishedDefinitionAsync(client, "customers");
@@ -253,14 +263,24 @@ public sealed class SystemPageRequiredUpdateTests
             Assert.Null(Find(Standard("customers"), id));
             children.Remove(Assert.Single(children, x => x!["id"]!.GetValue<string>() == id));
         }
-        // v8 search is optional for existing copies; the required update must not install it.
+        // An existing copy keeps the order of its filters and bindings. The required v8 update
+        // appends the new search to both arrays; a fresh v8 list may present it earlier.
         var expected = Standard("customers").DeepClone();
         var expectedFilters = Find(expected, "suzgec")!["props"]!["filters"]!.AsArray();
-        expectedFilters.Remove(Assert.Single(expectedFilters, x => x!.GetValue<string>().StartsWith("codeOrName|", StringComparison.Ordinal)));
+        var expectedSearchFilter = Assert.Single(expectedFilters, x => x!.GetValue<string>().StartsWith("codeOrName|", StringComparison.Ordinal))!;
+        expectedFilters.Remove(expectedSearchFilter);
+        expectedFilters.Add(expectedSearchFilter);
         var expectedQuery = Assert.Single(expected["queries"]!.AsArray(), x => x!["id"]!.GetValue<string>() == "cariler");
         var expectedParameters = expectedQuery!["parameters"]!.AsArray();
-        expectedParameters.Remove(Assert.Single(expectedParameters, x => x!["name"]!.GetValue<string>() == "codeOrName"));
-        Assert.True(JsonNode.DeepEquals(expected, trimmed), "the required v7 update preserves the list without the opt-in v8 search");
+        var expectedSearchParameter = Assert.Single(expectedParameters, x => x!["name"]!.GetValue<string>() == "codeOrName")!;
+        expectedParameters.Remove(expectedSearchParameter);
+        expectedParameters.Add(expectedSearchParameter);
+        if (customized)
+        {
+            Find(expected, "liste")!["props"]!["title"] = customizedTitle;
+            expectedFilters[0] = customizedFilter;
+        }
+        Assert.True(JsonNode.DeepEquals(expected, trimmed), "the required v8 search and v7 layout preserve the existing order and unrelated customization");
 
         // The updated copy still passes validation through draft, save and publish.
         var draft = await (await client.PostAsync("/api/system-pages/customers/draft", null)).Content.ReadFromJsonAsync<JsonElement>();
@@ -275,13 +295,15 @@ public sealed class SystemPageRequiredUpdateTests
             new { expectedRevision = saved.GetProperty("revision").GetInt32() });
         Assert.True(publish.IsSuccessStatusCode, await publish.Content.ReadAsStringAsync());
 
-        await PublishedDefinitionAsync(client, "customers");
+        var reopened = await PublishedDefinitionAsync(client, "customers");
+        Assert.True(JsonNode.DeepEquals(definition, reopened), "reopening the published copy must not append another search filter or parameter");
 
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-        Assert.Equal(2, await db.TenantCustomPageRevisions.CountAsync(x => x.ChangeKind.StartsWith("Update:")));
-        Assert.Equal(["CreatedFromStandard", "Update:v7-detay", "Update:v7-metin"], await db.TenantCustomPageRevisions.AsNoTracking()
-            .Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).Take(3).Select(x => x.ChangeKind).ToListAsync());
+        var ledger = await db.TenantCustomPageRevisions.AsNoTracking()
+            .Where(x => x.CustomPageId == pageId).OrderBy(x => x.Revision).Select(x => x.ChangeKind).ToListAsync();
+        Assert.Equal(["Update:kod-unvan-ara", "Update:v7-detay", "Update:v7-metin"], ledger.Where(x => x.StartsWith("Update:", StringComparison.Ordinal)));
+        Assert.Equal("CreatedFromStandard", ledger[0]);
     }
 
     [Fact]
