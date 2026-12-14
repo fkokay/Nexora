@@ -381,12 +381,12 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(writes()).toEqual([]);
   });
 
-  it('leaves a customized stock form on its existing grid presentation', async () => {
+  it('preserves customized stock grid controls and applies only the record frame', async () => {
     setup(S1, 'TenantAdmin', 'tenant');
     fireEvent.click(await screen.findByRole('tab', { name: 'Varyantlar ve reçeteler' }, T));
     expect(await screen.findByText('Kalem reçetesi', {}, T)).toBeTruthy();
     expect(document.querySelector('.tenant-page-embedded-grid')).toBeNull();
-    expect(document.querySelectorAll('.nx-record-grid-frame')).toHaveLength(2);
+    expect(document.querySelectorAll('.tenant-page-data-grid.nx-record-grid-frame')).toHaveLength(2);
   });
 
   it('choosing Hizmet hides the stock-only fields and posts the service kind', async () => {
