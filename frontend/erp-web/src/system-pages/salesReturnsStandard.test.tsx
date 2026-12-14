@@ -50,8 +50,14 @@ describe('Satış iadeleri standart tanımı', { timeout: 60000 }, () => {
     await h.cell('SI-0001');
     const rail = screen.getByRole('complementary', { name: 'Filtre paneli' });
     const q = () => new URL(h.gets('/api/sales/returns').at(-1)!.url, 'http://local.test').searchParams;
-    fireEvent.click(within(rail).getByRole('combobox', { name: 'Depo' }));
-    fireEvent.click(await screen.findByRole('option', { name: /Merkez/ }, T));
+    const warehouse = within(rail).getByRole('button', { name: 'Depo' });
+    fireEvent.click(warehouse);
+    const warehouseSearch = await screen.findByRole('combobox', { name: 'Depo ara' }, T);
+    fireEvent.change(warehouseSearch, { target: { value: 'MRK' } });
+    const warehouses = await screen.findByRole('listbox', { name: 'Depo' }, T);
+    const merkez = within(warehouses).getByRole('option', { name: 'Merkez · MRK' });
+    fireEvent.click(merkez);
+    expect(warehouse.textContent).toBe('Merkez · MRK');
     await chooseListFilter(rail, 'Durum', 'İptal');
     fireEvent.change(within(rail).getByRole('textbox', { name: 'İade tarihi başlangıç' }), { target: { value: '12.11.2026' } });
     fireEvent.change(within(rail).getByRole('textbox', { name: 'İade tarihi bitiş' }), { target: { value: '12.11.2026' } });
