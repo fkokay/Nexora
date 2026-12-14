@@ -9,6 +9,7 @@
 }
 .customer-report-docked-filters > .customer-report-checkbox { display: flex; gap: 6px; align-items: center; }
 .customer-report-workspace-grid, .customer-report-workspace-grid > .advanced-grid { flex: 1 1 0; min-height: 0; }
+.customer-balance-grid-code { font-variant-numeric: tabular-nums; }
 .customer-balance-grid-customer { display: block; white-space: normal; overflow-wrap: anywhere; }
 .customer-aging-invoices li { padding: 6px 0; }
 @container nx-list-workspace (max-width: 780px) {
