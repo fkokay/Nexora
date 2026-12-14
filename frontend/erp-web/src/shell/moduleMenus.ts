@@ -142,8 +142,8 @@ export function subNavRows(menu: ModuleMenu, hiddenPages?: ReadonlySet<string>):
 const menuByPage = new Map(moduleMenus.flatMap((menu) => menu.pages.map((page) => [page, menu] as const)));
 
 export type WorkCenterRail = "manufacturing" | "modules";
-export type CustomerGroupsRail = "customers" | "modules";
-export type WorkspaceMenuRail = WorkCenterRail | CustomerGroupsRail;
+export type SharedDefinitionRail = "customers" | "inventory" | "modules";
+export type WorkspaceMenuRail = WorkCenterRail | SharedDefinitionRail;
 
 export function isWorkCenterPage(page: string): boolean {
   return page === "manufacturing-work-centers" || page === "manufacturing-work-center-create";
@@ -153,13 +153,22 @@ export function workCenterRailForPage(page: string, rail?: string): WorkCenterRa
   return isWorkCenterPage(page) && (rail === "manufacturing" || rail === "modules") ? rail : undefined;
 }
 
-export function customerGroupsRailForPage(page: string, rail?: string): CustomerGroupsRail | undefined {
-  return page === "customer-groups" && (rail === "customers" || rail === "modules") ? rail : undefined;
+const sharedDefinitionSources = new Map<string, "customers" | "inventory">([
+  ["customer-groups", "customers"],
+  ["customer-payment-terms", "customers"],
+  ["inventory-categories", "inventory"],
+  ["inventory-units", "inventory"],
+  ["inventory-vat-rates", "inventory"],
+]);
+
+export function sharedDefinitionRailForPage(page: string, rail?: string): SharedDefinitionRail | undefined {
+  const source = sharedDefinitionSources.get(page);
+  return source && (rail === source || rail === "modules") ? rail : undefined;
 }
 
 /** Only these explicitly shared routes can inherit a standard submenu's origin. */
 export function workspaceMenuRailForPage(page: string, rail?: string): WorkspaceMenuRail | undefined {
-  return workCenterRailForPage(page, rail) ?? customerGroupsRailForPage(page, rail);
+  return workCenterRailForPage(page, rail) ?? sharedDefinitionRailForPage(page, rail);
 }
 
 export function moduleForPage(page: string, sourceRail?: WorkspaceMenuRail): ModuleMenu | undefined {
