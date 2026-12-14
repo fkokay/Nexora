@@ -10,7 +10,7 @@
 .nx-find-select-popup { position: fixed; z-index: 1500; padding: 4px; overflow: hidden; }
 .nx-find-select-search { display: flex; align-items: center; gap: 6px; padding: 0 7px; margin-bottom: 4px; color: var(--nx-muted); border: 1px solid var(--nx-line); border-radius: 4px; }
 .nx-find-select-search:focus-within { border-color: var(--nx-brand-accent, #f6c23e); }
-.nx-find-select-popup .nx-find-select-search input, .nx-find-select-dialog .nx-find-select-search input { border: 0; background: transparent; color: var(--nx-text); outline: 0; width: 100%; min-width: 0; height: 30px; padding: 0; }
+.nx-find-select-popup .nx-find-select-search input, .nx-find-select-dialog .nx-find-select-search input { border: 0; border-radius: 0; background: transparent; color: var(--nx-text); outline: 0; box-shadow: none; width: 100%; min-width: 0; height: 30px; padding: 0; }
 .nx-find-select-options { position: relative; max-height: var(--nx-find-select-max, 224px); overflow: auto; overscroll-behavior: contain; }
 .nx-find-select-options [role="option"] { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 29px; border-radius: 3px; padding: 3px 8px; overflow-wrap: anywhere; cursor: pointer; }
 .nx-find-select-options [aria-selected="true"] { background: color-mix(in srgb, var(--nx-line) 45%, var(--nx-surface)); color: var(--nx-text); font-weight: 600; }
