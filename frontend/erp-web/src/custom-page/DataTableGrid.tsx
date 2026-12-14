@@ -77,6 +77,7 @@ export type DataTableGridProps = {
   /** Opt-in to one compact menu instead of inline row buttons, including wide layouts. */
   rowActionsMenuOnly?: boolean;
   listWorkspace?: boolean;
+  embedded?: { refresh: () => void };
   /** A dedicated row-menu column is not a user-configurable data column; its header scrolls vertically. */
   dedicatedRowMenuColumn?: boolean;
   /** `bulkDeleteQuery` bağlıysa İşlemler çubuğunda "Seçilenleri sil". */
@@ -117,7 +118,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, dedicatedRowMenuColumn = false, bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, dedicatedRowMenuColumn = false, bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
@@ -300,7 +301,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     </div>}
   </div> : grid;
 
-  return <section className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget ${state.error ? "is-error" : ""}`} style={style}>
+  return <section className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget${embedded ? " tenant-page-embedded-grid" : ""} ${state.error ? "is-error" : ""}`} style={style}>
     {title && <h3>{title}{countInHeading && <>{" "}<span className="tenant-page-grid-heading-count" ref={setCountSlot} /></>}</h3>}
     {description && <p>{description}</p>}
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}
@@ -318,9 +319,12 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
               <AdvancedDataGrid key={gridSettingsOwner ?? gridId} className="customer-table tenant-page-grid-table" gridId={gridId} settingsOwner={gridSettingsOwner} aria-label={title || "Kayıtlar"} countContainer={countSlot} wrapToolbarTools={wrapToolbarTools} initialColumnWidths={actionWidth === null ? columnWidths : [...columnWidths, actionWidth]} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
                 initialPinned={listWorkspace && actionsShown ? { [visible.length]: "right" } : undefined}
                 externalPagination={!!paging} hideFooter={hideFooter} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
-                hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!tools.pivot}
-                workspaceSettings={listWorkspace} settingsContainer={settingsHost}
-                clientWorkspaceFooter={listWorkspace && !paging ? { refresh: workspaceRefresh, loading: workspaceBusy } : undefined}
+                hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!!embedded || !tools.pivot}
+                embedded={!!embedded} hideExportCommand={!!embedded} workspaceSettings={!!embedded || listWorkspace} settingsContainer={settingsHost}
+                clientWorkspaceFooter={!paging && (listWorkspace || embedded) ? {
+                  refresh: embedded ? { id: "refresh", kind: "normal", label: "Yenile", run: embedded.refresh, disabled: state.loading } : workspaceRefresh,
+                  loading: embedded ? state.loading : workspaceBusy,
+                } : undefined}
                 bulkActions={bulkActions} exportActionsRef={exportRef} toolbarToggles={toolbarToggles}
                 onSelectionChange={onSelectedRowsChange ? (keys) => onSelectedRowsChange(keys.map(keyIndex).map((index) => drawn[index]).filter((row): row is Record<string, unknown> => !!row)) : undefined}
                 currentRowKey={currentRowKey} onCurrentRowChange={onCurrentRowChange}>

@@ -132,6 +132,7 @@ type InputRaw = string | boolean;
 type PageRuntime = {
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
+  refreshStockCardGrid?: (queryId: "varyantlar" | "receteler") => void;
   requestCreateStandard?: boolean;
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
@@ -1716,6 +1717,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const totals = Array.isArray(props.totals) ? props.totals.filter((code): code is string => typeof code === "string") : [];
         const queried = runtime.states[queryName];
         const compactReceiptLines = runtime.compactPurchaseReceipt === true && component.id === "belgeSatirlari";
+        const stockGridQuery = component.id === "varyantListesi" && props.query === "varyantlar" ? "varyantlar"
+          : component.id === "receteListesi" && props.query === "receteler" ? "receteler" : undefined;
+        const stockGridRefresh = runtime.refreshStockCardGrid;
+        const embeddedStockTitle = stockGridRefresh && stockGridQuery && (stockGridQuery === "varyantlar" ? "Varyantlar" : "Reçeteler");
         const selectedReceiptId = runtime.selections.liste?.id;
         // Hide another receipt's rows during a fresh request; keep the existing query error/empty states.
         const staleReceiptLines = compactReceiptLines && queried.ranWith?.id !== selectedReceiptId && !queried.error;
@@ -1836,9 +1841,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           icon: <PanelRight size={15} aria-hidden="true" />,
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
-        return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={title || "Kayıtlar"} description={description} style={style}
+        return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
+          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
-          gridSettingsOwner={workbench ? sessionPreferenceOwner(token) : undefined}
+          gridSettingsOwner={workbench || embeddedStockTitle ? sessionPreferenceOwner(token) : undefined}
           initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : undefined}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {
             if (typeof row.expiryDate !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(row.expiryDate)) return undefined;
@@ -4285,6 +4291,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const runtime: PageRuntime | undefined = isV2 ? {
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
+    refreshStockCardGrid: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create" && rights.view
+      ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
     unplaced,

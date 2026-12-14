@@ -91,6 +91,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   fillColumns?: boolean;
   externalPagination?: boolean;
   workspaceSettings?: boolean;
+  /** Compact grid embedded in a record, not a full-page list. */
+  embedded?: boolean;
   settingsContainer?: HTMLElement | null;
   clientWorkspaceFooter?: { refresh?: ShellAction; loading?: boolean; meta?: { label: string; value: string }[] };
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
@@ -530,6 +532,7 @@ export default function AdvancedDataGrid({
   fillColumns = false,
   externalPagination = false,
   workspaceSettings,
+  embedded = false,
   settingsContainer,
   clientWorkspaceFooter,
   fixedPageSize,
@@ -2316,6 +2319,7 @@ export default function AdvancedDataGrid({
         exportSlot,
       )
     : null;
+  const ariaLabel = tableProps["aria-label"] || tableElement?.props["aria-label"] || (locale === "en" ? "Data grid" : "Veri tablosu");
   return (
     <div
       className={`advanced-grid ${settings.density} ${fullscreen ? "is-fullscreen" : ""}`}
@@ -2327,7 +2331,7 @@ export default function AdvancedDataGrid({
         serverData?.hideFooter || externalPagination || undefined
       }
       role="region"
-      aria-label={tableProps["aria-label"] || tableElement?.props["aria-label"] || (locale === "en" ? "Data grid" : "Veri tablosu")}
+      aria-label={ariaLabel}
     >
       {!hideExportCommand && <GridExportCommand run={exportExcel} />}
       {headerExport}
@@ -2457,9 +2461,9 @@ export default function AdvancedDataGrid({
             <span>{toggle.label}</span>
           </button>
         ))}
-        {countContainer && !fullscreen
+        {!embedded && (countContainer && !fullscreen
           ? <><span className="advanced-grid-count-spacer" aria-hidden="true" />{createPortal(gridCount, countContainer)}</>
-          : gridCount}
+          : gridCount)}
         {onEditRows && selectionEnabled && (
           <>
             <button
@@ -2509,7 +2513,7 @@ export default function AdvancedDataGrid({
           onClick={() => void exportExcel()}
           title={labels.exportExcel}
         >
-          <FileSpreadsheet size={15} aria-hidden="true" /> XLSX
+          <FileSpreadsheet size={15} aria-hidden="true" /> {embedded ? "Excel" : "XLSX"}
         </button>
         {!hideCsv && (
         <button
@@ -2561,7 +2565,7 @@ export default function AdvancedDataGrid({
           <Table2 size={15} aria-hidden="true" /> {labels.pivot}
         </button>
         )}
-        <button
+        {!embedded && <><button
           type="button"
           className="advanced-grid-action advanced-grid-icon-action"
           data-grid-tool
@@ -2581,6 +2585,7 @@ export default function AdvancedDataGrid({
         >
           {fullscreen ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
         </button>
+        </>}
         <div className="advanced-grid-view-menu">
           <button
             ref={viewButtonRef}
@@ -2850,6 +2855,7 @@ export default function AdvancedDataGrid({
         tabIndex={0}
         role="region"
         aria-label={
+          embedded ? `${ariaLabel}: ${locale === "en" ? "Grid rows" : "Tablo satırları"}` :
           tableProps["aria-label"] ||
           tableElement?.props["aria-label"] ||
           (locale === "en" ? "Grid rows" : "Tablo satırları")

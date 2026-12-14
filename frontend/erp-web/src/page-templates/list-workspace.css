@@ -423,39 +423,39 @@ html:not([data-theme="dark"]) .list-workspace .list-workspace-filter-lane {
 }
 .list-workspace-view-options label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .list-workspace-view-options input { accent-color: var(--nx-primary-strong); }
-/* The customer workbench owns these four options. Keep separators sized but unpainted when unchecked. */
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-lines] {
+/* The standard list and embedded grid share these appearance settings. Keep separators sized but unpainted when unchecked. */
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-lines] {
   --workspace-grid-line: transparent;
   --workspace-grid-stripe: var(--nx-surface);
 }
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-lines="true"] {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-lines="true"] {
   --workspace-grid-line: var(--workspace-reference-line, color-mix(in srgb, var(--nx-muted) 36%, var(--nx-surface)));
 }
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-lines] > .advanced-grid-scroll > .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-lines] > .advanced-grid-scroll > .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
   border-block-end: 1px solid var(--workspace-grid-line);
 }
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-lines] > .advanced-grid-scroll > .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td):not(:last-child, [colspan]) {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-lines] > .advanced-grid-scroll > .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td):not(:last-child, [colspan]) {
   border-inline-end: 1px solid var(--workspace-grid-line);
 }
 
 /* Stripe and column tints combine at their intersections. Only hover can replace that base;
    real selection/current-row and keyboard focus remain painted by AdvancedDataGrid. */
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-stripes="true"] {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-stripes="true"] {
   --workspace-grid-stripe: var(--workspace-reference-stripe, color-mix(in srgb, var(--nx-text) 7%, var(--nx-surface)));
 }
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row] {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row] {
   --workspace-grid-row: var(--workspace-reference-surface, var(--nx-surface));
 }
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr:nth-child(even of [data-grid-row]) {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr:nth-child(even of [data-grid-row]) {
   --workspace-grid-row: var(--workspace-grid-stripe);
 }
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row]:not(.advanced-grid-row-selected, .erp-selected-row, [aria-current="true"], [aria-selected="true"], :focus-visible) > td:not([colspan]) {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row]:not(.advanced-grid-row-selected, .erp-selected-row, [aria-current="true"], [aria-selected="true"], :focus-visible) > td:not([colspan]) {
   background: var(--workspace-grid-hover, var(--workspace-grid-column, var(--workspace-grid-row)));
 }
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-columns="true"] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row] > td:nth-child(even of td:not(.advanced-grid-select-cell, [colspan])) {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-columns="true"] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row] > td:nth-child(even of td:not(.advanced-grid-select-cell, [colspan])) {
   --workspace-grid-column: color-mix(in srgb, var(--nx-text) 5%, var(--workspace-grid-row));
 }
-#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-hover="true"] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row]:hover > td:not([colspan]) {
+#root .app-shell :is(:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results, .tenant-page-embedded-grid) .advanced-grid[data-workspace-hover="true"] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row]:hover > td:not([colspan]) {
   --workspace-grid-hover: var(--workspace-reference-hover, color-mix(in srgb, var(--nx-primary-strong) 17%, var(--nx-surface)));
 }
 

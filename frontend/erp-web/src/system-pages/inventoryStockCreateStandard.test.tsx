@@ -96,13 +96,13 @@ function respond(url: string, method: string): unknown {
 }
 
 /** `id` verilirse sayfa o kartı düzenler (listenin Aç komutunun parametresi), verilmezse yeni kart açar. */
-function setup(id?: string, role = 'TenantAdmin') {
+function setup(id?: string, role = 'TenantAdmin', source = 'standard') {
   setPageParams(KEY, id ? { id } : {});
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return {
         id: 'sp-create', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [],
-        rights: { view: true, insert: true, update: true, delete: true }, screenKey: KEY, source: 'standard', standardVersion: 1,
+        rights: { view: true, insert: true, update: true, delete: true }, screenKey: KEY, source, standardVersion: 1,
         definitionJson: JSON.stringify(definition),
       };
     }
@@ -311,6 +311,32 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(tab('Varyantlar ve re\u00e7eteler'));
     expect(await screen.findByText('Kalem reçetesi', {}, T)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Satır ekle' })).toBeNull();
+  });
+
+  it('renders the two standard child grids with independent compact controls and read-only refresh', async () => {
+    await openCard();
+    fireEvent.click(tab('Varyantlar ve re\u00e7eteler'));
+    const variants = await screen.findByRole('region', { name: 'Varyantlar', exact: true }, T);
+    const recipes = await screen.findByRole('region', { name: 'Reçeteler', exact: true }, T);
+    expect(await within(variants).findByText('Bu kartın varyantı yok.', {}, T)).toBeTruthy();
+    expect(await within(recipes).findByText('Kalem reçetesi', {}, T)).toBeTruthy();
+    expect(within(variants).queryByText('Pivot görünümü')).toBeNull();
+    expect(within(recipes).getByRole('button', { name: 'Excel' })).toBeTruthy();
+    expect(within(recipes).getByLabelText('Görünüm ayarları')).toBeTruthy();
+    expect(document.querySelectorAll('.tenant-page-embedded-grid .advanced-grid-count')).toHaveLength(0);
+    const variantReads = gets(`/api/stock/items/${S1}/variants`).length;
+    const recipeReads = gets('/api/manufacturing/boms').length;
+    fireEvent.click(within(recipes).getByRole('button', { name: 'Yenile' }));
+    await waitFor(() => expect(gets('/api/manufacturing/boms')).toHaveLength(recipeReads + 1), T);
+    expect(gets(`/api/stock/items/${S1}/variants`)).toHaveLength(variantReads);
+    expect(writes()).toEqual([]);
+  });
+
+  it('leaves a customized stock form on its existing grid presentation', async () => {
+    setup(S1, 'TenantAdmin', 'tenant');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Varyantlar ve reçeteler' }, T));
+    expect(await screen.findByText('Kalem reçetesi', {}, T)).toBeTruthy();
+    expect(document.querySelector('.tenant-page-embedded-grid')).toBeNull();
   });
 
   it('choosing Hizmet hides the stock-only fields and posts the service kind', async () => {

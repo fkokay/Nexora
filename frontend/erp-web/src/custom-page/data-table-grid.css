@@ -30,3 +30,106 @@
 .tenant-page-expiry-cue { display: inline-flex; align-items: center; gap: 5px; }
 .tenant-page-expiry-cue.tone-danger > svg { color: var(--nx-bad); }
 .tenant-page-expiry-cue.tone-warning > svg { color: var(--nx-warn); }
+
+/* A record can own several independent grids; their frames size to rows, not to the viewport. */
+#root .app-shell .tenant-custom-page .tenant-page-embedded-grid {
+  min-inline-size: 0;
+  margin-block-end: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#root .app-shell .tenant-custom-page .tenant-page-embedded-grid > h3 {
+  margin: 0 0 10px;
+  color: var(--nx-text);
+  font-size: 14px;
+}
+#root .app-shell .tenant-custom-page .tenant-page-embedded-grid .tenant-page-data-grid-wrap {
+  overflow: visible;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid {
+  --grid-frame: var(--nx-line);
+  --grid-frame-radius: var(--nx-radius-card, 8px);
+  --nx-bulk-space: 0px;
+  --embedded-grid-row-size: 33px;
+  --embedded-grid-row-padding: 4px;
+  min-inline-size: 0;
+  font-family: var(--nx-font);
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid.compact {
+  --embedded-grid-row-size: 28px;
+  --embedded-grid-row-padding: 3px;
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid.comfortable {
+  --embedded-grid-row-size: 42px;
+  --embedded-grid-row-padding: 7px;
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-toolbar {
+  min-block-size: 42px;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  font-size: 13px;
+  background: var(--nx-table-head);
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-search { flex: 0 1 250px; min-inline-size: 0; }
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-search kbd { display: none; }
+#root .app-shell .tenant-page-embedded-grid .advanced-grid > .advanced-grid-scroll {
+  min-block-size: 0;
+  max-block-size: min(22rem, 60vh);
+  border-radius: 0 !important;
+  background: var(--nx-surface);
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-table { --grid-border: var(--nx-line); }
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-table > thead > tr > th {
+  block-size: 35px;
+  background: var(--nx-table-head);
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-table :is(th, .advanced-grid-sort) {
+  font: var(--nx-grid-heading-weight, 600) var(--nx-grid-text-size, 13px)/1.5 var(--nx-font);
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-table > tbody > tr > td {
+  block-size: var(--embedded-grid-row-size);
+  padding-block: var(--embedded-grid-row-padding);
+  font: var(--nx-grid-text-weight, 400) var(--nx-grid-text-size, 13px)/1.5 var(--nx-font);
+}
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-table > tbody > tr > td.table-empty {
+  block-size: 49px;
+  padding: 8px;
+  color: var(--nx-muted);
+}
+#root .app-shell .tenant-page-embedded-grid .list-workspace-pager {
+  display: flex;
+  flex-wrap: wrap;
+  min-block-size: 42px;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--nx-line);
+  border-block-start: 0;
+  border-radius: 0 0 var(--nx-radius-card, 8px) var(--nx-radius-card, 8px);
+  background: var(--nx-table-head);
+}
+#root .app-shell .tenant-page-embedded-grid .list-workspace-page-size select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font: inherit;
+}
+@media (max-width: 760px) {
+  #root .app-shell .tenant-page-embedded-grid .advanced-grid-search { flex: 1 1 100%; }
+  #root .app-shell .tenant-page-embedded-grid .list-workspace-pager {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "navigation settings" "range size";
+    padding-block: 4px;
+  }
+  .tenant-page-embedded-grid .list-workspace-pager > .list-workspace-pagination { grid-area: navigation; }
+  .tenant-page-embedded-grid .list-workspace-pager > .list-workspace-settings { grid-area: settings; justify-self: end; }
+  .tenant-page-embedded-grid .list-workspace-pager > .tenant-page-pager-range { grid-area: range; text-align: start; }
+  .tenant-page-embedded-grid .list-workspace-pager > .list-workspace-page-size { grid-area: size; }
+}
