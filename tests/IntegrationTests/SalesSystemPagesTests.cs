@@ -272,7 +272,7 @@ public sealed class SalesSystemPagesTests
     [InlineData("sales-quotes", "Satış Teklifleri", 5)]
     [InlineData("sales-orders", "Satış Siparişleri", 11)]
     [InlineData("sales-deliveries", "Satış İrsaliyeleri", 6)]
-    [InlineData("sales-invoices", "Satış Faturaları", 6)]
+    [InlineData("sales-invoices", "Satış Faturaları", 7)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {
         var standard = SystemPageStandards.All[key];
