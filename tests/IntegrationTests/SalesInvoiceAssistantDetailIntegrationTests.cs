@@ -149,11 +149,18 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
     [InlineData("denied")]
     [InlineData("invoice-denied")]
     [InlineData("missing")]
+    [InlineData("partial")]
+    [InlineData("legacy-api")]
     public async Task Receipt_to_invoice_requires_exact_authorized_evidence_through_assistant(string scenario)
     {
         var tenant = StudioAccessEndpointsIntegrationTests.TenantId;
         var user = StudioAccessEndpointsIntegrationTests.UserId;
-        var receiptCode = scenario == "missing" ? "GR-SYNTHETIC-NOT-FOUND" : "GR-SYNTHETIC-041";
+        var receiptCode = scenario switch
+        {
+            "missing" => "GR-SYNTHETIC-NOT-FOUND",
+            "partial" => "GR-SYNTHETIC-04",
+            _ => "GR-SYNTHETIC-041"
+        };
         var supplier = new CustomerAccount
         {
             Id = Guid.NewGuid(), TenantId = tenant, Code = "SUP-SYN", Name = "Synthetic supplier identity",
@@ -162,16 +169,20 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
         var invoice = CreatePurchaseInvoice(tenant, supplier, "AP-SYN-041", "", "GR-SYNTHETIC-041", 1200m);
         var decoy = CreatePurchaseInvoice(tenant, supplier, $"AP-{receiptCode}-UNRELATED",
             "PO-SYN-087", "GR-SYN-087", 9000m);
-        await using var api = new InvoiceApiFactory(enforcePermissionPolicy: true);
+        Func<HttpMessageHandler>? assistantServer = null;
+        await using var api = new InvoiceApiFactory(enforcePermissionPolicy: true, assistantHandler: () =>
+            new AssistantProxyCapture(user, assistantServer?.Invoke() ?? throw new InvalidOperationException("Assistant test server not ready.")));
         await using (var scope = api.Services.CreateAsyncScope())
         {
             var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
             platform.Tenants.Add(new Tenant { Id = tenant, Name = "Synthetic ERP", Slug = "synthetic-erp" });
             platform.Users.Add(new AppUser { Id = user, Email = "synthetic-user@example.test" });
             platform.TenantMemberships.Add(new TenantMembership { TenantId = tenant, UserId = user, Role = "TenantUser" });
-            GrantPurchaseRead(platform, tenant, "erp.purchase-receipts");
+            if (scenario != "denied")
+                GrantPurchaseRead(platform, tenant, "erp.purchase-receipts");
             if (scenario != "invoice-denied")
                 GrantPurchaseRead(platform, tenant, "erp.purchase-invoices");
+            GrantPermission(platform, tenant, "erp.ai-settings", "create");
             platform.TenantDatabaseCatalog.Add(new TenantDatabaseCatalogEntry
             {
                 TenantId = tenant, DatabaseName = $"AIERPTenant_{tenant:N}", State = TenantDatabaseProvisioningState.Ready
@@ -195,8 +206,22 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
             await db.SaveChangesAsync();
         }
 
+        if (scenario == "denied")
+        {
+            using var direct = api.CreateClient();
+            direct.DefaultRequestHeaders.Add("X-Test-Tenant", tenant.ToString("D"));
+            direct.DefaultRequestHeaders.Add("X-Test-User", user.ToString("D"));
+            direct.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
+            using var exact = await direct.GetAsync($"/api/purchasing/invoices/assistant-detail?q={receiptCode}&exactReceipt=true");
+            Assert.Equal(HttpStatusCode.Forbidden, exact.StatusCode);
+            using var ordinary = await direct.GetAsync("/api/purchasing/invoices/assistant-detail?q=AP-SYN-041");
+            Assert.Equal(HttpStatusCode.OK, ordinary.StatusCode);
+            using var details = JsonDocument.Parse(await ordinary.Content.ReadAsStringAsync());
+            Assert.Equal(JsonValueKind.Null, details.RootElement.GetProperty("invoice").GetProperty("receiptCode").ValueKind);
+        }
+
         await using var studio = new StudioAccessEndpointsIntegrationTests.StudioFactory(useRealPolicy: false);
-        var upstream = new ReceiptApiCapture(tenant, user, api.Server.CreateHandler());
+        var upstream = new ReceiptApiCapture(tenant, user, api.Server.CreateHandler(), scenario == "legacy-api");
         using var provider = new ReceiptResponseScript(scenario, receiptCode);
         await using var assistant = studio.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
@@ -227,15 +252,19 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
             await db.SaveChangesAsync();
         }
 
-        using var client = assistant.CreateClient();
-        client.DefaultRequestHeaders.Add(StudioAccessEndpointsIntegrationTests.TestAuthHandler.UserHeader, user.ToString("D"));
+        assistantServer = assistant.Server.CreateHandler;
+        using var client = api.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", tenant.ToString("D"));
+        client.DefaultRequestHeaders.Add("X-Test-User", user.ToString("D"));
+        client.DefaultRequestHeaders.Add("X-Test-Role", "TenantUser");
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "synthetic-local");
-        using var noConsent = await client.PostAsJsonAsync("/api/ai/erp-assistant",
+        const string entryPoint = "/api/ai-settings/erp-assistant";
+        using var noConsent = await client.PostAsJsonAsync(entryPoint,
             new { question = receiptCode, aiSharingConfirmed = false });
         Assert.Equal(HttpStatusCode.BadRequest, noConsent.StatusCode);
         Assert.Equal(0, provider.Requests);
         Assert.Empty(upstream.Paths);
-        using var response = await client.PostAsJsonAsync("/api/ai/erp-assistant",
+        using var response = await client.PostAsJsonAsync(entryPoint,
             new { question = $"{receiptCode} mal kabulunun bagli alis faturasi ve acik tutari nedir?", aiSharingConfirmed = true });
         var json = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {json}");
@@ -255,7 +284,7 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
                 $"/api/purchasing/invoices/assistant-detail?q={receiptCode}&exactReceipt=true" }, upstream.Paths);
             Assert.Equal(2, provider.Requests);
         }
-        else if (scenario == "missing")
+        else if (scenario is "missing" or "partial")
         {
             Assert.Equal($"/api/purchasing/receipts/search?q={receiptCode}", Assert.Single(upstream.Paths));
             Assert.Equal(3, provider.Requests);
@@ -266,9 +295,12 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
             Assert.Equal(new[] { $"/api/purchasing/receipts/search?q={receiptCode}",
                 $"/api/purchasing/invoices/assistant-detail?q={receiptCode}&exactReceipt=true" }, upstream.Paths);
             Assert.Equal(3, provider.Requests);
-            Assert.Equal(scenario == "unique"
-                ? "AP-SYN-041: 1200 EUR; paid 300 EUR, open 900 EUR. No order number shown."
-                : "Multiple invoices; specify the invoice code.", answer);
+            Assert.Equal(scenario switch
+            {
+                "unique" => "AP-SYN-041: 1200 EUR; paid 300 EUR, open 900 EUR. No order number shown.",
+                "legacy-api" => "Receipt link not verified.",
+                _ => "Multiple invoices; specify the invoice code."
+            }, answer);
         }
         await using var verifyScope = api.Services.CreateAsyncScope();
         var verify = verifyScope.ServiceProvider.GetRequiredService<TenantDbContext>();
@@ -282,11 +314,14 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
             await audit.AuditEvents.CountAsync(x => x.Action == "erp.ai.read_assistant"));
     }
 
-    private static void GrantPurchaseRead(PlatformDbContext db, Guid tenant, string resource)
+    private static void GrantPurchaseRead(PlatformDbContext db, Guid tenant, string resource) =>
+        GrantPermission(db, tenant, resource, "read");
+
+    private static void GrantPermission(PlatformDbContext db, Guid tenant, string resource, string action)
     {
         var permission = new PermissionDefinition
         {
-            Code = $"{resource}.read", ResourceType = resource, Action = "read", Description = "Synthetic purchase read"
+            Code = $"{resource}.{action}", ResourceType = resource, Action = action, Description = "Synthetic assistant permission"
         };
         db.PermissionDefinitions.Add(permission);
         db.TenantPermissionRules.Add(new TenantPermissionRule
@@ -301,7 +336,20 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
         public HttpContext? HttpContext { get; set; }
     }
 
-    private sealed class ReceiptApiCapture(Guid tenant, Guid user, HttpMessageHandler handler) : DelegatingHandler(handler)
+    private sealed class AssistantProxyCapture(Guid user, HttpMessageHandler handler) : DelegatingHandler(handler)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("/api/ai/erp-assistant", request.RequestUri!.AbsolutePath);
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            Assert.Equal("synthetic-local", request.Headers.Authorization?.Parameter);
+            request.Headers.Add(StudioAccessEndpointsIntegrationTests.TestAuthHandler.UserHeader, user.ToString("D"));
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    private sealed class ReceiptApiCapture(Guid tenant, Guid user, HttpMessageHandler handler, bool simulateLegacyApi) : DelegatingHandler(handler)
     {
         public List<string> Paths { get; } = [];
 
@@ -312,6 +360,11 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Equal("platform-api", request.RequestUri!.Host);
             Paths.Add(request.RequestUri.PathAndQuery);
+            if (simulateLegacyApi && request.RequestUri.AbsolutePath == "/api/purchasing/invoices/assistant-detail")
+            {
+                // An older API accepts the unknown flag but executes the ordinary search.
+                request.RequestUri = new Uri(request.RequestUri.AbsoluteUri.Replace("&exactReceipt=true", "", StringComparison.Ordinal));
+            }
             request.Headers.Add("X-Test-Tenant", tenant.ToString("D"));
             request.Headers.Add("X-Test-User", user.ToString("D"));
             request.Headers.Add("X-Test-Role", "TenantUser");
@@ -340,7 +393,7 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
                 else
                 {
                     var data = Assert.Single(items);
-                    Assert.Equal(receiptCode, data.GetProperty("code").GetString());
+                    Assert.Equal(scenario == "partial" ? "GR-SYNTHETIC-041" : receiptCode, data.GetProperty("code").GetString());
                     Assert.Equal(JsonValueKind.Null, data.GetProperty("purchaseOrderCode").ValueKind);
                     Assert.Equal("Posted", data.GetProperty("status").GetString());
                 }
@@ -353,8 +406,10 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
             Assert.DoesNotContain("UNRELATED", output.GetRawText(), StringComparison.Ordinal);
             Assert.DoesNotContain("PAY-SYN", output.GetRawText(), StringComparison.Ordinal);
             Assert.DoesNotContain("Synthetic supplier identity", output.GetRawText(), StringComparison.Ordinal);
-            if (scenario == "missing")
+            if (scenario is "missing" or "partial" or "legacy-api")
             {
+                Assert.False(output.TryGetProperty("matches", out _));
+                Assert.False(output.TryGetProperty("invoice", out _));
                 Assert.Equal("receipt_not_confirmed", output.GetProperty("errorCode").GetString());
                 Assert.True(output.GetProperty("requiresClarification").GetBoolean());
                 return Reply("Receipt link not verified.");
@@ -363,6 +418,8 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
             {
                 Assert.Equal(2, output.GetProperty("totalCount").GetInt32());
                 Assert.False(output.GetProperty("unique").GetBoolean());
+                Assert.Empty(output.GetProperty("matches").EnumerateArray());
+                Assert.DoesNotContain("1200", output.GetRawText(), StringComparison.Ordinal);
                 Assert.False(output.TryGetProperty("invoice", out _));
                 return Reply("Multiple invoices; specify the invoice code.");
             }
@@ -605,7 +662,8 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
         };
     }
 
-    private sealed class InvoiceApiFactory(bool enforcePermissionPolicy = false) : WebApplicationFactory<ApiEntryPointMarker>
+    private sealed class InvoiceApiFactory(bool enforcePermissionPolicy = false, Func<HttpMessageHandler>? assistantHandler = null)
+        : WebApplicationFactory<ApiEntryPointMarker>
     {
         private readonly string _databaseName = $"sales-invoice-assistant-{Guid.NewGuid():N}";
 
@@ -630,6 +688,9 @@ public sealed class SalesInvoiceAssistantDetailIntegrationTests
                     options.DefaultChallengeScheme = TestAuthenticationHandler.SchemeName;
                     options.DefaultForbidScheme = TestAuthenticationHandler.SchemeName;
                 }).AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, _ => { });
+                if (assistantHandler is not null)
+                    services.Configure<HttpClientFactoryOptions>("ai-service", options =>
+                        options.HttpMessageHandlerBuilderActions.Add(b => b.PrimaryHandler = assistantHandler()));
                 if (!enforcePermissionPolicy)
                     services.PostConfigure<AuthorizationOptions>(options =>
                         options.DefaultPolicy = new AuthorizationPolicyBuilder(TestAuthenticationHandler.SchemeName)

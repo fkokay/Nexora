@@ -1202,6 +1202,7 @@ app.MapPost("/api/ai/erp-assistant", async (ERPAssistantQuestion body, ClaimsPri
         if (arguments.RootElement.ValueKind != JsonValueKind.Object) throw new ArgumentException("Tool arguments must be an object.");
         string path;
         string? receiptSearchTerm = null;
+        string? exactInvoiceReceipt = null;
         Guid? supplierBalanceId = null;
         DateOnly? hrPeriodFrom = null;
         DateOnly? hrPeriodTo = null;
@@ -1734,11 +1735,8 @@ app.MapPost("/api/ai/erp-assistant", async (ERPAssistantQuestion body, ClaimsPri
                 {
                     var hasReceiptSearch = receiptSearches.TryGetValue(term, out var exactReceiptCode);
                     if (hasReceiptSearch && exactReceiptCode is null)
-                        return JsonSerializer.Serialize(new
-                        {
-                            errorCode = "receipt_not_confirmed", requiresClarification = true,
-                            error = "No unique exact receipt code was confirmed. Ask for the exact receipt or invoice code."
-                        });
+                        return ERPAssistantInvoiceTools.ReceiptNotConfirmed();
+                    exactInvoiceReceipt = exactReceiptCode;
                     path = QueryHelpers.AddQueryString("/api/purchasing/invoices/assistant-detail",
                         hasReceiptSearch
                             ? new Dictionary<string, string?> { ["q"] = exactReceiptCode, ["exactReceipt"] = "true" }
@@ -2264,7 +2262,8 @@ app.MapPost("/api/ai/erp-assistant", async (ERPAssistantQuestion body, ClaimsPri
         if (name == "search_sales_invoices") return ERPAssistantInvoiceTools.SummarizeSalesInvoices(result.RootElement);
         if (name == "search_sales_invoice_details") return ERPAssistantInvoiceTools.SummarizeSalesInvoiceDetails(result.RootElement);
         if (name == "search_purchase_invoices") return ERPAssistantInvoiceTools.SummarizePurchaseInvoices(result.RootElement);
-        if (name == "search_purchase_invoice_details") return ERPAssistantInvoiceTools.SummarizePurchaseInvoiceDetails(result.RootElement);
+        if (name == "search_purchase_invoice_details")
+            return ERPAssistantInvoiceTools.SummarizePurchaseInvoiceDetails(result.RootElement, exactInvoiceReceipt);
         if (name == "search_manufacturing_orders") return ERPAssistantManufacturingTools.SummarizeOrders(result.RootElement);
         if (name == "search_manufacturing_work_centers") return ERPAssistantWorkCenterTools.SummarizeSearchResult(result.RootElement);
         if (name == "search_sales_deliveries") return ERPAssistantSalesDeliveryTools.SummarizeDeliveries(result.RootElement);

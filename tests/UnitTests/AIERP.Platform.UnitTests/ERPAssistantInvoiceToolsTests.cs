@@ -117,6 +117,23 @@ public sealed class ERPAssistantInvoiceToolsTests
         Assert.DoesNotContain("secret", result.RootElement.GetRawText(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, "GR-001")]
+    [InlineData("GR-002", "GR-001")]
+    [InlineData("GR-001", "GR-002")]
+    public void Receipt_lookup_withholds_details_without_a_matching_link(string? checkedReceiptCode, string receiptCode)
+    {
+        var response = JsonSerializer.SerializeToElement(new
+        {
+            totalCount = 1, unique = true, checkedReceiptCode,
+            invoice = new { receiptCode, total = 150m, linesTruncated = false, lines = Array.Empty<object>() }
+        });
+        using var result = JsonDocument.Parse(ERPAssistantInvoiceTools.SummarizePurchaseInvoiceDetails(response, "GR-001"));
+        Assert.Equal("receipt_not_confirmed", result.RootElement.GetProperty("errorCode").GetString());
+        Assert.True(result.RootElement.GetProperty("requiresClarification").GetBoolean());
+        Assert.False(result.RootElement.TryGetProperty("invoice", out _));
+    }
+
     [Fact]
     public void Purchase_invoice_details_reject_non_unique_or_unbounded_responses()
     {

@@ -7051,7 +7051,8 @@ purchaseInvoices.MapGet("/", async (string? q, Guid? supplierId, ClaimsPrincipal
             x.Lines.Count, x.CreatedAt, x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name)).ToListAsync();
     return Results.Ok(new PurchaseInvoicePage(rows, page, pageSize, total));
 });
-purchaseInvoices.MapGet("/assistant-detail", async (string? q, bool? exactReceipt, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken cancellationToken) =>
+purchaseInvoices.MapGet("/assistant-detail", async (string? q, bool? exactReceipt, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb,
+    IPlatformPermissionAuthorizer authorizer, CancellationToken cancellationToken) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -7060,17 +7061,41 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, bool? exactReceip
     if (term is null || term.Length is < 2 or > 100)
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["q"] = ["Arama terimi 2–100 karakter olmalıdır."] });
 
+    var role = principal.FindFirstValue("role");
+    if (exactReceipt == true)
+    {
+        // Confirm a receipt link only for callers who can read the receipt as well as the invoice.
+        const string receiptPath = "/api/purchasing/receipts/search";
+        if (string.IsNullOrEmpty(role) ||
+            !PlatformPermissionCatalog.TryResolve(receiptPath, "GET", receiptPath, new Dictionary<string, string?>(),
+                tenantId, userId.Value, role, out var receiptPermission) ||
+            receiptPermission?.Permission.Code != "erp.purchase-receipts.read" ||
+            !await authorizer.IsAllowedAsync(tenantId, userId.Value, role, receiptPermission, cancellationToken))
+            return Results.Forbid();
+    }
+
     var query = db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId);
-    query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!,
+    query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, role!,
         "erp.purchase-invoices.read", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId,
         cancellationToken: cancellationToken) ?? query;
-    query = exactReceipt == true
-        ? query.Where(x => x.PurchaseReceipt != null && x.PurchaseReceipt.TenantId == tenantId && x.PurchaseReceipt.Code == term)
-        : query.Where(x => x.Code.Contains(term) || x.PurchaseReceipt!.Code.Contains(term)
+    if (exactReceipt == true)
+    {
+        var receipts = db.PurchaseReceipts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Code == term);
+        receipts = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, role!,
+            "erp.purchase-receipts.read", "erp.purchase-receipts", receipts, x => x.Status, null,
+            x => x.PurchaseOrder.SupplierId, cancellationToken: cancellationToken) ?? receipts;
+        query = query.Where(x => x.PurchaseReceiptId.HasValue && receipts.Any(r => r.Id == x.PurchaseReceiptId.Value));
+    }
+    else
+    {
+        query = query.Where(x => x.Code.Contains(term) || x.PurchaseReceipt!.Code.Contains(term)
             || x.PurchaseOrder.Code.Contains(term) || x.Supplier.Name.Contains(term) || x.Supplier.Code.Contains(term));
+    }
     var total = await query.CountAsync(cancellationToken);
     if (total != 1)
     {
+        if (exactReceipt == true)
+            return Results.Ok(new { totalCount = total, unique = false, checkedReceiptCode = term, matches = Array.Empty<object>() });
         var matches = await query.OrderByDescending(x => x.InvoiceDate).ThenByDescending(x => x.CreatedAt).Take(10)
             .Select(x => new { code = x.Code, invoiceDate = x.InvoiceDate, currencyCode = x.CurrencyCode,
                 status = x.Status, total = x.GrandTotal, dueDate = x.DueDate })
@@ -7081,7 +7106,7 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, bool? exactReceip
     var invoice = await query.Select(x => new
     {
         x.Id, x.Code, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status, x.GrandTotal,
-        receiptCode = x.PurchaseReceipt != null && x.PurchaseReceipt.TenantId == tenantId ? x.PurchaseReceipt.Code : null
+        receiptCode = exactReceipt == true && x.PurchaseReceipt != null && x.PurchaseReceipt.TenantId == tenantId ? x.PurchaseReceipt.Code : null
     }).SingleAsync(cancellationToken);
     var paid = await db.SupplierPayments.AsNoTracking()
         .Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == invoice.Id && x.Status == SupplierPaymentStatus.Posted)
@@ -7101,6 +7126,7 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, bool? exactReceip
     {
         totalCount = 1,
         unique = true,
+        checkedReceiptCode = exactReceipt == true ? term : null,
         invoice = new
         {
             code = invoice.Code, invoiceDate = invoice.InvoiceDate, dueDate = invoice.DueDate, receiptCode = invoice.receiptCode,
