@@ -28,6 +28,46 @@ describe("stock card images", () => {
     expect(screen.getByText("1 ana ve 8 ek resim. Resimler kaydet düğmesini beklemeden hemen yüklenir.")).toBeTruthy();
   });
 
+  it("accepts files from the picker and drop area via the same guarded upload", async () => {
+    mocks.api.mockResolvedValue([]);
+    mocks.authenticatedFetch.mockResolvedValue(new Response(null, { status: 201 }));
+    render(<StockCardImageTab token="t" itemId="s1" />);
+    const input = screen.getByLabelText("Resim ekle");
+    const drop = input.closest("label")!;
+    const file = new File(["synthetic"], "part.png", { type: "image/png" });
+    const requests = () => mocks.authenticatedFetch.mock.calls.filter((call) => call[2]?.method === "POST");
+    fireEvent.drop(drop, { dataTransfer: { files: [new File(["not image"], "text.txt", { type: "text/plain" })] } });
+    expect(screen.getByRole("alert").textContent).toContain("JPG");
+    fireEvent.drop(drop, { dataTransfer: { files: [file, file] } });
+    expect(screen.getByRole("alert").textContent).toContain("Bir seferde");
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array(2 * 1024 * 1024 + 1)], "big.png", { type: "image/png" })] } });
+    expect(screen.getByRole("alert").textContent).toContain("2 MB");
+    expect(requests()).toHaveLength(0);
+
+    fireEvent.drop(drop, { dataTransfer: { files: [file] } });
+    fireEvent.drop(drop, { dataTransfer: { files: [file] } });
+    await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false));
+    expect(requests()).toHaveLength(1);
+    expect(requests()[0][0]).toBe("/api/stock/items/s1/images");
+    expect(requests()[0][2].body.get("file").name).toBe("part.png");
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false));
+    expect(requests()).toHaveLength(2);
+  });
+
+  it("preserves the read-only and full-gallery limits", async () => {
+    mocks.api.mockResolvedValue([main, ...Array.from({ length: 8 }, (_, index) => ({ ...extra, id: `extra-${index}` }))]);
+    mocks.authenticatedFetch.mockResolvedValue(new Response(null, { status: 404 }));
+    const { rerender } = render(<StockCardImageTab token="t" itemId="s1" readOnly />);
+    await screen.findByText("8/8 ek resim");
+    expect(screen.queryByLabelText("Resim ekle")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ana resim yap" })).toBeNull();
+    rerender(<StockCardImageTab token="t" itemId="s1" />);
+    expect(screen.queryByLabelText("Resim ekle")).toBeNull();
+    expect(screen.getByText("Ana resim")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Ana resim yap" })).toHaveLength(8);
+  });
+
   it("asks before deleting and lets the only (main) image be removed", async () => {
     mocks.api.mockResolvedValue([main]);
     mocks.authenticatedFetch.mockImplementation(async () => new Response("image", { status: 200 }));
