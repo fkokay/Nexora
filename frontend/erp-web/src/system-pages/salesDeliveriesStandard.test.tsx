@@ -74,6 +74,12 @@ const openDelivery = async (code: string) => {
   return h.dialog(new RegExp(`Satış irsaliyesi · ${code}`));
 };
 
+const chooseDeliveryFilter = async (name: string, option: string) => {
+  fireEvent.click(screen.getByRole('combobox', { name }));
+  const list = await screen.findByRole('listbox', { name }, T);
+  fireEvent.click(within(list).getByRole('option', { name: option }));
+};
+
 describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
   it('is a v5 preview standard with the customer column and catalog-backed queries', () => {
     expect(h.standard).toMatchObject({ screenKey: KEY, version: 5, stage: 'preview' });
@@ -93,64 +99,93 @@ describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
     const priced = screen.getAllByRole('row').find((item) => within(item).queryByText('IRS-1'))!;
     expect(within(priced).getByText('Kısmen bedelsiz')).toBeTruthy();
     expect(priced.textContent).toMatch(/480/);
-    const metric = await screen.findByRole('button', { name: /Faturalanmamış/ }, T);
-    await waitFor(() => expect(metric.textContent).toContain('1'), T);
-    fireEvent.click(metric);
+    expect(screen.queryByRole('button', { name: /Faturalanmamış/ })).toBeNull();
+    expect(screen.getByText('Kayıtları göster 1–3 / Toplam 3')).toBeTruthy();
+    await chooseDeliveryFilter('Fatura', 'Faturalanmamış');
     await waitFor(() => expect(query(h.lastGet('/api/sales/deliveries/all').url).get('unbilledOnly')).toBe('true'), T);
+    await screen.findByText('Kayıtları göster 1–1 / Toplam 1', {}, T);
   });
 
-  it('keeps search, status and invoicing filters and original clear actions in one standard band', async () => {
+  it('keeps the original search, status and invoicing bindings and resets them together', async () => {
     h.setup();
-    const region = await screen.findByRole('group', { name: 'İrsaliye süzgeçleri' }, T);
     await screen.findByText('SI-3', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
-    expect(region.classList.contains('nx-filter-panel')).toBe(true);
-    expect(region.parentElement?.querySelectorAll('.list-template-filter-band')).toHaveLength(1);
-    const filters = within(region);
-    const type = await filters.findByLabelText('Durum');
-    const invoicing = filters.getByLabelText('Fatura');
-    const search = filters.getByLabelText('Ara');
-    const latest = () => query(h.lastGet('/api/sales/deliveries/all').url);
+    const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const search = screen.getByRole('searchbox', { name: 'Listede ara' });
+    const reset = within(panel).getByRole('button', { name: 'Sıfırla' }) as HTMLButtonElement;
+    expect(reset.disabled).toBe(true);
     fireEvent.change(search, { target: { value: 'IRS' } });
-    fireEvent.change(type, { target: { value: 'Posted' } });
-    fireEvent.change(invoicing, { target: { value: 'true' } });
+    await chooseDeliveryFilter('Durum', 'Sevk edildi');
+    await chooseDeliveryFilter('Fatura', 'Faturalanmamış');
+    const latest = () => query(h.lastGet('/api/sales/deliveries/all').url);
     await waitFor(() => {
       expect(latest().get('q')).toBe('IRS');
       expect(latest().get('status')).toBe('Posted');
       expect(latest().get('unbilledOnly')).toBe('true');
     }, T);
-    const chips = within(filters.getByRole('group', { name: 'Etkin süzgeçler' }));
-    expect(chips.getByText('Sevk edildi')).toBeTruthy();
-    expect(chips.getByText('Faturalanmamış')).toBeTruthy();
-    await waitFor(() => expect((filters.getByRole('button', { name: /^Temizle$/ }) as HTMLButtonElement).disabled).toBe(false), T);
-    fireEvent.click(filters.getByRole('button', { name: /^Temizle$/ }));
+    expect(screen.queryByRole('group', { name: 'Etkin süzgeçler' })).toBeNull();
+    expect(reset.disabled).toBe(false);
+    fireEvent.click(reset);
     await waitFor(() => {
       expect(latest().get('q')).toBeNull();
-      expect(latest().get('status')).toBe('Posted');
-      expect(latest().get('unbilledOnly')).toBe('true');
-    }, T);
-    fireEvent.click(chips.getByRole('button', { name: 'Tüm süzgeçleri temizle' }));
-    await waitFor(() => {
       expect(latest().get('status')).toBeNull();
       expect(latest().get('unbilledOnly')).not.toBe('true');
+      expect(reset.disabled).toBe(true);
     }, T);
     expect(h.writes()).toEqual([]);
   });
 
-  it('lays out compatible published labels unchanged and leaves incompatible saved shapes untouched', async () => {
-    const compatible = structuredClone(h.standard.definition);
-    compatible.components.find(item => item.id === 'durumSecimi')!.props!.label = 'Sevk aşaması';
-    h.setup('TenantAdmin', compatible);
-    const band = await screen.findByRole('group', { name: 'İrsaliye süzgeçleri' }, T);
-    expect(within(band).getByLabelText('Sevk aşaması')).toBeTruthy();
-    cleanup();
-    const different = structuredClone(compatible);
-    const custom = different.components.find(item => item.id === 'secimCipleri')!;
-    custom.props!.inputs = ['durumSecimi'];
-    h.setup('TenantAdmin', different);
-    await screen.findByLabelText('Sevk aşaması', {}, T);
+  it('uses the compatible published revision and preserves its filter, column and row-action bindings', async () => {
+    const original = structuredClone(h.standard.definition);
+    const published = structuredClone(original);
+    const byId = (id: string) => published.components.find(item => item.id === id)!.props!;
+    byId('durumSecimi').label = 'Firma sevk aşaması';
+    byId('durumSecimi').staticOptions = ['=Tüm sevkler', 'Posted=Tamamlanan sevk'];
+    byId('liste').columnLabels = (byId('liste').columnLabels as string[]).map(label =>
+      label.startsWith('invoiceCode=') ? 'invoiceCode=Firma fatura numarası' : label);
+    byId('faturaAcSatir').text = 'Firma faturasını görüntüle';
+    const meta = { id: 'delivery-override-qa', revision: 12, name: 'Firma satış sevkleri' };
+    const snapshot = JSON.stringify(published);
+    const { container } = h.setup('TenantAdmin', published, meta);
+    await screen.findByRole('heading', { name: meta.name }, T);
+    await screen.findByRole('columnheader', { name: 'Firma fatura numarası' }, T);
+    expect(container.querySelector('[data-list-workspace="true"]')).toBeTruthy();
+    expect(api.mock.calls.filter(([url]) => url === '/api/system-pages/sales-deliveries/published')).toHaveLength(1);
+    expect(screen.queryByRole('combobox', { name: 'Durum' })).toBeNull();
+    await chooseDeliveryFilter('Firma sevk aşaması', 'Tamamlanan sevk');
+    await waitFor(() => expect(query(h.lastGet('/api/sales/deliveries/all').url).get('status')).toBe('Posted'), T);
+    const withInvoice = screen.getByText('IRS-2', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }).closest('tr')!;
+    const actions = within(withInvoice).getByRole('button', { name: 'Satır işlemleri' });
+    fireEvent.doubleClick(actions.closest('td')!);
+    fireEvent.doubleClick(actions);
+    expect(h.state.navigations).toEqual([]);
+    fireEvent.click(actions);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Firma faturasını görüntüle' }, T));
+    expect(h.state.navigations).toEqual([expect.objectContaining({ page: 'sales-invoices', params: { invoiceId: I1 } })]);
+    expect(JSON.stringify(published)).toBe(snapshot);
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('preserves the prior rendering of a structurally different published list', async () => {
+    const different = structuredClone(h.standard.definition);
+    different.components.find(item => item.id === 'durumSecimi')!.props!.label = 'Sevk aşaması (özel)';
+    different.components.find(item => item.id === 'secimCipleri')!.props!.inputs = ['durumSecimi'];
+    different.components.find(item => item.id === 'iptalGostergesi')!.props!.title = 'Özel iptal göstergesi';
+    const { container } = h.setup('TenantAdmin', different, { id: 'delivery-custom-qa', revision: 19, name: 'Özel sevk ekranı' });
+    await screen.findByRole('heading', { name: 'Özel sevk ekranı' }, T);
+    const select = await screen.findByLabelText('Sevk aşaması (özel)', {}, T);
+    expect(select.tagName).toBe('SELECT');
+    expect(container.querySelector('[data-list-workspace]')).toBeNull();
     expect(screen.queryByRole('group', { name: 'İrsaliye süzgeçleri' })).toBeNull();
-    expect(screen.getByLabelText('Fatura')).toBeTruthy();
+    expect(screen.getByText('Özel iptal göstergesi')).toBeTruthy();
+    expect(screen.getByLabelText('Fatura', { selector: '#page-input-faturaSecimi' })).toHaveProperty('tagName', 'SELECT');
     expect(screen.getByLabelText('Ara')).toBeTruthy();
+    await screen.findByText('IRS-2', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
+    fireEvent.change(select, { target: { value: 'Posted' } });
+    await waitFor(() => expect(query(h.lastGet('/api/sales/deliveries/all').url).get('status')).toBe('Posted'), T);
+    const withInvoice = screen.getByText('IRS-2', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }).closest('tr')!;
+    fireEvent.click(within(withInvoice).getByRole('button', { name: 'Faturayı aç' }));
+    expect(h.state.navigations).toEqual([expect.objectContaining({ page: 'sales-invoices', params: { invoiceId: I1 } })]);
+    expect(h.writes()).toEqual([]);
   });
 
   it('Yeni and Aç open the Belge page for any row (standalone included); the old screen button is gone', async () => {
@@ -193,10 +228,12 @@ describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
     await h.selectRow('IRS-1');
     expect(await h.menuAfter(`/api/sales/deliveries/${D1}`)).toContain('İptal et');
     const invoiced = screen.getAllByRole('row').find((item) => within(item).queryByText('IRS-2'))!;
-    fireEvent.click(within(invoiced).getByRole('button', { name: 'Faturayı aç' }));
+    fireEvent.click(within(invoiced).getByRole('button', { name: 'Satır işlemleri' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Faturayı aç' }, T));
     await waitFor(() => expect(h.state.navigations.some((item) => item.page === 'sales-invoices')).toBe(true), T);
     expect(h.state.navigations.find((item) => item.page === 'sales-invoices')).toMatchObject({ params: { invoiceId: I1 } });
     const plain = screen.getAllByRole('row').find((item) => within(item).queryByText('IRS-1'))!;
-    expect(within(plain).queryByRole('button', { name: 'Faturayı aç' })).toBeNull();
+    expect(within(plain).queryByRole('button', { name: 'Satır işlemleri' })).toBeNull();
+    expect(h.writes()).toEqual([]);
   });
 });

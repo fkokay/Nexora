@@ -10,6 +10,9 @@
   text-align: center;
 }
 #root .customer-groups-page .cgr-empty > div { flex: 0 1 auto; min-width: 0; }
+#root .customer-groups-page .cgr-empty--stacked { flex-direction: column; flex-wrap: nowrap; }
+#root .customer-groups-page .cgr-empty-message { display: flex; align-items: center; gap: 12px; max-width: 100%; }
+#root .customer-groups-page .cgr-empty-message > .cgr-empty-icon { flex: none; }
 #root .customer-groups-page .cgr-empty b { color: var(--nx-text); font-size: 13px; }
 #root .customer-groups-page .cgr-empty p { margin: 2px 0 0; color: var(--nx-muted); font-size: 12px; }
 #root .customer-groups-page .cgr-empty-icon {
@@ -21,17 +24,50 @@
   background: var(--nx-primary-soft);
   color: var(--nx-primary);
 }
-#root .customer-groups-page .customer-groups-definition:not(.is-pane-open) { grid-template-columns: minmax(0, 1fr); }
-#root .customer-groups-page .customer-groups-definition:not(.is-pane-open) > .nx-def-pane { display: none; }
+/* The definition workbench shares the list chrome; only its empty message and editor are specific. */
+#root .app-shell .customer-groups-page .list-workspace-commands .nx-action-bar-slot { flex: 1; min-width: 0; }
+#root .app-shell .customer-groups-page .list-workspace-commands .nx-action-bar {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 
-/* Başlık, düğme sırası, arama ve liste diğer liste ekranlarının aralıklarıyla dizilir (sayfa boşluğu ve 12px bölüm
-   aralığı). İşlem çubuğu çerçeve kutusu çizmez; düğmeler liste kalıbındaki gibi tek tek çerçevelidir. */
-#root .app-shell:not(.standalone-studio) > .main-area > .content:has(.customer-groups-page) { padding: var(--nx-page-pad, 20px); }
-#root .customer-groups-page { display: flex; flex-direction: column; gap: var(--nx-section-gap, 12px); }
-#root .customer-groups-page .nx-def-list { display: flex; flex-direction: column; gap: var(--nx-section-gap, 12px); }
-#root .customer-groups-page .nx-def-list > * { margin-block: 0; }
-#root .app-shell .customer-groups-page .nx-action-bar { gap: 8px; padding: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
-#root .app-shell .customer-groups-page .nx-action-bar__commands { gap: 8px; margin: -3px; }
-#root .app-shell .customer-groups-page .nx-action-bar__sep { margin: 0; }
-#root .app-shell .customer-groups-page .nx-action-bar__button:not([data-primary="true"]) { border-color: var(--nx-line); background: var(--nx-surface); }
-#root .app-shell .customer-groups-page .nx-action-bar__button { min-height: 38px; padding-inline: 13px; }
+/* The native list uses one flat search control and toolbar, including the empty view. */
+#root .app-shell .customer-groups-page .nx-page-heading { border-block-end: 0; box-shadow: none; }
+#root .app-shell .customer-groups-page .nx-page-heading .list-workspace-search > input {
+  height: auto; min-height: 0; padding: 0; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none;
+}
+#root .app-shell .customer-groups-page .list-workspace-commands .nx-action-bar__button {
+  height: 33px; min-height: 33px; border: 1px solid transparent; border-radius: var(--nx-radius-control);
+  color: var(--nx-text); background: transparent; box-shadow: none;
+}
+#root .app-shell .customer-groups-page .list-workspace-commands .nx-action-bar__button:not([aria-disabled="true"]):hover {
+  color: var(--nx-on-primary); background: var(--nx-primary-hover); border-color: var(--nx-primary-hover);
+}
+#root .app-shell .customer-groups-page .advanced-grid-scroll > .advanced-grid-table:has(.cgr-empty-row) { height: 100%; }
+#root .app-shell .customer-groups-page .advanced-grid-table:has(.cgr-empty-row) > thead { height: 1px; }
+#root .app-shell .customer-groups-page .advanced-grid-table > tbody > .cgr-empty-row > td {
+  /* A placeholder is not an interactive row; ignore the legacy entire-row hover fill. */
+  border: 0 !important;
+  padding: 0;
+  vertical-align: middle;
+  background-color: var(--workspace-reference-surface, var(--nx-surface)) !important;
+}
+#root .app-shell .customer-groups-page .cgr-empty { min-height: 0; padding: 16px; }
+
+/* Reuse the dialog chrome; these styles only size the two group fields and their compact mobile editor. */
+#root .customer-groups-page .cgr-record-form { display: grid; gap: 12px; }
+#root .customer-groups-page .cgr-record-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; }
+#root .customer-groups-page .cgr-record-form input { width: 100%; min-width: 0; min-height: 38px; }
+#root .customer-groups-page .cgr-record-form .inline-alert { margin: 0; }
+#root .customer-groups-page .cgr-record-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+#root .customer-groups-page .cgr-record-hint { margin: 0; color: var(--nx-muted); font-size: 11px; }
+#root .customer-groups-page .cgr-record-dialog .cgr-delete:not(:disabled) { color: var(--nx-bad); }
+@media (max-width: 560px) {
+  #root .customer-groups-page .tenant-page-dialog-backdrop:has(> .cgr-record-dialog) { padding: 12px; place-items: center; }
+  #root .customer-groups-page .cgr-record-dialog { max-height: calc(100dvh - 24px); border-radius: var(--nx-radius-card); }
+  #root .customer-groups-page .cgr-record-dialog :is(.tenant-page-button, .tenant-page-dialog-close) { min-height: 44px; }
+  #root .customer-groups-page .cgr-record-dialog .tenant-page-dialog-close { width: 44px; }
+}

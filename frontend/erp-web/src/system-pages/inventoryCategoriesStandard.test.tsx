@@ -1,3 +1,4 @@
+import { chooseListFilter, listRowAction, openListRowMenu } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -103,8 +104,7 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     expect(screen.getAllByText('Pasif', { selector: '.tenant-page-data-grid td *' })).toHaveLength(1);
     expect(document.body.textContent).toContain('Kategori silinmez');
     expect(command('delete')).toBeNull();
-    const status = within(screen.getByRole('region', { name: 'Süzgeçler' })).getByLabelText('Durum') as HTMLSelectElement;
-    fireEvent.change(status, { target: { value: 'false' } });
+    await chooseListFilter(screen.getByRole('region', { name: 'Süzgeçler' }), 'Durum', 'Pasif');
     await waitFor(() => expect(screen.queryByText('Hammadde', { selector: '.tenant-page-data-grid td' })).toBeNull(), T);
     expect(cell('Ambalaj')).toBeTruthy();
     expect(gets()).toHaveLength(1);
@@ -125,8 +125,8 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
   it('Pasife al sends the deactivating DELETE for the active row after confirmation; a passive row is re-added by name with Etkinleştir', async () => {
     await openList();
     fireEvent.click(cell('Hammadde'));
-    expect(within(rowOf('Hammadde')).queryByRole('button', { name: 'Etkinleştir' })).toBeNull();
-    fireEvent.click(within(rowOf('Hammadde')).getByRole('button', { name: 'Pasife al' }));
+    expect(openListRowMenu(rowOf('Hammadde')).queryByRole('menuitem', { name: 'Etkinleştir' })).toBeNull();
+    fireEvent.click(listRowAction(rowOf('Hammadde'), 'Pasife al'));
     const dialog = await screen.findByRole('alertdialog', {}, T);
     expect(dialog.textContent).toContain('“Hammadde” pasife alınsın mı?');
     await confirm();
@@ -134,8 +134,8 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     expect(writes()[0]).toMatchObject({ method: 'DELETE', url: `/api/stock/categories/${K1}` });
 
     fireEvent.click(cell('Ambalaj'));
-    expect(within(rowOf('Ambalaj')).queryByRole('button', { name: 'Pasife al' })).toBeNull();
-    fireEvent.click(within(rowOf('Ambalaj')).getByRole('button', { name: 'Etkinleştir' }));
+    expect(openListRowMenu(rowOf('Ambalaj')).queryByRole('menuitem', { name: 'Pasife al' })).toBeNull();
+    fireEvent.click(listRowAction(rowOf('Ambalaj'), 'Etkinleştir'));
     await confirm();
     await waitFor(() => expect(writes()).toHaveLength(2), T);
     expect(writes()[1]).toEqual({ method: 'POST', url: '/api/stock/categories', body: '{"name":"Ambalaj"}' });
@@ -146,7 +146,8 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     const add = command('new');
     expect(add === null || add.getAttribute('aria-disabled') === 'true' || (add as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(cell('Hammadde'));
-    const deactivate = within(rowOf('Hammadde')).queryByRole('button', { name: 'Pasife al' });
+    const row = rowOf('Hammadde');
+    const deactivate = within(row).queryByRole('button', { name: 'Satır işlemleri' }) ? openListRowMenu(row).queryByRole('menuitem', { name: 'Pasife al' }) : null;
     if (deactivate) {
       expect(deactivate.getAttribute('aria-disabled') === 'true' || (deactivate as HTMLButtonElement).disabled).toBe(true);
       fireEvent.click(deactivate);

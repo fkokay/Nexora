@@ -3,11 +3,12 @@ import { X } from "lucide-react";
 import { usePageCommands } from "../commands/CommandProvider";
 
 export type ActionStatus = { tone: "success" | "error" | "warning"; text: string };
-export type DialogSave = { label: string; busy: boolean; run: () => void; andNew?: () => void };
+export type DialogSave = { label: string; busy: boolean; disabledReason?: string; run: () => void; andNew?: () => void };
 /** Pencere genişliği (`dialog.size`); `md` bugünkü genişliktir ve DOM'a yazılmaz. */
 export type DialogSize = "sm" | "md" | "lg" | "xl" | "full";
 
 const FIELD_SELECTOR = "input:not([disabled]):not([readonly]):not([type=hidden]), select:not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])";
+const TAB_SELECTOR = 'a[href], button, input, select, textarea, summary, [tabindex]';
 const BUSY_TEXT = "Kaydediliyor…";
 
 /**
@@ -15,11 +16,11 @@ const BUSY_TEXT = "Kaydediliyor…";
  * Kaydı olmayan pencere de gizli bir kayıt bırakır: pencere açıkken sayfanın kaydı Ctrl+S ile çalışmaz, çubukta da Kaydet çizilmez.
  */
 function DialogSaveCommands({ save, root }: { save?: DialogSave; root: RefObject<HTMLDivElement | null> }) {
-  usePageCommands({ save: !save ? { hidden: true } : save.busy ? { disabledReason: "İşlem sürüyor…" } : { run: save.run, primary: true } }, "form", root);
+  usePageCommands({ save: !save ? { hidden: true } : save.busy ? { disabledReason: "İşlem sürüyor…" } : save.disabledReason ? { disabledReason: save.disabledReason } : { run: save.run, primary: true } }, "form", root);
   return null;
 }
 
-function OpenDialog({ id, title, titleContent, headerEnd, presentation, size, backdropClose, onClose, renderOwned, ids, save, status, returnFocus, onNew, skeleton, footerStart, className, hideCloseFooter }:Omit<PageDialogProps, "open">) {
+function OpenDialog({ id, title, titleContent, headerEnd, presentation, size, backdropClose, trapFocus, onClose, renderOwned, ids, save, status, returnFocus, onNew, skeleton, footerStart, className, hideCloseFooter }:Omit<PageDialogProps, "open">) {
   const ref = useRef<HTMLDivElement>(null);
   // Dışarı tıklama yalnız basma ve bırakma ikisi de arka planda olursa kapatır (pencere içinden sürükleyip dışarıda bırakmak kapatmaz).
   const backdropDown = useRef(false);
@@ -33,6 +34,16 @@ function OpenDialog({ id, title, titleContent, headerEnd, presentation, size, ba
   }, []);
   // Esc yalnız pencerenin kendi öğelerinden gelirse kapatır (üstte açılan onay/istem kutusu sayfa dışındadır).
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (trapFocus && event.key === "Tab" && !event.defaultPrevented && ref.current) {
+      const tabbables = Array.from(ref.current.querySelectorAll<HTMLElement>(TAB_SELECTOR)).filter((element) =>
+        element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[hidden], [inert]") && element.getClientRects().length > 0);
+      const edge = event.shiftKey ? tabbables[0] : tabbables.at(-1);
+      const next = event.shiftKey ? tabbables.at(-1) : tabbables[0];
+      if ((!edge || document.activeElement === edge || !tabbables.includes(document.activeElement as HTMLElement)) && next) {
+        event.preventDefault();
+        next.focus();
+      }
+    }
     // Kayıt penceresi (`actionBar.formDialog`): F2 sayfanın Yeni komutudur (kısayol kaydı açık pencerede çalışmaz).
     if (onNew && event.key === "F2" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
       event.stopPropagation();
@@ -68,7 +79,7 @@ function OpenDialog({ id, title, titleContent, headerEnd, presentation, size, ba
         {save ? <>
           <button type="button" className="tenant-page-button is-secondary" onClick={onClose}>Vazgeç</button>
           {save.andNew && <button type="button" className="tenant-page-button is-secondary" disabled={save.busy} onClick={save.andNew}>Kaydet ve Yeni</button>}
-          <button type="button" className="tenant-page-button" disabled={save.busy} onClick={save.run}>{save.busy ? BUSY_TEXT : save.label}</button>
+          <button type="button" className="tenant-page-button" disabled={save.busy || !!save.disabledReason} title={save.disabledReason} onClick={save.run}>{save.busy ? BUSY_TEXT : save.label}</button>
         </> : <button type="button" className="tenant-page-button is-secondary" onClick={onClose}>Kapat</button>}
       </footer>}
       <DialogSaveCommands save={save} root={ref} />
@@ -82,6 +93,8 @@ type PageDialogProps = {
   size?: DialogSize;
   /** true: arka plana tıklamak pencereyi kapatır (kayıt sürerken kapatmaz). */
   backdropClose?: boolean;
+  /** Keep keyboard focus in this dialog rather than in the workspace beneath it. */
+  trapFocus?: boolean;
   onClose: () => void; renderOwned: (id: string) => ReactNode; ids: string[];
   save?: DialogSave; status: ActionStatus | null; returnFocus: HTMLElement | null;
   /** Kayıt penceresinde F2 (Yeni). */

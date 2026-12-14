@@ -2,119 +2,70 @@ import type { ReactNode } from "react";
 import { Users } from "lucide-react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import type { CustomerGroupItem } from "../../erp-types";
-import { ListFooter } from "../../list-page/ListFooter";
-import { ListToolbar } from "../../list-page/ListToolbar";
 import { StatusTag } from "../../list-page/StatusTag";
 
-// Columns of the approved mockup (Kod, Ad, Durum); sized for the left half of the definition screen at 1440.
-const COLUMNS = [
-  { key: "code", label: "Kod", width: 110 },
-  { key: "name", label: "Ad", width: 220 },
-  { key: "status", label: "Durum", width: 90 },
-] as const;
+const COLUMNS = ["Kod", "Ad", "Durum"] as const;
 
 type Props = {
   groups: CustomerGroupItem[];
-  /** Rows after the search. */
   visible: CustomerGroupItem[];
   loading: boolean;
-  search: string;
+  loaded: boolean;
   currentId: string | null;
-  onSearchChange: (value: string) => void;
+  settingsOwner: string | null;
   onRefresh: () => void;
   onCurrentRowChange: (key: string | null) => void;
-  toolsSlot: HTMLDivElement | null;
-  toolsSlotRef: (element: HTMLDivElement | null) => void;
-  /** Shown in the empty list (first group). */
   emptyAction?: ReactNode;
 };
 
-/** Left half of the Cari Grupları definition screen: search, the compact list and its footer. */
 export function CustomerGroupDefinitionList(p: Props) {
-  const active = p.groups.filter((group) => group.isActive).length;
-  const cell = (key: (typeof COLUMNS)[number]["key"], group: CustomerGroupItem): ReactNode => {
-    switch (key) {
-      case "code":
-        return <span className="nx-code">{group.code}</span>;
-      case "name":
-        return group.name;
-      case "status":
-        return <StatusTag tone={group.isActive ? "ok" : "off"}>{group.isActive ? "Aktif" : "Pasif"}</StatusTag>;
-    }
-  };
-  return (
-    <>
-      <ListToolbar
-        search={p.search}
-        onSearchChange={p.onSearchChange}
-        searchLabel="Grup ara"
-        searchPlaceholder="Grup kodu veya adıyla ara"
-        onRefresh={p.onRefresh}
-        refreshLabel="Grupları yenile"
-        toolsSlotRef={p.toolsSlotRef}
-      />
-      <section className="panel list-v2-list">
-        {p.loading && !p.groups.length ? (
-          <div className="cgr-empty" role="status">
-            <span className="cgr-empty-icon">
-              <Users size={19} />
-            </span>
-            <div>
-              <b>Gruplar yükleniyor…</b>
-            </div>
-          </div>
-        ) : p.visible.length > 0 ? (
-          <div className="customer-table-wrap">
-            <AdvancedDataGrid
-              className="customer-table"
-              gridId="customer-groups"
-              initialColumnWidths={COLUMNS.map((column) => column.width)}
-              externalPagination
-              hideSearch
-              enableRowSelection={false}
-              selectable
-              currentRowKey={p.currentId}
-              onCurrentRowChange={p.onCurrentRowChange}
-              toolbarContainer={p.toolsSlot}
-              hideExport
-              aria-label="Cari grubu listesi"
-            >
-              <thead>
-                <tr>
-                  {COLUMNS.map((column) => (
-                    <th key={column.key}>{column.label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {p.visible.map((group) => (
-                  <tr key={group.id}>
-                    {COLUMNS.map((column) => (
-                      <td key={column.key}>{cell(column.key, group)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </AdvancedDataGrid>
-          </div>
-        ) : (
-          <div className="cgr-empty">
-            <span className="cgr-empty-icon">
-              <Users size={19} />
-            </span>
-            <div>
-              <b>{p.groups.length ? "Aramayla eşleşen grup yok" : "Henüz grup tanımı yok"}</b>
-              <p>{p.groups.length ? "Arama ifadesini değiştirip yeniden deneyin." : "Yeni grup ekleyerek başlayın."}</p>
-            </div>
-            {!p.groups.length && p.emptyAction}
-          </div>
-        )}
-        <ListFooter hints="↑↓ listede gez · Tab forma geç · Ctrl+S kaydet · Esc listeye dön · F2 yeni grup">
-          <span>
-            <span>{p.groups.length}</span> <span>grup</span> · <span>{active}</span> <span>aktif</span>
-          </span>
-        </ListFooter>
-      </section>
-    </>
-  );
+  const starting = p.loading && !p.loaded;
+  return <>
+    {p.loading && <span className="page-shell-sr-title" role="status">Gruplar yükleniyor…</span>}
+    <div className="list-workspace-data-surface" aria-busy={p.loading}>
+      <div className="customer-table-wrap tenant-page-data-grid-wrap" inert={p.loading || undefined}>
+        <AdvancedDataGrid
+          className="customer-table tenant-page-grid-table"
+          key={p.settingsOwner ?? "customer-groups"}
+          gridId="customer-groups"
+          settingsOwner={p.settingsOwner}
+          initialColumnWidths={[110, 220, 90]}
+          fillColumns
+          hideSearch hideFilters hideExport hidePivot enableRowSelection={false}
+          selectable currentRowKey={p.currentId} onCurrentRowChange={p.onCurrentRowChange}
+          workspaceSettings
+          clientWorkspaceFooter={{
+            loading: p.loading,
+            refresh: { id: "refresh", label: "Grupları yenile", kind: "normal", run: p.onRefresh },
+            meta: [{ label: "Aktif", value: String(p.groups.filter((group) => group.isActive).length) }],
+          }}
+          aria-label="Cari grubu listesi"
+        >
+          <thead><tr>{COLUMNS.map((label) => <th key={label}>{label}</th>)}</tr></thead>
+          <tbody>
+            {!p.loading && p.loaded && !p.visible.length && <tr className="cgr-empty-row"><td colSpan={4} className="table-empty">
+              <div className="cgr-empty cgr-empty--stacked">
+                <div className="cgr-empty-message">
+                  <span className="cgr-empty-icon"><Users size={19} aria-hidden="true" /></span>
+                  <div>
+                    <b>{p.groups.length ? "Aramayla eşleşen grup yok" : "Henüz grup tanımı yok"}</b>
+                    <p>{p.groups.length ? "Arama ifadesini değiştirip yeniden deneyin." : "Yeni grup ekleyerek başlayın."}</p>
+                  </div>
+                </div>
+                {!p.groups.length && p.emptyAction}
+              </div>
+            </td></tr>}
+            {p.visible.map((group) => <tr key={group.id}>
+              <td><span className="nx-code">{group.code}</span></td>
+              <td>{group.name}</td>
+              <td><StatusTag tone={group.isActive ? "ok" : "off"}>{group.isActive ? "Aktif" : "Pasif"}</StatusTag></td>
+            </tr>)}
+          </tbody>
+        </AdvancedDataGrid>
+      </div>
+      {p.loading && <div className="list-workspace-grid-blocker" data-initial={starting || undefined} aria-hidden="true">
+        {starting && <span className="list-workspace-grid-spinner" />}
+      </div>}
+    </div>
+  </>;
 }

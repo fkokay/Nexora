@@ -1,3 +1,4 @@
+import { listRowAction } from './listRowMenu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingQuotesOperations.fixture.json';
@@ -56,14 +57,14 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
     expect((h.standard.definition as unknown as { template: unknown }).template).toEqual({ name: 'list' });
   });
 
-  it('places real status totals from the API above filters, including an empty status', async () => {
+  it('keeps real status totals from the API below the grid, including an empty status', async () => {
     const { container } = h.setup();
     await waitFor(() => {
-      const cards = container.querySelector('.list-template-indicators');
+      const cards = container.querySelector('.list-workspace-metric-totals');
       const filters = container.querySelector('.list-template-filters');
       expect(cards).not.toBeNull();
       expect(filters).not.toBeNull();
-      expect(cards!.compareDocumentPosition(filters!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(filters!.compareDocumentPosition(cards!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const values = within(cards as HTMLElement).getAllByText(/^(7|12|0)$/).map(element => element.textContent);
       expect(values).toEqual(['7', '12', '0']);
     }, T);
@@ -101,18 +102,20 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
     const write = h.writes().find((call) => call.url === `/api/purchasing/requests/${REQ}/supplier-quotes`)!;
     expect(JSON.parse(write.body!)).toMatchObject({ code: 'TKL-9', supplierId: 's1', lines: [{ requestLineNumber: 1, unitPrice: 35, discountPercent: 0, vatPercent: 20 }] });
     await waitFor(() => {
-      const cards = document.querySelector('.list-template-indicators') as HTMLElement;
+      const cards = document.querySelector('.list-workspace-metric-totals') as HTMLElement;
       expect(within(cards).getByText('8')).toBeTruthy();
       expect(h.gets('/api/purchasing/supplier-quotes').filter(call => query(call.url).get('pageSize') === '50').length).toBeGreaterThan(1);
     }, T);
   });
 
-  it('lists the quotes with the first page size; a selected quote loads its detail and fills the panel', async () => {
+  it('lists the quotes with the first page size; a quote opens its own record information on request', async () => {
     h.setup();
     await h.selectRow('TT-0001');
     await waitFor(() => expect(h.gets(`/api/purchasing/supplier-quotes/${SQ1}`).length).toBeGreaterThan(0), T);
     expect(h.gets('/api/purchasing/supplier-quotes').some(call => query(call.url).get('pageSize') === '50')).toBe(true);
-    await waitFor(() => expect(document.body.textContent).toContain('Teslim 5 iş günü'), T);
+    fireEvent.click(listRowAction(screen.getByText('TT-0001', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }).closest('tr')!, 'Kayıt bilgileri'));
+    const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
+    await waitFor(() => expect(details.textContent).toContain('Teslim 5 iş günü'), T);
     expect(screen.getAllByText('Ege Ambalaj').length).toBeGreaterThan(0);
   });
 
@@ -131,9 +134,12 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
     h.setup();
     await h.selectRow('TT-0001');
     await waitFor(() => expect(h.gets(`/api/purchasing/supplier-quotes/${SQ1}`).length).toBeGreaterThan(0), T);
-    fireEvent.click((await screen.findAllByRole('button', { name: /^Talebi aç/ }, T))[0]);
+    fireEvent.click(listRowAction(screen.getByText('TT-0001', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }).closest('tr')!, 'Kayıt bilgileri'));
+    const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
+    fireEvent.click(await within(details).findByRole('button', { name: /^Talebi aç/ }, T));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
     expect(h.state.navigations[0]).toMatchObject({ page: 'sales-requests', params: { requestId: REQ }, legacy: true });
+    fireEvent.click(within(details).getByRole('button', { name: 'Kapat' }));
     fireEvent.click(await h.menuItem(/^Siparişi aç/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
     expect(h.state.navigations[1]).toMatchObject({ page: 'sales-purchasing', params: { purchaseOrderId: PO } });

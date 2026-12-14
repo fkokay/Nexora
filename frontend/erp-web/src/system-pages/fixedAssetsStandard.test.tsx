@@ -109,8 +109,12 @@ const command = (id: string) => {
   return (id === 'more' ? within(shell).getByRole('button', { name: 'Diğer işlemler' }) : shell.querySelector<HTMLElement>(`[data-command="${id}"]`))!;
 };
 const filters = () => screen.getByRole('region', { name: 'Süzgeçler' });
-const detail = () => document.querySelector('.list-template-detail') as HTMLElement;
-const detailButton = (name: string | RegExp) => within(detail()).queryByRole('button', { name });
+const assetMenu = async (name: string) => {
+  const prior = screen.queryByRole('menu');
+  if (prior) fireEvent.keyDown(prior, { key: 'Escape' });
+  fireEvent.click(within(rowOf(name)).getByRole('button', { name: 'Satır işlemleri' }));
+  return within(await screen.findByRole('menu', {}, T));
+};
 const ready = (id: string) => waitFor(() => expect(command(id).getAttribute('aria-disabled')).not.toBe('true'), T);
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
@@ -147,7 +151,7 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
 
-  it('loads the first page of 25, the four summary metrics and the status labels; details are read only after a selection', async () => {
+  it('loads the first page of 25 with status and amount cells but without summary cards', async () => {
     setup();
     await cell('CNC tezgâhı');
     const list = gets('/api/fixed-assets');
@@ -155,10 +159,8 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
     expect(query(list[0].url).get('pageSize')).toBe('25');
     expect(query(list[0].url).has('status')).toBe(false);
     await waitFor(() => expect(gets('/api/fixed-assets/summary').length).toBeGreaterThan(0), T);
-    const text = () => document.body.textContent ?? '';
-    for (const label of ['Edinim maliyeti', 'Birikmiş amortisman', 'Net defter değeri', 'Bu ay amortisman']) expect(text()).toContain(label);
-    await waitFor(() => expect(text()).toContain('240.000,00'), T);
-    expect(text()).toContain('182.000,00');
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
+    expect(screen.getByText('Kayıtları göster 1–2 / Toplam 2')).toBeTruthy();
     expect(within(rowOf('CNC tezgâhı')).getByText('Etkin').className).toContain('tone-success');
     expect(within(rowOf('Eski forklift')).getByText('Elden çıkarıldı').className).toContain('tone-info');
     expect(rowOf('CNC tezgâhı').textContent).toContain('102.000,00');
@@ -171,7 +173,8 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
     await cell('CNC tezgâhı');
     await waitFor(() => expect(gets('/api/fixed-assets/summary').length).toBeGreaterThan(0), T);
     const before = gets('/api/fixed-assets').length;
-    fireEvent.change(within(filters()).getByLabelText('Durum'), { target: { value: 'Disposed' } });
+    fireEvent.click(within(filters()).getByRole('combobox', { name: 'Durum' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Elden çıkarıldı' }, T));
     await waitFor(() => expect(gets('/api/fixed-assets').length).toBeGreaterThan(before), T);
     expect(query(gets('/api/fixed-assets').at(-1)!.url).get('status')).toBe('Disposed');
     for (const call of gets('/api/fixed-assets/summary')) expect(query(call.url).has('status')).toBe(false);
@@ -193,25 +196,24 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
     expect(navigations[2]).toMatchObject({ page: 'fixed-asset-card', params: { assetId: A2 } });
   });
 
-  it('kart grubu: Sil ve Eski ekranda aç yok; amortisman, elden çıkarma ve Zimmetle yalnız etkin kıymette', async () => {
+  it('offers only applicable actions through row menus without a preview panel', async () => {
     setup();
     await select('CNC tezgâhı');
-    await waitFor(() => expect(detailButton(/^Aç/)).not.toBeNull(), T);
-    for (const name of ['Amortismanı kaydet', 'Elden çıkar', 'Zimmetle']) await waitFor(() => expect(detailButton(name)).not.toBeNull(), T);
-    expect(screen.queryByRole('button', { name: /^Sil/ })).toBeNull();
-    expect(screen.queryByText('Eski ekranda aç')).toBeNull();
-    await select('Eski forklift');
-    await waitFor(() => expect(detailButton('Amortismanı kaydet')).toBeNull(), T);
-    expect(detailButton('Elden çıkar')).toBeNull();
-    expect(detailButton('Zimmetle')).toBeNull();
-    expect(detailButton(/^Aç/)).not.toBeNull();
+    const active = await assetMenu('CNC tezgâhı');
+    for (const name of ['Kıymet kartını aç', 'Amortismanı kaydet', 'Elden çıkar', 'Zimmetle']) expect(active.getByRole('menuitem', { name })).toBeTruthy();
+    expect(active.queryByRole('menuitem', { name: 'Sil' })).toBeNull();
+    expect(active.queryByRole('menuitem', { name: 'Eski ekranda aç' })).toBeNull();
+    const disposed = await assetMenu('Eski forklift');
+    for (const name of ['Amortismanı kaydet', 'Elden çıkar', 'Zimmetle']) expect(disposed.queryByRole('menuitem', { name })).toBeNull();
+    expect(disposed.getByRole('menuitem', { name: 'Kıymet kartını aç' })).toBeTruthy();
+    expect(document.querySelector('.list-template-detail')).toBeNull();
+    expect(writes()).toEqual([]);
   });
 
   it('Zimmetle opens the legacy fixed asset screen (no assignment write in v1)', async () => {
     setup();
     await select('CNC tezgâhı');
-    await waitFor(() => expect(detailButton('Zimmetle')).not.toBeNull(), T);
-    fireEvent.click(detailButton('Zimmetle')!);
+    fireEvent.click((await assetMenu('CNC tezgâhı')).getByRole('menuitem', { name: 'Zimmetle' }));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'fixed-assets', legacy: true });
     expect(writes()).toEqual([]);
@@ -221,8 +223,7 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
     setup();
     await select('CNC tezgâhı');
     await waitFor(() => expect(gets(`/api/fixed-assets/${A1}/depreciation-schedule`).length).toBeGreaterThan(0), T);
-    await waitFor(() => expect(detailButton('Amortismanı kaydet')).not.toBeNull(), T);
-    fireEvent.click(detailButton('Amortismanı kaydet')!);
+    fireEvent.click((await assetMenu('CNC tezgâhı')).getByRole('menuitem', { name: 'Amortismanı kaydet' }));
     const dialog = await screen.findByRole('dialog', { name: /Amortismanı kaydet/ }, T);
     await waitFor(() => expect(dialog.textContent).toContain('01.11.2026'), T);
     expect(dialog.textContent).toContain('2.000,00');
@@ -242,8 +243,7 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
   it('Elden çıkar defaults today and 0, asks first and posts the disposal with an idempotency key', async () => {
     setup();
     await select('CNC tezgâhı');
-    await waitFor(() => expect(detailButton('Elden çıkar')).not.toBeNull(), T);
-    fireEvent.click(detailButton('Elden çıkar')!);
+    fireEvent.click((await assetMenu('CNC tezgâhı')).getByRole('menuitem', { name: 'Elden çıkar' }));
     const dialog = await screen.findByRole('dialog', { name: /Elden çıkarma kaydı/ }, T);
     expect(input('cikarmaTarihi').value).toBe(isoToDisplay(today()));
     expect(input('cikarmaTahsilati').value).toBe('0');
@@ -257,14 +257,13 @@ describe('Duran Varlıklar standart tanımı', { timeout: 30000 }, () => {
     expect(JSON.parse(writes()[0].body!)).toEqual({ disposalDate: today(), proceedsBase: 50000, reason: 'Satış', idempotencyKey: expect.stringMatching(GUID) });
   });
 
-  it('kart grubu: empty state, then monthly depreciation, current assignee and linked invoice of the selected asset', async () => {
+  it('opens the separate asset record for detailed monthly, assignee and invoice information', async () => {
     setup();
-    await cell('CNC tezgâhı');
-    expect(document.querySelector('.list-template-detail')).toBeNull();
     await select('CNC tezgâhı');
-    const text = () => document.body.textContent ?? '';
-    await waitFor(() => expect(text()).toContain('P-001 · Ayşe Yılmaz'), T);
-    expect(text()).toContain('Aylık amortisman');
-    expect(text()).toContain('AF-2026-0007');
+    await waitFor(() => expect(gets('/api/fixed-assets/' + A1).length).toBeGreaterThan(0), T);
+    expect(document.querySelector('.list-template-detail')).toBeNull();
+    fireEvent.click((await assetMenu('CNC tezgâhı')).getByRole('menuitem', { name: 'Kıymet kartını aç' }));
+    await waitFor(() => expect(navigations).toContainEqual(expect.objectContaining({ page: 'fixed-asset-card', params: { assetId: A1 } })), T);
+    expect(writes()).toEqual([]);
   });
 });

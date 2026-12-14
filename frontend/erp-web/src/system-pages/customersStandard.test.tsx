@@ -35,6 +35,7 @@ const rows = () => [customer(C1, 'C-1001', 'FATİH KOKAY'), customer(C2, 'C-1002
 
 type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
+let pendingListRead: Promise<void> | null = null;
 let deleteConflicts = new Set<string>();
 let navigations: WorkspaceOpenRequest[] = [];
 const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
@@ -71,15 +72,16 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(role = 'TenantAdmin', operations: unknown = catalog) {
+function setup(role = 'TenantAdmin', operations: unknown = catalog, source: 'standard' | 'override' = 'standard') {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
-        screenKey: KEY, source: 'standard', standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
+        screenKey: KEY, source, standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
     }
     if (endpoint === '/api/custom-pages/erp-operations') return operations;
     const method = init?.method ?? 'GET';
     calls.push({ url: endpoint, method, body: typeof init?.body === 'string' ? init.body : undefined });
+    if (method === "GET" && endpoint.split("?")[0] === "/api/customers" && pendingListRead) await pendingListRead;
     return respond(endpoint, method);
   });
   return render(
@@ -120,7 +122,7 @@ const select = async (name: string, id: string) => {
 };
 
 beforeEach(() => {
-  calls = []; navigations = []; deletions = []; deleteConflicts = new Set(); api.mockReset(); localStorage.clear();
+  calls = []; navigations = []; deletions = []; pendingListRead = null; deleteConflicts = new Set(); api.mockReset(); localStorage.clear();
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
   window.addEventListener(RECORDS_DELETED_EVENT, onDeleted);
 });
@@ -138,7 +140,168 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
 
-  it('loads the first page of 25 and the counters with one counts request', async () => {
+  it.each(['standard', 'override'] as const)('uses flat heading and filter styling only for standard customer lists (%s)', async (source) => {
+    setup('TenantAdmin', catalog, source);
+    await screen.findByRole('heading', { name: /^Cari Hesaplar$/ }, T);
+    const page = document.querySelector('main.tenant-custom-page');
+    expect(page?.getAttribute('data-flat-standard-list')).toBe(source === 'standard' ? KEY : null);
+    expect(page?.querySelector('.list-template-filters > .tenant-page-filter-bar')).toBeTruthy();
+    expect(page?.querySelectorAll('.list-template-indicators > article')).toHaveLength(source === 'standard' ? 0 : 4);
+  });
+
+  it('docks the filters next to the standard grid and keeps the heading search bound to the server', async () => {
+    setup();
+    const search = await screen.findByRole('searchbox', { name: 'Cari ara' }, T);
+    expect(search.closest('header')).toBeTruthy();
+    const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const toggle = screen.getByRole('button', { name: 'Filtre paneli' });
+    expect(within(panel).queryByRole('button', { name: 'Filtre panelini kapat' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Filtre paneli' })).toHaveLength(1);
+    expect(panel.closest('.list-workspace')?.querySelector('[role="toolbar"]')).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.hidden).toBe(true);
+    fireEvent.click(toggle);
+    const status = within(panel).getByRole('combobox', { name: 'Durum' });
+    expect(status.getAttribute('data-placeholder')).toBe('true');
+    expect(status.textContent).toBe('Tümü');
+    fireEvent.keyDown(status, { key: 'ArrowDown' });
+    const options = screen.getByRole('listbox', { name: 'Durum' });
+    expect(within(options).queryByRole('option', { name: 'Tümü' })).toBeNull();
+    expect(within(options).getByRole('option', { name: 'Aktif' })).toBeTruthy();
+    expect(within(options).getByRole('option', { name: 'Pasif' })).toBeTruthy();
+    fireEvent.keyDown(status, { key: 'Escape' });
+    expect(status.getAttribute('aria-expanded')).toBe('false');
+    expect(status.textContent).toBe('Tümü');
+    fireEvent.click(status);
+    fireEvent.click(within(screen.getByRole('listbox', { name: 'Durum' })).getByRole('option', { name: 'Aktif' }));
+    expect(status.getAttribute('data-placeholder')).toBeNull();
+    expect(status.textContent).toBe('Aktif');
+    expect(within(panel).queryByRole('button', { name: 'Temizle' })).toBeNull();
+    expect(within(panel).queryByRole('group', { name: 'Etkin süzgeçler' })).toBeNull();
+    await waitFor(() => expect(gets('/api/customers').some(({ url }) => query(url).get('status') === 'Active')).toBe(true), T);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Durum seçimini temizle' }));
+    expect(status.getAttribute('data-placeholder')).toBe('true');
+    fireEvent.change(search, { target: { value: 'tekstil' } });
+    await waitFor(() => expect(gets('/api/customers').some(({ url }) => query(url).get('q') === 'tekstil')).toBe(true), T);
+    fireEvent.change(search, { target: { value: '' } });
+    expect((search as HTMLInputElement).value).toBe('');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('keeps the same grid surface while the initial and refresh requests load', async () => {
+    let finishInitial!: () => void;
+    pendingListRead = new Promise<void>((resolve) => { finishInitial = resolve; });
+    setup();
+    const surface = () => document.querySelector('.list-workspace-data-surface');
+    try {
+      await waitFor(() => expect(surface()?.getAttribute('aria-busy')).toBe('true'), T);
+      expect(surface()?.querySelector('.list-workspace-grid-blocker')?.getAttribute('data-initial')).toBe('true');
+      expect(surface()?.querySelector('.list-workspace-grid-spinner')).toBeTruthy();
+    } finally {
+      finishInitial();
+      pendingListRead = null;
+    }
+    await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
+    const existing = surface();
+    const pager = screen.getByRole('navigation', { name: 'Sayfalama' });
+    const refresh = within(pager).getByRole('button', { name: 'Yenile' });
+    let finishRefresh!: () => void;
+    pendingListRead = new Promise<void>((resolve) => { finishRefresh = resolve; });
+    try {
+      fireEvent.click(refresh);
+      await waitFor(() => expect(surface()?.getAttribute('aria-busy')).toBe('true'), T);
+      expect(surface()).toBe(existing);
+      expect(surface()?.textContent).toContain('FATİH KOKAY');
+      expect(surface()?.querySelector('.tenant-page-data-grid-wrap')?.hasAttribute('inert')).toBe(true);
+      expect(surface()?.querySelector('.list-workspace-grid-spinner')).toBeNull();
+      expect(refresh.querySelector('.list-workspace-refresh-spinning')).toBeTruthy();
+      expect((refresh as HTMLButtonElement).disabled).toBe(true);
+    } finally {
+      finishRefresh();
+      pendingListRead = null;
+    }
+    await waitFor(() => expect(surface()?.getAttribute('aria-busy')).toBe('false'), T);
+    expect(surface()?.querySelector('.list-workspace-grid-blocker')).toBeNull();
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('changes page size, opens footer settings, and toggles grid presentation without a write', async () => {
+    setup();
+    await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
+    expect(document.querySelector('.list-workspace-results .advanced-grid > .advanced-grid-toolbar')).toBeNull();
+    expect(document.querySelector('header .list-v2-count')).toBeNull();
+    const commands = screen.getByRole('toolbar', { name: 'İşlemler' });
+    expect(within(commands).getByRole('button', { name: 'Görüntüle' }).querySelector('svg.lucide-eye')).toBeTruthy();
+    const actionsHeader = screen.getByRole('columnheader', { name: 'İşlemler' });
+    expect(actionsHeader.textContent).toBe('');
+    expect(within(actionsHeader).queryByRole('button')).toBeNull();
+    expect(gridRows()[0].querySelector('.tenant-page-row-actions button')).toBeTruthy();
+    const paging = screen.getByRole('navigation', { name: 'Sayfalama' });
+    const refresh = within(paging).getByRole('button', { name: 'Yenile' });
+    expect(within(screen.getByRole('toolbar', { name: 'İşlemler' })).queryByRole('button', { name: 'Yenile' })).toBeNull();
+    const callsBeforeRefresh = gets('/api/customers').length;
+    fireEvent.click(refresh);
+    await waitFor(() => expect(gets('/api/customers').length).toBeGreaterThan(callsBeforeRefresh), T);
+    expect(screen.getByText('Kayıtları göster 1–2 / Toplam 2')).toBeTruthy();
+    const size = screen.getByRole('combobox', { name: 'Sayfa başına' });
+    fireEvent.change(size, { target: { value: '50' } });
+    await waitFor(() => expect(gets('/api/customers').some(({ url }) => query(url).get('pageSize') === '50' && query(url).get('page') === '1')).toBe(true), T);
+    const details = document.querySelector<HTMLDetailsElement>('.list-workspace-pager .list-workspace-settings-menu')!;
+    expect(details).toBeTruthy();
+    fireEvent.click(details.querySelector('summary')!);
+    expect(details.open).toBe(true);
+    expect(within(details).getByRole('group', { name: 'Görünen sütunlar' })).toBeTruthy();
+    expect(within(details).queryByRole('spinbutton', { name: /Döviz sütun genişliği/ })).toBeNull();
+    expect(within(details).getByRole('button', { name: 'Sütunları ayarla' })).toBeTruthy();
+    fireEvent.click(within(details).getByRole('button', { name: 'Elle düzenle' }));
+    expect(within(details).getByRole('spinbutton', { name: /Döviz sütun genişliği/ })).toBeTruthy();
+    fireEvent.change(within(details).getByRole('combobox', { name: 'Ünvan pin' }), { target: { value: 'left' } });
+    const pinned = gridRows()[0].querySelector<HTMLElement>('td.advanced-grid-pinned')!;
+    expect(pinned.style.position).toBe('sticky');
+    // No inline solid surface may mask the workspace stripe or hover tint, even in a pinned column.
+    expect(pinned.style.background).toBe('');
+    expect(within(details).queryByText('Tablo araçları')).toBeNull();
+    expect(within(details).queryByRole('button', { name: 'CSV' })).toBeNull();
+    expect(within(details).queryByRole('button', { name: 'Pivot görünümü' })).toBeNull();
+    expect(within(screen.getByRole('toolbar', { name: 'İşlemler' })).getByRole('button', { name: /^Excel$/ })).toBeTruthy();
+    fireEvent.click(within(details).getByRole('button', { name: 'Görünüme dön' }));
+    const stripes = within(details).getByRole('switch', { name: 'Çizgili satırlar' });
+    fireEvent.click(stripes);
+    const grid = document.querySelector('.advanced-grid');
+    expect(grid?.getAttribute('data-workspace-stripes')).toBe('false');
+    for (const [name, attribute, value] of [
+      ['Izgara çizgileri', 'lines', 'false'],
+      ['Dönüşümlü sütunlar', 'columns', 'true'],
+      ['Fare üzerine geldiğinde', 'hover', 'false'],
+    ]) {
+      fireEvent.click(within(details).getByRole('switch', { name }));
+      expect(grid?.getAttribute('data-workspace-' + attribute)).toBe(value);
+    }
+    fireEvent.keyDown(stripes, { key: 'Escape' });
+    expect(details.open).toBe(false);
+    expect(document.activeElement).toBe(details.querySelector('summary'));
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('opens the specific row read-only and confirms before deleting the same row', async () => {
+    setup();
+    await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
+    const row = gridRows()[1];
+    const trigger = within(row).getByRole('button', { name: 'Satır işlemleri' });
+    fireEvent.click(trigger);
+    const menu = await screen.findByRole('menu', {}, T);
+    expect(within(menu).getByRole('menuitem', { name: 'Düzenle' })).toBeTruthy();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Görüntüle' }));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'customer-create', params: { customerId: C2, mode: 'view' } }), T);
+    fireEvent.click(trigger);
+    fireEvent.click(within(await screen.findByRole('menu', {}, T)).getByRole('menuitem', { name: 'Sil' }));
+    const confirmation = await screen.findByRole('alertdialog', {}, T);
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Vazgeç' }));
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('loads the first page of 25 without summary cards on the standard workspace', async () => {
     setup();
     await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
     const list = gets('/api/customers');
@@ -146,7 +309,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(query(list[0].url).get('page')).toBe('1');
     expect(query(list[0].url).get('pageSize')).toBe('25');
     await waitFor(() => expect(gets('/api/customers/counts')).toHaveLength(1), T);
-    await waitFor(() => expect(document.body.textContent).toContain('tüm kayıtlar · 121 aktif'), T);
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
     // Satır görünümleri: tür ve durum etiketleri.
     expect(screen.getAllByText('Müşteri & Tedarikçi').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Aktif').length).toBeGreaterThan(0);
@@ -155,6 +318,8 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
   it('Aç opens the card standard with customerId; Yeni opens an empty card', async () => {
     setup();
     await select('FATİH KOKAY', C1);
+    expect(document.querySelector('.list-workspace-results .list-template-detail')).toBeNull();
+    expect(document.querySelector('.list-workspace-results .list-template-list.is-full-width')).toBeTruthy();
     fireEvent.click(command('open'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toEqual({ page: 'customer-create', params: { customerId: C1 }, replace: false, from: KEY });
@@ -193,9 +358,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
   it('sales document starts are disabled for a supplier', async () => {
     setup();
     await select('ÖRNEK TEKSTİL', C2);
-    const panelAction = within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: 'Yeni sipariş' }) as HTMLButtonElement;
-    expect(panelAction.disabled).toBe(true);
-    expect(panelAction.title).toContain('yalnız müşteri ve bayi kartlarında');
+    expect(document.querySelector('.list-workspace-results .list-template-detail')).toBeNull();
     const item = await menuItem(/Yeni sipariş/);
     // Kabuk menüsünde pasif öğe `disabled` olur; nedeni başlıkta (title) yazar.
     expect(item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true').toBe(true);
@@ -219,8 +382,8 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(Object.keys(body).filter((key) => key.includes('.'))).toEqual([]);
   });
 
-  it('detail card follows the shared customer summary: subtitle, balance, facts and compact actions', async () => {
-    setup();
+  it('preserves the shared sidebar for published overrides', async () => {
+    setup('TenantAdmin', catalog, 'override');
     await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
     // Liste kalıbı: seçim yokken detay çizilmez; panel düğmesi yok.
     expect(screen.queryByRole('button', { name: 'Detay paneli' })).toBeNull();
@@ -260,8 +423,8 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(within(secondFacts).getByText('Vergi no').nextElementSibling?.textContent).toBe('—');
   });
 
-  it('header Aç opens the selected customer card through the standard navigation action', async () => {
-    setup();
+  it('sidebar Aç still opens the selected customer card for published overrides', async () => {
+    setup('TenantAdmin', catalog, 'override');
     await select('FATİH KOKAY', C1);
     fireEvent.click(within(document.querySelector('.tenant-page-detail') as HTMLElement).getByRole('button', { name: /Aç/ }));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
@@ -344,26 +507,44 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(screen.getByRole('toolbar', { name: 'Toplu işlemler' })).toBeTruthy();
   });
 
-  it('Cari türü and Durum are filters of the filter bar; the Pasif card sets Durum and clears it again', async () => {
+  it('Cari türü and Durum remain operable without a duplicate Pasif card', async () => {
     setup();
     await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
     const bar = document.querySelector<HTMLElement>('.tenant-page-filter-bar')!;
-    const filterSelect = (label: string) => [...bar.querySelectorAll('label')].find((item) => item.querySelector('span')?.textContent === label)!.querySelector('select')!;
-    // Ayrı "Süzgeçler" kartı ve seçim çipleri yok: iki seçim süzgeç alanının satırında.
-    expect([...filterSelect('Cari türü').options].map((option) => option.textContent))
-      .toEqual(['Tümü', 'Müşteri', 'Tedarikçi', 'Müşteri & Tedarikçi', 'Bayi', 'Personel']);
-    expect([...filterSelect('Durum').options].map((option) => option.textContent)).toEqual(['Tümü', 'Aktif', 'Pasif']);
+    const filterSelect = (label: string) => within(bar).getByRole('combobox', { name: label });
+    expect(filterSelect('Cari türü').textContent).toBe('Tümü');
+    expect(filterSelect('Durum').textContent).toBe('Tümü');
+    fireEvent.click(filterSelect('Durum'));
+    expect(within(screen.getByRole('listbox', { name: 'Durum' })).getAllByRole('option').map(option => option.textContent)).toEqual(['Aktif', 'Pasif']);
+    fireEvent.keyDown(filterSelect('Durum'), { key: 'Escape' });
+    fireEvent.click(filterSelect('Cari türü'));
+    const choices = within(screen.getByRole('listbox', { name: 'Cari türü' }));
+    expect(choices.getAllByRole('option').map(option => option.textContent))
+      .toEqual(['Müşteri', 'Tedarikçi', 'Müşteri & Tedarikçi', 'Bayi', 'Personel']);
     expect(document.querySelector('.tenant-page-form-card:not(.tenant-page-filter-bar)')).toBeNull();
-    fireEvent.change(filterSelect('Cari türü'), { target: { value: 'Supplier' } });
+    fireEvent.click(choices.getByRole('option', { name: /^Tedarikçi$/ }));
     await waitFor(() => expect(query(gets('/api/customers').at(-1)!.url).get('type')).toBe('Supplier'), T);
-    // Pasif göstergesi süzgeç alanının Durum süzgecini "Pasif" yapar; ikinci tıklama temizler.
-    const pasif = await screen.findByRole('button', { name: /Pasif/ }, T);
-    fireEvent.click(pasif);
+    expect(screen.queryByRole('button', { name: /^Pasif/ })).toBeNull();
+    fireEvent.click(filterSelect('Durum'));
+    fireEvent.click(within(screen.getByRole('listbox', { name: 'Durum' })).getByRole('option', { name: 'Pasif' }));
     await waitFor(() => expect(query(gets('/api/customers').at(-1)!.url).get('status')).toBe('Inactive'), T);
-    expect(filterSelect('Durum').value).toBe('Inactive');
-    fireEvent.click(pasif);
-    await waitFor(() => expect(filterSelect('Durum').value).toBe(''), T);
+    expect(filterSelect('Durum').textContent).toBe('Pasif');
+    fireEvent.click(within(bar).getByRole('button', { name: 'Durum seçimini temizle' }));
+    await waitFor(() => expect(filterSelect('Durum').getAttribute('data-placeholder')).toBe('true'), T);
     await waitFor(() => expect(query(gets('/api/customers').at(-1)!.url).get('status')).toBeNull(), T);
+    const search = screen.getByRole('searchbox', { name: 'Cari ara' });
+    fireEvent.change(search, { target: { value: 'kal' } });
+    const reset = within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' });
+    expect((reset as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(reset);
+    await waitFor(() => {
+      expect((search as HTMLInputElement).value).toBe('');
+      expect(filterSelect('Cari türü').getAttribute('data-placeholder')).toBe('true');
+      expect((reset as HTMLButtonElement).disabled).toBe(true);
+      const latest = query(gets('/api/customers').at(-1)!.url);
+      expect(latest.get('type')).toBeNull();
+      expect(latest.get('q')).toBeNull();
+    }, T);
   });
 
   it('the row open button (Aç, rowOpenAction) is not drawn as a loose button under the list', async () => {

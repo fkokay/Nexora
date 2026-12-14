@@ -1,3 +1,4 @@
+import { listRowAction, openListRowMenu } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -85,12 +86,12 @@ function setup(role = 'TenantAdmin') {
 
 const T = { timeout: 10000 };
 const selectedRow = () => screen.getAllByRole('row').find((row) => row.querySelector('td') && row.textContent?.includes(selectedCode))!;
-const command = (id: string) => id === 'new' || id === 'more' ? screen.getByRole('toolbar', { name: '\u0130\u015flemler' }).querySelector<HTMLElement>(`[data-command="${id}"]`)! : within(selectedRow()).getByRole('button', { name: id === 'open' ? 'A\u00e7' : id });
+const command = (id: string) => id === 'new' || id === 'more' ? screen.getByRole('toolbar', { name: '\u0130\u015flemler' }).querySelector<HTMLElement>(`[data-command="${id}"]`)! : listRowAction(selectedRow(), id === 'open' ? 'A\u00e7' : id);
 const ready = (id: string) => waitFor(() => expect(command(id).getAttribute('aria-disabled')).not.toBe('true'), T);
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
-const menuItem = async (name: RegExp) => within(selectedRow()).findByRole('button', { name }, T);
+const menuItem = async (name: RegExp) => listRowAction(selectedRow(), name);
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 const select = async (code: string, id: string) => {
   selectedCode = code;
@@ -134,7 +135,8 @@ describe('Yevmiye Defterleri standart tanımı', { timeout: 30000 }, () => {
     expect(query(list.url).get('page')).toBe('1');
     expect(query(list.url).get('pageSize')).toBe('50');
     expect(document.body.textContent).toContain('Satış faturası');
-    await waitFor(() => expect(document.querySelector('.list-v2-title')?.textContent ?? '').toContain('3'), T);
+    expect(document.querySelector('.list-v2-title')?.textContent).not.toContain('3');
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Liste özeti' }).textContent).toContain('3'), T);
     fireEvent.click(command('new'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'finance-journal-voucher-document' });
@@ -173,13 +175,13 @@ describe('Yevmiye Defterleri standart tanımı', { timeout: 30000 }, () => {
   it('reversal is disabled when the server says canReverse false, and for a non-admin', async () => {
     setup();
     await select('YF-0003', J3);
-    expect(within(selectedRow()).queryByRole('button', { name: /Ters kay\u0131t olu\u015ftur/ })).toBeNull();
+    expect((within(selectedRow()).queryByRole('button', { name: 'Satır işlemleri' }) ? openListRowMenu(selectedRow()).queryByRole('menuitem', { name: /Ters kay\u0131t olu\u015ftur/ }) : null)).toBeNull();
     closeMenu();
     cleanup();
     calls = [];
     setup('TenantUser');
     await select('YF-0001', J1);
-    expect(within(selectedRow()).queryByRole('button', { name: /Ters kay\u0131t olu\u015ftur/ })).toBeNull();
+    expect((within(selectedRow()).queryByRole('button', { name: 'Satır işlemleri' }) ? openListRowMenu(selectedRow()).queryByRole('menuitem', { name: /Ters kay\u0131t olu\u015ftur/ }) : null)).toBeNull();
     closeMenu();
     expect(writes()).toEqual([]);
   });

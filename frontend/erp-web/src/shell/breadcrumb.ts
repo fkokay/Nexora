@@ -1,3 +1,4 @@
+import { projectIdFromPage } from "../operational-projects/projectWorkspace";
 import { SUBROUTE_PARENTS } from "./moduleMenus";
 
 export type Crumb = { label: string; page?: string };
@@ -23,11 +24,12 @@ export function subrouteCrumbs(input: {
   labelOf: (page: string) => string;
   recordTitle?: string | null;
 }): Crumb[] | null {
-  const parent = SUBROUTE_PARENTS[input.page];
+  const project = !!projectIdFromPage(input.page);
+  const parent = project ? "projects" : SUBROUTE_PARENTS[input.page];
   if (!parent) return null;
   const crumbs: Crumb[] = [];
   crumbs.push({ label: input.labelOf(parent), page: parent });
   const label = input.labelOf(input.page);
-  crumbs.push({ label: input.recordTitle?.trim() || (VIEW_SUBROUTES.has(input.page) ? label : newRecordLabel(label, input.locale)) });
+  crumbs.push({ label: input.recordTitle?.trim() || (project || VIEW_SUBROUTES.has(input.page) ? label : newRecordLabel(label, input.locale)) });
   return crumbs;
 }

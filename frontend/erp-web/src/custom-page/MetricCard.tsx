@@ -1,7 +1,10 @@
-import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { METRIC_ICONS as ICONS } from "./metricIcons";
 import { sparklinePath, type Tone } from "./cellFormat";
 import { metricCompareText, type MetricCompare } from "./metricCompare";
+
+/** The docked list keeps operational values and filter shortcuts, not summary cards. */
+export const InlineListMetricContext = createContext(false);
 
 const TREND_WIDTH = 70;
 const TREND_HEIGHT = 26;
@@ -12,6 +15,15 @@ export function MetricCard({ title, value, description, tone, icon, trend, activ
   active?: boolean; onActivate?: () => void; hasError?: boolean; footer?: ReactNode; style: CSSProperties;
   compare?: MetricCompare | null; size?: "sm" | "lg";
 }) {
+  const inline = useContext(InlineListMetricContext);
+  if (inline) {
+    const content = <><span className="tenant-metric-label">{title}</span>{value}
+      {compare && <small className={`tenant-metric-compare is-${compare.direction}`}>{metricCompareText(compare)}</small>}
+      {description && <small>{description}</small>}{footer}</>;
+    return onActivate && !hasError
+      ? <button type="button" className="list-workspace-metric-filter" aria-pressed={!!active} onClick={onActivate}>{content}</button>
+      : <div className={`list-workspace-metric-value tone-${tone}${hasError ? " is-error" : ""}`}>{content}</div>;
+  }
   const Icon = icon && Object.hasOwn(ICONS, icon) ? ICONS[icon] : undefined;
   const path = trend ? sparklinePath(trend, TREND_WIDTH, TREND_HEIGHT) : "";
   const interactive = onActivate && !hasError

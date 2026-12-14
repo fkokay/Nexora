@@ -16,7 +16,7 @@ describe("shared page heading contract", () => {
     const frame = container.querySelector<HTMLElement>(".nx-page-heading")!;
     expect(within(frame).getByRole("heading", { name: "Cari Bakiye Listesi" })).toBeTruthy();
     expect(within(frame).getByRole("navigation", { name: "Sayfa yolu" }).closest(".nx-page-heading__crumbs")).toBeTruthy();
-    expect(frame.querySelector(".nx-page-heading__identity .list-v2-count")?.textContent).toBe("3 cari");
+    expect(frame.querySelector(".nx-page-heading__identity .list-v2-count")).toBeNull();
     expect(frame.querySelector(".nx-page-heading__actions .list-v2-export-slot")).toBeTruthy();
     fireEvent.click(within(frame).getByRole("button", { name: "Yenile" }));
     expect(refresh).toHaveBeenCalledOnce();

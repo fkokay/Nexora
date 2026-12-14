@@ -200,7 +200,7 @@ describe('kalıplı sayfada komutlar', () => {
     expect(screen.getAllByRole('toolbar')).toHaveLength(1);
     expect(screen.getByRole('toolbar').getAttribute('aria-label')).toBe('İşlemler');
     expect(within(shellBar()).getAllByRole('button').map((button) => button.textContent))
-      .toEqual(['Yeni', 'Düzenle', 'Görüntüle', 'Yenile', 'Filtre', 'Yazdır', 'Excel', 'Rapor', '⋯', 'Sil']);
+      .toEqual(['Yeni', 'Düzenle', 'Görüntüle', 'Yenile', 'Yazdır', 'Excel', 'Rapor', '⋯', 'Sil']);
   });
 
   it('hiddenCommands hide the command and its shortcut', async () => {
@@ -360,16 +360,15 @@ describe('kalıplı sayfada komutlar', () => {
     expect(downloadCsv.mock.calls[0][0]).toBe('p.csv');
   });
 
-  it('titleCount shows the bound total next to the title', async () => {
+  it('record count stays out of the heading even when configured in an older definition', async () => {
     const { container } = setup(listPage());
     await listReady();
-    await waitFor(() => expect(container.querySelector('.list-v2-count')?.textContent).toContain('1.248'), T);
+    expect(container.querySelector('.list-v2-count')).toBeNull();
     cleanup();
     // titleCount yoksa kalıbın sayısı (listenin satır sayısı).
     const { container: plain } = setup(listPage(listBar({ titleCount: '' })));
     await listReady();
-    await waitFor(() => expect(plain.querySelector('.list-v2-count')?.textContent).toContain('2'), T);
-    expect(plain.querySelector('.list-v2-count')?.textContent).not.toContain('1.248');
+    expect(plain.querySelector('.list-v2-count')).toBeNull();
     cleanup();
     // Studio'da kapatılan sayı ("off") hiç çizilmez; "off" metni de görünmez.
     const { container: off } = setup(listPage(listBar({ titleCount: 'off' })));
@@ -378,12 +377,10 @@ describe('kalıplı sayfada komutlar', () => {
     expect(off.textContent).not.toContain('off');
   });
 
-  it('Filtre and Ctrl+F focus focusInput', async () => {
+  it('search-only lists hide the filter button but keep Ctrl+F', async () => {
     setup(listPage());
     await listReady();
-    fireEvent.click(command('filter')!);
-    expect(document.activeElement?.id).toBe('page-input-suzgec');
-    (document.activeElement as HTMLElement).blur();
+    expect(command('filter')).toBeNull();
     fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true });
     expect(document.activeElement?.id).toBe('page-input-suzgec');
   });

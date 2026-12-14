@@ -27,9 +27,9 @@ describe("native shared ERP headings", () => {
 
   it("retains contract result count, translated toolbar, disabled export and refresh", () => {
     const onRefresh = vi.fn(), onExportXlsx = vi.fn();
-    const { container } = render(<ContractsPageHeader total={3} canEdit={false} canExport={false} tx={text => text}
+    const { container } = render(<ContractsPageHeader canEdit={false} canExport={false} tx={text => text}
       onCreate={vi.fn()} onRefresh={onRefresh} onExportXlsx={onExportXlsx} onExportCsv={vi.fn()} />);
-    expect(container.querySelector(".nx-page-heading__identity")?.textContent).toContain("3 kayıt");
+    expect(container.querySelector(".list-v2-count")).toBeNull();
     const toolbar = screen.getByRole("toolbar", { name: "İşlemler" });
     expect(toolbar.closest(".nx-page-heading__actions")).toBeTruthy();
     expect(within(toolbar).queryByRole("button", { name: "Yeni sözleşme" })).toBeNull();

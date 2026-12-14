@@ -1,0 +1,198 @@
+/* Only the standard account-statement screen opts into these styles. */
+.customer-ledger-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .customer-ledger-picker > label {
+  flex: none;
+  width: auto !important; /* Inline form cards otherwise stretch labels across the control. */
+  margin: 0;
+}
+
+#root .app-shell .tenant-custom-page .customer-ledger-picker .searchable-record-trigger {
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+  height: var(--nx-control-h);
+  min-height: var(--nx-control-h);
+  padding-block: 0;
+}
+
+#root .app-shell [data-ledger-standard] .customer-ledger-empty-list {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+}
+#root .app-shell [data-ledger-standard] .list-workspace .customer-ledger-empty-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  border-end-start-radius: var(--list-workspace-results-start-corner);
+  border-end-end-radius: var(--list-workspace-inner-corner);
+}
+#root .app-shell [data-ledger-standard] .list-workspace .customer-ledger-empty-list > .customer-ledger-empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.customer-ledger-empty-columns { max-width: 100%; overflow-x: auto; }
+.customer-ledger-empty-columns:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: -2px; }
+#root .app-shell [data-ledger-standard] .customer-ledger-empty-columns table {
+  width: 100%;
+  min-width: 840px;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+#root .app-shell [data-ledger-standard] .customer-ledger-empty-columns th {
+  height: 34px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--workspace-reference-line, var(--nx-line));
+  border-inline-end: 1px solid var(--workspace-reference-line, var(--nx-line));
+  background: var(--workspace-reference-head, var(--nx-table-head));
+  color: var(--workspace-reference-text, var(--nx-text));
+  text-align: start;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#root .app-shell [data-ledger-standard] .customer-ledger-empty-columns th:last-child { border-inline-end: 0; }
+.customer-ledger-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 214px;
+  padding: 22px 16px;
+  color: var(--nx-text);
+  text-align: center;
+}
+.customer-ledger-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-primary-strong);
+  background: var(--nx-line-soft);
+}
+.customer-ledger-empty-copy { min-width: 0; }
+.customer-ledger-empty-copy strong { font-size: 14px; font-weight: 650; }
+.customer-ledger-empty-copy p { margin: 4px 0 0; color: var(--nx-muted); font-size: 12px; line-height: 1.45; }
+
+#root .app-shell .tenant-custom-page .customer-ledger-empty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  min-height: var(--nx-control-h);
+  padding: 0 10px;
+  color: var(--nx-primary-strong);
+  background: transparent;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  box-shadow: none;
+  font: 600 12.5px var(--nx-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#root .app-shell .tenant-custom-page .customer-ledger-empty-action:hover { background: var(--nx-primary-soft); }
+.customer-ledger-empty-action:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 2px; }
+
+#root .app-shell .tenant-custom-page[data-system-screen="customer-ledger"] .tenant-page-cell-row-action {
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nx-primary-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Keep the header, summaries, filters and grid on the same section rhythm. */
+#root .app-shell .tenant-custom-page[data-ledger-standard] .nx-page-heading.list-v2-heading {
+  border-bottom: 0 !important;
+  box-shadow: none;
+  padding-bottom: 0;
+}
+
+#root .app-shell .tenant-custom-page[data-ledger-standard] .list-template-above-control.is-form-card .tenant-page-form-card-grid.is-inline:has(#page-input-cariSecimi) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  flex: 1 1 100%;
+  width: 100%;
+  gap: var(--nx-section-gap, 12px);
+}
+
+#root .app-shell .tenant-custom-page[data-ledger-standard] .list-template-above-control.is-form-card .tenant-page-form-card-grid.is-inline:has(#page-input-cariSecimi) > .tenant-page-form-card-cell {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+}
+
+#root .app-shell .tenant-custom-page[data-ledger-standard] .customer-ledger-picker,
+#root .app-shell .tenant-custom-page[data-ledger-standard] .tenant-page-input-date > .list-v2-filter {
+  display: grid !important; /* Override generic inline form-card label layout on this screen. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 16px var(--nx-control-h);
+  align-items: stretch;
+  align-content: start;
+  gap: 5px !important; /* Match the picker and legacy date-label gaps. */
+  width: 100%;
+}
+
+#root .app-shell .tenant-custom-page[data-ledger-standard] :is(.customer-ledger-picker > label, .tenant-page-input-date > .list-v2-filter > span) {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin: 0;
+  line-height: 16px;
+}
+
+#root .app-shell .tenant-custom-page[data-ledger-standard] :is(.customer-ledger-picker .searchable-record-trigger, .tenant-page-input-date .erp-date-input) {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  margin: 0;
+  height: var(--nx-control-h);
+  min-height: var(--nx-control-h);
+}
+
+#root .app-shell .tenant-custom-page[data-ledger-standard] .customer-ledger-picker .searchable-record-trigger > span {
+  align-self: center;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+#root .app-shell .tenant-custom-page[data-ledger-standard] .customer-ledger-picker > label > span {
+  color: var(--lv2-muted, var(--nx-muted));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#root .app-shell .tenant-custom-page[data-ledger-standard] :is(.customer-ledger-picker .searchable-record-trigger, .tenant-page-input-date .erp-date-input, .tenant-page-input-date .erp-date-input > input) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+@container nx-list-workspace (max-width: 780px) {
+  #root .app-shell [data-ledger-standard] .list-workspace[data-filters-open="true"] > .list-workspace-filters {
+    max-height: min(295px, 44dvh);
+  }
+}

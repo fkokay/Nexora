@@ -941,6 +941,7 @@ export const englishPatterns: Array<[RegExp, string]> = [
   [/^(\d[\d.,]*) dk$/, '$1 min'],
   [/^· günlük kapasite (.+?) dk$/, '· daily capacity $1 min'],
   [/^kayıt · günlük kapasite (.+?) dk$/, 'records · daily capacity $1 min'],
+  [/^Günlük kapasite (.+?) dk$/, 'Daily capacity $1 min'],
   [/^(.+?) reçete · (.+?) iş merkezi · (.+?) depo · (.+?) açık emir$/, '$1 recipes · $2 work centers · $3 warehouses · $4 open orders'],
   [/^(.+?) reçete · (.+?) iş merkezi · (.+?) depo$/, '$1 recipes · $2 work centers · $3 warehouses'],
   [/^\+ Talep ekle \((\d+)\/100\)$/, '+ Add demand ($1/100)'],

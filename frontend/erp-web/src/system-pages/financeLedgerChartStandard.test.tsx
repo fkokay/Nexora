@@ -1,3 +1,4 @@
+import { openListRowMenu, listRowAction } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -88,9 +89,9 @@ const command = (id: string) => {
   const shell = screen.getByRole('toolbar', { name: 'İşlemler' });
   return id === 'more' ? within(shell).getByRole('button', { name: 'Diğer işlemler' }) : shell.querySelector<HTMLElement>(`[data-command="${id}"]`);
 };
-const detail = () => document.querySelector('.list-template-detail') as HTMLElement;
-const detailButton = (name: string) => within(detail()).queryByRole('button', { name });
-const cardButton = async (name: string) => { await waitFor(() => expect(detailButton(name)).not.toBeNull(), T); return detailButton(name)!; };
+const selectedRow = () => document.querySelector<HTMLElement>('.tenant-page-data-grid tbody tr.is-selected')!;
+const detailButton = (name: string) => openListRowMenu(selectedRow()).queryByRole('menuitem', { name });
+const cardButton = async (name: string) => listRowAction(selectedRow(), name);
 const windowOf = (name: RegExp) => screen.findByRole('dialog', { name }, T);
 const saveWindow = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
 const ready = (id: string) => waitFor(() => expect(command(id)?.getAttribute('aria-disabled')).not.toBe('true'), T);
@@ -219,7 +220,7 @@ describe('Hesap Planı standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(gets(`${ACCOUNTS}/${A1}/statement`).length).toBeGreaterThan(0), T);
   });
 
-  it('a non-admin sees the read-only card: no Yeni hesap command, no edit, passivate or delete buttons; Hareketleri gör stays', async () => {
+  it('a non-admin has a read-only action menu: no Yeni hesap command, no edit, passivate or delete buttons; Hareketleri gör stays', async () => {
     setup('TenantUser');
     await select('Alıcılar · Yurt içi', A2);
     await cardButton('Hareketleri gör');

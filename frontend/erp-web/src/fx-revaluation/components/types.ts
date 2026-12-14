@@ -2,11 +2,6 @@ import type { FxRevaluationVoucher, FxRevaluationVoucherSummary } from '../../er
 
 export type FxRevaluationMoneyFormatter = (value: number, currency: string) => string
 
-export type FxRevaluationHeaderProps = {
-  /** Voucher count shown next to the title; null while unknown. */
-  count: number | null
-}
-
 export type FxRevaluationMessagesProps = {
   error: string
   notice: string

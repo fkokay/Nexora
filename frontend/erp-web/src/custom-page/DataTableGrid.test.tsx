@@ -266,6 +266,31 @@ describe('DataTableGrid satır işlemleri sütunu', () => {
     expect(parseFloat(header().style.width)).toBeGreaterThan(250);
   });
 
+  it.each([undefined, 134])('uses only the common popup while respecting saved width %s', (savedWidth) => {
+    if (savedWidth) localStorage.setItem('nexora.grid.custom-page.p.t', JSON.stringify({ widths: { 4: savedWidth } }));
+    const run = vi.fn(), onSelected = vi.fn();
+    const denied = { ...action('sil', 'Sil'), disabled: () => 'Kullanımda' };
+    render(<Harness rowActionsMenuOnly rowActions={[action('duzenle', 'Düzenle', run), denied]} onSelected={onSelected} />);
+    expect(header().style.width).toBe((savedWidth ?? 96) + 'px');
+    expect(cell().querySelectorAll('button')).toHaveLength(1);
+    expect(within(cell()).queryByRole('button', { name: 'Düzenle' })).toBeNull();
+    const trigger = within(cell()).getByRole('button', { name: 'Satır işlemleri' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const edit = screen.getByRole('menuitem', { name: 'Düzenle' });
+    expect(document.activeElement).toBe(edit);
+    const remove = screen.getByRole('menuitem', { name: 'Sil' });
+    expect(remove.matches(':disabled')).toBe(true);
+    expect(remove.getAttribute('title')).toBe('Kullanımda');
+    fireEvent.keyDown(edit, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Düzenle' }));
+    expect(run).toHaveBeenCalledWith(rows[0], trigger);
+    expect(onSelected).not.toHaveBeenCalled();
+  });
+
   it('listeye sığmayan eylemler "⋯" menüsünden çalışır', async () => {
     // Diğer sütunlar 524 + onay kutusu 34; işlem sütununa 100 px kalır.
     const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(658);

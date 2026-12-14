@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
+import { listRowAction } from './listRowMenu';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './salesDistributionOperations.fixture.json';
 import { T, createHarness, page } from './purchasingStandardHarness';
@@ -33,6 +34,7 @@ describe('Dağıtım ihtiyaç planı standart tanımı', { timeout: 60000 }, () 
   it('reads the plan for the first active warehouse and shows the row, note and method', async () => {
     h.setup(respond);
     await h.select('Pamuklu kumaş');
+    fireEvent.click(listRowAction(await h.row('Pamuklu kumaş'), 'Kayıt bilgileri'));
     expect(await screen.findByText('Bu görünüm ihtiyaç analizidir; rezervasyon veya sipariş değiştirmez.', {}, T)).toBeTruthy();
     expect(screen.getByText('Sonuç salt okunurdur.')).toBeTruthy();
     expect(screen.getByText('Sayfadaki karşılanmamış miktar')).toBeTruthy();

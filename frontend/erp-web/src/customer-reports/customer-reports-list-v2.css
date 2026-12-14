@@ -1,14 +1,20 @@
-.customer-reports-page { display: flex; flex-direction: column; gap: 16px; }
-.customer-report-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
-.customer-report-filters label { display: grid; gap: 5px; color: var(--nx-muted); font-size: 12px; }
-.customer-report-filters input:not([type=checkbox]), .customer-report-filters select { min-height: 36px; min-width: 132px; padding: 6px 9px; border: 1px solid var(--nx-line); border-radius: 6px; background: var(--nx-surface); color: inherit; }
-.customer-report-filters button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--nx-primary); color: white; cursor: pointer; }
-.customer-report-excel { min-height: 36px; padding: 0 14px; border: 1px solid var(--nx-line); border-radius: 6px; background: var(--nx-surface); color: inherit; cursor: pointer; }
-.customer-report-filters .customer-report-check { display: flex; align-items: center; min-height: 36px; gap: 7px; }
-.customer-report-metrics { display: grid; grid-template-columns: repeat(3,minmax(150px,1fr)); gap: 12px; }
-.customer-report-metrics > div { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 9px; background: var(--nx-surface); }
-.customer-report-metrics span { color: var(--nx-muted); font-size: 12px; }
-.customer-aging-total { display: grid; grid-template-columns: 2fr repeat(6,minmax(100px,1fr)); gap: 12px; padding: 12px; font-weight: 650; border-top: 1px solid var(--nx-line); }
-.customer-aging-invoices { padding: 14px; border: 1px solid var(--nx-line); border-radius: 9px; }
+.customer-report-docked-filters { display: grid; gap: 10px; }
+.customer-report-docked-filters > label { display: grid; gap: 6px; color: var(--nx-muted); font-size: 12px; font-weight: 550; }
+.customer-report-docked-filters > label > input:not([type=checkbox]) { width: 100%; min-width: 0; min-height: var(--nx-control-h); padding: 0 8px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control); background: var(--nx-surface); color: var(--nx-text); }
+.customer-report-docked-filters > .customer-report-checkbox { display: flex; gap: 6px; align-items: center; }
+.customer-report-workspace-grid, .customer-report-workspace-grid > .advanced-grid { flex: 1 1 0; min-height: 0; }
+.customer-balance-grid-customer { display: block; white-space: normal; overflow-wrap: anywhere; }
+.customer-aging-totals { flex: 0 1 auto; min-height: 0; max-height: min(29dvh, 210px); overflow: auto; border-top: 1px solid var(--nx-line); }
+.customer-aging-totals > .list-workspace-report-totals { border-top: 0; }
+.customer-aging-total { display: grid; grid-template-columns: minmax(98px, 1fr) minmax(0, 6fr); align-items: center; padding: 8px 12px; gap: 8px; }
+.customer-aging-total + .customer-aging-total { border-top: 1px solid var(--nx-line); }
+.customer-aging-total h2 { margin: 0; font-size: 12px; font-weight: 650; }
+.customer-aging-total > .tenant-page-grid-totals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; background: transparent; }
+.customer-aging-total > .tenant-page-grid-totals > div { display: grid; justify-items: end; gap: 3px; min-width: 0; text-align: end; }
+.customer-aging-total dt, .customer-aging-total dd { overflow-wrap: anywhere; }
 .customer-aging-invoices li { padding: 6px 0; }
-@media (max-width: 760px) { .customer-report-metrics { grid-template-columns: 1fr; } .customer-aging-total { overflow-x: auto; min-width: 850px; } }
+@container nx-list-workspace (max-width: 780px) {
+  .customer-reports-page .list-workspace[data-filters-open="true"] { --list-workspace-min-height: 540px; }
+  .customer-aging-total { grid-template-columns: minmax(0, 1fr); }
+  .customer-aging-total > .tenant-page-grid-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

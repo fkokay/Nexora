@@ -5,8 +5,6 @@ import {
   type FormEvent,
   useCallback,
   useEffect,
-  useMemo,
-  useRef,
   useState,
 } from "react";
 import { authenticatedFetch } from "./authApi";
@@ -24,7 +22,6 @@ import {
 import "./ModuleMarketplacePage.css";
 import type {
   MarketplaceModule,
-  ModuleManifest,
   ModuleMenuSelection,
   ModuleStarterTemplate,
 } from "./module-marketplace/types";
@@ -35,14 +32,8 @@ import { ModuleMarketplaceToolbar } from "./module-marketplace/components/Module
 import { MarketplaceModuleCard } from "./module-marketplace/components/MarketplaceModuleCard";
 import { MarketplaceModuleInspector } from "./module-marketplace/components/MarketplaceModuleInspector";
 import { problemDetail } from "./erpApi";
+import type { ActiveModuleMenuItem } from "./useWorkspaceMenuData";
 export type { ModuleMenuSelection } from "./module-marketplace/types";
-type ActivatedModule = {
-  moduleCode: string;
-  version: string;
-  manifest: ModuleManifest | string;
-  runtimeStatus: string;
-};
-
 async function request<T>(
   path: string,
   token: string,
@@ -710,96 +701,30 @@ export default function ModuleMarketplacePage({
 }
 
 export function TenantModuleNavigation({
-  token,
+  items,
   page,
   onSelect,
-  onSearchItems,
 }: {
-  token: string;
+  items: ActiveModuleMenuItem[];
   page: string;
   onSelect: (selection: ModuleMenuSelection) => void;
-  onSearchItems?: (
-    items: Array<{
-      page: string;
-      label: string;
-      description: string;
-      selection: ModuleMenuSelection;
-    }>,
-  ) => void;
 }) {
-  const [modules, setModules] = useState<ActivatedModule[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    const refresh = () =>
-      void request<ActivatedModule[]>("/api/tenant/modules/", token)
-        .then((items) => {
-          if (!cancelled)
-            setModules(items.filter((item) => item.runtimeStatus === "Ready"));
-        })
-        .catch(() => {
-          if (!cancelled) setModules([]);
-        });
-    const onModulesChanged = () => refresh();
-    void refresh();
-    window.addEventListener("aierp-modules-changed", onModulesChanged);
-    return () => {
-      cancelled = true;
-      window.removeEventListener("aierp-modules-changed", onModulesChanged);
-    };
-  }, [token]);
-
-  const entries = useMemo(
-    () =>
-      modules.flatMap((module) => {
-        try {
-          const manifest =
-            typeof module.manifest === "string"
-              ? (JSON.parse(module.manifest) as ModuleManifest)
-              : module.manifest;
-          return (manifest.menuEntries || []).map((entry) => ({
-            moduleCode: module.moduleCode,
-            version: module.version,
-            entry,
-          }));
-        } catch {
-          return [];
-        }
-      }),
-    [modules],
-  );
-  // The parent passes a fresh callback on every render; depending on it would re-publish the
-  // items, re-render the parent and loop. Only a change in the entries publishes them again.
-  const onSearchItemsRef = useRef(onSearchItems);
-  onSearchItemsRef.current = onSearchItems;
-  useEffect(() => {
-    onSearchItemsRef.current?.(
-      entries.map((item) => ({
-        page: `module:${item.moduleCode}:${item.entry.code}`,
-        label: item.entry.label,
-        description: item.moduleCode,
-        selection: item,
-      })),
-    );
-  }, [entries]);
-  if (!entries.length) return null;
+  if (!items.length) return null;
   return (
     <>
       <div className="side-label">ETKİN MODÜLLER</div>
       <nav className="tenant-module-nav">
-        {entries.map((item) => {
-          const key = `module:${item.moduleCode}:${item.entry.code}`;
-          return (
-            <button
-              key={key}
-              className={`nav-item ${page === key ? "active" : ""}`}
-              title={`${item.moduleCode} · ${item.version}`}
-              onClick={() => onSelect(item)}
-            >
-              <Boxes size={17} />
-              <span>{item.entry.label}</span>
-            </button>
-          );
-        })}
+        {items.map((item) => (
+          <button
+            key={item.page}
+            className={`nav-item ${page === item.page ? "active" : ""}`}
+            title={`${item.selection.moduleCode} · ${item.selection.version}`}
+            onClick={() => onSelect(item.selection)}
+          >
+            <Boxes size={17} />
+            <span>{item.label}</span>
+          </button>
+        ))}
       </nav>
     </>
   );

@@ -16,6 +16,7 @@ import { api } from "./erpApi";
 import { ActionBar } from "./action-bar/ActionBar";
 import { ActionBarSlotProvider, ShellBreadcrumbRow } from "./action-bar/ActionBarSlot";
 import { WorkspaceSearchDialog } from "./WorkspaceSearchDialog";
+import type { ActiveModuleMenuItem } from "./useWorkspaceMenuData";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
 import { StandaloneStudioHeader } from "./StandaloneStudioHeader";
 import { WorkspacePageRouter } from "./WorkspacePageRouter";
@@ -33,7 +34,7 @@ import {
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import type { Tenant, Theme } from "./erp-types";
 import { workbenchRailItems, type WorkbenchRailItem } from "./shell/railItems";
-import { isWorkCenterPage, moduleForPage, workCenterRailForPage, type WorkCenterRail } from "./shell/moduleMenus";
+import { isWorkCenterPage, moduleForPage, workCenterRailForPage, type CustomerGroupsRail, type WorkCenterRail, type WorkspaceMenuRail } from "./shell/moduleMenus";
 import { WorkspaceSubNav } from "./shell/WorkspaceSubNav";
 import { ShellNoticeToast } from "./shell/ShellNoticeToast";
 type ApiRequest = typeof import("./erpApi").api;
@@ -64,7 +65,7 @@ function WorkspaceRail({
   token,
   role,
   hiddenPages,
-  workCenterRail,
+  sourceRail,
   onNavigate,
 }: {
   page: string;
@@ -72,7 +73,7 @@ function WorkspaceRail({
   token: string;
   role: string;
   hiddenPages?: ReadonlySet<string>;
-  workCenterRail?: WorkCenterRail;
+  sourceRail?: WorkspaceMenuRail;
   onNavigate: (page: string, label?: string) => void;
 }) {
   const defaultOrder = workbenchRailItems.map((item) => item.id);
@@ -105,7 +106,7 @@ function WorkspaceRail({
   );
   // A rail item that opens exactly this page wins ("Cari Ekle" on customer-create); otherwise the page's module lights.
   const exactItem = visibleItems.some((item) => item.page === page);
-  const pageRailId = moduleForPage(page, workCenterRail)?.railId;
+  const pageRailId = moduleForPage(page, sourceRail)?.railId;
   const isActive = (item: WorkbenchRailItem) => (exactItem ? item.page === page : item.id === pageRailId);
   const startEditing = () => {
     setDraftOrder(order);
@@ -215,14 +216,9 @@ const DeveloperModePanel = lazy(() =>
     default: module.DeveloperModePanel,
   })),
 );
-const TenantModuleNavigation = lazy(() =>
-  import("./ModuleMarketplacePage").then((module) => ({
-    default: module.TenantModuleNavigation,
-  })),
-);
 
 type Tab = { id: string; label: string };
-type Navigate = (page: string, label?: string, workCenterRail?: WorkCenterRail) => void;
+type Navigate = (page: string, label?: string, sourceRail?: WorkspaceMenuRail) => void;
 type Props = {
   page: string;
   token: string;
@@ -234,6 +230,7 @@ type Props = {
   developerModeOpen: boolean;
   moduleTabs: Tab[];
   workCenterRail?: WorkCenterRail;
+  customerGroupsRail?: CustomerGroupsRail;
   dirtyTabs: Set<string>;
   error: string;
   notice: string;
@@ -275,7 +272,7 @@ type Props = {
   onCloseTabForOpen: (tabId: string) => void;
   onMarkDirty: (page: string) => void;
   onFormDirty?: (page: string, dirty: boolean) => void;
-  onSearchItems: (items: GlobalSearchResult[]) => void;
+  activatedModuleMenuItems: ActiveModuleMenuItem[];
   onSelectModule: (item: ModuleMenuSelection) => void;
   onInitialInvoiceOpened: () => void;
   onInitialSupplierOpened: () => void;
@@ -309,6 +306,7 @@ export function WorkspaceShellPage(props: Props) {
     developerModeOpen,
     moduleTabs,
     workCenterRail: tabWorkCenterRail,
+    customerGroupsRail: tabCustomerGroupsRail,
     dirtyTabs,
     error,
     notice,
@@ -350,7 +348,7 @@ export function WorkspaceShellPage(props: Props) {
     onCloseTabForOpen,
     onMarkDirty,
     onFormDirty,
-    onSearchItems,
+    activatedModuleMenuItems,
     onSelectModule,
     onInitialInvoiceOpened,
     onInitialSupplierOpened,
@@ -368,6 +366,8 @@ export function WorkspaceShellPage(props: Props) {
     requestApi,
   } = props;
   const workCenterRail = tenant.role === "TenantAdmin" ? tabWorkCenterRail : undefined;
+  const customerGroupsRail = tabCustomerGroupsRail === "customers" || tenant.role === "TenantAdmin" ? tabCustomerGroupsRail : undefined;
+  const sourceRail = workCenterRail ?? customerGroupsRail;
   const onNavigateWithinWorkCenters: Navigate = (nextPage, label) => {
     const rail = isWorkCenterPage(page) ? workCenterRail ?? "manufacturing" : "manufacturing";
     onNavigate(nextPage, label, workCenterRailForPage(nextPage, rail));
@@ -462,31 +462,19 @@ export function WorkspaceShellPage(props: Props) {
 
   return (
     <div className={`app-shell${standaloneStudio ? " standalone-studio" : ""}`}>
-      {standaloneStudio ? (
-        // Studio mode has no sub-menu; the module list is still mounted for the global search index.
-        <div className="workspace-search-index" aria-hidden="true">
-          <Suspense fallback={null}>
-            <TenantModuleNavigation
-              token={token}
-              page={page}
-              onSearchItems={onSearchItems}
-              onSelect={onSelectModule}
-            />
-          </Suspense>
-        </div>
-      ) : (
+      {!standaloneStudio && (
         <>
-          <WorkspaceRail page={page} locale={locale} token={token} role={tenant.role} hiddenPages={hiddenMenuPages} workCenterRail={workCenterRail} onNavigate={onNavigate} />
+          <WorkspaceRail page={page} locale={locale} token={token} role={tenant.role} hiddenPages={hiddenMenuPages} sourceRail={sourceRail} onNavigate={onNavigate} />
           <WorkspaceSubNav
             page={page}
             locale={locale}
             token={token}
             pageLabels={globalSearchPages}
             hiddenPages={hiddenMenuPages}
-            workCenterRail={workCenterRail}
+            sourceRail={sourceRail}
             onNavigate={onNavigate}
             onSelectModule={onSelectModule}
-            onSearchItems={onSearchItems}
+            activatedModuleMenuItems={activatedModuleMenuItems}
           />
         </>
       )}
@@ -594,6 +582,7 @@ export function WorkspaceShellPage(props: Props) {
                 onOpenPurchaseInvoices={onOpenPurchaseInvoices}
                 onNavigate={onNavigate}
                 onNavigateWithinWorkCenters={onNavigateWithinWorkCenters}
+                onCloseWorkspaceTab={onCloseTab}
                 onFormDirty={onFormDirty}
                 onLocaleChange={onLocaleChange}
                 onThemeChange={onThemeChange}

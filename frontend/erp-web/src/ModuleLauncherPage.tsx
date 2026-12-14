@@ -235,6 +235,15 @@ export function ModuleLauncher({
   loadFinancialAccounts,
 }: ModuleLauncherProps) {
   const [allModulesOpen, setAllModulesOpen] = useState(false);
+  const inlineResultsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!query.trim() || allModulesOpen || activeIndex < 0) return;
+    const frame = window.requestAnimationFrame(() =>
+      inlineResultsRef.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
+        ?.scrollIntoView?.({ block: "nearest" }),
+    );
+    return () => window.cancelAnimationFrame(frame);
+  }, [query, allModulesOpen, activeIndex, results.length]);
   const [companyMenuOpen, setCompanyMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [summary, setSummary] = useState<ErpDashboardSummary | null>(null);
@@ -804,8 +813,8 @@ export function ModuleLauncher({
                 onQueryChange("");
               }
             }}
-            placeholder={english ? "Search customers, stock, invoices…" : "Cari, stok, fatura ara…"}
-            aria-label={english ? "Search customers, stock or invoices" : "Cari, stok veya fatura ara"}
+            placeholder={english ? "Search screens or customer accounts…" : "Ekran veya cari hesap ara…"}
+            aria-label={english ? "Search screens or customer accounts" : "Ekran veya cari hesap ara"}
             autoComplete="off"
             aria-autocomplete="list"
             aria-controls="module-launcher-results"
@@ -816,7 +825,7 @@ export function ModuleLauncher({
           </button>
           {query.trim() && (
             <div className="module-launcher-suggestions">
-              <div id="module-launcher-results" role="listbox" aria-label={english ? "Live search results" : "Canlı arama sonuçları"}>
+              <div id="module-launcher-results" ref={inlineResultsRef} role="listbox" aria-label={english ? "Live search results" : "Canlı arama sonuçları"}>
                 {results.map((result, index) => (
                   <button type="button" role="option" aria-selected={index === activeIndex} key={`${result.kind || "page"}-${result.page || result.label}`} onMouseEnter={() => onMoveActiveIndex(index - activeIndex)} onClick={() => onOpenResult(result)}>
                     <span className="module-launcher-result-icon">{icon(result, 17)}</span>

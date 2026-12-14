@@ -1,8 +1,9 @@
-import type { FormEvent, ReactNode } from "react";
+import { useRef, type FormEvent, type ReactNode } from "react";
+import { PageDialog } from "../../custom-page/PageDialog";
 import type { CustomerGroupItem } from "../../erp-types";
 import { StatusTag } from "../../list-page/StatusTag";
-import { RecordFieldChange, RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
-import "../../sales/sales-record-forms.css";
+import { RecordFieldChange, RequiredMark } from "../../record-form/RecordForm";
+import { isTextEntry } from "../../record-form/recordFormKeys";
 
 export type CustomerGroupDraft = { code: string; name: string };
 export type CustomerGroupDraftKey = keyof CustomerGroupDraft;
@@ -15,105 +16,89 @@ export function customerGroupFieldChanged(key: CustomerGroupDraftKey, draft: Cus
 
 type Props = {
   mode: "create" | "edit";
-  /** The open group (edit). */
   current?: CustomerGroupItem;
   draft: CustomerGroupDraft;
-  /** Loaded values (edit): previous values of changed fields. */
   baseline: CustomerGroupDraft | null;
   changedCount: number;
   busy: boolean;
   error: string;
+  notice: string;
   saveDisabledReason?: string;
+  deleteDisabledReason?: string;
   formId: string;
+  returnFocus: HTMLElement | null;
   onDismissError: () => void;
   onChange: (draft: CustomerGroupDraft) => void;
   onSubmit: (event: FormEvent) => void;
   onCancel: () => void;
+  onNew: () => void;
+  onDelete?: () => void;
 };
 
-/** Right-hand form of the Cari Grupları definition screen: the group's code and name. */
 export function CustomerGroupDefinitionForm(p: Props) {
-  const edit = p.mode === "edit";
-  const g = p.current;
+  const formRef = useRef<HTMLFormElement>(null);
+  const group = p.current;
   const set = (patch: Partial<CustomerGroupDraft>) => p.onChange({ ...p.draft, ...patch });
-  const changed = (key: CustomerGroupDraftKey) => !!p.baseline && customerGroupFieldChanged(key, p.draft, p.baseline);
-  const wrap = (key: CustomerGroupDraftKey, previous: ReactNode, control: ReactNode) =>
-    edit ? (
-      <RecordFieldChange changed={changed(key)} previous={previous}>
+  const field = (key: CustomerGroupDraftKey, control: ReactNode) =>
+    p.baseline ? (
+      <RecordFieldChange changed={customerGroupFieldChanged(key, p.draft, p.baseline)} previous={p.baseline[key]}>
         {control}
       </RecordFieldChange>
-    ) : (
-      control
-    );
+    ) : control;
   return (
-    <section className="inv-rf-embedded">
-      <RecordFormPage
-        variant="dialog"
-        footerHints={["F2 yeni", "Ctrl+S kaydet", "Ctrl+. bağlam paneli", "Esc vazgeç"]}
-        className="sales-rf"
-        title={edit && g ? g.name : "Yeni Grup"}
-        subtitle={
-          edit && g ? (
-            <>
-              <span className="rf-code">{g.code}</span>
-              <StatusTag tone={g.isActive ? "ok" : "off"}>{g.isActive ? "Aktif" : "Pasif"}</StatusTag>
-            </>
-          ) : undefined
-        }
-        mode={p.mode}
-        busy={p.busy}
-        saveLabel={edit ? "Değişiklikleri kaydet" : "Grup ekle"}
-        formId={p.formId}
-        saveDisabledReason={p.saveDisabledReason}
-        dirty={edit ? p.changedCount : undefined}
-        onSubmit={p.onSubmit}
-        onCancel={p.onCancel}
-        error={p.error}
-        onDismissError={p.onDismissError}
-        status={<span>Yalnızca bu firmada kullanılır.</span>}
-        aside={<>
-          <RecordFormGroup title="Cari grubu özeti">
-            <dl className="rf-context-facts"><div><dt>Kod</dt><dd>{p.draft.code || "—"}</dd></div><div><dt>Durum</dt><dd>{edit && g ? (g.isActive ? "Aktif" : "Pasif") : "—"}</dd></div></dl>
-          </RecordFormGroup>
-        </>}
-      >
-        <RecordFormGroup title="Grup Kimliği" bodyClassName="rf-identity sales-rf-identity-2">
-          {wrap(
-            "code",
-            p.baseline?.code,
-            <label>
-              <span>
-                Kod <RequiredMark />
-              </span>
-              <input
-                className="rf-must rf-mono"
-                value={p.draft.code}
-                onChange={(event) => set({ code: event.target.value.toUpperCase() })}
-                maxLength={40}
-                required
-                placeholder="Örn. B2B"
-              />
-            </label>,
-          )}
-          {wrap(
-            "name",
-            p.baseline?.name,
-            <label>
-              <span>
-                Ad <RequiredMark />
-              </span>
-              <input
-                className="rf-must"
-                value={p.draft.name}
-                onChange={(event) => set({ name: event.target.value })}
-                maxLength={120}
-                required
-                placeholder="Örn. Kurumsal müşteriler"
-              />
-            </label>,
-          )}
-        </RecordFormGroup>
-      </RecordFormPage>
-    </section>
+    <div onKeyDown={(event) => {
+      if (p.onDelete && !p.deleteDisabledReason && !p.busy && !event.defaultPrevented && event.key === "Delete" &&
+          (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && !isTextEntry(event.target)) {
+        event.preventDefault();
+        p.onDelete();
+      }
+    }}>
+      <PageDialog
+        id={p.formId}
+        title={p.mode === "edit" ? "Cari grubunu düzenle" : "Yeni grup"}
+        open
+        presentation="dialog"
+        size="sm"
+        className="cgr-record-dialog"
+        backdropClose
+        trapFocus
+        returnFocus={p.returnFocus}
+        onClose={p.onCancel}
+        onNew={p.onNew}
+        ids={["group-form"]}
+        save={{ label: "Kaydet", busy: p.busy, disabledReason: p.saveDisabledReason, run: () => formRef.current?.requestSubmit() }}
+        status={!p.error && p.notice ? { tone: "success", text: p.notice } : null}
+        footerStart={p.onDelete && (
+          <button type="button" className="tenant-page-button is-secondary cgr-delete" disabled={p.busy || !!p.deleteDisabledReason}
+            title={p.deleteDisabledReason} onClick={p.onDelete}>Sil</button>
+        )}
+        renderOwned={() => (
+          <form ref={formRef} id={p.formId} className="cgr-record-form" onSubmit={p.onSubmit}>
+            {group && <div className="cgr-record-meta">
+              <span>{group.name}</span>
+              <StatusTag tone={group.isActive ? "ok" : "off"}>{group.isActive ? "Aktif" : "Pasif"}</StatusTag>
+            </div>}
+            {p.error && <div className="alert inline-alert" role="alert">
+              {p.error}
+              <button type="button" aria-label="Hatayı kapat" onClick={p.onDismissError}>×</button>
+            </div>}
+            {field("code", <label>
+              <span>Kod <RequiredMark /></span>
+              <input className="nx-code" value={p.draft.code} onChange={(event) => set({ code: event.target.value.toUpperCase() })}
+                maxLength={40} required readOnly={p.busy} placeholder="Örn. B2B" />
+            </label>)}
+            {field("name", <label>
+              <span>Ad <RequiredMark /></span>
+              <input value={p.draft.name} onChange={(event) => set({ name: event.target.value })}
+                maxLength={120} required readOnly={p.busy} placeholder="Örn. Kurumsal müşteriler" />
+            </label>)}
+            <p className="cgr-record-hint">Yalnızca bu firmada kullanılır.
+              {p.changedCount > 0 && <> · {p.changedCount} alan değişti.</>}
+            </p>
+            <button type="submit" hidden />
+          </form>
+        )}
+      />
+    </div>
   );
 }

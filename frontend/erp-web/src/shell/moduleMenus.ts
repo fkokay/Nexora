@@ -1,3 +1,4 @@
+import { projectIdFromPage } from "../operational-projects/projectWorkspace";
 import { financePageTitles } from "../financeCatalog";
 import {
   inventoryPageTitles,
@@ -141,6 +142,8 @@ export function subNavRows(menu: ModuleMenu, hiddenPages?: ReadonlySet<string>):
 const menuByPage = new Map(moduleMenus.flatMap((menu) => menu.pages.map((page) => [page, menu] as const)));
 
 export type WorkCenterRail = "manufacturing" | "modules";
+export type CustomerGroupsRail = "customers" | "modules";
+export type WorkspaceMenuRail = WorkCenterRail | CustomerGroupsRail;
 
 export function isWorkCenterPage(page: string): boolean {
   return page === "manufacturing-work-centers" || page === "manufacturing-work-center-create";
@@ -150,15 +153,22 @@ export function workCenterRailForPage(page: string, rail?: string): WorkCenterRa
   return isWorkCenterPage(page) && (rail === "manufacturing" || rail === "modules") ? rail : undefined;
 }
 
-export function moduleForPage(page: string, workCenterRail?: WorkCenterRail): ModuleMenu | undefined {
-  // Both menus open the exact same route. Unscoped links and bookmarks use its owning module.
-  if (isWorkCenterPage(page)) {
-    return moduleMenus.find((menu) => menu.railId === (workCenterRailForPage(page, workCenterRail) ?? "manufacturing"));
-  }
-  return menuByPage.get(page);
+export function customerGroupsRailForPage(page: string, rail?: string): CustomerGroupsRail | undefined {
+  return page === "customer-groups" && (rail === "customers" || rail === "modules") ? rail : undefined;
+}
+
+/** Only these explicitly shared routes can inherit a standard submenu's origin. */
+export function workspaceMenuRailForPage(page: string, rail?: string): WorkspaceMenuRail | undefined {
+  return workCenterRailForPage(page, rail) ?? customerGroupsRailForPage(page, rail);
+}
+
+export function moduleForPage(page: string, sourceRail?: WorkspaceMenuRail): ModuleMenu | undefined {
+  // Both menus open the exact same route. Unscoped links and bookmarks keep their existing default.
+  const rail = workspaceMenuRailForPage(page, sourceRail) ?? (isWorkCenterPage(page) ? "manufacturing" : undefined);
+  return rail ? moduleMenus.find((menu) => menu.railId === rail) : menuByPage.get(page);
 }
 
 /** The sub-menu row that represents `page` (its parent for create/edit screens). */
 export function subNavRowForPage(page: string): string {
-  return SUBROUTE_PARENTS[page] ?? page;
+  return projectIdFromPage(page) ? "projects" : SUBROUTE_PARENTS[page] ?? page;
 }

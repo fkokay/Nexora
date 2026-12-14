@@ -16,7 +16,6 @@ export function CustomMenuSummary({ entryCount, targetCount, developerEdit }: Pr
             </p>
           )}
         </div>
-        <span className="custom-menu-count">{entryCount} / 30 özel kısayol</span>
       </div>
       <section className="custom-menu-kpis" aria-label="Özel menü özeti">
         <article>

@@ -78,7 +78,7 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
     const list = h.gets('/api/sales/orders')[0];
     expect(query(list.url).get('page')).toBe('1');
     expect(query(list.url).get('pageSize')).toBe('25');
-    const metric = (title: string) => screen.getAllByText(title).map((node) => node.closest('article')!).find(Boolean)!;
+    const metric = (title: string) => screen.getAllByText(title).map((node) => node.closest('.list-workspace-metric-value, .list-workspace-metric-filter')).find(Boolean)!;
     await waitFor(() => expect(metric('Sevk bekleyen').textContent).toContain('1'), T);
     expect(metric('Sipariş tutarı').textContent).toContain('2.400');
     expect(screen.getAllByText('Onaylı').length).toBeGreaterThan(0);

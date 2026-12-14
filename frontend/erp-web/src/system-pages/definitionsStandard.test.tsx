@@ -38,23 +38,27 @@ describe('Ölçü birimleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.bodyOf(h.writes()[0])).toMatchObject({ code: 'PKT', name: 'Paket', decimalPlaces: 0 });
   });
 
-  it('offers the row actions in the detail panel of the selected unit', async () => {
-    h.setup(respond);
+  async function unitMenu() {
+    const row = await h.row('Adet');
+    fireEvent.click(within(row).getByRole('button', { name: 'Satır işlemleri' }));
+    return within(await screen.findByRole('menu', {}, T));
+  }
+
+  it('keeps applicable record actions in the unit row menu without a preview panel', async () => {
+    const { container } = h.setup(respond);
     await h.select('Adet');
-    const footer = await waitFor(() => {
-      const element = document.querySelector<HTMLElement>('.tenant-page-detail .nx-detail-foot');
-      expect(element).toBeTruthy();
-      return element!;
-    }, T);
-    for (const name of ['Stok kartlarını aç', 'Pasifleştir']) expect(within(footer).getByRole('button', { name })).toBeTruthy();
-    expect(within(footer).queryByRole('button', { name: 'Etkinleştir' })).toBeNull();
-    expect(within(footer).queryByRole('button', { name: 'Aç' })).toBeNull();
+    expect(container.querySelector('.list-template-detail')).toBeNull();
+    const menu = await unitMenu();
+    for (const name of ['Stok kartlarını aç', 'Pasifleştir']) expect(menu.getByRole('menuitem', { name })).toBeTruthy();
+    expect(menu.queryByRole('menuitem', { name: /^Etkinleştir$/ })).toBeNull();
+    expect(menu.queryByRole('menuitem', { name: /^Aç$/ })).toBeNull();
   });
 
   it('deactivates the selected unit keeping the other fields', async () => {
     h.setup(respond);
-    await h.select('Adet');
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Pasifleştir' }, T))[0]);
+    const menu = await unitMenu();
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Pasifleştir' }));
+    expect(h.writes()).toEqual([]);
     await h.answer(/Tamam|Evet|Onayla|Pasifleştir/);
     await waitFor(() => expect(h.writes()).toHaveLength(1), T);
     expect(h.bodyOf(h.writes()[0])).toMatchObject({ code: 'EA', name: 'Adet', eInvoiceCode: 'C62', decimalPlaces: 0, isActive: false });
@@ -68,12 +72,130 @@ describe('Ödeme vadeleri standart tanımı', { timeout: 60000 }, () => {
 
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  const used = { id: 'aaaaaaaa-5555-0000-0000-000000000001', code: 'QA30', name: 'Sentetik kullanılan vade', days: 30, isActive: true, usageCount: 4 };
+  const spare = { id: 'aaaaaaaa-5555-0000-0000-000000000002', code: 'QA45', name: 'Sentetik kullanılmayan vade', days: 45, isActive: true, usageCount: 0 };
+  const termPath = '/api/customers/payment-terms';
+
+  async function action(name: string, rowName: string) {
+    const row = await h.row(rowName);
+    expect(within(row).queryByRole('button', { name })).toBeNull();
+    fireEvent.click(within(row).getByRole('button', { name: 'Satır işlemleri' }));
+    return within(screen.getByRole('menu')).getByRole('menuitem', { name });
+  }
+
+  it('uses the shared docked status select and resets to both states', async () => {
+    const dormant = { ...spare, isActive: false };
+    h.setup((path, method) => path === termPath && method === 'GET' ? [used, dormant] : undefined);
+    await h.cell(used.name);
+    await h.cell(dormant.name);
+    const picker = screen.getByRole('combobox', { name: 'Durum' });
+    expect(picker.textContent).toContain('Tümü');
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('option', { name: 'Etkin' }));
+    await waitFor(() => expect(screen.queryByText(dormant.name)).toBeNull());
+    expect(screen.getByText(used.name)).toBeTruthy();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('option', { name: 'Pasif' }));
+    await h.cell(dormant.name);
+    expect(screen.queryByText(used.name)).toBeNull();
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
+    await h.cell(used.name);
+    await h.cell(dormant.name);
+    expect(picker.textContent).toContain('Tümü');
+    expect(h.writes()).toHaveLength(0);
+  });
+
+  it('leaves the published firm filter chips and layout untouched', async () => {
+    const { container } = h.setup((path, method) => path === termPath && method === 'GET' ? [used, { ...spare, isActive: false }] : undefined,
+      { publishedOverride: h.standard.definition });
+    await h.cell(used.name);
+    expect(container.querySelector('[data-payment-terms-standard], [data-flat-standard-list]')).toBeNull();
+    expect(container.querySelector('.workspace-filter-select')).toBeNull();
+    expect(within(screen.getByRole('group', { name: 'Durum' })).getByRole('button', { name: 'Tümü' })).toBeTruthy();
+  });
+
+  it('binds edit to its own row, saves without changing state, and preserves filters', async () => {
+    let rows = [used, spare];
+    const { container } = h.setup((path, method, _url, body) => {
+      if (path === termPath && method === 'GET') return rows;
+      if (path === termPath + '/' + spare.id && method === 'PUT') {
+        const saved = { ...spare, ...(body as Partial<typeof spare>) };
+        rows = [used, saved];
+        return saved;
+      }
+      return undefined;
+    });
+    await h.select(used.name);
+    const filter = screen.getByPlaceholderText('Kod veya ad ara') as HTMLInputElement;
+    fireEvent.change(filter, { target: { value: 'QA45' } });
+    expect(container.querySelector('[data-payment-terms-standard][data-flat-standard-list="standard-list"]')).toBeTruthy();
+    expect(await screen.findByRole('columnheader', { name: 'İşlemler' })).toBeTruthy();
+    fireEvent.click(await action('Düzenle', spare.name));
+    const dialog = await screen.findByRole('dialog', { name: /QA45/ }, T);
+    expect(h.input('duzenleName').value).toBe(spare.name);
+    h.type(h.input('duzenleName'), 'Sentetik güncellenmiş vade');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    await h.cell('Sentetik güncellenmiş vade');
+    expect(h.writes()).toHaveLength(1);
+    expect(h.bodyOf(h.writes()[0])).toEqual({ code: spare.code, name: 'Sentetik güncellenmiş vade', days: spare.days, isActive: true });
+    expect((screen.getByPlaceholderText('Kod veya ad ara') as HTMLInputElement).value).toBe('QA45');
+  });
+
+  it('blocks used-row deletion, confirms deactivation/reactivation, and deletes only the explicit unused synthetic target', async () => {
+    let rows = [used, spare];
+    h.setup((path, method, _url, body) => {
+      if (path === termPath && method === 'GET') return rows;
+      if (path === termPath + '/' + used.id && method === 'PUT') {
+        const saved = { ...used, ...(body as Partial<typeof used>) };
+        rows = [saved, spare];
+        return saved;
+      }
+      if (path === termPath + '/' + spare.id && method === 'DELETE') {
+        rows = rows.filter(row => row.id !== spare.id);
+        return null;
+      }
+      return undefined;
+    });
+    const blocked = await action('Sil', used.name);
+    expect(blocked.matches(':disabled')).toBe(true);
+    expect(blocked.getAttribute('title')).toMatch(/Kullanılan/);
+    fireEvent.click(blocked);
+    expect(h.writes()).toEqual([]);
+    if (screen.queryByRole('menu')) fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    fireEvent.click(await action('Pasifleştir', used.name));
+    expect((await screen.findByRole('alertdialog', {}, T)).textContent).toContain(used.name);
+    expect(h.writes()).toEqual([]);
+    await h.answer(/Tamam|Evet|Onayla|Pasifleştir/);
+    await waitFor(() => expect(h.writes()).toHaveLength(1), T);
+    expect(h.bodyOf(h.writes()[0])).toEqual({ code: used.code, name: used.name, days: used.days, isActive: false });
+    await waitFor(async () => expect(await action('Etkinleştir', used.name)).toBeTruthy(), T);
+    const openMenu = screen.queryByRole('menu');
+    fireEvent.click(openMenu ? within(openMenu).getByRole('menuitem', { name: 'Etkinleştir' }) : await action('Etkinleştir', used.name));
+    await h.answer(/Tamam|Evet|Onayla|Etkinleştir/);
+    await waitFor(() => expect(h.writes()).toHaveLength(2), T);
+    expect(h.bodyOf(h.writes()[1]).isActive).toBe(true);
+    fireEvent.click(await action('Sil', spare.name));
+    expect((await screen.findByRole('alertdialog', {}, T)).textContent).toContain(spare.name);
+    expect(h.writes()).toHaveLength(2);
+    await h.answer(/Tamam|Evet|Onayla|^Sil$/);
+    await waitFor(() => expect(h.writes()).toHaveLength(3), T);
+    expect(h.writes()[2]).toMatchObject({ method: 'DELETE', url: termPath + '/' + spare.id });
+  });
+
+
   it('lists terms and keeps writes to the company admin', async () => {
     h.setup((path, method) => method === 'GET' && path === '/api/customers/payment-terms'
       ? [{ id: 'aaaaaaaa-5555-0000-0000-000000000001', code: 'V30', name: '30 gün', days: 30, isActive: true, usageCount: 4 }] : undefined,
     { role: 'TenantUser' });
     await h.cell('30 gün');
     expect(h.command('new').getAttribute('aria-disabled')).toBe('true');
+    const row = await h.row('30 gün');
+    expect(within(row).queryByRole('button', { name: 'Düzenle' })).toBeNull();
+    fireEvent.click(within(row).getByRole('button', { name: 'Satır işlemleri' }));
+    const edit = within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Düzenle' });
+    expect(edit.matches(':disabled')).toBe(true);
+    fireEvent.click(edit);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(h.writes()).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 /* Üretim list screens on the ERP design language (mockup 10). Colours are --nx-* tokens only. */
 
 /* Title row: muted figures (material planning) on the right. */
-#root .manufacturing-page.list-v2 .mfg-heading-meta { white-space: nowrap; }
+#root .manufacturing-page.list-v2 .mfg-heading-meta { color: var(--lv2-muted); font-size: 12.5px; font-weight: 400; white-space: nowrap; }
 
 /* Stacks of a list screen: summary cards, toolbar and the list body are spaced by the page (12px). */
 #root .manufacturing-page.list-v2 :is(.manufacturing-order-stack, .manufacturing-recipe-stack) {

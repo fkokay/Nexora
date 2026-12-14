@@ -1,0 +1,1208 @@
+/* Opt-in working-list layout; existing page templates and Studio overrides keep their normal layout. */
+.list-template[data-list-workspace] { container: nx-list-workspace / inline-size; }
+#root .app-shell .list-template[data-list-workspace] .list-workspace-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(350px, 100%);
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-muted);
+  background: var(--nx-surface);
+}
+#root .app-shell .list-template[data-list-workspace] .list-workspace-search:focus-within {
+  outline: 2px solid var(--nx-primary);
+  outline-offset: 1px;
+}
+#root .app-shell .list-template[data-list-workspace] .list-workspace-search > input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--nx-text);
+}
+.list-workspace {
+  /* Use the same desktop measurements whether the list is data-driven or native. */
+  --list-workspace-toolbar-height: 46px;
+  --list-workspace-filter-width: 246px;
+  --list-workspace-footer-height: 43px;
+  --list-workspace-footer-control: 32px;
+  --list-workspace-inner-corner: max(0px, calc(var(--nx-radius-card) - 1px));
+  --list-workspace-results-start-corner: 0px;
+  display: grid;
+  grid-template-columns: var(--list-workspace-filter-width) minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+}
+.list-workspace[data-filters-open="false"] {
+  --list-workspace-results-start-corner: var(--list-workspace-inner-corner);
+  grid-template-columns: minmax(0, 1fr);
+}
+.list-workspace-filters {
+  min-width: 0;
+  padding: 14px 15px 18px;
+  border-inline-end: 1px solid var(--nx-line);
+  background: var(--nx-surface);
+  border-start-start-radius: var(--list-workspace-inner-corner);
+  border-end-start-radius: var(--list-workspace-inner-corner);
+}
+.list-workspace-delivery-filters { display: grid; gap: 8px; }
+
+.list-workspace-extra-filters {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.list-workspace-extra-filters:has(+ .list-template-filters) { margin-block-end: 14px; }
+#root .app-shell .list-workspace-extra-filters :is(.list-template-above-control, .tenant-page-input, .tenant-page-form-card-cell) {
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+}
+#root .app-shell .list-workspace-extra-filters .tenant-page-form-card {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+#root .app-shell .list-workspace-extra-filters .tenant-page-form-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.list-workspace-filter-header {
+  min-height: 36px;
+  margin-bottom: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--nx-line);
+}
+.list-workspace-filter-header h2 {
+  margin: 0;
+  color: var(--nx-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#root .app-shell .list-workspace-filter-header > .list-workspace-filter-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 28px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--nx-radius-control);
+  background: transparent;
+  color: var(--nx-text);
+  font: 400 12px/normal var(--nx-font);
+  cursor: pointer;
+}
+#root .app-shell .list-workspace-filter-header > .list-workspace-filter-reset:not(:disabled):hover {
+  background: var(--nx-line-soft);
+}
+#root .app-shell .list-workspace-filter-header > .list-workspace-filter-reset:disabled {
+  opacity: .45;
+  cursor: default;
+}
+#root .app-shell .list-workspace-filter-header > .list-workspace-filter-reset:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: 1px;
+}
+
+/* Match the Smartstore filter heading while keeping the controls at their existing height. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-filters {
+  padding-block-start: 0;
+  padding-inline: 16px;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-filter-header {
+  box-sizing: border-box;
+  min-height: 49px;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-filter-header h2 {
+  font: 600 16px/1.2 var(--nx-font) !important;
+  color: var(--workspace-filter-ink, var(--nx-muted)) !important;
+}
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-filter-header {
+  border-block-end-color: #dee2e6;
+}
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-filter-header h2 {
+  --workspace-filter-ink: #aab5bf;
+}
+@media (prefers-contrast: more) {
+  html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-filter-header h2 { --workspace-filter-ink: var(--nx-text); }
+}
+
+#root .app-shell .list-workspace .list-workspace-filters .tenant-page-filter-bar.is-sidebar {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#root .app-shell .list-workspace .is-sidebar .tenant-page-filter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+}
+#root .app-shell .list-workspace .is-sidebar :is(.tenant-page-form-card-cell, .tenant-page-input) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+/* Sidebar fields fill the rail; the shared filter stylesheet owns label placement. */
+#root .app-shell .list-workspace-filters .tenant-page-filter-bar.is-sidebar
+  :is(label.list-v2-filter, label.list-v2-filter > :is(input, select), .tenant-page-lookup-control, .tenant-page-filter-range) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+#root .app-shell .list-workspace-filters .tenant-page-filter-bar.is-sidebar label.list-v2-filter > :is(input, select) {
+  min-block-size: 34px;
+}
+.list-workspace-results { min-width: 0; border-radius: inherit; }
+.list-workspace-report-totals {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 7px 10px;
+  border-block-start: 1px solid var(--nx-line);
+  font-size: 12px;
+}
+.list-workspace-report-totals > div { display: flex; flex-wrap: wrap; column-gap: 5px; }
+.list-workspace-report-totals dt { color: var(--nx-muted); }
+.list-workspace-report-totals dd { margin: 0; color: var(--nx-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.list-workspace-commands {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  block-size: var(--list-workspace-toolbar-height);
+  min-block-size: var(--list-workspace-toolbar-height);
+  padding: 0 8px;
+  background: var(--nx-table-head);
+  border-bottom: 1px solid var(--nx-line);
+  border-start-start-radius: var(--list-workspace-results-start-corner);
+  border-start-end-radius: var(--list-workspace-inner-corner);
+}
+.list-workspace[data-full-width-toolbar] > .list-workspace-commands {
+  grid-column: 1 / -1;
+  border-start-start-radius: var(--list-workspace-inner-corner);
+}
+.list-workspace[data-full-width-toolbar] > .list-workspace-filters { border-start-start-radius: 0; }
+.list-workspace-commands .page-shell-bar { flex: 1 1 0; min-width: 0; }
+/* The divider is on the same X as the selection column below, not next to the icon itself. */
+#root .app-shell .list-workspace .list-workspace-commands:has(.list-workspace-filter-lane),
+#root .app-shell .list-workspace .nx-action-bar__commands:has(> .list-workspace-filter-lane) { padding-inline-start: 0; }
+.list-workspace .list-workspace-filter-lane {
+  position: relative; display: grid; place-items: center;
+  --filter-face-size: 33px;
+  --filter-ink: var(--nx-text);
+  --filter-focus: var(--nx-brand-on-dark);
+  --filter-hover: color-mix(in srgb, var(--nx-text) 8%, var(--nx-table-head));
+  --filter-open: color-mix(in srgb, var(--nx-text) 15%, var(--nx-table-head));
+  --filter-open-border: color-mix(in srgb, var(--nx-text) 30%, var(--nx-table-head));
+  inline-size: var(--list-workspace-leading-lane); flex: 0 0 var(--list-workspace-leading-lane);
+  block-size: var(--filter-face-size);
+}
+html:not([data-theme="dark"]) .list-workspace .list-workspace-filter-lane {
+  --filter-ink: #343a40;
+  --filter-focus: var(--nx-brand-focus);
+  --filter-open: #e5e5e6;
+  --filter-open-border: #c3c3c4;
+}
+.list-workspace .list-workspace-filter-lane::after {
+  content: ""; position: absolute; inset-inline-end: 0; inset-block: 0;
+  border-inline-end: 1px solid var(--nx-line); pointer-events: none;
+}
+#root .app-shell .list-workspace .list-workspace-filter-lane > :is(.list-workspace-filter-toggle, .nx-action-bar__button[data-leading-filter]) {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--filter-face-size);
+  min-block-size: var(--filter-face-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--filter-ink);
+  box-shadow: none;
+}
+#root .app-shell .list-workspace .list-workspace-filter-toggle { cursor: pointer; }
+.list-workspace .list-workspace-filter-face {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  position: relative;
+  inset-inline-end: 1.5px;
+  inline-size: var(--filter-face-size);
+  block-size: var(--filter-face-size);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.list-workspace .list-workspace-filter-lane > button[aria-expanded="false"]:hover:not(:disabled):not([aria-disabled="true"]) .list-workspace-filter-face {
+  background: var(--filter-hover);
+}
+.list-workspace .list-workspace-filter-lane > button[aria-expanded="true"] .list-workspace-filter-face {
+  border-color: var(--filter-open-border);
+  background: var(--filter-open);
+}
+/* Draw the recessed edge locally; the app shell strips shadows from ordinary elements. */
+.list-workspace .list-workspace-filter-lane > button[aria-expanded="true"] .list-workspace-filter-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 16%);
+}
+#root .app-shell .list-workspace .list-workspace-filter-lane > button:focus-visible {
+  outline: none;
+}
+.list-workspace .list-workspace-filter-lane > button:focus-visible .list-workspace-filter-face {
+  outline: 2px solid var(--filter-focus);
+  outline-offset: 1px;
+}
+@media (forced-colors: active) {
+  .list-workspace .list-workspace-filter-lane > button[aria-expanded="true"] .list-workspace-filter-face { border-color: ButtonText; }
+  .list-workspace .list-workspace-filter-lane > button:focus-visible .list-workspace-filter-face { outline-color: Highlight; }
+}
+
+/* A docked list bar already has its own gutter: do not repeat the standalone slot spacing. */
+#root .app-shell .native-list-page .list-workspace-commands .nx-action-bar-slot:not(:empty) {
+  flex: 1 1 0; min-width: 0; padding-block-start: 0;
+}
+#root .app-shell .native-list-page .list-workspace-commands .nx-action-bar {
+  padding: 0; margin: 0; border: 0; background: transparent; box-shadow: none;
+}
+#root .app-shell .native-list-page .list-workspace-commands .nx-action-bar__button {
+  min-height: 33px; height: 33px;
+}
+#root .app-shell .list-workspace-results .list-template-main { margin: 0; }
+#root .app-shell .list-workspace-results .tenant-page-data-grid {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+#root .app-shell .list-workspace-results .tenant-page-data-grid > h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+#root .app-shell .list-workspace-results .advanced-grid { border: 0; border-radius: 0; }
+#root .app-shell .list-workspace-results .advanced-grid-toolbar {
+  min-height: 33px;
+  border-bottom: 1px solid var(--nx-line);
+  padding-inline: 8px;
+}
+#root .app-shell .list-workspace-results .tenant-page-pager {
+  margin: 0;
+  padding: 5px 8px;
+  background: var(--nx-table-head);
+  border-block-start: 1px solid var(--nx-line);
+  border-end-start-radius: var(--list-workspace-results-start-corner);
+  border-end-end-radius: var(--list-workspace-inner-corner);
+}
+#root .app-shell .list-workspace-results:has(> :is(.list-workspace-report-totals, .customer-aging-totals)) .tenant-page-pager {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+@container nx-list-workspace (max-width: 780px) {
+  .list-workspace {
+    --list-workspace-footer-height: 75px;
+    --list-workspace-results-start-corner: var(--list-workspace-inner-corner);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .list-workspace-filters { border-inline-end: 0; border-bottom: 1px solid var(--nx-line); border-end-start-radius: 0; }
+  .list-workspace[data-filters-open="true"]:not([data-full-width-toolbar]) > .list-workspace-filters { border-start-end-radius: var(--list-workspace-inner-corner); }
+  .list-workspace[data-filters-open="true"] > .list-workspace-results > .list-workspace-commands { border-start-start-radius: 0; border-start-end-radius: 0; }
+}
+
+#root .app-shell .list-workspace-results .list-workspace-pager {
+  box-sizing: border-box;
+  block-size: var(--list-workspace-footer-height);
+  min-block-size: var(--list-workspace-footer-height);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-block: 0;
+}
+#root .app-shell .list-workspace-results .list-workspace-pager:has(.list-workspace-pager-refresh) { padding-inline-start: 0; }
+.list-workspace-pagination, .list-workspace-pagination > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+#root .app-shell .list-workspace-pagination button,
+#root .app-shell .list-workspace-settings-menu > summary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 28px;
+  min-height: 29px;
+  padding: 4px 5px;
+  border: 1px solid transparent;
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-text);
+  background: transparent;
+}
+#root .app-shell .list-workspace-pagination button:disabled:not([aria-current]) { opacity: .44; }
+#root .app-shell .list-workspace-pagination button[aria-current],
+#root .app-shell .list-workspace-settings-menu > summary:hover,
+#root .app-shell .list-workspace-settings-menu[open] > summary {
+  opacity: 1;
+  border-color: var(--nx-line);
+  background: var(--nx-surface);
+}
+.list-workspace-pager-gap { margin: 0 2px; color: var(--nx-muted); }
+.list-workspace-pager .tenant-page-pager-range {
+  flex: 1 1 auto; min-inline-size: 0; margin-inline-start: auto; color: var(--nx-muted);
+  font-size: 12px; text-align: end; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.list-workspace-pager .tenant-page-pager-meta { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-workspace-page-size { display: inline-flex; flex: 0 0 auto; gap: 6px; align-items: center; color: var(--nx-muted); white-space: nowrap; }
+.list-workspace-pager > .list-workspace-pagination, .list-workspace-pager > .list-workspace-settings { flex: 0 0 auto; }
+@container nx-list-workspace (max-width: 780px) {
+  #root .app-shell .list-workspace-results .list-workspace-pager {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: repeat(2, var(--list-workspace-footer-control));
+    grid-template-areas: "navigation navigation settings" "range meta size";
+    align-content: center;
+    gap: 3px 5px;
+  }
+  .list-workspace-pager > .list-workspace-pagination { grid-area: navigation; }
+  .list-workspace-pager > .list-workspace-settings { grid-area: settings; justify-self: end; }
+  .list-workspace-pager > .tenant-page-pager-range { grid-area: range; margin: 0; padding-inline-start: 8px; text-align: start; }
+  .list-workspace-pager > .tenant-page-pager-meta { grid-area: meta; max-inline-size: 62px; }
+  .list-workspace-pager > .list-workspace-page-size { grid-area: size; }
+}
+.list-workspace-page-size select { min-height: 29px; }
+.list-workspace-settings { position: relative; }
+/* The docked popover must sit above sticky columns and header cells. */
+.list-workspace-settings:has(> details[open]) { z-index: 1001; }
+#root .app-shell .list-workspace-settings-menu > summary::after { content: none; }
+.list-workspace-settings-menu > summary { cursor: pointer; }
+#root .app-shell .list-workspace-settings-menu[open] > .advanced-grid-popover {
+  position: absolute !important;
+  inset: auto 0 calc(100% + 6px) auto !important;
+  transform: none !important;
+  width: min(340px, calc(100vw - 36px));
+  max-height: min(58vh, 390px);
+  box-shadow: none;
+  color: var(--nx-text);
+  background: var(--nx-surface);
+  border-color: var(--nx-line);
+}
+.list-workspace-view-options {
+  display: grid;
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--nx-line);
+}
+.list-workspace-view-options label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.list-workspace-view-options input { accent-color: var(--nx-primary-strong); }
+/* The customer workbench owns these four options. Keep separators sized but unpainted when unchecked. */
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-lines] {
+  --workspace-grid-line: transparent;
+  --workspace-grid-stripe: var(--nx-surface);
+}
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-lines="true"] {
+  --workspace-grid-line: var(--workspace-reference-line, color-mix(in srgb, var(--nx-muted) 36%, var(--nx-surface)));
+}
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-lines] > .advanced-grid-scroll > .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+  border-block-end: 1px solid var(--workspace-grid-line);
+}
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-lines] > .advanced-grid-scroll > .advanced-grid-table > :is(thead, tbody) > tr > :is(th, td):not(:last-child, [colspan]) {
+  border-inline-end: 1px solid var(--workspace-grid-line);
+}
+
+/* Stripe and column tints combine at their intersections. Only hover can replace that base;
+   real selection/current-row and keyboard focus remain painted by AdvancedDataGrid. */
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-stripes="true"] {
+  --workspace-grid-stripe: var(--workspace-reference-stripe, color-mix(in srgb, var(--nx-text) 7%, var(--nx-surface)));
+}
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row] {
+  --workspace-grid-row: var(--workspace-reference-surface, var(--nx-surface));
+}
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr:nth-child(even of [data-grid-row]) {
+  --workspace-grid-row: var(--workspace-grid-stripe);
+}
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-stripes] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row]:not(.advanced-grid-row-selected, .erp-selected-row, [aria-current="true"], [aria-selected="true"], :focus-visible) > td:not([colspan]) {
+  background: var(--workspace-grid-hover, var(--workspace-grid-column, var(--workspace-grid-row)));
+}
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-columns="true"] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row] > td:nth-child(even of td:not(.advanced-grid-select-cell, [colspan])) {
+  --workspace-grid-column: color-mix(in srgb, var(--nx-text) 5%, var(--workspace-grid-row));
+}
+#root .app-shell :is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .advanced-grid[data-workspace-hover="true"] > .advanced-grid-scroll > .advanced-grid-table > tbody > tr[data-grid-row]:hover > td:not([colspan]) {
+  --workspace-grid-hover: var(--workspace-reference-hover, color-mix(in srgb, var(--nx-primary-strong) 17%, var(--nx-surface)));
+}
+
+/* Apply the measured light reference palette only to the standard customer workbench. */
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results {
+  --workspace-reference-surface: #fff;
+  --workspace-reference-head: #f8f9fa;
+  --workspace-reference-line: #dee2e6;
+  --workspace-reference-stripe: #fbfbfc;
+  --workspace-reference-hover: #f0f6fa;
+  --workspace-reference-text: #393f46;
+  --workspace-reference-link: #174994;
+}
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .advanced-grid[data-workspace-lines] {
+  --grid-head: var(--workspace-reference-head);
+  --grid-ink: var(--workspace-reference-text);
+  --grid-selection: var(--workspace-reference-hover);
+}
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .tenant-page-grid-table > thead > tr > th {
+  /* Covers inline backgrounds on pinned header cells too. */
+  background-color: var(--workspace-reference-head) !important;
+}
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .tenant-page-grid-table > tbody > tr > td {
+  color: var(--workspace-reference-text);
+}
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .tenant-page-grid-table .tenant-page-code-open {
+  color: var(--workspace-reference-link);
+}
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  :is(.list-workspace-commands, .list-workspace-pager) {
+  background: var(--workspace-reference-head);
+  border-color: var(--workspace-reference-line);
+}
+
+/* The docked list is one surface; remove the inline-filter and nested-grid framing used on other screens. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-search {
+  width: clamp(200px, 34cqw, 350px);
+  max-width: 100%;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-search > svg {
+  order: 2;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-filters .tenant-page-filter-bar.is-sidebar {
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .tenant-page-data-grid {
+  padding: 0 !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results .customer-table-wrap.tenant-page-data-grid-wrap {
+  border-radius: 0 !important;
+}
+/* Buttons sit flat on the bar and take on the reference's blue only on interaction. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button) {
+  min-height: 33px !important;
+  height: 33px;
+  border: 1px solid transparent !important;
+  border-radius: var(--nx-radius-control);
+  background: transparent !important;
+  color: var(--nx-text) !important;
+  box-shadow: none !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button):not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--nx-primary-hover) !important;
+  border-color: var(--nx-primary-hover) !important;
+  color: var(--nx-on-primary) !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands .page-shell-action:is(:disabled, [aria-disabled="true"]) {
+  color: var(--nx-muted) !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-commands :is(.page-shell-action, .page-shell-more > button):focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: 1px;
+}
+
+/* Customer menu groups: keep shortcut navigation and permissions, add visual rhythm. */
+#root .app-shell .list-workspace .page-shell-menu--customer {
+  inline-size: min(218px, calc(100vw - 28px));
+  min-inline-size: 0;
+  max-block-size: min(70vh, 390px);
+  overflow: auto;
+  padding: 5px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+#root .app-shell .list-workspace .page-shell-customer-menu-group {
+  display: grid;
+  gap: 1px;
+  padding: 4px 0;
+}
+#root .app-shell .list-workspace .page-shell-customer-menu-group + .page-shell-customer-menu-group {
+  border-block-start: 1px solid var(--nx-line);
+}
+#root .app-shell .list-workspace .page-shell-menu--customer .page-shell-menu-heading {
+  padding: 4px 8px 3px;
+  color: var(--nx-muted);
+  font: 600 11px/1.4 var(--nx-font);
+  text-transform: none;
+  letter-spacing: normal;
+}
+#root .app-shell .list-workspace .page-shell-menu--customer .page-shell-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 31px;
+  gap: 9px;
+  padding: 4px 8px;
+  font: 400 13px/1.35 var(--nx-font);
+}
+#root .app-shell .list-workspace .page-shell-menu--customer .page-shell-menu-item > svg {
+  flex: none;
+  color: var(--nx-muted);
+}
+#root .app-shell .list-workspace .page-shell-menu--customer .page-shell-menu-item:not(:disabled):focus-visible {
+  outline: 1px solid var(--nx-brand-focus);
+  outline-offset: -1px;
+}
+
+/* The heading padding plus the shell gap should match the viewport gutter below the grid. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-template[data-list-workspace]
+  > .page-shell > .nx-page-heading {
+  padding-block-end: max(0px, calc(var(--nx-page-pad) - var(--nx-section-gap)));
+}
+
+/* An empty/short data set keeps the same work area and footer as a full one. */
+@media screen {
+  .list-workspace {
+    --list-workspace-min-height: 330px;
+    height: max(var(--list-workspace-min-height), var(--list-workspace-height, 0px));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .list-workspace[data-full-width-toolbar] { grid-template-rows: auto minmax(0, 1fr); }
+  .list-workspace-filters { min-height: 0; overflow: auto; }
+  .list-workspace-results {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .list-workspace-commands { flex: 0 0 auto; }
+  .list-workspace-results .list-template-main {
+    flex: 1 1 0;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .list-workspace-results .list-template-list,
+  .list-workspace-results .tenant-page-data-grid,
+  .list-workspace-results .tenant-page-data-grid-wrap,
+  .list-workspace-results .advanced-grid:not(.is-fullscreen) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .list-workspace-results .list-template-main.is-stacked > .list-template-list,
+  .list-workspace-results .tenant-page-data-grid,
+  .list-workspace-results .tenant-page-data-grid-wrap,
+  .list-workspace-results .advanced-grid:not(.is-fullscreen),
+  .list-workspace-results .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll,
+  .list-workspace-results .list-cards {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .list-workspace-results .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { height: auto; max-height: none; }
+  .list-workspace-results :is(.list-cards, .list-template-detail) { overflow: auto; }
+  #root .app-shell .list-workspace-results .tenant-page-pager {
+    flex: 0 0 auto;
+    margin-block-start: auto;
+  }
+  @container nx-list-workspace (max-width: 780px) {
+    .list-workspace[data-filters-open="true"] {
+      --list-workspace-min-height: 470px;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .list-workspace[data-full-width-toolbar][data-filters-open="true"] { grid-template-rows: auto auto minmax(0, 1fr); }
+    .list-workspace-filters { max-height: min(220px, 40dvh); }
+  }
+}
+
+/* Preserve the reference workbench line spacing; grid text uses the shared typography tokens. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .tenant-page-grid-table > tbody > tr > td,
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .tenant-page-grid-table .tenant-page-code-open {
+  font: var(--nx-grid-text-weight) var(--nx-grid-text-size)/1.5715 var(--nx-font) !important;
+  letter-spacing: normal;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .tenant-page-grid-table > thead > tr > th,
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .tenant-page-grid-table .advanced-grid-sort {
+  font: var(--nx-grid-heading-weight) var(--nx-grid-text-size)/1.5715 var(--nx-font) !important;
+  letter-spacing: normal;
+}
+
+
+/* Hide only the idle sort glyph; a sorted column keeps its direction marker. */
+@media (hover: hover) {
+  #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+    .tenant-page-grid-table .advanced-grid-sort > .lucide-chevrons-up-down {
+    opacity: 0;
+  }
+  #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+    .tenant-page-grid-table :is(th:hover .advanced-grid-sort, .advanced-grid-sort:focus-visible) > .lucide-chevrons-up-down {
+    opacity: 1;
+  }
+}
+
+/* The grid toolbar and body are joined to adjacent rows, not detached cards. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .advanced-grid:not(.is-fullscreen) > :is(.advanced-grid-toolbar, .advanced-grid-scroll) {
+  border-radius: 0 !important;
+}
+
+/* Match the shared page-action icons, including the viewport controls in this pilot. */
+.list-workspace { --list-workspace-icon-size: 15px; }
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace :is(
+  .page-shell-action > svg,
+  .advanced-grid-toolbar :is(button, summary) > svg,
+  .list-workspace-pagination button > svg,
+  .list-workspace-settings-menu > summary > svg
+) {
+  width: var(--list-workspace-icon-size) !important;
+  height: var(--list-workspace-icon-size) !important;
+  flex-shrink: 0;
+  stroke-width: 2;
+}
+
+/* One compact page-size control, next to the settings gear. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-page-size {
+  position: relative;
+  padding-inline: 4px 7px;
+  border-inline-start: 1px solid var(--nx-line);
+  border-inline-end: 1px solid var(--nx-line);
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-page-size select {
+  appearance: none;
+  display: block;
+  min-height: 32px;
+  height: 32px;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0 25px 0 6px !important;
+  color: var(--nx-text);
+  font: 400 13px/1.43 var(--nx-font) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--nx-radius-control);
+  box-shadow: none !important;
+  cursor: pointer;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-page-size select:hover {
+  background: var(--nx-line-soft) !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-page-size select:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: 1px;
+}
+.list-workspace-page-size > svg {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+/* One outer frame and single, quiet dividers between the grid and its toolbars. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results
+  .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll { border: 0 !important; }
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-pagination {
+  gap: 4px;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-pagination button {
+  min-width: 28px;
+  min-height: 30px;
+  font-size: 12px;
+  font-weight: 550;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-pagination button[aria-current="page"],
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-pagination button:not(:disabled):hover {
+  background: var(--nx-line-soft);
+  border-color: var(--nx-line);
+  color: var(--nx-text);
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"])
+  .list-workspace-pagination .list-workspace-pager-refresh button {
+  border-radius: var(--nx-radius-control);
+  border-color: var(--nx-line);
+  background: var(--nx-surface);
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"])
+  .list-workspace-pagination .list-workspace-pager-refresh button:not(:disabled):hover {
+  background: var(--nx-line-soft);
+}
+.list-workspace-pager-refresh {
+  margin-inline-end: 3px;
+  border-inline-end: 1px solid var(--nx-line);
+  padding-inline-end: 6px;
+}
+.list-workspace .list-workspace-pager-refresh {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--list-workspace-leading-lane, 48px);
+  flex: 0 0 var(--list-workspace-leading-lane, 48px);
+  margin-inline-end: 0;
+  padding-inline: 0;
+}
+
+
+/* The reference uses a flat hover and a separate pressed/open state for the footer gear. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-settings-menu {
+  --workspace-settings-hover-bg: var(--nx-line-soft);
+  --workspace-settings-active-bg: var(--nx-table-head);
+  --workspace-settings-active-border: var(--nx-line);
+  --workspace-settings-ink: var(--nx-text);
+  --workspace-settings-hover-ink: var(--nx-text);
+}
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-settings-menu {
+  --workspace-settings-hover-bg: #0000000d;
+  --workspace-settings-active-bg: #00000014;
+  --workspace-settings-active-border: #00000026;
+  --workspace-settings-ink: #393f46;
+  --workspace-settings-hover-ink: #272b30;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-settings-menu > summary {
+  border-radius: 6px !important;
+  color: var(--workspace-settings-ink);
+  transition: color .1s ease-in-out, background-color .1s ease-in-out, border-color .1s ease-in-out;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-settings-menu:not([open]) > summary:hover {
+  color: var(--workspace-settings-hover-ink);
+  background: var(--workspace-settings-hover-bg);
+  border-color: transparent;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-settings-menu[open] > summary {
+  color: var(--workspace-settings-hover-ink);
+  background: var(--workspace-settings-active-bg);
+  border-color: var(--workspace-settings-active-border);
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-settings-menu > summary { transition: none; }
+}
+
+/* The docked list uses a compact overview; width and pinning stay a separate view. */
+#root .app-shell .list-workspace-settings-menu[open] > .list-workspace-appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: min(354px, calc(100vw - 32px));
+  max-height: min(67dvh, 462px);
+  padding: 0 !important;
+  overflow: hidden;
+}
+.list-workspace-appearance-heading {
+  flex: none;
+  padding: 11px 13px 8px;
+}
+.list-workspace-appearance-heading h3 {
+  margin: 0;
+  color: var(--nx-text);
+  font-size: 14px;
+  font-weight: 650;
+}
+.list-workspace-appearance-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  min-height: 0;
+  padding: 0 13px;
+}
+.list-workspace-appearance-main { display: grid; gap: 8px; }
+.list-workspace-appearance-main[hidden] { display: none; }
+#root .app-shell .list-workspace-appearance .list-workspace-manual-columns {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  margin-block: 0 4px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--nx-radius-control);
+  color: var(--nx-muted);
+  background: transparent;
+  font: 400 11px/normal var(--nx-font);
+  cursor: pointer;
+}
+#root .app-shell .list-workspace-appearance .list-workspace-manual-columns:hover {
+  color: var(--nx-text);
+  background: var(--nx-line-soft);
+}
+.list-workspace-appearance .list-workspace-view-options {
+  gap: 3px;
+  padding-bottom: 7px;
+}
+.list-workspace-appearance .list-workspace-view-options > label {
+  min-height: 22px;
+  margin: 0;
+  color: var(--nx-text);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+#root .app-shell .list-workspace-appearance .list-workspace-view-options input[role="switch"] {
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  inline-size: 32px;
+  block-size: 17px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: 99px;
+  background: var(--nx-line-soft);
+  cursor: pointer;
+}
+#root .app-shell .list-workspace-appearance .list-workspace-view-options input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 11px;
+  block-size: 11px;
+  border-radius: 50%;
+  background: var(--nx-surface);
+}
+#root .app-shell .list-workspace-appearance .list-workspace-view-options input[role="switch"]:checked {
+  border-color: var(--nx-brand-accent);
+  background: var(--nx-brand-accent);
+}
+#root .app-shell .list-workspace-appearance .list-workspace-view-options input[role="switch"]:checked::before { inset-inline-start: 17px; }
+#root .app-shell .list-workspace-appearance :is(button, select, summary, input):focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: 1px;
+}
+.list-workspace-appearance .advanced-grid-density {
+  font-size: 12px;
+  color: var(--nx-text);
+}
+.list-workspace-visible-columns {
+  min-width: 0;
+  margin: 0;
+  padding: 5px 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--nx-line);
+}
+.list-workspace-visible-columns legend {
+  padding: 0;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--nx-muted);
+}
+.list-workspace-visible-columns > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+.list-workspace-visible-columns label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 20px;
+  gap: 7px;
+  color: var(--nx-text);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.list-workspace-visible-columns label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-workspace-visible-columns input { flex: none; margin: 0; accent-color: var(--nx-primary); }
+.list-workspace-column-detail { display: grid; gap: 6px; padding-bottom: 9px; }
+.list-workspace-column-detail :is(.advanced-grid-column-setting, .advanced-grid-column-setting-head) {
+  grid-template-columns: minmax(0, 1fr) 70px minmax(78px, 100px);
+}
+.list-workspace-column-detail :is(.advanced-grid-column-width, .advanced-grid-column-setting select) { width: 100%; }
+.list-workspace-appearance-actions {
+  display: flex;
+  flex: none;
+  gap: 7px;
+  padding: 8px 10px;
+  border-block-start: 1px solid var(--nx-line);
+  background: var(--nx-table-head);
+}
+#root .app-shell .list-workspace-appearance-actions > button {
+  flex: 1;
+  min-height: 31px;
+  padding: 0 6px;
+  color: var(--nx-text);
+  font: 550 12px var(--nx-font);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-surface);
+}
+#root .app-shell .list-workspace-appearance-actions > button:hover { background: var(--nx-line-soft); }
+@media (forced-colors: active) {
+  #root .app-shell .list-workspace-appearance .list-workspace-view-options input[role="switch"] { appearance: auto; }
+  #root .app-shell .list-workspace-appearance .list-workspace-view-options input[role="switch"]::before { content: none; }
+}
+
+/* Select-only fields in the customer sidebar: attached option list instead of OS chrome. */
+.workspace-filter-select { display: grid; width: 100%; min-width: 0; gap: 6px; }
+.workspace-filter-select > label { color: var(--nx-muted); font-size: 12px; font-weight: 550; }
+.workspace-filter-select-field { position: relative; min-width: 0; }
+#root .app-shell .list-workspace-filters .workspace-filter-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--nx-line);
+  border-radius: 7px;
+  background: var(--nx-surface);
+  box-shadow: none;
+  color: var(--nx-text);
+  font: 400 13px var(--nx-font);
+  text-align: start;
+  cursor: pointer;
+}
+.workspace-filter-select-trigger > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workspace-filter-select-trigger > svg { flex: none; }
+#root .app-shell .list-workspace-filters .workspace-filter-select-trigger[data-placeholder="true"] { color: var(--nx-muted); }
+#root .app-shell .list-workspace-filters .workspace-filter-select-trigger[aria-expanded="true"] > svg { rotate: 180deg; }
+#root .app-shell .list-workspace-filters .workspace-filter-select-trigger:focus-visible,
+#root .app-shell .list-workspace-filters .workspace-filter-select-clear:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: 1px;
+}
+.workspace-filter-select-field[data-selected] .workspace-filter-select-trigger > span { padding-inline-end: 25px; }
+#root .app-shell .list-workspace-filters .workspace-filter-select-clear {
+  position: absolute;
+  inset-inline-end: 29px;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--nx-radius-control);
+  background: transparent;
+  color: var(--nx-muted);
+  cursor: pointer;
+}
+#root .app-shell .list-workspace-filters .workspace-filter-select-clear:hover { background: var(--nx-line-soft); }
+.workspace-select-popup {
+  position: fixed;
+  z-index: 1120;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--nx-line);
+  border-radius: 7px;
+  background: var(--nx-surface);
+  color: var(--nx-text);
+  font: 400 13px var(--nx-font);
+}
+.workspace-select-popup > li {
+  display: flex;
+  align-items: center;
+  min-height: 31px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.workspace-select-popup > li[data-active="true"] { background: var(--nx-line-soft); }
+.workspace-select-popup > li[aria-selected="true"] { font-weight: 600; }
+.workspace-select-option-empty { color: var(--nx-muted); }
+
+/* Keep the overview as close to the reference as the underlying tools allow. */
+#root .app-shell .list-workspace-settings-menu[open] > .list-workspace-appearance { border-radius: 10px; }
+.list-workspace-appearance-heading[data-overview] { height: 0; padding: 0; }
+.list-workspace-appearance-heading[data-overview] h3,
+.list-workspace-visible-columns legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.list-workspace-appearance-body { padding-inline: 19px; }
+.list-workspace-appearance-main { padding-block-start: 10px; gap: 6px; }
+.list-workspace-visible-columns { padding: 10px 0 12px; border-block-start: 1px solid var(--nx-line); border-block-end: 0; }
+.list-workspace-visible-columns > div { row-gap: 7px; }
+.list-workspace-visible-columns label input { accent-color: var(--nx-muted); }
+#root .app-shell .list-workspace-appearance .list-workspace-view-options input[role="switch"]:checked {
+  border-color: var(--nx-changed);
+  background: var(--nx-changed);
+}
+#root .app-shell .list-workspace-appearance .list-workspace-view-options input[role="switch"]:checked::before {
+  background: var(--nx-on-primary);
+}
+.list-workspace-appearance-detail[hidden] { display: none; }
+#root .app-shell .list-workspace-appearance-actions > button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  background: var(--nx-line-soft);
+}
+
+#root .app-shell .list-workspace-appearance .advanced-grid-density select {
+  inline-size: 102px !important;
+  min-inline-size: 0 !important;
+  block-size: 28px !important;
+  min-block-size: 28px !important;
+  padding-inline: 8px 22px;
+  font-size: 12px;
+}
+
+/* Keep settings text as quiet as the grid; avoid the page-wide select padding clipping this 28px control. */
+#root .app-shell .list-workspace-appearance :is(
+  .list-workspace-view-options label > span,
+  .advanced-grid-density > span,
+  .list-workspace-visible-columns label > span
+) {
+  font: 400 12px/1.4 var(--nx-font) !important;
+  letter-spacing: normal;
+  color: var(--nx-text);
+}
+#root .app-shell .list-workspace-appearance .advanced-grid-density select {
+  box-sizing: border-box;
+  max-block-size: 28px;
+  padding-block: 0 !important;
+  padding-inline: 9px 22px !important;
+  font: 400 12px/normal var(--nx-font) !important;
+  letter-spacing: normal;
+  color: var(--nx-text);
+}
+
+/* The customer column editor is denser than the appearance overview and page form controls. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-column-detail {
+  gap: 4px;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-column-detail
+  :is(.advanced-grid-column-setting, .advanced-grid-column-setting-head) {
+  grid-template-columns: minmax(0, 1fr) 60px 90px;
+  gap: 6px;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-column-detail
+  :is(.advanced-grid-column-width, .advanced-grid-column-setting select) {
+  box-sizing: border-box;
+  block-size: 24px !important;
+  min-block-size: 24px !important;
+  font: 400 11px/normal var(--nx-font) !important;
+  padding: 0 6px !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-column-detail select {
+  padding-inline-end: 19px !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-column-detail label span {
+  font: 400 11px/1.35 var(--nx-font) !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-appearance-heading:not([data-overview]) h3 {
+  font-size: 13px !important;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"])
+  .list-workspace-appearance:has(.list-workspace-appearance-detail:not([hidden]))
+  .list-workspace-appearance-actions > button {
+  font-size: 11px !important;
+}
+
+/* Keep the reference's initial loader separate from the transparent refresh blocker. */
+.list-workspace-data-surface {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  isolation: isolate;
+}
+.list-workspace-grid-blocker {
+  position: absolute;
+  z-index: 15;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  cursor: progress;
+}
+.list-workspace-grid-blocker[data-initial="true"] { background: var(--nx-surface); }
+.list-workspace-grid-spinner {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--nx-line);
+  border-inline-start-color: var(--nx-primary-strong);
+  border-radius: 50%;
+  animation: list-workspace-spinner-turn .85s linear infinite;
+}
+.list-workspace-refresh-spinning {
+  color: var(--nx-ok);
+  animation: list-workspace-spinner-turn .85s linear infinite;
+}
+#root .app-shell .list-workspace-pagination .list-workspace-pager-refresh button:has(.list-workspace-refresh-spinning) { opacity: 1; }
+@keyframes list-workspace-spinner-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .list-workspace-grid-spinner, .list-workspace-refresh-spinning { animation: none; }
+}
+
+/* Preserve authoritative values and filter shortcuts without stacked KPI cards. */
+.list-workspace-metric-totals,
+.list-workspace-metric-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  min-width: 0;
+}
+.list-workspace-metric-totals {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-block-start: 1px solid var(--nx-line);
+  background: var(--nx-table-head);
+  font: 400 12px/1.35 var(--nx-font);
+}
+.list-workspace-metric-filters { margin-block-start: 12px; gap: 6px; }
+.list-workspace-metric-value,
+#root .app-shell .list-workspace .list-workspace-metric-filter {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  max-width: 100%;
+}
+#root .app-shell .list-workspace .list-workspace-metric-filter {
+  padding: 3px 7px;
+  min-height: 26px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  background: transparent;
+  color: var(--nx-text);
+  font: 400 12px/1.35 var(--nx-font);
+}
+#root .app-shell .list-workspace .list-workspace-metric-filter:hover,
+#root .app-shell .list-workspace .list-workspace-metric-filter[aria-pressed="true"] {
+  background: var(--nx-primary-soft);
+  border-color: var(--nx-primary);
+}
+.list-workspace-metric-value .tenant-metric-label,
+.list-workspace-metric-value small { color: var(--nx-muted); }
+.list-workspace-metric-value strong,
+.list-workspace-metric-filter strong { font-weight: 600; font-variant-numeric: tabular-nums; }

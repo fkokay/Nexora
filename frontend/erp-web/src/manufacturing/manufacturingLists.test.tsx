@@ -267,6 +267,14 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     expect(detail.getByText('Salça')).toBeTruthy(); expect(detail.getByText('08:00–09:00')).toBeTruthy();
     fireEvent.click(detail.getByRole('button', { name: 'UE-o1' })); expect(onNavigate).toHaveBeenCalledWith('manufacturing-orders');
   });
+  it('preserves daily capacity in the heading without showing the work-center record count there', async () => {
+    renderScreen(<ManufacturingWorkCentersPage token='t' onNavigate={vi.fn()} />);
+    const title = await screen.findByRole('heading', { name: 'İş merkezleri' });
+    const header = title.closest('.nx-page-heading') as HTMLElement;
+    expect(await within(header).findByText('Günlük kapasite 960 dk')).toBeTruthy();
+    expect(header.querySelector('.list-v2-count')).toBeNull();
+  });
+
   it('İş merkezleri (definition screen): no pane while unselected; a row opens its record', async () => {
     const onNavigate = vi.fn();
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={onNavigate} />);
@@ -573,7 +581,7 @@ describe('English locale', () => {
       'İş merkezi silinemez; durumu Genel sekmesinden değiştirilir.', 'İş merkezi kayıtları', 'Plan geçmişi', 'reçete', 'iş merkezi', 'depo',
       'Henüz iş merkezi tanımlanmamış', 'Üretim kapasitesini planlamak için önce bir iş merkezi tanımlayın.',
       'Filtreyle eşleşen iş merkezi yok', 'Arama veya durum seçimini değiştirip yeniden deneyin.', 'İş merkezi ekle',
-      'kayıt · günlük kapasite 480 dk', 'Bu emirde bileşen satırı yok.', 'Operasyon rotası tanımlı değil.',
+      'Günlük kapasite 480 dk', 'Bu emirde bileşen satırı yok.', 'Operasyon rotası tanımlı değil.',
       'Ürün reçetesi', 'Üretim emri', 'Sıra', 'Stok kartı', 'Miktar', 'Fire %', 'Birim maliyet', 'Satır işlemleri', 'Bileşen ekle',
       'Bileşeni kaldır', 'Bileşenler', 'reçeteden, salt okunur', 'Gereken miktar', 'Planlanan maliyet', 'Kurulum dk', 'Çalışma dk',
       'Miktar reçete çıktısı başınadır; birim maliyet baz para birimindedir.',

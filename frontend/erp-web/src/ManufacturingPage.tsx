@@ -3703,13 +3703,6 @@ export default function ManufacturingPage({
     section === "manufacturing-recipes" ||
     section === "manufacturing-work-centers" ||
     (section === "manufacturing-orders" && !createOrderPage);
-  const listCount = loading
-    ? null
-    : section === "manufacturing-recipes"
-      ? boms.length
-      : section === "manufacturing-work-centers"
-        ? workCenters.length
-        : ordersTotalCount;
   const refreshList = () => {
     if (!busy) void refresh();
   };
@@ -3852,12 +3845,9 @@ export default function ManufacturingPage({
       <ManufacturingPageHeader
         title={manufacturingSections[section].title}
         description={manufacturingSections[section].description}
-        count={listSection ? listCount : null}
-        countLabel={
-          section === "manufacturing-work-centers"
-            ? `kayıt · günlük kapasite ${activeWorkCenterCapacity.toLocaleString("tr-TR")} dk`
-            : undefined
-        }
+        titleAside={section === "manufacturing-work-centers" && !loading
+          ? `Günlük kapasite ${activeWorkCenterCapacity.toLocaleString("tr-TR")} dk`
+          : undefined}
         meta={
           mrpSection ? (
             <>

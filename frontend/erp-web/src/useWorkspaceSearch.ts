@@ -7,6 +7,8 @@ import { setPageParams } from './pageNavigation'
 import type { Tenant } from './erp-types'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
 
+const emptyCustomers: CustomerItem[] = []
+
 type Props = {
   pages: GlobalSearchResult[]
   quickLinks: GlobalSearchResult[]
@@ -22,22 +24,33 @@ export function useWorkspaceSearch({ pages, quickLinks, locale, token, tenant, p
   const [activeIndex, setActiveIndex] = useState(-1)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [customers, setCustomers] = useState<CustomerItem[]>([])
+  const [customerMatches, setCustomerMatches] = useState<{ tenantId: string; token: string; query: string; items: CustomerItem[] } | null>(null)
   const [customerSearch, setCustomerSearch] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const customers = customerMatches && customerMatches.tenantId === tenant?.id && customerMatches.token === token && customerMatches.query === query
+    ? customerMatches.items : emptyCustomers
   const normalizedQuery = query.trim().toLocaleLowerCase(locale === 'tr' ? 'tr-TR' : 'en-US')
 
   const results = useMemo<GlobalSearchResult[]>(() => {
     if (!normalizedQuery) return quickLinks
-    const matchingPages = pages.filter(result => `${result.label} ${result.description}`.toLocaleLowerCase(locale === 'tr' ? 'tr-TR' : 'en-US').includes(normalizedQuery))
+    const normalize = (value: string) => value.toLocaleLowerCase(locale === 'tr' ? 'tr-TR' : 'en-US')
+    const matchingPages = pages.flatMap(result => {
+      const label = normalize(result.label)
+      const terms = (result.searchTerms ?? []).map(normalize)
+      const rank = label === normalizedQuery || terms.includes(normalizedQuery) ? 0 :
+        label.startsWith(normalizedQuery) || terms.some(term => term.startsWith(normalizedQuery)) ? 1 :
+          label.includes(normalizedQuery) || terms.some(term => term.includes(normalizedQuery)) ? 2 :
+            normalize(result.description).includes(normalizedQuery) ? 3 : -1
+      return rank < 0 ? [] : [{ result, rank }]
+    }).sort((a, b) => a.rank - b.rank).map(({ result }) => result)
     const matchingCustomers = customers.map(customer => ({
       kind: 'customer' as const,
       label: customer.name,
       description: `${customer.code} · ${customer.type === 'Supplier' ? 'Tedarikçi' : customer.type === 'Both' ? 'Müşteri / Tedarikçi' : 'Müşteri'}`,
       query: customer.code
     }))
-    return [...matchingCustomers, ...matchingPages].slice(0, 10)
-  }, [pages, quickLinks, customers, query, normalizedQuery, locale])
+    return [...matchingCustomers, ...matchingPages]
+  }, [pages, quickLinks, customers, normalizedQuery, locale])
 
   useEffect(() => {
     // Only typed searches preselect: without a query the dialog moves the index over all modules, not over `results`.
@@ -46,13 +59,13 @@ export function useWorkspaceSearch({ pages, quickLinks, locale, token, tenant, p
 
   const clearQuery = useCallback(() => {
     setQuery('')
-    setCustomers([])
+    setCustomerMatches(null)
     setActiveIndex(-1)
   }, [])
 
   const changeQuery = useCallback((nextQuery: string) => {
     setQuery(nextQuery)
-    setCustomers([])
+    setCustomerMatches(null)
     setActiveIndex(-1)
   }, [])
 
@@ -100,8 +113,8 @@ export function useWorkspaceSearch({ pages, quickLinks, locale, token, tenant, p
     let active = true
     const timer = window.setTimeout(() => {
       void api<{ items: CustomerItem[]; totalCount: number }>(`/api/customers/?q=${encodeURIComponent(query.trim())}&page=1&pageSize=6`, token)
-        .then(data => { if (active) setCustomers(data.items) })
-        .catch(() => { if (active) setCustomers([]) })
+        .then(data => { if (active) setCustomerMatches({ tenantId: tenant.id, token, query, items: data.items }) })
+        .catch(() => { if (active) setCustomerMatches(null) })
     }, 180)
     return () => { active = false; window.clearTimeout(timer) }
   }, [open, page, normalizedQuery, query, token, tenant?.id])

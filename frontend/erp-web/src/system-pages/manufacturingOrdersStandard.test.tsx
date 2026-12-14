@@ -165,15 +165,13 @@ describe('Üretim emirleri standart tanımı', { timeout: 30000 }, () => {
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
 
-  it('loads the first page of 25 with company-wide counters, route summary, source text and Turkish status labels', async () => {
+  it('loads the first page of 25 with source text and Turkish status labels, without summary cards', async () => {
     setup();
     await cell('URE-001');
     expect(query(lists()[0].url).get('page')).toBe('1');
     expect(query(lists()[0].url).get('pageSize')).toBe('25');
-    await waitFor(() => expect(text()).toContain('125.000,00'), T);
-    for (const title of ['Açık emir', 'Planlanan maliyet', 'Çizelgelenmemiş', 'Tamamlanan']) expect(text()).toContain(title);
-    expect(text()).toContain('23');
-    expect(text()).toContain('tüm kayıtlar · rotası takvimsiz');
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
+    expect(document.querySelector('.list-v2-count')).toBeNull();
     expect(within(rowOf('URE-001')).getByText('Planlandı')).toBeTruthy();
     expect(within(rowOf('URE-002')).getByText('Serbest bırakıldı')).toBeTruthy();
     expect(within(rowOf('URE-004')).getByText('Tamamlandı')).toBeTruthy();

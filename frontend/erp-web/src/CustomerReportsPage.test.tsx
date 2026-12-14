@@ -1,19 +1,21 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sessionPreferenceOwner } from './authApi';
 import { CustomerReportsPage } from './CustomerReportsPage';
 import { CommandProvider } from './commands/CommandProvider';
 
+const token = 'x.' + btoa(JSON.stringify({ sub: 'report-test', tenant_id: 'qa' })) + '.z';
+const gridSettingsKey = 'nexora.grid.user.v1:' + JSON.stringify([sessionPreferenceOwner(token), 'customer-report-balances']);
 const apiMock = vi.hoisted(() => vi.fn());
 vi.mock('./erpApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('./erpApi')>()), api: apiMock }));
-vi.mock('./list-page/ListPageHeader', () => ({ ListPageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock('./commands/PageCommandsSlot', () => ({ PageCommandsSlot: () => null }));
 
-afterEach(() => { cleanup(); apiMock.mockReset(); });
+afterEach(() => { cleanup(); apiMock.mockReset(); localStorage.clear(); });
 
 describe('Cari raporları', () => {
   it('requests and displays a balance report with the selected filters', async () => {
     apiMock.mockResolvedValue({ rows: [{ customerId: '1', code: 'C-01', name: 'Örnek', type: 'Customer', currencyCode: 'TRY', debit: 125, credit: 0, balance: 125, balanceDirection: 'B' }], total: 1, page: 1, pageSize: 50, totals: { debit: { TRY: 125 }, credit: { TRY: 0 }, net: { TRY: 125 } } });
-    render(<CustomerReportsPage token="token" report="balances" />, { wrapper: CommandProvider });
+    render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
     await waitFor(() => expect(screen.getByText(/C-01/)).toBeTruthy());
     expect(screen.getByRole('heading', { name: 'Cari Bakiye Listesi' })).toBeTruthy();
     expect(apiMock.mock.calls[0][0]).toContain('/api/customers/reports/balances?');
@@ -23,13 +25,138 @@ describe('Cari raporları', () => {
     expect(screen.queryAllByRole('checkbox', { name: /satır/i })).toHaveLength(0);
   });
 
+  it('uses the shared Balance sidebar without changing its accessible fields or report query', async () => {
+    apiMock.mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 50, totals: {} });
+    const { container } = render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
+    const filters = container.querySelector<HTMLElement>('.list-workspace-filters')!;
+    const scoped = within(filters);
+    const date = scoped.getByLabelText('Tarih itibarıyla');
+    const type = scoped.getByRole('combobox', { name: 'Cari türü' });
+    const hide = scoped.getByRole('checkbox', { name: 'Sıfır bakiyeleri gizle' });
+    const currency = scoped.getByRole('textbox', { name: 'Döviz' });
+    expect([...filters.querySelectorAll('input')]).toEqual([date, currency, hide]);
+    fireEvent.click(type);
+    const picker = await screen.findByRole('listbox', { name: 'Cari türü' });
+    expect(within(picker).getAllByRole('option').map(option => option.textContent)).toEqual(['Tümü', 'Müşteri', 'Tedarikçi', 'Her ikisi']);
+    fireEvent.click(within(picker).getByRole('option', { name: 'Tedarikçi' }));
+    expect((hide as HTMLInputElement).checked).toBe(true);
+    fireEvent.change(date, { target: { value: '2026-11-13' } });
+    fireEvent.click(hide);
+    fireEvent.change(currency, { target: { value: 'eur' } });
+    await waitFor(() => {
+      const [path] = apiMock.mock.calls.at(-1)!;
+      expect(path.split('?')[0]).toBe('/api/customers/reports/balances');
+      expect(Object.fromEntries(new URLSearchParams(path.split('?')[1]))).toEqual({
+        asOfDate: '2026-11-13', page: '1', pageSize: '50', currencyCode: 'EUR', type: 'supplier', hideZero: 'false',
+      });
+    });
+    expect((currency as HTMLInputElement).maxLength).toBe(3);
+    expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === 'GET')).toBe(true);
+  });
+
+  it.each([undefined, 240])('uses a wider default Cari column without replacing a saved width (%s)', async (storedWidth) => {
+    if (storedWidth) localStorage.setItem(gridSettingsKey, JSON.stringify({ widths: { 0: storedWidth } }));
+    const customerName = 'Birlikova Paslanmaz Gıda Makine ve Otomasyon Sanayi Ticaret Limited Şirketi';
+    apiMock.mockResolvedValue({
+      rows: [{ customerId: '1', code: '120.01.087', name: customerName, type: 'Customer', currencyCode: 'EUR', debit: 56, credit: 156, balance: 100, balanceDirection: 'A' }],
+      total: 1, page: 1, pageSize: 50, totals: { debit: { TRY: 1243.25, EUR: 56 }, credit: { TRY: 43.25, EUR: 156 }, net: { TRY: 1200, EUR: -100 } },
+    });
+    render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
+    const customer = await screen.findByRole('cell', { name: `120.01.087 · ${customerName}` });
+    expect(customer.style.width).toBe(`${storedWidth ?? 336}px`);
+    if (storedWidth) expect(JSON.parse(localStorage.getItem(gridSettingsKey)!).widths[0]).toBe(storedWidth);
+    const totals = within(screen.getByRole('region', { name: 'Bakiye toplamları' }));
+    expect(totals.getByText('Toplam borç bakiye')).toBeTruthy();
+    expect(totals.getByText('1.243,25 TRY · 56,00 EUR')).toBeTruthy();
+    expect(totals.getByText('43,25 TRY · 156,00 EUR')).toBeTruthy();
+    expect(totals.getByText('1.200,00 TRY B · 100,00 EUR A')).toBeTruthy();
+  });
+
+  it('presents all six aging bucket totals separately for each server currency', async () => {
+    apiMock.mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 50, totals: {
+      TRY: { notDue: 31, days1To30: 7, days31To60: 3.25, days61To90: 1.5, over90: 2.25, total: 45 },
+      EUR: { notDue: 12.5, days1To30: 6, days31To60: 4, days61To90: 2, over90: 0.5, total: 25 },
+    } });
+    render(<CustomerReportsPage token={token} report="aging" />, { wrapper: CommandProvider });
+    const region = await screen.findByRole('region', { name: 'Döviz bazında toplamlar' });
+    expect(region.closest("main")!.querySelector(".customer-report-filters.list-v2-toolbar")).toBeNull();
+    const totals = within(region);
+    for (const [currency, expected] of [
+      ['TRY', ['31,00', '7,00', '3,25', '1,50', '2,25', '45,00']],
+      ['EUR', ['12,50', '6,00', '4,00', '2,00', '0,50', '25,00']],
+    ] as const) {
+      const item = totals.getByRole('heading', { name: `Toplam · ${currency}` }).parentElement!;
+      expect([...item.querySelectorAll('dt')].map((e) => e.textContent)).toEqual(['Vadesi gelmemiş', '1–30', '31–60', '61–90', '90+', 'Toplam']);
+      expect([...item.querySelectorAll('dd')].map((e) => e.textContent)).toEqual(expected.map(value => `${value} ${currency}`));
+    }
+  });
+
   it('opens the selected customer’s open invoices in the aging report', async () => {
     apiMock.mockResolvedValue({ rows: [{ customerId: '2', code: 'S-02', name: 'Tedarikçi', currencyCode: 'EUR', notDue: 0, days1To30: 70, days31To60: 0, days61To90: 0, over90: 0, total: 70 }], total: 1, page: 1, pageSize: 50, totals: { EUR: { days1To30: 70 } }, invoices: [{ id: 'f', customerId: '2', code: 'AF-2', invoiceDate: '2026-11-01', dueDate: '2026-11-20', currencyCode: 'EUR', remaining: 70 }] });
-    render(<CustomerReportsPage token="token" report="aging" />, { wrapper: CommandProvider });
+    render(<CustomerReportsPage token={token} report="aging" />, { wrapper: CommandProvider });
     await waitFor(() => expect(screen.getByText(/S-02/)).toBeTruthy());
     expect(screen.getByRole('columnheader', { name: /Vadesi gelmemiş/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('row', { name: /S-02/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Açık faturalar: S-02/ }));
     expect(screen.getByText(/AF-2/)).toBeTruthy();
     expect(apiMock.mock.calls[0][0]).toContain('direction=receivables');
   });
+});
+
+const age = { customerId: "qa-1", code: "C-QA", name: "Sentetik Makine", currencyCode: "TRY", notDue: 80, days1To30: 20, days31To60: 0, days61To90: 0, over90: 0, total: 100 };
+const result = (rows = [age]) => ({ rows, total: rows.length, page: 1, pageSize: 50, totals: rows.length ? { TRY: { ...age, total: 150 } } : {}, invoices: [
+  { id: "x", customerId: "qa-1", currencyCode: "TRY", code: "INV-TRY", invoiceDate: "2026-12-01", dueDate: "2026-12-10", remaining: 120 },
+  { id: "y", customerId: "qa-1", currencyCode: "EUR", code: "INV-EUR", invoiceDate: "2026-12-01", dueDate: "2026-12-10", remaining: 90 },
+] });
+it("docks the required filters first, keeps server totals, and opens only the explicit scoped invoice action", async () => {
+  apiMock.mockResolvedValue(result());
+  const { container } = render(<CommandProvider><CustomerReportsPage report="aging" token="synthetic" /></CommandProvider>);
+  const grid = await screen.findByText("C-QA · Sentetik Makine");
+  const toggle = screen.getByRole("button", { name: "Filtre paneli" });
+  const panel = screen.getByRole("complementary", { name: "Filtre" });
+  expect(container.querySelector(".list-workspace")?.firstElementChild?.firstElementChild?.firstElementChild).toBe(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(panel.contains(screen.getByLabelText("Tarih itibarıyla"))).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.doubleClick(grid);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Açık faturalar:/ }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(/INV-TRY/)).toBeTruthy();
+  expect(within(dialog).queryByText(/INV-EUR/)).toBeNull();
+  expect(screen.getByText("150,00 TRY")).toBeTruthy();
+  expect(apiMock.mock.calls.every(([url, , options]) => String(url).startsWith("/api/customers/reports/aging?") && !options?.method)).toBeTruthy();
+});
+
+it("drops older totals and lets only the current server filter result render", async () => {
+  apiMock.mockResolvedValueOnce(result()).mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(result()), 65))).mockResolvedValue(result([]));
+  render(<CommandProvider><CustomerReportsPage report="aging" token="synthetic" /></CommandProvider>);
+  await screen.findByText("150,00 TRY");
+  const search = screen.getByRole("searchbox", { name: "Cari ara" });
+  fireEvent.change(search, { target: { value: "old" } });
+  fireEvent.change(search, { target: { value: "none" } });
+  await waitFor(() => expect(apiMock.mock.calls.some(([url]) => String(url).includes("q=none"))).toBe(true));
+  await screen.findByText("Kayıt yok / Toplam 0");
+  await new Promise((resolve) => setTimeout(resolve, 90));
+  expect(screen.queryByText("150,00 TRY")).toBeNull();
+});
+
+it("preserves the balance query and separate B/A totals without metric cards", async () => {
+  apiMock.mockResolvedValue({ page: 1, pageSize: 50, total: 0, rows: [], totals: { debit: { TRY: 50 }, credit: { EUR: 5 }, net: { TRY: 50, EUR: -5 } } });
+  const { container } = render(<CommandProvider><CustomerReportsPage report="balances" token="synthetic" /></CommandProvider>);
+  expect(await screen.findByText("50,00 TRY B · 5,00 EUR A")).toBeTruthy();
+  expect(container.querySelector(".nx-summary-row")).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Sıfır bakiyeleri gizle" }));
+  await waitFor(() => expect(apiMock.mock.calls.some(([url]) => String(url).includes("/balances?") && String(url).includes("hideZero=false"))).toBe(true));
+});
+
+it('does not surface a previous company’s rows, totals or invoice dialog during a company switch', async () => {
+  apiMock.mockResolvedValueOnce(result()).mockImplementationOnce(() => new Promise(() => {}));
+  const { rerender } = render(<CustomerReportsPage report='aging' token='first-company' />, { wrapper: CommandProvider });
+  expect(await screen.findByText('150,00 TRY')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Açık faturalar:/ }));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  rerender(<CustomerReportsPage report='aging' token='different-company' />);
+  expect(screen.queryByText('150,00 TRY')).toBeNull();
+  expect(screen.queryByText('C-QA · Sentetik Makine')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

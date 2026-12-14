@@ -26,12 +26,12 @@ describe("page templates", () => {
     expect(readPageTemplate({ template: { name: "list" } })).toEqual({ name: "list" });
   });
 
-  it("PageShell renders title, count, crumbs and footer", () => {
-    render(<PageShell title="Cari Hesaplar" crumbs={["Satış", "Cari"]} count={42} actions={[act("yeni", "Yeni", "primary")]} footer={<span>alt bilgi</span>}><p>içerik</p></PageShell>);
+  it("PageShell keeps a list count in the footer, not the heading", () => {
+    render(<PageShell title="Cari Hesaplar" crumbs={["Satış", "Cari"]} count={42} actions={[act("yeni", "Yeni", "primary")]} footer={<span>42 kayıt · alt bilgi</span>}><p>içerik</p></PageShell>);
     expect(screen.getByRole("heading", { name: "Cari Hesaplar" })).toBeTruthy();
-    expect(screen.getByText("42")).toBeTruthy();
+    expect(screen.queryByText("42", { exact: true })).toBeNull();
     expect(screen.getByText("Satış")).toBeTruthy();
-    expect(screen.getByText("alt bilgi")).toBeTruthy();
+    expect(screen.getByText("42 kayıt · alt bilgi")).toBeTruthy();
     expect(screen.getByText("içerik")).toBeTruthy();
   });
 

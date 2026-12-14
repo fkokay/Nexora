@@ -119,18 +119,25 @@ function setup(key: 'finance-accounts' | 'finance-banks' = 'finance-accounts', p
 const T = { timeout: 10000 };
 const settle = (ms = 50) => new Promise((done) => setTimeout(done, ms));
 const pageToolbar = () => screen.getByRole('toolbar', { name: '\u0130\u015flemler' });
-const command = (id: string) => id === 'new'
-  ? pageToolbar().querySelector<HTMLElement>(`[data-command="${id}"]`)!
-  : id === 'edit' ? screen.getByRole('button', { name: 'Düzenle' })
-  : id === 'more' ? within(pageToolbar()).getByRole('button', { name: '\u0044i\u011fer i\u015flemler' }) : screen.getByRole('button', { name: ( ({ open: 'Ekstre', edit: 'D\u00fczenle', statusOff: 'Pasife al', statusOn: 'Etkinle\u015ftir', delete: 'Sil', manual: 'Manuel hareket', transfer: 'Transfer / d\u00f6viz' } as Record<string, string>)[id] ?? id) });
+const currentRowMenu = () => document.querySelector<HTMLElement>('.list-workspace tr.is-selected .list-row-menu-trigger');
+const command = (id: string) => {
+  if (id === 'new') return pageToolbar().querySelector<HTMLElement>('[data-command="new"]')!;
+  const name = id === 'open' ? 'Ekstre' : 'Düzenle';
+  fireEvent.click(currentRowMenu()!);
+  return screen.getByRole('menuitem', { name });
+};
 const gets = (path: string) => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === path);
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const statements = (id: string) => gets(`/api/finance/accounts/${id}`);
 const menuItem = async (name: RegExp) => {
-  const detail = document.querySelector('.list-template-detail');
-  const direct = detail ? within(detail as HTMLElement).queryByRole('button', { name }) : null;
-  if (direct) return direct;
+  const rowTrigger = currentRowMenu();
+  if (rowTrigger) {
+    fireEvent.click(rowTrigger);
+    const entry = screen.queryByRole('menuitem', { name });
+    if (entry) return entry;
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  }
   return shellCommand(name, () => fireEvent.click(within(pageToolbar()).getByRole('button', { name: '\u0044i\u011fer i\u015flemler' })), T);
 };
 const closeMenu = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
@@ -194,8 +201,8 @@ describe('Kasalar standart tanımı', { timeout: 30000 }, () => {
     expect(row.textContent).toContain('Kasa');
     expect(within(row).getByText('Aktif').className).toContain('tone-success');
     expect(within(await listRow('Eski kasa')).getByText('Pasif').className).toContain('tone-info');
-    await waitFor(() => expect(document.body.textContent).toContain('2 hesaptan · 1 pasif'), T);
-    expect(document.body.textContent).toContain('Toplam bakiye');
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
+    expect(await screen.findByText('Kayıtları göster 1–2 / Toplam 2', {}, T)).toBeTruthy();
     expect(document.body.textContent).not.toContain('Eksi bakiyeli hesap');
     // Ekstre ancak hesap seçilince okunur.
     expect(calls.filter((call) => /^\/api\/finance\/accounts\/[0-9a-f-]{36}$/.test(call.url.split('?')[0]))).toEqual([]);
@@ -340,7 +347,7 @@ describe('Bankalar standart tanımı', { timeout: 30000 }, () => {
     expect(gets('/api/finance/accounts').some((call) => query(call.url).get('type') === 'Bank')).toBe(true);
     expect(gets('/api/finance/accounts/summary').map((call) => query(call.url).get('type'))).toEqual(['Bank']);
     expect(screen.queryByText('Merkez kasa', { selector: '.tenant-page-data-grid td' })).toBeNull();
-    await waitFor(() => expect(document.body.textContent).toContain('Eksi bakiyeli hesap'), T);
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
     await waitFor(() => expect(command('new').getAttribute('aria-disabled')).not.toBe('true'), T);
     fireEvent.click(command('new'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);

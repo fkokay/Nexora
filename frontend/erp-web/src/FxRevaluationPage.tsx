@@ -26,8 +26,6 @@ export default function FxRevaluationPage({
     [vouchers, setVouchers] = useState<FxRevaluationVoucherSummary[]>([]),
     [selected, setSelected] = useState<FxRevaluationVoucher | null>(null);
   const [query, setQuery] = useState("");
-  // The count next to the title stays hidden until the first successful load.
-  const [loaded, setLoaded] = useState(false);
   // list-v2: the toolbar row hosts the voucher list's own tools (columns, export…).
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false),
@@ -41,7 +39,6 @@ export default function FxRevaluationPage({
           token,
         ),
       );
-      setLoaded(true);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -102,7 +99,7 @@ export default function FxRevaluationPage({
   );
   return (
     <section className="panel finance-workbench fx-revaluation-workbench list-v2">
-      <FxRevaluationHeader count={loaded ? vouchers.length : null} />
+      <FxRevaluationHeader />
       <FxRevaluationMessages
         error={error}
         notice={notice}

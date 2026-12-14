@@ -3,7 +3,8 @@ import type { GlobalSearchResult, Locale } from "../WorkspaceComponents";
 import type { ModuleMenuSelection } from "../ModuleMarketplacePage";
 import { TenantCustomMenuNavigation } from "../TenantCustomMenuNavigation";
 import { standalonePageTitle } from "../workspace-navigation";
-import { moduleForPage, subNavRowForPage, subNavRows, workCenterRailForPage, type WorkCenterRail } from "./moduleMenus";
+import type { ActiveModuleMenuItem } from "../useWorkspaceMenuData";
+import { moduleForPage, subNavRowForPage, subNavRows, workspaceMenuRailForPage, type WorkspaceMenuRail } from "./moduleMenus";
 
 const TenantModuleNavigation = lazy(() =>
   import("../ModuleMarketplacePage").then((module) => ({
@@ -19,20 +20,20 @@ type Props = {
   pageLabels: GlobalSearchResult[];
   /** Standard pages the tenant hid from the module sub-menu (Studio → Menüler). */
   hiddenPages?: ReadonlySet<string>;
-  workCenterRail?: WorkCenterRail;
-  onNavigate: (page: string, label?: string, workCenterRail?: WorkCenterRail) => void;
+  sourceRail?: WorkspaceMenuRail;
+  onNavigate: (page: string, label?: string, sourceRail?: WorkspaceMenuRail) => void;
   onSelectModule: (selection: ModuleMenuSelection) => void;
-  onSearchItems: (items: GlobalSearchResult[]) => void;
+  activatedModuleMenuItems: ActiveModuleMenuItem[];
 };
 
 /**
  * Module sub-menu next to the icon rail: the current module's screens and the tenant's
  * own entries ("Özel"). It stays mounted on every page and width (CSS hides it below
- * 1280px) because the activated-module list also feeds the global search.
+ * 1280px). Activated-module entries are shared with the global search.
  */
-export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, workCenterRail, onNavigate, onSelectModule, onSearchItems }: Props) {
+export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, sourceRail, onNavigate, onSelectModule, activatedModuleMenuItems }: Props) {
   const english = locale === "en";
-  const menu = moduleForPage(page, workCenterRail);
+  const menu = moduleForPage(page, sourceRail);
   const activeRow = subNavRowForPage(page);
   const title = menu ? menu.title[english ? 1 : 0] : "";
   const labelFor = (key: string) =>
@@ -62,7 +63,7 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
   ];
   const isDefinitions = menu?.railId === "modules";
   const navigate = (key: string) => {
-    const rail = workCenterRailForPage(key, menu?.railId);
+    const rail = workspaceMenuRailForPage(key, menu?.railId);
     if (rail) onNavigate(key, undefined, rail);
     else onNavigate(key);
   };
@@ -107,7 +108,7 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
       <div className="workspace-subnav-custom">
         <div className="workspace-subnav-group">{english ? "Custom" : "Özel"}</div>
         <Suspense fallback={null}>
-          <TenantModuleNavigation token={token} page={page} onSearchItems={onSearchItems} onSelect={onSelectModule} />
+          <TenantModuleNavigation items={activatedModuleMenuItems} page={page} onSelect={onSelectModule} />
         </Suspense>
         <TenantCustomMenuNavigation token={token} page={page} onSelect={onNavigate} />
       </div>

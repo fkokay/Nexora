@@ -1,5 +1,9 @@
 import { createContext, useLayoutEffect, useState, type RefObject } from "react";
 
+import type { ShellAction } from "./PageShell";
+
+export const ListWorkspaceRefreshContext = createContext<ShellAction | undefined>(undefined);
+
 export type ListMode = "full" | "narrow" | "cards";
 
 /** Liste kalıbının kutu genişliği kipi; kalıp dışındaki (eski) sayfalarda null olduğundan ızgara değişmez. */

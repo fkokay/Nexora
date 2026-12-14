@@ -79,14 +79,14 @@ export function WorkspaceSearchDialog({
     }
   }, [open, initialShowAll]);
   useEffect(() => {
-    if (!open || !showAll || query.trim() || activeIndex < 0) return;
+    if (!open || activeIndex < 0 || (!query.trim() && !showAll)) return;
     const frame = window.requestAnimationFrame(() => {
-      groupsRef.current
-        ?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
-        ?.scrollIntoView({ block: "nearest" });
+      const results = query.trim() ? dialogRef.current : groupsRef.current;
+      results?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
+        ?.scrollIntoView?.({ block: "nearest" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open, showAll, query, activeIndex, expandedGroups]);
+  }, [open, showAll, query, activeIndex, expandedGroups, results.length]);
   useLayoutEffect(() => {
     if (!open) return;
     const dialog = dialogRef.current;
