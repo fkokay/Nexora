@@ -134,6 +134,24 @@ const gets = (path: string) => calls.filter((call) => call.method === 'GET' && c
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const settle = (ms = 30) => new Promise((done) => setTimeout(done, ms));
+const selector = (id: string) => document.getElementById(`page-input-${id}`) as HTMLButtonElement;
+const openOptions = async (id: string) => {
+  const trigger = await waitFor(() => {
+    const element = selector(id);
+    expect(element?.tagName).toBe('BUTTON');
+    expect(element.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(element.disabled).toBe(false);
+    return element;
+  }, T);
+  fireEvent.click(trigger);
+  return screen.findByRole('listbox', { name: trigger.getAttribute('aria-label')! }, T);
+};
+const choose = async (id: string, option: RegExp | string) => {
+  const list = await openOptions(id);
+  fireEvent.click(await within(list).findByRole('option', { name: option }, T));
+  expect(selector(id).getAttribute('aria-expanded')).toBe('false');
+};
+const selectedLabel = (id: string) => document.getElementById(selector(id).getAttribute('aria-describedby')!.split(' ')[0])?.textContent;
 const tab = (name: string) => screen.getByRole('tab', { name: new RegExp(`^${name}`) });
 const ctrlS = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 's', ctrlKey: true });
 const title = () => document.querySelector('.page-shell-sr-title, .list-v2-title h1')?.textContent;
@@ -143,8 +161,11 @@ const openNew = async () => {
   setup();
   await waitFor(() => expect(input('kod')).toBeTruthy(), T);
   await ready('save');
-  // Birim seçenekleri gelmeden yapılan seçim kaybolur (select'te seçenek yoktur) ve Kaydet zorunlu alanda durur.
-  await waitFor(() => expect(input('anaBirim').querySelector('option[value="ADET"]')).toBeTruthy(), T);
+  // Readiness is observable in the actual dropdown, not through a native select's options.
+  const list = await openOptions('anaBirim');
+  expect(await within(list).findByRole('option', { name: /^ADET/ }, T)).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Ana birim ara' }), { key: 'Escape' });
+  expect(selector('anaBirim').getAttribute('aria-expanded')).toBe('false');
 };
 /** Kayıtlı kart: kaynak okumaları (kart, özel alan değerleri) yüklenir. */
 const openCard = async (id = S1, role = 'TenantAdmin') => {
@@ -259,7 +280,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(input('kod').value).toBe('');
     type('kod', 'yeni-1');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'ADET');
+    await choose('anaBirim', /^ADET/);
     ctrlS();
     await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
     await settle(100);
@@ -318,7 +339,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await screen.findByText('KOLI', {}, T);
     fireEvent.click(screen.getByRole('button', { name: 'Birim ekle' }));
     const dialog = await screen.findByRole('dialog', { name: 'Birim ekle' }, T);
-    type('yeniBirimKodu', 'PK');
+    await choose('yeniBirimKodu', /^PK/);
     type('yeniBirimKatsayisi', '6');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Birim ekle' }));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
@@ -385,8 +406,12 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     setup(S1, 'TenantAdmin', 'tenant');
     fireEvent.click(await screen.findByRole('tab', { name: 'Varyantlar ve reçeteler' }, T));
     expect(await screen.findByText('Kalem reçetesi', {}, T)).toBeTruthy();
-    expect(document.querySelector('.tenant-page-embedded-grid')).toBeNull();
-    expect(document.querySelectorAll('.tenant-page-data-grid.nx-record-grid-frame')).toHaveLength(2);
+    const panel = screen.getByRole('tabpanel', { name: 'Varyantlar ve reçeteler' });
+    expect(panel.querySelector('.tenant-page-embedded-grid')).toBeNull();
+    expect(panel.querySelectorAll('.tenant-page-data-grid.nx-record-grid-frame')).toHaveLength(2);
+    // UI defaults must not convert a published firm's own form fields to new standard-only dropdowns.
+    expect(input('anaBirim').tagName).toBe('SELECT');
+    expect(input('kategori').tagName).toBe('SELECT');
   });
 
   it('choosing Hizmet hides the stock-only fields and posts the service kind', async () => {
@@ -401,7 +426,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(screen.getByRole('region', { name: 'Yeni hizmet kartı' })).toBeTruthy();
     type('kod', 'HZM-1');
     type('ad', 'Montaj');
-    type('anaBirim', 'ADET');
+    await choose('anaBirim', /^ADET/);
     await ready('save');
     fireEvent.click(command('save'));
     await waitFor(() => expect(writes().length).toBeGreaterThan(0), T);
@@ -434,7 +459,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     type('kod', 'yeni-1');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'ADET');
+    await choose('anaBirim', /^ADET/);
     fireEvent.click(tab('Fiyat ve vergi'));
     await waitFor(() => expect([input('alisKdv').value, input('satisKdv').value]).toEqual(['10', '18']), T);
     expect(await postedCard()).toMatchObject({ unitCode: 'ADET', purchaseVatPercent: '10', salesVatPercent: '18' });
@@ -445,7 +470,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     type('kod', 'yeni-1');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'ADET');
+    await choose('anaBirim', /^ADET/);
     const body = await postedCard();
     // Null kabul etmeyen boş sayı alanları hiç gitmez (sunucu null'u 400 ile reddeder); takip türü ve döviz dolu başlar.
     for (const key of ['purchaseVatPercent', 'salesVatPercent', 'minimumStock', 'safetyStock', 'procurementLeadTimeDays', 'withholdingTaxPercent']) expect(body).not.toHaveProperty(key);
@@ -455,7 +480,10 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
   it('keeps a unit and VAT values that the lists do not offer', async () => {
     cardExtra = { unitCode: 'KUTU', purchaseVatPercent: 8.5, salesVatPercent: 8 };
     await openCard();
-    expect(input('anaBirim').value).toBe('KUTU');
+    expect(selectedLabel('anaBirim')).toBe('KUTU');
+    const units = await openOptions('anaBirim');
+    expect(within(units).getByRole('option', { name: 'KUTU', selected: true })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Ana birim ara' }), { key: 'Escape' });
     fireEvent.click(tab('Fiyat ve vergi'));
     await waitFor(() => expect([input('alisKdv').value, input('satisKdv').value]).toEqual(['8.5', '8']), T);
     fireEvent.click(tab('Genel'));
@@ -484,7 +512,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(input('kod')).toBeTruthy(), T);
     type('kod', 'yeni-1');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'ADET');
+    await choose('anaBirim', /^ADET/);
     ctrlS();
     await screen.findByText('Kayıt okunamadı; hiçbir değişiklik kaydedilmedi. Kaydı yeniden açıp deneyin.', {}, T);
     ctrlS();
@@ -556,7 +584,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(tab('Genel'));
     type('kod', 'yeni-2');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'ADET');
+    await choose('anaBirim', /^ADET/);
     await settle(450);
     fireEvent.click(tab('Özel alanlar'));
     expect(renk().value).toBe('Yeşil');
@@ -597,11 +625,12 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
 
   it('Yeni kategori window posts the category and the Kategori select re-reads its options', async () => {
     await openNew();
-    const options = () => [...(input('kategori') as unknown as HTMLSelectElement).options].map((option) => option.textContent);
-    await waitFor(() => expect(options()).toContain('Kırtasiye'), T);
+    const categoriesMenu = await openOptions('kategori');
+    expect(await within(categoriesMenu).findByRole('option', { name: 'Kırtasiye' }, T)).toBeTruthy();
     // Pasif kategori seçicide çıkmaz.
-    expect(options()).not.toContain('Eski');
-    expect(options()).not.toContain('Hammadde');
+    expect(within(categoriesMenu).queryByRole('option', { name: 'Eski' })).toBeNull();
+    expect(within(categoriesMenu).queryByRole('option', { name: 'Hammadde' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Kategori ara' }), { key: 'Escape' });
     const before = gets('/api/stock/categories').length;
     type('ad', 'Yarım kalan kart');
     fireEvent.click(screen.getByRole('button', { name: /Yeni kategori/ }));
@@ -612,8 +641,10 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(writes()[0]).toEqual({ method: 'POST', url: '/api/stock/categories', body: '{"name":"Hammadde"}' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Yeni kategori' })).toBeNull(), T);
     await waitFor(() => expect(gets('/api/stock/categories').length).toBeGreaterThan(before), T);
-    await waitFor(() => expect(options()).toContain('Hammadde'), T);
-    expect((document.getElementById('page-input-kategori') as HTMLSelectElement).value).toBe('Hammadde');
+    await waitFor(() => expect(selectedLabel('kategori')).toBe('Hammadde'), T);
+    const refreshedMenu = await openOptions('kategori');
+    expect(within(refreshedMenu).getByRole('option', { name: 'Hammadde', selected: true })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Kategori ara' }), { key: 'Escape' });
     // The form stays open with what was typed; no card is saved by the window.
     expect(input('ad').value).toBe('Yarım kalan kart');
     expect(writes().filter((call) => call.url.startsWith('/api/stock/items'))).toEqual([]);
@@ -635,7 +666,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     type('kod', 'yeni-3');
     type('ad', 'Yeni kart');
-    type('anaBirim', 'ADET');
+    await choose('anaBirim', /^ADET/);
     fireEvent.click(command('save'));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
     expect(writes()[0].url).toBe('/api/stock/items');
