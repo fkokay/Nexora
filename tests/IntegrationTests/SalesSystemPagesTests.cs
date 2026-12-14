@@ -108,7 +108,7 @@ public sealed class SalesSystemPagesTests
         var columns = op.Result.Columns.ToDictionary(x => x.Code, x => x.DataType);
         Assert.Equal(("text", "bool", "guid", "text", "text"), (columns["kind"], columns["isStandalone"], columns["salesDeliveryId"],
             columns["invoiceCode"], columns["invoiceStatus"]));
-        Assert.Equal(new[] { "q", "status", "unbilledOnly", "page", "pageSize" }, op.Parameters.Select(x => x.Name));
+        Assert.Equal(new[] { "q", "status", "unbilledOnly", "dateFrom", "dateTo", "page", "pageSize" }, op.Parameters.Select(x => x.Name));
     }
 
     [Fact]
@@ -183,6 +183,12 @@ public sealed class SalesSystemPagesTests
         Assert.Equal(new[] { StandalonePosted, OrderDelivery2 }, Ids(await ListAsync(client, "unbilledOnly=true")));
         Assert.Equal(new[] { StandalonePosted, StandaloneDraft }, Ids(await ListAsync(client, "q=BIRS")));
         Assert.Equal(new[] { OrderDelivery2, OrderDelivery1 }, Ids(await ListAsync(client, "q=SIP-7")));
+        var narrowed = await ListAsync(client, "dateFrom=2026-11-12&dateTo=2026-11-15&page=2&pageSize=1");
+        Assert.Equal(3, narrowed.GetProperty("totalCount").GetInt32());
+        Assert.Equal(new[] { StandaloneDraft }, Ids(narrowed));
+        Assert.Equal(new[] { OrderDelivery2 }, Ids(await ListAsync(client, "status=Posted&unbilledOnly=true&dateFrom=2026-11-15&dateTo=2026-11-15")));
+        using var reversed = await client.GetAsync(SalesDeliveryListEndpoints.Route + "?dateFrom=2026-11-15&dateTo=2026-11-12");
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
         using var badStatus = await client.GetAsync(SalesDeliveryListEndpoints.Route + "?status=Deleted");
         Assert.Equal(HttpStatusCode.BadRequest, badStatus.StatusCode);
         using var tooDeep = await client.GetAsync(SalesDeliveryListEndpoints.Route + "?page=60&pageSize=100");
@@ -264,8 +270,8 @@ public sealed class SalesSystemPagesTests
     // Aşama B bumps sales-orders (the order card's Yeni / Düzenle params) and sales-invoices (Yeni stays legacy, P3) to version 2;
     // their buttons changed in place, so every item stays since 1.
     [InlineData("sales-quotes", "Satış Teklifleri", 5)]
-    [InlineData("sales-orders", "Satış Siparişleri", 10)]
-    [InlineData("sales-deliveries", "Satış İrsaliyeleri", 5)]
+    [InlineData("sales-orders", "Satış Siparişleri", 11)]
+    [InlineData("sales-deliveries", "Satış İrsaliyeleri", 6)]
     [InlineData("sales-invoices", "Satış Faturaları", 6)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {

@@ -54,7 +54,11 @@ export function deliveryFilterChips<C extends Component>(screenKey: string | und
     const inputs = item.props?.inputs;
     return Array.isArray(inputs) && inputs.length === selects.length && selects.every((id, index) => inputs[index] === id);
   };
-  if (!known(search, "suzgec", "filterBar", ["slot", "table", "search", "searchPlaceholder", "searchParam"])
+  const searchFilters = search?.props?.filters;
+  const knownDateFilter = Array.isArray(searchFilters) && searchFilters.length === 1
+    && searchFilters[0] === "deliveryDate|date|row||Sevk tarihi";
+  if (!known(search, "suzgec", "filterBar", ["slot", "table", "search", "searchPlaceholder", "searchParam", "filters"])
+    || (searchFilters !== undefined && !knownDateFilter)
     || search.props?.table !== layout.list.id || search.props.search !== true || search.props.searchParam !== "q"
     || !known(card, "suzgecSecimleri", "formCard", ["slot", "title", "layout", "inputs"])
     || card.props?.layout !== "inline" || !hasSelects(card)

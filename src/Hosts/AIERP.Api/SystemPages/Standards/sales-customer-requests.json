@@ -3,7 +3,7 @@
   "title": "Satış Talepleri",
   "description": "Müşteriden gelen ürün talepleri; talepten satış teklifi hazırlanır.",
   "module": "Satış & cari",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -377,6 +377,7 @@
           "search": true,
           "searchPlaceholder": "Talep no veya müşteri ara",
           "searchParam": "q",
+          "filters": ["status|select|row|status|Durum", "requestDate|date|row||Talep tarihi", "neededByDate|date|row||İhtiyaç tarihi"],
           "slot": "filters"
         }
       },
@@ -1125,6 +1126,11 @@
             "binding": "{{suzgec.q}}",
             "type": "text"
           },
+          {"name": "status", "binding": "{{suzgec.status}}", "type": "text"},
+          {"name": "dateFrom", "binding": "{{suzgec.requestDate.min}}", "type": "date"},
+          {"name": "dateTo", "binding": "{{suzgec.requestDate.max}}", "type": "date"},
+          {"name": "neededByFrom", "binding": "{{suzgec.neededByDate.min}}", "type": "date"},
+          {"name": "neededByTo", "binding": "{{suzgec.neededByDate.max}}", "type": "date"},
           {
             "name": "page",
             "binding": "{{liste.sayfa}}",
@@ -1381,6 +1387,7 @@
     }
   },
   "updates": [
-    {"id": "taslak-31", "label": "Aç komutu ve Kaydet ve Yeni", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "yeniPenceresi", "prop": "saveAndNew", "from": [null]}]}
+    {"id": "taslak-31", "label": "Aç komutu ve Kaydet ve Yeni", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "yeniPenceresi", "prop": "saveAndNew", "from": [null]}]},
+    {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 3, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "talepler", "names": ["status", "dateFrom", "dateTo", "neededByFrom", "neededByTo"]}]}
   ]
 }
