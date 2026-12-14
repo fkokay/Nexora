@@ -1,0 +1,60 @@
+.workspace-page-loading {
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 2px 0 12px;
+  color: var(--nx-text);
+}
+.workspace-page-loading__header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-block-end: 12px;
+  min-block-size: 36px;
+  font: 600 13px/1.4 var(--nx-font);
+}
+.workspace-page-loading__indicator {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: var(--nx-radius-control);
+  background: color-mix(in srgb, var(--nx-brand-accent) 18%, var(--nx-surface));
+}
+.workspace-page-loading__indicator > span {
+  inline-size: 13px;
+  block-size: 13px;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--nx-brand-accent) 38%, var(--nx-surface));
+  border-block-start-color: var(--nx-brand-focus);
+  border-inline-end-color: var(--nx-brand-focus);
+  border-radius: 50%;
+  animation: nx-workspace-loading-turn 900ms linear infinite;
+}
+.workspace-page-loading__preview {
+  overflow: hidden;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+}
+.workspace-page-loading__preview-bar, .workspace-page-loading__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  min-block-size: 38px;
+  padding-inline: 14px;
+}
+.workspace-page-loading__preview-bar { min-block-size: 42px; background: var(--nx-table-head); }
+.workspace-page-loading__row { border-block-start: 1px solid var(--nx-line); }
+.workspace-page-loading__preview i {
+  display: block;
+  inline-size: min(72%, 150px);
+  block-size: 7px;
+  border-radius: 4px;
+  background: var(--nx-line);
+}
+.workspace-page-loading__row:nth-child(even) > i:first-child { inline-size: min(50%, 100px); }
+@keyframes nx-workspace-loading-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .workspace-page-loading__indicator > span { animation: none; } }

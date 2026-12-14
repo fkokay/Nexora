@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { RecordInfoState } from "./RecordInfoState";
 import { AlertCircle } from "lucide-react";
 import type { CustomFieldSpec } from "./customFields";
 
@@ -9,13 +10,15 @@ export const CUSTOM_FIELDS_EMPTY_TEXT = "Bu kart için tanımlı özel alan yok.
  * Özel alanlar bloğu (`customFieldsBlock`): tanım satırlarından türüne göre girişler (`page-cf-<blok>-<KOD>`).
  * Onay kutusunun değeri "true"/"false" metnidir.
  */
-export function CustomFieldsBlock({ id, title, columns, specs, values, onChange, errors, disabled, loading, error, style }: {
+export function CustomFieldsBlock({ id, title, columns, specs, values, onChange, errors, disabled, loading, error, style, styledEmpty }: {
   id: string; title: string; columns: 1 | 2 | 3; specs: CustomFieldSpec[];
   values: Record<string, string>; onChange: (code: string, value: string) => void; errors: Record<string, string>;
-  disabled: boolean; loading: boolean; error?: string; style: CSSProperties;
+  disabled: boolean; loading: boolean; error?: string; style: CSSProperties; styledEmpty?: boolean;
 }) {
   // Tanım yoksa boş kart yerine kısa bir yol gösterici not çizilir (ör. kayıt kartının "Özel alanlar" sekmesi boş kalmaz).
   if (!loading && !error && specs.length === 0) {
+    if (styledEmpty) return <RecordInfoState icon="fields" title={title || "Özel alanlar"} style={style}
+      message={CUSTOM_FIELDS_EMPTY_TEXT} />;
     return <section className="tenant-page-block tenant-page-form-card tenant-page-custom-fields is-empty" style={style}>
       {title && <h3>{title}</h3>}
       <div className="tenant-report-state" role="status">{CUSTOM_FIELDS_EMPTY_TEXT}</div>

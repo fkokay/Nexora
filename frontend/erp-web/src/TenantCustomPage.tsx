@@ -1,3 +1,4 @@
+import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
 import { openRequestCreate, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
@@ -24,7 +25,7 @@ import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { ReportTemplate } from "./page-templates/ReportTemplate";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Hash, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Hash, Info, LayoutTemplate, Maximize2, PanelRight, Play, Plus, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import { sessionPreferenceOwner } from "./authApi";
 import TenantReportWidget from "./TenantReportWidget";
@@ -73,6 +74,7 @@ import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries
 import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS, type BulkGridSelection } from "./custom-page/DataTableGrid";
 import { ReportGridSummary } from "./list-page/ReportGridSummary";
 import { CLIENT_PAGE_SIZES, DEFAULT_CLIENT_PAGE_SIZE } from "./page-templates/listResponsive";
+import { RecordInfoState } from "./custom-page/RecordInfoState";
 import { CustomFieldsBlock } from "./custom-page/CustomFieldsBlock";
 import { StockCardImageTab } from "./inventory/components/StockCardImages";
 import { emptyGridState, fixedRowValues, gridReducer, gridScope, iterationRows, parseColumnEntries, parseGridColumns, sentDrafts, validateGrid, wireRow, MATRIX_MAX_ROWS,
@@ -233,6 +235,7 @@ type PageRuntime = {
   standardListWorkspace?: StandardListWorkspace;
   workspaceListId?: string;
   stockEditorStandard?: boolean;
+  stockCategoryInIdentity?: boolean;
   standardFormFields?: boolean;
   workspaceDetailActionIds?: string[];
   openWorkspaceRecordFacts?: (row: Record<string, unknown>, opener: HTMLElement | null) => void;
@@ -875,8 +878,8 @@ function recordKeyInput(components: ComponentDefinition[], inputById: Record<str
  * Eylemli düğme (sorgu, kayıt dizisi, pencere): hak yoksa gizlenir; yazma türünde isteğe bağlı onay sorar, çalışırken pasif
  * kalır ve sonucu bildirir. İstemli yazma ve dizi `runtime.runSequence` ile, düz sorgu Faz A yoluyla çalışır.
  */
-function QueryActionButton({ component, props, label, runtime, disabled: conditionDisabled = false, disabledReason: conditionReason = "" }: {
-  component: ComponentDefinition; props: Record<string, unknown>; label: ReactNode; runtime: PageRuntime; disabled?: boolean; disabledReason?: string;
+function QueryActionButton({ component, props, label, runtime, iconLabel, disabled: conditionDisabled = false, disabledReason: conditionReason = "" }: {
+  component: ComponentDefinition; props: Record<string, unknown>; label: ReactNode; runtime: PageRuntime; iconLabel?: string; disabled?: boolean; disabledReason?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<ActionStatus | null>(null);
@@ -907,8 +910,8 @@ function QueryActionButton({ component, props, label, runtime, disabled: conditi
   };
   return <div className="tenant-page-query-action">
     <button className={`tenant-page-button is-secondary${danger ? " is-danger" : ""}`} type="button"
-      disabled={busy || disabled} title={disabled && disabledReason ? disabledReason : undefined} onClick={(event) => void click(event.currentTarget)}>{busy ? "Çalışıyor…" : label}</button>
-    {disabled && disabledReason && <small className="tenant-page-disabled-reason">{disabledReason}</small>}
+      disabled={busy || disabled} aria-label={iconLabel} aria-busy={iconLabel && busy ? true : undefined} title={disabled && disabledReason ? disabledReason : iconLabel} onClick={(event) => void click(event.currentTarget)}>{busy ? "Çalışıyor…" : label}</button>
+    {!iconLabel && disabled && disabledReason && <small className="tenant-page-disabled-reason">{disabledReason}</small>}
     {feedback && <p className={`tenant-page-action-feedback is-${feedback.tone}`} role={feedback.tone === "error" ? "alert" : "status"}>{feedback.text}</p>}
   </div>;
 }
@@ -1204,7 +1207,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
     return <div className={`tenant-page-input tenant-page-input-lookup tenant-page-input-searchable${requiredClass}${invalid ? " is-invalid" : ""}`} style={style}>
       <SearchableSelect inputId={inputId} label={label} value={typeof raw === "string" ? raw : ""} choices={choices}
         emptyLabel={optionsState && neverRan(optionsState) && !optionsState.loading ? MANUAL_QUERY_IDLE : choices.find((option) => option.value === "")?.label || "Seçin"} loading={Boolean(optionsState?.loading)}
-        disabled={disabled} required={rules.required} invalid={invalid} describedBy={error ? searchableErrorId : undefined} title={locked} onBlur={onBlur} allowCustom={props.allowCustom === true} onChange={(next) => onChange(next)} />
+        disabled={disabled} required={rules.required} invalid={invalid} describedBy={error ? searchableErrorId : undefined} title={locked} onBlur={onBlur} allowCustom={props.allowCustom === true} allowClear={props._showSelectClear !== false} onChange={(next) => onChange(next)} />
       {optionsState?.error && <QueryError message={optionsState.error} />}
       {error && <small id={searchableErrorId} className="tenant-page-input-error" role="alert">{error}</small>}
     </div>;
@@ -1325,11 +1328,10 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
   const requiredProps = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
-  const searchableStockField = runtime?.stockCardSelectStandard &&
-    (component.id === "anaBirim" || component.id === "kategori" || component.id === "yeniBirimKodu");
+  const searchableStockField = runtime?.stockCardSelectStandard === true;
   const searchableCountry = runtime?.customerCardStandard && component.id === "ulke";
   const props = requiredProps.inputType === "select" && (searchableStockField || searchableCountry)
-    ? { ...requiredProps, searchable: true } : requiredProps;
+    ? { ...requiredProps, searchable: true, _showSelectClear: !searchableStockField || requiredProps.defaultFirst !== true || Boolean(requiredProps.defaultOptionWhen) } : requiredProps;
   // İstemci doğrulama iletisi sunucunun alan hatasından önce gelir.
   const error = runtime ? runtime.validationErrors[component.id] ?? (component.name ? runtime.inputErrors[component.name] : undefined) : undefined;
   const series = component.id === "kod" ? runtime?.customerCodeSeries : undefined;
@@ -1358,7 +1360,7 @@ function lockedReason(component: ComponentDefinition, boundProps: Record<string,
 }
 
 /** Sayfa düğmesi (üst düzeyde ya da kayıt özetinin sağında): eylemli düğme, iş akışı ya da pasif düğme. */
-function renderPageButton(component: ComponentDefinition, props: Record<string, unknown>, style: CSSProperties, token: string, pageCode: string, runtime?: PageRuntime): ReactNode {
+function renderPageButton(component: ComponentDefinition, props: Record<string, unknown>, style: CSSProperties, token: string, pageCode: string, runtime?: PageRuntime, plusOnly = false): ReactNode {
   const text = textValue(props.text ?? props.label);
   const title = textValue(props.title);
   const disabled = componentDisabled(component, runtime);
@@ -1368,7 +1370,7 @@ function renderPageButton(component: ComponentDefinition, props: Record<string, 
   const action = runtime?.buttonAction(component);
   return <div className="tenant-page-action" style={style} key={component.id}>
     {runtime && action && action.type !== "workflow"
-      ? <QueryActionButton component={component} props={props} label={BUTTON_ICONS[textValue(props.icon)] ? <>{createElement(BUTTON_ICONS[textValue(props.icon)], { size: 13, "aria-hidden": true })}<span>{text || title || "Eylem"}</span></> : text || title || "Eylem"} runtime={runtime} disabled={disabled} disabledReason={reason} />
+      ? <QueryActionButton component={component} props={props} iconLabel={plusOnly ? text || title || "Yeni kategori" : undefined} label={plusOnly ? <Plus size={16} aria-hidden="true" /> : BUTTON_ICONS[textValue(props.icon)] ? <>{createElement(BUTTON_ICONS[textValue(props.icon)], { size: 13, "aria-hidden": true })}<span>{text || title || "Eylem"}</span></> : text || title || "Eylem"} runtime={runtime} disabled={disabled} disabledReason={reason} />
       : workflow && !disabled
         ? <TenantWorkflowAction token={token} workflowId={props.workflowId as string} title={text || title || "İş akışını başlat"} pageCode={pageCode} componentId={component.id} />
         : <>
@@ -1486,7 +1488,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const wideCells = runtime?.record ? owned.map((input) => input.props?.multiline === true && textValue(input.props?.inputType, "text") === "text") : undefined;
       // Bütün alanları salt okunur kart (görüntüleme ekranı): alanlar kutu değil düz değer olarak çizilir.
       const readOnlyCard = owned.length > 0 && owned.every((input) => input.props?.readOnly === true);
-      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 && !runtime?.customerCardStandard ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} labelLayout={stockEditorFields ? "side" : undefined} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
+      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 && !runtime?.customerCardStandard ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
         {owned.map((input) => {
           const bound = bindProps(input.props ?? {}, runtime!.scope);
           if (!runtime?.record) return renderPageInput(input, bound, {}, runtime, inline);
@@ -1512,7 +1514,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             }
           }
           const body = renderPageInput(input, bound, {}, runtime, inline, lockedReason(input, bound, runtime), unit);
-          return body === null ? null : <Anchored key={input.id} id={input.id}>{body}</Anchored>;
+          const categoryAction = runtime.stockCategoryInIdentity && component.id === "kimlikKarti" && input.id === "kategori"
+            ? runtime.buttonById.yeniKategoriDugmesi : undefined;
+          return body === null ? null : <Anchored key={input.id} id={input.id}>{categoryAction && componentVisible(categoryAction, runtime)
+            ? <div className="stock-category-field">{body}{renderPageButton(categoryAction, bindProps(categoryAction.props ?? {}, runtime.scope), {}, token, pageCode, runtime, true)}</div>
+            : body}</Anchored>;
         })}
       </FormCard>;
     }
@@ -1698,7 +1704,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           returnAction={compactAction("iadeEkleDugmesi", "İade ekle")} cancelAction={compactAction("faturaIptalDugmesi")} />;
       }
       // Özetin düğmeleri sayfa düğmesi gibi çalışır (koşulları dahil); en fazla 3.
-      const buttons = idList(raw.buttons, 3).map((id) => runtime.buttonById[id])
+      const buttons = idList(raw.buttons, 3).filter((id) => !runtime.stockCategoryInIdentity || id !== "yeniKategoriDugmesi").map((id) => runtime.buttonById[id])
         .filter((button): button is ComponentDefinition => !!button && componentVisible(button, runtime))
         .map((button) => renderPageButton(button, bindProps(button.props ?? {}, runtime.scope), {}, token, pageCode, runtime));
       // Kayıt kartının yeni kayıt kipi: "Yeni <sayfa adı>", "Kaydedilmedi", değer yok (taslak 08).
@@ -1707,7 +1713,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       return <RecordHeader key={component.id} icon={textValue(raw.icon) || undefined} style={style} record={runtime.record ? { isNew: runtime.record.isNew } : undefined}
         title={fresh ? conditionalNewTitle(raw.newTitleWhen, runtime.scope) ?? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
         subtitle={fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope)}
-        fields={fresh ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
+        fields={fresh || (runtime.stockEditorStandard && component.id === "kartOzeti") ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
         token={imageItemId ? token : undefined} imageItemId={imageItemId}
         badgeText={!fresh && conditionHolds(raw.badgeVisibleWhen, runtime.scope, false) ? textValue(raw.badgeText) : undefined} />;
     }
@@ -1737,6 +1743,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         if (!record) return renderComponent(owned, forms, token, pageCode, runtime);
         // Kayıt kartı: yalnız bölüm, satır tablosu ve not; tuval işareti sarıcının (iskelet / yer tutucu dahil) önündedir.
         if (owned.type === "button" && owned.props?.slot === "tabAction") return null;
+        if (runtime.stockEditorStandard && record.isNew && component.id === "kartSekmeleri") {
+          if (id === "birimIzgarasi") return <RecordInfoState key={id} icon="units" title="Birim dönüşümleri"
+            message="Stok kartını kaydettikten sonra alternatif birim ve ana birim katsayısı ekleyebilirsiniz." />;
+          if (id === "varyantListesi") return <RecordInfoState key={id} icon="variants" title="Varyantlar ve reçeteler"
+            message="Stok kartını kaydettikten sonra bu karta bağlı varyantlar ve üretim reçeteleri burada görünür." />;
+          if (id === "receteListesi") return null;
+        }
         if (!record.blockIds.has(id) || !componentVisible(owned, runtime)) return null;
         return <Anchored key={owned.id} id={owned.id}>{record.block(owned, () => renderComponentBody(owned, forms, token, pageCode, runtime))}</Anchored>;
       };
@@ -2059,11 +2072,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const block = runtime.blockFor(component);
       const disabled = componentDisabled(component, runtime);
       const columns = props.columns === 1 || props.columns === 3 ? props.columns : 2;
-      return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} />;
+      return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} styledEmpty={runtime.stockEditorStandard} />;
     }
     case "stockImages": {
       if (!runtime) return null;
       const itemId = templateText("{{kart.rows[0].id}}", runtime.scope);
+      if (runtime.stockEditorStandard && runtime.record?.isNew) return <RecordInfoState key={component.id} icon="images" title="Resimler"
+        message="Resimler kart kaydedildikten sonra eklenebilir. Bir ana resim ve en fazla sekiz ek resim yükleyebilirsiniz." />;
       return <StockCardImageTab key={component.id} token={token} itemId={itemId || undefined} isNew={runtime.record?.isNew === true || !itemId} readOnly={props.mode !== "edit" || runtime.readOnly} />;
     }
     case "image": {
@@ -4474,6 +4489,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
     stockEditorStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
+    stockCategoryInIdentity: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create"
+      && Boolean(recordLayout?.head.some((component) => component.id === "kimlikKarti" && idList(component.props?.inputs).includes("kategori"))),
     standardFormFields: !previewId && !onCanvas && page.source === "standard",
     inlineMeasureUnits: measureUnitWriteQuery(null) || measureUnitWriteQuery({}) ? {
       fields: measureUnitInlineFields,
@@ -4731,7 +4748,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // İşlemler gizliyken (`more`) moreButtons sayfada çizilir ama yine çubuğun düğmesidir: kartın Kaydet'i/Sil'i sayılmaz,
     // silme sorgulu olsa da "normal" çizilir (ekranda iki kırmızı Sil olmaz).
     const barRun = templateBar ? movedButtonIds(flat) : new Set<string>();
-    const pageButtons = shellActionsFor(withoutBarButtons(recordLayout.actions, runtime), runtime,
+    const recordButtons = runtime.stockCategoryInIdentity ? recordLayout.actions.filter((component) => component.id !== "yeniKategoriDugmesi") : recordLayout.actions;
+    const pageButtons = shellActionsFor(withoutBarButtons(recordButtons, runtime), runtime,
       (button) => !barRun.has(button.id) && runtime.buttonAction(button)?.type === "sequence",
       (button, kind) => (barRun.has(button.id) ? undefined : recordDoneFor(button, kind, runtime)),
       (button, action) => (barRun.has(button.id) ? null : recordSequenceGate(button, action, runtime)),
@@ -4750,7 +4768,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}
         </>} />;
-    return <div className="record-template-page" ref={contentRef}>
+    return <div className={`record-template-page${runtime.stockEditorStandard ? " is-stock-editor" : ""}`} ref={contentRef}>
       {templateBar ? <>
         {templateCommands(runtime, { afterSaveFallback: recordSaveDone(runtime), afterDeleteFallback: recordDeleteDone(), hide: isNewRecord ? ["delete"] : [] })}
         <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons} keepPagePrimary={recordSaveButton}>{record}</TemplateShellCommands>
@@ -5173,7 +5191,7 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
   const legacyLink = onOpenLegacy
     ? <button type="button" className="link-button system-page-legacy-link" onClick={onOpenLegacy}>Eski ekranda aç</button>
     : null;
-  if (loading) return <div className="tenant-custom-page-state" role="status">Sayfa yükleniyor…</div>;
+  if (loading) return <WorkspacePageLoading />;
   if (error || !page) return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert"><AlertCircle size={18} /><span>{error || "Yayımlanmış sayfa bulunamadı."}</span>{legacyLink}</div>;
 
   let components: ComponentDefinition[] = [];

@@ -1,3 +1,4 @@
+import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import { requestCreateKind } from "./request-create/requestCreateNavigation";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import {
@@ -636,11 +637,7 @@ export function WorkspaceShellPage(props: Props) {
             openKeys={moduleTabs.map((tab) => tab.id)}
           >
             <Suspense
-              fallback={
-                <div className="panel page-loading" role="status">
-                  Sayfa yükleniyor…
-                </div>
-              }
+              fallback={<WorkspacePageLoading locale={locale} />}
             >
               <WorkspacePageRouter
                 page={page}

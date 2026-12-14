@@ -124,9 +124,9 @@ function useAnchoredDropdown(open: boolean, close: () => void) {
     node instanceof Node && (shell.current?.contains(node) || popup.current?.contains(node)) };
 }
 
-export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "Seçin", loading, disabled, required, invalid, describedBy, title, onBlur, onChange, allowCustom }: {
+export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "Seçin", loading, disabled, required, invalid, describedBy, title, onBlur, onChange, allowCustom, allowClear = true }: {
   id: string; label: string; value: string; choices: readonly SelectChoice[]; emptyLabel?: string; loading?: boolean; disabled?: boolean;
-  required?: boolean; allowCustom?: boolean; invalid?: boolean; describedBy?: string; title?: string; onBlur?: () => void; onChange: (value: string) => void;
+  required?: boolean; allowCustom?: boolean; allowClear?: boolean; invalid?: boolean; describedBy?: string; title?: string; onBlur?: () => void; onChange: (value: string) => void;
 }) {
   const panelId = useId();
   const selectedId = useId();
@@ -151,7 +151,7 @@ export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "
     {ui.panel(<>
       <ChoiceList label={label} choices={options} values={[value]} close={ui.restore} allowCustom={allowCustom} listId={panelId}
         select={(next) => { onChange(next); ui.restore(); }} />
-      {!emptyChoice && value !== "" && !required && <button type="button" className="nx-find-select-clear-choice"
+      {allowClear && !emptyChoice && value !== "" && !required && <button type="button" className="nx-find-select-clear-choice"
         aria-label={label + " seçimini temizle"}
         onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); ui.restore(); } }}
         onClick={() => { onChange(""); ui.restore(); }}>Seçimi temizle</button>}
