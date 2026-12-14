@@ -491,10 +491,12 @@ export function WorkspaceShellPage(props: Props) {
   const searchDialogId = useId();
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const [rightWidgetsOpen, setRightWidgetsOpen] = useState(() => {
+    const defaultOpen = !(window.matchMedia?.("(max-width: 1450px)").matches ?? false);
     try {
-      return window.localStorage.getItem("nexora.workspace-right-widgets") !== "closed";
+      const saved = window.localStorage.getItem("nexora.workspace-right-widgets");
+      return saved === "open" ? true : saved === "closed" ? false : defaultOpen;
     } catch {
-      return true;
+      return defaultOpen;
     }
   });
   const showRightWidgets = !standaloneStudio && rightWidgetsOpen;
@@ -548,8 +550,6 @@ export function WorkspaceShellPage(props: Props) {
           tenants={tenants}
           theme={theme}
           standaloneStudio={standaloneStudio}
-          rightWidgetsOpen={rightWidgetsOpen}
-          onToggleRightWidgets={() => setRightWidgetsOpen((open) => !open)}
           developerModeOpen={developerModeOpen}
           onOpenSearch={onOpenSearch}
           searchOpen={globalSearchOpen}
@@ -599,6 +599,8 @@ export function WorkspaceShellPage(props: Props) {
               onMarkDirty(page);
           }}
         >
+          {!standaloneStudio && <CustomerReferenceSidebar token={token} page={page} locale={locale}
+            open={showRightWidgets} onToggle={() => setRightWidgetsOpen((open) => !open)} />}
           <div className="workspace-page-main">
           <ActionBarSlotProvider hidePageBreadcrumbs={!standaloneStudio}>
           {error && (
@@ -709,7 +711,6 @@ export function WorkspaceShellPage(props: Props) {
             </div>
           )}
           </div>
-          {showRightWidgets && <CustomerReferenceSidebar token={token} page={page} />}
         </section>
       </main>
     </div>

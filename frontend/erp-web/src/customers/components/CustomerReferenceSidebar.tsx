@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -10,6 +10,8 @@ import {
   Hourglass,
   MapPin,
   PackageX,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   Settings2,
   TrendingUp,
@@ -17,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../erpApi";
+import type { Locale } from "../../WorkspaceComponents";
 import type { ErpDashboardSummary } from "../../dashboard/types";
 import type { FinancialAccount, MaturityReport } from "../../erp-types";
 import type { ExchangeRate } from "../../exchange-rates/types";
@@ -64,10 +67,12 @@ const defaultWidgets: WidgetId[] = ["weather", "rates", "orders", "overdueCustom
 const defaultStockWidgets: WidgetId[] = ["stockCritical", "stockouts", "stockWarehouses", "stockMovers", "stockStagnant", "stockExpiries", "stockRecent"];
 const sharedDashboardWidgetIds: WidgetId[] = ["salesInvoices", "salesOrders", "stockValue", "purchaseOrders", "productionOpen", "productionPlanned", "productionOverdue", "productionCompleted", "salesPurchaseTrend", "stockDistribution", "recentSalesOrders", "topStockItems"];
 function widgetOwnerKey() {
-  const tenant = localStorage.getItem("aierp.tenant") || "default";
-  const token = localStorage.getItem("aierp.accessToken") || localStorage.getItem("aierp.token") || "";
-  let user = localStorage.getItem("aierp.user") || "user";
+  let tenant = "default";
+  let user = "user";
   try {
+    tenant = localStorage.getItem("aierp.tenant") || tenant;
+    const token = localStorage.getItem("aierp.accessToken") || localStorage.getItem("aierp.token") || "";
+    user = localStorage.getItem("aierp.user") || user;
     const payload = token.split(".")[1];
     if (payload) user = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).sub || user;
   } catch { /* Fall back to the active account name for older tokens. */ }
@@ -127,7 +132,43 @@ function focusStockWidgetFilter(detail: { query?: string; belowMinimumOnly?: boo
   window.dispatchEvent(new CustomEvent("inventory-stock-widget-filter", { detail }));
 }
 
-export function CustomerReferenceSidebar({ token, page }: { token: string; page: string }) {
+export function CustomerReferenceSidebar({ token, page, locale, open, onToggle }: {
+  token: string; page: string; locale: Locale; open: boolean; onToggle: () => void;
+}) {
+  const contentId = useId();
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const label = locale === "en" ? "Widgets" : "Widgetler";
+  const toggleLabel = locale === "en"
+    ? (open ? "Hide side widgets" : "Show side widgets")
+    : (open ? "Yan paneli kapat" : "Yan paneli aç");
+  return <aside className="customer-reference-aside" aria-label={label}>
+    <header className="customer-widgets-header">
+      <span><Settings2 size={17} aria-hidden="true" /> {label}</span>
+      <div>
+        {open && <>
+          <button type="button" aria-label="Widget kütüphanesini aç" title="Widget ekle" aria-expanded={libraryOpen} onClick={() => setLibraryOpen((value) => !value)}><Plus size={16} /></button>
+          <button type="button" aria-label={editing ? "Düzenlemeyi bitir" : "Widgetleri düzenle"} title={editing ? "Düzenlemeyi bitir" : "Düzenle"} aria-pressed={editing} onClick={() => setEditing((value) => !value)}><Settings2 size={16} /></button>
+        </>}
+        <button type="button" className="customer-widgets-toggle" aria-label={toggleLabel} title={toggleLabel}
+          aria-controls={contentId} aria-expanded={open} onClick={() => {
+            if (open) { setLibraryOpen(false); setEditing(false); }
+            onToggle();
+          }}>
+          {open ? <PanelRightClose size={18} strokeWidth={2.25} aria-hidden="true" /> : <PanelRightOpen size={18} strokeWidth={2.25} aria-hidden="true" />}
+        </button>
+      </div>
+    </header>
+    <div id={contentId} className="customer-widgets-content" hidden={!open}>
+      {open && <CustomerReferenceWidgets token={token} page={page} libraryOpen={libraryOpen}
+        editing={editing} onCloseLibrary={() => setLibraryOpen(false)} />}
+    </div>
+  </aside>;
+}
+
+function CustomerReferenceWidgets({ token, page, libraryOpen, editing, onCloseLibrary }: {
+  token: string; page: string; libraryOpen: boolean; editing: boolean; onCloseLibrary: () => void;
+}) {
   const [weather, setWeather] = useState<Weather | null>(null);
   const [weatherLocation, setWeatherLocation] = useState(getSavedWeatherLocation);
   const [rates, setRates] = useState<ExchangeRate[]>([]);
@@ -139,8 +180,6 @@ export function CustomerReferenceSidebar({ token, page }: { token: string; page:
   const preferenceKey = widgetStorageKey(page);
   const [widgets, setWidgets] = useState<WidgetId[]>(() => readWidgets(preferenceKey, page));
   const [loadedPreferenceKey, setLoadedPreferenceKey] = useState(preferenceKey);
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (loadedPreferenceKey === preferenceKey) return;
@@ -321,16 +360,9 @@ export function CustomerReferenceSidebar({ token, page }: { token: string; page:
     }
   };
 
-  return <aside className="customer-reference-aside">
-    <header className="customer-widgets-header">
-      <span><Settings2 size={17} /> Widgetler</span>
-      <div>
-        <button type="button" aria-label="Widget kütüphanesini aç" title="Widget ekle" aria-expanded={libraryOpen} onClick={() => setLibraryOpen((open) => !open)}><Plus size={16} /></button>
-        <button type="button" aria-label={editing ? "Düzenlemeyi bitir" : "Widgetleri düzenle"} title={editing ? "Düzenlemeyi bitir" : "Düzenle"} aria-pressed={editing} onClick={() => setEditing((value) => !value)}><Settings2 size={16} /></button>
-      </div>
-    </header>
+  return <>
     {libraryOpen && <section className="customer-widget-library">
-      <header><b>Widget kütüphanesi</b><button type="button" aria-label="Kütüphaneyi kapat" onClick={() => setLibraryOpen(false)}><X size={15} /></button></header>
+      <header><b>Widget kütüphanesi</b><button type="button" aria-label="Kütüphaneyi kapat" onClick={onCloseLibrary}><X size={15} /></button></header>
       {availableWidgetCatalog.map((item) => {
         const added = widgets.includes(item.id);
         return <div className="customer-widget-library-row" key={item.id}><span><b>{item.title}</b><small>{item.description}</small></span><button type="button" disabled={added} onClick={() => addWidget(item.id)}>{added ? "Eklendi" : "Ekle"}</button></div>;
@@ -345,5 +377,5 @@ export function CustomerReferenceSidebar({ token, page }: { token: string; page:
       </div>}
     </div>)}
     {!widgets.length && <p className="customer-widget-empty">Widget kütüphanesinden görünmesini istediğiniz kartları ekleyin.</p>}
-  </aside>;
+  </>;
 }

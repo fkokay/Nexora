@@ -791,15 +791,6 @@ html[data-theme="dark"] #root .workspace-page-main .erp-pane-heading { border-co
 html[data-theme="dark"] #root .workspace-page-main .customer-table th,
 html[data-theme="dark"] #root .workspace-page-main .inventory-table th { background: #222f45; color: #d6deeb; }
 html[data-theme="dark"] #root .workspace-page-main :is(.customer-actions-menu > summary, .customer-actions-trigger, .advanced-grid-menu > summary) { border-color: #46556e; background: #1e2b40; color: #e4eaf3; }
-@media (max-width: 1450px) {
-  #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.with-reference-widgets { grid-template-columns: minmax(0, 1fr); }
-  #root .workspace-content > .customer-reference-aside { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-/* On compact laptop and tablet widths, keep the shared side widgets hidden instead of
-   moving them below the active page content. */
-@media (max-width: 1450px) {
-  #root .workspace-content > .customer-reference-aside { display: none !important; }
-}
 @media (max-width: 900px) {
   #root .workspace-content > .customer-reference-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #root .workspace-page-main .customer-directory-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, .48fr) minmax(125px, .48fr); }
@@ -908,9 +899,32 @@ html[data-theme="dark"] #root .workspace-page-main :is(.customer-actions-menu > 
 #root .app-shell:not(.standalone-studio) .workspace-content.with-reference-widgets > .customer-reference-aside {
   position: static;
   align-self: start;
-  margin-top: 37px;
+  margin-top: 0;
   max-height: none;
   overflow: visible;
+}
+@media (width > 1450px) {
+  #root .workspace-content.with-reference-widgets > .workspace-page-main { grid-area: 1 / 1; }
+  #root .workspace-content.with-reference-widgets > .customer-reference-aside { grid-area: 1 / 2; }
+}
+/* Collapsed: keep just the header in normal flow so it cannot cover page controls or reserve a column. */
+#root .workspace-content.widgets-collapsed > .customer-reference-aside {
+  position: static;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+  margin: 0 0 4px;
+}
+@media (max-width: 1450px) {
+  #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.with-reference-widgets {
+    display: block;
+  }
+  #root .app-shell:not(.standalone-studio) .workspace-content.with-reference-widgets > .customer-reference-aside {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 0 12px;
+  }
+  #root .workspace-content > .customer-reference-aside > .customer-widgets-header { justify-self: end; }
+  #root .customer-widgets-content:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+  #root .customer-widget-library { grid-column: 1 / -1; }
 }
 
 /* Detail tabs use a compact segmented control that fills the record card. */
@@ -961,6 +975,12 @@ html[data-theme="dark"] #root .workspace-page-main .customer-detail-tabs button.
 #root .workspace-content > .customer-reference-aside {
   gap: 12px;
 }
+#root .customer-widgets-content:not([hidden]) { display: grid; gap: 12px; min-width: 0; }
+#root .workspace-content.widgets-collapsed .customer-widgets-header {
+  min-height: 32px;
+  padding: 1px 3px 1px 8px;
+  border-radius: 8px;
+}
 #root .customer-widgets-header {
   display: flex;
   min-height: 44px;
@@ -993,6 +1013,11 @@ html[data-theme="dark"] #root .workspace-page-main .customer-detail-tabs button.
 #root .customer-widgets-header button:hover,
 #root .customer-widget-library header button:hover,
 #root .customer-widget-edit-actions button:hover:not(:disabled) { border-color: var(--nx-primary); background: color-mix(in srgb, var(--nx-primary) 5%, var(--nx-surface)); color: var(--nx-primary-strong); }
+#root .customer-widgets-header .customer-widgets-toggle { background: var(--nx-surface); color: var(--nx-text); }
+#root .customer-widgets-header .customer-widgets-toggle:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 1px; }
+@media (pointer: coarse) {
+  #root .customer-widgets-header button { width: 38px; height: 38px; }
+}
 #root .customer-widget-item { display: grid; min-width: 0; gap: 4px; }
 #root .customer-widget-edit-actions { display: flex; justify-content: flex-end; gap: 5px; }
 #root .customer-widget-edit-actions button:disabled { cursor: default; opacity: .4; }

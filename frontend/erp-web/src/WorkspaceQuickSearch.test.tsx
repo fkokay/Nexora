@@ -6,6 +6,9 @@ import { WorkspaceTopbar } from "./WorkspaceTopbar";
 import { WorkspaceSearchDialog } from "./WorkspaceSearchDialog";
 import { useWorkspaceGlobalCommands } from "./useWorkspaceGlobalCommands";
 import { useWorkspaceSearch } from "./useWorkspaceSearch";
+import { CustomerReferenceSidebar } from "./customers/components/CustomerReferenceSidebar";
+
+vi.mock("./erpApi", () => ({ api: vi.fn(async () => []) }));
 
 afterEach(cleanup);
 
@@ -16,7 +19,7 @@ const pages = [
 ];
 const noop = () => {};
 
-function Workspace({ activate = noop, otherModal = false }: { activate?: (page: string) => void; otherModal?: boolean }) {
+function Workspace({ activate = noop, otherModal = false, showWidgets = false }: { activate?: (page: string) => void; otherModal?: boolean; showWidgets?: boolean }) {
   const search = useWorkspaceSearch({
     pages, quickLinks: pages, locale: "tr", token: "", tenant, page: "customers", setPage: activate, onSelectModule: noop,
   });
@@ -34,11 +37,13 @@ function Workspace({ activate = noop, otherModal = false }: { activate?: (page: 
     <WorkspaceTopbar
       tabs={<button type="button">Stok sekmesi</button>}
       locale="tr" token="" tenant={tenant} tenants={[tenant]} theme="light"
-      standaloneStudio={false} rightWidgetsOpen={widgetsOpen} developerModeOpen={false}
+      standaloneStudio={false} developerModeOpen={false}
       searchOpen={search.open} searchDialogId={id} searchTriggerRef={trigger} onOpenSearch={search.openSearch}
-      onToggleRightWidgets={() => setWidgetsOpen(value => !value)} onThemeChange={noop} onLocaleChange={noop} onOpenDeveloperMode={noop}
+      onThemeChange={noop} onLocaleChange={noop} onOpenDeveloperMode={noop}
       onSelectTenant={noop} onOpenCompanySettings={noop} onNavigate={noop} onSignOut={noop}
     />
+    {showWidgets && <CustomerReferenceSidebar token="" page="customers" locale="tr" open={widgetsOpen}
+      onToggle={() => setWidgetsOpen((value) => !value)} />}
     <WorkspaceSearchDialog
       id={id} returnFocusRef={trigger} open={search.open} locale="tr" query={search.query} results={search.results}
       allItems={pages} quickLinks={pages} activeIndex={search.activeIndex} inputRef={search.inputRef}
@@ -109,10 +114,19 @@ describe("compact workspace quick search", () => {
   });
 });
 
-describe("topbar widget toggle", () => {
-  it("shows only its icon and keeps the tooltip, accessible name, and pressed state in both states", () => {
-    setup();
-    const button = screen.getByRole("button", { name: "Yan paneli aç", pressed: false });
+describe("workspace widget header toggle", () => {
+  it("keeps a single icon toggle and its focus in the widget header, not the topbar", () => {
+    const fetch = vi.fn(async () => ({ ok: false } as Response));
+    vi.stubGlobal("fetch", fetch);
+    setup({ showWidgets: true });
+    const button = screen.getByRole("button", { name: "Yan paneli aç", expanded: false });
+    const aside = screen.getByRole("complementary", { name: "Widgetler" });
+    expect(aside.querySelector("header")?.contains(button)).toBe(true);
+    expect(button.closest(".topbar")).toBeNull();
+    const body = document.getElementById(button.getAttribute("aria-controls")!);
+    expect(body?.hidden).toBe(true);
+    expect(body?.childElementCount).toBe(0);
+    expect(fetch).not.toHaveBeenCalled();
     const checkIcon = (direction: "open" | "close") => {
       expect(button.textContent).toBe("");
       expect(button.children).toHaveLength(1);
@@ -125,13 +139,24 @@ describe("topbar widget toggle", () => {
     expect(document.activeElement).toBe(button);
     fireEvent.click(button);
 
-    expect(screen.getByRole("button", { name: "Yan paneli kapat", pressed: true })).toBe(button);
+    expect(screen.getByRole("button", { name: "Yan paneli kapat", expanded: true })).toBe(button);
     expect(button.title).toBe("Yan paneli kapat");
     checkIcon("close");
     expect(document.activeElement).toBe(button);
+    expect(body?.hidden).toBe(false);
+    expect(body?.childElementCount).toBeGreaterThan(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Widget kütüphanesini aç" }));
+    expect(screen.getByText("Widget kütüphanesi", { exact: true })).toBeTruthy();
+    button.focus();
     fireEvent.click(button);
 
-    expect(screen.getByRole("button", { name: "Yan paneli aç", pressed: false })).toBe(button);
+    expect(screen.getByRole("button", { name: "Yan paneli aç", expanded: false })).toBe(button);
     checkIcon("open");
+    expect(document.activeElement).toBe(button);
+    expect(body?.hidden).toBe(true);
+    expect(body?.childElementCount).toBe(0);
+    expect(screen.queryByRole("button", { name: "Widget kütüphanesini aç" })).toBeNull();
+    expect(screen.queryByText("Widget kütüphanesi", { exact: true })).toBeNull();
   });
 });
