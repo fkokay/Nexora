@@ -231,7 +231,14 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     await fillNew('120', 'Seri Cari');
     goTo('Genel');
-    fireEvent.click(screen.getByRole('button', { name: 'Otomatik kod' }));
+    const automaticCode = screen.getByRole('button', { name: 'Otomatik kod' });
+    const group = screen.getByRole('group', { name: 'Cari kodu' });
+    expect(group.contains(input('kod'))).toBe(true);
+    expect(group.contains(automaticCode)).toBe(true);
+    expect(automaticCode.getAttribute('type')).toBe('button');
+    const hint = document.getElementById(automaticCode.getAttribute('aria-describedby')!);
+    expect(hint?.textContent).toContain('Seri önekini yazın');
+    fireEvent.click(automaticCode);
     await waitFor(() => expect(input('kod').value).toBe('120.01.046'), T);
     expect(JSON.parse(calls.find((call) => call.url === '/api/customers/code-series/preview')!.body!)).toEqual({ series: '120' });
     expect(posts()).toHaveLength(0);

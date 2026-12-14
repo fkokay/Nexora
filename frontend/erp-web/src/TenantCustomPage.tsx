@@ -1134,13 +1134,14 @@ const INLINE_TOGGLE_ICONS: Record<string, LucideIcon> = { panel: PanelRight, arc
  * yer tutuculu metin girişi büyüteçli arama kutusu (`list-v2-search`), arama kutusu (lookup) açılır liste, onay kutusu çip
  * (`list-v2-chip`; `description` sayaç olur) ya da `icon` verilmişse düz anahtar düğmesi (eski "Detay paneli" düğmesi).
  */
-export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit }: {
+export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries }: {
   component: ComponentDefinition; props: Record<string, unknown>; raw: InputRaw; onChange: (value: InputRaw) => void;
   optionsState?: QueryState; style: CSSProperties; error?: string; disabled?: boolean; onBlur?: () => void; lookup?: LookupBinding;
   inline?: boolean;
   /** Kayıt kartı: kilitli alanın nedeni; sarmalayıcı ve denetim `title`'ında (ipucu) gösterilir. Verilmezse çizim değişmez. */
   lockedReason?: string;
   trailingUnit?: string;
+  customerCodeSeries?: PageRuntime["customerCodeSeries"];
 }) {
   const inputType = textValue(props.inputType, "text");
   const label = textValue(props.label);
@@ -1225,6 +1226,23 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
       maxLength={htmlType === "text" && !mask ? rules.maxLength : undefined} inputMode={mask ? "text" : undefined} autoCapitalize={mask ? "characters" : undefined}
       placeholder={textValue(props.placeholder)} value={shown} onChange={(event) => (mask ? changeMasked(event.target) : onChange(applyTyping(rules, event.target.value)))} />;
   }
+  if (customerCodeSeries && inputType === "text" && props.multiline !== true && !inline) {
+    const hintId = searchableErrorId + "-series";
+    return <div className={`tenant-page-input tenant-page-input-text tenant-customer-code-series${requiredClass}${invalid ? " is-invalid" : ""}`} style={style} title={locked}>
+      <span className="tenant-customer-code-series-label">{label}</span>
+      <div className="tenant-customer-code-series-group" role="group" aria-label={label}>
+        {control}
+        <button type="button" className="tenant-page-button is-secondary tenant-customer-code-series-button" onClick={customerCodeSeries.suggest}
+          disabled={customerCodeSeries.pending || disabled} aria-busy={customerCodeSeries.pending || undefined} aria-describedby={hintId}>
+          <Hash size={14} aria-hidden="true" />
+          {customerCodeSeries.pending ? "Kod aranıyor…" : "Otomatik kod"}
+        </button>
+      </div>
+      <small id={hintId} className="tenant-page-disabled-reason">Seri önekini yazın (ör. 120).</small>
+      {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
+      {customerCodeSeries.error && <small role="alert" className="tenant-page-field-error">{customerCodeSeries.error}</small>}
+    </div>;
+  }
   // Etiket girişi sarar ve `htmlFor` taşımaz: açık tutulan sekmelerde aynı bileşen kimliği (`page-input-kod`) birden çok sayfada
   // bulunabilir; `for` belgedeki ilk kimliğe (gizli sekmedeki girişe) gider ve görünen giriş adsız kalırdı.
   let field = <label>{label && <span>{label}</span>}{trailingUnit
@@ -1291,36 +1309,11 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   // İstemci doğrulama iletisi sunucunun alan hatasından önce gelir.
   const error = runtime ? runtime.validationErrors[component.id] ?? (component.name ? runtime.inputErrors[component.name] : undefined) : undefined;
   const series = component.id === "kod" ? runtime?.customerCodeSeries : undefined;
-  const input = <PageInput key={component.id} component={component} props={props} style={series ? {} : style}
+  return <PageInput key={component.id} component={component} props={props} style={style}
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
     error={error} disabled={componentDisabled(component, runtime)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
-    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} trailingUnit={trailingUnit} />;
-  if (!series) return input;
-  return <CustomerCodeSeriesField key={component.id} style={style} series={series} disabled={componentDisabled(component, runtime)}>
-    {input}
-  </CustomerCodeSeriesField>;
-}
-
-function CustomerCodeSeriesField({ children, style, series, disabled }: {
-  children: ReactNode;
-  style: CSSProperties;
-  series: NonNullable<PageRuntime["customerCodeSeries"]>;
-  disabled: boolean;
-}) {
-  const hintId = useId();
-  return <div className="tenant-customer-code-series" style={style}>
-    {children}
-    <div className="tenant-customer-code-series-tools">
-      <button type="button" className="tenant-page-button is-secondary tenant-customer-code-series-button" onClick={series.suggest}
-        disabled={series.pending || disabled} aria-busy={series.pending || undefined} aria-describedby={hintId}>
-        <Hash size={14} aria-hidden="true" />
-        {series.pending ? "Kod aranıyor…" : "Otomatik kod"}
-      </button>
-      <small id={hintId} className="tenant-page-disabled-reason">Seri önekini yazın (ör. 120).</small>
-    </div>
-    {series.error && <small role="alert" className="tenant-page-field-error">{series.error}</small>}
-  </div>;
+    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} trailingUnit={trailingUnit} customerCodeSeries={series} />;
 }
 
 /**
