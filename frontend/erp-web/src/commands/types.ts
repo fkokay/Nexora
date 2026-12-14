@@ -33,6 +33,8 @@ export type CommandSpec = {
   leadingFilter?: boolean;
   /** Number of non-default criteria, excluding the page search. */
   filterCount?: number;
+  /** Checked rows targeted by a bulk command; omitted for a focused-record action. */
+  selectionCount?: number;
 };
 
 /**

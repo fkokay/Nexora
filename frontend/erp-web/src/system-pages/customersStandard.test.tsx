@@ -495,9 +495,18 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     setup();
     await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
     expect(command('delete').getAttribute('aria-disabled')).toBe('true');
+    expect(command('delete').querySelector('.page-shell-selection-count')).toBeNull();
     const all = within(document.querySelector<HTMLElement>('.tenant-page-data-grid thead')!).getByRole('checkbox');
     fireEvent.click(all);
     await ready('delete');
+    const count = () => command('delete').querySelector('.page-shell-selection-count')?.textContent;
+    expect(count()).toBe('2');
+    expect(command('delete').getAttribute('aria-label')).toBe('Sil, 2 seçili kayıt');
+    const first = screen.getByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }).closest('tr')!;
+    fireEvent.click(within(first).getByRole('checkbox'));
+    await waitFor(() => expect(count()).toBe('1'), T);
+    fireEvent.click(within(first).getByRole('checkbox'));
+    await waitFor(() => expect(count()).toBe('2'), T);
     fireEvent.click(command('delete'));
     const dialog = await screen.findByRole('alertdialog', {}, T);
     expect(within(dialog).getByRole('heading').textContent).toBe('Seçilen 2 kayıt silinsin mi?');
@@ -507,6 +516,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     await ready('delete');
     fireEvent.click(all);
     await waitFor(() => expect(command('delete').getAttribute('aria-disabled')).toBe('true'), T);
+    expect(count()).toBeUndefined();
   });
 
   it('toolbar Sil deletes only the checked rows rather than a different focused card', async () => {

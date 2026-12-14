@@ -2357,6 +2357,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     return { table, selection, ready };
   };
 
+  const checkedDelete = workspaceBulkDelete(runtime, textValue(barProps.deleteQuery).trim());
   const commands = buildPageCommands(barProps, {
     rights: runtime.rights, busy,
     queryKind: (id) => runtime.queryById[id]?.kind,
@@ -2400,8 +2401,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     },
     deleteNeedsSelection: (() => {
       const deleteQuery = latest.current.queryById[typeof barProps.deleteQuery === "string" ? barProps.deleteQuery.trim() : ""];
-      const checked = deleteQuery && workspaceBulkDelete(runtime, deleteQuery.id);
-      if (checked) return !checked.ready;
+      if (deleteQuery && checkedDelete) return !checkedDelete.ready;
       return !!deleteQuery && deleteQuery.parameters.some((parameter) => {
         const table = /^([A-Za-z_][A-Za-z0-9_]*)\.seciliSatir(?:\.|$)/.exec(bindingPath(parameter.binding) ?? "")?.[1];
         return !!table && !runtime.selections[table];
@@ -2465,6 +2465,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       button: runButton,
     },
   });
+  if (commands.delete?.run && checkedDelete?.ready) commands.delete.selectionCount = checkedDelete.selection.rows.length;
   // Yeni: kaydedilmemiş değişiklik varsa önce sorulur; devam edilirse tablolar, bloklar ve kayıt sonuçları da sıfırlanır.
   const clearAndFocus = commands.new?.run;
   newAfterSave.current = clearAndFocus ?? null;

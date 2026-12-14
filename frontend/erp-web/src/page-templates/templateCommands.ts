@@ -26,6 +26,7 @@ function commandAction(id: StandardCommandId, spec: CommandSpec, kind: ShellActi
   const { enabled, reason } = stateOf(spec);
   return {
     id: commandActionId(id), command: id, label: spec.label || COMMAND_LABELS[id], kind, shortcut: STANDARD_SHORTCUTS[id],
+    ...(enabled && spec.selectionCount ? { selectionCount: spec.selectionCount } : {}),
     ...(enabled ? {} : { disabled: true, disabledReason: reason }),
     run: () => { if (enabled) void spec.run?.(); },
   };

@@ -50,6 +50,7 @@ export type ShellAction = {
   disabledReason?: string;
   /** Destructive page action rendered inline beside Yeni. */
   destructive?: boolean;
+  selectionCount?: number;
   separatorBefore?: boolean;
   /**
    * Komutun kısayolu (ör. "Ctrl+S"): düğmede rozet yoktur; üzerine gelince ya da odakta "<Etiket> · <Kısayol>", pasifken
@@ -83,7 +84,13 @@ const CHAR_WIDTH = 8;
 const GAP = 8;
 const SEARCH_WIDTH = 240;
 const MORE_WIDTH = 44;
-const widthOf = (action: ShellAction) => BUTTON_PAD + action.label.length * CHAR_WIDTH + GAP;
+const widthOf = (action: ShellAction) => BUTTON_PAD + action.label.length * CHAR_WIDTH + GAP
+  + (action.selectionCount ? Math.max(16, String(action.selectionCount).length * 7 + 4) + 6 : 0);
+
+function selectionBadge(action: ShellAction) {
+  return action.selectionCount ? <span className="page-shell-selection-count" aria-hidden="true">{action.selectionCount}</span> : null;
+}
+const selectionLabel = (action: ShellAction) => action.selectionCount ? `${action.label}, ${action.selectionCount} seçili kayıt` : undefined;
 
 /** Sığmayan `normal` ve `danger` düğmeleri ayırır; `primary` hiçbir zaman menüye girmez. Genişlik bilinmiyorsa hepsi görünür. */
 function splitByWidth(actions: ShellAction[], width: number | null, hasSearch: boolean, hasMenu: boolean) {
@@ -117,8 +124,8 @@ function ActionButton({ action }: { action: ShellAction }) {
 function CommandButton({ action, shortcut }: { action: ShellAction; shortcut: string }) {
   const tip = useActionTooltip<HTMLButtonElement>(tooltipText(action.label, formatShortcut(shortcut, "tr"), action.disabled ? action.disabledReason : undefined));
   return <>{action.anchor}{action.separatorBefore && <span className="page-shell-action-separator" aria-hidden="true" />}<button ref={tip.anchorRef} type="button" className={`${actionClass(action)}${action.destructive ? " page-shell-action--destructive" : ""}`} data-command={action.command ?? action.id}
-    aria-keyshortcuts={shortcut} aria-disabled={action.disabled ? "true" : undefined} aria-describedby={tip.describedBy} {...tip.handlers}
-    onClick={(event) => { if (!action.disabled) action.run(event.currentTarget); }}>{commandIcon(action)}{action.icon}{action.label}</button>{tip.tooltip}</>;
+    aria-label={selectionLabel(action)} aria-keyshortcuts={shortcut} aria-disabled={action.disabled ? "true" : undefined} aria-describedby={tip.describedBy} {...tip.handlers}
+    onClick={(event) => { if (!action.disabled) action.run(event.currentTarget); }}>{commandIcon(action)}{action.icon}{action.label}{selectionBadge(action)}</button>{tip.tooltip}</>;
 }
 
 /** "⋯" düğmesi; kabuk Alt+İ'yi üstlendiyse ipucu "Diğer işlemler · Alt+İ". */
@@ -257,9 +264,9 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
             {overflow.map((action, index) => <Fragment key={action.id}>
               {action.destructive && (index === 0 || !overflow[index - 1].destructive) && <div role="separator" className="page-shell-menu-separator" />}
               <button type="button" role="menuitem" className={`page-shell-menu-item page-shell-menu-item--${action.kind}${action.destructive ? " page-shell-menu-item--destructive" : ""}`}
-                disabled={action.disabled} title={action.disabled ? action.disabledReason : undefined} aria-keyshortcuts={action.shortcut}
+                disabled={action.disabled} title={action.disabled ? action.disabledReason : undefined} aria-label={selectionLabel(action)} aria-keyshortcuts={action.shortcut}
                 onClick={() => closeAndRun(() => action.run(moreButtonRef.current ?? undefined))}>
-                {action.shortcut ? <><span>{action.label}</span><kbd>{formatShortcut(action.shortcut, "tr")}</kbd></> : action.label}
+                {action.shortcut ? <><span>{action.label}{selectionBadge(action)}</span><kbd>{formatShortcut(action.shortcut, "tr")}</kbd></> : action.label}
               </button>
             </Fragment>)}
             {overflow.length > 0 && others.length > 0 && <div role="separator" className="page-shell-menu-separator" />}
