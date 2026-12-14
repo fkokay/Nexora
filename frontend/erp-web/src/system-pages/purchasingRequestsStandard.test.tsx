@@ -76,7 +76,7 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
   it('offers yes/no shortcuts on the same single status and resets to all requests', async () => {
     h.setup(respond);
     await h.cell('TLP-0001');
-    const label = (name: string) => screen.getByRole('combobox', { name, exact: true });
+    const label = (name: string) => screen.getByRole('combobox', { name });
     const choose = async (name: string, option: string) => {
       fireEvent.click(label(name));
       fireEvent.click(within(await screen.findByRole('listbox', { name }, T)).getByRole('option', { name: option }));

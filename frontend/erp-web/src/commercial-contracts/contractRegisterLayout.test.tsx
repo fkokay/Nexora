@@ -73,7 +73,7 @@ describe('Ticari sözleşmeler layout', () => {
     expect(screen.getByRole('searchbox', { name: 'Sözleşme ara' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Tür filtresi' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Durum filtresi' })).toBeTruthy();
-    expect(within(screen.getByRole('complementary', { name: 'Filtre', exact: true })).getByRole('button', { name: 'Sıfırla' })).toHaveProperty('disabled', true);
+    expect(within(screen.getByRole('complementary', { name: 'Filtre' })).getByRole('button', { name: 'Sıfırla' })).toHaveProperty('disabled', true);
     expect(screen.getByRole('button', { name: 'Excel' })).toHaveProperty('disabled', false);
     expect(screen.queryByRole('dialog')).toBeNull();
   });

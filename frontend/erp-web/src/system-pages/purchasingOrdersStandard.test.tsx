@@ -82,7 +82,7 @@ describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => 
   it('has yes/no status shortcuts and an independent overdue select', async () => {
     h.setup(respond);
     await h.cell('SA-0001');
-    const label = (name: string) => screen.getByRole('combobox', { name, exact: true });
+    const label = (name: string) => screen.getByRole('combobox', { name });
     const choose = async (name: string, option: string) => {
       fireEvent.click(label(name));
       fireEvent.click(within(await screen.findByRole('listbox', { name }, T)).getByRole('option', { name: option }));

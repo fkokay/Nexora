@@ -1,5 +1,5 @@
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InventoryReportsPage } from "./InventoryReportsPage";
 import { CommandProvider } from "./commands/CommandProvider";
