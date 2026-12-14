@@ -74,6 +74,7 @@ import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries
 import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS, type BulkGridSelection } from "./custom-page/DataTableGrid";
 import { ReportGridSummary } from "./list-page/ReportGridSummary";
 import { CLIENT_PAGE_SIZES, DEFAULT_CLIENT_PAGE_SIZE } from "./page-templates/listResponsive";
+import { StockListThumbnail } from "./inventory/components/StockListThumbnail";
 import { RecordInfoState } from "./custom-page/RecordInfoState";
 import { CustomFieldsBlock } from "./custom-page/CustomFieldsBlock";
 import { StockCardImageTab } from "./inventory/components/StockCardImages";
@@ -1964,6 +1965,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
           recordGridFrame={!workbench && runtime.recordGridFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
+          cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
+            ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
+            : null : undefined}
           gridSettingsOwner={workbench || embeddedStockTitle ? sessionPreferenceOwner(token) : undefined}
           initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : undefined}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {

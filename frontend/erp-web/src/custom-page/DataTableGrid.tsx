@@ -63,6 +63,8 @@ export type DataTableGridProps = {
   cellLinks?: string[]; onCellLink?: (row: Record<string, unknown>) => void;
   /** A visible, enabled row action attached to a specific cell instead of the entire row. */
   cellAction?: (columnCode: string, row: Record<string, unknown>) => Pick<RowAction, "label" | "run"> | undefined;
+  /** Optional decoration only; values used for sorting and export remain unchanged. */
+  cellLeading?: (columnCode: string, row: Record<string, unknown>) => ReactNode;
   /** Non-textual status cue; keep the underlying cell value intact for sorting and export. */
   expiryCue?: (row: Record<string, unknown>) => "expired" | "near" | undefined;
   /** `columns` içinde olup varsayılan olarak gizli sütunlar; kullanıcı Sütunlar seçicisinden açar, kayıtlı seçimi üstündür. */
@@ -126,7 +128,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const preferredMode = useContext(ListModeContext);
   const inline = useInlineDefinitionGrid(inlineDefinition);
@@ -257,7 +259,10 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     const raw = row[column.code];
     // Do not interpret string states such as "Aktif" as boolean values.
     if (typeof raw === "boolean" && text !== "—") return <BooleanCell value={raw}>{text}</BooleanCell>;
-    if (formats[column.code] !== "status" || text === "—") return text;
+    if (formats[column.code] !== "status" || text === "—") {
+      const leading = cellLeading?.(column.code, row);
+      return leading ? <span className="tenant-page-cell-leading">{leading}<span title={text}>{text}</span></span> : text;
+    }
     const tone = toneFor(text, toneMap);
     return <span className={`tenant-page-tag${tone ? ` tone-${tone}` : ""}`}>{text}</span>;
   };

@@ -1,0 +1,10 @@
+
+.tenant-page-cell-leading { display: inline-flex; align-items: center; gap: 8px; max-inline-size: 100%; min-inline-size: 0; vertical-align: middle; }
+.tenant-page-cell-leading > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 0; }
+.stock-list-thumbnail {
+  position: relative; display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; flex: 0 0 24px;
+  overflow: hidden; box-sizing: border-box; border: 1px solid var(--nx-line); border-radius: 4px;
+  background: var(--nx-line-soft); color: var(--nx-muted);
+}
+.stock-list-thumbnail > img:not([hidden]) { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; background: var(--nx-surface); }
+.stock-list-thumbnail > img[hidden] { display: none; }

@@ -8,7 +8,7 @@ import "./stock-card-images.css";
 export type StockImage = { id: string; contentType: string; isMain: boolean };
 
 /** Sekmedeki yükleme/silme, aynı kartın başlığındaki resmi de yeniletir. */
-const CHANGED = "nexora:stock-images-changed";
+export const STOCK_IMAGES_CHANGED = "nexora:stock-images-changed";
 
 /** Shared authenticated image state for the stock card tab and its record header. */
 export function useStockCardImages(token: string, itemId?: string, mainOnly = false) {
@@ -27,8 +27,8 @@ export function useStockCardImages(token: string, itemId?: string, mainOnly = fa
     const load = () => { setError(""); void refresh().catch(() => setError("Görseller yüklenemedi.")); };
     const changed = (event: Event) => { if ((event as CustomEvent<string>).detail === base) load(); };
     load();
-    window.addEventListener(CHANGED, changed);
-    return () => window.removeEventListener(CHANGED, changed);
+    window.addEventListener(STOCK_IMAGES_CHANGED, changed);
+    return () => window.removeEventListener(STOCK_IMAGES_CHANGED, changed);
   }, [base, refresh]);
   useEffect(() => {
     if (images.length === 0) return;
@@ -42,7 +42,7 @@ export function useStockCardImages(token: string, itemId?: string, mainOnly = fa
     })).then(() => { if (active) setImageUrls(urls); else Object.values(urls).forEach(URL.revokeObjectURL); });
     return () => { active = false; Object.values(urls).forEach(URL.revokeObjectURL); setImageUrls({}); };
   }, [images, base, token, mainOnly]);
-  const notify = useCallback(() => { window.dispatchEvent(new CustomEvent(CHANGED, { detail: base })); }, [base]);
+  const notify = useCallback(() => { window.dispatchEvent(new CustomEvent(STOCK_IMAGES_CHANGED, { detail: base })); }, [base]);
   return { images, imageUrls, main: images.find((image) => image.isMain), error, setError, notify, base, refresh };
 }
 
