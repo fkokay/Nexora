@@ -120,6 +120,7 @@ type DynamicField = {
 type EmbeddedForm = { id: string; code: string; name: string; description?: string | null; version: number; fields: DynamicField[] };
 type ComponentDefinition = {
   id: string; type: string; name?: string; props?: Record<string, unknown>; children?: ComponentDefinition[];
+  [movementGridLayout]?: true;
   [customerLedgerPresentation]?: "picker" | "empty" | "document-links";
   [paymentTermRowActionsMenu]?: true;
 };
@@ -853,6 +854,31 @@ async function runButtonClick(component: ComponentDefinition, props: Record<stri
   } else if ("error" in result) {
     setFeedback({ tone: "error", text: result.error });
   }
+}
+
+const MOVEMENT_GRID_ID = "custom-page.@inventory-stock-movements.liste";
+const MOVEMENT_VOUCHER_LABEL = "Fiş numarası";
+const MOVEMENT_STOCK_HINT = "Hareketleri görmek için filtreden bir stok seçin.";
+const movementGridLayout = Symbol("movementGridLayout");
+
+function migrateMovementGrid(owner: string) {
+  const key = (id: string) => "nexora.grid.user.v1:" + JSON.stringify([owner, id]);
+  try {
+    const current = key(MOVEMENT_GRID_ID + ".voucher");
+    if (localStorage.getItem(current) !== null) return;
+    const previous = localStorage.getItem(key(MOVEMENT_GRID_ID));
+    if (!previous) return;
+    const settings = JSON.parse(previous);
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return;
+    const mapIndex = (index: number) => index === 0 ? 0 : index + 1;
+    const valid = (index: unknown): index is number => typeof index === "number" && Number.isInteger(index) && index >= 0 && index <= 8;
+    const indices = (value: unknown) => Array.isArray(value) ? value.filter(valid).map(mapIndex) : [];
+    const record = (value: unknown) => Object.fromEntries(Object.entries(value && typeof value === "object" ? value : {})
+      .filter(([index]) => /^[0-8]$/.test(index)).map(([index, item]) => [mapIndex(Number(index)), item]));
+    const order = indices(settings.order);
+    if (order.length > 0) order.splice(order.indexOf(0) + 1, 0, 1);
+    localStorage.setItem(current, JSON.stringify({ ...settings, order, hidden: indices(settings.hidden), widths: record(settings.widths), pinned: record(settings.pinned) }));
+  } catch { /* Inaccessible or malformed preferences should not prevent viewing stock movements. */ }
 }
 
 const PLACEHOLDER_PATH = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/;
@@ -1786,6 +1812,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }
         const totals = Array.isArray(props.totals) ? props.totals.filter((code): code is string => typeof code === "string") : [];
         const queried = runtime.states[queryName];
+        const movementGrid = component[movementGridLayout] === true;
+        const stockRequired = movementGrid && !textValue(resolvePath(runtime.scope, "suzgec.stockItemId")).trim();
         const compactReceiptLines = runtime.compactPurchaseReceipt === true && component.id === "belgeSatirlari";
         const stockGridQuery = component.id === "varyantListesi" && props.query === "varyantlar" ? "varyantlar"
           : component.id === "receteListesi" && props.query === "receteler" ? "receteler" : undefined;
@@ -1794,7 +1822,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const selectedReceiptId = runtime.selections.liste?.id;
         // Hide another receipt's rows during a fresh request; keep the existing query error/empty states.
         const staleReceiptLines = compactReceiptLines && queried.ranWith?.id !== selectedReceiptId && !queried.error;
-        const state = staleReceiptLines ? { ...queried, rows: [], rowCount: 0, loading: true } : runtime.visibleRows(component, queried);
+        const liveState = staleReceiptLines ? { ...queried, rows: [], rowCount: 0, loading: true } : runtime.visibleRows(component, queried);
+        const state = stockRequired ? {
+          ...liveState, ran: true, rows: [], rowCount: 0, loading: false, error: "", meta: undefined,
+          columns: columns.map((code) => liveState.columns.find((column) => column.code === code) ?? {
+            code, label: code, dataType: code === "entryDate" ? "date" : code === "displayQuantity" ? "decimal" : "text",
+          }),
+        } : liveState;
         const pager = runtime.tablePaging(component);
         let paging: TablePaging | undefined;
         if (pager) {
@@ -1854,7 +1888,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         } : documentActions.length > 0
           ? (code: string, row: Record<string, unknown>) => code === "sourceCode" && textValue(row.sourceCode).trim()
             ? documentActions.find((action) => action.visible(row) && action.disabled(row) === null) : undefined
-          : undefined;
+          : movementGrid ? (code: string, row: Record<string, unknown>) => {
+            if (code !== "documentCode" || !textValue(row.documentCode).trim() || typeof row.documentId !== "string" || !row.documentId) return undefined;
+            const page = stockDocumentPage(row.documentType);
+            if (!page) return undefined;
+            const id = row.documentId;
+            return { label: "Fişi aç", run: () => openWorkspacePage({ page, params: { id }, replace: false, from: pageCode }) };
+          } : undefined;
         const limit = tableLimit(props.limit);
         // `bulkDeleteQuery`: ızgaranın işaretli satırları için "Seçilenleri sil"; tek silme gibi sayfanın silme hakkını ve işlemin
         // katalog iznini ister (yoksa nedeniyle pasif).
@@ -1919,7 +1959,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           icon: <PanelRight size={15} aria-hidden="true" />,
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
-        const grid = <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
+        const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
           recordGridFrame={!workbench && runtime.recordGridFrame}
@@ -1944,7 +1984,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onBulkSelectionChange={workspaceKind && bulkDelete ? runtime.setWorkspaceBulkSelection : undefined} paging={paging}
           hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
-          rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
+          rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
@@ -2383,6 +2423,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     if (!table || !loaded) return;
     // Aktarım listede görünen (süzgeç alanının sayfada uyguladığı) satırları kullanır.
     const state = current.visibleRows(table, loaded);
+    const exportLabels = table[movementGridLayout] ? pairMap(table.props?.columnLabels) : {};
+    const exportColumns = table[movementGridLayout] ? state.columns.map((column) => ({ ...column, label: exportLabels[column.code] ?? column.label })) : state.columns;
     const chosen = Array.isArray(table.props?.columns) ? table.props.columns.filter((column): column is string => typeof column === "string").slice(0, 20) : [];
     const title = interpolate(textValue(table.props?.title), current.scope).trim() || "Liste";
     // `limit`: aktarım da yalnız çizilen satırları kullanır.
@@ -2392,8 +2434,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     onStatus(null);
     try {
       // CSV: eski listelerle aynı yardımcı (UTF-8 BOM, virgül ayraç, formül korumalı hücreler).
-      if (format === "csv") downloadCsv(`${page.code}.csv`, exportRows(state.columns, rows, chosen));
-      else await downloadXlsx(`${page.code}.xlsx`, title, exportRows(state.columns, rows, chosen));
+      if (format === "csv") downloadCsv(`${page.code}.csv`, exportRows(exportColumns, rows, chosen));
+      else await downloadXlsx(`${page.code}.xlsx`, title, exportRows(exportColumns, rows, chosen));
       // Sunucu sayfalı liste her zaman "kesilmiş"tir: yalnız görünen sayfa aktarılır ve bu bildirilir.
       if (mounted.current && table.props?.paging === "server") onStatus({ tone: "warning", text: `Yalnız görünen sayfa aktarıldı (${state.rows.length} satır).` });
       else if (mounted.current && state.truncated) onStatus({ tone: "warning", text: `Liste ilk ${state.rows.length} satırla sınırlı` });
@@ -2614,6 +2656,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Görüntüleme kipi: başka bir sayfanın Görüntüle komutu bu sayfayı `mode=view` ile açtı (kayıt salt okunur).
   const [activeTabLabel, setActiveTabLabel] = useState("");
   const onCanvas = useContext(CanvasAnchorContext);
+  const movementOwner = components.some((component) => component[movementGridLayout]) ? sessionPreferenceOwner(token) : null;
+  const [migratedMovementOwner, setMigratedMovementOwner] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (movementOwner !== null) migrateMovementGrid(movementOwner);
+    setMigratedMovementOwner(movementOwner);
+  }, [movementOwner]);
   const workspaceList = !previewId && !onCanvas && (page.source === "standard" || adaptDeliveryOverride) && isV2 && pageTemplate?.name === "list"
     ? components.find((component) => component.type === "dataTable" && component.props?.slot === "list") : undefined;
   const standardWorkspace = workspaceList
@@ -4931,6 +4979,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       }
       // The independent overdue control is already represented by its shortcut above; avoid a duplicate checkbox.
       if (component === runtime.inputById.gecikmisSecimi && purchasingInputs.includes("gecikmisSecimi")) return null;
+      if (component[movementGridLayout] && movementOwner !== migratedMovementOwner) return null;
       if (filterView && component === listLayout.filters) {
         const statusSelect = standardWorkspace === "standard-list"
           ? page.code === "@sales-promotions" ? "state"
@@ -5048,7 +5097,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         </>} />;
     return <div className="list-template-page" ref={contentRef}>
       {templateBar ? <>
-        {templateCommands(runtime, { hide: runtime.inventoryCategoryView?.tree ? ["export", "print", "open", "delete"] : runtime.standardMeasureUnits ? ["open"] : [] })}
+        {templateCommands(runtime, {
+          hide: runtime.inventoryCategoryView?.tree ? ["export", "print", "open", "delete"] : runtime.standardMeasureUnits ? ["open"] : [],
+          exportRequiresRows: listLayout.list[movementGridLayout] === true,
+        })}
         <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons}>{listView}</TemplateShellCommands>
       </> : listView(pageButtons)}
     </div>;
@@ -5232,6 +5284,19 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     }
     isV2 = definition.schemaVersion === 2;
     if (isV2) queryDefinitions = readPageQueries(definition);
+    if (systemScreenKey === "inventory-stock-movements" && page.source === "standard" && !previewId && isV2 && pageTemplate?.name === "list"
+      && queryDefinitions.some((query) => query.id === "gecmis" && query.operation === "stok.hareket.gecmisi")) {
+      // Local previews can receive the older published standard from the live API. Leave tenant overrides intact.
+      components = components.filter((item) => item.id !== "secimIpucu").map((item) => {
+        if (item.id !== "liste" || item.type !== "dataTable" || item.props?.query !== "gecmis") return item;
+        const columns = stringList(item.props.columns).filter((code) => code !== "documentCode");
+        columns.splice(columns.indexOf("entryDate") + 1, 0, "documentCode");
+        return { ...item, [movementGridLayout]: true, props: {
+          ...item.props, visibleWhen: undefined, columns,
+          columnLabels: [...stringList(item.props.columnLabels).filter((label) => !label.startsWith("documentCode=")), "documentCode=" + MOVEMENT_VOUCHER_LABEL],
+        } };
+      });
+    }
     if (standardPaymentTerms && isV2 && pageTemplate?.name === "list")
       components = restoreStandardPaymentTermRowActions(components, queryDefinitions)
         .map(item => isPaymentTermsList(item) ? {
