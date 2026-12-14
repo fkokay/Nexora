@@ -504,7 +504,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     let control: ReactNode;
     if (code === "code" && definition.readOnly) control = <input id={id} value={header.code || (doc ? "" : "Kayıtta verilir")} readOnly />;
     else if (definition.type === "date") {
-      control = <DateInput id={id} value={header.values[code] ?? ""} disabled={!canEdit}
+      control = <DateInput id={id} value={header.values[code] ?? ""} disabled={!canEdit} required={definition.required}
         onChange={(iso) => set({ values: { ...header.values, [code]: iso } })} />;
     } else if (definition.type === "text" && binding.textFields.includes(code)) {
       control = <input id={id} maxLength={1000} value={header.values[code] ?? ""} disabled={!canEdit}
@@ -567,7 +567,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
             {(() => {
               const change = (value: string) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, customFields: { ...h.customFields, [d.code]: value } })); };
               return d.dataType === "Date"
-                ? <DateInput id={id} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy || invoiceLocked} onChange={change} />
+                ? <DateInput id={id} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy || invoiceLocked} required={d.isRequired} onChange={change} />
                 : <input id={id} maxLength={d.maxLength || undefined} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy || invoiceLocked}
                   type={d.dataType === "Number" || d.dataType === "Decimal" ? "number" : "text"} onChange={(e) => change(e.target.value)} />;
             })()}</div>;

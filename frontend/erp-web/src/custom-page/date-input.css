@@ -45,6 +45,11 @@ html[data-theme="dark"] .erp-date-input-toggle:focus-visible { outline-color: va
 .erp-date-input-popup button:focus-visible, .erp-date-input-toggle:focus-visible { outline: 2px solid var(--nx-brand-focus); outline-offset: -2px; }
 .erp-date-input-foot { display: flex; justify-content: center; gap: 8px; margin-top: 7px; }
 .erp-date-input-foot button { padding: 5px 8px; font: 500 12px var(--nx-font); }
+@media (max-height: 700px) {
+  .erp-date-input-day { height: 28px; }
+  .erp-date-input-head { margin-bottom: 4px; }
+  .erp-date-input-foot { margin-top: 4px; }
+}
 @media (max-height: 350px) {
   .erp-date-input-popup { overflow: auto; }
   .erp-date-input-popup::before { display: none; }

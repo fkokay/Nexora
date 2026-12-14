@@ -236,7 +236,7 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
           {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
         </select>;
     } else if (code === "code") control = <input id={id} value={header.code || (posted ? "" : "Kayıtta verilir")} readOnly />;
-    else if (definition.type === "date") control = <DateInput id={id} value={header.entryDate} disabled={!editable} onChange={(iso) => set({ entryDate: iso })} />;
+    else if (definition.type === "date") control = <DateInput id={id} value={header.entryDate} disabled={!editable} required={definition.required} onChange={(iso) => set({ entryDate: iso })} />;
     else if (code === "accountingBasis") {
       control = <select id={id} value={header.accountingBasis} disabled={!editable} onChange={(e) => set({ accountingBasis: e.target.value })}>
         {[...BASES, ...(BASES.some(([value]) => value === header.accountingBasis) ? [] : [[header.accountingBasis, header.accountingBasis] as const])]
