@@ -42,9 +42,20 @@
   grid-template-columns: var(--list-workspace-filter-width) minmax(0, 1fr);
   align-items: stretch;
   min-width: 0;
-  border: 1px solid var(--list-workspace-frame-border);
+  position: relative;
+  border: 1px solid transparent;
   border-radius: var(--list-workspace-frame-corner);
   background: var(--dg-row-bg);
+}
+/* Paint above the joined panels so their backgrounds cannot wash out the arc. */
+.list-workspace::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  border: 1px solid var(--list-workspace-frame-border);
+  border-radius: inherit;
+  pointer-events: none;
 }
 .list-workspace[data-filters-open="false"] {
   --list-workspace-results-start-corner: var(--list-workspace-inner-corner);
