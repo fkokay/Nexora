@@ -136,6 +136,7 @@ describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
     expect(dialog.queryByRole('button', { name: 'Kaydet' })).toBeNull();
     expect(dialog.getByRole('heading', { name: /^Satırlar/ }).textContent).toMatch(/1 kayıt/);
     const grid = dialog.getByRole('table', { name: 'Satırlar' });
+    expect(grid.closest('.nx-record-grid-frame')).toBeTruthy();
     expect(within(grid).getByRole('columnheader', { name: /Girilen miktar/ })).toBeTruthy();
     expect(dialog.getByRole('button', { name: 'XLSX' })).toBeTruthy();
     expect(dialog.getByRole('button', { name: 'CSV' })).toBeTruthy();

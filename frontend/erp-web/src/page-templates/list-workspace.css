@@ -459,8 +459,9 @@ html:not([data-theme="dark"]) .list-workspace .list-workspace-filter-lane {
   --workspace-grid-hover: var(--workspace-reference-hover, color-mix(in srgb, var(--nx-primary-strong) 17%, var(--nx-surface)));
 }
 
-/* Apply the measured light reference palette only to the standard customer workbench. */
-html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results {
+/* The standard results and compact record grid share the light reference palette. */
+html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-workspace-results,
+html:not([data-theme="dark"]) #root .app-shell .tenant-page-embedded-grid {
   --workspace-reference-surface: #fff;
   --workspace-reference-head: #f8f9fa;
   --workspace-reference-line: #dee2e6;
