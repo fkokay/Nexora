@@ -1,45 +1,68 @@
-/* The shared assistant template, using the application heading and design tokens. */
+/* The shell owns the available width; only this screen lays out the assistant workspace. */
 .assistant-template {
   container: nx-assistant / inline-size;
-  width: min(100%, 1120px);
-  min-width: 0;
-  margin-inline: auto;
+  inline-size: 100%;
+  min-inline-size: 0;
   color: var(--nx-text);
 }
-.assistant-template-intro { margin: 6px 0 0; color: var(--nx-muted); font-size: 14px; line-height: 1.45; }
+#root .assistant-template .assistant-template-heading {
+  padding-block: 4px 16px;
+}
+.assistant-template-heading-content { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
+.assistant-template-heading-copy { min-inline-size: 0; }
+.assistant-template-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: var(--nx-radius-control, 6px);
+  background: var(--nx-line-soft);
+  color: var(--nx-text);
+}
+.assistant-template-intro { margin: 3px 0 0; color: var(--nx-muted); font-size: 13px; line-height: 1.45; }
 .assistant-template-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control, 6px);
   color: var(--nx-muted);
-  font-size: 13px;
+  font-size: 12px;
   white-space: nowrap;
 }
-.assistant-template-body { min-width: 0; padding-top: 16px; }
-.assistant-template-composer { display: grid; min-width: 0; gap: 8px; }
-.assistant-template-label { font-size: 14px; font-weight: 650; }
-.assistant-template-editor {
+.assistant-template-body {
   display: grid;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+  min-inline-size: 0;
+  padding-block: 18px 16px;
+}
+.assistant-template-body.has-prompts {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 34%);
+}
+.assistant-template-composer { display: grid; min-inline-size: 0; gap: 8px; }
+.assistant-template-label { font-size: 15px; font-weight: 650; }
+.assistant-template-editor {
+  min-inline-size: 0;
   border: 1px solid var(--nx-line);
-  border-radius: var(--nx-radius-card, 10px);
+  border-radius: var(--nx-radius-control, 6px);
   background: var(--nx-surface);
 }
-.assistant-template-editor:focus-within {
-  outline: 2px solid var(--nx-primary);
-  outline-offset: 1px;
-}
+.assistant-template-editor:focus-within { outline: 2px solid var(--nx-brand-accent); outline-offset: 1px; }
 #root .assistant-template .assistant-template-editor textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 104px;
-  max-height: 240px;
-  padding: 12px;
+  min-height: 148px;
+  max-height: 360px;
+  padding: 12px 14px;
   resize: vertical;
   border: 0;
-  border-radius: var(--nx-radius-card, 10px) var(--nx-radius-card, 10px) 0 0;
+  border-radius: inherit;
   outline: none;
   box-shadow: none;
   background: transparent;
@@ -48,31 +71,24 @@
   line-height: 1.5;
 }
 #root .assistant-template-editor textarea::placeholder { color: var(--nx-muted); }
-.assistant-template-editor-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-top: 1px solid var(--nx-line);
-  color: var(--nx-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
+.assistant-template-editor-actions,
+.assistant-template-editor-controls { display: flex; align-items: center; gap: 8px; }
+.assistant-template-editor-actions { justify-content: space-between; flex-wrap: wrap; }
+.assistant-template-editor-controls { flex: none; margin-inline-start: auto; }
+.assistant-template-counter { color: var(--nx-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 #root .app-shell .assistant-template button.assistant-template-submit {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
+  gap: 7px;
+  min-height: 40px;
   padding: 0 14px;
   color: var(--nx-brand-ink);
   background: var(--nx-brand-accent);
   border: 1px solid var(--nx-brand-accent);
   border-radius: var(--nx-radius-control);
   box-shadow: none;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 650;
 }
 #root .app-shell .assistant-template button.assistant-template-submit:disabled {
@@ -88,38 +104,63 @@
   font-size: 12px;
   line-height: 1.45;
 }
-.assistant-template-examples { margin-top: 20px; }
-.assistant-template-examples h2 { margin: 0 0 8px; font-size: 16px; }
-.assistant-template-prompts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.assistant-template-examples {
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--nx-line-soft);
+  border-radius: var(--nx-radius-card, 8px);
+  background: color-mix(in srgb, var(--nx-text) 4%, var(--nx-surface));
+}
+.assistant-template-examples h2,
+.assistant-template-thread h2 {
+  margin: 0 0 6px;
+  color: var(--nx-text);
+  font-weight: 650;
+  font-size: 15px !important;
+  line-height: 1.3;
+}
+.assistant-template-examples h2 { padding-inline: 4px; }
+.assistant-template-prompts { display: grid; min-inline-size: 0; }
 #root .assistant-template .assistant-template-prompts button {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  min-width: 0;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 1px solid var(--nx-line);
-  border-radius: var(--nx-radius-control);
-  background: var(--nx-surface);
+  min-inline-size: 0;
+  min-block-size: 40px;
+  padding: 7px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--nx-line);
+  border-radius: 0;
+  background: transparent;
   color: var(--nx-text);
   box-shadow: none;
-  text-align: left;
+  text-align: start;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.35;
   white-space: normal;
 }
-#root .assistant-template .assistant-template-prompts button:hover { border-color: var(--nx-primary); }
+#root .assistant-template .assistant-template-prompts button:last-child { border-bottom: 0; }
+#root .assistant-template .assistant-template-prompts button:hover {
+  background: color-mix(in srgb, var(--nx-brand-accent) 10%, transparent);
+}
+#root .assistant-template :is(.assistant-template-prompts button, button.assistant-template-submit):focus-visible {
+  outline: 2px solid var(--nx-primary-strong);
+  outline-offset: 2px;
+}
+.assistant-template-prompts button span { min-inline-size: 0; overflow-wrap: anywhere; }
 .assistant-template-prompts svg { flex: 0 0 auto; }
-.assistant-template-conversation { min-width: 0; }
-.assistant-template-conversation.is-active { display: grid; gap: 10px; margin-bottom: 16px; }
-.assistant-template-message { max-width: min(88%, 800px); min-width: 0; }
-.assistant-template-message.user { justify-self: end; }
-.assistant-template-message small { display: block; margin-bottom: 4px; color: var(--nx-muted); font-size: 12px; }
+.assistant-template-thread { min-inline-size: 0; }
+.assistant-template-thread.is-active { padding-block: 14px 20px; border-top: 1px solid var(--nx-line); }
+.assistant-template-conversation { min-inline-size: 0; display: grid; gap: 12px; }
+.assistant-template-message { min-inline-size: 0; }
+.assistant-template-message.user { max-inline-size: min(84%, 760px); justify-self: end; }
+.assistant-template-message small { display: block; margin-block-end: 4px; color: var(--nx-muted); font-size: 12px; }
 .assistant-template-message.user small { text-align: end; }
 .assistant-template-message p {
   margin: 0;
-  padding: 10px 12px;
+  padding: 9px 11px;
   color: var(--nx-text);
   background: var(--nx-surface);
   border: 1px solid var(--nx-line);
@@ -130,6 +171,17 @@
   overflow-wrap: anywhere;
 }
 .assistant-template-message.user p { background: var(--nx-line-soft); }
-@container nx-assistant (max-width: 520px) {
-  .assistant-template-prompts { grid-template-columns: minmax(0,1fr); }
+@container nx-assistant (max-width: 650px) {
+  .assistant-template-body.has-prompts { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+@container nx-assistant (max-width: 440px) {
+  #root .assistant-template .assistant-template-heading { padding-block: 2px 12px; }
+  .assistant-template-heading-content { gap: 8px; }
+  .assistant-template-mark { width: 32px; height: 32px; flex-basis: 32px; }
+  .assistant-template-mark svg { width: 17px; height: 17px; }
+  .assistant-template-body { padding-block-start: 13px; }
+  #root .assistant-template .assistant-template-editor textarea { min-height: 114px; padding: 10px; }
+  .assistant-template-footnote { flex: 1 0 100%; }
+  .assistant-template-editor-controls { gap: 10px; }
+  .assistant-template-message.user { max-inline-size: 90%; }
 }
