@@ -21,6 +21,7 @@
 .nx-find-select-multi.is-inline .nx-find-select-content { border: 1px solid var(--nx-line); border-radius: 6px; background: var(--nx-surface); padding-left: 4px; }
 .nx-find-select-multi .nx-find-select-trigger { flex: 0 0 auto; width: auto; padding-inline: 8px; margin-left: auto; }
 .nx-find-select-multi.is-inline .nx-find-select-trigger { border-color: transparent; }
+.nx-find-select-multi .nx-find-select-shortcut { margin-left: 0; padding-inline: 6px; }
 .nx-find-select-pills { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 3px 0; min-width: 0; }
 .nx-find-select-pills li { display: inline-flex; align-items: center; gap: 3px; padding-left: 6px; border-radius: 4px; background: color-mix(in srgb, var(--nx-line) 45%, var(--nx-surface)); border: 1px solid var(--nx-line-soft, var(--nx-line)); color: var(--nx-text); min-width: 0; line-height: 1.4; }
 .nx-find-select-pills li span { overflow-wrap: anywhere; }

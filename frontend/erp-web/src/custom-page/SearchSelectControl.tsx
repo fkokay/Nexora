@@ -149,31 +149,40 @@ export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "
 
 export function SearchMultiSelect({ label, values, choices, onChange, mode = "inline", disabled, maximum }: {
   label: string; values: readonly string[]; choices: readonly SelectChoice[]; onChange: (values: string[]) => void;
-  mode?: "inline" | "popup"; disabled?: boolean; maximum?: number;
+  mode?: "inline" | "popup" | "both"; disabled?: boolean; maximum?: number;
 }) {
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [surface, setSurface] = useState<"inline" | "popup" | null>(null);
   const [draft, setDraft] = useState<readonly string[]>([]);
   const modal = useRef<HTMLDialogElement>(null);
-  const active = open && !disabled;
-  const ui = useAnchoredDropdown(active && mode === "inline", () => setOpen(false));
+  const shortcut = useRef<HTMLButtonElement>(null);
+  const mainMode = mode === "popup" ? "popup" : "inline";
+  const inlineOpen = surface === "inline" && !disabled;
+  const popupOpen = surface === "popup" && !disabled;
+  const mainOpen = mainMode === "inline" ? inlineOpen : popupOpen;
+  const ui = useAnchoredDropdown(inlineOpen, () => setSurface(null));
   const labels = new Map(choices.map((choice) => [choice.value, choice.label]));
   // Keep unavailable selections auditable and removable (do not silently discard existing IDs).
   const options = [...new Set([...labels.keys(), ...values])].filter(Boolean).map((value) => ({ value, label: labels.get(value) ?? value }));
   const toggle = (current: readonly string[], value: string) =>
     current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value];
   const remove = (value: string) => { ui.trigger.current?.focus(); onChange(values.filter((entry) => entry !== value)); };
-  const cancel = () => { modal.current?.close(); ui.restore(); };
+  const openPopup = () => { setDraft([...values]); setSurface("popup"); };
+  const cancelPopup = () => {
+    modal.current?.close();
+    setSurface(null);
+    (mode === "both" ? shortcut : ui.trigger).current?.focus();
+  };
   useLayoutEffect(() => {
     const dialog = modal.current;
-    if (active && dialog && !dialog.open) dialog.showModal();
+    if (popupOpen && dialog && !dialog.open) dialog.showModal();
     return () => { if (dialog?.open) dialog.close(); };
-  }, [active, mode]);
+  }, [popupOpen]);
   const caption = values.length ? values.length + (maximum === undefined ? " seçildi" : "/" + maximum + " seçildi") : "Seçin";
-  return <div className={"nx-find-select nx-find-select-multi is-" + mode} ref={ui.shell}>
+  return <div className={"nx-find-select nx-find-select-multi is-" + mainMode} ref={ui.shell}>
     <div className="nx-find-select-content" onClick={(event) => {
-      if (!disabled && mode === "inline" && event.target instanceof Element && !event.target.closest("button")) {
-        if (active) ui.restore(); else setOpen(true);
+      if (!disabled && mainMode === "inline" && event.target instanceof Element && !event.target.closest("button")) {
+        if (inlineOpen) ui.restore(); else setSurface("inline");
       }
     }}>
       {values.length > 0 ? <ul aria-label={label + " seçimleri"} className="nx-find-select-pills">
@@ -182,25 +191,30 @@ export function SearchMultiSelect({ label, values, choices, onChange, mode = "in
         </li>)}
       </ul> : <span className="nx-find-select-placeholder">Seçin</span>}
       <button ref={ui.trigger} type="button" className="nx-find-select-trigger" aria-label={label + ": " + caption}
-        aria-haspopup={mode === "popup" ? "dialog" : "listbox"} aria-expanded={active}
-        aria-controls={active ? id : undefined} disabled={disabled}
+        aria-haspopup={mainMode === "popup" ? "dialog" : "listbox"} aria-expanded={mainOpen}
+        aria-controls={mainOpen ? id : undefined} disabled={disabled}
         onClick={() => {
-          if (active) { cancel(); return; }
-          if (mode === "popup") setDraft([...values]);
-          setOpen(true);
+          if (mainMode === "popup") { if (popupOpen) cancelPopup(); else openPopup(); }
+          else if (inlineOpen) ui.restore();
+          else setSurface("inline");
         }}>
-        {mode === "popup" ? <Plus size={16} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+        {mainMode === "popup" ? <Plus size={16} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
       </button>
+      {mode === "both" && <button ref={shortcut} type="button" className="nx-find-select-trigger nx-find-select-shortcut"
+        aria-label={label + " seçim penceresi"} title="Seçim penceresi" aria-haspopup="dialog" aria-expanded={popupOpen}
+        aria-controls={popupOpen ? id : undefined} disabled={disabled} onClick={openPopup}>
+        <Plus size={16} aria-hidden="true" />
+      </button>}
     </div>
-    {mode === "inline" && ui.panel(<ChoiceList label={label} choices={options} values={values} multi maximum={maximum} listId={id}
+    {ui.panel(<ChoiceList label={label} choices={options} values={values} multi maximum={maximum} listId={id}
       close={ui.restore} select={(value) => onChange(toggle(values, value))} />)}
-    {mode === "popup" && active && createPortal(<dialog ref={modal} className="nx-find-select-dialog" id={id} aria-labelledby={id + "-title"}
-      onCancel={(event) => { event.preventDefault(); cancel(); }}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel(); } }}>
-      <header><h2 id={id + "-title"}>{label}</h2><button type="button" aria-label="Kapat" onClick={cancel}><X size={16} aria-hidden="true" /></button></header>
+    {popupOpen && createPortal(<dialog ref={modal} className="nx-find-select-dialog" id={id} aria-labelledby={id + "-title"}
+      onCancel={(event) => { event.preventDefault(); cancelPopup(); }}
+      onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelPopup(); } }}>
+      <header><h2 id={id + "-title"}>{label}</h2><button type="button" aria-label="Kapat" onClick={cancelPopup}><X size={16} aria-hidden="true" /></button></header>
       <ChoiceList label={label} choices={options} multi values={draft} maximum={maximum} select={(value) => setDraft(toggle(draft, value))} />
-      <footer><span aria-live="polite">{draft.length} seçildi</span><button type="button" onClick={cancel}>Vazgeç</button>
-        <button type="button" className="is-confirm" onClick={() => { onChange([...draft]); cancel(); }}>Seçimi uygula</button></footer>
+      <footer><span aria-live="polite">{draft.length} seçildi</span><button type="button" onClick={cancelPopup}>Vazgeç</button>
+        <button type="button" className="is-confirm" onClick={() => { onChange([...draft]); cancelPopup(); }}>Seçimi uygula</button></footer>
     </dialog>, document.body)}
   </div>;
 }

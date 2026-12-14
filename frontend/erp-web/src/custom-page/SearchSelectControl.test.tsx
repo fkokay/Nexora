@@ -63,7 +63,7 @@ describe("shared dropdown search selection", () => {
     expect(within(screen.getByRole("list", { name: "Merkezler seçimleri" })).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Paket", "İplik Metresi"]);
   });
 
-  it("popup changes are staged, discarded by Escape and committed only by apply", () => {
+  it.each(["popup", "both"] as const)("%s dialog stages selections, discards on Escape and commits on apply", (mode) => {
     const onChange = vi.fn();
     // jsdom does not implement native dialog opening; Chromium covers the real modal/focus behavior.
     const prototype = HTMLDialogElement.prototype;
@@ -72,10 +72,16 @@ describe("shared dropdown search selection", () => {
     Object.defineProperty(prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
     Object.defineProperty(prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
     try {
-      render(<SearchMultiSelect mode="popup" label="Merkezler" values={["EA"]} choices={choices} onChange={onChange} />);
-      const button = screen.getByRole("button", { name: /Merkezler/ });
+      render(<SearchMultiSelect mode={mode} label="Merkezler" values={["EA"]} choices={choices} onChange={onChange} />);
+      const primary = screen.getByRole("button", { name: /^Merkezler:/ });
+      const button = mode === "popup" ? primary : screen.getByRole("button", { name: "Merkezler seçim penceresi" });
+      if (mode === "both") {
+        fireEvent.click(primary);
+        expect(within(screen.getByRole("listbox")).getByRole("option", { name: "Adet" }).getAttribute("aria-selected")).toBe("true");
+      }
       fireEvent.click(button);
       const popup = screen.getByRole("dialog", { name: "Merkezler" });
+      expect(screen.getAllByRole("listbox")).toEqual([within(popup).getByRole("listbox")]);
       fireEvent.click(within(popup).getByRole("option", { name: "Paket" }));
       expect(onChange).not.toHaveBeenCalled();
       fireEvent.keyDown(within(popup).getByRole("combobox"), { key: "Escape" });

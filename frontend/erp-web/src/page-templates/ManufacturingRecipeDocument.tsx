@@ -88,7 +88,7 @@ function RecipeGrid({ title, labels, rows, fields, onRows, max = 200, options = 
   const centerField = title === "Rota";
   return <section className="mrd-card" aria-label={title}><div className="mrd-card-head"><h2>{title}</h2><button type="button" disabled={rows.length >= max} onClick={() => onRows([...rows, Object.fromEntries(fields.map(x => [x, x === "eligibleWorkCenterIds" ? [] : ""]))])}>Satır ekle</button></div><div className="belge-grid-scroll nx-record-grid-frame"><table><thead><tr>{labels.map(x => <th key={x}>{x}</th>)}<th /></tr></thead><tbody>
     {rows.map((row, i) => <tr key={i}>{fields.map((field, j) => <td key={field}>
-      {field === "eligibleWorkCenterIds" && centerField ? <SearchMultiSelect mode="popup" label={`Alternatif iş merkezleri ${i + 1}`}
+      {field === "eligibleWorkCenterIds" && centerField ? <SearchMultiSelect mode="both" label={`Alternatif iş merkezleri ${i + 1}`}
         values={((row.eligibleWorkCenterIds ?? []) as string[]).filter((id) => id !== row.workCenterId)}
         choices={workCenters.filter((x) => x.id !== row.workCenterId && (x.isActive || ((row.eligibleWorkCenterIds ?? []) as string[]).includes(x.id)))
           .map((x) => ({ value: x.id, label: recordLabel(x) + (x.isActive ? "" : " (pasif)") }))}
