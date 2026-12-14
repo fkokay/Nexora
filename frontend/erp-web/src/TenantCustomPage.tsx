@@ -1,3 +1,4 @@
+import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
 import { openRequestCreate, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -125,6 +126,13 @@ type PublishedPage = {
   source?: "standard" | "override";
 };
 
+const measureUnitInlineFields: InlineDefinitionGrid["fields"] = [
+  { key: "code", label: "Kod", kind: "text", required: true, maxLength: 8, uppercase: true,
+    readOnly: (row) => Number(row?.usageCount ?? 0) > 0 },
+  { key: "name", label: "Birim adı", kind: "text", required: true, maxLength: 80 },
+  { key: "eInvoiceCode", label: "e-Fatura kodu", kind: "text", maxLength: 8, uppercase: true },
+  { key: "decimalPlaces", label: "Ondalık basamak", kind: "integer", required: true, min: 0, max: 6, initial: "0" },
+];
 const textValue = (value: unknown, fallback = "") =>
   typeof value === "string" || typeof value === "number" ? String(value) : fallback;
 
@@ -133,6 +141,7 @@ const BINDABLE_PROPS = ["text", "title", "description", "label", "value", "place
 type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
 type PageRuntime = {
+  inlineMeasureUnits?: InlineDefinitionGrid;
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
   refreshStockCardGrid?: (queryId: "varyantlar" | "receteler") => void;
@@ -1870,6 +1879,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
         const grid = <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
+          inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
           recordGridFrame={!workbench && runtime.recordGridFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
@@ -1893,7 +1903,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onBulkSelectionChange={workspaceKind && bulkDelete ? runtime.setWorkspaceBulkSelection : undefined} paging={paging}
           hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
-          rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
+          rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
@@ -2010,6 +2020,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned}
         ids={compactReceipt ? ["belgeBasligi", "belgeSatirlari"] : parts ? parts.body : ids} onNew={onNew}
         skeleton={parts !== null} footerStart={footerStart}
+        saveInDialogOnly={runtime.topLevelById.liste?.[paymentTermRowActionsMenu] === true && ["yeniPenceresi", "duzenlePenceresi"].includes(component.id)}
         save={canSave ? { label: textValue(props.saveLabel).trim() || "Kaydet", busy: runtime.dialogBusy[component.id] === true, run: () => runtime.saveDialog(component.id),
           ...(props.saveAndNew === true ? { andNew: () => runtime.saveDialog(component.id, true) } : {}) } : undefined}
         status={runtime.dialogStatus[component.id] ?? null} returnFocus={runtime.dialogOpener(component.id)} />;
@@ -2537,11 +2548,12 @@ function TemplateShellCommands({ barId, pageButtons, keepPagePrimary, children }
 }
 
 /** Sayfa içeriği: v2 tanımlarda sorguları çalıştırır, girişleri ve ızgara seçimini tutar, bağlama kapsamını kurar. v1'de bağlama yoktur. */
-function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false }: {
+function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false, onInlineGridDirty }: {
   page: PublishedPage; components: ComponentDefinition[]; queryDefinitions: ReturnType<typeof readPageQueries>; isV2: boolean;
   /** Sayfa tanımındaki kalıp (yoksa null: eski çizim). Liste yerinde tablo yoksa da eski çizim kullanılır. */
   pageTemplate?: PageTemplate | null; token: string; previewId?: string;
   adaptDeliveryOverride?: boolean;
+  onInlineGridDirty?: (dirty: boolean) => void;
   /** Sayfanın çalışma sekmesi anahtarı ve "Sayfa aç" eyleminin verdiği parametreler (`{{sayfa.parametre.<ad>}}`). */
   tabKey?: string; pageParams: PageParams;
   /** İşlem çubuklu sayfada başlık satırına konan "Eski ekranda aç" bağlantısı. */
@@ -3725,7 +3737,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const value = scope[component.name];
     return isPlainObject(value) && value.degisti === true;
   };
-  const isDirty = () => [...formCards, ...gridComponents, ...blockComponents].some(componentDirty);
+  const inlineDefinitionDirty = useRef(false);
+  const isDirty = () => inlineDefinitionDirty.current || [...formCards, ...gridComponents, ...blockComponents].some(componentDirty);
   /** Kayıt tabloları: `recordKey` bağlamasının ve ondan ulaşılan sorguların parametre bağlamalarının kökündeki tablolar. */
   const recordTableSets = useMemo(() => {
     const tableNames = new Set(Object.values(tableById).map((table) => table.name).filter((name): name is string => !!name));
@@ -3876,6 +3889,51 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const runtimeQueryAllowed = (queryId: string) => {
     const query = queryById[queryId];
     return !query?.operation || erpOperations.operations?.get(query.operation)?.allowed !== false;
+  };
+  const measureUnitWriteQuery = (original: Record<string, unknown> | null) => {
+    if (previewId || onCanvas || readOnly || page.source !== "standard" || page.code !== "@inventory-units" ||
+      workspaceList?.id !== "liste" || resolvePath(currentScope(), "kullanici.rol") !== "TenantAdmin") return undefined;
+    const kind = original ? "update" : "insert";
+    const id = original ? "guncelle" : "ekle";
+    const operation = original ? "tanim.birim.guncelle" : "tanim.birim.ekle";
+    const candidate = queryById[id];
+    return candidate?.kind === kind && candidate.operation === operation && rights[kind] === true
+      && erpOperations.operations?.get(operation)?.allowed === true ? candidate : undefined;
+  };
+  const saveInlineMeasureUnit: InlineDefinitionGrid["save"] = async (original, values) => {
+    const query = measureUnitWriteQuery(original);
+    if (!query) throw new Error("Bu satırı düzenleme yetkiniz yok.");
+    if (writeLock.current) throw new Error(WRITE_BUSY);
+    const current = statesRef.current.kayitlar;
+    if (!current?.ran || current.loading || current.error)
+      throw new Error("Liste güncelleniyor. Satırı biraz sonra yeniden deneyin.");
+    writeLock.current = true;
+    try {
+      // The definition endpoint has no row version. Re-read just before an update to catch
+      // changes since the draft opened; the server still protects in-use codes and duplicates.
+      let latest: Record<string, unknown> | undefined;
+      if (original) {
+        const read = queryById.kayitlar;
+        if (!read || read.kind !== "read" || read.operation !== "tanim.birim.listele" || !runtimeQueryAllowed(read.id))
+          throw new Error("Güncel ölçü birimi okunamadı.");
+        const fresh = await fetchRead(read, resolveQueryParameters(read, currentScope()));
+        if (!fresh.ran || fresh.error) throw new Error("Güncel ölçü birimi okunamadı. Yeniden deneyin.");
+        latest = fresh.rows.find((row) => row.id === original.id);
+        if (!latest || ["code", "name", "eInvoiceCode", "decimalPlaces", "isActive", "usageCount"].some((field) => latest?.[field] !== original[field])) {
+          rerun([read.id]);
+          throw new Error("Kayıt değişti. İptal edip güncel satırı yeniden açın.");
+        }
+        if (Number(latest.usageCount ?? 0) > 0 && latest.code !== values.code)
+          throw new Error("Kullanılan birimin kodu değiştirilemez.");
+      }
+      const prefix = original ? "duzenle" : "yeni";
+      const overlay = Object.fromEntries(Object.entries(values).map(([key, value]) => [prefix + key[0].toUpperCase() + key.slice(1), { value }]));
+      const bindingScope = mergeOverlay(currentScope(), { ...overlay, ...(latest ? { liste: { seciliSatir: latest } } : {}) });
+      await writeWith(query, resolveQueryParameters(query, bindingScope), false);
+      rerun(["kayitlar"]);
+    } finally {
+      writeLock.current = false;
+    }
   };
   const runRowAction = (table: ComponentDefinition, button: ComponentDefinition, row: Record<string, unknown>, opener: HTMLElement | null) => {
     const tableName = table.name;
@@ -4391,6 +4449,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     requestCreateStandard: !previewId && page.source === "standard",
     stockEditorStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
     standardFormFields: !previewId && !onCanvas && page.source === "standard",
+    inlineMeasureUnits: measureUnitWriteQuery(null) || measureUnitWriteQuery({}) ? {
+      fields: measureUnitInlineFields,
+      canInsert: !!measureUnitWriteQuery(null),
+      canUpdate: !!measureUnitWriteQuery({}),
+      onDirty: (dirty) => { inlineDefinitionDirty.current = dirty; onInlineGridDirty?.(dirty); },
+      save: saveInlineMeasureUnit,
+    } : undefined,
     unplaced,
     record: recordBlocks,
     allowRecordGridFrame: !previewId && !onCanvas,
@@ -5008,9 +5073,10 @@ type TenantCustomPageProps = {
   belgePreviewState?: string | null;
   /** Called on a 404 in system mode (stale runtime map) instead of showing an error. */
   onSystemPageMissing?: () => void;
+  onInlineGridDirty?: (dirty: boolean) => void;
 };
 
-export default function TenantCustomPage({ code, previewId, token, systemScreenKey, tabKey: aliasTabKey, onOpenLegacy, onSystemPageMissing, belgePreviewState = null }: TenantCustomPageProps) {
+export default function TenantCustomPage({ code, previewId, token, systemScreenKey, tabKey: aliasTabKey, onOpenLegacy, onSystemPageMissing, onInlineGridDirty, belgePreviewState = null }: TenantCustomPageProps) {
   const [page, setPage] = useState<PublishedPage | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -5151,6 +5217,6 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
       : undefined}>
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
-    <PageBody key={`${page.id}:${page.revision}:${paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} />
+    <PageBody key={`${page.id}:${page.revision}:${paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
   </main>;
 }

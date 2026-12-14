@@ -252,6 +252,7 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
       <TenantCustomPage
         token={props.token}
         systemScreenKey={key}
+        onInlineGridDirty={key === "inventory-units" ? (dirty) => props.onFormDirty?.(key, dirty) : undefined}
         onOpenLegacy={() => systemPages.openLegacy(key)}
         onSystemPageMissing={() => systemPages.dropScreen(key)}
       />

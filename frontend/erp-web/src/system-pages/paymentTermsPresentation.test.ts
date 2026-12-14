@@ -21,7 +21,10 @@ describe("deployed payment term standard compatibility", () => {
     expect(components.find(c => c.id === "liste")?.props?.rowActions).toBeUndefined();
     const explicit = original.components.map(c => c.id === "liste"
       ? { ...c, props: { ...c.props, rowActions: ["silDugmesi"] } } : c);
-    expect(restoreStandardPaymentTermRowActions(explicit, original.queries)).toBe(explicit);
+    const next = restoreStandardPaymentTermRowActions(explicit, original.queries);
+    expect(next.find(c => c.id === "liste")).toBe(explicit.find(c => c.id === "liste"));
+    expect(next.find(c => c.id === "komutlar")?.props?.hiddenCommands).toContain("open");
+    expect(next.find(c => c.id === "liste")?.props?.rowOpenAction).toBe("duzenleDugmesi");
   });
 
   it("does not manufacture actions when a binding or confirmation is missing", () => {

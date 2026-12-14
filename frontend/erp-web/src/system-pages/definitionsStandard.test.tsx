@@ -114,6 +114,23 @@ describe('Ödeme vadeleri standart tanımı', { timeout: 60000 }, () => {
     expect(within(screen.getByRole('group', { name: 'Durum' })).getByRole('button', { name: 'Tümü' })).toBeTruthy();
   });
 
+  it('keeps edit available by keyboard and double click without an Aç toolbar button or a code link', async () => {
+    const { container } = h.setup((path, method) => path === termPath && method === 'GET' ? [used, spare] : undefined);
+    const row = await h.row(spare.name);
+    expect(container.querySelector('[data-command="open"]')).toBeNull();
+    const code = within(row).getByText(spare.code);
+    expect(code.closest('button, a, [role="button"], [role="link"]')).toBeNull();
+    fireEvent.doubleClick(code);
+    let dialog = await screen.findByRole('dialog', { name: /QA45/ }, T);
+    expect(h.input('duzenleCode').value).toBe(spare.code);
+    expect(screen.getAllByRole('button', { name: /^Kaydet$/ })).toEqual([within(dialog).getByRole('button', { name: /^Kaydet$/ })]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    fireEvent.keyDown(row, { key: 'Enter' });
+    dialog = await screen.findByRole('dialog', { name: /QA45/ }, T);
+    expect(h.input('duzenleCode').value).toBe(spare.code);
+    expect(h.writes()).toEqual([]);
+  });
+
   it('binds edit to its own row, saves without changing state, and preserves filters', async () => {
     let rows = [used, spare];
     const { container } = h.setup((path, method, _url, body) => {

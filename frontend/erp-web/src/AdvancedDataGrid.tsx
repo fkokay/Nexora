@@ -92,6 +92,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   fillColumns?: boolean;
   externalPagination?: boolean;
   workspaceSettings?: boolean;
+  /** Caller-owned saved-on-demand lane; stays outside row counts, selection and export. */
+  inlineDraftRow?: { replaceKey?: string; requiredColumns: number[]; renderCell: (index: number, isFirst: boolean) => ReactNode; onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) => void };
   /** Compact grid embedded in a record, not a full-page list. */
   embedded?: boolean;
   settingsContainer?: HTMLElement | null;
@@ -537,6 +539,7 @@ export default function AdvancedDataGrid({
   settingsContainer,
   clientWorkspaceFooter,
   fixedPageSize,
+  inlineDraftRow,
   hideSearch = false,
   enableRowSelection = true,
   selectable = false,
@@ -868,7 +871,7 @@ export default function AdvancedDataGrid({
   const hiddenIndexes = (settings.hiddenSet ? settings.hidden : (initialHidden ?? settings.hidden))
     .filter((index) => !columns[index]?.dedicatedMenu);
   const visibleColumns = columnOrder.filter(
-    (index) => !hiddenIndexes.includes(index),
+    (index) => !hiddenIndexes.includes(index) || !!inlineDraftRow?.requiredColumns.includes(index),
   );
   const filterEntries = Object.entries(filters).filter(
     ([, rule]) => rule.value || rule.valueTo,
@@ -1939,6 +1942,7 @@ export default function AdvancedDataGrid({
   });
   const renderedHead = cloneElement(thead, {}, renderedHeadRows);
   const renderedRows = renderPageRows.map((row, rowIndex) => {
+    if (inlineDraftRow?.replaceKey === row.key) return null;
     const pageIndex = virtualStart + rowIndex,
       rowNumber = start + pageIndex + 1,
       checked = selected.has(row.key);
@@ -2168,7 +2172,14 @@ export default function AdvancedDataGrid({
             </td>
           </tr>,
         ];
-  const renderedBody = cloneElement(tbody, {}, bodyChildren);
+  const draftLane = inlineDraftRow && <tr key="workspace-inline-draft" className="nx-inline-row" onKeyDown={inlineDraftRow.onKeyDown}>
+    {selectable && <td className="advanced-grid-select-cell" style={selectCellStyle(false)} />}
+    {visibleColumns.map((index) => <td key={index} style={cellStyle(index)}
+      className={pinnedSide(index) ? "advanced-grid-pinned" : undefined}>
+      {inlineDraftRow.renderCell(index, index === visibleColumns.find((column) => inlineDraftRow.requiredColumns.includes(column)))}
+    </td>)}
+  </tr>;
+  const renderedBody = cloneElement(tbody, {}, inlineDraftRow ? [draftLane, ...(rows.length ? bodyChildren : [])] : bodyChildren);
   const finalChildren = tableChildren.map((node) =>
     node === thead ? renderedHead : node === tbody ? renderedBody : node,
   );

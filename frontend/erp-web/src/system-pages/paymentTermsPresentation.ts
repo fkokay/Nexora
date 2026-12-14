@@ -14,7 +14,8 @@ export function restoreStandardPaymentTermRowActions<T extends PageComponent>(
   components: T[], queries: readonly PageQuery[],
 ): T[] {
   const table = components.find(isPaymentTermsList);
-  if (!table?.props || Object.prototype.hasOwnProperty.call(table.props, "rowActions")) return components;
+  if (!table?.props) return components;
+  const hasExplicitActions = Object.prototype.hasOwnProperty.call(table.props, "rowActions");
   const expectedQueries = {
     kayitlar: "tanim.vade.listele",
     guncelle: "tanim.vade.guncelle",
@@ -30,6 +31,14 @@ export function restoreStandardPaymentTermRowActions<T extends PageComponent>(
   if (!ids.slice(1).every((id, index) => components.some(c => c.id === id && c.type === "button" && c.props?.slot === "rowActions"
     && c.props?.actionType === "query" && c.props?.queryId === ["pasifeAl", "etkinlestir", "sil"][index]
     && c.props?.confirmEnabled === true))) return components;
-  return components.map(c => c === table ? { ...c, props: { ...c.props, rowActions: ids } }
-    : c === edit && c.props?.text === "Aç" ? { ...c, props: { ...c.props, text: "Düzenle" } } : c);
+  return components.map(c => {
+    // Row-open is an explicit data-table action. Hide only its redundant toolbar command.
+    if (c.id === "komutlar" && c.type === "actionBar" && c.props?.openButton === edit.id) {
+      const hidden = Array.isArray(c.props.hiddenCommands) ? c.props.hiddenCommands : [];
+      return hidden.includes("open") ? c : { ...c, props: { ...c.props, hiddenCommands: [...hidden, "open"] } };
+    }
+    if (hasExplicitActions) return c;
+    if (c === table) return { ...c, props: { ...c.props, rowActions: ids } };
+    return c === edit && c.props?.text === "Aç" ? { ...c, props: { ...c.props, text: "Düzenle" } } : c;
+  });
 }
