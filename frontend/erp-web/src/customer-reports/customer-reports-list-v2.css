@@ -10,7 +10,50 @@
 .customer-report-docked-filters > .customer-report-checkbox { display: flex; gap: 6px; align-items: center; }
 .customer-report-workspace-grid, .customer-report-workspace-grid > .advanced-grid { flex: 1 1 0; min-height: 0; }
 .customer-balance-grid-customer { display: block; white-space: normal; overflow-wrap: anywhere; }
-.customer-reports-page--balances .report-grid-summary dd { white-space: normal; overflow-wrap: anywhere; }
+/* Bakiye toplamları stay directly below the rows, at the visible grid width. */
+.customer-reports-page--balances .report-grid-summary {
+  padding: 10px 14px 12px;
+  background: var(--dg-toolbar-bg, var(--nx-table-head));
+  border-block-end: 1px solid var(--dg-border-color, var(--nx-line));
+}
+.customer-reports-page--balances .report-grid-summary-content {
+  inline-size: 100%;
+  min-inline-size: 0;
+  container: customer-balance-summary / inline-size;
+}
+.customer-reports-page--balances .report-grid-summary-title { margin-block-end: 8px; }
+.customer-reports-page--balances .report-grid-summary :is(.report-grid-summary-title, dt)::after { content: none; }
+.customer-reports-page--balances .report-grid-summary-group { inline-size: 100%; }
+.customer-reports-page--balances .report-grid-summary dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.customer-reports-page--balances .report-grid-summary dl > div {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 3px;
+  min-inline-size: 0;
+  padding-inline: 14px;
+  border-inline-start: 1px solid var(--dg-border-color, var(--nx-line));
+}
+.customer-reports-page--balances .report-grid-summary dl > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.customer-reports-page--balances .report-grid-summary dl > div:last-child { padding-inline-end: 0; }
+.customer-reports-page--balances .report-grid-summary dt { color: var(--nx-muted); font-weight: 550; }
+.customer-reports-page--balances .report-grid-summary dd {
+  text-align: start;
+  color: var(--nx-text);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container customer-balance-summary (max-width: 580px) {
+  .customer-reports-page--balances .report-grid-summary dl { grid-template-columns: minmax(0, 1fr); }
+  .customer-reports-page--balances .report-grid-summary dl > div,
+  .customer-reports-page--balances .report-grid-summary dl > div:first-child {
+    padding: 7px 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--dg-border-color, var(--nx-line));
+  }
+  .customer-reports-page--balances .report-grid-summary dl > div:last-child { padding-block-end: 0; }
+}
 .customer-aging-invoices li { padding: 6px 0; }
 @container nx-list-workspace (max-width: 780px) {
   .customer-reports-page .list-workspace[data-filters-open="true"] { --list-workspace-min-height: 540px; }
