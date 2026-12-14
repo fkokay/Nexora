@@ -111,13 +111,16 @@ public sealed class InventoryCategoriesStandardTests
         var child = new StockItemCategory { TenantId = tenant, Name = "Levha", ParentCategoryId = parent.Id };
         var unused = new StockItemCategory { TenantId = tenant, Name = "Ambalaj" };
         var foreign = new StockItemCategory { TenantId = tenantB, Name = "Yabancı" };
-        await ErpOperationCatalogTests.SeedAsync(factory, db =>
+        await ErpOperationCatalogTests.SeedAsync(factory, _ => { });
+        using (var seedScope = factory.Services.CreateScope())
         {
-            db.StockItemCategories.AddRange(used, parent, child, unused, foreign);
-            db.StockItems.AddRange(
+            var setupDb = seedScope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            setupDb.StockItemCategories.AddRange(used, parent, child, unused, foreign);
+            setupDb.StockItems.AddRange(
                 new StockItem { TenantId = tenant, Code = "HZ-01", Name = "Pasif hizmet", UnitCode = "EA", Category = " METALIK ", IsActive = false, ItemKind = StockItemKind.Service },
                 new StockItem { TenantId = tenantB, Code = "ST-01", Name = "Başka firmanın stoku", UnitCode = "EA", Category = unused.Name, IsActive = true });
-        });
+            await setupDb.SaveChangesAsync();
+        }
         using var client = factory.CreateClient();
         ErpOperationCatalogTests.SetIdentity(client, TenantUser, "TenantUser");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/stock/categories/{unused.Id}/permanent")).StatusCode);
