@@ -25,7 +25,7 @@ public sealed class TemplatedStandardsTests
 
     [Theory]
     [InlineData("sales-orders", 11)]
-    [InlineData("sales-invoices", 6)]
+    [InlineData("sales-invoices", 7)]
     [InlineData("sales-deliveries", 6)]
     [InlineData("inventory-cost", 2)]
     [InlineData("inventory-tracking", 3)]
