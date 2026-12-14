@@ -32,7 +32,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("Stock list thumbnail", () => {
   it("waits for visibility, requests the main image with auth and revokes the temporary URL", async () => {
     request.mockResolvedValueOnce(Response.json([{ id: secondary, isMain: false }, { id: primary, isMain: true }]))
-      .mockResolvedValueOnce(new Response(new Blob(["test"], { type: "image/png" })));
+      .mockResolvedValueOnce({ ok: true, blob: async () => new Blob(["test"], { type: "image/png" }) });
     const view = render(<StockListThumbnail itemId={item} token="synthetic-token" />);
     expect(request).not.toHaveBeenCalled();
     act(() => intersect(true));
