@@ -604,7 +604,7 @@ html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .main-area 
   font-size: 13px;
 }
 #root .workspace-rail-item svg, #root .workspace-rail-edit svg { flex: none; fill: none; }
-#root .workspace-rail-toggle svg rect { fill: none; }
+#root .workspace-rail-toggle svg { background: transparent !important; }
 #root .workspace-rail-item > span, #root .workspace-rail-edit > span {
   overflow: hidden;
   text-overflow: ellipsis;
