@@ -126,7 +126,7 @@ const pick = async (id: string, option: string) => {
   fireEvent.click(trigger);
   const search = await screen.findByRole('combobox', { name: trigger.getAttribute('aria-label') + ' ara' }, T);
   fireEvent.change(search, { target: { value: option } });
-  fireEvent.click(await screen.findByRole('option', { name: option, exact: true }, T));
+  fireEvent.click(await screen.findByRole('option', { name: option }, T));
 };
 const settle = (ms = 50) => new Promise((done) => setTimeout(done, ms));
 const title = () => document.querySelector('.page-shell-sr-title, .tenant-custom-page-header h1, .list-v2-title h1')?.textContent;
