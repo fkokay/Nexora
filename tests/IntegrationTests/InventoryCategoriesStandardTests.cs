@@ -122,9 +122,14 @@ public sealed class InventoryCategoriesStandardTests
             await setupDb.SaveChangesAsync();
         }
         using var client = factory.CreateClient();
+        async Task<bool> CatalogAllowsDelete() => (await client.GetFromJsonAsync<JsonElement>("/api/custom-pages/erp-operations"))
+            .GetProperty("operations").EnumerateArray()
+            .Single(x => x.GetProperty("name").GetString() == "stok.kategori.sil").GetProperty("allowed").GetBoolean();
         ErpOperationCatalogTests.SetIdentity(client, TenantUser, "TenantUser");
+        Assert.False(await CatalogAllowsDelete());
         Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/stock/categories/{unused.Id}/permanent")).StatusCode);
         ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+        Assert.True(await CatalogAllowsDelete());
         var listing = (await client.GetFromJsonAsync<JsonElement[]>("/api/stock/categories") ?? [])
             .ToDictionary(x => x.GetProperty("id").GetGuid(), x => x.GetProperty("canDelete").GetBoolean());
         Assert.False(listing[used.Id]);
