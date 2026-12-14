@@ -46,8 +46,6 @@ type SalesDocumentGridProps<T extends { id: string }> = {
   hideExport?: boolean;
   /** Receives the grid's export functions while mounted (see AdvancedDataGrid). */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
-  /** Opt into the standard list shell instead of the legacy document-list controls. */
-  workspace?: { settingsOwner: string | null; refresh: ShellAction };
   selection?: SalesGridSelection;
   /** Line under the list (hints, selection, pagination). */
   footer?: ReactNode;
@@ -57,6 +55,7 @@ type SalesDocumentGridProps<T extends { id: string }> = {
   numberFields?: ReadonlySet<string>;
   /** Monospace document number columns (`nx-code`). */
   codeFields?: ReadonlySet<string>;
+  /** Opt into the standard list shell instead of the legacy document-list controls. */
   workspace?: { settingsOwner?: string | null; refresh: ShellAction; meta?: { label: string; value: string }[] };
 };
 
@@ -76,7 +75,6 @@ export default function SalesDocumentGrid<T extends { id: string }>({
   ariaLabel = "Satış belgesi kayıtları",
   hideExport,
   exportActionsRef,
-  workspace,
   selection,
   footer,
   columnWidths,
@@ -98,6 +96,7 @@ export default function SalesDocumentGrid<T extends { id: string }>({
           gridId={gridId}
           {...defaults}
           externalPagination={!workspace}
+          fillColumns={!!workspace}
           hideSearch
           hideFilters={!!workspace}
           hidePivot={!!workspace}
@@ -109,15 +108,6 @@ export default function SalesDocumentGrid<T extends { id: string }>({
           enableRowSelection={false}
           hideExport={hideExport}
           exportActionsRef={exportActionsRef}
-          {...(workspace ? {
-            fillColumns: true,
-            hideFilters: true,
-            hidePivot: true,
-            hideExportCommand: true,
-            workspaceSettings: true,
-            settingsOwner: workspace.settingsOwner,
-            clientWorkspaceFooter: { refresh: workspace.refresh, loading },
-          } : {})}
           aria-label={ariaLabel}
           {...(selection
             ? {
