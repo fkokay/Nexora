@@ -20,14 +20,16 @@ export function NativeListWorkspace({ title, description, search, notices, comma
       <ListPageHeader title={title} description={description} renderBelowHeading={(slot) =>
         <div className="page-shell-body">
           {notices}
-          <div className="list-workspace" style={workspaceLeadingLaneStyle} data-filters-open={filters?.open ?? false} data-full-width-toolbar={filters?.leadingToggle ? true : undefined} ref={workspace}>
-            {filters?.leadingToggle && <div className="list-workspace-commands"><span className="list-workspace-filter-lane"><button type="button" className="list-workspace-filter-toggle" aria-label="Filtre paneli" title="Filtre paneli" aria-expanded={filters.open} aria-controls={filters.id} onClick={filters.leadingToggle}><WorkspaceFilterGlyph /></button></span>{commands ?? slot}</div>}
+          <div className="list-workspace" style={workspaceLeadingLaneStyle} data-filters-open={filters?.open ?? false} ref={workspace}>
             {filters && <aside id={filters.id} className="list-workspace-filters" aria-label={filters.label} hidden={!filters.open}>
               <div className="list-workspace-filter-header"><h2>{filters.label}</h2>{filters.reset && <button className="list-workspace-filter-reset" type="button" disabled={!filters.reset.enabled} onClick={filters.reset.run}><FilterX size={14} aria-hidden /> {filters.reset.label}</button>}</div>
               <div className="list-workspace-extra-filters">{filters.content}</div>
             </aside>}
             <div className="list-workspace-results">
-              {!filters?.leadingToggle && <div className="list-workspace-commands">{commands ?? slot}</div>}
+              <div className="list-workspace-commands">
+                {filters?.leadingToggle && <span className="list-workspace-filter-lane"><button type="button" className="list-workspace-filter-toggle" aria-label="Filtre paneli" title="Filtre paneli" aria-expanded={filters.open} aria-controls={filters.id} onClick={filters.leadingToggle}><WorkspaceFilterGlyph /></button></span>}
+                {commands ?? slot}
+              </div>
               <div className="list-template-main is-stacked">
                 <div className="list-template-list is-full-width">{children}</div>
               </div>

@@ -13,6 +13,31 @@ vi.mock('./commands/PageCommandsSlot', () => ({ PageCommandsSlot: () => null }))
 afterEach(() => { cleanup(); apiMock.mockReset(); localStorage.clear(); });
 
 describe('Cari raporları', () => {
+  it.each(['balances', 'aging'] as const)('keeps the %s filter rail beside the results toolbar', async (report) => {
+    apiMock.mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 50, totals: {} });
+    const { container } = render(<CustomerReportsPage token={token} report={report} />, { wrapper: CommandProvider });
+    const work = container.querySelector('.list-workspace')!;
+    const toolbar = work.querySelector('.list-workspace-results > .list-workspace-commands')!;
+    const [toggle] = screen.getAllByRole('button', { name: 'Filtre paneli' });
+    const rail = screen.getByRole('complementary', { name: 'Filtre' });
+    expect(work.hasAttribute('data-full-width-toolbar')).toBe(false);
+    expect(rail.parentElement).toBe(work);
+    expect(rail.nextElementSibling).toBe(toolbar.parentElement);
+    expect(toolbar.querySelector('.list-workspace-filter-lane button')).toBe(toggle);
+    expect(toggle.getAttribute('aria-controls')).toBe(rail.id);
+    expect(work.getAttribute('data-filters-open')).toBe('true');
+    await waitFor(() => expect(work.querySelector('[aria-busy]')?.getAttribute('aria-busy')).toBe('false'));
+    fireEvent.click(toggle);
+    expect(work.getAttribute('data-filters-open')).toBe('false');
+    expect(rail.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toolbar.contains(toggle)).toBe(true);
+    fireEvent.click(toggle);
+    expect(rail.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(apiMock).toHaveBeenCalledTimes(1);
+  });
+
   it('requests and displays a balance report with the selected filters', async () => {
     apiMock.mockResolvedValue({ rows: [{ customerId: '1', code: 'C-01', name: 'Örnek', type: 'Customer', currencyCode: 'TRY', debit: 125, credit: 0, balance: 125, balanceDirection: 'B' }], total: 1, page: 1, pageSize: 50, totals: { debit: { TRY: 125 }, credit: { TRY: 0 }, net: { TRY: 125 } } });
     render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
@@ -113,7 +138,7 @@ it("docks the required filters first, keeps server totals, and opens only the ex
   const grid = await screen.findByText("C-QA · Sentetik Makine");
   const toggle = screen.getByRole("button", { name: "Filtre paneli" });
   const panel = screen.getByRole("complementary", { name: "Filtre" });
-  expect(container.querySelector(".list-workspace")?.firstElementChild?.firstElementChild?.firstElementChild).toBe(toggle);
+  expect(container.querySelector(".list-workspace-results > .list-workspace-commands .list-workspace-filter-toggle")).toBe(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   expect(panel.contains(screen.getByLabelText("Tarih itibarıyla"))).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
