@@ -503,7 +503,11 @@ public sealed record SalesInvoiceSummary(Guid Id, string Code, Guid? DeliveryId,
     string? OrderCode, Guid CustomerId, string CustomerName, DateOnly InvoiceDate, string CurrencyCode,
     SalesInvoiceStatus Status, decimal GrandTotal, int LineCount, DateTimeOffset CreatedAt,
     string? CustomerTaxNumber = null, IReadOnlyDictionary<string, string>? ListCustomFields = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale,
-    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
+    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null)
+{
+    public Guid? OrderDocumentId { get; init; }
+    public Guid? DeliveryDocumentId { get; init; }
+}
 public sealed record SalesInvoiceCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record SalesInvoiceCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);

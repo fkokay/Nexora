@@ -1765,7 +1765,16 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         // The document number uses the same visible, enabled and authorized ERP navigation as the row menu.
         const documentActions = component[customerLedgerPresentation] === "document-links"
           ? rowActions.filter(({ id }) => runtime.buttonById[id]?.props?.actionType === "erpPage") : [];
-        const cellAction = documentActions.length > 0
+        const invoiceList = runtime.tabKey === "sales-invoices" && runtime.queryById[queryName]?.operation === "satis.fatura.listele"
+          && runtime.rights.view === true;
+        const cellAction = invoiceList ? (code: string, row: Record<string, unknown>) => {
+          const target = code === "deliveryCode" ? { page: "sales-delivery-document", id: row.deliveryDocumentId, label: "İrsaliyeyi aç" }
+            : code === "orderCode" ? { page: "sales-order-document", id: row.orderDocumentId, label: "Siparişi aç" } : null;
+          // The invoice list API sends these target IDs only after checking permission to read the exact document.
+          if (!target || typeof target.id !== "string" || !target.id || !textValue(row[code]).trim()) return undefined;
+          const id = target.id;
+          return { label: target.label, run: () => openWorkspacePage({ page: target.page, params: { id }, replace: false, from: pageCode }) };
+        } : documentActions.length > 0
           ? (code: string, row: Record<string, unknown>) => code === "sourceCode" && textValue(row.sourceCode).trim()
             ? documentActions.find((action) => action.visible(row) && action.disabled(row) === null) : undefined
           : undefined;

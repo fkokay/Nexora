@@ -210,7 +210,8 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     if (action) return <button type="button" className="tenant-page-cell-link tenant-page-cell-row-action"
       aria-label={`${action.label.replace(/\s*[>\u203a\u00bb]\s*$/, "")}: ${text}`}
       onKeyDown={(event) => event.stopPropagation()}
-      onClick={(event) => { event.stopPropagation(); action.run(row, event.currentTarget); }}>{text}</button>;
+      onDoubleClick={(event) => event.stopPropagation()}
+      onClick={(event) => { event.stopPropagation(); if (event.detail < 2) action.run(row, event.currentTarget); }}>{text}</button>;
     if (cellLinks.includes(column.code) && typeof row.documentId === "string" && row.documentId && onCellLink)
       return <button type="button" className="tenant-page-cell-link" onClick={(event) => { event.stopPropagation(); onCellLink(row); }}>{text}</button>;
     const cue = column.code === "expiryDate" && text !== "—" ? expiryCue?.(row) : undefined;
