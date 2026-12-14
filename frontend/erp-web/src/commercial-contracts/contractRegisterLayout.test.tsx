@@ -1,14 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ContractRegister from './components/ContractRegister';
+import { CommandProvider } from '../commands/CommandProvider';
 import { statusLabel, type Contract } from './types';
 
 afterEach(cleanup);
 
-// Ticari sözleşmeler used to borrow the column / detail layout from credit-facilities.css. Krediler moved to the list
-// type and those rules were removed there, so the screen now owns them; this pins both halves of that contract.
 const contract = (id: string, code: string, status: Contract['status']): Contract => ({
   id,
   code,
@@ -30,12 +27,12 @@ const contract = (id: string, code: string, status: Contract['status']): Contrac
 
 const contracts = [contract('k1', 'SZ-2026-001', 'Active'), contract('k2', 'SZ-2026-002', 'Suspended')];
 
-function renderRegister(selected: Contract | null = contracts[0]) {
+function renderRegister(selected: Contract | null = null, canEdit = true, rows = contracts) {
   const noop = vi.fn();
-  return render(
+  const result = render(
     <ContractRegister
-      contracts={contracts}
-      visibleContracts={contracts}
+      contracts={rows}
+      visibleContracts={rows}
       selected={selected}
       detail={selected ? { contract: selected, transitions: [] } : null}
       detailLoading={false}
@@ -47,8 +44,11 @@ function renderRegister(selected: Contract | null = contracts[0]) {
       statusFilter=""
       labels={statusLabel}
       en={false}
-      canEdit
+      canEdit={canEdit}
       busy={false}
+      settingsOwner={null}
+      onExportXlsx={noop}
+      onExportCsv={noop}
       tx={(value) => value}
       onSearchChange={noop}
       onTypeFilterChange={noop}
@@ -60,56 +60,42 @@ function renderRegister(selected: Contract | null = contracts[0]) {
       onTransition={noop}
       onClearFilters={noop}
       onCreate={noop}
-    />,
+    />, { wrapper: CommandProvider },
   );
+  return { ...result, noop };
 }
 
 describe('Ticari sözleşmeler layout', () => {
-  it('renders the list column and the selected contract with the layout classes', () => {
+  it('uses the standard shared grid, toolbar and docked filter controls', () => {
     const { container } = renderRegister();
-    const layout = container.querySelector('.cf-layout.ctr-layout');
-    expect(layout).not.toBeNull();
-    expect(container.querySelector('.ctr-filters .cf-search')).not.toBeNull();
-    expect(layout!.querySelectorAll('.cf-items .cf-item')).toHaveLength(2);
-    expect(layout!.querySelector('.cf-item.is-selected')?.textContent).toContain('SZ-2026-001');
-    expect(layout!.querySelector('.cf-state.is-active')).not.toBeNull();
-    expect(layout!.querySelector('.cf-state.is-warning')).not.toBeNull();
-    expect(layout!.querySelector('.cf-bar > i')).not.toBeNull();
-    const detail = layout!.querySelector('.cf-detail');
-    expect(detail?.querySelector('.cf-detail-head .cf-detail-title h2')?.textContent).toContain('SZ-2026-001');
-    expect(detail?.querySelector('.cf-tabbody .cf-info')).not.toBeNull();
+    expect(container.querySelector('.native-list-page .list-workspace .advanced-grid')).not.toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Sözleşme' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Sözleşme ara' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Tür filtresi' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Durum filtresi' })).toBeTruthy();
+    expect(within(screen.getByRole('complementary', { name: 'Filtre', exact: true })).getByRole('button', { name: 'Sıfırla' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Excel' })).toHaveProperty('disabled', false);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('shows the full width list without an empty detail placeholder when nothing is selected', () => {
-    const { container } = renderRegister(null);
-    const layout = container.querySelector('.cf-layout.ctr-layout');
-    expect(layout).not.toBeNull();
-    expect(layout!.classList.contains('has-selection')).toBe(false);
-    expect(layout!.querySelector('.cf-detail')).toBeNull();
-    expect(layout!.querySelector('.cf-list-column')).not.toBeNull();
-    expect(layout!.textContent).not.toContain('Ayrıntıları görmek için soldan bir sözleşme seçin.');
+  it('keeps the same list shell when empty and shows no create action to a reader', () => {
+    const { container } = renderRegister(null, false, []);
+    expect(container.querySelector('.list-workspace .advanced-grid')).not.toBeNull();
+    expect(screen.getByText('Henüz sözleşme bulunmuyor.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Yeni sözleşme' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Excel' })).toHaveProperty('disabled', true);
   });
 
-  it('the screen stylesheet defines the layout itself, scoped to the contracts page', () => {
-    const css = readFileSync(resolve(__dirname, 'commercial-contracts.css'), 'utf8');
-    const rule = (selector: string) => {
-      const start = css.indexOf(`${selector} {`);
-      expect(start, selector).toBeGreaterThanOrEqual(0);
-      return css.slice(start, css.indexOf('}', start));
-    };
-    const scope = '#root .cf-page.commercial-contracts-page';
-    expect(rule(`${scope} .cf-layout`)).toMatch(/display:\s*grid/);
-    expect(rule(`${scope} .cf-list-column`)).toMatch(/display:\s*flex/);
-    expect(rule(`#root .app-shell .cf-page.commercial-contracts-page .cf-item.is-selected`)).toMatch(/--cf-select-line/);
-    expect(rule(`${scope} .cf-state`)).toMatch(/border-radius:\s*999px/);
-    expect(rule(`${scope} .cf-bar`)).toMatch(/--cf-bar-track/);
-    expect(rule(`${scope} .cf-detail-head`)).toMatch(/display:\s*grid/);
-    expect(rule(scope)).toMatch(/--cf-select-line:\s*var\(--nx-/);
-  });
-
-  it('the page no longer depends on the credit stylesheet', () => {
-    const page = readFileSync(resolve(__dirname, '..', 'CommercialContractsPage.tsx'), 'utf8');
-    expect(page).toContain('./commercial-contracts/commercial-contracts.css');
-    expect(page).not.toContain('credit-facilities.css');
+  it('opens a contract only through its code action and keeps the explicit status actions', () => {
+    const { noop, rerender } = renderRegister();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'SZ-2026-002' }));
+    expect(noop).toHaveBeenCalledWith(contracts[1]);
+    // Parent supplies the selected record only after the explicit action.
+    rerender(<div />);
+    renderRegister(contracts[0]);
+    const dialog = screen.getByRole('dialog', { name: 'Sözleşme ayrıntısı' });
+    expect(within(dialog).getByRole('button', { name: 'Askıya al' })).toBeTruthy();
+    expect(within(dialog).getByRole('tab', { name: /Durum geçmişi/ })).toBeTruthy();
   });
 });

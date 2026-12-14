@@ -1,6 +1,9 @@
-import { Search } from "lucide-react";
-import { FilterResetButton } from "../../list-page/FilterResetButton";
-import { ListChipGroup } from "../../list-page/ListToolbar";
+import { Download, Plus } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import AdvancedDataGrid from "../../AdvancedDataGrid";
+import { NativeListSearch, NativeListWorkspace } from "../../list-page/NativeListWorkspace";
+import { WorkspaceFilterSelect } from "../../custom-page/WorkspaceFilterSelect";
+import { PageDialog } from "../../custom-page/PageDialog";
 import { DetailTabs } from "../../document-detail/DocumentDetailLayout";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import SalesRowActionsMenu from "../../sales/components/SalesRowActionsMenu";
@@ -53,19 +56,16 @@ function daysBetween(a: string, b: string) {
   );
 }
 
-/** Share of the validity window that has elapsed today (0 before start, 1 after the end). */
-function elapsedShare(contract: Contract, today: string) {
-  const span = daysBetween(contract.effectiveFrom, contract.effectiveThrough) + 1;
-  const elapsed = daysBetween(contract.effectiveFrom, today) + 1;
-  return span > 0 ? Math.min(1, Math.max(0, elapsed / span)) : 1;
-}
-
 function stateClass(status: ContractStatus) {
   return status === "Active" ? " is-active" : status === "Suspended" ? " is-warning" : "";
 }
 
 type Props = {
   contracts: Contract[];
+  notices?: ReactNode;
+  settingsOwner: string | null;
+  onExportXlsx: () => void;
+  onExportCsv: () => void;
   visibleContracts: Contract[];
   selected: Contract | null;
   /** Detail of the selected contract; null while it is loading. */
@@ -95,129 +95,67 @@ type Props = {
 };
 
 export default function ContractRegister(props: Props) {
-  const { contracts, visibleContracts, selected, today, tx, labels, en } = props;
-  // Status counts follow the type and search filters, never the status filter itself.
-  const normalizedSearch = props.search.trim().toLocaleLowerCase("tr-TR");
-  const counts = Object.fromEntries(contractStatuses.map((status) => [status, 0])) as Record<
-    ContractStatus,
-    number
-  >;
-  for (const contract of contracts)
-    if (
-      (!props.typeFilter || contract.type === props.typeFilter) &&
-      `${contract.code} ${contract.counterpartyName}`
-        .toLocaleLowerCase("tr-TR")
-        .includes(normalizedSearch)
-    )
-      counts[contract.status] += 1;
-  return (
-    <div className="ctr-register">
-      <div className="cf-filters ctr-filters">
-        <label className="cf-search">
-          <Search size={15} aria-hidden="true" />
-          <input type="search" value={props.search} onChange={(event) => props.onSearchChange(event.target.value)}
-            placeholder={tx("Kod veya cari ara")} aria-label={tx("Sözleşme ara")} />
-        </label>
-        <ListChipGroup label={tx("Tür filtresi")} value={props.typeFilter}
-          onChange={(value) => props.onTypeFilterChange(value as ContractType | "")}
-          options={[{ value: "", label: tx("Tüm türler") }, { value: "Sales", label: tx("Satış") }, { value: "Purchase", label: tx("Satın alma") }]} />
-        <ListChipGroup label={tx("Durum filtresi")} value={props.statusFilter} allowClear
-          onChange={(value) => props.onStatusFilterChange(value as ContractStatus | "")}
-          options={contractStatuses.map((status) => ({ value: status, label: labels[status], count: counts[status] }))} />
-        <FilterResetButton label={props.en ? "Reset" : "Sıfırla"}
-          enabled={!props.busy && Boolean(props.search || props.typeFilter || props.statusFilter)}
-          run={() => { props.onClearFilters(); props.onClearSelection(); }} />
+  const { contracts, visibleContracts, selected, today, tx, labels, en, loading } = props;
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [resetRevision, setResetRevision] = useState(0);
+  const filtersId = useId();
+  const detailsId = useId();
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const filterActive = Boolean(props.search || props.typeFilter || props.statusFilter);
+  const headers = ["Sözleşme", "Tür", "Cari hesap", "Geçerlilik", "Döviz", "Durum"];
+  const contractType = (type: ContractType) => type === "Sales" ? tx("Satış") : tx("Satın alma");
+  const exportDisabled = loading || !visibleContracts.length;
+  return <>
+    <NativeListWorkspace title={tx("Ticari sözleşmeler")} notices={props.notices}
+      description={tx("Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.")}
+      search={<NativeListSearch label={tx("Sözleşme ara")} placeholder={tx("Kod veya cari ara")} value={props.search} onChange={props.onSearchChange} />}
+      commands={<div className="page-shell-bar" role="toolbar" aria-label={tx("İşlemler")}><div className="page-shell-bar-left">
+        {props.canEdit && <button type="button" className="page-shell-action page-shell-action--normal" onClick={props.onCreate}>
+          <Plus size={15} aria-hidden="true" /> {tx("Yeni sözleşme")}
+        </button>}
+        <button type="button" className="page-shell-action page-shell-action--normal" disabled={exportDisabled}
+          title={tx("Listelenen sözleşmeleri XLSX olarak indir")} onClick={props.onExportXlsx}>
+          <Download size={15} aria-hidden="true" /> Excel
+        </button>
+        <button type="button" className="page-shell-action page-shell-action--normal" disabled={exportDisabled}
+          title={tx("Listelenen sözleşmeleri CSV olarak indir")} onClick={props.onExportCsv}>CSV</button>
+      </div></div>}
+      filters={{ id: filtersId, label: tx("Filtre"), open: filtersOpen, leadingToggle: () => setFiltersOpen(!filtersOpen),
+        reset: { label: tx("Sıfırla"), enabled: filterActive && !props.busy, run: () => {
+           props.onClearFilters(); props.onClearSelection(); setResetRevision((revision) => revision + 1);
+         } },
+        content: <>
+          <WorkspaceFilterSelect id={filtersId + "-type"} label={tx("Tür filtresi")} value={props.typeFilter}
+            onChange={(v) => props.onTypeFilterChange(v as ContractType | "")} placeholder={tx("Tüm türler")}
+            choices={[{ value: "Sales", label: tx("Satış") }, { value: "Purchase", label: tx("Satın alma") }]} />
+          <WorkspaceFilterSelect id={filtersId + "-status"} label={tx("Durum filtresi")} value={props.statusFilter}
+            onChange={(v) => props.onStatusFilterChange(v as ContractStatus | "")} placeholder={tx("Tümü")}
+            choices={contractStatuses.map((status) => ({ value: status, label: labels[status] }))} />
+        </> }}>
+      <div className="tenant-page-data-grid" aria-busy={loading}>
+        <AdvancedDataGrid key={resetRevision} gridId="commercial-contracts-register" aria-label={tx("Sözleşme listesi")} settingsOwner={props.settingsOwner}
+          workspaceSettings hideSearch hideFilters hideExport hideExportCommand hidePivot enableRowSelection={false}
+          clientWorkspaceFooter={{ refresh: { id: "refresh", label: tx("Yenile"), kind: "normal", run: props.onRefresh, disabled: loading }, loading }}
+          initialColumnWidths={[132,95,218,195,82,103]} fillColumns>
+          <thead><tr>{headers.map((label) => <th key={label}>{tx(label)}</th>)}</tr></thead>
+          <tbody>{visibleContracts.length ? visibleContracts.map((contract) => <tr key={contract.id}>
+            <td><button type="button" className="tenant-page-code-open" onClick={(event) => { opener.current = event.currentTarget; props.onSelect(contract); }}>
+              {contract.code}
+            </button></td>
+            <td>{contractType(contract.type)}</td>
+            <td>{contract.counterpartyName}</td>
+            <td>{dateLabel(contract.effectiveFrom, en)} – {dateLabel(contract.effectiveThrough, en)}
+              {isOpenStatus(contract.status) && <small className="cell-subtitle">{validityText(contract, today, tx, en)}</small>}</td>
+            <td>{contract.currencyCode}</td>
+            <td><span className={`cf-state${stateClass(contract.status)}`}>{labels[contract.status]}</span></td>
+          </tr>) : <tr><td className="advanced-grid-empty" colSpan={headers.length}>{tx(loading ? "Sözleşmeler yükleniyor…" : contracts.length ? "Seçili filtrelerle eşleşen sözleşme bulunamadı." : "Henüz sözleşme bulunmuyor.")}</td></tr>}</tbody>
+        </AdvancedDataGrid>
       </div>
-      <div className={`cf-layout ctr-layout${selected ? " has-selection" : ""}`}>
-      <aside className="cf-list-column" aria-label={tx("Sözleşme listesi")}>
-        {props.loading && contracts.length === 0 ? (
-          <div className="cf-empty" role="status" aria-live="polite">
-            <span>{tx("Sözleşmeler yükleniyor…")}</span>
-          </div>
-        ) : contracts.length === 0 ? (
-          <div className="cf-empty">
-            <strong>{tx("Henüz sözleşme bulunmuyor.")}</strong>
-            <span>
-              {props.canEdit
-                ? tx("İlk sözleşmeyi cari hesap ve geçerlilik tarihleriyle taslak olarak oluşturun.")
-                : tx("Sözleşmeler firma yöneticisi tarafından oluşturulur.")}
-            </span>
-            {props.canEdit && (
-              <button type="button" className="secondary small-button" onClick={props.onCreate}>
-                {tx("Yeni sözleşme")}
-              </button>
-            )}
-          </div>
-        ) : visibleContracts.length === 0 ? (
-          <div className="cf-empty" role="status">
-            <strong>{tx("Seçili filtrelerle eşleşen sözleşme bulunamadı.")}</strong>
-            <button type="button" className="secondary small-button" onClick={() => { props.onClearFilters(); props.onClearSelection(); }}>
-              {tx("Filtreleri temizle")}
-            </button>
-          </div>
-        ) : (
-          <ul className="cf-items" aria-busy={props.loading}>
-            {visibleContracts.map((contract) => {
-              const open = isOpenStatus(contract.status);
-              const daysLeft = daysBetween(today, contract.effectiveThrough);
-              const endingSoon =
-                contract.status === "Active" &&
-                day(contract.effectiveFrom) <= today &&
-                daysLeft >= 0 &&
-                daysLeft <= ENDING_SOON_DAYS;
-              const isSelected = selected?.id === contract.id;
-              return (
-                <li key={contract.id}>
-                  <button
-                    type="button"
-                    className={`cf-item ctr-item${isSelected ? " is-selected" : ""}${open ? "" : " is-closed"}`}
-                    aria-pressed={isSelected}
-                    onClick={() => props.onSelect(contract)}
-                  >
-                    <span className="cf-item-top">
-                      <b>{contract.code}</b>
-                      <span className={`cf-state${stateClass(contract.status)}`}>
-                        {labels[contract.status]}
-                      </span>
-                    </span>
-                    <span className="cf-item-meta ctr-party">
-                      {contract.type === "Sales" ? tx("Satış") : tx("Satın alma")} ·{" "}
-                      {contract.counterpartyName}
-                    </span>
-                    <span className="cf-item-meta">
-                      {dateLabel(contract.effectiveFrom, en)} – {dateLabel(contract.effectiveThrough, en)}
-                      {open && (
-                        <>
-                          {" · "}
-                          <span className={endingSoon ? "ctr-soon" : undefined}>
-                            {validityText(contract, today, tx, en)}
-                          </span>
-                        </>
-                      )}
-                    </span>
-                    <span
-                      className={`cf-bar${endingSoon ? " is-warning" : ""}${open ? "" : " is-muted"}`}
-                      aria-hidden="true"
-                    >
-                      <i style={{ width: `${elapsedShare(contract, today) * 100}%` }} />
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </aside>
-      {selected ? (
-        <section className="cf-detail" aria-label={tx("Sözleşme ayrıntısı")}>
-          <ContractDetail {...props} contract={selected} />
-        </section>
-      ) : null}
-      </div>
-    </div>
-  );
+    </NativeListWorkspace>
+    {selected && <PageDialog id={detailsId} title={tx("Sözleşme ayrıntısı")} open presentation="dialog" size="lg" trapFocus hideCloseFooter status={null}
+      returnFocus={opener.current} onClose={props.onClearSelection} ids={["contract-read"]} renderOwned={() => <ContractDetail {...props} contract={selected} />} />}
+  </>;
 }
-
 /** "N gün kaldı" inside the validity window, otherwise when it starts or that it has ended. */
 function validityText(contract: Contract, today: string, tx: Translate, en: boolean) {
   if (day(contract.effectiveFrom) > today) {
@@ -288,7 +226,7 @@ function ContractDetail({
         { label: tx("Karşı taraf"), value: c.counterpartyName },
         { label: tx("İmza durumu"), value: c.status === "Active" || c.status === "Completed" ? tx("İmzalı") : undefined },
       ]}
-      onClose={onClearSelection}>
+      showClose={false} onClose={onClearSelection}>
       <header className="cf-detail-head">
         <div className="cf-detail-title">
           <h2 id={`contract-${c.id}`}>{c.code}</h2>
