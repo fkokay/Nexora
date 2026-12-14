@@ -1,3 +1,4 @@
+using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -111,7 +112,16 @@ public sealed class InventoryCategoriesStandardTests
         var child = new StockItemCategory { TenantId = tenant, Name = "Levha", ParentCategoryId = parent.Id };
         var unused = new StockItemCategory { TenantId = tenant, Name = "Ambalaj" };
         var foreign = new StockItemCategory { TenantId = tenantB, Name = "Yabancı" };
-        await ErpOperationCatalogTests.SeedAsync(factory, _ => { });
+        await ErpOperationCatalogTests.SeedAsync(factory, db =>
+        {
+            foreach (var code in new[] { "erp.custom-menus.read", "erp.stock-items.delete" })
+                db.TenantPermissionRules.Add(new TenantPermissionRule
+                {
+                    TenantId = tenant, SubjectType = TenantPermissionSubjectType.Role, SubjectRole = "TenantUser",
+                    PermissionCode = code, ResourceType = PlatformPermissionCatalog.Definitions.Single(x => x.Code == code).ResourceType,
+                    Effect = TenantPermissionEffect.Allow, IsActive = true
+                });
+        });
         using (var seedScope = factory.Services.CreateScope())
         {
             var setupDb = seedScope.ServiceProvider.GetRequiredService<TenantDbContext>();
@@ -142,7 +152,7 @@ public sealed class InventoryCategoriesStandardTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/stock/categories/{unused.Id}/permanent")).StatusCode);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-        var audit = Assert.Single(db.AuditEvents.Where(x => x.Action == "stock-category.deleted"));
+        var audit = Assert.Single(db.AuditEvents, x => x.Action == "stock-category.deleted");
         Assert.Equal((tenant, unused.Name), (audit.TenantId, audit.Resource));
         Assert.NotNull(db.StockItemCategories.Find(foreign.Id));
     }
