@@ -1,6 +1,4 @@
-/* Application frame (spec §5.4, draft 01): 58px icon rail, ~178px module sub-menu, 44px top bar
-   with the open-screen tabs. Single source of truth for these regions; imported last in main.tsx.
-   Widths (spec §9): ≥1280 rail + sub-menu; <1280 rail only; ≤760 the rail becomes a bottom bar. */
+/* Application frame: single collapsible rail, cascading navigation and open-screen tabs. */
 
 #root .app-shell:not(.standalone-studio) {
   display: flex;
@@ -105,23 +103,6 @@
 #root .workspace-rail-editor > footer button { min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 11px; }
 
 /* ---- Module sub-menu ---------------------------------------------------- */
-#root .app-shell:not(.standalone-studio) > .workspace-subnav {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  flex: 0 0 178px;
-  width: 178px;
-  height: 100vh;
-  height: 100dvh;
-  padding: 12px 8px;
-  overflow-y: auto;
-  border-right: 1px solid var(--nx-line);
-  background: var(--nx-surface);
-  color: var(--nx-text);
-  font-size: 12.5px;
-}
-/* Screens outside every module, with no tenant entries either, have nothing to list. */
-#root .app-shell:not(.standalone-studio) > .workspace-subnav:not(:has(button)) { display: none; }
 #root .workspace-subnav-title { padding: 2px 8px 10px; font-size: 13.5px; font-weight: 650; }
 #root .workspace-subnav nav { display: grid; gap: 1px; }
 #root .workspace-subnav-item,
@@ -174,10 +155,6 @@
   text-transform: uppercase;
 }
 #root .workspace-subnav-custom:first-child .workspace-subnav-group { margin-top: 2px; }
-
-@media (max-width: 1279.98px) {
-  #root .app-shell:not(.standalone-studio) > .workspace-subnav { display: none; }
-}
 
 /* ---- Top bar ------------------------------------------------------------ */
 #root .app-shell:not(.standalone-studio) .topbar {
@@ -565,4 +542,164 @@ html.embedded-studio-tool #root .app-shell:not(.standalone-studio) > .main-area 
 }
 @media (max-width: 760px) {
   #root .app-shell:not(.standalone-studio) .topbar-company-name { display: none; }
+}
+
+
+/* Desktop menu: the label rail itself expands; module choices never consume another grid column. */
+#root .app-shell:not(.standalone-studio) > .workspace-rail {
+  --workspace-menu-width: 180px;
+  flex-basis: var(--workspace-menu-width);
+  width: var(--workspace-menu-width);
+  align-items: stretch;
+  gap: 7px;
+  padding: 12px 8px 10px;
+  overflow: visible;
+}
+#root .app-shell:not(.standalone-studio) > .workspace-rail[data-menu-compact="true"] {
+  --workspace-menu-width: 60px;
+}
+#root .workspace-rail-logo {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 8px;
+  color: var(--nx-on-primary);
+  font-size: 15px;
+  white-space: nowrap;
+}
+#root .workspace-rail-logo .workspace-rail-brand { width: 28px; height: 28px; margin: 0; }
+#root .workspace-rail > nav.workspace-rail-nav {
+  align-items: stretch;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+}
+#root .workspace-rail > nav.workspace-rail-nav::-webkit-scrollbar { display: none; }
+#root .workspace-rail-entry { flex: none; min-width: 0; }
+#root .workspace-rail-custom-entry:not(:has(.nav-item)),
+#root .workspace-menu-flyout[hidden], #root .workspace-menu-inline[hidden],
+#root .workspace-subnav-flyout > nav[hidden] { display: none; }
+#root .workspace-rail-footer {
+  display: grid;
+  flex: none;
+  gap: 2px;
+}
+#root .workspace-rail-item, #root .workspace-rail-edit {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  gap: 9px;
+  padding: 0 9px;
+  margin: 0;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--nx-on-primary) 82%, var(--nx-ink));
+  font: inherit;
+  text-align: left;
+  font-size: 13px;
+}
+#root .workspace-rail-item svg, #root .workspace-rail-edit svg { flex: none; fill: none; }
+#root .workspace-rail-toggle svg rect { fill: none; }
+#root .workspace-rail-item > span, #root .workspace-rail-edit > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#root .workspace-rail-item[aria-expanded="true"], #root .workspace-rail-toggle {
+  color: var(--nx-on-primary);
+  background: var(--nx-ink-2);
+}
+#root .workspace-rail-chevron { margin-left: auto; opacity: .75; }
+#root .workspace-rail-item[aria-expanded="true"] .workspace-rail-chevron { transform: rotate(90deg); }
+#root .workspace-rail[data-menu-compact="true"] :is(.workspace-rail-logo b, .workspace-rail-item > span, .workspace-rail-edit > span, .workspace-rail-chevron) { display: none; }
+#root .workspace-rail[data-menu-compact="true"] :is(.workspace-rail-item, .workspace-rail-edit, .workspace-rail-logo) {
+  justify-content: center;
+  padding-inline: 0;
+}
+#root .workspace-subnav-inline { padding: 3px 0 5px 7px; }
+#root .workspace-subnav-inline :is(.workspace-subnav-item, .nav-item, .workspace-subnav-accordion > summary) {
+  min-height: 32px;
+  color: color-mix(in srgb, var(--nx-on-primary) 87%, var(--nx-ink));
+  font-size: 12px;
+}
+#root .workspace-subnav-inline .workspace-subnav-accordion:has(> [aria-current="page"]) > summary { color: var(--nx-on-primary); }
+#root .workspace-subnav-inline :is(.workspace-subnav-item, .nav-item, .workspace-subnav-accordion > summary):hover,
+#root .workspace-subnav-inline :is(.workspace-subnav-item, .nav-item).active {
+  background: var(--nx-ink-2);
+  color: var(--nx-on-primary);
+}
+#root .workspace-menu-flyout {
+  position: fixed;
+  z-index: 5;
+  width: min(242px, calc(100vw - 12px));
+  border: 1px solid var(--nx-line);
+  border-radius: 10px;
+  background: var(--nx-surface);
+  color: var(--nx-text);
+}
+#root .workspace-menu-flyout-primary::before {
+  position: absolute;
+  top: calc(var(--menu-anchor-notch, 19px) - 5px);
+  left: -5px;
+  width: 8px;
+  height: 8px;
+  content: "";
+  rotate: 45deg;
+  background: var(--nx-surface);
+  border-bottom: 1px solid var(--nx-line);
+  border-left: 1px solid var(--nx-line);
+}
+#root .workspace-menu-flyout-child { z-index: 6; }
+#root .workspace-subnav-flyout,
+#root .workspace-menu-flyout-child > div {
+  max-height: calc(100dvh - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  font-size: 13px;
+}
+#root .workspace-subnav-flyout nav { gap: 0; }
+#root .workspace-subnav-flyout :is(.workspace-subnav-item, .nav-item) {
+  min-height: 37px;
+  padding: 7px 10px;
+  gap: 10px;
+  font-weight: 550;
+}
+#root .workspace-subnav-flyout :is(.workspace-subnav-item, .nav-item) svg { flex: none; color: var(--nx-muted); }
+#root .workspace-menu-group-trigger > svg:last-child { margin-left: auto; }
+#root .workspace-menu-group-trigger[aria-expanded="true"] { background: var(--nx-canvas); }
+#root .workspace-menu-flyout-caption {
+  padding: 8px 10px 7px;
+  margin: 0 0 3px;
+  border-bottom: 1px solid var(--nx-line-soft);
+}
+@media (max-width: 760px) {
+  #root .app-shell:not(.standalone-studio) > .workspace-rail {
+    align-items: center;
+    width: 100%;
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  #root .workspace-rail-logo { display: none; }
+  #root .workspace-rail > nav.workspace-rail-nav { flex: 1 1 0; overflow-y: hidden; }
+  #root .workspace-rail-item, #root .workspace-rail-edit { width: 48px; height: 52px; }
+  #root .workspace-menu-mobile-scrim {
+    position: fixed;
+    z-index: 4;
+    inset: 0 0 calc(68px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--nx-ink) 25%, transparent);
+  }
+  #root .workspace-menu-flyout {
+    inset: auto 8px calc(72px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+  #root .workspace-menu-flyout-primary::before { display: none; }
+  #root .workspace-subnav-flyout,
+  #root .workspace-menu-flyout-child > div { max-height: min(65dvh, calc(100dvh - 90px)); }
+  #root .workspace-subnav-flyout :is(.workspace-subnav-item, .nav-item) { min-height: 44px; }
 }

@@ -1,10 +1,11 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ChevronRight, FileText, Folder, Landmark, Package, Settings2, ShoppingCart, Users } from "lucide-react";
 import type { GlobalSearchResult, Locale } from "../WorkspaceComponents";
 import type { ModuleMenuSelection } from "../ModuleMarketplacePage";
 import { TenantCustomMenuNavigation } from "../TenantCustomMenuNavigation";
 import { standalonePageTitle } from "../workspace-navigation";
 import type { ActiveModuleMenuItem } from "../useWorkspaceMenuData";
-import { moduleForPage, subNavRowForPage, subNavRows, workspaceMenuRailForPage, type WorkspaceMenuRail } from "./moduleMenus";
+import { moduleForPage, moduleMenus, subNavRowForPage, subNavRows, workspaceMenuRailForPage, type WorkspaceMenuRail } from "./moduleMenus";
 
 const TenantModuleNavigation = lazy(() =>
   import("../ModuleMarketplacePage").then((module) => ({
@@ -12,8 +13,52 @@ const TenantModuleNavigation = lazy(() =>
   })),
 );
 
+export function MenuFlyout({ anchor, rail, narrow, inline, hidden, onEnter, children }: {
+  anchor: HTMLButtonElement | null;
+  rail?: boolean;
+  narrow?: boolean;
+  inline?: boolean;
+  hidden?: boolean;
+  onEnter?: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!anchor || narrow || inline) return;
+    const panel = ref.current;
+    if (!panel) return;
+    const position = () => {
+      const rect = anchor.getBoundingClientRect();
+      const railRight = anchor.closest(".workspace-rail")?.getBoundingClientRect().right;
+      const origin = rail ? (railRight ?? rect.right) : (anchor.closest(".workspace-menu-flyout")?.getBoundingClientRect().right ?? rect.right);
+      const left = origin - 2;
+      panel.style.left = Math.max(6, Math.min(left, window.innerWidth - panel.offsetWidth - 6)) + "px";
+      panel.style.top = Math.max(6, Math.min(rect.top, window.innerHeight - panel.offsetHeight - 6)) + "px";
+      panel.dataset.clamped = String(rect.top + panel.offsetHeight + 6 > window.innerHeight);
+      panel.style.setProperty("--menu-anchor-notch", Math.max(12, rect.top + rect.height / 2 - panel.getBoundingClientRect().top) + "px");
+    };
+    position();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(position) : null;
+    observer?.observe(panel);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [anchor, rail, narrow, inline]);
+  return <div ref={ref} hidden={hidden} className={inline ? "workspace-menu-inline" : `workspace-menu-flyout ${rail ? "workspace-menu-flyout-primary" : "workspace-menu-flyout-child"}`}
+    onPointerEnter={onEnter}>{children}</div>;
+}
+
 type Props = {
   page: string;
+  railOverride?: string;
+  mode?: "inline" | "flyout";
+  narrow?: boolean;
+  customOnly?: boolean;
+  id?: string;
   locale: Locale;
   token: string;
   /** Screen labels as the tabs and global search show them (includes tenant renames). */
@@ -31,9 +76,24 @@ type Props = {
  * own entries ("Özel"). It stays mounted on every page and width (CSS hides it below
  * 1280px). Activated-module entries are shared with the global search.
  */
-export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, sourceRail, onNavigate, onSelectModule, activatedModuleMenuItems }: Props) {
+export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, sourceRail, onNavigate, onSelectModule, activatedModuleMenuItems,
+  id, railOverride, mode, narrow, customOnly }: Props) {
   const english = locale === "en";
-  const menu = moduleForPage(page, sourceRail);
+  const menu = customOnly ? undefined : railOverride ? moduleMenus.find(({ railId }) => railId === railOverride) : moduleForPage(page, sourceRail);
+  const groupsId = useId();
+  const [child, setChild] = useState<{ group: string; anchor: HTMLButtonElement; pinned: boolean } | null>(null);
+  const childTimer = useRef<number | undefined>(undefined);
+  const cancelChildClose = () => window.clearTimeout(childTimer.current);
+  useLayoutEffect(() => () => window.clearTimeout(childTimer.current), []);
+  const closeChildSoon = () => {
+    cancelChildClose();
+    childTimer.current = window.setTimeout(() => setChild(current => current?.pinned ? current : null), 160);
+  };
+  const openChild = (group: string, anchor: HTMLButtonElement, pinned: boolean, focus = false) => {
+    cancelChildClose();
+    setChild(current => current?.group === group && current.pinned && pinned && !focus ? null : { group, anchor, pinned });
+    if (focus) requestAnimationFrame(() => document.getElementById(groupsId)?.querySelector<HTMLElement>("button")?.focus());
+  };
   const activeRow = subNavRowForPage(page);
   const title = menu ? menu.title[english ? 1 : 0] : "";
   const labelFor = (key: string) =>
@@ -67,9 +127,62 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
     if (rail) onNavigate(key, undefined, rail);
     else onNavigate(key);
   };
-  const renderRow = (key: string) => (
-    <button type="button" key={key} className={`workspace-subnav-item${key === activeRow ? " active" : ""}`}
-      aria-current={key === activeRow ? "page" : undefined} onClick={() => navigate(key)}>{labelFor(key)}</button>
+  const renderRow = (key: string) => {
+    const Icon = /customer|supplier|hr-/.test(key) ? Users : /inventory|warehouse/.test(key) ? Package
+      : /finance/.test(key) ? Landmark : /sales/.test(key) ? ShoppingCart : /settings|address/.test(key) ? Settings2 : FileText;
+    return <button type="button" key={key} className={`workspace-subnav-item${key === activeRow ? " active" : ""}`}
+      aria-current={key === activeRow ? "page" : undefined} onClick={() => navigate(key)}>{mode === "flyout" && <Icon size={15} aria-hidden="true" />}<span>{labelFor(key)}</span></button>;
+  };
+  const groups = (isFinance ? groupedFinanceRows : isDefinitions
+    ? definitionGroups.map(([group, keys]) => [group, rows.filter(key => keys.includes(key))] as const) : [])
+    .filter(([, groupRows]) => groupRows.length > 0);
+  const selectedGroup = groups.find(([group]) => group === child?.group);
+  if (mode) return (
+    <aside id={id} className={`workspace-subnav workspace-subnav-${mode}`} aria-label={title || (english ? "Custom menu" : "Özel menü")}
+      onKeyDown={event => {
+        if (!child || (event.key !== "Escape" && !(event.key === "ArrowLeft" && document.getElementById(groupsId)?.contains(event.target as Node)))) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setChild(null);
+        requestAnimationFrame(() => child.anchor.focus());
+      }}>
+      {menu && <nav aria-label={title} hidden={narrow && !!selectedGroup}>
+        {mode === "flyout" && <div className="workspace-subnav-group workspace-menu-flyout-caption">{title}</div>}
+        {groups.length ? groups.map(([group, groupRows]) => mode === "inline"
+          ? <details className="workspace-subnav-accordion" key={group} open={groupRows.includes(activeRow)}>
+              <summary>{group}</summary>{groupRows.map(renderRow)}
+            </details>
+          : <button key={group} type="button" className="workspace-subnav-item workspace-menu-group-trigger"
+              aria-expanded={child?.group === group} aria-controls={child?.group === group ? groupsId : undefined}
+              onPointerEnter={event => { if (!narrow && event.pointerType === "mouse" && !child?.pinned) openChild(group, event.currentTarget, false); }}
+              onPointerLeave={narrow ? undefined : closeChildSoon}
+              onKeyDown={event => { if (event.key === "ArrowRight") {
+                event.preventDefault(); openChild(group, event.currentTarget, true, true);
+              } }}
+              onClick={event => openChild(group, event.currentTarget, true, narrow || event.detail === 0)}>
+                <Folder size={15} aria-hidden="true" /><span>{group}</span><ChevronRight size={14} aria-hidden="true" />
+            </button>)
+          : rows.map(renderRow)}
+      </nav>}
+      {child && selectedGroup && <MenuFlyout anchor={child.anchor} narrow={narrow} onEnter={cancelChildClose}>
+        <div onPointerLeave={narrow ? undefined : closeChildSoon}>
+          <nav id={groupsId} aria-label={selectedGroup[0]}>
+            {narrow && <button type="button" className="workspace-subnav-item workspace-menu-back" onClick={() => {
+              setChild(null);
+              requestAnimationFrame(() => child.anchor.focus());
+            }}><ArrowLeft size={15} aria-hidden="true" />{english ? "Back" : "Geri"}</button>}
+            <div className="workspace-subnav-group workspace-menu-flyout-caption">{selectedGroup[0]}</div>
+            {selectedGroup[1].map(renderRow)}
+          </nav>
+        </div>
+      </MenuFlyout>}
+      {customOnly && <div className="workspace-subnav-custom">
+        <Suspense fallback={null}>
+          <TenantModuleNavigation items={activatedModuleMenuItems} page={page} onSelect={onSelectModule} />
+        </Suspense>
+        <TenantCustomMenuNavigation token={token} page={page} onSelect={onNavigate} />
+      </div>}
+    </aside>
   );
   return (
     <aside className="workspace-subnav" aria-label={english ? "Module menu" : "Modül menüsü"}>
