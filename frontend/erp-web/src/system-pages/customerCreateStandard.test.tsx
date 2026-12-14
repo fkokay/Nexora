@@ -318,7 +318,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     });
   });
 
-  it('searches countries, disables each dependent select until its prerequisite, and preserves the country value', async () => {
+  it('searches countries, clears city and district when the country changes, and preserves the explicit country value', async () => {
     await openCard();
     goTo('İletişim ve adres');
     expect(searchableTrigger('ulke').getAttribute('aria-haspopup')).toBe('listbox');
@@ -330,7 +330,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(searchableTrigger('ulke'));
     fireEvent.click(await screen.findByRole('option', { name: 'Türkiye (varsayılan)' }, T));
     expect(searchableTrigger('ulke').textContent).toContain('Türkiye (varsayılan)');
-    expect(searchableTrigger('il').disabled).toBe(true);
+    expect(searchableTrigger('il').disabled).toBe(false);
     expect(searchableTrigger('ilce').disabled).toBe(true);
     await pick('ulke', 'Türkiye');
     expect(searchableTrigger('il').disabled).toBe(false);
@@ -363,20 +363,24 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByRole('button', { name: 'Otomatik kod' })).toBeNull();
   });
 
-  it('new card with a primary address posts one request with the nested address and returns to the list', async () => {
+  it('the default country allows picking a province before a district and posts the unchanged nested address contract', async () => {
     await openNew();
     await fillNew('c-2001', 'Yeni Cari');
     goTo('İletişim ve adres');
-    await pick('ulke', 'Türkiye');
+    expect(searchableTrigger('ulke').textContent).toBe('Türkiye (varsayılan)');
+    await waitFor(() => expect(searchableTrigger('il').disabled).toBe(false), T);
+    expect(searchableTrigger('ilce').disabled).toBe(true);
     await pick('il', 'Konya');
+    await waitFor(() => expect(searchableTrigger('ilce').disabled).toBe(false), T);
+    await pick('ilce', 'Selçuklu');
     type('adresSatiri', 'Feritpaşa Mah.');
     type('adresEtiketi', 'Merkez');
     fireEvent.click(command('save'));
     await waitFor(() => expect(posts()).toHaveLength(1), T);
     const body = JSON.parse(posts()[0].body!);
     expect(body).toMatchObject({ code: 'C-2001', name: 'Yeni Cari', type: 'Customer', currencyCode: 'TRY', paymentTermDays: 30, isActive: true });
-    // Boş alt alanlar yazılmaz; sabit tür ve varsayılanlık yalnız adres giderken eklenir.
-    expect(body.address).toEqual({ countryCode: 'TR', city: 'Konya', addressLine: 'Feritpaşa Mah.', label: 'Merkez', kind: 'General', isDefault: true });
+    // The API gives a missing countryCode its Türkiye default; opening the tab does not set countryCode.
+    expect(body.address).toEqual({ city: 'Konya', district: 'Selçuklu', addressLine: 'Feritpaşa Mah.', label: 'Merkez', kind: 'General', isDefault: true });
     expect(Object.keys(body).filter((key) => key.includes('.'))).toEqual([]);
     expect(writes().filter((call) => call.method === 'PUT')).toEqual([]);
     await waitFor(() => expect(navigations).toHaveLength(1), T);
@@ -411,8 +415,12 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(screen.getByRole('button', { name: 'İlçe seçimini temizle' }));
     expect(searchableTrigger('ilce').textContent).toBe('Seçin');
     // Listede olmayan değer (yurt dışı adres) yazıldığı gibi seçilebilir.
+    await pick('ulke', 'Almanya');
+    expect(searchableTrigger('il').textContent).toBe('Seçin');
+    expect(searchableTrigger('ilce').disabled).toBe(true);
     await pick('il', 'Berlin');
     expect(searchableTrigger('il').textContent).toBe('Berlin');
+    await waitFor(() => expect(searchableTrigger('ilce').disabled).toBe(false), T);
   });
 
   it('opening the card with tab=Adresler activates the Adresler tab', async () => {
@@ -423,9 +431,12 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(await screen.findByText('Feritpaşa Mah.', { selector: '.tenant-page-data-grid td' }, T)).toBeTruthy();
   });
 
-  it('new card without an address sends no address object', async () => {
+  it('viewing the default country on a new card does not create an address', async () => {
     await openNew();
     await fillNew('c-2002', 'Adressiz');
+    goTo('İletişim ve adres');
+    expect(searchableTrigger('ulke').textContent).toBe('Türkiye (varsayılan)');
+    expect(writes()).toEqual([]);
     fireEvent.click(command('save'));
     await waitFor(() => expect(posts()).toHaveLength(1), T);
     const body = JSON.parse(posts()[0].body!);

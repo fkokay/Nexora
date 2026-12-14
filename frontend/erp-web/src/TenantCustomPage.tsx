@@ -1337,12 +1337,9 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
     ? component.id === "cariGrubu" ? "group" : component.id === "anaFirma" ? "parent"
       : component.id === "eFaturaEtiketi" ? "recipient-alias" : undefined
     : undefined;
-  // Primary-address prerequisites: the display fallback is not a selected country.
-  const addressPrerequisite = runtime?.customerCardStandard
-    ? component.id === "il" && !textValue(runtime.inputValues.ulke).trim() ? "Önce ülke seçin."
-      : component.id === "ilce" && (!textValue(runtime.inputValues.ulke).trim() || !textValue(runtime.inputValues.il).trim()) ? "Önce il seçin."
-        : undefined
-    : undefined;
+  // An unmodified primary country means the real Türkiye default; only the district needs a province first.
+  const addressPrerequisite = runtime?.customerCardStandard && component.id === "ilce" && !textValue(runtime.inputValues.il).trim()
+    ? "Önce il seçin." : undefined;
   return <PageInput key={component.id} component={component} props={props} style={style}
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
     error={error} disabled={componentDisabled(component, runtime) || Boolean(addressPrerequisite)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
