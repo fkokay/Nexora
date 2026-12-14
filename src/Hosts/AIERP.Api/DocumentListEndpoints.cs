@@ -19,6 +19,10 @@ public static class DocumentListEndpoints
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
             (page, pageSize) = Clamp(page, pageSize);
+            if (status is { } requestedStatus && !Enum.IsDefined(requestedStatus))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Geçerli bir iade durumu seçin."] });
+            if (dateFrom > dateTo)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
             var query = db.SalesReturns.AsNoTracking().Where(x => x.TenantId == tenantId);
             if (status is { } returnStatus) query = query.Where(x => x.Status == returnStatus);
             if (dateFrom is { } startDate) query = query.Where(x => x.ReturnDate >= startDate);

@@ -79,6 +79,10 @@ public sealed class DocumentListEndpointsIntegrationTests
         Assert.Equal(0, wrongWarehouse.RootElement.GetProperty("totalCount").GetInt32());
         using var otherTenantRow = await GetJsonAsync(client, "/api/sales/returns/?dateFrom=2026-11-12&dateTo=2026-11-12");
         Assert.Equal(0, otherTenantRow.RootElement.GetProperty("totalCount").GetInt32());
+        using var reversed = await client.GetAsync("/api/sales/returns/?dateFrom=2026-11-13&dateTo=2026-11-12");
+        using var unknown = await client.GetAsync("/api/sales/returns/?status=99");
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
     }
 
     [Fact]

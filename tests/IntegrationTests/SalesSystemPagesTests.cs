@@ -440,6 +440,10 @@ public sealed class SalesSystemPagesTests
             Assert.Equal(1, result.GetProperty("totalCount").GetInt32());
             Assert.Equal(code, Assert.Single(result.GetProperty("items").EnumerateArray()).GetProperty("code").GetString());
         }
+        using var reversed = await client.GetAsync("/api/sales/invoices/?dateFrom=2026-11-15&dateTo=2026-11-14");
+        using var unknown = await client.GetAsync("/api/sales/invoices/?status=99");
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Reader, "TenantUser");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(baseQuery)).StatusCode);
     }

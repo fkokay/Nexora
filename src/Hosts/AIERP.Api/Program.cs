@@ -4881,6 +4881,10 @@ salesInvoices.MapGet("/", async (string? q, Guid? customerId, SalesInvoiceStatus
     var userId = GetUserId(principal);
     if (userId is null) return Results.Forbid();
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+    if (status is { } requestedStatus && !Enum.IsDefined(requestedStatus))
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Geçerli bir fatura durumu seçin."] });
+    if (dateFrom > dateTo)
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
     var query = db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId);
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!, "erp.sales-invoices.read", "erp.sales-invoices", query, x => x.Status, x => x.CustomerId) ?? query;
     if (customerId.HasValue) query = query.Where(x => x.CustomerId == customerId.Value);
