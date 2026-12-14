@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
-import { FilterX, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { FilterResetButton } from "./FilterResetButton";
 import { ListPageHeader } from "./ListPageHeader";
 import { WorkspaceFilterGlyph } from "./WorkspaceFilterGlyph";
 import { workspaceLeadingLaneStyle } from "./listWorkspaceGeometry";
@@ -11,7 +12,7 @@ import "../page-templates/list-workspace.css";
 export function NativeListWorkspace({ title, description, search, notices, commands, filters, footer, children }: {
   title: string; description?: string; search?: ReactNode; notices?: ReactNode; commands?: ReactNode; children: ReactNode;
   footer?: ReactNode;
-  filters?: { id: string; label: string; open: boolean; content: ReactNode; leadingToggle?: () => void; reset?: { label: string; enabled: boolean; run: () => void } };
+  filters?: { id: string; label: string; open: boolean; content: ReactNode; leadingToggle?: () => void; reset: { label: string; enabled: boolean; run: () => void } };
 }) {
   const workspace = useRef<HTMLDivElement>(null);
   useListWorkspaceHeight(workspace, true);
@@ -22,7 +23,7 @@ export function NativeListWorkspace({ title, description, search, notices, comma
           {notices}
           <div className="list-workspace" style={workspaceLeadingLaneStyle} data-filters-open={filters?.open ?? false} ref={workspace}>
             {filters && <aside id={filters.id} className="list-workspace-filters" aria-label={filters.label} hidden={!filters.open}>
-              <div className="list-workspace-filter-header"><h2>{filters.label}</h2>{filters.reset && <button className="list-workspace-filter-reset" type="button" disabled={!filters.reset.enabled} onClick={filters.reset.run}><FilterX size={14} aria-hidden /> {filters.reset.label}</button>}</div>
+              <div className="list-workspace-filter-header"><h2>{filters.label}</h2><FilterResetButton {...filters.reset} /></div>
               <div className="list-workspace-extra-filters">{filters.content}</div>
             </aside>}
             <div className="list-workspace-results">

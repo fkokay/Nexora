@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleDollarSign } from "lucide-react";
+import { FilterResetButton } from "./list-page/FilterResetButton";
 import { api } from "./erpApi";
 import { localDateString } from "./dateUtils";
 import AdvancedDataGrid from "./AdvancedDataGrid";
@@ -16,6 +17,7 @@ type Result = { rows: Row[]; total: number; totalQuantity?: number; totalValue?:
 type Warehouse = { id: string; code: string; name: string; isActive?: boolean };
 type Category = { id: string; name: string; isActive?: boolean };
 const today = localDateString();
+const yearStart = today.slice(0, 4) + "-01-01";
 const columns: Record<Kind, [string, string][]> = {
   balance: [["stockCode", "Stok kodu"], ["stockName", "Stok adı"], ["warehouseName", "Depo"], ["quantity", "Miktar"], ["unitCode", "Birim"], ["unitCost", "Birim maliyet"], ["value", "Değer"]],
   movement: [["stockCode", "Stok"], ["opening", "Açılış"], ["inQuantity", "Giriş"], ["outQuantity", "Çıkış"], ["closing", "Kapanış"], ["value", "Değer"]],
@@ -35,7 +37,8 @@ const englishLabels: Record<string, string> = {
 const money = (value: number) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
 export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: string; kind: Kind; locale?: "tr" | "en" }) {
-  const [from, setFrom] = useState(new Date().getFullYear() + "-01-01"), [to, setTo] = useState(today), [asOf, setAsOf] = useState(today);
+  const [from, setFrom] = useState(yearStart), [to, setTo] = useState(today), [asOf, setAsOf] = useState(today);
+  const [resetRevision, setResetRevision] = useState(0);
   const [warehouse, setWarehouse] = useState(""), [source, setSource] = useState(""), [target, setTarget] = useState("");
   const [category, setCategory] = useState(""), [search, setSearch] = useState(""), [hideZero, setHideZero] = useState(true);
   const [data, setData] = useState<Result>({ rows: [], total: 0 }), [error, setError] = useState(""), [reload, setReload] = useState(0);
@@ -50,7 +53,7 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
     });
     return () => { alive = false; };
   }, [token]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     const params = new URLSearchParams();
     if (kind === "balance" || kind === "location") params.set("asOfDate", asOf);
     else { params.set("fromDate", from); params.set("toDate", to); }
@@ -61,9 +64,18 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
     if (search) params.set("q", search);
     if (kind === "balance") params.set("hideZero", String(hideZero));
     const base = kind === "balance" ? "/api/stock/reports/balances" : kind === "movement" ? "/api/stock/reports/movements" : kind === "location" ? "/api/warehouses/reports/locations" : "/api/warehouses/reports/transfers";
-    try { setData(await api<Result>(base + "?" + params, token)); setError(""); } catch (e) { setError((e as Error).message); }
+    try {
+      const result = await api<Result>(base + "?" + params, token, { signal });
+      if (!signal.aborted) { setData(result); setError(""); }
+    } catch (e) {
+      if (!signal.aborted) setError((e as Error).message);
+    }
   }, [token, kind, asOf, from, to, warehouse, source, target, category, search, hideZero, reload]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
   const exportExcel = async () => {
     const XLSX = await import("xlsx");
     const labels = columns[kind], workbook = XLSX.utils.book_new();
@@ -71,6 +83,13 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
     XLSX.writeFileXLSX(workbook, kind + "-raporu.xlsx");
   };
   const english = locale === "en";
+  const filtersChanged = (kind === "balance" || kind === "location" ? asOf !== today : from !== yearStart || to !== today)
+    || !!(warehouse || source || target || category || search) || (kind === "balance" && !hideZero);
+  const resetFilters = () => {
+    setFrom(yearStart); setTo(today); setAsOf(today);
+    setWarehouse(""); setSource(""); setTarget(""); setCategory(""); setSearch(""); setHideZero(true);
+    setResetRevision((value) => value + 1);
+  };
   return <main className="list-v2 inventory-reports-page">
     <PageCommandsSlot commands={{ refresh: { run: () => setReload(x => x + 1) }, export: { run: () => void exportExcel() } }} />
     <ListPageHeader title={titles[kind][english ? 1 : 0]} description={english ? "Review tenant stock and warehouse activity." : "Stok ve depo hareketlerini seçilen ölçütlere göre inceleyin."} count={data.total} countLabel={english ? "rows" : "satır"} />
@@ -87,9 +106,10 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
       {kind === "transfer" && <><label>{english ? "Source warehouse" : "Çıkış deposu"}<select aria-label={english ? "Source warehouse" : "Çıkış deposu"} value={source} onChange={e => setSource(e.target.value)}><option value="">{english ? "All" : "Tümü"}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label><label>{english ? "Target warehouse" : "Varış deposu"}<select aria-label={english ? "Target warehouse" : "Varış deposu"} value={target} onChange={e => setTarget(e.target.value)}><option value="">{english ? "All" : "Tümü"}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label><label>{english ? "Search" : "Ara"}<input aria-label={english ? "Search" : "Ara"} value={search} onChange={e => setSearch(e.target.value)} /></label></>}
       {(kind === "balance" || kind === "movement") && <><label>{english ? "Category" : "Kategori"}<select aria-label={english ? "Category" : "Kategori"} value={category} onChange={e => setCategory(e.target.value)}><option value="">{english ? "All categories" : "Tüm kategoriler"}</option>{categories.map(row => <option key={row.id} value={row.name}>{row.name}</option>)}</select></label>{kind === "movement" && <label>{english ? "Search stock" : "Stok ara"}<input aria-label={english ? "Search stock" : "Stok ara"} value={search} onChange={e => setSearch(e.target.value)} /></label>}</>}
       {kind === "balance" && <label className="inventory-report-check"><input aria-label={english ? "Hide zero" : "Sıfır bakiyeleri gizle"} type="checkbox" checked={hideZero} onChange={e => setHideZero(e.target.checked)} />{english ? "Hide zero" : "Sıfır bakiyeleri gizle"}</label>}
+      <FilterResetButton label={english ? "Reset" : "Sıfırla"} enabled={filtersChanged} run={resetFilters} />
     </div>
     {error && <div role="alert" className="alert inline-alert">{error}</div>}
-    <AdvancedDataGrid gridId={"inventory-report-" + kind} hideExport enableRowSelection={false}><table className="customer-table"><thead><tr>{columns[kind].map(([key, label]) => <th key={key}>{english ? englishLabels[label] ?? label : label}</th>)}</tr></thead><tbody>{data.rows.map((row, i) => <tr key={String(row.id ?? `${row.stockItemId ?? row.stockCode}-${row.warehouseId ?? row.locationCode ?? i}`)}>{columns[kind].map(([key]) => <td key={key}>{typeof row[key] === "number" ? money(row[key] as number) : row[key]}</td>)}</tr>)}</tbody></table></AdvancedDataGrid>
+    <AdvancedDataGrid key={resetRevision} gridId={"inventory-report-" + kind} hideExport enableRowSelection={false}><table className="customer-table"><thead><tr>{columns[kind].map(([key, label]) => <th key={key}>{english ? englishLabels[label] ?? label : label}</th>)}</tr></thead><tbody>{data.rows.map((row, i) => <tr key={String(row.id ?? `${row.stockItemId ?? row.stockCode}-${row.warehouseId ?? row.locationCode ?? i}`)}>{columns[kind].map(([key]) => <td key={key}>{typeof row[key] === "number" ? money(row[key] as number) : row[key]}</td>)}</tr>)}</tbody></table></AdvancedDataGrid>
     {kind === "location" && <section className="inventory-report-totals"><strong>{english ? "Totals" : "Toplamlar"}</strong><span>{english ? "Value" : "Değer"}: {money(data.totalValue ?? 0)}</span></section>}
   </main>;
 }

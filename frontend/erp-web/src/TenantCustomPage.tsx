@@ -4713,14 +4713,54 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
         workspaceKind={standardWorkspace} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
-        reportTotals={reportTotals} recordFacts={recordFacts} filterReset={filterView ? {
-          enabled: filterView.values.search.trim() !== "" || filterView.filters.some((field) => !isEmptyFilterValue(filterView.values.values[field.key]))
-            || deliveryInputs.some((input) => String(runtime.inputValues[input.id] ?? "") !== ""),
-          run: () => {
-            filterView.onClearAll();
-            for (const input of deliveryInputs) runtime.changeInput(input.id, "");
-          },
-        } : undefined}
+        reportTotals={reportTotals} recordFacts={recordFacts} filterReset={(inputIds, metricTargets) => {
+          const ids = [...new Set([...inputIds, ...metricTargets]
+            .filter((id) => inputById[id]).map((id) => {
+              const target = inputById[id].props?.fillsInput;
+              return typeof target === "string" && inputById[target] ? target : id;
+            }))];
+          const resets = filterBars.flatMap((bar) => {
+            const isPanelBar = bar.id === listLayout.filters?.id && !!filterView;
+            const metricKeys = metricTargets.filter((target) => target.startsWith(bar.id + ".")).map((target) => target.slice(bar.id.length + 1));
+            if (!isPanelBar && !metricKeys.length) return [];
+            const model = filterBarModel(bar, states);
+            if (!model) return [];
+            const defaults = Object.fromEntries(model.filters.filter((field) => isPanelBar || metricKeys.includes(field.key))
+              .map((field) => [field.key, field.defaultFirst ? firstChoiceValue(field.choices) ?? "" : undefined]));
+            const clearSearch = isPanelBar && model.search;
+            const changed = (clearSearch && model.values.search.trim() !== "") || Object.entries(defaults).some(([key, value]) =>
+              value ? model.values.values[key] !== value : !isEmptyFilterValue(model.values.values[key]));
+            return [{ id: bar.id, defaults, clearSearch, changed }];
+          });
+          if (!ids.length && !resets.length) return undefined;
+          return {
+            enabled: ids.some((id) => runtime.inputValues[id] !== current.defaults[id]) || resets.some((item) => item.changed),
+            run: () => {
+              // Drop overrides so bound date, checkbox, and lookup defaults keep their original behavior.
+              setTouched((previous) => without(previous, ids));
+              setLookupState((previous) => without(previous, ids));
+              setValidationErrors((previous) => without(previous, ids));
+              setFilterValues((previous) => {
+                const next = { ...previous };
+                for (const { id, defaults, clearSearch } of resets) {
+                  const bar = previous[id] ?? EMPTY_FILTER_VALUES;
+                  const values = { ...bar.values };
+                  for (const [key, value] of Object.entries(defaults)) {
+                    if (value === undefined) delete values[key]; else values[key] = value;
+                  }
+                  next[id] = { search: clearSearch ? "" : bar.search, values };
+                }
+                return next;
+              });
+              if (list.name) {
+                const tableName = list.name;
+                setTablePages((previous) => without(previous, [tableName]));
+                runtime.select(tableName, null);
+                runtime.selectMany(tableName, []);
+              }
+            },
+          };
+        }}
         notices={<>
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}

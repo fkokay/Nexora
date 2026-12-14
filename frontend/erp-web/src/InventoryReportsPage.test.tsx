@@ -11,6 +11,28 @@ afterEach(() => { cleanup(); apiMock.mockReset(); });
 apiMock.mockImplementation((path: string) => path.startsWith("/api/") && !path.includes("/reports/") ? Promise.resolve([]) : Promise.resolve({ rows: [], total: 0 }));
 
 describe("Inventory reports", () => {
+  it.each([
+    ["balance", "Tarih itibarıyla", "asOfDate"],
+    ["location", "Tarih itibarıyla", "asOfDate"],
+    ["movement", "Başlangıç tarihi", "fromDate"],
+    ["transfer", "Başlangıç tarihi", "fromDate"],
+  ] as const)("resets the %s filters to the default query", async (kind, label, param) => {
+    apiMock.mockImplementation(async (path: string) => path.includes("/reports/") ? { rows: [], total: 0 } : []);
+    render(<InventoryReportsPage token="token" kind={kind} />, { wrapper: CommandProvider });
+    const reset = screen.getByRole<HTMLButtonElement>("button", { name: "Sıfırla" });
+    const date = screen.getByLabelText<HTMLInputElement>(label);
+    const initial = date.value;
+    expect(reset.disabled).toBe(true);
+    fireEvent.change(date, { target: { value: "2025-10-01" } });
+    expect(reset.disabled).toBe(false);
+    await waitFor(() => expect(apiMock.mock.calls.at(-1)?.[0]).toContain(`${param}=2025-10-01`));
+    fireEvent.click(reset);
+    expect(reset.disabled).toBe(true);
+    expect(date.value).toBe(initial);
+    await waitFor(() => expect(apiMock.mock.calls.at(-1)?.[0]).toContain(`${param}=${initial}`));
+    expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
   it("loads stock balance filters and renders direct grid headers and totals", async () => {
     apiMock.mockImplementation(async (path: string) => {
       if (path.startsWith("/api/warehouses/")) return [{ id: "wh1", code: "MRK", name: "Merkez" }];

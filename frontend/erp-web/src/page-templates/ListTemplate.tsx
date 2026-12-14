@@ -1,10 +1,11 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Ban, CheckCircle2, Eye, FilterX, History, PlusCircle } from "lucide-react";
+import { Ban, CheckCircle2, Eye, History, PlusCircle } from "lucide-react";
 import "./list-workspace.css";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, useListMode } from "./listResponsive";
 import { useFillHeight } from "./useFillHeight";
 import { WorkspaceFilterGlyph } from "../list-page/WorkspaceFilterGlyph";
+import { FilterResetButton } from "../list-page/FilterResetButton";
 import { workspaceLeadingLaneStyle } from "../list-page/listWorkspaceGeometry";
 import { useListWorkspaceHeight } from "./useListWorkspaceHeight";
 import { InlineListMetricContext } from "../custom-page/MetricCard";
@@ -33,7 +34,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   filtersRequired?: boolean;
   hasFilterFields: boolean;
   isFilterControlVisible?: (component: C) => boolean;
-  filterReset?: { enabled: boolean; run: () => void };
+  filterReset?: (inputIds: string[], metricTargets: string[]) => { enabled: boolean; run: () => void } | undefined;
   reportTotals?: ReactNode;
   recordFacts?: ReactNode;
   /** A filter control at the leading edge does not move when its sidebar is opened. */
@@ -42,7 +43,6 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const listRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const filterId = useId();
-  const [filtersOpen, setFiltersOpen] = useState(() => filtersRequired || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 880px)").matches);
   const mode = useListMode(listRef);
   const mainRef = useRef<HTMLDivElement>(null);
   const stacked = useListMode(mainRef) !== "full";
@@ -94,6 +94,15 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     && screenKey !== "inventory-stock-movements" && screenKey !== "crm-opportunities" && screenKey !== "sales-deliveries"
     ? visibleMetrics.filter((item) => !metricFilters.includes(item)) : [];
   const hasSidebarFilters = hasSidebarFields || (useStandardWorkspace && hasInlineFilters) || metricFilters.length > 0;
+  const sidebarInputIds = useStandardWorkspace ? aboveControls.flatMap((control) =>
+    filterControlVisible(control) ? (control.type === "input" ? [control.id] : inputIds(control)) : [])
+    .filter((id) => {
+      const input = inputById.get(id);
+      return !!input && !isHiddenInput(input) && filterControlVisible(input);
+    }) : [];
+  const reset = hasSidebarFilters ? filterReset?.(sidebarInputIds, metricFilters.map((item) => String(item.props?.filterInput))) : undefined;
+  const [filtersOpen, setFiltersOpen] = useState(() => filtersRequired || sidebarInputIds.some((id) => inputById.get(id)?.props?.required === true)
+    || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 880px)").matches);
   const showDetail = !workspace && !!detail && detailOpen;
   const drawAboveControl = (item: C) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>;
   const footerRefresh = workspace ? actions.find((action) => action.command === "refresh") : undefined;
@@ -130,9 +139,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
         {hasSidebarFilters && <aside className="list-workspace-filters" id={filterId} aria-label="Filtre paneli" hidden={!filtersOpen}>
           <div className="list-workspace-filter-header">
             <h2>Filtre</h2>
-            {filterReset && <button type="button" className="list-workspace-filter-reset" disabled={!filterReset.enabled} onClick={filterReset.run}>
-              <FilterX size={14} aria-hidden="true" /> Sıfırla
-            </button>}
+            {reset && <FilterResetButton {...reset} />}
           </div>
           {useStandardWorkspace && hasInlineFilters && <div className="list-workspace-extra-filters">
             {aboveControls.map(drawAboveControl)}
