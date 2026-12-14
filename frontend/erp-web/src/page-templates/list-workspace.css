@@ -33,14 +33,17 @@
   --list-workspace-filter-width: 350px;
   --list-workspace-footer-height: 43px;
   --list-workspace-footer-control: 32px;
-  --list-workspace-inner-corner: max(0px, calc(var(--nx-radius-card) - 1px));
+  --list-workspace-frame-corner: calc(var(--nx-radius-card) + 2px);
+  --list-workspace-inner-corner: max(0px, calc(var(--list-workspace-frame-corner) - 1px));
+  /* Give the single outer edge more contrast than the grid separators. */
+  --list-workspace-frame-border: color-mix(in srgb, var(--dg-border-color) 82%, var(--nx-text));
   --list-workspace-results-start-corner: 0px;
   display: grid;
   grid-template-columns: var(--list-workspace-filter-width) minmax(0, 1fr);
   align-items: stretch;
   min-width: 0;
-  border: 1px solid var(--dg-border-color);
-  border-radius: var(--nx-radius-card);
+  border: 1px solid var(--list-workspace-frame-border);
+  border-radius: var(--list-workspace-frame-corner);
   background: var(--dg-row-bg);
 }
 .list-workspace[data-filters-open="false"] {
