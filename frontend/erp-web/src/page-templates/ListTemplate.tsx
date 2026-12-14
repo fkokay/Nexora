@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Ban, CheckCircle2, Eye, History, PlusCircle } from "lucide-react";
 import "./list-workspace.css";
+import "../list-page/report-grid-summary.css";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, useListMode } from "./listResponsive";
 import { useFillHeight } from "./useFillHeight";

@@ -8,6 +8,7 @@ import { workspaceLeadingLaneStyle } from "./listWorkspaceGeometry";
 import { useListWorkspaceHeight } from "../page-templates/useListWorkspaceHeight";
 import "../page-templates/page-templates.css";
 import "../page-templates/list-workspace.css";
+import "./report-grid-summary.css";
 
 /** Use the same list surface for code-owned pages without introducing a Studio layout. */
 export function NativeListWorkspace({ title, description, search, notices, commands, filters, footer, children, className }: {

@@ -1,29 +1,92 @@
+/* Report totals are a single band, not additional cards or pageable rows. */
+.report-grid-summary,
+#root .list-workspace-results .list-workspace-report-totals,
+#root .tenant-page-grid-totals {
+  --report-total-line: var(--dg-border-color, var(--nx-line));
+  --report-total-surface: var(--dg-toolbar-bg, var(--nx-table-head));
+  --report-total-label: var(--nx-muted);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-block: 1px solid var(--report-total-line);
+  border-radius: 0;
+  background: var(--report-total-surface);
+  color: var(--nx-text);
+  font: 500 12px/1.4 var(--nx-font);
+}
+
 .report-grid-summary {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  box-sizing: border-box;
-  display: flex;
-  justify-content: flex-end;
-  width: 100%;
-  min-width: 0;
-  padding: 10px 14px;
-  border-block-start: 1px solid var(--dg-border-color, var(--nx-line));
-  background: var(--dg-footer-bg, var(--nx-table-head));
-  color: var(--nx-text);
-  font-size: 12px;
-  line-height: 1.45;
+  inline-size: 100%;
+  container: report-totals / inline-size;
 }
-.report-grid-summary-content { max-width: 100%; }
-.report-grid-summary-title, .report-grid-summary-group-title { margin-block-end: 4px; font-weight: 650; }
-.report-grid-summary-title { font-size: 13px; }
-.report-grid-summary-title::after { content: ":"; }
-.report-grid-summary-groups { display: flex; flex-wrap: wrap; gap: 10px 24px; }
-.report-grid-summary-group { max-width: 100%; }
-.report-grid-summary dl { display: grid; gap: 2px; margin: 0; }
-.report-grid-summary dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; }
-.report-grid-summary dt { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
-.report-grid-summary dt::after { content: ":"; }
-.report-grid-summary dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.report-grid-summary-content {
+  display: grid;
+  grid-template-columns: minmax(108px, 13%) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 14px;
+}
+.report-grid-summary :is(.report-grid-summary-title, .report-grid-summary-group-title) { margin: 0; font-size: 13px; line-height: 1.4; font-weight: 650; }
+.report-grid-summary .report-grid-summary-group-title { padding: 0 10px 4px; font-size: 12px; }
+.report-grid-summary-groups { min-inline-size: 0; }
+.report-grid-summary-group + .report-grid-summary-group {
+  margin-block-start: 6px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--report-total-line);
+}
+
+.report-grid-summary dl,
+#root .list-workspace-results .list-workspace-report-totals,
+#root .tenant-page-grid-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: 6px 0;
+  margin: 0;
+}
+.report-grid-summary dl > div,
+#root .list-workspace-results .list-workspace-report-totals > div,
+#root .tenant-page-grid-totals > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-inline-size: 0;
+  padding-inline: 10px;
+  border-inline-start: 1px solid var(--report-total-line);
+}
+.report-grid-summary dl > div[data-emphasis="primary"] {
+  border-inline-start: 2px solid var(--nx-brand-accent, var(--report-total-line));
+}
+.report-grid-summary dt,
+#root .list-workspace-results .list-workspace-report-totals dt,
+#root .tenant-page-grid-totals dt {
+  color: var(--report-total-label);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.report-grid-summary dd,
+#root .list-workspace-results .list-workspace-report-totals dd,
+#root .tenant-page-grid-totals dd {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--nx-text);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.report-grid-summary [data-emphasis="primary"] dd { font-weight: 750; }
+
+@container report-totals (max-width: 620px) {
+  .report-grid-summary-content { grid-template-columns: minmax(0, 1fr); }
+}
+@container report-totals (max-width: 390px) {
+  .report-grid-summary dl { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .report-grid-summary-group:has(.report-grid-summary-group-title) dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-grid-summary dl > div { padding-inline-end: 0; }
+}
 .list-workspace-summary-cards { flex: 1 1 0; min-height: 0; overflow: auto; }
 .list-workspace-results .list-workspace-summary-cards > .list-cards { flex: none; overflow: visible; }

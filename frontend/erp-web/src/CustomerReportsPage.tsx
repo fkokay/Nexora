@@ -118,13 +118,13 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const agingSummary = aging && <ReportGridSummary label="Döviz bazında toplamlar" groups={totals.map(([currencyCode, values]) => ({
     key: currencyCode,
     title: "Toplam · " + currencyCode,
-    entries: agingBuckets.map(([bucket, label]) => [label, money(values[bucket] ?? 0, currencyCode)] as const),
+    entries: agingBuckets.map(([bucket, label]) => [label, money(values[bucket] ?? 0, currencyCode), bucket === "total" ? "primary" : undefined] as const),
   }))} />;
   const balanceSummary = !aging && <ReportGridSummary label="Bakiye toplamları" groups={[{
     key: "balance",
     entries: ([["debit", "Toplam borç bakiye"], ["credit", "Toplam alacak bakiye"], ["net", "Net (B/A)"]] as const).map(([key, label]) => {
       const values = Object.entries(data.totals[key] ?? {});
-      return [label, values.length > 0 ? values.map(([c, n]) => key === "net" ? money(Math.abs(n), c) + (n < 0 ? " A" : " B") : money(n, c)).join(" · ") : null] as const;
+      return [label, values.length > 0 ? values.map(([c, n]) => key === "net" ? money(Math.abs(n), c) + (n < 0 ? " A" : " B") : money(n, c)).join(" · ") : null, key === "net" ? "primary" : undefined] as const;
     }),
   }]} />;
   const select = (setter: (value: string) => void) => (value: string) => { setter(value); resetPage(); };
