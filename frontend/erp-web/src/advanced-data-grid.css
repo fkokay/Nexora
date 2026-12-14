@@ -51,7 +51,7 @@ body:has(.advanced-grid-menu[open]:not(.list-workspace-settings-menu))::before{c
   width: 10px;
   transform: translateX(-50%);
   pointer-events: none;
-  color: var(--erp-text, #0a192f);
+  color: var(--nx-text);
 }
 .list-workspace-column-drop-marker::before,
 .list-workspace-column-drop-marker::after {

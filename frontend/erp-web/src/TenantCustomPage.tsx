@@ -4942,8 +4942,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     && page.source === "override" && page.code === "@sales-deliveries" && compatibleDeliveryListOverride(components);
   return <main className={`tenant-custom-page${previewId ? " is-preview" : ""}`} data-system-screen={systemScreenKey === "customer-ledger" || systemScreenKey === "crm-opportunities" ? systemScreenKey : undefined} data-ledger-standard={standardLedger ? "" : undefined}
     data-payment-terms-standard={standardPaymentTerms && pageTemplate?.name === "list" ? "" : undefined}
-    data-flat-standard-list={(page.source === "standard" || adaptDeliveryOverride) && !previewId && systemScreenKey
-      ? FLAT_STANDARD_LIST_KEYS.has(systemScreenKey) ? systemScreenKey : pageTemplate?.name === "list" ? "standard-list" : undefined
+    data-flat-standard-list={(page.source === "standard" || adaptDeliveryOverride) && !previewId && systemScreenKey && isV2
+      && pageTemplate?.name === "list" && hasListSlot(components)
+      ? FLAT_STANDARD_LIST_KEYS.has(systemScreenKey) ? systemScreenKey : "standard-list"
       : undefined}>
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}

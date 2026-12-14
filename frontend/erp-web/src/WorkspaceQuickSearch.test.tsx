@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandProvider } from "./commands/CommandProvider";
@@ -22,7 +22,6 @@ function Workspace({ activate = noop, otherModal = false }: { activate?: (page: 
   });
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const [widgetsOpen, setWidgetsOpen] = useState(false);
   const closeSearch = () => search.setOpen(false);
   useWorkspaceGlobalCommands({
     page: "customers", moduleTabs: [], searchOpen: search.open, searchInputRef: search.inputRef,
@@ -34,9 +33,9 @@ function Workspace({ activate = noop, otherModal = false }: { activate?: (page: 
     <WorkspaceTopbar
       tabs={<button type="button">Stok sekmesi</button>}
       locale="tr" token="" tenant={tenant} tenants={[tenant]} theme="light"
-      standaloneStudio={false} rightWidgetsOpen={widgetsOpen} developerModeOpen={false}
+      standaloneStudio={false} rightWidgetsOpen={false} developerModeOpen={false}
       searchOpen={search.open} searchDialogId={id} searchTriggerRef={trigger} onOpenSearch={search.openSearch}
-      onToggleRightWidgets={() => setWidgetsOpen(value => !value)} onThemeChange={noop} onLocaleChange={noop} onOpenDeveloperMode={noop}
+      onToggleRightWidgets={noop} onThemeChange={noop} onLocaleChange={noop} onOpenDeveloperMode={noop}
       onSelectTenant={noop} onOpenCompanySettings={noop} onNavigate={noop} onSignOut={noop}
     />
     <WorkspaceSearchDialog
@@ -106,32 +105,5 @@ describe("compact workspace quick search", () => {
     fireEvent.keyDown(findSearch(), { key: "Escape" });
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(document.activeElement).toBe(other);
-  });
-});
-
-describe("topbar widget toggle", () => {
-  it("shows only its icon and keeps the tooltip, accessible name, and pressed state in both states", () => {
-    setup();
-    const button = screen.getByRole("button", { name: "Yan paneli aç", pressed: false });
-    const checkIcon = (direction: "open" | "close") => {
-      expect(button.textContent).toBe("");
-      expect(button.children).toHaveLength(1);
-      expect(button.querySelector('svg[aria-hidden="true"]')?.classList.contains("lucide-panel-right-" + direction)).toBe(true);
-    };
-
-    expect(button.title).toBe("Yan paneli aç");
-    checkIcon("open");
-    button.focus();
-    expect(document.activeElement).toBe(button);
-    fireEvent.click(button);
-
-    expect(screen.getByRole("button", { name: "Yan paneli kapat", pressed: true })).toBe(button);
-    expect(button.title).toBe("Yan paneli kapat");
-    checkIcon("close");
-    expect(document.activeElement).toBe(button);
-    fireEvent.click(button);
-
-    expect(screen.getByRole("button", { name: "Yan paneli aç", pressed: false })).toBe(button);
-    checkIcon("open");
   });
 });

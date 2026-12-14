@@ -19,7 +19,7 @@
 .op-editor-info,.op-editor-section-body,.op-editor-summary{padding:14px 16px;min-width:0;}
 .op-editor-info fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px 16px;min-width:0;}
 .op-editor-info label{min-width:0;display:block;font-size:.82rem;font-weight:600;}
-.op-editor-info label>span[aria-hidden]{color:var(--nx-bad,#a72929);}
+.op-editor-info label>span[aria-hidden]{color:var(--nx-bad);}
 .op-editor-info label>input,.op-editor-info label>textarea,.op-editor-info [data-picker-trigger]{display:block;width:100%;margin-top:5px;}
 .op-editor-info input,.op-editor-info textarea,.op-editor-status select,.op-editor-section-body td select{min-width:0;border:1px solid var(--nx-line);border-radius:6px;padding:7px 9px;background:var(--nx-surface);color:var(--nx-text);font:inherit;min-height:34px;}
 .op-editor-info textarea{resize:vertical;line-height:1.4;}

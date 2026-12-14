@@ -86,10 +86,12 @@ describe('kalıpsız sayfalar eski gövde düzenini korur', { timeout: 30000 }, 
     expect(markup(container)).toMatchSnapshot();
   });
 
-  it('frozen customers standard keeps its list and count', async () => {
+  it('frozen customers standard keeps its list and footer count', async () => {
     const { container } = setup(standard.definition, true);
     await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
     await waitFor(() => expect(document.body.textContent).toContain('tüm kayıtlar · 121 aktif'), T);
+    expect(container.querySelector('[data-flat-standard-list], .list-v2-count')).toBeNull();
+    expect(screen.getByText('1–2 / 2')).toBeTruthy();
     await settle();
     expect(markup(container)).toMatchSnapshot();
   });
