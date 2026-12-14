@@ -67,6 +67,15 @@
   --record-field-radius: var(--nx-record-field-radius);
   --record-switch-on: var(--nx-brand-accent);
 }
+/* Single-line fields share the editor size; list filters, notes and switches retain their own density. */
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input :is(
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="button"], [type="submit"]),
+  select, .nx-find-select-trigger, .searchable-record-trigger
+):not(.nx-find-select-popup *, .erp-date-input-popup *, .searchable-record-modal *) {
+  box-sizing: border-box;
+  block-size: var(--record-field-height);
+  min-block-size: var(--record-field-height);
+}
 #root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label {
   display: flex;
   justify-content: start;
