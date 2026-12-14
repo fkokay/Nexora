@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CalendarDays, Coins, Globe2, Lock, X } from "lucide-react";
+import { Lock, RotateCw, X } from "lucide-react";
 import { api, localDateString } from "./erpApi";
 import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
-import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
+import { ListChipGroup } from "./list-page/ListToolbar";
 import { DefinitionEmptyPane, DefinitionLayout } from "./list-page/DefinitionLayout";
-import { ListFooter } from "./list-page/ListFooter";
-import { ListPageHeader } from "./list-page/ListPageHeader";
-import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
+import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { csvExportCommand } from "./commands/gridCommands";
 import type { PageCommands } from "./commands/types";
@@ -88,8 +86,6 @@ const displayDateTime = (value: string) => {
         minute: "2-digit",
       });
 };
-const rate4 = (value: number) =>
-  value.toLocaleString("tr-TR", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const rateFull = (value: number) =>
   value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 8 });
 const money = (value: number, currency: string) =>
@@ -122,6 +118,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
   const [screenFields, setScreenFields] = useState(defaultLayout);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RateFilter>("latest");
+  const [rateFiltersOpen, setRateFiltersOpen] = useState(true);
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
 
   // Period-end revaluation (formerly FxRevaluationPage)
@@ -351,8 +348,6 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     .filter((field) => field.visible)
     .sort((a, b) => a.position - b.position);
 
-  const tileCurrencies = ["USD", "EUR", "GBP", "CHF", "JPY"].filter((c) => c !== base).slice(0, 3);
-
   // Net open FX position in base currency: open foreign receivables minus payables at today's rate.
   const foreignSummaries = (exposure?.summaries ?? []).filter(
     (summary) => summary.currencyCode !== exposure?.baseCurrencyCode,
@@ -429,8 +424,10 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     setRateBase(null);
   }
   const rateExportRef = useRef<GridExportActions | null>(null);
+  const refreshList = () => void (ratesTab ? load() : loadVouchers());
   const commands: PageCommands = ratesTab
     ? {
+        refresh: { run: refreshList },
         new: isAdmin
           ? { primary: !rateFormOpen, disabledReason: busy ? "İşlem sürüyor…" : undefined, run: () => void requestRate() }
           : { disabledReason: ADMIN_RATES },
@@ -451,6 +448,7 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
         ],
       }
     : {
+        refresh: { run: refreshList },
         new: isAdmin
           ? {
               primary: !creatingVoucher,
@@ -466,25 +464,6 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
 
   const rateList = (
     <>
-      <ListToolbar
-        search={query}
-        onSearchChange={setQuery}
-        searchLabel="Kur ara"
-        searchPlaceholder="Döviz kodu, adı veya kaynak"
-        toolsSlotRef={setToolsSlot}
-        onRefresh={() => void load()}
-      >
-        <ListChipGroup
-          label="Kur filtresi"
-          value={filter}
-          onChange={(value) => value && setFilter(value as RateFilter)}
-          options={[
-            { value: "latest", label: "Son kurlar", count: latestRates.length },
-            { value: "all", label: "Tüm geçmiş", count: rates.length },
-            { value: "manual", label: "Elle girilen", count: manualRates.length },
-          ]}
-        />
-      </ListToolbar>
       <section className="list-v2-list fh-def-grid" aria-label="Döviz kurları">
         <div className="customer-table-wrap">
           <AdvancedDataGrid
@@ -506,7 +485,11 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
                   }
                 : undefined
             }
-            toolbarContainer={toolsSlot}
+            workspaceSettings
+            settingsContainer={toolsSlot}
+            hideFilters
+            hidePivot
+            fillColumns
             aria-label="Döviz kuru listesi"
           >
             <thead>
@@ -543,17 +526,6 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
             </tbody>
           </AdvancedDataGrid>
         </div>
-        <ListFooter hints={isAdmin ? "↑↓ listede gez · satır seçmek kuru düzeltme için forma alır · F2 yeni kur · Ctrl+S kaydet" : "↑↓ listede gez"}>
-          <span title={tcmbHelp}>
-            {lastTcmb ? (
-              <>
-                <span>TCMB · son alım</span> <span>{displayDateTime(lastTcmb.createdAt)}</span>
-              </>
-            ) : (
-              <span>TCMB · henüz kur alınmadı</span>
-            )}
-          </span>
-        </ListFooter>
       </section>
     </>
   );
@@ -614,19 +586,12 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
 
   const voucherList = (
     <>
-      <ListToolbar
-        search={voucherQuery}
-        onSearchChange={setVoucherQuery}
-        searchPlaceholder="Fiş kodu veya YYYY-AA-GG"
-        toolsSlotRef={setVoucherToolsSlot}
-        onRefresh={() => void loadVouchers()}
-      />
       <section className="list-v2-list fh-def-grid fh-reval-list" aria-label="Dönem sonu kur değerleme fişleri">
         <FxRevaluationVoucherGrid
           token={token}
           vouchers={filteredVouchers}
           emptyMessage={vouchers.length ? "Filtreye uygun değerleme fişi bulunamadı." : "Henüz değerleme fişi oluşturulmadı."}
-          toolbarContainer={voucherToolsSlot}
+          workspaceSettingsContainer={voucherToolsSlot}
           money={money}
           compact
           onOpen={(id) => {
@@ -634,11 +599,6 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
             void openVoucher(id);
           }}
         />
-        <ListFooter hints="Fişi aç · F2 yeni değerleme fişi">
-          <span>
-            <span>{vouchersLoaded ? vouchers.length : "—"}</span> <span>fiş</span>
-          </span>
-        </ListFooter>
       </section>
     </>
   );
@@ -683,105 +643,112 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
     </DefinitionEmptyPane>
   );
 
-  const rateCards: SummaryCard[] = tileCurrencies.map((currency) => {
-    const latest = latestByCurrency.get(currency);
-    return {
-      id: currency,
-      label: `${currency}/${base}`,
-      icon: Coins,
-      value: !ratesLoaded ? "—" : latest ? rate4(latest.rate) : "Kur yok",
-      hint: latest ? `${displayDate(latest.rateDate)} · ${sourceLabel(latest.source)}` : undefined,
-    };
-  });
-  rateCards.push(
-    exposureFailed
-      ? { id: "last-date", label: "Son kur tarihi", icon: CalendarDays, value: lastRateDate ? displayDate(lastRateDate) : "—" }
-      : {
-          id: "exposure",
-          label: "Açık döviz pozisyonu",
-          icon: Globe2,
-          tone: exposureUnconverted > 0 ? "warn" : undefined,
-          value: !exposure ? "—" : `${exposureNet.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${exposure.baseCurrencyCode}`,
-          hint: exposure ? (
-            <>
-              <span>{exposureInvoices}</span> <span>açık dövizli fatura</span>
-              {exposureUnconverted > 0 && (
-                <>
-                  {" · "}
-                  <span>{exposureUnconverted}</span> <span>kursuz</span>
-                </>
-              )}
-            </>
-          ) : undefined,
-        },
-  );
-
   return (
     <div ref={pageRef} className="finance-page fh-page list-v2 fx-settings-page">
       <PageCommandsSlot commands={commands} />
-      <ListPageHeader
+      <NativeListWorkspace
         title="Kur ve değerleme"
         description="Baz para birimini, döviz kurlarını ve dönem sonu değerlemelerini yönetin."
-        count={ratesLoaded ? latestRates.length : null}
-        countLabel={`döviz · baz para ${base}`}
-      >
-        {baseLocked || !isAdmin || !ratesLoaded ? (
-          <span className="fh-meta" title={baseLocked ? "İlk finansal kayıt veya kur girildikten sonra değiştirilemez" : undefined}>
-            <span>Baz para</span> <b>{base}</b>
-            {baseLocked && <Lock size={14} aria-label="Kilitli" />}
-          </span>
-        ) : (
-          <form className="fh-meta fh-base-form" onSubmit={saveBase} title="İlk finansal kayıt veya kur girilene kadar değiştirilebilir.">
-            <span>Baz para</span>
-            <input aria-label="Baz para birimi" value={baseDraft} onChange={(e) => setBaseDraft(e.target.value.toUpperCase())} minLength={3} maxLength={3} required />
-            {baseDraft !== base && (
-              <button className="secondary" disabled={busy}>
-                Kaydet
-              </button>
+        search={ratesTab
+          ? <NativeListSearch label="Kur ara" placeholder="Döviz kodu, adı veya kaynak" value={query} onChange={setQuery} />
+          : <NativeListSearch label="Değerleme fişi ara" placeholder="Fiş kodu veya YYYY-AA-GG" value={voucherQuery} onChange={setVoucherQuery} />}
+        filters={ratesTab ? {
+          id: "fx-rate-filters",
+          label: "Filtre",
+          open: rateFiltersOpen,
+          leadingToggle: () => setRateFiltersOpen((open) => !open),
+          reset: { label: "Sıfırla", enabled: filter !== "latest" || !!query, run: () => { setFilter("latest"); setQuery(""); } },
+          content: <div className="fx-rate-filter-group">
+            <span>Kur geçmişi</span>
+            <ListChipGroup
+              label="Kur filtresi"
+              value={filter}
+              onChange={(value) => value && setFilter(value as RateFilter)}
+              options={[
+                { value: "latest", label: "Son kurlar", count: latestRates.length },
+                { value: "all", label: "Tüm geçmiş", count: rates.length },
+                { value: "manual", label: "Elle girilen", count: manualRates.length },
+              ]}
+            />
+          </div>,
+        } : undefined}
+        notices={<>
+          <div className="fx-workspace-base">
+            {baseLocked || !isAdmin || !ratesLoaded ? (
+              <span className="fh-meta" title={baseLocked ? "İlk finansal kayıt veya kur girildikten sonra değiştirilemez" : undefined}>
+                <span>Baz para</span> <b>{base}</b>
+                {baseLocked && <Lock size={14} aria-label="Kilitli" />}
+              </span>
+            ) : (
+              <form className="fh-meta fh-base-form" onSubmit={saveBase} title="İlk finansal kayıt veya kur girilene kadar değiştirilebilir.">
+                <span>Baz para</span>
+                <input aria-label="Baz para birimi" value={baseDraft} onChange={(e) => setBaseDraft(e.target.value.toUpperCase())} minLength={3} maxLength={3} required />
+                {baseDraft !== base && (
+                  <button className="secondary" disabled={busy}>
+                    Kaydet
+                  </button>
+                )}
+              </form>
             )}
-          </form>
-        )}
-      </ListPageHeader>
-
-      {error && !(ratesTab ? rateFormOpen : creatingVoucher) && (
-        <div className="alert inline-alert">
-          {error}
-          <button type="button" aria-label="Kapat" onClick={() => setError("")}>
-            <X size={15} />
-          </button>
+          </div>
+          {error && !(ratesTab ? rateFormOpen : creatingVoucher) && (
+            <div className="alert inline-alert">
+              {error}
+              <button type="button" aria-label="Kapat" onClick={() => setError("")}>
+                <X size={15} />
+              </button>
+            </div>
+          )}
+          {notice && !(ratesTab ? rateFormOpen : creatingVoucher) && (
+            <div className="notice">
+              {notice}
+              <button type="button" aria-label="Kapat" onClick={() => setNotice("")}>
+                <X size={15} />
+              </button>
+            </div>
+          )}
+          <p className="fx-workspace-exposure fh-meta">
+            {exposureFailed
+              ? <>Son kur tarihi <b>{lastRateDate ? displayDate(lastRateDate) : "—"}</b></>
+              : <>Açık döviz pozisyonu <b>{exposure ? `${exposureNet.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${exposure.baseCurrencyCode}` : "—"}</b>
+                  {exposure ? <span>· {exposureInvoices} açık dövizli fatura{exposureUnconverted > 0 ? ` · ${exposureUnconverted} kursuz` : ""}</span> : null}</>}
+          </p>
+          <div className="list-v2-tabs fh-tabs" role="tablist" aria-label="Kur ve değerleme bölümleri">
+            <button type="button" role="tab" id="fx-rates-tab" aria-controls="fx-settings-tabpanel" aria-selected={ratesTab} className={ratesTab ? "is-active" : undefined} onClick={() => setTab("rates")}>
+              <span>Döviz kurları</span> <span className="list-v2-chip-count">{rates.length}</span>
+            </button>
+            <button type="button" role="tab" id="fx-vouchers-tab" aria-controls="fx-settings-tabpanel" aria-selected={!ratesTab} className={!ratesTab ? "is-active" : undefined} onClick={() => setTab("vouchers")}>
+              <span>Değerleme fişleri</span> <span className="list-v2-chip-count">{vouchersLoaded ? vouchers.length : "—"}</span>
+            </button>
+          </div>
+        </>}
+        footer={<div className="tenant-page-pager list-workspace-pager fx-workspace-footer">
+          <div className="list-workspace-pagination">
+            <button type="button" aria-label="Yenile" title="Yenile" onClick={refreshList}><RotateCw size={15} aria-hidden="true" /></button>
+          </div>
+          {ratesTab ? <span className="fx-workspace-tcmb" title={tcmbHelp}>
+            TCMB · {lastTcmb ? `son alım ${displayDateTime(lastTcmb.createdAt)}` : "henüz kur alınmadı"}
+          </span> : null}
+          <span className="tenant-page-pager-range" role="status">{ratesTab
+            ? ratesLoaded ? `${visibleRates.length.toLocaleString("tr-TR")} kur` : "Kurlar yükleniyor…"
+            : vouchersLoaded ? `${filteredVouchers.length.toLocaleString("tr-TR")} fiş` : "Fişler yükleniyor…"}</span>
+          {ratesTab ? <div className="list-workspace-settings" ref={setToolsSlot} /> : <div className="list-workspace-settings" ref={setVoucherToolsSlot} />}
+        </div>}
+      >
+        <div className="fx-workspace-tabpanel" role="tabpanel" id="fx-settings-tabpanel" aria-labelledby={ratesTab ? "fx-rates-tab" : "fx-vouchers-tab"}>
+          {ratesTab ? (
+            <DefinitionLayout className="fh-def" paneOpen={isAdmin && rateFormOpen} paneLabel="Kur girişi" list={rateList} pane={ratePane} />
+          ) : (
+            <DefinitionLayout
+              className="fh-def"
+              paneOpen={Boolean(selectedVoucher) || (isAdmin && creatingVoucher)}
+              paneLabel="Değerleme fişi"
+              list={voucherList}
+              pane={voucherPane}
+            />
+          )}
         </div>
-      )}
-      {notice && !(ratesTab ? rateFormOpen : creatingVoucher) && (
-        <div className="notice">
-          {notice}
-          <button type="button" aria-label="Kapat" onClick={() => setNotice("")}>
-            <X size={15} />
-          </button>
-        </div>
-      )}
-
-      <ListSummaryCards cards={rateCards} />
-
-      <div className="list-v2-tabs fh-tabs" role="tablist" aria-label="Kur ve değerleme bölümleri">
-        <button type="button" role="tab" aria-selected={ratesTab} className={ratesTab ? "is-active" : undefined} onClick={() => setTab("rates")}>
-          <span>Döviz kurları</span> <span className="list-v2-chip-count">{rates.length}</span>
-        </button>
-        <button type="button" role="tab" aria-selected={!ratesTab} className={!ratesTab ? "is-active" : undefined} onClick={() => setTab("vouchers")}>
-          <span>Değerleme fişleri</span> <span className="list-v2-chip-count">{vouchersLoaded ? vouchers.length : "—"}</span>
-        </button>
-      </div>
-
-      {ratesTab ? (
-        <DefinitionLayout className="fh-def" paneOpen={isAdmin && rateFormOpen} paneLabel="Kur girişi" list={rateList} pane={ratePane} />
-      ) : (
-        <DefinitionLayout
-          className="fh-def"
-          paneOpen={Boolean(selectedVoucher) || (isAdmin && creatingVoucher)}
-          paneLabel="Değerleme fişi"
-          list={voucherList}
-          pane={voucherPane}
-        />
-      )}
+      </NativeListWorkspace>
     </div>
   );
 }

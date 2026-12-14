@@ -1,7 +1,6 @@
 /*
- * Kur & Değerleme (finance-fx) as a definition screen (mockup 04-alt, mapping in mockup 09): summary cards, two tabs,
- * and in each tab the list on the left with its form (rate entry / period-end revaluation) or the voucher on the
- * right. Colours come from the --nx-* tokens only. Class names avoid "-panel/-card/-badge/-chip/-dialog".
+ * Kur & Değerleme keeps rate history and valuation vouchers in separate tabs.
+ * The shared list grows to fill the workspace; an editor appears only for an open record or draft.
  */
 #root .fx-settings-page.list-v2 { display: grid; gap: 12px; min-width: 0; }
 #root .fx-settings-page.list-v2 > :is(.alert, .notice) { margin: 0; }
@@ -35,7 +34,7 @@
 }
 #root .list-v2 .fh-def .list-v2-search { flex: 1 1 150px; min-width: 140px; }
 
-/* The list card: the grid and its footer in one frame (the grid itself draws no second box). */
+/* Definition editor and list baseline; the native workspace owns the outer frame. */
 #root .fx-settings-page .fh-def-grid {
   display: grid;
   min-width: 0;
@@ -51,3 +50,26 @@
 #root .fx-settings-page .fh-def-grid :is(td, th).nx-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 400; }
 #root .fx-settings-page .fh-def-grid th.nx-num .advanced-grid-heading { justify-content: flex-end; }
 #root .fx-settings-page .nx-def-pane > .fh-reval-detail { min-width: 0; }
+/* Lists share the workspace; the closed editor no longer takes half the grid. */
+#root .fx-settings-page .fx-workspace-tabpanel { display: flex; flex: 1; min-width: 0; min-height: 0; }
+#root .fx-settings-page .fx-workspace-tabpanel .nx-def.fh-def { flex: 1; min-height: 0; width: 100%; }
+#root .fx-settings-page .fx-workspace-tabpanel .nx-def.fh-def:not(.is-pane-open) { grid-template-columns: minmax(0, 1fr); }
+#root .fx-settings-page .fx-workspace-tabpanel .nx-def.fh-def:not(.is-pane-open) > .nx-def-pane { display: none; }
+#root .fx-settings-page .fx-workspace-tabpanel .nx-def-list { display: flex; flex-direction: column; min-height: 0; }
+#root .fx-settings-page .fx-workspace-tabpanel .fh-def-grid { flex: 1; min-height: 0; border: 0; border-radius: 0; }
+#root .fx-settings-page .fx-workspace-base,
+#root .fx-settings-page .fx-workspace-exposure { margin: 4px 0; }
+#root .fx-settings-page .fx-workspace-exposure { flex-wrap: wrap; }
+#root .fx-settings-page .fx-rate-filter-group { display: grid; gap: 6px; }
+#root .fx-settings-page .fx-rate-filter-group > span { font-weight: 600; }
+#root .fx-settings-page .fx-workspace-footer .fx-workspace-tcmb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#root .fx-settings-page .fx-workspace-tabpanel .nx-def.fh-def { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+#root .fx-settings-page .fx-workspace-tabpanel .nx-def-list { align-self: stretch; padding: 0; gap: 0; }
+#root .fx-settings-page .fx-workspace-tabpanel .fh-def-grid,
+#root .fx-settings-page .fx-workspace-tabpanel .fh-def-grid > :is(.customer-table-wrap, .ledger-list) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+#root .fx-settings-page .fx-workspace-tabpanel .fh-def-grid .advanced-grid { flex: 1; min-height: 0; }
