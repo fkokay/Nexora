@@ -10,8 +10,6 @@ import {
   Hourglass,
   MapPin,
   PackageX,
-  PanelRightClose,
-  PanelRightOpen,
   Plus,
   Settings2,
   TrendingUp,
@@ -155,7 +153,7 @@ export function CustomerReferenceSidebar({ token, page, locale, open, onToggle }
             if (open) { setLibraryOpen(false); setEditing(false); }
             onToggle();
           }}>
-          {open ? <PanelRightClose size={18} strokeWidth={2.25} aria-hidden="true" /> : <PanelRightOpen size={18} strokeWidth={2.25} aria-hidden="true" />}
+          {open ? <ChevronUp size={18} strokeWidth={2.25} aria-hidden="true" /> : <ChevronDown size={18} strokeWidth={2.25} aria-hidden="true" />}
         </button>
       </div>
     </header>
