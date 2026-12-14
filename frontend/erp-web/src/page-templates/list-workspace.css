@@ -30,7 +30,7 @@
 .list-workspace {
   /* Use the same desktop measurements whether the list is data-driven or native. */
   --list-workspace-toolbar-height: 46px;
-  --list-workspace-filter-width: 246px;
+  --list-workspace-filter-width: 350px;
   --list-workspace-footer-height: 43px;
   --list-workspace-footer-control: 32px;
   --list-workspace-inner-corner: max(0px, calc(var(--nx-radius-card) - 1px));
