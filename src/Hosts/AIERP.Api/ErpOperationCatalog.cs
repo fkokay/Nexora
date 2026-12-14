@@ -307,8 +307,6 @@ internal static partial class ErpOperationCatalog
             // "pasife al" is the DELETE handler, which only clears IsActive (cards keep their category text).
             Write(StockModule, "stok.kategori.ekle", "Stok kategorisi ekle", "insert", "POST", "/api/stock/categories",
                 [.. BodyParameters<StockItemCategoryWriteRequest>(sourceBacked: false)], Record(Columns<StockItemCategoryView>()), null, null, requiresTenantAdmin: true),
-            Write(StockModule, "stok.kategori.ustDegistir", "Üst kategoriyi değiştir", "update", "PUT", "/api/stock/categories/{id}/parent",
-                [id, .. BodyParameters<StockItemCategoryParentRequest>(sourceBacked: false)], Record(Columns<StockItemCategoryView>()), null, null, requiresTenantAdmin: true),
             Write(StockModule, "stok.kategori.pasifeAl", "Stok kategorisini pasife al", "update", "DELETE", "/api/stock/categories/{id}", [id], None, null, null,
                 requiresTenantAdmin: true),
         };
@@ -340,6 +338,8 @@ internal static partial class ErpOperationCatalog
                 [], new ErpOperationResult("list", "rows", ReportColumns(report).Select(x => new ErpOperationColumn(x.Code, x.Label, x.DataType)).ToArray()),
                 null, ReportBody(source, report), Since));
         }
+        operations.Add(Write(StockModule, "stok.kategori.ustDegistir", "Üst kategoriyi değiştir", "update", "PUT", "/api/stock/categories/{id}/parent",
+                [id, .. BodyParameters<StockItemCategoryParentRequest>(sourceBacked: false)], Record(Columns<StockItemCategoryView>()), null, null, requiresTenantAdmin: true));
         foreach (var operation in operations)
             if (ParameterShapeError(operation) is { } shapeError)
                 throw new InvalidOperationException($"ERP işlemi '{operation.Name}' geçersiz: {shapeError}");
