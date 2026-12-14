@@ -830,6 +830,11 @@ export default function AdvancedDataGrid({
     : [];
   const cellText = (row: Row, index: number) =>
     editedValues[row.key]?.[index] ?? textOf(row.cells[index]?.props.children);
+  // Reports can keep their localized cell text while sorting an unformatted numeric value.
+  const sortText = (row: Row, index: number) => {
+    const raw = row.cells[index]?.props["data-grid-sort-value"];
+    return editedValues[row.key]?.[index] ?? (typeof raw === "number" ? String(raw) : cellText(row, index));
+  };
   const specialRows: ReactElement<any>[] = tbody
     ? Children.toArray(tbody.props.children).flatMap((node) => {
         if (!asElement(node) || node.type !== "tr") return [];
@@ -892,8 +897,8 @@ export default function AdvancedDataGrid({
     return copy.sort((a, b) => {
       for (const rule of sorts) {
         const result = compareValues(
-          cellText(a, rule.index),
-          cellText(b, rule.index),
+          sortText(a, rule.index),
+          sortText(b, rule.index),
           locale,
         );
         if (result) return rule.direction === "asc" ? result : -result;
