@@ -103,6 +103,30 @@
 /* Kutu genişliğine göre yerleşim: eşikler listResponsive.ts ile aynıdır (720 ve 480). JS kipi ⋯ menüsünü ve kart çizimini sürer. */
 .list-row-menu { position: relative; display: inline-block; }
 .list-row-menu-trigger { background: transparent; border: 0; padding: 2px 8px; font-size: 18px; line-height: 1; border-radius: 6px; cursor: pointer; }
+/* The row ellipsis stays flat at rest. Reserve its border so highlighting never resizes the row. */
+.list-row-menu > .list-row-menu-trigger {
+  border: 1px solid transparent;
+  padding: 1px 7px;
+  border-radius: var(--nx-radius-control);
+}
+#root .workspace-content.standard-list-screen .workspace-page-main .list-row-menu > .list-row-menu-trigger {
+  border-radius: var(--nx-radius-control);
+}
+.list-row-menu > .list-row-menu-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--nx-text) 13%, transparent);
+  background: color-mix(in srgb, var(--nx-text) 8%, transparent);
+}
+.list-row-menu > .list-row-menu-trigger:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: -2px;
+}
+html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
+  outline-color: var(--nx-brand-on-dark);
+}
+@media (forced-colors: active) {
+  .list-row-menu > .list-row-menu-trigger:is(:hover, [aria-expanded="true"]) { border-color: ButtonText; }
+  .list-row-menu > .list-row-menu-trigger:focus-visible { outline-color: Highlight; }
+}
 .list-row-menu-list { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 150px; padding: 4px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
 .list-row-menu-item { text-align: left; background: transparent; border: 0; padding: 6px 10px; border-radius: 6px; }
 .list-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
