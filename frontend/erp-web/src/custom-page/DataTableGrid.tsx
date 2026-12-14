@@ -58,7 +58,7 @@ export type DataTableGridProps = {
   columnLabels?: Record<string, string>; columnUnits?: Record<string, string>; columnSubtexts?: Record<string, string>; positiveToneColumns?: string[];
   cellLinks?: string[]; onCellLink?: (row: Record<string, unknown>) => void;
   /** A visible, enabled row action attached to a specific cell instead of the entire row. */
-  cellAction?: (columnCode: string, row: Record<string, unknown>) => RowAction | undefined;
+  cellAction?: (columnCode: string, row: Record<string, unknown>) => Pick<RowAction, "label" | "run"> | undefined;
   /** Non-textual status cue; keep the underlying cell value intact for sorting and export. */
   expiryCue?: (row: Record<string, unknown>) => "expired" | "near" | undefined;
   /** `columns` içinde olup varsayılan olarak gizli sütunlar; kullanıcı Sütunlar seçicisinden açar, kayıtlı seçimi üstündür. */
