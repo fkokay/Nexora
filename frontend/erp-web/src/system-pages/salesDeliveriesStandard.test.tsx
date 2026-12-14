@@ -177,7 +177,7 @@ describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
     expect(container.querySelector('[data-list-workspace]')).toBeNull();
     expect(screen.queryByRole('group', { name: 'İrsaliye süzgeçleri' })).toBeNull();
     expect(screen.getByText('Özel iptal göstergesi')).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Fatura', exact: true })).toHaveProperty('id', 'page-input-faturaSecimi');
+    expect(screen.getByRole('combobox', { name: /^Fatura$/ })).toHaveProperty('id', 'page-input-faturaSecimi');
     expect(screen.getByLabelText('Ara')).toBeTruthy();
     await screen.findByText('IRS-2', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
     fireEvent.change(select, { target: { value: 'Posted' } });
