@@ -63,8 +63,8 @@
 
 /* Standard form cards only. Lookup/calendar/composite controls keep their own surface. */
 .tenant-page-form-card.has-standard-record-fields {
-  --record-field-height: 40px;
-  --record-field-radius: 7px;
+  --record-field-height: var(--nx-record-field-h);
+  --record-field-radius: var(--nx-record-field-radius);
   --record-switch-on: var(--nx-brand-accent);
 }
 #root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label {

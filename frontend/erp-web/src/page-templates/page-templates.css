@@ -460,3 +460,9 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
     align-content: center;
   }
 }
+
+/* Document header fields use the record surface; editable line cells stay dense. */
+#root .app-shell .belge-fields :is(.belge-field, .belge-field-control) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea) {
+  min-block-size: var(--nx-record-field-h);
+  border-radius: var(--nx-record-field-radius) !important;
+}
