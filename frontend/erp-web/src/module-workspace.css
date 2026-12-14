@@ -903,7 +903,7 @@ html[data-theme="dark"] #root .workspace-page-main :is(.customer-actions-menu > 
   max-height: none;
   overflow: visible;
 }
-@media (width > 1450px) {
+@media (width > 1200px) {
   #root .workspace-content.with-reference-widgets > .workspace-page-main { grid-area: 1 / 1; }
   #root .workspace-content.with-reference-widgets > .customer-reference-aside { grid-area: 1 / 2; }
 }
@@ -914,7 +914,7 @@ html[data-theme="dark"] #root .workspace-page-main :is(.customer-actions-menu > 
   justify-items: end;
   margin: 0 0 4px;
 }
-@media (max-width: 1450px) {
+@media (max-width: 1200px) {
   #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.with-reference-widgets {
     display: block;
   }
@@ -925,6 +925,9 @@ html[data-theme="dark"] #root .workspace-page-main :is(.customer-actions-menu > 
   #root .workspace-content > .customer-reference-aside > .customer-widgets-header { justify-self: end; }
   #root .customer-widgets-content:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
   #root .customer-widget-library { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  #root .customer-widgets-content:not([hidden]) { max-block-size: 38svh; overflow: auto; }
 }
 
 /* Detail tabs use a compact segmented control that fills the record card. */
@@ -980,6 +983,24 @@ html[data-theme="dark"] #root .workspace-page-main .customer-detail-tabs button.
   min-height: 32px;
   padding: 1px 3px 1px 8px;
   border-radius: 8px;
+}
+/* On desktop lists with heading search, dock the compact header in that same
+   heading row. Only the heading reserves room; the results keep every pixel. */
+@media (width > 1200px) {
+  #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.widgets-collapsed:has(.workspace-view:not([hidden]) .nx-page-heading .list-workspace-search):not(:has(.workspace-view:not([hidden]) .nx-page-heading__crumbs, > .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) {
+    --workspace-widget-heading-width: 140px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    & > :is(.workspace-page-main, .customer-reference-aside) { grid-area: 1 / 1; }
+    & > .customer-reference-aside {
+      align-self: start;
+      justify-self: end;
+      margin: 4px 0 0;
+      z-index: 1;
+    }
+    & .workspace-view:not([hidden]) .nx-page-heading:has(.list-workspace-search) { padding-inline-end: calc(var(--workspace-widget-heading-width) + 12px); }
+    & .customer-widgets-header { box-sizing: border-box; inline-size: var(--workspace-widget-heading-width); min-height: 38px; }
+  }
 }
 #root .customer-widgets-header {
   display: flex;
