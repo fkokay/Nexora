@@ -131,10 +131,11 @@ describe('Bütçe Planlama (characterization)', () => {
   it('resets the status filter without opening a budget', async () => {
     renderScreen(<FinanceBudgetPage token="t" role="TenantAdmin" />);
     await settle(900);
-    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    const sidebar = screen.getByRole('complementary', { name: 'Filtre' });
+    const reset = within(sidebar).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
     expect(reset.disabled).toBe(true);
-    const status = screen.getByRole('group', { name: 'Durum' });
-    fireEvent.click(within(status).getByRole('button', { name: /Taslak/ }));
+    fireEvent.click(within(sidebar).getByRole('combobox', { name: 'Durum' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Taslak' }));
     expect(reset.disabled).toBe(false);
     expect(screen.queryByText('Onaylı bütçe 2026')).toBeNull();
     fireEvent.click(reset);
