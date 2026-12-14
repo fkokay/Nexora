@@ -16,7 +16,7 @@ describe("SettingsSidebar", () => {
     expect(screen.getByRole("heading", { name: "Sistem" })).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox", { name: "Ayarlarda ara" }), { target: { value: "yedek" } });
     expect(screen.getByRole("button", { name: "Yedekleme" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Genel Ayarlar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Genel Ayarlar", exact: true })).toBeNull();
   });
 
   it("selects a category from the grouped menu", () => {

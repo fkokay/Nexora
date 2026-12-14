@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import "./document-detail.css";
+import { useVisibleContentTab } from "../design/useVisibleContentTab";
 
 /*
  * Kayıtlı belge detayının gövde parçaları (taslak 02). Başlık, durum akışı, bağlam paneli yuvası ve alt bilgi
@@ -88,16 +89,21 @@ export function DetailTabs<K extends string>({
   label: string;
 }) {
   const id = useId();
+  const strip = useRef<HTMLDivElement>(null);
+  useVisibleContentTab(strip, value);
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     const index = tabs.findIndex((tab) => tab.key === value);
-    const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    const target = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+      : event.key === "ArrowRight" ? (index + 1) % tabs.length
+      : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : -1;
+    const next = tabs[target];
+    if (!next) return;
     event.preventDefault();
     onChange(next.key);
     document.getElementById(`${id}-${next.key}`)?.focus();
   }
   return (
-    <div className="dd-tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+    <div className="dd-tabs" role="tablist" ref={strip} aria-label={label} onKeyDown={onKeyDown}>
       {tabs.map((tab) => (
         <button
           key={tab.key}

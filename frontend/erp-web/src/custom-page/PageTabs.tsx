@@ -1,3 +1,4 @@
+import { useVisibleContentTab } from "../design/useVisibleContentTab";
 import { Fragment, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { CanvasTabsContext } from "../designer-canvas/anchorContext";
 import { displayText, interpolate, literalText, resolvePath, type PageScope } from "./pageBindings";
@@ -45,6 +46,8 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
   const canvasTab = useContext(CanvasTabsContext)?.get(id);
   const [active, setActive] = useState(() => clamp(canvasTab?.index ?? defaultTab));
   const current = clamp(activeIndex ?? active);
+  const strip = useRef<HTMLDivElement>(null);
+  useVisibleContentTab(strip, current);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
   const pendingFocus = useRef<number | null>(null);
@@ -109,7 +112,7 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
   const panelId = (index: number) => `page-tabs-${id}-panel-${index}`;
 
   return <section className="tenant-page-block tenant-page-tabs" style={style}>
-    <div className="tenant-page-tablist" role="tablist" onKeyDown={onKeyDown}>
+    <div className="tenant-page-tablist" role="tablist" ref={strip} onKeyDown={onKeyDown}>
       {tabs.map((tab, index) => {
         const errors = errorCounts[index] ?? 0;
         const selected = index === current;

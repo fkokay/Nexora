@@ -530,8 +530,9 @@ export default function CustomFormsPage({
       {permissions.canCreate && mode === "catalog" && (
         <CustomFormTemplateGallery onSelect={useFormTemplate} />
       )}
-      <div className="forms-tabs">
+      <nav className="forms-tabs nx-content-mode-tabs" aria-label="Form bölümleri">
         <button
+          type="button" aria-current={mode === "catalog" ? "page" : undefined}
           className={mode === "catalog" ? "active" : ""}
           onClick={() => setMode("catalog")}
         >
@@ -539,13 +540,14 @@ export default function CustomFormsPage({
         </button>
         {canDesign && mode !== "catalog" && (
           <button
+            type="button" aria-current={mode === "builder" ? "page" : undefined}
             className={mode === "builder" ? "active" : ""}
             onClick={() => setMode("builder")}
           >
             <FilePlus2 size={16} /> Tasarım
           </button>
         )}
-      </div>
+      </nav>
       {mode === "builder" && canDesign && (
         <CustomFormBuilder
           selected={selected}

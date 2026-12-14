@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Bell,
   Building2,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { Locale } from "./WorkspaceComponents";
 import "./workspace-settings.css";
+import "./workspace-settings/settings-layout.css";
 import {
   SettingsSidebar,
   type SettingsNavigationItem,
@@ -78,6 +79,7 @@ export function WorkspaceSettingsPage({
 }: Props) {
   const [values, setValues] = useState<Preferences>(readPreferences);
   const [savedValues, setSavedValues] = useState<Preferences>(readPreferences);
+  const tabsId = useId();
   const [tab, setTab] = useState<SettingsTab>("application");
   const [category, setCategory] = useState(initialCategory);
   const [timeoutDraft, setTimeoutDraft] = useState<string | null>(null);
@@ -216,8 +218,18 @@ export function WorkspaceSettingsPage({
     settingNav.find((item) => item.id === category)?.[
       english ? "en" : "label"
     ] || "Genel Ayarlar";
+  const hasPreferenceActions = category === "general" || category === "notifications";
   return (
-    <div className="workspace-settings">
+    <div className="workspace-settings nx-settings-layout">
+      <SettingsPageHeader
+        title={title}
+        description={<>{category === "general"
+          ? english ? "Configure application preferences for" : "Uygulama tercihlerini yapılandırın ·"
+          : english ? "Manage settings for" : "Ayarları yönetin ·"}{" "}{tenant.name}</>}
+        english={english}
+        dirty={hasPreferenceActions && dirty}
+        onSave={hasPreferenceActions ? save : undefined}
+      />
       <SettingsSidebar
         items={settingNav}
         category={category}
@@ -226,47 +238,29 @@ export function WorkspaceSettingsPage({
           // Opens the AI provider settings screen in its own tab; the category stays where it was.
           if (item.id === "ai-settings") { onNavigate("ai-settings"); return; }
           setCategory(item.id);
-          if (item.id === "notifications") setTab("notifications");
-          if (item.id === "storage") setTab("storage");
         }}
       />
       <main className="settings-main">
-        <SettingsPageHeader
-          title={title}
-          description={
-            <>
-              {category === "general"
-                ? english
-                  ? "Configure application preferences for"
-                  : "Uygulama tercihlerini yapılandırın ·"
-                : english
-                  ? "Manage settings for"
-                  : "Ayarları yönetin ·"}{" "}
-              {tenant.name}
-            </>
-          }
-          english={english}
-          saved={false}
-          onReset={reset}
-          onSave={save}
-          showActions={false}
-        />
         {category === "general" ? (
           <>
             <SettingsTabs
+              id={tabsId}
               tabs={tabs}
               activeTab={tab}
               english={english}
               onSelect={(value) => setTab(value as SettingsTab)}
             />
-            <SettingsContent
-              tab={tab}
-              values={values}
-              english={english}
-              onUpdate={update}
-              onNavigate={onNavigate}
-              sessionTimeout={{ value: timeoutValue, invalid: timeoutInvalid, legacyInvalid: legacyInvalidTimeout, onChange: setTimeoutDraft, inputRef: timeoutInput }}
-            />
+            {tabs.map(item => <div key={item.id} className="settings-tab-panel" role="tabpanel"
+              id={`${tabsId}-panel-${item.id}`} aria-labelledby={`${tabsId}-tab-${item.id}`} hidden={item.id !== tab}>
+              {item.id === tab && <SettingsContent
+                tab={tab}
+                values={values}
+                english={english}
+                onUpdate={update}
+                onNavigate={onNavigate}
+                sessionTimeout={{ value: timeoutValue, invalid: timeoutInvalid, legacyInvalid: legacyInvalidTimeout, onChange: setTimeoutDraft, inputRef: timeoutInput }}
+              />}
+            </div>)}
           </>
         ) : category === "company-settings" ? (
           <CompanyInformationSettings token={token} tenant={tenant} english={english} />
@@ -315,14 +309,7 @@ export function WorkspaceSettingsPage({
             </SettingsCard>
           </div>
         )}
-        {(category === "general" || category === "notifications") && dirty && <div className="settings-save-bar" role="status">
-          <span>{english ? "You have unsaved changes" : "Kaydedilmemiş değişiklikleriniz var"}</span>
-          <div>
-            <button type="button" className="secondary" onClick={reset}>{english ? "Restore defaults" : "Varsayılanlara dön"}</button>
-            <button type="button" className="primary" onClick={save}>{english ? "Save changes" : "Değişiklikleri kaydet"}</button>
-          </div>
-        </div>}
-        {(category === "general" || category === "notifications") && !dirty && <div className="settings-restore">
+        {hasPreferenceActions && <div className="settings-restore">
           <button type="button" className="secondary" onClick={reset}>{english ? "Restore defaults" : "Varsayılanlara dön"}</button>
         </div>}
         <footer className="settings-page-footer">

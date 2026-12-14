@@ -87,14 +87,34 @@ describe('Tarayıcıdaki oturum süresi tercihi', () => {
 
   it('uses the same validation in Security and explains the local, unenforced preference in English', () => {
     settings('en');
-    fireEvent.click(screen.getByRole('button', { name: /^Security$/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Security$/ }));
     const input = screen.getByRole('spinbutton', { name: 'Session timeout' });
     expect(screen.getByText('Saved only in this browser. This preference does not sign you out automatically.')).toBeTruthy();
     fireEvent.change(input, { target: { value: '481' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Appearance & theme' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Appearance & theme' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(document.activeElement).toBe(screen.getByRole('spinbutton', { name: 'Session timeout' }));
     expect(screen.getByRole('alert').textContent).toContain('Enter a whole number from 5 to 480 minutes.');
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe('Reference settings layout', () => {
+  it('moves among settings tabs with keys, gives the active panel its name and retains the selected tab across categories', () => {
+    settings('en');
+    const first = screen.getByRole('tab', { name: 'Application settings' });
+    const last = screen.getByRole('tab', { name: 'Email (SMTP)' });
+    expect(screen.getByRole('tabpanel', { name: 'Application settings' }).id).toBe(first.getAttribute('aria-controls'));
+    first.focus();
+    fireEvent.keyDown(first, { key: 'End' });
+    expect(document.activeElement).toBe(last);
+    expect(last.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel', { name: 'Email (SMTP)' }).id).toBe(last.getAttribute('aria-controls'));
+    fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'General settings', exact: true }));
+    expect(screen.getByRole('tab', { name: 'Email (SMTP)' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getAllByRole('button', { name: 'Save changes' })).toHaveLength(1);
+    expect((screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled).toBe(true);
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 });
