@@ -580,10 +580,16 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
   outline-offset: -1px;
 }
 
-/* The heading padding plus the shell gap should match the viewport gutter below the grid. */
-#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-template[data-list-workspace]
-  > .page-shell > .nx-page-heading {
-  padding-block-end: max(0px, calc(var(--nx-page-pad) - var(--nx-section-gap)));
+/* Native and embedded standard lists use the same compact title-to-grid rhythm.
+   Leave the shell body gap and the record/document/report headings alone. */
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-template[data-list-workspace] > .page-shell {
+  row-gap: 8px;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-template[data-list-workspace] > .page-shell > .nx-page-heading {
+  padding-block-end: 6px;
+}
+#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-template[data-list-workspace] > .page-shell > .page-shell-body > :is(.list-template-above, .list-template-below):empty {
+  display: none;
 }
 
 /* An empty/short data set keeps the same work area and footer as a full one. */
