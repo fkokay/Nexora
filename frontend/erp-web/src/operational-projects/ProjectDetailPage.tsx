@@ -1,15 +1,17 @@
-import { useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, CalendarDays, Clock, Database, Paperclip, Plus } from "lucide-react";
-import AdvancedDataGrid from "../AdvancedDataGrid";
+import { useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, Plus } from "lucide-react";
+import ProjectEditorGrid from "./components/ProjectEditorGrid";
+import { RowActionsMenu } from "../page-templates/RowActionsMenu";
+import { useVisibleContentTab } from "../design/useVisibleContentTab";
 import SearchableRecordPicker, { type SearchableRecordOption } from "../SearchableRecordPicker";
 import ScreenViewGroupHeader from "../ScreenViewGroupHeader";
 import { screenViewGridDefaults } from "../screenViewGridLayout";
 import { localDateString } from "../dateUtils";
 import ModuleRecordForm from "../human-resources/components/ModuleRecordForm";
 import { RecordFormGroup } from "../record-form/RecordForm";
-import { FormSaveCommand } from "../record-form/FormSaveCommand";
+import { openDialogs, ownsKeyboard } from "../record-form/recordFormKeys";
 import { ActionBarSlot, useSlotBreadcrumb } from "../action-bar/ActionBarSlot";
-import { useActionBarMounted, ViewActiveContext } from "../commands/CommandProvider";
+import { useActionBarMounted, usePageCommands, ViewActiveContext } from "../commands/CommandProvider";
 import { confirmDialog } from "../confirmDialog";
 import { useTabRecord } from "../pageNavigation";
 import { setWorkspacePageTitle } from "../workspacePageTitles";
@@ -69,6 +71,7 @@ const transitions: Record<string, string[]> = {Draft: ["Active", "Cancelled"], A
 const terminal = (status: string) => status === "Completed" || status === "Cancelled";
 const taskColumnWidths: Record<string,number> = {code:104,name:206,status:120,plannedHours:118,startDate:104,endDate:104,actions:128};
 const timeColumnWidths: Record<string,number> = {workDate:104,taskName:150,hours:110,description:150};
+type EditorTab = "info" | "tasks" | "resources" | "time" | "documents";
 type Entry = "task" | "resource" | "time";
 type Customer = {id: string; code: string; name: string; type: string; isActive?: boolean};
 const customerOption = (c: Customer): SearchableRecordOption => ({id:c.id, label: c.code + " · " + c.name});
@@ -93,10 +96,15 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
   const [customerSelected, setCustomerSelected] = useState<SearchableRecordOption | null>(null);
   const [customerLoading, setCustomerLoading] = useState(false);
   const [customerError, setCustomerError] = useState("");
+  const [section, setSection] = useState<EditorTab>("info");
+  const sectionId = useId();
+  const tabStrip = useRef<HTMLDivElement>(null);
+  const tabs = useRef<Partial<Record<EditorTab, HTMLButtonElement | null>>>({});
+  const pendingSave = useRef(false);
+  const editorRoot = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const pendingWrite = useRef(false);
-  const formId = useId();
   const customerId = useId();
   const {slotRef, breadcrumb} = useSlotBreadcrumb();
   const actionBarMounted = useActionBarMounted();
@@ -376,19 +384,48 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
     setEntry(kind);
   };
   const disposeEntry = () => {setError(""); setEntry(null);};
+  const editorSections: { id: EditorTab; label: string }[] = [
+    { id: "info", label: en ? "Project information" : "Proje bilgileri" },
+    { id: "tasks", label: en ? "Tasks" : "Görevler" },
+    { id: "resources", label: en ? "Resource plan" : "Kaynak planı" },
+    { id: "time", label: en ? "Time entries" : "Süre kayıtları" },
+    ...(canManage ? [{ id: "documents" as const, label: en ? "Linked documents" : "Bağlı belgeler" }] : []),
+  ];
+  const sectionIndex = Math.max(0, editorSections.findIndex((tab) => tab.id === section));
+  useVisibleContentTab(tabStrip, sectionIndex);
+  const requestSave = () => {
+    if (!writable || saveDisabledReason || !active || openDialogs().length > 0) return;
+    if (section === "info") {
+      if (ownsKeyboard(form.current)) form.current?.requestSubmit();
+    } else {
+      pendingSave.current = true;
+      setSection("info");
+    }
+  };
+  useEffect(() => {
+    if (section !== "info" || !pendingSave.current) return;
+    pendingSave.current = false;
+    if (active && !saveDisabledReason && ownsKeyboard(form.current)) form.current?.requestSubmit();
+  }, [active, saveDisabledReason, section]);
+  usePageCommands(writable ? { save: { primary: true, disabledReason: saveDisabledReason, run: requestSave } } : {}, "form", editorRoot);
+  const panel = (id: EditorTab, content: ReactNode) => <div
+    id={sectionId + "-panel-" + id} role="tabpanel" aria-labelledby={sectionId + "-tab-" + id}
+    className="op-editor-panel" hidden={editorSections[sectionIndex].id !== id}>
+      {content}
+    </div>;
   return (
-    <main className="op-editor">
+    <main className="op-editor" ref={editorRoot}>
       <header className="op-editor-heading">
         {breadcrumb}
+        <button type="button" className="secondary op-editor-back" onClick={onBack}><ArrowLeft size={16}/>{en ? "Back to list" : "Listeye dön"}</button>
         <div className="op-editor-heading-row">
           <div className="op-editor-title">
-            <h1 ref={heading} tabIndex={-1}>{writable ? (en ? "Edit project" : "Proje düzenle") : (en ? "Project details" : "Proje ayrıntıları")}</h1>
-            {project && <p>{project.code} · {project.name}</p>}
+            <h1 ref={heading} tabIndex={-1}>{project?.name ?? (en ? "Project details" : "Proje ayrıntıları")}</h1>
+            {project && <p>{project.code}</p>}
           </div>
           <div className="op-editor-actions">
-            <button type="button" className="secondary" onClick={onBack}><ArrowLeft size={16}/>{en ? "Back to list" : "Listeye dön"}</button>
             {writable && <button type="button" className="secondary" disabled={busy} onClick={cancelChanges}>{en ? "Cancel" : "Vazgeç"}</button>}
-            {writable && !actionBarMounted && <button className="primary" disabled={!!saveDisabledReason} form={formId}>{en ? "Save" : "Kaydet"}</button>}
+            {writable && !actionBarMounted && <button type="button" className="primary" disabled={!!saveDisabledReason} onClick={requestSave}>{en ? "Save" : "Kaydet"}</button>}
             <ActionBarSlot slotRef={slotRef}/>
           </div>
         </div>
@@ -398,25 +435,30 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
       {!project && !error && <p role="status">{en ? "Loading project…" : "Proje yükleniyor…"}</p>}
       {!project && error && <button type="button" className="secondary" onClick={() => {setError(""); void load(true);}}>{en ? "Try again" : "Tekrar dene"}</button>}
       {selected && project && draft && <>
-        <div className="op-editor-layout">
-          <div className="op-editor-main">
+        <div className="op-editor-tabs" ref={tabStrip} role="tablist" aria-label={en ? "Project sections" : "Proje bölümleri"}
+          onKeyDown={(event) => {
+            const targets: Record<string, number> = { ArrowLeft: sectionIndex - 1, ArrowRight: sectionIndex + 1, Home: 0, End: editorSections.length - 1 };
+            const nextIndex = targets[event.key];
+            if (nextIndex === undefined) return;
+            event.preventDefault();
+            const next = editorSections[(nextIndex + editorSections.length) % editorSections.length].id;
+            setSection(next);
+            tabs.current[next]?.focus();
+          }}>
+          {editorSections.map(({ id, label }, index) => <button key={id} ref={element => { tabs.current[id] = element; }}
+            type="button" role="tab" id={sectionId + "-tab-" + id} aria-controls={sectionId + "-panel-" + id}
+            tabIndex={index === sectionIndex ? 0 : -1} aria-selected={index === sectionIndex} onClick={() => setSection(id)}>{label}</button>)}
+        </div>
+        {panel("info", <div className="op-editor-layout">
             <section className="op-editor-section">
               <header className="op-editor-section-header">
                 <h2>{en ? "Project information" : "Proje bilgileri"}</h2>
-                <label className="op-editor-status">
-                  {en ? "Project status" : "Proje durumu"}
-                  <select disabled={!writable || busy || dirty} value={project.status} onChange={e => void changeStatus(e.target.value)}
-                    title={dirty ? (en ? "Save project changes before changing status" : "Durumu değiştirmeden önce proje bilgilerini kaydedin") : undefined}>
-                    {[project.status, ...(writable ? transitions[project.status] ?? [] : [])].map(value => <option key={value} value={value}>{status(value)}</option>)}
-                  </select>
-                </label>
               </header>
-              <form id={formId} ref={form} onSubmit={saveProject} className="op-editor-info">
-                {writable && <FormSaveCommand formRef={form} disabledReason={saveDisabledReason}/>}
+              <form ref={form} onSubmit={saveProject} className="op-editor-info">
                 <fieldset disabled={!writable || busy}>
                   <label className="op-editor-name"><span className="op-editor-label">{en ? "Project name" : "Proje adı"} <span aria-hidden="true">*</span></span><input required maxLength={160} value={draft.name} onChange={e => field("name",e.target.value)} /></label>
                   <label><span className="op-editor-label">{en ? "Project code" : "Proje kodu"} <span aria-hidden="true">*</span></span><input required maxLength={40} value={draft.code} onChange={e => field("code",e.target.value)} /></label>
-                  <label className="op-editor-wide" htmlFor={customerId}><span className="op-editor-label">{en ? "Customer" : "Müşteri"}</span>
+                  <label htmlFor={customerId}><span className="op-editor-label">{en ? "Customer" : "Müşteri"}</span>
                     {writable ? <SearchableRecordPicker id={customerId} selectedId={draft.customerAccountId} title={en ? "Select customer" : "Cari seç"}
                       triggerVariant="ellipsis" locale={locale} modalKeyboard clearable serverFiltered disabled={busy}
                       options={customerOptions} selectedLabel={customerSelected?.id === draft.customerAccountId ? customerSelected.label : draft.customerAccountId || undefined}
@@ -426,27 +468,38 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                       onSelect={(id) => {field("customerAccountId", id); setCustomerSelected(customerOptions.find(c => c.id === id) ?? null);}}
                     /> : <input id={customerId} value={(customerSelected?.id === draft.customerAccountId ? customerSelected.label : draft.customerAccountId) || "—"} readOnly />}
                   </label>
+                <label className="op-editor-status">
+                  <span className="op-editor-label">{en ? "Project status" : "Proje durumu"}</span>
+                  <select disabled={!writable || busy || dirty} value={project.status} onChange={e => void changeStatus(e.target.value)}
+                    title={dirty ? (en ? "Save project changes before changing status" : "Durumu değiştirmeden önce proje bilgilerini kaydedin") : undefined}>
+                    {[project.status, ...(writable ? transitions[project.status] ?? [] : [])].map(value => <option key={value} value={value}>{status(value)}</option>)}
+                  </select>
+                </label>
                   <label><span className="op-editor-label">{en ? "Start date" : "Başlangıç tarihi"}</span><input type="date" value={draft.startDate} onChange={e => field("startDate",e.target.value)} /></label>
                   <label><span className="op-editor-label">{en ? "End date" : "Bitiş tarihi"}</span><input type="date" value={draft.endDate} onChange={e => field("endDate",e.target.value)} /></label>
-                  <div className="op-editor-budget op-editor-wide">
-                    <label>{en ? "Budget" : "Bütçe"}<input type="number" min="0" max="9999999999999999" step="0.01" value={draft.budgetAmount} onChange={e => field("budgetAmount",e.target.value)} /></label>
-                    <label>{en ? "Currency" : "Para birimi"} <span aria-hidden="true">*</span><input required pattern="[A-Z]{3}" maxLength={3} value={draft.currencyCode} onChange={e => field("currencyCode",e.target.value.toUpperCase())} /></label>
-                  </div>
+                    <label><span className="op-editor-label">{en ? "Budget" : "Bütçe"}</span><input type="number" min="0" max="9999999999999999" step="0.01" value={draft.budgetAmount} onChange={e => field("budgetAmount",e.target.value)} /></label>
+                    <label><span className="op-editor-label">{en ? "Currency" : "Para birimi"} <span aria-hidden="true">*</span></span><input required pattern="[A-Z]{3}" maxLength={3} value={draft.currencyCode} onChange={e => field("currencyCode",e.target.value.toUpperCase())} /></label>
                   <label className="op-editor-wide"><span className="op-editor-label">{en ? "Notes" : "Notlar"}</span><textarea maxLength={1000} rows={3} value={draft.notes} onChange={e => field("notes",e.target.value)} /></label>
                 </fieldset>
               </form>
             </section>
-            <section className="op-editor-section op-editor-tasks">
+          <aside className="op-editor-rail" aria-label={en ? "Project summaries" : "Proje özetleri"}>
+            <section className="op-editor-section">
+              <header className="op-editor-section-header"><h2>{en ? "Cost summary" : "Maliyet özeti"}</h2></header>
+              <ProjectCostSummaryCard summary={costSummary} en={en} />
+            </section>
+          </aside>
+          <p className="op-project-footnote">{en ? "Operational project plans do not post to statutory accounting, payroll or actual-cost ledgers."
+            : "Operasyonel proje planları yasal muhasebeye, bordroya veya gerçekleşen maliyet defterlerine kayıt atmaz."}</p>
+        </div>)}
+        {panel("tasks",
+<section className="op-editor-section op-editor-tasks">
               <header className="op-editor-section-header">
                 <h2>{en ? "Tasks" : "Görevler"}</h2>
-                {writable && <button className="primary op-editor-add-task" type="button" onClick={() => openEntry("task")}><Plus size={16}/>{en ? "Add task" : "Görev ekle"}</button>}
+                {writable && <button className="secondary op-editor-add-task" type="button" onClick={() => openEntry("task")}><Plus size={16}/>{en ? "Add task" : "Görev ekle"}</button>}
               </header>
               <div className="op-editor-section-body">
-                  <AdvancedDataGrid
-                    hideSearch
-                    selectable
-                    hideExportCommand
-                    className="op-project-detail-grid nx-record-grid-frame"
+                  <ProjectEditorGrid label={en ? "Tasks" : "Görevler"}
                     gridId="operational-project-tasks"
                     {...screenViewGridDefaults(visibleTaskFields, field => taskColumnWidths[field.key])}
                   >
@@ -457,8 +510,8 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                       />
                       <tr>
                         {visibleTaskFields.map((field) => (
-                          <th key={field.key}>
-                            {en
+                          <th key={field.key} data-grid-utility={field.key === "actions" ? "menu" : undefined}>
+                            {field.key === "actions" ? (en ? "Actions" : "İşlemler") : en
                               ? ((
                                   {
                                     code: "Code",
@@ -479,7 +532,7 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                       {selected.tasks.map((t) => (
                         <tr key={t.id}>
                           {visibleTaskFields.map((field) => (
-                            <td key={field.key}>
+                            <td key={field.key} className={field.key === "actions" ? "tenant-page-row-actions" : undefined}>
                               {field.key === "code" ? (
                                 t.code
                               ) : field.key === "name" ? (
@@ -493,57 +546,18 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                               ) : field.key === "endDate" ? (
                                 t.endDate || "—"
                               ) : field.key === "actions" && writable ? (
-                                <select
-                                  aria-label={
-                                    en
-                                      ? `Status for ${t.name}`
-                                      : `${t.name} görevinin durumu`
-                                  }
-                                  value={t.status}
-                                  disabled={
-                                    busy ||
-                                    ["Completed", "Cancelled"].includes(
-                                      t.status,
-                                    ) ||
-                                    ["Completed", "Cancelled"].includes(
-                                      selected.project.status,
-                                    )
-                                  }
-                                  onChange={(e) =>
-                                    void run(
-                                      () =>
-                                        api(
-                                          `/api/projects/${selected.project.id}/tasks/${t.id}/status`,
-                                          token,
-                                          {
-                                            method: "POST",
-                                            body: JSON.stringify({
-                                              status: e.target.value,
-                                            }),
-                                          },
-                                        ),
-                                      en
-                                        ? "Task status updated"
-                                        : "Görev durumu güncellendi",
-                                    )
-                                  }
-                                >
-                                  <option value="Open">
-                                    {taskStatus("Open")}
-                                  </option>
-                                  <option value="InProgress">
-                                    {taskStatus("InProgress")}
-                                  </option>
-                                  <option value="Blocked">
-                                    {taskStatus("Blocked")}
-                                  </option>
-                                  <option value="Completed">
-                                    {taskStatus("Completed")}
-                                  </option>
-                                  <option value="Cancelled">
-                                    {taskStatus("Cancelled")}
-                                  </option>
-                                </select>
+                                <RowActionsMenu row={t}
+                                  label={en ? `Status for ${t.name}` : `${t.name} görevinin durumu`}
+                                  actions={["Open", "InProgress", "Blocked", "Completed", "Cancelled"]
+                                    .filter((next) => next !== t.status).map((next) => ({
+                                      id: next, label: taskStatus(next), visible: () => true,
+                                      disabled: () => busy || terminal(t.status) || terminal(project.status)
+                                        ? (en ? "Status change unavailable" : "Durum değiştirilemiyor") : null,
+                                      run: () => void run(() => api(
+                                        `/api/projects/${project.id}/tasks/${t.id}/status`, token,
+                                        { method: "POST", body: JSON.stringify({ status: next }) },
+                                      ), en ? "Task status updated" : "Görev durumu güncellendi"),
+                                    }))} />
                               ) : field.key === "actions" ? (
                                 "—"
                               ) : (
@@ -564,42 +578,36 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                         </tr>
                       )}
                     </tbody>
-                  </AdvancedDataGrid>
+                  </ProjectEditorGrid>
                   </div>
 
-                </section>
-            <div className="op-editor-lower">
-              <section className="op-editor-section">
+                </section>)}
+        {panel("resources",
+<section className="op-editor-section">
                 <header className="op-editor-section-header">
-                  <h2><CalendarDays size={18}/>{en ? "Resource allocations" : "Kaynak planlamaları"}</h2>
+                  <h2>{en ? "Resource allocations" : "Kaynak planlamaları"}</h2>
                   {writable && <button className="secondary" type="button" onClick={() => openEntry("resource")}><Plus size={16}/>{en ? "Plan resource" : "Kaynak planla"}</button>}
                 </header>
                 <div className="op-editor-section-body">
                   <p className="muted">{en ? "Planned resources" : "Planlanan kaynak"}: {selected.allocations.length} · {en ? "Planned effort" : "Toplam plan"}: {formatHours(selected.allocations.reduce((total,x) => total + x.plannedHours,0))} {hourUnit}</p>
-                  <div className="op-project-table">
-                    {selected.allocations.map((a) => (
-                      <div key={a.id}>
-                        <b>{a.resourceName}</b>
-                        <span>
-                          {formatHours(a.plannedHours)} {hourUnit}
-                          {a.plannedHourlyCost !== null
-                            ? ` · ${a.plannedHourlyCost} ${a.currencyCode}/${hourUnit}`
-                            : ""}
-                        </span>
-                      </div>
-                    ))}
-                    {!selected.allocations.length && (
-                      <p className="muted">
-                        {en ? "No allocations" : "Kaynak planlaması yok."}
-                      </p>
-                    )}
-                  </div>
+                  <ProjectEditorGrid label={en ? "Resource plan" : "Kaynak planı"} gridId="operational-project-allocations"
+                    initialColumnWidths={[280, 180, 190]}>
+                    <thead><tr><th>{en ? "Resource" : "Kaynak"}</th><th>{en ? "Planned hours" : "Planlanan saat"}</th><th>{en ? "Hourly cost" : "Saatlik maliyet"}</th></tr></thead>
+                    <tbody>
+                      {selected.allocations.map((a) => <tr key={a.id}><td>{a.resourceName}</td>
+                        <td>{formatHours(a.plannedHours)} {hourUnit}</td>
+                        <td>{a.plannedHourlyCost == null ? "—" : `${money(a.plannedHourlyCost, a.currencyCode)}/${hourUnit}`}</td>
+                      </tr>)}
+                      {!selected.allocations.length && <tr><td colSpan={3} className="table-empty">{en ? "No allocations" : "Kaynak planlaması yok."}</td></tr>}
+                    </tbody>
+                  </ProjectEditorGrid>
                   </div>
 
-                </section>
-              <section className="op-editor-section op-editor-time">
+                </section>)}
+        {panel("time",
+<section className="op-editor-section op-editor-time">
                 <header className="op-editor-section-header">
-                  <h2><Clock size={18}/>{en ? "Time entries" : "Süre kayıtları"}</h2>
+                  <h2>{en ? "Time entries" : "Süre kayıtları"}</h2>
                   {timeWritable && <button className="secondary" type="button" onClick={() => openEntry("time")}><Plus size={16}/>{en ? "Record time" : "Süre kaydet"}</button>}
                 </header>
                 <div className="op-editor-section-body">
@@ -608,11 +616,7 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                         ? `${formatHours(selected.timeEntries.reduce((sum, x) => sum + x.hours, 0))} h visible in this view`
                         : `Bu görünümde ${formatHours(selected.timeEntries.reduce((sum, x) => sum + x.hours, 0))} saat`}
                     </p>
-                <AdvancedDataGrid
-                  hideSearch
-                  selectable
-                  hideExportCommand
-                  className="op-project-detail-grid nx-record-grid-frame"
+                <ProjectEditorGrid label={en ? "Time entries" : "Süre kayıtları"}
                   gridId="operational-project-time-entries"
                   {...screenViewGridDefaults(visibleTimeFields, field => timeColumnWidths[field.key])}
                 >
@@ -675,7 +679,7 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                       </tr>
                     )}
                   </tbody>
-                </AdvancedDataGrid>
+                </ProjectEditorGrid>
 
                 <p className="op-project-footnote">
                   {en
@@ -683,21 +687,10 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                     : "Kayıtlar değiştirilemez; kullanıcı başına günlük 24 saatle sınırlıdır ve bordro/muhasebeye aktarılmaz."}
                 </p>
                 </div>
-              </section>
-            </div>
-
-              <p className="op-project-footnote">
-                {en ? "Operational project plans do not post to statutory accounting, payroll or actual-cost ledgers."
-                  : "Operasyonel proje planları yasal muhasebeye, bordroya veya gerçekleşen maliyet defterlerine kayıt atmaz."}
-              </p>
-          </div>
-          <aside className="op-editor-rail" aria-label={en ? "Project summaries" : "Proje özetleri"}>
-            <section className="op-editor-section">
-              <header className="op-editor-section-header"><h2><Database size={18}/>{en ? "Cost summary" : "Maliyet özeti"}</h2></header>
-              <ProjectCostSummaryCard summary={costSummary} en={en} />
-            </section>
-            {canManage && <section className="op-editor-section">
-              <header className="op-editor-section-header"><h2><Paperclip size={18}/>{en ? "Linked documents" : "Bağlı belgeler"}</h2></header>
+              </section>)}
+        {canManage && panel("documents",
+<section className="op-editor-section">
+              <header className="op-editor-section-header"><h2>{en ? "Linked documents" : "Bağlı belgeler"}</h2></header>
               {projectDocuments ? <div className="op-editor-summary">
                 <dl>
                   <div><dt>{en ? "Sales revenue" : "Satış geliri"}</dt><dd>{money(projectDocuments.salesRevenueBase,projectDocuments.baseCurrencyCode)}</dd></div>
@@ -705,15 +698,19 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                 </dl>
                 <p className="muted">{en ? "Totals are in base currency; documents without a rate are shown separately." : "Toplamlar baz para birimindedir. Kuru olmayan belgeler ayrı gösterilir."}</p>
                 {[...projectDocuments.unconvertedRevenue,...projectDocuments.unconvertedCost].map(x => <p key={x.kind + x.currencyCode} className="muted">{x.kind === "revenue" ? (en ? "Unconverted revenue" : "Çevrilmemiş gelir") : (en ? "Unconverted cost" : "Çevrilmemiş maliyet")}: {money(x.amount,x.currencyCode)}</p>)}
-                {projectDocuments.documents.length ? <ul>{projectDocuments.documents.map(d => <li key={d.type + ":" + d.id}>
-                  <b>{d.code}</b> <small>{documentTypeLabels[d.type]?.[en ? 1 : 0] ?? d.type} · {d.date} · {en ? d.status : documentStatusLabels[d.status] ?? d.status}</small>
-                  <span>{d.isVoided ? (en ? "Voided" : "İptal edildi") : d.amount ? d.baseAmount == null
-                    ? money(d.amount,d.currencyCode) + (en ? " · unconverted" : " · çevrilmedi") : money(d.baseAmount,projectDocuments.baseCurrencyCode) : "—"}</span>
-                </li>)}</ul> : <p className="muted">{en ? "No linked documents" : "Bağlı belge yok."}</p>}
+                {projectDocuments.documents.length ? <ProjectEditorGrid label={en ? "Linked documents" : "Bağlı belgeler"}
+                  gridId="operational-project-documents" initialColumnWidths={[140, 180, 110, 135, 180]}>
+                  <thead><tr><th>{en ? "Document no." : "Belge no"}</th><th>{en ? "Type" : "Tür"}</th>
+                    <th>{en ? "Date" : "Tarih"}</th><th>{en ? "Status" : "Durum"}</th><th>{en ? "Amount" : "Tutar"}</th></tr></thead>
+                  <tbody>{projectDocuments.documents.map(d => <tr key={d.type + ":" + d.id}>
+                    <td>{d.code}</td><td>{documentTypeLabels[d.type]?.[en ? 1 : 0] ?? d.type}</td>
+                    <td>{d.date}</td><td>{en ? d.status : documentStatusLabels[d.status] ?? d.status}</td>
+                    <td>{d.isVoided ? (en ? "Voided" : "İptal edildi") : d.amount ? d.baseAmount == null
+                      ? money(d.amount,d.currencyCode) + (en ? " · unconverted" : " · çevrilmedi") : money(d.baseAmount,projectDocuments.baseCurrencyCode) : "—"}</td>
+                  </tr>)}</tbody>
+                </ProjectEditorGrid> : <p className="muted">{en ? "No linked documents" : "Bağlı belge yok."}</p>}
               </div> : <p className="op-editor-summary muted">{en ? "Linked documents unavailable." : "Bağlı belgeler görüntülenemiyor."}</p>}
-            </section>}
-          </aside>
-        </div>
+            </section>)}
         {entry && <div className="op-project-modal-backdrop" role="presentation">
           <section className="op-project-modal" role="dialog" aria-modal="true" aria-label={entryHeading}>
             {entry === "task" && <ModuleRecordForm

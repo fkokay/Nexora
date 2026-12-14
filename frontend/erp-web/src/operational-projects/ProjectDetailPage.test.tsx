@@ -17,6 +17,7 @@ const data = vi.hoisted(() => ({
   requests: [] as Array<{url:string;method:string;body?:Record<string,unknown>}>,
   failSave: false,
   lastName: "",
+  taskStatus: "Open",
 }));
 vi.mock("../authApi", async load => ({
   ...(await load<typeof import("../authApi")>()),
@@ -29,12 +30,16 @@ vi.mock("../authApi", async load => ({
       data.lastName=String(body.name);
       return Response.json({...data.project,...body});
     }
+    if (method === "POST" && url.endsWith("/status")) { data.taskStatus = String(body.status); return Response.json({}); }
     const p={...data.project, name:data.lastName || data.project.name};
     if (url.includes("screen-views")) return Response.json({fields:[]});
     if (url.endsWith("cost-summary")) return Response.json({budgetAmount:1250,budgetCurrencyCode:"TRY",actualHours:2.5,
       plannedCosts:[],actualLaborCost:null,limitation:"Yalnızca planlama"});
-    if (url.endsWith("documents")) return Response.json({baseCurrencyCode:"TRY",salesRevenueBase:0,purchaseCostBase:0,unconvertedRevenue:[],unconvertedCost:[],documents:[]});
-    return Response.json({project:p,tasks:[],allocations:[],timeEntries:[]});
+    if (url.endsWith("documents")) return Response.json({baseCurrencyCode:"TRY",salesRevenueBase:0,purchaseCostBase:0,unconvertedRevenue:[],unconvertedCost:[],documents:[{type:"SalesOrder",id:"doc1",code:"SIP-001",date:"2026-10-02",status:"Open",currencyCode:"TRY",amount:20,baseAmount:20,isVoided:false}]});
+    return Response.json({project:p,
+      tasks:[{id:"task1",code:"G-001",name:"Montaj",status:data.taskStatus,plannedHours:12,startDate:null,endDate:null}],
+      allocations:[{id:"alloc1",resourceName:"Atölye Operatörü",plannedHours:12,plannedHourlyCost:50,currencyCode:"TRY"}],
+      timeEntries:[{id:"time1",taskId:"task1",hours:2.5,workDate:"2026-10-02",description:"Sentetik kayıt"}]});
   },
 }));
 const key=projectDetailKey(data.project.id)!;
@@ -48,7 +53,7 @@ function editor(role="TenantAdmin",onDirty=noop,onClose=noop) {
   </ActionBarSlotProvider></CommandProvider>);
 }
 afterEach(()=>{
-  cleanup(); data.requests.length=0; data.failSave=false; data.lastName=""; data.project.status="Active";
+  cleanup(); data.requests.length=0; data.failSave=false; data.lastName=""; data.project.status="Active"; data.taskStatus="Open";
   localStorage.clear(); sessionStorage.clear(); setPageParams(key,{}); window.history.replaceState({},"","/");
 });
 
@@ -57,10 +62,10 @@ describe("dedicated project editor", () => {
     const changed=vi.fn(), close=vi.fn();
     editor("TenantAdmin",changed,close);
     const name=await screen.findByRole("textbox",{name:/^Proje adı/});
-    const header=screen.getByRole("heading",{name:"Proje düzenle"}).closest("header")!;
+    const header=screen.getByRole("heading",{name:data.project.name}).closest("header")!;
     const save=await within(header).findByRole("button",{name:/^Kaydet/});
     expect(save.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByRole("heading",{name:"Bağlı belgeler"})).toBeTruthy();
+    expect(screen.getByRole("tab",{name:"Bağlı belgeler"})).toBeTruthy();
     fireEvent.change(name,{target:{value:"Revize sentetik kayıt"}});
     await waitFor(()=>expect(changed).toHaveBeenLastCalledWith(key,true));
     const start=screen.getByLabelText("Başlangıç tarihi");
@@ -85,8 +90,9 @@ describe("dedicated project editor", () => {
   it("never displays or fetches admin-only documents and allows staff time entry without project editing", async () => {
     editor("TenantUser");
     expect((await screen.findByRole("textbox",{name:/^Proje adı/})).matches(":disabled")).toBe(true);
-    expect(screen.queryByRole("heading",{name:"Bağlı belgeler"})).toBeNull();
+    expect(screen.queryByRole("tab",{name:"Bağlı belgeler"})).toBeNull();
     expect(screen.queryByRole("button",{name:"Görev ekle"})).toBeNull();
+    fireEvent.click(screen.getByRole("tab",{name:"Süre kayıtları"}));
     fireEvent.click(screen.getByRole("button",{name:"Süre kaydet"}));
     expect(screen.getByRole("dialog",{name:"Süre kaydet"})).toBeTruthy();
     expect(data.requests.some(call=>call.url.endsWith("/documents"))).toBe(false);
@@ -95,8 +101,38 @@ describe("dedicated project editor", () => {
     data.project.status="Cancelled";
     editor("TenantAdmin");
     expect((await screen.findByRole("textbox",{name:/^Proje adı/})).matches(":disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("tab",{name:"Süre kayıtları"}));
     expect(screen.queryByRole("button",{name:"Süre kaydet"})).toBeNull();
+    fireEvent.click(screen.getByRole("tab",{name:"Görevler"}));
     expect(screen.queryByRole("button",{name:"Görev ekle"})).toBeNull();
+  });
+  it("keeps the draft across tabs and edits task status from the shared grid menu", async () => {
+    editor();
+    const name=await screen.findByRole("textbox",{name:/^Proje adı/});
+    fireEvent.change(name,{target:{value:"Güncel taslak"}});
+    const info=screen.getByRole("tab",{name:"Proje bilgileri"});
+    fireEvent.keyDown(info,{key:"ArrowRight"});
+    expect(screen.getByRole("tab",{name:"Görevler"}).getAttribute("aria-selected")).toBe("true");
+    const taskPanel=screen.getByRole("tabpanel",{name:"Görevler"});
+    expect(taskPanel.querySelector(".advanced-grid")).toBeTruthy();
+    fireEvent.click(within(taskPanel).getByRole("button",{name:"Montaj görevinin durumu"}));
+    fireEvent.click(screen.getByRole("menuitem",{name:"Devam ediyor"}));
+    await waitFor(()=>expect(data.requests.filter(r=>r.method==="POST")).toEqual([
+      expect.objectContaining({url:`/api/projects/${data.project.id}/tasks/task1/status`,body:{status:"InProgress"}}),
+    ]));
+    await within(taskPanel).findByText("Devam ediyor");
+    fireEvent.click(screen.getByRole("tab",{name:"Kaynak planı"}));
+    const planning=screen.getByRole("tabpanel",{name:"Kaynak planı"});
+    expect(planning.querySelector(".advanced-grid")).toBeTruthy();
+    expect(within(planning).getByText("Atölye Operatörü")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab",{name:"Bağlı belgeler"}));
+    const docs=screen.getByRole("tabpanel",{name:"Bağlı belgeler"});
+    expect(docs.querySelector(".advanced-grid")).toBeTruthy();
+    expect(within(docs).getByText("SIP-001")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Kaydet"}));
+    await waitFor(()=>expect(data.requests.filter(r=>r.method==="PUT")).toHaveLength(1));
+    expect(data.requests.find(r=>r.method==="PUT")?.body?.name).toBe("Güncel taslak");
+    expect(info.getAttribute("aria-selected")).toBe("true");
   });
   it("keeps independent record tabs, protects the dirty one, and closes back to the launching list", () => {
     localStorage.setItem(tokenKey,"local");
