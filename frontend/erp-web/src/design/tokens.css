@@ -33,6 +33,10 @@
   --nx-table-head: #f7f8fa;
 
   --nx-font: "Segoe UI", Inter, system-ui, sans-serif;
+  /* Cari Hesaplar is the reference for ERP grid text, separate from density. */
+  --nx-grid-text-size: 14px;
+  --nx-grid-text-weight: 400;
+  --nx-grid-heading-weight: 600;
   --nx-font-mono: Consolas, "Cascadia Mono", monospace;
   --nx-radius-control: 6px;
   --nx-radius-card: 8px;
