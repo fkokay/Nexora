@@ -1,20 +1,3 @@
-.nx-inline-toolbar-wrap {
-  flex: 0 0 auto;
-  background: var(--dg-toolbar-bg, var(--nx-table-head));
-  border-block-end: 1px solid var(--dg-border-color, var(--nx-line));
-}
-.nx-inline-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-height: 40px;
-  padding: 4px 10px;
-}
-#root .app-shell .nx-inline-toolbar > button {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 30px; padding: 3px 8px;
-}
 .nx-inline-row-feedback { margin: 0; padding: 0 12px 6px; font-size: 13px; }
 .nx-inline-row-feedback[role="alert"] { color: var(--nx-bad); }
 #root .app-shell tr.nx-inline-row > td {

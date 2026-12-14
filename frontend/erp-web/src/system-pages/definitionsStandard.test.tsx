@@ -26,8 +26,8 @@ describe('Ölçü birimleri standart tanımı', { timeout: 60000 }, () => {
 
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
-  it('creates a unit from the dialog', async () => {
-    h.setup(respond);
+  it('keeps the dialog available on a published override', async () => {
+    h.setup(respond, { publishedOverride: h.standard.definition });
     await h.cell('Adet');
     fireEvent.click(h.command('new'));
     await waitFor(() => expect(h.input('yeniCode')).toBeTruthy(), T);
@@ -49,12 +49,31 @@ describe('Ölçü birimleri standart tanımı', { timeout: 60000 }, () => {
     await h.select('Adet');
     expect(container.querySelector('.list-template-detail')).toBeNull();
     const menu = await unitMenu();
-    for (const name of ['Stok kartlarını aç', 'Pasifleştir']) expect(menu.getByRole('menuitem', { name })).toBeTruthy();
+    for (const name of ['Düzenle', 'Stok kartlarını aç', 'Pasifleştir']) expect(menu.getByRole('menuitem', { name })).toBeTruthy();
     expect(menu.queryByRole('menuitem', { name: /^Etkinleştir$/ })).toBeNull();
     expect(menu.queryByRole('menuitem', { name: /^Aç$/ })).toBeNull();
   });
 
-  it('deactivates the selected unit keeping the other fields', async () => {
+  it('uses the standard status select and resets to all', async () => {
+    const spare = { ...unit, id: 'aaaaaaaa-4444-0000-0000-000000000003', code: 'ST', name: 'Pasif birim', isActive: false };
+    h.setup((path, method) => path === '/api/stock/units' && method === 'GET' ? [unit, spare] : undefined);
+    await h.cell(unit.name);
+    await h.cell(spare.name);
+    const picker = screen.getByRole('combobox', { name: 'Durum' });
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('option', { name: 'Etkin' }));
+    await waitFor(() => expect(screen.queryByText(spare.name)).toBeNull());
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('option', { name: 'Pasif' }));
+    await h.cell(spare.name);
+    expect(screen.queryByText(unit.name)).toBeNull();
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
+    await h.cell(unit.name);
+    await h.cell(spare.name);
+    expect(h.writes()).toHaveLength(0);
+  });
+
+  it('deactivates the selected unit keeping the other fields' , async () => {
     h.setup(respond);
     const menu = await unitMenu();
     fireEvent.click(menu.getByRole('menuitem', { name: 'Pasifleştir' }));

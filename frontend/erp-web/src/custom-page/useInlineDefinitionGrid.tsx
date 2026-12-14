@@ -1,5 +1,5 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, Pencil, Plus, X } from "lucide-react";
+import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Check, X } from "lucide-react";
 import "./inline-definition-grid.css";
 
 type DataRow = Record<string, unknown>;
@@ -19,6 +19,7 @@ export type InlineDefinitionField = {
 export type InlineDefinitionGrid = {
   fields: readonly InlineDefinitionField[];
   canInsert: boolean;
+  insertCommand?: RefObject<(() => void) | null>;
   canUpdate: boolean;
   onDirty?: (dirty: boolean) => void;
   save: (original: DataRow | null, values: Record<string, string | number | null>) => Promise<void>;
@@ -50,16 +51,15 @@ export function useInlineDefinitionGrid(spec: InlineDefinitionGrid | undefined) 
   const [error, setError] = useState("");
   const lock = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
   const focusBack = () => requestAnimationFrame(() => {
-    const target = opener.current?.isConnected ? opener.current : addButton.current;
+    const target = opener.current?.isConnected ? opener.current : null;
     target?.focus();
   });
   const canStart = !draft && !pending;
-  const start = (row: DataRow | null, key: string) => {
+  const start = (row: DataRow | null, key: string, source?: HTMLElement | null) => {
     if (!spec || !canStart || (row ? !spec.canUpdate : !spec.canInsert)) return;
     const active = document.activeElement;
-    opener.current = active instanceof HTMLElement ? active : null;
+    opener.current = source ?? (active instanceof HTMLElement ? active : null);
     setNotice(""); setError("");
     setDraft({ original: row, key, values: Object.fromEntries(spec.fields.map((field) => [field.key,
       row ? String(row[field.key] ?? "") : field.initial ?? ""])) });
@@ -115,19 +115,6 @@ export function useInlineDefinitionGrid(spec: InlineDefinitionGrid | undefined) 
     <button type="button" title="Satırı kaydet" aria-label="Satırı kaydet" disabled={pending} onClick={() => void save()}><Check size={15} aria-hidden="true" /></button>
     <button type="button" title="Satır düzenlemesini iptal et" aria-label="Satır düzenlemesini iptal et" disabled={pending} onClick={cancel}><X size={15} aria-hidden="true" /></button>
   </span>;
-  const toolbar = (chosen: DataRow | null | undefined, chosenKey: string | undefined, blocked: boolean) =>
-    !!spec && (spec.canInsert || spec.canUpdate) ? <div className="nx-inline-toolbar-wrap">
-      <div className="nx-inline-toolbar" role="group" aria-label="Satırda düzenleme">
-        {draft ? <>
-          <button type="button" className="secondary" disabled={pending || blocked} onClick={() => void save()}><Check size={15} aria-hidden="true" />{pending ? "Kaydediliyor…" : "Değişiklikleri kaydet"}</button>
-          <button type="button" className="secondary" disabled={pending} onClick={cancel}><X size={15} aria-hidden="true" />İptal et</button>
-        </> : <>
-          {spec.canInsert && <button type="button" className="secondary" ref={addButton} disabled={blocked} onClick={() => start(null, "")}><Plus size={15} aria-hidden="true" />Satır ekle</button>}
-          {spec.canUpdate && <button type="button" className="secondary" disabled={blocked || !chosenKey || !chosen} onClick={() => { if (chosenKey && chosen) start(chosen, chosenKey); }}><Pencil size={15} aria-hidden="true" />Seçili satırı düzenle</button>}
-        </>}
-      </div>
-      {error && <p role="alert" className="nx-inline-row-feedback">{error}</p>}
-      {notice && <p role="status" className="nx-inline-row-feedback">{notice}</p>}
-    </div> : null;
-  return { draft, keydown, input, rowActions, toolbar, start };
+  const feedback = error || notice ? <p role={error ? "alert" : "status"} className="nx-inline-row-feedback">{error || notice}</p> : null;
+  return { draft, keydown, input, rowActions, feedback, start, canStart };
 }

@@ -10,9 +10,13 @@ const unit = { id, code: "EA", name: "Adet", eInvoiceCode: "C62", decimalPlaces:
 const endpoint = "/api/stock/units";
 const h = createHarness("inventory-units", catalog);
 const field = (name: string, role = "textbox") => screen.getByRole(role, { name });
-const toolbar = () => within(screen.getByRole("group", { name: "Satırda düzenleme" }));
-const add = async () => { fireEvent.click(await screen.findByRole("button", { name: "Satır ekle" }, T)); };
-const save = () => fireEvent.click(toolbar().getByRole("button", { name: "Değişiklikleri kaydet" }));
+const add = async () => { fireEvent.click(await screen.findByRole("button", { name: "Yeni" }, T)); await screen.findByRole("textbox", { name: "Birim adı" }, T); };
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Satırı kaydet" }));
+const edit = async () => {
+  const row = await h.row("Adet");
+  fireEvent.click(within(row).getByRole("button", { name: "Satır işlemleri" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Düzenle" }));
+};
 
 describe("stock definition opt-in inline editing", { timeout: 60000 }, () => {
   beforeEach(() => h.before());
@@ -56,20 +60,32 @@ describe("stock definition opt-in inline editing", { timeout: 60000 }, () => {
       if (path === endpoint + "/" + unit.id && method === "PUT") { row = { ...row, ...(body as Partial<typeof unit>) }; return row; }
     });
     await h.select("Adet");
-    expect(toolbar().getByRole("button", { name: "Seçili satırı düzenle" }).matches(":disabled")).toBe(false);
-    fireEvent.click(toolbar().getByRole("button", { name: "Seçili satırı düzenle" }));
+    expect(screen.queryByRole("group", { name: "Satırda düzenleme" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Aç" })).toBeNull();
+    await edit();
     expect((field("Kod") as HTMLInputElement).readOnly).toBe(true);
     h.type(field("Birim adı") as HTMLInputElement, "Saklanmayan taslak");
     fireEvent.keyDown(field("Birim adı"), { key: "Escape" });
     expect(h.writes()).toHaveLength(0);
     await h.cell("Adet");
-    fireEvent.click(toolbar().getByRole("button", { name: "Seçili satırı düzenle" }));
+    await edit();
     h.type(field("Birim adı") as HTMLInputElement, "Güncel Adet");
     save();
     await h.cell("Güncel Adet");
     expect(h.writes()).toHaveLength(1);
     expect(h.writes()[0].url).toBe(endpoint + "/" + unit.id);
     expect(h.bodyOf(h.writes()[0])).toEqual({ code: "EA", name: "Güncel Adet", eInvoiceCode: "C62", decimalPlaces: 0, isActive: true });
+  });
+
+  it("opens the edit row via keyboard and double click without opening the popup", async () => {
+    h.setup((path, method) => path === endpoint && method === "GET" ? [unit] : undefined);
+    fireEvent.keyDown(await h.row("Adet"), { key: "Enter" });
+    expect(field("Birim adı")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(field("Birim adı"), { key: "Escape" });
+    fireEvent.doubleClick(await h.row("Adet"));
+    expect(field("Birim adı")).toBeTruthy();
+    expect(h.writes()).toHaveLength(0);
   });
 
   it("keeps a rejected draft visible without inventing a successful write", async () => {
@@ -91,7 +107,7 @@ describe("stock definition opt-in inline editing", { timeout: 60000 }, () => {
     let current = unit;
     h.setup((path, method) => path === endpoint && method === "GET" ? [current] : undefined);
     await h.select("Adet");
-    fireEvent.click(toolbar().getByRole("button", { name: "Seçili satırı düzenle" }));
+    await edit();
     h.type(field("Birim adı") as HTMLInputElement, "Benim taslağım");
     current = { ...unit, name: "Başka oturumun kaydı" };
     save();
