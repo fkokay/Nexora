@@ -914,8 +914,8 @@ html[data-theme="dark"] #root .workspace-page-main :is(.customer-actions-menu > 
 @media (width > 1200px) {
   #root .workspace-content.with-reference-widgets > .workspace-page-main { grid-area: 1 / 1; }
   #root .workspace-content.with-reference-widgets > .customer-reference-aside { grid-area: 1 / 2; }
-  /* Search has the shared heading's 4px inset; line up the open widget header too. */
-  #root .app-shell:not(.standalone-studio) .workspace-content.with-reference-widgets:has(.workspace-view:not([hidden]) .nx-page-heading .list-workspace-search):not(:has(> .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) > .customer-reference-aside {
+  /* Match the heading inset whether the list has a search field or not. */
+  #root .app-shell:not(.standalone-studio) .workspace-content.with-reference-widgets:has(.workspace-view:not([hidden]) :is(.list-v2-heading, .nx-page-heading:has(.list-workspace-search))):not(:has(> .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) > .customer-reference-aside {
     margin-block-start: 4px;
   }
 }
@@ -1013,15 +1013,30 @@ html[data-theme="dark"] #root .workspace-page-main .customer-detail-tabs button.
   padding: 1px 3px 1px 8px;
   border-radius: 8px;
 }
-/* On desktop lists with heading search, dock the compact header in that same
-   heading row. Only the heading reserves room; the results keep every pixel. */
+/* Dock the collapsed widget header in the desktop heading row, including lists without search.
+   Only the heading reserves room; the results keep the full width. */
 @media (width > 1200px) {
+  #root .app-shell:not(.standalone-studio) .workspace-content:is(.with-reference-widgets, .widgets-collapsed):has(.workspace-view:not([hidden]) .list-v2-heading):not(:has(.workspace-view:not([hidden]) .nx-page-heading__crumbs, > .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) {
+    --workspace-heading-control-height: 38px;
+    @media (pointer: coarse) { --workspace-heading-control-height: 46px; }
+    & > .customer-reference-aside > .customer-widgets-header {
+      box-sizing: border-box;
+      block-size: var(--workspace-heading-control-height);
+      min-block-size: var(--workspace-heading-control-height);
+      padding-block: 3px;
+    }
+    & .workspace-view:not([hidden]) .list-v2-heading:not(:has(.list-workspace-search)) > .nx-page-heading__identity {
+      display: grid;
+      align-content: center;
+      min-block-size: var(--workspace-heading-control-height);
+    }
+  }
   #root .workspace-content.widgets-collapsed > .customer-reference-aside > .customer-widgets-header {
     box-sizing: border-box;
     inline-size: var(--workspace-widget-column-width);
     max-inline-size: 100%;
   }
-  #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.widgets-collapsed:has(.workspace-view:not([hidden]) .nx-page-heading .list-workspace-search):not(:has(.workspace-view:not([hidden]) .nx-page-heading__crumbs, > .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) {
+  #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.widgets-collapsed:has(.workspace-view:not([hidden]) :is(.list-v2-heading, .nx-page-heading:has(.list-workspace-search))):not(:has(.workspace-view:not([hidden]) .nx-page-heading__crumbs, > .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     & > :is(.workspace-page-main, .customer-reference-aside) { grid-area: 1 / 1; }
@@ -1031,7 +1046,7 @@ html[data-theme="dark"] #root .workspace-page-main .customer-detail-tabs button.
       margin: 4px 0 0;
       z-index: 1;
     }
-    & .workspace-view:not([hidden]) .nx-page-heading:has(.list-workspace-search) { padding-inline-end: calc(var(--workspace-widget-column-width) + 14px); }
+    & .workspace-view:not([hidden]) :is(.list-v2-heading, .nx-page-heading:has(.list-workspace-search)) { padding-inline-end: calc(var(--workspace-widget-column-width) + 14px); }
     & .customer-widgets-header { box-sizing: border-box; inline-size: var(--workspace-widget-column-width); min-height: var(--workspace-heading-control-height, 38px); }
   }
 }
