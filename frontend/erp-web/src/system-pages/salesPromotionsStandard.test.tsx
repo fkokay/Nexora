@@ -46,6 +46,7 @@ describe('Kampanyalar standart tanımı', { timeout: 60000 }, () => {
     h.setup(respond);
     await h.select('KMP-KIS');
     expect((await h.row('KMP-KIS')).textContent).toContain('Geçerli');
+    expect(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('combobox', { name: 'Durum' })).toBeTruthy();
     await waitFor(() => expect(h.gets('/api/sales/quotes/campaign-performance').some((call) => call.url.includes(`campaignId=${C1}`))).toBe(true), T);
     expect(h.gets('/api/sales/quotes').some((call) => call.url.includes('status=Draft'))).toBe(true);
     expect(h.writes()).toEqual([]);

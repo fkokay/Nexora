@@ -236,6 +236,7 @@ type PageRuntime = {
   standardListWorkspace?: StandardListWorkspace;
   workspaceListId?: string;
   stockEditorStandard?: boolean;
+  standardListDialogs?: boolean;
   stockCategoryInIdentity?: boolean;
   standardFormFields?: boolean;
   workspaceDetailActionIds?: string[];
@@ -2007,6 +2008,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const saveIds = steps.length > 0 ? steps : typeof props.saveQuery === "string" && props.saveQuery.trim() ? [props.saveQuery.trim()] : [];
       const saveQueries = saveIds.map((id) => runtime.queryById[id]);
       const canSave = !runtime.readOnly && saveQueries.length > 0 && saveQueries.every((query) => query && query.kind !== "read" && runtime.rights[query.kind] === true);
+      const standardListEditor = runtime.standardListDialogs && props.presentation !== "drawer" && canSave;
+      const dialogKinds = ids.map((id) => runtime.topLevelById[id]?.type);
+      const flatFields = standardListEditor && dialogKinds.filter((kind) => kind === "formCard").length === 1
+        && dialogKinds.every((kind) => kind === "formCard" || kind === "text" || kind === "label" || kind === "alert");
       // Kayıt kartı kalıbındaki pencerenin içeriği kartın bölüm/satır/not kurallarıyla (yeni kayıt kipi dahil) çizilmez.
       const compactInvoice = runtime.salesInvoiceStandard && component.id === "faturaPenceresi"
         && !canSave && props.presentation === "dialog" && ids.length === 3
@@ -2050,13 +2055,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
       return <PageDialog key={component.id} id={component.id} title={compactInvoice ? "Satış faturası" : compactReceipt ? ["Mal kabul", textValue(receiptCode).trim()].filter(Boolean).join(" · ") : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
-        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : undefined} hideCloseFooter={compactInvoice}
+        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : flatFields ? "tenant-page-dialog--flat-fields" : undefined} hideCloseFooter={compactInvoice}
         titleContent={compactReceipt ? <PurchaseReceiptDetailTitle code={receiptCode} /> : undefined}
         headerEnd={compactReceipt ? <PurchaseReceiptDetailStatus status={receiptStatus} /> : undefined}
         open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned}
         ids={compactReceipt ? ["belgeBasligi", "belgeSatirlari"] : parts ? parts.body : ids} onNew={onNew}
         skeleton={parts !== null} footerStart={footerStart}
-        saveInDialogOnly={runtime.topLevelById.liste?.[paymentTermRowActionsMenu] === true && ["yeniPenceresi", "duzenlePenceresi"].includes(component.id)}
+        saveInDialogOnly={standardListEditor || (runtime.topLevelById.liste?.[paymentTermRowActionsMenu] === true && ["yeniPenceresi", "duzenlePenceresi"].includes(component.id))}
         save={canSave ? { label: textValue(props.saveLabel).trim() || "Kaydet", busy: runtime.dialogBusy[component.id] === true, run: () => runtime.saveDialog(component.id),
           ...(props.saveAndNew === true ? { andNew: () => runtime.saveDialog(component.id, true) } : {}) } : undefined}
         status={runtime.dialogStatus[component.id] ?? null} returnFocus={runtime.dialogOpener(component.id)} />;
@@ -4499,6 +4504,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     stockCategoryInIdentity: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create"
       && Boolean(recordLayout?.head.some((component) => component.id === "kimlikKarti" && idList(component.props?.inputs).includes("kategori"))),
     standardFormFields: !previewId && !onCanvas && page.source === "standard",
+    standardListDialogs: !previewId && !onCanvas && page.source === "standard" && !!listLayout,
     standardMeasureUnits: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-units",
     inlineMeasureUnits: measureUnitWriteQuery(null) || measureUnitWriteQuery({}) ? {
       fields: measureUnitInlineFields,
@@ -4926,10 +4932,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       // The independent overdue control is already represented by its shortcut above; avoid a duplicate checkbox.
       if (component === runtime.inputById.gecikmisSecimi && purchasingInputs.includes("gecikmisSecimi")) return null;
       if (filterView && component === listLayout.filters) {
-        const dockedFilters = standardWorkspace === "standard-list"
-          && (["@customer-payment-terms", "@inventory-vat-rates"].includes(page.code) || runtime.standardMeasureUnits)
-          ? filterView.filters.map((filter) => filter.key === "isActive" ? { ...filter, chips: false } : filter)
-          : filterView.filters;
+        const statusSelect = standardWorkspace === "standard-list"
+          ? page.code === "@sales-promotions" ? "state"
+            : (["@customer-payment-terms", "@inventory-vat-rates"].includes(page.code) || runtime.standardMeasureUnits) ? "isActive" : null
+          : null;
+        const dockedFilters = statusSelect
+          ? filterView.filters.map((filter) => filter.key === statusSelect ? { ...filter, chips: false } : filter) : filterView.filters;
         return <FilterBar key={component.id} {...filterView} filters={dockedFilters} style={{}} placement="sidebar" toggleAsSelect={standardWorkspace === "inventory-stock"} />;
       }
       if (filterView && deliveryFilters && component.type === "formCard" && component.id === "suzgecSecimleri") {

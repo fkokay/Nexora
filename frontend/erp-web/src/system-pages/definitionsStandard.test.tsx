@@ -314,11 +314,15 @@ describe('KDV oranları standart tanımı', { timeout: 60000 }, () => {
     expect(screen.getAllByText('Satış · Alış').length).toBeGreaterThan(0);
     fireEvent.click(h.command('new'));
     await waitFor(() => expect(h.input('yeniCode')).toBeTruthy(), T);
+    const box = screen.getByRole('dialog');
+    expect(box.classList.contains('tenant-page-dialog--flat-fields')).toBe(true);
+    expect(box.closest('.tenant-custom-page')?.querySelector('[data-command="save"]')).toBeNull();
+    expect(within(box).getByRole('button', { name: 'Kaydet' })).toBeTruthy();
     h.type(h.input('yeniCode'), 'KDV8');
     h.type(h.input('yeniName'), 'Eski oran');
     h.type(h.input('yeniPercent'), '8');
     fireEvent.click(h.input('yeniIsDefaultSales'));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kaydet' }));
+    fireEvent.keyDown(h.input('yeniName'), { key: 's', ctrlKey: true });
     await waitFor(() => expect(h.writes()).toHaveLength(1), T);
     expect(h.bodyOf(h.writes()[0])).toMatchObject({ code: 'KDV8', percent: 8, isDefaultSales: true, isDefaultPurchase: false });
   });

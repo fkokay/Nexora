@@ -454,7 +454,8 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
 }
 
 /* The dialog supplies the frame; these definition fields don't need a second inner panel. */
-#root .app-shell .tenant-custom-page:is([data-payment-terms-standard], [data-vat-rates-standard]) .tenant-page-dialog-body > .tenant-page-form-card {
+#root .app-shell .tenant-custom-page:is([data-payment-terms-standard], [data-vat-rates-standard]) .tenant-page-dialog-body > .tenant-page-form-card,
+#root .app-shell .tenant-custom-page .tenant-page-dialog--flat-fields .tenant-page-dialog-body > .tenant-page-form-card {
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
