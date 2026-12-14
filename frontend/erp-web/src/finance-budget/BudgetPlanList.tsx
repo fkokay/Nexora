@@ -1,27 +1,21 @@
-import { useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
-import type { GridExportActions } from "../AdvancedDataGrid";
+import { useId, useRef, useState } from "react";
+import AdvancedDataGrid, { type GridExportActions } from "../AdvancedDataGrid";
+import ScreenViewGroupHeader from "../ScreenViewGroupHeader";
+import { sessionPreferenceOwner } from "../authApi";
 import type { BuiltInScreenLayoutField } from "../erp-types";
 import { PageCommandsSlot } from "../commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "../commands/gridCommands";
 import type { PageCommands } from "../commands/types";
-import { ListChipGroup, ListToolbar } from "../list-page/ListToolbar";
-import { ListSummaryCards, type SummaryCard } from "../list-page/ListSummaryCards";
-import { ListFooter } from "../list-page/ListFooter";
+import { NativeListWorkspace } from "../list-page/NativeListWorkspace";
+import { WorkspaceFilterSelect } from "../custom-page/WorkspaceFilterSelect";
+import { screenViewGridDefaults } from "../screenViewGridLayout";
 import { StatusTag } from "../list-page/StatusTag";
-import SalesDocumentGrid from "../sales/components/SalesDocumentGrid";
-import {
-  SalesListDetailEmpty,
-  SalesListDetailPanel,
-  SalesListPanelToggle,
-  SalesPanelFacts,
-  SalesPanelStats,
-} from "../sales/components/SalesListDetailPanel";
-import { useStockDetailPanelOpen } from "../inventory/components/InventoryStockDetailPanel";
-import "../sales/sales-list-v2.css";
+import "../custom-page/data-table-grid.css";
 import type { Plan } from "./types";
 
 type Props = {
+  token: string;
+  description: string;
   /** The list is the visible screen (no plan or editor over it). */
   active: boolean;
   plans: Plan[];
@@ -59,12 +53,9 @@ const FIELDS: BuiltInScreenLayoutField[] = [
 const NUMBER_FIELDS = new Set(["fiscalYear", "lineCount", "plannedTotal", "actualTotal", "usage"]);
 const WIDTHS: Record<string, number> = { name: 260, fiscalYear: 90, currencyCode: 100, lineCount: 80, plannedTotal: 160, actualTotal: 160, usage: 110, status: 100 };
 
-/**
- * Bütçe Planlama (list type A, mockup 09 map): an "Onay bekleyen" card that filters drafts, status chips, the scenario
- * list and its footer. A click makes a scenario current; a double click / Enter / Aç / the name opens it. Yeni starts a
- * draft (firma yöneticisi). The monthly editor and the plan view are today's components.
- */
 export default function BudgetPlanList({
+  token,
+  description,
   active,
   plans,
   statusFilter = "",
@@ -79,29 +70,16 @@ export default function BudgetPlanList({
   onRefresh,
   money,
 }: Props) {
-  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+  const filtersId = useId();
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [resetVersion, setResetVersion] = useState(0);
   const [currentId, setCurrentId] = useState<string | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const panel = useStockDetailPanelOpen(active, rootRef);
-  const [ticked, setTicked] = useState<string[]>([]);
   const gridExportRef = useRef<GridExportActions | null>(null);
   const visible = plans.filter(
     (plan) => !statusFilter || isApproved(plan.status) === (statusFilter === "Approved"),
   );
   const current = visible.find((plan) => plan.id === currentId) ?? null;
   const drafts = plans.filter((plan) => !isApproved(plan.status)).length;
-  const cards: SummaryCard[] = [
-    {
-      id: "drafts",
-      label: "Onay bekleyen",
-      value: loading ? "—" : drafts.toLocaleString("tr-TR"),
-      icon: AlertTriangle,
-      tone: drafts > 0 ? "warn" : "primary",
-      hint: <span>{`${plans.length.toLocaleString("tr-TR")} bütçe senaryosu`}</span>,
-      filterActive: statusFilter === "Draft",
-      onFilter: () => onStatusFilterChange(statusFilter === "Draft" ? "" : "Draft"),
-    },
-  ];
   const commands: PageCommands = {
     new: admin
       ? {
@@ -123,6 +101,7 @@ export default function BudgetPlanList({
       },
     },
     delete: { disabledReason: "Bütçe senaryosu silinemez" },
+    export: { disabledReason: loading || !visible.length ? "Listede bütçe senaryosu yok" : undefined, run: () => gridExportRef.current?.exportExcel() },
     more: [csvExportCommand(gridExportRef)],
   };
 
@@ -164,121 +143,66 @@ export default function BudgetPlanList({
     }
   };
 
-  // Right panel of the current scenario: the list row's own figures (no extra request).
-  const currentUsage = current ? budgetUsage(current, baseCurrency) : null;
-  const listPanel =
-    panel.open && active ? (
-      current ? (
-        <SalesListDetailPanel
-          label="Bütçe senaryosu özeti"
-          code={String(current.fiscalYear)}
-          title={current.name}
-          tags={
-            <>
-              <StatusTag tone={isApproved(current.status) ? "ok" : "warn"}>{planStatus(current.status)}</StatusTag>
-              <StatusTag tone="off">{current.currencyCode}</StatusTag>
-            </>
-          }
-          tabs={[{ id: "summary", label: "Özet" }]}
-          tab="summary"
-          onTabChange={() => {}}
-          onOpen={() => onOpen(current)}
-          openDisabled={controlsLocked}
-          onClose={panel.close}
-          takeFocus={panel.takeFocus}
-        >
-          <SalesPanelStats
-            items={[
-              { label: "Plan", value: money(current.plannedTotal, current.currencyCode) },
-              { label: "Gerçekleşen", value: money(current.actualTotal, baseCurrency || current.currencyCode) },
-            ]}
-          />
-          <SalesPanelFacts
-            items={[
-              { label: "Mali yıl", value: String(current.fiscalYear) },
-              { label: "Satır", value: current.lineCount.toLocaleString("tr-TR") },
-              {
-                label: "Gerçekleşme",
-                value: currentUsage === null ? "—" : `%${(currentUsage * 100).toLocaleString("tr-TR", { maximumFractionDigits: 0 })}`,
-              },
-            ]}
-          />
-          <p className="sales-ld-muted">Aylık plan ve gerçekleşen için Aç (Enter).</p>
-        </SalesListDetailPanel>
-      ) : (
-        <SalesListDetailEmpty label="Bütçe senaryosu özeti" text="Özetini görmek için listeden bir senaryo seçin." />
-      )
-    ) : null;
+  const openRow = (plan: Plan) => { if (!controlsLocked) onOpen(plan); };
 
   return (
-    <>
+    <NativeListWorkspace title="Bütçe planı ve gerçekleşen" description={description}
+      filters={{ id: filtersId, label: "Filtre", open: filtersOpen,
+        leadingToggle: () => setFiltersOpen(value => !value),
+        reset: { label: "Sıfırla", enabled: Boolean(statusFilter), run: () => {
+          onStatusFilterChange("");
+          setCurrentId(null);
+          setResetVersion(version => version + 1);
+        } },
+        content: <WorkspaceFilterSelect id={filtersId + "-status"} label="Durum" value={statusFilter}
+          placeholder="Tümü" choices={[{value: "Draft", label: "Taslak"}, {value: "Approved", label: "Onaylı"}]}
+          onChange={onStatusFilterChange} />,
+      }}>
       {active && <PageCommandsSlot commands={commands} />}
-      <ListSummaryCards cards={cards} />
-      <ListToolbar toolsSlotRef={setToolsSlot} onRefresh={onRefresh}>
-        <ListChipGroup
-          label="Durum"
-          value={statusFilter}
-          allowClear
-          onChange={onStatusFilterChange}
-          options={[
-            { value: "Draft", label: "Taslak", count: drafts },
-            { value: "Approved", label: "Onaylı", count: plans.length - drafts },
-          ]}
-        />
-        <SalesListPanelToggle open={panel.open} onToggle={panel.toggle} />
-      </ListToolbar>
-      <div ref={rootRef} className={`sales-list-body${listPanel ? " has-detail" : ""}`}>
-        <section className="list-v2-list fin-budget-list">
-          <SalesDocumentGrid
-            gridId="studio-finance-budget-plans-v2"
-            hideExport
+      <section className="tenant-page-data-grid fin-budget-list" aria-label="Bütçe senaryoları">
+        <div className="customer-table-wrap tenant-page-data-grid-wrap">
+          <AdvancedDataGrid key={resetVersion} gridId="studio-finance-budget-plans-v2"
+            {...screenViewGridDefaults(FIELDS, field => WIDTHS[field.key])}
+            className="customer-table quote-table" aria-label="Bütçe senaryoları"
+            settingsOwner={sessionPreferenceOwner(token)} workspaceSettings fillColumns
+            hideSearch hideFilters hidePivot hideExport hideExportCommand
+            enableRowSelection={false} selectable currentRowKey={currentId} onCurrentRowChange={setCurrentId}
             exportActionsRef={gridExportRef}
-            fields={FIELDS}
-            items={visible}
-            loading={loading}
-            loadingMessage="Bütçeler yükleniyor…"
-            emptyMessage={plans.length === 0 ? "Henüz bütçe senaryosu yok." : "Bu durumda bütçe yok."}
-            search=""
-            searchEmptyMessage=""
-            toolbarContainer={toolsSlot}
-            renderCell={renderCell}
-            ariaLabel="Bütçe senaryoları"
-            columnWidths={WIDTHS}
-            numberFields={NUMBER_FIELDS}
-            selection={{
-              currentId,
-              onCurrentChange: setCurrentId,
-              onTickedChange: setTicked,
-              // The ticks narrow the grid's export (Excel / CSV write the ticked rows).
-              bulkActions: active
-                ? [{ id: "export-selected", label: "Excel (seçilenler)", run: () => void gridExportRef.current?.exportExcel() }]
-                : undefined,
-              onOpen: (id) => {
-                const plan = visible.find((row) => row.id === id);
-                if (plan && !controlsLocked) onOpen(plan);
-              },
-            }}
-            footer={
-              <ListFooter hints="↑↓ gez · Boşluk işaretle · Enter aç · Çift tık aç · Ctrl+. detay paneli">
-                {opening && <span role="status">Açılıyor…</span>}
-                {ticked.length > 0 && (
-                  <span>
-                    <span>{ticked.length}</span> <span>seçili</span>
-                  </span>
-                )}
-                <span>
-                  <span>Gösterilen</span>{" "}
-                  <span>
-                    {visible.length.toLocaleString("tr-TR")} / {plans.length.toLocaleString("tr-TR")}
-                  </span>
-                </span>
-              </ListFooter>
-            }
-          />
-        </section>
-        {listPanel}
-      </div>
-    </>
+            bulkActions={active ? [{ id: "export-selected", label: "Excel (seçilenler)", run: () => void gridExportRef.current?.exportExcel() }] : undefined}
+            clientWorkspaceFooter={{ loading,
+              refresh: { id: "refresh", kind: "normal", label: "Yenile", run: onRefresh, disabled: loading || controlsLocked },
+              meta: [
+                { label: "Onay bekleyen", value: loading ? "—" : drafts.toLocaleString("tr-TR") },
+                ...(opening ? [{ label: "Senaryo", value: "Açılıyor…" }] : []),
+              ],
+            }}>
+            <thead>
+              <ScreenViewGroupHeader fields={FIELDS} />
+              <tr>{FIELDS.map(field => <th key={field.key} className={NUMBER_FIELDS.has(field.key) ? "nx-num" : undefined}>{field.label}</th>)}</tr>
+            </thead>
+            <tbody>
+              {loading || !visible.length ? <tr><td className="table-empty" colSpan={Math.max(FIELDS.length, 1)}>
+                {loading ? "Bütçeler yükleniyor…" : plans.length ? "Bu durumda bütçe yok." : "Henüz bütçe senaryosu yok."}
+              </td></tr> : visible.map(plan => (
+                <tr key={plan.id} data-record-id={plan.id} tabIndex={0}
+                  onDoubleClick={event => {
+                    if ((event.target as HTMLElement).closest("button,input,select,a,.advanced-grid-select-cell")) return;
+                    event.preventDefault();
+                    openRow(plan);
+                  }}
+                  onKeyDown={event => {
+                    if (event.target !== event.currentTarget || event.defaultPrevented || event.key !== "Enter") return;
+                    event.preventDefault();
+                    openRow(plan);
+                  }}>
+                  {FIELDS.map(field => <td key={field.key} className={NUMBER_FIELDS.has(field.key) ? "nx-num" : undefined}>{renderCell(field, plan)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </AdvancedDataGrid>
+        </div>
+      </section>
+    </NativeListWorkspace>
   );
 }
 

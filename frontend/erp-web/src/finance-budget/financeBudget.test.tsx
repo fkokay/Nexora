@@ -177,17 +177,27 @@ describe('Bütçe Planlama (characterization)', () => {
 });
 
 describe('Bütçe Planlama listesi', () => {
-  it('a click makes a scenario current; Ctrl+. shows its summary in the right panel from the list row (no request)', async () => {
+  it('filters and resets in the native sidebar without reading or changing any scenario', async () => {
     renderScreen(<FinanceBudgetPage token="t" role="TenantAdmin" />);
-    await settle(900);
-    const before = calls('/api/finance/budgets/b2').length;
-    fireEvent.click(screen.getByRole('button', { name: 'Onaylı bütçe 2026 bütçesini aç' }).closest('tr')!.cells[2]);
-    await settle(100);
-    fireEvent.keyDown(window, { key: '.', ctrlKey: true });
-    await settle(100);
-    const panel = screen.getByRole('complementary', { name: 'Bütçe senaryosu özeti' });
-    expect(within(panel).getByText('Onaylı bütçe 2026')).toBeTruthy();
-    expect(within(panel).getByText('Gerçekleşen')).toBeTruthy();
-    expect(calls('/api/finance/budgets/b2').length).toBe(before);
+    const draft = await screen.findByRole('button', { name: 'Ana bütçe 2026 bütçesini aç' });
+    const sidebar = screen.getByRole('complementary', { name: 'Filtre' });
+    const reset = within(sidebar).getByRole('button', { name: 'Sıfırla' });
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('complementary', { name: 'Bütçe senaryosu özeti' })).toBeNull();
+    const approved = screen.getByRole('button', { name: 'Onaylı bütçe 2026 bütçesini aç' });
+    fireEvent.click(approved.closest('tr')!.cells[2]);
+    expect(calls('/api/finance/budgets/b2')).toEqual([]);
+    expect(approved.closest('tr')!.textContent).toContain('%40');
+    fireEvent.click(within(sidebar).getByRole('combobox', { name: 'Durum' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Onaylı' }));
+    expect(document.contains(draft)).toBe(false);
+    expect(document.contains(approved)).toBe(true);
+    expect((reset as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(reset);
+    expect(await screen.findByRole('button', { name: 'Ana bütçe 2026 bütçesini aç' })).toBeTruthy();
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
+    expect(fetchCalls.every(call => call.method === 'GET')).toBe(true);
+    expect(calls('/api/finance/budgets/b1')).toEqual([]);
+    expect(calls('/api/finance/budgets/b2')).toEqual([]);
   });
 });
