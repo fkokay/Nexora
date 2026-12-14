@@ -209,8 +209,8 @@ describe("Stock editor visual states", () => {
     const heading = screen.getByRole("region", { name: "Kalem" });
     expect(heading.textContent).toContain("KLM");
     expect(heading.querySelector(".tenant-page-record-header-fields")).toBeNull();
-    expect(screen.getByRole("button", { name: "Kategori", exact: true })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Ana birim", exact: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Kategori" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ana birim" })).toBeTruthy();
   });
 
   it("keeps default choices, puts category creation beside the field, and explains unavailable sections", async () => {
