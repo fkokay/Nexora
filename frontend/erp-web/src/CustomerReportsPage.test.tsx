@@ -96,6 +96,31 @@ describe('Cari raporları', () => {
     expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === 'GET')).toBe(true);
   });
 
+  it('uses only the current filter’s server totals and removes the summary for an empty result', async () => {
+    apiMock.mockImplementation(async (path: string) => {
+      if (path === '/api/customers/currency-options') return [{ code: 'EUR', label: 'EUR' }, { code: 'CHF', label: 'CHF' }];
+      const currency = new URLSearchParams(path.split('?')[1]).get('currencyCode');
+      if (currency === 'CHF') return { rows: [], total: 0, page: 1, pageSize: 50, totals: {} };
+      const code = currency === 'EUR' ? 'EUR' : 'TRY';
+      return {
+        rows: [{ customerId: '1', code: 'C-QA', name: 'Deneme', type: 'Customer', currencyCode: code, debit: 3, credit: 0, balance: 3, balanceDirection: 'B' }],
+        total: 83, page: 1, pageSize: 50, totals: { debit: { [code]: 48 }, credit: { [code]: 7 }, net: { [code]: 41 } },
+      };
+    });
+    render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
+    expect(await screen.findByText('41,00 TRY B')).toBeTruthy();
+    const currency = screen.getByRole('combobox', { name: 'Döviz' });
+    fireEvent.click(currency);
+    fireEvent.click(await screen.findByRole('option', { name: 'EUR' }));
+    expect(await screen.findByText('41,00 EUR B')).toBeTruthy();
+    expect(screen.queryByText('41,00 TRY B')).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Bakiye toplamları' })).queryByText('3,00 EUR B')).toBeNull();
+    fireEvent.click(currency);
+    fireEvent.click(await screen.findByRole('option', { name: 'CHF' }));
+    await screen.findByText('Kayıt yok / Toplam 0');
+    expect(screen.queryByRole('region', { name: 'Bakiye toplamları' })).toBeNull();
+  });
+
   it('keeps the unfiltered report usable when currency definitions cannot be loaded', async () => {
     apiMock.mockImplementation(async (path: string) => {
       if (path === '/api/customers/currency-options') throw new Error('lookup unavailable');
@@ -121,7 +146,14 @@ describe('Cari raporları', () => {
     const customer = await screen.findByRole('cell', { name: `120.01.087 · ${customerName}` });
     expect(customer.style.width).toBe(`${storedWidth ?? 336}px`);
     if (storedWidth) expect(JSON.parse(localStorage.getItem(gridSettingsKey)!).widths[0]).toBe(storedWidth);
-    const totals = within(screen.getByRole('region', { name: 'Bakiye toplamları' }));
+    const region = screen.getByRole('region', { name: 'Bakiye toplamları' });
+    expect(region.previousElementSibling).toBe(customer.closest('table'));
+    expect(region.closest('.advanced-grid-scroll')).not.toBeNull();
+    const pager = region.closest('.list-workspace-results')?.querySelector('.tenant-page-pager');
+    expect(pager).not.toBeNull();
+    expect(region.compareDocumentPosition(pager!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getAllByRole('region', { name: 'Bakiye toplamları' })).toHaveLength(1);
+    const totals = within(region);
     expect(totals.getByText('Toplam borç bakiye')).toBeTruthy();
     expect(totals.getByText('1.243,25 TRY · 56,00 EUR')).toBeTruthy();
     expect(totals.getByText('43,25 TRY · 156,00 EUR')).toBeTruthy();
