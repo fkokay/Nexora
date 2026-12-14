@@ -80,6 +80,7 @@ export function useCampaignDefinitionScreen(o: Options) {
     [baseRow, setBaseRow] = useState<string | null>(null),
     [quoteId, setQuoteId] = useState(""),
     [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [gridReset, setGridReset] = useState(0);
   const formId = `campaign-definition${useId()}`;
   const applySelectId = `${formId}-quote`;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -308,10 +309,15 @@ export function useCampaignDefinitionScreen(o: Options) {
           admin={o.admin}
           onSearchChange={setSearch}
           onStateFilterChange={setStateFilter}
-          onClearFilters={() => {
+          gridReset={gridReset}
+          onClearFilters={() => void (async () => {
+            if (busyRef.current || !(await confirmDiscard("Vazgeç"))) return;
+            closeRecord();
             setSearch("");
             setStateFilter("");
-          }}
+            setSelectedKeys([]);
+            setGridReset((key) => key + 1);
+          })()}
           onRefresh={o.onRefresh}
           onCurrentRowChange={(key) => void requestRow(key)}
           onSelectionChange={setSelectedKeys}

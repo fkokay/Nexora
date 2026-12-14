@@ -272,7 +272,8 @@ export default function IntegrationOperationsList({
           {tr("İşlem geçmişi", "Operation history")}
         </h2>
       </div>
-      <ListToolbar toolsSlotRef={setGridToolsSlot}>
+      <ListToolbar toolsSlotRef={setGridToolsSlot}
+        filterReset={{ label: tr("Sıfırla", "Reset"), enabled: !!status, run: () => { onStatusChange(""); onSelectOperation(""); } }}>
         <label className="list-v2-filter">
           {tr("Durum", "Status")}
           <select

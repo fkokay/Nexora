@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { authenticatedFetch } from "./authApi";
+import { authenticatedFetch, sessionPreferenceOwner } from "./authApi";
 import { PageCommandsSlot, documentOpenCommands } from "./commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
 import type { GridExportActions } from "./AdvancedDataGrid";
@@ -121,6 +121,7 @@ export default function CreditFacilitiesPage({
   onNavigate?: (page: string, label?: string) => void;
 }) {
   const admin = role === "TenantAdmin";
+  const [filtersOpen, setFiltersOpen] = useState(true);
   const [facilities, setFacilities] = useState<Facility[]>([]),
     [accounts, setAccounts] = useState<Account[]>([]),
     [loading, setLoading] = useState(true),
@@ -1096,16 +1097,6 @@ export default function CreditFacilitiesPage({
       className={`finance-page credit-facilities-page${isList ? " list-v2 fh-page cf-page" : ""}`}
     >
       {isList && !openedFacility && <PageCommandsSlot commands={listCommands} />}
-      {isList ? (
-        <CreditFacilitiesPageStatus
-          loading={loading}
-          error={openedFacility ? "" : error}
-          notice={openedFacility ? "" : notice}
-          totalCount={facilities.length}
-          onRefresh={() => void load()}
-          onDismissNotice={() => setNotice("")}
-        />
-      ) : null}
       <CreditFacilitySetup
         isAdmin={admin}
         view={
@@ -1243,7 +1234,14 @@ export default function CreditFacilitiesPage({
       )}
       {isList && (
         <>
-          <CreditFacilityList
+          {!openedFacility && <CreditFacilityList
+            notices={(error || notice) ? <CreditFacilitiesPageStatus
+              loading={loading} error={error} notice={notice}
+              onRefresh={() => void load()} onDismissNotice={() => setNotice("")}
+            /> : undefined}
+            settingsOwner={sessionPreferenceOwner(token)}
+            filtersOpen={filtersOpen}
+            onToggleFilters={() => setFiltersOpen((previous) => !previous)}
             facilities={facilities}
             visibleFacilities={visibleFacilities}
             currentId={selectedFacility?.id ?? null}
@@ -1276,7 +1274,7 @@ export default function CreditFacilitiesPage({
             tileFacilities={tileFacilities}
             today={today()}
             horizon={daysAhead(30)}
-          />
+          />}
           {openedFacility && (
             <CreditFacilityDetail
               key={openedFacility.id}
@@ -1366,43 +1364,45 @@ export default function CreditFacilitiesPage({
               }
             />
           )}
-          <details
-            className="cf-exposure"
-            open={exposureOpen}
-            onToggle={(event) => setExposureOpen(event.currentTarget.open)}
-          >
-            <summary>
-              <span>Para birimi bazında maruziyet</span>
-              {(expiredSecurities > 0 || expiringSecurities > 0) && (
-                <small>
-                  {expiredSecurities > 0 && (
-                    <span className="is-danger">{`${expiredSecurities} vadesi geçmiş teminat`}</span>
-                  )}
-                  {expiredSecurities > 0 && expiringSecurities > 0 && " · "}
-                  {expiringSecurities > 0 && (
-                    <span>{`${expiringSecurities} teminat 30 gün içinde`}</span>
-                  )}
-                </small>
+          {!openedFacility && <>
+            <details
+              className="cf-exposure"
+              open={exposureOpen}
+              onToggle={(event) => setExposureOpen(event.currentTarget.open)}
+            >
+              <summary>
+                <span>Para birimi bazında maruziyet</span>
+                {(expiredSecurities > 0 || expiringSecurities > 0) && (
+                  <small>
+                    {expiredSecurities > 0 && (
+                      <span className="is-danger">{`${expiredSecurities} vadesi geçmiş teminat`}</span>
+                    )}
+                    {expiredSecurities > 0 && expiringSecurities > 0 && " · "}
+                    {expiringSecurities > 0 && (
+                      <span>{`${expiringSecurities} teminat 30 gün içinde`}</span>
+                    )}
+                  </small>
+                )}
+              </summary>
+              <p className="fh-note">
+                Para birimleri ayrı gösterilir; kur çevrimi yapılmaz. Çağrılmış
+                teminat nakit hareketi sayılmaz.
+              </p>
+              {/* A closed <details> has no width: the grid mounts only while the section is open. */}
+              {exposureOpen && (
+                <CreditExposurePanel
+                  exposure={exposure}
+                  formatMoney={money}
+                  visibleFacilityFields={visibleExposureFields}
+                />
               )}
-            </summary>
+            </details>
             <p className="fh-note">
-              Para birimleri ayrı gösterilir; kur çevrimi yapılmaz. Çağrılmış
-              teminat nakit hareketi sayılmaz.
+              Faiz tahakkuku ve finansman hareketlerinin muhasebe/nakit etkileri
+              kayıt türüne göre doğrulanır. Maruziyet özeti limitleri, açık
+              anaparayı ve teminatları para birimi bazında ayrı gösterir.
             </p>
-            {/* A closed <details> has no width: the grid mounts only while the section is open. */}
-            {exposureOpen && (
-              <CreditExposurePanel
-                exposure={exposure}
-                formatMoney={money}
-                visibleFacilityFields={visibleExposureFields}
-              />
-            )}
-          </details>
-          <p className="fh-note">
-            Faiz tahakkuku ve finansman hareketlerinin muhasebe/nakit etkileri
-            kayıt türüne göre doğrulanır. Maruziyet özeti limitleri, açık
-            anaparayı ve teminatları para birimi bazında ayrı gösterir.
-          </p>
+          </>}
         </>
       )}
     </div>

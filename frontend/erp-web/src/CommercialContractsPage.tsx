@@ -1,12 +1,11 @@
 import { openRequestCreate, REQUEST_CREATED_EVENT } from "./request-create/requestCreateNavigation";
 import { useCallback, useEffect, useState } from "react";
-import { authenticatedFetch } from "./authApi";
+import { authenticatedFetch, sessionPreferenceOwner } from "./authApi";
 import { X } from "lucide-react";
 import { localDateString } from "./dateUtils";
 import ContractRegister, {
   type ContractTab,
 } from "./commercial-contracts/components/ContractRegister";
-import ContractsPageHeader from "./commercial-contracts/components/ContractsPageHeader";
 import {
   dateLabel,
   statusLabel,
@@ -191,6 +190,10 @@ const englishUi: Record<string, string> = {
   Feshedildi: "Terminated",
   İptal: "Cancelled",
   kayıt: "records",
+  Filtre: "Filters",
+  Sıfırla: "Reset",
+  Sözleşme: "Contract",
+  Tümü: "All",
   "Sözleşmeleri yenile": "Refresh contracts",
   "İlk sözleşmeyi cari hesap ve geçerlilik tarihleriyle taslak olarak oluşturun.":
     "Create the first contract as a draft with an account and validity dates.",
@@ -226,7 +229,7 @@ export default function CommercialContractsPage({
   const labels = en ? statusLabelsEn : statusLabel;
   const tx = (value: string) => translateUi(value, en);
   const [contracts, setContracts] = useState<Contract[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(""),
+  const [selectedId, setSelectedId] = useState<string | null>(null),
     [detail, setDetail] = useState<Detail | null>(null),
     [detailLoading, setDetailLoading] = useState(false),
     [tab, setTab] = useState<ContractTab>("summary"),
@@ -239,7 +242,7 @@ export default function CommercialContractsPage({
     [search, setSearch] = useState("");
   const canEdit = role === "TenantAdmin";
   const today = localDateString();
-  // Loads every contract (newest first) so the status chips can show exact counts.
+  // Keep the existing newest-first register load; the shared grid pages the filtered rows locally.
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -273,10 +276,10 @@ export default function CommercialContractsPage({
   }, [load]);
   useEffect(() => {
     function created(event: Event) {
-      const { kind, recordId } = (event as CustomEvent<{ kind: string; recordId?: string }>).detail;
+      const { kind } = (event as CustomEvent<{ kind: string; recordId?: string }>).detail;
       if (kind !== "contract") return;
       setSearch(""); setTypeFilter(""); setStatusFilter(""); setTab("summary");
-      if (recordId) setSelectedId(recordId);
+      setSelectedId(null);
       void load();
     }
     window.addEventListener(REQUEST_CREATED_EVENT, created);
@@ -291,12 +294,7 @@ export default function CommercialContractsPage({
         .toLocaleLowerCase("tr-TR")
         .includes(normalizedSearch),
   );
-  const selectedContract =
-    selectedId === null
-      ? null
-      : (visibleContracts.find((item) => item.id === selectedId) ??
-        visibleContracts[0] ??
-        null);
+  const selectedContract = contracts.find((item) => item.id === selectedId) ?? null;
   const selectedContractId = selectedContract?.id ?? "";
   // The list row's revision changes after every status change, so it also refreshes the detail.
   const selectedRevision = selectedContract?.revision ?? 0;
@@ -401,44 +399,22 @@ export default function CommercialContractsPage({
   const exportName = `${en ? "commercial-contracts" : "ticari-sozlesmeler"}-${today}`;
   return (
     <main className="contracts-page commercial-contracts-page list-v2 fh-page cf-page">
-      <ContractsPageHeader
-        canEdit={canEdit}
-        canExport={visibleContracts.length > 0}
-        tx={tx}
-        onCreate={() => openRequestCreate("contract")}
-        onRefresh={() => { if (!loading) void load(); }}
+      <ContractRegister
+        settingsOwner={sessionPreferenceOwner(token)}
         onExportXlsx={() =>
           void downloadXlsx(`${exportName}.xlsx`, tx("Sözleşmeler"), exportRows()).catch(
             () => setError(tx("Dışa aktarma dosyası oluşturulamadı.")),
           )
         }
         onExportCsv={() => downloadCsv(`${exportName}.csv`, exportRows())}
-      />
-      {error && (
-        <div className="contracts-alert" role="alert">
-          {error}
-          <button
-            type="button"
-            onClick={() => setError("")}
-            aria-label={tx("Hatayı kapat")}
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-      {notice && (
-        <div className="contracts-notice" role="status">
-          {notice}
-          <button
-            type="button"
-            onClick={() => setNotice("")}
-            aria-label={tx("Bildirimi kapat")}
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-      <ContractRegister
+        notices={<>
+          {error && <div className="contracts-alert" role="alert">{error}
+            <button type="button" onClick={() => setError("")} aria-label={tx("Hatayı kapat")}><X size={15} /></button>
+          </div>}
+          {notice && <div className="contracts-notice" role="status">{notice}
+            <button type="button" onClick={() => setNotice("")} aria-label={tx("Bildirimi kapat")}><X size={15} /></button>
+          </div>}
+        </>}
         contracts={contracts}
         visibleContracts={visibleContracts}
         selected={selectedContract}
@@ -461,7 +437,7 @@ export default function CommercialContractsPage({
         onRefresh={() => {
           if (!loading) void load();
         }}
-        onSelect={(contract) => setSelectedId(contract.id)}
+        onSelect={(contract) => { setTab("summary"); setSelectedId(contract.id); }}
         onClearSelection={() => setSelectedId(null)}
         onTabChange={setTab}
         onTransition={(status) => void transition(status)}

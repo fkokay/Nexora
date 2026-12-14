@@ -3,6 +3,7 @@ import AdvancedDataGrid, { type GridExportActions } from "../../AdvancedDataGrid
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
 import type { BuiltInScreenLayoutField } from "../../erp-types";
 import type { BulkAction } from "../../list-page/BulkActionBar";
+import type { ShellAction } from "../../page-templates/PageShell";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
 
 /**
@@ -54,6 +55,8 @@ type SalesDocumentGridProps<T extends { id: string }> = {
   numberFields?: ReadonlySet<string>;
   /** Monospace document number columns (`nx-code`). */
   codeFields?: ReadonlySet<string>;
+  /** Opt into the standard list shell instead of the legacy document-list controls. */
+  workspace?: { settingsOwner?: string | null; refresh: ShellAction; meta?: { label: string; value: string }[] };
 };
 
 export default function SalesDocumentGrid<T extends { id: string }>({
@@ -77,6 +80,7 @@ export default function SalesDocumentGrid<T extends { id: string }>({
   columnWidths,
   numberFields,
   codeFields,
+  workspace,
 }: SalesDocumentGridProps<T>) {
   const noRowsMessage = search ? searchEmptyMessage : emptyMessage;
   const cellClass = (field: BuiltInScreenLayoutField) =>
@@ -85,13 +89,21 @@ export default function SalesDocumentGrid<T extends { id: string }>({
 
   return (
     <>
-      <div className="customer-table-wrap sales-document-grid-wrap">
+      <div className={workspace ? "tenant-page-data-grid tenant-page-data-grid-wrap" : "customer-table-wrap sales-document-grid-wrap"}
+        aria-busy={workspace ? loading : undefined}>
         <AdvancedDataGrid
           className="customer-table quote-table"
           gridId={gridId}
           {...defaults}
-          externalPagination
+          externalPagination={!workspace}
+          fillColumns={!!workspace}
           hideSearch
+          hideFilters={!!workspace}
+          hidePivot={!!workspace}
+          hideExportCommand={!!workspace}
+          workspaceSettings={!!workspace}
+          settingsOwner={workspace?.settingsOwner}
+          clientWorkspaceFooter={workspace ? { refresh: workspace.refresh, loading, meta: workspace.meta } : undefined}
           toolbarContainer={toolbarContainer}
           enableRowSelection={false}
           hideExport={hideExport}

@@ -58,6 +58,7 @@ const listQuote = (id: string, status: string) => ({
 });
 
 const calls: Array<{ url: string; method: string; body?: string }> = [];
+const fetchReads: string[] = [];
 
 function respond(url: string): unknown {
   const [path, query = ''] = url.split('?');
@@ -86,8 +87,10 @@ const apiMock = vi.hoisted(() => vi.fn());
 vi.mock('../erpApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('../erpApi')>()), api: apiMock }));
 vi.mock('../authApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../authApi')>()),
-  authenticatedFetch: vi.fn(async (url: string) =>
-    new Response(JSON.stringify(respond(url)), { status: 200, headers: { 'Content-Type': 'application/json' } })),
+  authenticatedFetch: vi.fn(async (url: string) => {
+    fetchReads.push(url);
+    return new Response(JSON.stringify(respond(url)), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }),
 }));
 
 beforeAll(() => {
@@ -106,6 +109,7 @@ afterEach(() => {
   cleanup();
   apiMock.mockClear();
   calls.length = 0;
+  fetchReads.length = 0;
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -185,6 +189,18 @@ describe('purchase request / quote tags and flow', () => {
 });
 
 describe('Satınalma Talepleri list', () => {
+  it('resets the request status to the first unfiltered server page', async () => {
+    await openRequestList();
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(document.querySelectorAll<HTMLElement>('.nx-summary-item')[0]);
+    await waitFor(() => expect(within(grid()).queryByText('ST-r2')).toBeNull());
+    fireEvent.click(reset);
+    await waitFor(() => expect(within(grid()).getByText('ST-r2')).toBeTruthy());
+    expect(calls.filter(({url}) => url.startsWith('/api/purchasing/requests/?page=1&pageSize=25')).at(-1)?.url).toBe('/api/purchasing/requests/?page=1&pageSize=25');
+    expect(reset.disabled).toBe(true);
+  });
+
   it('shows the list type: status cards from the per-status counts, chips, tags, checkbox column, footer', async () => {
     await openRequestList();
     expect(screen.getByRole('heading', { name: /Satınalma talepleri/ })).toBeTruthy();
@@ -309,6 +325,23 @@ describe('Satınalma Talepleri list', () => {
 });
 
 describe('Satınalma Teklifleri list', () => {
+  it('resets the supplier quote status and applied query to page one', async () => {
+    renderScreen(<PurchaseSupplierQuotesPage token={token} role="TenantAdmin" onOpenRequests={vi.fn()} />);
+    await waitFor(() => expect(within(grid()).getByText('TKL-a')).toBeTruthy());
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Değerlendirmede' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'TKL' } });
+    const latest = () => new URLSearchParams(fetchReads.filter((url) => url.startsWith('/api/purchasing/supplier-quotes/?')).at(-1)?.split('?')[1]);
+    await waitFor(() => expect(latest().get('search')).toBe('TKL'));
+    expect(latest().get('status')).toBe('Submitted');
+    fireEvent.click(reset);
+    await waitFor(() => expect(latest().has('status')).toBe(false));
+    expect(latest().get('search') ?? '').toBe('');
+    expect(latest().get('page')).toBe('1');
+    expect(reset.disabled).toBe(true);
+  });
+
   it('Yeni is available; Aç opens the quote\'s request in Satınalma talepleri', async () => {
     const onOpenRequests = vi.fn();
     renderScreen(<PurchaseSupplierQuotesPage token={token} role="TenantAdmin" onOpenRequests={onOpenRequests} />);

@@ -13,6 +13,7 @@ export type CustomerDirectoryCounts = {
 };
 
 type Props = {
+  filterReset?: { enabled: boolean; run: () => void };
   search: string;
   typeFilter: string;
   statusFilter: string;
@@ -46,6 +47,7 @@ export function CustomerFilters({
   onStatusChange,
   onApply,
   onRefresh,
+  filterReset,
   counts = null,
   toolsSlotRef,
   searchLabel = "Cari ara",
@@ -65,6 +67,7 @@ export function CustomerFilters({
       searchPlaceholder={searchPlaceholder}
       toolsSlotRef={toolsSlotRef}
       onRefresh={onRefresh}
+      filterReset={filterReset}
     >
       {showTypeFilter && (
         <ListChipGroup

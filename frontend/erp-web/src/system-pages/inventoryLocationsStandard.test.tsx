@@ -129,6 +129,19 @@ afterEach(() => {
 });
 
 describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
+  it('resets the selected warehouse to the first configured option rather than clearing it', async () => {
+    localStorage.setItem(`nexora.filterBar.t1.@${KEY}.suzgec`, JSON.stringify({ search: '', values: { warehouseId: W2 } }));
+    setup();
+    await waitFor(() => expect(warehouseSelect().value).toContain('Yedek'), T);
+    const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const reset = within(panel).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(false);
+    fireEvent.click(reset);
+    await screen.findByText('A-01', { selector: '.tenant-page-data-grid td' }, T);
+    expect(warehouseSelect().value).toContain('Merkez');
+    expect(reset.disabled).toBe(true);
+    expect(writes()).toEqual([]);
+  });
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);

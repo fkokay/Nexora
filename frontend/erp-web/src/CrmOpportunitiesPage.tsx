@@ -64,6 +64,7 @@ export default function CrmOpportunitiesPage({
     [panelTab, setPanelTab] = useState("summary"),
     [createOpen, setCreateOpen] = useState(initialCreate);
   const exportRef = useRef<GridExportActions | null>(null);
+  const [gridReset, setGridReset] = useState(0);
   const stayForNext = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const [editingOpportunity, setEditingOpportunity] = useState<Opportunity | null>(null);
@@ -188,6 +189,11 @@ export default function CrmOpportunitiesPage({
     void loadStageCounts();
   }, [query, loadStageCounts]);
   function clearFilters() {
+    if (query || filter || page !== 1) listRequestId.current += 1;
+    if (query) countsRequestId.current += 1;
+    setCurrentId(null);
+    setTicked([]);
+    setGridReset((key) => key + 1);
     setSearch("");
     setQuery("");
     setFilter("");
@@ -723,6 +729,7 @@ export default function CrmOpportunitiesPage({
         search={search}
         filter={filter}
         counts={stageCounts}
+        filterReset={{ enabled: Boolean(search || query || filter), run: clearFilters }}
         toolsSlotRef={setGridToolsSlot}
         onSearchChange={setSearch}
         onSearchApply={() => {
@@ -743,6 +750,7 @@ export default function CrmOpportunitiesPage({
       <div ref={rootRef} className={`sales-list-body crm-list-body${listPanel ? " has-detail" : ""}`}>
         <section className="crm-opportunity-workbench list-v2-list" aria-label="Satış hattı" aria-busy={listLoading}>
           <CrmOpportunityGrid
+            key={gridReset}
             items={items}
             fields={visibleFields}
             loading={listLoading}

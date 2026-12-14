@@ -138,6 +138,7 @@ export function AuditLogPage({ token }: { token: string }) {
             search={search}
             from={from}
             to={to}
+            onReset={() => { setPage(1); setSelectedAuditId(null); setSearch(""); setFilter(""); setFrom(""); setTo(""); }}
             onSearchChange={setSearch}
             onFromChange={(value) => {
               setPage(1);

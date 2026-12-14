@@ -47,6 +47,7 @@ export default function InventoryTrackingFilters({
       searchPlaceholder="Lot/seri kodu, stok veya depo ara"
       toolsSlotRef={toolsSlotRef}
       onRefresh={onRefresh}
+      filterReset={{ enabled: hasFilters || Boolean(query), run: onClear }}
       refreshLabel="Lot ve seri bakiyelerini yenile"
     >
       <ListChipGroup
@@ -89,15 +90,6 @@ export default function InventoryTrackingFilters({
           </span>
         )}
       </label>
-      {hasFilters && (
-        <button
-          className="inventory-tracking-clear"
-          type="button"
-          onClick={onClear}
-        >
-          Filtreleri temizle
-        </button>
-      )}
     </ListToolbar>
   );
 }

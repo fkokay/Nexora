@@ -14,6 +14,7 @@ export type EmployeeFiltersProps = {
   /** Receives the element where the grid's own tools (columns, pivot…) are rendered. */
   toolsSlotRef?: (element: HTMLDivElement | null) => void;
   onRefresh: () => void;
+  filterReset?: { label: string; enabled: boolean; run: () => void };
   translate: Translate;
 };
 
@@ -29,6 +30,7 @@ export default function EmployeeFilters({
   statusLabel,
   toolsSlotRef,
   onRefresh,
+  filterReset,
   translate,
 }: EmployeeFiltersProps) {
   return (
@@ -42,6 +44,7 @@ export default function EmployeeFilters({
       )}
       toolsSlotRef={toolsSlotRef}
       onRefresh={onRefresh}
+      filterReset={filterReset}
     >
       <ListChipGroup
         label={translate("Durum", "Status")}

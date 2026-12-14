@@ -1,0 +1,28 @@
+/* The heading search is one control; the shell's generic field styles must not
+   add a second border, background, or focus ring inside its frame. */
+#root .app-shell .inventory-services-page .nx-page-heading .list-v2-export-slot:empty {
+  display: none;
+}
+#root .app-shell .inventory-services-page .list-template[data-list-workspace] .nx-page-heading .list-workspace-search {
+  box-sizing: border-box;
+  height: 38px;
+}
+#root .app-shell .inventory-services-page .list-template[data-list-workspace] .nx-page-heading .list-workspace-search > input[type="search"] {
+  min-block-size: 0 !important;
+  block-size: 100%;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+}
+#root .app-shell .inventory-services-page .list-workspace-search > svg {
+  flex: none;
+}
+@container nx-list-workspace (max-width: 500px) {
+  #root .app-shell .inventory-services-page .nx-page-heading :is(.nx-page-heading__actions, .heading-actions),
+  #root .app-shell .inventory-services-page .list-template[data-list-workspace] .nx-page-heading .list-workspace-search {
+    width: 100%;
+  }
+}

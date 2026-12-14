@@ -15,6 +15,7 @@ const accounts = [
   account('b1', 'BNK-01', 'Ana banka', 'Bank', 2500, 4),
   account('b2', 'BNK-02', 'Kredi kartı hesabı', 'Bank', -1000, 2),
   account('b3', 'BNK-03', 'Yeni banka', 'Bank', 0, 0),
+  account('b4', 'BNK-04', 'Eski banka', 'Bank', -50, 0, false),
   account('c1', 'KASA-01', 'Merkez kasa', 'Cash', 800, 3),
 ];
 const movement = (id: string, direction: 'Inflow' | 'Outflow', amount: number, sourceType: string | null, extra: Record<string, unknown> = {}) => ({
@@ -89,44 +90,70 @@ function menuItem(id: string) {
 const closeMenu = () => {
   if (document.querySelector('[role="menu"]')) fireEvent.click(command('more'));
 };
-const grid = () => document.querySelector<HTMLElement>('.list-v2-list table')!;
+const grid = () => document.querySelector<HTMLElement>('.fin-acc-list table')!;
 const row = (code: string) => within(grid()).getByText(code).closest('tr')!;
-const cards = () =>
-  Array.from(document.querySelectorAll<HTMLElement>('.nx-summary-item')).map((card) =>
-    Array.from(card.querySelectorAll('.nx-summary-text > *'))
-      .map((part) => part.textContent?.replace(/\s+/g, ' ').trim())
-      .join(' '),
-  );
+const filters = () => screen.getByRole('complementary', { name: 'Filtre' });
+function chooseFilter(label: string, value: string) {
+  fireEvent.click(within(filters()).getByRole('combobox', { name: label }));
+  fireEvent.click(within(screen.getByRole('listbox', { name: label })).getByRole('option', { name: value }));
+}
 const posts = (path: string) =>
   apiMock.mock.calls.filter(([url, , init]) => String(url) === path && (init as RequestInit | undefined)?.method === 'POST');
 
 describe('Bankalar / Kasalar list', () => {
-  it('shows the list type: balance and negative-balance cards, status tags, no row buttons, nothing current', async () => {
+  it('uses the shared list shell with status tags but no cards or automatic detail panel', async () => {
     renderScreen(<FinancePage token="t" role="TenantAdmin" section="finance-banks" />);
     await settle();
-    expect(cards()).toEqual(['Toplam bakiye 1.500,00 TRY tüm banka hesapları', 'Eksi bakiyeli hesap 1 tüm banka hesapları']);
+    expect(screen.getByRole('heading', { name: 'Bankalar' })).toBeTruthy();
+    expect(document.querySelector('.native-list-page .fin-acc-list')).toBeTruthy();
+    expect(document.querySelector('.nx-summary-item, .record-detail-panel')).toBeNull();
     expect(within(row('BNK-02')).getByText('-1.000,00 TRY').closest('td')!.className).toContain('nx-num');
     expect(within(row('BNK-01')).getByText('Aktif').className).toContain('is-ok');
     expect(within(grid()).queryByRole('button', { name: 'Pasifleştir' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Yeni banka/ })).toBeNull();
     expect(reason('open')).toBe('Önce bir kayıt seçin');
+    expect(reason('view')).toBe('Önce bir kayıt seçin');
+    expect(within(bar()).getAllByRole('button', { name: 'Görüntüle' })).toHaveLength(1);
+    expect(within(bar()).getAllByRole('button', { name: 'Düzenle' })).toHaveLength(1);
     expect(reason('delete')).toBe('Önce bir kayıt seçin');
     expect(within(grid()).queryByText('KASA-01')).toBeNull();
+    fireEvent.click(row('BNK-01').cells[2]);
+    expect(document.querySelector('.record-detail-panel, .doc-surface')).toBeNull();
   });
 
-  it('the negative-balance card filters the list', async () => {
+  it('combines bank balance, status and debounced search filters; resets all without replacing the grid', async () => {
     renderScreen(<FinancePage token="t" role="TenantAdmin" section="finance-banks" />);
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /Eksi bakiyeli hesap/ }));
-    await settle(50);
+    const originalGrid = grid();
+    chooseFilter('Eksi bakiyeli hesap', 'Evet');
     expect(within(grid()).queryByText('BNK-01')).toBeNull();
     expect(within(grid()).getByText('BNK-02')).toBeTruthy();
+    expect(within(grid()).getByText('BNK-04')).toBeTruthy();
+    chooseFilter('Durum', 'Aktif');
+    expect(within(grid()).queryByText('BNK-04')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Hesap ara' }), { target: { value: '12345' } });
+    await settle();
+    expect(within(grid()).getByText('Filtreye uygun kasa veya banka hesabı yok.')).toBeTruthy();
+    expect(grid()).toBe(originalGrid);
+    fireEvent.click(within(filters()).getByRole('button', { name: 'Sıfırla' }));
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Hesap ara' }).value).toBe('');
+    expect(within(grid()).getByText('BNK-01')).toBeTruthy();
+    expect(within(grid()).getByText('BNK-04')).toBeTruthy();
+    expect(within(filters()).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' }).disabled).toBe(true);
   });
 
-  it('a kasa list has no negative-balance card', async () => {
+  it('uses the same shell for Kasalar without bank-only controls', async () => {
     renderScreen(<FinancePage token="t" role="TenantAdmin" section="finance-accounts" />);
     await settle();
-    expect(cards()).toEqual(['Toplam bakiye 800,00 TRY tüm kasa hesapları']);
+    expect(screen.getByRole('heading', { name: 'Kasalar' })).toBeTruthy();
+    expect(within(filters()).queryByRole('combobox', { name: 'Eksi bakiyeli hesap' })).toBeNull();
+    expect(within(grid()).getByText('KASA-01')).toBeTruthy();
+    expect(within(grid()).queryByText('BNK-01')).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Filtre paneli' });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('complementary', { name: 'Filtre' })).toBeNull();
+    expect(within(grid()).getByText('KASA-01')).toBeTruthy();
   });
 
   it('Sil keeps today\'s rule; Pasifleştir in İşlemler posts the same status change', async () => {

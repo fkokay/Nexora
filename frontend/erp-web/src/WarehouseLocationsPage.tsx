@@ -471,8 +471,13 @@ export default function WarehouseLocationsPage({
     if (mode !== "edit") openRecord(selected);
     window.setTimeout(() => document.getElementById(editFormId)?.querySelector<HTMLInputElement>("input")?.focus(), 0);
   }
-  async function changeWarehouse(nextWarehouseId: string) {
-    if (nextWarehouseId === warehouseId || busyRef.current || !(await confirmDiscard("Vazgeç"))) return;
+  async function changeWarehouse(nextWarehouseId: string, resetFilters = false) {
+    if (busyRef.current) return;
+    if (nextWarehouseId === warehouseId) {
+      if (resetFilters) { setSearch(""); setStatusFilter(""); }
+      return;
+    }
+    if (!(await confirmDiscard("Vazgeç"))) return;
     closeRecord();
     setWarehouseId(nextWarehouseId);
     setLocations([]);
@@ -480,6 +485,7 @@ export default function WarehouseLocationsPage({
     setBalanceError("");
     setLoading(Boolean(nextWarehouseId));
     setSearch("");
+    if (resetFilters) setStatusFilter("");
   }
   // The open location left the list (refresh): its form closes.
   useEffect(() => {
@@ -743,6 +749,8 @@ export default function WarehouseLocationsPage({
               toolsSlotRef={setToolsSlot}
               onRefresh={() => void refresh()}
               onWarehouseSelect={(nextWarehouseId) => void changeWarehouse(nextWarehouseId)}
+              defaultWarehouseId={initialRequest?.warehouseId || paramWarehouseId || warehouses.find((row) => row.isActive)?.id || ""}
+              onReset={(defaultWarehouseId) => void changeWarehouse(defaultWarehouseId, true)}
             />
             <LocationListPanel
               locations={locations}

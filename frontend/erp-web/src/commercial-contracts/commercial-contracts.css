@@ -12,6 +12,13 @@
   --cf-bar-track: var(--nx-line);
   max-width: none;
 }
+#root .app-shell .commercial-contracts-page .list-workspace .tenant-page-code-open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nx-primary);
+  text-decoration: underline;
+}
 #root .cf-page.commercial-contracts-page .cf-bar {
   display: block;
   height: 4px;
@@ -196,20 +203,6 @@
 
 /* Contract specifics (after the layout rules so they win at equal specificity). */
 #root .cf-page.commercial-contracts-page { gap: 14px; }
-#root .cf-page.commercial-contracts-page .page-shell-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  flex-wrap: wrap;
-  padding: 8px 10px;
-  border: 1px solid var(--nx-line);
-  border-radius: 10px;
-  background: var(--nx-surface);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
-}
-
 #root .cf-page .ctr-layout .cf-items { max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 
 #root .cf-page .ctr-item .cf-item-top { justify-content: space-between; flex-wrap: nowrap; }

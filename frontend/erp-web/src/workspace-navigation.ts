@@ -68,7 +68,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   modules: { tr: 'Modül pazaryeri', en: 'Module marketplace' },
   'address-definitions': { tr: 'Adres tanımları', en: 'Address definitions' },
   'customer-groups': { tr: 'Cari Grupları', en: 'Customer groups' },
-  'customer-payment-terms': { tr: 'Ödeme vadeleri', en: 'Payment terms' },
+  'customer-payment-terms': { tr: 'Ödeme Vadeleri', en: 'Payment terms' },
   'screen-views': { tr: 'Ekran Düzenleri', en: 'Screen layouts' },
   'custom-lists': { tr: 'Dinamik Listeler', en: 'Dynamic lists' },
   'custom-menus': { tr: 'Özel Menüler', en: 'Custom menus' },

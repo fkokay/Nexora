@@ -362,6 +362,8 @@ export function SalesPage({
   const [quoteStatusFilter, setQuoteStatusFilter] = useState("");
   const [quoteDateFrom, setQuoteDateFrom] = useState("");
   const [quoteDateTo, setQuoteDateTo] = useState("");
+  const [salesGridReset, setSalesGridReset] = useState(0);
+  const salesListRequest = useRef(0);
   const [salesGridToolsSlot, setSalesGridToolsSlot] =
     useState<HTMLDivElement | null>(null);
   // Export of the quote / order list grid: XLSX is the bar's Excel command, CSV an İşlemler item.
@@ -668,6 +670,7 @@ export function SalesPage({
     query = search,
     tab = activeTab,
   ) {
+    const request = ++salesListRequest.current;
     setLoading(true);
     setError("");
     try {
@@ -705,6 +708,7 @@ export function SalesPage({
               )
             : Promise.resolve(null),
         ]);
+        if (request !== salesListRequest.current) return;
         setQuotes(tab === "quotes" ? (page.items as SalesQuoteSummary[]) : []);
         setOrders(
           tab === "orders"
@@ -733,6 +737,7 @@ export function SalesPage({
           ),
           api<Warehouse[]>("/api/warehouses/", token),
         ]);
+        if (request !== salesListRequest.current) return;
         setCustomers([...supplierPage.items, ...combinedPage.items]);
         setStockItems([]);
         setWarehouses(warehouseItems.filter((x) => x.isActive));
@@ -753,6 +758,7 @@ export function SalesPage({
         loadStockItemPickerPage(token),
         api<Warehouse[]>("/api/warehouses/", token),
       ]);
+      if (request !== salesListRequest.current) return;
       setQuotes(quotes);
       setOrders(orders);
       setInvoices(invoices);
@@ -760,9 +766,9 @@ export function SalesPage({
       setStockItems(stockCatalog.items.filter((x) => x.isActive));
       setWarehouses(warehouseItems.filter((x) => x.isActive));
     } catch (e) {
-      setError((e as Error).message);
+      if (request === salesListRequest.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (request === salesListRequest.current) setLoading(false);
     }
   }
   // Only list tabs follow other tabs' writes; create pages keep their in-progress form data.
@@ -2252,6 +2258,22 @@ export function SalesPage({
     onOpen: (id: string) => void (quoteListScreen ? openQuote(id) : openOrder(id)),
   };
   const salesListBodyClass = "sales-list-body";
+  const hasLegacyListFilters = activeTab === "quotes" || (activeTab === "invoices" && !!invoiceCustomer);
+  const resetLegacyListFilters = () => {
+    salesListRequest.current += 1;
+    setSearch("");
+    setSalesListPage(1);
+    setSelectedSalesId(null);
+    setSalesTicked([]);
+    setSalesGridReset((key) => key + 1);
+    if (activeTab === "quotes") {
+      setQuoteStatusFilter("");
+      setQuoteDateFrom("");
+      setQuoteDateTo("");
+    } else if (activeTab === "invoices") {
+      setInvoiceCustomer(null);
+    }
+  };
   return (
     <div className="list-v2 sales-lv2-root">
       {ownsActionBar && <PageCommandsSlot commands={salesCommands} />}
@@ -2294,6 +2316,10 @@ export function SalesPage({
               onQuoteDateFromChange={setQuoteDateFrom}
               quoteDateTo={quoteDateTo}
               onQuoteDateToChange={setQuoteDateTo}
+              filterReset={hasLegacyListFilters ? {
+                enabled: salesListActive && Boolean(search || (activeTab === "quotes" ? quoteStatusFilter || quoteDateFrom || quoteDateTo : invoiceCustomer)),
+                run: resetLegacyListFilters,
+              } : undefined}
               toolsSlotRef={setSalesGridToolsSlot}
               onRefresh={() => void load()}
             />
@@ -2393,6 +2419,7 @@ export function SalesPage({
             onSelect={setSelectedSalesId}
             selectedId={selectedSalesId}
             ticked={salesTicked}
+            gridResetKey={salesGridReset}
             onTickedChange={setSalesTicked}
             listFooter={salesListFooter}
             listBodyClass={salesListBodyClass}
@@ -2431,6 +2458,7 @@ export function SalesPage({
               aria-label="Satış teklifi listesi"
             >
               <SalesDocumentGrid
+                key={salesGridReset}
                 gridId="sales-quotes"
                 hideExport
                 exportActionsRef={salesGridExportRef}
@@ -4645,10 +4673,12 @@ function PurchasingPanel({
   const setReceiptPrice = (lineNumber: number, price: PriceDraft) =>
     setReceiptPrices((current) => ({ ...current, [lineNumber]: price }));
   const purchasePageSize = 25;
+  const purchaseListRequest = useRef(0);
   async function load(
     targetRequestPage = requestPage,
     targetOrderPage = orderPage,
   ) {
+    const request = ++purchaseListRequest.current;
     setLoading(true);
     setError("");
     try {
@@ -4675,6 +4705,7 @@ function PurchasingPanel({
             ? optionalDefinitions<PurchaseSupplierQuoteFieldDefinition>("/api/purchasing/supplier-quotes/custom-fields")
             : Promise.resolve(null),
         ]);
+        if (request !== purchaseListRequest.current) return;
         if (fields) setRequestFieldDefinitions(fields);
         if (poFields) setOrderFieldDefinitions(poFields);
         if (quoteFields) setSupplierQuoteFieldDefinitions(quoteFields);
@@ -4721,6 +4752,7 @@ function PurchasingPanel({
             token,
           ),
         ]);
+      if (request !== purchaseListRequest.current) return;
       orderDetailCache.current.clear();
       setOrderDetailCacheVersion((value) => value + 1);
       setOrderIndexVersion((value) => value + 1);
@@ -4735,9 +4767,9 @@ function PurchasingPanel({
       setSupplierQuoteFieldDefinitions(quoteFields);
       setReceiptFieldDefinitions(receiptFields);
     } catch (e) {
-      setError((e as Error).message);
+      if (request === purchaseListRequest.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (request === purchaseListRequest.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -7332,6 +7364,7 @@ function PurchasingPanel({
     </section>
   );
   const [purchaseTicked, setPurchaseTicked] = useState<string[]>([]);
+  const [purchaseGridReset, setPurchaseGridReset] = useState(0);
   const purchaseGridExportRef = useRef<GridExportActions | null>(null);
   /** Supplier quote whose line prices are expanded in the request document. */
   const [openQuoteLinesId, setOpenQuoteLinesId] = useState<string | null>(null);
@@ -7501,6 +7534,24 @@ function PurchasingPanel({
       : undefined,
     onOpen: (id: string) => void (requestsOnly ? openRequest(id) : openOrder(id)),
   };
+  const resetPurchaseFilters = () => {
+    purchaseListRequest.current += 1;
+    setPurchaseTicked([]);
+    setPurchaseGridReset((key) => key + 1);
+    if (requestsOnly) {
+      setRequestSearch("");
+      setRequestStatus("");
+      setRequestPage(1);
+      setSelectedRequestId(null);
+    } else {
+      setOrderSearch("");
+      setOrderStatusFilter("");
+      setOrderPage(1);
+      setSelectedOrderId(null);
+      // The status chip alone is client-side; reload the first unfiltered server page.
+      if (!orderSearch) void load(requestPage, 1);
+    }
+  };
   const purchaseListBodyClass = `sales-list-body${purchaseListPanel ? " has-detail" : ""}`;
   return (
     <div className={`${requestsOnly ? "pr-lv2" : "po-lv2"} list-v2 sales-lv2-root`}>
@@ -7534,6 +7585,7 @@ function PurchasingPanel({
           <ListToolbar
             search={requestSearch}
             onSearchChange={setRequestSearch}
+            filterReset={{ enabled: purchaseListActive && Boolean(requestSearch || requestStatus), run: resetPurchaseFilters }}
             searchLabel="Satın alma taleplerinde ara"
             searchPlaceholder="Talep no, açıklama veya talep sahibi"
             toolsSlotRef={setRequestGridToolsSlot}
@@ -7556,6 +7608,7 @@ function PurchasingPanel({
         ) : (
           <ListToolbar
             search={orderSearch}
+            filterReset={{ enabled: purchaseListActive && Boolean(orderSearch || orderStatusFilter), run: resetPurchaseFilters }}
             onSearchChange={(value) => {
               setOrderPage(1);
               setOrderSearch(value);
@@ -7601,6 +7654,7 @@ function PurchasingPanel({
         <section className="list-v2-list" aria-label={requestsOnly ? "Satınalma talebi listesi" : "Tedarikçi siparişi listesi"}>
           {requestsOnly ? (
             <SalesDocumentGrid
+              key={purchaseGridReset}
               gridId="purchase-requests-v2"
               ariaLabel="Satınalma talebi kayıtları"
               hideExport
@@ -7638,6 +7692,7 @@ function PurchasingPanel({
             />
           ) : (
             <SalesDocumentGrid
+              key={purchaseGridReset}
               gridId="purchase-orders-v2"
               ariaLabel="Satınalma siparişi kayıtları"
               hideExport
@@ -10495,6 +10550,7 @@ function SalesInvoiceTable({
   onNew,
   commandsSuspended = false,
   ticked = [],
+  gridResetKey = 0,
   onTickedChange,
   listFooter,
   listBodyClass = "sales-list-body",
@@ -10525,6 +10581,7 @@ function SalesInvoiceTable({
   commandsSuspended?: boolean;
   /** Ticked rows of the list page (the current row is `selectedId`). */
   ticked?: string[];
+  gridResetKey?: number;
   onTickedChange?: (ids: string[]) => void;
   /** Footer and detail panel of the list (owned by SalesPage, which also renders the summary cards). */
   listFooter?: React.ReactNode;
@@ -10752,6 +10809,7 @@ function SalesInvoiceTable({
         <div className={listBodyClass}>
           <section className="sales-invoice-list-card list-v2-list" aria-label="Satış faturası listesi">
             <SalesDocumentGrid
+              key={gridResetKey}
               gridId="sales-invoices"
               hideExport
               exportActionsRef={gridExportRef}

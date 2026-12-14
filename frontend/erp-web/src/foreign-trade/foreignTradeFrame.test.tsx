@@ -174,6 +174,20 @@ describe('Dış Ticaret frame', () => {
     });
   });
 
+  it('resets stage and query without touching the selected case workflow', async () => {
+    renderScreen(<ForeignTradePage token="t" role="TenantAdmin" />);
+    await screen.findAllByText('IHR-001');
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Sevkte' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'IHR-002' } });
+    expect(screen.queryAllByText('IHR-001').filter((node) => node.closest('tr'))).toHaveLength(0);
+    fireEvent.click(reset);
+    expect(screen.getAllByText('IHR-001').some((node) => node.closest('tr'))).toBe(true);
+    expect(reset.disabled).toBe(true);
+    expect(calls.some(({ method }) => method !== 'GET')).toBe(false);
+  });
+
   it('stage chips filter the list; double click on a draft opens its form', async () => {
     renderScreen(<ForeignTradePage token="t" role="TenantAdmin" />);
     await screen.findAllByText('IHR-001');

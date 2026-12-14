@@ -339,7 +339,7 @@ function AppContent() {
       },
       {
         page: "customer-payment-terms",
-        label: locale === "en" ? "Payment terms" : "Ödeme vadeleri",
+        label: locale === "en" ? "Payment terms" : "Ödeme Vadeleri",
         description: "Cari",
       },
       {
@@ -525,7 +525,7 @@ function AppContent() {
     setPage,
     moduleTabs,
     workCenterRail,
-    customerGroupsRail,
+    sharedDefinitionRail,
     setModuleTabs,
     dirtyTabs,
     setDirtyTabs,
@@ -1027,7 +1027,7 @@ function AppContent() {
       developerModeOpen={developerModeOpen}
       moduleTabs={moduleTabs}
       workCenterRail={workCenterRail}
-      customerGroupsRail={customerGroupsRail}
+      sharedDefinitionRail={sharedDefinitionRail}
       dirtyTabs={dirtyTabs}
       error={error}
       notice={notice}

@@ -7,6 +7,7 @@ export default function FxRevaluationVoucherGrid({
   vouchers,
   emptyMessage,
   toolbarContainer,
+  workspaceSettingsContainer,
   money,
   onOpen,
   compact = false,
@@ -21,6 +22,7 @@ export default function FxRevaluationVoucherGrid({
         hideExport={compact}
         externalPagination={compact}
         toolbarContainer={toolbarContainer}
+        workspaceSettingsContainer={workspaceSettingsContainer}
       >
         <table className="customer-table">
           <thead>

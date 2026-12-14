@@ -23,6 +23,7 @@ export type FxRevaluationVoucherGridProps = {
   emptyMessage: string
   /** Page toolbar element (list-v2) that hosts the grid's own tools. */
   toolbarContainer?: HTMLElement | null
+  workspaceSettingsContainer?: HTMLElement | null
   money: FxRevaluationMoneyFormatter
   onOpen: (id: string) => void
   /** Kur & Değerleme's list half: no own export / pager (all vouchers are loaded), the code opens the voucher. */

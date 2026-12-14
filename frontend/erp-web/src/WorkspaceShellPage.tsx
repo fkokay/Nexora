@@ -34,7 +34,7 @@ import {
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import type { Tenant, Theme } from "./erp-types";
 import { workbenchRailItems, type WorkbenchRailItem } from "./shell/railItems";
-import { isWorkCenterPage, moduleForPage, workCenterRailForPage, type CustomerGroupsRail, type WorkCenterRail, type WorkspaceMenuRail } from "./shell/moduleMenus";
+import { isWorkCenterPage, moduleForPage, workCenterRailForPage, type SharedDefinitionRail, type WorkCenterRail, type WorkspaceMenuRail } from "./shell/moduleMenus";
 import { WorkspaceSubNav } from "./shell/WorkspaceSubNav";
 import { ShellNoticeToast } from "./shell/ShellNoticeToast";
 type ApiRequest = typeof import("./erpApi").api;
@@ -230,7 +230,7 @@ type Props = {
   developerModeOpen: boolean;
   moduleTabs: Tab[];
   workCenterRail?: WorkCenterRail;
-  customerGroupsRail?: CustomerGroupsRail;
+  sharedDefinitionRail?: SharedDefinitionRail;
   dirtyTabs: Set<string>;
   error: string;
   notice: string;
@@ -306,7 +306,7 @@ export function WorkspaceShellPage(props: Props) {
     developerModeOpen,
     moduleTabs,
     workCenterRail: tabWorkCenterRail,
-    customerGroupsRail: tabCustomerGroupsRail,
+    sharedDefinitionRail: tabSharedDefinitionRail,
     dirtyTabs,
     error,
     notice,
@@ -366,8 +366,8 @@ export function WorkspaceShellPage(props: Props) {
     requestApi,
   } = props;
   const workCenterRail = tenant.role === "TenantAdmin" ? tabWorkCenterRail : undefined;
-  const customerGroupsRail = tabCustomerGroupsRail === "customers" || tenant.role === "TenantAdmin" ? tabCustomerGroupsRail : undefined;
-  const sourceRail = workCenterRail ?? customerGroupsRail;
+  const sharedDefinitionRail = tabSharedDefinitionRail !== "modules" || tenant.role === "TenantAdmin" ? tabSharedDefinitionRail : undefined;
+  const sourceRail = workCenterRail ?? sharedDefinitionRail;
   const onNavigateWithinWorkCenters: Navigate = (nextPage, label) => {
     const rail = isWorkCenterPage(page) ? workCenterRail ?? "manufacturing" : "manufacturing";
     onNavigate(nextPage, label, workCenterRailForPage(nextPage, rail));

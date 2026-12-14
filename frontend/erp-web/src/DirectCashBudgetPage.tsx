@@ -302,18 +302,19 @@ export default function DirectCashBudgetPage({
 
   const surfaceOpen = Boolean(selected && !editing);
   const editorOpen = editing && admin;
+  const pageDescription = "Tahmini tahsilat ve ödemeleri aylara göre planlayın. Onaylı planlar nakit tahmininde görünür; gerçek kasa, banka ve muhasebe kayıtları oluşturulmaz.";
   const refresh = () => {
     if (!loading && !busy) void load();
   };
 
   return (
     <div className="finance-page direct-cash-budget-page list-v2 fin-cash-budget-page">
-      <ListPageHeader
+      {editorOpen && <ListPageHeader
         title="Doğrudan nakit bütçesi"
-        description="Tahmini tahsilat ve ödemeleri aylara göre planlayın. Onaylı planlar nakit tahmininde görünür; gerçek kasa, banka ve muhasebe kayıtları oluşturulmaz."
+        description={pageDescription}
         count={loading && plans.length === 0 ? null : plans.length}
         countLabel="plan"
-      />
+      />}
       {error && !surfaceOpen && (
         <div className="alert inline-alert" role="alert">
           <span>{error}</span>
@@ -335,6 +336,8 @@ export default function DirectCashBudgetPage({
       {!editorOpen && (
         <>
           <DirectCashBudgetPlanList
+            token={token}
+            description={pageDescription}
             active={!selected}
             plans={plans}
             statusFilter={statusFilter}
