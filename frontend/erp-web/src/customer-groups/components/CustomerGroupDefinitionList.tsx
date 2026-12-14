@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Users } from "lucide-react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import type { CustomerGroupItem } from "../../erp-types";
-import { StatusTag } from "../../list-page/StatusTag";
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 
 const COLUMNS = ["Kod", "Ad", "Durum"] as const;
 
@@ -58,7 +58,7 @@ export function CustomerGroupDefinitionList(p: Props) {
             {p.visible.map((group) => <tr key={group.id}>
               <td><span className="nx-code">{group.code}</span></td>
               <td>{group.name}</td>
-              <td><StatusTag tone={group.isActive ? "ok" : "off"}>{group.isActive ? "Aktif" : "Pasif"}</StatusTag></td>
+              <td>{activeBooleanCell(group.isActive)}</td>
             </tr>)}
           </tbody>
         </AdvancedDataGrid>

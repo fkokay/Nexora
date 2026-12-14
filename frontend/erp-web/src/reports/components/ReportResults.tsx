@@ -1,3 +1,4 @@
+import { BooleanCell } from "../../list-page/BooleanCell";
 import { ArrowLeft } from "lucide-react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { localizedCatalogLabel, localizedText as tx } from "../../locale";
@@ -162,9 +163,7 @@ export function ReportResults({
                     {result.columns.map((c) => (
                       <td key={c.code}>
                         {typeof row[c.code] === "boolean"
-                          ? row[c.code]
-                            ? tx("Aktif", "Active")
-                            : tx("Pasif", "Inactive")
+                          ? <BooleanCell value={row[c.code] === true}>{row[c.code] ? tx("Aktif", "Active") : tx("Pasif", "Inactive")}</BooleanCell>
                           : row[c.code] === null
                             ? "—"
                             : c.dataType === "date" && row[c.code]

@@ -2,7 +2,7 @@ import { useState, type MutableRefObject, type ReactNode } from "react";
 import type { GridExportActions } from "../../AdvancedDataGrid";
 import type { ScreenColumnPin } from "../../erp-types";
 import { ListChipGroup, ListToolbar } from "../../list-page/ListToolbar";
-import { StatusTag } from "../../list-page/StatusTag";
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 import SalesDocumentGrid from "../../sales/components/SalesDocumentGrid";
 import { SalesListFooter } from "../../sales/components/SalesListFooter";
 import type { ManufacturingBom } from "../types";
@@ -119,7 +119,7 @@ export default function ManufacturingRecipeList({
       case "status":
         return (
           <>
-            <StatusTag tone={bom.isActive ? "ok" : "off"}>{bom.isActive ? "Aktif" : "Pasif"}</StatusTag>{" "}
+            {activeBooleanCell(bom.isActive)}{" "}
             <span className="mfg-cell-muted">
               <span>{bom.orderCount}</span> <span>üretim emri</span>
             </span>

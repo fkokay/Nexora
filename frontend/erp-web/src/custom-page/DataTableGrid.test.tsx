@@ -53,6 +53,29 @@ describe('DataTableGrid (gelişmiş ızgara)', () => {
     expect(document.querySelector('.advanced-grid-pagination button:disabled')?.classList.contains('is-disabled')).toBe(true);
   });
 
+  it('renders real booleans as read-only markers without remapping string states or unavailable values', () => {
+    const booleanState = {
+      ...state,
+      rows: [{ kod: 'K1', flag: true, durum: 'Aktif' }, { kod: 'K2', flag: false, durum: 'Pasif' }, { kod: 'K3', flag: null, durum: 'Aktif' }],
+      columns: [...state.columns, { code: 'flag', label: 'Active flag', dataType: 'boolean' }],
+      rowCount: 3,
+    };
+    render(<Harness state={booleanState} columns={['kod', 'flag', 'durum']}
+      formats={{ durum: 'status', flag: 'status' }}
+      valueLabels={{ flag: { true: 'Açık', false: 'Kapalı' } }} />);
+    const marker = (row: HTMLElement) => row.querySelector('.nx-grid-boolean');
+
+    expect(marker(dataRows()[0])?.getAttribute('data-value')).toBe('true');
+    expect(marker(dataRows()[0])?.textContent).toBe('Açık');
+    expect(marker(dataRows()[1])?.getAttribute('data-value')).toBe('false');
+    expect(marker(dataRows()[1])?.textContent).toBe('Kapalı');
+    expect(marker(dataRows()[1])?.querySelector('input, button, [tabindex]')).toBeNull();
+    expect(marker(dataRows()[1])?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(marker(dataRows()[2])).toBeNull();
+    expect(dataCells(dataRows()[2])[1]).toBe('—');
+    expect(dataRows()[0].querySelector('.tenant-page-tag')?.textContent).toBe('Aktif');
+  });
+
   it('sistem sayfası ızgarasında dar veri sütunlarına içerik genişliği verir ve durum sütununu korur', () => {
     render(<Harness formats={{ kod: 'code', miktar: 'number', durum: 'status' }} />);
     const headers = Array.from(document.querySelectorAll<HTMLElement>('.tenant-page-data-grid thead th:not(.advanced-grid-select-cell)'));

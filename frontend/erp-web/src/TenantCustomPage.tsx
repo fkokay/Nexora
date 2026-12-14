@@ -1,3 +1,4 @@
+import { BooleanCell } from "./list-page/BooleanCell";
 import { openRequestCreate, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
@@ -685,6 +686,8 @@ export function QueryTable({ state, columns, title, description, style, selected
     const value = labeledCell(valueLabels, column.code, row[column.code], formats[column.code], column.dataType);
     const unit = columnUnits[column.code] ? displayText(row[columnUnits[column.code]]) : "";
     const text = unit && value !== "—" ? `${value} ${unit}` : value;
+    const raw = row[column.code];
+    if (typeof raw === "boolean" && text !== "—") return <BooleanCell value={raw}>{text}</BooleanCell>;
     if (formats[column.code] !== "status" || text === "—") return text;
     const tone = toneFor(text, toneMap);
     return <span className={`tenant-page-tag${tone ? ` tone-${tone}` : ""}`}>{text}</span>;

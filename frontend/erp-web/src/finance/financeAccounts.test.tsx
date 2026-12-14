@@ -108,7 +108,7 @@ describe('Bankalar / Kasalar list', () => {
     expect(document.querySelector('.native-list-page .fin-acc-list')).toBeTruthy();
     expect(document.querySelector('.nx-summary-item, .record-detail-panel')).toBeNull();
     expect(within(row('BNK-02')).getByText('-1.000,00 TRY').closest('td')!.className).toContain('nx-num');
-    expect(within(row('BNK-01')).getByText('Aktif').className).toContain('is-ok');
+    expect(within(row('BNK-01')).getByText('Aktif').getAttribute('data-value')).toBe('true');
     expect(within(grid()).queryByRole('button', { name: 'Pasifleştir' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Yeni banka/ })).toBeNull();
     expect(reason('open')).toBe('Önce bir kayıt seçin');

@@ -4,6 +4,7 @@ import { screenViewGridDefaults } from "../../screenViewGridLayout";
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
 import { Warehouse } from "lucide-react";
 import type { BulkAction } from "../../list-page/BulkActionBar";
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 import { StatusTag } from "../../list-page/StatusTag";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import type { Balance, Location, Reconciliation, ScreenField, WarehouseRow } from "../types";
@@ -122,9 +123,7 @@ export function LocationListPanel({
                           (row) => row.id === location.parentLocationId,
                         )?.code ?? "Üst düzey")
                       ) : field.key === "status" ? (
-                        <StatusTag tone={location.isActive ? "ok" : "off"}>
-                          {location.isActive ? "Aktif" : "Pasif"}
-                        </StatusTag>
+                        activeBooleanCell(location.isActive)
                       ) : (
                         "—"
                       )}

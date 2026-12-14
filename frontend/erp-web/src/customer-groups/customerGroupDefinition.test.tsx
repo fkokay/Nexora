@@ -110,6 +110,31 @@ async function ctrlS() {
   await settle();
 }
 
+it('uses noninteractive status markers and keeps the labels and ascending/descending sort', async () => {
+  renderPage();
+  await screen.findByText('Bayiler');
+  const active = rowOf('BAY').querySelector('.nx-grid-boolean')!;
+  const inactive = rowOf('ESK').querySelector('.nx-grid-boolean')!;
+  expect(active.getAttribute('data-value')).toBe('true');
+  expect(active.textContent).toBe('Aktif');
+  expect(inactive.getAttribute('data-value')).toBe('false');
+  expect(inactive.textContent).toBe('Pasif');
+  expect(inactive.querySelector('input, button, [tabindex]')).toBeNull();
+  expect(inactive.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+
+  const header = within(listRegion()).getByRole('columnheader', { name: 'Durum' });
+  await click(header);
+  expect(header.getAttribute('aria-sort')).toBe('ascending');
+  expect(listRows().at(-1)?.textContent).toContain('ESK');
+  await click(header);
+  expect(header.getAttribute('aria-sort')).toBe('descending');
+  expect(listRows()[0].textContent).toContain('ESK');
+  await click(inactive as HTMLElement);
+  expect(rowOf('ESK').querySelector('.nx-grid-boolean')?.getAttribute('data-value')).toBe('false');
+  expect(calls('PUT', /customer-groups/)).toHaveLength(0);
+  expect(calls('POST', /customer-groups/)).toHaveLength(0);
+});
+
 describe('Cari Grupları definition screen', () => {
   it('lists the groups with Kod, Ad and Durum and loads the selected one into the form', async () => {
     renderPage();
@@ -118,8 +143,8 @@ describe('Cari Grupları definition screen', () => {
     expect(headers).toEqual(expect.arrayContaining(['Kod', 'Ad', 'Durum']));
     expect(listRows()).toHaveLength(3);
     expect(within(rowOf('BAY')).getByText('Bayiler')).toBeTruthy();
-    expect(within(rowOf('BAY')).getByText('Aktif').className).toContain('is-ok');
-    expect(within(rowOf('ESK')).getByText('Pasif').className).toContain('is-off');
+    expect(within(rowOf('BAY')).getByText('Aktif').getAttribute('data-value')).toBe('true');
+    expect(within(rowOf('ESK')).getByText('Pasif').getAttribute('data-value')).toBe('false');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Bir grup seçin ya da F2 ile yeni grup ekleyin.')).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Sayfalama' })).toBeTruthy();

@@ -1,3 +1,4 @@
+import { BooleanCell } from "./list-page/BooleanCell";
 import { type CSSProperties, useEffect, useState } from "react";
 import { api } from "./erpApi";
 import { formatCell, isRightAligned, parseColumnFormats, parseToneMap, toneFor, type Tone } from "./custom-page/cellFormat";
@@ -141,6 +142,8 @@ export default function TenantReportWidget({
   const tones = parseToneMap(toneMap);
   const cell = (column: CatalogColumn, row: Record<string, unknown>) => {
     const text = formatCell(row[column.code], formats[column.code], column.dataType);
+    const raw = row[column.code];
+    if (typeof raw === "boolean" && text !== "—") return <BooleanCell value={raw}>{text}</BooleanCell>;
     if (formats[column.code] !== "status" || text === "—") return text;
     const tone = toneFor(text, tones);
     return <span className={`tenant-page-tag${tone ? ` tone-${tone}` : ""}`}>{text}</span>;

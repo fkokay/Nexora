@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import AdvancedDataGrid, { type GridExportActions } from "../../AdvancedDataGrid";
 import { NativeListSearch, NativeListWorkspace } from "../../list-page/NativeListWorkspace";
-import { StatusTag } from "../../list-page/StatusTag";
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 import { WorkspaceFilterSelect } from "../../custom-page/WorkspaceFilterSelect";
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
@@ -150,7 +150,7 @@ export function FinanceAccountsList({
       case "transactionCount":
         return account.transactionCount.toLocaleString("tr-TR");
       case "status":
-        return <StatusTag tone={account.isActive ? "ok" : "off"}>{account.isActive ? "Aktif" : "Pasif"}</StatusTag>;
+        return activeBooleanCell(account.isActive);
       default:
         return null;
     }

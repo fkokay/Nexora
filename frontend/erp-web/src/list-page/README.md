@@ -184,7 +184,7 @@ const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
     filterActive: belowOnly, onFilter: () => setBelowOnly((on) => !on) },
 ]} />
 …
-<td><StatusTag tone={item.isActive ? "ok" : "off"}>{item.isActive ? "Aktif" : "Pasif"}</StatusTag></td>
+<td>{activeBooleanCell(item.isActive)}</td>
 …
 <ListFooter hints="↑↓ gez · Enter aç">
   <ListPagination page={page} total={total} onPageChange={setPage} />

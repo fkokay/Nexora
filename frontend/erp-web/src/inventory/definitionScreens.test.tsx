@@ -152,8 +152,8 @@ describe('Depolar definition screen', () => {
     await settle();
     expect(within(pane()).getByText('Bir depo seçin ya da F2 ile yeni depo ekleyin.')).toBeTruthy();
     expect(listRows()).toHaveLength(3);
-    // The status column uses the status tag.
-    expect(within(rowOf('D9')).getByText('Pasif').className).toContain('nx-status-tag');
+    // The status column shows a read-only boolean marker.
+    expect(within(rowOf('D9')).getByText('Pasif').getAttribute('data-value')).toBe('false');
     await selectWarehouse('D1');
     expect(rowOf('D1').getAttribute('aria-current')).toBe('true');
     expect(field(/^Depo kodu/).value).toBe('D1');

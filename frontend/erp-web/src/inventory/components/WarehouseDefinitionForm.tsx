@@ -1,3 +1,4 @@
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 import { Fragment, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import type { Warehouse, WarehouseLocationOption } from "../../erp-types";
@@ -259,7 +260,7 @@ export function WarehouseDefinitionForm(p: Props) {
                       </td>
                       <td>{row.name}</td>
                       <td>
-                        <StatusTag tone={row.isActive ? "ok" : "off"}>{row.isActive ? "Aktif" : "Pasif"}</StatusTag>
+                        {activeBooleanCell(row.isActive)}
                       </td>
                     </tr>
                   ))}

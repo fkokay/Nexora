@@ -1,6 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AlertCircle, CalendarClock, CalendarX } from "lucide-react";
 import AdvancedDataGrid, { type GridExportActions, type GridToolbarToggle } from "../AdvancedDataGrid";
+import { BooleanCell } from "../list-page/BooleanCell";
 import type { BulkAction } from "../list-page/BulkActionBar";
 import { columnTotal, formatCell, isRightAligned, parseColumnFormats, toneFor, type ColumnFormat, type Tone } from "./cellFormat";
 import { displayText } from "./pageBindings";
@@ -225,6 +226,9 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
         <span>{text}</span><Icon size={15} role="img" aria-label={label} />
       </span>;
     }
+    const raw = row[column.code];
+    // Do not interpret string states such as "Aktif" as boolean values.
+    if (typeof raw === "boolean" && text !== "—") return <BooleanCell value={raw}>{text}</BooleanCell>;
     if (formats[column.code] !== "status" || text === "—") return text;
     const tone = toneFor(text, toneMap);
     return <span className={`tenant-page-tag${tone ? ` tone-${tone}` : ""}`}>{text}</span>;

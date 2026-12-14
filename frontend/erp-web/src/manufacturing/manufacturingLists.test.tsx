@@ -222,7 +222,7 @@ describe('Tanımlı reçeteler list', () => {
     renderScreen(<ManufacturingRecipesPage token="t" onNavigate={vi.fn()} />);
     await screen.findByText('RC-014 reçetesi');
     expect(document.querySelector('.manufacturing-recipe-actions')).toBeNull();
-    expect(within(row('RC-014 reçetesi')).getByText('Aktif').className).toContain('is-ok');
+    expect(within(row('RC-014 reçetesi')).getByText('Aktif').getAttribute('data-value')).toBe('true');
     fireEvent.click(within(row('RC-014 reçetesi')).getAllByText('Domates salçası 830 g')[0]);
     await waitFor(() => expect(enabled('open')).toBe(true));
     expect(enabled('delete')).toBe(false);
@@ -279,7 +279,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     const onNavigate = vi.fn();
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={onNavigate} />);
     const [cell] = await screen.findAllByText('Dolum hattı');
-    expect(within(cell.closest('tr')!).getByText('Aktif').className).toContain('nx-status-tag');
+    expect(within(cell.closest('tr')!).getByText('Aktif').getAttribute('data-value')).toBe('true');
     expect(document.querySelector('.nx-def.work-center-def')).toBeTruthy();
     await waitFor(() => expect(document.querySelector('.nx-def-pane')?.childElementCount ?? 0).toBe(0));
     await waitFor(() => expect(reason('open')).toBe('Önce bir kayıt seçin'));

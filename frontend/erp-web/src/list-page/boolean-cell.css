@@ -1,0 +1,17 @@
+.nx-grid-boolean {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  max-width: 100%;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.nx-grid-boolean > svg {
+  flex: none;
+  color: var(--nx-muted);
+}
+
+.nx-grid-boolean[data-value="true"] > svg {
+  color: var(--nx-ok);
+}

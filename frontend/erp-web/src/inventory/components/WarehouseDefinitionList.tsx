@@ -5,7 +5,7 @@ import type { BuiltInScreenLayoutField, Warehouse } from "../../erp-types";
 import type { BulkAction } from "../../list-page/BulkActionBar";
 import { ListFooter } from "../../list-page/ListFooter";
 import { ListChipGroup, ListToolbar } from "../../list-page/ListToolbar";
-import { StatusTag } from "../../list-page/StatusTag";
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
 
 // Sized for the left half of the definition screen at 1440; saved layouts keep their own widths.
@@ -46,7 +46,7 @@ export function WarehouseDefinitionList(p: Props) {
       case "name":
         return warehouse.name;
       case "status":
-        return <StatusTag tone={warehouse.isActive ? "ok" : "off"}>{warehouse.isActive ? "Aktif" : "Pasif"}</StatusTag>;
+        return activeBooleanCell(warehouse.isActive);
       case "availability":
         return warehouse.isActive ? "Yeni stok hareketlerine açık" : "Yeni stok hareketlerine kapalı";
       default:

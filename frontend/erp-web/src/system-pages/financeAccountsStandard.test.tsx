@@ -199,8 +199,8 @@ describe('Kasalar standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByText('Ziraat TL', { selector: '.tenant-page-data-grid td' })).toBeNull();
     expect(row.textContent).toContain('KASA-01');
     expect(row.textContent).toContain('Kasa');
-    expect(within(row).getByText('Aktif').className).toContain('tone-success');
-    expect(within(await listRow('Eski kasa')).getByText('Pasif').className).toContain('tone-info');
+    expect(within(row).getByText('Aktif').getAttribute('data-value')).toBe('true');
+    expect(within(await listRow('Eski kasa')).getByText('Pasif').getAttribute('data-value')).toBe('false');
     expect(document.querySelector('.list-template-indicators')).toBeNull();
     expect(await screen.findByText('Kayıtları göster 1–2 / Toplam 2', {}, T)).toBeTruthy();
     expect(document.body.textContent).not.toContain('Eksi bakiyeli hesap');
