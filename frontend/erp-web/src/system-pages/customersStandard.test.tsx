@@ -149,6 +149,34 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(page?.querySelectorAll('.list-template-indicators > article')).toHaveLength(source === 'standard' ? 0 : 4);
   });
 
+  it('combines the separate sidebar code/title and header search, then resets both with type and status', async () => {
+    setup();
+    await waitFor(() => expect(gets('/api/customers')).not.toHaveLength(0), T);
+    const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const scoped = within(panel).getByRole('textbox', { name: 'Cari kodu veya ünvan' });
+    const heading = screen.getByPlaceholderText('Cari kodu, unvanı veya vergi no ile ara');
+    expect(panel.contains(heading)).toBe(false);
+    expect(scoped.compareDocumentPosition(within(panel).getByRole('combobox', { name: 'Cari türü' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(scoped, { target: { value: '  İleri  ' } });
+    fireEvent.change(heading, { target: { value: '1200100022' } });
+    fireEvent.click(within(panel).getByRole('combobox', { name: 'Cari türü' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Tedarikçi' }));
+    fireEvent.click(within(panel).getByRole('combobox', { name: 'Durum' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Aktif' }));
+    await waitFor(() => {
+      const params = query(gets('/api/customers').at(-1)!.url);
+      expect(Object.fromEntries(params)).toMatchObject({ q: '1200100022', codeOrName: 'İleri', type: 'Supplier', status: 'Active', page: '1' });
+    }, T);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => {
+      const params = query(gets('/api/customers').at(-1)!.url);
+      expect(Object.fromEntries(params)).toEqual({ page: '1', pageSize: '25' });
+    }, T);
+    expect((scoped as HTMLInputElement).value).toBe('');
+    expect((heading as HTMLInputElement).value).toBe('');
+    expect(writes()).toHaveLength(0);
+  });
+
   it('docks the filters next to the standard grid and keeps the heading search bound to the server', async () => {
     setup();
     const search = await screen.findByRole('searchbox', { name: 'Cari ara' }, T);

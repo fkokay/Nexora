@@ -600,7 +600,7 @@ internal static partial class ErpOperationCatalog
         (string, object?)[] primaryAddressFixed = [("address.kind", "General"), ("address.isDefault", true)];
 
         yield return Read(CustomerModule, "cari.listele", "Cari kartlarını listele", customersRoute,
-            [Query("q", "text"), Query("type", "text"), Query("status", "text"), .. paging],
+            [Query("q", "text"), Query("codeOrName", "text"), Query("type", "text"), Query("status", "text"), .. paging],
             List(customerColumns, "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
         yield return Read(CustomerModule, customerRead, "Cari kartı getir", customerRoute, [id], Record(cardColumns));
         // isActive is fixed (a new card is active); rowVersion belongs to updates, which take it from the source record.
