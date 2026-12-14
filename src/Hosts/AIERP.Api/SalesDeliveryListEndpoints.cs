@@ -54,7 +54,8 @@ internal static class SalesDeliveryListEndpoints
 
     internal static void MapSalesDeliveryListEndpoints(this WebApplication app)
     {
-        app.MapGet(Route, async (string? q, string? status, bool? unbilledOnly, ClaimsPrincipal user, TenantDbContext db,
+        app.MapGet(Route, async (string? q, string? status, bool? unbilledOnly, DateOnly? dateFrom, DateOnly? dateTo,
+            ClaimsPrincipal user, TenantDbContext db,
             [FromServices] PlatformDbContext platformDb, [FromServices] IPlatformPermissionAuthorizer authorizer,
             int page = 1, int pageSize = 25, CancellationToken ct = default) =>
         {
@@ -69,6 +70,9 @@ internal static class SalesDeliveryListEndpoints
             if (statusText is not (null or "Draft" or "Posted" or "Voided"))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Durum Draft, Posted veya Voided olmalıdır."] });
 
+            if (dateFrom > dateTo)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
+
             var orderBasedAllowed = await OldListAllowedAsync(OrderBasedListRoute, tenantId, userId, role, authorizer, ct);
             var standaloneAllowed = await OldListAllowedAsync(StandaloneListRoute, tenantId, userId, role, authorizer, ct);
             if (!orderBasedAllowed && !standaloneAllowed) return Results.Forbid();
@@ -79,6 +83,8 @@ internal static class SalesDeliveryListEndpoints
             else if (statusText is not null) { var wanted = Enum.Parse<SalesDeliveryStatus>(statusText); sales = sales.Where(x => x.Status == wanted); }
             if (unbilledOnly == true) sales = sales.Where(x => x.Status == SalesDeliveryStatus.Posted
                 && !db.SalesInvoices.Any(invoice => invoice.TenantId == tenantId && invoice.DeliveryId == x.Id));
+            if (dateFrom is { } start) sales = sales.Where(x => x.DeliveryDate >= start);
+            if (dateTo is { } end) sales = sales.Where(x => x.DeliveryDate <= end);
             if (term is not null)
                 sales = sales.Where(x => x.Code.Contains(term) || (x.Order != null && (x.Order.Code.Contains(term) || x.Order.Customer.Name.Contains(term)))
                     || db.SalesInvoices.Any(i => i.TenantId == tenantId && i.DeliveryId == x.Id && i.Customer.Name.Contains(term)));
@@ -90,6 +96,8 @@ internal static class SalesDeliveryListEndpoints
             if (statusText is not null) { var wanted = Enum.Parse<StandaloneInventoryDocumentStatus>(statusText); standalone = standalone.Where(x => x.Status == wanted); }
             if (unbilledOnly == true) standalone = standalone.Where(x => x.Status == StandaloneInventoryDocumentStatus.Posted
                 && !db.SalesInvoices.Any(invoice => invoice.TenantId == tenantId && invoice.StandaloneDeliveryId == x.Id));
+            if (dateFrom is { } standaloneStart) standalone = standalone.Where(x => x.DeliveryDate >= standaloneStart);
+            if (dateTo is { } standaloneEnd) standalone = standalone.Where(x => x.DeliveryDate <= standaloneEnd);
             if (term is not null) standalone = standalone.Where(x => x.Code.Contains(term) || x.Customer.Name.Contains(term));
 
             var total = await sales.CountAsync(ct) + await standalone.CountAsync(ct);

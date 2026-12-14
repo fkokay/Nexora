@@ -1,7 +1,7 @@
 {
   "screenKey": "sales-orders", "title": "Satış Siparişleri",
   "description": "Bağımsız veya kabul edilen tekliflerden oluşan siparişleri ve sevkiyat süreçlerini yönetin.", "module": "Satış & cari",
-  "version": 10, "stage": "preview",
+  "version": 11, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:acDugmesi", "component:duzenleDugmesi", "component:irsaliyeOlusturDugmesi", "component:liste", "component:suzgec", "component:yeniDugmesi", "query:siparisSil", "query:siparisler"]},
     "component:yeniDugmesi": {"since": 1, "label": "Yeni sipariş komutu (Belge sayfası)"},
@@ -67,7 +67,8 @@
         { "component": "liste", "prop": "toneMap", "from": [["Açık=warning", "Tamamlandı=success", "İptal=info"]] }] },
     { "id": "irsaliye-ac", "label": "Sipariş penceresinde İrsaliyeyi aç düğmesi", "below": 9, "children": [{ "parent": "siparisIslemleri", "ids": ["detayIrsaliyeAc"] }] }
   ,
-    {"id":"project-context","label":"Project reference is available on document rows","below":10,"set":[{"component":"liste","prop":"columns","from":[["code","quoteCode","customerName","orderDate","requestedDeliveryDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","quoteCode=Kaynak teklif","customerName=Müşteri","orderDate=Sipariş tarihi","requestedDeliveryDate=Teslim tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","currencyCode=Döviz","createdAt=Oluşturulma"]]}]}],
+    {"id":"project-context","label":"Project reference is available on document rows","below":10,"set":[{"component":"liste","prop":"columns","from":[["code","quoteCode","customerName","orderDate","requestedDeliveryDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","quoteCode=Kaynak teklif","customerName=Müşteri","orderDate=Sipariş tarihi","requestedDeliveryDate=Teslim tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","currencyCode=Döviz","createdAt=Oluşturulma"]]}]},
+    {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 11, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "siparisler", "names": ["status", "dateFrom", "dateTo", "deliveryFrom", "deliveryTo", "currencyCode"]}]}],
   "definition": {
     "schemaVersion": 2,
     "components": [
@@ -83,7 +84,7 @@
       { "id": "tutarGostergesi", "type": "metric", "name": "tutarGostergesi", "props": { "title": "Sipariş tutarı", "value": "{{siparisler.meta.pageGrandTotal}}", "format": "money", "icon": "wallet", "description": "bu sayfa · iptaller hariç · {{siparisler.meta.pageCurrencyCode}}", "visibleWhen": "siparisler.meta.pageMixedCurrencies != true", "slot": "indicators" } },
       { "id": "tutarKarisik", "type": "metric", "name": "tutarKarisik", "props": { "title": "Sipariş tutarı", "value": "—", "icon": "wallet", "description": "bu sayfa · iptaller hariç · birden çok para birimi", "visibleWhen": "siparisler.meta.pageMixedCurrencies == true", "slot": "indicators" } },
       { "id": "sevkGostergesi", "type": "metric", "name": "sevkGostergesi", "props": { "title": "Sevk bekleyen", "query": "siparisler", "countWhen": "siparisler.satir.status == 'Open'", "format": "number", "icon": "truck", "variant": "warning", "description": "bu sayfa", "slot": "indicators" } },
-      { "id": "suzgec", "type": "filterBar", "name": "suzgec", "props": { "table": "liste", "search": true, "searchPlaceholder": "Sipariş no veya müşteriyle ara", "searchParam": "q", "slot": "filters" } },
+      { "id": "suzgec", "type": "filterBar", "name": "suzgec", "props": { "table": "liste", "search": true, "searchPlaceholder": "Sipariş no veya müşteriyle ara", "searchParam": "q", "filters": ["status|select|row|status|Durum", "orderDate|date|row||Sipariş tarihi", "requestedDeliveryDate|date|row||Teslim tarihi", "currencyCode|text|row|currencyCode|Döviz kodu"], "slot": "filters" } },
       { "id": "liste", "type": "dataTable", "name": "liste", "props": { "title": "Satış siparişleri", "query": "siparisler", "paging": "server", "pageSize": 25, "columns": [
             "code",
             "quoteCode",
@@ -149,7 +150,7 @@
       { "id": "irsaliyeFaturaAc", "type": "button", "name": "irsaliyeFaturaAc", "props": { "text": "Faturayı aç", "actionType": "erpPage", "pageKey": "sales-invoices", "target": "newTab", "params": ["invoiceId={{irsaliyeTablosu.seciliSatir.invoiceId}}"], "visibleWhen": "irsaliyeTablosu.seciliSatir.invoiceId != null", "slot": "rowActions" } }
     ],
     "queries": [
-      { "id": "siparisler", "name": "siparisler", "kind": "read", "operation": "satis.siparis.listele", "runOn": "load", "parameters": [{ "name": "q", "binding": "{{suzgec.q}}", "type": "text" }, { "name": "page", "binding": "{{liste.sayfa}}", "type": "int" }, { "name": "pageSize", "binding": "{{liste.sayfaBoyutu}}", "type": "int" }] },
+      { "id": "siparisler", "name": "siparisler", "kind": "read", "operation": "satis.siparis.listele", "runOn": "load", "parameters": [{ "name": "q", "binding": "{{suzgec.q}}", "type": "text" }, {"name": "status", "binding": "{{suzgec.status}}", "type": "text"}, {"name": "dateFrom", "binding": "{{suzgec.orderDate.min}}", "type": "date"}, {"name": "dateTo", "binding": "{{suzgec.orderDate.max}}", "type": "date"}, {"name": "deliveryFrom", "binding": "{{suzgec.requestedDeliveryDate.min}}", "type": "date"}, {"name": "deliveryTo", "binding": "{{suzgec.requestedDeliveryDate.max}}", "type": "date"}, {"name": "currencyCode", "binding": "{{suzgec.currencyCode}}", "type": "text"}, { "name": "page", "binding": "{{liste.sayfa}}", "type": "int" }, { "name": "pageSize", "binding": "{{liste.sayfaBoyutu}}", "type": "int" }] },
       { "id": "siparis", "name": "siparis", "kind": "read", "operation": "satis.siparis.getir", "runOn": "load", "parameters": [{ "name": "id", "binding": "{{liste.seciliSatir.id}}", "type": "guid" }] },
       { "id": "kalemler", "name": "kalemler", "kind": "read", "operation": "satis.siparis.kalemleri", "runOn": "load", "parameters": [{ "name": "id", "binding": "{{liste.seciliSatir.id}}", "type": "guid" }] },
       { "id": "sevkler", "name": "sevkler", "kind": "read", "operation": "satis.siparis.irsaliyeleri", "runOn": "load", "parameters": [{ "name": "orderId", "binding": "{{liste.seciliSatir.id}}", "type": "guid" }, { "name": "pageSize", "binding": "{{sevkSayfaBoyutu.value}}", "type": "int" }] },

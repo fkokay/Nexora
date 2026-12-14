@@ -117,6 +117,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   /** Keys of the visible page's rows in displayed order (after search, filters and sort); for record navigation. */
   onVisibleRowsChange?: (keys: string[]) => void;
   serverData?: ServerData;
+  /** Optional report summary placed after data rows, inside the scrolling area and above the pager. */
+  rowsSummary?: ReactNode;
   /** The host already supplies the result status instead of the built-in footer. */
   hideFooter?: boolean;
   onImportRows?: (rows: ImportedRow[]) => void | Promise<void>;
@@ -538,6 +540,7 @@ export default function AdvancedDataGrid({
   currentRowKey,
   onVisibleRowsChange,
   serverData,
+  rowsSummary,
   hideFooter,
   onImportRows,
   onEditRows,
@@ -2859,6 +2862,7 @@ export default function AdvancedDataGrid({
             {finalChildren.filter((node) => !asElement(node) || (node.type !== "caption" && node.type !== "colgroup"))}
           </> : finalChildren}
         </table>
+        {!serverData?.loading && rowsSummary}
       </div>
       {selectable && bulkActions?.length && selectedPageKeys.length > 0 ? (
         <BulkActionBar

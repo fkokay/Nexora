@@ -4,6 +4,7 @@ import { api } from "./erpApi";
 import { sessionPreferenceOwner } from "./authApi";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
+import { ReportGridSummary } from "./list-page/ReportGridSummary";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { WorkspaceFilterSelect } from "./custom-page/WorkspaceFilterSelect";
 import { PagedTableFooter } from "./custom-page/PagedTableFooter";
@@ -14,6 +15,7 @@ import "./customer-reports/customer-reports-list-v2.css";
 type BalanceRow = { customerId: string; code: string; name: string; type: string; currencyCode: string; debit: number; credit: number; balance: number; balanceDirection: string };
 type AgingRow = { customerId: string; code: string; name: string; currencyCode: string; notDue: number; days1To30: number; days31To60: number; days61To90: number; over90: number; total: number };
 type Invoice = { id: string; customerId: string; code: string; invoiceDate: string; dueDate: string; currencyCode: string; remaining: number };
+type CurrencyOption = { code: string; label: string };
 type Result<T> = { rows: T[]; total: number; page: number; pageSize: number; totals: Record<string, Record<string, number>>; invoices?: Invoice[] };
 const localToday = new Date();
 const today = `${localToday.getFullYear()}-${String(localToday.getMonth() + 1).padStart(2, "0")}-${String(localToday.getDate()).padStart(2, "0")}`;
@@ -29,18 +31,23 @@ const balanceColumns = ["Cari", "Tür", "Döviz", "Borç", "Alacak", "Bakiye (B/
 const typeLabel = (type: string) => ({ Customer: "Müşteri", Supplier: "Tedarikçi", Both: "Her ikisi", Dealer: "Bayi", Employee: "Personel" }[type] ?? type);
 const directionChoices = [{ value: "receivables", label: "Alacaklar" }, { value: "payables", label: "Borçlar" }];
 const typeChoices = [{ value: "all", label: "Tümü" }, { value: "customer", label: "Müşteri" }, { value: "supplier", label: "Tedarikçi" }, { value: "both", label: "Her ikisi" }];
+const hideZeroChoices = [{ value: "true", label: "Evet" }, { value: "false", label: "Hayır" }];
 const blank: Result<BalanceRow | AgingRow> = { rows: [], total: 0, page: 1, pageSize: 50, totals: {} };
 
 export function CustomerReportsPage({ token, report }: { token: string; report: "balances" | "aging" }) {
-  const [asOf, setAsOf] = useState(today), [currency, setCurrency] = useState(""), [type, setType] = useState("all"),
+  const [asOf, setAsOf] = useState(today), [currencyFilter, setCurrencyFilter] = useState({ session: token, value: "" }), [type, setType] = useState("all"),
     [direction, setDirection] = useState("receivables"), [hideZero, setHideZero] = useState(true), [search, setSearch] = useState(""),
     [queryState, setQueryState] = useState({ page: 1, pageSize: 50 }), [reload, setReload] = useState(0),
     [response, setResponse] = useState<{ key: string; session: string; data: Result<BalanceRow | AgingRow> | null; error?: string } | null>(null),
     [exporting, setExporting] = useState(false), [exportError, setExportError] = useState(""), [filtersOpen, setFiltersOpen] = useState(true),
     [selected, setSelected] = useState<(AgingRow & { opener: HTMLElement; requestKey: string; session: string }) | null>(null),
     [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
+  const [currencies, setCurrencies] = useState<{ session: string; options: CurrencyOption[]; failed?: boolean } | null>(null);
   const filtersId = useId();
   const aging = report === "aging";
+  const currency = currencyFilter.session === token ? currencyFilter.value : "";
+  const setCurrency = (value: string) => setCurrencyFilter({ session: token, value });
+  const currencyOptions = currencies?.session === token ? currencies : null;
   const resetPage = () => setQueryState((current) => ({ ...current, page: 1 }));
   const filterParams = new URLSearchParams({ asOfDate: asOf });
   if (currency.trim()) filterParams.set("currencyCode", currency.trim());
@@ -54,6 +61,16 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const loading = Boolean(asOf) && !current;
   const data = current?.data ?? blank;
   const error = current?.error;
+  useEffect(() => {
+    if (aging) return;
+    const abort = new AbortController();
+    void api<CurrencyOption[]>("/api/customers/currency-options", token, { signal: abort.signal }).then((options) => {
+      if (!abort.signal.aborted) setCurrencies({ session: token, options: Array.isArray(options) ? options : [] });
+    }, () => {
+      if (!abort.signal.aborted) setCurrencies({ session: token, options: [], failed: true });
+    });
+    return () => abort.abort();
+  }, [aging, reload, token]);
   useEffect(() => {
     if (!asOf) return;
     const abort = new AbortController();
@@ -96,16 +113,18 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const reset = () => { setAsOf(today); setType("all"); setCurrency(""); setDirection("receivables"); setHideZero(true); setSearch(""); resetPage(); };
   const sortColumns = aging ? [...agingColumns, ""] : balanceColumns;
   const totals = Object.entries(data.totals);
-  const summary = totals.length > 0 && <section className="customer-aging-totals" aria-label={aging ? "Döviz bazında toplamlar" : "Bakiye toplamları"}>
-    {aging ? totals.map(([currencyCode, values]) => <div className="customer-aging-total" key={currencyCode}>
-      <h2>Toplam · {currencyCode}</h2>
-      <dl className="tenant-page-grid-totals">{agingBuckets.map(([bucket, label]) => <div key={bucket}><dt>{label}</dt><dd>{money(values[bucket] ?? 0, currencyCode)}</dd></div>)}</dl>
-    </div>) : <dl className="list-workspace-report-totals">
+  const agingSummary = aging && <ReportGridSummary label="Döviz bazında toplamlar" groups={totals.map(([currencyCode, values]) => ({
+    key: currencyCode,
+    title: "Toplam · " + currencyCode,
+    entries: agingBuckets.map(([bucket, label]) => [label, money(values[bucket] ?? 0, currencyCode)] as const),
+  }))} />;
+  const balanceSummary = !aging && totals.length > 0 && <section className="customer-aging-totals" aria-label="Bakiye toplamları">
+    <dl className="list-workspace-report-totals">
       {([["debit", "Toplam borç bakiye"], ["credit", "Toplam alacak bakiye"], ["net", "Net (B/A)"]] as const).map(([key, label]) => {
         const values = Object.entries(data.totals[key] ?? {});
         return values.length > 0 && <div key={key}><dt>{label}</dt><dd>{values.map(([c, n]) => key === "net" ? money(Math.abs(n), c) + (n < 0 ? " A" : " B") : money(n, c)).join(" · ")}</dd></div>;
       })}
-    </dl>}
+    </dl>
   </section>;
   const select = (setter: (value: string) => void) => (value: string) => { setter(value); resetPage(); };
   return <main className={"customer-reports-page customer-reports-page--" + report}>
@@ -119,18 +138,26 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
           <label>Tarih itibarıyla<input aria-label="Tarih itibarıyla" type="date" required value={asOf} onChange={(event) => select(setAsOf)(event.target.value)} /></label>
           <WorkspaceFilterSelect id={filtersId + "-scope"} label={aging ? "Yön" : "Cari türü"} value={aging ? direction : type}
             choices={aging ? directionChoices : typeChoices} placeholder="Tümü" clearable={false} onChange={select(aging ? setDirection : setType)} />
-          <label>Döviz<input aria-label="Döviz" value={currency} onChange={(event) => select(setCurrency)(event.target.value.toUpperCase())} placeholder="Tümü" maxLength={3} /></label>
-          {!aging && <label className="customer-report-checkbox"><input type="checkbox" checked={hideZero} onChange={(event) => { setHideZero(event.target.checked); resetPage(); }} /> Sıfır bakiyeleri gizle</label>}
+          {aging ? <label>Döviz<input aria-label="Döviz" value={currency} onChange={(event) => select(setCurrency)(event.target.value.toUpperCase())} placeholder="Tümü" maxLength={3} /></label>
+            : <>
+              <WorkspaceFilterSelect id={filtersId + "-currency"} label="Döviz" value={currency}
+                choices={(currencyOptions?.options ?? []).map(({ code, label }) => ({ value: code, label }))}
+                placeholder="Tümü" onChange={select(setCurrency)} />
+              {currencyOptions?.failed && <small role="status">Döviz seçenekleri yüklenemedi.</small>}
+              <WorkspaceFilterSelect id={filtersId + "-hide-zero"} label="Sıfır bakiyeleri gizle" value={String(hideZero)}
+                choices={hideZeroChoices} placeholder="Evet" clearable={false} onChange={select((value) => setHideZero(value === "true"))} />
+            </>}
         </div> }} footer={<>
         <PagedTableFooter workspace page={data.page} pageSize={queryState.pageSize} total={data.total} meta={[]} loading={loading}
           unavailable={!asOf || !!error || loading} onPage={(page) => setQueryState((previous) => ({ ...previous, page }))}
           onPageSize={(pageSize) => setQueryState({ page: 1, pageSize })}
           refresh={{ id: "refresh", label: "Yenile", kind: "normal", run: refresh, disabled: !asOf }} settings={<div className="list-workspace-settings" ref={setSettingsHost} />} />
-        {summary}
+        {balanceSummary}
       </>}>
       <div className="customer-report-workspace-grid tenant-page-data-grid" aria-busy={loading} inert={loading || undefined}>
         <AdvancedDataGrid gridId={"customer-report-" + report} settingsOwner={sessionPreferenceOwner(token)} workspaceSettings settingsContainer={settingsHost}
           serverData={{ page: data.page, pageSize: data.pageSize, total: data.total, loading, hideFooter: true, onQueryChange: ({ page, pageSize }) => setQueryState({ page, pageSize }) }}
+          rowsSummary={agingSummary}
           initialColumnWidths={aging ? [300, 140, 100, 100, 100, 100, 130, 50] : balanceColumnWidths} hideSearch hideFilters hideExport hideExportCommand hideFooter enableRowSelection={false}>
           <table className="customer-table tenant-page-grid-table">
             <thead><tr>{sortColumns.map((label, index) => label ? <th key={index}>{label}</th> : <th key={index} data-grid-utility="menu" aria-label="İşlemler" />)}</tr></thead>

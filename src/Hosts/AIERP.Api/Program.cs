@@ -4187,14 +4187,29 @@ salesOrders.MapPost("/{id:guid}/deliveries", async (Guid id, SalesDeliveryWriteR
         with { ProjectId = delivery.ProjectId, ProjectCode = delivery.ProjectId is { } savedDeliveryProjectId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == savedDeliveryProjectId).Select(x => x.Code).SingleAsync(ct) : null,
             ProjectName = delivery.ProjectId is { } deliveryProjectId2 ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == deliveryProjectId2).Select(x => x.Name).SingleAsync(ct) : null });
 });
-salesOrders.MapGet("/", async (string? q, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
+salesOrders.MapGet("/", async (string? q, SalesOrderStatus? status, DateOnly? dateFrom, DateOnly? dateTo,
+    DateOnly? deliveryFrom, DateOnly? deliveryTo, string? currencyCode, ClaimsPrincipal principal, TenantDbContext db,
+    PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
     if (userId is null) return Results.Forbid();
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+    if (status is { } requestedStatus && !Enum.IsDefined(requestedStatus))
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Geçerli bir sipariş durumu seçin."] });
+    if (dateFrom > dateTo || deliveryFrom > deliveryTo)
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
+    var normalizedCurrency = string.IsNullOrWhiteSpace(currencyCode) ? null : currencyCode.Trim().ToUpperInvariant();
+    if (normalizedCurrency is { } currency && (currency.Length > 3 || !currency.All(char.IsAsciiLetterUpper)))
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["currencyCode"] = ["En fazla üç harften oluşan bir döviz kodu girin."] });
     var query = db.SalesOrders.AsNoTracking().Where(x => x.TenantId == tenantId);
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!, "erp.sales-orders.read", "erp.sales-orders", query, x => x.Status, x => x.CustomerId) ?? query;
+    if (status is { } selectedStatus) query = query.Where(x => x.Status == selectedStatus);
+    if (dateFrom is { } start) query = query.Where(x => x.OrderDate >= start);
+    if (dateTo is { } end) query = query.Where(x => x.OrderDate <= end);
+    if (deliveryFrom is { } deliveryStart) query = query.Where(x => x.RequestedDeliveryDate >= deliveryStart);
+    if (deliveryTo is { } deliveryEnd) query = query.Where(x => x.RequestedDeliveryDate <= deliveryEnd);
+    if (normalizedCurrency is not null) query = query.Where(x => x.CurrencyCode.StartsWith(normalizedCurrency));
     if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || (x.Quote != null && x.Quote.Code.Contains(term)) || x.Customer.Name.Contains(term)); }
     var total = await query.CountAsync();
     var rows = await query.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
@@ -4858,15 +4873,31 @@ static async Task<IResult> CreateStandaloneSalesInvoiceAsync(StandaloneSalesInvo
         ProjectId: invoice.ProjectId, ProjectCode: invoice.ProjectId is { } standaloneProjectCodeId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectCodeId).Select(x => x.Code).SingleAsync(ct) : null,
         ProjectName: invoice.ProjectId is { } standaloneProjectNameId ? await db.OperationalProjects.Where(x => x.TenantId == tenantId && x.Id == standaloneProjectNameId).Select(x => x.Name).SingleAsync(ct) : null));
 }
-salesInvoices.MapGet("/", async (string? q, Guid? customerId, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
+salesInvoices.MapGet("/", async (string? q, Guid? customerId, SalesInvoiceStatus? status, DateOnly? dateFrom,
+    DateOnly? dateTo, string? currencyCode, bool? hasDelivery, ClaimsPrincipal principal, TenantDbContext db,
+    PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
     if (userId is null) return Results.Forbid();
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+    if (status is { } requestedStatus && !Enum.IsDefined(requestedStatus))
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Geçerli bir fatura durumu seçin."] });
+    if (dateFrom > dateTo)
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
     var query = db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId);
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!, "erp.sales-invoices.read", "erp.sales-invoices", query, x => x.Status, x => x.CustomerId) ?? query;
     if (customerId.HasValue) query = query.Where(x => x.CustomerId == customerId.Value);
+    if (status is { } invoiceStatus) query = query.Where(x => x.Status == invoiceStatus);
+    if (dateFrom is { } startDate) query = query.Where(x => x.InvoiceDate >= startDate);
+    if (dateTo is { } endDate) query = query.Where(x => x.InvoiceDate <= endDate);
+    if (!string.IsNullOrWhiteSpace(currencyCode))
+    {
+        var currency = currencyCode.Trim().ToUpperInvariant();
+        query = query.Where(x => x.CurrencyCode == currency);
+    }
+    if (hasDelivery is { } linked)
+        query = query.Where(x => (x.DeliveryId != null || x.StandaloneDeliveryId != null) == linked);
     if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || (x.Delivery != null && x.Delivery.Code.Contains(term))
         || (x.StandaloneDeliveryId != null && db.StandaloneSalesDeliveries.Any(d => d.TenantId == tenantId && d.Id == x.StandaloneDeliveryId && d.Code.Contains(term)))
         || (x.Order != null && x.Order.Code.Contains(term)) || x.Customer.Name.Contains(term)); }

@@ -1,0 +1,29 @@
+.report-grid-summary {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--nx-line);
+  background: var(--nx-table-head);
+  color: var(--nx-text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.report-grid-summary-content { max-width: 100%; }
+.report-grid-summary-title, .report-grid-summary-group-title { margin-block-end: 4px; font-weight: 650; }
+.report-grid-summary-title { font-size: 13px; }
+.report-grid-summary-title::after { content: ":"; }
+.report-grid-summary-groups { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.report-grid-summary-group { max-width: 100%; }
+.report-grid-summary dl { display: grid; gap: 2px; margin: 0; }
+.report-grid-summary dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; }
+.report-grid-summary dt { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
+.report-grid-summary dt::after { content: ":"; }
+.report-grid-summary dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.list-workspace-summary-cards { flex: 1 1 0; min-height: 0; overflow: auto; }
+.list-workspace-results .list-workspace-summary-cards > .list-cards { flex: none; overflow: visible; }
