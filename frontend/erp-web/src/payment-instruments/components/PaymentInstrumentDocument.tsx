@@ -49,7 +49,7 @@ type Props = {
 
 /**
  * Çek / senet kaydı (taslak 09: Kayıt v3 + olay geçmişi). Salt okunur: bilgiler listedeki kayıttan, geçmiş
- * GET …/{id}/events'ten (yan paneldeki ile aynı); işlemler İşlemler menüsünde, tahsilat / ödeme hesabı burada seçilir.
+ * GET …/{id}/events'ten; işlemler İşlemler menüsünde, tahsilat / ödeme hesabı burada seçilir.
  */
 export function PaymentInstrumentDocument({
   item,
@@ -106,7 +106,7 @@ export function PaymentInstrumentDocument({
         }
         statusFlow={statusFlow(item)}
         onClose={onClose}
-        aside={<><DetailContext title="Belge zinciri" hint={item.instrumentNumber}><DetailKeyValues items={[{ label: "Cari", value: item.counterpartyName || "—" }, { label: "Portföy kodu", value: item.code || "—" }, { label: "Durum", value: statusText[item.status] || "—" }, { label: "Banka", value: item.bankName || "—" }, { label: "Tutar", value: amount }]} /></DetailContext>{canCollect && <DetailContext title={item.direction === "Receivable" ? "Tahsilat hesabı" : "Ödeme hesabı"}><label className="pi-side-field"><span>{item.direction === "Receivable" ? "Tahsilat hesabı" : "Ödeme hesabı"}</span><select ref={accountSelectRef} aria-label={`${item.code} finans hesabı`} value={accountId} onChange={(event) => onAccountChange(event.target.value)}><option value="">Hesap seçin</option>{matchingAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currencyCode}</option>)}</select></label><p className="fh-note">{`İşlemler › ${collectLabel(item)} bu hesabı kullanır.`}</p></DetailContext>}<DetailContext title="Olay geçmişi">{eventsLoading && !events ? <p className="fh-note">Geçmiş yükleniyor…</p> : <ol className="pi-timeline">{entries.map((entry) => <li key={entry.key} className={entry.tone ? `is-${entry.tone}` : undefined}><span className="pi-timeline-dot" aria-hidden="true" /><span className="pi-timeline-text"><b>{entry.label}</b>{entry.date && <small>{formatDate(entry.date)}</small>}{entry.note && <small className="pi-timeline-note">{entry.note}</small>}</span></li>)}</ol>}{eventsError && <p className="fh-note">{eventsError}</p>}</DetailContext></>}
+        aside={<><DetailContext title="Belge zinciri" hint={item.instrumentNumber}><DetailKeyValues items={[{ label: "Cari", value: item.counterpartyName || "—" }, { label: "Portföy kodu", value: item.code || "—" }, { label: "Durum", value: statusText[item.status] || "—" }, { label: "Banka", value: item.bankName || "—" }, { label: "Tutar", value: amount }]} /></DetailContext><DetailContext title="Olay geçmişi">{eventsLoading && !events ? <p className="fh-note">Geçmiş yükleniyor…</p> : <ol className="pi-timeline">{entries.map((entry) => <li key={entry.key} className={entry.tone ? `is-${entry.tone}` : undefined}><span className="pi-timeline-dot" aria-hidden="true" /><span className="pi-timeline-text"><b>{entry.label}</b>{entry.date && <small>{formatDate(entry.date)}</small>}{entry.note && <small className="pi-timeline-note">{entry.note}</small>}</span></li>)}</ol>}{eventsError && <p className="fh-note">{eventsError}</p>}</DetailContext></>}
         hints={["Alt+İ işlemler", "Esc listeye dön"]}
         footerStatus={
           <span>
@@ -131,6 +131,17 @@ export function PaymentInstrumentDocument({
               </button>
             </div>
           )}
+          {canCollect && <section className="dd-box pi-surface-account">
+            <label className="pi-side-field">
+              <span>{item.direction === "Receivable" ? "Tahsilat hesabı" : "Ödeme hesabı"}</span>
+              <select ref={accountSelectRef} aria-label={`${item.code} finans hesabı`} value={accountId}
+                onChange={(event) => onAccountChange(event.target.value)}>
+                <option value="">Hesap seçin</option>
+                {matchingAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currencyCode}</option>)}
+              </select>
+            </label>
+            <p className="fh-note">{`İşlemler › ${collectLabel(item)} bu hesabı kullanır.`}</p>
+          </section>}
           <DetailTiles
             label={`${kind} özeti`}
             items={[
