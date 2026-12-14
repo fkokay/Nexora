@@ -50,6 +50,8 @@ function ChoiceList({ label, choices, values, multi, select, maximum, close, all
     if (event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
+      // A single-select starts with an empty option: an untouched search must not clear the saved value.
+      if (!multi && active < 0 && !needle) return;
       const choice = results[active < 0 ? 0 : active];
       if (choice && !blocked(choice.value)) select(choice.value);
     }

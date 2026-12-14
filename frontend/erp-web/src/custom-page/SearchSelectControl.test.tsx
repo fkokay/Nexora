@@ -25,6 +25,23 @@ describe("shared dropdown search selection", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it("leaves a single selection unchanged on blank Enter until an option is explicitly highlighted", () => {
+    const onChange = vi.fn();
+    render(<DropdownSearchSelect id="single" label="Birim" value="EA" choices={choices} emptyLabel="Tümü" onChange={onChange} />);
+    const button = screen.getByRole("button", { name: "Birim" });
+    fireEvent.click(button);
+    const search = screen.getByRole("combobox", { name: "Birim ara" });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(button.textContent).toBe("Adet");
+    expect(document.activeElement).toBe(search);
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(search.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { name: "Tümü" }).id);
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("");
+    expect(document.activeElement).toBe(button);
+  });
+
   it("shows an unknown stored value, rejects typed values by default and allows only the explicitly configured custom case", () => {
     const onChange = vi.fn();
     const { rerender } = render(<DropdownSearchSelect id="single" label="Birim" value="LEGACY" choices={choices} onChange={onChange} />);
