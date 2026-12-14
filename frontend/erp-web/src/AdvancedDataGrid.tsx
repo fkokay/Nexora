@@ -106,6 +106,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   /** With `selectable`: actions of the floating bar shown while rows are selected. */
   bulkActions?: BulkAction[];
   onSelectionChange?: (keys: string[]) => void;
+  /** Explicit list reset clears selection and paging without remounting unsaved inline drafts. */
+  selectionResetKey?: number;
   /** With `selectable`: the keyboard / clicked current row's key (the row element's key), or null when there is none. */
   onCurrentRowChange?: (key: string | null) => void;
   /**
@@ -536,6 +538,7 @@ export default function AdvancedDataGrid({
   selectable = false,
   bulkActions,
   onSelectionChange,
+  selectionResetKey,
   onCurrentRowChange,
   currentRowKey,
   onVisibleRowsChange,
@@ -983,6 +986,14 @@ export default function AdvancedDataGrid({
         sensitive,
       ])
     : "";
+  const selectionResetRef = useRef(selectionResetKey);
+  useLayoutEffect(() => {
+    if (selectionResetRef.current === selectionResetKey) return;
+    selectionResetRef.current = selectionResetKey;
+    setSelected((current) => current.size ? new Set() : current);
+    setCurrentKey(null);
+    setPage(1);
+  }, [selectionResetKey]);
   const viewSignatureRef = useRef(viewSignature);
   useLayoutEffect(() => {
     if (viewSignatureRef.current === viewSignature) return;

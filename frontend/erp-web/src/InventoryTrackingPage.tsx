@@ -73,6 +73,7 @@ export default function InventoryTrackingPage({ token }: { token: string }) {
   const gridExportRef = useRef<GridExportActions | null>(null);
   usePageCommands({ more: [csvExportCommand(gridExportRef)] });
   const latestRequest = useRef(0);
+  const [gridReset, setGridReset] = useState(0);
   const pageSize = 50;
 
   async function load(nextPage = page) {
@@ -155,6 +156,11 @@ export default function InventoryTrackingPage({ token }: { token: string }) {
     if (search === query) void load(1);
   }
   function clearFilters() {
+    if (search || warehouseId || trackingMode) latestRequest.current += 1;
+    else if (page !== 1) void load(1);
+    setCurrentKey(null);
+    setSelectedKeys([]);
+    setGridReset((key) => key + 1);
     setQuery("");
     setSearch("");
     setWarehouseId("");
@@ -258,6 +264,7 @@ export default function InventoryTrackingPage({ token }: { token: string }) {
       />
       <div className="inventory-workbench-body">
         <InventoryTrackingBalanceTable
+          key={gridReset}
           fields={visibleFields}
           rows={rows}
           loading={loading}

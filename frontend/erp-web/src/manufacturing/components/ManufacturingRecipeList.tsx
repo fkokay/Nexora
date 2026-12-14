@@ -88,6 +88,7 @@ export default function ManufacturingRecipeList({
 }: Props) {
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
+  const [gridReset, setGridReset] = useState(0);
   const activeCount = boms.filter((x) => x.isActive).length;
   // Row actions are on the action bar, so the list has no actions column.
   const visibleFields = fields
@@ -142,6 +143,14 @@ export default function ManufacturingRecipeList({
   return (
     <div className="manufacturing-recipe-stack">
       <ListToolbar
+        filterReset={{ enabled: active && Boolean(search || status), run: () => {
+          setSearch("");
+          setStatus("");
+          setPage(1);
+          onCurrentChange(null);
+          setTicked([]);
+          setGridReset((key) => key + 1);
+        } }}
         search={search}
         onSearchChange={(value) => {
           setSearch(value);
@@ -177,6 +186,7 @@ export default function ManufacturingRecipeList({
         aria-busy={loading}
       >
         <SalesDocumentGrid
+          key={gridReset}
           gridId="manufacturing-recipes"
           ariaLabel="Ürün reçeteleri"
           hideExport

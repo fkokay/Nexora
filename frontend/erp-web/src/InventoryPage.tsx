@@ -1651,17 +1651,21 @@ export function InventoryPage({
       setBusy(false);
     }
   }
+  const [transferGridReset, setTransferGridReset] = useState(0);
+  const latestTransferPageRequest = useRef(0);
   async function loadTransfers(page = transferPage) {
+    const request = ++latestTransferPageRequest.current;
     try {
       const result = await api<InventoryTransferPage>(
         `/api/warehouses/transfers?page=${page}&pageSize=50`,
         token,
       );
+      if (request !== latestTransferPageRequest.current) return;
       setTransfers(result.items);
       setTransferPage(result.page);
       setTransferTotal(result.totalCount);
     } catch (e) {
-      setError((e as Error).message);
+      if (request === latestTransferPageRequest.current) setError((e as Error).message);
     }
   }
   async function openTransfer(transfer: InventoryTransfer) {
@@ -2639,6 +2643,14 @@ export function InventoryPage({
           {section === "inventory-transfers" && (
             <div className="warehouse-management">
               <ListToolbar
+                filterReset={{ enabled: !busy && !selectedTransfer && Boolean(transferSearch || transferStatusFilter), run: () => {
+                  setTransferSearch("");
+                  setTransferStatusFilter("");
+                  transferList.grid.onCurrentRowChange(null);
+                  transferList.grid.onSelectionChange([]);
+                  setTransferGridReset((key) => key + 1);
+                  void loadTransfers(1);
+                } }}
                 search={transferSearch}
                 onSearchChange={setTransferSearch}
                 searchLabel="Transfer ara"
@@ -2658,6 +2670,7 @@ export function InventoryPage({
                 />
               </ListToolbar>
               <InventoryTransferGrid
+                key={transferGridReset}
                 fields={visibleTransferFields}
                 transfers={visibleTransfers}
                 busy={busy}

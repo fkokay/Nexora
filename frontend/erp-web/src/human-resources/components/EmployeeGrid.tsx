@@ -19,6 +19,7 @@ export type EmployeeGridProps = {
   toolbarContainer?: HTMLElement | null;
   /** List-type selection (current row, ticks, Excel of the ticked rows). */
   selection: ReturnType<typeof hrGridSelection>;
+  selectionResetKey?: number;
   /** Double click / Enter on a row. */
   onOpen: (id: string) => void;
   onImportRows: (rows: Record<string, unknown>[]) => void | Promise<void>;
@@ -39,6 +40,7 @@ export default function EmployeeGrid({
   totalCount,
   toolbarContainer,
   selection,
+  selectionResetKey,
   onOpen,
   onImportRows,
   onEditRows,
@@ -55,6 +57,7 @@ export default function EmployeeGrid({
         onImportRows={isAdmin ? onImportRows : undefined}
         onEditRows={isAdmin ? onEditRows : undefined}
         {...selection}
+        selectionResetKey={selectionResetKey}
       >
         <thead>
           <tr>

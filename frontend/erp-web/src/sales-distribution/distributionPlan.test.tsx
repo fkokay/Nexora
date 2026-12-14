@@ -44,6 +44,22 @@ async function renderPage() {
 }
 
 describe('Dağıtım planı görünümü', () => {
+  it('keeps the required default warehouse when resetting search and selection', async () => {
+    await renderPage();
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    expect(screen.getByText('MRK · Merkez Depo')).toBeTruthy();
+    const panel = screen.getByRole('region', { name: 'Stok ihtiyaçları' });
+    fireEvent.click(panel.querySelector('tbody tr')!);
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Stok kodu veya adı' });
+    fireEvent.change(search, { target: { value: 'MAM' } });
+    fireEvent.click(reset);
+    expect(search.value).toBe('');
+    expect(screen.getByText('MRK · Merkez Depo')).toBeTruthy();
+    expect(document.querySelector('.sales-distribution-grid-card')?.classList.contains('has-selection')).toBe(false);
+    expect(reset.disabled).toBe(true);
+  });
+
   it('gridi tam genişlikte tutar ve satır seçilene kadar detay panelini gizler', async () => {
     await renderPage();
     const panel = screen.getByRole('region', { name: 'Stok ihtiyaçları' });

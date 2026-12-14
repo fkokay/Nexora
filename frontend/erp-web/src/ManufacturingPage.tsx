@@ -1416,13 +1416,15 @@ export default function ManufacturingPage({
       () => workCenterDefRef.current?.querySelector<HTMLElement>(".nx-def-list .advanced-grid-scroll")?.focus(),
       0,
     );
-  async function closeWorkCenterPane() {
-    if (!(await confirmWorkCenterDiscard())) return;
+  function clearWorkCenterPane() {
     setWcCreating(false);
     setWcEditingId("");
     setWcCode(""); setWcName(""); setWcCapacity("480"); setWcLabor("0"); setWcOverhead("0");
     changeCalendarCenter("");
     focusWorkCenterList();
+  }
+  async function closeWorkCenterPane() {
+    if (await confirmWorkCenterDiscard()) clearWorkCenterPane();
   }
   async function openWorkCenter(id: string) {
     if (id === calendarCenterId && !wcCreating) return;
@@ -2073,6 +2075,7 @@ export default function ManufacturingPage({
   const orderPanelRef = useRef<ManufacturingOrderPanelHandle>(null);
   const orderGridExportRef = useRef<GridExportActions | null>(null);
   const [orderTicked, setOrderTicked] = useState<string[]>([]);
+  const [orderGridReset, setOrderGridReset] = useState(0);
   const [selectedRecipeId, setSelectedRecipeId] = useState("");
   const recipeGridExportRef = useRef<GridExportActions | null>(null);
   const workCenterGridExportRef = useRef<GridExportActions | null>(null);
@@ -3897,6 +3900,14 @@ export default function ManufacturingPage({
           list={
             <>
         <ListToolbar
+          filterReset={{ enabled: !busy && Boolean(workCenterSearch || workCenterStatus), run: () => {
+            void (async () => {
+              if (!(await confirmWorkCenterDiscard())) return;
+              setWorkCenterSearch("");
+              setWorkCenterStatus("");
+              clearWorkCenterPane();
+            })();
+          } }}
           search={workCenterSearch}
           onSearchChange={setWorkCenterSearch}
           searchLabel="İş merkezlerinde ara"
@@ -4860,6 +4871,15 @@ export default function ManufacturingPage({
         <div className="manufacturing-order-stack">
           <ListSummaryCards cards={orderSummaryCards} />
           <ListToolbar
+            filterReset={{ enabled: ordersListActive && Boolean(orderSearchDraft || orderSearch || orderStatus), run: () => {
+              setOrderSearchDraft("");
+              setOrderSearch("");
+              setOrderStatus("");
+              setOrderPage(1);
+              setSelectedOrderId("");
+              setOrderTicked([]);
+              setOrderGridReset((key) => key + 1);
+            } }}
             search={orderSearchDraft}
             onSearchChange={setOrderSearchDraft}
             onSearchApply={() => {
@@ -4894,6 +4914,7 @@ export default function ManufacturingPage({
               aria-label="Üretim emirleri"
             >
               <SalesDocumentGrid
+                key={orderGridReset}
                 gridId="manufacturing-orders"
                 ariaLabel="Üretim emri kayıtları"
                 hideExport

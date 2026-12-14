@@ -48,6 +48,7 @@ type Props = {
   onSearchChange: (value: string) => void;
   onStateFilterChange: (value: CampaignState | "") => void;
   onClearFilters: () => void;
+  gridReset?: number;
   onRefresh: () => void;
   onCurrentRowChange: (key: string | null) => void;
   onSelectionChange: (keys: string[]) => void;
@@ -87,6 +88,7 @@ export function CampaignDefinitionList(p: Props) {
   return (
     <>
       <ListToolbar
+        filterReset={{ enabled: Boolean(p.search || p.stateFilter), run: p.onClearFilters }}
         search={p.search}
         onSearchChange={p.onSearchChange}
         searchLabel="Kampanya ara"
@@ -112,6 +114,7 @@ export function CampaignDefinitionList(p: Props) {
           <div className="customer-table-wrap">
             <AdvancedDataGrid
               className="customer-table"
+              key={p.gridReset}
               gridId="sales-promotions-v2"
               {...screenViewGridDefaults(p.fields, (field) => WIDTHS[field.key])}
               externalPagination

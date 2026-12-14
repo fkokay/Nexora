@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { FilterResetButton } from "../../list-page/FilterResetButton";
 import { ListChipGroup } from "../../list-page/ListToolbar";
 import { DetailTabs } from "../../document-detail/DocumentDetailLayout";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
@@ -123,6 +124,9 @@ export default function ContractRegister(props: Props) {
         <ListChipGroup label={tx("Durum filtresi")} value={props.statusFilter} allowClear
           onChange={(value) => props.onStatusFilterChange(value as ContractStatus | "")}
           options={contractStatuses.map((status) => ({ value: status, label: labels[status], count: counts[status] }))} />
+        <FilterResetButton label={props.en ? "Reset" : "Sıfırla"}
+          enabled={!props.busy && Boolean(props.search || props.typeFilter || props.statusFilter)}
+          run={() => { props.onClearFilters(); props.onClearSelection(); }} />
       </div>
       <div className={`cf-layout ctr-layout${selected ? " has-selection" : ""}`}>
       <aside className="cf-list-column" aria-label={tx("Sözleşme listesi")}>
@@ -147,7 +151,7 @@ export default function ContractRegister(props: Props) {
         ) : visibleContracts.length === 0 ? (
           <div className="cf-empty" role="status">
             <strong>{tx("Seçili filtrelerle eşleşen sözleşme bulunamadı.")}</strong>
-            <button type="button" className="secondary small-button" onClick={props.onClearFilters}>
+            <button type="button" className="secondary small-button" onClick={() => { props.onClearFilters(); props.onClearSelection(); }}>
               {tx("Filtreleri temizle")}
             </button>
           </div>

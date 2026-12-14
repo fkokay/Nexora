@@ -1,3 +1,4 @@
+import { FilterResetButton } from "./list-page/FilterResetButton";
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Activity, CalendarClock, Clock3, ListChecks } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
@@ -85,10 +86,12 @@ export default function ManufacturingOperationsPage({ token, onNavigate }: Props
   const startDateRef = useRef<HTMLInputElement>(null);
   const completionOpener = useRef<HTMLButtonElement>(null);
   const actionPending = useRef(false);
+  const queueRequest = useRef(0);
+  const defaultDate = isoToday();
   const [setup, setSetup] = useState(""); const [run, setRun] = useState(""); const [energy, setEnergy] = useState("0"); const [rate, setRate] = useState("0"); const [employeeId, setEmployeeId] = useState("");
-  const load = useCallback(async () => { setLoading(true); setError(""); try { const p = new URLSearchParams({ from, to }); if (center) p.set("workCenterId", center); if (status) p.set("status", status);
-    const r = await authenticatedFetch(`/api/manufacturing/operations?${p}`, token); if (!r.ok) throw new Error((await r.json().catch(()=>null))?.error ?? `Kuyruk alınamadı (${r.status}).`); setItems(await r.json() as Operation[]);
-  } catch(e) { setError((e as Error).message); } finally { setLoading(false); } }, [token, from, to, center, status]);
+  const load = useCallback(async () => { const request = ++queueRequest.current; setLoading(true); setError(""); try { const p = new URLSearchParams({ from, to }); if (center) p.set("workCenterId", center); if (status) p.set("status", status);
+    const r = await authenticatedFetch(`/api/manufacturing/operations?${p}`, token); if (!r.ok) throw new Error((await r.json().catch(()=>null))?.error ?? `Kuyruk alınamadı (${r.status}).`); const data = await r.json() as Operation[]; if (request === queueRequest.current) setItems(data);
+  } catch(e) { if (request === queueRequest.current) setError((e as Error).message); } finally { if (request === queueRequest.current) setLoading(false); } }, [token, from, to, center, status]);
   useEffect(()=>{ void load(); },[load]);
   useEffect(()=>{ void Promise.all([authenticatedFetch("/api/manufacturing/work-centers",token),authenticatedFetch("/api/manufacturing/operators",token)]).then(async ([a,b])=>{if(a.ok)setCenters(await a.json());if(b.ok)setOperators(await b.json());}).catch(()=>{}); },[token]);
   const act = async (row: Operation, kind: "start"|"complete") => {
@@ -130,6 +133,10 @@ export default function ManufacturingOperationsPage({ token, onNavigate }: Props
       <label>İş merkezi<select aria-label="İş merkezi" value={center} onChange={e=>setCenter(e.target.value)}><option value="">Tümü</option>{centers.map(x=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label>
       <label>Durum<select aria-label="Durum" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Bekleyen + devam eden</option><option value="Planned">Bekliyor</option><option value="InProgress">Devam ediyor</option><option value="Completed">Tamamlandı</option></select></label>
       <label>Başlangıç<input ref={startDateRef} aria-label="Başlangıç tarihi" type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Bitiş<input aria-label="Bitiş tarihi" type="date" value={to} onChange={e=>setTo(e.target.value)}/></label>
+      <FilterResetButton enabled={!active && !saving && Boolean(center || status || from !== defaultDate || to !== defaultDate)} run={() => {
+        queueRequest.current += 1;
+        setCenter(""); setStatus(""); setFrom(defaultDate); setTo(defaultDate);
+      }} />
     </div>
     {error&&<div className="mwb-error" role="alert">{error}</div>}
     <ManufacturingListGrid gridId="manufacturing-operations" label="Operasyon kuyruğu kayıtları"

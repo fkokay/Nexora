@@ -17,6 +17,7 @@ type SalesListToolbarProps = {
   /** Receives the element where the list's own tools (columns, pivot…) are rendered. */
   toolsSlotRef?: (element: HTMLDivElement | null) => void;
   onRefresh: () => void;
+  filterReset?: { enabled: boolean; run: () => void };
   /** After the filters (the detail panel toggle). */
   extra?: ReactNode;
 };
@@ -40,6 +41,7 @@ export default function SalesListToolbar({
   onQuoteDateToChange,
   toolsSlotRef,
   onRefresh,
+  filterReset,
   extra,
 }: SalesListToolbarProps) {
   return (
@@ -50,6 +52,7 @@ export default function SalesListToolbar({
       searchPlaceholder={placeholders[activeTab]}
       toolsSlotRef={toolsSlotRef}
       onRefresh={onRefresh}
+      filterReset={filterReset}
     >
       {activeTab === "quotes" && (
         <>

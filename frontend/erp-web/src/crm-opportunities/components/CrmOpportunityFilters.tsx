@@ -6,6 +6,7 @@ import { stages, stageLabels } from "../types";
 export type CrmStageCounts = { total: number; byStage: Record<string, number> };
 
 type Props = {
+  filterReset?: { label?: string; enabled: boolean; run: () => void };
   search: string;
   filter: string;
   onSearchChange: (value: string) => void;
@@ -27,6 +28,7 @@ export function CrmOpportunityFilters({
   onSearchApply,
   onFilterChange,
   onRefresh,
+  filterReset,
   counts = null,
   toolsSlotRef,
   children,
@@ -40,6 +42,7 @@ export function CrmOpportunityFilters({
       searchPlaceholder="Kod, fırsat veya müşteri ara"
       toolsSlotRef={toolsSlotRef}
       onRefresh={onRefresh}
+      filterReset={filterReset}
     >
       <ListChipGroup
         label="Aşamaya göre filtrele"

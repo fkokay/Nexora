@@ -164,6 +164,17 @@ describe('purchase order tag and flow', () => {
 });
 
 describe('Satınalma Siparişleri list', () => {
+  it('resets a client-side status filter to the first unfiltered server page', async () => {
+    await openOrderList();
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(within(document.querySelector<HTMLElement>('.list-v2-toolbar')!).getByRole('button', { name: /^Gecikmiş/ }));
+    expect(reset.disabled).toBe(false);
+    fireEvent.click(reset);
+    await waitFor(() => expect(within(grid()).getByText('SA-o4')).toBeTruthy());
+    expect(reset.disabled).toBe(true);
+  });
+
   it('shows the list type: page cards, client-side chips, tags (Gecikmiş red), received column from the order details', async () => {
     await openOrderList();
     expect(screen.getByRole('heading', { name: /Satınalma siparişleri/ })).toBeTruthy();

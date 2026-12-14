@@ -60,6 +60,8 @@ type Props = {
   /** Shown on the status chips; omit while unknown. */
   activeAssetCount?: number;
   onRefresh?: () => void;
+  filterReset?: { label: string; enabled: boolean; run: () => void };
+  resetGridKey?: number;
   fields: AssetField[];
   /**
    * False until the screen view request settled; the grid mounts only then, so the default-hidden
@@ -92,6 +94,8 @@ export function FixedAssetRegister({
   totalAssetCount,
   activeAssetCount,
   onRefresh,
+  filterReset,
+  resetGridKey,
   fields: allFields,
   layoutReady,
   defaultLayout,
@@ -133,6 +137,7 @@ export function FixedAssetRegister({
       searchPlaceholder={en ? "Code, name, or category" : "Kod, ad veya kategori"}
       toolsSlotRef={setToolsSlot}
       onRefresh={onRefresh}
+      filterReset={filterReset}
       refreshLabel={en ? "Refresh" : "Yenile"}
     >
       <ListChipGroup
@@ -160,7 +165,7 @@ export function FixedAssetRegister({
             {en ? "Loading assets…" : "Kıymetler yükleniyor…"}
           </p>
         ) : (
-        <AdvancedDataGrid
+        <AdvancedDataGrid key={resetGridKey}
           gridId={FIXED_ASSET_REGISTER_GRID_ID}
           enableRowSelection={false}
           hideSearch

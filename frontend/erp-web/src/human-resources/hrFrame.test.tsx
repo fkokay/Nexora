@@ -124,6 +124,22 @@ describe('İnsan kaynakları lists (list type)', () => {
     expect(screen.queryByText('Personel bilgilerini düzenle')).toBeNull();
   });
 
+  it('leave reset restores Requested, not an unfiltered leave list', async () => {
+    renderScreen(<HumanResourcesPage token="t" role="TenantAdmin" />);
+    await screen.findByText('Ayşe Demir');
+    fireEvent.click(screen.getByRole('tab', { name: /İzinler/ }));
+    const filters = screen.getByRole('group', { name: 'Durum' });
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    const requested = within(filters).getByRole('button', { name: /Bekliyor/ });
+    expect(reset.disabled).toBe(true);
+    expect(requested.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(filters).getByRole('button', { name: /^Tümü/ }));
+    expect(reset.disabled).toBe(false);
+    fireEvent.click(reset);
+    expect(requested.getAttribute('aria-pressed')).toBe('true');
+    expect(reset.disabled).toBe(true);
+  });
+
   it('İzinler: the row menu actions are in İşlemler; the create form gives way to the panel', async () => {
     renderScreen(<HumanResourcesPage token="t" role="TenantAdmin" />);
     await screen.findByText('Ayşe Demir');

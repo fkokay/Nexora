@@ -75,6 +75,7 @@ export function useWarehouseDefinitionScreen(o: Options) {
     [locationsError, setLocationsError] = useState(""),
     [formNotice, setFormNotice] = useState(""),
     [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [gridReset, setGridReset] = useState(0);
   const formId = `warehouse-definition${useId()}`;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stayAfterSaveRef = useRef(false);
@@ -440,6 +441,15 @@ export function useWarehouseDefinitionScreen(o: Options) {
           currentId={selectedId}
           onSearchChange={setSearch}
           onStatusChange={setStatus}
+          gridReset={gridReset}
+          onResetFilters={() => void (async () => {
+            if (busyRef.current || !(await confirmDiscard("Vazgeç"))) return;
+            closeRecord();
+            setSearch("");
+            setStatus("");
+            setSelectedKeys([]);
+            setGridReset((key) => key + 1);
+          })()}
           onRefresh={o.onRefresh}
           onCurrentRowChange={(key) => void requestRow(key)}
           onSelectionChange={setSelectedKeys}

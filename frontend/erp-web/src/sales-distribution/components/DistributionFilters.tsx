@@ -3,6 +3,7 @@ import { ListToolbar } from "../../list-page/ListToolbar";
 import type { Warehouse } from "./types";
 
 type Props = {
+  filterReset?: { label?: string; enabled: boolean; run: () => void };
   warehouses: Warehouse[];
   warehouseId: string;
   query: string;
@@ -21,6 +22,7 @@ export default function DistributionFilters({
   onWarehouseChange,
   onQueryChange,
   onRefresh,
+  filterReset,
   toolsSlotRef,
 }: Props) {
   return (
@@ -31,6 +33,7 @@ export default function DistributionFilters({
       searchPlaceholder="Kod veya stok adı ara"
       toolsSlotRef={toolsSlotRef}
       onRefresh={onRefresh}
+      filterReset={filterReset}
     >
       <label className="sales-lv2-picker">
         <span>Depo</span>
