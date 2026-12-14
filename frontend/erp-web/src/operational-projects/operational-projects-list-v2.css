@@ -1,8 +1,3 @@
-/* Projects has no extra divider between its page heading and the bordered list. */
-#root .app-shell .operational-projects > .native-list-page > .list-template > .page-shell > .nx-page-heading.list-v2-heading {
-  border-bottom: 0;
-}
-
 /* Let the workspace own the height; the Projects controls and pivot stay within the grid. */
 #root .operational-projects .list-workspace-commands .nx-action-bar-slot { flex: 1; min-width: 0; }
 #root .operational-projects .list-workspace-commands .nx-action-bar { padding: 0; border: 0; background: transparent; box-shadow: none; }
