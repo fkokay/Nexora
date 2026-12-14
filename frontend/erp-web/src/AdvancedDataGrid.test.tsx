@@ -19,6 +19,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("standard ERP grid", () => {
+  it("renders a compact, full-span empty row in a workspace without replacing loading or form prompts", () => {
+    const { rerender } = render(<AdvancedDataGrid workspaceSettings selectable clientWorkspaceFooter={{}}>{headers}<tbody /></AdvancedDataGrid>);
+    const empty = screen.getByText("Veri yok");
+    expect(empty.classList.contains("nx-workspace-empty-cell")).toBe(true);
+    expect(empty.getAttribute("colspan")).toBe("3");
+    expect(screen.getByText("Kayıtları göster 0-0 / Toplam 0")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sayfa 1" })).toBeNull();
+    rerender(<AdvancedDataGrid workspaceSettings selectable clientWorkspaceFooter={{ loading: true }}>{headers}<tbody /></AdvancedDataGrid>);
+    expect(screen.queryByText("Veri yok")).toBeNull();
+    rerender(<AdvancedDataGrid workspaceSettings selectable>{headers}<tbody><tr><td colSpan={2} className="table-empty">
+      <div><button>Cari seç</button></div>
+    </td></tr></tbody></AdvancedDataGrid>);
+    expect(screen.getByRole("button", { name: "Cari seç" }).closest("td")?.classList.contains("nx-workspace-empty-cell")).toBe(false);
+  });
+
   it("uses the rendered row height for long-list scrolling and spacers", () => {
     const records = Array.from({ length: 220 }, (_, index) => <tr key={index}><td>{index}</td><td>Record</td></tr>);
     const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {

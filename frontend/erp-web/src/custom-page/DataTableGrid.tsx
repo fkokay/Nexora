@@ -284,8 +284,8 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   };
   const workspaceBusy = listWorkspace && state.loading && !state.error;
   const workspaceStarting = workspaceBusy && !state.ran;
-  const cards = <ul className="list-cards" role="listbox" aria-label={title || "Kayıtlar"} inert={workspaceBusy || undefined}>
-    {cardRows.length === 0 && !workspaceBusy && <li className="table-empty tenant-report-state">{emptyText || "Gösterilecek kayıt bulunamadı."}</li>}
+  const cards = <ul className={`list-cards${listWorkspace && cardRows.length === 0 && !workspaceBusy ? " is-empty-workspace" : ""}`} role={listWorkspace && cardRows.length === 0 && !workspaceBusy ? "list" : "listbox"} aria-label={title || "Kayıtlar"} inert={workspaceBusy || undefined}>
+    {cardRows.length === 0 && !workspaceBusy && <li className={listWorkspace ? "nx-workspace-empty-card" : "table-empty tenant-report-state"}>{emptyText || (listWorkspace ? "Veri yok" : "Gösterilecek kayıt bulunamadı.")}</li>}
     {cardRows.map((row, index) => {
       const titleColumn = byCode(fields.title);
       const amountColumn = byCode(fields.amount);
@@ -349,7 +349,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                     : <th className="tenant-page-row-actions">İşlemler</th>)}
                 </tr></thead>
                 <tbody>
-                  {drawn.length === 0 ? <tr aria-hidden={workspaceBusy || undefined}><td colSpan={Math.max(2, colCount)} className="table-empty tenant-report-state">{!workspaceBusy && (embedded ? <span className="embedded-grid-empty-text">{emptyText || "Gösterilecek kayıt bulunamadı."}</span> : emptyText || "Gösterilecek kayıt bulunamadı.")}</td></tr>
+                  {drawn.length === 0 ? <tr aria-hidden={workspaceBusy || undefined}><td colSpan={Math.max(2, colCount)} className="table-empty tenant-report-state">{!workspaceBusy && (embedded ? <span className="embedded-grid-empty-text">{emptyText || "Gösterilecek kayıt bulunamadı."}</span> : emptyText || (listWorkspace ? "Veri yok" : "Gösterilecek kayıt bulunamadı."))}</td></tr>
                     : drawn.map((row, index) => <tr key={rowKey(index)} className={onSelect ? `tenant-page-row-selectable${selected === row ? " is-selected" : ""}` : undefined}
                       onClick={onSelect ? () => { clickRef.current = true; queueMicrotask(() => { clickRef.current = false; }); toggle(row); } : undefined}
                       tabIndex={onSelect || onOpenRow ? 0 : undefined}

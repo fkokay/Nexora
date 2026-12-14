@@ -27,7 +27,7 @@ export function PagedTableFooter({ page, pageSize, total, meta, onPage, loading 
     <button type="button" aria-label={name} title={name} disabled={loading || unavailable || disabled} onClick={() => onPage(target)}><Icon size={15} aria-hidden="true" /></button>;
   const workspaceRange = unavailable ? (loading ? tr("Kayıtlar yükleniyor…", "Loading records…") : tr("Kayıt bilgisi yok", "Record count unavailable")) : beyond ? range
     : total > 0 && from <= total ? tr("Kayıtları göster ", "Showing ") + numberText(from) + "–" + numberText(to) + tr(" / Toplam ", " / Total ") + numberText(total)
-      : tr("Kayıt yok / Toplam ", "No records / Total ") + numberText(Math.max(0, total));
+      : tr("Kayıtları göster ", "Showing ") + "0-0" + tr(" / Toplam ", " / Total ") + numberText(Math.max(0, total));
   if (workspace || onPageSize) return <div className="tenant-page-pager list-workspace-pager">
     <nav className="list-workspace-pagination" aria-label={tr("Sayfalama", "Pagination")}>
       {refresh && <span className="list-workspace-pager-refresh">
@@ -38,7 +38,7 @@ export function PagedTableFooter({ page, pageSize, total, meta, onPage, loading 
       </span>}
       {workspaceNav(tr("İlk sayfa", "First page"), 1, shownPage <= 1, ChevronsLeft)}
       {workspaceNav(tr("Önceki", "Previous"), shownPage - 1, shownPage <= 1, ChevronLeft)}
-      {workspacePages.map((candidate, index) => <span key={candidate}>
+      {total > 0 && workspacePages.map((candidate, index) => <span key={candidate}>
         {index > 0 && candidate - workspacePages[index - 1] > 1 && <span className="list-workspace-pager-gap" aria-hidden="true">…</span>}
         <button type="button" aria-label={tr("Sayfa ", "Page ") + candidate} aria-current={candidate === shownPage ? "page" : undefined}
           disabled={loading || unavailable || candidate === shownPage} onClick={() => onPage(candidate)}>{numberText(candidate)}</button>

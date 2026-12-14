@@ -2144,14 +2144,27 @@ export default function AdvancedDataGrid({
           : []),
       ]
     : special.length
-      ? special
+      ? special.map((row) => {
+          if (!workspaceSettings || embedded || serverData?.loading || clientWorkspaceFooter?.loading) return row;
+          return cloneElement(row, {}, Children.map(row.props.children, (child) => {
+            if (!isCell(child)) return child;
+            const cell = child as ReactElement<any>;
+            // Only plain data-state cells are compacted. Structured prompts, error and live-status rows retain their layout.
+            if (!String(cell.props.className ?? "").split(/\s+/).includes("table-empty")
+              || !cell.props.children || typeof cell.props.children !== "string"
+              || row.props["aria-hidden"] || row.props.role || cell.props.role) return cell;
+            return cloneElement(cell, { className: "nx-workspace-empty-cell" });
+          }));
+        })
       : [
           <tr key="advanced-grid-empty">
             <td
               colSpan={Math.max(1, visibleColumns.length) + selectColumns}
-              className="advanced-grid-empty"
+              className={`advanced-grid-empty${workspaceSettings && !embedded && !serverData?.loading && !clientWorkspaceFooter?.loading ? " nx-workspace-empty-cell" : ""}`}
             >
-              {serverData?.loading ? labels.loading : labels.noRows}
+              {serverData?.loading || clientWorkspaceFooter?.loading ? labels.loading
+                : workspaceSettings && !embedded && !query.trim() && !filterEntries.length && !rows.length
+                  ? (locale === "en" ? "No data" : "Veri yok") : labels.noRows}
             </td>
           </tr>,
         ];

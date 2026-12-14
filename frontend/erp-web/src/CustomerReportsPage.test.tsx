@@ -117,7 +117,7 @@ describe('Cari raporları', () => {
     expect(within(screen.getByRole('region', { name: 'Bakiye toplamları' })).queryByText('3,00 EUR B')).toBeNull();
     fireEvent.click(currency);
     fireEvent.click(await screen.findByRole('option', { name: 'CHF' }));
-    await screen.findByText('Kayıt yok / Toplam 0');
+    await screen.findByText('Kayıtları göster 0-0 / Toplam 0');
     expect(screen.queryByRole('region', { name: 'Bakiye toplamları' })).toBeNull();
   });
 
@@ -226,7 +226,7 @@ it("drops older totals and lets only the current server filter result render", a
   fireEvent.change(search, { target: { value: "old" } });
   fireEvent.change(search, { target: { value: "none" } });
   await waitFor(() => expect(apiMock.mock.calls.some(([url]) => String(url).includes("q=none"))).toBe(true));
-  await screen.findByText("Kayıt yok / Toplam 0");
+  await screen.findByText("Kayıtları göster 0-0 / Toplam 0");
   await new Promise((resolve) => setTimeout(resolve, 90));
   expect(screen.queryByText("150,00 TRY")).toBeNull();
 });

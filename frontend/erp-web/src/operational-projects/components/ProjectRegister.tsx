@@ -65,7 +65,7 @@ export function ProjectRegister(p: Props) {
           </thead>
           <tbody>
             {!!p.page && !working && items.length === 0 && <tr><td colSpan={Math.max(2, p.fields.length + 1)} className="table-empty">
-              <div className="op-project-empty-list">
+              {p.hasFilters ? <div className="op-project-empty-list">
                 <span className="op-project-empty-icon"><FolderKanban size={23} aria-hidden /></span>
                 <strong>{p.hasFilters ? tr("Bu filtrelerle eşleşen proje yok", "No projects match these filters")
                   : tr("Henüz proje yok", "No projects yet")}</strong>
@@ -74,7 +74,7 @@ export function ProjectRegister(p: Props) {
                     : tr("Oluşturulan projeler burada görünür.", "Projects will appear here when created.")}</p>
                 {p.hasFilters && <button type="button" className="secondary" onClick={p.onClearFilters}>
                   <RotateCcw size={14} aria-hidden />{tr("Filtreleri temizle", "Clear filters")}</button>}
-              </div>
+              </div> : tr("Veri yok", "No data")}
             </td></tr>}
             {items.map((project) => <tr key={project.id} data-record-id={project.id}
               className={p.selectedId === project.id ? "selected" : ""}

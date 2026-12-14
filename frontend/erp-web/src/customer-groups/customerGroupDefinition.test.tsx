@@ -289,17 +289,17 @@ describe('Cari Grupları definition screen', () => {
     expect(rowOf('ESK')).toBeUndefined();
   });
 
-  it('shows the existing add action just after the empty-state message and opens the form without saving', async () => {
+  it('uses the compact empty row and keeps the toolbar action available without saving', async () => {
     groups = [];
     renderPage();
     await settle();
-    expect(screen.getByText('Henüz grup tanımı yok')).toBeTruthy();
-    const copy = screen.getByText('Henüz grup tanımı yok').closest('.cgr-empty-message');
-    const add = screen.getByRole('button', { name: 'Grup ekle' });
-    expect(copy?.querySelector('.cgr-empty-icon')).toBeTruthy();
-    expect(copy?.nextElementSibling).toBe(add);
+    expect(screen.getByText('Veri yok').classList.contains('nx-workspace-empty-cell')).toBe(true);
+    const add = command('new')!;
+    expect(add).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Sayfalama' })).toBeTruthy();
+    expect(screen.getByText('Kayıtları göster 0-0 / Toplam 0')).toBeTruthy();
+    add.focus();
     await click(add);
     expect(field(/^Kod/).value).toBe('');
     expect(field(/^Ad/).value).toBe('');
@@ -345,7 +345,8 @@ describe('Cari Grupları definition screen', () => {
     groups = [];
     renderPage();
     await settle();
-    const add = screen.getByRole('button', { name: 'Grup ekle' });
+    const add = command('new')!;
+    add.focus();
     await click(add);
     await click(localButton('Kaydet'));
     expect(calls('POST', /customer-groups/)).toHaveLength(0);

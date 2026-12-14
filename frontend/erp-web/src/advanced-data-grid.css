@@ -77,9 +77,32 @@ body:has(.advanced-grid-menu[open]:not(.list-workspace-settings-menu))::before{c
 .advanced-grid-row-select { display: inline-flex; align-items: center; gap: 7px; margin-right: 9px; vertical-align: middle; white-space: nowrap; color: var(--grid-muted); }
 .advanced-grid-row-select > span { display: inline-block; min-width: 2ch; color: var(--grid-muted); font-size: 10px; font-variant-numeric: tabular-nums; text-align: right; }
 .advanced-grid-empty { padding: 28px 12px !important; color: var(--grid-muted); text-align: center !important; }
+/* A loaded empty list is one normal-height, full-span data row. Do not style errors, skeletons or embedded grids. */
+#root .app-shell .advanced-grid .advanced-grid-table tbody > tr > .nx-workspace-empty-cell {
+  box-sizing: border-box;
+  height: 41px;
+  padding: 8px 12px !important;
+  border-block-end: 1px solid var(--dg-border-color, var(--nx-line));
+  background: var(--dg-row-bg, var(--nx-surface));
+  color: var(--nx-muted);
+  font-weight: 400;
+  text-align: start !important;
+}
+/* Card-mode lists on narrow screens keep their responsive layout but use the same single quiet row. */
+#root .app-shell .list-workspace .list-cards.is-empty-workspace { padding: 0; }
+#root .app-shell .list-workspace .list-cards.is-empty-workspace > .nx-workspace-empty-card {
+  box-sizing: border-box;
+  min-height: 39px;
+  padding: 8px 12px;
+  list-style: none;
+  border-block-end: 1px solid var(--dg-border-color, var(--nx-line));
+  color: var(--nx-muted);
+  font-weight: 400;
+  text-align: start;
+}
 /* A page's own message row (td.table-empty, stretched over every column by the grid): centred, muted, roomy, with no
    bottom line. Cells carrying their own empty-state markup (blocks, buttons) keep the page's layout. */
-#root .advanced-grid-table > tbody > tr > td.table-empty:not(:has(> :is(div, p, section, button))) {
+#root .advanced-grid-table > tbody > tr > td.table-empty:not(.nx-workspace-empty-cell):not(:has(> :is(div, p, section, button))) {
   height: auto !important;
   padding: 44px 16px !important;
   border-bottom: 0 !important;

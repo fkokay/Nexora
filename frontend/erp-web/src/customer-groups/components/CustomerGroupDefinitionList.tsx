@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-import { Users } from "lucide-react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import type { CustomerGroupItem } from "../../erp-types";
 import { RowActionsMenu } from "../../page-templates/RowActionsMenu";
@@ -20,7 +18,6 @@ type Props = {
   onOpen: (group: CustomerGroupItem, opener?: HTMLElement | null) => void;
   onDelete: (group: CustomerGroupItem) => void;
   actionDisabledReason: string | null;
-  emptyAction?: ReactNode;
 };
 
 export function CustomerGroupDefinitionList(p: Props) {
@@ -50,17 +47,8 @@ export function CustomerGroupDefinitionList(p: Props) {
         >
           <thead><tr>{COLUMNS.map((label) => <th key={label}>{label}</th>)}<th data-grid-utility="menu" aria-label="İşlemler" /></tr></thead>
           <tbody>
-            {!p.loading && p.loaded && !p.visible.length && <tr className="cgr-empty-row"><td colSpan={5} className="table-empty">
-              <div className="cgr-empty cgr-empty--stacked">
-                <div className="cgr-empty-message">
-                  <span className="cgr-empty-icon"><Users size={19} aria-hidden="true" /></span>
-                  <div>
-                    <b>{p.groups.length ? "Aramayla eşleşen grup yok" : "Henüz grup tanımı yok"}</b>
-                    <p>{p.groups.length ? "Arama ifadesini değiştirip yeniden deneyin." : "Yeni grup ekleyerek başlayın."}</p>
-                  </div>
-                </div>
-                {!p.groups.length && p.emptyAction}
-              </div>
+            {!p.loading && p.loaded && !p.visible.length && <tr><td colSpan={5} className="table-empty">
+              {p.groups.length ? "Aramayla eşleşen grup yok" : "Veri yok"}
             </td></tr>}
             {p.visible.map((group) => <tr key={group.id} onDoubleClick={(event) => {
               if (!(event.target instanceof Element) || event.target.closest(".advanced-grid-select-cell, .tenant-page-row-actions, button, input")) return;
