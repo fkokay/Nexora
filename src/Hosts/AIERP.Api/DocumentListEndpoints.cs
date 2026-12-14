@@ -13,11 +13,26 @@ public static class DocumentListEndpoints
     public static void MapDocumentListEndpoints(this WebApplication app)
     {
         var salesReturns = app.MapGroup("/api/sales/returns").WithTags("Satış İadeleri").RequireAuthorization();
-        salesReturns.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct, string? q = null, int page = 1, int pageSize = 25) =>
+        salesReturns.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct, string? q,
+            SalesReturnStatus? status, DateOnly? dateFrom, DateOnly? dateTo, Guid? warehouseId, string? currencyCode,
+            int page = 1, int pageSize = 25) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
             (page, pageSize) = Clamp(page, pageSize);
+            if (status is { } requestedStatus && !Enum.IsDefined(requestedStatus))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Geçerli bir iade durumu seçin."] });
+            if (dateFrom > dateTo)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
             var query = db.SalesReturns.AsNoTracking().Where(x => x.TenantId == tenantId);
+            if (status is { } returnStatus) query = query.Where(x => x.Status == returnStatus);
+            if (dateFrom is { } startDate) query = query.Where(x => x.ReturnDate >= startDate);
+            if (dateTo is { } endDate) query = query.Where(x => x.ReturnDate <= endDate);
+            if (warehouseId is { } warehouse) query = query.Where(x => x.WarehouseId == warehouse);
+            if (!string.IsNullOrWhiteSpace(currencyCode))
+            {
+                var currency = currencyCode.Trim().ToUpperInvariant();
+                query = query.Where(x => x.SalesInvoice.CurrencyCode == currency);
+            }
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var term = q.Trim();

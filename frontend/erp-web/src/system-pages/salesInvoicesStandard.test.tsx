@@ -1,4 +1,4 @@
-import { listRowAction } from './listRowMenu';
+import { chooseListFilter, listRowAction } from './listRowMenu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setPageParams } from '../pageNavigation';
@@ -39,7 +39,14 @@ function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/sales/invoices') {
-      return page([invoice(I1, 'F-1', 'Posted'), invoice(I2, 'F-2', 'Voided')], { pageGrandTotal: 1200, pageCurrencyCode: 'TRY', pageMixedCurrencies: false, pagePostedCount: 1 });
+      const args = query(url);
+      const items = [invoice(I1, 'F-1', 'Posted'), invoice(I2, 'F-2', 'Voided', { deliveryId: null, deliveryCode: null })]
+        .filter((value) => (!args.has('status') || value.status === args.get('status'))
+          && (!args.has('currencyCode') || value.currencyCode === args.get('currencyCode')?.toUpperCase())
+          && (!args.has('hasDelivery') || Boolean(value.deliveryCode) === (args.get('hasDelivery') === 'true'))
+          && (!args.has('dateFrom') || value.invoiceDate >= args.get('dateFrom')!)
+          && (!args.has('dateTo') || value.invoiceDate <= args.get('dateTo')!));
+      return page(items, { pageGrandTotal: 1200, pageCurrencyCode: 'TRY', pageMixedCurrencies: false, pagePostedCount: 1 });
     }
     if (path === `/api/sales/invoices/${I1}`) return detail(I1, 'F-1', 'Posted');
     if (path === `/api/sales/invoices/${I2}`) return detail(I2, 'F-2', 'Voided', { paidAmount: 0, outstandingAmount: 0, collections: [], returns: [] });
@@ -68,8 +75,8 @@ const openInvoice = async (code: string) => {
 };
 
 describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
-  it('is a v4 preview standard that uses only operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 6, stage: 'preview' });
+  it('is a v7 preview standard that uses only operations from the catalog fixture', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 7, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
@@ -82,6 +89,31 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
     expect(query(h.gets('/api/sales/invoices')[0].url).get('customerId')).toBe(C1);
     expect(query(h.gets('/api/sales/invoices')[0].url).get('pageSize')).toBe('25');
     expect(screen.getByText('Seçili carinin faturaları gösteriliyor.')).toBeTruthy();
+  });
+
+  it('binds status, inclusive invoice dates, currency and NO dispatch with existing heading search and resets', async () => {
+    setPageParams(KEY, { customerId: C1 });
+    h.setup();
+    await screen.findByText('F-1', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' }, T);
+    const rail = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const q = () => query(h.gets('/api/sales/invoices').at(-1)!.url);
+    const clear = within(rail.querySelector<HTMLElement>('.list-workspace-filter-header')!).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(clear.disabled).toBe(true);
+    expect(q().has('hasDelivery')).toBe(false);
+    fireEvent.change(within(rail).getByRole('textbox', { name: 'Fatura tarihi başlangıç' }), { target: { value: '04.11.2026' } });
+    fireEvent.change(within(rail).getByRole('textbox', { name: 'Fatura tarihi bitiş' }), { target: { value: '04.11.2026' } });
+    await chooseListFilter(rail, 'Durum', 'İptal');
+    await chooseListFilter(rail, 'İrsaliye', 'Yok');
+    fireEvent.change(within(rail).getByRole('textbox', { name: 'Para birimi kodu' }), { target: { value: 'TRY' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Listede ara' }), { target: { value: 'Acme' } });
+    await waitFor(() => expect(Object.fromEntries(q())).toMatchObject({
+      q: 'Acme', status: 'Voided', dateFrom: '2026-11-04', dateTo: '2026-11-04', hasDelivery: 'false',
+      currencyCode: 'TRY', customerId: C1, page: '1',
+    }), T);
+    await waitFor(() => expect(screen.queryByText('F-1', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' })).toBeNull(), T);
+    fireEvent.click(clear);
+    await waitFor(() => expect(Object.fromEntries(q())).toEqual({ customerId: C1, page: '1', pageSize: '25' }), T);
+    expect(h.writes()).toEqual([]);
   });
 
   it('shows the page total of posted invoices and the cancelled counter', async () => {

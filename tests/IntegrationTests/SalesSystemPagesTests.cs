@@ -108,7 +108,7 @@ public sealed class SalesSystemPagesTests
         var columns = op.Result.Columns.ToDictionary(x => x.Code, x => x.DataType);
         Assert.Equal(("text", "bool", "guid", "text", "text"), (columns["kind"], columns["isStandalone"], columns["salesDeliveryId"],
             columns["invoiceCode"], columns["invoiceStatus"]));
-        Assert.Equal(new[] { "q", "status", "unbilledOnly", "page", "pageSize" }, op.Parameters.Select(x => x.Name));
+        Assert.Equal(new[] { "q", "status", "unbilledOnly", "dateFrom", "dateTo", "page", "pageSize" }, op.Parameters.Select(x => x.Name));
     }
 
     [Fact]
@@ -183,6 +183,12 @@ public sealed class SalesSystemPagesTests
         Assert.Equal(new[] { StandalonePosted, OrderDelivery2 }, Ids(await ListAsync(client, "unbilledOnly=true")));
         Assert.Equal(new[] { StandalonePosted, StandaloneDraft }, Ids(await ListAsync(client, "q=BIRS")));
         Assert.Equal(new[] { OrderDelivery2, OrderDelivery1 }, Ids(await ListAsync(client, "q=SIP-7")));
+        var narrowed = await ListAsync(client, "dateFrom=2026-11-12&dateTo=2026-11-15&page=2&pageSize=1");
+        Assert.Equal(3, narrowed.GetProperty("totalCount").GetInt32());
+        Assert.Equal(new[] { StandaloneDraft }, Ids(narrowed));
+        Assert.Equal(new[] { OrderDelivery2 }, Ids(await ListAsync(client, "status=Posted&unbilledOnly=true&dateFrom=2026-11-15&dateTo=2026-11-15")));
+        using var reversed = await client.GetAsync(SalesDeliveryListEndpoints.Route + "?dateFrom=2026-11-15&dateTo=2026-11-12");
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
         using var badStatus = await client.GetAsync(SalesDeliveryListEndpoints.Route + "?status=Deleted");
         Assert.Equal(HttpStatusCode.BadRequest, badStatus.StatusCode);
         using var tooDeep = await client.GetAsync(SalesDeliveryListEndpoints.Route + "?page=60&pageSize=100");
@@ -264,9 +270,9 @@ public sealed class SalesSystemPagesTests
     // Aşama B bumps sales-orders (the order card's Yeni / Düzenle params) and sales-invoices (Yeni stays legacy, P3) to version 2;
     // their buttons changed in place, so every item stays since 1.
     [InlineData("sales-quotes", "Satış Teklifleri", 5)]
-    [InlineData("sales-orders", "Satış Siparişleri", 10)]
-    [InlineData("sales-deliveries", "Satış İrsaliyeleri", 5)]
-    [InlineData("sales-invoices", "Satış Faturaları", 6)]
+    [InlineData("sales-orders", "Satış Siparişleri", 11)]
+    [InlineData("sales-deliveries", "Satış İrsaliyeleri", 6)]
+    [InlineData("sales-invoices", "Satış Faturaları", 7)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {
         var standard = SystemPageStandards.All[key];
@@ -379,6 +385,7 @@ public sealed class SalesSystemPagesTests
     [InlineData("sales-orders", "salesOrdersOperations.fixture.json")]
     [InlineData("sales-deliveries", "salesDeliveriesOperations.fixture.json")]
     [InlineData("sales-invoices", "salesInvoicesOperations.fixture.json")]
+    [InlineData("sales-returns", "salesReturnsOperations.fixture.json")]
     // Aşama B cards.
     public async Task Frontend_fixture_matches_catalog(string key, string fixtureFile)
     {
@@ -393,6 +400,52 @@ public sealed class SalesSystemPagesTests
         Assert.Equal(used, fixture.Select(x => (string)x!["name"]!).Order(StringComparer.Ordinal));
         foreach (var operation in fixture)
             Assert.True(JsonNode.DeepEquals(live[(string)operation!["name"]!], operation), (string)operation["name"]!);
+    }
+
+    [Fact]
+    public async Task Invoice_filters_scope_counts_and_rows_before_paging_without_relaxing_customer_scope()
+    {
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, platform => AddUser(platform, NoRuleUser));
+        await SeedDeliveriesAsync(factory);
+        var tenant = ErpOperationCatalogTests.TenantA;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var otherCustomer = new CustomerAccount { TenantId = tenant, Code = "C-FILTER", Name = "Other" };
+            db.SalesInvoices.AddRange(
+                new SalesInvoice { TenantId = tenant, CustomerId = CustomerA, StandaloneDeliveryId = StandalonePosted,
+                    Code = "F-LINKED", InvoiceDate = new DateOnly(2026, 11, 14), CurrencyCode = "EUR", GrandTotal = 90m },
+                new SalesInvoice { TenantId = tenant, CustomerId = CustomerA, Code = "F-DIRECT",
+                    InvoiceDate = new DateOnly(2026, 11, 13), CurrencyCode = "EUR", GrandTotal = 60m },
+                new SalesInvoice { TenantId = tenant, CustomerId = CustomerA, Code = "F-VOID",
+                    InvoiceDate = new DateOnly(2026, 11, 14), CurrencyCode = "EUR", Status = SalesInvoiceStatus.Voided },
+                new SalesInvoice { TenantId = tenant, Customer = otherCustomer, Code = "F-OTHER",
+                    InvoiceDate = new DateOnly(2026, 11, 15), CurrencyCode = "EUR", GrandTotal = 999m });
+            await db.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+        var baseQuery = $"/api/sales/invoices/?customerId={CustomerA:D}&status=Posted&dateFrom=2026-11-13&dateTo=2026-11-14&currencyCode=eur&q=F-&pageSize=1";
+        var first = await client.GetFromJsonAsync<JsonElement>(baseQuery);
+        Assert.Equal(2, first.GetProperty("totalCount").GetInt32());
+        Assert.Equal("F-LINKED", Assert.Single(first.GetProperty("items").EnumerateArray()).GetProperty("code").GetString());
+        Assert.Equal(90m, first.GetProperty("pageGrandTotal").GetDecimal());
+        var second = await client.GetFromJsonAsync<JsonElement>(baseQuery + "&page=2");
+        Assert.Equal(2, second.GetProperty("totalCount").GetInt32());
+        Assert.Equal("F-DIRECT", Assert.Single(second.GetProperty("items").EnumerateArray()).GetProperty("code").GetString());
+        foreach (var (linked, code) in new[] { ("true", "F-LINKED"), ("false", "F-DIRECT") })
+        {
+            var result = await client.GetFromJsonAsync<JsonElement>(baseQuery + "&hasDelivery=" + linked);
+            Assert.Equal(1, result.GetProperty("totalCount").GetInt32());
+            Assert.Equal(code, Assert.Single(result.GetProperty("items").EnumerateArray()).GetProperty("code").GetString());
+        }
+        using var reversed = await client.GetAsync("/api/sales/invoices/?dateFrom=2026-11-15&dateTo=2026-11-14");
+        using var unknown = await client.GetAsync("/api/sales/invoices/?status=99");
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        ErpOperationCatalogTests.SetIdentity(client, NoRuleUser, "TenantUser");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(baseQuery)).StatusCode);
     }
 
     // ---- Helpers ----

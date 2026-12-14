@@ -18,11 +18,22 @@ public static class SalesRequestEndpoints
     {
         var requests = app.MapGroup("/api/sales/requests").WithTags("Satış Talepleri").RequireAuthorization();
 
-        requests.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct, string? q = null, int page = 1, int pageSize = 25) =>
+        requests.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct, string? q = null,
+            SalesRequestStatus? status = null, DateOnly? dateFrom = null, DateOnly? dateTo = null,
+            DateOnly? neededByFrom = null, DateOnly? neededByTo = null, int page = 1, int pageSize = 25) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
             page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+            if (status is { } requestedStatus && !Enum.IsDefined(requestedStatus))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Geçerli bir talep durumu seçin."] });
+            if (dateFrom > dateTo || neededByFrom > neededByTo)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
             var query = db.SalesRequests.AsNoTracking().Where(x => x.TenantId == tenantId);
+            if (status is { } selectedStatus) query = query.Where(x => x.Status == selectedStatus);
+            if (dateFrom is { } start) query = query.Where(x => x.RequestDate >= start);
+            if (dateTo is { } end) query = query.Where(x => x.RequestDate <= end);
+            if (neededByFrom is { } needStart) query = query.Where(x => x.NeededByDate >= needStart);
+            if (neededByTo is { } needEnd) query = query.Where(x => x.NeededByDate <= needEnd);
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var term = q.Trim();

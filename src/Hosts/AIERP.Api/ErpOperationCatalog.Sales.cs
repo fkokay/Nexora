@@ -123,7 +123,9 @@ internal static partial class ErpOperationCatalog
         const string ordersRoute = "/api/sales/orders";
         const string orderRoute = ordersRoute + "/{id}";
         var orderSummary = Columns<SalesOrderSummary>();
-        yield return Read(SalesModule, "satis.siparis.listele", "Satış siparişlerini listele", ordersRoute, [Query("q", "text"), .. paging],
+        yield return Read(SalesModule, "satis.siparis.listele", "Satış siparişlerini listele", ordersRoute,
+            [Query("q", "text"), Query("status", "text"), Query("dateFrom", "date"), Query("dateTo", "date"),
+                Query("deliveryFrom", "date"), Query("deliveryTo", "date"), Query("currencyCode", "text"), .. paging],
             List(orderSummary, "items") with { MetaPaths = pageTotals });
         yield return Read(SalesModule, "satis.siparis.getir", "Satış siparişi getir", orderRoute, [id], Record(Columns<SalesOrderView>()));
         yield return Read(SalesModule, "satis.siparis.kalemleri", "Satış siparişinin kalemleri", orderRoute, [id],
@@ -151,7 +153,8 @@ internal static partial class ErpOperationCatalog
         const string deliveryRoute = deliveriesRoute + "/{id}";
         // Order-based and standalone deliveries in one list; each kind is shown only if the caller may read its old list.
         yield return Read(SalesModule, "satis.irsaliye.listele", "Satış irsaliyelerini listele (siparişten irsaliyeler dahil)",
-            SalesDeliveryListEndpoints.Route, [Query("q", "text"), Query("status", "text"), Query("unbilledOnly", "bool"), .. paging],
+            SalesDeliveryListEndpoints.Route,
+            [Query("q", "text"), Query("status", "text"), Query("unbilledOnly", "bool"), Query("dateFrom", "date"), Query("dateTo", "date"), .. paging],
             List(Columns<SalesDeliveryListItem>(), "items") with { MetaPaths = pageMeta });
         // The {id} routes read SalesDeliveries only: a standalone (siparişsiz) delivery id is not found there.
         yield return Read(SalesModule, "satis.irsaliye.getir", "Satış irsaliyesi getir", deliveryRoute, [id], Record(Columns<SalesDeliveryView>()));
@@ -177,7 +180,8 @@ internal static partial class ErpOperationCatalog
         const string invoicesRoute = "/api/sales/invoices";
         const string invoiceRoute = invoicesRoute + "/{id}";
         yield return Read(SalesModule, "satis.fatura.listele", "Satış faturalarını listele", invoicesRoute,
-            [Query("q", "text"), Query("customerId", "guid"), .. paging],
+            [Query("q", "text"), Query("customerId", "guid"), Query("status", "text"), Query("dateFrom", "date"),
+                Query("dateTo", "date"), Query("currencyCode", "text"), Query("hasDelivery", "bool"), .. paging],
             List(Columns<SalesInvoiceSummary>(), "items") with { MetaPaths = [.. pageTotals, "pagePostedCount"] });
         yield return Read(SalesModule, "satis.fatura.getir", "Satış faturası getir", invoiceRoute, [id], Record(Columns<SalesInvoiceView>()));
         yield return Read(SalesModule, "satis.fatura.satirlari", "Satış faturasının satırları", invoiceRoute, [id],
@@ -208,7 +212,9 @@ internal static partial class ErpOperationCatalog
             .Concat([Added("lineCount", "int"), Added("quoteCount", "int"), Added("statusText", "text")]).ToArray();
         var requestLineColumns = Columns<SalesRequestLineView>()
             .Concat([Added("stockText", "text"), Added("inputQuantity", "decimal"), Added("inputUnitCode", "text"), Added("quoteText", "text")]).ToArray();
-        yield return Read(SalesModule, "satis.talep.listele", "Satış taleplerini listele", requestsRoute, [Query("q", "text"), .. paging],
+        yield return Read(SalesModule, "satis.talep.listele", "Satış taleplerini listele", requestsRoute,
+            [Query("q", "text"), Query("status", "text"), Query("dateFrom", "date"), Query("dateTo", "date"),
+                Query("neededByFrom", "date"), Query("neededByTo", "date"), .. paging],
             List(requestSummary, "items") with { MetaPaths = pageMeta });
         yield return Read(SalesModule, "satis.talep.getir", "Satış talebi getir", requestRoute, [id], Record(requestColumns));
         yield return Read(SalesModule, "satis.talep.satirlari", "Satış talebinin satırları", requestRoute, [id], List(requestLineColumns, "lines"));
@@ -231,7 +237,9 @@ internal static partial class ErpOperationCatalog
         yield return Write(SalesModule, "satis.talep.sil", "Satış talebini sil", "delete", "DELETE", requestRoute, [id], None, null, null);
         // ---- Satış iadeleri (liste ve salt okunur belge; iade faturadan oluşturulur, iptali satis.fatura.iadeIptal) ----
         const string returnsRoute = "/api/sales/returns";
-        yield return Read(SalesModule, "satis.iade.listele", "Satış iadelerini listele", returnsRoute, [Query("q", "text"), .. paging],
+        yield return Read(SalesModule, "satis.iade.listele", "Satış iadelerini listele", returnsRoute,
+            [Query("q", "text"), Query("status", "text"), Query("dateFrom", "date"), Query("dateTo", "date"),
+                Query("warehouseId", "guid"), Query("currencyCode", "text"), .. paging],
             List(Columns<SalesReturnListItem>(), "items") with { MetaPaths = pageTotals });
         yield return Read(SalesModule, "satis.iade.getir", "Satış iadesi getir", returnsRoute + "/{id}", [id], Record(Columns<SalesReturnDetail>()));
         yield return Read(SalesModule, "satis.iade.satirlari", "Satış iadesinin satırları", returnsRoute + "/{id}", [id],

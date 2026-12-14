@@ -3,7 +3,7 @@
   "title": "Satış İrsaliyeleri",
   "description": "Sevk edilen sipariş satırlarını, depoları ve bağlı faturaları izleyin.",
   "module": "Satış & cari",
-  "version": 5,
+  "version": 6,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -416,6 +416,7 @@
           "search": true,
           "searchPlaceholder": "İrsaliye, sipariş veya müşteri ara",
           "searchParam": "q",
+          "filters": ["deliveryDate|date|row||Sevk tarihi"],
           "slot": "filters"
         }
       },
@@ -1006,6 +1007,8 @@
             "binding": "{{faturaSecimi.value}}",
             "type": "bool"
           },
+          {"name": "dateFrom", "binding": "{{suzgec.deliveryDate.min}}", "type": "date"},
+          {"name": "dateTo", "binding": "{{suzgec.deliveryDate.max}}", "type": "date"},
           {
             "name": "page",
             "binding": "{{liste.sayfa}}",
@@ -1134,5 +1137,6 @@
   "updates": [
     {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "columns", "from": [["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "status", "invoiceCode", "invoiceStatus"], ["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "pricedGrandTotal", "pricingState", "status", "invoiceCode", "invoiceStatus"]]}, {"component": "liste", "prop": "optionalColumns", "from": [null]}]}
   ,
-    {"id":"project-context","label":"Project reference is available on document rows","below":5,"set":[{"component":"liste","prop":"columns","from":[["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "status", "invoiceCode", "invoiceStatus"], ["code","kind","orderCode","customerName","deliveryDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status","invoiceCode","invoiceStatus"]]},{"component":"liste","prop":"optionalColumns","from":[["kind","orderCode","warehouseName","lineCount","pricingState","invoiceStatus"]]},{"component":"liste","prop":"columnLabels","from":[["code=İrsaliye no","kind=Tür","orderCode=Sipariş no","customerName=Müşteri","deliveryDate=Sevk tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","invoiceCode=Fatura no","invoiceStatus=Fatura","createdAt=Oluşturulma"]]}]}]
+    {"id":"project-context","label":"Project reference is available on document rows","below":5,"set":[{"component":"liste","prop":"columns","from":[["code", "kind", "orderCode", "customerName", "deliveryDate", "warehouseName", "lineCount", "status", "invoiceCode", "invoiceStatus"], ["code","kind","orderCode","customerName","deliveryDate","warehouseName","lineCount","pricedGrandTotal","pricingState","status","invoiceCode","invoiceStatus"]]},{"component":"liste","prop":"optionalColumns","from":[["kind","orderCode","warehouseName","lineCount","pricingState","invoiceStatus"]]},{"component":"liste","prop":"columnLabels","from":[["code=İrsaliye no","kind=Tür","orderCode=Sipariş no","customerName=Müşteri","deliveryDate=Sevk tarihi","warehouseName=Depo","lineCount=Satır","pricedGrandTotal=Tutar","pricingState=Fiyat","status=Durum","invoiceCode=Fatura no","invoiceStatus=Fatura","createdAt=Oluşturulma"]]}]},
+    {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 6, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "irsaliyeler", "names": ["dateFrom", "dateTo"]}]}]
 }
