@@ -104,7 +104,8 @@
   border-radius: var(--nx-radius-control);
   background: transparent;
   color: var(--nx-text);
-  font: 400 12px/normal var(--nx-font);
+  /* Match Smartstore admin btn-sm over the global .secondary button font. */
+  font: 600 13px/1.429 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !important;
   cursor: pointer;
 }
 #root .app-shell .list-workspace-filter-header > .list-workspace-filter-reset:not(:disabled):hover {
