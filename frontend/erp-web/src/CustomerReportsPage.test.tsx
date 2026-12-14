@@ -35,7 +35,7 @@ describe('Cari raporları', () => {
     fireEvent.click(toggle);
     expect(rail.hidden).toBe(false);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(apiMock).toHaveBeenCalledTimes(1);
+    expect(apiMock.mock.calls.filter(([path]) => path.includes('/reports/'))).toHaveLength(1);
   });
 
   it('requests and displays a balance report with the selected filters', async () => {
@@ -43,7 +43,7 @@ describe('Cari raporları', () => {
     render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
     await waitFor(() => expect(screen.getByText(/C-01/)).toBeTruthy());
     expect(screen.getByRole('heading', { name: 'Cari Bakiye Listesi' })).toBeTruthy();
-    expect(apiMock.mock.calls[0][0]).toContain('/api/customers/reports/balances?');
+    expect(apiMock.mock.calls.some(([path]) => path.includes('/api/customers/reports/balances?'))).toBe(true);
     expect(screen.getAllByText(/125,00 TRY/).length).toBeGreaterThan(0);
     expect(screen.getByText(/C-01/).closest('table')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: /Bakiye \(B\/A\)/ })).toBeTruthy();
@@ -51,32 +51,63 @@ describe('Cari raporları', () => {
   });
 
   it('uses the shared Balance sidebar without changing its accessible fields or report query', async () => {
-    apiMock.mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 50, totals: {} });
+    apiMock.mockImplementation(async (path: string) => path === '/api/customers/currency-options'
+      ? [{ code: 'TRY', label: 'TRY · Türk Lirası' }, { code: 'CHF', label: 'CHF · İsviçre Frangı' }]
+      : { rows: [], total: 0, page: 1, pageSize: 50, totals: {} });
     const { container } = render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
     const filters = container.querySelector<HTMLElement>('.list-workspace-filters')!;
     const scoped = within(filters);
     const date = scoped.getByLabelText('Tarih itibarıyla');
     const type = scoped.getByRole('combobox', { name: 'Cari türü' });
-    const hide = scoped.getByRole('checkbox', { name: 'Sıfır bakiyeleri gizle' });
-    const currency = scoped.getByRole('textbox', { name: 'Döviz' });
-    expect([...filters.querySelectorAll('input')]).toEqual([date, currency, hide]);
+    const hide = scoped.getByRole('combobox', { name: 'Sıfır bakiyeleri gizle' });
+    const currency = scoped.getByRole('combobox', { name: 'Döviz' });
+    expect([...filters.querySelectorAll('input')]).toEqual([date]);
+    expect(currency.textContent).toBe('Tümü');
     fireEvent.click(type);
     const picker = await screen.findByRole('listbox', { name: 'Cari türü' });
     expect(within(picker).getAllByRole('option').map(option => option.textContent)).toEqual(['Tümü', 'Müşteri', 'Tedarikçi', 'Her ikisi']);
     fireEvent.click(within(picker).getByRole('option', { name: 'Tedarikçi' }));
-    expect((hide as HTMLInputElement).checked).toBe(true);
+    expect(hide.textContent).toBe('Evet');
     fireEvent.change(date, { target: { value: '2026-11-13' } });
     fireEvent.click(hide);
-    fireEvent.change(currency, { target: { value: 'eur' } });
+    const hidePicker = screen.getByRole('listbox', { name: 'Sıfır bakiyeleri gizle' });
+    expect(within(hidePicker).getAllByRole('option').map(option => option.textContent)).toEqual(['Evet', 'Hayır']);
+    fireEvent.click(within(hidePicker).getByRole('option', { name: 'Hayır' }));
+    fireEvent.click(currency);
+    const currencyPicker = screen.getByRole('listbox', { name: 'Döviz' });
+    const chf = await within(currencyPicker).findByRole('option', { name: 'CHF · İsviçre Frangı' });
+    expect(within(currencyPicker).getAllByRole('option')).toHaveLength(2);
+    fireEvent.click(chf);
     await waitFor(() => {
       const [path] = apiMock.mock.calls.at(-1)!;
       expect(path.split('?')[0]).toBe('/api/customers/reports/balances');
       expect(Object.fromEntries(new URLSearchParams(path.split('?')[1]))).toEqual({
-        asOfDate: '2026-11-13', page: '1', pageSize: '50', currencyCode: 'EUR', type: 'supplier', hideZero: 'false',
+        asOfDate: '2026-11-13', page: '1', pageSize: '50', currencyCode: 'CHF', type: 'supplier', hideZero: 'false',
       });
     });
-    expect((currency as HTMLInputElement).maxLength).toBe(3);
+    fireEvent.click(scoped.getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => {
+      expect(hide.textContent).toBe('Evet');
+      expect(currency.textContent).toBe('Tümü');
+      const params = new URLSearchParams(apiMock.mock.calls.at(-1)![0].split('?')[1]);
+      expect(params.get('hideZero')).toBe('true');
+      expect(params.has('currencyCode')).toBe(false);
+    });
     expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === 'GET')).toBe(true);
+  });
+
+  it('keeps the unfiltered report usable when currency definitions cannot be loaded', async () => {
+    apiMock.mockImplementation(async (path: string) => {
+      if (path === '/api/customers/currency-options') throw new Error('lookup unavailable');
+      return { rows: [], total: 0, page: 1, pageSize: 50, totals: {} };
+    });
+    render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
+    expect(await screen.findByText('Döviz seçenekleri yüklenemedi.')).toBeTruthy();
+    const currency = screen.getByRole('combobox', { name: 'Döviz' });
+    expect(currency.textContent).toBe('Tümü');
+    fireEvent.click(currency);
+    expect(within(screen.getByRole('listbox', { name: 'Döviz' })).queryAllByRole('option')).toHaveLength(0);
+    expect(apiMock.mock.calls.some(([path]) => path.includes('/reports/balances?') && !path.includes('currencyCode='))).toBe(true);
   });
 
   it.each([undefined, 240])('uses a wider default Cari column without replacing a saved width (%s)', async (storedWidth) => {
@@ -104,6 +135,9 @@ describe('Cari raporları', () => {
     } });
     render(<CustomerReportsPage token={token} report="aging" />, { wrapper: CommandProvider });
     const region = await screen.findByRole('region', { name: 'Döviz bazında toplamlar' });
+    expect(region.previousElementSibling?.tagName).toBe('TABLE');
+    expect(region.closest('.advanced-grid-scroll')).not.toBeNull();
+    expect(region.closest('.list-workspace-results')?.querySelector('.customer-aging-totals')).toBeNull();
     expect(region.closest("main")!.querySelector(".customer-report-filters.list-v2-toolbar")).toBeNull();
     const totals = within(region);
     for (const [currency, expected] of [
@@ -170,7 +204,8 @@ it("preserves the balance query and separate B/A totals without metric cards", a
   const { container } = render(<CommandProvider><CustomerReportsPage report="balances" token="synthetic" /></CommandProvider>);
   expect(await screen.findByText("50,00 TRY B · 5,00 EUR A")).toBeTruthy();
   expect(container.querySelector(".nx-summary-row")).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Sıfır bakiyeleri gizle" }));
+  fireEvent.click(screen.getByRole("combobox", { name: "Sıfır bakiyeleri gizle" }));
+  fireEvent.click(screen.getByRole("option", { name: "Hayır" }));
   await waitFor(() => expect(apiMock.mock.calls.some(([url]) => String(url).includes("/balances?") && String(url).includes("hideZero=false"))).toBe(true));
 });
 

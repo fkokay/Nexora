@@ -69,6 +69,7 @@ export type DataTableGridProps = {
   /** Satırı aç (çift tıklama veya Enter); verilmezse Enter yalnız seçimi değiştirir. */
   onOpenRow?: (row: Record<string, unknown>) => void;
   formats?: Record<string, ColumnFormat>; toneMap?: { key: string; tone: Tone }[]; totals?: string[]; density?: "dense" | "comfort";
+  rowsSummary?: ReactNode;
   paging?: TablePaging;
   /** Hide only the grid's built-in footer; a server-paged table keeps its own controls. */
   hideFooter?: boolean;
@@ -116,7 +117,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, dedicatedRowMenuColumn = false, bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, dedicatedRowMenuColumn = false, bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
@@ -311,10 +312,11 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
           : <>
             {state.loading && !listWorkspace && <div className="tenant-report-state" role="status">Yükleniyor…</div>}
             {workspaceBusy && <span className="page-shell-sr-title" role="status">Kayıtlar yükleniyor…</span>}
-            {renderWorkspaceRows(mode === "cards" ? cards : <div ref={wrapRef} inert={workspaceBusy || undefined} className={`customer-table-wrap tenant-page-data-grid-wrap${density === "comfort" ? " is-comfort" : ""}`}>
+            {renderWorkspaceRows(mode === "cards" ? (rowsSummary ? <div className="list-workspace-summary-cards" tabIndex={0}
+              role="region" aria-label={title || "Kayıtlar"}>{cards}{rowsSummary}</div> : cards) : <div ref={wrapRef} inert={workspaceBusy || undefined} className={`customer-table-wrap tenant-page-data-grid-wrap${density === "comfort" ? " is-comfort" : ""}`}>
               <AdvancedDataGrid key={gridSettingsOwner ?? gridId} className="customer-table tenant-page-grid-table" gridId={gridId} settingsOwner={gridSettingsOwner} aria-label={title || "Kayıtlar"} countContainer={countSlot} wrapToolbarTools={wrapToolbarTools} initialColumnWidths={actionWidth === null ? columnWidths : [...columnWidths, actionWidth]} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
                 initialPinned={listWorkspace && actionsShown ? { [visible.length]: "right" } : undefined}
-                externalPagination={!!paging} hideFooter={hideFooter} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
+                externalPagination={!!paging} hideFooter={hideFooter} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!tools.pivot}
                 workspaceSettings={listWorkspace} settingsContainer={settingsHost}
                 clientWorkspaceFooter={listWorkspace && !paging ? { refresh: workspaceRefresh, loading: workspaceBusy } : undefined}
