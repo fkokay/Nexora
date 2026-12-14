@@ -2583,6 +2583,13 @@ export function InventoryPage({
                 setInventoryPage(1);
               }}
               onToggleBelowMinimum={toggleBelowMinimum}
+              filterReset={{
+                enabled: !!stockSearch || belowMinimumOnly || warehouseId !== (section === "inventory-cost" ? warehouses.find((row) => row.isActive)?.id || "" : ""),
+                run: () => {
+                  setWarehouseId(section === "inventory-cost" ? warehouses.find((row) => row.isActive)?.id || "" : "");
+                  setStockSearch(""); setBelowMinimumOnly(false); setInventoryPage(1);
+                },
+              }}
               onApplyFilters={() => void loadBalances()}
               toolsSlotRef={section === "inventory-stock" ? setStockToolsSlot : setListToolsSlot}
               extra={section === "inventory-stock" ? stockList.panelToggle : undefined}

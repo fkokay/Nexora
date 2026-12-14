@@ -17,6 +17,7 @@ type Props = {
   onToggleBelowMinimum: () => void;
   /** Reloads the list with the current filters (the toolbar's refresh button). */
   onApplyFilters: () => void;
+  filterReset: { enabled: boolean; run: () => void };
   showMinimumFilter?: boolean;
   /** Receives the element where the list's own tools (columns, pivot…) are rendered. */
   toolsSlotRef?: (element: HTMLDivElement | null) => void;
@@ -36,6 +37,7 @@ export function InventoryStockFilters({
   onSearchChange,
   onToggleBelowMinimum,
   onApplyFilters,
+  filterReset,
   showMinimumFilter = true,
   toolsSlotRef,
   extra,
@@ -49,6 +51,7 @@ export function InventoryStockFilters({
       searchPlaceholder="Kod veya stok adıyla ara"
       toolsSlotRef={toolsSlotRef}
       onRefresh={onApplyFilters}
+      filterReset={filterReset}
     >
       <label className="list-v2-filter warehouse-picker">
         Depo

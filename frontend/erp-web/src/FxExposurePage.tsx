@@ -4,6 +4,7 @@ import { api, localDateString } from "./erpApi";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
+import { FilterResetButton } from "./list-page/FilterResetButton";
 import type { BuiltInScreenLayoutField, FxExposureReport } from "./erp-types";
 import { LedgerReportFrame, ReportParam } from "./general-ledger/components/LedgerReportFrame";
 import { downloadCsv, downloadXlsx, type ExportCell } from "./general-ledger/ledgerReportUtils";
@@ -341,6 +342,7 @@ export default function FxExposurePage({
                 ]}
               />
             </ReportParam>
+            <FilterResetButton enabled={filtered} run={() => { setCurrencyFilter("all"); setDirectionFilter(""); setQuery(""); }} />
           </>
         }
       >

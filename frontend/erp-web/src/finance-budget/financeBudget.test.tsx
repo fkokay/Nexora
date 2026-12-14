@@ -128,6 +128,20 @@ const createVisible = () => bar().querySelector<HTMLElement>('[data-command="new
 // ---
 
 describe('Bütçe Planlama (characterization)', () => {
+  it('resets the status filter without opening a budget', async () => {
+    renderScreen(<FinanceBudgetPage token="t" role="TenantAdmin" />);
+    await settle(900);
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    const status = screen.getByRole('group', { name: 'Durum' });
+    fireEvent.click(within(status).getByRole('button', { name: /Taslak/ }));
+    expect(reset.disabled).toBe(false);
+    expect(screen.queryByText('Onaylı bütçe 2026')).toBeNull();
+    fireEvent.click(reset);
+    expect(reset.disabled).toBe(true);
+    expect(screen.getByText('Onaylı bütçe 2026')).toBeTruthy();
+    expect(calls('/api/finance/budgets/b2')).toEqual([]);
+  });
   it('loads plans, accounts and the base currency (no plan is opened by itself); opening a plan reads it', async () => {
     renderScreen(<FinanceBudgetPage token="t" role="TenantAdmin" />);
     await settle(900);

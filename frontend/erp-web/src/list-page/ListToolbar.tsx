@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { usePageCommands } from "../commands/CommandProvider";
 import type { PageCommands } from "../commands/types";
+import { FilterResetButton } from "./FilterResetButton";
 import "./list-page-v2.css";
 
 export type ListChipOption = {
@@ -77,6 +78,7 @@ type ToolbarProps = {
   searchDelayMs?: number;
   /** Chip groups and any other filter controls, in reading order. */
   children?: ReactNode;
+  filterReset?: { label?: string; enabled: boolean; run: () => void };
   /**
    * Receives the element that hosts the grid's own tools. Keep it in state and pass it
    * to AdvancedDataGrid as `toolbarContainer` (usually together with `hideExport`).
@@ -97,6 +99,7 @@ export function ListToolbar({
   searchPlaceholder,
   searchDelayMs = 350,
   children,
+  filterReset,
   toolsSlotRef,
   onRefresh,
 }: ToolbarProps) {
@@ -151,6 +154,7 @@ export function ListToolbar({
         </form>
       )}
       {children}
+      {filterReset && <FilterResetButton {...filterReset} />}
       {toolsSlotRef && (
         <div className="list-v2-toolbar-end">
           <div className="list-v2-grid-tools" ref={toolsSlotRef} />
