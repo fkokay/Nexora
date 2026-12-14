@@ -605,6 +605,15 @@ export function ModuleLauncher({
       setWeatherLocationBusy(false);
       return;
     }
+    type LocationPolicy = { allowsFeature?: (feature: string) => boolean };
+    const page = document as Document & { permissionsPolicy?: LocationPolicy; featurePolicy?: LocationPolicy };
+    if ((page.permissionsPolicy ?? page.featurePolicy)?.allowsFeature?.("geolocation") === false) {
+      setWeatherLocationError(english
+        ? "This page blocks location access. Your saved city will continue to be used."
+        : "Bu sayfa konum erişimine izin vermiyor. Kayıtlı şehriniz kullanılmaya devam edecek.");
+      setWeatherLocationBusy(false);
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         // Device coordinates are personal data: keep them for this session only, rounded to
