@@ -178,11 +178,11 @@ html[data-theme="dark"] :is(.advanced-grid-view-trigger, .advanced-grid-view-pop
 /* An inline grid toolbar inside such a card keeps only a divider under it. */
 #root .app-shell :is(.list-v2 .list-v2-list, .list-v2 .list-v2-grid-card, .crm-panel, .bank-statements-list-panel) .advanced-grid-toolbar:not(.is-external) {
   border: 0 !important;
-  border-bottom: 1px solid var(--dg-border-color, #e6ebf1) !important;
+  border-bottom: 1px solid var(--dg-border-color, var(--nx-line)) !important;
   border-radius: 0 !important;
 }
 html[data-theme='dark'] #root .app-shell :is(.list-v2 .list-v2-list, .list-v2 .list-v2-grid-card, .crm-panel, .bank-statements-list-panel) .advanced-grid-toolbar:not(.is-external) {
-  border-bottom-color: var(--dg-border-color, #2f3c52) !important;
+  border-bottom-color: var(--dg-border-color, var(--nx-line)) !important;
 }
 
 /* Shared ERP list-table pattern: quiet filters, dense rows, and clear selection. */
@@ -409,7 +409,7 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-toggle
    her parçayı ayrı yuvarlıyor, araç satırının alt çizgisi tablonun üst çizgisiyle çift çizgi oluyordu. Dış köşeler kart
    yarıçapıyla yuvarlanır; parçalar arasında tek 1px çizgi kalır. Seçiciler #root taşımaz: ekranların kendi #root kuralları
    (list-v2, belge detayı, pencere içi listeler) yine kazanır. */
-.app-shell .advanced-grid { --grid-frame: var(--dg-border-color, #D7DEE7); --grid-frame-radius: var(--nx-radius-card, 8px); }
+.app-shell .advanced-grid { --grid-frame: var(--dg-border-color, var(--nx-line)); --grid-frame-radius: var(--nx-radius-card, 8px); }
 .app-shell .advanced-grid > .advanced-grid-toolbar:not(.is-external) {
   border: 1px solid var(--grid-frame) !important;
   border-radius: var(--grid-frame-radius) var(--grid-frame-radius) 0 0 !important;
