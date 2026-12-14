@@ -1,0 +1,42 @@
+/* The ERP grid type ramp comes from Cari Hesaplar. Legacy list-table classes
+   still exist alongside AdvancedDataGrid; keep them on the same ramp without
+   touching row density, form input styles, document print layouts, or Studio. */
+@media screen {
+  #root .app-shell:not(.standalone-studio) table:is(
+    .advanced-grid-table, .tenant-page-grid-table, .customer-table,
+    .erp-table, .module-ui-table, .ledger-table,
+    .standard-list-screen .workspace-page-main table
+  ):not([role="presentation"]) {
+    font-family: var(--nx-font);
+
+    & > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+      /* Some older screens apply important font sizes to table headers. */
+      font-family: var(--nx-font) !important;
+      font-size: var(--nx-grid-text-size) !important;
+      letter-spacing: normal;
+    }
+
+    & > thead > tr > th {
+      font-weight: var(--nx-grid-heading-weight) !important;
+
+      & :is(.advanced-grid-sort, .advanced-grid-sort > span, .advanced-grid-heading > span) {
+        font-family: inherit !important;
+        font-size: inherit !important;
+        font-weight: inherit !important;
+        letter-spacing: inherit;
+      }
+    }
+
+    & > tbody > tr:not(.is-fixed, .is-total) > td {
+      font-weight: var(--nx-grid-text-weight);
+    }
+
+    /* Record codes and names are primary text, not secondary badges or notes. */
+    & > tbody > tr > td :is(.tenant-page-code-open, .customer-code, .customer-name, .nx-code:not(small)) {
+      font-family: inherit !important;
+      font-size: inherit !important;
+      font-weight: inherit !important;
+      letter-spacing: inherit;
+    }
+  }
+}

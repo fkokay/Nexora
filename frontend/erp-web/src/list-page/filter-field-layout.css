@@ -1,0 +1,82 @@
+/* Filter labels stack in sidebars, horizontal toolbars and extra-filter popovers.
+   Keep search boxes, chip groups and checkbox/toggle labels as self-contained controls. */
+#root .app-shell:not(.standalone-studio) :is(
+  .nx-filter-panel, .list-workspace-filters, .list-v2-toolbar,
+  .nx-report-filters, .report-filter-bar, .report-filter-row,
+  .inventory-report-filters, .cf-filters, .cld-filters
+) label:not(.list-v2-search):has(> :is(
+  select, input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+  .erp-date-input, [role="combobox"]
+)),
+#root .app-shell:not(.standalone-studio) :is(
+  .nx-filter-panel, .list-workspace-filters
+) .tenant-page-lookup:has(> label),
+#root .app-shell:not(.standalone-studio) .list-v2-toolbar
+  :is(.list-v2-filter:not(label, .gljl-date-range), .gljl-source-filter):has(> :is(label, span):first-child):has(> :not(label, span)),
+#root .app-shell:not(.standalone-studio) .tenant-page-filter-popover-row,
+#root .app-shell:not(.standalone-studio) .advanced-grid-filters .advanced-grid-logic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-content: stretch;
+  gap: 6px;
+  min-inline-size: 0;
+  white-space: normal;
+}
+
+/* The second label shown in an overflow panel comes from the row, not the nested control. */
+#root .app-shell:not(.standalone-studio) .tenant-page-filter-popover-row :is(
+  .tenant-page-lookup-control, label.list-v2-filter > :is(select, input)
+) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: none;
+}
+
+#root .app-shell:not(.standalone-studio) :is(.tenant-page-filter-bar, .tenant-page-filter-popover) .tenant-page-filter-range,
+#root .app-shell:not(.standalone-studio) .list-v2-toolbar .gljl-date-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 6px;
+  min-inline-size: 0;
+}
+#root .app-shell:not(.standalone-studio) .list-v2-toolbar .gljl-date-range {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+#root .app-shell:not(.standalone-studio) :is(
+  .tenant-page-filter-range-label, .list-v2-toolbar .gljl-date-range > span:first-child
+) {
+  grid-column: 1 / -1;
+  white-space: normal;
+}
+#root .app-shell:not(.standalone-studio) .list-v2-toolbar .gljl-date-range > span[aria-hidden="true"] {
+  align-self: center;
+}
+#root .app-shell:not(.standalone-studio) :is(
+  .list-workspace-filters .tenant-page-filter-range, .tenant-page-filter-popover .tenant-page-filter-range
+) :is(input, .erp-date-input) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: none;
+}
+
+/* Let either calendar open against the same date-range edge, inside the rail. */
+#root .app-shell:not(.standalone-studio) .list-workspace-filters .tenant-page-filter-range .erp-date-input-popup {
+  box-sizing: border-box;
+  inline-size: min(244px, calc(200% + 6px));
+  inset-inline: 0 auto;
+}
+#root .app-shell:not(.standalone-studio) .list-workspace-filters .tenant-page-filter-range .erp-date-input + .erp-date-input .erp-date-input-popup {
+  inset-inline: auto 0;
+}
+
+#root .app-shell:not(.standalone-studio) .advanced-grid-filters .advanced-grid-filter {
+  grid-template-columns: minmax(90px, .8fr) minmax(0, 1fr);
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid-filters .advanced-grid-filter:has(> input + input) {
+  grid-template-columns: minmax(90px, .8fr) repeat(2, minmax(0, 1fr));
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid-filters .advanced-grid-filter > span:first-child {
+  grid-column: 1 / -1;
+}
