@@ -2,8 +2,8 @@ import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeading
 import { lazy, useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
 import { api, parseBankStatementCsv, localDateString } from "./erpApi";
+import { sessionPreferenceOwner } from "./authApi";
 import { FinanceStudioGrid } from "./FinanceStudioGrid";
-import { ListPageHeader } from "./list-page/ListPageHeader";
 import { CashFlowReportPanel } from "./finance/components/CashFlowReportPanel";
 import { MaturityReportView } from "./finance/components/MaturityReportView";
 import { FinanceAccountsList } from "./finance/components/FinanceAccountsList";
@@ -154,12 +154,6 @@ function FinancePage({
       fixed: true,
     },
   ]);
-  // list-v2: the page toolbar hosts the list's own tools (columns, pivot, export…).
-  const searchedAccounts = kindAccounts.filter((account) =>
-    `${account.code} ${account.name} ${account.currencyCode}`
-      .toLocaleLowerCase("tr-TR")
-      .includes(accountQuery.toLocaleLowerCase("tr-TR")),
-  );
   const visibleAccountFields = accountScreenFields
     .filter((field) => field.visible)
     .sort((a, b) => a.position - b.position);
@@ -806,21 +800,11 @@ function FinancePage({
   const isListSection = isAccountsPage || section === "finance-statements";
   // Vade Takibi is a report screen: LedgerReportFrame draws its own header.
   const isReportSection = section === "finance-maturities";
-  const showListHeader = isAccountsPage && !accountCreateOpen;
   return (
     <div
       className={`finance-page finance-workbench-page${section === "finance-cash-flow" ? " cash-flow-page" : ""}${accountCreateOpen && isAccountsPage ? " finance-account-record-form-open" : ""}${isListSection ? " list-v2" : ""}${isAccountsPage ? " fin-acc-page" : ""}${section === "finance-statements" ? " fin-acc-page bank-statements-page" : ""}${isReportSection ? " list-v2 fh-page ledger-report-host maturity-report-page" : ""}`}
     >
-      {showListHeader && (
-        <ListPageHeader
-          title={financePageTitles[section]}
-          description={financePageDescriptions[section]}
-          count={loading ? null : kindAccounts.length}
-        >
-        </ListPageHeader>
-      )}
-      {!ledgerViews[section] && !showListHeader && !accountFormOpen && !isReportSection && section !== "finance-statements" && (
-        // Kasalar / Bankalar never reach this heading (list header, or the account form): it serves the other sections.
+      {!ledgerViews[section] && !isListSection && !isReportSection && (
         <PageHeadingFrame identity={<>
           <PageHeadingIdentity title={financePageTitles[section]} />
           <p className="nx-page-heading__description">{financePageDescriptions[section]}</p>
@@ -1125,23 +1109,21 @@ function FinancePage({
       {isAccountsPage && !accountCreateOpen && (
         <FinanceAccountsList
           kind={accountKind}
+          title={financePageTitles[section]}
+          description={financePageDescriptions[section]}
           active={!detail}
           loading={loading}
           busy={busy}
           allAccounts={accounts}
-          kindAccounts={kindAccounts}
           accounts={visibleAccounts}
           fields={visibleAccountFields.filter((field) => field.key !== "actions")}
           query={accountQueryDraft}
+          settingsOwner={sessionPreferenceOwner(token)}
           status={accountStateFilter}
-          counts={{
-            all: searchedAccounts.length,
-            active: searchedAccounts.filter((account) => account.isActive).length,
-            inactive: searchedAccounts.filter((account) => !account.isActive).length,
-          }}
           onQueryChange={setAccountQueryDraft}
           onStatusChange={setAccountStateFilter}
-          onApplyQuery={() => setAccountQuery(accountQueryDraft)}
+          onApplyQuery={setAccountQuery}
+          onResetQuery={() => { setAccountQueryDraft(""); setAccountQuery(""); }}
           onRefresh={() => void load()}
           onCreate={startCreateAccount}
           onOpen={(account) => void showDetail(account)}
