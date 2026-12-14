@@ -1,5 +1,5 @@
 import { requestCreateKind } from "./request-create/requestCreateNavigation";
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -35,6 +35,8 @@ import { workbenchRailItems, type WorkbenchRailItem } from "./shell/railItems";
 import { isWorkCenterPage, moduleForPage, moduleMenus, subNavRows, workCenterRailForPage, type SharedDefinitionRail, type WorkCenterRail, type WorkspaceMenuRail } from "./shell/moduleMenus";
 import { MenuFlyout, WorkspaceSubNav } from "./shell/WorkspaceSubNav";
 import { ShellNoticeToast } from "./shell/ShellNoticeToast";
+import { WorkspaceWidgetSignalContext, workspacePageUsesWidgets, type WorkspaceWidgetSignal } from "./shell/workspaceWidgets";
+import { usePageParams } from "./pageNavigation";
 type ApiRequest = typeof import("./erpApi").api;
 
 const standardListPages = new Set([
@@ -499,7 +501,19 @@ export function WorkspaceShellPage(props: Props) {
       return defaultOpen;
     }
   });
-  const showRightWidgets = !standaloneStudio && rightWidgetsOpen;
+  const pageParams = usePageParams(page);
+  const [widgetSignals, setWidgetSignals] = useState<Record<string, WorkspaceWidgetSignal>>({});
+  const registerWidgetSignal = useCallback((viewKey: string, signal: WorkspaceWidgetSignal) => {
+    setWidgetSignals((current) => ({ ...current, [viewKey]: signal }));
+    return () => setWidgetSignals((current) => {
+      if (current[viewKey] !== signal) return current;
+      const next = { ...current };
+      delete next[viewKey];
+      return next;
+    });
+  }, []);
+  const hasRightWidgets = !standaloneStudio && workspacePageUsesWidgets(page, pageParams, widgetSignals[page]);
+  const showRightWidgets = hasRightWidgets && rightWidgetsOpen;
   useEffect(() => {
     try {
       window.localStorage.setItem(
@@ -586,7 +600,7 @@ export function WorkspaceShellPage(props: Props) {
         )}
         {standaloneStudio && workspaceTabs}
         <section
-          className={`content workspace-content${standardListPages.has(page) ? " standard-list-screen" : ""}${showRightWidgets ? " with-reference-widgets" : ""}${!rightWidgetsOpen ? " widgets-collapsed" : ""}`}
+          className={`content workspace-content${standardListPages.has(page) ? " standard-list-screen" : ""}${showRightWidgets ? " with-reference-widgets" : ""}${hasRightWidgets && !rightWidgetsOpen ? " widgets-collapsed" : ""}`}
           onChangeCapture={(event) => {
             const target = event.target as HTMLElement;
             if (
@@ -599,7 +613,7 @@ export function WorkspaceShellPage(props: Props) {
               onMarkDirty(page);
           }}
         >
-          {!standaloneStudio && <CustomerReferenceSidebar token={token} page={page} locale={locale}
+          {hasRightWidgets && <CustomerReferenceSidebar token={token} page={page} locale={locale}
             open={showRightWidgets} onToggle={() => setRightWidgetsOpen((open) => !open)} />}
           <div className="workspace-page-main">
           <ActionBarSlotProvider hidePageBreadcrumbs={!standaloneStudio}>
@@ -616,6 +630,7 @@ export function WorkspaceShellPage(props: Props) {
             onCloseTab={onCloseTabForOpen} openTabCount={moduleTabs.length} />
           {/* Standalone Studio has no ERP commands; its forms keep their own buttons. */}
           {!standaloneStudio && page !== "launcher" && page !== "dashboard" && !requestCreateKind(page) && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
+          <WorkspaceWidgetSignalContext.Provider value={registerWidgetSignal}>
           <KeepAliveViews
             activeKey={page}
             openKeys={moduleTabs.map((tab) => tab.id)}
@@ -654,6 +669,7 @@ export function WorkspaceShellPage(props: Props) {
               />
             </Suspense>
           </KeepAliveViews>
+          </WorkspaceWidgetSignalContext.Provider>
           </ActionBarSlotProvider>
           <WorkspaceSearchDialog
             open={globalSearchOpen}

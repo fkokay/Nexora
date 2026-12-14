@@ -1,6 +1,7 @@
 import { createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DateInput } from "../custom-page/DateInput";
 import { ViewActiveContext } from "../commands/CommandProvider";
+import { useReadOnlyWorkspaceDocument } from "../shell/workspaceWidgets";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
 import { ANCHOR_ATTRIBUTE } from "../designer-canvas/canvasProtocol";
 import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
@@ -145,6 +146,7 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
   }, [orderId, sample, tabActive, token]);
 
   const editable = !posted && !sample && isAdmin && !loading && !busy;
+  useReadOnlyWorkspaceDocument(!sample && !loadError && doc?.entry.id === orderId ? orderId : null);
   const gridOptions = useMemo(() => ({ mode: "list" as const, maxRows: MAX_VOUCHER_LINES }), []);
   const dispatch = useCallback((action: GridAction) => setGrid((state) => gridReducer(state, action, gridOptions)), [gridOptions]);
 

@@ -1,0 +1,58 @@
+import { createContext, useContext, useLayoutEffect } from "react";
+import { ViewKeyContext } from "../commands/CommandProvider";
+import { VIEW_MODE_PARAM, VIEW_MODE_VALUE } from "../custom-page/pageActions";
+import { projectIdFromPage } from "../operational-projects/projectWorkspace";
+import type { PageParams } from "../pageNavigation";
+import { requestCreateKind } from "../request-create/requestCreateNavigation";
+
+// Full-page record templates and their legacy routes. Read-only card routes (customer-card,
+// inventory-stock-card, hr-employee-view, …) are intentionally not in this set.
+const recordEditors = new Set([
+  "customer-create", "customer-edit", "inventory-stock-create", "crm-opportunity-create",
+  "fixed-asset-create", "foreign-trade-case", "hr-employee-create", "finance-account-create",
+  "manufacturing-order-create",
+]);
+
+const nativeEditors = new Set([
+  "manufacturing-recipe-create", "manufacturing-recipe-document", "manufacturing-work-center-create",
+  "sales-order-create", "sales-quote-create", "sales-delivery-create", "sales-invoice-create", "sales-purchase-order-create",
+  "finance-journal-vouchers", "finance-credit-facility-create", "finance-credit-schedule-create",
+  "finance-credit-movement-create", "finance-credit-repayment-create", "finance-credit-security-create",
+]);
+
+// A document route can show a draft editor or a read-only posted record. Don't mount the widgets
+// until the document model confirms the current record is read-only.
+const documentRoutes = new Set([
+  "sales-order-document", "sales-quote-document", "sales-delivery-document", "sales-invoice-document",
+  "purchase-order-document", "purchase-invoice-document",
+  "inventory-transfer-document", "finance-journal-voucher-document",
+]);
+
+export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string } | { kind: "published-page" };
+
+export function workspacePageUsesWidgets(page: string, params: PageParams, signal?: WorkspaceWidgetSignal): boolean {
+  if (recordEditors.has(page)) return params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;
+  if (nativeEditors.has(page) || requestCreateKind(page) || projectIdFromPage(page)) return false;
+  const readOnlyDocument = !!params.id && signal?.kind === "read-only-document" && params.id === signal.id;
+  if (documentRoutes.has(page)) return readOnlyDocument;
+  // An arbitrary published page has no route-level template information.
+  if (page.startsWith("custom-page:")) return signal?.kind === "published-page" || readOnlyDocument;
+  return true;
+}
+
+export const WorkspaceWidgetSignalContext =
+  createContext<((viewKey: string, signal: WorkspaceWidgetSignal) => () => void) | null>(null);
+
+export function useReadOnlyWorkspaceDocument(id: string | null) {
+  const register = useContext(WorkspaceWidgetSignalContext);
+  const viewKey = useContext(ViewKeyContext);
+  useLayoutEffect(() => id && register ? register(viewKey, { kind: "read-only-document", id }) : undefined, [id, register, viewKey]);
+}
+
+/** A loaded tenant-published page restores the rail only when it isn't a dedicated writer. */
+export function WorkspaceCustomPageWidgets() {
+  const register = useContext(WorkspaceWidgetSignalContext);
+  const viewKey = useContext(ViewKeyContext);
+  useLayoutEffect(() => register?.(viewKey, { kind: "published-page" }), [register, viewKey]);
+  return null;
+}

@@ -72,10 +72,13 @@
   background: var(--nx-surface);
 }
 .tenant-customer-code-series-group:has(> input:focus) {
-  border-color: var(--nx-brand-focus, var(--nx-primary));
-  outline: 1px solid var(--nx-brand-focus, var(--nx-primary));
+  outline: 2px solid var(--nx-field-focus-line, var(--nx-brand-focus));
+  outline-offset: -1px;
 }
-.tenant-customer-code-series.is-invalid .tenant-customer-code-series-group { border-color: var(--nx-bad); }
+.tenant-customer-code-series.is-invalid .tenant-customer-code-series-group {
+  --nx-field-focus-line: var(--nx-bad);
+  border-color: var(--nx-bad);
+}
 #root .app-shell .tenant-custom-page .tenant-customer-code-series-group > input {
   box-sizing: border-box;
   border: 0 !important;

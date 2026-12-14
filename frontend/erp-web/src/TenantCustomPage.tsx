@@ -17,6 +17,7 @@ import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import type { ShellAction, ShellCommandsProps } from "./page-templates/PageShell";
 import { shellCommandActions, templateBarProps } from "./page-templates/templateCommands";
 import { hasRecordSlot, layoutRecordTemplate, recordKeyParam } from "./page-templates/recordTemplateModel";
+import { WorkspaceCustomPageWidgets } from "./shell/workspaceWidgets";
 import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/RecordTemplate";
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
@@ -1225,7 +1226,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
     control = <textarea {...common} rows={3} disabled={disabled} maxLength={rules.maxLength}
       placeholder={textValue(props.placeholder)} value={typeof raw === "string" ? raw : ""} onChange={(event) => onChange(applyTyping(rules, event.target.value))} />;
   } else if (inputType === "date") {
-    control = <DateInput id={common.id} aria-label={common["aria-label"]} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
+    control = <DateInput id={common.id} aria-label={common["aria-label"]} aria-invalid={common["aria-invalid"]} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
       placeholder={textValue(props.placeholder) || undefined} value={typeof raw === "string" ? raw : ""} onChange={(iso) => onChange(applyTyping(rules, iso))} />;
   } else {
     const htmlType = inputType === "number" || inputType === "date" ? inputType : inputType === "datetime" ? "datetime-local" : "text";
@@ -5235,6 +5236,10 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     </main>;
   }
 
+  const customRecordEditor = isV2 && pageTemplate?.name === "record" && hasRecordSlot(components)
+    && pageParams[VIEW_MODE_PARAM] !== VIEW_MODE_VALUE
+    && queryDefinitions.some((query) => (query.kind === "insert" || query.kind === "update") && page.rights?.[query.kind] === true);
+  const allowPublishedPageWidgets = code && !systemScreenKey && !previewId && !customRecordEditor;
   const adaptDeliveryOverride = !previewId && isV2 && pageTemplate?.name === "list" && systemScreenKey === "sales-deliveries"
     && page.source === "override" && page.code === "@sales-deliveries" && compatibleDeliveryListOverride(components);
   return <main className={`tenant-custom-page${previewId ? " is-preview" : ""}`} data-system-screen={systemScreenKey === "customer-ledger" || systemScreenKey === "crm-opportunities" ? systemScreenKey : undefined} data-ledger-standard={standardLedger ? "" : undefined}
@@ -5243,6 +5248,7 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
       && pageTemplate?.name === "list" && hasListSlot(components)
       ? FLAT_STANDARD_LIST_KEYS.has(systemScreenKey) ? systemScreenKey : "standard-list"
       : undefined}>
+    {allowPublishedPageWidgets && <WorkspaceCustomPageWidgets />}
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
     <PageBody key={`${page.id}:${page.revision}:${paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />

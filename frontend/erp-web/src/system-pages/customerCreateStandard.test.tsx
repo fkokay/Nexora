@@ -433,6 +433,32 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(body).not.toHaveProperty('address.kind');
   });
 
+  it('marks only actual invalid card fields and clears validation when corrected', async () => {
+    await openNew();
+    expect(input('kod').getAttribute('aria-invalid')).toBeNull();
+    expect(input('unvan').getAttribute('aria-invalid')).toBeNull();
+    goTo('\u0130leti\u015fim ve adres');
+    await pick('ulke', 'T\u00fcrkiye');
+    expect(input('adresSatiri').getAttribute('aria-invalid')).toBeNull();
+    expect(searchableTrigger('il').getAttribute('aria-invalid')).toBeNull();
+
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(input('unvan').getAttribute('aria-invalid')).toBe('true'), T);
+    expect(input('kod').closest('.tenant-customer-code-series')?.classList.contains('is-invalid')).toBe(true);
+    expect(input('adresSatiri').getAttribute('aria-invalid')).toBe('true');
+    expect(searchableTrigger('il').getAttribute('aria-invalid')).toBe('true');
+    expect(input('cariTuru').getAttribute('aria-invalid')).toBeNull();
+
+    await pick('il', 'Konya');
+    type('unvan', 'Dogrulama kontrolu');
+    type('adresSatiri', 'Sentetik adres');
+    await waitFor(() => {
+      for (const control of [input('unvan'), input('adresSatiri'), searchableTrigger('il')]) {
+        expect(control.getAttribute('aria-invalid')).toBeNull();
+      }
+    }, T);
+    expect(posts()).toHaveLength(0);
+  });
   it('server field errors land under the matching inputs, dotted address names included', async () => {
     failures = [{ method: 'POST', url: '/api/customers', status: 400, error: 'Doğrulama hatası',
       fieldErrors: { 'address.addressLine': ['Adres satırı zorunludur ve en fazla 400 karakter olabilir.'], taxNumber: ['Vergi numarası geçersiz.'] } }];

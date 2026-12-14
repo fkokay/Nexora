@@ -8,7 +8,7 @@
   border: 1px solid var(--nx-line); border-radius: inherit;
 }
 @media (hover: hover) {
-  .erp-date-input:hover:not(:focus-within):has(> input:not(:disabled, [readonly]))::after {
+  .erp-date-input:hover:not(:focus-within, .is-invalid *):has(> input:not(:disabled, [readonly], [aria-invalid="true"]))::after {
     border-color: var(--nx-field-hover-line, var(--nx-line));
   }
 }
@@ -16,6 +16,11 @@
 .erp-date-input:has(> input:focus)::after {
   outline: 2px solid var(--nx-field-focus-line, var(--nx-brand-focus));
   outline-offset: -1px;
+}
+/* The composite's painted frame, not the borderless inner text input, shows validation. */
+:is(.tenant-page-input.is-invalid .erp-date-input, .erp-date-input:has(> input[aria-invalid="true"]))::after {
+  --nx-field-focus-line: var(--nx-bad);
+  border-color: var(--nx-bad);
 }
 .erp-date-input > input {
   box-sizing: border-box; flex: 1; min-width: 0; width: 100%; min-height: 28px; padding: 4px 8px;

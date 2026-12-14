@@ -15,6 +15,16 @@ describe("dateInputModel", () => {
 });
 
 describe("DateInput", () => {
+  it("exposes an error only when validation supplies it", () => {
+    const onChange = vi.fn();
+    const props = { "aria-label": "Date", value: "", onChange, required: true };
+    const { rerender } = render(<DateInput {...props} />);
+    expect(screen.getByRole("textbox", { name: "Date" }).getAttribute("aria-invalid")).toBeNull();
+    rerender(<DateInput {...props} aria-invalid />);
+    expect(screen.getByRole("textbox", { name: "Date" }).getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("button").hasAttribute("aria-invalid")).toBe(false);
+  });
+
   it("boş durumda yer tutucu gösterir", () => {
     render(<DateInput aria-label="Tarih" value="" onChange={() => {}} />);
     const input = screen.getByLabelText("Tarih") as HTMLInputElement;
