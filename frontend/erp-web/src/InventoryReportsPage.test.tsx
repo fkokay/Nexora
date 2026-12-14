@@ -155,7 +155,7 @@ describe("Inventory report workspaces", () => {
     installApi(() => ({ rows: [], total: 0 }));
     render(<InventoryReportsPage token="token" kind={kind} />, { wrapper: CommandProvider });
     const date = screen.getByLabelText<HTMLInputElement>(label);
-    const reset = screen.getByRole<HTMLButtonElement>("button", { name: "Sıfırla" });
+    const reset = within(date.closest("aside, .inventory-report-filters")!).getByRole<HTMLButtonElement>("button", { name: "Sıfırla" });
     const defaultValue = date.value;
     expect(reset.disabled).toBe(true);
     fireEvent.change(date, { target: { value: "2025-10-01" } });
