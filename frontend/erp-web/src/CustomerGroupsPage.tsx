@@ -71,19 +71,28 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
       setBusy(false);
     }
   }
-  async function remove(group: CustomerGroupItem) {
+  async function remove(targets: readonly CustomerGroupItem[]) {
     setBusy(true);
     setFormError("");
     setNotice("");
+    const removed = new Set<string>();
+    const failures: string[] = [];
     try {
-      await api(`/api/customer-groups/${group.id}`, token, { method: "DELETE" });
-      setGroups((rows) => rows.filter((row) => row.id !== group.id));
-      setNotice("Cari grubu silindi.");
-      changed();
-      return true;
-    } catch (e) {
-      setFormError((e as Error).message);
-      return false;
+      for (const group of targets) {
+        try {
+          await api(`/api/customer-groups/${group.id}`, token, { method: "DELETE" });
+          removed.add(group.id);
+        } catch (e) {
+          failures.push(targets.length === 1 ? (e as Error).message : `${group.code}: ${(e as Error).message}`);
+        }
+      }
+      if (removed.size > 0) {
+        setGroups((rows) => rows.filter((row) => !removed.has(row.id)));
+        setNotice(targets.length === 1 ? "Cari grubu silindi." : `${removed.size} cari grubu silindi.`);
+        changed();
+      }
+      if (failures.length) setFormError(failures.join(" "));
+      return removed.size > 0;
     } finally {
       setBusy(false);
     }
@@ -103,7 +112,7 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
     remove,
     onRefresh: () => void load(),
   });
-  // The list bar opens a new group; the dialog owns save and edit actions.
+  // The list bar handles new and delete; editing and saving stay in the dialog.
   const commands: PageCommands = { ...definition.commands };
 
   return (
@@ -114,6 +123,7 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
           search={<NativeListSearch label="Grup ara" placeholder="Grup kodu veya adıyla ara" value={definition.search} onChange={definition.setSearch} />}
           notices={<>
             {error && <div className="alert inline-alert" role="alert">{error}</div>}
+            {formError && !definition.formOpen && <div className="alert inline-alert" role="alert">{formError}</div>}
             {notice && !definition.formOpen && <div className="notice" role="status">
               {notice}<button type="button" aria-label="Bildirimi kapat" onClick={() => setNotice("")}>×</button>
             </div>}
