@@ -406,7 +406,7 @@ public sealed class SalesSystemPagesTests
     public async Task Invoice_filters_scope_counts_and_rows_before_paging_without_relaxing_customer_scope()
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
-        await ErpOperationCatalogTests.SeedAsync(factory, _ => { });
+        await ErpOperationCatalogTests.SeedAsync(factory, platform => AddUser(platform, NoRuleUser));
         await SeedDeliveriesAsync(factory);
         var tenant = ErpOperationCatalogTests.TenantA;
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -444,7 +444,7 @@ public sealed class SalesSystemPagesTests
         using var unknown = await client.GetAsync("/api/sales/invoices/?status=99");
         Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
-        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Reader, "TenantUser");
+        ErpOperationCatalogTests.SetIdentity(client, NoRuleUser, "TenantUser");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(baseQuery)).StatusCode);
     }
 
