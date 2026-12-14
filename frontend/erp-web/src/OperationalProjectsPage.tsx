@@ -1,3 +1,4 @@
+import { countActiveFilters } from "./list-page/FilterCountBadge";
 import type { GridExportActions } from "./AdvancedDataGrid";
 import { usePageCommands } from "./commands/CommandProvider";
 import { csvExportCommand } from "./commands/gridCommands";
@@ -108,6 +109,7 @@ export default function OperationalProjectsPage({
   const [loading, setLoading] = useState(true);
   const filtersId = "project-filters-" + useId();
   const [filtersOpen, setFiltersOpen] = useState(() => typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 880px)").matches);
+  const activeFilterCount = countActiveFilters(Boolean(statusFilter), Boolean(taskFilter), overdueOnly, Boolean(upcomingWithinDays), Boolean(timeEntryDays));
   usePageCommands({
     new: canManage
       ? { label: en ? "New project" : "Yeni proje", primary: true, run: () => {
@@ -115,7 +117,7 @@ export default function OperationalProjectsPage({
           setProjectFormOpen(true);
         } }
       : { hidden: true },
-    filter: { label: en ? "Filters" : "Filtre", leadingFilter: true, disclosure: { id: filtersId, open: filtersOpen }, run: () => setFiltersOpen((open) => !open) },
+    filter: { label: en ? "Filters" : "Filtre", leadingFilter: true, filterCount: activeFilterCount, disclosure: { id: filtersId, open: filtersOpen }, run: () => setFiltersOpen((open) => !open) },
     refresh: { label: en ? "Refresh" : "Yenile", run: () => load() },
     more: page?.items.length && !loading ? [csvExportCommand(gridExportRef), {
       id: "project-pivot", label: en ? "Pivot view" : "Pivot görünümü", run: () => pivotToggleRef.current?.(),

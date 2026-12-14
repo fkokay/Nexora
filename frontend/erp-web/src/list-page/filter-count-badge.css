@@ -1,0 +1,27 @@
+.nx-filter-count-badge {
+  --badge-base-rgb: 220, 48, 0;
+  --badge-bg: #dc3000;
+  --badge-bg-rgb: 220, 48, 0;
+  --badge-color: #fff;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: -3px;
+  inset-inline-end: -3px;
+  min-inline-size: 15px;
+  block-size: 15px;
+  padding-inline: 3px;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-color);
+  font: 700 10px/1 var(--nx-font);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.advanced-grid-filters-menu > summary { position: relative; }
+.advanced-grid-filters-menu > summary > .nx-filter-count-badge { inset-block-start: 0; inset-inline-end: 0; }
+@media (forced-colors: active) {
+  .nx-filter-count-badge { border: 1px solid currentColor; }
+}

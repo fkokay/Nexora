@@ -153,6 +153,10 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     setup();
     await waitFor(() => expect(gets('/api/customers')).not.toHaveLength(0), T);
     const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const toggle = screen.getByRole('button', { name: 'Filtre paneli' });
+    expect(toggle.querySelector('.nx-filter-count-badge')).toBeNull();
+    expect(within(screen.getByRole('group', { name: 'Kayıt işlemleri' })).getByRole('button', { name: 'Yeni' })).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Diğer araçlar' })).getByRole('button', { name: 'Excel' })).toBeTruthy();
     const scoped = within(panel).getByRole('textbox', { name: 'Cari kodu veya ünvan' });
     const heading = screen.getByPlaceholderText('Cari kodu, unvanı veya vergi no ile ara');
     expect(panel.contains(heading)).toBe(false);
@@ -167,6 +171,12 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
       const params = query(gets('/api/customers').at(-1)!.url);
       expect(Object.fromEntries(params)).toMatchObject({ q: '1200100022', codeOrName: 'İleri', type: 'Supplier', status: 'Active', page: '1' });
     }, T);
+    expect(toggle.querySelector('.nx-filter-count-badge')?.textContent).toBe('3');
+    expect(toggle.getAttribute('aria-description')).toBe('3 etkin filtre');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.querySelector('.nx-filter-count-badge')?.textContent).toBe('3');
+    fireEvent.click(toggle);
     fireEvent.click(within(panel).getByRole('button', { name: 'Sıfırla' }));
     await waitFor(() => {
       const params = query(gets('/api/customers').at(-1)!.url);
@@ -174,6 +184,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     }, T);
     expect((scoped as HTMLInputElement).value).toBe('');
     expect((heading as HTMLInputElement).value).toBe('');
+    expect(toggle.querySelector('.nx-filter-count-badge')).toBeNull();
     expect(writes()).toHaveLength(0);
   });
 

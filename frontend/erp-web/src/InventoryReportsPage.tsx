@@ -1,3 +1,4 @@
+import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { DateInput } from "./custom-page/DateInput";
 import { useEffect, useId, useState } from "react";
 import { sessionPreferenceOwner } from "./authApi";
@@ -149,7 +150,7 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
         footer={kind === "balance" && stockValue != null && <dl className="list-workspace-report-totals" aria-live="polite">
           <div><dt>{t("Toplam stok değeri", "Total stock value")}</dt><dd>{numericText(stockValue)}</dd></div>
         </dl>}
-        filters={{
+        filters={{ count: countActiveFilters(dateAltered, Boolean(warehouse), Boolean(category), kind === "balance" && !hideZero), locale: locale === "en" ? "en" : "tr",
           id: filtersId, label: t("Filtre", "Filter"), open: filtersOpen, leadingToggle: () => setFiltersOpen(value => !value),
           reset: { label: t("Sıfırla", "Reset"), enabled: filtersAltered, run: resetFilters },
           content: <div className="inventory-report-docked-filters">

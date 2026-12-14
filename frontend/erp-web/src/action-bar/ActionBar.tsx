@@ -4,7 +4,9 @@ import { ChevronDown, CopyPlus, Eye, FileSpreadsheet, Filter, Plus, Printer, Ref
 import { useActivePageCommands, useCommandRegistry } from '../commands/CommandProvider';
 import { formatShortcut, MORE_MENU_SHORTCUT, STANDARD_SHORTCUTS } from '../commands/shortcuts';
 import { ACTION_BAR_ORDER, offersCommand, type BarLook, type CommandSpec, type MenuCommand, type PageCommands, type StandardCommandId } from '../commands/types';
+import { filterCountDescription } from "../list-page/FilterCountBadge";
 import { WorkspaceFilterGlyph } from '../list-page/WorkspaceFilterGlyph';
+import { ListToolbarGroups, listToolbarGroup } from "../list-page/listToolbarGroups";
 import { COMMAND_LABELS } from './labels';
 import { useActionBarTarget } from './ActionBarSlot';
 import { ShortcutHelpDialog } from './ShortcutHelpDialog';
@@ -138,12 +140,13 @@ function CommandButton({ id, spec, locale, hints = true }: { id: StandardCommand
         aria-keyshortcuts={STANDARD_SHORTCUTS[id]}
         aria-controls={spec?.disclosure?.id}
         aria-expanded={spec?.disclosure?.open}
+        aria-description={id === "filter" ? filterCountDescription(spec?.filterCount, locale) : undefined}
         aria-disabled={enabled ? undefined : 'true'}
         aria-describedby={describedBy(tip.describedBy, enabled ? undefined : reasonId)}
         {...tip.handlers}
         onClick={() => { if (enabled) void spec?.run?.(); }}
       >
-        {leadingFilter ? <WorkspaceFilterGlyph /> : <Icon size={15} aria-hidden />}
+        {leadingFilter ? <WorkspaceFilterGlyph count={spec?.filterCount} /> : <Icon size={15} aria-hidden />}
         {!leadingFilter && <span>{label}</span>}
         {!enabled && <span id={reasonId} className="nx-action-bar__sr">{reason}</span>}
       </button>
@@ -324,13 +327,32 @@ export function ActionBar({ locale, hideSave = false }: { locale: Locale; hideSa
   const hints = look?.hints !== false;
   const { barRef, commandsRef, level } = useCompaction([slotTarget, visibleCommands, locale, look]);
   const iconOnly = level === 'icons';
+  const groups = visibleGroups(visibleCommands);
+  const dockedList = Boolean(slotTarget?.closest(".list-workspace-commands"));
+  type DockedItem = { id: StandardCommandId; item?: undefined } | { id: string; item: MenuCommand };
+  const dockedItems: DockedItem[] = [
+    ...(offersCommand(visibleCommands, 'new') ? [{ id: 'new' as const }] : []),
+    ...(commands?.inlineMore?.map((item) => ({ id: item.id, item })) ?? []),
+    ...groups.flatMap((group, index) => [
+      ...group.filter((id) => id !== 'new').map((id) => ({ id })),
+      ...(index === 0 ? commands?.barItems?.map((item) => ({ id: item.id, item })) ?? [] : []),
+    ]),
+    ...(groups.length === 0 ? commands?.barItems?.map((item) => ({ id: item.id, item })) ?? [] : []),
+  ];
+  const hasRecordCommands = groups.some((group) => group.some((id) => listToolbarGroup(id) === "records"));
   const bar = (
     <div ref={barRef} className="nx-action-bar" data-nx-action-bar data-compact={level} role="toolbar" aria-label="İşlemler çubuğu"
       {...lookAttributes(look)} style={lookStyle(look)}>
       {/* The standard buttons compact, then scroll; İşlemler stays pinned at the right. */}
       <div ref={commandsRef} className="nx-action-bar__commands">
         {visibleCommands?.filter?.leadingFilter && offersCommand(visibleCommands, 'filter') &&
-          <span className="list-workspace-filter-lane"><CommandButton id="filter" spec={visibleCommands.filter} locale={locale} hints={hints} /></span>}
+          <span className="list-workspace-filter-lane" role="group" aria-label={locale === "en" ? "Filters" : "Filtre"}><CommandButton id="filter" spec={visibleCommands.filter} locale={locale} hints={hints} /></span>}
+        {dockedList ? <ListToolbarGroups items={dockedItems} en={locale === "en"}
+          group={({ id, item }) => listToolbarGroup(item && hasRecordCommands ? "open" : id)} itemKey={({ id, item }) => item ? "extra:" + id : id}
+          render={({ id, item }) => item
+            ? <BarItemButton item={item} locale={locale} hints={hints} />
+            : <CommandButton id={id} spec={visibleCommands?.[id]} locale={locale} iconOnly={iconOnly} hints={hints} />}
+        /> : <>
         {offersCommand(visibleCommands, 'new') && <CommandButton key="new" id="new" spec={visibleCommands?.new} locale={locale} iconOnly={iconOnly} hints={hints} />}
         {commands?.inlineMore?.map((item, index, items) => (
           <Fragment key={item.id}>
@@ -338,7 +360,7 @@ export function ActionBar({ locale, hideSave = false }: { locale: Locale; hideSa
             <BarItemButton item={item} locale={locale} hints={hints} />
           </Fragment>
         ))}
-        {visibleGroups(visibleCommands).map((group, index) => (
+        {groups.map((group, index) => (
           <Fragment key={group[0]}>
             {index > 0 && <span className="nx-action-bar__sep" aria-hidden="true" />}
             {group.filter((id) => id !== 'new').map((id) => <CommandButton key={id} id={id} spec={visibleCommands?.[id]} locale={locale} iconOnly={iconOnly} hints={hints} />)}
@@ -346,7 +368,8 @@ export function ActionBar({ locale, hideSave = false }: { locale: Locale; hideSa
             {index === 0 && commands?.barItems?.map((item) => <BarItemButton key={item.id} item={item} locale={locale} hints={hints} />)}
           </Fragment>
         ))}
-        {visibleGroups(visibleCommands).length === 0 && visibleCommands?.barItems?.map((item) => <BarItemButton key={item.id} item={item} locale={locale} hints={hints} />)}
+        {groups.length === 0 && visibleCommands?.barItems?.map((item) => <BarItemButton key={item.id} item={item} locale={locale} hints={hints} />)}
+        </>}
       </div>
       <div className="nx-action-bar__end">
         {commands?.undo && <CommandButton id="undo" spec={commands.undo} locale={locale} iconOnly={iconOnly} hints={hints} />}

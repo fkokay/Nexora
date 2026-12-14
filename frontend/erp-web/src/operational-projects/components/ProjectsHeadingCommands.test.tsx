@@ -120,7 +120,9 @@ describe("project commands in the list workspace", () => {
     const reset = () => within(screen.getByRole("complementary", { name: "Filtre" })).getByRole<HTMLButtonElement>("button", { name: "Sıfırla" });
     await screen.findByText("PRJ-001", { selector: "small" });
     await screen.findByText("PRJ-002", { selector: "small" });
+    const badge = () => screen.getByRole("button", { name: "Filtre" }).querySelector(".nx-filter-count-badge");
     expect(control().textContent).toBe("Hayır");
+    expect(badge()).toBeNull();
     expect(reset().disabled).toBe(true);
     expect(query().get("overdueOnly")).toBe("false");
 
@@ -132,16 +134,19 @@ describe("project commands in the list workspace", () => {
     expect(screen.getByText("PRJ-002", { selector: "small" })).toBeTruthy();
     expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "true", search: "proje", page: "1" });
     expect(reset().disabled).toBe(false);
+    expect(badge()?.textContent).toBe("1");
 
     rerender(shell("other"));
     expect(screen.queryByRole("combobox", { name: "Yalnız geciken görevi olanlar" })).toBeNull();
     rerender(shell("projects"));
     expect(control().textContent).toBe("Evet");
+    expect(badge()?.textContent).toBe("1");
 
     select("Hayır");
     await screen.findByText("PRJ-001", { selector: "small" });
     expect(screen.getByText("PRJ-002", { selector: "small" })).toBeTruthy();
     expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "false", search: "proje", page: "1" });
+    expect(badge()).toBeNull();
 
     select("Evet");
     await waitFor(() => expect(query().get("overdueOnly")).toBe("true"));
@@ -151,6 +156,7 @@ describe("project commands in the list workspace", () => {
     expect(reset().disabled).toBe(true);
     expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "false", page: "1" });
     expect(query().has("search")).toBe(false);
+    expect(badge()).toBeNull();
     expect(requests.every(({ method }) => method === "GET")).toBe(true);
   });
 });

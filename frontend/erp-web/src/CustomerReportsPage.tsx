@@ -1,3 +1,4 @@
+import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { DateInput } from "./custom-page/DateInput";
 import { useEffect, useId, useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
@@ -132,7 +133,7 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
     <NativeListWorkspace title={titles.title} description={titles.desc}
       search={aging ? <NativeListSearch label="Cari ara" placeholder="Kod veya unvan" value={search} onChange={select(setSearch)} /> : undefined}
       notices={<>{(error || exportError) && <div role="alert" className="alert inline-alert">{error || exportError}</div>}{exporting && <span role="status">Excel hazırlanıyor…</span>}</>}
-      filters={{ id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
+      filters={{ count: countActiveFilters(asOf !== today, Boolean(currency), aging ? direction !== "receivables" : type !== "all", !aging && !hideZero), id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
         reset: { label: "Sıfırla", enabled: asOf !== today || Boolean(currency || search) || type !== "all" || direction !== "receivables" || !hideZero, run: reset },
         content: <div className="customer-report-docked-filters">
           <label>Tarih itibarıyla<DateInput aria-label="Tarih itibarıyla" required value={asOf} onChange={(iso) => select(setAsOf)(iso)} /></label>

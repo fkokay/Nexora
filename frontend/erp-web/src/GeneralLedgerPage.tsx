@@ -1,3 +1,4 @@
+import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GridExportActions } from "./AdvancedDataGrid";
@@ -1207,7 +1208,7 @@ export default function GeneralLedgerPage({
             title={viewTitles["transfer-sources"]}
             description={viewDescriptions["transfer-sources"]}
             search={<NativeListSearch label="Kaynakta ara" placeholder="Kaynak, kod veya açıklama" value={transferSourceSearch} onChange={setTransferSourceSearch} />}
-            filters={{
+            filters={{ count: countActiveFilters(Boolean(transferStatus)),
               id: "ledger-transfer-filter",
               label: "Filtre",
               open: transferFiltersOpen,

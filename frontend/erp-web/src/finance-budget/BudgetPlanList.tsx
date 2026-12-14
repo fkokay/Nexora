@@ -1,3 +1,4 @@
+import { countActiveFilters } from "../list-page/FilterCountBadge";
 import { useId, useRef, useState } from "react";
 import AdvancedDataGrid, { type GridExportActions } from "../AdvancedDataGrid";
 import ScreenViewGroupHeader from "../ScreenViewGroupHeader";
@@ -147,7 +148,7 @@ export default function BudgetPlanList({
 
   return (
     <NativeListWorkspace title="Bütçe planı ve gerçekleşen" description={description}
-      filters={{ id: filtersId, label: "Filtre", open: filtersOpen,
+      filters={{ count: countActiveFilters(Boolean(statusFilter)), id: filtersId, label: "Filtre", open: filtersOpen,
         leadingToggle: () => setFiltersOpen(value => !value),
         reset: { label: "Sıfırla", enabled: Boolean(statusFilter), run: () => {
           onStatusFilterChange("");

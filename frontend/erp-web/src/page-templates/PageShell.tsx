@@ -4,6 +4,7 @@ import { tooltipText, useActionTooltip } from "../action-bar/ActionTooltip";
 import { useOptionalCommandRegistry, ViewKeyContext } from "../commands/CommandProvider";
 import { formatShortcut, MORE_MENU_SHORTCUT } from "../commands/shortcuts";
 import { ListFooter } from "../list-page/ListFooter";
+import { ListToolbarGroups, listToolbarGroup } from "../list-page/listToolbarGroups";
 import { ListPageHeader } from "../list-page/ListPageHeader";
 import { PageHeadingFrame, PageHeadingIdentity } from "../page-header/PageHeadingFrame";
 import { Download, FileDown, FilePlus2, Filter, FolderOpen, History, Plus, PlusCircle, Printer, ReceiptText, RotateCw, Save, ShoppingCart, Trash2, Truck, type LucideIcon } from "lucide-react";
@@ -244,7 +245,10 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
   });
   const toolbar = <>{barAnchor}
     <div className="page-shell-bar" ref={barRef} role="toolbar" aria-label="İşlemler">
-      <div className="page-shell-bar-left">{shownLeft.map((action) => <ActionButton key={action.id} action={action} />)}</div>
+      <div className="page-shell-bar-left">{renderBody && variant === "list"
+        ? <ListToolbarGroups items={shownLeft} group={(action) => listToolbarGroup(action.command)} itemKey={(action) => action.id}
+            render={(action, index) => <ActionButton action={index === 0 && action.separatorBefore ? { ...action, separatorBefore: false } : action} />} />
+        : shownLeft.map((action) => <ActionButton key={action.id} action={action} />)}</div>
       {search != null && <div className="page-shell-bar-search">{search}</div>}
       <div className="page-shell-bar-right">
         {hasMore && <div className="page-shell-more" ref={moreRef}>

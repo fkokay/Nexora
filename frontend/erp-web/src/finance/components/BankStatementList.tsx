@@ -1,3 +1,4 @@
+import { countActiveFilters } from "../../list-page/FilterCountBadge";
 import { useId, useState } from "react";
 import type { BankStatement, BuiltInScreenLayoutField } from "../../erp-types";
 import { sessionPreferenceOwner } from "../../authApi";
@@ -224,7 +225,7 @@ export function BankStatementList({
   return (
     <NativeListWorkspace title={financePageTitles["finance-statements"]} description={description}
       search={<NativeListSearch label="Banka ekstresi ara" placeholder="Ekstre, hesap veya döviz" value={search} onChange={onSearchChange} />}
-      filters={{ id: filtersId, label: "Filtre", open: filtersOpen,
+      filters={{ count: countActiveFilters(Boolean(status)), id: filtersId, label: "Filtre", open: filtersOpen,
         leadingToggle: () => setFiltersOpen(value => !value),
         reset: { label: "Sıfırla", enabled: Boolean(search || status), run: () => {
           onSearchChange("");

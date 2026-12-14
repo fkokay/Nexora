@@ -1,3 +1,4 @@
+import { FilterCountBadge, filterCountDescription } from "./list-page/FilterCountBadge";
 import {
   Children,
   cloneElement,
@@ -2377,10 +2378,10 @@ export default function AdvancedDataGrid({
         )}
         {!hideFilters && (!serverData || serverData.supported?.filters !== false) && (
           <details className="advanced-grid-menu advanced-grid-filters-menu" data-grid-tool ref={filtersMenuRef}>
-            <summary className={filterEntries.length ? "has-filters" : undefined}>
+            <summary className={filterEntries.length ? "has-filters" : undefined} aria-description={filterCountDescription(filterEntries.length, locale)}>
               <Filter size={15} aria-hidden="true" />
               {labels.filters}
-              {filterEntries.length > 0 && <b>{filterEntries.length}</b>}
+              <FilterCountBadge count={filterEntries.length} />
             </summary>
             <div className="advanced-grid-popover advanced-grid-filters">
               <h3>{labels.filters}</h3>

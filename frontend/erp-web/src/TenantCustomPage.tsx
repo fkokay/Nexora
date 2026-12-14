@@ -4825,13 +4825,16 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
             const defaults = Object.fromEntries(model.filters.filter((field) => isPanelBar || metricKeys.includes(field.key))
               .map((field) => [field.key, field.defaultFirst ? firstChoiceValue(field.choices) ?? "" : undefined]));
             const clearSearch = isPanelBar && model.search;
-            const changed = (clearSearch && model.values.search.trim() !== "") || Object.entries(defaults).some(([key, value]) =>
-              value ? model.values.values[key] !== value : !isEmptyFilterValue(model.values.values[key]));
-            return [{ id: bar.id, defaults, clearSearch, changed }];
+            const count = Object.entries(defaults).filter(([key, value]) =>
+              value ? model.values.values[key] !== value : !isEmptyFilterValue(model.values.values[key])).length;
+            const changed = count > 0 || (clearSearch && model.values.search.trim() !== "");
+            return [{ id: bar.id, defaults, clearSearch, changed, count }];
           });
           if (!ids.length && !resets.length) return undefined;
+          const changedInputs = ids.filter((id) => runtime.inputValues[id] !== current.defaults[id]);
           return {
-            enabled: ids.some((id) => runtime.inputValues[id] !== current.defaults[id]) || resets.some((item) => item.changed),
+            enabled: changedInputs.length > 0 || resets.some((item) => item.changed),
+            count: changedInputs.length + resets.reduce((total, item) => total + item.count, 0),
             run: () => {
               // Drop overrides so bound date, checkbox, and lookup defaults keep their original behavior.
               setTouched((previous) => without(previous, ids));

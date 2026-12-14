@@ -1,3 +1,4 @@
+import { countActiveFilters } from "../../list-page/FilterCountBadge";
 import { useId, type MutableRefObject, type ReactNode } from "react";
 import type { GridExportActions } from "../../AdvancedDataGrid";
 import type { BuiltInScreenLayoutField } from "../../erp-types";
@@ -142,7 +143,7 @@ export function CreditFacilityList(props: Props) {
         description="Kredi limitlerini, kullandırımları ve ödeme planlarını yönetin."
         search={<NativeListSearch label="Kod, kurum, tür veya notta ara" placeholder="Kod, kurum veya tür"
           value={props.search} onChange={props.onSearchChange} />}
-        filters={{
+        filters={{ count: countActiveFilters(props.statusFilter !== "All", props.currencies.length > 1 && props.currencyFilter !== "All"),
           id: filtersId, label: "Filtre", open: props.filtersOpen, leadingToggle: props.onToggleFilters,
           reset: { label: "Sıfırla", enabled: filterActive, run: () => {
             props.onSearchChange("");

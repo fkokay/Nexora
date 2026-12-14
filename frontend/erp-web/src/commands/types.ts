@@ -31,6 +31,8 @@ export type CommandSpec = {
   disclosure?: { id: string; open: boolean };
   /** Native docked lists can put the panel toggle first, without changing other action bars. */
   leadingFilter?: boolean;
+  /** Number of non-default criteria, excluding the page search. */
+  filterCount?: number;
 };
 
 /**
