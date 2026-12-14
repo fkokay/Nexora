@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
 import type { CommandSpec } from "../commands/types";
 import { confirmDialog, type ConfirmOptions } from "../confirmDialog";
 import type { CustomerGroupItem } from "../erp-types";
@@ -114,9 +113,9 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
     if (!formOpen || isBusy() || !(await confirmDiscard("Vazgeç"))) return;
     dismissRecord();
   }
-  async function startCreate(trigger?: HTMLElement) {
+  async function startCreate() {
     if (isBusy() || !(await confirmDiscard("Yeni kayıt"))) return;
-    if (!formOpen) rememberOpener(trigger);
+    if (!formOpen) rememberOpener();
     closeRecord();
     o.clearNotice();
     setMode("create");
@@ -187,9 +186,6 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
       currentId={focusedId} settingsOwner={o.settingsOwner} onRefresh={o.onRefresh} onCurrentRowChange={setFocusedId}
       onSelectionChange={(ids) => setCheckedIds((prev) => prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids)}
       onOpen={requestOpen} onDelete={(group) => void remove([group])} actionDisabledReason={o.loading || o.busy ? BUSY : null}
-      emptyAction={<button type="button" className="primary small-button" onClick={(event) => void startCreate(event.currentTarget)}>
-        <Plus size={15} /> Grup ekle
-      </button>}
     />
   </div>;
   const editor = mode !== "none" && <CustomerGroupDefinitionForm

@@ -59,6 +59,7 @@ export function CustomerGroupDefinitionForm(p: Props) {
         open
         presentation="dialog"
         size="sm"
+        saveInDialogOnly
         className="cgr-record-dialog"
         backdropClose
         trapFocus

@@ -198,6 +198,35 @@ describe('Cari Grupları definition screen', () => {
     window.removeEventListener(CUSTOMER_GROUPS_CHANGED_EVENT, changed);
   });
 
+  it('keeps Kaydet and Ctrl+S in the create and edit dialog, not in the list toolbar', async () => {
+    renderPage();
+    await settle();
+    const opener = command('new')!;
+    opener.focus();
+    await click(opener);
+    expect(command('save')).toBeNull();
+    expect(command('export')).toBeTruthy();
+    expect(localButton('Kaydet').disabled).toBe(false);
+    fireEvent.change(field(/^Kod/), { target: { value: 'NEW' } });
+    fireEvent.change(field(/^Ad/), { target: { value: 'Yeni örnek' } });
+    field(/^Ad/).focus();
+    await ctrlS();
+    expect(calls('POST', /customer-groups/)).toHaveLength(1);
+    expect(command('save')).toBeNull();
+    expect(localButton('Kaydet').disabled).toBe(true);
+    await ctrlS();
+    expect(calls('PUT', /customer-groups/)).toHaveLength(0);
+    await click(localButton('Kapat'));
+    expect(document.activeElement).toBe(opener);
+    await open('BAY');
+    fireEvent.change(field(/^Ad/), { target: { value: 'Bayiler güncellendi' } });
+    field(/^Ad/).focus();
+    await ctrlS();
+    expect(calls('PUT', /^\/api\/customer-groups\/g1$/)).toHaveLength(1);
+    expect(command('save')).toBeNull();
+    expect(localButton('Kaydet').disabled).toBe(true);
+  });
+
   it('editing a group PUTs { code, name } to its id', async () => {
     renderPage();
     await settle();
