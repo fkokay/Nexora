@@ -73,6 +73,34 @@ afterEach(() => h.after(['sales-purchasing']));
 describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  it('offers yes/no shortcuts on the same single status and resets to all requests', async () => {
+    h.setup(respond);
+    await h.cell('TLP-0001');
+    const label = (name: string) => screen.getByRole('combobox', { name, exact: true });
+    const choose = async (name: string, option: string) => {
+      fireEvent.click(label(name));
+      fireEvent.click(within(await screen.findByRole('listbox', { name }, T)).getByRole('option', { name: option }));
+    };
+    const query = () => h.gets('/api/purchasing/requests').map(call => new URL(call.url, 'https://example.test').searchParams)
+      .filter(params => params.get('pageSize') !== '1').at(-1);
+    for (const name of ['Onay bekliyor', 'Onaylandı', 'Siparişe dönüştü', 'Reddedildi']) expect(label(name).textContent).toBe('Hayır');
+    await choose('Onay bekliyor', 'Evet');
+    await waitFor(() => expect(query()?.get('status')).toBe('Submitted'), T);
+    await choose('Onaylandı', 'Evet');
+    await waitFor(() => expect(query()?.get('status')).toBe('Approved'), T);
+    expect(label('Onay bekliyor').textContent).toBe('Hayır');
+    await choose('Onay bekliyor', 'Hayır');
+    expect(query()?.get('status')).toBe('Approved');
+    await choose('Onaylandı', 'Hayır');
+    await waitFor(() => expect(query()?.get('status')).toBeNull(), T);
+    await choose('Reddedildi', 'Evet');
+    await waitFor(() => expect(query()?.get('status')).toBe('Rejected'), T);
+    fireEvent.click(within(document.querySelector<HTMLElement>('.list-workspace-filter-header')!).getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => expect(query()?.get('status')).toBeNull(), T);
+    expect(label('Reddedildi').textContent).toBe('Hayır');
+    expect(h.writes()).toEqual([]);
+  });
+
   it('lists the requests with status labels and counter queries', async () => {
     h.setup(respond);
     await h.cell('TLP-0001');

@@ -79,6 +79,40 @@ describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => 
 
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  it('has yes/no status shortcuts and an independent overdue select', async () => {
+    h.setup(respond);
+    await h.cell('SA-0001');
+    const label = (name: string) => screen.getByRole('combobox', { name, exact: true });
+    const choose = async (name: string, option: string) => {
+      fireEvent.click(label(name));
+      fireEvent.click(within(await screen.findByRole('listbox', { name }, T)).getByRole('option', { name: option }));
+    };
+    const query = () => h.gets('/api/purchasing/orders').map(call => new URL(call.url, 'https://example.test').searchParams)
+      .filter(params => params.get('pageSize') !== '1').at(-1);
+    for (const name of ['Açık', 'Kısmen alındı', 'Gecikmiş']) expect(label(name).textContent).toBe('Hayır');
+    expect(screen.queryByRole('checkbox', { name: 'Gecikmiş' })).toBeNull();
+    await choose('Açık', 'Evet');
+    await waitFor(() => expect(query()?.get('status')).toBe('Open'), T);
+    await choose('Gecikmiş', 'Evet');
+    await waitFor(() => expect(query()?.get('overdue')).toBe('true'), T);
+    expect(query()?.get('status')).toBe('Open');
+    await choose('Kısmen alındı', 'Evet');
+    await waitFor(() => expect(query()?.get('status')).toBe('PartiallyReceived'), T);
+    expect(label('Açık').textContent).toBe('Hayır');
+    expect(query()?.get('overdue')).toBe('true');
+    await choose('Gecikmiş', 'Hayır');
+    await waitFor(() => expect(query()?.get('overdue')).not.toBe('true'), T);
+    expect(query()?.get('status')).toBe('PartiallyReceived');
+    await choose('Gecikmiş', 'Evet');
+    await waitFor(() => expect(query()?.get('overdue')).toBe('true'), T);
+    fireEvent.click(within(document.querySelector<HTMLElement>('.list-workspace-filter-header')!).getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => {
+      expect(query()?.get('overdue')).not.toBe('true');
+      expect(query()?.get('status')).toBeNull();
+    }, T);
+    expect(h.writes()).toEqual([]);
+  });
+
   it('enables approve only on Draft and confirms before posting it', async () => {
     transitionRows = [order(P1, 'SA-DRAFT', 'Draft'), order(P2, 'SA-OPEN', 'Open')];
     h.setup(respond);

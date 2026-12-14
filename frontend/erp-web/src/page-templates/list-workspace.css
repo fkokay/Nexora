@@ -1186,6 +1186,7 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
   font: 400 12px/1.35 var(--nx-font);
 }
 .list-workspace-metric-filters { margin-block-start: 12px; gap: 6px; }
+.list-workspace-metric-select { flex: 0 0 100%; min-width: 0; }
 .list-workspace-metric-value,
 #root .app-shell .list-workspace .list-workspace-metric-filter {
   display: inline-flex;

@@ -4645,6 +4645,21 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const filterView = standardWorkspace ? listFilterView : null;
     const deliveryFilters = filterView && deliveryFilterChips(tabKey, listLayout);
     const deliveryInputs = deliveryFilters ? idList(deliveryFilters.props?.inputs).map((id) => runtime.inputById[id]).filter(Boolean) : [];
+    // The two purchasing standards expose these controls as metric shortcuts; retain their existing query bindings.
+    const purchasingSelects = new Map<ComponentDefinition, { inputId: string; filterValue: string }>();
+    if (standardWorkspace === "standard-list" && (page.code === "@sales-requests" || page.code === "@sales-purchasing")) {
+      const allowedStatuses = page.code === "@sales-requests" ? ["Submitted", "Approved", "Ordered", "Rejected"] : ["Open", "PartiallyReceived"];
+      for (const indicator of listLayout.indicators) {
+        const inputId = indicator.props?.filterInput;
+        const filterValue = indicator.props?.filterValue;
+        if (typeof inputId !== "string" || typeof filterValue !== "string" || !runtime.inputById[inputId] || !componentVisible(indicator, runtime)) continue;
+        if (inputId === "durumSecimi" && allowedStatuses.includes(filterValue)
+          || page.code === "@sales-purchasing" && inputId === "gecikmisSecimi" && filterValue === "true") {
+          purchasingSelects.set(indicator, { inputId, filterValue });
+        }
+      }
+    }
+    const purchasingInputs = [...new Set([...purchasingSelects.values()].map(({ inputId }) => inputId))];
     const filterInputs = listLayout.above.filter((component) => component.type === "input" && component.props?.hidden !== true);
     const filterNames = [listLayout.filters?.name, ...filterInputs.map((component) => component.name)];
     const resultVisibility = textValue(list.props?.visibleWhen);
@@ -4657,6 +4672,22 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         value={filterView.values.search} onChange={(event) => filterView.onSearch(event.target.value)} />
     </label> : undefined;
     const renderSlot = (component: ComponentDefinition, isDetail = false) => {
+      const shortcut = purchasingSelects.get(component);
+      if (shortcut) {
+        const { inputId, filterValue } = shortcut;
+        const active = String(runtime.inputValues[inputId] ?? "") === filterValue;
+        const booleanInput = inputIsCheckbox(runtime.inputById[inputId]);
+        return <div className="list-workspace-metric-select" key={component.id}>
+          <WorkspaceFilterSelect id={factsDialogId + "-shortcut-" + component.id} label={textValue(component.props?.title)}
+            value={active ? "true" : "false"} choices={[{ value: "true", label: "Evet" }, { value: "false", label: "Hayır" }]}
+            placeholder="Hayır" clearable={false} onChange={(value) => {
+              if (value === "true") runtime.changeInput(inputId, booleanInput ? true : filterValue);
+              else if (active) runtime.changeInput(inputId, booleanInput ? false : "");
+            }} />
+        </div>;
+      }
+      // The independent overdue control is already represented by its shortcut above; avoid a duplicate checkbox.
+      if (component === runtime.inputById.gecikmisSecimi && purchasingInputs.includes("gecikmisSecimi")) return null;
       if (filterView && component === listLayout.filters) {
         const dockedFilters = standardWorkspace === "standard-list" && page.code === "@customer-payment-terms"
           ? filterView.filters.map((filter) => filter.key === "isActive" ? { ...filter, chips: false } : filter)
