@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
@@ -162,13 +162,38 @@ describe('Banka Ekstreleri (characterization)', () => {
 });
 
 describe('Banka Ekstreleri (list and statement surface)', () => {
+  it('uses the native filter sidebar, compact totals, and resets status and search', async () => {
+    renderScreen(<BankStatementsPage token="t" role="TenantAdmin" />);
+    await screen.findByRole('button', { name: /BE-2026-0001/ });
+    const list = document.querySelector<HTMLElement>('.native-list-page')!;
+    const controls = within(list);
+    expect(list.querySelector('.list-workspace-pager')).not.toBeNull();
+    expect(list.querySelector('.advanced-grid-toolbar,.sales-list-detail,.nx-summary-card')).toBeNull();
+    expect(controls.getByText('Mutabakat bekleyen: 2')).toBeTruthy();
+    expect(controls.getByText('Eşleşmemiş satır: 2')).toBeTruthy();
+
+    const sidebar = within(controls.getByRole('complementary', { name: 'Filtre' }));
+    const search = controls.getByRole('searchbox', { name: 'Banka ekstresi ara' });
+    fireEvent.change(search, { target: { value: '0001' } });
+    const status = sidebar.getByRole('combobox', { name: 'Durum' });
+    fireEvent.click(status);
+    fireEvent.click(screen.getByRole('option', { name: 'Mutabık' }));
+    expect(await controls.findByText('Filtreye uygun banka ekstresi bulunamadı.')).toBeTruthy();
+    fireEvent.click(sidebar.getByRole('button', { name: 'Sıfırla' }));
+    expect(search).toHaveProperty('value', '');
+    expect(await controls.findByRole('button', { name: /BE-2026-0002/ })).toBeTruthy();
+    expect(sidebar.getByRole('button', { name: 'Sıfırla' })).toHaveProperty('disabled', true);
+    fireEvent.click(controls.getByRole('button', { name: 'Filtre paneli' }));
+    expect(controls.queryByRole('complementary', { name: 'Filtre' })).toBeNull();
+  });
+
   const item = (id: string) => document.querySelector<HTMLElement>(`[role="menuitem"][data-item="${id}"]`)!;
   const toggleMenu = () => fireEvent.click(bar().querySelector<HTMLElement>('[data-command="more"]')!);
   it('lists the statements without opening one; line commands follow the selected line', async () => {
     renderScreen(<BankStatementsPage token="t" role="TenantAdmin" />);
     await settle();
     expect(calls('/api/finance/statements/s1')).toEqual([]);
-    const rows = Array.from(document.querySelectorAll('.list-v2-list tbody tr')).map((tr) => tr.textContent ?? '');
+    const rows = Array.from(document.querySelectorAll('.native-list-page tbody tr')).map((tr) => tr.textContent ?? '');
     expect(rows.some((text) => text.includes('BE-2026-0001') && text.includes('0 / 2') && text.includes('Bekliyor'))).toBe(true);
     // Yeni opens today's import form (no request until it is submitted).
     fireEvent.click(bar().querySelector<HTMLElement>('[data-command="new"]')!);

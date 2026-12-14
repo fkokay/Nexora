@@ -806,7 +806,7 @@ function FinancePage({
   const isListSection = isAccountsPage || section === "finance-statements";
   // Vade Takibi is a report screen: LedgerReportFrame draws its own header.
   const isReportSection = section === "finance-maturities";
-  const showListHeader = isListSection && !(accountCreateOpen && isAccountsPage);
+  const showListHeader = isAccountsPage && !accountCreateOpen;
   return (
     <div
       className={`finance-page finance-workbench-page${section === "finance-cash-flow" ? " cash-flow-page" : ""}${accountCreateOpen && isAccountsPage ? " finance-account-record-form-open" : ""}${isListSection ? " list-v2" : ""}${isAccountsPage ? " fin-acc-page" : ""}${section === "finance-statements" ? " fin-acc-page bank-statements-page" : ""}${isReportSection ? " list-v2 fh-page ledger-report-host maturity-report-page" : ""}`}
@@ -815,17 +815,11 @@ function FinancePage({
         <ListPageHeader
           title={financePageTitles[section]}
           description={financePageDescriptions[section]}
-          count={
-            isAccountsPage
-              ? loading ? null : kindAccounts.length
-              : section === "finance-statements"
-                ? loading ? null : statements.length
-                : null
-          }
+          count={loading ? null : kindAccounts.length}
         >
         </ListPageHeader>
       )}
-      {!ledgerViews[section] && !showListHeader && !accountFormOpen && !isReportSection && (
+      {!ledgerViews[section] && !showListHeader && !accountFormOpen && !isReportSection && section !== "finance-statements" && (
         // Kasalar / Bankalar never reach this heading (list header, or the account form): it serves the other sections.
         <PageHeadingFrame identity={<>
           <PageHeadingIdentity title={financePageTitles[section]} />
@@ -1176,6 +1170,8 @@ function FinancePage({
       )}
       {section === "finance-statements" && (
         <BankStatementList
+          token={token}
+          description={financePageDescriptions[section]}
           active={!statementDetail && !statementImportOpen}
           loading={loading}
           busy={busy}
