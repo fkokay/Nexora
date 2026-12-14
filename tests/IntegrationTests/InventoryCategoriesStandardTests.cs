@@ -106,7 +106,7 @@ public sealed class InventoryCategoriesStandardTests
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
         var tenant = ErpOperationCatalogTests.TenantA;
         var tenantB = ErpOperationCatalogTests.TenantB;
-        var used = new StockItemCategory { TenantId = tenant, Name = "Metalik" };
+        var used = new StockItemCategory { TenantId = tenant, Name = "Metal" };
         var parent = new StockItemCategory { TenantId = tenant, Name = "Hammadde" };
         var child = new StockItemCategory { TenantId = tenant, Name = "Levha", ParentCategoryId = parent.Id };
         var unused = new StockItemCategory { TenantId = tenant, Name = "Ambalaj" };
@@ -117,7 +117,7 @@ public sealed class InventoryCategoriesStandardTests
             var setupDb = seedScope.ServiceProvider.GetRequiredService<TenantDbContext>();
             setupDb.StockItemCategories.AddRange(used, parent, child, unused, foreign);
             setupDb.StockItems.AddRange(
-                new StockItem { TenantId = tenant, Code = "HZ-01", Name = "Pasif hizmet", UnitCode = "EA", Category = " METALIK ", IsActive = false, ItemKind = StockItemKind.Service },
+                new StockItem { TenantId = tenant, Code = "HZ-01", Name = "Pasif hizmet", UnitCode = "EA", Category = " METAL ", IsActive = false, ItemKind = StockItemKind.Service },
                 new StockItem { TenantId = tenantB, Code = "ST-01", Name = "Başka firmanın stoku", UnitCode = "EA", Category = unused.Name, IsActive = true });
             await setupDb.SaveChangesAsync();
         }
