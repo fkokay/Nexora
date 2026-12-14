@@ -1,5 +1,5 @@
 import { requestCreateKind } from "./request-create/requestCreateNavigation";
-import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -7,7 +7,6 @@ import {
   PanelLeftClose, PanelLeftOpen, LayoutGrid,
   Eye,
   EyeOff,
-  Home,
   Link2,
   SlidersHorizontal,
   AlertTriangle,
@@ -15,14 +14,12 @@ import {
 } from "lucide-react";
 import { api } from "./erpApi";
 import { ActionBar } from "./action-bar/ActionBar";
-import { ActionBarSlotProvider, ShellBreadcrumbRow } from "./action-bar/ActionBarSlot";
+import { ActionBarSlotProvider } from "./action-bar/ActionBarSlot";
 import { WorkspaceSearchDialog } from "./WorkspaceSearchDialog";
 import type { ActiveModuleMenuItem } from "./useWorkspaceMenuData";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
 import { StandaloneStudioHeader } from "./StandaloneStudioHeader";
 import { WorkspacePageRouter } from "./WorkspacePageRouter";
-import { workspacePageLabel } from "./workspace-navigation";
-import { subrouteCrumbs } from "./shell/breadcrumb";
 import { useWorkspacePageTitles, withPageTitles } from "./workspacePageTitles";
 import type { SystemPageMap } from "./system-pages/useSystemPageMap";
 import { CustomerReferenceSidebar } from "./customers/components/CustomerReferenceSidebar";
@@ -493,16 +490,6 @@ export function WorkspaceShellPage(props: Props) {
   };
   const searchDialogId = useId();
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
-  const [subrouteTitle, setSubrouteTitle] = useState<{ page: string; title: string } | null>(null);
-  useEffect(() => {
-    const onSubrouteTitle = (event: Event) => {
-      const detail = (event as CustomEvent<{ page?: string; title?: string }>).detail;
-      if (!detail?.page) return;
-      setSubrouteTitle(detail.title ? { page: detail.page, title: detail.title } : null);
-    };
-    window.addEventListener("workspace-subroute-title", onSubrouteTitle);
-    return () => window.removeEventListener("workspace-subroute-title", onSubrouteTitle);
-  }, []);
   const [rightWidgetsOpen, setRightWidgetsOpen] = useState(() => {
     try {
       return window.localStorage.getItem("nexora.workspace-right-widgets") !== "closed";
@@ -529,43 +516,9 @@ export function WorkspaceShellPage(props: Props) {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [pendingCloseTab, onCancelCloseTab]);
-  // Sayfanın görünen başlığı (ör. düzenlenen kaydın adı) sekme adının ve sayfa yolunun yerine geçer; yoksa sabit ad kalır.
+  // Sayfanın görünen başlığı (ör. düzenlenen kaydın adı) sekme adının yerine geçer; yoksa sabit ad kalır.
   const pageTitles = useWorkspacePageTitles();
   const shownTabs = useMemo(() => withPageTitles(moduleTabs, pageTitles), [moduleTabs, pageTitles]);
-  const activeTabLabel = workspacePageLabel(page, locale, shownTabs, globalSearchPages);
-  const currentSubrouteTitle = subrouteTitle?.page === page ? subrouteTitle.title : null;
-  const crumbs = subrouteCrumbs({
-    page,
-    locale: locale === "en" ? "en" : "tr",
-    labelOf: (key) => workspacePageLabel(key, locale, moduleTabs, globalSearchPages),
-    recordTitle: currentSubrouteTitle ?? pageTitles[page],
-  });
-  const breadcrumbNav = (
-    <nav
-      className="workspace-breadcrumb"
-      aria-label={locale === "en" ? "Breadcrumb" : "Sayfa yolu"}
-    >
-      <button type="button" onClick={() => onNavigate("launcher")}>
-        <Home size={14} aria-hidden="true" />
-        <span>{locale === "en" ? "Home" : "Ana Sayfa"}</span>
-      </button>
-      <ChevronRight size={13} aria-hidden="true" />
-      {crumbs ? crumbs.map((crumb, index) => (
-        <Fragment key={`${index}-${crumb.label}`}>
-          {index > 0 && <ChevronRight size={13} aria-hidden="true" />}
-          {index === crumbs.length - 1
-            ? <span aria-current="page">{crumb.label}</span>
-            : crumb.page
-              ? <button type="button" onClick={() => onNavigate(crumb.page!)}><span>{crumb.label}</span></button>
-              : <span>{crumb.label}</span>}
-        </Fragment>
-      )) : currentSubrouteTitle ? <>
-        <span>{activeTabLabel}</span>
-        <ChevronRight size={13} aria-hidden="true" />
-        <span aria-current="page">{currentSubrouteTitle}</span>
-      </> : <span aria-current="page">{activeTabLabel}</span>}
-    </nav>
-  );
   // Open-screen tabs sit inside the top bar; studio mode hides the top bar, so they stay a row of their own there.
   const workspaceTabs = (
     <WorkspaceTabs
@@ -647,8 +600,7 @@ export function WorkspaceShellPage(props: Props) {
           }}
         >
           <div className="workspace-page-main">
-          <ActionBarSlotProvider breadcrumb={standaloneStudio ? null : breadcrumbNav}>
-          {!standaloneStudio && <ShellBreadcrumbRow>{breadcrumbNav}</ShellBreadcrumbRow>}
+          <ActionBarSlotProvider hidePageBreadcrumbs={!standaloneStudio}>
           {error && (
             <div className="alert inline-alert">
               {error}

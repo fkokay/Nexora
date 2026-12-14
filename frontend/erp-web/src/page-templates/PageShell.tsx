@@ -135,13 +135,13 @@ function PlainCrumbs({ crumbs }: { crumbs: string[] }) {
   return crumbs.length > 0 ? <nav className="page-shell-crumbs" aria-label="Konum">{crumbs.map((crumb, index) => <span key={`${index}:${crumb}`}>{crumb}</span>)}</nav> : null;
 }
 
-/** Keep the shell slot registered for its breadcrumb without replacing record-owned actions. */
+/** Keep the shared action bar slot registered without replacing record-owned actions. */
 function RecordTitle({ title, crumbs, summary, toolbar }: { title: string; crumbs: string[]; summary?: ReactNode; toolbar: ReactNode }) {
-  const { slotRef, breadcrumb } = useSlotBreadcrumb();
+  const { slotRef, breadcrumb, hidePageBreadcrumbs } = useSlotBreadcrumb();
   return <>
     <PageHeadingFrame
       className="nx-page-heading--record"
-      crumbs={breadcrumb ? <div className="page-shell-crumbs is-workspace">{breadcrumb}</div> : (crumbs.length ? <PlainCrumbs crumbs={crumbs} /> : undefined)}
+      crumbs={hidePageBreadcrumbs ? undefined : breadcrumb ? <div className="page-shell-crumbs is-workspace">{breadcrumb}</div> : (crumbs.length ? <PlainCrumbs crumbs={crumbs} /> : undefined)}
       identity={summary ? <><h1 className="page-shell-sr-title">{title}</h1>{summary}</> : <PageHeadingIdentity title={title} />}
       actions={toolbar}
     />

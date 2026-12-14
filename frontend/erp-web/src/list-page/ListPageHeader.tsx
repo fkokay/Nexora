@@ -33,12 +33,12 @@ export function ListPageHeader({
   renderBelowHeading,
   children,
 }: Props) {
-  const { slotRef, breadcrumb } = useSlotBreadcrumb();
+  const { slotRef, breadcrumb, hidePageBreadcrumbs } = useSlotBreadcrumb();
 
   return <>
     <PageHeadingFrame
       className={`list-v2-heading${className ? ` ${className}` : ""}`}
-      crumbs={breadcrumb ?? fallbackCrumbs}
+      crumbs={hidePageBreadcrumbs ? undefined : breadcrumb ?? fallbackCrumbs}
       identity={<PageHeadingIdentity className="list-v2-title" title={title} description={description} aside={titleAside} />}
       actions={<>
         {!shellSlotBelow && !renderBelowHeading && <ActionBarSlot slotRef={slotRef} />}
