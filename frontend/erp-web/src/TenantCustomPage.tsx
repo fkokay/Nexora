@@ -67,7 +67,7 @@ import { WeeklySchedule } from "./custom-page/WeeklySchedule";
 import { DateOverrides } from "./custom-page/DateOverrides";
 import { gridColumnTotals, parseGridTotals } from "./custom-page/gridTotals";
 import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries, withRowKeys, type PreviewPlan } from "./custom-page/previewQueries";
-import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS } from "./custom-page/DataTableGrid";
+import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS, type BulkGridSelection } from "./custom-page/DataTableGrid";
 import { ReportGridSummary } from "./list-page/ReportGridSummary";
 import { CLIENT_PAGE_SIZES, DEFAULT_CLIENT_PAGE_SIZE } from "./page-templates/listResponsive";
 import { CustomFieldsBlock } from "./custom-page/CustomFieldsBlock";
@@ -158,6 +158,8 @@ type PageRuntime = {
   /** Seçim girişinin seçenek sorgusu durumu, `optionsWhen` ile süzülmüş (geçerli değerin satırı kalır). */
   inputOptions: (component: ComponentDefinition) => QueryState | undefined;
   selections: Record<string, Record<string, unknown> | null>;
+  workspaceBulkSelection: BulkGridSelection | null;
+  setWorkspaceBulkSelection: (selection: BulkGridSelection | null) => void;
   selectMany: (tableName: string, rows: Record<string, unknown>[]) => void;
   /** Liste kalıbında arama kutusu kabuğa taşınan süzgeç alanları (alan aramasız çizilir). */
   /**
@@ -1887,7 +1889,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             const fields = Array.isArray(props.selectionFields) ? props.selectionFields.filter((field): field is string => typeof field === "string") : [];
             const selectedRows = rows.map((row) => Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]])));
             runtime.selectMany(tableName, selectedRows);
-          } : undefined} paging={paging}
+          } : undefined}
+          onBulkSelectionChange={workspaceKind && bulkDelete ? runtime.setWorkspaceBulkSelection : undefined} paging={paging}
           hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
           rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
@@ -2342,6 +2345,18 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     }
   };
 
+  // Checkbox selection is independent of the focused record. Only route the toolbar to it
+  // when the primary grid and the toolbar are bound to the very same delete operation.
+  const workspaceBulkDelete = (current: PageRuntime, queryId: string) => {
+    const table = current.workspaceListId ? current.tableById[current.workspaceListId] : undefined;
+    const selection = current.workspaceBulkSelection;
+    if (!table || !selection || textValue(table.props?.bulkDeleteQuery).trim() !== queryId) return undefined;
+    const state = current.states[current.queryNames[textValue(table.props?.query)]];
+    const visible = state && !state.loading && !state.error ? current.visibleRows(table, state).rows : [];
+    const ready = selection.rows.every((row) => visible.includes(row));
+    return { table, selection, ready };
+  };
+
   const commands = buildPageCommands(barProps, {
     rights: runtime.rights, busy,
     queryKind: (id) => runtime.queryById[id]?.kind,
@@ -2385,6 +2400,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     },
     deleteNeedsSelection: (() => {
       const deleteQuery = latest.current.queryById[typeof barProps.deleteQuery === "string" ? barProps.deleteQuery.trim() : ""];
+      const checked = deleteQuery && workspaceBulkDelete(runtime, deleteQuery.id);
+      if (checked) return !checked.ready;
       return !!deleteQuery && deleteQuery.parameters.some((parameter) => {
         const table = /^([A-Za-z_][A-Za-z0-9_]*)\.seciliSatir(?:\.|$)/.exec(bindingPath(parameter.binding) ?? "")?.[1];
         return !!table && !runtime.selections[table];
@@ -2409,8 +2426,16 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
         const query = latest.current.queryById[queryId];
         if (!query) return;
         if (kind === "save") void writeThroughBar(query, { enabled: false }, "İşlem tamamlandı.", "", [], afterSave);
-        else void writeThroughBar(query, { enabled: true, title: barDeleteConfirmTitle(barProps.deleteConfirmText, latest.current.scope), confirmLabel: "Sil", tone: "danger" }, "İşlem tamamlandı.", "", [],
-          afterDeleteFallback ? () => { if (mounted.current) afterDeleteFallback(); } : undefined, { recordDelete: true });
+        else {
+          const checked = workspaceBulkDelete(latest.current, query.id);
+          if (checked) {
+            if (checked.ready) void latest.current.bulkDelete(checked.table, query, checked.selection.rows)
+              .then((ran) => { if (ran) checked.selection.clear(); });
+            return;
+          }
+          void writeThroughBar(query, { enabled: true, title: barDeleteConfirmTitle(barProps.deleteConfirmText, latest.current.scope), confirmLabel: "Sil", tone: "danger" }, "İşlem tamamlandı.", "", [],
+            afterDeleteFallback ? () => { if (mounted.current) afterDeleteFallback(); } : undefined, { recordDelete: true });
+        }
       },
       saveSequence: () => {
         onStatus(null);
@@ -2552,6 +2577,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   touchedRef.current = touched;
   const [selections, setSelections] = useState<Record<string, Record<string, unknown> | null>>({});
   const [multiSelections, setMultiSelections] = useState<Record<string, Record<string, unknown>[]>>({});
+  const [workspaceBulkSelection, updateWorkspaceBulkSelection] = useState<BulkGridSelection | null>(null);
   const selectionsRef = useRef(selections);
   selectionsRef.current = selections;
   const [actionStatus, setActionStatus] = useState<ActionStatus | null>(initialStatus);
@@ -4353,6 +4379,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // sekmeye geçmek): ileti ve sekme işareti ancak değişiklikten ya da eylem denemesinden (validateFor) sonra görünür.
     blurInput: (componentId) => { if (componentId in touchedRef.current) storeMessage(componentId, inputMessage(componentId, inputValues[componentId])); },
     tabOwned, topLevelById, ancestorsOf,
+    workspaceBulkSelection,
+    setWorkspaceBulkSelection: (next) => updateWorkspaceBulkSelection((previous) =>
+      previous && next && previous.rows.length === next.rows.length && previous.rows.every((row, index) => row === next.rows[index])
+        ? previous : next),
     selections, select, selectMany: (tableName, rows) => setMultiSelections((current) => current[tableName]?.length === rows.length && current[tableName]?.every((row, index) => {
       const next = rows[index];
       const keys = Object.keys(row);

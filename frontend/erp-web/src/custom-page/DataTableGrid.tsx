@@ -47,6 +47,7 @@ export const SELECTED_DELETE_LABEL = "Seçilenleri sil";
  * ve ızgaranın işaretleri kalkar (liste yeniden yüklenince aynı anahtarlar başka satırları gösterir). Vazgeçilirse işaretler kalır.
  */
 export type BulkDelete = { disabledReason: string | null; run: (rows: Record<string, unknown>[]) => Promise<boolean> };
+export type BulkGridSelection = { rows: Record<string, unknown>[]; clear: () => void };
 export type DataTableGridProps = {
   tools?: GridTools;
   /** Görünüm ayarlarının anahtarı: `custom-page.<sayfaKodu>.<bileşenId>`. */
@@ -84,6 +85,7 @@ export type DataTableGridProps = {
   dedicatedRowMenuColumn?: boolean;
   /** `bulkDeleteQuery` bağlıysa İşlemler çubuğunda "Seçilenleri sil". */
   bulkDelete?: BulkDelete;
+  onBulkSelectionChange?: (selection: BulkGridSelection | null) => void;
   emptyText?: string;
   /** Elle çalışan sorgu henüz çalışmadığında gösterilen ileti. */
   idleText?: string;
@@ -120,7 +122,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, onBulkSelectionChange, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const mode = useContext(ListModeContext);
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
@@ -162,6 +164,9 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     rowsRef.current = state.rows;
     exportRef.current?.clearSelection?.();
   }, [state.rows]);
+  const reportBulkSelection = useRef(onBulkSelectionChange);
+  reportBulkSelection.current = onBulkSelectionChange;
+  useLayoutEffect(() => () => reportBulkSelection.current?.(null), [mode]);
   const bulkList: BulkAction[] = [];
   if (tools.selectedExport) bulkList.push({ id: "export-selected", label: SELECTED_EXPORT_LABEL, run: () => void exportRef.current?.exportExcel() });
   if (bulkDelete) {
@@ -331,7 +336,11 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                   loading: embedded ? state.loading : workspaceBusy,
                 } : undefined}
                 bulkActions={bulkActions} exportActionsRef={exportRef} toolbarToggles={toolbarToggles}
-                onSelectionChange={onSelectedRowsChange ? (keys) => onSelectedRowsChange(keys.map(keyIndex).map((index) => drawn[index]).filter((row): row is Record<string, unknown> => !!row)) : undefined}
+                onSelectionChange={onSelectedRowsChange || onBulkSelectionChange ? (keys) => {
+                  const rows = keys.map(keyIndex).map((index) => drawn[index]).filter((row): row is Record<string, unknown> => !!row);
+                  onSelectedRowsChange?.(rows);
+                  onBulkSelectionChange?.(rows.length ? { rows, clear: () => exportRef.current?.clearSelection?.() } : null);
+                } : undefined}
                 currentRowKey={currentRowKey} onCurrentRowChange={onCurrentRowChange}>
                 <thead><tr>
                   {visible.map((column) => <th key={column.code} className={isRightAligned(formats[column.code], column.dataType) ? "nx-num" : undefined}>{column.label || column.code}</th>)}

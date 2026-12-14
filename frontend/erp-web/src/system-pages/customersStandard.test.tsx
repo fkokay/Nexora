@@ -491,12 +491,46 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(deletions).toEqual([{ ids: [C1], from: KEY, closeSource: true }]), T);
   });
 
+  it('toolbar Sil follows checkbox selection without focusing a record and cancels without writes', async () => {
+    setup();
+    await screen.findByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }, T);
+    expect(command('delete').getAttribute('aria-disabled')).toBe('true');
+    const all = within(document.querySelector<HTMLElement>('.tenant-page-data-grid thead')!).getByRole('checkbox');
+    fireEvent.click(all);
+    await ready('delete');
+    fireEvent.click(command('delete'));
+    const dialog = await screen.findByRole('alertdialog', {}, T);
+    expect(within(dialog).getByRole('heading').textContent).toBe('Seçilen 2 kayıt silinsin mi?');
+    expect(writes()).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    expect(writes()).toEqual([]);
+    await ready('delete');
+    fireEvent.click(all);
+    await waitFor(() => expect(command('delete').getAttribute('aria-disabled')).toBe('true'), T);
+  });
+
+  it('toolbar Sil deletes only the checked rows rather than a different focused card', async () => {
+    setup();
+    await select('ÖRNEK TEKSTİL', C2);
+    const checked = screen.getByText('FATİH KOKAY', { selector: '.tenant-page-data-grid td' }).closest('tr')!;
+    fireEvent.click(within(checked).getByRole('checkbox'));
+    await ready('delete');
+    fireEvent.click(command('delete'));
+    const dialog = await screen.findByRole('alertdialog', {}, T);
+    expect(within(dialog).getByRole('heading').textContent).toBe('Seçilen 1 kayıt silinsin mi?');
+    expect(writes()).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sil' }));
+    await waitFor(() => expect(writes()).toEqual([{ url: `/api/customers/${C1}`, method: 'DELETE', body: undefined }]), T);
+    await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Toplu işlemler' })).toBeNull(), T);
+  });
+
   it('Sil and Seçilenleri sil are disabled when the catalog does not allow cari.sil (not a TenantAdmin)', async () => {
     const denied = { operations: catalog.operations.map((operation) => operation.name === 'cari.sil' ? { ...operation, allowed: false } : operation) };
     setup('TenantUser', denied);
     await select('FATİH KOKAY', C1);
     expect(command('delete').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(within(gridRows()[1]).getByRole('checkbox'));
+    expect(command('delete').getAttribute('aria-disabled')).toBe('true');
     const bulk = screen.getByRole('button', { name: 'Seçilenleri sil' }) as HTMLButtonElement;
     expect(bulk.disabled || bulk.getAttribute('aria-disabled') === 'true').toBe(true);
   });
