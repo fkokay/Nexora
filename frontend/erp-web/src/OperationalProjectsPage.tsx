@@ -147,7 +147,7 @@ export default function OperationalProjectsPage({
       active = false;
     };
   }, [token]);
-  const shownProjectFields = projectScreenFields
+  const visibleProjectFields = projectScreenFields
     .filter((field) => field.fixed || field.visible)
     .sort((a, b) =>
       a.key === "actions"
@@ -156,14 +156,6 @@ export default function OperationalProjectsPage({
           ? -1
           : a.position - b.position,
     );
-  // The code stays with the name, so it gets no column of its own while the name
-  // column is visible.
-  const hasProjectNameColumn = shownProjectFields.some(
-    (field) => field.key === "name",
-  );
-  const visibleProjectFields = shownProjectFields.filter(
-    (field) => !(hasProjectNameColumn && field.key === "code"),
-  );
   const listLoadSequence = useRef(0);
   const load = useCallback(async () => {
     const sequence = ++listLoadSequence.current;
@@ -357,14 +349,9 @@ export default function OperationalProjectsPage({
   const projectFieldValue = (project: Summary, key: string) => {
     switch (key) {
       case "code":
-        return project.code;
+        return <span className="op-project-code" title={project.code}>{project.code}</span>;
       case "name":
-        return (
-          <span className="op-project-identity" title={project.name + " · " + project.code}>
-            <span className="op-project-name">{project.name}</span>
-            <small className="op-project-code">{project.code}</small>
-          </span>
-        );
+        return <span className="op-project-name" title={project.name}>{project.name}</span>;
       case "status":
         return (
           <span className={`op-project-status ${project.status.toLowerCase()}`}>

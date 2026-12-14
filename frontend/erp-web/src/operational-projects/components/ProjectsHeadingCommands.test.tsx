@@ -43,7 +43,17 @@ describe("project commands in the list workspace", () => {
         <OperationalProjectsPage token={token} />
       </KeepAliveViews>
     </ActionBarSlotProvider></CommandProvider>);
-    await screen.findByText("PRJ-001", { selector: "small" });
+    await screen.findByText("PRJ-001", { selector: "td .op-project-code" });
+    const grid = screen.getByRole("table", { name: "Proje listesi" });
+    const columnNames = within(grid).getAllByRole("columnheader").map((header) => header.textContent);
+    expect(columnNames.indexOf("Proje kodu") + 1).toBe(columnNames.indexOf("Proje adı"));
+    const project = within(grid).getByRole("row", { name: /PRJ-001 Sentetik proje/ });
+    expect(within(project).getByText("PRJ-001").closest("td")?.textContent).toBe("PRJ-001");
+    expect(within(project).getByText("Sentetik proje").closest("td")?.textContent).toBe("Sentetik proje");
+    Object.defineProperty(grid.closest(".advanced-grid-scroll")!, "scrollTo", { value: vi.fn() });
+    fireEvent.click(within(grid).getByRole("button", { name: "Proje kodu" }));
+    await waitFor(() => expect(requests.some(({ url }) => url.includes("sortBy=code&sortDirection=asc"))).toBe(true));
+    await waitFor(() => expect(grid.closest("[inert]")).toBeNull());
     expect(document.querySelector(".list-v2-count")).toBeNull();
     expect(requests.some((request) => request.url.startsWith("/api/projects/dashboard-summary"))).toBe(false);
     const openProject = screen.getByRole("button", { name: "Satır işlemleri" });
@@ -118,8 +128,8 @@ describe("project commands in the list workspace", () => {
     };
     const query = () => new URL(requests.filter(({ url }) => url.startsWith("/api/projects?")).at(-1)!.url, "https://local.test").searchParams;
     const reset = () => within(screen.getByRole("complementary", { name: "Filtre" })).getByRole<HTMLButtonElement>("button", { name: "Sıfırla" });
-    await screen.findByText("PRJ-001", { selector: "small" });
-    await screen.findByText("PRJ-002", { selector: "small" });
+    await screen.findByText("PRJ-001", { selector: "td .op-project-code" });
+    await screen.findByText("PRJ-002", { selector: "td .op-project-code" });
     const badge = () => screen.getByRole("button", { name: "Filtre" }).querySelector(".nx-filter-count-badge");
     expect(control().textContent).toBe("Hayır");
     expect(badge()).toBeNull();
@@ -130,8 +140,8 @@ describe("project commands in the list workspace", () => {
     fireEvent.change(search, { target: { value: "proje" } });
     fireEvent.submit(search.closest("form")!);
     select("Evet");
-    await waitFor(() => expect(screen.queryByText("PRJ-001", { selector: "small" })).toBeNull());
-    expect(screen.getByText("PRJ-002", { selector: "small" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("PRJ-001", { selector: "td .op-project-code" })).toBeNull());
+    expect(screen.getByText("PRJ-002", { selector: "td .op-project-code" })).toBeTruthy();
     expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "true", search: "proje", page: "1" });
     expect(reset().disabled).toBe(false);
     expect(badge()?.textContent).toBe("1");
@@ -143,15 +153,15 @@ describe("project commands in the list workspace", () => {
     expect(badge()?.textContent).toBe("1");
 
     select("Hayır");
-    await screen.findByText("PRJ-001", { selector: "small" });
-    expect(screen.getByText("PRJ-002", { selector: "small" })).toBeTruthy();
+    await screen.findByText("PRJ-001", { selector: "td .op-project-code" });
+    expect(screen.getByText("PRJ-002", { selector: "td .op-project-code" })).toBeTruthy();
     expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "false", search: "proje", page: "1" });
     expect(badge()).toBeNull();
 
     select("Evet");
     await waitFor(() => expect(query().get("overdueOnly")).toBe("true"));
     fireEvent.click(reset());
-    await screen.findByText("PRJ-001", { selector: "small" });
+    await screen.findByText("PRJ-001", { selector: "td .op-project-code" });
     expect(control().textContent).toBe("Hayır");
     expect(reset().disabled).toBe(true);
     expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "false", page: "1" });

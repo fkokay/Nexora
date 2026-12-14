@@ -33,9 +33,7 @@
   font: 400 13px/1.4 var(--nx-font);
   min-height: 0;
 }
-.op-project-identity { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.op-project-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
-.op-project-identity > .op-project-code { flex: 0 0 auto; margin: 0; font-size: 11px; font-weight: 400; color: var(--nx-muted); }
+.op-project-name, .op-project-code { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #root .app-shell .operational-projects .op-project-grid-table .op-project-status { padding-block: 2px; }
 #root .app-shell .operational-projects .list-workspace-filters .workspace-filter-select-trigger {
   min-height: 31px;
