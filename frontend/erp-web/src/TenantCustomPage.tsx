@@ -141,6 +141,7 @@ type PageRuntime = {
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
   purchaseReceiptStandard?: boolean;
+  stockCardSelectStandard?: boolean;
   compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
   scope: PageScope;
@@ -1139,6 +1140,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   const inputType = textValue(props.inputType, "text");
   const label = textValue(props.label);
   const inputId = `page-input-${component.id}`;
+  const searchableErrorId = useId();
   // Zorunlu giriş (required veya tutan requiredWhen) etiketin ardında "*" ile işaretlenir (CSS ::after; erişilebilir ad değişmez).
   const requiredClass = props.required === true && inputType !== "checkbox" ? " is-required" : "";
   if (inputType === "lookup" && component[customerLedgerPresentation] === "picker" && lookup) {
@@ -1170,13 +1172,13 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   if (inputType === "checkbox") {
     control = <input {...common} type="checkbox" checked={raw === true} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />;
   } else if (inputType === "select" && props.searchable === true) {
-    // Aranabilir açılır liste: yazarak süzülen seçenekler; sarmalayıcı arama kutusunun sınıflarını taşır (aynı görünüm).
-    return <div className={`tenant-page-input tenant-page-input-lookup tenant-page-input-searchable${requiredClass}${invalid ? " is-invalid" : ""}`} style={style} onBlur={onBlur}>
-      <SearchableSelect inputId={inputId} label={label} value={typeof raw === "string" ? raw : ""} choices={selectOptions(props, optionsState)}
-        emptyLabel={optionsState && neverRan(optionsState) && !optionsState.loading ? MANUAL_QUERY_IDLE : selectOptions(props, optionsState).find((option) => option.value === "")?.label || "Seçin"} loading={Boolean(optionsState?.loading)}
-        disabled={disabled} allowCustom={props.allowCustom === true} onChange={(next) => onChange(next)} />
+    const choices = selectOptions(props, optionsState);
+    return <div className={`tenant-page-input tenant-page-input-lookup tenant-page-input-searchable${requiredClass}${invalid ? " is-invalid" : ""}`} style={style}>
+      <SearchableSelect inputId={inputId} label={label} value={typeof raw === "string" ? raw : ""} choices={choices}
+        emptyLabel={optionsState && neverRan(optionsState) && !optionsState.loading ? MANUAL_QUERY_IDLE : choices.find((option) => option.value === "")?.label || "Seçin"} loading={Boolean(optionsState?.loading)}
+        disabled={disabled} required={rules.required} invalid={invalid} describedBy={error ? searchableErrorId : undefined} title={locked} onBlur={onBlur} allowCustom={props.allowCustom === true} onChange={(next) => onChange(next)} />
       {optionsState?.error && <QueryError message={optionsState.error} />}
-      {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
+      {error && <small id={searchableErrorId} className="tenant-page-input-error" role="alert">{error}</small>}
     </div>;
   } else if (inputType === "select") {
     const options = selectOptions(props, optionsState);
@@ -1277,7 +1279,10 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   lockedReason?: string, trailingUnit?: string) {
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
-  const props = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
+  const requiredProps = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
+  const props = runtime?.stockCardSelectStandard && requiredProps.inputType === "select" &&
+    (component.id === "anaBirim" || component.id === "kategori" || component.id === "yeniBirimKodu")
+    ? { ...requiredProps, searchable: true } : requiredProps;
   // İstemci doğrulama iletisi sunucunun alan hatasından önce gelir.
   const error = runtime ? runtime.validationErrors[component.id] ?? (component.name ? runtime.inputErrors[component.name] : undefined) : undefined;
   const series = component.id === "kod" ? runtime?.customerCodeSeries : undefined;
@@ -4318,6 +4323,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
     refreshStockCardGrid: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create" && rights.view
       ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
+    stockCardSelectStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
     stockEditorStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",

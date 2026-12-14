@@ -25,6 +25,7 @@ import {
 import { DetailLinesHead } from "./document-detail/DocumentDetailLayout";
 import { DocumentStatusFlow } from "./document-page/DocumentStatusFlow";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
+import { SearchMultiSelect } from "./custom-page/SearchSelectControl";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import ManufacturingPageHeader from "./manufacturing/components/ManufacturingPageHeader";
 import {
@@ -3059,54 +3060,11 @@ export default function ManufacturingPage({
                                 <small>
                                   {`Alternatif iş merkezleri · ${operation.alternateWorkCenterIds.length}/19`}
                                 </small>
-                                <div>
-                                  {workCenters
-                                    .filter(
-                                      (x) =>
-                                        x.isActive &&
-                                        x.id !== operation.workCenterId,
-                                    )
-                                    .map((x) => {
-                                      const checked =
-                                        operation.alternateWorkCenterIds.includes(
-                                          x.id,
-                                        );
-                                      return (
-                                        <label
-                                          key={x.id}
-                                          title={`${x.code} · ${x.name}`}
-                                        >
-                                          <input
-                                            type="checkbox"
-                                            checked={checked}
-                                            disabled={
-                                              !checked &&
-                                              operation.alternateWorkCenterIds
-                                                .length >= 19
-                                            }
-                                            onChange={(e) =>
-                                              updateBomOperation(
-                                                index,
-                                                (row) => ({
-                                                  ...row,
-                                                  alternateWorkCenterIds: e
-                                                    .target.checked
-                                                    ? [
-                                                        ...row.alternateWorkCenterIds,
-                                                        x.id,
-                                                      ]
-                                                    : row.alternateWorkCenterIds.filter(
-                                                        (id) => id !== x.id,
-                                                      ),
-                                                }),
-                                              )
-                                            }
-                                          />
-                                          <span>{x.code}</span>
-                                        </label>
-                                      );
-                                    })}
-                                </div>
+                                <SearchMultiSelect label="Alternatif iş merkezleri" values={operation.alternateWorkCenterIds}
+                                  choices={workCenters.filter((center) => center.id !== operation.workCenterId &&
+                                    (center.isActive || operation.alternateWorkCenterIds.includes(center.id)))
+                                    .map((center) => ({ value: center.id, label: `${center.code} · ${center.name}${center.isActive ? "" : " (pasif)"}` }))}
+                                  maximum={19} onChange={(ids) => updateBomOperation(index, (row) => ({ ...row, alternateWorkCenterIds: ids }))} />
                               </div>
                             </div>
 

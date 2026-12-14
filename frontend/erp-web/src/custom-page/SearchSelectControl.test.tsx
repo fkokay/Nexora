@@ -1,0 +1,87 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DropdownSearchSelect, SearchMultiSelect } from "./SearchSelectControl";
+
+const choices = [{ value: "EA", label: "Adet" }, { value: "PK", label: "Paket" }, { value: "M", label: "İplik Metresi" }];
+afterEach(cleanup);
+
+describe("shared dropdown search selection", () => {
+  it("opens an independent focused search; Turkish search and keyboard commit preserve the code", () => {
+    const onChange = vi.fn();
+    render(<DropdownSearchSelect id="single" label="Ana birim" value="EA" choices={choices} required onChange={onChange} />);
+    const button = screen.getByRole("button", { name: "Ana birim" });
+    fireEvent.keyDown(button, { key: "ArrowDown" });
+    const search = screen.getByRole("combobox", { name: "Ana birim ara" });
+    expect(document.activeElement).toBe(search);
+    expect(button.textContent).toBe("Adet");
+    fireEvent.change(search, { target: { value: "iplik" } });
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(search.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option").id);
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("M");
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("shows an unknown stored value, rejects typed values by default and allows only the explicitly configured custom case", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<DropdownSearchSelect id="single" label="Birim" value="LEGACY" choices={choices} onChange={onChange} />);
+    const button = screen.getByRole("button", { name: "Birim" });
+    expect(button.textContent).toBe("LEGACY");
+    fireEvent.click(button);
+    const search = screen.getByRole("combobox", { name: "Birim ara" });
+    fireEvent.change(search, { target: { value: "Bilinmeyen 9" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(search, { key: "Escape" });
+    rerender(<DropdownSearchSelect id="single" label="Birim" value="LEGACY" choices={choices} onChange={onChange} allowCustom />);
+    fireEvent.click(button);
+    const custom = screen.getByRole("combobox", { name: "Birim ara" });
+    fireEvent.change(custom, { target: { value: "Bilinmeyen 9" } });
+    fireEvent.keyDown(custom, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("Bilinmeyen 9");
+    rerender(<DropdownSearchSelect id="single" label="Birim" value="LEGACY" choices={choices} onChange={onChange} disabled />);
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("inline search keeps checked choices and enforces the existing maximum; removing a chip frees a slot", () => {
+    function Parent() {
+      const [values, setValues] = useState(["EA"]);
+      return <SearchMultiSelect label="Merkezler" values={values} choices={choices} onChange={setValues} maximum={2} />;
+    }
+    render(<Parent />);
+    fireEvent.click(screen.getByRole("button", { name: /Merkezler/ }));
+    const box = screen.getByRole("listbox");
+    expect(within(box).getByRole("option", { name: "Adet" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(within(box).getByRole("option", { name: "Paket" }));
+    expect(within(box).getByRole("option", { name: "İplik Metresi" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Adet seçimini kaldır" }));
+    expect(within(box).getByRole("option", { name: "İplik Metresi" }).getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(within(box).getByRole("option", { name: "İplik Metresi" }));
+    expect(within(screen.getByRole("list", { name: "Merkezler seçimleri" })).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Paket", "İplik Metresi"]);
+  });
+
+  it("popup changes are staged, discarded by Escape and committed only by apply", () => {
+    const onChange = vi.fn();
+    const show = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) { this.open = true; });
+    const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) { this.open = false; });
+    try {
+      render(<SearchMultiSelect mode="popup" label="Merkezler" values={["EA"]} choices={choices} onChange={onChange} />);
+      const button = screen.getByRole("button", { name: /Merkezler/ });
+      fireEvent.click(button);
+      const popup = screen.getByRole("dialog", { name: "Merkezler" });
+      fireEvent.click(within(popup).getByRole("option", { name: "Paket" }));
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.keyDown(within(popup).getByRole("combobox"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(button);
+      fireEvent.click(button);
+      expect(screen.getByRole("option", { name: "Paket" }).getAttribute("aria-selected")).toBe("false");
+      fireEvent.click(screen.getByRole("option", { name: "Paket" }));
+      fireEvent.click(screen.getByRole("button", { name: "Seçimi uygula" }));
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(["EA", "PK"]);
+    } finally { show.mockRestore(); close.mockRestore(); }
+  });
+});

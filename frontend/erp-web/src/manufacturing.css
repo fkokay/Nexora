@@ -127,12 +127,7 @@ html[data-theme="dark"] .manufacturing-record-scope,html[data-theme="dark"] .man
 /* Recipe alternative centers are toggled independently, so touch users do not need modifier keys in a native multi-select. */
 .manufacturing-page .manufacturing-alternates{display:grid;gap:4px;min-width:0;align-self:stretch;align-content:center;padding:3px 5px;border:1px solid var(--erp-border);border-radius:7px;background:var(--erp-surface-soft)}
 .manufacturing-page .manufacturing-alternates>small{color:var(--erp-text-muted);font-size:9px;line-height:1.2}
-.manufacturing-page .manufacturing-alternates>div{display:flex;gap:3px;max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
-.manufacturing-page .manufacturing-alternates label{display:flex;flex:0 0 auto;align-items:center;gap:3px;padding:2px 4px;border:1px solid var(--erp-border);border-radius:5px;background:var(--erp-surface);color:var(--erp-text-muted);font-size:9px;cursor:pointer}
-.manufacturing-page .manufacturing-alternates input[type="checkbox"]{width:13px;height:13px;margin:0;accent-color:var(--nx-primary)}
-.manufacturing-page .manufacturing-alternates input:disabled+span{opacity:.55}
 html[data-theme="dark"] .manufacturing-page .manufacturing-alternates{background:var(--erp-surface-soft);border-color:var(--erp-border)}
-html[data-theme="dark"] .manufacturing-page .manufacturing-alternates label{background:var(--erp-surface);border-color:var(--erp-border)}
 
 .manufacturing-recipe-list{display:grid;gap:10px;margin:0 0 20px;padding:14px;background:var(--erp-surface-soft);border:1px solid var(--erp-border);border-radius:9px}
 .manufacturing-recipe-list-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0}
@@ -646,8 +641,6 @@ html[data-theme="dark"] #root .app-shell .mfg-rf .mfg-rf-link:not(:disabled) { c
 #root .mfg-rf .mfg-rf-op-details > label { display: grid; gap: 4px; min-width: 0; font-size: 12px !important; }
 #root .mfg-rf .rf-form .mfg-rf-op-details input:not([type="checkbox"]) { width: 100%; height: 36px; min-height: 36px; }
 #root .mfg-rf .mfg-rf-alternates { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; background: transparent; }
-#root .mfg-rf .mfg-rf-alternates > div { display: flex; flex-wrap: wrap; gap: 6px 10px; }
-#root .mfg-rf .mfg-rf-alternates label { display: inline-flex !important; flex-direction: row; align-items: center; gap: 4px; font-size: 12px; }
 /* Summary column */
 #root .mfg-rf .mfg-rf-facts { display: block; margin: 0; }
 #root .mfg-rf .mfg-rf-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--mfg-rf-divider); }
