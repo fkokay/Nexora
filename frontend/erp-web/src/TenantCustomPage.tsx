@@ -2357,7 +2357,24 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     return { table, selection, ready };
   };
 
-  const checkedDelete = workspaceBulkDelete(runtime, textValue(barProps.deleteQuery).trim());
+  const paymentTermDeleteReason = (current: PageRuntime, queryId: string): string | undefined => {
+    const table = current.workspaceListId ? current.tableById[current.workspaceListId] : undefined;
+    if (queryId !== "sil" || current.queryById[queryId]?.operation !== "tanim.vade.sil" || !table?.[paymentTermRowActionsMenu] || !table.name) return undefined;
+    const checked = workspaceBulkDelete(current, queryId);
+    const focused = current.selections[table.name];
+    const rows = checked?.selection.rows ?? (focused ? [focused] : []);
+    const state = current.states[current.queryNames[textValue(table.props?.query)]];
+    const visible = state && !state.loading && !state.error ? current.visibleRows(table, state).rows : [];
+    if (!rows.length || rows.some((row) => !visible.includes(row))) return "Önce bir kayıt seçin";
+    const tableName = table.name;
+    // Keep the canonical per-record condition, including admin and usageCount == 0.
+    if (rows.some((row) => row.usageCount !== 0 || !barCommandVisible(barProps, mergeOverlay(current.scope, { [tableName]: { seciliSatir: row } }))("delete")))
+      return "Kullanılan tanım silinemez; pasifleştirin. Silme yalnız firma yöneticisindedir.";
+  };
+  const deleteId = textValue(barProps.deleteQuery).trim();
+  const paymentTermToolbar = deleteId === "sil" && runtime.queryById[deleteId]?.operation === "tanim.vade.sil"
+    && !!(runtime.workspaceListId && runtime.tableById[runtime.workspaceListId]?.[paymentTermRowActionsMenu]);
+  const checkedDelete = workspaceBulkDelete(runtime, deleteId);
   const commands = buildPageCommands(barProps, {
     rights: runtime.rights, busy,
     queryKind: (id) => runtime.queryById[id]?.kind,
@@ -2408,7 +2425,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       });
     })(),
     queryAllowed: (id) => runtime.queryAllowed(id),
-    commandVisible: barCommandVisible(barProps, runtime.scope),
+    commandVisible: (id) => (paymentTermToolbar && id === "delete") || barCommandVisible(barProps, runtime.scope)(id),
     readOnly: runtime.readOnly,
     formDialog: runtime.formDialog ? {
       hasRecord: runtime.formDialog.hasRecord, recordLoading: runtime.formDialog.recordLoading, recordFailed: runtime.formDialog.recordFailed,
@@ -2427,6 +2444,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
         if (!query) return;
         if (kind === "save") void writeThroughBar(query, { enabled: false }, "İşlem tamamlandı.", "", [], afterSave);
         else {
+          if (paymentTermDeleteReason(latest.current, query.id)) return;
           const checked = workspaceBulkDelete(latest.current, query.id);
           if (checked) {
             if (checked.ready) void latest.current.bulkDelete(checked.table, query, checked.selection.rows)
@@ -2465,7 +2483,11 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       button: runButton,
     },
   });
-  if (commands.delete?.run && checkedDelete?.ready) commands.delete.selectionCount = checkedDelete.selection.rows.length;
+  if (commands.delete?.run) {
+    const blocked = paymentTermDeleteReason(runtime, deleteId);
+    if (blocked) commands.delete = { disabledReason: blocked };
+    else if (checkedDelete?.ready) commands.delete.selectionCount = checkedDelete.selection.rows.length;
+  }
   // Yeni: kaydedilmemiş değişiklik varsa önce sorulur; devam edilirse tablolar, bloklar ve kayıt sonuçları da sıfırlanır.
   const clearAndFocus = commands.new?.run;
   newAfterSave.current = clearAndFocus ?? null;
@@ -3892,7 +3914,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       const barMatches = barProps && textValue(barProps.deleteQuery).trim() === query.id;
       const blockedRow = rows.some((row) => {
         const scope = mergeOverlay(currentScope(), { [tableName]: { seciliSatir: row } });
-        return (barMatches && !barCommandVisible(barProps, scope)("delete"))
+        return (table[paymentTermRowActionsMenu] && query.operation === "tanim.vade.sil" && row.usageCount !== 0)
+          || (barMatches && !barCommandVisible(barProps, scope)("delete"))
           || (actions.length > 0 && !actions.some((button) =>
             conditionHolds(button.props?.visibleWhen, scope, true) && !conditionHolds(button.props?.disabledWhen, scope, false)));
       });
@@ -5083,7 +5106,12 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     if (isV2) queryDefinitions = readPageQueries(definition);
     if (standardPaymentTerms && isV2 && pageTemplate?.name === "list")
       components = restoreStandardPaymentTermRowActions(components, queryDefinitions)
-        .map(item => isPaymentTermsList(item) ? { ...item, [paymentTermRowActionsMenu]: true as const } : item);
+        .map(item => isPaymentTermsList(item) ? {
+          ...item,
+          [paymentTermRowActionsMenu]: true as const,
+          props: { ...item.props, ...(queryDefinitions.some(q => q.id === "sil" && q.kind === "delete" && q.operation === "tanim.vade.sil")
+            ? { bulkDeleteQuery: "sil" } : {}) },
+        } : item);
   } catch { return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert">Sayfa tanımı okunamadı.{legacyLink}</div>; }
 
   if (isV2 && pageTemplate?.name === "belge") {

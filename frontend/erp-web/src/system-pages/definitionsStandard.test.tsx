@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import termCatalog from './customerPaymentTermsOperations.fixture.json';
 import unitCatalog from './inventoryUnitsOperations.fixture.json';
@@ -183,12 +183,53 @@ describe('Ödeme vadeleri standart tanımı', { timeout: 60000 }, () => {
   });
 
 
+  it('shows Sil in the toolbar, blocks referenced or mixed rows, and confirms the exact checked unused row', async () => {
+    let rows = [used, spare];
+    h.setup((path, method) => {
+      if (path === termPath && method === 'GET') return rows;
+      if (path === termPath + '/' + spare.id && method === 'DELETE') {
+        rows = rows.filter(row => row.id !== spare.id);
+        return null;
+      }
+      return undefined;
+    });
+    const usedRow = await h.row(used.name);
+    const spareRow = await h.row(spare.name);
+    expect(h.command('delete').getAttribute('aria-disabled')).toBe('true');
+    await h.select(used.name);
+    expect(h.command('delete').getAttribute('aria-disabled')).toBe('true');
+    const checked = (row: HTMLElement) => within(row).getByRole('checkbox');
+    fireEvent.click(checked(usedRow));
+    fireEvent.click(checked(spareRow));
+    await waitFor(() => expect(h.command('delete').getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.click(h.command('delete'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(h.writes()).toEqual([]);
+
+    fireEvent.click(checked(usedRow));
+    await waitFor(() => expect(h.command('delete').getAttribute('aria-disabled')).not.toBe('true'));
+    expect(h.command('delete').getAttribute('aria-label')).toBe('Sil, 1 seçili kayıt');
+    fireEvent.click(h.command('delete'));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toContain('Seçilen 1 kayıt silinsin mi?');
+    expect(h.writes()).toEqual([]);
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' })); });
+    expect(h.writes()).toEqual([]);
+
+    fireEvent.click(h.command('delete'));
+    await screen.findByRole('alertdialog');
+    await h.answer(/^Sil$/);
+    await waitFor(() => expect(h.writes()).toHaveLength(1));
+    expect(h.writes()[0]).toMatchObject({ method: 'DELETE', url: termPath + '/' + spare.id });
+  });
+
   it('lists terms and keeps writes to the company admin', async () => {
     h.setup((path, method) => method === 'GET' && path === '/api/customers/payment-terms'
       ? [{ id: 'aaaaaaaa-5555-0000-0000-000000000001', code: 'V30', name: '30 gün', days: 30, isActive: true, usageCount: 4 }] : undefined,
     { role: 'TenantUser' });
     await h.cell('30 gün');
     expect(h.command('new').getAttribute('aria-disabled')).toBe('true');
+    expect(h.command('delete').getAttribute('aria-disabled')).toBe('true');
     const row = await h.row('30 gün');
     expect(within(row).queryByRole('button', { name: 'Düzenle' })).toBeNull();
     fireEvent.click(within(row).getByRole('button', { name: 'Satır işlemleri' }));
