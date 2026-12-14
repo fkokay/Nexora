@@ -556,11 +556,11 @@
 .rf-view-only { display: contents; margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* Keep the same surface on native editor fields. Do not re-size line editors, filters or composite controls. */
-#root .app-shell .record-form .rf-form .rf-group-body :where(label, .rf-field) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea):where(:not(.nx-record-grid-frame *, table *, [role="dialog"] *)) {
+#root .app-shell .record-form .rf-form .rf-group-body :where(label, .rf-field) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea):where(:not(.nx-record-grid-frame *, table *, [role="listbox"] *)) {
   min-block-size: var(--nx-record-field-h);
   border-radius: var(--nx-record-field-radius) !important;
 }
-#root .app-shell .record-form .rf-form .rf-group-body :where(label, .rf-field) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea):where(:not(.nx-record-grid-frame *, table *, [role="dialog"] *)):not(:focus, :user-invalid, [aria-invalid="true"], [readonly], :disabled) {
+#root .app-shell .record-form .rf-form .rf-group-body :where(label, .rf-field) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea):where(:not(.nx-record-grid-frame *, table *, [role="listbox"] *)):not(:focus, :user-invalid, [aria-invalid="true"], [readonly], :disabled) {
   border-color: var(--nx-line) !important;
 }
 #root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:where(:not(table *, .nx-record-grid-frame *)) {
