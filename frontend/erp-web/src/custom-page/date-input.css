@@ -1,15 +1,42 @@
-.erp-date-input { position: relative; display: flex; align-items: stretch; width: 100%; min-width: 0; }
+.erp-date-input {
+  position: relative; display: flex; align-items: stretch; gap: 0; width: 100%; min-width: 0;
+  border-radius: var(--nx-radius-control); background: var(--nx-surface);
+}
+/* Draw a single frame without adding height to the filter or editor's existing control size. */
+.erp-date-input::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border: 1px solid var(--nx-line); border-radius: inherit;
+}
+.erp-date-input:focus-within::after { border-color: var(--nx-brand-focus); box-shadow: inset 0 0 0 1px var(--nx-brand-focus); }
+html[data-theme="dark"] .erp-date-input:focus-within::after { border-color: var(--nx-brand-accent); box-shadow: inset 0 0 0 1px var(--nx-brand-accent); }
 .erp-date-input > input {
   box-sizing: border-box; flex: 1; min-width: 0; width: 100%; min-height: 28px; padding: 4px 8px;
-  color: var(--nx-text); background: var(--nx-surface); border: 1px solid var(--nx-line);
-  border-radius: var(--nx-radius-control) 0 0 var(--nx-radius-control) !important;
+  color: var(--nx-text);
 }
 .erp-date-input-toggle {
-  flex: 0 0 37px; display: inline-grid; place-items: center; padding: 0;
-  border: 1px solid var(--nx-line); border-inline-start: 0; border-radius: 0 var(--nx-radius-control) var(--nx-radius-control) 0;
-  background: var(--nx-line-soft); color: var(--nx-muted); cursor: pointer;
+  flex: 0 0 37px; align-self: stretch; display: inline-grid; place-items: center;
+  height: auto; min-height: 0; margin: 0; padding: 0;
+  border: 0; border-inline-start: 1px solid var(--nx-line);
+  border-radius: 0 var(--nx-radius-control) var(--nx-radius-control) 0;
+  background: transparent; color: var(--nx-muted); cursor: pointer;
 }
 .erp-date-input-toggle:hover:not(:disabled), .erp-date-input[data-expanded="true"] > .erp-date-input-toggle { color: var(--nx-text); background: var(--nx-surface-2, var(--nx-line-soft)); }
+/* Keep the composite frame intact even under legacy !important field chrome. */
+@layer erp-date-group-frame {
+  .erp-date-input > input {
+    border: 0 !important; border-radius: 0 !important; background: transparent !important;
+    box-shadow: none !important; outline: none !important;
+  }
+  .erp-date-input > .erp-date-input-toggle {
+    border: 0 !important; border-inline-start: 1px solid var(--nx-line) !important;
+    border-radius: 0 var(--nx-radius-control) var(--nx-radius-control) 0 !important;
+    background: transparent !important;
+  }
+  .erp-date-input > .erp-date-input-toggle:hover:not(:disabled),
+  .erp-date-input[data-expanded="true"] > .erp-date-input-toggle {
+    background: var(--nx-surface-2, var(--nx-line-soft)) !important;
+  }
+}
 .erp-date-input-toggle:disabled { opacity: .55; cursor: default; }
 .erp-date-input-popup {
   position: fixed; z-index: 1400; width: 260px; padding: 10px; box-sizing: border-box;

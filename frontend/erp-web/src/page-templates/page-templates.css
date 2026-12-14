@@ -345,7 +345,8 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
 .record-template-page .tenant-page-form-card.is-readonly input:placeholder-shown { color: var(--nx-muted) !important; }
 .record-template-page .tenant-page-form-card.is-readonly label > span { color: var(--nx-muted); font-size: 11.5px; font-weight: 500; }
 .record-template-page .tenant-page-form-card.is-readonly .tenant-page-form-card-grid { row-gap: 14px; }
-#root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input-toggle { display: none; }
+#root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input-toggle,
+#root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input::after { display: none; }
 #root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input { border: 0; background: transparent; box-shadow: none; padding: 0; }
 /* Görüntüleme kartı alanı: soluk küçük etiket, altında kalın değer. */
 .tenant-page-readonly-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
