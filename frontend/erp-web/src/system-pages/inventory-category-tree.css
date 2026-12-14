@@ -23,6 +23,3 @@
   .nx-category-tree { padding-inline: 4px; }
   .nx-category-tree [role="treeitem"] { --tree-indent: 11px; }
 }
-
-.nx-category-surface:not([hidden]) { display: contents; }
-.nx-category-surface[hidden] { display: none; }

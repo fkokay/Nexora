@@ -1942,14 +1942,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
           onCellLink={(row) => { const target = stockDocumentPage(row.documentType); if (target && typeof row.documentId === "string") openWorkspacePage({ page: target, params: { id: row.documentId }, replace: false, from: pageCode }); }} />;
-        if (runtime.inventoryCategoryView && component.id === "liste" && tableName) {
-          const { tree } = runtime.inventoryCategoryView;
-          return <Fragment key={component.id}>
-            <div className="nx-category-surface" hidden={tree}>{grid}</div>
-            <div className="nx-category-surface" hidden={!tree}><InventoryCategoryTree source={queried} filtered={state}
-              selection={runtime.selections[tableName]} select={(row) => runtime.select(tableName, row)}
-              actions={rowActions} status={runtime.tableStatus[component.id]} /></div>
-          </Fragment>;
+        if (runtime.inventoryCategoryView?.tree && component.id === "liste" && tableName) {
+          return <InventoryCategoryTree key={component.id} source={queried} filtered={state}
+            selection={runtime.selections[tableName]} select={(row) => runtime.select(tableName, row)}
+            actions={rowActions} status={runtime.tableStatus[component.id]} />;
         }
         return grid;
       }
@@ -5030,7 +5026,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         </>} />;
     return <div className="list-template-page" ref={contentRef}>
       {templateBar ? <>
-        {templateCommands(runtime)}
+        {templateCommands(runtime, { hide: runtime.inventoryCategoryView?.tree ? ["export", "print", "open", "delete"] : [] })}
         <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons}>{listView}</TemplateShellCommands>
       </> : listView(pageButtons)}
     </div>;

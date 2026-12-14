@@ -162,12 +162,14 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(writes()).toEqual([]);
   });
-  it('keeps the grid instance and applies the same search to real child categories with their ancestors', async () => {
+  it('unmounts the grid and applies the same search to real child categories with their ancestors', async () => {
     rows = [category(K1, 'Hammadde'), category(K2, 'Yarı mamul', true, K1), category(K3, 'Ambalaj')];
     await openList();
     const initialCell = cell('Hammadde');
     fireEvent.click(screen.getByRole('button', { name: 'Ağaç görünümü' }));
     const tree = await screen.findByRole('tree', { name: 'Kategori ağacı' });
+    expect(screen.queryByRole('button', { name: 'Excel' })).toBeNull();
+    expect(document.querySelector('[role="grid"], table')).toBeNull();
     const parent = within(tree).getByRole('treeitem', { name: /^Hammadde/ });
     expect(parent.getAttribute('aria-expanded')).toBe('false');
     expect(within(tree).queryByRole('treeitem', { name: 'Yarı mamul' })).toBeNull();
@@ -186,7 +188,7 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     expect(within(tree).queryByRole('treeitem', { name: 'Ambalaj' })).toBeNull();
     fireEvent.change(search, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Liste görünümü' }));
-    expect(cell('Hammadde')).toBe(initialCell);
+    expect(cell('Hammadde')).toBeTruthy();
     expect(gets()).toHaveLength(1);
     expect(writes()).toEqual([]);
   });
