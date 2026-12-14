@@ -36,6 +36,7 @@ type Props = {
   accounts: FinancialAccount[];
   fields: BuiltInScreenLayoutField[];
   query: string;
+  appliedQuery: string;
   status: "all" | "active" | "inactive";
   onQueryChange: (value: string) => void;
   onStatusChange: (value: "all" | "active" | "inactive") => void;
@@ -63,6 +64,7 @@ export function FinanceAccountsList({
   accounts,
   fields,
   query,
+  appliedQuery,
   status,
   onQueryChange,
   onStatusChange,
@@ -162,7 +164,7 @@ export function FinanceAccountsList({
       search={<NativeListSearch label="Hesap ara" placeholder="Kod, ad veya döviz ile ara" value={query} onChange={onQueryChange} onApply={() => onApplyQuery(query)} />}
       filters={{
         id: filterId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen(open => !open),
-        reset: { label: "Sıfırla", enabled: query !== "" || status !== "all" || negativeOnly,
+        reset: { label: "Sıfırla", enabled: active && !busy && Boolean(query || appliedQuery || status !== "all" || negativeOnly),
           run: () => { onResetQuery(); onStatusChange("all"); setNegativeOnly(false); setCurrentId(null); } },
         content: <>
           <WorkspaceFilterSelect id={filterId + "-status"} label="Durum" value={status} choices={statusChoices} placeholder="Tümü" clearable={false}

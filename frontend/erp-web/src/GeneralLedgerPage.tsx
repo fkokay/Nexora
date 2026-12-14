@@ -159,6 +159,7 @@ export default function GeneralLedgerPage({
   const [journalSourceChip, setJournalSourceChip] = useState("");
   // Server-side accounting basis filter of the journal ledger ("" = all; the endpoint already takes it).
   const [entryBasis, setEntryBasis] = useState("");
+  const journalRequest = useRef(0);
   // The journal ledger shows "—" (not 0 / "no entries") until its first load answers.
   const [entriesLoading, setEntriesLoading] = useState(view === "journal-ledger");
   const [manualDate, setManualDate] = useState(localDateString()),
@@ -271,6 +272,8 @@ export default function GeneralLedgerPage({
     );
   }
   async function load(targetPage = entryPage) {
+    const requestId = view === "journal-ledger" ? ++journalRequest.current : null;
+    const stillCurrent = () => requestId === null || requestId === journalRequest.current;
     try {
       setError("");
       const needsAccounts =
@@ -292,6 +295,7 @@ export default function GeneralLedgerPage({
               )
             : Promise.resolve(mappings),
         ]);
+        if (!stillCurrent()) return;
         setAccounts(a);
         setAccountsLoaded(true);
         setMappings(m);
@@ -314,6 +318,7 @@ export default function GeneralLedgerPage({
           }>(`/api/finance/general-ledger/entries?${entryParams}`, token),
           api<typeof sources>("/api/finance/general-ledger/sources", token),
         ]);
+        if (!stillCurrent()) return;
         setEntries(e.items);
         setEntryTotal(e.total);
         setSources(s);
@@ -327,6 +332,7 @@ export default function GeneralLedgerPage({
         setSources(s);
       }
     } catch (e) {
+      if (!stillCurrent()) return;
       setError((e as Error).message);
       setEntriesLoading(false);
     }
@@ -1208,8 +1214,9 @@ export default function GeneralLedgerPage({
               leadingToggle: () => setTransferFiltersOpen((open) => !open),
               reset: {
                 label: "Sıfırla",
-                enabled: !!transferSourceSearch || !!transferStatus || selectedTransferKeys.size > 0 || !!previewKey,
+                enabled: !busy && !confirmingTransfer && Boolean(transferSourceSearch || transferStatus || selectedTransferKeys.size || previewKey),
                 run: () => {
+                  if (busy || confirmingTransfer) return;
                   setTransferSourceSearch("");
                   setTransferStatus("");
                   setPreviewKey("");
@@ -1456,6 +1463,14 @@ export default function GeneralLedgerPage({
           }}
           sourceChip={journalSourceChip}
           setSourceChip={setJournalSourceChip}
+          onResetFilters={() => {
+            if (entryFrom || entryTo || entryBasis || entryPage !== 1) journalRequest.current += 1;
+            setEntryPage(1);
+            setEntryFrom("");
+            setEntryTo("");
+            setEntryBasis("");
+            setJournalSourceChip("");
+          }}
           busy={busy}
           onReverse={reverseJournalEntry}
           onRefresh={() => void load()}

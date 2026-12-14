@@ -82,6 +82,7 @@ type Props = {
   busy: boolean;
   onReverse: (entry: JournalEntryView) => Promise<void>;
   onRefresh: () => void;
+  onResetFilters: () => void;
   /** Sources waiting for transfer (all of them; TenantAdmin only), null when not shown. */
   pendingSources: number | null;
   baseCurrency: string;
@@ -111,6 +112,7 @@ export function JournalLedgerView({
   busy,
   onReverse,
   onRefresh,
+  onResetFilters,
   pendingSources,
   baseCurrency,
   onNavigate,
@@ -118,6 +120,7 @@ export function JournalLedgerView({
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
+  const [gridReset, setGridReset] = useState(0);
   const [docId, setDocId] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, { data: JournalEntryView | null; error: string }>>({});
   const gridExportRef = useRef<GridExportActions | null>(null);
@@ -339,7 +342,13 @@ export function JournalLedgerView({
           },
         ]}
       />
-      <ListToolbar toolsSlotRef={setToolsSlot} onRefresh={onRefresh}>
+      <ListToolbar toolsSlotRef={setToolsSlot} onRefresh={onRefresh}
+        filterReset={{ enabled: listActive && !busy && Boolean(entryFrom || entryTo || basis || sourceChip), run: () => {
+          onResetFilters();
+          setCurrentId(null);
+          setTicked([]);
+          setGridReset((key) => key + 1);
+        } }}>
         {/* One "Tarih" filter (from – to) keeps the toolbar on one line at 1440, as Satış Teklifler. */}
         <div className="list-v2-filter gljl-date-range" role="group" aria-label="Tarih aralığı">
           <span>Tarih</span>
@@ -379,6 +388,7 @@ export function JournalLedgerView({
       <div ref={rootRef} className={`sales-list-body gljl-body${listPanel ? " has-detail" : ""}`}>
         <section className="list-v2-list gljl-list">
           <SalesDocumentGrid
+            key={gridReset}
             gridId="studio-finance-finance-journals-v3"
             hideExport
             exportActionsRef={gridExportRef}

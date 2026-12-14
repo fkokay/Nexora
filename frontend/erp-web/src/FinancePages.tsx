@@ -1118,6 +1118,7 @@ function FinancePage({
           accounts={visibleAccounts}
           fields={visibleAccountFields.filter((field) => field.key !== "actions")}
           query={accountQueryDraft}
+          appliedQuery={accountQuery}
           settingsOwner={sessionPreferenceOwner(token)}
           status={accountStateFilter}
           onQueryChange={setAccountQueryDraft}
