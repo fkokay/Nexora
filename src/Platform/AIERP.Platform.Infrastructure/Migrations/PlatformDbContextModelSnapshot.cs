@@ -18896,6 +18896,9 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<Guid?>("ParentCategoryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
@@ -18904,7 +18907,12 @@ namespace AIERP.Platform.Infrastructure.Migrations
                     b.HasIndex("TenantId", "Name")
                         .IsUnique();
 
-                    b.ToTable("StockItemCategories");
+                    b.HasIndex("TenantId", "ParentCategoryId");
+
+                    b.ToTable("StockItemCategories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StockItemCategories_NotOwnParent", "[ParentCategoryId] IS NULL OR [ParentCategoryId] <> [Id]");
+                        });
                 });
 
             modelBuilder.Entity("AIERP.Platform.Domain.StockItemCustomFieldDefinition", b =>
@@ -24787,6 +24795,12 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AIERP.Platform.Domain.StockItemCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ParentCategoryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AIERP.Platform.Domain.StockItemCustomFieldDefinition", b =>

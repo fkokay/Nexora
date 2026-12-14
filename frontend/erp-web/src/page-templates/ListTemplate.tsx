@@ -23,13 +23,14 @@ const inputIds = (component: Component) => Array.isArray(component.props?.inputs
  * Detay yeri kart grubu da olabilir (aynı yerde çizilir). Yalnız gizli girişler taşıyan `above` / `below` sarmalayıcı çizmez (girişler yine
  * kapsamda kalsın diye çizicisinden geçer). Pencereler gövdenin sonunda çizilir; kapalı pencere bir şey çizmez.
  */
-export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false }: {
+export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, titleControls, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false }: {
   layout: ListLayout<C>; render: (component: C, isDetail?: boolean) => ReactNode; title: string; count: number | null;
   actions: ShellAction[]; detailOpen: boolean; notices?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
   commands?: ShellCommandsProps;
   screenKey?: string;
   headerSearch?: ReactNode;
+  titleControls?: ReactNode;
   workspaceKind?: "customers" | "inventory-stock" | "standard-list";
   filtersRequired?: boolean;
   hasFilterFields: boolean;
@@ -172,7 +173,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     return Icon ? { ...action, icon: <Icon size={15} className="page-shell-action-icon" aria-hidden="true" /> } : action;
   }) : availableActions;
   return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={workspace || undefined}>
-    <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleBadges.length > 0 ? <span className="list-template-title-badges">{titleBadges.map(draw)}</span> : undefined} actions={workspaceActions} {...commands}
+    <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleControls || titleBadges.length > 0 ? <>{titleBadges.length > 0 && <span className="list-template-title-badges">{titleBadges.map(draw)}</span>}{titleControls}</> : undefined} actions={workspaceActions} {...commands}
       headerContent={headerSearch} groupedWorkspaceMenu={workspaceKind === "standard-list" ? undefined : workspace ? workspaceKind : undefined} renderBody={workspace ? drawBody : undefined}>{!workspace && drawBody()}
     </PageShell>
   </div>;

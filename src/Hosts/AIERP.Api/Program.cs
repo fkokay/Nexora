@@ -1788,7 +1788,7 @@ stockCategories.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var categories = await db.StockItemCategories.AsNoTracking().Where(x => x.TenantId == tenantId)
-        .OrderBy(x => x.Name).Select(x => new StockItemCategoryView(x.Id, x.Name, x.IsActive, x.CreatedAt)).ToListAsync();
+        .OrderBy(x => x.Name).Select(x => new StockItemCategoryView(x.Id, x.Name, x.IsActive, x.CreatedAt, x.ParentCategoryId)).ToListAsync();
     return Results.Ok(categories);
 });
 stockCategories.MapPost("/", async (StockItemCategoryWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -1802,17 +1802,58 @@ stockCategories.MapPost("/", async (StockItemCategoryWriteRequest request, Claim
     if (category is not null)
     {
         if (category.IsActive) return Results.Conflict(new { error = "Bu kategori zaten tanımlı." });
+        if (request.ParentCategoryId is not null && request.ParentCategoryId != category.ParentCategoryId)
+            return Results.Conflict(new { error = "Mevcut kategorinin üst kategorisini değiştirmek için Üst kategoriyi değiştir işlemini kullanın." });
         category.IsActive = true;
     }
     else
     {
-        category = new StockItemCategory { TenantId = tenantId, Name = name };
+        if (request.ParentCategoryId is Guid parent && !await db.StockItemCategories.AnyAsync(x => x.TenantId == tenantId && x.Id == parent))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["parentCategoryId"] = ["Geçerli bir üst kategori seçin."] });
+        category = new StockItemCategory { TenantId = tenantId, Name = name, ParentCategoryId = request.ParentCategoryId };
         db.StockItemCategories.Add(category);
     }
     db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "stock-category.created", Resource = category.Name });
     try { await db.SaveChangesAsync(); }
     catch (DbUpdateException ex) when (IsUniqueViolation(ex)) { return Results.Conflict(new { error = "Bu kategori zaten tanımlı." }); }
-    return Results.Ok(new StockItemCategoryView(category.Id, category.Name, category.IsActive, category.CreatedAt));
+    return Results.Ok(new StockItemCategoryView(category.Id, category.Name, category.IsActive, category.CreatedAt, category.ParentCategoryId));
+});
+stockCategories.MapPut("/{id:guid}/parent", async (Guid id, StockItemCategoryParentRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
+{
+    if (!TryGetTenantId(principal, out var tenantId) || principal.FindFirstValue("role") != "TenantAdmin") return Results.Forbid();
+
+    try
+    {
+        // Reading this tenant's full edge set under Serializable prevents two concurrent, individually valid edits from creating a cycle.
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
+        var categories = await db.StockItemCategories.Where(x => x.TenantId == tenantId).ToDictionaryAsync(x => x.Id, ct);
+        if (!categories.TryGetValue(id, out var category)) return Results.NotFound();
+        var current = request.ParentCategoryId;
+        var visited = new HashSet<Guid> { id };
+        while (current is Guid parent)
+        {
+            if (!categories.TryGetValue(parent, out var ancestor))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["parentCategoryId"] = ["Geçerli bir üst kategori seçin."] });
+            if (!visited.Add(parent))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["parentCategoryId"] = ["Kategori kendisine veya alt kategorilerinden birine bağlanamaz."] });
+            current = ancestor.ParentCategoryId;
+        }
+
+        if (category.ParentCategoryId != request.ParentCategoryId)
+        {
+            category.ParentCategoryId = request.ParentCategoryId;
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "stock-category.parent-changed", Resource = category.Name });
+            await db.SaveChangesAsync(ct);
+        }
+        if (tx is not null) await tx.CommitAsync(ct);
+        return Results.Ok(new StockItemCategoryView(category.Id, category.Name, category.IsActive, category.CreatedAt, category.ParentCategoryId));
+    }
+    catch (Exception ex) when (ex is SqlException { Number: 547 or 1205 or 1222 } ||
+        ex is DbUpdateException { InnerException: SqlException { Number: 547 or 1205 or 1222 } })
+    {
+        return Results.Conflict(new { error = "Kategori aynı anda değiştirildi. Listeyi yenileyip tekrar deneyin." });
+    }
 });
 stockCategories.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
 {

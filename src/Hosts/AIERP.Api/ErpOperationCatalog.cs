@@ -99,7 +99,7 @@ internal static partial class ErpOperationCatalog
         ["pricedGrandTotal"] = "Tutar (KDV dahil)", ["freeLineCount"] = "Bedelsiz satır", ["unpricedLineCount"] = "Fiyatsız satır",
         ["pricingState"] = "Fiyat durumu",
         ["id"] = "Kimlik", ["code"] = "Kod", ["name"] = "Ad", ["barcode"] = "Barkod", ["unitCode"] = "Birim",
-        ["category"] = "Kategori", ["minimumStock"] = "Minimum stok", ["isActive"] = "Etkin", ["createdAt"] = "Oluşturulma",
+        ["category"] = "Kategori", ["parentCategoryId"] = "Üst kategori kimliği", ["minimumStock"] = "Minimum stok", ["isActive"] = "Etkin", ["createdAt"] = "Oluşturulma",
         ["rowVersion"] = "Satır sürümü", ["trackingMode"] = "İzleme türü", ["procurementLeadTimeDays"] = "Tedarik süresi (gün)",
         ["manufacturingLeadTimeDays"] = "Üretim süresi (gün)", ["purchaseListPrice"] = "Alış liste fiyatı",
         ["salesListPrice"] = "Satış liste fiyatı", ["priceCurrencyCode"] = "Fiyat para birimi", ["purchaseVatPercent"] = "Alış KDV %",
@@ -307,6 +307,8 @@ internal static partial class ErpOperationCatalog
             // "pasife al" is the DELETE handler, which only clears IsActive (cards keep their category text).
             Write(StockModule, "stok.kategori.ekle", "Stok kategorisi ekle", "insert", "POST", "/api/stock/categories",
                 [.. BodyParameters<StockItemCategoryWriteRequest>(sourceBacked: false)], Record(Columns<StockItemCategoryView>()), null, null, requiresTenantAdmin: true),
+            Write(StockModule, "stok.kategori.ustDegistir", "Üst kategoriyi değiştir", "update", "PUT", "/api/stock/categories/{id}/parent",
+                [id, .. BodyParameters<StockItemCategoryParentRequest>(sourceBacked: false)], Record(Columns<StockItemCategoryView>()), null, null, requiresTenantAdmin: true),
             Write(StockModule, "stok.kategori.pasifeAl", "Stok kategorisini pasife al", "update", "DELETE", "/api/stock/categories/{id}", [id], None, null, null,
                 requiresTenantAdmin: true),
         };

@@ -1462,6 +1462,11 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
         modelBuilder.Entity<StockItemCategory>(e =>
         {
             e.HasKey(x => x.Id);
+            e.HasAlternateKey(x => new { x.TenantId, x.Id });
+            e.HasOne<StockItemCategory>().WithMany().HasForeignKey(x => new { x.TenantId, x.ParentCategoryId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable("StockItemCategories", t => t.HasCheckConstraint("CK_StockItemCategories_NotOwnParent",
+                "[ParentCategoryId] IS NULL OR [ParentCategoryId] <> [Id]"));
             e.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
             e.Property(x => x.Name).HasMaxLength(120).IsRequired();
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);

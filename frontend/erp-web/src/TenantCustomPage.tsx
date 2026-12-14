@@ -96,6 +96,7 @@ import { ANCHOR_ATTRIBUTE } from "./designer-canvas/canvasProtocol";
 import "./tenant-custom-page.css";
 import "./custom-page/form-fields.css";
 import "./system-pages/system-pages.css";
+import { InventoryCategoryTree, InventoryCategoryViews } from "./system-pages/InventoryCategoryTree";
 import { isPaymentTermsList, paymentTermRowActionsMenu, restoreStandardPaymentTermRowActions } from "./system-pages/paymentTermsPresentation";
 import "./custom-page/detail-panel.css";
 
@@ -142,6 +143,7 @@ type PageRuntime = {
   compactSalesInvoice?: boolean;
   purchaseReceiptStandard?: boolean;
   stockCardSelectStandard?: boolean;
+  inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void };
   compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
   scope: PageScope;
@@ -1779,6 +1781,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const rowActions: RowAction[] = tableName ? rowActionKeys.flatMap((id) => {
           const button = runtime.buttonById[id];
           if (!button || !actionAllowed(runtime.buttonAction(button), runtime.rights)) return [];
+          if (runtime.inventoryCategoryView && id === "ustKategoriDugmesi" &&
+            (runtime.rights.update !== true || !runtime.queryAllowed("ustKategoriKaydet"))) return [];
           const raw = button.props ?? {};
           const rowScope = (row: Record<string, unknown>) => mergeOverlay(runtime.scope, { [tableName]: { seciliSatir: row } });
           const buttonProps = bindProps(raw, runtime.scope);
@@ -1867,7 +1871,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           icon: <PanelRight size={15} aria-hidden="true" />,
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
-        return <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
+        const grid = <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
           recordGridFrame={!workbench && runtime.recordGridFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
@@ -1896,6 +1900,16 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
           onCellLink={(row) => { const target = stockDocumentPage(row.documentType); if (target && typeof row.documentId === "string") openWorkspacePage({ page: target, params: { id: row.documentId }, replace: false, from: pageCode }); }} />;
+        if (runtime.inventoryCategoryView && component.id === "liste" && tableName) {
+          const { tree } = runtime.inventoryCategoryView;
+          return <Fragment key={component.id}>
+            <div className="nx-category-surface" hidden={tree}>{grid}</div>
+            <div className="nx-category-surface" hidden={!tree}><InventoryCategoryTree source={queried} filtered={state}
+              selection={runtime.selections[tableName]} select={(row) => runtime.select(tableName, row)}
+              actions={rowActions} status={runtime.tableStatus[component.id]} /></div>
+          </Fragment>;
+        }
+        return grid;
       }
       return <TenantReportWidget key={component.id} kind="dataTable" source={props.source} columns={columns} title={title || "Kayıtlar"} description={description} style={style} token={token} rowActionsEnabled={props.rowActionsEnabled === true} rowActionWorkflowId={textValue(props.rowActionWorkflowId) || undefined} rowActionLabel={textValue(props.rowActionLabel, "İşlemi başlat")} pageCode={pageCode} componentId={component.id} columnFormats={props.columnFormats} toneMap={props.toneMap} density={props.density} />;
     }
@@ -2526,6 +2540,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // geniş alanda kendiliğinden açar: onay kutusunun `defaultWhen` koşulu buna bağlanır.
   const contentRef = useRef<HTMLDivElement>(null);
   const [pageWidth, setPageWidth] = useState(0);
+  const [categoryTree, setCategoryTree] = useState(false);
   useLayoutEffect(() => {
     const element = contentRef.current;
     if (!element) return;
@@ -4324,6 +4339,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     refreshStockCardGrid: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create" && rights.view
       ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
     stockCardSelectStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
+    inventoryCategoryView: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-categories" && queryById.ustKategoriKaydet?.operation === "stok.kategori.ustDegistir"
+      ? { tree: categoryTree, change: setCategoryTree } : undefined,
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
     stockEditorStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
@@ -4795,6 +4812,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
+        titleControls={runtime.inventoryCategoryView && <InventoryCategoryViews tree={runtime.inventoryCategoryView.tree} onChange={runtime.inventoryCategoryView.change} />}
         workspaceKind={standardWorkspace} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
         reportTotals={reportTotals} recordFacts={recordFacts} filterReset={(inputIds, metricTargets) => {
           const ids = [...new Set([...inputIds, ...metricTargets]
