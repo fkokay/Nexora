@@ -61,7 +61,7 @@ type ServerData = {
 };
 type WorkspaceView = { lines: boolean; alternateColumns: boolean; striped: boolean; hover: boolean };
 type ColumnDropMarker = { target: number; side: "before" | "after"; x: number; y: number; height: number };
-const workspaceDefaults: WorkspaceView = { lines: true, alternateColumns: false, striped: true, hover: true };
+const workspaceDefaults: WorkspaceView = { lines: true, alternateColumns: false, striped: false, hover: true };
 
 type GridSettings = {
   workspaceView?: WorkspaceView;
@@ -392,7 +392,7 @@ function readSettings(key: string | null): GridSettings {
       : defaultSettings.pageSize;
     const rawView = saved.workspaceView as Partial<WorkspaceView> | undefined;
     const workspaceView = rawView && typeof rawView === "object" ? {
-      lines: rawView.lines !== false, alternateColumns: rawView.alternateColumns === true, striped: rawView.striped !== false, hover: rawView.hover !== false,
+      lines: rawView.lines !== false, alternateColumns: rawView.alternateColumns === true, striped: rawView.striped === true, hover: rawView.hover !== false,
     } : undefined;
     return {
       workspaceView,
@@ -1020,16 +1020,28 @@ export default function AdvancedDataGrid({
     });
     setCurrentKey((current) => (current !== null && !keys.has(current) ? null : current));
   }, [pageKeySignature, selectable]);
-  const virtualized = pageRows.length > 180,
-    // Estimated row height for the virtual spacers: the single-line minimum per density in advanced-data-grid.css
-    // (compact 26px, normal --nx-row-h-dense, comfortable --nx-row-h-comfort); taller (wrapping) rows make it approximate.
-    rowHeight =
-      settings.density === "compact"
-        ? 26
-        : settings.density === "comfortable"
-          ? 38
-          : 30,
-    virtualStart = virtualized
+  const virtualized = pageRows.length > 180;
+  const [virtualRowSize, setVirtualRowSize] = useState<{ density: GridSettings["density"]; height: number }>();
+  // The token sizes give the initial estimate. Real controls and line heights can make the row taller.
+  const singleLineMinimum = settings.density === "compact" ? 26 : settings.density === "comfortable" ? 39 : 35;
+  const rowHeight = virtualRowSize?.density === settings.density ? virtualRowSize.height : singleLineMinimum;
+  useLayoutEffect(() => {
+    if (!virtualized) return;
+    const row = scrollRef.current?.querySelector<HTMLTableRowElement>("tbody > tr[data-grid-row]");
+    if (!row) return;
+    const measure = () => {
+      const height = row.getBoundingClientRect().height;
+      if (height > 0) {
+        setVirtualRowSize((last) => last?.density === settings.density && last.height === height ? last : { density: settings.density, height });
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [virtualized, settings.density]);
+  const virtualStart = virtualized
       ? Math.max(
           0,
           Math.min(
@@ -1935,7 +1947,6 @@ export default function AdvancedDataGrid({
       ? {
           "aria-selected": checked,
           "aria-current": activeKey === row.key ? "true" : undefined,
-          "data-grid-row": pageIndex,
           onClick: (event: ReactMouseEvent) => {
             row.element.props.onClick?.(event);
             makeCurrent(row.key);
@@ -1950,6 +1961,7 @@ export default function AdvancedDataGrid({
       row.element,
       {
         ...selectionProps,
+        "data-grid-row": pageIndex,
         className:
           `${row.element.props.className || ""}${selectionEnabled && checked ? " advanced-grid-row-selected" : ""}`.trim(),
       },

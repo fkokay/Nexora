@@ -1,6 +1,6 @@
-.advanced-grid { --grid-border: var(--erp-border); --grid-ink: var(--erp-text); --grid-muted: var(--erp-text-muted); display: grid; gap: 0; width: 100%; min-width: 0; color: var(--grid-ink); font-size: 12px; }
+.advanced-grid { --grid-border: var(--dg-border-color, var(--erp-border)); --grid-ink: var(--erp-text); --grid-muted: var(--erp-text-muted); display: grid; gap: 0; width: 100%; min-width: 0; color: var(--grid-ink); font-size: 12px; }
 .advanced-grid-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; padding: 9px 10px; border: 1px solid var(--grid-border); border-bottom: 0; border-radius: 9px 9px 0 0; background: var(--erp-surface); }
-.advanced-grid-search { display: flex; align-items: center; gap: 7px; flex: 1 1 230px; min-width: 170px; max-width: 420px; height: 34px; padding: 0 9px; border: 1px solid var(--grid-border); border-radius: 7px; background: var(--erp-surface-soft); color: var(--grid-muted); }
+.advanced-grid-search { display: flex; align-items: center; gap: 7px; flex: 1 1 230px; min-width: min(170px, 100%); max-width: min(var(--dg-search-width, 420px), 100%); height: 34px; padding: 0 9px; border: 1px solid var(--grid-border); border-radius: 7px; background: var(--erp-surface-soft); color: var(--grid-muted); }
 .advanced-grid-search input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--grid-ink); font: inherit; }
 .advanced-grid-search kbd { padding: 1px 4px; border: 1px solid var(--grid-border); border-radius: 4px; font-size: 9px; }
 .advanced-grid-menu { position: relative; flex: none; }
@@ -63,7 +63,7 @@ body:has(.advanced-grid-menu[open]:not(.list-workspace-settings-menu))::before{c
 .list-workspace-column-drop-marker::before { bottom: 100%; border-top: 5px solid currentColor; }
 .list-workspace-column-drop-marker::after { top: 100%; border-bottom: 5px solid currentColor; }
 
-.advanced-grid-heading { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; overflow: hidden; }
+.advanced-grid-heading { display: flex; align-items: var(--dg-cell-align, center); justify-content: var(--dg-cell-justify, flex-start); gap: 5px; width: 100%; min-width: 0; overflow: hidden; }
 .advanced-grid-header-cell .advanced-grid-heading > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .advanced-grid-heading small { flex: 0 0 auto; min-width: 12px; color: #1765a6; font-size: 9px; font-weight: 700; text-align: center; }
 /* Sayı sütununun başlığı da hücreleri gibi sağa dayanır (taslak 06 / 07; sayfa sayfa tekrarlanan kuralın ortak hali);
@@ -178,11 +178,11 @@ html[data-theme="dark"] :is(.advanced-grid-view-trigger, .advanced-grid-view-pop
 /* An inline grid toolbar inside such a card keeps only a divider under it. */
 #root .app-shell :is(.list-v2 .list-v2-list, .list-v2 .list-v2-grid-card, .crm-panel, .bank-statements-list-panel) .advanced-grid-toolbar:not(.is-external) {
   border: 0 !important;
-  border-bottom: 1px solid #e6ebf1 !important;
+  border-bottom: 1px solid var(--dg-border-color, #e6ebf1) !important;
   border-radius: 0 !important;
 }
 html[data-theme='dark'] #root .app-shell :is(.list-v2 .list-v2-list, .list-v2 .list-v2-grid-card, .crm-panel, .bank-statements-list-panel) .advanced-grid-toolbar:not(.is-external) {
-  border-bottom-color: #2f3c52 !important;
+  border-bottom-color: var(--dg-border-color, #2f3c52) !important;
 }
 
 /* Shared ERP list-table pattern: quiet filters, dense rows, and clear selection. */
@@ -190,13 +190,13 @@ html[data-theme='dark'] #root .app-shell :is(.list-v2 .list-v2-list, .list-v2 .l
 .app-shell:not(.standalone-studio) .advanced-grid-toolbar {
   gap: 8px;
   padding: 8px;
-  border-color: #D7DEE7;
+  border-color: var(--dg-border-color);
   border-radius: 4px 4px 0 0;
-  background: #FFFFFF;
+  background: var(--dg-toolbar-bg);
 }
 .app-shell:not(.standalone-studio) .advanced-grid-search {
   min-height: 36px;
-  border-color: #C7D0DC;
+  border-color: var(--dg-border-color);
   border-radius: 4px;
   background: #FFFFFF;
 }
@@ -210,27 +210,25 @@ html[data-theme='dark'] #root .app-shell :is(.list-v2 .list-v2-list, .list-v2 .l
 .app-shell:not(.standalone-studio) .advanced-grid-logic select,
 .app-shell:not(.standalone-studio) .advanced-grid-filter-actions button,
 .app-shell:not(.standalone-studio) .advanced-grid-footer select {
-  border-color: #D7DEE7;
+  border-color: var(--dg-border-color);
   border-radius: 4px;
   box-shadow: none;
 }
 .app-shell:not(.standalone-studio) .advanced-grid-menu[open] > summary { border-color: var(--nx-primary); box-shadow: none; }
 .app-shell:not(.standalone-studio) .advanced-grid-scroll {
-  border-color: #D7DEE7;
+  border-color: var(--dg-border-color);
   border-radius: 0 0 4px 4px;
-  background: #FFFFFF;
+  background: var(--dg-row-bg);
 }
 .app-shell:not(.standalone-studio) .advanced-grid-footer {
   padding: 8px 12px;
-  border-color: #D7DEE7;
+  border-color: var(--dg-border-color);
   border-radius: 0 0 4px 4px;
-  background: #FFFFFF;
+  background: var(--dg-footer-bg);
   color: #526174;
 }
 .app-shell:not(.standalone-studio) .advanced-grid-footer button { border-radius: 4px; box-shadow: none; }
-html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-toolbar,
-html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-scroll,
-html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-footer { border-color: var(--erp-border); background: var(--erp-surface); color: var(--erp-text); }
+html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-footer { color: var(--erp-text); }
 html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-search,
 html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-menu > summary,
 html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-action,
@@ -246,19 +244,19 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-toggle
    One rule set for every grid in the app (light and dark through the --nx tokens). The global table rules in
    global-components.css skip .advanced-grid-table; #root keeps the older shell / page table rules
    (module-workspace.css `#root .workspace-page-main .customer-table th`, `.standard-list-screen … table th`) out.
-   Row height per density setting: real vertical padding with a single-line minimum of compact 26px,
-   normal (default) --nx-row-h-dense 30px, comfortable --nx-row-h-comfort 38px; wrapping cells grow the row.
-   AdvancedDataGrid's virtual spacers use the same minimums. */
-/* A table cell's height acts as its minimum (border-box), so single-line rows land exactly on the token
-   (padding + 18px line + 1px rule would be 1px short) and wrapping rows still grow. */
-#root .advanced-grid-table { --grid-cell-pad: 5px 9px; --grid-row-h: var(--nx-row-h-dense); }
-#root .advanced-grid.compact .advanced-grid-table { --grid-cell-pad: 3px 8px; --grid-row-h: 26px; }
-#root .advanced-grid.comfortable .advanced-grid-table { --grid-cell-pad: 9px 9px; --grid-row-h: var(--nx-row-h-comfort); }
+   Row height uses real vertical padding; wrapping cells can still grow. */
+/* Use the 18px one-line text and 1px rule to estimate the same minimum in virtual scrolling. */
+#root .app-shell:not(.standalone-studio) .advanced-grid {
+  --grid-cell-pad-y: var(--dg-cell-padding-y);
+  --grid-row-h: calc(19px + 2 * var(--grid-cell-pad-y));
+}
+#root .app-shell:not(.standalone-studio) .advanced-grid.compact { --grid-cell-pad-y: calc(var(--dg-cell-padding-y) - 5px); --grid-row-h: 26px; }
+#root .app-shell:not(.standalone-studio) .advanced-grid.comfortable { --grid-cell-pad-y: calc(var(--dg-cell-padding-y) + 2px); }
 #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > thead > tr > th {
   height: var(--nx-row-h-dense);
-  padding: 6px 9px;
-  border-bottom: 1px solid var(--nx-line);
-  background: var(--nx-table-head);
+  padding: var(--dg-cell-padding-y) var(--dg-cell-padding-x);
+  border-bottom: 1px solid var(--dg-border-color);
+  background: var(--dg-header-bg);
   color: var(--nx-muted);
   font-family: var(--nx-font);
   font-size: var(--nx-grid-text-size);
@@ -269,8 +267,8 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-toggle
 #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr > td:not(.advanced-grid-virtual-spacer) {
   height: var(--grid-row-h);
   min-height: 0;
-  padding: var(--grid-cell-pad);
-  border-bottom: 1px solid var(--nx-line-soft);
+  padding: var(--grid-cell-pad-y) var(--dg-cell-padding-x);
+  border-bottom: 1px solid var(--dg-border-color);
   color: var(--nx-text);
   font-family: var(--nx-font);
   font-size: var(--nx-grid-text-size);
@@ -411,8 +409,7 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-toggle
    her parçayı ayrı yuvarlıyor, araç satırının alt çizgisi tablonun üst çizgisiyle çift çizgi oluyordu. Dış köşeler kart
    yarıçapıyla yuvarlanır; parçalar arasında tek 1px çizgi kalır. Seçiciler #root taşımaz: ekranların kendi #root kuralları
    (list-v2, belge detayı, pencere içi listeler) yine kazanır. */
-.app-shell .advanced-grid { --grid-frame: #D7DEE7; --grid-frame-radius: var(--nx-radius-card, 8px); }
-html[data-theme="dark"] .app-shell .advanced-grid { --grid-frame: var(--erp-border); }
+.app-shell .advanced-grid { --grid-frame: var(--dg-border-color, #D7DEE7); --grid-frame-radius: var(--nx-radius-card, 8px); }
 .app-shell .advanced-grid > .advanced-grid-toolbar:not(.is-external) {
   border: 1px solid var(--grid-frame) !important;
   border-radius: var(--grid-frame-radius) var(--grid-frame-radius) 0 0 !important;
@@ -440,22 +437,17 @@ html[data-theme="dark"] .app-shell .advanced-grid { --grid-frame: var(--erp-bord
 
 /* Shared ERP grid surface: neutral navigation chrome; selection and keyboard focus are distinct. */
 .app-shell:not(.standalone-studio) :is(.advanced-grid, .advanced-grid-toolbar.is-external) {
-  --grid-head: #f1f3f6;
-  --grid-filter-surface: #f8f9fa;
-  --grid-stripe: #fafbfc;
-  --grid-hover: #eef3f9;
-  --grid-selection: var(--nx-brand-selection);
+  --grid-head: var(--dg-header-bg);
+  --grid-filter-surface: var(--dg-toolbar-bg);
+  --grid-stripe: var(--dg-row-even-bg);
+  --grid-hover: var(--dg-row-hover-color);
+  --grid-selection: var(--dg-row-active-color);
   --grid-accent: var(--nx-brand-accent);
   --grid-accent-ink: var(--nx-brand-selection-ink);
   --grid-focus: var(--nx-brand-focus);
   --grid-check-ink: var(--nx-brand-ink);
 }
 html[data-theme="dark"] .app-shell:not(.standalone-studio) :is(.advanced-grid, .advanced-grid-toolbar.is-external) {
-  --grid-head: var(--nx-table-head);
-  --grid-filter-surface: var(--erp-surface-soft);
-  --grid-stripe: color-mix(in srgb, var(--nx-text) 4%, var(--nx-surface));
-  --grid-hover: color-mix(in srgb, var(--nx-text) 8%, var(--nx-surface));
-  --grid-selection: color-mix(in srgb, var(--nx-brand-accent) 18%, var(--nx-surface));
   --grid-accent-ink: var(--nx-brand-on-dark);
   --grid-focus: var(--nx-brand-on-dark);
 }
@@ -537,10 +529,11 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) :is(.advanced-grid, .
   font-size: 12px;
 }
 #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table :is(th, td):not(:last-child) {
-  border-inline-end: 1px solid var(--nx-line-soft);
+  border-inline-end: 1px solid var(--dg-border-color);
 }
-#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr:not(:has(> .advanced-grid-virtual-spacer)) > td:not([colspan]) { background: var(--nx-surface); }
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr:not(:has(> .advanced-grid-virtual-spacer)) > td:not([colspan]) { background: var(--dg-row-bg); }
 #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr:nth-child(even):not(:has(> .advanced-grid-virtual-spacer)) > td:not([colspan]) { background: var(--grid-stripe); }
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr:is(.is-inactive, [aria-disabled="true"]):not(:has(> .advanced-grid-virtual-spacer)) > td:not([colspan]) { background: var(--dg-row-inactive-color); }
 #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-scroll .advanced-grid-table > tbody > tr:hover > td:not([colspan]) { background: var(--grid-hover); }
 #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-scroll .advanced-grid-table > tbody > tr:is(.advanced-grid-row-selected, .erp-selected-row, [aria-current="true"], [aria-selected="true"], :focus-visible) > td:not([colspan]) {
   background: var(--grid-selection);
@@ -571,7 +564,8 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) :is(.advanced-grid, .
 #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table .advanced-grid-sort {
   display: flex;
   gap: 5px;
-  align-items: center;
+  align-items: var(--dg-cell-align);
+  justify-content: var(--dg-cell-justify);
   width: 100%;
   min-width: 0;
   min-height: 20px;
@@ -591,7 +585,7 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) :is(.advanced-grid, .
 }
 .advanced-grid-footer { gap: 6px 12px; font-size: 12px; }
 .advanced-grid-status { flex: 1 1 auto; font-variant-numeric: tabular-nums; }
-.advanced-grid-pagination { align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.advanced-grid-pagination { align-items: center; gap: 5px; font-variant-numeric: tabular-nums; background: var(--dg-pager-bg, transparent); }
 .advanced-grid-pagination button { display: inline-grid; min-width: 28px; padding: 0 4px; place-items: center; }
 .advanced-grid-pagination > span { padding-inline: 3px; white-space: nowrap; }
 @media (forced-colors: active) {

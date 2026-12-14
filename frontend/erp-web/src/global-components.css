@@ -93,7 +93,7 @@ body,
   [class*='-panel'], [class*='-card'], [class*='-hero'], [class*='-dialog'],
   .panel, .card, .metric-card, .request-row, .empty-state, .customer-summary,
   .auth-card, .modal, .tenant-option, .advanced-grid, .advanced-grid-popover,
-  .advanced-grid-toolbar, .advanced-grid-footer, .credit-page-actions
+  .credit-page-actions
 ):not([class^='nx-'], [class*=' nx-']) {
   background-color: var(--erp-color-surface) !important;
 }

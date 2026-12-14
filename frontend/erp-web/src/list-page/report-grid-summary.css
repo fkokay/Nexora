@@ -8,8 +8,8 @@
   width: 100%;
   min-width: 0;
   padding: 10px 14px;
-  border-block-start: 1px solid var(--nx-line);
-  background: var(--nx-table-head);
+  border-block-start: 1px solid var(--dg-border-color, var(--nx-line));
+  background: var(--dg-footer-bg, var(--nx-table-head));
   color: var(--nx-text);
   font-size: 12px;
   line-height: 1.45;

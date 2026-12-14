@@ -1,3 +1,5 @@
+@import "./grid-tokens.css";
+
 /* The ERP grid type ramp comes from Cari Hesaplar. Legacy list-table classes
    still exist alongside AdvancedDataGrid; keep them on the same ramp without
    touching row density, form input styles, document print layouts, or Studio. */

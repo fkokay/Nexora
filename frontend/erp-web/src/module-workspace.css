@@ -786,7 +786,7 @@ html[data-theme="dark"] #root .workspace-page-main .customer-directory-search-fi
 html[data-theme="dark"] #root .workspace-page-main .customer-directory-toolbar .customer-filter-field > span { color: #e4eaf3; }
 html[data-theme="dark"] #root .workspace-page-main .customer-directory-search-field .customer-search,
 html[data-theme="dark"] #root .workspace-page-main .customer-directory-toolbar .customer-filter-field select { border-color: #46556e; background: #111c2e; color: #e4eaf3; }
-html[data-theme="dark"] #root .workspace-page-main .advanced-grid-toolbar,
+html[data-theme="dark"] #root .workspace-page-main .advanced-grid-toolbar { border-color: var(--dg-border-color, #35435b); background: var(--dg-toolbar-bg, #1a263a); }
 html[data-theme="dark"] #root .workspace-page-main .erp-pane-heading { border-color: #35435b; background: #1a263a; }
 html[data-theme="dark"] #root .workspace-page-main .customer-table th,
 html[data-theme="dark"] #root .workspace-page-main .inventory-table th { background: #222f45; color: #d6deeb; }
@@ -3306,7 +3306,8 @@ html[data-theme="dark"] #root .customer-directory-toolbar .customer-filter-refre
   .integration-queue-table-wrap, .table-wrap, .ledger-list, .customer-ledger-table-panel
 ) { min-width: 0; overflow: auto; border: 1px solid var(--erp-workbench-border); border-radius: 12px; background: var(--erp-workbench-surface); box-shadow: var(--erp-workbench-shadow); }
 #root .workspace-content.standard-list-screen .workspace-page-main :is(.erp-pane-heading, .customer-ledger-table-heading, .panel-heading) { min-height: 52px; padding: 12px 14px; border-bottom: 1px solid var(--erp-workbench-border); }
-#root .workspace-content.standard-list-screen .workspace-page-main :is(.advanced-grid-toolbar, .advanced-grid-footer) { border-color: var(--erp-workbench-border); background: var(--erp-workbench-surface); }
+#root .workspace-content.standard-list-screen .workspace-page-main .advanced-grid-toolbar { border-color: var(--dg-border-color, var(--erp-workbench-border)); background: var(--dg-toolbar-bg, var(--erp-workbench-surface)); }
+#root .workspace-content.standard-list-screen .workspace-page-main .advanced-grid-footer { border-color: var(--dg-border-color, var(--erp-workbench-border)); background: var(--dg-footer-bg, var(--erp-workbench-surface)); }
 #root .workspace-content.standard-list-screen .workspace-page-main :is(.advanced-grid-toolbar .advanced-grid-action, .table-pagination button, .customer-table-wrap button, .erp-list-pane button) { border-radius: 9px; }
 #root .workspace-content.standard-list-screen .workspace-page-main table :is(th, td) { border-bottom-color: #e7ebf2; }
 #root .workspace-content.standard-list-screen .workspace-page-main table th { min-height: 40px; background: #f4f6fb; color: #52617a; font-size: 10px; font-weight: 700; }

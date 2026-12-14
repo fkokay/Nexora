@@ -295,8 +295,11 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(within(screen.getByRole('toolbar', { name: 'İşlemler' })).getByRole('button', { name: /^Excel$/ })).toBeTruthy();
     fireEvent.click(within(details).getByRole('button', { name: 'Görünüme dön' }));
     const stripes = within(details).getByRole('switch', { name: 'Çizgili satırlar' });
-    fireEvent.click(stripes);
     const grid = document.querySelector('.advanced-grid');
+    expect(grid?.getAttribute('data-workspace-stripes')).toBe('false');
+    fireEvent.click(stripes);
+    expect(grid?.getAttribute('data-workspace-stripes')).toBe('true');
+    fireEvent.click(stripes);
     expect(grid?.getAttribute('data-workspace-stripes')).toBe('false');
     for (const [name, attribute, value] of [
       ['Izgara çizgileri', 'lines', 'false'],
