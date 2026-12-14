@@ -131,7 +131,7 @@ const input = (name: string) => document.getElementById(`page-input-${name}`) as
 const type = (name: string, value: string) => fireEvent.change(input(name), { target: { value } });
 const text = () => document.body.textContent ?? '';
 const pickOrder = async (label: RegExp, option: RegExp) => {
-  fireEvent.click(await screen.findByRole('combobox', { name: label }, T));
+  fireEvent.click(await screen.findByRole('button', { name: label }, T));
   fireEvent.click(await screen.findByRole('option', { name: option }, T));
 };
 const openNew = async (params: Record<string, string> = {}) => {
@@ -182,8 +182,8 @@ describe('Dış ticaret dosyası standart tanımı', { timeout: 30000 }, () => {
     expect(input('yon').value).toBe('Export');
     await waitFor(() => expect(text()).toContain('Dış ticaret dosyası'), T);
     expect(calls.filter((call) => call.url.startsWith(`/api/foreign-trade/cases/`))).toEqual([]);
-    expect(screen.queryByRole('combobox', { name: /Bağlı satın alma siparişi/ })).toBeNull();
-    expect(await screen.findByRole('combobox', { name: /Bağlı satış siparişi/ }, T)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Bağlı satın alma siparişi/ })).toBeNull();
+    expect(await screen.findByRole('button', { name: /Bağlı satış siparişi/ }, T)).toBeTruthy();
     expect(input('tasima').value).toBe('Road');
   });
 
@@ -214,7 +214,7 @@ describe('Dış ticaret dosyası standart tanımı', { timeout: 30000 }, () => {
     await openNew({ direction: 'Export' });
     await pickOrder(/Bağlı satış siparişi/, /^SO-001 · Hamburg Handel/);
     fireEvent.change(input('yon'), { target: { value: 'Import' } });
-    expect(await screen.findByRole('combobox', { name: /Bağlı satın alma siparişi/ }, T)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Bağlı satın alma siparişi/ }, T)).toBeTruthy();
     fireEvent.change(input('yon'), { target: { value: 'Export' } });
     await pickOrder(/Bağlı satış siparişi/, /^SO-001 · Hamburg Handel/);
     type('referans', 'EXP-1');
@@ -251,7 +251,7 @@ describe('Dış ticaret dosyası standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(text()).toContain('PO-001 · Berlin Makine GmbH (değiştirilemez)'), T);
     expect(screen.getAllByText('Taslak').length).toBeGreaterThan(0);
     expect(input('yon').disabled).toBe(true);
-    expect(screen.queryByRole('combobox', { name: /Bağlı satın alma siparişi/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Bağlı satın alma siparişi/ })).toBeNull();
     expect(input('cikisUlkesi').value).toBe('DE');
     expect(input('tasima').value).toBe('Sea');
     goTo('Değer ve planlama');

@@ -130,8 +130,9 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(gets('/api/inventory-tracking/balances').some((call) => query(call.url).get('trackingMode') === 'Serial')).toBe(true), T);
 
     // Depo süzgeci aranabilir: "kod · ad" seçenekleri yazarak süzülür.
-    const warehouse = within(filters()).getByRole('combobox', { name: 'Depo' }) as HTMLInputElement;
+    const warehouse = within(filters()).getByRole('button', { name: 'Depo' });
     fireEvent.click(warehouse);
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Depo ara' }, T), { target: { value: 'MRK' } });
     fireEvent.click(await screen.findByRole('option', { name: 'MRK · Merkez' }, T));
     await waitFor(() => expect(gets('/api/inventory-tracking/balances').some((call) =>
       query(call.url).get('warehouseId') === W && query(call.url).get('trackingMode') === 'Serial')).toBe(true), T);

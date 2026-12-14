@@ -113,10 +113,10 @@ const gets = (path: string) => calls.filter((call) => call.method === 'GET' && c
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const settle = (ms = 30) => new Promise((done) => setTimeout(done, ms));
-const warehouseSelect = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('combobox', { name: 'Depo' }) as HTMLInputElement;
+const warehouseSelect = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('button', { name: 'Depo' });
 // Depo süzgeci ilk depoyla açılır (defaultFirst): eski ekran gibi ilk depo seçilidir.
 const chooseWarehouse = async () => {
-  await waitFor(() => expect(warehouseSelect().value).toBe('MRK · Merkez'), T);
+  await waitFor(() => expect(warehouseSelect().textContent).toBe('MRK · Merkez'), T);
   await waitFor(() => expect(gets(`/api/warehouses/${W}/balances/page`).length).toBeGreaterThan(0), T);
 };
 const rowOf = (scope: HTMLElement, text: string) => within(scope).getByText(text).closest('tr') as HTMLElement;
@@ -151,7 +151,7 @@ describe('Stok Değerleme standard (inventory-cost)', () => {
     expect(screen.getByText('Maliyetsiz')).toBeTruthy();
     expect(screen.queryByText(/yalnızca firma yöneticileri/)).toBeNull();
     // Sayfa ilk depoyla açılır (eski ekran gibi); maliyet kayıtları depo bazlı olduğundan Yönet o depoda açılır.
-    await waitFor(() => expect(warehouseSelect().value).toBe('MRK · Merkez'), T);
+    await waitFor(() => expect(warehouseSelect().textContent).toBe('MRK · Merkez'), T);
     expect(listRowAction(rowOf(document.body, 'Kalem'), 'Yönet').hasAttribute('disabled')).toBe(false);
     closeListRowMenu();
   });
