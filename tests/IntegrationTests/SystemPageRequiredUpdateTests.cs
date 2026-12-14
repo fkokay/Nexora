@@ -253,7 +253,14 @@ public sealed class SystemPageRequiredUpdateTests
             Assert.Null(Find(Standard("customers"), id));
             children.Remove(Assert.Single(children, x => x!["id"]!.GetValue<string>() == id));
         }
-        Assert.True(JsonNode.DeepEquals(Standard("customers"), trimmed), "apart from the dropped children the updated copy equals the current standard");
+        // v8 search is optional for existing copies; the required update must not install it.
+        var expected = Standard("customers").DeepClone();
+        var expectedFilters = Find(expected, "suzgec")!["props"]!["filters"]!.AsArray();
+        expectedFilters.Remove(Assert.Single(expectedFilters, x => x!.GetValue<string>().StartsWith("codeOrName|", StringComparison.Ordinal)));
+        var expectedQuery = Assert.Single(expected["queries"]!.AsArray(), x => x!["id"]!.GetValue<string>() == "cariler");
+        var expectedParameters = expectedQuery!["parameters"]!.AsArray();
+        expectedParameters.Remove(Assert.Single(expectedParameters, x => x!["name"]!.GetValue<string>() == "codeOrName"));
+        Assert.True(JsonNode.DeepEquals(expected, trimmed), "the required v7 update preserves the list without the opt-in v8 search");
 
         // The updated copy still passes validation through draft, save and publish.
         var draft = await (await client.PostAsync("/api/system-pages/customers/draft", null)).Content.ReadFromJsonAsync<JsonElement>();
