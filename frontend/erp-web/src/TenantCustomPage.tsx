@@ -2460,9 +2460,11 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     return { table, selection, ready };
   };
 
-  const paymentTermDeleteReason = (current: PageRuntime, queryId: string): string | undefined => {
+  const guardedDeleteReason = (current: PageRuntime, queryId: string): string | undefined => {
     const table = current.workspaceListId ? current.tableById[current.workspaceListId] : undefined;
-    if (queryId !== "sil" || current.queryById[queryId]?.operation !== "tanim.vade.sil" || !table?.[paymentTermRowActionsMenu] || !table.name) return undefined;
+    const operation = current.queryById[queryId]?.operation;
+    const isStockCategory = operation === "stok.kategori.sil";
+    if (queryId !== "sil" || (!isStockCategory && (operation !== "tanim.vade.sil" || !table?.[paymentTermRowActionsMenu])) || !table?.name) return undefined;
     const checked = workspaceBulkDelete(current, queryId);
     const focused = current.selections[table.name];
     const rows = checked?.selection.rows ?? (focused ? [focused] : []);
@@ -2471,12 +2473,15 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     if (!rows.length || rows.some((row) => !visible.includes(row))) return "Önce bir kayıt seçin";
     const tableName = table.name;
     // Keep the canonical per-record condition, including admin and usageCount == 0.
-    if (rows.some((row) => row.usageCount !== 0 || !barCommandVisible(barProps, mergeOverlay(current.scope, { [tableName]: { seciliSatir: row } }))("delete")))
-      return "Kullanılan tanım silinemez; pasifleştirin. Silme yalnız firma yöneticisindedir.";
+    if (rows.some((row) => (isStockCategory ? row.canDelete !== true : row.usageCount !== 0)
+      || !barCommandVisible(barProps, mergeOverlay(current.scope, { [tableName]: { seciliSatir: row } }))("delete")))
+      return isStockCategory ? "Yalnızca kullanılmayan ve alt kategorisi olmayan kategoriler firma yöneticisince silinebilir."
+        : "Kullanılan tanım silinemez; pasifleştirin. Silme yalnız firma yöneticisindedir.";
   };
   const deleteId = textValue(barProps.deleteQuery).trim();
   const paymentTermToolbar = deleteId === "sil" && runtime.queryById[deleteId]?.operation === "tanim.vade.sil"
     && !!(runtime.workspaceListId && runtime.tableById[runtime.workspaceListId]?.[paymentTermRowActionsMenu]);
+  const categoryToolbar = deleteId === "sil" && runtime.queryById[deleteId]?.operation === "stok.kategori.sil";
   const checkedDelete = workspaceBulkDelete(runtime, deleteId);
   const commands = buildPageCommands(barProps, {
     rights: runtime.rights, busy,
@@ -2528,7 +2533,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       });
     })(),
     queryAllowed: (id) => runtime.queryAllowed(id),
-    commandVisible: (id) => (paymentTermToolbar && id === "delete") || barCommandVisible(barProps, runtime.scope)(id),
+    commandVisible: (id) => ((paymentTermToolbar || categoryToolbar) && id === "delete") || barCommandVisible(barProps, runtime.scope)(id),
     readOnly: runtime.readOnly,
     formDialog: runtime.formDialog ? {
       hasRecord: runtime.formDialog.hasRecord, recordLoading: runtime.formDialog.recordLoading, recordFailed: runtime.formDialog.recordFailed,
@@ -2547,7 +2552,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
         if (!query) return;
         if (kind === "save") void writeThroughBar(query, { enabled: false }, "İşlem tamamlandı.", "", [], afterSave);
         else {
-          if (paymentTermDeleteReason(latest.current, query.id)) return;
+          if (guardedDeleteReason(latest.current, query.id)) return;
           const checked = workspaceBulkDelete(latest.current, query.id);
           if (checked) {
             if (checked.ready) void latest.current.bulkDelete(checked.table, query, checked.selection.rows)
@@ -2555,7 +2560,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
             return;
           }
           void writeThroughBar(query, { enabled: true, title: barDeleteConfirmTitle(barProps.deleteConfirmText, latest.current.scope), confirmLabel: "Sil", tone: "danger" }, "İşlem tamamlandı.", "", [],
-            afterDeleteFallback ? () => { if (mounted.current) afterDeleteFallback(); } : undefined, { recordDelete: true });
+            afterDeleteFallback ? () => { if (mounted.current) afterDeleteFallback(); } : undefined, { recordDelete: query.operation !== "stok.kategori.sil" });
         }
       },
       saveSequence: () => {
@@ -2587,7 +2592,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     },
   });
   if (commands.delete?.run) {
-    const blocked = paymentTermDeleteReason(runtime, deleteId);
+    const blocked = guardedDeleteReason(runtime, deleteId);
     if (blocked) commands.delete = { disabledReason: blocked };
     else if (checkedDelete?.ready) commands.delete.selectionCount = checkedDelete.selection.rows.length;
   }

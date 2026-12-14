@@ -184,7 +184,7 @@ public sealed record InventoryTrackingAllocationRequest(string TrackingCode, dec
 public sealed record InventoryTrackingAllocationView(string TrackingCode, decimal Quantity, DateOnly? ExpiryDate);
 public sealed record StockItemUnitConversionView(Guid Id, string UnitCode, decimal FactorToBase, bool IsActive);
 public sealed record StockItemUnitConversionWriteRequest(string UnitCode, decimal FactorToBase);
-public sealed record StockItemCategoryView(Guid Id, string Name, bool IsActive, DateTimeOffset CreatedAt, Guid? ParentCategoryId = null);
+public sealed record StockItemCategoryView(Guid Id, string Name, bool IsActive, DateTimeOffset CreatedAt, Guid? ParentCategoryId = null, bool CanDelete = false);
 public sealed record StockItemCategoryWriteRequest(string Name, Guid? ParentCategoryId = null);
 public sealed record StockItemCategoryParentRequest(Guid? ParentCategoryId);
 public sealed record StockCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);

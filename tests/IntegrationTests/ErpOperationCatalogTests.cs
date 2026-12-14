@@ -758,7 +758,7 @@ public sealed class ErpOperationCatalogTests
             // The project lookup is a new selector operation; its q search parameter is part of the new contract.
             && x.Name != "proje.listele"
             // Category reparenting is a new operation with its own contract in InventoryCategoriesStandardTests.
-            && x.Name != "stok.kategori.ustDegistir"
+            && x.Name != "stok.kategori.ustDegistir" && x.Name != "stok.kategori.sil"
             // The definition lists (DefinitionListsTests) are new names with their own contract.
             && !x.Name.StartsWith("tanim.", StringComparison.Ordinal)
             && !ManufacturingSystemPagesTests.IsNewOperation(x.Name)
