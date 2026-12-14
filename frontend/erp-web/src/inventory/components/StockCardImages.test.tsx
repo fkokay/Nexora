@@ -68,6 +68,26 @@ describe("stock card images", () => {
     expect(screen.getAllByRole("button", { name: "Ana resim yap" })).toHaveLength(8);
   });
 
+  it("keeps promotion on the existing main-image endpoint and refreshes the badge", async () => {
+    let stockImages = [main, extra];
+    mocks.api.mockImplementation(async () => stockImages);
+    mocks.authenticatedFetch.mockImplementation(async (_path, _token, init) => {
+      if (init?.method === "PUT") {
+        stockImages = [{ ...extra, isMain: true }, { ...main, isMain: false }];
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 404 });
+    });
+    render(<StockCardImageTab token="t" itemId="s1" />);
+    const cards = () => screen.getAllByRole("article");
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    fireEvent.click(await screen.findByRole("button", { name: "Ana resim yap" }));
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledWith(
+      "/api/stock/items/s1/images/e1/main", "t", { method: "PUT" }));
+    await waitFor(() => expect(within(cards()[0]).getByText("Ana resim")).toBeTruthy());
+    expect(screen.getAllByText("Ana resim", { exact: true })).toHaveLength(1);
+  });
+
   it("asks before deleting and lets the only (main) image be removed", async () => {
     mocks.api.mockResolvedValue([main]);
     mocks.authenticatedFetch.mockImplementation(async () => new Response("image", { status: 200 }));
