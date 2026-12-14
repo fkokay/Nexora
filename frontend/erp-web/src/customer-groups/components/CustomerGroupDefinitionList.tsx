@@ -64,11 +64,11 @@ export function CustomerGroupDefinitionList(p: Props) {
             </td></tr>}
             {p.visible.map((group) => <tr key={group.id} onDoubleClick={(event) => {
               if (!(event.target instanceof Element) || event.target.closest(".advanced-grid-select-cell, .tenant-page-row-actions, button, input")) return;
-              p.onOpen(group, event.currentTarget.querySelector(".list-row-menu-trigger"));
+              p.onOpen(group, event.currentTarget.querySelector<HTMLButtonElement>(".list-row-menu-trigger"));
             }} onKeyDown={(event) => {
               if (event.key !== "Enter" || event.defaultPrevented || (event.target instanceof Element && event.target.closest("input, button"))) return;
               event.preventDefault();
-              p.onOpen(group, event.currentTarget.querySelector(".list-row-menu-trigger"));
+              p.onOpen(group, event.currentTarget.querySelector<HTMLButtonElement>(".list-row-menu-trigger"));
             }}>
               <td><span className="nx-code">{group.code}</span></td>
               <td>{group.name}</td>
