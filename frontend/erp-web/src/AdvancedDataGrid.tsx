@@ -4,6 +4,7 @@ import {
   isValidElement,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -18,10 +19,13 @@ import {
   type MutableRefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Download, FileSpreadsheet, FileText, Filter, Maximize2, Minimize2, Printer, Search, SlidersHorizontal, Table2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Download, FileSpreadsheet, FileText, Filter, Maximize2, Minimize2, MoveHorizontal, Printer, Search, Settings, SlidersHorizontal, Table2, X } from "lucide-react";
 import "./advanced-data-grid.css";
 import { openModals, usePageCommands } from "./commands/CommandProvider";
 import { BulkActionBar, type BulkAction } from "./list-page/BulkActionBar";
+import { WORKSPACE_SELECTION_COLUMN_WIDTH } from "./list-page/listWorkspaceGeometry";
+import { PagedTableFooter } from "./custom-page/PagedTableFooter";
+import type { ShellAction } from "./page-templates/PageShell";
 
 type Operator =
   | "contains"
@@ -55,7 +59,12 @@ type ServerData = {
   supported?: { filters?: boolean; sorting?: boolean };
   onQueryChange: (query: GridQuery) => void;
 };
+type WorkspaceView = { lines: boolean; alternateColumns: boolean; striped: boolean; hover: boolean };
+type ColumnDropMarker = { target: number; side: "before" | "after"; x: number; y: number; height: number };
+const workspaceDefaults: WorkspaceView = { lines: true, alternateColumns: false, striped: true, hover: true };
+
 type GridSettings = {
+  workspaceView?: WorkspaceView;
   order: number[];
   hidden: number[];
   /** The viewer chose the visible columns: `hidden` wins over the page's `initialHidden` defaults. */
@@ -71,6 +80,8 @@ type EditedRow = { key: string; values: Record<string, string> };
 type Props = TableHTMLAttributes<HTMLTableElement> & {
   children?: ReactNode;
   gridId?: string;
+  /** A caller may isolate local layout settings by account; null keeps them in memory only. */
+  settingsOwner?: string | null;
   initialColumnWidths?: number[];
   /** Tenant layout defaults for frozen columns, keyed by source column index. */
   initialPinned?: Record<number, "left" | "right">;
@@ -79,6 +90,9 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   minimumColumnWidths?: number[];
   fillColumns?: boolean;
   externalPagination?: boolean;
+  workspaceSettings?: boolean;
+  settingsContainer?: HTMLElement | null;
+  clientWorkspaceFooter?: { refresh?: ShellAction; loading?: boolean; meta?: { label: string; value: string }[] };
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
   fixedPageSize?: number;
   hideSearch?: boolean;
@@ -125,6 +139,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   hideColumnChooser?: boolean;
   /** Hides the pivot view tool (toolbar and view menu). */
   hidePivot?: boolean;
+  /** Optional entry point when the toolbar is docked and the parent owns a pivot menu item. */
+  pivotToggleRef?: MutableRefObject<(() => void) | null>;
   /** Receives the grid's export functions while mounted, so the page can offer them (e.g. CSV in the actions menu). */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
   /**
@@ -149,7 +165,7 @@ function GridExportCommand({ run }: { run: () => Promise<void> }) {
   return null;
 }
 /** Width of the `selectable` checkbox column (approved list draft). */
-const selectColumnWidth = 34;
+const legacySelectColumnWidth = 34;
 const defaultSettings: GridSettings = {
   order: [],
   hidden: [],
@@ -307,7 +323,8 @@ const enLabels: typeof trLabels = {
   downloadXlsx: "Download XLSX",
   downloadCsv: "Download CSV",
 };
-function readSettings(key: string): GridSettings {
+function readSettings(key: string | null): GridSettings {
+  if (key === null) return defaultSettings;
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(key) || "null");
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
@@ -367,7 +384,12 @@ function readSettings(key: string): GridSettings {
     )
       ? Number(saved.pageSize)
       : defaultSettings.pageSize;
+    const rawView = saved.workspaceView as Partial<WorkspaceView> | undefined;
+    const workspaceView = rawView && typeof rawView === "object" ? {
+      lines: rawView.lines !== false, alternateColumns: rawView.alternateColumns === true, striped: rawView.striped !== false, hover: rawView.hover !== false,
+    } : undefined;
     return {
+      workspaceView,
       order: indexes(saved.order),
       hidden: indexes(saved.hidden),
       hiddenSet: saved.hiddenSet === true || indexes(saved.hidden).length > 0,
@@ -496,12 +518,16 @@ function toolbarWraps(toolbar: HTMLElement, row: HTMLElement) {
 export default function AdvancedDataGrid({
   children,
   gridId,
+  settingsOwner,
   initialColumnWidths,
   initialPinned,
   initialHidden,
   minimumColumnWidths,
   fillColumns = false,
   externalPagination = false,
+  workspaceSettings,
+  settingsContainer,
+  clientWorkspaceFooter,
   fixedPageSize,
   hideSearch = false,
   enableRowSelection = true,
@@ -524,6 +550,7 @@ export default function AdvancedDataGrid({
   hideExportCommand = false,
   hideColumnChooser = false,
   hidePivot = false,
+  pivotToggleRef,
   exportActionsRef,
   toolbarToggles,
   ...tableProps
@@ -538,11 +565,15 @@ export default function AdvancedDataGrid({
         : typeof tableElement?.props.className === "string"
           ? tableElement.props.className
           : "table";
-  const storageKey = `nexora.grid.${gridId || `${tableClass}.${reactId}`}`;
+  const settingsGridId = gridId || `${tableClass}.${reactId}`;
+  const settingsStorageKey = settingsOwner === null ? null : settingsOwner === undefined
+    ? `nexora.grid.${settingsGridId}`
+    : `nexora.grid.user.v1:${JSON.stringify([settingsOwner, settingsGridId])}`;
+  const storageKey = settingsStorageKey ?? `nexora.grid.session.${reactId}`;
   const [settingsState, setSettingsState] = useState<{
       key: string;
       value: GridSettings;
-    }>(() => ({ key: storageKey, value: readSettings(storageKey) })),
+    }>(() => ({ key: storageKey, value: readSettings(settingsStorageKey) })),
     [query, setQuery] = useState(""),
     [filters, setFilters] = useState<Record<number, FilterRule>>({}),
     [filterLogic, setFilterLogic] = useState<"and" | "or">("and"),
@@ -591,11 +622,11 @@ export default function AdvancedDataGrid({
   const settings =
     settingsState.key === storageKey
       ? settingsState.value
-      : readSettings(storageKey);
+      : readSettings(settingsStorageKey);
   function setSettings(update: React.SetStateAction<GridSettings>) {
     setSettingsState((current) => {
       const base =
-          current.key === storageKey ? current.value : readSettings(storageKey),
+          current.key === storageKey ? current.value : readSettings(settingsStorageKey),
         value = typeof update === "function" ? update(base) : update;
       return { key: storageKey, value };
     });
@@ -607,9 +638,25 @@ export default function AdvancedDataGrid({
     startX: number;
     startWidth: number;
   } | null>(null);
+  const dragColumnRef = useRef<number | null>(null);
+  const [columnDropMarker, setColumnDropMarker] = useState<ColumnDropMarker | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fixedWorkspaceLane = Boolean(workspaceSettings && selectable);
+  const [gridViewportWidth, setGridViewportWidth] = useState(0);
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (!fixedWorkspaceLane || !scroll) return;
+    const measure = () => setGridViewportWidth(scroll.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroll);
+    return () => observer.disconnect();
+  }, [fixedWorkspaceLane]);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const [footerColumns, setFooterColumns] = useState(false);
+  const [clientSettingsHost, setClientSettingsHost] = useState<HTMLDivElement | null>(null);
   const cancelEditRef = useRef(false);
   const viewButtonRef = useRef<HTMLButtonElement>(null);
   const viewMenuRef = useRef<HTMLDivElement>(null);
@@ -619,7 +666,9 @@ export default function AdvancedDataGrid({
   useEffect(() => {
     const openFilters = () => {
       if (filtersMenuRef.current?.closest(".workspace-view[hidden]")) return;
-      if (filtersMenuRef.current) filtersMenuRef.current.open = true;
+      const filterMenu = filtersMenuRef.current;
+      if (!filterMenu) return;
+      filterMenu.open = true;
     };
     window.addEventListener("nexora:grid-open-filters", openFilters);
     return () => window.removeEventListener("nexora:grid-open-filters", openFilters);
@@ -627,24 +676,24 @@ export default function AdvancedDataGrid({
   useEffect(() => {
     const closeMenusOnOutsidePointer = (event: PointerEvent) => {
       const toolbar = toolbarRef.current;
-      if (!toolbar || !(event.target instanceof Node)) return;
-      toolbar
-        .querySelectorAll<HTMLDetailsElement>(".advanced-grid-menu[open]")
-        .forEach((menu) => {
+      if (!(event.target instanceof Node)) return;
+      const menus = new Set(toolbar?.querySelectorAll<HTMLDetailsElement>(".advanced-grid-menu[open]"));
+      if (columnsMenuRef.current?.open) menus.add(columnsMenuRef.current);
+      menus.forEach((menu) => {
           if (!menu.contains(event.target as Node)) menu.open = false;
         });
     };
     const closeMenusOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      const menu = toolbarRef.current?.querySelector<HTMLDetailsElement>(
-        ".advanced-grid-menu[open]",
-      );
+      const columnMenu = columnsMenuRef.current;
+      const inlineMenu = toolbarRef.current?.querySelector<HTMLDetailsElement>(".advanced-grid-menu[open]");
+      const menu = workspaceSettings && inlineMenu ? inlineMenu : columnMenu?.open ? columnMenu : inlineMenu;
       if (!menu) return;
       menu.open = false;
       event.stopPropagation();
       // Opened from the collapsed "Görünüm" menu: hand focus back to its trigger.
-      if (toolbarRef.current?.classList.contains(collapsedToolsClass))
-        viewButtonRef.current?.focus();
+      if (menu.classList.contains("list-workspace-settings-menu")) menu.querySelector("summary")?.focus();
+      else if (toolbarRef.current?.classList.contains(collapsedToolsClass)) viewButtonRef.current?.focus();
     };
     document.addEventListener("pointerdown", closeMenusOnOutsidePointer, true);
     document.addEventListener("keydown", closeMenusOnEscape, true);
@@ -652,7 +701,7 @@ export default function AdvancedDataGrid({
       document.removeEventListener("pointerdown", closeMenusOnOutsidePointer, true);
       document.removeEventListener("keydown", closeMenusOnEscape, true);
     };
-  }, []);
+  }, [workspaceSettings]);
   const remoteQuery = (overrides: Partial<GridQuery>) =>
     serverData?.onQueryChange({
       search: query,
@@ -666,14 +715,14 @@ export default function AdvancedDataGrid({
     });
   useEffect(() => {
     if (settingsState.key !== storageKey)
-      setSettingsState({ key: storageKey, value: readSettings(storageKey) });
-  }, [settingsState.key, storageKey]);
+      setSettingsState({ key: storageKey, value: readSettings(settingsStorageKey) });
+  }, [settingsState.key, settingsStorageKey, storageKey]);
   useEffect(() => {
-    if (settingsState.key !== storageKey) return;
+    if (settingsStorageKey === null || settingsState.key !== storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(settingsState.value));
+      localStorage.setItem(settingsStorageKey, JSON.stringify(settingsState.value));
     } catch {}
-  }, [settingsState, storageKey]);
+  }, [settingsState, settingsStorageKey, storageKey]);
   useEffect(() => {
     if (serverData?.search !== undefined) setQuery(serverData.search);
   }, [serverData?.search]);
@@ -745,8 +794,12 @@ export default function AdvancedDataGrid({
   );
   const columns = headerCells.map((cell, index) => ({
     index,
-    label: textOf(cell.props.children).trim() || `${labels.row} ${index + 1}`,
+    label: String(cell.props["aria-label"] || textOf(cell.props.children)).trim() || `${labels.row} ${index + 1}`,
+    utility: cell.props["data-grid-utility"] === true || cell.props["data-grid-utility"] === "menu",
+    dedicatedMenu: cell.props["data-grid-utility"] === "menu",
   }));
+  const utilityColumn = columns.find((column) => column.utility)?.index;
+  const configurableColumns = columns.filter((column) => !column.dedicatedMenu);
   const rows: Row[] = tbody
     ? Children.toArray(tbody.props.children).flatMap((node, sourceIndex) => {
         if (!asElement(node) || node.type !== "tr") return [];
@@ -789,12 +842,16 @@ export default function AdvancedDataGrid({
       (index, i) =>
         index < columns.length && settings.order.indexOf(index) === i,
     );
-    return [
+    const order = [
       ...valid,
       ...columns.map((x) => x.index).filter((index) => !valid.includes(index)),
     ];
-  }, [settings.order, columns.length]);
-  const hiddenIndexes = settings.hiddenSet ? settings.hidden : (initialHidden ?? settings.hidden);
+    // The row menu stays last, even if an older layout saved it elsewhere.
+    return utilityColumn === undefined ? order : [...order.filter((index) => index !== utilityColumn), utilityColumn];
+  }, [settings.order, columns.length, utilityColumn]);
+  // Previously saved layouts could hide the menu when it was still in the column chooser.
+  const hiddenIndexes = (settings.hiddenSet ? settings.hidden : (initialHidden ?? settings.hidden))
+    .filter((index) => !columns[index]?.dedicatedMenu);
   const visibleColumns = columnOrder.filter(
     (index) => !hiddenIndexes.includes(index),
   );
@@ -879,6 +936,7 @@ export default function AdvancedDataGrid({
   const inlineSelection = enableRowSelection && !selectable,
     selectionEnabled = enableRowSelection || selectable,
     selectColumns = selectable ? 1 : 0,
+    selectColumnWidth = workspaceSettings ? WORKSPACE_SELECTION_COLUMN_WIDTH : legacySelectColumnWidth,
     selectedPageKeys = visiblePageKeys.filter((key) => selected.has(key)),
     somePageSelected = selectedPageKeys.length > 0 && !allPageSelected;
   // A row the page marks as its current record (aria-current / aria-selected) is the keyboard's starting row
@@ -1037,9 +1095,29 @@ export default function AdvancedDataGrid({
     ),
   );
   function pinnedSide(index: number): "left" | "right" | undefined {
+    if (index === utilityColumn) return "right";
     const side = settings.pinned[index] ?? initialPinned?.[index];
     return side === "left" || side === "right" ? side : undefined;
   }
+  // A 100% table stretches even a width/maxWidth-constrained checkbox column. Put spare pixels in
+  // data columns explicitly, leaving the selection and row-action columns fixed. Use those same
+  // painted widths for sticky offsets and drag start, but never save the calculated stretch.
+  const displayWidths = [...widths];
+  const naturalTableWidth = selectColumns * selectColumnWidth + visibleColumns.reduce((sum, index) => sum + widths[index], 0);
+  if (fixedWorkspaceLane && gridViewportWidth > naturalTableWidth) {
+    const unpinned = visibleColumns.filter(index => !columns[index]?.utility && !pinnedSide(index));
+    const automaticallySized = unpinned.filter(index => settings.widths[index] === undefined);
+    const expandable = automaticallySized.length ? automaticallySized : unpinned.length ? unpinned : visibleColumns.filter(index => !columns[index]?.utility);
+    const totalWeight = expandable.reduce((sum, index) => sum + widths[index], 0);
+    const spare = gridViewportWidth - naturalTableWidth;
+    let weight = 0;
+    for (const index of expandable) {
+      const before = Math.floor(spare * weight / totalWeight);
+      weight += widths[index];
+      displayWidths[index] += Math.floor(spare * weight / totalWeight) - before;
+    }
+  }
+  const paintedTableWidth = selectColumns * selectColumnWidth + visibleColumns.reduce((sum, index) => sum + displayWidths[index], 0);
   function pinStyle(index: number): CSSProperties {
     const side = pinnedSide(index);
     if (!side) return {};
@@ -1052,7 +1130,7 @@ export default function AdvancedDataGrid({
             visibleColumns.indexOf(column) < visibleColumns.indexOf(index),
         )
         .reduce(
-          (sum, column) => sum + (widths[column] || 160),
+          (sum, column) => sum + (displayWidths[column] || 160),
           selectColumns * selectColumnWidth,
         );
       return { position: "sticky", left: offset, zIndex: 3 };
@@ -1063,19 +1141,20 @@ export default function AdvancedDataGrid({
           pinnedSide(column) === "right" &&
           visibleColumns.indexOf(column) > visibleColumns.indexOf(index),
       )
-      .reduce((sum, column) => sum + (widths[column] || 160), 0);
+      .reduce((sum, column) => sum + (displayWidths[column] || 160), 0);
     return { position: "sticky", right: offset, zIndex: 3 };
   }
   function cellStyle(index: number, isHeader = false): CSSProperties {
     return {
-      width: widths[index],
-      minWidth: widths[index],
-      ...(fillColumns ? {} : { maxWidth: widths[index] }),
+      width: displayWidths[index],
+      minWidth: displayWidths[index],
+      ...(fillColumns ? {} : { maxWidth: displayWidths[index] }),
       ...pinStyle(index),
-      ...(pinnedSide(index)
+      // In the workbench, pinned data cells use the same appearance (including row selection) as the rest of the grid.
+      ...(pinnedSide(index) && !workspaceSettings
         ? { background: "var(--erp-surface, #fff)" }
         : {}),
-      ...(isHeader ? { top: 0, zIndex: pinnedSide(index) ? 5 : 4 } : {}),
+      ...(isHeader ? { top: columns[index]?.dedicatedMenu ? "auto" : 0, zIndex: pinnedSide(index) ? 5 : 4 } : {}),
       ...(pinnedSide(index) && isHeader
         ? { background: "var(--erp-surface-soft, #f4f6f9)" }
         : {}),
@@ -1089,22 +1168,20 @@ export default function AdvancedDataGrid({
     scrollRef.current?.scrollTo({ top: 0 });
   }
   function canSort(index: number) {
-    return !serverData || (serverData.supported?.sorting !== false &&
-      (!serverData.sortableColumns || serverData.sortableColumns.includes(index)));
+    return !columns[index]?.utility && (!serverData || (serverData.supported?.sorting !== false &&
+      (!serverData.sortableColumns || serverData.sortableColumns.includes(index))));
   }
   function toggleSort(index: number, event: ReactMouseEvent) {
     if (!canSort(index)) return;
     const existing = sorts.find((rule) => rule.index === index);
-    const next: SortRule = existing
-      ? { index, direction: existing.direction === "asc" ? "desc" : "asc" }
-      : { index, direction: "asc" };
-    const updated = serverData
-      ? [next]
-      : event.shiftKey
-        ? existing
-          ? sorts.map((rule) => (rule.index === index ? next : rule))
-          : [...sorts, next]
-        : [next];
+    const next: SortRule | null = workspaceSettings && existing?.direction === "desc"
+      ? null
+      : { index, direction: existing?.direction === "asc" ? "desc" : "asc" };
+    const updated = serverData || !event.shiftKey
+      ? next ? [next] : []
+      : existing
+        ? sorts.flatMap((rule) => rule.index === index ? next ? [next] : [] : [rule])
+        : next ? [...sorts, next] : sorts;
     setPage(1);
     setSorts(updated);
     resetScroll();
@@ -1116,7 +1193,7 @@ export default function AdvancedDataGrid({
     resizeRef.current = {
       index,
       startX: event.clientX,
-      startWidth: widths[index] || 160,
+      startWidth: displayWidths[index] || 160,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -1140,15 +1217,25 @@ export default function AdvancedDataGrid({
       event.currentTarget.releasePointerCapture(event.pointerId);
     } catch {}
   }
-  function moveColumn(from: number, to: number) {
-    if (from === to || headerComplex) return;
-    setSettings((current) => {
-      const order = [...columnOrder],
-        at = order.indexOf(from);
-      order.splice(at, 1);
-      order.splice(order.indexOf(to), 0, from);
-      return { ...current, order };
-    });
+  function moveColumn(from: number, to: number, side: ColumnDropMarker["side"] = "before") {
+    if (from === to || headerComplex || from === utilityColumn || to === utilityColumn ||
+      !columnOrder.includes(from) || !columnOrder.includes(to)) return;
+    const order = columnOrder.filter((index) => index !== from);
+    order.splice(order.indexOf(to) + (side === "after" ? 1 : 0), 0, from);
+    if (!order.every((index, position) => columnOrder[position] === index)) {
+      setSettings((current) => ({ ...current, order }));
+    }
+  }
+  function clearColumnDrag() {
+    dragColumnRef.current = null;
+    setColumnDropMarker(null);
+  }
+  function getColumnDropMarker(index: number, event: ReactDragEvent): ColumnDropMarker | null {
+    if (dragColumnRef.current === null || dragColumnRef.current === index) return null;
+    if (columns[index]?.utility) return null;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const side = event.clientX < rect.left + rect.width / 2 ? "before" : "after";
+    return { target: index, side, x: side === "before" ? rect.left : rect.right, y: rect.top, height: rect.height };
   }
   function toggleColumn(index: number) {
     setSettings((current) => {
@@ -1161,6 +1248,7 @@ export default function AdvancedDataGrid({
     });
   }
   function setPin(index: number, value: "left" | "right" | null) {
+    if (index === utilityColumn) return;
     setSettings((current) => {
       const pinned = { ...current.pinned };
       if (value) pinned[index] = value;
@@ -1486,7 +1574,7 @@ export default function AdvancedDataGrid({
   useEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar) return;
-    if (wrapToolbarTools) {
+    if (wrapToolbarTools || (workspaceSettings && !fullscreen)) {
       toolbar.classList.remove(collapsedToolsClass);
       setToolsCollapsed(false);
       return;
@@ -1524,7 +1612,7 @@ export default function AdvancedDataGrid({
       resizeObserver.disconnect();
       mutationObserver.disconnect();
     };
-  }, [toolbarContainer, fullscreen, externalToolbar, hideExport, exportInHeader, locale, hasGridTable, wrapToolbarTools]);
+  }, [toolbarContainer, fullscreen, externalToolbar, hideExport, exportInHeader, locale, hasGridTable, wrapToolbarTools, workspaceSettings]);
   useEffect(() => {
     if (!toolsCollapsed) setViewMenuOpen(false);
   }, [toolsCollapsed]);
@@ -1671,7 +1759,7 @@ export default function AdvancedDataGrid({
         {visibleColumns.map((index) => {
           const cell = raw[index];
           if (!cell) return null;
-          const sort = sorts.find((rule) => rule.index === index),
+          const sort = canSort(index) ? sorts.find((rule) => rule.index === index) : undefined,
             column = columns[index],
             isFirst = index === visibleColumns[0],
             hasSortButton = canSort(index) && typeof cell.props.children === "string" && !cell.props.onClick;
@@ -1723,20 +1811,58 @@ export default function AdvancedDataGrid({
               style: { ...cell.props.style, ...cellStyle(index, true) },
               scope: cell.props.scope ?? (cell.type === "th" ? "col" : undefined),
               "aria-label": cell.props["aria-label"] ?? (hasSortButton ? column?.label : undefined),
-              draggable: !headerComplex,
+              draggable: !headerComplex && !column?.utility,
               onDragStart: (event: ReactDragEvent) => {
+                if (headerComplex || column?.utility) return;
+                if (workspaceSettings) {
+                  dragColumnRef.current = index;
+                  setColumnDropMarker(null);
+                  // The native header preview covers neighbouring labels and repeats their sort icon.
+                  // Keep the insertion arrows as the only overlay while moving a column.
+                  if (typeof event.dataTransfer.setDragImage === "function") {
+                    const empty = document.createElement("canvas");
+                    empty.width = empty.height = 1;
+                    event.dataTransfer.setDragImage(empty, 0, 0);
+                  }
+                }
                 event.dataTransfer.setData("text/plain", String(index));
                 event.dataTransfer.effectAllowed = "move";
               },
               onDragOver: (event: ReactDragEvent) => {
-                if (!headerComplex) event.preventDefault();
-              },
-              onDrop: (event: ReactDragEvent) => {
-                event.preventDefault();
-                moveColumn(
-                  Number(event.dataTransfer.getData("text/plain")),
-                  index,
+                if (headerComplex) return;
+                if (!workspaceSettings) {
+                  event.preventDefault();
+                  return;
+                }
+                if (dragColumnRef.current === null) return;
+                const marker = getColumnDropMarker(index, event);
+                if (marker) {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                }
+                setColumnDropMarker((previous) =>
+                  previous && marker && previous.target === marker.target &&
+                    previous.side === marker.side && previous.x === marker.x &&
+                    previous.y === marker.y && previous.height === marker.height ? previous : marker,
                 );
+              },
+              onDragLeave: workspaceSettings ? (event: ReactDragEvent) => {
+                if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+                setColumnDropMarker((previous) => previous?.target === index ? null : previous);
+              } : undefined,
+              onDragEnd: workspaceSettings ? clearColumnDrag : undefined,
+              onDrop: (event: ReactDragEvent) => {
+                if (!workspaceSettings) {
+                  event.preventDefault();
+                  moveColumn(Number(event.dataTransfer.getData("text/plain")), index);
+                  return;
+                }
+                const source = dragColumnRef.current;
+                const marker = getColumnDropMarker(index, event);
+                clearColumnDrag();
+                if (source === null || !marker) return;
+                event.preventDefault();
+                moveColumn(source, marker.target, marker.side);
               },
               onClick: (event: ReactMouseEvent) => {
                 cell.props.onClick?.(event);
@@ -1999,9 +2125,145 @@ export default function AdvancedDataGrid({
     node === thead ? renderedHead : node === tbody ? renderedBody : node,
   );
   // In fullscreen the grid covers the page, so the toolbar must come back inside it.
-  const toolbarTarget = fullscreen ? null : toolbarContainer ?? null;
+  const dockSettingsInFooter = workspaceSettings && !fullscreen && !hideColumnChooser;
+  const footerSettings = dockSettingsInFooter ? settingsContainer ?? clientSettingsHost : null;
+  const toolbarTarget = fullscreen || dockSettingsInFooter ? null : toolbarContainer ?? null;
   const placeToolbar = (toolbar: ReactElement) =>
-    toolbarTarget ? createPortal(toolbar, toolbarTarget) : toolbar;
+    toolbarTarget ? createPortal(toolbar, toolbarTarget) : dockSettingsInFooter ? null : toolbar;
+  const pivotAllowed = !hidePivot && filteredRows.length > 0;
+  useImperativeHandle(pivotToggleRef, () => () => { if (pivotAllowed) setPivotOpen((value) => !value); }, [pivotAllowed]);
+  const workspaceView = settings.workspaceView ?? workspaceDefaults;
+  const appearanceOptions = workspaceSettings && <div className="list-workspace-view-options">
+    {([["lines", "Izgara çizgileri"], ["alternateColumns", "Dönüşümlü sütunlar"], ["striped", "Çizgili satırlar"], ["hover", "Fare üzerine geldiğinde"]] as const)
+      .map(([key, label]) => <label key={key}>
+        <span>{label}</span>
+        <input type="checkbox" role="switch" checked={workspaceView[key]} onChange={(event) => {
+          const checked = event.target.checked;
+          setSettings((current) => ({ ...current, workspaceView: { ...(current.workspaceView ?? workspaceDefaults), [key]: checked } }));
+        }} />
+      </label>)}
+  </div>;
+  const densitySetting = <label className="advanced-grid-density">
+    <span>{labels.density}</span>
+    <select value={settings.density} onChange={(event) =>
+      setSettings((current) => ({ ...current, density: event.target.value as GridSettings["density"] }))}>
+      <option value="compact">{labels.compact}</option>
+      <option value="normal">{labels.normal}</option>
+      <option value="comfortable">{labels.comfortable}</option>
+    </select>
+  </label>;
+  const visibleConfigurableCount = configurableColumns.filter((column) => !hiddenIndexes.includes(column.index)).length;
+  const visibilityToggle = (column: typeof columns[number]) => <label key={column.index} title={column.label}>
+    <input type="checkbox" checked={!hiddenIndexes.includes(column.index)}
+      disabled={!hiddenIndexes.includes(column.index) && visibleConfigurableCount <= 1}
+      onChange={() => toggleColumn(column.index)} />
+    <span>{column.label}</span>
+  </label>;
+  const widthAndPin = <>
+    <div className="advanced-grid-column-setting-head" aria-hidden="true">
+      <span>Sütun</span><span>Genişlik (px)</span><span>Sabitle</span>
+    </div>
+    {configurableColumns.map((column) => (
+      <div className="advanced-grid-column-setting" key={column.index}>
+        {visibilityToggle(column)}
+        <input className="advanced-grid-column-width" type="number"
+          min={Math.max(72, minimumColumnWidths?.[column.index] || 0)}
+          max="640" step="8" aria-label={column.label + " sütun genişliği piksel"}
+          title="Sütun genişliği (piksel)" value={widths[column.index] || 160}
+          onChange={(event) => {
+            const minimum = Math.max(72, minimumColumnWidths?.[column.index] || 0);
+            const nextWidth = Math.min(640, Math.max(minimum, Number(event.target.value) || minimum));
+            setSettings((current) => ({ ...current, widths: { ...current.widths, [column.index]: nextWidth } }));
+          }} />
+        <select aria-label={column.label + " pin"} value={pinnedSide(column.index) || ""} disabled={column.utility}
+          onChange={(event) => setPin(column.index, (event.target.value || null) as "left" | "right" | null)}>
+          <option value="">—</option>
+          <option value="left">{labels.pinLeft}</option>
+          <option value="right">{labels.pinRight}</option>
+        </select>
+      </div>
+    ))}
+  </>;
+  const resetGridSettings = () => setSettings(defaultSettings);
+  const fitVisibleColumns = () => {
+    const table = scrollRef.current?.querySelector<HTMLTableElement>("table.advanced-grid-table");
+    const header = table?.tHead?.rows[0];
+    if (!table || !header) return;
+    const renderedRows = Array.from(table.tBodies).flatMap((body) =>
+      Array.from(body.rows).filter((row) => row.hasAttribute("data-grid-row") && row.cells.length === header.cells.length));
+    const range = table.ownerDocument.createRange();
+    const pixels = (value: string) => Number.parseFloat(value) || 0;
+    const naturalWidth = (cell: HTMLTableCellElement) => {
+      // Text ranges measure intrinsic text even when the cell currently ellipsizes it.
+      const textNodes = cell.ownerDocument.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      let textWidth = 0;
+      while (textNodes.nextNode()) {
+        range.selectNodeContents(textNodes.currentNode);
+        textWidth += range.getBoundingClientRect().width;
+      }
+      const icons = Array.from(cell.querySelectorAll("svg"));
+      const iconsWidth = icons.reduce((sum, icon) => sum + icon.getBoundingClientRect().width + 5, 0);
+      const style = getComputedStyle(cell);
+      return textWidth + iconsWidth + pixels(style.paddingInlineStart) + pixels(style.paddingInlineEnd) + 12;
+    };
+    const changes: Record<number, number> = {};
+    visibleColumns.forEach((index, position) => {
+      if (columns[index]?.utility) return;
+      const cellIndex = selectColumns + position;
+      const cells = [header.cells[cellIndex], ...renderedRows.map((row) => row.cells[cellIndex])];
+      const natural = Math.max(0, ...cells.filter(Boolean).map(naturalWidth));
+      const minimum = Math.max(72, minimumColumnWidths?.[index] ?? 0);
+      changes[index] = Math.min(640, Math.max(minimum, Math.ceil(natural)));
+    });
+    setSettings((state) => ({ ...state, widths: { ...state.widths, ...changes } }));
+    if (columnsMenuRef.current) {
+      columnsMenuRef.current.open = false;
+      columnsMenuRef.current.querySelector("summary")?.focus();
+    }
+  };
+  const columnSettings = hideColumnChooser ? null : (
+    <details className={footerSettings ? "advanced-grid-menu list-workspace-settings-menu" : "advanced-grid-menu"}
+      data-grid-tool={!footerSettings || undefined} ref={columnsMenuRef}
+      onToggle={footerSettings ? (event) => {
+        if (!event.currentTarget.open) setFooterColumns(false);
+      } : undefined}>
+      <summary aria-label={footerSettings ? "Görünüm ayarları" : undefined} title={footerSettings ? "Görünüm ayarları" : undefined}>
+        {footerSettings ? <><Settings size={16} aria-hidden="true" /><ChevronDown size={13} aria-hidden="true" /></>
+          : <><Columns3 size={15} aria-hidden="true" />{labels.columns}</>}
+      </summary>
+      {footerSettings ? <div className="advanced-grid-popover advanced-grid-columns list-workspace-appearance">
+        <header className="list-workspace-appearance-heading" data-overview={!footerColumns || undefined}><h3>{footerColumns ? "Sütunları elle düzenle" : "Görünüm ayarları"}</h3></header>
+        <div className="list-workspace-appearance-body">
+          <div className="list-workspace-appearance-main" hidden={footerColumns}>
+            {appearanceOptions}
+            {densitySetting}
+            <fieldset className="list-workspace-visible-columns">
+              <legend>Görünen sütunlar</legend>
+              <div>{configurableColumns.map(visibilityToggle)}</div>
+            </fieldset>
+            <button className="list-workspace-manual-columns" type="button" onClick={() => setFooterColumns(true)}>
+              <SlidersHorizontal size={13} aria-hidden="true" /> Elle düzenle
+            </button>
+          </div>
+          <div className="list-workspace-appearance-detail" hidden={!footerColumns}>
+            {footerColumns && <div className="list-workspace-column-detail" role="group" aria-label="Sütun genişliği ve sabitleme">{widthAndPin}</div>}
+          </div>
+        </div>
+        <footer className="list-workspace-appearance-actions">
+          <button type="button" onClick={resetGridSettings}>Sıfırla</button>
+          {footerColumns
+            ? <button type="button" onClick={() => setFooterColumns(false)}><ChevronLeft size={14} aria-hidden="true" /> Görünüme dön</button>
+            : <button type="button" onClick={fitVisibleColumns}><MoveHorizontal size={14} aria-hidden="true" /> Sütunları ayarla</button>}
+        </footer>
+      </div> : <div className="advanced-grid-popover advanced-grid-columns">
+        <h3>{labels.columns}</h3>
+        {appearanceOptions}
+        {densitySetting}
+        {widthAndPin}
+        <div className="advanced-grid-filter-actions"><button type="button" onClick={resetGridSettings}>{labels.reset}</button></div>
+      </div>}
+    </details>
+  );
   const gridCount = <span className="advanced-grid-count">
     {totalRows} {labels.rows}
     {selectedRows.length > 0 && <b>{selectedRows.length} {labels.selected}</b>}
@@ -2038,6 +2300,10 @@ export default function AdvancedDataGrid({
   return (
     <div
       className={`advanced-grid ${settings.density} ${fullscreen ? "is-fullscreen" : ""}`}
+      data-workspace-lines={workspaceSettings ? workspaceView.lines : undefined}
+      data-workspace-columns={workspaceSettings ? workspaceView.alternateColumns : undefined}
+      data-workspace-stripes={workspaceSettings ? workspaceView.striped : undefined}
+      data-workspace-hover={workspaceSettings ? workspaceView.hover : undefined}
       data-server-hide-footer={
         serverData?.hideFooter || externalPagination || undefined
       }
@@ -2046,6 +2312,15 @@ export default function AdvancedDataGrid({
     >
       {!hideExportCommand && <GridExportCommand run={exportExcel} />}
       {headerExport}
+      {workspaceSettings && columnDropMarker && createPortal(
+        <span
+          aria-hidden="true"
+          className="list-workspace-column-drop-marker"
+          style={{ left: columnDropMarker.x, top: columnDropMarker.y, height: columnDropMarker.height }}
+        />,
+        document.body,
+      )}
+      {footerSettings && columnSettings && createPortal(columnSettings, footerSettings)}
       {placeToolbar(
       <div
         className={`advanced-grid-toolbar${toolbarTarget ? " is-external" : ""}${toolsCollapsed ? ` ${collapsedToolsClass}` : ""}`}
@@ -2150,91 +2425,7 @@ export default function AdvancedDataGrid({
             </div>
           </details>
         )}
-        {!hideColumnChooser && (
-        <details className="advanced-grid-menu" data-grid-tool ref={columnsMenuRef}>
-          <summary><Columns3 size={15} aria-hidden="true" />{labels.columns}</summary>
-          <div className="advanced-grid-popover advanced-grid-columns">
-            <h3>{labels.columns}</h3>
-            <label className="advanced-grid-density">
-              <span>{labels.density}</span>
-              <select
-                value={settings.density}
-                onChange={(event) =>
-                  setSettings((current) => ({
-                    ...current,
-                    density: event.target.value as GridSettings["density"],
-                  }))
-                }
-              >
-                <option value="compact">{labels.compact}</option>
-                <option value="normal">{labels.normal}</option>
-                <option value="comfortable">{labels.comfortable}</option>
-              </select>
-            </label>
-            <div className="advanced-grid-column-setting-head" aria-hidden="true">
-              <span>Sütun</span>
-              <span>Genişlik (px)</span>
-              <span>Sabitle</span>
-            </div>
-            {columns.map((column) => (
-              <div className="advanced-grid-column-setting" key={column.index}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={!hiddenIndexes.includes(column.index)}
-                    disabled={
-                      !hiddenIndexes.includes(column.index) &&
-                      visibleColumns.length <= 1
-                    }
-                    onChange={() => toggleColumn(column.index)}
-                  />
-                  {column.label}
-                </label>
-                <input
-                  className="advanced-grid-column-width"
-                  type="number"
-                  min={Math.max(72, minimumColumnWidths?.[column.index] || 0)}
-                  max="640"
-                  step="8"
-                  aria-label={`${column.label} sütun genişliği piksel`}
-                  title="Sütun genişliği (piksel)"
-                  value={widths[column.index] || 160}
-                  onChange={(event) => {
-                    const minimum = Math.max(72, minimumColumnWidths?.[column.index] || 0);
-                    const nextWidth = Math.min(640, Math.max(minimum, Number(event.target.value) || minimum));
-                    setSettings((current) => ({
-                      ...current,
-                      widths: { ...current.widths, [column.index]: nextWidth },
-                    }));
-                  }}
-                />
-                <select
-                  aria-label={`${column.label} pin`}
-                  value={pinnedSide(column.index) || ""}
-                  onChange={(event) =>
-                    setPin(
-                      column.index,
-                      (event.target.value || null) as "left" | "right" | null,
-                    )
-                  }
-                >
-                  <option value="">—</option>
-                  <option value="left">{labels.pinLeft}</option>
-                  <option value="right">{labels.pinRight}</option>
-                </select>
-              </div>
-            ))}
-            <div className="advanced-grid-filter-actions">
-              <button
-                type="button"
-                onClick={() => setSettings(defaultSettings)}
-              >
-                {labels.reset}
-              </button>
-            </div>
-          </div>
-        </details>
-        )}
+        {!footerSettings && columnSettings}
         {toolbarToggles?.map((toggle) => (
           <button
             key={toggle.id}
@@ -2410,7 +2601,7 @@ export default function AdvancedDataGrid({
                   {filterEntries.length > 0 && <b>{filterEntries.length}</b>}
                 </button>
               )}
-              {!hideColumnChooser && (
+              {!hideColumnChooser && !footerSettings && (
               <button
                 type="button"
                 role="menuitem"
@@ -2660,8 +2851,13 @@ export default function AdvancedDataGrid({
           {...(tableElement?.props || tableProps)}
           className={`${tableClass} erp-table advanced-grid-table`}
           data-density={settings.density}
+          style={fixedWorkspaceLane ? { ...(tableElement?.props.style ?? tableProps.style), width: paintedTableWidth, minWidth: paintedTableWidth } : (tableElement?.props.style ?? tableProps.style)}
         >
-          {finalChildren}
+          {fixedWorkspaceLane ? <>
+            {finalChildren.filter((node) => asElement(node) && node.type === "caption")}
+            <colgroup><col style={{ width: selectColumnWidth }} />{visibleColumns.map((index) => <col key={index} style={{ width: displayWidths[index] }} />)}</colgroup>
+            {finalChildren.filter((node) => !asElement(node) || (node.type !== "caption" && node.type !== "colgroup"))}
+          </> : finalChildren}
         </table>
       </div>
       {selectable && bulkActions?.length && selectedPageKeys.length > 0 ? (
@@ -2781,7 +2977,11 @@ export default function AdvancedDataGrid({
           )}
         </section>
       )}
-      {!hideFooter && <div className="advanced-grid-footer" hidden={serverData?.hideFooter || externalPagination}>
+      {clientWorkspaceFooter && !fullscreen && !hideFooter && !serverData && !externalPagination &&
+        <PagedTableFooter workspace page={currentPage} pageSize={pageSize} total={totalRows} meta={clientWorkspaceFooter.meta ?? []} onPage={goPage}
+          onPageSize={fixedPageSize ? undefined : updatePageSize} refresh={clientWorkspaceFooter.refresh} loading={clientWorkspaceFooter.loading}
+          settings={dockSettingsInFooter ? <div className="list-workspace-settings" ref={setClientSettingsHost} /> : undefined} />}
+      {(!clientWorkspaceFooter || fullscreen) && !hideFooter && <div className="advanced-grid-footer" hidden={serverData?.hideFooter || externalPagination}>
         <span className="advanced-grid-status" aria-live="polite">
           {totalRows ? start + 1 : 0}–{Math.min(start + pageSize, totalRows)} / {totalRows} {labels.rows}
           {virtualized && <b> · {labels.virtualized}</b>}

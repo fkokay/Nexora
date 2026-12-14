@@ -1,11 +1,18 @@
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { Ban, CheckCircle2, Eye, FilterX, History, PlusCircle } from "lucide-react";
+import "./list-workspace.css";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
-import { ListModeContext, ShellSearchContext, useListMode } from "./listResponsive";
+import { ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, useListMode } from "./listResponsive";
 import { useFillHeight } from "./useFillHeight";
+import { WorkspaceFilterGlyph } from "../list-page/WorkspaceFilterGlyph";
+import { workspaceLeadingLaneStyle } from "../list-page/listWorkspaceGeometry";
+import { useListWorkspaceHeight } from "./useListWorkspaceHeight";
+import { InlineListMetricContext } from "../custom-page/MetricCard";
 import { deliveryFilterChips, drawsSomething, hasSinglePurchaseReturnIndicator, isHiddenInput, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
 
 const inputIds = (component: Component) => Array.isArray(component.props?.inputs)
   ? component.props.inputs.filter((id): id is string => typeof id === "string") : [];
+
 
 /**
  * Liste kalıbı: ortak kabuk içinde `above` → göstergeler → süzgeçler → [liste | detay paneli] → `below`. Bileşenleri
@@ -15,20 +22,31 @@ const inputIds = (component: Component) => Array.isArray(component.props?.inputs
  * Detay yeri kart grubu da olabilir (aynı yerde çizilir). Yalnız gizli girişler taşıyan `above` / `below` sarmalayıcı çizmez (girişler yine
  * kapsamda kalsın diye çizicisinden geçer). Pencereler gövdenin sonunda çizilir; kapalı pencere bir şey çizmez.
  */
-export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey }: {
+export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false }: {
   layout: ListLayout<C>; render: (component: C, isDetail?: boolean) => ReactNode; title: string; count: number | null;
   actions: ShellAction[]; detailOpen: boolean; notices?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
   commands?: ShellCommandsProps;
   screenKey?: string;
+  headerSearch?: ReactNode;
+  workspaceKind?: "customers" | "inventory-stock" | "standard-list";
+  filtersRequired?: boolean;
+  hasFilterFields: boolean;
+  isFilterControlVisible?: (component: C) => boolean;
+  filterReset?: { enabled: boolean; run: () => void };
+  reportTotals?: ReactNode;
+  recordFacts?: ReactNode;
+  /** A filter control at the leading edge does not move when its sidebar is opened. */
+  fullWidthToolbar?: boolean;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const filterId = useId();
+  const [filtersOpen, setFiltersOpen] = useState(() => filtersRequired || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 880px)").matches);
   const mode = useListMode(listRef);
   const mainRef = useRef<HTMLDivElement>(null);
   const stacked = useListMode(mainRef) !== "full";
-  const showDetail = !!layout.detail && detailOpen;
   const draw = (component: C) => render(component);
-  useFillHeight(listRef, mode !== "cards" && !stacked);
   const striped = layout.list.props?.striped === true;
   // `hideOnMobile`: kart kipinde (dar kutu) bileşen çizilmez.
   const visible = <T extends Component>(items: T[]) => (mode === "cards" ? items.filter((item) => item.props?.hideOnMobile !== true) : items);
@@ -54,30 +72,101 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const controlsWithContent = aboveControls.length > 0;
   const afterControlAlerts = controlsWithContent ? aboveContent.filter((item) => item.type === "alert") : [];
   const remainingAbove = controlsWithContent ? aboveContent.filter((item) => item.type !== "alert") : aboveContent;
-  const filters = layout.filters && visible([layout.filters]).length > 0 ? layout.filters : null;
+  const filterControlVisible = (component: C) => isFilterControlVisible?.(component) ?? true;
+  const filters = layout.filters && filterControlVisible(layout.filters) && visible([layout.filters]).length > 0 ? layout.filters : null;
   const aboveControlsWithFilters = aboveControls.length > 0 && !!filters;
   const detail = layout.detail && visible([layout.detail]).length > 0 ? layout.detail : null;
-  return <div className="list-template" data-level={templateLevel(layout)}>
-    <PageShell title={title} crumbs={[]} count={count} titleAside={titleBadges.length > 0 ? <span className="list-template-title-badges">{titleBadges.map(draw)}</span> : undefined} actions={actions} {...commands}>
+  const useStandardWorkspace = workspaceKind !== undefined;
+  const workspace = useStandardWorkspace || (headerSearch != null && !!filters && !aboveControlsWithFilters);
+  const hasSidebarFields = !!filters && hasFilterFields;
+  const hasInlineFilters = aboveControls.some((component) => filterControlVisible(component) &&
+    (component.type === "input" || inputIds(component).some((id) => {
+      const input = inputById.get(id);
+      return !!input && !isHiddenInput(input) && filterControlVisible(input);
+    })));
+  const visibleMetrics = indicators.filter(filterControlVisible);
+  const explicitReport = screenKey === "customer-ledger" || screenKey === "finance-trial-balance";
+  const metricFilters = workspaceKind === "standard-list" && !explicitReport && screenKey !== "sales-deliveries"
+    ? visibleMetrics.filter((item) => typeof item.props?.filterInput === "string" && typeof item.props.filterValue === "string" && item.props.filterValue !== "") : [];
+  // Keep report- and workflow-relevant information without reinstating summary cards.
+  // The reference screens already have their intended lean presentation.
+  const metricTotals = workspaceKind === "standard-list" && !explicitReport && !reportTotals
+    && screenKey !== "inventory-stock-movements" && screenKey !== "crm-opportunities" && screenKey !== "sales-deliveries"
+    ? visibleMetrics.filter((item) => !metricFilters.includes(item)) : [];
+  const hasSidebarFilters = hasSidebarFields || (useStandardWorkspace && hasInlineFilters) || metricFilters.length > 0;
+  const showDetail = !workspace && !!detail && detailOpen;
+  const drawAboveControl = (item: C) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>;
+  const footerRefresh = workspace ? actions.find((action) => action.command === "refresh") : undefined;
+  useFillHeight(listRef, !workspace && mode !== "cards" && !stacked);
+  useListWorkspaceHeight(workspaceRef, workspace);
+  const main = <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
+        <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}><ListWorkspaceRefreshContext.Provider value={footerRefresh}>{render(layout.list)}</ListWorkspaceRefreshContext.Provider></ListModeContext.Provider></ShellSearchContext.Provider></div>
+        {showDetail && detail && <div className="list-template-detail">{render(detail, true)}</div>}
+      </div>;
+  const drawToolbar = (toolbar?: ReactNode) => <div className="list-workspace-commands">
+    {hasSidebarFilters && <span className="list-workspace-filter-lane"><button className="list-workspace-filter-toggle" type="button" aria-label="Filtre paneli"
+      title="Filtre paneli" aria-expanded={filtersOpen} aria-controls={filterId} onClick={() => setFiltersOpen((open) => !open)}>
+      <WorkspaceFilterGlyph />
+    </button></span>}
+    {toolbar}
+  </div>;
+  const spanToolbar = fullWidthToolbar && hasSidebarFilters;
+  const drawBody = (toolbar?: ReactNode) => <>
       {notices}
       {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(draw)}</div> : remainingAbove.map(draw)}
       {claimed.map(draw)}
-      {indicators.length > 0 && <div className={`list-template-indicators${compactIndicator ? " is-compact" : ""}`}>{indicators.map(draw)}</div>}
-      {aboveControls.length > 0 && <div className={`list-template-control-row${bandChips ? " list-template-filter-band list-v2 nx-filter-panel" : ""}`}
+      {!workspace && indicators.length > 0 && <div className={`list-template-indicators${compactIndicator ? " is-compact" : ""}`}>{indicators.map(draw)}</div>}
+      {!useStandardWorkspace && aboveControls.length > 0 && <div className={`list-template-control-row${bandChips ? " list-template-filter-band list-v2 nx-filter-panel" : ""}`}
         role={bandChips ? "group" : undefined} aria-label={bandChips ? "İrsaliye süzgeçleri" : undefined}>
         {bandChips && filters && <div className="list-template-filters">{draw(filters)}</div>}
-        {aboveControls.map((item) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>)}
+        {aboveControls.map(drawAboveControl)}
         {!bandChips && filters && <div className="list-template-filters">{draw(filters)}</div>}
         {bandChips && <div className="list-template-band-chips">{draw(bandChips)}</div>}
       </div>}
       {afterControlAlerts.length > 0 && <div className="list-template-above list-template-after-controls">{afterControlAlerts.map(draw)}</div>}
-      {filters && !aboveControlsWithFilters && <div className="list-template-filters">{draw(filters)}</div>}
-      <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
-        <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}>{render(layout.list)}</ListModeContext.Provider></ShellSearchContext.Provider></div>
-        {showDetail && detail && <div className="list-template-detail">{render(detail, true)}</div>}
-      </div>
+      {filters && !workspace && !aboveControlsWithFilters && <div className="list-template-filters">{draw(filters)}</div>}
+      {workspace ? <div className="list-workspace" ref={workspaceRef} style={workspaceLeadingLaneStyle} data-filters-open={hasSidebarFilters && filtersOpen} data-full-width-toolbar={spanToolbar || undefined}>
+        {spanToolbar && drawToolbar(toolbar)}
+        {hasSidebarFilters && <aside className="list-workspace-filters" id={filterId} aria-label="Filtre paneli" hidden={!filtersOpen}>
+          <div className="list-workspace-filter-header">
+            <h2>Filtre</h2>
+            {filterReset && <button type="button" className="list-workspace-filter-reset" disabled={!filterReset.enabled} onClick={filterReset.run}>
+              <FilterX size={14} aria-hidden="true" /> Sıfırla
+            </button>}
+          </div>
+          {useStandardWorkspace && hasInlineFilters && <div className="list-workspace-extra-filters">
+            {aboveControls.map(drawAboveControl)}
+          </div>}
+          {hasSidebarFields && filters && <div className="list-template-filters">{draw(filters)}</div>}
+          {metricFilters.length > 0 && <div className="list-workspace-metric-filters" role="group" aria-label="Hızlı filtreler">
+            <InlineListMetricContext.Provider value>{metricFilters.map(draw)}</InlineListMetricContext.Provider>
+          </div>}
+        </aside>}
+        <div className="list-workspace-results">
+          {!spanToolbar && drawToolbar(toolbar)}
+          {main}
+          {reportTotals ?? (metricTotals.length > 0 && <div className="list-workspace-metric-totals" role="group" aria-label="Liste özeti">
+            <InlineListMetricContext.Provider value>{metricTotals.map(draw)}</InlineListMetricContext.Provider>
+          </div>)}
+        </div>
+      </div> : main}
       {drawsSomething(below) ? <div className="list-template-below">{below.map(draw)}</div> : below.map(draw)}
+      {recordFacts}
       {layout.dialogs.map(draw)}
+  </>;
+  const availableActions = actions.filter((action) =>
+    action !== footerRefresh && (action.command !== "filter" || (!workspace && (hasSidebarFilters || hasInlineFilters))));
+  const workspaceActions = workspace ? availableActions.map((action) => {
+    const Icon = action.command === "view" ? Eye :
+      action.command === "pasifeAlDugmesi" || action.command === "devreDisiBirak" ? Ban :
+      action.command === "etkinlestirDugmesi" || action.command === "etkinlestir" ? CheckCircle2 :
+      action.command === "hareketGirDugmesi" ? PlusCircle :
+      action.command === "hareketlerDugmesi" ? History : null;
+    return Icon ? { ...action, icon: <Icon size={15} className="page-shell-action-icon" aria-hidden="true" /> } : action;
+  }) : availableActions;
+  return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={workspace || undefined}>
+    <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleBadges.length > 0 ? <span className="list-template-title-badges">{titleBadges.map(draw)}</span> : undefined} actions={workspaceActions} {...commands}
+      headerContent={headerSearch} groupedWorkspaceMenu={workspaceKind === "standard-list" ? undefined : workspace ? workspaceKind : undefined} renderBody={workspace ? drawBody : undefined}>{!workspace && drawBody()}
     </PageShell>
   </div>;
 }

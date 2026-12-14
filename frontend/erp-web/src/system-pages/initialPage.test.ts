@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { activeTenantKey, getInitialPage, readSystemPreview, tokenKey, workspaceStorageKey } from '../workspace-storage';
+import { activeTenantKey, getInitialPage, readSystemPreview, readWorkspaceTabs, tokenKey, workspaceStorageKey } from '../workspace-storage';
 import { systemPageAliasKeys, systemPageScreenKeys } from './systemPageKeys';
 
 const setQuery = (query: string) => window.history.replaceState(null, '', `/${query}`);
@@ -14,6 +14,15 @@ describe('getInitialPage ?page=', () => {
     localStorage.clear();
     sessionStorage.clear();
     setQuery('');
+  });
+
+  it.each(['customer-balance-report', 'customer-aging-report'])('opens and restores native customer report %s', (page) => {
+    setQuery('?page=' + page);
+    expect(getInitialPage(false)).toBe(page);
+    sessionStorage.setItem(workspaceStorageKey('t1'), JSON.stringify({ activePage: page, tabs: [{ id: page, label: 'Cari raporu' }] }));
+    setQuery('');
+    expect(getInitialPage(false)).toBe(page);
+    expect(readWorkspaceTabs('t1')).toEqual([{ id: page, label: 'Cari raporu' }]);
   });
 
   it('opens a known built-in page key before restoring the session', () => {

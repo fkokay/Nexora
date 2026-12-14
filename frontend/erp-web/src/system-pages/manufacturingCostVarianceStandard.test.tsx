@@ -1,3 +1,4 @@
+import { listRowAction } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -117,8 +118,9 @@ describe('Üretim maliyet analizi standart tanımı', { timeout: 30000 }, () => 
     expect(within(rowOf('URE-002')).getAllByText('—').length).toBeGreaterThan(0);
     // Tam döküm (fiilî toplam dahil) seçili emrin kart grubundadır; tablo yedi sütunla sınırlıdır.
     expect(rowOf('URE-001').textContent).not.toContain('1.785,00');
-    fireEvent.click(rowOf('URE-001').querySelector('td:not(.advanced-grid-select-cell)') as HTMLElement);
-    await waitFor(() => expect(document.querySelector('.tenant-page-detail')?.textContent).toContain('1.785,00'), T);
+    fireEvent.click(listRowAction(rowOf('URE-001'), 'Kayıt bilgileri'));
+    const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
+    expect(await within(details).findByText('1.785,00', {}, T)).toBeTruthy();
   });
 
   it('a changed date range reloads the report', async () => {

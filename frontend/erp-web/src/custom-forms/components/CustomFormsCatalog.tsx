@@ -11,6 +11,7 @@ import {
 import { useState, type ReactNode } from "react";
 import type { Field, Form, Submission } from "../types";
 import { getDefaultFieldValues, groupFieldsBySection, isFieldRequired, isFieldVisible } from "../types";
+import { ListFooter } from "../../list-page/ListFooter";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 
 type Props = {
@@ -93,7 +94,6 @@ export function CustomFormsCatalog({
             <p className="eyebrow">KULLANIMA HAZIR</p>
             <h2>Yayımlanmış formlar</h2>
           </div>
-          <span>{published.length} form</span>
         </div>
         {published.length === 0 ? (
           <div className="empty-state">
@@ -191,6 +191,7 @@ export function CustomFormsCatalog({
             })}
           </div>
         )}
+        <ListFooter><span>{published.length} form</span></ListFooter>
       </section>
       {catalogSelection && inspectorOpen && (() => {
         const formSubmissions = submissions.filter((item) => item.formId === catalogSelection.id);
@@ -244,7 +245,6 @@ export function CustomFormsCatalog({
               <p className="eyebrow">YÖNETİM</p>
               <h2>Taslaklar ve sürümler</h2>
             </div>
-            <span>{drafts.length} taslak</span>
           </div>
           {!admin && (
             <p className="forms-authoring-note" role="note">
@@ -328,6 +328,7 @@ export function CustomFormsCatalog({
               );
             })}
           </div>
+          <ListFooter><span>{drafts.length} taslak</span></ListFooter>
         </section>
       )}
       <section className="forms-section submissions-section" id="custom-form-submissions">
@@ -336,7 +337,6 @@ export function CustomFormsCatalog({
             <p className="eyebrow">YANITLAR</p>
             <h2>{admin ? "Form yanıtları" : "Gönderdiğim yanıtlar"}</h2>
           </div>
-          <span>{submissions.length} kayıt</span>
         </div>
         {submissions.length === 0 ? (
           <p className="empty-state compact">Henüz yanıt yok.</p>
@@ -427,6 +427,7 @@ export function CustomFormsCatalog({
             ))}
           </div>
         )}
+        <ListFooter><span>{submissions.length} kayıt</span></ListFooter>
       </section>
     </>
   );

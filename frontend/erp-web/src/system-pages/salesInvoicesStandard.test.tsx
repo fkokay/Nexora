@@ -1,3 +1,4 @@
+import { listRowAction } from './listRowMenu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setPageParams } from '../pageNavigation';
@@ -60,7 +61,7 @@ afterEach(() => { h.reset(); cleanup(); setPageParams(KEY, {}); });
 const openInvoice = async (code: string) => {
   const rowOf = () => screen.getAllByRole('row').find((item) => within(item).queryByText(code))!;
   await h.selectRow(code);
-  fireEvent.click(within(rowOf()).getByRole('button', { name: 'Tahsilat ve iadeler' }));
+  fireEvent.click(listRowAction(rowOf(), 'Tahsilat ve iadeler'));
   const dialog = await h.dialog(/^Satış faturası$/);
   await within(dialog).findByText(code, {}, T);
   return dialog;

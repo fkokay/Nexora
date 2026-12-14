@@ -1,3 +1,4 @@
+import { closeListRowMenu, listRowAction } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './salesCustomerRequestsOperations.fixture.json';
@@ -30,7 +31,7 @@ function respond(path: string, method: string): unknown {
 }
 
 const h = createHarness('sales-customer-requests', catalog);
-const rowAction = async (code: string, name: RegExp) => within(await h.row(code)).findByRole('button', { name }, T);
+const rowAction = async (code: string, name: RegExp) => listRowAction(await h.row(code), name);
 const off = (button: HTMLElement) => button.getAttribute('aria-disabled') ?? String((button as HTMLButtonElement).disabled);
 beforeEach(() => h.before());
 afterEach(() => h.after(['sales-quote-document']));
@@ -57,10 +58,13 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.writes()).toEqual([]);
   });
 
-  it('the side panel shows each line with its quantity and unit', async () => {
+  it('explicit record information shows each line with its quantity and unit', async () => {
     h.setup(respond);
     await h.select('ST-0011');
-    await waitFor(() => expect([...document.querySelectorAll('.tenant-page-compact li')].map((item) => item.textContent).join('|')).toContain('5 TOP'), T);
+    expect(screen.queryByRole('dialog', { name: 'Kayıt bilgileri' })).toBeNull();
+    fireEvent.click(await rowAction('ST-0011', /^Kayıt bilgileri$/));
+    const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
+    await waitFor(() => expect([...details.querySelectorAll('.tenant-page-compact li')].map((item) => item.textContent).join('|')).toContain('5 TOP'), T);
   });
 
   it('a quoted request cannot be edited, cancelled or deleted', async () => {
@@ -68,7 +72,22 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
     await h.select('ST-0010');
     expect(off(await rowAction('ST-0010', /^Düzenle/))).toBe('true');
     expect(off(await rowAction('ST-0010', /^Talebi iptal et/))).toBe('true');
-    expect(off(await rowAction('ST-0010', /^Sil/))).toBe('true');
+    expect(off(await rowAction('ST-0010', /^Sil$/))).toBe('true');
+    closeListRowMenu();
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('rejects a mixed bulk delete when a selected request already has a quote', async () => {
+    h.setup(respond);
+    const quotedRow = await h.row('ST-0010');
+    const openRow = await h.row('ST-0011');
+    fireEvent.click(within(quotedRow).getByRole('checkbox'));
+    fireEvent.click(within(openRow).getByRole('checkbox'));
+    const bulk = screen.getByRole('toolbar', { name: 'Toplu işlemler' });
+    fireEvent.click(within(bulk).getByRole('button', { name: 'Seçilenleri sil' }));
+    expect(await screen.findByText('Seçilen kayıtlardan en az biri silinemez. Seçimi değiştirin.', {}, T)).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(h.writes()).toEqual([]);
   });
 
   it('Talebi iptal et sends the reason', async () => {

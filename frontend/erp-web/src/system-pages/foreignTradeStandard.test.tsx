@@ -23,7 +23,7 @@ const standard = JSON.parse(readFileSync(resolve(process.cwd(), `../../src/Hosts
 
 const id = (n: number) => `44444444-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const DOC = '55555555-0000-0000-0000-000000000001';
-const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role })).replace(/=+$/, '')}.y`;
+const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role, tenant_id: 't1' })).replace(/=+$/, '')}.y`;
 
 const fileOf = (n: number, referenceCode: string, direction: 'Import' | 'Export', status: string, extra: Record<string, unknown> = {}) => {
   const row: Record<string, unknown> = {
@@ -161,7 +161,7 @@ const namesWhen = (check: (names: string[]) => void) => poll(() => {
   closeMenu();
   check(names);
 });
-const text = () => document.body.textContent ?? '';
+
 
 showAllGridColumns();
 beforeEach(() => {
@@ -181,17 +181,15 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
 
-  it('loads the first page of 50, the summary counts and Turkish labels', async () => {
+  it('loads the first page of 50 and Turkish labels without summary cards', async () => {
     setup();
     await cell('EXP-001');
     const list = gets('/api/foreign-trade/cases');
     expect(query(list[0].url).get('page')).toBe('1');
     expect(query(list[0].url).get('pageSize')).toBe('50');
     await waitFor(() => expect(gets('/api/foreign-trade/cases/summary')).toHaveLength(1), T);
-    // Özet metin dört göstergeye bölündü: toplam, sevkte, ulaştı (kapatılacak), kapandı.
-    await waitFor(() => expect(text()).toContain('Toplam dosya'), T);
-    for (const title of ['Sevkte', 'Ulaştı (kapatılacak)', 'Kapandı']) expect(text()).toContain(title);
-    expect(text()).not.toContain('Tümü 9 · İthalat 4');
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
+    expect(document.querySelector('.list-v2-count')).toBeNull();
     const draft = rowOf('EXP-001');
     expect(within(draft).getByText('İhracat')).toBeTruthy();
     expect(within(draft).getByText('Taslak')).toBeTruthy();
@@ -208,11 +206,13 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     await waitFor(() => expect(gets('/api/foreign-trade/cases/summary')).toHaveLength(1), T);
     let before = gets('/api/foreign-trade/cases').length;
     const filters = screen.getByRole('region', { name: 'Süzgeçler' });
-    fireEvent.change(within(filters).getByLabelText('Yön') as HTMLSelectElement, { target: { value: 'Import' } });
+    fireEvent.click(within(filters).getByRole('combobox', { name: 'Yön' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'İthalat' }, T));
     await waitFor(() => expect(gets('/api/foreign-trade/cases').length).toBeGreaterThan(before), T);
     expect(query(gets('/api/foreign-trade/cases').at(-1)!.url).get('direction')).toBe('Import');
     before = gets('/api/foreign-trade/cases').length;
-    fireEvent.change(within(filters).getByLabelText('Aşama') as HTMLSelectElement, { target: { value: 'Shipped' } });
+    fireEvent.click(within(filters).getByRole('combobox', { name: 'Aşama' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Sevkte' }, T));
     await waitFor(() => expect(gets('/api/foreign-trade/cases').length).toBeGreaterThan(before), T);
     const last = query(gets('/api/foreign-trade/cases').at(-1)!.url);
     expect(last.get('direction')).toBe('Import');
@@ -299,13 +299,13 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     expect(gets(`/api/foreign-trade/cases/${id(1)}`).length).toBeGreaterThan(records);
   });
 
-  it('Sevkte is disabled with a reason while prerequisites are missing; the panel lists them', async () => {
+  it('Sevkte is disabled and explains the missing prerequisites without a detail panel', async () => {
     setup();
     await select('EXP-002', 2);
     const item = await disabledItem(/Sevkte aşamasına geçir/);
     expect(item.getAttribute('title')).toContain('Önce dosyayı açıp planlanan sevk tarihi, beyan değeri ve Incoterms girin');
     closeMenu();
-    await waitFor(() => expect(text()).toContain('Sevke geçmek için gerekli'), T);
+    expect(document.querySelector('.list-template-detail')).toBeNull();
   });
 
   it('Sevkte dialog: an empty actual date is not sent (server uses today); a given date and carrier are', async () => {
@@ -338,7 +338,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     const item = await disabledItem(/Gümrükte aşamasına geçir/);
     expect(item.getAttribute('title')).toContain('Önce kayıtlı teslimat belgesini bu dosyaya bağlayın');
     closeMenu();
-    await waitFor(() => expect(text()).toContain('Gümrüğe geçmek için gerekli'), T);
+    expect(document.querySelector('.list-template-detail')).toBeNull();
 
     await select('IMP-005', 5);
     fireEvent.click(await enabledItem(/Gümrükte aşamasına geçir/));
@@ -369,7 +369,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     const item = await disabledItem(/^Kapat$/);
     expect(item.getAttribute('title')).toContain('Kapatmak için gerçek varış tarihi ve ithalatta bağlı mal kabul belgesi gerekir');
     closeMenu();
-    await waitFor(() => expect(text()).toContain('Kapatmak için gerekli'), T);
+    expect(document.querySelector('.list-template-detail')).toBeNull();
 
     // Bağlı mal kabul var ama gerçek varış tarihi yok: yine kapatılamaz (|| / && önceliği).
     await select('IMP-010', 10);
@@ -465,22 +465,15 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     expect(JSON.parse(last.body!)).toEqual({ files: [{ id: id(1) }, { id: id(11) }] });
   });
 
-  it('detail card: hidden until a row is selected, then stage badge, details, cancelled note, legal note', async () => {
+  it('keeps the list full width on selection in different document states', async () => {
     setup();
     await cell('EXP-001');
-    // Detay kartı seçim yokken çizilmez (liste tam genişlik).
-    expect(text()).not.toContain('Bir dosya seçin; özetini burada görün.');
     await select('IMP-005', 5);
-    await waitFor(() => expect(text()).toContain('Sevkte · sıradaki: Gümrükte'), T);
-    expect(text()).not.toContain('Bir dosya seçin; özetini burada görün.');
-    expect(text()).toContain('PO-001 · Berlin Makine GmbH');
-    expect(text()).toContain('DE → TR');
-    expect(text()).toContain('FOB');
-    expect(text()).toContain('26TR34001');
-    expect(text()).toContain('Bağlanmadı');
-    expect(text()).toContain('İç operasyon kaydıdır; resmî gümrük beyannamesi değildir.');
-    expect(text()).not.toContain('İptal edildi · sevk başlamadan kapatıldı');
+    expect(within(rowOf('IMP-005')).getByText('Sevkte')).toBeTruthy();
+    expect(document.querySelector('.list-template-detail')).toBeNull();
     await select('EXP-009', 9);
-    await waitFor(() => expect(text()).toContain('İptal edildi · sevk başlamadan kapatıldı'), T);
+    expect(within(rowOf('EXP-009')).getByText('İptal')).toBeTruthy();
+    expect(document.querySelector('.list-template-detail')).toBeNull();
+    expect(document.querySelector('.list-template-list.is-full-width')).toBeTruthy();
   });
 });

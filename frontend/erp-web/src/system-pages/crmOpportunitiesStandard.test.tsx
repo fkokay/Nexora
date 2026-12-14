@@ -28,7 +28,7 @@ const O1 = '33333333-0000-0000-0000-000000000001';
 const O2 = '33333333-0000-0000-0000-000000000002';
 const O3 = '33333333-0000-0000-0000-000000000003';
 const O4 = '33333333-0000-0000-0000-000000000004';
-const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role })).replace(/=+$/, '')}.y`;
+const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role, tenant_id: 't1' })).replace(/=+$/, '')}.y`;
 
 const opportunity = (id: string, code: string, name: string, stage: string, extra: Record<string, unknown> = {}) => ({
   id, code, name, customerId: 'c1', customerName: 'Akdeniz Gıda', stage, estimatedValue: 125000, currencyCode: 'TRY', probabilityPercent: 50,
@@ -63,11 +63,11 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(role = 'TenantAdmin') {
+function setup(role = 'TenantAdmin', source: 'standard' | 'override' = 'standard') {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
-        screenKey: KEY, source: 'standard', standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
+        screenKey: KEY, source, standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
     }
     if (endpoint === '/api/custom-pages/erp-operations') return catalog;
     const method = init?.method ?? 'GET';
@@ -127,7 +127,17 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
 
-  it('loads the first page of 50 and the metrics with one summary request', async () => {
+  it.each(['standard', 'override'] as const)('only flattens the built-in CRM list when source is %s', async (source) => {
+    setup('TenantAdmin', source);
+    const row = await cell('Depo otomasyonu');
+    const root = row.closest('main.tenant-custom-page');
+    expect(root?.getAttribute('data-flat-standard-list')).toBe(source === 'standard' ? 'standard-list' : null);
+    expect(root?.querySelector('.list-template-filters > .tenant-page-filter-bar')).toBeTruthy();
+    expect(!!root?.querySelector('.list-workspace-filters .tenant-page-filter-bar.is-sidebar')).toBe(source === 'standard');
+    expect(writes()).toEqual([]);
+  });
+
+  it('loads the first page of 50 and the Turkish labels without cards', async () => {
     setup();
     await cell('Depo otomasyonu');
     const list = gets('/api/crm/opportunities');
@@ -135,11 +145,8 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
     expect(query(list[0].url).get('page')).toBe('1');
     expect(query(list[0].url).get('pageSize')).toBe('50');
     await waitFor(() => expect(gets('/api/crm/opportunities/summary')).toHaveLength(1), T);
-    const text = () => document.body.textContent ?? '';
-    await waitFor(() => expect(text()).toContain('Takibi geçmiş'), T);
-    expect(text()).toContain('Açık fırsat');
-    expect(text()).toContain('tüm kayıtlar · TRY');
-    expect(text()).not.toContain('dövizde');
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
+    expect(document.querySelector('.list-v2-count')).toBeNull();
     // Aşama etiketleri Türkçe; sonraki takip yerel tarih + saat; boş takip boş hücre.
     expect(screen.getAllByText('İlk temas').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Müzakere').length).toBeGreaterThan(0);
@@ -147,11 +154,11 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
     expect(within(rowOf('Depo otomasyonu')).getByText('FRS-001')).toBeTruthy();
   });
 
-  it('the open value is one indicator: the other-currency count adds no extra hint', async () => {
+  it('does not render an indicator even when the API reports other currencies', async () => {
     summary = { ...baseSummary(), otherCurrencyCount: 2 };
     setup();
-    await waitFor(() => expect(document.body.textContent).toContain('tüm kayıtlar · TRY'), T);
-    expect(document.body.textContent).not.toContain('dövizde');
+    await cell('Depo otomasyonu');
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
   });
 
   it('the stage selection filters the list with the stage parameter', async () => {
@@ -159,8 +166,9 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
     await cell('Depo otomasyonu');
     const before = gets('/api/crm/opportunities').length;
     // Aşama, Süzgeç alanındaki seçim süzgecidir (filterBar `stage`).
-    const stage = within(screen.getByRole('region', { name: 'Süzgeçler' })).getByLabelText('Aşama') as HTMLSelectElement;
-    fireEvent.change(stage, { target: { value: 'Won' } });
+    const stage = within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('combobox', { name: 'Aşama' });
+    fireEvent.click(stage);
+    fireEvent.click(await screen.findByRole('option', { name: 'Kazanıldı' }, T));
     await waitFor(() => expect(gets('/api/crm/opportunities').length).toBeGreaterThan(before), T);
     const last = gets('/api/crm/opportunities').at(-1)!;
     expect(query(last.url).get('stage')).toBe('Won');
@@ -186,8 +194,19 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
   });
 
   // Aşama düğmeleri satır eylemidir: her satır yalnız sıradaki aşamayı ve (açıksa) Kaybedildi'yi çizer.
-  const rowButtons = (text: string) => within(rowOf(text)).queryAllByRole('button').filter((button) => !button.classList.contains('tenant-page-code-open')).map((button) => button.textContent?.trim() ?? '');
-  const rowButton = (text: string, name: RegExp) => within(rowOf(text)).getByRole('button', { name });
+  const rowButtons = (text: string) => {
+    const trigger = within(rowOf(text)).queryByRole('button', { name: 'Satır işlemleri' });
+    if (!trigger) return [];
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    const names = within(menu).getAllByRole('menuitem').map((item) => item.textContent?.trim() ?? '');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    return names;
+  };
+  const rowButton = (text: string, name: RegExp) => {
+    fireEvent.click(within(rowOf(text)).getByRole('button', { name: 'Satır işlemleri' }));
+    return screen.getByRole('menuitem', { name });
+  };
 
   it('each row offers only its next stage and Kaybedildi; closed rows offer none', async () => {
     setup();
@@ -251,21 +270,13 @@ describe('CRM Fırsatları standart tanımı', { timeout: 30000 }, () => {
     expect(writes()[0]).toMatchObject({ method: 'DELETE', url: `/api/crm/opportunities/${O1}` });
   });
 
-  it('detail card: key values, local follow-up time, stage path for open and a note for lost opportunities', async () => {
+  it('keeps all available width after selecting open and lost opportunities', async () => {
     setup();
-    await cell('Depo otomasyonu');
-    // Liste kalıbı: seçim yokken detay çizilmez; panel düğmesi yok.
-    expect(screen.queryByRole('button', { name: 'Detay paneli' })).toBeNull();
-    expect(document.querySelector('.list-template-detail')).toBeNull();
     await select('Depo otomasyonu');
-    await waitFor(() => expect(document.body.textContent).toContain('Kazanma olasılığı'), T);
-    const text = () => document.body.textContent ?? '';
-    expect(text()).toContain('Sonraki takip');
-    expect(text()).toContain('21.11.2026 12:30');
-    expect(text()).toContain('Akdeniz Gıda');
-    expect(text()).not.toContain('Kaybedildi · aşama geçmişi tutulmuyor');
+    expect(within(rowOf('Depo otomasyonu')).getByText('21.11.2026 12:30')).toBeTruthy();
+    expect(document.querySelector('.list-template-detail')).toBeNull();
     await select('Filo yenileme');
-    await waitFor(() => expect(text()).toContain('Kaybedildi · aşama geçmişi tutulmuyor'), T);
-
+    expect(document.querySelector('.list-template-detail')).toBeNull();
+    expect(document.querySelector('.list-template-list.is-full-width')).toBeTruthy();
   });
 });

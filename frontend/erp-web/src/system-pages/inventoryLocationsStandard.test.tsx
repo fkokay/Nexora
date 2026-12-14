@@ -98,9 +98,7 @@ const input = (id: string) => document.getElementById(`page-input-${id}`) as HTM
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const settle = (ms = 30) => new Promise((done) => setTimeout(done, ms));
 const cell = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td' });
-const detail = () => document.querySelector('.tenant-page-detail') as HTMLElement;
 const warehouseSelect = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('combobox', { name: 'Depo' }) as HTMLInputElement;
-const metric = (label: string) => screen.getByText(label, { selector: '.tenant-metric-label' }).closest('article')!.querySelector('strong')?.textContent;
 /** Depolar'dan geçiş: sayfa `warehouseId` parametresiyle açılır. */
 const openOn = async (warehouseId = W1, role = 'TenantAdmin') => {
   setPageParams(KEY, { warehouseId });
@@ -109,7 +107,11 @@ const openOn = async (warehouseId = W1, role = 'TenantAdmin') => {
 };
 const selectLocation = async (code = 'A-01-03') => {
   fireEvent.click(cell(code));
-  await waitFor(() => expect(detail().querySelector('h3')?.textContent).toBe(code === 'A-01' ? 'Raf A' : 'Raf A göz 3'), T);
+  await waitFor(() => expect(cell(code).closest('tr')?.classList.contains('is-selected')).toBe(true), T);
+};
+const locationMenu = async (code: string) => {
+  fireEvent.click(within(cell(code).closest('tr')!).getByRole('button', { name: 'Satır işlemleri' }));
+  return within(await screen.findByRole('menu', {}, T));
 };
 const moreItem = async (name: RegExp) => {
   fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' }));
@@ -133,15 +135,14 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
     expect(standard.version).toBe(3);
   });
 
-  it('opens on the first warehouse and shows the location, active and unlocated-card indicators', async () => {
+  it('opens on the first warehouse and keeps count and reconciliation without KPI cards', async () => {
     setup();
     await waitFor(() => expect(warehouseSelect().value).toBe('MRK · Merkez'), T);
     expect(gets(`/api/warehouses/${W2}/locations`)).toEqual([]);
     await screen.findByText('A-01', { selector: '.tenant-page-data-grid td' }, T);
     await waitFor(() => expect(gets(`/api/warehouses/${W1}/location-reconciliation`).length).toBeGreaterThan(0), T);
-    await waitFor(() => expect(metric('Konum')).toBe('2'), T);
-    expect(metric('Aktif')).toBe('2');
-    await waitFor(() => expect(metric('Konumsuz kalan kart')).toBe('1'), T);
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
+    expect(screen.getByText('Kayıtları göster 1–2 / Toplam 2')).toBeTruthy();
   });
 
   it('a hand-off from Depolar opens on that warehouse (page parameter wins over the stored filter)', async () => {
@@ -151,13 +152,12 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
     expect(gets(`/api/warehouses/${W2}/locations`)).toEqual([]);
   });
 
-  it('the card group asks for a selection, then shows the picked location', async () => {
+  it('a location selection keeps its details in the grid, not an automatic panel', async () => {
     await openOn();
-    expect(document.querySelector('.list-template-detail')).toBeNull();
     await selectLocation();
-    expect(document.querySelector('.list-template-detail')).not.toBeNull();
-    const panel = detail().querySelector('.nx-detail-facts') as HTMLElement;
-    expect(Array.from(panel.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual(['Konum kodu', 'Konum adı', 'Durum']);
+    expect(document.querySelector('.list-template-detail')).toBeNull();
+    expect(cell('A-01-03').closest('tr')?.textContent).toContain('Raf A göz 3');
+    expect(writes()).toEqual([]);
   });
 
   it('Düzenle opens the window filled from the row; save sends the full PUT with the row version', async () => {
@@ -195,7 +195,7 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
   it('Pasife al row action saves the row as passive after confirmation', async () => {
     await openOn();
     await selectLocation('A-01');
-    fireEvent.click(within(cell('A-01').closest('tr') as HTMLElement).getByRole('button', { name: 'Pasife al' }));
+    fireEvent.click((await locationMenu('A-01')).getByRole('menuitem', { name: 'Pasife al' }));
     const dialog = await screen.findByRole('alertdialog', {}, T);
     expect(dialog.textContent).toContain('A-01 · Raf A pasife alınsın mı?');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Onayla' }));
@@ -232,7 +232,8 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
     await settle(50);
     expect(command('new').getAttribute('aria-disabled')).toBe('true');
     expect(command('open').getAttribute('aria-disabled')).toBe('true');
-    expect(screen.queryByRole('button', { name: 'Pasife al' })).toBeNull();
+    expect(within(cell('A-01-03').closest('tr')!).queryByRole('button', { name: 'Satır işlemleri' })).toBeNull();
+    expect(writes()).toEqual([]);
     await moreItem(/Bakiyeler/);
     expect(await screen.findByRole('dialog', { name: 'Konum bakiyesi · A-01-03' }, T)).toBeTruthy();
   });

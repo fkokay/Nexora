@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useWorkspaceTabs } from './useWorkspaceTabs';
 import { workspaceStorageKey } from './workspace-storage';
 
@@ -86,5 +86,28 @@ describe('tab limit refused screen', () => {
     act(() => result.current.closeTabForBlockedOpen(dirtyId));
     expect(result.current.moduleTabs).toHaveLength(12);
     expect(result.current.moduleTabs.some((tab) => tab.id === dirtyId)).toBe(true);
+  });
+});
+
+describe('direct workspace links', () => {
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('keeps a directly opened Projects tab when another screen is opened', () => {
+    window.history.replaceState(null, '', '/?page=projects');
+    const { result } = setup();
+    expect(result.current.page).toBe('projects');
+    expect(result.current.moduleTabs).toEqual([{ id: 'projects', label: 'Projeler' }]);
+    act(() => { result.current.setPage('inventory-services'); });
+    expect(result.current.moduleTabs.map(tab => tab.id)).toEqual(['projects', 'inventory-services']);
+    act(() => { result.current.setPage('projects'); });
+    expect(result.current.moduleTabs.map(tab => tab.id)).toEqual(['projects', 'inventory-services']);
+  });
+
+  it('does not register a draft while it is opened as a standalone preview', () => {
+    window.history.replaceState(null, '', '/?page=customers&systemPreview=a5000000-0000-4000-8000-000000000001');
+    const { result } = setup();
+    expect(result.current.page).toBe('customers');
+    expect(result.current.moduleTabs).toEqual([]);
   });
 });

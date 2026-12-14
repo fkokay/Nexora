@@ -34,11 +34,17 @@ const line = (id: string, entryDate: string, direction: 'Debit' | 'Credit', amou
   balanceAmount: Math.abs(balance), balanceSide: balance > 0 ? 'B' : balance < 0 ? 'A' : '', foreignCurrencyCode: null, ...extra,
 });
 let foreign = false;
+let purchaseDocuments = false;
 const statement = (from: string, to: string) => ({
   customerId: C1, customerCode: 'C-1001', customerName: 'FATİH KOKAY', currencyCode: 'TRY', from, to,
   openingBalance: 12000, debitTotal: 210000, creditTotal: 35758, closingBalance: 186242, openingAmount: 12000, openingSide: 'B',
   closingAmount: 186242, closingSide: 'B', netMovement: 174242, openingAsOf: '2025-12-31', hasForeignCurrency: foreign,
   items: [
+    ...(purchaseDocuments ? [
+      line('p1', '2026-03-01', 'Credit', 1100, 10900, 'Sentetik alış faturası', { sourceType: 'PurchaseInvoice', sourceCode: 'QA-APM-0001', sourceOpenId: 'purchase-fixture' }),
+      line('p2', '2026-03-02', 'Debit', 400, 11300, 'Sentetik tedarikçi ödemesi', { sourceType: 'SupplierPayment', sourceCode: 'QA-PAY-0001', sourceOpenId: 'purchase-fixture' }),
+      line('p3', '2026-03-03', 'Credit', 10, 11290, 'Bağlantısız alış kaydı', { sourceType: 'PurchaseInvoice', sourceCode: 'QA-UNLINKED', sourceOpenId: null }),
+    ] : []),
     line('l1', '2026-03-05', 'Debit', 150000, 162000, 'Satış faturası SF-2026-0012',
       { sourceType: 'SalesInvoice', sourceId: 'si1', sourceCode: 'SF-2026-0012', sourceOpenId: 'si1' }),
     line('l2', '2026-04-12', 'Debit', 5000, 167000, 'Elle hareket · avans', { hasReversal: true }),
@@ -63,12 +69,12 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(customerId?: string) {
+function setup(customerId?: string, source: 'standard' | 'override' = 'standard') {
   setPageParams(KEY, customerId ? { customerId } : {});
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
-        screenKey: KEY, source: 'standard', standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
+        screenKey: KEY, source, standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
     }
     if (endpoint === '/api/custom-pages/erp-operations') return catalog;
     const method = init?.method ?? 'GET';
@@ -90,7 +96,7 @@ const range = (url: string) => { const params = new URLSearchParams(url.split('?
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const grid = () => document.querySelector('.tenant-page-data-grid') as HTMLElement;
 
-beforeEach(() => { calls = []; foreign = false; api.mockReset(); localStorage.clear(); });
+beforeEach(() => { calls = []; foreign = false; purchaseDocuments = false; api.mockReset(); localStorage.clear(); });
 afterEach(() => {
   for (let open = screen.queryByRole('alertdialog'); open; open = screen.queryByRole('alertdialog')) fireEvent.click(within(open).getAllByRole('button')[0]);
   cleanup();
@@ -103,65 +109,117 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
 
-  it('opens with the customer lookup and a hint; choosing a customer shows the statement for the year so far', async () => {
+  it('shows a quiet empty state; its action opens the popup and selecting a customer loads the statement', async () => {
     setup();
-    expect(await screen.findByText('Ekstreyi görmek için yukarıdan bir cari hesap seçin.', {}, T)).toBeTruthy();
-    const controls = document.querySelector('.list-template-control-row')!;
-    const hint = document.querySelector('.tenant-page-alert')!;
+    expect(await screen.findByText('Bir cari hesap seçin', {}, T)).toBeTruthy();
+    const controls = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const hint = document.querySelector('.customer-ledger-empty')!;
+    expect(within(hint as HTMLElement).getByRole('status').textContent).toContain('Bir cari hesap seçin');
+    const emptyTable = screen.getByRole('table', { name: 'Hesap hareketleri' });
+    expect(emptyTable.querySelectorAll('tbody tr')).toHaveLength(0);
+    expect(within(emptyTable).getAllByRole('columnheader').map((head) => head.getAttribute("aria-label") ?? head.textContent)).toEqual([
+      'Tarih', 'Belge türü', 'Belge no', 'Açıklama', 'Yön', 'Borç', 'Alacak', 'Bakiye', 'Ters kayıt', 'Ters çevrildi', 'İşlemler',
+    ]);
+    expect(controls.hasAttribute('hidden')).toBe(false);
+    const toggle = screen.getByRole('button', { name: 'Filtre paneli' });
+    const frame = controls.closest('.list-workspace')!;
+    const toolbar = frame.querySelector(".list-workspace-results > .list-workspace-commands");
+    expect(toolbar?.firstElementChild?.firstElementChild).toBe(toggle);
+    expect(screen.queryByRole("heading", { name: "Hesap hareketleri" })).toBeNull();
+    fireEvent.click(toggle);
+    expect(controls.hasAttribute('hidden')).toBe(true);
+    expect(toolbar?.firstElementChild?.firstElementChild).toBe(toggle);
+    fireEvent.click(toggle);
+    expect(controls.hasAttribute('hidden')).toBe(false);
+    expect(screen.getAllByRole('button', { name: 'Filtre paneli' })).toHaveLength(1);
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
+    expect(document.querySelector('.tenant-page-alert')).toBeNull();
     expect(controls.contains(input('cariSecimi'))).toBe(true);
+    expect(controls.closest('[data-ledger-standard]')).toBeTruthy();
     expect(controls.contains(input('baslangic'))).toBe(true);
     expect(controls.contains(input('bitis'))).toBe(true);
     expect(controls.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Adım göstergesi, cari listesi ve satır düğmesi yok; ekstre okunmaz.
     expect(screen.queryByRole('list', { name: 'Adımlar' })).toBeNull();
     expect(document.querySelector('.tenant-page-data-grid')).toBeNull();
+    expect(document.querySelector(".list-workspace-report-totals")).toBeNull();
     expect(screen.queryByRole('button', { name: /Ekstreyi gör/ })).toBeNull();
     expect(statements()).toEqual([]);
-    fireEvent.click(input('cariSecimi'));
-    fireEvent.click(await screen.findByRole('option', { name: /^FATİH KOKAY/ }, T));
+    fireEvent.click(within(hint as HTMLElement).getByRole('button', { name: 'Cari seç' }));
+    const popup = screen.getByRole('dialog', { name: 'Cari hesap seç' });
+    const pickerOption = await within(popup).findByRole('option', { name: /FATİH KOKAY/ }, T);
+    expect(pickerOption.textContent).toContain('C-1001');
+    fireEvent.click(pickerOption);
     await waitFor(() => expect(statements()).toHaveLength(1), T);
     expect(range(statements()[0].url)).toEqual([pageDateScope().yilBasi, today()]);
     await screen.findByText('Satış faturası SF-2026-0012', {}, T);
-    expect(screen.queryByText('Ekstreyi görmek için yukarıdan bir cari hesap seçin.')).toBeNull();
+    expect(screen.queryByText('Bir cari hesap seçin')).toBeNull();
+    expect(document.querySelector('.customer-ledger-empty-list')).toBeNull();
+    expect(grid()).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Cari değiştir/ })).toBeNull();
     // Cari araması sunucuda yapılır (cari.listele q).
     expect(calls.some((call) => call.url.split('?')[0] === '/api/customers')).toBe(true);
   });
 
-  it('scopes the wide cari lookup to the ledger screen and preserves keyboard selection and dates', async () => {
+  it('searches by code in the popup, restores focus on Escape and clears the selected account without issuing writes', async () => {
     setup();
-    const cari = await screen.findByRole('combobox', { name: 'Cari' }, T);
+    const cari = await screen.findByRole('button', { name: /^Cari$/ }, T);
     expect(cari.closest('[data-system-screen="customer-ledger"]')).toBeTruthy();
     expect(cari.closest('.tenant-page-form-card-cell')).toBeTruthy();
+    expect(cari.classList.contains('searchable-record-trigger--ellipsis')).toBe(true);
+    expect(cari.getAttribute('aria-haspopup')).toBe('dialog');
     expect(input('baslangic').required).toBe(true);
     expect(input('bitis').required).toBe(true);
     fireEvent.click(cari);
-    const option = await screen.findByRole('option', { name: /^FATİH KOKAY/ }, T);
-    fireEvent.keyDown(cari, { key: 'ArrowDown' });
-    expect(cari.getAttribute('aria-activedescendant')).toBe(option.id);
-    fireEvent.keyDown(cari, { key: 'Enter' });
-    expect(cari.getAttribute('aria-expanded')).toBe('false');
-    expect((cari as HTMLInputElement).value).toBe('FATİH KOKAY');
+    const popup = screen.getByRole('dialog', { name: 'Cari hesap seç' });
+    const search = within(popup).getByRole('searchbox', { name: 'Cari kodu veya unvanıyla ara' });
+    fireEvent.change(search, { target: { value: 'C-1001' } });
+    await waitFor(() => expect(calls.some(({url}) => new URLSearchParams(url.split('?')[1]).get('q') === 'C-1001')).toBe(true), T);
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Cari hesap seç' })).toBeNull();
+    expect(document.activeElement).toBe(cari);
+    expect(statements()).toHaveLength(0);
+    fireEvent.click(cari);
+    const reopened = screen.getByRole('dialog', { name: 'Cari hesap seç' });
+    const option = await within(reopened).findByRole('option', { name: /FATİH KOKAY/ }, T);
+    fireEvent.keyDown(within(reopened).getByRole('searchbox'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(option);
+    fireEvent.click(option);
     await waitFor(() => expect(statements()).toHaveLength(1), T);
+    expect(cari.textContent).toContain('FATİH KOKAY');
     expect(range(statements()[0].url)).toEqual([pageDateScope().yilBasi, today()]);
+    fireEvent.click(cari);
+    fireEvent.click(screen.getByRole('option', { name: /Cari seçimini kaldır/ }));
+    expect(await screen.findByText('Bir cari hesap seçin', {}, T)).toBeTruthy();
+    expect(grid()).toBeNull();
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
+    expect(document.querySelector(".list-workspace-report-totals")).toBeNull();
+    expect(statements()).toHaveLength(1);
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
   });
+
+  it('keeps a separately published company design and its original inline picker unchanged', async () => {
+    setup(undefined, 'override');
+    expect(await screen.findByRole('combobox', { name: 'Cari' }, T)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Cari$/ })).toBeNull();
+    expect(screen.getByText('Ekstreyi görmek için yukarıdan bir cari hesap seçin.')).toBeTruthy();
+    expect(document.querySelector('[data-ledger-standard]')).toBeNull();
+    expect(document.querySelector('.customer-ledger-empty-list')).toBeNull();
+    expect(statements()).toEqual([]);
+  });
+
   it('customerId page param shows the statement directly with the header, B/A columns and reversal status columns', async () => {
     setup(C1);
     await waitFor(() => expect(statements()).toHaveLength(1), T);
     await screen.findByText('Satış faturası SF-2026-0012', {}, T);
-    // Liste kalıbı: üç gösterge (borç toplamı, alacak toplamı, dönem sonu bakiye); cari başlığı ve açılış/net göstergeleri yok.
-    const header = document.body.textContent ?? '';
-    for (const label of ['Borç toplamı', 'Alacak toplamı', 'Dönem sonu bakiye']) expect(header).toContain(label);
-    expect(header).toContain('210.000,00');
-    expect(header).toContain('35.758,00');
-    expect(header).toContain('186.242,00');
-    expect(header).not.toContain('Dönem borç');
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
     const table = grid();
     for (const label of ['Borç', 'Alacak', 'Bakiye', 'Ters kayıt', 'Ters çevrildi']) expect(within(table).getAllByText(label).length).toBeGreaterThan(0);
+    expect([...document.querySelectorAll(".list-workspace-report-totals dd")].map((node) => node.textContent)).toEqual(['210.000,00 TRY', '35.758,00 TRY', '186.242,00 B TRY']);
     // Bakiye B/A birimiyle çizilir (balanceSide).
     expect(table.textContent).toMatch(/162\.000,00\s*B/);
-    // Başlık sayacı sayfasız ekstrenin satır sayısıdır ({{ekstre.satirSayisi}}).
-    await waitFor(() => expect(document.querySelector('.list-v2-title')?.textContent ?? '').toContain('4'), T);
+    expect(document.querySelector('.list-v2-count')).toBeNull();
+    expect(screen.getByText('Kayıtları göster 1–4 / Toplam 4')).toBeTruthy();
   });
 
   it('a line with a document draws one Belgeye git › that opens its legacy screen in a new tab; a manual line draws none', async () => {
@@ -175,12 +233,39 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
       const invoice = row(invoiceCell);
       const collection = row(screen.getByText('Tahsilat TH-2026-0004'));
       const manual = row(screen.getByText('Elle hareket · avans'));
-      expect(within(invoice).getAllByRole('button', { name: /Belgeye git/ })).toHaveLength(1);
-      expect(within(manual).queryAllByRole('button', { name: /Belgeye git/ })).toHaveLength(0);
+      expect(within(invoice).getByRole('button', { name: 'Satır işlemleri' })).toBeTruthy();
+      expect(within(manual).queryByRole('button', { name: 'Satır işlemleri' })).toBeNull();
       expect(within(collection).getByText('Tahsilat')).toBeTruthy();
-      fireEvent.click(within(collection).getByRole('button', { name: /Belgeye git/ }));
+      fireEvent.click(within(collection).getByRole('button', { name: 'Satır işlemleri' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /^Belgeye git\s*[>\u203a\u00bb]$/ }));
       await waitFor(() => expect(opened).toHaveLength(1), T);
       expect(opened[0]).toMatchObject({ page: 'sales-invoices', params: { invoiceId: 'si1', tab: 'transactions' }, replace: false, legacy: true });
+    } finally {
+      window.removeEventListener(OPEN_PAGE_EVENT, listen);
+    }
+  });
+
+  it('opens the same document from a purchase invoice or supplier payment number and leaves unlinked numbers as plain text', async () => {
+    purchaseDocuments = true;
+    const opened: WorkspaceOpenRequest[] = [];
+    const listen = (event: Event) => opened.push((event as CustomEvent<WorkspaceOpenRequest>).detail);
+    window.addEventListener(OPEN_PAGE_EVENT, listen);
+    try {
+      setup(C1);
+      const invoice = await screen.findByRole('button', { name: 'Belgeye git: QA-APM-0001' }, T);
+      const payment = screen.getByRole('button', { name: 'Belgeye git: QA-PAY-0001' });
+      const missing = screen.getByText('QA-UNLINKED');
+      expect(missing.closest('button')).toBeNull();
+      fireEvent.click(within(missing.closest('tr') as HTMLElement).getByRole('button', { name: 'Satır işlemleri' }));
+      expect(screen.getByRole('menuitem', { name: /^Belgeye git\s*[>\u203a\u00bb]$/ }).hasAttribute('disabled')).toBe(true);
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      fireEvent.click(invoice);
+      fireEvent.click(payment);
+      await waitFor(() => expect(opened).toHaveLength(2), T);
+      for (const request of opened) expect(request).toMatchObject({
+        page: 'sales-purchase-invoices', params: { invoiceId: 'purchase-fixture' }, replace: false, legacy: true,
+      });
+      expect(calls.every(({method}) => method === 'GET')).toBe(true);
     } finally {
       window.removeEventListener(OPEN_PAGE_EVENT, listen);
     }

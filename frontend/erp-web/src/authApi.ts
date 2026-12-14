@@ -6,6 +6,19 @@ const platformSessionKey = 'aierp.platformSession'
 
 let refreshInFlight: Promise<string | null> | null = null
 
+/** The claims only name a local preference bucket; they never authorize an API request. */
+export function sessionPreferenceOwner(token: string): string | null {
+  try {
+    const payload = token.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/')
+    if (!payload) return null
+    const { sub, tenant_id } = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')))
+    if (typeof sub !== 'string' || !sub.trim() || typeof tenant_id !== 'string' || !tenant_id.trim()) return null
+    return JSON.stringify([tenant_id, sub])
+  } catch {
+    return null
+  }
+}
+
 function tokenExpiresSoon(token: string, leewayMs = 60_000): boolean {
   try {
     const payload = token.split('.')[1]

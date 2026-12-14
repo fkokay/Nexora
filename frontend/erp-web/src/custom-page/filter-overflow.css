@@ -1,0 +1,36 @@
+/* Shared extra filter trigger and panel (standard lists and operational projects). */
+.tenant-page-filter-more-cell { position: relative; }
+.app-shell .tenant-page-filter-more { display: inline-flex; align-items: center; height: 30px; min-height: 0; padding: 0 10px; border: 1px dashed color-mix(in srgb, var(--nx-muted) 45%, var(--nx-surface)); border-radius: var(--nx-radius-control); color: var(--nx-primary-strong); background: transparent; box-shadow: none; font: 600 12.5px var(--nx-font); white-space: nowrap; cursor: pointer; }
+.app-shell .tenant-page-filter-more:hover, .app-shell .tenant-page-filter-more[aria-expanded="true"] { background: var(--nx-primary-soft); }
+.tenant-page-filter-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; display: grid; gap: 4px; width: 360px; max-width: calc(100vw - 32px); padding: 10px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); box-shadow: 0 10px 30px rgba(15, 27, 45, .14); }
+.tenant-page-filter-popover > b { color: var(--nx-text); font-size: 12.5px; }
+.tenant-page-filter-popover-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px; color: var(--nx-text); font-size: 12.5px; }
+.tenant-page-filter-popover-row > span { color: var(--nx-text); }
+.tenant-page-filter-popover-row .tenant-page-filter-range input { width: 80px; }
+
+.app-shell :is(.tenant-page-filter-bar, .operational-projects) .tenant-page-filter-clear { display: inline-flex; align-items: center; height: 30px; min-height: 0; padding: 0 10px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control); color: var(--nx-primary-strong); background: transparent; box-shadow: none; font: 600 12.5px var(--nx-font); cursor: pointer; }
+.app-shell :is(.tenant-page-filter-bar, .operational-projects) .tenant-page-filter-clear:hover:not(:disabled) { background: var(--nx-primary-soft); }
+.app-shell :is(.tenant-page-filter-bar, .operational-projects) .tenant-page-filter-clear:disabled { color: var(--nx-muted); cursor: default; opacity: .55; }
+
+html[data-theme="dark"] #root .app-shell .tenant-page-filter-popover select,
+html[data-theme="dark"] #root .app-shell .tenant-page-filter-popover .tenant-page-filter-toggle:not(.is-active) {
+  border-color: var(--nx-line) !important;
+  background-color: var(--nx-surface) !important;
+  color: var(--nx-text) !important;
+}
+html[data-theme="dark"] #root .app-shell .tenant-page-filter-popover select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e5eaf2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+@media (max-width: 767px) {
+  /* Anchor the panel to the full toolbar: even on wrapping rows the popover stays inside the page. */
+  .tenant-page-filter-bar .tenant-page-filter-row,
+  .operational-projects .list-v2-toolbar { position: relative; }
+  :is(.tenant-page-filter-bar, .operational-projects) .tenant-page-filter-more-cell { position: static; }
+  :is(.tenant-page-filter-bar, .operational-projects) .tenant-page-filter-popover {
+    box-sizing: border-box;
+    width: min(360px, 100%);
+    max-width: 100%;
+  }
+  .tenant-page-filter-popover-row:has(.tenant-page-filter-range) { flex-wrap: wrap; }
+}

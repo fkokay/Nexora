@@ -402,7 +402,6 @@ export default function CommercialContractsPage({
   return (
     <main className="contracts-page commercial-contracts-page list-v2 fh-page cf-page">
       <ContractsPageHeader
-        total={loading && contracts.length === 0 ? undefined : visibleContracts.length}
         canEdit={canEdit}
         canExport={visibleContracts.length > 0}
         tx={tx}

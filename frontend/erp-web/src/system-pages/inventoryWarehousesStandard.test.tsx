@@ -106,14 +106,17 @@ const input = (id: string) => document.getElementById(`page-input-${id}`) as HTM
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const cell = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td' });
 const rowOf = (text: string) => cell(text).closest('tr') as HTMLElement;
-const detail = () => document.querySelector('.tenant-page-detail') as HTMLElement;
+const openRowMenu = (name: string) => {
+  fireEvent.click(within(rowOf(name)).getByRole('button', { name: 'Satır işlemleri' }));
+  return within(screen.getByRole('menu'));
+};
 const openList = async (role = 'TenantAdmin') => {
   setup(role);
   await screen.findByText('Merkez', { selector: '.tenant-page-data-grid td' }, T);
 };
 const pick = async (name: string) => {
   fireEvent.click(cell(name));
-  await waitFor(() => expect(detail().querySelector('h3')?.textContent).toBe(name), T);
+  await waitFor(() => expect(rowOf(name).getAttribute('aria-current')).toBe('true'), T);
 };
 const save = async () => {
   const dialog = await screen.findByRole('dialog', {}, T);
@@ -149,24 +152,21 @@ describe('Depo Yönetimi standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(screen.queryByText('Merkez', { selector: '.tenant-page-data-grid td' })).toBeNull(), T);
     expect(cell('Yedek depo')).toBeTruthy();
     fireEvent.change(input('suzgec'), { target: { value: '' } });
-    const status = within(screen.getByRole('region', { name: 'Süzgeçler' })).getByLabelText('Durum') as HTMLSelectElement;
-    fireEvent.change(status, { target: { value: 'false' } });
+    const status = within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('combobox', { name: 'Durum' });
+    fireEvent.click(status);
+    fireEvent.click(await screen.findByRole('option', { name: 'Pasif' }, T));
     await waitFor(() => expect(screen.queryByText('Merkez', { selector: '.tenant-page-data-grid td' })).toBeNull(), T);
     expect(cell('Eski depo')).toBeTruthy();
     expect(gets('/api/warehouses')).toHaveLength(1);
   });
 
-  it('the card group asks for a selection, then shows the picked warehouse with its location count', async () => {
+  it('selects either warehouse without opening a side preview', async () => {
     await openList();
-    expect(document.querySelector('.list-template-detail')).toBeNull();
     await pick('Merkez');
-    expect(document.querySelector('.list-template-detail')).not.toBeNull();
-    await waitFor(() => expect(gets(`/api/warehouses/${W1}/locations`)).toHaveLength(1), T);
-    const metric = detail().querySelector('.nx-detail-metric') as HTMLElement;
-    expect(metric.querySelector('small')?.textContent).toBe('Konum sayısı');
-    await waitFor(() => expect(metric.querySelector('b')?.textContent).toBe('1'), T);
+    expect(document.querySelector('.list-template-detail')).toBeNull();
     await pick('Eski depo');
-    expect(within(detail()).getByText('Devre dışı depoda hareket girilemez.')).toBeTruthy();
+    expect(document.querySelector('.list-template-detail')).toBeNull();
+    expect(document.querySelector('.list-template-list.is-full-width')).toBeTruthy();
   });
 
   it('Yeni depo opens an empty window and posts one warehouse with only code and name', async () => {
@@ -210,8 +210,9 @@ describe('Depo Yönetimi standart tanımı', { timeout: 30000 }, () => {
   it('Pasife al posts the fixed status body after confirmation; a passive row offers Etkinleştir instead', async () => {
     await openList();
     await pick('Merkez');
-    expect(within(rowOf('Merkez')).queryByRole('button', { name: 'Etkinleştir' })).toBeNull();
-    fireEvent.click(within(rowOf('Merkez')).getByRole('button', { name: 'Pasife al' }));
+    const active = openRowMenu('Merkez');
+    expect(active.queryByRole('menuitem', { name: 'Etkinleştir' })).toBeNull();
+    fireEvent.click(active.getByRole('menuitem', { name: 'Pasife al' }));
     const dialog = await screen.findByRole('alertdialog', {}, T);
     expect(dialog.textContent).toContain('MRK · Merkez pasife alınsın mı?');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Onayla' }));
@@ -219,8 +220,9 @@ describe('Depo Yönetimi standart tanımı', { timeout: 30000 }, () => {
     expect(writes()[0]).toEqual({ method: 'POST', url: `/api/warehouses/${W1}/status`, body: '{"isActive":false,"confirmation":true}' });
 
     await pick('Eski depo');
-    expect(within(rowOf('Eski depo')).queryByRole('button', { name: 'Pasife al' })).toBeNull();
-    fireEvent.click(within(rowOf('Eski depo')).getByRole('button', { name: 'Etkinleştir' }));
+    const passive = openRowMenu('Eski depo');
+    expect(passive.queryByRole('menuitem', { name: 'Pasife al' })).toBeNull();
+    fireEvent.click(passive.getByRole('menuitem', { name: 'Etkinleştir' }));
     fireEvent.click(within(await screen.findByRole('alertdialog', {}, T)).getByRole('button', { name: 'Onayla' }));
     await waitFor(() => expect(writes()).toHaveLength(2), T);
     expect(writes()[1]).toEqual({ method: 'POST', url: `/api/warehouses/${W3}/status`, body: '{"isActive":true,"confirmation":true}' });
@@ -229,7 +231,7 @@ describe('Depo Yönetimi standart tanımı', { timeout: 30000 }, () => {
   it('Konumlar › opens Raf ve Konumlar with the warehouse as page parameter', async () => {
     await openList();
     await pick('Merkez');
-    fireEvent.click(within(rowOf('Merkez')).getByRole('button', { name: 'Konumlar ›' }));
+    fireEvent.click(openRowMenu('Merkez').getByRole('menuitem', { name: 'Konumlar ›' }));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'inventory-locations', params: { warehouseId: W1 }, replace: false });
   });

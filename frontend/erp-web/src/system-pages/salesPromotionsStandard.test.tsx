@@ -1,3 +1,4 @@
+import { listRowAction } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './salesPromotionsOperations.fixture.json';
@@ -34,7 +35,7 @@ function respond(path: string, method: string): unknown {
 }
 
 const h = createHarness('sales-promotions', catalog);
-const rowAction = async (name: RegExp) => within(await h.row('KMP-KIS')).findByRole('button', { name }, T);
+const rowAction = async (name: RegExp) => listRowAction(await h.row('KMP-KIS'), name);
 beforeEach(() => h.before());
 afterEach(() => h.after([]));
 

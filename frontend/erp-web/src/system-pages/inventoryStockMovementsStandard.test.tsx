@@ -122,7 +122,7 @@ const choose = async (name: string, option: RegExp) => {
   fireEvent.click(await screen.findByRole('option', { name: option }, T));
 };
 const grid = () => document.querySelector('.tenant-page-data-grid') as HTMLElement | null;
-const metricValue = (label: string) => screen.getByText(label, { selector: '.tenant-metric-label' }).closest('article')!.textContent ?? '';
+
 const HINT = 'Hareketleri görmek için yukarıdan bir stok seçin.';
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const CELL = { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' };
@@ -146,6 +146,9 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     setup();
     expect(await screen.findByText(HINT, {}, T)).toBeTruthy();
     await waitFor(() => expect(combo('Stok')).not.toBeNull(), T);
+    const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    expect(panel.hasAttribute('hidden')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Filtre paneli' }).getAttribute('aria-expanded')).toBe('true');
     expect(combo('Stok').getAttribute('placeholder')).toBe('Stok seçin');
     expect(combo('Depo')).not.toBeNull();
     expect(grid()).toBeNull();
@@ -154,7 +157,7 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByText('Mevcut', { selector: '.tenant-metric-label' })).toBeNull();
   });
 
-  it('choosing a stock shows its indicators and movements at once', async () => {
+  it('choosing a stock shows movements without summary cards', async () => {
     setup();
     await screen.findByText(HINT, {}, T);
     await choose('Stok', /Kalem/);
@@ -163,9 +166,7 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(query(first.url).get('page')).toBe('1');
     expect(query(first.url).get('pageSize')).toBe('50');
     await waitFor(() => expect(summaryCalls().map((call) => query(call.url).get('stockItemId'))).toEqual([S1]), T);
-    await waitFor(() => expect(metricValue('Mevcut')).toContain('1.100'), T);
-    expect(metricValue('Mevcut')).toContain('ADET');
-    expect(metricValue('Stok değeri')).toContain('5.500,00');
+    expect(document.querySelector('.list-template-indicators')).toBeNull();
     await screen.findByText('Hareket 1', CELL, T);
     expect(screen.queryByText(HINT)).toBeNull();
     expect(await screen.findByRole('button', { name: /Excel/ }, T)).toBeTruthy();
@@ -180,7 +181,7 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(summaryCalls(WAREHOUSE_BALANCES)).toHaveLength(1), T);
   });
 
-  it('the date range is sent as from / to, returns to page 1 and Temizle drops it', async () => {
+  it('the date range is sent as from / to, returns to page 1 and Sıfırla clears all filters', async () => {
     setup({ stockItemId: S1 });
     await screen.findByText('Hareket 1', CELL, T);
     const history = () => gets(`/api/stock/items/${S1}/transactions`);
@@ -194,14 +195,8 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(last().get('to')).toBe('2026-11-30'), T);
     expect(last().get('from')).toBe('2026-11-01');
     expect(last().get('page')).toBe('1');
-    // Tarih çipi yalnız tarihi kaldırır; Temizle stokla birlikte tarihi de boşaltır.
-    fireEvent.click(within(filters()).getByRole('button', { name: 'Tarih süzgecini kaldır' }));
-    await waitFor(() => expect(last().has('from')).toBe(false), T);
-    expect(last().has('to')).toBe(false);
     const start = () => within(filters()).getByLabelText('Tarih başlangıç') as HTMLInputElement;
-    fireEvent.change(start(), { target: { value: '05.11.2026' } });
-    await waitFor(() => expect(last().get('from')).toBe('2026-11-05'), T);
-    fireEvent.click(within(filters()).getByRole('button', { name: /Temizle/ }));
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
     await screen.findByText(HINT, {}, T);
     expect(start().value).toBe('');
     calls = [];
@@ -258,10 +253,15 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     movementRows = [movement(E1), movement('eeeeeeee-0000-0000-0000-000000000002', { hasReversal: true })];
     setup({ stockItemId: S1 });
     await screen.findByText('Hareket 1', CELL, T);
-    const reverseButton = (text: string) => within(readRow(text)).getByRole('button', { name: 'Ters kayıt' });
-    expect(reverseButton('Hareket 2').hasAttribute('disabled')).toBe(true);
-    expect(reverseButton('Hareket 2').getAttribute('title')).toBe('Bu hareket zaten ters kayıtla düzeltilmiş ya da kendisi bir ters kayıt.');
-    fireEvent.click(reverseButton('Hareket 1'));
+    const openRowMenu = (text: string) => {
+      fireEvent.click(within(readRow(text)).getByRole('button', { name: 'Satır işlemleri' }));
+      return screen.getByRole('menuitem', { name: 'Ters kayıt' });
+    };
+    const disabled = openRowMenu('Hareket 2');
+    expect(disabled.hasAttribute('disabled')).toBe(true);
+    expect(disabled.getAttribute('title')).toBe('Bu hareket zaten ters kayıtla düzeltilmiş ya da kendisi bir ters kayıt.');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    fireEvent.click(openRowMenu('Hareket 1'));
     const prompt = await screen.findByRole('alertdialog');
     expect(within(prompt).getByText('Ters kayıt gerekçesi')).toBeTruthy();
     fireEvent.change(within(prompt).getByRole('textbox'), { target: { value: 'Yanlış miktar' } });

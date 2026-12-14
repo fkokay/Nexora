@@ -3,23 +3,30 @@ import { DateInput } from "./DateInput";
 import { Search } from "lucide-react";
 import "../list-page/list-page-v2.css";
 import { SearchableSelect } from "./SearchableSelect";
+import { WorkspaceFilterSelect } from "./WorkspaceFilterSelect";
+import { FilterOverflow, FilterOverflowRow } from "./FilterOverflow";
 import { filterChips, fitFilters, isEmptyFilterValue, isRange, type FilterBarValues, type FilterValue, type ResolvedFilter } from "./filterBarModel";
+
+const TOGGLE_CHOICES = [{ value: "yes", label: "Evet" }, { value: "no", label: "Hayır" }] as const;
 
 /**
  * Süzgeç alanı (taslak 14): eski Stok Kartları süzgeç satırı gibi tek satır — arama kutusu, satırdaki süzgeçler ve fazlası
  * "＋ Daha fazla süzgeç (n)" açılır panelinde; etkin değerler satırdaki Temizle düğmesiyle sıfırlanır. Form kartının tek satır
  * diziliminin sınıflarını (`list-v2-*`) kullanır, böylece aynı görünür.
  */
-export function FilterBar({ search, values, filters, style, searchInputId, onSearch, onChange, onClearAll }: {
+export function FilterBar({ search, values, filters, style, searchInputId, onSearch, onChange, onClearAll, placement = "bar", toggleAsSelect = false }: {
   search: { placeholder: string; hint: string } | null;
   /** Arama kutusunun sabit kimliği (İşlem Çubuğu'nun Filtre komutu odaklanır); verilmezse üretilir. */
   searchInputId?: string;
+  placement?: "bar" | "sidebar";
+  toggleAsSelect?: boolean;
   values: FilterBarValues; filters: ResolvedFilter[]; style: CSSProperties;
   onSearch: (text: string) => void;
   onChange: (key: string, value: FilterValue | undefined) => void;
   onClearAll: () => void;
 }) {
   const baseId = useId();
+  const sidebar = placement === "sidebar";
   const [moreOpen, setMoreOpen] = useState(false);
   const [fitCount, setFitCount] = useState<number | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -31,22 +38,12 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
   const filterWidths = useRef(new Map<string, number>());
   const row = filters.filter((filter) => filter.place === "row");
   const staticMore = filters.filter((filter) => filter.place === "more");
-  const visibleRow = fitCount === null ? row : row.slice(0, fitCount);
+  const visibleRow = sidebar ? filters : fitCount === null ? row : row.slice(0, fitCount);
   const more = [...staticMore, ...row.slice(visibleRow.length)];
   const chips = filterChips(filters, values);
   const hasActiveValues = values.search.trim() !== "" || filters.some((filter) => !isEmptyFilterValue(values.values[filter.key]));
   useEffect(() => {
-    if (!moreOpen) return;
-    const close = (event: MouseEvent) => {
-      const target = event.target as Node;
-      // On a narrow row, closing the popover can move Clear before its click is delivered.
-      // Let Clear finish its own click before it closes the popover.
-      if (moreRef.current && !moreRef.current.contains(target) && !clearCellRef.current?.contains(target)) setMoreOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [moreOpen]);
-  useEffect(() => {
+    if (sidebar) return;
     const container = rowRef.current;
     if (!container) return;
     const measure = () => {
@@ -76,13 +73,18 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
     if (moreRef.current) observer.observe(moreRef.current);
     if (moreProbeRef.current) observer.observe(moreProbeRef.current);
     return () => observer.disconnect();
-  }, [filters, row.length, search]);
+  }, [filters, row.length, search, sidebar]);
   const field = (filter: ResolvedFilter, inPopover: boolean) => {
     const id = `${baseId}-${filter.key}`;
     const value = values.values[filter.key];
     const text = typeof value === "string" ? value : "";
     if (filter.kind === "toggle") {
       const active = value === true;
+      if (sidebar && toggleAsSelect) {
+        return <WorkspaceFilterSelect id={id} label={filter.label} value={active ? "yes" : "no"}
+          choices={TOGGLE_CHOICES} placeholder="Hayır" clearable={false}
+          onChange={(next) => onChange(filter.key, next === "yes" ? true : undefined)} />;
+      }
       return <div className="tenant-page-input tenant-page-input-checkbox">
         <label htmlFor={id} className={`tenant-page-filter-toggle${active ? " is-active" : ""}`}>
           <input id={id} type="checkbox" checked={active} onChange={(event) => onChange(filter.key, event.target.checked || undefined)} /><span>{filter.label}</span>
@@ -114,6 +116,11 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
           onChange={(next) => onChange(filter.key, next || undefined)} />
       </div>;
     }
+    if (sidebar && filter.kind === "select" && !filter.chips) {
+      return <WorkspaceFilterSelect id={id} label={filter.label} value={text} choices={filter.choices}
+        placeholder={filter.key === "stockItemId" ? "Stok seçin" : "Tümü"}
+        onChange={(next) => onChange(filter.key, next || undefined)} />;
+    }
     if (filter.kind === "select" && filter.chips && !inPopover) {
       return <div className="list-v2-chips" role="group" aria-label={filter.label}>
         {[{ value: "", label: "Tümü" }, ...filter.choices].map((choice) => <button key={choice.value} type="button"
@@ -141,9 +148,9 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
   };
   const hintId = `${baseId}-hint`;
   const searchId = searchInputId || `${baseId}-search`;
-  return <section className="tenant-page-block tenant-page-form-card is-inline list-v2 tenant-page-filter-bar nx-filter-panel" style={style} aria-label="Süzgeçler">
+  return <section className={`tenant-page-block tenant-page-form-card is-inline list-v2 tenant-page-filter-bar nx-filter-panel${sidebar ? " is-sidebar" : ""}`} style={style} aria-label="Süzgeçler">
     <div ref={rowRef} className="tenant-page-form-card-grid is-inline list-v2-toolbar tenant-page-filter-row">
-      {search && <div ref={searchCellRef} className="tenant-page-form-card-cell tenant-page-filter-search">
+      {!sidebar && search && <div ref={searchCellRef} className="tenant-page-form-card-cell tenant-page-filter-search">
         <div className="tenant-page-input tenant-page-input-text">
           <label htmlFor={searchId} className="list-v2-search" title={search.hint || undefined}><Search size={16} aria-hidden="true" /><span>Ara</span>
             <input id={searchId} type="text" placeholder={search.placeholder} value={values.search} aria-describedby={search.hint ? hintId : undefined}
@@ -153,24 +160,18 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
         </div>
       </div>}
       {visibleRow.map((filter) => <div key={filter.key} ref={(element) => { if (element) filterCells.current.set(filter.key, element); else { const old = filterCells.current.get(filter.key); if (old) { const width = old.getBoundingClientRect().width || old.offsetWidth; if (width > 0) filterWidths.current.set(filter.key, width); } filterCells.current.delete(filter.key); } }} className="tenant-page-form-card-cell">{field(filter, false)}</div>)}
-      {more.length > 0 && <div className="tenant-page-form-card-cell tenant-page-filter-more-cell" ref={moreRef}>
-        <button type="button" tabIndex={more.length === 0 ? -1 : undefined} className="tenant-page-filter-more" aria-expanded={moreOpen} aria-haspopup="dialog" onClick={() => setMoreOpen((open) => !open)}>
-          ＋ Daha fazla süzgeç ({more.length})
-        </button>
-        {moreOpen && <div className="tenant-page-filter-popover" role="dialog" aria-label="Daha fazla süzgeç"
-          onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setMoreOpen(false); } }}>
-          <b>Daha fazla süzgeç</b>
-          {more.map((filter) => <div key={filter.key} className="tenant-page-filter-popover-row">
-            {filter.kind !== "toggle" && <span>{filter.label}</span>}{field(filter, true)}
-          </div>)}
-        </div>}
-      </div>}
-      <div ref={clearCellRef} className="tenant-page-form-card-cell tenant-page-filter-clear-cell">
+      {!sidebar && <FilterOverflow count={more.length} open={moreOpen} onToggle={() => setMoreOpen((open) => !open)}
+        onDismiss={() => setMoreOpen(false)} anchorRef={moreRef} keepOpenFrom={clearCellRef}>
+        {more.map((filter) => <FilterOverflowRow key={filter.key} label={filter.kind === "toggle" ? undefined : filter.label}>
+          {field(filter, true)}
+        </FilterOverflowRow>)}
+      </FilterOverflow>}
+      {!sidebar && <div ref={clearCellRef} className="tenant-page-form-card-cell tenant-page-filter-clear-cell">
         <button type="button" className="tenant-page-filter-clear" disabled={!hasActiveValues} onClick={() => { onClearAll(); setMoreOpen(false); }}>Temizle</button>
-      </div>
+      </div>}
     </div>
-    <div ref={moreProbeRef} className="tenant-page-filter-more-probe" aria-hidden="true"><button type="button" className="tenant-page-filter-more">＋ Daha fazla süzgeç (0)</button></div>
-    {chips.length > 0 && <div className="tenant-page-chips tenant-page-filter-chips" role="group" aria-label="Etkin süzgeçler">
+    {!sidebar && <div ref={moreProbeRef} className="tenant-page-filter-more-probe" aria-hidden="true"><button type="button" className="tenant-page-filter-more">＋ Daha fazla süzgeç (0)</button></div>}
+    {!sidebar && chips.length > 0 && <div className="tenant-page-chips tenant-page-filter-chips" role="group" aria-label="Etkin süzgeçler">
       {chips.map((chip) => <span className="tenant-page-chip" key={chip.key}>
         {chip.text ? <><span className="tenant-page-chip-label">{chip.label}:</span><strong>{chip.text}</strong></> : <strong>{chip.label}</strong>}
         <button type="button" aria-label={`${chip.label} süzgecini kaldır`} onClick={() => onChange(chip.key, undefined)}>✕</button>

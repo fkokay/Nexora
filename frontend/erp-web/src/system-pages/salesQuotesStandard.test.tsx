@@ -1,3 +1,4 @@
+import { chooseListFilter, listRowAction, openListRowMenu, closeListRowMenu } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -89,7 +90,13 @@ const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
 const cell = (text: string) => screen.findByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' }, T);
 const rowOf = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' }).closest('tr')!;
 const pickRow = (row: HTMLElement) => fireEvent.click([...row.querySelectorAll<HTMLElement>('td:not(.advanced-grid-select-cell)')].find((td) => !td.querySelector('.tenant-page-code-open')) ?? row);
-const rowButtons = (text: string) => within(rowOf(text)).queryAllByRole('button').map((button) => button.textContent?.trim() ?? '');
+const rowButtons = (code: string) => {
+  const row = rowOf(code);
+  if (!within(row).queryByRole('button', { name: 'Satır işlemleri' })) return [];
+  const names = openListRowMenu(row).getAllByRole('menuitem').map((item) => item.textContent?.trim() ?? '');
+  closeListRowMenu();
+  return names;
+};
 const select = async (name: string) => {
   await cell(name); pickRow(rowOf(name));
   await waitFor(() => expect(rowOf(name).getAttribute('aria-selected') === 'true' || rowOf(name).classList.contains('is-selected')
@@ -126,19 +133,19 @@ describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(screen.queryByText('T-1', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' })).toBeNull(), T);
   });
 
-  it('puts both date bounds in the common filter panel below the indicators and clears them with the other filters', async () => {
+  it('keeps both date bounds and the quick filter in the same panel and clears all filters', async () => {
     setup();
     await cell('T-1');
     const filters = screen.getByRole('region', { name: 'Süzgeçler' });
-    expect(screen.getByRole('button', { name: /Yanıt bekleyen/ }).compareDocumentPosition(filters)
-      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Filtre paneli' }).contains(screen.getByRole('button', { name: /Yanıt bekleyen/ }))).toBe(true);
     const controls = within(filters);
     const dates = within(controls.getByRole('group', { name: 'Teklif tarihi' }));
     const from = dates.getByRole<HTMLInputElement>('textbox', { name: 'Teklif tarihi başlangıç' });
     const to = dates.getByRole<HTMLInputElement>('textbox', { name: 'Teklif tarihi bitiş' });
-    const search = controls.getByPlaceholderText<HTMLInputElement>('Teklif no veya müşteriyle ara');
-    const status = controls.getByLabelText<HTMLSelectElement>('Durum');
-    const clear = controls.getByRole<HTMLButtonElement>('button', { name: 'Temizle' });
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Listede ara' });
+    const status = controls.getByRole('combobox', { name: 'Durum' });
+    const filterHeader = screen.getByRole('complementary', { name: 'Filtre paneli' }).querySelector<HTMLElement>('.list-workspace-filter-header')!;
+    const clear = within(filterHeader).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
     expect(clear.disabled).toBe(true);
     const params = () => query(gets('/api/sales/quotes').at(-1)!.url);
     expect(params().has('dateFrom')).toBe(false);
@@ -152,7 +159,7 @@ describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
     await cell('T-2');
     await waitFor(() => expect(screen.queryByText('T-3', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' })).toBeNull(), T);
     fireEvent.change(search, { target: { value: 'T-2' } });
-    fireEvent.change(status, { target: { value: 'Sent' } });
+    await chooseListFilter(filters, 'Durum', 'İletildi');
     await waitFor(() => expect(Object.fromEntries(params())).toMatchObject({
       q: 'T-2', status: 'Sent', dateFrom: '2026-11-15', dateTo: '2026-11-15', page: '1',
     }), T);
@@ -160,7 +167,7 @@ describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(['q', 'status', 'dateFrom', 'dateTo'].every((key) => !params().has(key))).toBe(true), T);
     await cell('T-1');
     await cell('T-3');
-    expect([from.value, to.value, search.value, status.value]).toEqual(['', '', '', '']);
+    expect([from.value, to.value, search.value, status.textContent]).toEqual(['', '', '', 'Tümü']);
     expect(clear.disabled).toBe(true);
     expect(writes()).toEqual([]);
   });
@@ -191,7 +198,7 @@ describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
     setup();
     await cell('T-2');
     const lists = gets('/api/sales/quotes').length;
-    fireEvent.click(within(rowOf('T-2')).getByRole('button', { name: /^Kabul et/ }));
+    fireEvent.click(listRowAction(rowOf('T-2'), /^Kabul et/));
     const dialog = await screen.findByRole('alertdialog', {}, T);
     expect(dialog.textContent).toContain('T-2');
     expect(writes()).toEqual([]);

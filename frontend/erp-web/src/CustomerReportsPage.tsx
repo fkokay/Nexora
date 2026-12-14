@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { FileSpreadsheet } from "lucide-react";
 import { api } from "./erpApi";
+import { sessionPreferenceOwner } from "./authApi";
 import AdvancedDataGrid from "./AdvancedDataGrid";
-import { ListPageHeader } from "./list-page/ListPageHeader";
+import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
-import "./list-page/list-page-v2.css";
+import { WorkspaceFilterSelect } from "./custom-page/WorkspaceFilterSelect";
+import { PagedTableFooter } from "./custom-page/PagedTableFooter";
+import { PageDialog } from "./custom-page/PageDialog";
+import "./custom-page/data-table-grid.css";
 import "./customer-reports/customer-reports-list-v2.css";
 
 type BalanceRow = { customerId: string; code: string; name: string; type: string; currencyCode: string; debit: number; credit: number; balance: number; balanceDirection: string };
@@ -15,37 +20,57 @@ const today = `${localToday.getFullYear()}-${String(localToday.getMonth() + 1).p
 const money = (n: number, currency = "") => `${new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}${currency ? ` ${currency}` : ""}`;
 // Başlık hücreleri dizi olarak verilir: AdvancedDataGrid fragment içindeki <th> öğelerini sütun saymaz.
 const agingColumns = ["Cari", "Vadesi gelmemiş", "1–30", "31–60", "61–90", "90+", "Toplam"];
+const agingBuckets = [
+  ["notDue", agingColumns[1]], ["days1To30", agingColumns[2]], ["days31To60", agingColumns[3]],
+  ["days61To90", agingColumns[4]], ["over90", agingColumns[5]], ["total", agingColumns[6]],
+] as const;
+const balanceColumnWidths = [336];
 const balanceColumns = ["Cari", "Tür", "Döviz", "Borç", "Alacak", "Bakiye (B/A)"];
 const typeLabel = (type: string) => ({ Customer: "Müşteri", Supplier: "Tedarikçi", Both: "Her ikisi", Dealer: "Bayi", Employee: "Personel" }[type] ?? type);
+const directionChoices = [{ value: "receivables", label: "Alacaklar" }, { value: "payables", label: "Borçlar" }];
+const typeChoices = [{ value: "all", label: "Tümü" }, { value: "customer", label: "Müşteri" }, { value: "supplier", label: "Tedarikçi" }, { value: "both", label: "Her ikisi" }];
+const blank: Result<BalanceRow | AgingRow> = { rows: [], total: 0, page: 1, pageSize: 50, totals: {} };
 
 export function CustomerReportsPage({ token, report }: { token: string; report: "balances" | "aging" }) {
   const [asOf, setAsOf] = useState(today), [currency, setCurrency] = useState(""), [type, setType] = useState("all"),
     [direction, setDirection] = useState("receivables"), [hideZero, setHideZero] = useState(true), [search, setSearch] = useState(""),
-    [data, setData] = useState<Result<BalanceRow | AgingRow>>({ rows: [], total: 0, page: 1, pageSize: 50, totals: {} }),
-    [loading, setLoading] = useState(false), [exporting, setExporting] = useState(false), [error, setError] = useState(""), [queryState, setQueryState] = useState({ page: 1, pageSize: 50 }),
-    [selected, setSelected] = useState<string | null>(null), [reload, setReload] = useState(0);
+    [queryState, setQueryState] = useState({ page: 1, pageSize: 50 }), [reload, setReload] = useState(0),
+    [response, setResponse] = useState<{ key: string; session: string; data: Result<BalanceRow | AgingRow> | null; error?: string } | null>(null),
+    [exporting, setExporting] = useState(false), [exportError, setExportError] = useState(""), [filtersOpen, setFiltersOpen] = useState(true),
+    [selected, setSelected] = useState<(AgingRow & { opener: HTMLElement; requestKey: string; session: string }) | null>(null),
+    [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
+  const filtersId = useId();
   const aging = report === "aging";
   const resetPage = () => setQueryState((current) => ({ ...current, page: 1 }));
-  const load = useCallback(async () => {
-    setLoading(true);
-    const params = new URLSearchParams({ asOfDate: asOf, page: String(queryState.page), pageSize: String(queryState.pageSize) });
-    if (currency) params.set("currencyCode", currency);
-    if (aging) { params.set("direction", direction); if (search) params.set("q", search); }
-    else { params.set("type", type); params.set("hideZero", String(hideZero)); }
-    try { setData(await api<Result<BalanceRow | AgingRow>>(`/api/customers/reports/${report}?${params}`, token)); setError(""); }
-    catch (e) { setError((e as Error).message); }
-    finally { setLoading(false); }
-  }, [token, report, asOf, currency, type, direction, hideZero, search, queryState, reload, aging]);
-  useEffect(() => { void load(); }, [load]);
+  const filterParams = new URLSearchParams({ asOfDate: asOf });
+  if (currency.trim()) filterParams.set("currencyCode", currency.trim());
+  if (aging) { filterParams.set("direction", direction); if (search.trim()) filterParams.set("q", search.trim()); }
+  else { filterParams.set("type", type); filterParams.set("hideZero", String(hideZero)); }
+  const listParams = new URLSearchParams(filterParams);
+  listParams.set("page", String(queryState.page)); listParams.set("pageSize", String(queryState.pageSize));
+  const endpoint = "/api/customers/reports/" + report + "?" + listParams;
+  const requestKey = endpoint + "#" + reload;
+  const current = asOf && response?.key === requestKey && response.session === token ? response : null;
+  const loading = Boolean(asOf) && !current;
+  const data = current?.data ?? blank;
+  const error = current?.error;
+  useEffect(() => {
+    if (!asOf) return;
+    const abort = new AbortController();
+    void api<Result<BalanceRow | AgingRow>>(endpoint, token, { signal: abort.signal }).then((result) => {
+      if (!abort.signal.aborted) setResponse({ key: requestKey, session: token, data: result });
+    }, (cause: unknown) => {
+      if (!abort.signal.aborted) setResponse({ key: requestKey, session: token, data: null, error: (cause as Error).message });
+    });
+    return () => abort.abort();
+  }, [asOf, endpoint, requestKey, token]);
   const titles = aging ? { title: "Vade Yaşlandırma", desc: "Açık satış alacaklarını veya tedarikçi borçlarını vade aralıklarına göre görüntüleyin." }
     : { title: "Cari Bakiye Listesi", desc: "Cari hesap bakiyelerini seçilen tarih ve döviz itibarıyla inceleyin." };
   async function exportExcel() {
-    setExporting(true);
+    if (!asOf || exporting) return;
+    setExporting(true); setExportError("");
     try {
-      const params = new URLSearchParams({ asOfDate: asOf, page: "1", pageSize: "200" });
-      if (currency) params.set("currencyCode", currency);
-      if (aging) { params.set("direction", direction); if (search) params.set("q", search); }
-      else { params.set("type", type); params.set("hideZero", String(hideZero)); }
+      const params = new URLSearchParams(filterParams); params.set("pageSize", "200");
       const all: (BalanceRow | AgingRow)[] = [];
       let total = 0;
       for (let page = 1; page <= Math.max(1, Math.ceil(total / 200)); page++) {
@@ -61,36 +86,76 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headings, ...body]), "Cari Raporu");
       XLSX.writeFileXLSX(workbook, `${aging ? "vade-yaslandirma" : "cari-bakiye-listesi"}.xlsx`);
-    } catch (e) { setError((e as Error).message); }
+    } catch (cause) { setExportError((cause as Error).message); }
     finally { setExporting(false); }
   }
-  const rows = data.rows as (BalanceRow | AgingRow)[];
-  const visibleInvoices = useMemo(() => (data.invoices ?? []).filter(x => x.customerId === selected), [data.invoices, selected]);
-  const query = { page: data.page, pageSize: data.pageSize, total: data.total, loading, maxPageSize: 200, onQueryChange: (q: { page: number; pageSize: number }) => setQueryState({ page: q.page, pageSize: q.pageSize }) };
-  const totals = data.totals;
-  return <main className="customer-reports-page list-v2">
-    <PageCommandsSlot commands={{ refresh: { run: () => setReload(x => x + 1) }, export: { run: () => void exportExcel() } }} />
-    <ListPageHeader title={titles.title} description={titles.desc} count={data.total} countLabel="cari">{exporting ? <span role="status">Excel hazırlanıyor…</span> : null}</ListPageHeader>
-    <div className="customer-report-filters nx-filter-panel">
-      <label>Tarih itibarıyla<input aria-label="Tarih itibarıyla" type="date" value={asOf} onChange={e => { setAsOf(e.target.value); setQueryState({ page: 1, pageSize: 50 }); }} /></label>
-      {aging ? <><label>Yön<select aria-label="Alacaklar/Borçlar" value={direction} onChange={e => { setDirection(e.target.value); resetPage(); }}><option value="receivables">Alacaklar</option><option value="payables">Borçlar</option></select></label>
-        <label>Cari ara<input aria-label="Cari ara" value={search} onChange={e => { setSearch(e.target.value); resetPage(); }} placeholder="Kod veya unvan" /></label></>
-        : <><label>Cari türü<select aria-label="Cari türü" value={type} onChange={e => { setType(e.target.value); resetPage(); }}><option value="all">Tümü</option><option value="customer">Müşteri</option><option value="supplier">Tedarikçi</option><option value="both">Her ikisi</option></select></label>
-          <label className="customer-report-check"><input type="checkbox" checked={hideZero} onChange={e => { setHideZero(e.target.checked); resetPage(); }} />Sıfır bakiyeleri gizle</label></>}
-      <label>Döviz<input aria-label="Döviz" value={currency} onChange={e => { setCurrency(e.target.value.toUpperCase()); resetPage(); }} placeholder="Tümü" maxLength={3} /></label>
-    </div>
-    {error && <div role="alert" className="alert inline-alert">{error}</div>}
-    {!aging && <section className="customer-report-metrics" aria-label="Bakiye toplamları">
-      <div><span>Toplam borç bakiye</span><strong>{Object.entries(totals.debit ?? {}).map(([c, n]) => money(n, c)).join(" · ") || money(0, currency)}</strong></div><div><span>Toplam alacak bakiye</span><strong>{Object.entries(totals.credit ?? {}).map(([c, n]) => money(n, c)).join(" · ") || money(0, currency)}</strong></div><div><span>Net (B/A)</span><strong>{Object.entries(totals.net ?? {}).map(([c, n]) => `${money(Math.abs(n), c)} ${n < 0 ? "A" : "B"}`).join(" · ") || money(0, currency)}</strong></div>
-    </section>}
-    <AdvancedDataGrid gridId={`customer-report-${report}`} serverData={query} hideExport enableRowSelection={false}>
-      <table className="customer-table">
-      <thead><tr>{(aging ? agingColumns : balanceColumns).map(label => <th key={label}>{label}</th>)}</tr></thead>
-      <tbody>{rows.map((row) => aging ? (() => { const x = row as AgingRow; return <tr key={`${x.customerId}-${x.currencyCode}`} onClick={() => setSelected(selected === x.customerId ? null : x.customerId)} aria-label={`${x.code} ${x.name}`}>
-        <td>{x.code} · {x.name}</td><td>{money(x.notDue, x.currencyCode)}</td><td>{money(x.days1To30, x.currencyCode)}</td><td>{money(x.days31To60, x.currencyCode)}</td><td>{money(x.days61To90, x.currencyCode)}</td><td>{money(x.over90, x.currencyCode)}</td><td>{money(x.total, x.currencyCode)}</td></tr>; })() : (() => { const x = row as BalanceRow; return <tr key={x.customerId}><td>{x.code} · {x.name}</td><td>{typeLabel(x.type)}</td><td>{x.currencyCode}</td><td>{money(x.debit, x.currencyCode)}</td><td>{money(x.credit, x.currencyCode)}</td><td>{money(x.balance, x.currencyCode)} {x.balanceDirection}</td></tr>; })())}</tbody>
-      </table>
-    </AdvancedDataGrid>
-    {aging && <>{Object.entries(totals).map(([c, values]) => <div className="customer-aging-total" key={c}><strong>Toplam · {c}</strong>{["notDue", "days1To30", "days31To60", "days61To90", "over90", "total"].map(k => <span key={k}>{money(values[k] ?? 0, c)}</span>)}</div>)}
-      {selected && <section className="customer-aging-invoices"><h2>Açık faturalar</h2>{visibleInvoices.length ? <ul>{visibleInvoices.map(x => <li key={x.id}>{x.code} · {x.invoiceDate} · Vade {x.dueDate} · {money(x.remaining, x.currencyCode)}</li>)}</ul> : <p>Bu cari için açık fatura yok.</p>}</section>}</>}
+  const refresh = () => setReload((n) => n + 1);
+  const activeDetail = selected?.requestKey === requestKey && selected.session === token && !loading && !error ? selected : null;
+  const visibleInvoices = activeDetail ? (data.invoices ?? []).filter((invoice) =>
+    invoice.customerId === activeDetail.customerId && invoice.currencyCode === activeDetail.currencyCode) : [];
+  const reset = () => { setAsOf(today); setType("all"); setCurrency(""); setDirection("receivables"); setHideZero(true); setSearch(""); resetPage(); };
+  const sortColumns = aging ? [...agingColumns, ""] : balanceColumns;
+  const totals = Object.entries(data.totals);
+  const summary = totals.length > 0 && <section className="customer-aging-totals" aria-label={aging ? "Döviz bazında toplamlar" : "Bakiye toplamları"}>
+    {aging ? totals.map(([currencyCode, values]) => <div className="customer-aging-total" key={currencyCode}>
+      <h2>Toplam · {currencyCode}</h2>
+      <dl className="tenant-page-grid-totals">{agingBuckets.map(([bucket, label]) => <div key={bucket}><dt>{label}</dt><dd>{money(values[bucket] ?? 0, currencyCode)}</dd></div>)}</dl>
+    </div>) : <dl className="list-workspace-report-totals">
+      {([["debit", "Toplam borç bakiye"], ["credit", "Toplam alacak bakiye"], ["net", "Net (B/A)"]] as const).map(([key, label]) => {
+        const values = Object.entries(data.totals[key] ?? {});
+        return values.length > 0 && <div key={key}><dt>{label}</dt><dd>{values.map(([c, n]) => key === "net" ? money(Math.abs(n), c) + (n < 0 ? " A" : " B") : money(n, c)).join(" · ")}</dd></div>;
+      })}
+    </dl>}
+  </section>;
+  const select = (setter: (value: string) => void) => (value: string) => { setter(value); resetPage(); };
+  return <main className={"customer-reports-page customer-reports-page--" + report}>
+    <PageCommandsSlot commands={{ export: { run: exportExcel, disabledReason: !asOf || exporting ? "Excel hazır değil" : undefined } }} />
+    <NativeListWorkspace title={titles.title} description={titles.desc}
+      search={aging ? <NativeListSearch label="Cari ara" placeholder="Kod veya unvan" value={search} onChange={select(setSearch)} /> : undefined}
+      notices={<>{(error || exportError) && <div role="alert" className="alert inline-alert">{error || exportError}</div>}{exporting && <span role="status">Excel hazırlanıyor…</span>}</>}
+      filters={{ id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
+        reset: { label: "Sıfırla", enabled: asOf !== today || Boolean(currency || search) || type !== "all" || direction !== "receivables" || !hideZero, run: reset },
+        content: <div className="customer-report-docked-filters">
+          <label>Tarih itibarıyla<input aria-label="Tarih itibarıyla" type="date" required value={asOf} onChange={(event) => select(setAsOf)(event.target.value)} /></label>
+          <WorkspaceFilterSelect id={filtersId + "-scope"} label={aging ? "Yön" : "Cari türü"} value={aging ? direction : type}
+            choices={aging ? directionChoices : typeChoices} placeholder="Tümü" clearable={false} onChange={select(aging ? setDirection : setType)} />
+          <label>Döviz<input aria-label="Döviz" value={currency} onChange={(event) => select(setCurrency)(event.target.value.toUpperCase())} placeholder="Tümü" maxLength={3} /></label>
+          {!aging && <label className="customer-report-checkbox"><input type="checkbox" checked={hideZero} onChange={(event) => { setHideZero(event.target.checked); resetPage(); }} /> Sıfır bakiyeleri gizle</label>}
+        </div> }} footer={<>
+        <PagedTableFooter workspace page={data.page} pageSize={queryState.pageSize} total={data.total} meta={[]} loading={loading}
+          unavailable={!asOf || !!error || loading} onPage={(page) => setQueryState((previous) => ({ ...previous, page }))}
+          onPageSize={(pageSize) => setQueryState({ page: 1, pageSize })}
+          refresh={{ id: "refresh", label: "Yenile", kind: "normal", run: refresh, disabled: !asOf }} settings={<div className="list-workspace-settings" ref={setSettingsHost} />} />
+        {summary}
+      </>}>
+      <div className="customer-report-workspace-grid tenant-page-data-grid" aria-busy={loading} inert={loading || undefined}>
+        <AdvancedDataGrid gridId={"customer-report-" + report} settingsOwner={sessionPreferenceOwner(token)} workspaceSettings settingsContainer={settingsHost}
+          serverData={{ page: data.page, pageSize: data.pageSize, total: data.total, loading, hideFooter: true, onQueryChange: ({ page, pageSize }) => setQueryState({ page, pageSize }) }}
+          initialColumnWidths={aging ? [300, 140, 100, 100, 100, 100, 130, 50] : balanceColumnWidths} hideSearch hideFilters hideExport hideExportCommand hideFooter enableRowSelection={false}>
+          <table className="customer-table tenant-page-grid-table">
+            <thead><tr>{sortColumns.map((label, index) => label ? <th key={index}>{label}</th> : <th key={index} data-grid-utility="menu" aria-label="İşlemler" />)}</tr></thead>
+            <tbody>{data.rows.map((row) => {
+              const identity = row.customerId + "-" + row.currencyCode;
+              const name = row.code + " · " + row.name;
+              if (aging) {
+                const entry = row as AgingRow;
+                return <tr key={identity}><td>{name}</td>{agingBuckets.map(([bucket]) => <td key={bucket} className="nx-num">{money(entry[bucket], entry.currencyCode)}</td>)}
+                  <td className="customer-report-row-action"><button className="list-row-menu-trigger" type="button" aria-label={"Açık faturalar: " + name + " (" + entry.currencyCode + ")"}
+                    title="Açık faturalar" onDoubleClick={(event) => event.stopPropagation()}
+                    onClick={(event) => setSelected({ ...entry, opener: event.currentTarget, requestKey, session: token })}><FileSpreadsheet size={15} aria-hidden="true" /></button></td></tr>;
+              }
+              const entry = row as BalanceRow;
+              return <tr key={identity}><td><span className="customer-balance-grid-customer">{name}</span></td><td>{typeLabel(entry.type)}</td>
+                <td>{entry.currencyCode}</td><td className="nx-num">{money(entry.debit, entry.currencyCode)}</td><td className="nx-num">{money(entry.credit, entry.currencyCode)}</td>
+                <td className="nx-num">{money(entry.balance, entry.currencyCode)} {entry.balanceDirection}</td></tr>;
+            })}</tbody>
+          </table>
+        </AdvancedDataGrid>
+      </div>
+    </NativeListWorkspace>
+    <PageDialog id={filtersId + "-invoices"} presentation="dialog" title={activeDetail ? "Açık faturalar · " + activeDetail.name : "Açık faturalar"}
+      open={!!activeDetail} trapFocus size="lg" status={null} returnFocus={activeDetail?.opener ?? null} onClose={() => setSelected(null)}
+      ids={["invoice-list"]} renderOwned={() => visibleInvoices.length ? <ul className="customer-aging-invoices">{visibleInvoices.map((invoice) =>
+        <li key={invoice.id}>{invoice.code} · {invoice.invoiceDate} · Vade {invoice.dueDate} · {money(invoice.remaining, invoice.currencyCode)}</li>)}</ul> : <p>Bu cari için açık fatura yok.</p>} />
   </main>;
 }

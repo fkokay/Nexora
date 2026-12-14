@@ -122,6 +122,9 @@ describe('Mizan standart tanımı', { timeout: 30000 }, () => {
     const headers = [...document.querySelectorAll('.tenant-page-data-grid th')].map((th) => th.textContent?.trim());
     for (const label of ['Hesap', 'Hesap adı', 'Açılış B', 'Açılış A', 'Dönem B', 'Dönem A', 'Bakiye B', 'Bakiye A']) expect(headers).toContain(label);
     await waitFor(() => expect(document.body.textContent).toContain('Mizan dengede'), T);
+    const totals = document.querySelector('dl[aria-label="Dönem toplamları"]')!;
+    expect([...totals.querySelectorAll("dd")].map((node) => node.textContent)).toEqual(['50.000,00', '50.000,00', 'Mizan dengede · 2 hareketli hesap']);
+    expect(document.querySelector(".list-template-indicators")).toBeNull();
     expect(document.body.textContent).toContain('2 hareketli hesap');
     expect(document.body.textContent).not.toContain('Dengede değil');
     expect(screen.queryByText('IFRS eşlemesi eksik')).toBeNull();
@@ -159,8 +162,11 @@ describe('Mizan standart tanımı', { timeout: 30000 }, () => {
     setup();
     await cell('Merkez kasa');
     await waitFor(() => expect(document.body.textContent).toContain('Dengede değil'), T);
-fireEvent.change(input('baslangic'), { target: { value: `${today().slice(0, 8)}01` } });
-await waitFor(() => expect([last().get('from'), last().get('to')]).toEqual([`${today().slice(0, 8)}01`, today()]), T);
+    expect([...document.querySelectorAll(".list-workspace-report-totals dd")].map((node) => node.textContent)).toEqual(['50.000,00', '40.000,00', 'Dengede değil · 2 hareketli hesap']);
+    fireEvent.change(input('baslangic'), { target: { value: `${today().slice(0, 8)}01` } });
+    expect(document.querySelector(".list-workspace-report-totals")).toBeNull();
+    await waitFor(() => expect([last().get('from'), last().get('to')]).toEqual([`${today().slice(0, 8)}01`, today()]), T);
+    await waitFor(() => expect(document.querySelector(".list-workspace-report-totals")?.textContent).toContain("Dengede değil"), T);
   });
 
   it('a row opens the ledger statement (muavin) of that account for the same period at TDHP sub level', async () => {
@@ -170,7 +176,11 @@ await waitFor(() => expect([last().get('from'), last().get('to')]).toEqual([`${t
     const url = statements()[0].url;
     expect(url.split('?')[0]).toBe(`/api/finance/general-ledger/accounts/${A1}/statement`);
     expect([params(url).get('from'), params(url).get('to')]).toEqual([pageDateScope().yilBasi, today()]);
-    fireEvent.click(within(await listRow('Merkez kasa')).getByRole('button', { name: 'Muavin' }));
+    const actions = within(await listRow('Merkez kasa')).getByRole('button', { name: 'Satır işlemleri' });
+    fireEvent.doubleClick(actions);
+    expect(screen.queryByRole("dialog", { name: /Muavin/ })).toBeNull();
+    fireEvent.click(actions);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Muavin' }, T));
     const dialog = await screen.findByRole('dialog', { name: /Muavin · 100\.01 Merkez kasa/ }, T);
     await within(dialog).findByText('Peşin satış SF-12', {}, T);
     expect(dialog.textContent).toContain('Kapanış borç');
@@ -182,7 +192,7 @@ await waitFor(() => expect([last().get('from'), last().get('to')]).toEqual([`${t
     fireEvent.change(input('duzey'), { target: { value: 'main' } });
     await waitFor(() => expect(last().get('level')).toBe('main'), T);
     const main = await listRow('Kasa');
-    expect(within(main).queryByRole('button', { name: 'Muavin' })).toBeNull();
+    expect(within(main).queryByRole('button', { name: 'Satır işlemleri' })).toBeNull();
     fireEvent.click(await cell('Kasa'));
     await settle(300);
     expect(statements()).toEqual([]);

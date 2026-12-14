@@ -5,6 +5,7 @@ import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import type * as AppTypes from "./erp-types";
 import type { SystemPageMap } from "./system-pages/useSystemPageMap";
 import { canBeSystemPage, canBeSystemPageAlias, HR_EMPLOYEE_VIEW_TAB } from "./system-pages/systemPageKeys";
+import { projectIdFromPage } from "./operational-projects/projectWorkspace";
 import { requestClosePage, setPageParams, usePageParams } from "./pageNavigation";
 import { useEffect } from "react";
 import { LegacyScreenBar } from "./system-pages/LegacyScreenBar";
@@ -111,6 +112,7 @@ const SupplierInvoiceDraftsPage = lazy(
   () => import("./SupplierInvoiceDraftsPage"),
 );
 const OperationalProjectsPage = lazy(() => import("./OperationalProjectsPage"));
+const ProjectDetailPage = lazy(() => import("./operational-projects/ProjectDetailPage"));
 const InventoryStockPage = lazy(() => import("./InventoryStockPage"));
 const InventoryCostPage = lazy(() => import("./InventoryCostPage"));
 const InventoryServicesPage = lazy(() => import("./inventory/InventoryServicesPage"));
@@ -163,6 +165,7 @@ type Props = {
   onInitialSupplierOpened: () => void;
   onNavigate: (page: string, label?: string) => void;
   onNavigateWithinWorkCenters?: (page: string, label?: string) => void;
+  onCloseWorkspaceTab?: (page: string) => void;
   onFormDirty?: (page: string, dirty: boolean) => void;
   onLocaleChange: (locale: Locale) => void;
   onThemeChange: (theme: AppTypes.Theme) => void;
@@ -272,6 +275,8 @@ function LegacyPageRouter({
   onInitialSupplierOpened,
   onNavigate,
   onNavigateWithinWorkCenters = onNavigate,
+  onCloseWorkspaceTab,
+  onFormDirty,
   onLocaleChange,
   onThemeChange,
   requestApi,
@@ -287,6 +292,11 @@ function LegacyPageRouter({
     initialSupplier: pendingPurchaseSupplier,
     onInitialSupplierOpened,
   };
+  const projectId = projectIdFromPage(page);
+  if (projectId)
+    return <ProjectDetailPage key={tenant.id + ":" + projectId} token={token} locale={locale} projectId={projectId} tabKey={page}
+      onBack={() => onNavigate("projects")} onClose={() => onCloseWorkspaceTab ? onCloseWorkspaceTab(page) : onNavigate("projects")}
+      onDirty={onFormDirty} />;
   if (page === "projects")
     return <OperationalProjectsPage token={token} locale={locale} />;
   if (page === "foreign-trade" || page === "foreign-trade-case")

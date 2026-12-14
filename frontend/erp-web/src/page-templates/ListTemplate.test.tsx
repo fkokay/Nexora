@@ -238,3 +238,48 @@ describe('liste kalıbı', () => {
     expect(mockedApi.mock.calls.filter(([endpoint]) => String(endpoint) === '/api/workflows/definitions/wf1/instances')).toHaveLength(1);
   });
 });
+
+describe('list filter command visibility', () => {
+  const filterCommand = { id: 'cmd', type: 'actionBar', props: { slot: 'commands', focusInput: 'f1' } };
+  const menuAction = () => screen.getByRole('toolbar', { name: /^İşlemler$/ }).querySelector('[data-command="filter"]');
+
+  it('keeps the search box but hides Filtre when there are no filter fields', async () => {
+    const list = components.map((c) => c.id === 'f1' ? { ...c, props: { ...c.props, filters: [] } } : c);
+    page(baseQueries, [...list, filterCommand]);
+    render(<TenantCustomPage code="p" token="t" />);
+    await screen.findByText('C001', undefined, T);
+    const search = screen.getByPlaceholderText('Kod ile ara');
+    expect(menuAction()).toBeNull();
+    fireEvent.change(search, { target: { value: 'C002' } });
+    await waitFor(() => expect(screen.queryByText('C001')).toBeNull(), T);
+    expect(screen.getByText('C002')).toBeTruthy();
+  });
+
+  it('keeps Filtre when an actual list filter is available', async () => {
+    page(baseQueries, [...components, filterCommand]);
+    render(<TenantCustomPage code="p" token="t" />);
+    await screen.findByText('C001', undefined, T);
+    expect(menuAction()).toBeTruthy();
+    fireEvent.click(menuAction()!);
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Kod ile ara'));
+  });
+
+  it('hides Filtre when the configured filter region is hidden', async () => {
+    const list = components.map((c) => c.id === 'f1' ? { ...c, props: { ...c.props, visibleWhen: "liste.seciliSatir.Code != null" } } : c);
+    page(baseQueries, [...list, filterCommand]);
+    render(<TenantCustomPage code="p" token="t" />);
+    await screen.findByText('C001', undefined, T);
+    expect(screen.queryByPlaceholderText('Kod ile ara')).toBeNull();
+    expect(menuAction()).toBeNull();
+  });
+
+  it('preserves Filtre for visible inline list filters without a filter bar', async () => {
+    const input = { id: 'from', type: 'input', name: 'from', props: { slot: 'above', inputType: 'date', label: 'Başlangıç' } };
+    page(baseQueries, [...components.filter((item) => item.id !== 'f1'), input, {
+      ...filterCommand, props: { ...filterCommand.props, focusInput: 'from' },
+    }]);
+    render(<TenantCustomPage code="p" token="t" />);
+    await screen.findByText('C001', undefined, T);
+    expect(menuAction()).toBeTruthy();
+  });
+});

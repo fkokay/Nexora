@@ -1,3 +1,4 @@
+import { closeListRowMenu, listRowAction, openListRowMenu } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -161,11 +162,15 @@ describe('Depolar arası transferler standart tanımı', { timeout: 30000 }, () 
     expect(within(posted).getByText('Kaydedildi').className).toContain('tone-success');
     const voided = await listRow('TR-2');
     expect(within(voided).getByText('İptal edildi').className).toContain('tone-info');
-    expect(within(posted).getByRole('button', { name: '\u0130ptal et' })).toBeTruthy();
-    expect(within(voided).queryByRole('button', { name: '\u0130ptal et' })).toBeNull();
-    expect(within(posted).queryByRole('button', { name: 'Kalemler' })).toBeNull();
-    expect(within(voided).queryByRole('button', { name: 'Kalemler' })).toBeNull();
-    await waitFor(() => expect(document.querySelector('.list-v2-count')?.textContent).toContain('2'), T);
+    expect(listRowAction(posted, '\u0130ptal et')).toBeTruthy();
+    closeListRowMenu();
+    const voidedTrigger = within(voided).queryByRole('button', { name: 'Satır işlemleri' });
+    if (voidedTrigger) expect(openListRowMenu(voided).queryByRole('menuitem', { name: '\u0130ptal et' })).toBeNull();
+    expect(openListRowMenu(posted).queryByRole('menuitem', { name: 'Kalemler' })).toBeNull();
+    closeListRowMenu();
+    if (voidedTrigger) expect(openListRowMenu(voided).queryByRole('menuitem', { name: 'Kalemler' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })?.textContent).not.toMatch(/\b2\b/);
+    await screen.findByText('Kayıtları göster 1–2 / Toplam 2', {}, T);
     expect(document.body.textContent).toContain('Bu ay transfer');
     expect(document.body.textContent).toContain('\u0130ptal say\u0131s\u0131');
     expect(calls.some((call) => /\/units$/.test(call.url.split('?')[0]))).toBe(false);
@@ -173,7 +178,7 @@ describe('Depolar arası transferler standart tanımı', { timeout: 30000 }, () 
 
   it('voids from the row and from the Diğer menu with a described, length-capped reason', async () => {
     setup();
-    fireEvent.click(within(await listRow('TR-1')).getByRole('button', { name: '\u0130ptal et' }));
+    fireEvent.click(listRowAction(await listRow('TR-1'), '\u0130ptal et'));
     const prompt = await screen.findByRole('alertdialog', {}, T);
     expect(prompt.textContent).toContain('İptal nedeni');
     expect(prompt.textContent).toContain('TR-1 · Kaynak ve hedef depodaki tüm transfer hareketleri birlikte ters kayıtla iptal edilecek. Hedef stok kullanılmışsa işlem reddedilir.');

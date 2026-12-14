@@ -67,6 +67,25 @@ export function deliveryFilterChips<C extends Component>(screenKey: string | und
   return chips;
 }
 
+const BUILTIN_DELIVERY_LIST_METRICS = new Map([
+  ["faturalanmamisGostergesi", { title: "Faturalanmamış", format: "number", icon: "alert", variant: "warning", description: "bu sayfa · tıklayınca süzer", query: "irsaliyeler", countWhen: "irsaliyeler.satir.status == 'Posted' && irsaliyeler.satir.hasSalesInvoice == false", filterInput: "faturaSecimi", filterValue: "true" }],
+  ["iptalGostergesi", { title: "İptal", format: "number", icon: "ban", description: "bu sayfa", query: "irsaliyeler", countWhen: "irsaliyeler.satir.status == 'Voided'", filterInput: undefined, filterValue: undefined }],
+]);
+/** Only adapt the known delivery layout; keep tenant-defined panels, counters, and filter layouts intact. */
+export function compatibleDeliveryListOverride(components: Component[]): boolean {
+  if (components.filter((item) => slotOf(item) === "list").length !== 1 || !hasListSlot(components)) return false;
+  const layout = layoutListTemplate(components);
+  if (!deliveryFilterChips("sales-deliveries", layout) || layout.list.name !== "liste" || layout.list.props?.query !== "irsaliyeler"
+    || layout.list.props.paging !== "server" || layout.list.props.variant || layout.list.props.detailToggleInput
+    || components.some((item) => slotOf(item) === "detail") || layout.below.length > 0 || layout.indicators.length > 2) return false;
+  return layout.indicators.every((metric) => {
+    const expected = BUILTIN_DELIVERY_LIST_METRICS.get(metric.id);
+    const props = metric.props ?? {};
+    return metric.id === metric.name && expected && Object.entries(expected).every(([key, value]) => props[key] === value)
+      && Object.keys(props).every((key) => key === "slot" || Object.prototype.hasOwnProperty.call(expected, key));
+  });
+}
+
 /** Keep the firm's layout when its purchase return indicators differ from the built-in single counter. */
 export function hasSinglePurchaseReturnIndicator(screenKey: string | undefined, layout: ListLayout): boolean {
   if (screenKey !== "sales-purchase-returns" || layout.indicators.length !== 1) return false;

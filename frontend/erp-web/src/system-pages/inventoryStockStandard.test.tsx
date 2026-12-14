@@ -155,7 +155,10 @@ const input = (id: string) => document.getElementById(`page-input-${id}`) as HTM
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const settle = (ms = 30) => new Promise((done) => setTimeout(done, ms));
 const listRow = (name: string) => screen.getByText(name, { selector: '.tenant-page-data-grid td' }).closest('tr') as HTMLElement;
-const detail = () => document.querySelector('.tenant-page-detail') as HTMLElement;
+const rowMenuItem = (row: string, name: string) => {
+  fireEvent.click(within(listRow(row)).getByRole('button', { name: 'Satır işlemleri' }));
+  return screen.getByRole('menuitem', { name });
+};
 /** Kabuğun "⋯" menüsündeki (Diğer) öğe. */
 const menuItem = async (name: RegExp) => {
   return shellCommand(name, () => fireEvent.click(screen.getByRole('button', { name: 'Diğer işlemler' })), { timeout: 1000 });
@@ -172,7 +175,15 @@ const selectCard = async (name = 'Kalem', id = S1) => {
   await ready('open');
 };
 /** Süzgeç alanının (suzgec) Depo seçimi: depolar sorgusunun seçenekleri gelince Merkez seçilir. */
-const warehouseSelect = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByLabelText('Depo') as HTMLSelectElement;
+const warehouseSelect = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('combobox', { name: 'Depo' });
+type StockToggle = 'Pasifler' | 'Minimum altı';
+const stockToggle = (name: StockToggle) => screen.getByRole('combobox', { name });
+const chooseStockToggle = async (name: StockToggle, choice: 'Evet' | 'Hayır') => {
+  fireEvent.click(stockToggle(name));
+  const options = within(await screen.findByRole('listbox', { name }, T));
+  expect(options.getAllByRole('option').map((option) => option.textContent)).toEqual(['Evet', 'Hayır']);
+  fireEvent.click(options.getByRole('option', { name: choice }));
+};
 // Hareket penceresinin kendi depo seçicisi (süzgeç deposundan bağımsız).
 const pickDialogDepot = async (name: string) => {
   const depot = document.getElementById('page-input-hareketDeposu') as HTMLInputElement;
@@ -183,8 +194,9 @@ const pickDialogDepot = async (name: string) => {
 };
 
 const chooseWarehouse = async () => {
-  await waitFor(() => expect(within(warehouseSelect()).getByRole('option', { name: 'Merkez' })).toBeTruthy(), T);
-  fireEvent.change(warehouseSelect(), { target: { value: W } });
+  fireEvent.click(warehouseSelect());
+  const options = await screen.findByRole('listbox', { name: 'Depo' }, T);
+  fireEvent.click(await within(options).findByRole('option', { name: 'Merkez' }, T));
 };
 
 beforeEach(() => {
@@ -215,33 +227,43 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(query(first.url).get('q')).toBeNull();
     await chooseWarehouse();
     await waitFor(() => expect(gets(`/api/warehouses/${W}/balances/page`)).toHaveLength(1), T);
-    fireEvent.click(screen.getByLabelText('Pasifler'));
-    await waitFor(() => expect(calls.some((call) => call.url.startsWith(`/api/warehouses/${W}/balances/page`) && query(call.url).get('includeInactive') === 'true')).toBe(true), T);
-    // Minimum altı, süzgeç alanının aç/kapa süzgecidir ve sunucuya belowMinimumOnly olarak gider.
-    fireEvent.click(screen.getByLabelText('Minimum altı'));
-    await waitFor(() => expect(calls.some((call) => call.url.startsWith(`/api/warehouses/${W}/balances/page`) && query(call.url).get('belowMinimumOnly') === 'true')).toBe(true), T);
+    await chooseStockToggle('Pasifler', 'Evet');
+    await waitFor(() => expect(query(gets(`/api/warehouses/${W}/balances/page`).at(-1)!.url).get('includeInactive')).toBe('true'), T);
+    await chooseStockToggle('Minimum altı', 'Evet');
+    await waitFor(() => expect(query(gets(`/api/warehouses/${W}/balances/page`).at(-1)!.url).get('belowMinimumOnly')).toBe('true'), T);
     fireEvent.change(input('suzgec'), { target: { value: 'kal' } });
     await waitFor(() => expect(calls.some((call) => call.url.startsWith(`/api/warehouses/${W}/balances/page`) && query(call.url).get('q') === 'kal')).toBe(true), T);
     const searched = calls.filter((call) => call.url.startsWith(`/api/warehouses/${W}/balances/page`) && query(call.url).get('q') === 'kal');
     expect(searched.every((call) => query(call.url).get('page') === '1' && query(call.url).get('includeInactive') === 'true')).toBe(true);
+    await chooseStockToggle('Minimum altı', 'Hayır');
+    await waitFor(() => {
+      const latest = query(gets(`/api/warehouses/${W}/balances/page`).at(-1)!.url);
+      expect(latest.get('belowMinimumOnly')).toBe('false');
+      expect(latest.get('includeInactive')).toBe('true');
+    }, T);
+    await chooseStockToggle('Pasifler', 'Hayır');
+    await waitFor(() => expect(query(gets(`/api/warehouses/${W}/balances/page`).at(-1)!.url).get('includeInactive')).toBe('false'), T);
+    expect(writes()).toEqual([]);
     // "Tümü" depo süzgecini kaldırır: tüm depoların bakiyesi okunur.
     const before = gets('/api/warehouses/balances/page').length;
-    fireEvent.change(warehouseSelect(), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Depo seçimini temizle' }));
     await waitFor(() => expect(gets('/api/warehouses/balances/page').length).toBeGreaterThan(before), T);
   });
 
-  it('Temizle arama ve süzgeçleri varsayılana döndürür', async () => {
+  it('Sıfırla arama ve süzgeçleri varsayılana döndürür', async () => {
     setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     await chooseWarehouse();
-    fireEvent.click(screen.getByLabelText('Pasifler'));
+    await chooseStockToggle('Pasifler', 'Evet');
+    await chooseStockToggle('Minimum altı', 'Evet');
     fireEvent.change(input('suzgec'), { target: { value: 'kal' } });
-    const clear = screen.getByRole('button', { name: 'Temizle' });
+    const clear = within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' });
     await waitFor(() => expect((clear as HTMLButtonElement).disabled).toBe(false), T);
     fireEvent.click(clear);
     await waitFor(() => {
-      expect(warehouseSelect().value).toBe('');
-      expect((screen.getByLabelText('Pasifler') as HTMLInputElement).checked).toBe(false);
+      expect(warehouseSelect().getAttribute('data-placeholder')).toBe('true');
+      expect(stockToggle('Pasifler').textContent).toBe('Hayır');
+      expect(stockToggle('Minimum altı').textContent).toBe('Hayır');
       expect(input('suzgec').value).toBe('');
       expect((clear as HTMLButtonElement).disabled).toBe(true);
     }, T);
@@ -249,13 +271,13 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
   });
 
   it('saklanan süzgeç yalnız aynı firmada geri gelir (seçili depo başka firmaya taşınmaz)', async () => {
-    const stored = JSON.stringify({ search: '', values: { warehouseId: W } });
+    const stored = JSON.stringify({ search: '', values: { warehouseId: W, includeInactive: true, belowMinimumOnly: true } });
     localStorage.setItem('nexora.filterBar.t2.@inventory-stock.suzgec', stored);
     localStorage.setItem('nexora.filterBar.@inventory-stock.suzgec', stored);
     setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     expect(gets(`/api/warehouses/${W}/balances/page`)).toEqual([]);
-    expect(warehouseSelect().value).toBe('');
+    expect(warehouseSelect().getAttribute('data-placeholder')).toBe('true');
     cleanup();
     calls = [];
     localStorage.setItem('nexora.filterBar.t1.@inventory-stock.suzgec', stored);
@@ -263,37 +285,38 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     // Açılışta tek istek, doğrudan seçili depoyla.
     expect(gets('/api/warehouses/balances/page')).toEqual([]);
-    expect(gets(`/api/warehouses/${W}/balances/page`).length).toBeGreaterThan(0);
+    const restored = query(gets(`/api/warehouses/${W}/balances/page`)[0].url);
+    expect(restored.get('includeInactive')).toBe('true');
+    expect(restored.get('belowMinimumOnly')).toBe('true');
+    expect(stockToggle('Pasifler').textContent).toBe('Evet');
+    expect(stockToggle('Minimum altı').textContent).toBe('Evet');
   });
 
   it('Filtre komutu (Ctrl+F) süzgeç alanının arama kutusuna odaklanır', async () => {
     setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
-    await ready('filter');
-    fireEvent.click(command('filter'));
+    expect(command('filter')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filtre paneli' })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'f', code: 'KeyF', ctrlKey: true });
     await waitFor(() => expect(document.activeElement).toBe(input('suzgec')), T);
     expect(input('suzgec').placeholder).toBe('Kod veya stok adıyla ara');
   });
 
-  it('four indicators show the formatted page meta; the card-count indicator is gone', async () => {
-    setup();
+  it('does not render the four summary cards or their wrapper on the standard stock list', async () => {
+    const { container } = setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
-    const metric = (title: string) => screen.getByText(title, { selector: '.tenant-metric-label' }).closest('article') as HTMLElement;
-    await waitFor(() => expect(metric('Stok değeri').querySelector('strong')?.textContent).toBe('1.234,50'), T);
-    expect(metric('Stok değeri').textContent).toContain('TRY · bu sayfa');
-    expect(metric('Kullanılabilir').querySelector('strong')?.textContent).toBe('23');
-    expect(metric('Kullanılabilir').textContent).toContain('bu sayfa · ADET');
-    expect(metric('Minimum altı').querySelector('strong')?.textContent).toBe('1');
-    expect(metric('Maliyetsiz').querySelector('strong')?.textContent).toBe('0');
-    expect(screen.queryByText('Kullanılabilir stoklu kart', { selector: '.tenant-metric-label' })).toBeNull();
-    expect(document.querySelectorAll('.tenant-page-metric').length).toBe(4);
+    expect(container.querySelector('.list-template-indicators')).toBeNull();
+    expect(container.querySelector('.tenant-page-metric')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Minimum altı' }).textContent).toBe('Hayır');
+    expect(screen.getByRole('columnheader', { name: 'Kullanılabilir' })).toBeTruthy();
   });
 
-  it('title row shows the record count and a negative stock badge with its explanation on hover', async () => {
+  it('keeps the negative stock badge in the heading and the count in the footer', async () => {
     setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     const heading = screen.getByRole('heading', { level: 1, name: 'Stok Kartları' }).closest('.list-v2-heading') as HTMLElement;
-    await waitFor(() => expect(heading.querySelector('.list-v2-count')?.textContent).toBe('2 kayıt'), T);
+    expect(heading.querySelector('.list-v2-count')).toBeNull();
+    expect(await screen.findByText('Kayıtları göster 1–2 / Toplam 2', {}, T)).toBeTruthy();
     const badge = within(heading).getByText('Negatif stok: Kapalı');
     expect(badge.getAttribute('title')).toContain('hareketler sıralı kaydedilir');
     expect(heading.querySelector('.list-template-title-badges')?.contains(badge)).toBe(true);
@@ -302,58 +325,69 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByText('Negatif stoka izin veriliyor')).toBeNull();
   });
 
-  it('Liste layout: one filter bar, list with legacy headings, card group on the right without toggle or tabs', async () => {
+  it('keeps the list full width when a stock card is selected', async () => {
     const { container } = setup();
     await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
     const toolbar = screen.getByRole('region', { name: 'Süzgeçler' });
-    expect(within(toolbar).getByPlaceholderText('Kod veya stok adıyla ara')).toBeTruthy();
-    expect(toolbar.querySelector('.tenant-page-filter-search')?.nextElementSibling).toBeTruthy();
-    expect(within(toolbar).getByLabelText('Depo').tagName).toBe('SELECT');
-    expect(within(toolbar).getByLabelText('Pasifler')).toBeTruthy();
-    expect((within(toolbar).getByRole('button', { name: 'Temizle' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(within(toolbar).getByLabelText('Minimum altı')).toBeTruthy();
+    expect(container.querySelector('.list-workspace[data-filters-open="true"]')).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Stok ara' }).getAttribute('placeholder')).toBe('Kod veya stok adıyla ara');
+    expect(within(toolbar).queryByPlaceholderText('Kod veya stok adıyla ara')).toBeNull();
+    expect(warehouseSelect().tagName).toBe('BUTTON');
+    expect(within(toolbar).getByRole('combobox', { name: 'Pasifler' }).textContent).toBe('Hayır');
+    expect((screen.getByRole('complementary', { name: 'Filtre paneli' }).querySelector('.list-workspace-filter-reset') as HTMLButtonElement).disabled).toBe(true);
+    expect(within(toolbar).getByRole('combobox', { name: 'Minimum altı' }).textContent).toBe('Hayır');
     const list = container.querySelector('.tenant-page-data-grid') as HTMLElement;
     expect(list.closest('.list-template-list')).not.toBeNull();
     expect(within(list).queryByRole('button', { name: 'Detay paneli' })).toBeNull();
-    expect(Array.from(list.querySelectorAll('th:not(.advanced-grid-select-cell)')).map((th) => th.textContent)).toEqual([
+    expect(Array.from(list.querySelectorAll('th:not(.advanced-grid-select-cell, .tenant-page-row-actions)')).map((th) => th.textContent)).toEqual([
       'Kod', 'Stok adı', 'Kategori', 'Depo bakiyesi', 'Kullanılabilir', 'Minimum', 'Durum',
     ]);
-    const cells = Array.from(listRow('Kalem').querySelectorAll('td:not(.advanced-grid-select-cell)')).map((td) => td.textContent);
+    const actionHead = screen.getByRole('columnheader', { name: 'İşlemler' });
+    expect(actionHead.textContent).toBe('');
+    expect(actionHead.getAttribute('draggable')).toBe('false');
+    expect(actionHead.getAttribute('aria-sort')).toBeNull();
+    const cells = Array.from(listRow('Kalem').querySelectorAll('td:not(.advanced-grid-select-cell, .tenant-page-row-actions)')).map((td) => td.textContent);
     expect(cells).toEqual(['KLM', 'Kalem', 'Kırtasiye', '5 ADET', '4 ADET', '10 ADET', 'Minimum altı']);
 
-    // Kart grubu seçim yokken çizilmez, seçilen kartla birlikte açılır.
     expect(container.querySelector('.list-template-detail')).toBeNull();
     await selectCard();
-    expect(detail().closest('.list-template-detail')).not.toBeNull();
-    expect(detail().querySelector('.nx-detail-subtitle')?.textContent).toBe('KLM · Kırtasiye · ADET');
-    expect(within(detail()).getByRole('heading', { level: 3, name: 'Kalem' })).toBeTruthy();
-    expect(within(detail()).queryAllByRole('tab')).toEqual([]);
-    const stats = Array.from(detail().querySelectorAll('.nx-detail-metric')).map((tile) => tile.querySelector('small')?.textContent);
-    expect(stats).toEqual(['Depo bakiyesi', 'Kullanılabilir']);
-    expect(detail().querySelector('.nx-detail-metrics-two')).toBeTruthy();
-    expect(detail().querySelector('.tenant-page-button.primary, .tenant-page-button.is-primary')).toBeNull();
-    const facts = Array.from(detail().querySelectorAll('.nx-detail-facts > div')).map((field) => field.textContent);
-    expect(facts).toEqual(['Rezerve1 ADET', 'Minimum10 ADET', 'Stok değeri25,00 TRY', 'Maliyetsiz miktar0 ADET']);
-    // Depo dağılımı ve son hareketler tabloları karttan kalktı; hareketler ayrı ekranda.
+    expect(listRow('Kalem').getAttribute('aria-current')).toBe('true');
+    expect(container.querySelector('.list-template-detail')).toBeNull();
+    expect(container.querySelector('.list-template-list')!.classList.contains('is-full-width')).toBe(true);
     expect(gets(`/api/stock/items/${S1}/balances`)).toEqual([]);
     expect(calls.some((call) => call.url.includes('/transactions'))).toBe(false);
-    expect(within(detail()).getByRole('button', { name: 'Hareket gir' })).toBeTruthy();
-    expect(within(detail()).getByRole('button', { name: 'Hareketler' })).toBeTruthy();
-    expect(within(detail()).getByRole('button', { name: 'Devre dışı bırak' })).toBeTruthy();
-    fireEvent.click(within(detail()).getByRole('button', { name: 'Detay panelini kapat' }));
-    await waitFor(() => expect(container.querySelector('.list-template-detail')).toBeNull(), T);
-    await selectCard();
-    expect(detail().closest('.list-template-detail')).not.toBeNull();
-    // Sunucudaki arama seçili satırı sonuçlardan çıkarınca detay kapanır ve liste tam genişliğe döner.
-    fireEvent.change(input('suzgec'), { target: { value: 'yok' } });
-    await waitFor(() => expect(container.querySelector('.list-template-detail')).toBeNull(), T);
-    expect(container.querySelector('.list-template-list')!.classList.contains('is-full-width')).toBe(true);
+  });
+
+  it('keeps the scrolling row menu outside the data column settings', async () => {
+    const { container } = setup();
+    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    const header = screen.getByRole('columnheader', { name: 'İşlemler' });
+    expect(header.textContent).toBe('');
+    expect(header.style.top).toBe('auto');
+    expect(header.style.right).toBe('0px');
+    const menu = container.querySelector<HTMLDetailsElement>('.list-workspace-pager .list-workspace-settings-menu')!;
+    fireEvent.click(menu.querySelector('summary')!);
+    const overview = within(menu).getByRole('group', { name: 'Görünen sütunlar' });
+    expect(within(overview).getByRole('checkbox', { name: 'Kod' })).toBeTruthy();
+    expect(within(overview).queryByRole('checkbox', { name: 'İşlemler' })).toBeNull();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Elle düzenle' }));
+    const manual = within(menu).getByRole('group', { name: 'Sütun genişliği ve sabitleme' });
+    expect(within(manual).getByRole('spinbutton', { name: 'Kod sütun genişliği piksel' })).toBeTruthy();
+    expect(within(manual).queryByText('İşlemler')).toBeNull();
+    const row = listRow('Kalem');
+    const rowMenu = within(row).getByRole('button', { name: 'Satır işlemleri' });
+    fireEvent.doubleClick(rowMenu);
+    fireEvent.doubleClick(rowMenu.closest('td')!);
+    expect(navigations).toEqual([]);
+    fireEvent.doubleClick(within(row).getByText('Kalem'));
+    await waitFor(() => expect(navigations).toHaveLength(1), T);
+    expect(navigations[0]).toMatchObject({ page: 'inventory-stock-create', params: { id: S1 } });
   });
 
   it('Kartı aç opens the selected card on the read-only card view in a new tab', async () => {
     setup();
     await selectCard();
-    fireEvent.click(within(detail()).getByRole('button', { name: /Aç/ }));
+    fireEvent.click(rowMenuItem('Kalem', 'Görüntüle'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'inventory-stock-card', params: { id: S1 } });
     expect(writes()).toEqual([]);
@@ -362,7 +396,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
   it('Hareketler › opens the movements screen with the card as page parameter', async () => {
     setup();
     await selectCard();
-    fireEvent.click(within(detail()).getByRole('button', { name: 'Hareketler' }));
+    fireEvent.click(rowMenuItem('Kalem', 'Hareketler'));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
     expect(navigations[0]).toMatchObject({ page: 'inventory-stock-movements', params: { stockItemId: S1 }, replace: false });
   });

@@ -6,7 +6,7 @@ import type { RowAction } from "../TenantCustomPage";
  * Dar listede satır eylemleri tek "⋯" menüsünde toplanır. Menü yatay kayan tablonun kırpmasına takılmasın diye gövdeye
  * `position: fixed` olarak çizilir; Escape ve odak dışına çıkış kapatır, odak düğmeye döner, eyleme kalıcı düğme verilir.
  */
-export function RowActionsMenu({ actions, row }: { actions: RowAction[]; row: Record<string, unknown> }) {
+export function RowActionsMenu({ actions, row, label = "Satır işlemleri" }: { actions: RowAction[]; row: Record<string, unknown>; label?: string }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties>({});
   const trigger = useRef<HTMLButtonElement>(null);
@@ -36,8 +36,8 @@ export function RowActionsMenu({ actions, row }: { actions: RowAction[]; row: Re
     if (next && (menu.current?.contains(next) || trigger.current?.contains(next))) return;
     setOpen(false);
   };
-  return <span className="list-row-menu" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(true); }}>
-    <button ref={trigger} type="button" className="list-row-menu-trigger" aria-label="Satır işlemleri" aria-haspopup="menu" aria-expanded={open}
+  return <span className="list-row-menu" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(true); }}>
+    <button ref={trigger} type="button" className="list-row-menu-trigger" aria-label={label} aria-haspopup="menu" aria-expanded={open}
       onClick={() => setOpen(!open)} onBlur={leaving}>⋯</button>
     {open && createPortal(<div ref={menu} className="list-row-menu-list" role="menu" style={place}
       onClick={(event) => event.stopPropagation()} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(true); }} onBlur={leaving}>

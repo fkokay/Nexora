@@ -6,7 +6,7 @@ import { formatShortcut, MORE_MENU_SHORTCUT } from "../commands/shortcuts";
 import { ListFooter } from "../list-page/ListFooter";
 import { ListPageHeader } from "../list-page/ListPageHeader";
 import { PageHeadingFrame, PageHeadingIdentity } from "../page-header/PageHeadingFrame";
-import { Download, FilePlus2, Filter, FolderOpen, Plus, Printer, RotateCw, Save, Trash2, type LucideIcon } from "lucide-react";
+import { Download, FileDown, FilePlus2, Filter, FolderOpen, History, Plus, PlusCircle, Printer, ReceiptText, RotateCw, Save, ShoppingCart, Trash2, Truck, type LucideIcon } from "lucide-react";
 import "./page-templates.css";
 
 /** Komut düğmelerinin simgesi (komut kimliğine göre); bilinmeyen komut ve sayfa düğmesi simgesizdir. */
@@ -20,6 +20,21 @@ function commandIcon(action: ShellAction) {
 
 /** "⋯" menüsünün `Diğer` kısmındaki bir öğe (eski çubuğun İşlemler menüsü: `moreButtons`, CSV). */
 export type ShellMenuItem = { id: string; label: string; shortcut?: string; disabledReason?: string; danger?: boolean; run: () => void };
+
+const customerMenuGroups = [
+  { label: "Belge oluştur", ids: ["yeniTeklif", "yeniSiparis", "yeniIrsaliye", "yeniFatura"] },
+  { label: "Cari hesap", ids: ["hareketlerDugmesi", "pasifeAlDugmesi", "etkinlestirDugmesi"] },
+  { label: "Dışa aktar", ids: ["export-csv"] },
+];
+const stockMenuGroups = [
+  { label: "Stok hareketleri", ids: ["hareketGirDugmesi", "hareketlerDugmesi"] },
+  { label: "Stok kartı", ids: ["devreDisiBirak", "etkinlestir"] },
+  { label: "Dışa aktar", ids: ["export-csv"] },
+];
+const workspaceMenuIcons: Record<string, LucideIcon> = {
+  yeniTeklif: FilePlus2, yeniSiparis: ShoppingCart, yeniIrsaliye: Truck,
+  yeniFatura: ReceiptText, hareketGirDugmesi: PlusCircle, hareketlerDugmesi: History, "export-csv": FileDown,
+};
 
 export type ShellAction = {
   /** Kabuktaki kimlik (React anahtarı, genişlik bölüşümü); komut düğmelerinde ad alanlıdır (`cmd:save`). */
@@ -143,9 +158,10 @@ function RecordTitle({ title, crumbs, summary, toolbar }: { title: string; crumb
  * başlığıyla bu öğeleri gösterir; `moreMenuHidden` `Diğer` kısmını kaldırır, taşanlar kalır. `menu` verilmişken ve "⋯"
  * çiziliyken kabuk kendi görünümünün Alt+İ'sini üstlenir (`claimMoreMenu`); arka plandaki görünümün kabuğu yanıt vermez.
  */
-export function PageShell({ title, crumbs, count, titleAside, actions, search, head, summary, footer, children, variant = "list", menu, moreMenuHidden = false, barAnchor }: {
+export function PageShell({ title, crumbs, count, titleAside, actions, search, head, summary, footer, children, variant = "list", menu, moreMenuHidden = false, groupedWorkspaceMenu, barAnchor, headerContent, renderBody }: {
   title: string; crumbs: string[]; count?: number | null; titleAside?: ReactNode; actions: ShellAction[]; search?: ReactNode; head?: ReactNode; summary?: ReactNode; footer?: ReactNode; children?: ReactNode;
-  variant?: "list" | "record"; menu?: ShellMenuItem[]; moreMenuHidden?: boolean;
+  headerContent?: ReactNode; renderBody?: (toolbar: ReactNode) => ReactNode;
+  variant?: "list" | "record"; menu?: ShellMenuItem[]; moreMenuHidden?: boolean; groupedWorkspaceMenu?: "customers" | "inventory-stock";
   /** Çubuğun hemen önüne konan görünmez işaret (Studio tuvali: sayfanın komut çubuğu bileşeni; işaret sonraki öğeyi seçer). */
   barAnchor?: ReactNode;
 }) {
@@ -163,6 +179,7 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
     return () => observer.disconnect();
   }, []);
   const others = moreMenuHidden ? [] : menu ?? [];
+  const menuGroups = groupedWorkspaceMenu === "inventory-stock" ? stockMenuGroups : customerMenuGroups;
   const { shownLeft, shownRight, overflow } = splitByWidth(actions, width, search != null, others.length > 0);
   const hasMore = overflow.length > 0 || others.length > 0;
   useEffect(() => { if (!hasMore) setMenuOpen(false); }, [hasMore]);
@@ -214,6 +231,17 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
     else if (event.key === "End") focusAt(entries.length - 1);
   };
 
+  const renderMoreItems = (items: ShellMenuItem[]) => items.map((item, index) => {
+    const Icon = groupedWorkspaceMenu ? workspaceMenuIcons[item.id] : undefined;
+    return <Fragment key={`more:${item.id}`}>
+      {item.danger && (index === 0 || !items[index - 1].danger) && <div role="separator" className="page-shell-menu-separator" />}
+      <button type="button" role="menuitem" className={`page-shell-menu-item${item.danger ? " page-shell-menu-item--destructive" : ""}`}
+        disabled={item.disabledReason !== undefined} title={item.disabledReason} aria-keyshortcuts={item.shortcut} onClick={() => closeAndRun(item.run)}>
+        {Icon && <Icon size={15} aria-hidden="true" />}
+        {item.shortcut ? <><span>{item.label}</span><kbd>{formatShortcut(item.shortcut, "tr")}</kbd></> : item.label}
+      </button>
+    </Fragment>;
+  });
   const toolbar = <>{barAnchor}
     <div className="page-shell-bar" ref={barRef} role="toolbar" aria-label="İşlemler">
       <div className="page-shell-bar-left">{shownLeft.map((action) => <ActionButton key={action.id} action={action} />)}</div>
@@ -221,7 +249,7 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
       <div className="page-shell-bar-right">
         {hasMore && <div className="page-shell-more" ref={moreRef}>
           <MoreButton buttonRef={moreButtonRef} open={menuOpen} claimed={claimed} onToggle={() => setMenuOpen((open) => !open)} />
-          {menuOpen && <div className="page-shell-menu" role="menu" ref={menuRef} onKeyDown={onMenuKeyDown}>
+          {menuOpen && <div className={`page-shell-menu${groupedWorkspaceMenu ? " page-shell-menu--customer" : ""}`} role="menu" ref={menuRef} onKeyDown={onMenuKeyDown}>
             {overflow.map((action, index) => <Fragment key={action.id}>
               {action.destructive && (index === 0 || !overflow[index - 1].destructive) && <div role="separator" className="page-shell-menu-separator" />}
               <button type="button" role="menuitem" className={`page-shell-menu-item page-shell-menu-item--${action.kind}${action.destructive ? " page-shell-menu-item--destructive" : ""}`}
@@ -231,14 +259,19 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
               </button>
             </Fragment>)}
             {overflow.length > 0 && others.length > 0 && <div role="separator" className="page-shell-menu-separator" />}
-            {others.length > 0 && <div role="presentation" className="page-shell-menu-heading">Diğer</div>}
-            {others.map((item, index) => <Fragment key={`more:${item.id}`}>
-              {item.danger && (index === 0 || !others[index - 1].danger) && <div role="separator" className="page-shell-menu-separator" />}
-              <button type="button" role="menuitem" className={`page-shell-menu-item${item.danger ? " page-shell-menu-item--destructive" : ""}`}
-                disabled={item.disabledReason !== undefined} title={item.disabledReason} aria-keyshortcuts={item.shortcut} onClick={() => closeAndRun(item.run)}>
-                {item.shortcut ? <><span>{item.label}</span><kbd>{formatShortcut(item.shortcut, "tr")}</kbd></> : item.label}
-              </button>
-            </Fragment>)}
+            {groupedWorkspaceMenu ? <>
+              {menuGroups.map((group) => {
+                const items = others.filter((item) => group.ids.includes(item.id));
+                return items.length > 0 && <div key={group.label} role="group" aria-label={group.label} className="page-shell-customer-menu-group">
+                  <div className="page-shell-menu-heading" aria-hidden="true">{group.label}</div>
+                  {renderMoreItems(items)}
+                </div>;
+              })}
+              {renderMoreItems(others.filter((item) => !menuGroups.some((group) => group.ids.includes(item.id))))}
+            </> : <>
+              {others.length > 0 && <div role="presentation" className="page-shell-menu-heading">Diğer</div>}
+              {renderMoreItems(others)}
+            </>}
           </div>}
         </div>}
         {shownRight.map((action) => <ActionButton key={action.id} action={action} />)}
@@ -249,10 +282,10 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
     {variant === "record"
       ? <RecordTitle title={title} crumbs={crumbs} summary={summary} toolbar={toolbar} />
       : <ListPageHeader title={title} count={count} titleAside={titleAside} fallbackCrumbs={crumbs.length ? <PlainCrumbs crumbs={crumbs} /> : undefined} shellSlotBelow>
-          {toolbar}
+          {renderBody ? headerContent : toolbar}
         </ListPageHeader>}
     {head}
-    <div className="page-shell-body">{children}</div>
+    <div className="page-shell-body">{renderBody ? renderBody(toolbar) : children}</div>
     {footer != null && <ListFooter>{footer}</ListFooter>}
   </div>;
 }

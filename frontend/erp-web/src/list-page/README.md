@@ -4,11 +4,17 @@ Listeleme ekranlarının ortak yapısı. Referans uygulama: `CustomersPage.tsx` 
 `customers/components/` (Cari Hesaplar). Görsel referans: onaylı taslak
 `docs/design-proposals/erp-design-language/01-liste-ve-kayit-stok.html` (üst bölüm).
 
+## Standart liste çalışma alanı
+
+Kalıbı Liste olan standart ERP ekranları; başlıkta arama, isteğe veya koşula bağlı sol filtre paneli, ortak ızgara ve alt sayfalama kullanır. Kayıt sayısı başlıkta gösterilmez. Liste sonuçlarını açan zorunlu seçim varsa panel dar ekranda da açık başlar. Özet kartları ve otomatik açılan sağ önizleme paneli çizilmez; kayıt, belge ve düzenleme sayfaları değişmez. Yalnız önceki önizlemede bulunan yetkili işlemler satır menüsünde kalır. İşlemler sütununda çift tıklamak kaydı açmaz.
+
+Aşağıdaki eski yapı, henüz taşınmamış yerel ekranlar ve tasarlanmış firma sayfaları için geçerlidir.
+
 ## Sayfanın bölümleri
 
 Sayfanın kök öğesine `list-v2` sınıfı verilir; stiller yalnızca bu kökün altında geçerlidir.
 
-1. **Başlık satırı** – `ListPageHeader`: başlık (19px/650), yanında kayıt sayısı, sağda
+1. **Başlık satırı** – `ListPageHeader`: başlık (19px/650), sağda
    sayfa işlemleri. Açıklama metni başlığın ipucudur, ayrı satır olmaz. Birincil işlem
    (`className="primary"`) en sonda, diğerleri `secondary`. İşlem Çubuğu başlığın hemen
    altındaki yuvaya yerleşir; başlık → çubuk → araç satırı arasını sayfa yığınının

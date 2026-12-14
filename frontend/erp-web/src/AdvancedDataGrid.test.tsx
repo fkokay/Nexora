@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render as renderPlain, screen, within } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render as renderPlain, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { BankStatementList } from "./finance/components/BankStatementList";
@@ -33,6 +33,23 @@ describe("standard ERP grid", () => {
     expect(container.querySelector("tbody tr.advanced-grid-row-selected")).toBeNull();
   });
 
+  it("keeps the workbench selection column fixed while visible data columns fill a wide viewport", () => {
+    const preference = "nexora.grid.fixed-selection-viewport";
+    localStorage.setItem(preference, JSON.stringify({ widths: { 0: 160 } }));
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("advanced-grid-scroll") ? 800 : 0;
+    });
+    try {
+      const { container } = render(<AdvancedDataGrid aria-label="Geniş Izgara" gridId="fixed-selection-viewport" workspaceSettings selectable initialPinned={{ 0: "left" }}>{headers}{rows}</AdvancedDataGrid>);
+      const table = container.querySelector("table")!;
+      expect(table.style.width).toBe("800px");
+      expect(table.querySelector("col")?.style.width).toBe("48px");
+      expect(table.querySelector<HTMLElement>("thead .advanced-grid-select-cell")?.style.width).toBe("48px");
+      expect(screen.getByRole("columnheader", { name: "Kod" }).style.left).toBe("48px");
+      expect(JSON.parse(localStorage.getItem(preference)!).widths[0]).toBe(160);
+    } finally { width.mockRestore(); }
+  });
+
   it("shows and removes actual active rules, resetting the remote page without clearing global search", () => {
     const onQueryChange = vi.fn();
     const { container } = render(<AdvancedDataGrid aria-label="Sunucu kayıtları" serverData={{
@@ -59,5 +76,176 @@ describe("standard ERP grid", () => {
     expect(container.querySelector(".advanced-grid")?.getAttribute("data-server-hide-footer")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "BST-001 ekstresini aç" }));
     expect(onOpen).toHaveBeenCalledWith(statement);
+  });
+});
+
+describe("workbench column drop feedback", () => {
+  const marker = () => document.querySelector<HTMLElement>(".list-workspace-column-drop-marker");
+  const dataTransfer = () => ({ setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: "uninitialized", dropEffect: "none" });
+  const eventAt = (type: "dragOver" | "drop", element: HTMLElement, transfer: ReturnType<typeof dataTransfer>, x: number) => {
+    const event = createEvent[type](element, { dataTransfer: transfer });
+    Object.defineProperty(event, "clientX", { value: x });
+    fireEvent(element, event);
+    return event;
+  };
+  const mockHeaderRect = (header: HTMLElement) =>
+    vi.spyOn(header, "getBoundingClientRect").mockReturnValue({
+      x: 100, y: 120, left: 100, right: 220, top: 120, bottom: 150, width: 120, height: 30,
+      toJSON() { return {}; },
+    });
+
+  it("places both arrows at the chosen edge and moves the whole column there", () => {
+    const { container } = render(<AdvancedDataGrid aria-label="Workspace" workspaceSettings>{headers}{rows}</AdvancedDataGrid>);
+    const source = screen.getByRole("columnheader", { name: "Kod" });
+    const target = screen.getByRole("columnheader", { name: "Departman" });
+    mockHeaderRect(target);
+    const transfer = dataTransfer();
+    fireEvent.dragStart(source, { dataTransfer: transfer });
+    expect(transfer.setDragImage).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), 0, 0);
+    eventAt("dragOver", target, transfer, 128);
+    expect(marker()?.style.left).toBe("100px");
+    eventAt("dragOver", target, transfer, 195);
+    expect(marker()?.style.left).toBe("220px");
+    expect(marker()?.style.top).toBe("120px");
+    expect(transfer.dropEffect).toBe("move");
+    eventAt("drop", target, transfer, 195);
+    expect(marker()).toBeNull();
+    expect(screen.getAllByRole("columnheader").map((head) => head.getAttribute("aria-label"))).toEqual(["Departman", "Kod"]);
+    expect(bodyRows(container)).toEqual(["1FinansKYM-02", "2OperasyonKYM-01"]);
+    expect(screen.queryByRole("columnheader", { name: "Kod" })?.getAttribute("aria-sort")).toBeNull();
+  });
+
+  it("clears the marker on leave or cancel and ignores unrelated drags", () => {
+    render(<AdvancedDataGrid aria-label="Workspace" workspaceSettings>{headers}{rows}</AdvancedDataGrid>);
+    const source = screen.getByRole("columnheader", { name: "Kod" });
+    const target = screen.getByRole("columnheader", { name: "Departman" });
+    mockHeaderRect(target);
+    const transfer = dataTransfer();
+    expect(eventAt("dragOver", target, transfer, 195).defaultPrevented).toBe(false);
+    expect(marker()).toBeNull();
+    fireEvent.dragStart(source, { dataTransfer: transfer });
+    eventAt("dragOver", target, transfer, 195);
+    expect(marker()).not.toBeNull();
+    fireEvent.dragLeave(target);
+    expect(marker()).toBeNull();
+    eventAt("dragOver", target, transfer, 195);
+    fireEvent.dragEnd(source, { dataTransfer: transfer });
+    expect(marker()).toBeNull();
+    eventAt("drop", target, transfer, 195);
+    expect(screen.getAllByRole("columnheader")[0]).toBe(source);
+  });
+});
+
+describe("locally owned column settings", () => {
+  it("ignores the shared legacy layout and switches owners without sharing changes", () => {
+    const legacy = "nexora.grid.customers-test";
+    localStorage.setItem(legacy, JSON.stringify({ order: [1, 0], widths: { 0: 500 } }));
+    const ownerA = '["firm-a","user-a"]', ownerB = '["firm-a","user-b"]';
+    const scopeKey = (owner: string) => "nexora.grid.user.v1:" + JSON.stringify([owner, "customers-test"]);
+    localStorage.setItem(scopeKey(ownerA), JSON.stringify({ order: [1, 0], widths: { 0: 210 }, pinned: { 1: "left" } }));
+    const grid = (settingsOwner: string | null) =>
+      <AdvancedDataGrid gridId="customers-test" settingsOwner={settingsOwner}>{headers}{rows}</AdvancedDataGrid>;
+    const { rerender, unmount } = render(grid(ownerB));
+    const order = () => screen.getAllByRole("columnheader").map((el) => el.getAttribute("aria-label"));
+    expect(order()).toEqual(["Kod", "Departman"]);
+    expect(screen.getByRole("columnheader", { name: "Kod" }).style.width).not.toBe("500px");
+    rerender(grid(ownerA));
+    expect(order()).toEqual(["Departman", "Kod"]);
+    expect(screen.getByRole("columnheader", { name: "Kod" }).style.width).toBe("210px");
+    expect(screen.getByRole("columnheader", { name: "Departman" }).style.position).toBe("sticky");
+    const before = new Map(Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)]));
+    rerender(grid(null));
+    expect(order()).toEqual(["Kod", "Departman"]);
+    const drag = { setData: vi.fn(), getData: () => "1" };
+    fireEvent.dragStart(screen.getByRole("columnheader", { name: "Departman" }), { dataTransfer: drag });
+    fireEvent.drop(screen.getByRole("columnheader", { name: "Kod" }), { dataTransfer: drag });
+    expect(order()).toEqual(["Departman", "Kod"]);
+    expect(new Map(Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)]))).toEqual(before);
+    unmount();
+    render(grid(ownerB));
+    expect(order()).toEqual(["Kod", "Departman"]);
+  });
+});
+
+it("keeps the row action column at the right when old settings try to move or pin it left", () => {
+  localStorage.setItem("nexora.grid.locked-actions", JSON.stringify({ order: [2, 1, 0], pinned: { 2: "left" } }));
+  const head = <thead><tr><th>Kod</th><th>Departman</th><th aria-label="İşlemler" data-grid-utility /></tr></thead>;
+  const tableRows = <tbody><tr key="1"><td>KYM-01</td><td>Finans</td><td><button type="button">Satır işlemleri</button></td></tr></tbody>;
+  render(<AdvancedDataGrid gridId="locked-actions" workspaceSettings>{head}{tableRows}</AdvancedDataGrid>);
+  const action = screen.getByRole("columnheader", { name: "İşlemler" });
+  expect(screen.getAllByRole("columnheader").at(-1)).toBe(action);
+  expect(action.textContent).toBe("");
+  expect(action.getAttribute("draggable")).toBe("false");
+  expect(action.style.right).toBe("0px");
+  expect(action.style.left).toBe("");
+  const dataTransfer = { setData: vi.fn(), effectAllowed: "uninitialized" };
+  fireEvent.dragStart(action, { dataTransfer });
+  expect(dataTransfer.setData).not.toHaveBeenCalled();
+  fireEvent.click(action);
+  expect(action.getAttribute("aria-sort")).toBeNull();
+  const tags = screen.getByRole("button", { name: "Departman" });
+  fireEvent.click(tags);
+  expect(screen.getByRole("columnheader", { name: "Departman" }).getAttribute("aria-sort")).toBe("ascending");
+  expect(screen.getByRole("button", { name: "Satır işlemleri" })).toBeTruthy();
+});
+
+it("restores the dedicated row menu even when it was hidden in a saved column layout", () => {
+  localStorage.setItem("nexora.grid.dedicated-actions", JSON.stringify({
+    hiddenSet: true, hidden: [2], order: [2, 1, 0], pinned: { 2: "left" },
+  }));
+  const head = <thead><tr><th>Kod</th><th>Departman</th><th aria-label="İşlemler" data-grid-utility="menu" /></tr></thead>;
+  const body = <tbody><tr key="1"><td>KYM-01</td><td>Finans</td><td><button type="button">Satır işlemleri</button></td></tr></tbody>;
+  render(<AdvancedDataGrid gridId="dedicated-actions" workspaceSettings>{head}{body}</AdvancedDataGrid>);
+  const menu = screen.getByRole("columnheader", { name: "İşlemler" });
+  expect(screen.getAllByRole("columnheader").at(-1)).toBe(menu);
+  expect(menu.style.right).toBe("0px");
+  expect(menu.style.top).toBe("auto");
+  expect(screen.getByRole("button", { name: "Satır işlemleri" })).toBeTruthy();
+});
+
+describe("workbench sort cycle", () => {
+  const unsorted = <tbody>
+    <tr key="b"><td>KYM-02</td><td>Finans</td></tr>
+    <tr key="c"><td>KYM-03</td><td>Operasyon</td></tr>
+    <tr key="a"><td>KYM-01</td><td>Finans</td></tr>
+  </tbody>;
+
+  it("cycles ascending, descending, original row order, and ascending again", () => {
+    const { container } = render(<AdvancedDataGrid workspaceSettings selectable>{headers}{unsorted}</AdvancedDataGrid>);
+    const sort = screen.getByRole("button", { name: "Kod" });
+    const head = screen.getByRole("columnheader", { name: "Kod" });
+    const order = () => Array.from(container.querySelectorAll("tbody td:nth-child(2)")).map((e) => e.textContent);
+    expect(order()).toEqual(["KYM-02", "KYM-03", "KYM-01"]);
+    fireEvent.click(sort);
+    expect(head.getAttribute("aria-sort")).toBe("ascending");
+    expect(order()).toEqual(["KYM-01", "KYM-02", "KYM-03"]);
+    fireEvent.click(sort);
+    expect(head.getAttribute("aria-sort")).toBe("descending");
+    expect(order()).toEqual(["KYM-03", "KYM-02", "KYM-01"]);
+    fireEvent.click(sort);
+    expect(head.hasAttribute("aria-sort")).toBe(false);
+    expect(order()).toEqual(["KYM-02", "KYM-03", "KYM-01"]);
+    fireEvent.click(sort);
+    expect(head.getAttribute("aria-sort")).toBe("ascending");
+  });
+
+  it("clears the descending rule without clearing other Shift-sort rules", () => {
+    render(<AdvancedDataGrid workspaceSettings>{headers}{unsorted}</AdvancedDataGrid>);
+    fireEvent.click(screen.getByRole("button", { name: "Departman" }));
+    const secondary = screen.getByRole("button", { name: "Kod" });
+    for (let n = 0; n < 3; n += 1) fireEvent.click(secondary, { shiftKey: true });
+    expect(screen.getByRole("columnheader", { name: "Departman" }).getAttribute("aria-sort")).toBe("ascending");
+    expect(screen.getByRole("columnheader", { name: "Kod" }).hasAttribute("aria-sort")).toBe(false);
+  });
+
+  it("sends no sort descriptors in the third state of a remotely sorted workspace", () => {
+    const onQueryChange = vi.fn();
+    render(<AdvancedDataGrid workspaceSettings serverData={{page: 2, pageSize: 25, total: 30, search: "Finans", onQueryChange}}>{headers}{unsorted}</AdvancedDataGrid>);
+    const sort = screen.getByRole("button", { name: "Kod" });
+    for (let n = 0; n < 3; n += 1) fireEvent.click(sort);
+    expect(onQueryChange.mock.calls.map(([q]) => q.sorts)).toEqual([
+      [{index: 0, direction: "asc"}], [{index: 0, direction: "desc"}], [],
+    ]);
+    expect(onQueryChange).toHaveBeenLastCalledWith(expect.objectContaining({ search: "Finans", page: 1 }));
   });
 });

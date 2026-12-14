@@ -33,11 +33,11 @@ export function salesHarness(key: string, api: Mock, catalog: Catalog, respond: 
   const state = { calls: [] as Call[], navigations: [] as WorkspaceOpenRequest[] };
   const onNavigate = (event: Event) => { state.navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
-  const setup = (role = 'TenantAdmin', publishedOverride?: Definition) => {
+  const setup = (role = 'TenantAdmin', publishedOverride?: Definition, publishedMetadata?: { id: string; revision: number; name: string }) => {
     api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
       if (endpoint === `/api/system-pages/${key}/published`) {
         return { id: 'sp', code: `@${key}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
-          screenKey: key, source: publishedOverride ? 'override' : 'standard', standardVersion: 1, definitionJson: JSON.stringify(publishedOverride ?? standard.definition) };
+          screenKey: key, source: publishedOverride ? 'override' : 'standard', standardVersion: 1, definitionJson: JSON.stringify(publishedOverride ?? standard.definition), ...publishedMetadata };
       }
       if (endpoint === '/api/custom-pages/erp-operations') return { operations: catalog.operations };
       const method = init?.method ?? 'GET';

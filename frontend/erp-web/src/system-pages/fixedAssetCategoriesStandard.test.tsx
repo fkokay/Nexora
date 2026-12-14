@@ -1,3 +1,4 @@
+import { listRowAction, openListRowMenu } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -90,14 +91,14 @@ describe('Duran varlık kategorileri standart tanımı', () => {
     setup();
     const linked = await findRow('Üretim Makinesi');
     const unused = await findRow('Boş kategori');
-    const blocked = within(linked).getByRole('button', { name: /^Sil$/ }) as HTMLButtonElement;
+    const blocked = listRowAction(linked, /^Sil$/) as HTMLButtonElement;
     expect(blocked.disabled || blocked.getAttribute('aria-disabled') === 'true').toBe(true);
-    expect(within(linked).getByRole('button', { name: 'Pasifleştir' })).toBeTruthy();
+    expect(listRowAction(linked, 'Pasifleştir')).toBeTruthy();
     fireEvent.click(blocked);
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(deletions()).toHaveLength(0);
 
-    const remove = within(unused).getByRole('button', { name: /^Sil$/ });
+    const remove = listRowAction(unused, /^Sil$/);
     fireEvent.click(remove);
     const firstConfirm = await screen.findByRole('alertdialog');
     expect(firstConfirm.textContent).toContain('“Boş kategori” (BOS)');
@@ -106,7 +107,7 @@ describe('Duran varlık kategorileri standart tanımı', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(deletions()).toHaveLength(0);
 
-    fireEvent.click(remove);
+    fireEvent.click(listRowAction(unused, /^Sil$/));
     const confirm = await screen.findByRole('alertdialog');
     fireEvent.click(within(confirm).getByRole('button', { name: /^(Sil|Onayla)$/ }));
     await waitFor(() => expect(screen.queryByRole('row', { name: /Boş kategori/ })).toBeNull());
@@ -120,7 +121,8 @@ describe('Duran varlık kategorileri standart tanımı', () => {
   it('does not enable deletion for a regular tenant user', async () => {
     setup('TenantUser');
     const unused = await findRow('Boş kategori');
-    const remove = within(unused).queryByRole('button', { name: /^Sil$/ }) as HTMLButtonElement | null;
+    const trigger = within(unused).queryByRole('button', { name: 'Satır işlemleri' });
+    const remove = (trigger ? openListRowMenu(unused).queryByRole('menuitem', { name: /^Sil$/ }) : null) as HTMLButtonElement | null;
     expect(!remove || remove.disabled || remove.getAttribute('aria-disabled') === 'true').toBe(true);
     if (remove) fireEvent.click(remove);
     expect(screen.queryByRole('alertdialog')).toBeNull();

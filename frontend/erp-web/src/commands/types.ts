@@ -27,6 +27,10 @@ export type CommandSpec = {
   run?: () => void | Promise<void>; disabledReason?: string; primary?: boolean; hidden?: boolean;
   /** The source's own button label (e.g. a Studio page's Aç reads "Düzenle"); absent = the standard label. */
   label?: string;
+  /** The optional section this command reveals, and its current visibility. */
+  disclosure?: { id: string; open: boolean };
+  /** Native docked lists can put the panel toggle first, without changing other action bars. */
+  leadingFilter?: boolean;
 };
 
 /**

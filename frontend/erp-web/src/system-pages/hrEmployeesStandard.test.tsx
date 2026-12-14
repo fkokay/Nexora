@@ -1,3 +1,4 @@
+import { chooseListFilter, listRowAction } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './hrEmployeesOperations.fixture.json';
@@ -52,7 +53,7 @@ describe('Personel standart tanımı', { timeout: 30000 }, () => {
     await h.cell('Ayşe Yılmaz');
     let before = lists().length;
     const filters = screen.getByRole('region', { name: 'Süzgeçler' });
-    fireEvent.change(within(filters).getByLabelText('Durum') as HTMLSelectElement, { target: { value: 'Terminated' } });
+    await chooseListFilter(filters, 'Durum', /Ayrıldı|İşten ayrıldı/);
     await waitFor(() => expect(lists().length).toBeGreaterThan(before), T);
     expect(query(lists().at(-1)!.url).get('status')).toBe('Terminated');
     before = lists().length;
@@ -116,17 +117,20 @@ describe('Personel standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(document.body.textContent).toContain('Kullanıcınıza bağlı personel kaydı yok'), T);
   });
 
-  it('detail panel: key values and links to the leave and attendance pages with employeeId', async () => {
+  it('record information: key values and links to the leave and attendance pages with employeeId', async () => {
     h.setup(respond);
     await h.select('Ayşe Yılmaz');
     // Kart grubu (Liste kalıbı) seçili satırla kendiliğinden dolar; açma düğmesi yoktur.
-    await waitFor(() => expect(document.body.textContent).toContain('İş e-postası'), T);
+    expect(screen.queryByRole('dialog', { name: 'Kayıt bilgileri' })).toBeNull();
+    fireEvent.click(listRowAction(await h.row('Ayşe Yılmaz'), 'Kayıt bilgileri'));
+    const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
+    expect(await within(details).findByText('İş e-postası', {}, T)).toBeTruthy();
     expect(document.body.textContent).toContain('p-0001@firma.com.tr');
     expect(document.body.textContent).toContain('İşe giriş');
-    fireEvent.click(screen.getByRole('button', { name: 'İzin talepleri' }));
+    fireEvent.click(within(details).getByRole('button', { name: 'İzin talepleri' }));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
     expect(h.state.navigations[0]).toMatchObject({ page: 'hr-leave-requests', params: { employeeId: E1 } });
-    fireEvent.click(screen.getByRole('button', { name: 'Puantaj' }));
+    fireEvent.click(within(details).getByRole('button', { name: 'Puantaj' }));
     await waitFor(() => expect(h.state.navigations).toHaveLength(2), T);
     expect(h.state.navigations[1]).toMatchObject({ page: 'hr-attendance', params: { employeeId: E1 } });
   });

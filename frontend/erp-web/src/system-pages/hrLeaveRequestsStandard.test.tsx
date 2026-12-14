@@ -1,3 +1,4 @@
+import { openListRowMenu, listRowAction } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './hrLeaveRequestsOperations.fixture.json';
@@ -42,7 +43,8 @@ const input = (id: string) => document.getElementById(`page-input-${id}`) as HTM
 const dialog = () => screen.getByRole('dialog', { name: 'İzin talebi' });
 const creates = () => h.writes().filter((call) => call.url === '/api/hr/leave-requests');
 // Onayla / Reddet… / İptal et seçili talebin kart grubundaki düğmelerdir (komut çubuğunda yinelenmez).
-const cardButton = (name: RegExp) => screen.findByRole('button', { name }, T);
+const selectedRow = () => document.querySelector<HTMLElement>('.tenant-page-data-grid tbody tr.is-selected')!;
+const cardButton = async (name: RegExp) => listRowAction(selectedRow(), name);
 const isDisabled = (element: HTMLElement) => element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true';
 const pick = async (element: HTMLInputElement, option: string) => {
   fireEvent.click(element);
@@ -133,12 +135,12 @@ describe('İzin talepleri standart tanımı', { timeout: 30000 }, () => {
     expect(h.bodyOf(h.writes()[0])).toEqual({ rowVersion: 'rv-2' });
   });
 
-  it('there is one Onayla and one Reddet button; the command bar has no duplicates', async () => {
+  it('the action menu contains exactly one Onayla and one Reddet; the command bar has no duplicates', async () => {
     h.setup(respond);
     await h.select('Ayşe Yılmaz');
     await cardButton(/^Onayla/);
-    expect(screen.getAllByRole('button', { name: /^Onayla/ })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: /^Reddet/ })).toHaveLength(1);
+    expect(openListRowMenu(selectedRow()).getAllByRole('menuitem', { name: /^Onayla/ })).toHaveLength(1);
+    expect(openListRowMenu(selectedRow()).getAllByRole('menuitem', { name: /^Reddet/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Eski ekranda aç/ })).toBeNull();
   });
 
@@ -146,7 +148,11 @@ describe('İzin talepleri standart tanımı', { timeout: 30000 }, () => {
     h.setup(respond);
     await h.select('Can Öz');
     await waitFor(() => expect(document.body.textContent).toContain('Onaylandı'), T);
-    expect(screen.queryByRole('button', { name: /^Onayla/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^İptal et/ })).toBeNull();
+    const row = selectedRow();
+    if (within(row).queryByRole('button', { name: 'Satır işlemleri' })) {
+      const menu = openListRowMenu(row);
+      expect(menu.queryByRole('menuitem', { name: /^Onayla/ })).toBeNull();
+      expect(menu.queryByRole('menuitem', { name: /^İptal et/ })).toBeNull();
+    }
   });
 });

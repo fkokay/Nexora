@@ -1,3 +1,4 @@
+import { listRowAction } from './listRowMenu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingReturnsOperations.fixture.json';
@@ -54,23 +55,24 @@ function respond(path: string, method: string): unknown {
 }
 
 const h = createHarness(KEY, catalog);
-const rowAction = async (code: string, name: RegExp) => within(await h.row(code)).findByRole('button', { name }, T);
+const rowAction = async (code: string, name: RegExp) => listRowAction(await h.row(code), name);
 beforeEach(() => { h.before(); returnFailure = null; });
 afterEach(() => h.after(['sales-purchase-invoices']));
 
 describe('Alış iadeleri standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
-  it('keeps the actual page-local voided count in one compact indicator above the filters', async () => {
+  it('keeps the actual page-local voided count in one compact footer summary without a card', async () => {
     const { container } = h.setup(respond);
     await h.cell('AI-0001');
-    const band = container.querySelector<HTMLElement>('.list-template-indicators.is-compact')!;
-    expect(band.querySelectorAll('.tenant-page-metric')).toHaveLength(1);
+    const band = container.querySelector<HTMLElement>('.list-workspace-metric-totals')!;
+    expect(band.querySelectorAll('.list-workspace-metric-value')).toHaveLength(1);
+    expect(container.querySelector('.list-template-indicators')).toBeNull();
     expect(within(band).getByText('İptal', { exact: true })).toBeTruthy();
     expect(within(band).getByText('1', { exact: true })).toBeTruthy();
     expect(within(band).getByText('bu sayfa', { exact: true })).toBeTruthy();
-    const filters = container.querySelector('.nx-filter-panel')!;
-    expect(band.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const grid = container.querySelector('.list-workspace-results .list-template-main')!;
+    expect(grid.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keeps published title changes and leaves a different set of indicators alone', async () => {

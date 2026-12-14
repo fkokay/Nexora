@@ -25,3 +25,8 @@
 }
 .tenant-page-cell-two { display: inline-flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .tenant-page-cell-two small { color: var(--nx-muted); }
+
+/* Keep expiry status visible without opening a side panel or changing export text. */
+.tenant-page-expiry-cue { display: inline-flex; align-items: center; gap: 5px; }
+.tenant-page-expiry-cue.tone-danger > svg { color: var(--nx-bad); }
+.tenant-page-expiry-cue.tone-warning > svg { color: var(--nx-warn); }

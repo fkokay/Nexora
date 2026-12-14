@@ -7,6 +7,8 @@ export type GlobalSearchResult = {
   kind?: "page" | "customer" | "custom-menu";
   label: string;
   description: string;
+  /** Original names that remain searchable after a company rename. */
+  searchTerms?: string[];
   page?: string;
   parentPage?: string;
   query?: string;

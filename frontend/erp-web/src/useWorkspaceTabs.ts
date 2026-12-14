@@ -3,11 +3,12 @@ import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
 import { getInitialPage, isPersistablePage, readWorkspacePreferences, readWorkspaceTabs, workspaceStorageKey } from './workspace-storage'
 import { knownPageTitle, newSalesTabTitle } from './workspace-navigation'
-import { isWorkCenterPage, workCenterRailForPage, type WorkCenterRail } from './shell/moduleMenus'
+import { customerGroupsRailForPage, isWorkCenterPage, workCenterRailForPage, type CustomerGroupsRail, type WorkCenterRail, type WorkspaceMenuRail } from './shell/moduleMenus'
+import { projectIdFromPage } from './operational-projects/projectWorkspace'
 import { CLOSE_PAGE_EVENT, forgetOpener, OPEN_PAGE_EVENT, RECORDS_DELETED_EVENT, pageParamsOf, setPageParams, tabRecordIds, usePageParams, type RecordsDeletedDetail, type WorkspaceOpenRequest } from './pageNavigation'
 
-type Tab = { id: string; label: string; workCenterRail?: WorkCenterRail }
-type PendingOpen = { page: string; label?: string; workCenterRail?: WorkCenterRail }
+type Tab = { id: string; label: string; workCenterRail?: WorkCenterRail; customerGroupsRail?: CustomerGroupsRail }
+type PendingOpen = { page: string; label?: string; sourceRail?: WorkspaceMenuRail }
 type Props = {
   standaloneStudio: boolean
   embeddedStudioTool: boolean
@@ -28,7 +29,15 @@ const TAB_LIMIT = 12
 
 export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantId, platformSession, locale, pageResults, onSelectModule }: Props) {
   const [page, setActivePage] = useState<string>(() => getInitialPage(standaloneStudio, embeddedStudioTool))
-  const [moduleTabs, setModuleTabs] = useState<Tab[]>(() => readWorkspaceTabs(tenantId))
+  const [moduleTabs, setModuleTabs] = useState<Tab[]>(() => {
+    const saved = readWorkspaceTabs(tenantId)
+    const direct = new URLSearchParams(window.location.search)
+    // A normal direct link is an open tab, not an ephemeral view that disappears on the first navigation.
+    if (!tenantId || platformSession || standaloneStudio || embeddedStudioTool || direct.has('platformTool') || direct.has('systemPreview') ||
+        direct.get('page') !== page || !isPersistablePage(page) || saved.length >= TAB_LIMIT || saved.some(tab => tab.id === page)) return saved
+    const label = pageResults.find(item => item.page === page)?.label || knownPageTitle(page, locale) || page.replace(/[-_]/g, ' ')
+    return [...saved, { id: page, label }]
+  })
   const [dirtyTabs, setDirtyTabs] = useState<Set<string>>(() => new Set())
   const [notice, setNotice] = useState('')
   const [pendingCloseTab, setPendingCloseTab] = useState<string | null>(null)
@@ -48,7 +57,7 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
   const openAfterClose = useRef<PendingOpen | null>(null)
   const tabLastUsed = useRef<Record<string, number>>({})
   /** Opens (or switches to) a tab; false when the tab limit refused it. */
-  const setPage = useCallback((nextPage: string, labelOverride?: string, sourceRail?: WorkCenterRail): boolean => {
+  const setPage = useCallback((nextPage: string, labelOverride?: string, sourceRail?: WorkspaceMenuRail): boolean => {
     if (nextPage === 'launcher' || nextPage === 'dashboard') {
       clearTabLimitNotice()
       setActivePage('launcher')
@@ -57,7 +66,8 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     const result = pageResults.find(item => item.page === nextPage)
     if (result?.selection) onSelectModule(result.selection)
     const pageLabel = nextPage === 'erp-assistant' ? (locale === 'en' ? 'AI ERP Assistant' : 'AI ERP Asistanı') : nextPage === 'sales-order-create' ? (locale === 'en' ? 'New sales order' : 'Yeni Sipariş') : nextPage === 'sales-quote-create' ? (locale === 'en' ? 'New quote' : 'Yeni Teklif') : nextPage === 'customer-edit' ? (locale === 'en' ? 'Edit Customer' : 'Cari Düzenle') : undefined
-    const knownLabel = labelOverride || newSalesTabTitle(nextPage, locale, pageParamsOf(nextPage).id) || pageLabel || result?.label || knownPageTitle(nextPage, locale) || (nextPage.startsWith('module:') ? nextPage.split(':').at(-1) || 'Modül' : undefined)
+    const projectLabel = projectIdFromPage(nextPage) ? pageParamsOf(nextPage).code || (locale === 'en' ? 'Project' : 'Proje') : undefined
+    const knownLabel = labelOverride || projectLabel || newSalesTabTitle(nextPage, locale, pageParamsOf(nextPage).id) || pageLabel || result?.label || knownPageTitle(nextPage, locale) || (nextPage.startsWith('module:') ? nextPage.split(':').at(-1) || 'Modül' : undefined)
     // Başlığı bilinmeyen ekranda ham anahtar yalnızca yeni sekmede kullanılır; var olan sekmenin başlığı ezilmez.
     const label = knownLabel || nextPage.replace(/[-_]/g, ' ')
     let pendingCustomerAction = false
@@ -68,17 +78,18 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     // The latest tabs, not the render's: a tab closed by an event just before this open (CLOSE_PAGE_EVENT) no longer counts.
     const { moduleTabs: openTabs, page: sourcePage } = latestTabs.current
     const workCenterRail = workCenterRailForPage(nextPage, sourceRail)
+    const customerGroupsRail = customerGroupsRailForPage(nextPage, sourceRail)
     if (!pendingCustomerAction && !openTabs.some(tab => tab.id === nextPage) && openTabs.length >= TAB_LIMIT) {
-      blockedOpen.current = { page: nextPage, label: labelOverride, workCenterRail }
+      blockedOpen.current = { page: nextPage, label: labelOverride, sourceRail: workCenterRail ?? customerGroupsRail }
       setNotice(tabLimitNotice(locale))
       return false
     }
     clearTabLimitNotice()
     // A menu click can change the context of an already open tab. Do not replace the list's opener with its own form.
-    if (workCenterRail && sourcePage !== nextPage && sourcePage !== 'manufacturing-work-center-create') {
+    if ((workCenterRail || customerGroupsRail) && sourcePage !== nextPage && sourcePage !== 'manufacturing-work-center-create') {
       openers.current.set(nextPage, sourcePage)
     }
-    const context = workCenterRail ? { workCenterRail } : {}
+    const context = { ...(workCenterRail ? { workCenterRail } : {}), ...(customerGroupsRail ? { customerGroupsRail } : {}) }
     setActivePage(nextPage)
     setModuleTabs(current => current.some(tab => tab.id === nextPage)
       ? current.map(tab => tab.id === nextPage ? { ...tab, label: knownLabel || tab.label, ...context } : tab)
@@ -151,7 +162,7 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     // A closed tab forgets its page params: reopening it from the menu or the rail starts without the last record (e.g. a
     // card opened for editing with `customerId` reopens as a new card).
     setPageParams(tabId, {})
-    const opener = isWorkCenterPage(tabId) ? openers.current.get(tabId) : undefined
+    const opener = isWorkCenterPage(tabId) || tabId === 'customer-groups' || projectIdFromPage(tabId) ? openers.current.get(tabId) : undefined
     openers.current.delete(tabId)
     forgetOpener(tabId)
     clearTabLimitNotice()
@@ -256,7 +267,7 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     const pending = openAfterClose.current
     if (!pending) return
     openAfterClose.current = null
-    if (moduleTabs.length < TAB_LIMIT) setPage(pending.page, pending.label, pending.workCenterRail)
+    if (moduleTabs.length < TAB_LIMIT) setPage(pending.page, pending.label, pending.sourceRail)
   }, [moduleTabs, setPage])
   useEffect(() => { tabLastUsed.current[page] = Date.now() }, [page])
   const dismissNotice = useCallback(() => { blockedOpen.current = null; openAfterClose.current = null; setNotice('') }, [])
@@ -317,6 +328,8 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     return () => window.removeEventListener('nexora:workspace-clean', markTabClean)
   }, [markTabClean])
 
-  const workCenterRail = workCenterRailForPage(page, moduleTabs.find(tab => tab.id === page)?.workCenterRail)
-  return { page, setActivePage, setPage, moduleTabs, workCenterRail, setModuleTabs, dirtyTabs, setDirtyTabs, notice, setNotice, closeModuleTab, closeTabForBlockedOpen, dismissNotice, tabLastUsed: tabLastUsed.current, confirmCloseModuleTab, pendingCloseTab, cancelCloseModuleTab: () => setPendingCloseTab(null), moveModuleTab, resetWorkspace }
+  const activeTab = moduleTabs.find(tab => tab.id === page)
+  const workCenterRail = workCenterRailForPage(page, activeTab?.workCenterRail)
+  const customerGroupsRail = customerGroupsRailForPage(page, activeTab?.customerGroupsRail)
+  return { page, setActivePage, setPage, moduleTabs, workCenterRail, customerGroupsRail, setModuleTabs, dirtyTabs, setDirtyTabs, notice, setNotice, closeModuleTab, closeTabForBlockedOpen, dismissNotice, tabLastUsed: tabLastUsed.current, confirmCloseModuleTab, pendingCloseTab, cancelCloseModuleTab: () => setPendingCloseTab(null), moveModuleTab, resetWorkspace }
 }

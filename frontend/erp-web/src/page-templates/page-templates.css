@@ -396,3 +396,43 @@
   .belge-template-page [data-grid="belge-satirlar"] td[data-column="stockItemId"] .searchable-record-trigger > span { max-width: 198px; }
   .belge-template-page .searchable-record-trigger, .document-record-pagination button { min-height: 44px; }
 }
+
+/* Selected standard lists opt into a flat header/filter treatment without affecting firm designs. */
+#root .app-shell .tenant-custom-page[data-flat-standard-list] .page-shell.list-v2 > .nx-page-heading.list-v2-heading {
+  border-bottom: 0 !important;
+  box-shadow: none;
+}
+#root .app-shell .tenant-custom-page[data-flat-standard-list] .list-template-filters > .tenant-page-filter-bar {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+#root .app-shell .tenant-custom-page:is([data-payment-terms-standard], [data-system-screen="crm-opportunities"][data-flat-standard-list]) .list-workspace-results .advanced-grid:not(.is-fullscreen),
+#root .app-shell .tenant-custom-page:is([data-payment-terms-standard], [data-system-screen="crm-opportunities"][data-flat-standard-list]) .list-workspace-results .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll {
+  border-radius: 0 !important;
+}
+
+/* Keep the payment terms commands in view with the compact list/row menus. */
+@container list-template (max-width: 480px) {
+  #root .app-shell .tenant-custom-page[data-payment-terms-standard] .page-shell-bar {
+    flex-wrap: wrap;
+  }
+  #root .app-shell .tenant-custom-page[data-payment-terms-standard] .page-shell-bar-left {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+}
+
+/* On the normal two-column heading row, size the title from the actual toolbar row. */
+@container nx-page-heading (min-width: 681px) {
+  #root .tenant-custom-page:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"]) .nx-page-heading__identity {
+    align-self: stretch;
+    display: flex;
+    align-items: stretch;
+  }
+  #root .tenant-custom-page:is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"]) .nx-page-heading__title {
+    align-items: center;
+    align-content: center;
+  }
+}

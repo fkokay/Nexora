@@ -3,12 +3,13 @@ import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import type { PageCommands } from "./commands/types";
 import type { CustomerGroupItem } from "./erp-types";
 import { api } from "./erpApi";
-import { ListPageHeader } from "./list-page/ListPageHeader";
+import { sessionPreferenceOwner } from "./authApi";
+import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { CUSTOMER_GROUPS_CHANGED_EVENT } from "./customer-groups/customerGroupsEvents";
 import type { CustomerGroupDraft } from "./customer-groups/components/CustomerGroupDefinitionForm";
 import { useCustomerGroupDefinitionScreen } from "./customer-groups/useCustomerGroupDefinitionScreen";
 import "./list-page/list-page-v2.css";
-import "./inventory-record-forms.css";
+import "./tenant-custom-page.css";
 import "./customer-groups/customer-groups.css";
 
 const sortByName = (rows: CustomerGroupItem[]) => [...rows].sort((a, b) => a.name.localeCompare(b.name, "tr-TR"));
@@ -19,18 +20,24 @@ const sortByName = (rows: CustomerGroupItem[]) => [...rows].sort((a, b) => a.nam
  * form.
  */
 export function CustomerGroupsPage({ token }: { token: string }) {
+  const owner = sessionPreferenceOwner(token);
+  return <CustomerGroupsWorkspace key={owner ?? token} token={token} owner={owner} />;
+}
+
+function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: string | null }) {
   const [groups, setGroups] = useState<CustomerGroupItem[]>([]),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [formError, setFormError] = useState(""),
     [notice, setNotice] = useState(""),
-    [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+    [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       setGroups(sortByName(await api<CustomerGroupItem[]>("/api/customer-groups/", token)));
+      setLoaded(true);
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -83,44 +90,38 @@ export function CustomerGroupsPage({ token }: { token: string }) {
   }
 
   const definition = useCustomerGroupDefinitionScreen({
-    active: true,
+    notice,
+    clearNotice: () => setNotice(""),
     groups,
     loading,
+    loaded,
+    settingsOwner: owner,
     busy,
     error: formError,
     setError: setFormError,
     save,
     remove,
-    toolsSlot,
-    toolsSlotRef: setToolsSlot,
     onRefresh: () => void load(),
   });
-  // Yeni and Sil (the open form adds Kaydet), as in the approved mockup; Yenile stays on the list's toolbar.
+  // The list bar opens a new group; the dialog owns save and edit actions.
   const commands: PageCommands = { ...definition.commands };
 
   return (
     <main className="customer-groups-page list-v2">
       <PageCommandsSlot commands={commands} />
-      <ListPageHeader
-        title="Cari Grupları"
-        description="Cari kartlarını sınıflandırmak için firma gruplarını yönetin."
-        count={loading && !groups.length ? null : groups.length}
-        countLabel="grup"
-      />
-      {error && (
-        <div className="alert inline-alert" role="alert">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="notice" role="status" aria-live="polite">
-          {notice}
-          <button type="button" aria-label="Bildirimi kapat" onClick={() => setNotice("")}>
-            ×
-          </button>
-        </div>
-      )}
-      {definition.view}
+      <div inert={definition.formOpen || undefined}>
+        <NativeListWorkspace title="Cari Grupları" description="Cari kartlarını sınıflandırmak için firma gruplarını yönetin."
+          search={<NativeListSearch label="Grup ara" placeholder="Grup kodu veya adıyla ara" value={definition.search} onChange={definition.setSearch} />}
+          notices={<>
+            {error && <div className="alert inline-alert" role="alert">{error}</div>}
+            {notice && !definition.formOpen && <div className="notice" role="status">
+              {notice}<button type="button" aria-label="Bildirimi kapat" onClick={() => setNotice("")}>×</button>
+            </div>}
+          </>}>
+          {definition.list}
+        </NativeListWorkspace>
+      </div>
+      {definition.editor}
     </main>
   );
 }

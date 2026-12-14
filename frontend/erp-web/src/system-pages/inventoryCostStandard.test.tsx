@@ -1,3 +1,4 @@
+import { closeListRowMenu, listRowAction } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -122,8 +123,9 @@ const rowOf = (scope: HTMLElement, text: string) => within(scope).getByText(text
 const openManager = async () => {
   await chooseWarehouse();
   const row = await waitFor(() => rowOf(document.body, 'Kalem'), T);
-  await waitFor(() => expect(within(row).getByRole('button', { name: 'Yönet' }).hasAttribute('disabled')).toBe(false), T);
-  fireEvent.click(within(row).getByRole('button', { name: 'Yönet' }));
+  const action = listRowAction(row, 'Yönet');
+  expect(action.hasAttribute('disabled')).toBe(false);
+  fireEvent.click(action);
   return screen.findByRole('dialog', { name: 'Stok maliyeti' }, T);
 };
 const openTab = (dialog: HTMLElement, name: RegExp | string) => fireEvent.click(within(dialog).getByRole('tab', { name }));
@@ -150,7 +152,8 @@ describe('Stok Değerleme standard (inventory-cost)', () => {
     expect(screen.queryByText(/yalnızca firma yöneticileri/)).toBeNull();
     // Sayfa ilk depoyla açılır (eski ekran gibi); maliyet kayıtları depo bazlı olduğundan Yönet o depoda açılır.
     await waitFor(() => expect(warehouseSelect().value).toBe('MRK · Merkez'), T);
-    await waitFor(() => expect(within(rowOf(document.body, 'Kalem')).getByRole('button', { name: 'Yönet' }).hasAttribute('disabled')).toBe(false), T);
+    expect(listRowAction(rowOf(document.body, 'Kalem'), 'Yönet').hasAttribute('disabled')).toBe(false);
+    closeListRowMenu();
   });
 
   it('shows only the boundary note to a tenant user', async () => {

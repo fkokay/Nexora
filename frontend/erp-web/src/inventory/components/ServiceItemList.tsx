@@ -25,7 +25,7 @@ export default function ServiceItemList({
   }, [token, reloadKey]);
   return (
     <section className="service-item-list" aria-label="Hizmet kartları">
-      <h3>Hizmet Kartları{items ? ` (${items.length})` : ""}</h3>
+      <h3>Hizmet Kartları</h3>
       {error && <p role="alert">{error}</p>}
       {items && items.length === 0 && <p>Henüz hizmet kartı yok. “Yeni stok kartı” formunda <b>Hizmet</b> türünü seçin.</p>}
       {items && items.length > 0 && (

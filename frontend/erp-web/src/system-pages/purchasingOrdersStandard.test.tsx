@@ -53,7 +53,13 @@ function respond(path: string, method: string): unknown {
 }
 
 const h = createHarness(KEY, catalog);
-const rowAction = async (code: string, name: RegExp) => within(await h.row(code)).findByRole('button', { name }, T);
+const orderMenu = async (code: string) => {
+  const prior = screen.queryByRole('menu');
+  if (prior) fireEvent.keyDown(prior, { key: 'Escape' });
+  fireEvent.click(within(await h.row(code)).getByRole('button', { name: 'Satır işlemleri' }));
+  return within(await screen.findByRole('menu', {}, T));
+};
+const rowAction = async (code: string, name: RegExp) => (await orderMenu(code)).getByRole('menuitem', { name });
 beforeEach(() => { h.before(); receiptFailure = null; transitionRows = null; });
 afterEach(() => h.after(['sales-purchase-receipts', 'purchase-invoice-document']));
 
@@ -76,9 +82,9 @@ describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => 
   it('enables approve only on Draft and confirms before posting it', async () => {
     transitionRows = [order(P1, 'SA-DRAFT', 'Draft'), order(P2, 'SA-OPEN', 'Open')];
     h.setup(respond);
-    const approve = await rowAction('SA-DRAFT', /^Onayla$/);
-    expect((await rowAction('SA-OPEN', /^Onayla$/).catch(() => null))).toBeNull();
-    fireEvent.click(approve);
+    expect((await orderMenu('SA-OPEN')).queryByRole('menuitem', { name: /^Onayla$/ })).toBeNull();
+    fireEvent.click(await rowAction('SA-DRAFT', /^Onayla$/));
+    expect(h.writes()).toEqual([]);
     await h.answer('Onayla');
     await waitFor(() => expect(h.sent(`/api/purchasing/orders/${P1}/approve`)).toHaveLength(1), T);
   });
@@ -86,10 +92,10 @@ describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => 
   it('prompts for a cancel reason and confirms only cancellable statuses', async () => {
     transitionRows = [order(P1, 'SA-DRAFT', 'Draft'), order(P2, 'SA-RECEIVED', 'Received'), order('55555555-0000-0000-0000-000000000003', 'SA-PARTIAL', 'PartiallyReceived')];
     h.setup(respond);
-    const cancel = await rowAction('SA-DRAFT', /^İptal et$/);
-    expect((await rowAction('SA-RECEIVED', /^İptal et$/).catch(() => null))).toBeNull();
-    expect((await rowAction('SA-PARTIAL', /^İptal et$/).catch(() => null))).toBeNull();
-    fireEvent.click(cancel);
+    expect((await orderMenu('SA-RECEIVED')).queryByRole('menuitem', { name: /^İptal et$/ })).toBeNull();
+    expect((await orderMenu('SA-PARTIAL')).queryByRole('menuitem', { name: /^İptal et$/ })).toBeNull();
+    fireEvent.click(await rowAction('SA-DRAFT', /^İptal et$/));
+    expect(h.writes()).toEqual([]);
     await h.answer('İptal et', 'Tedarik planı değişti');
     await waitFor(() => expect(h.sent(`/api/purchasing/orders/${P1}/cancel`)).toHaveLength(1), T);
     expect(h.bodyOf(h.sent(`/api/purchasing/orders/${P1}/cancel`)[0])).toMatchObject({ reason: 'Tedarik planı değişti' });
@@ -112,6 +118,16 @@ describe('Satınalma siparişleri standart tanımı', { timeout: 60000 }, () => 
     const dialog = await screen.findByRole('dialog', {}, T);
     expect((await within(dialog).findAllByText('Koli 40x30', { selector: 'td, td *' }, T)).length).toBeGreaterThan(0);
     expect(h.gets(`/api/purchasing/orders/${P1}`).length).toBeGreaterThan(0);
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('does not open an order on double-click inside its actions column', async () => {
+    h.setup(respond);
+    const trigger = within(await h.row('SA-0001')).getByRole('button', { name: 'Satır işlemleri' });
+    fireEvent.doubleClick(trigger.closest('td')!);
+    fireEvent.doubleClick(trigger);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(h.gets(`/api/purchasing/orders/${P1}`)).toHaveLength(0);
     expect(h.writes()).toEqual([]);
   });
 

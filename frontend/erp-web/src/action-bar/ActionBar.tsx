@@ -4,6 +4,7 @@ import { ChevronDown, CopyPlus, Eye, FileSpreadsheet, Filter, Plus, Printer, Ref
 import { useActivePageCommands, useCommandRegistry } from '../commands/CommandProvider';
 import { formatShortcut, MORE_MENU_SHORTCUT, STANDARD_SHORTCUTS } from '../commands/shortcuts';
 import { ACTION_BAR_ORDER, offersCommand, type BarLook, type CommandSpec, type MenuCommand, type PageCommands, type StandardCommandId } from '../commands/types';
+import { WorkspaceFilterGlyph } from '../list-page/WorkspaceFilterGlyph';
 import { COMMAND_LABELS } from './labels';
 import { useActionBarTarget } from './ActionBarSlot';
 import { ShortcutHelpDialog } from './ShortcutHelpDialog';
@@ -68,8 +69,10 @@ function useCompaction(deps: unknown[]) {
  * Yenile · Filtre | Yazdır · Excel). A group with no button left is dropped, so no separator stands alone.
  */
 function visibleGroups(commands: PageCommands | undefined): StandardCommandId[][] {
+  const leadingFilter = commands?.filter?.leadingFilter && offersCommand(commands, 'filter');
   const groups: StandardCommandId[][] = [];
   for (const id of ACTION_BAR_ORDER) {
+    if (id === 'filter' && leadingFilter) continue;
     if (!groups.length || SEPARATOR_BEFORE.has(id)) groups.push([]);
     if (offersCommand(commands, id)) groups[groups.length - 1].push(id);
   }
@@ -119,6 +122,7 @@ function CommandButton({ id, spec, locale, hints = true }: { id: StandardCommand
   const { enabled, reason } = stateOf(spec);
   const Icon = ICONS[id];
   const label = spec?.label || COMMAND_LABELS[id];
+  const leadingFilter = id === 'filter' && !!spec?.leadingFilter;
   // The shortcut is no longer a badge on the button: it shows in the hover/focus tooltip ("Kaydet · Ctrl+S").
   const tip = useActionTooltip<HTMLButtonElement>(tipText(hints, label, formatShortcut(STANDARD_SHORTCUTS[id], locale), enabled ? undefined : reason));
   return (
@@ -129,15 +133,18 @@ function CommandButton({ id, spec, locale, hints = true }: { id: StandardCommand
         className="nx-action-bar__button"
         data-command={id}
         data-primary={spec?.primary ? 'true' : undefined}
+        data-leading-filter={leadingFilter || undefined}
         aria-label={label}
         aria-keyshortcuts={STANDARD_SHORTCUTS[id]}
+        aria-controls={spec?.disclosure?.id}
+        aria-expanded={spec?.disclosure?.open}
         aria-disabled={enabled ? undefined : 'true'}
         aria-describedby={describedBy(tip.describedBy, enabled ? undefined : reasonId)}
         {...tip.handlers}
         onClick={() => { if (enabled) void spec?.run?.(); }}
       >
-        <Icon size={15} aria-hidden />
-        <span>{label}</span>
+        {leadingFilter ? <WorkspaceFilterGlyph /> : <Icon size={15} aria-hidden />}
+        {!leadingFilter && <span>{label}</span>}
         {!enabled && <span id={reasonId} className="nx-action-bar__sr">{reason}</span>}
       </button>
       {tip.tooltip}
@@ -322,6 +329,8 @@ export function ActionBar({ locale, hideSave = false }: { locale: Locale; hideSa
       {...lookAttributes(look)} style={lookStyle(look)}>
       {/* The standard buttons compact, then scroll; İşlemler stays pinned at the right. */}
       <div ref={commandsRef} className="nx-action-bar__commands">
+        {visibleCommands?.filter?.leadingFilter && offersCommand(visibleCommands, 'filter') &&
+          <span className="list-workspace-filter-lane"><CommandButton id="filter" spec={visibleCommands.filter} locale={locale} hints={hints} /></span>}
         {offersCommand(visibleCommands, 'new') && <CommandButton key="new" id="new" spec={visibleCommands?.new} locale={locale} iconOnly={iconOnly} hints={hints} />}
         {commands?.inlineMore?.map((item, index, items) => (
           <Fragment key={item.id}>

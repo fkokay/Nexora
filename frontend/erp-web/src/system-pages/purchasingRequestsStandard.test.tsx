@@ -61,8 +61,11 @@ function respond(path: string, method: string): unknown {
 
 const h = createHarness(KEY, catalog);
 async function rowAction(code: string, name: RegExp): Promise<HTMLElement> {
+  const prior = screen.queryByRole('menu');
+  if (prior) fireEvent.keyDown(prior, { key: 'Escape' });
   const row = await h.row(code);
-  return within(row).findByRole('button', { name }, T);
+  fireEvent.click(within(row).getByRole('button', { name: 'Satır işlemleri' }));
+  return within(await screen.findByRole('menu', {}, T)).getByRole('menuitem', { name });
 }
 beforeEach(h.before);
 afterEach(() => h.after(['sales-purchasing']));
@@ -79,9 +82,10 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
     expect(statuses).toEqual(expect.arrayContaining(['Submitted', 'Approved', 'Ordered', 'Rejected']));
   });
 
-  it('a selected row loads its lines, quotes and fields for the panel', async () => {
-    h.setup(respond);
+  it('a selected row loads request context without an inline preview', async () => {
+    const { container } = h.setup(respond);
     await h.select('TLP-0001');
+    expect(container.querySelector('.list-template-detail')).toBeNull();
     await waitFor(() => expect(h.gets(`/api/purchasing/requests/${Q1}`).length).toBeGreaterThan(0), T);
     await waitFor(() => expect(h.gets(`/api/purchasing/requests/${Q1}/supplier-quotes`).length).toBeGreaterThan(0), T);
     expect(h.gets(`/api/purchasing/requests/${Q1}/custom-fields`).length).toBeGreaterThan(0);

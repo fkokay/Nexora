@@ -3,8 +3,7 @@ import { Download, Plus, RefreshCw } from "lucide-react";
 import type { Translate } from "../types";
 
 type Props = {
-  /** Number of contracts matching the current filters; undefined while unknown. */
-  total: number | undefined;
+
   canEdit: boolean;
   canExport: boolean;
   tx: Translate;
@@ -15,7 +14,7 @@ type Props = {
 };
 
 export default function ContractsPageHeader({
-  total,
+
   canEdit,
   canExport,
   tx,
@@ -27,8 +26,7 @@ export default function ContractsPageHeader({
   return (
     <PageHeadingFrame
       identity={<PageHeadingIdentity title={tx("Ticari sözleşmeler")}
-        description={tx("Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.")}
-        aside={total != null ? <span className="list-v2-count"><span>{total.toLocaleString("tr-TR")}</span> <span>{tx("kayıt")}</span></span> : undefined} />}
+        description={tx("Müşteri ve tedarikçi sözleşmelerini firma kapsamında izleyin; durum değişiklikleri geçmişe kaydedilir.")} />}
       actions={<div className="nx-native-heading-toolbar" role="toolbar" aria-label={tx("İşlemler")}>
         {canEdit && <button type="button" className="primary page-shell-action page-shell-action--primary" onClick={onCreate}>
           <Plus size={17} aria-hidden="true" /> {tx("Yeni sözleşme")}

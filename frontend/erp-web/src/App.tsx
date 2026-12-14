@@ -13,6 +13,8 @@ import { CommandProvider } from "./commands/CommandProvider";
 import { useWorkspaceTabs } from "./useWorkspaceTabs";
 import { useWorkspaceGlobalCommands } from "./useWorkspaceGlobalCommands";
 import { useWorkspaceSearch } from "./useWorkspaceSearch";
+import { useWorkspaceMenuData } from "./useWorkspaceMenuData";
+import { buildWorkspaceMenuSearch } from "./workspaceMenuSearch";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./service-status.css";
@@ -294,58 +296,15 @@ function AppContent() {
   } | null>(null);
   const [selectedModuleMenu, setSelectedModuleMenu] =
     useState<ModuleMenuSelection | null>(null);
-  const [tenantModuleSearchItems, setTenantModuleSearchItems] = useState<
-    GlobalSearchResult[]
-  >([]);
-  const [customMenuSearchItems, setCustomMenuSearchItems] = useState<
-    GlobalSearchResult[]
-  >([]);
-  const [tenantModuleSearchReady, setTenantModuleSearchReady] = useState(false);
   const [developerModeOpen, setDeveloperModeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [standardMenu, setStandardMenu] = useState<{ revision: number; items: { page: string; label: string | null; hidden?: boolean }[] } | null>(null);
-  useEffect(() => {
-    let active = true;
-    setStandardMenu(null);
-    if (!token || !tenant?.id) return;
-    const load = () => void api<{ revision: number; items: { page: string; label: string | null; hidden?: boolean }[] }>("/api/custom-menus/standard/", token)
-      .then(layout => { if (active) setStandardMenu(layout); })
-      .catch(() => { if (active) setStandardMenu(null); });
-    load();
-    window.addEventListener("focus", load);
-    return () => { active = false; window.removeEventListener("focus", load); };
-  }, [token, tenant?.id]);
+  const { standardMenu, activated: tenantModuleSearchItems, activatedReady: tenantModuleSearchReady,
+    custom: customMenuSearchItems, lowCode } = useWorkspaceMenuData(token, tenant?.id ?? "", locale);
   const hiddenMenuPages = useMemo(
     () => new Set((standardMenu?.items ?? []).filter((item) => item.hidden).map((item) => item.page)),
     [standardMenu],
   );
-  useEffect(() => {
-    let active = true;
-    setCustomMenuSearchItems([]);
-    if (!token || !tenant?.id) return;
-    void api<Array<{ id: string; label: string; targetPage: string }>>(
-      "/api/custom-menus/",
-      token,
-    )
-      .then((entries) => {
-        if (!active) return;
-        setCustomMenuSearchItems(
-          entries.map((entry) => ({
-            kind: "custom-menu",
-            page: entry.targetPage,
-            label: entry.label,
-            description: locale === "en" ? "Custom menus" : "Özel Menüler",
-          })),
-        );
-      })
-      .catch(() => {
-        if (active) setCustomMenuSearchItems([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [token, tenant?.id, locale]);
   const globalSearchPages: GlobalSearchResult[] = useMemo(() => {
     const pageResults: GlobalSearchResult[] = [
       {
@@ -441,6 +400,7 @@ function AppContent() {
                   "finance-maturities": "Maturity tracking",
                   "finance-instruments": "Checks & promissory notes",
                   "finance-credit-facilities": "Loans & financing",
+                  "finance-credit-facility-create": "New credit facility",
                 } as Record<string, string>
               )[key]
             : label,
@@ -545,7 +505,6 @@ function AppContent() {
       },
     ];
     // Screens opened from a module sub-menu or the settings panel; without these rows search cannot find them.
-    const adminPages = ["company-settings", "settings-members", "license-settings", "settings-series", "address-definitions", "custom-lists", "integrations", "settings-e-transactions", "settings-notifications", "settings-storage", "settings-system"];
     const listed = (pages: string[], description: string) =>
       pages.map((key) => ({ page: key, label: standalonePageTitle(key, locale) ?? key, description }));
     pageResults.push(
@@ -553,37 +512,20 @@ function AppContent() {
       ...listed(["hr-workplace-calendar"], locale === "en" ? "Human resources" : "İnsan Kaynakları"),
       ...listed(["foreign-trade-reports"], locale === "en" ? "Foreign trade" : "Dış Ticaret"),
       ...listed(["ready-reports"], tx("reports")),
-      ...listed(adminPages, tx("settings")),
     );
-    const visible = [...pageResults, ...tenantModuleSearchItems, ...customMenuSearchItems].filter(
-      (result) =>
-        !["audit", "access", "settings", ...adminPages].includes(result.page || "") ||
-        tenant?.role === "TenantAdmin",
-    );
-    if (!standardMenu || standardMenu.revision === 0) return visible;
-    const settings = new Map(standardMenu.items.map((item, index) => [item.page, { ...item, index }]));
-    const renamed = visible.map(item => {
-      const setting = item.page ? settings.get(item.page) : undefined;
-      return item.kind !== "custom-menu" && setting?.label
-        ? { ...item, label: setting.label }
-        : item;
+    return buildWorkspaceMenuSearch({
+      tenantRole: token && tenant?.id ? tenant.role : undefined,
+      locale, labels: pageResults, standardMenu, lowCode,
+      activatedModules: tenantModuleSearchItems, customMenus: customMenuSearchItems,
     });
-    // Reorder within existing groups while preserving their positions and permission filtering.
-    const groups = new Map<string, GlobalSearchResult[]>();
-    for (const item of renamed) {
-      const key = item.description;
-      groups.set(key, [...(groups.get(key) ?? []), item]);
-    }
-    for (const items of groups.values()) items.sort((a, b) =>
-      (settings.get(a.page ?? "")?.index ?? Number.MAX_SAFE_INTEGER) - (settings.get(b.page ?? "")?.index ?? Number.MAX_SAFE_INTEGER));
-    return renamed.map(item => groups.get(item.description)!.shift()!);
-  }, [locale, tenant?.role, tenantModuleSearchItems, customMenuSearchItems, standardMenu]);
+  }, [token, locale, tenant?.id, tenant?.role, tenantModuleSearchItems, customMenuSearchItems, standardMenu, lowCode]);
   const {
     page,
     setActivePage,
     setPage,
     moduleTabs,
     workCenterRail,
+    customerGroupsRail,
     setModuleTabs,
     dirtyTabs,
     setDirtyTabs,
@@ -1085,6 +1027,7 @@ function AppContent() {
       developerModeOpen={developerModeOpen}
       moduleTabs={moduleTabs}
       workCenterRail={workCenterRail}
+      customerGroupsRail={customerGroupsRail}
       dirtyTabs={dirtyTabs}
       error={error}
       notice={notice}
@@ -1144,10 +1087,7 @@ function AppContent() {
           current.has(dirtyPage) ? current : new Set(current).add(dirtyPage),
         )
       }
-      onSearchItems={(items) => {
-        setTenantModuleSearchItems(items);
-        setTenantModuleSearchReady(true);
-      }}
+      activatedModuleMenuItems={tenantModuleSearchItems}
       onSelectModule={(item) => {
         setSelectedModuleMenu(item);
         setPage(

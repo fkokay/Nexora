@@ -90,12 +90,15 @@ const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const listRow = (code: string) => screen.getByText(code, { selector: '.tenant-page-data-grid td' }).closest('tr') as HTMLElement;
 const filters = () => screen.getByRole('region', { name: 'Süzgeçler' });
-const detail = () => document.querySelector('.nx-detail') as HTMLElement;
-const tags = () => Array.from(document.querySelectorAll('.nx-detail-tags .tenant-page-badge')).map((tag) => tag.textContent);
+const pickSerialType = async () => {
+  fireEvent.click(within(filters()).getByRole('combobox', { name: 'İz türü' }));
+  expect(await screen.findByRole('option', { name: 'Lot' }, T)).toBeTruthy();
+  fireEvent.click(await screen.findByRole('option', { name: 'Seri' }, T));
+};
 const ready = () => screen.findByText('LOT-ESKI', { selector: '.tenant-page-data-grid td' }, T);
 const pick = async (code: string) => {
   fireEvent.click(listRow(code).querySelector('td:not(.advanced-grid-select-cell)') as HTMLElement);
-  await waitFor(() => expect(detail().querySelector('h3')?.textContent).toBe(code), T);
+  await waitFor(() => expect(listRow(code).classList.contains('is-selected')).toBe(true), T);
 };
 
 showAllGridColumns();
@@ -123,9 +126,7 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     expect(query(first.url).get('warehouseId')).toBeNull();
 
     // İz türü seçenekleri listenin değer etiketlerinden gelir: Lot / Seri (ham değer sunucuya gider).
-    const mode = within(filters()).getByLabelText('İz türü') as HTMLSelectElement;
-    expect(Array.from(mode.options).map((option) => option.textContent)).toEqual(expect.arrayContaining(['Lot', 'Seri']));
-    fireEvent.change(mode, { target: { value: 'Serial' } });
+    await pickSerialType();
     await waitFor(() => expect(gets('/api/inventory-tracking/balances').some((call) => query(call.url).get('trackingMode') === 'Serial')).toBe(true), T);
 
     // Depo süzgeci aranabilir: "kod · ad" seçenekleri yazarak süzülür.
@@ -145,7 +146,7 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     const { container } = setup();
     await ready();
     const list = container.querySelector('.tenant-page-data-grid') as HTMLElement;
-    // Liste kalıbı (5b-2 dalga 1): eski 8/4 kolonluk yerleşim yerine liste 'list', detay 'detail' yerinde yan yana.
+    // The same data columns remain available without a right-hand preview.
     expect(list.closest('.list-template-list')).not.toBeNull();
     expect(Array.from(list.querySelectorAll('th:not(.advanced-grid-select-cell)')).map((th) => th.textContent)).toEqual([
       'Lot / seri', 'İz türü', 'Stok', 'Stok kodu', 'Depo kodu', 'Depo', 'Mevcut miktar', 'Son kullanma', 'Son hareket',
@@ -153,49 +154,30 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     const cells = (code: string) => Array.from(listRow(code).querySelectorAll('td:not(.advanced-grid-select-cell)')).map((td) => td.textContent);
     expect(cells('LOT-ESKI')).toEqual(['LOT-ESKI', 'Lot', 'İlaç', 'ILC', 'MRK', 'Merkez', '12 KUTU', trDate(day(-1)), '01.11.2026']);
     expect(cells('SN-1')).toEqual(['SN-1', 'Seri', 'Telefon', 'TEL', 'MRK', 'Merkez', '1 ADET', '—', '01.11.2026']);
-    // Sayfa başlığında kayıt sayısı.
     const heading = screen.getByRole('heading', { level: 1 }).closest('.list-v2-heading') as HTMLElement;
-    await waitFor(() => expect(heading.querySelector('.list-v2-count')?.textContent).toBe('4 kayıt'), T);
+    expect(heading.querySelector('.list-v2-count')).toBeNull();
+    expect(screen.getByText('Kayıtları göster 1–4 / Toplam 4')).toBeTruthy();
     // Alt not (bakiye hesabı) şerit olarak görünür.
     expect(screen.getByText('Bakiye yalnız iz kodu bulunan stok hareketlerinden hesaplanır.')).toBeTruthy();
   });
 
-  it('detail panel appears for the selected lot / serial', async () => {
+  it('keeps the selected serial record readable in the grid without opening a panel', async () => {
     setup();
     await ready();
+    await pick('SN-1');
     expect(document.querySelector('.list-template-detail')).toBeNull();
-    await pick('SN-1');
-    expect(detail().closest('.list-template-detail')).not.toBeNull();
-    expect(detail().querySelector('.nx-detail-subtitle')?.textContent).toBe('TEL');
-    expect(tags()).toEqual(['Seri']);
-    const panel = detail().querySelector('.nx-detail-facts') as HTMLElement;
-    expect(Array.from(panel.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual(['Son kullanma', 'Stok', 'Depo kodu', 'Depo', 'Son hareket']);
-    expect(Array.from(panel.querySelectorAll('dd')).map((dd) => dd.textContent)).toEqual(['—', 'Telefon', 'MRK', 'Merkez', '01.11.2026']);
-    expect(within(detail()).getByText('Bu ekran salt okunurdur. Stok hareketleri ilgili stok ve ambar ekranından yönetilir.')).toBeTruthy();
-    const metric = detail().querySelector('.nx-detail-metric') as HTMLElement;
-    expect(metric.querySelector('small')?.textContent).toBe('Mevcut miktar');
-    expect(metric.querySelector('b')?.textContent).toBe('1');
-    expect(metric.textContent).toContain('ADET');
-    fireEvent.click(within(detail()).getByRole('button', { name: 'Detay panelini kapat' }));
-    await waitFor(() => expect(document.querySelector('.list-template-detail')).toBeNull(), T);
-    await pick('SN-1');
-    expect(detail().closest('.list-template-detail')).not.toBeNull();
+    const row = within(listRow('SN-1'));
+    for (const text of ['Seri', 'TEL', 'Telefon', 'Merkez', '1 ADET']) expect(row.getByText(text)).toBeTruthy();
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
   });
 
-  it('detail panel marks expired and soon-to-expire lots against today (30 days)', async () => {
+  it('marks expired and soon-to-expire lots directly in the grid at the 30-day boundary', async () => {
     setup();
     await ready();
-    await pick('LOT-ESKI');
-    expect(tags()).toEqual(['Lot', 'Süresi geçti']);
-    expect(detail().querySelector('.tenant-page-badge.tone-danger')?.textContent).toBe('Süresi geçti');
-    await pick('LOT-YAKIN');
-    expect(tags()).toEqual(['Lot', 'Süresi yaklaşıyor']);
-    expect(detail().querySelector('.tenant-page-badge.tone-warning')?.textContent).toBe('Süresi yaklaşıyor');
-    await pick('LOT-UZAK');
-    expect(tags()).toEqual(['Lot']);
-    // Tarihsiz kayıt (seri) ne geçmiş ne yakın sayılır.
-    await pick('SN-1');
-    expect(tags()).toEqual(['Seri']);
+    expect(within(listRow('LOT-ESKI')).getByRole('img', { name: 'Süresi geçti' })).toBeTruthy();
+    expect(within(listRow('LOT-YAKIN')).getByRole('img', { name: 'Süresi yaklaşıyor' })).toBeTruthy();
+    expect(within(listRow('LOT-UZAK')).queryByRole('img', { name: /Süresi/ })).toBeNull();
+    expect(within(listRow('SN-1')).queryByRole('img', { name: /Süresi/ })).toBeNull();
   });
 
   it('action bar offers only read commands: no new, save or delete', async () => {
@@ -209,7 +191,7 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     for (const write of ['new', 'save', 'delete']) expect(enabled).not.toContain(write);
   });
 
-  it('a filter that drops the selected row closes the detail panel', async () => {
+  it('filtering a selected lot replaces it without a stale selection panel', async () => {
     setup();
     await ready();
     await pick('LOT-YAKIN');
@@ -221,10 +203,10 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
       if (endpoint.startsWith('/api/inventory-tracking/balances')) return { items: rows().filter((row) => row.trackingMode === 'Serial'), page: 1, pageSize: 50, totalCount: 1 };
       return respond(endpoint, method);
     });
-    fireEvent.change(within(filters()).getByLabelText('İz türü'), { target: { value: 'Serial' } });
+    await pickSerialType();
     await waitFor(() => expect(screen.queryByText('LOT-YAKIN', { selector: '.tenant-page-data-grid td' })).toBeNull(), T);
     await waitFor(() => expect(document.querySelector('.list-template-detail')).toBeNull(), T);
-    expect(tags()).toEqual([]);
+    expect(screen.getByText('Kayıtları göster 1–1 / Toplam 1')).toBeTruthy();
   });
 
   it('the list still loads when the warehouse options are forbidden (no erp.warehouses.read rule)', async () => {
@@ -250,14 +232,14 @@ describe('Lot / Seri İzleme standart tanımı', { timeout: 30000 }, () => {
     await ready();
     expect(gets('/api/warehouses').length).toBeGreaterThan(0);
     await pick('SN-1');
-    expect(tags()).toEqual(['Seri']);
+    expect(within(listRow('SN-1')).getByText('Seri')).toBeTruthy();
   });
 
   it('TenantUser sees the same read-only page', async () => {
     setup('TenantUser');
     await ready();
     await pick('LOT-YAKIN');
-    expect(tags()).toEqual(['Lot', 'Süresi yaklaşıyor']);
+    expect(within(listRow('LOT-YAKIN')).getByRole('img', { name: 'Süresi yaklaşıyor' })).toBeTruthy();
     expect(calls.every((call) => call.method === 'GET')).toBe(true);
   });
 });
