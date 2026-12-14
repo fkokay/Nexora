@@ -38,7 +38,7 @@ internal static class ERPAssistantPurchaseReceiptTools
         var projected = items.EnumerateArray().Select(item => new
         {
             code = RequiredString(item, "code", 100),
-            purchaseOrderCode = RequiredString(item, "purchaseOrderCode", 100),
+            purchaseOrderCode = OptionalPurchaseOrderCode(item),
             receiptDate = RequiredDate(item, "receiptDate").ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             status = RequiredString(item, "status", 40),
             lineCount = RequiredInt32(item, "lineCount")
@@ -65,6 +65,16 @@ internal static class ERPAssistantPurchaseReceiptTools
         value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text && text.Length <= maxLength
             ? text
             : throw new JsonException($"Purchase receipt search omitted or invalidated {property}.");
+
+    private static string? OptionalPurchaseOrderCode(JsonElement item)
+    {
+        if (!item.TryGetProperty("purchaseOrderCode", out var code) ||
+            code.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
+            throw new JsonException("Purchase receipt search omitted or invalidated purchaseOrderCode.");
+        var value = code.ValueKind == JsonValueKind.String ? code.GetString()?.Trim() : null;
+        if (value is { Length: > 100 }) throw new JsonException("Purchase order code is too long.");
+        return string.IsNullOrEmpty(value) ? null : value;
+    }
 
     private static DateOnly RequiredDate(JsonElement item, string property) =>
         item.ValueKind == JsonValueKind.Object && item.TryGetProperty(property, out var value) &&

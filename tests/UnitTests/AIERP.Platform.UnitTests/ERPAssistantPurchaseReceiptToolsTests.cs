@@ -59,6 +59,19 @@ public sealed class ERPAssistantPurchaseReceiptToolsTests
         Assert.False(item.TryGetProperty("supplierName", out _));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("    ")]
+    public void Summary_leaves_an_unrecorded_purchase_order_code_unknown(string? purchaseOrderCode)
+    {
+        var response = JsonSerializer.SerializeToElement(new { totalCount = 1, items = new[] {
+            new { code = "GR-2026-001", purchaseOrderCode, receiptDate = "2026-10-25", status = "Posted", lineCount = 1 }
+        } });
+        using var result = JsonDocument.Parse(ERPAssistantPurchaseReceiptTools.SummarizeReceipts(response));
+        Assert.Equal(JsonValueKind.Null, result.RootElement.GetProperty("items")[0].GetProperty("purchaseOrderCode").ValueKind);
+    }
+
     [Fact]
     public void Summary_rejects_oversized_or_inconsistent_responses()
     {

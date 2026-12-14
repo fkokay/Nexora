@@ -1194,12 +1194,15 @@ app.MapPost("/api/ai/erp-assistant", async (ERPAssistantQuestion body, ClaimsPri
     var authorization = httpContext.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return Results.Unauthorized();
     var customerAccountSelection = new ERPAssistantCustomerAccountSelection();
+    var receiptSearches = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
     async Task<string> ExecuteReadOnlyTool(string name, string argumentsJson, CancellationToken ct)
     {
         using var arguments = JsonDocument.Parse(argumentsJson);
         if (arguments.RootElement.ValueKind != JsonValueKind.Object) throw new ArgumentException("Tool arguments must be an object.");
         string path;
+        string? receiptSearchTerm = null;
+        string? exactInvoiceReceipt = null;
         Guid? supplierBalanceId = null;
         DateOnly? hrPeriodFrom = null;
         DateOnly? hrPeriodTo = null;
@@ -1654,6 +1657,8 @@ app.MapPost("/api/ai/erp-assistant", async (ERPAssistantQuestion body, ClaimsPri
                         user.FindFirstValue("role") ?? "", sourceAuthorizer, ct))
                     throw new ERPAssistantAccessDeniedException(name);
 
+                receiptSearchTerm = term;
+                receiptSearches[term] = null;
                 path = QueryHelpers.AddQueryString("/api/purchasing/receipts/search", new Dictionary<string, string?>
                 {
                     ["q"] = term
@@ -1727,7 +1732,16 @@ app.MapPost("/api/ai/erp-assistant", async (ERPAssistantQuestion body, ClaimsPri
                 if (name == "search_sales_invoice_details")
                     path = QueryHelpers.AddQueryString("/api/sales/invoices/assistant-detail", new Dictionary<string, string?> { ["q"] = term });
                 else if (name == "search_purchase_invoice_details")
-                    path = QueryHelpers.AddQueryString("/api/purchasing/invoices/assistant-detail", new Dictionary<string, string?> { ["q"] = term });
+                {
+                    var hasReceiptSearch = receiptSearches.TryGetValue(term, out var exactReceiptCode);
+                    if (hasReceiptSearch && exactReceiptCode is null)
+                        return ERPAssistantInvoiceTools.ReceiptNotConfirmed();
+                    exactInvoiceReceipt = exactReceiptCode;
+                    path = QueryHelpers.AddQueryString("/api/purchasing/invoices/assistant-detail",
+                        hasReceiptSearch
+                            ? new Dictionary<string, string?> { ["q"] = exactReceiptCode, ["exactReceipt"] = "true" }
+                            : new Dictionary<string, string?> { ["q"] = term });
+                }
                 else
                 {
                     var endpoint = name == "search_sales_invoices" ? "/api/sales/invoices" : "/api/purchasing/invoices";
@@ -2248,12 +2262,21 @@ app.MapPost("/api/ai/erp-assistant", async (ERPAssistantQuestion body, ClaimsPri
         if (name == "search_sales_invoices") return ERPAssistantInvoiceTools.SummarizeSalesInvoices(result.RootElement);
         if (name == "search_sales_invoice_details") return ERPAssistantInvoiceTools.SummarizeSalesInvoiceDetails(result.RootElement);
         if (name == "search_purchase_invoices") return ERPAssistantInvoiceTools.SummarizePurchaseInvoices(result.RootElement);
-        if (name == "search_purchase_invoice_details") return ERPAssistantInvoiceTools.SummarizePurchaseInvoiceDetails(result.RootElement);
+        if (name == "search_purchase_invoice_details")
+            return ERPAssistantInvoiceTools.SummarizePurchaseInvoiceDetails(result.RootElement, exactInvoiceReceipt);
         if (name == "search_manufacturing_orders") return ERPAssistantManufacturingTools.SummarizeOrders(result.RootElement);
         if (name == "search_manufacturing_work_centers") return ERPAssistantWorkCenterTools.SummarizeSearchResult(result.RootElement);
         if (name == "search_sales_deliveries") return ERPAssistantSalesDeliveryTools.SummarizeDeliveries(result.RootElement);
         if (name == "get_sales_delivery_details") return ERPAssistantSalesDeliveryTools.SummarizeDeliveryDetails(result.RootElement);
-        if (name == "search_purchase_receipts") return ERPAssistantPurchaseReceiptTools.SummarizeReceipts(result.RootElement);
+        if (receiptSearchTerm is not null)
+        {
+            var summary = ERPAssistantPurchaseReceiptTools.SummarizeReceipts(result.RootElement);
+            var exactMatches = result.RootElement.GetProperty("items").EnumerateArray()
+                .Select(item => item.GetProperty("code").GetString()!)
+                .Where(code => string.Equals(code, receiptSearchTerm, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            receiptSearches[receiptSearchTerm] = exactMatches.Length == 1 ? exactMatches[0] : null;
+            return summary;
+        }
         if (name == "search_purchase_delivery_notes") return ERPAssistantPurchaseDeliveryNoteTools.SummarizeNotes(result.RootElement);
         if (name == "get_purchase_delivery_note_details") return ERPAssistantPurchaseDeliveryNoteTools.SummarizeNoteDetails(result.RootElement);
         if (name == "generate_report")

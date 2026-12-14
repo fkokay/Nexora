@@ -84,8 +84,19 @@ internal static class ERPAssistantInvoiceTools
         });
     }
 
-    public static string SummarizePurchaseInvoiceDetails(JsonElement response)
+    public static string ReceiptNotConfirmed() => JsonSerializer.Serialize(new
     {
+        errorCode = "receipt_not_confirmed", requiresClarification = true,
+        error = "No exact receipt link was confirmed. Ask for the exact receipt or invoice code."
+    });
+
+    public static string SummarizePurchaseInvoiceDetails(JsonElement response, string? expectedReceipt = null)
+    {
+        // The earlier API accepted arbitrary query keys. Do not forward results from a
+        // mixed-version rollout that ignored the exact-receipt filter.
+        if (expectedReceipt is not null && !ConfirmsReceipt(response, "checkedReceiptCode", expectedReceipt))
+            return ReceiptNotConfirmed();
+
         if (response.ValueKind != JsonValueKind.Object ||
             !response.TryGetProperty("totalCount", out var totalCount) || totalCount.ValueKind != JsonValueKind.Number ||
             !totalCount.TryGetInt32(out var total) || total < 0 ||
@@ -110,6 +121,9 @@ internal static class ERPAssistantInvoiceTools
             !invoice.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.Array || lines.GetArrayLength() > 50 ||
             !invoice.TryGetProperty("linesTruncated", out var truncated) || truncated.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             throw new JsonException("Unique purchase invoice detail returned an invalid bounded result shape.");
+        if (expectedReceipt is not null && !ConfirmsReceipt(invoice, "receiptCode", expectedReceipt))
+            return ReceiptNotConfirmed();
+
         var projectedLines = lines.EnumerateArray().Select(line => new
         {
             stockCode = RequiredString(line, "stockCode"), item = RequiredString(line, "item"), unit = RequiredString(line, "unit"),
@@ -124,6 +138,8 @@ internal static class ERPAssistantInvoiceTools
             {
                 code = RequiredString(invoice, "code"), invoiceDate = RequiredString(invoice, "invoiceDate"),
                 dueDate = RequiredString(invoice, "dueDate"), currencyCode = RequiredString(invoice, "currencyCode"),
+                receiptCode = invoice.TryGetProperty("receiptCode", out var receiptCode) && receiptCode.ValueKind == JsonValueKind.String
+                    ? receiptCode.GetString() : null,
                 status = RequiredString(invoice, "status"), total = RequiredDecimal(invoice, "total"),
                 paid = RequiredDecimal(invoice, "paid"), returned = RequiredDecimal(invoice, "returned"),
                 outstanding = RequiredDecimal(invoice, "outstanding"), lineCount = RequiredInt32(invoice, "lineCount"),
@@ -131,6 +147,10 @@ internal static class ERPAssistantInvoiceTools
             }
         });
     }
+
+    private static bool ConfirmsReceipt(JsonElement value, string property, string expected) =>
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property, out var code) &&
+        code.ValueKind == JsonValueKind.String && string.Equals(code.GetString(), expected, StringComparison.OrdinalIgnoreCase);
 
     private static string SummarizeInvoices<T>(JsonElement response, Func<JsonElement, T> project)
     {
