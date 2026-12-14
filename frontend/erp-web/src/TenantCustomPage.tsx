@@ -4,6 +4,7 @@ import { openRequestCreate, standardRequestCreateKind } from "./request-create/r
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
+import { CustomerParentCompanyPicker } from "./system-pages/customerCardFields";
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
 import { DocumentTemplate } from "./page-templates/DocumentTemplate";
 import { ManufacturingRecipeDocument } from "./page-templates/ManufacturingRecipeDocument";
@@ -153,6 +154,7 @@ type PageRuntime = {
   compactSalesInvoice?: boolean;
   purchaseReceiptStandard?: boolean;
   stockCardSelectStandard?: boolean;
+  customerCardStandard?: boolean;
   inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void };
   compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
@@ -1145,7 +1147,7 @@ const INLINE_TOGGLE_ICONS: Record<string, LucideIcon> = { panel: PanelRight, arc
  * yer tutuculu metin girişi büyüteçli arama kutusu (`list-v2-search`), arama kutusu (lookup) açılır liste, onay kutusu çip
  * (`list-v2-chip`; `description` sayaç olur) ya da `icon` verilmişse düz anahtar düğmesi (eski "Detay paneli" düğmesi).
  */
-export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries }: {
+export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries, customerCardField }: {
   component: ComponentDefinition; props: Record<string, unknown>; raw: InputRaw; onChange: (value: InputRaw) => void;
   optionsState?: QueryState; style: CSSProperties; error?: string; disabled?: boolean; onBlur?: () => void; lookup?: LookupBinding;
   inline?: boolean;
@@ -1153,6 +1155,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   lockedReason?: string;
   trailingUnit?: string;
   customerCodeSeries?: PageRuntime["customerCodeSeries"];
+  customerCardField?: "group" | "parent" | "recipient-alias";
 }) {
   const inputType = textValue(props.inputType, "text");
   const label = textValue(props.label);
@@ -1167,13 +1170,20 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
       {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
     </div>;
   }
+  if (inputType === "lookup" && customerCardField === "parent" && lookup) {
+    return <div className={"tenant-page-input tenant-page-input-lookup" + (error ? " is-invalid" : "")} style={style} onBlur={onBlur}>
+      <CustomerParentCompanyPicker inputId={inputId} label={label} raw={typeof raw === "string" ? raw : ""}
+        placeholder={textValue(props.placeholder)} disabled={disabled} allowClear={props.allowClear === true} {...lookup} />
+      {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
+    </div>;
+  }
   if (inputType === "lookup") {
     // Arama kutusu yalnız `required` kuralını destekler; bulanıklaşma sarmalayıcıda yakalanır (doğrulama iletisi için).
     return <div className={`tenant-page-input tenant-page-input-lookup${requiredClass}${error ? " is-invalid" : ""}`} style={style} onBlur={onBlur}>
       <LookupInput inputId={inputId} label={label} raw={typeof raw === "string" ? raw : ""} placeholder={textValue(props.placeholder)}
         allowClear={props.allowClear === true} disabled={disabled} options={lookup?.options ?? []} loading={lookup?.loading ?? false}
         error={lookup?.error} selected={lookup?.selected} onChange={(value, row, chosenLabel) => (lookup ? lookup.onChange(value, row, chosenLabel) : onChange(value))}
-        onSearch={(text) => lookup?.onSearch(text)} appearance={inline ? "select" : "search"} />
+        onSearch={(text) => lookup?.onSearch(text)} appearance={inline || customerCardField === "group" ? "select" : "search"} />
       {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
     </div>;
   }
@@ -1243,7 +1253,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
       <span className="tenant-customer-code-series-label">{label}</span>
       <div className="tenant-customer-code-series-group" role="group" aria-label={label}>
         {control}
-        <button type="button" className="tenant-page-button is-secondary tenant-customer-code-series-button" onClick={customerCodeSeries.suggest}
+        <button type="button" className="tenant-customer-code-series-button" onClick={customerCodeSeries.suggest}
           disabled={customerCodeSeries.pending || disabled} aria-busy={customerCodeSeries.pending || undefined} aria-describedby={hintId}>
           <Hash size={14} aria-hidden="true" />
           {customerCodeSeries.pending ? "Kod aranıyor…" : "Otomatik kod"}
@@ -1274,7 +1284,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   }
   // Hazır değerler (`presets`: "değer=Etiket", ör. olasılık %10…%90): girişin altında bitişik düğmeler; seçili olan basılı görünür.
   const presets = !inline && (inputType === "text" || inputType === "number") ? parsePresets(props.presets) : [];
-  return <div className={`tenant-page-input tenant-page-input-${inputType}${props.multiline === true ? " tenant-page-input-multiline" : ""}${requiredClass}${invalid ? " is-invalid" : ""}${locked ? " is-locked" : ""}`} style={style} title={locked}>
+  return <div className={`tenant-page-input tenant-page-input-${inputType}${props.multiline === true ? " tenant-page-input-multiline" : ""}${requiredClass}${invalid ? " is-invalid" : ""}${locked ? " is-locked" : ""}${customerCardField === "recipient-alias" ? " customer-card-recipient-alias" : ""}`} style={style} title={locked}>
     {field}
     {presets.length > 0 && <div className="tenant-page-presets" role="group" aria-label={label ? `${label}: hazır değerler` : "Hazır değerler"}>
       {presets.map((preset) => <button key={preset.value} type="button" disabled={disabled} aria-pressed={String(raw ?? "") === preset.value}
@@ -1314,17 +1324,29 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
   const requiredProps = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
-  const props = runtime?.stockCardSelectStandard && requiredProps.inputType === "select" &&
-    (component.id === "anaBirim" || component.id === "kategori" || component.id === "yeniBirimKodu")
+  const searchableStockField = runtime?.stockCardSelectStandard &&
+    (component.id === "anaBirim" || component.id === "kategori" || component.id === "yeniBirimKodu");
+  const searchableCountry = runtime?.customerCardStandard && component.id === "ulke";
+  const props = requiredProps.inputType === "select" && (searchableStockField || searchableCountry)
     ? { ...requiredProps, searchable: true } : requiredProps;
   // İstemci doğrulama iletisi sunucunun alan hatasından önce gelir.
   const error = runtime ? runtime.validationErrors[component.id] ?? (component.name ? runtime.inputErrors[component.name] : undefined) : undefined;
   const series = component.id === "kod" ? runtime?.customerCodeSeries : undefined;
+  const customerCardField = runtime?.customerCardStandard
+    ? component.id === "cariGrubu" ? "group" : component.id === "anaFirma" ? "parent"
+      : component.id === "eFaturaEtiketi" ? "recipient-alias" : undefined
+    : undefined;
+  // Primary-address prerequisites: the display fallback is not a selected country.
+  const addressPrerequisite = runtime?.customerCardStandard
+    ? component.id === "il" && !textValue(runtime.inputValues.ulke).trim() ? "Önce ülke seçin."
+      : component.id === "ilce" && (!textValue(runtime.inputValues.ulke).trim() || !textValue(runtime.inputValues.il).trim()) ? "Önce il seçin."
+        : undefined
+    : undefined;
   return <PageInput key={component.id} component={component} props={props} style={style}
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
-    error={error} disabled={componentDisabled(component, runtime)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
+    error={error} disabled={componentDisabled(component, runtime) || Boolean(addressPrerequisite)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
-    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} trailingUnit={trailingUnit} customerCodeSeries={series} />;
+    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason ?? addressPrerequisite} trailingUnit={trailingUnit} customerCodeSeries={series} customerCardField={customerCardField} />;
 }
 
 /**
@@ -1466,7 +1488,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const wideCells = runtime?.record ? owned.map((input) => input.props?.multiline === true && textValue(input.props?.inputType, "text") === "text") : undefined;
       // Bütün alanları salt okunur kart (görüntüleme ekranı): alanlar kutu değil düz değer olarak çizilir.
       const readOnlyCard = owned.length > 0 && owned.every((input) => input.props?.readOnly === true);
-      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} labelLayout={stockEditorFields ? "side" : undefined} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
+      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 && !runtime?.customerCardStandard ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} labelLayout={stockEditorFields ? "side" : undefined} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
         {owned.map((input) => {
           const bound = bindProps(input.props ?? {}, runtime!.scope);
           if (!runtime?.record) return renderPageInput(input, bound, {}, runtime, inline);
@@ -3003,8 +3025,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const inputErrors = operationInputErrors(queryDefinitions, states);
   const events = useMemo(() => createPageEvents(), []);
   const rights = page.rights ?? { view: true };
-  const hasCustomerCodeSeries = !previewId && page.source === "standard" && page.code === "@customer-create"
-    && !pageParams.customerId && rights.insert === true;
+  const customerCardStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@customer-create";
+  const hasCustomerCodeSeries = customerCardStandard && !pageParams.customerId && rights.insert === true;
   const [customerCodePending, setCustomerCodePending] = useState(false);
   const [customerCodeError, setCustomerCodeError] = useState("");
   const customerCodeRequest = useRef<AbortController | null>(null);
@@ -3397,13 +3419,18 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const own = !stored && value !== "" && shownState !== optionsState ? lookupCandidates(props, optionsState, "", false).find((option) => option.value === value) : undefined;
     const search = lookupState[id]?.search ?? "";
     // Keep stale choices from being selected during a popup search or the reset on reopening.
-    const isLedgerSearchPending = component[customerLedgerPresentation] === "picker" && serverSearch && !optionsState?.error
+    const isCustomerParentPicker = customerCardStandard && id === "anaFirma";
+    const isPickerSearchPending = (component[customerLedgerPresentation] === "picker" || isCustomerParentPicker) && serverSearch && !optionsState?.error
       && (!optionsState?.ran || textValue(optionsState.ranWith?.q).trim() !== search.trim());
+    const customerCard = customerCardStandard && (isCustomerParentPicker || id === "cariGrubu") ? states[queryNames.kart]?.rows[0] : undefined;
+    const cardRelationId = textValue(isCustomerParentPicker ? customerCard?.parentCompanyId : customerCard?.groupId);
+    const cardRelationName = textValue(isCustomerParentPicker ? customerCard?.parentCompanyName : customerCard?.groupName);
+    const initialRelation = value && cardRelationId === value && cardRelationName ? { value, label: cardRelationName } : null;
     return {
       options: lookupOptionsWithValue(props, shownState, search, serverSearch, value),
-      loading: Boolean(optionsState?.loading || isLedgerSearchPending), error: optionsState?.error || undefined,
+      loading: Boolean(optionsState?.loading || isPickerSearchPending), error: optionsState?.error || undefined,
       onSearch: (text) => setLookupState((previous) => ({ ...previous, [id]: { ...previous[id], search: text } })),
-      selected: stored ?? (own ? { value: own.value, label: own.label } : null),
+      selected: stored ?? initialRelation ?? (own ? { value: own.value, label: own.label } : null),
       onChange: (next, row, label) => {
         setLookupState((previous) => ({ ...previous, [id]: { search: previous[id]?.search ?? "", value: next, row, label } }));
         changeInput(id, next);
@@ -4443,6 +4470,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     refreshStockCardGrid: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create" && rights.view
       ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
     stockCardSelectStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
+    customerCardStandard,
     inventoryCategoryView: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-categories" && queryById.ustKategoriKaydet?.operation === "stok.kategori.ustDegistir"
       ? { tree: categoryTree, change: setCategoryTree } : undefined,
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",

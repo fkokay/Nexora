@@ -23,6 +23,9 @@ const KEY = 'customer-create';
 const standard = JSON.parse(readFileSync(resolve(process.cwd(), `../../src/Hosts/AIERP.Api/SystemPages/Standards/${KEY}.json`), 'utf8')) as { title: string; definition: Definition };
 
 const C1 = '22222222-0000-0000-0000-000000000001';
+const GROUP = '44444444-0000-0000-0000-0000000000b1';
+const PARENT = '44444444-0000-0000-0000-0000000000b2';
+const OLD_PARENT = '44444444-0000-0000-0000-0000000000b3';
 const NEW = '22222222-0000-0000-0000-0000000000aa';
 const A1 = '44444444-0000-0000-0000-0000000000a1';
 const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role })).replace(/=+$/, '')}.y`;
@@ -50,13 +53,16 @@ function respond(url: string, method: string): unknown {
     return [[0, 'Peşin'], [30, '30 gün'], [60, '60 gün']].map(([days, name]) => ({ id: `t${days}`, code: `V${days}`, name, days, isActive: true, usageCount: 0 }));
   }
   if (method === 'GET') {
-    if (path === '/api/customer-groups') return [{ id: 'g1', code: 'BAY', name: 'Bayiler', isActive: true }];
+    if (path === '/api/customer-groups') return [{ id: GROUP, code: 'BAY', name: 'Bayiler', isActive: true }, { id: 'inactive', code: 'PAS', name: 'Pasif Bayiler', isActive: false }];
     if (path === '/api/location-definitions/provinces') return [{ id: 42, name: 'Konya', isActive: true }, { id: 6, name: 'Ankara', isActive: true }];
     if (path === '/api/location-definitions/districts') {
       return new URLSearchParams(url.split('?')[1] ?? '').get('provinceName') === 'Konya'
         ? [{ id: 1, provinceId: 42, name: 'Meram', isActive: true }, { id: 2, provinceId: 42, name: 'Selçuklu', isActive: true }] : [];
     }
-    if (path === '/api/customers/company-options') return [];
+    if (path === '/api/customers/company-options') return [{ id: PARENT, code: 'QA-P01', name: 'Örnek Holding' }, { id: C1, code: 'QA-SELF', name: 'Geçerli cari' }].filter((item) => {
+      const search = new URLSearchParams(url.split('?')[1] ?? '');
+      return item.id !== search.get('excludeId') && (item.code + ' ' + item.name).includes(search.get('q') ?? '');
+    });
     if (path === '/api/customers/currency-options') {
       return [{ code: 'TRY', label: 'TRY · Türk lirası', isBase: true }, { code: 'EUR', label: 'EUR · Euro', isBase: false }, { code: 'USD', label: 'USD · ABD doları', isBase: false }];
     }
@@ -247,6 +253,97 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(JSON.parse(posts()[0].body!)).toMatchObject({ code: '120.01.046', codeSeries: '120' });
   });
 
+
+  it('chooses one parent company in a searched popup and an active group in an inline searchable select', async () => {
+    await openNew();
+    await fillNew('C-2020', 'Yeni firma kartı');
+    goTo('Genel');
+    const parent = screen.getByRole('button', { name: 'Grup şirketi / ana firma' });
+    expect(parent.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(parent);
+    const dialog = await screen.findByRole('dialog', { name: 'Ana firma seç' }, T);
+    const search = within(dialog).getByRole('searchbox', { name: 'Firma kodu veya unvanıyla ara' });
+    fireEvent.change(search, { target: { value: 'Holding' } });
+    fireEvent.click(await within(dialog).findByRole('option', { name: /QA-P01.*Holding/ }, T));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ana firma seç' })).toBeNull(), T);
+    expect(parent.textContent).toContain('Örnek Holding');
+    expect(document.activeElement).toBe(parent);
+    const group = screen.getByRole('combobox', { name: 'Cari grubu' });
+    expect(group.closest('.tenant-page-lookup.is-select')).toBeTruthy();
+    fireEvent.change(group, { target: { value: 'Bayi' } });
+    const dropdown = await screen.findByRole('listbox', { name: 'Cari grubu' }, T);
+    expect(within(dropdown).queryByRole('option', { name: /Pasif Bayiler/ })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(await within(dropdown).findByRole('option', { name: /Bayiler/ }, T));
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(posts()).toHaveLength(1), T);
+    expect(JSON.parse(posts()[0].body!)).toMatchObject({ groupId: GROUP, parentCompanyId: PARENT });
+  });
+
+  it('retains out-of-list edit labels, excludes the current record in the popup search and clears both optional links', async () => {
+    cardExtra = { groupId: GROUP, groupName: 'Bayiler', parentCompanyId: OLD_PARENT, parentCompanyName: 'Mevcut ana firma' };
+    await openCard();
+    const parent = screen.getByRole('button', { name: 'Grup şirketi / ana firma' });
+    await waitFor(() => expect(parent.textContent).toContain('Mevcut ana firma'), T);
+    fireEvent.click(parent);
+    const dialog = await screen.findByRole('dialog', { name: 'Ana firma seç' }, T);
+    fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'Holding' } });
+    await waitFor(() => expect(calls.some((call) => call.url.startsWith('/api/customers/company-options?') &&
+      new URLSearchParams(call.url.split('?')[1]).get('excludeId') === C1 &&
+      new URLSearchParams(call.url.split('?')[1]).get('q') === 'Holding')).toBe(true), T);
+    fireEvent.click(within(dialog).getByRole('option', { name: 'Ana firma seçimini kaldır' }));
+    expect(parent.textContent).toContain('Bağımsız firma');
+    const lookup = screen.getByRole('combobox', { name: 'Cari grubu' }).closest('.tenant-page-lookup') as HTMLElement;
+    fireEvent.click(within(lookup).getByRole('button', { name: 'Temizle' }));
+    expect(input('cariGrubu').value).toBe('');
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().some((call) => call.method === 'PUT' && call.url === '/api/customers/' + C1)).toBe(true), T);
+    const body = JSON.parse(writes().find((call) => call.method === 'PUT' && call.url === '/api/customers/' + C1)!.body!);
+    expect(body.parentCompanyId ?? null).toBeNull();
+    expect(body.groupId ?? null).toBeNull();
+  });
+
+  it('reveals PK in its own first-column cell and preserves the alias payload', async () => {
+    await openCard();
+    expect(input('eFaturaEtiketi')).toBeNull();
+    fireEvent.click(input('eFaturaMukellefi'));
+    const alias = input('eFaturaEtiketi');
+    expect(alias.closest(".tenant-page-form-card")?.querySelector(".tenant-page-form-card-meta")).toBeNull();
+    expect(alias.closest('.customer-card-recipient-alias')?.parentElement?.previousElementSibling?.contains(input('eFaturaMukellefi'))).toBe(true);
+    type('eFaturaEtiketi', 'urn:mail:qa@example.invalid');
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().some((call) => call.method === 'PUT' && call.url === '/api/customers/' + C1)).toBe(true), T);
+    expect(JSON.parse(writes().find((call) => call.method === 'PUT' && call.url === '/api/customers/' + C1)!.body!)).toMatchObject({
+      isEInvoiceRegistered: true, eInvoiceRecipientAlias: 'urn:mail:qa@example.invalid',
+    });
+  });
+
+  it('searches countries, disables each dependent select until its prerequisite, and preserves the country value', async () => {
+    await openCard();
+    goTo('İletişim ve adres');
+    expect(searchableTrigger('ulke').getAttribute('aria-haspopup')).toBe('listbox');
+    expect(searchableTrigger('il').textContent).toContain('Konya');
+    await waitFor(() => expect(searchableTrigger('ilce').textContent).toContain('Selçuklu'), T);
+    await pick('ulke', 'Almanya');
+    await waitFor(() => expect(searchableTrigger('il').textContent).not.toContain('Konya'), T);
+    expect(searchableTrigger('ilce').textContent).not.toContain('Selçuklu');
+    fireEvent.click(searchableTrigger('ulke'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Türkiye (varsayılan)' }, T));
+    expect(searchableTrigger('ulke').textContent).toContain('Türkiye (varsayılan)');
+    expect(searchableTrigger('il').disabled).toBe(true);
+    expect(searchableTrigger('ilce').disabled).toBe(true);
+    await pick('ulke', 'Türkiye');
+    expect(searchableTrigger('il').disabled).toBe(false);
+    expect(searchableTrigger('ilce').disabled).toBe(true);
+    await pick('il', 'Ankara');
+    fireEvent.click(command('save'));
+    await waitFor(() => expect(writes().some((call) => call.method === 'PUT' && call.url === '/api/customers/' + C1)).toBe(true), T);
+    const body = JSON.parse(writes().find((call) => call.method === 'PUT' && call.url === '/api/customers/' + C1)!.body!);
+    expect(body.address.city).toBe('Ankara');
+    expect(body.address.countryCode).toBe("TR");
+  });
+
+
   it('keeps the manually edited code instead of the previously suggested series', async () => {
     await openNew();
     await fillNew('120', 'Manuel Cari');
@@ -270,6 +367,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     await fillNew('c-2001', 'Yeni Cari');
     goTo('İletişim ve adres');
+    await pick('ulke', 'Türkiye');
     await pick('il', 'Konya');
     type('adresSatiri', 'Feritpaşa Mah.');
     type('adresEtiketi', 'Merkez');
@@ -277,8 +375,8 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(posts()).toHaveLength(1), T);
     const body = JSON.parse(posts()[0].body!);
     expect(body).toMatchObject({ code: 'C-2001', name: 'Yeni Cari', type: 'Customer', currencyCode: 'TRY', paymentTermDays: 30, isActive: true });
-    // Boş ülke (Türkiye varsayılanı) ve boş alt alanlar yazılmaz; sabit tür ve varsayılanlık yalnız adres giderken eklenir.
-    expect(body.address).toEqual({ city: 'Konya', addressLine: 'Feritpaşa Mah.', label: 'Merkez', kind: 'General', isDefault: true });
+    // Boş alt alanlar yazılmaz; sabit tür ve varsayılanlık yalnız adres giderken eklenir.
+    expect(body.address).toEqual({ countryCode: 'TR', city: 'Konya', addressLine: 'Feritpaşa Mah.', label: 'Merkez', kind: 'General', isDefault: true });
     expect(Object.keys(body).filter((key) => key.includes('.'))).toEqual([]);
     expect(writes().filter((call) => call.method === 'PUT')).toEqual([]);
     await waitFor(() => expect(navigations).toHaveLength(1), T);
@@ -303,10 +401,15 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
   it('il and ilçe are searchable lists: districts follow the province, a foreign city can be typed', async () => {
     await openNew();
     goTo('İletişim ve adres');
+    await pick('ulke', 'Türkiye');
     await pick('il', 'Konya');
     await waitFor(() => expect(calls.some((call) => call.url.includes('/api/location-definitions/districts') && call.url.includes('provinceName=Konya'))).toBe(true), T);
     await pick('ilce', 'Selçuklu');
     expect(searchableTrigger('ilce').textContent).toBe('Selçuklu');
+    fireEvent.click(searchableTrigger('ilce'));
+    expect(within(screen.getByRole('listbox', { name: 'İlçe' })).queryByRole('option', { name: 'Seçin' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'İlçe seçimini temizle' }));
+    expect(searchableTrigger('ilce').textContent).toBe('Seçin');
     // Listede olmayan değer (yurt dışı adres) yazıldığı gibi seçilebilir.
     await pick('il', 'Berlin');
     expect(searchableTrigger('il').textContent).toBe('Berlin');
@@ -336,6 +439,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     await fillNew('c-2003', 'Hatalı');
     goTo('İletişim ve adres');
+    await pick('ulke', 'Türkiye');
     await pick('il', 'Konya');
     type('adresEtiketi', 'Merkez');
     type('adresSatiri', 'x');
@@ -495,6 +599,10 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     goTo('Finans ve vergi');
     await pick('fiyatListesi', 'BAYI-2026');
     expect(searchableTrigger('fiyatListesi').textContent).toBe('BAYI-2026');
+    fireEvent.click(searchableTrigger('fiyatListesi'));
+    expect(within(screen.getByRole('listbox', { name: 'Fiyat listesi kodu' })).queryByRole('option', { name: 'Seçin' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fiyat listesi kodu seçimini temizle' }));
+    expect(searchableTrigger('fiyatListesi').textContent).toBe('Seçin');
     await pick('fiyatListesi', 'YENI-LISTE');
     expect(searchableTrigger('fiyatListesi').textContent).toBe('YENI-LISTE');
   });
