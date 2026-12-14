@@ -6,15 +6,7 @@
 .customer-balance-grid-customer { display: block; white-space: normal; overflow-wrap: anywhere; }
 .customer-aging-totals { flex: 0 1 auto; min-height: 0; max-height: min(29dvh, 210px); overflow: auto; border-top: 1px solid var(--nx-line); }
 .customer-aging-totals > .list-workspace-report-totals { border-top: 0; }
-.customer-aging-total { display: grid; grid-template-columns: minmax(98px, 1fr) minmax(0, 6fr); align-items: center; padding: 8px 12px; gap: 8px; }
-.customer-aging-total + .customer-aging-total { border-top: 1px solid var(--nx-line); }
-.customer-aging-total h2 { margin: 0; font-size: 12px; font-weight: 650; }
-.customer-aging-total > .tenant-page-grid-totals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; background: transparent; }
-.customer-aging-total > .tenant-page-grid-totals > div { display: grid; justify-items: end; gap: 3px; min-width: 0; text-align: end; }
-.customer-aging-total dt, .customer-aging-total dd { overflow-wrap: anywhere; }
 .customer-aging-invoices li { padding: 6px 0; }
 @container nx-list-workspace (max-width: 780px) {
   .customer-reports-page .list-workspace[data-filters-open="true"] { --list-workspace-min-height: 540px; }
-  .customer-aging-total { grid-template-columns: minmax(0, 1fr); }
-  .customer-aging-total > .tenant-page-grid-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

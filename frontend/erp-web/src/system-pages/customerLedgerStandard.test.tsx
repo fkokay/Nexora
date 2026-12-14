@@ -215,7 +215,10 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(document.querySelector('.list-template-indicators')).toBeNull();
     const table = grid();
     for (const label of ['Borç', 'Alacak', 'Bakiye', 'Ters kayıt', 'Ters çevrildi']) expect(within(table).getAllByText(label).length).toBeGreaterThan(0);
-    expect([...document.querySelectorAll(".list-workspace-report-totals dd")].map((node) => node.textContent)).toEqual(['210.000,00 TRY', '35.758,00 TRY', '186.242,00 B TRY']);
+    const summary = screen.getByRole('region', { name: 'Dönem toplamları' });
+    expect(summary.previousElementSibling).toBe(grid().querySelector('table'));
+    expect([...summary.querySelectorAll('dd')].map((node) => node.textContent)).toEqual(['210.000,00 TRY', '35.758,00 TRY', '186.242,00 B TRY']);
+    expect(document.querySelector('.tenant-page-grid-totals, .list-workspace-report-totals')).toBeNull();
     // Bakiye B/A birimiyle çizilir (balanceSide).
     expect(table.textContent).toMatch(/162\.000,00\s*B/);
     expect(document.querySelector('.list-v2-count')).toBeNull();

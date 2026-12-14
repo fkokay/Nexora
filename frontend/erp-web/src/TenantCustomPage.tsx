@@ -67,6 +67,7 @@ import { DateOverrides } from "./custom-page/DateOverrides";
 import { gridColumnTotals, parseGridTotals } from "./custom-page/gridTotals";
 import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries, withRowKeys, type PreviewPlan } from "./custom-page/previewQueries";
 import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS } from "./custom-page/DataTableGrid";
+import { ReportGridSummary } from "./list-page/ReportGridSummary";
 import { CLIENT_PAGE_SIZES, DEFAULT_CLIENT_PAGE_SIZE } from "./page-templates/listResponsive";
 import { CustomFieldsBlock } from "./custom-page/CustomFieldsBlock";
 import { StockCardImageTab } from "./inventory/components/StockCardImages";
@@ -1387,8 +1388,8 @@ function recordBlockRuntime(layout: ReturnType<typeof layoutRecordTemplate<Compo
   };
 }
 
-function renderComponent(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void, detailActions?: ComponentDefinition[]): ReactNode {
-  const body = renderComponentBody(component, forms, token, pageCode, runtime, onSelectionClose, detailActions);
+function renderComponent(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void, detailActions?: ComponentDefinition[], gridReport?: { summary: ReactNode }): ReactNode {
+  const body = renderComponentBody(component, forms, token, pageCode, runtime, onSelectionClose, detailActions, gridReport);
   return body === null || body === undefined ? body : <Anchored key={component.id} id={component.id}>{body}</Anchored>;
 }
 
@@ -1407,7 +1408,7 @@ function isDepreciationRunPreview(component: ComponentDefinition, query: PageQue
     && Object.keys(props).every(key => ["title", "query", "columns", "columnLabels", "columnFormats", "totals", "emptyText", "slot"].includes(key));
 }
 
-function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void, detailActions: ComponentDefinition[] = []): ReactNode {
+function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm[], token: string, pageCode: string, runtime?: PageRuntime, onSelectionClose?: () => void, detailActions: ComponentDefinition[] = [], gridReport?: { summary: ReactNode }): ReactNode {
   // `visibleWhen` her şeyden önce uygulanır (formCard, sekmeler ve iç içe bileşenler dahil).
   if (!componentVisible(component, runtime)) return null;
   const props = runtime ? bindProps(component.props ?? {}, runtime.scope) : component.props ?? {};
@@ -1838,7 +1839,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             if (conditionHolds("izSatiri.expiryDate >= bugun && izSatiri.expiryDate <= bugun + 30", scope, false)) return "near";
             return undefined;
           } : undefined}
-          formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} positiveToneColumns={idList(props.positiveToneColumns, 20)} totals={totals} density={props.density === "comfort" ? "comfort" : "dense"}
+          formats={parseColumnFormats(props.columnFormats)} toneMap={parseToneMap(props.toneMap)} positiveToneColumns={idList(props.positiveToneColumns, 20)} totals={gridReport ? [] : totals} rowsSummary={gridReport?.summary} density={props.density === "comfort" ? "comfort" : "dense"}
           selected={tableName ? runtime.selections[tableName] : undefined} onSelect={tableName ? (row, options) => runtime.select(tableName, row, options) : undefined}
           onSelectedRowsChange={props.selectableRows === true && tableName ? (rows) => {
             const fields = Array.isArray(props.selectionFields) ? props.selectionFields.filter((field): field is string => typeof field === "string") : [];
@@ -4628,16 +4629,18 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const closingNote = [textValue(reportMeta?.closingSide), currency].filter(Boolean).join(" ");
     const balanceText = typeof reportMeta?.isBalanced === "boolean" ? reportMeta.isBalanced ? "Mizan dengede" : "Dengede değil" : null;
     const movedAccounts = typeof reportMeta?.movedAccountCount === "number" ? ` ${reportMeta.movedAccountCount} hareketli hesap` : "";
-    const reportEntries = report === "trial-balance" ? [
+    const reportEntries: [string, string | null][] = report === "trial-balance" ? [
       ["Dönem borç", reportMoney("totalDebit")], ["Dönem alacak", reportMoney("totalCredit")],
       ["Durum", balanceText ? balanceText + (movedAccounts ? " ·" + movedAccounts : "") : null],
     ] : report === "customer-ledger" ? [
       ["Borç toplamı", reportMoney("debitTotal", currency)], ["Alacak toplamı", reportMoney("creditTotal", currency)],
       ["Dönem sonu bakiye", reportMoney("closingAmount", closingNote)],
     ] : [];
-    const reportTotals = reportEntries.some(([, value]) => value !== null) ? <dl className="list-workspace-report-totals" aria-label="Dönem toplamları">
+    const reportTotals = report === "trial-balance" && reportEntries.some(([, value]) => value !== null) ? <dl className="list-workspace-report-totals" aria-label="Dönem toplamları">
       {reportEntries.map(([label, value]) => value !== null && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl> : undefined;
+    const ledgerGridReport = report === "customer-ledger" ? { summary: <ReportGridSummary label="Dönem toplamları"
+      groups={[{ key: "period", entries: reportEntries }]} /> } : undefined;
     const listFilterView = listLayout.filters && componentVisible(listLayout.filters, runtime) ? runtime.filterBarFor(listLayout.filters) : null;
     const filterView = standardWorkspace ? listFilterView : null;
     const deliveryFilters = filterView && deliveryFilterChips(tabKey, listLayout);
@@ -4686,7 +4689,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       return renderComponent(
         component.type === "contextPanel" && typeof component.props?.table !== "string" ? { ...component, props: { ...component.props, table: list.id } } : component,
         page.forms ?? [], token, page.code, runtime,
-        isDetail && list.name ? () => runtime.select(list.name!, null) : undefined, isDetail ? components.filter((item) => item.type === "button") : undefined);
+        isDetail && list.name ? () => runtime.select(list.name!, null) : undefined, isDetail ? components.filter((item) => item.type === "button") : undefined,
+        !isDetail && component === list ? ledgerGridReport : undefined);
     };
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir: `> *` kuralları (dar ekranda span 6) kalıbı daraltmasın.
     const selectedFacts = factsAvailable && factsSelection && list.name && runtime.selections[list.name] === factsSelection.row ? factsSelection : null;

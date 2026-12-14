@@ -135,6 +135,9 @@ describe('Cari raporları', () => {
     } });
     render(<CustomerReportsPage token={token} report="aging" />, { wrapper: CommandProvider });
     const region = await screen.findByRole('region', { name: 'Döviz bazında toplamlar' });
+    expect(region.previousElementSibling?.tagName).toBe('TABLE');
+    expect(region.closest('.advanced-grid-scroll')).not.toBeNull();
+    expect(region.closest('.list-workspace-results')?.querySelector('.customer-aging-totals')).toBeNull();
     expect(region.closest("main")!.querySelector(".customer-report-filters.list-v2-toolbar")).toBeNull();
     const totals = within(region);
     for (const [currency, expected] of [
