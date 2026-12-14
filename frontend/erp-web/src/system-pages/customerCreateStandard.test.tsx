@@ -166,7 +166,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await openCard();
     expect(input("unvan").closest(".has-standard-record-fields")).toBeTruthy();
     expect(input("unvan").type).toBe("text");
-    goTo("Finans ve vergi");
+    expect(screen.getByRole("checkbox", { name: /E-Fatura/ })).toBe(input("eFaturaMukellefi"));
     const invoice = input("eFaturaMukellefi");
     expect(invoice.closest(".has-standard-record-fields")).toBeTruthy();
     expect(invoice.closest("label")).toBeTruthy();
@@ -176,6 +176,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(invoice.checked).toBe(!checked);
     fireEvent.click(invoice);
     expect(invoice.checked).toBe(checked);
+    goTo("Finans ve vergi");
     expect(input("vadeGunu").closest(".has-standard-record-fields")).toBeTruthy();
     expect(input("vadeGunu").type).toBe("number");
     type("vadeGunu", "45");
