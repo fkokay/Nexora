@@ -1,14 +1,12 @@
-import { useState, type MutableRefObject } from "react";
+import { useId, type MutableRefObject, type ReactNode } from "react";
 import type { GridExportActions } from "../../AdvancedDataGrid";
-import { CalendarClock } from "lucide-react";
 import type { BuiltInScreenLayoutField } from "../../erp-types";
-import { ListChipGroup, ListToolbar } from "../../list-page/ListToolbar";
-import { ListSummaryCards } from "../../list-page/ListSummaryCards";
+import { NativeListSearch, NativeListWorkspace } from "../../list-page/NativeListWorkspace";
+import { WorkspaceFilterSelect } from "../../custom-page/WorkspaceFilterSelect";
 import { ListFooter } from "../../list-page/ListFooter";
 import { StatusTag } from "../../list-page/StatusTag";
 import { formatAmount, formatDate } from "../../document-detail/DocumentDetailLayout";
 import SalesDocumentGrid from "../../sales/components/SalesDocumentGrid";
-import "../../sales/sales-list-v2.css";
 import { drawnShare, facilityTypeLabel } from "./CreditFacilityDetail";
 import type { CurrencySummary, Facility } from "../types";
 
@@ -21,6 +19,10 @@ type Props = {
   /** The grid's export functions (İşlemler › CSV). */
   exportActionsRef: MutableRefObject<GridExportActions | null>;
   loading: boolean;
+  notices?: ReactNode;
+  settingsOwner: string | null;
+  filtersOpen: boolean;
+  onToggleFilters: () => void;
   admin: boolean;
   busy: boolean;
   search: string;
@@ -31,9 +33,9 @@ type Props = {
   onStatusChange: (value: string) => void;
   onCurrencyChange: (value: string) => void;
   onRefresh: () => void;
-  /** One row per currency (narrowed by the currency chip); amounts are never summed across currencies. */
+  /** One total per currency; amounts are never summed across currencies. */
   summaries: CurrencySummary[];
-  /** Facilities behind the summaries; their planned instalments feed the 30-day card. */
+  /** Facilities behind the summaries; their planned instalments feed the 30-day note. */
   tileFacilities: Facility[];
   today: string;
   /** today + 30 days, yyyy-mm-dd. */
@@ -54,28 +56,24 @@ const FIELDS: BuiltInScreenLayoutField[] = [
 ];
 const NUMBER_FIELDS = new Set(["approvedLimit", "totalDrawdown", "usage", "outstandingPrincipal", "openScheduleCount"]);
 const WIDTHS: Record<string, number> = {
-  code: 200,
-  facilityType: 90,
-  currencyCode: 80,
-  approvedLimit: 125,
-  totalDrawdown: 125,
-  usage: 90,
-  outstandingPrincipal: 125,
-  openScheduleCount: 90,
-  maturityDate: 95,
-  status: 90,
+  code: 145,
+  facilityType: 74,
+  currencyCode: 72,
+  approvedLimit: 88,
+  totalDrawdown: 88,
+  usage: 68,
+  outstandingPrincipal: 94,
+  openScheduleCount: 76,
+  maturityDate: 88,
+  status: 70,
 };
 
 const percent = (value: number) => `%${(value * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`;
 
-/**
- * Krediler & Finansman (list type A, mockup 09 map): a warning card for instalments due within 30 days, search with
- * status and currency chips, the credit grid and its footer (shown count and the per-currency limit line). A click
- * makes a credit current (İşlemler act on it); a double click / Enter / Aç / the code opens the credit.
- */
 export function CreditFacilityList(props: Props) {
   const { facilities, visibleFacilities, loading, admin, busy, summaries } = props;
-  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+  const filtersId = useId();
+  const filterActive = Boolean(props.search || props.statusFilter !== "All" || props.currencyFilter !== "All");
   const dueSoon = new Map<string, number>();
   let dueSoonCount = 0;
   let overdue = 0;
@@ -94,7 +92,6 @@ export function CreditFacilityList(props: Props) {
       );
     }
   }
-  const active = facilities.filter((facility) => facility.status === "Active").length;
 
   const renderCell = (field: BuiltInScreenLayoutField, f: Facility) => {
     switch (field.key) {
@@ -141,114 +138,80 @@ export function CreditFacilityList(props: Props) {
 
   return (
     <>
-      <ListSummaryCards
-        cards={[
-          {
-            id: "due-soon",
-            label: "30 gün içinde taksit",
-            value: loading
-              ? "—"
-              : dueSoon.size === 0
-                ? "—"
-                : (
-                    <span className="cf-card-lines">
-                      {[...dueSoon.entries()].map(([code, total]) => (
-                        <span key={code}>{formatAmount(total, code)}</span>
-                      ))}
-                    </span>
-                  ),
-            icon: CalendarClock,
-            tone: dueSoonCount > 0 || overdue > 0 ? "warn" : "primary",
-            hint: (
-              <span>
-                {`${dueSoonCount} taksit`}
-                {overdue > 0 && <span className="cf-overdue">{` · ${overdue} gecikmiş`}</span>}
-              </span>
-            ),
-          },
-        ]}
-      />
-      <ListToolbar
-        search={props.search}
-        onSearchChange={props.onSearchChange}
-        onSearchApply={() => {}}
-        searchLabel="Kod, kurum, tür veya notta ara"
-        searchPlaceholder="Kod, kurum veya tür"
-        toolsSlotRef={setToolsSlot}
-        onRefresh={props.onRefresh}
+      <NativeListWorkspace title="Krediler ve finansman" notices={props.notices}
+        description="Kredi limitlerini, kullandırımları ve ödeme planlarını yönetin."
+        search={<NativeListSearch label="Kod, kurum, tür veya notta ara" placeholder="Kod, kurum veya tür"
+          value={props.search} onChange={props.onSearchChange} />}
+        filters={{
+          id: filtersId, label: "Filtre", open: props.filtersOpen, leadingToggle: props.onToggleFilters,
+          reset: { label: "Sıfırla", enabled: filterActive, run: () => {
+            props.onSearchChange("");
+            props.onStatusChange("All");
+            props.onCurrencyChange("All");
+          } },
+          content: <>
+            <WorkspaceFilterSelect id={filtersId + "-status"} label="Durum" placeholder="Tümü"
+              value={props.statusFilter === "All" ? "" : props.statusFilter}
+              onChange={(value) => props.onStatusChange(value || "All")}
+              choices={[{value: "Active", label: "Aktif"}, {value: "Closed", label: "Kapalı"}]} />
+            {props.currencies.length > 1 && <WorkspaceFilterSelect id={filtersId + "-currency"} label="Para birimi" placeholder="Tümü"
+              value={props.currencyFilter === "All" ? "" : props.currencyFilter}
+              onChange={(value) => props.onCurrencyChange(value || "All")}
+              choices={props.currencies.map((code) => ({value: code, label: code}))} />}
+          </>,
+        }}
       >
-        <ListChipGroup
-          label="Durum"
-          value={props.statusFilter === "All" ? "" : props.statusFilter}
-          allowClear
-          onChange={(value) => props.onStatusChange(value || "All")}
-          options={[
-            { value: "Active", label: "Aktif", count: active },
-            { value: "Closed", label: "Kapalı", count: facilities.length - active },
-          ]}
+        <SalesDocumentGrid
+          gridId="studio-finance-credit-facilities-v1"
+          hideExport
+          exportActionsRef={props.exportActionsRef}
+          fields={FIELDS}
+          items={visibleFacilities}
+          loading={loading}
+          loadingMessage="Kayıtlar yükleniyor…"
+          emptyMessage={
+            facilities.length === 0
+              ? admin
+                ? "Henüz kredi veya finansman kaydı yok. İlk kaydı Yeni ile oluşturabilirsiniz."
+                : "Henüz kredi veya finansman kaydı yok."
+              : "Filtrelerle eşleşen kayıt bulunamadı."
+          }
+          search=""
+          searchEmptyMessage=""
+          workspace={{
+            settingsOwner: props.settingsOwner,
+            refresh: { id: "refresh", label: "Yenile", kind: "normal", run: props.onRefresh, disabled: loading },
+          }}
+          renderCell={renderCell}
+          ariaLabel="Krediler"
+          columnWidths={WIDTHS}
+          numberFields={NUMBER_FIELDS}
+          selection={{
+            currentId: props.currentId,
+            onCurrentChange: props.onCurrentChange,
+            onTickedChange: noTicks,
+            onOpen: (id) => {
+              const facility = visibleFacilities.find((row) => row.id === id);
+              if (facility && !busy) props.onOpen(facility);
+            },
+          }}
         />
-        {props.currencies.length > 1 && (
-          <ListChipGroup
-            label="Para birimi"
-            value={props.currencyFilter === "All" ? "" : props.currencyFilter}
-            allowClear
-            onChange={(value) => props.onCurrencyChange(value || "All")}
-            options={props.currencies.map((code) => ({ value: code, label: code }))}
-          />
-        )}
-      </ListToolbar>
-      <div className="sales-list-body">
-        <section className="list-v2-list cf-list">
-          <SalesDocumentGrid
-            gridId="studio-finance-credit-facilities-v1"
-            hideExport
-            exportActionsRef={props.exportActionsRef}
-            fields={FIELDS}
-            items={visibleFacilities}
-            loading={loading}
-            loadingMessage="Kayıtlar yükleniyor…"
-            emptyMessage={
-              facilities.length === 0
-                ? admin
-                  ? "Henüz kredi veya finansman kaydı yok. İlk kaydı Yeni ile oluşturabilirsiniz."
-                  : "Henüz kredi veya finansman kaydı yok."
-                : "Filtrelerle eşleşen kayıt bulunamadı."
-            }
-            search=""
-            searchEmptyMessage=""
-            toolbarContainer={toolsSlot}
-            renderCell={renderCell}
-            ariaLabel="Krediler"
-            columnWidths={WIDTHS}
-            numberFields={NUMBER_FIELDS}
-            selection={{
-              currentId: props.currentId,
-              onCurrentChange: props.onCurrentChange,
-              onTickedChange: noTicks,
-              onOpen: (id) => {
-                const facility = visibleFacilities.find((row) => row.id === id);
-                if (facility && !busy) props.onOpen(facility);
-              },
-            }}
-            footer={
-              <ListFooter hints="↑↓ gez · Enter aç · Çift tık aç">
-                {summaries.map((row) => (
-                  <span key={row.code} className="cf-footer-currency">
-                    <b>{row.code}</b> <span>Limit</span> {formatAmount(row.approved)} · <span>Kullanılan</span>{" "}
-                    {formatAmount(row.drawdown)} · <span>Açık anapara</span> {formatAmount(row.outstanding)}
-                  </span>
-                ))}
-                <span>
-                  <span>Gösterilen</span>{" "}
-                  <span>
-                    {visibleFacilities.length.toLocaleString("tr-TR")} / {facilities.length.toLocaleString("tr-TR")}
-                  </span>
-                </span>
-              </ListFooter>
-            }
-          />
-        </section>
-      </div>
+      </NativeListWorkspace>
+      {!loading && (summaries.length > 0 || dueSoonCount > 0 || overdue > 0) && (
+        <ListFooter>
+          {summaries.map((row) => (
+            <span key={row.code} className="cf-footer-currency">
+              <b>{row.code}</b> <span>Limit</span> {formatAmount(row.approved)} · <span>Kullanılan</span>{" "}
+              {formatAmount(row.drawdown)} · <span>Açık anapara</span> {formatAmount(row.outstanding)}
+            </span>
+          ))}
+          {(dueSoonCount > 0 || overdue > 0) && <span className="cf-footer-currency">
+            <b>30 gün içinde taksit:</b> {dueSoonCount}
+            {[...dueSoon].map(([code, total]) => <span key={code}> · {formatAmount(total, code)}</span>)}
+            {overdue > 0 && <span className="cf-overdue"> · {overdue} gecikmiş</span>}
+          </span>}
+        </ListFooter>
+      )}
     </>
   );
 }
