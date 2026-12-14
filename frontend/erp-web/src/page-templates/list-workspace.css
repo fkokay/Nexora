@@ -13,9 +13,14 @@
   color: var(--nx-muted);
   background: var(--nx-surface);
 }
+@media (hover: hover) {
+  #root .app-shell .list-template[data-list-workspace] .list-workspace-search:hover:not(:focus-within) {
+    border-color: var(--nx-field-hover-line, var(--nx-line));
+  }
+}
 #root .app-shell .list-template[data-list-workspace] .list-workspace-search:focus-within {
-  outline: 2px solid var(--nx-primary);
-  outline-offset: 1px;
+  outline: 2px solid var(--nx-field-focus-line, var(--nx-brand-focus));
+  outline-offset: -1px;
 }
 #root .app-shell .list-template[data-list-workspace] .list-workspace-search > input {
   flex: 1;

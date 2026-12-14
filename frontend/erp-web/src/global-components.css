@@ -152,7 +152,8 @@ body,
   box-shadow: none !important;
 }
 
-.app-shell :is(input, select, textarea, .input-field):focus {
+.app-shell.standalone-studio :is(input, select, textarea, .input-field):focus,
+.app-shell:not(.standalone-studio) :is(input:where([type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"]), .input-field:not(input, select, textarea)):focus {
   border-color: var(--erp-color-primary) !important;
   box-shadow: none !important;
 }

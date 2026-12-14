@@ -1,0 +1,44 @@
+/* Plain ERP fields: hover changes the existing border; focus paints one inset outline.
+   Composite controls keep their own focus target instead of boxing the inner input. */
+:root {
+  --nx-field-hover-line: color-mix(in srgb, var(--nx-line) 65%, var(--nx-muted));
+  --nx-field-focus-line: var(--nx-brand-focus);
+}
+html[data-theme="dark"] { --nx-field-focus-line: var(--nx-brand-accent); }
+
+@media (hover: hover) {
+  #root .app-shell:not(.standalone-studio) :is(
+    input:where(:not([type]), [type="text"], [type="search"], [type="email"], [type="password"], [type="tel"],
+      [type="url"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]),
+    select, textarea
+  ):not(:where(
+    .is-invalid *, [aria-invalid="true"], [aria-disabled="true"], :disabled, [readonly], :focus,
+    .customer-search *, .global-search *, .search-box *, .module-launcher-search *,
+    .advanced-grid-search *, .crm-search *, .inventory-stock-search *, .warehouse-location-search *,
+    .contracts-search *, .workspace-search *, .list-workspace-search *,
+    .erp-date-input > input, .nx-find-select-search *, .tenant-customer-code-series-group *
+  )):hover {
+    border-color: var(--nx-field-hover-line) !important;
+    box-shadow: none !important;
+  }
+}
+
+#root .app-shell:not(.standalone-studio) :is(
+  input:where(:not([type]), [type="text"], [type="search"], [type="email"], [type="password"], [type="tel"],
+    [type="url"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]),
+  select, textarea
+):not(:where(
+  .customer-search *, .global-search *, .search-box *, .module-launcher-search *,
+  .advanced-grid-search *, .crm-search *, .inventory-stock-search *, .warehouse-location-search *,
+  .contracts-search *, .workspace-search *, .list-workspace-search *,
+  .erp-date-input > input, .nx-find-select-search *, .tenant-customer-code-series-group *
+)):focus {
+  outline: 2px solid var(--nx-field-focus-line) !important;
+  outline-offset: -1px !important;
+  box-shadow: none !important;
+}
+#root .app-shell:not(.standalone-studio) :is(
+  .is-invalid :is(input, select, textarea), :is(input, select, textarea)[aria-invalid="true"]
+):focus {
+  --nx-field-focus-line: var(--nx-bad);
+}

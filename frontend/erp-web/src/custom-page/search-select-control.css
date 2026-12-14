@@ -8,9 +8,42 @@
 .nx-find-select button:focus-visible, .nx-find-select-dialog button:focus-visible { outline: 2px solid var(--nx-brand-accent); outline-offset: 1px; }
 .nx-find-select-popup, .nx-find-select-dialog { box-sizing: border-box; margin: 0; border: 1px solid var(--nx-line); border-radius: 6px; background: var(--nx-surface); color: var(--nx-text); font-family: inherit; font-size: 13px; }
 .nx-find-select-popup { position: fixed; z-index: 1500; padding: 4px; overflow: hidden; }
-.nx-find-select-search { display: flex; align-items: center; gap: 6px; padding: 0 7px; margin-bottom: 4px; color: var(--nx-muted); border: 1px solid var(--nx-line); border-radius: 4px; }
-.nx-find-select-search:focus-within { border-color: var(--nx-brand-accent); }
-.nx-find-select-popup .nx-find-select-search input, .nx-find-select-dialog .nx-find-select-search input { border: 0; border-radius: 0; background: transparent; color: var(--nx-text); outline: 0; box-shadow: none; width: 100%; min-width: 0; height: 30px; padding: 0; }
+/* The search row owns the frame, including when this popup is portalled inside a form. */
+.nx-find-select-search {
+  display: flex; align-items: center; gap: 8px; min-width: 0; box-sizing: border-box;
+  padding: 0 8px; margin: 0 0 4px;
+  min-height: 34px;
+  color: var(--nx-muted); background: var(--nx-surface);
+  border: 1px solid var(--nx-line); border-radius: 4px;
+}
+.nx-find-select-search > svg { inline-size: 14px; block-size: 14px; }
+.nx-find-select-search:focus-within {
+  outline: 2px solid var(--nx-field-focus-line, var(--nx-brand-focus)); outline-offset: -1px;
+}
+@media (hover: hover) {
+  .nx-find-select-search:hover:not(:focus-within),
+  .nx-find-select:not(.nx-find-select-multi) .nx-find-select-trigger:hover:not(:disabled, :focus, [aria-invalid="true"]) {
+    border-color: var(--nx-field-hover-line, var(--nx-line));
+  }
+}
+.nx-find-select:not(.nx-find-select-multi) .nx-find-select-trigger:focus {
+  outline: 2px solid var(--nx-field-focus-line, var(--nx-brand-focus));
+  outline-offset: -1px;
+}
+.nx-find-select:not(.nx-find-select-multi) .nx-find-select-trigger[aria-invalid="true"]:focus {
+  outline-color: var(--nx-bad);
+}
+/* Prevent legacy ERP field chrome (including important dialog rules) from drawing a second frame. */
+@layer nx-search-select-frame {
+  .nx-find-select-search > input {
+    flex: 1 1 auto; box-sizing: border-box; min-width: 0; width: 100%; min-height: 32px !important;
+    height: auto !important; padding: 0 !important; font: inherit !important; color: var(--nx-text);
+    border: 0 !important; border-radius: 0; background: transparent !important;
+    outline: 0 !important; box-shadow: none !important;
+  }
+  .nx-find-select-search > input::placeholder { color: var(--nx-muted); }
+  @media (pointer: coarse) { .nx-find-select-search > input { min-height: 39px !important; } }
+}
 .nx-find-select-options { position: relative; max-height: var(--nx-find-select-max, 224px); overflow: auto; overscroll-behavior: contain; }
 .nx-find-select-options [role="option"] { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 29px; border-radius: 3px; padding: 3px 8px; overflow-wrap: anywhere; cursor: pointer; }
 .nx-find-select-options [aria-selected="true"] { background: color-mix(in srgb, var(--nx-line) 45%, var(--nx-surface)); color: var(--nx-text); font-weight: 600; }
@@ -37,7 +70,7 @@
 .nx-find-select-dialog button { display: inline-flex; align-items: center; min-height: 32px; border: 1px solid var(--nx-line); border-radius: 5px; padding: 0 8px; background: var(--nx-surface); color: inherit; cursor: pointer; }
 .nx-find-select-dialog .is-confirm { background: var(--nx-brand-accent); color: var(--nx-brand-ink); border-color: transparent; }
 @media (pointer: coarse) {
-  .nx-find-select-options [role="option"], .nx-find-select-popup .nx-find-select-search input, .nx-find-select-dialog .nx-find-select-search input { min-height: 39px; }
+  .nx-find-select-options [role="option"] { min-height: 39px; }
 }
 
 
