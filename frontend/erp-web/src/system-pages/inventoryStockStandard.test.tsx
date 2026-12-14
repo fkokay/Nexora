@@ -154,7 +154,7 @@ const gets = (path: string) => calls.filter((call) => call.method === 'GET' && c
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const settle = (ms = 30) => new Promise((done) => setTimeout(done, ms));
-const listRow = (name: string) => screen.getByText(name, { selector: '.tenant-page-data-grid td' }).closest('tr') as HTMLElement;
+const listRow = (name: string) => screen.getByRole('cell', { name, exact: true }).closest('tr') as HTMLElement;
 const rowMenuItem = (row: string, name: string) => {
   fireEvent.click(within(listRow(row)).getByRole('button', { name: 'Satır işlemleri' }));
   return screen.getByRole('menuitem', { name });
@@ -170,7 +170,7 @@ const commandReason = async (button: HTMLElement) => {
 };
 const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
 const selectCard = async (name = 'Kalem', id = S1) => {
-  fireEvent.click(await screen.findByText(name, { selector: '.tenant-page-data-grid td' }, T));
+  fireEvent.click(await screen.findByRole('cell', { name, exact: true }, T));
   await waitFor(() => expect(gets(`/api/stock/items/${id}`).length).toBeGreaterThan(0), T);
   await ready('open');
 };
@@ -220,7 +220,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('list requests balances page with filters and paging', async () => {
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     const first = gets('/api/warehouses/balances/page')[0];
     expect(query(first.url).get('page')).toBe('1');
     expect(query(first.url).get('pageSize')).toBe('25');
@@ -252,7 +252,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('Sıfırla arama ve süzgeçleri varsayılana döndürür', async () => {
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     await chooseWarehouse();
     await chooseStockToggle('Pasifler', 'Evet');
     await chooseStockToggle('Minimum altı', 'Evet');
@@ -275,14 +275,14 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     localStorage.setItem('nexora.filterBar.t2.@inventory-stock.suzgec', stored);
     localStorage.setItem('nexora.filterBar.@inventory-stock.suzgec', stored);
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     expect(gets(`/api/warehouses/${W}/balances/page`)).toEqual([]);
     expect(warehouseSelect().getAttribute('data-placeholder')).toBe('true');
     cleanup();
     calls = [];
     localStorage.setItem('nexora.filterBar.t1.@inventory-stock.suzgec', stored);
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     // Açılışta tek istek, doğrudan seçili depoyla.
     expect(gets('/api/warehouses/balances/page')).toEqual([]);
     const restored = query(gets(`/api/warehouses/${W}/balances/page`)[0].url);
@@ -294,7 +294,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('Filtre komutu (Ctrl+F) süzgeç alanının arama kutusuna odaklanır', async () => {
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     expect(command('filter')).toBeNull();
     expect(screen.getByRole('button', { name: 'Filtre paneli' })).toBeTruthy();
     fireEvent.keyDown(document.body, { key: 'f', code: 'KeyF', ctrlKey: true });
@@ -304,7 +304,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('does not render the four summary cards or their wrapper on the standard stock list', async () => {
     const { container } = setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     expect(container.querySelector('.list-template-indicators')).toBeNull();
     expect(container.querySelector('.tenant-page-metric')).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Minimum altı' }).textContent).toBe('Hayır');
@@ -313,7 +313,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('keeps the negative stock badge in the heading and the count in the footer', async () => {
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     const heading = screen.getByRole('heading', { level: 1, name: 'Stok Kartları' }).closest('.list-v2-heading') as HTMLElement;
     expect(heading.querySelector('.list-v2-count')).toBeNull();
     expect(await screen.findByText('Kayıtları göster 1–2 / Toplam 2', {}, T)).toBeTruthy();
@@ -327,7 +327,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('keeps the list full width when a stock card is selected', async () => {
     const { container } = setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     const toolbar = screen.getByRole('region', { name: 'Süzgeçler' });
     expect(container.querySelector('.list-workspace[data-filters-open="true"]')).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: 'Stok ara' }).getAttribute('placeholder')).toBe('Kod veya stok adıyla ara');
@@ -360,7 +360,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('keeps the scrolling row menu outside the data column settings', async () => {
     const { container } = setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     const header = screen.getByRole('columnheader', { name: 'İşlemler' });
     expect(header.textContent).toBe('');
     expect(header.style.top).toBe('auto');
@@ -423,7 +423,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('yeni opens the card screen in its own tab', async () => {
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     await ready('new');
     fireEvent.keyDown(document.body, { key: 'F2' });
     await waitFor(() => expect(navigations).toHaveLength(1), T);
@@ -437,7 +437,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('Düzenle (aç) opens the selected card on the edit form; Enter and double click too', async () => {
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     expect(await commandReason(command('open'))).toContain('Önce bir kayıt seçin');
     expect(command('open').getAttribute('aria-disabled')).toBe('true');
     await selectCard();
@@ -459,7 +459,7 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
 
   it('a save on the card screen refreshes the open list', async () => {
     setup();
-    await screen.findByText('Kalem', { selector: '.tenant-page-data-grid td' }, T);
+    await screen.findByRole('cell', { name: 'Kalem', exact: true }, T);
     await settle(100);
     const before = gets('/api/warehouses/balances/page').length;
     // Kart ekranının afterSaveButton gezinmesi (listeye dön + yenile).
