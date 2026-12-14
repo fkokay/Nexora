@@ -6,7 +6,10 @@ import { CommandProvider } from "../../commands/CommandProvider";
 import OperationalProjectsPage from "../../OperationalProjectsPage";
 import { KeepAliveViews } from "../../WorkspaceComponents";
 
-const requests = vi.hoisted(() => [] as Array<{ url: string; method: string }>);
+const { requests, fixture } = vi.hoisted(() => ({
+  requests: [] as Array<{ url: string; method: string }>,
+  fixture: { withOverdue: false },
+}));
 vi.mock("../../authApi", async (load) => ({
   ...(await load<typeof import("../../authApi")>()),
   authenticatedFetch: async (url: string, _token: string, init?: RequestInit) => {
@@ -15,8 +18,13 @@ vi.mock("../../authApi", async (load) => ({
       customerAccountId: null, startDate: null, endDate: null, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z",
       taskCount: 0, completedTaskCount: 0, overdueTaskCount: 0, allocatedHours: 0, actualHours: 0, nextTaskDate: null,
       timeEntryCount: 0, latestTimeEntryDate: null };
+    const late = { ...item, id: "a5000000-0000-4000-8002-000000000002", code: "PRJ-002",
+      name: "Geciken proje", taskCount: 2, overdueTaskCount: 1 };
+    const items = fixture.withOverdue
+      ? (new URLSearchParams(url.split("?")[1]).get("overdueOnly") === "true" ? [late] : [item, late])
+      : [item];
     const result = url.startsWith("/api/projects?")
-      ? { page: 1, pageSize: 100, total: 1, items: [item] }
+      ? { page: 1, pageSize: 100, total: items.length, items }
       : url.startsWith("/api/projects/dashboard-summary")
         ? { projectCount: 1, activeProjectCount: 1, taskCount: 0, completedTaskCount: 0, overdueTaskCount: 0, projectsEndingIn30Days: 0, timeEntryHours: 0, timeEntryCount: 0 }
         : url.startsWith("/api/screen-views/") ? { fields: [] } : [];
@@ -24,7 +32,7 @@ vi.mock("../../authApi", async (load) => ({
   },
 }));
 
-afterEach(() => { cleanup(); requests.length = 0; });
+afterEach(() => { cleanup(); requests.length = 0; fixture.withOverdue = false; });
 
 describe("project commands in the list workspace", () => {
   it("docks one command bar below the project heading, with working filters and no workbook import", async () => {
@@ -91,5 +99,58 @@ describe("project commands in the list workspace", () => {
     fireEvent.click(create);
     await screen.findByRole("dialog", { name: /^Yeni proje$/ });
     await waitFor(() => expect(requests.every((request) => request.method === "GET")).toBe(true));
+  });
+
+  it("defaults to Hayır/all and keeps search, workspace state and reset coherent with Evet/overdue", async () => {
+    fixture.withOverdue = true;
+    const token = "x." + btoa(JSON.stringify({ role: "TenantAdmin", sub: "synthetic-user", tenant_id: "synthetic-company" })).replace(/=+$/, "") + ".y";
+    const shell = (activeKey: string) => <CommandProvider><ActionBarSlotProvider breadcrumb={<span>Ana Sayfa / Projeler</span>}>
+      <ActionBar locale="tr" />
+      <KeepAliveViews activeKey={activeKey} openKeys={["projects", "other"]}>
+        {activeKey === "projects" ? <OperationalProjectsPage token={token} /> : <p>Diğer sekme</p>}
+      </KeepAliveViews>
+    </ActionBarSlotProvider></CommandProvider>;
+    const { rerender } = render(shell("projects"));
+    const control = () => screen.getByRole("combobox", { name: "Yalnız geciken görevi olanlar" });
+    const select = (label: string) => {
+      fireEvent.click(control());
+      fireEvent.click(within(screen.getByRole("listbox", { name: "Yalnız geciken görevi olanlar" })).getByRole("option", { name: label }));
+    };
+    const query = () => new URL(requests.filter(({ url }) => url.startsWith("/api/projects?")).at(-1)!.url, "https://local.test").searchParams;
+    const reset = () => within(screen.getByRole("complementary", { name: "Filtre" })).getByRole<HTMLButtonElement>("button", { name: "Sıfırla" });
+    await screen.findByText("PRJ-001", { selector: "small" });
+    await screen.findByText("PRJ-002", { selector: "small" });
+    expect(control().textContent).toBe("Hayır");
+    expect(reset().disabled).toBe(true);
+    expect(query().get("overdueOnly")).toBe("false");
+
+    const search = screen.getByRole("searchbox", { name: "Ara" });
+    fireEvent.change(search, { target: { value: "proje" } });
+    fireEvent.submit(search.closest("form")!);
+    select("Evet");
+    await waitFor(() => expect(screen.queryByText("PRJ-001", { selector: "small" })).toBeNull());
+    expect(screen.getByText("PRJ-002", { selector: "small" })).toBeTruthy();
+    expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "true", search: "proje", page: "1" });
+    expect(reset().disabled).toBe(false);
+
+    rerender(shell("other"));
+    expect(screen.queryByRole("combobox", { name: "Yalnız geciken görevi olanlar" })).toBeNull();
+    rerender(shell("projects"));
+    expect(control().textContent).toBe("Evet");
+
+    select("Hayır");
+    await screen.findByText("PRJ-001", { selector: "small" });
+    expect(screen.getByText("PRJ-002", { selector: "small" })).toBeTruthy();
+    expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "false", search: "proje", page: "1" });
+
+    select("Evet");
+    await waitFor(() => expect(query().get("overdueOnly")).toBe("true"));
+    fireEvent.click(reset());
+    await screen.findByText("PRJ-001", { selector: "small" });
+    expect(control().textContent).toBe("Hayır");
+    expect(reset().disabled).toBe(true);
+    expect(Object.fromEntries(query())).toMatchObject({ overdueOnly: "false", page: "1" });
+    expect(query().has("search")).toBe(false);
+    expect(requests.every(({ method }) => method === "GET")).toBe(true);
   });
 });

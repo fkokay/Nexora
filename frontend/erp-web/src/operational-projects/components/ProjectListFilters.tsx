@@ -30,9 +30,9 @@ export function ProjectListFilters(p: Props) {
     <WorkspaceFilterSelect id={id + "-time"} label={tr("Süre kayıtları", "Time records")} value={p.timeEntryDays}
       placeholder={tr("Tüm dönemler", "Any time")} onChange={p.onTimeEntryDays}
       choices={["7", "30", "90"].map((days) => choice(days, tr("Son " + days + " gün", "Last " + days + " days")))} />
-    <label className={"tenant-page-filter-toggle" + (p.overdueOnly ? " is-active" : "")}>
-      <input type="checkbox" checked={p.overdueOnly} onChange={(event) => p.onOverdue(event.target.checked)} />
-      <span>{tr("Yalnız geciken görevi olanlar", "Overdue tasks only")}</span>
-    </label>
+    <WorkspaceFilterSelect id={id + "-overdue"} label={tr("Yalnız geciken görevi olanlar", "Overdue tasks only")}
+      value={String(p.overdueOnly)} placeholder={tr("Hayır", "No")} clearable={false}
+      onChange={(value) => p.onOverdue(value === "true")}
+      choices={[choice("true", tr("Evet", "Yes")), choice("false", tr("Hayır", "No"))]} />
   </>;
 }
