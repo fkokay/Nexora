@@ -80,3 +80,24 @@
 #root .app-shell:not(.standalone-studio) .advanced-grid-filters .advanced-grid-filter > span:first-child {
   grid-column: 1 / -1;
 }
+/* Keep the field label separate from its value, hint, option or panel title.
+   The same caption style applies to standard, native and popover filter fields. */
+#root .app-shell:not(.standalone-studio) :is(
+  .nx-filter-panel, .list-workspace-filters, .list-v2-toolbar,
+  .tenant-page-filter-bar, .tenant-page-filter-popover, .advanced-grid-filters,
+  .nx-report-filters, .report-filter-bar, .report-filter-row,
+  .inventory-report-filters, .cf-filters, .cld-filters
+) :is(
+  label:not(.list-v2-search, .list-v2-chip, .tenant-page-toggle, .list-workspace-filter-header *),
+  label.list-v2-filter > span:first-child,
+  .tenant-page-input > label:not(.list-v2-search, .list-v2-chip, .tenant-page-toggle) > span:first-child,
+  .tenant-page-filter-range-label,
+  .tenant-page-filter-popover-row > span:first-child,
+  .advanced-grid-filter > span:first-child,
+  .gljl-date-range > span:first-child,
+  .gljl-source-filter > span:first-child,
+  .list-v2-filter:not(label) > span:first-child
+):not(.erp-date-input-popup *, .nx-find-select-popup *) {
+  color: var(--nx-text) !important;
+  font: 600 13px/1.25 var(--nx-font) !important;
+}
