@@ -6,7 +6,7 @@ import type {
   CustomerLocationProvinceView,
   TurkeyDistrictOption,
 } from "../../erp-types";
-import { LocationStatusTag } from "./LocationStatusTag";
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 import { StatusTag } from "../../list-page/StatusTag";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
 import "../../purchasing-record-forms.css";
@@ -152,7 +152,7 @@ export function DistrictGrid({
             ?.name || "—"
         );
       case "status":
-        return <LocationStatusTag active={item.isActive} />;
+        return activeBooleanCell(item.isActive);
       case "actions":
         return (
           <>

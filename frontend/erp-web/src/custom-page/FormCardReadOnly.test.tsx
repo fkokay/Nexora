@@ -15,6 +15,8 @@ describe("FormCard salt okunur", () => {
   it("görüntüleme kartında alanlar kutusuz düz değerdir (pasif alan kuralını #root ile ezer)", () => {
     const css = readFileSync(resolve(process.cwd(), "src/page-templates/page-templates.css"), "utf8");
     expect(css).toMatch(/#root \.record-template-page \.tenant-page-form-card\.is-readonly :is\(input, select, textarea\)[^{]*\{[^}]*border: 0 !important;[^}]*background: transparent !important/);
-    expect(css).toMatch(/\.is-readonly \.erp-date-input-toggle \{ display: none; \}/);
+    const readonlyDate = "#root .record-template-page .tenant-page-form-card.is-readonly .erp-date-input";
+    expect(css.replace(/\r\n/g, "\n")).toContain(readonlyDate + "-toggle,\n" + readonlyDate + "::after { display: none; }");
+    expect(css).toContain(readonlyDate + " { border: 0; background: transparent; box-shadow: none; padding: 0; }");
   });
 });

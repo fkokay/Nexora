@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ERPAssistantPage } from "./ERPAssistantPage";
 
@@ -17,7 +17,12 @@ describe("AI ERP Asistanı", () => {
     expect(screen.getByRole("heading", { level: 1 }).closest(".nx-page-heading")).toBeTruthy();
     expect(screen.getByText("Salt okunur")).toBeTruthy();
     expect(screen.getByText("Yalnızca erişebildiğiniz kayıtlar okunur; değişiklik yapılmaz.")).toBeTruthy();
-    expect(screen.getAllByRole("button")).toHaveLength(5);
+    const examples = screen.getByRole("region", { name: "Örnek sorular" });
+    expect(within(examples).getAllByRole("button")).toHaveLength(4);
+    expect(questionInput().getAttribute("aria-describedby")?.split(" ").map(id => document.getElementById(id)?.textContent))
+      .toEqual(["Yalnızca erişebildiğiniz kayıtlar okunur; değişiklik yapılmaz.", "0/2000"]);
+    fireEvent.submit(questionInput().closest("form")!);
+    expect(api).not.toHaveBeenCalled();
     expect(send().disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Depoları listele" }));
     expect(questionInput().value).toBe("Depoları listele");
@@ -35,13 +40,17 @@ describe("AI ERP Asistanı", () => {
     fireEvent.click(send());
     expect(screen.getByRole("status").textContent).toContain("Yetkili ERP kayıtları inceleniyor");
     expect(questionInput().disabled).toBe(true);
+    fireEvent.submit(questionInput().closest("form")!);
     expect(api).toHaveBeenCalledTimes(1);
     expect(api).toHaveBeenNthCalledWith(1, "/api/ai-settings/erp-assistant", "fixture", {
       method: "POST", body: JSON.stringify({ question: "Örnek soru 1", aiSharingConfirmed: true, history: [] }),
     });
     reply({ answer: "Örnek yanıt 1", readOnly: true });
     await screen.findByText("Örnek yanıt 1");
-    expect(screen.getByRole("log", { name: "Sohbet" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Yanıt" })).toBeTruthy();
+    const log = screen.getByRole("log", { name: "Sohbet" });
+    expect(log.getAttribute("aria-live")).toBe("polite");
+    expect(within(log).getByText("Örnek yanıt 1")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Örnek sorular" })).toBeNull();
     fireEvent.change(questionInput(), { target: { value: "Örnek soru 2" } });
     fireEvent.click(send());

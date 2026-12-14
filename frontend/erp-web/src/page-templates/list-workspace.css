@@ -981,7 +981,7 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 38px;
+  min-height: var(--nx-workspace-filter-control-h, 38px);
   padding: 0 11px;
   border: 1px solid var(--nx-line);
   border-radius: 7px;

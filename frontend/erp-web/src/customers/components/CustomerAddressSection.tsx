@@ -1,5 +1,6 @@
 import type { CustomerAddressItem, CustomerLocationDefinitions } from "../../erp-types";
 import { RecordFormGroup, RequiredMark } from "../../record-form/RecordForm";
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 import { StatusTag } from "../../list-page/StatusTag";
 import {
   CustomerCountryInput,
@@ -90,7 +91,7 @@ export function CustomerAddressSection({ addresses, busy, draft, onDraftChange, 
                     {address.city} · {address.countryCode}
                   </td>
                   <td>
-                    <StatusTag tone={address.isActive ? "ok" : "off"}>{address.isActive ? "Aktif" : "Pasif"}</StatusTag>
+                    {activeBooleanCell(address.isActive)}
                   </td>
                   <td>
                     <button type="button" className="secondary small-button" disabled={busy} onClick={() => onToggleActive(address)}>

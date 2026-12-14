@@ -9,7 +9,6 @@
   box-sizing: border-box;
   min-width: 0;
   padding: 4px 0 12px;
-  border-bottom: 1px solid var(--nx-line);
   color: var(--nx-heading-title);
   container: nx-page-heading / inline-size;
 }

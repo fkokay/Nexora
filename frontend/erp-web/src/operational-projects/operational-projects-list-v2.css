@@ -1,7 +1,6 @@
 /* Let the workspace own the height; the Projects controls and pivot stay within the grid. */
 #root .operational-projects .list-workspace-commands .nx-action-bar-slot { flex: 1; min-width: 0; }
 #root .operational-projects .list-workspace-commands .nx-action-bar { padding: 0; border: 0; background: transparent; box-shadow: none; }
-#root .operational-projects .list-workspace-filters .tenant-page-filter-toggle { min-width: 0; white-space: normal; }
 #root .operational-projects .advanced-grid-pivot { flex: 0 1 auto; overflow: auto; max-height: 58%; }
 
 /* The Projects list uses the same compact surface as Cari Hesaplar,
@@ -34,14 +33,6 @@
   font: 400 13px/1.4 var(--nx-font);
   min-height: 0;
 }
-#root .app-shell .operational-projects .list-workspace-filters .tenant-page-filter-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 6px;
-  font: 550 12px/1.4 var(--nx-font);
-}
-#root .app-shell .operational-projects .list-workspace-filters .tenant-page-filter-toggle input { flex: 0 0 auto; }
 .op-project-identity { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .op-project-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
 .op-project-identity > .op-project-code { flex: 0 0 auto; margin: 0; font-size: 11px; font-weight: 400; color: var(--nx-muted); }

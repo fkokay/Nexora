@@ -45,7 +45,14 @@ describe("project list presentation", () => {
     pick("Görevler", "Açık görevi olan");
     pick("Yaklaşan tarih", "Önümüzdeki 30 gün");
     pick("Süre kayıtları", "Son 90 gün");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Yalnız geciken görevi olanlar" }));
+    const overdue = screen.getByRole("combobox", { name: "Yalnız geciken görevi olanlar" });
+    expect(overdue.textContent).toBe("Hayır");
+    expect(screen.queryByRole("checkbox", { name: "Yalnız geciken görevi olanlar" })).toBeNull();
+    fireEvent.click(overdue);
+    const overdueChoices = within(screen.getByRole("listbox", { name: "Yalnız geciken görevi olanlar" }));
+    expect(overdueChoices.getAllByRole("option").map((option) => option.textContent)).toEqual(["Evet", "Hayır"]);
+    expect(overdueChoices.getByRole("option", { name: "Hayır" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(overdueChoices.getByRole("option", { name: "Evet" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onStatus).toHaveBeenCalledWith("Active");
     expect(onTask).toHaveBeenCalledWith("has-open");

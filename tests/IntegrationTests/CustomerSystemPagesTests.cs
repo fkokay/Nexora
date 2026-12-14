@@ -36,6 +36,82 @@ public sealed class CustomerSystemPagesTests
     private static readonly string[] AddressParameters =
         ["address.label", "address.addressLine", "address.city", "address.district", "address.postalCode", "address.countryCode", "address.latitude", "address.longitude"];
 
+    [Fact]
+    public async Task Scoped_code_or_name_search_composes_before_paging_and_respects_customer_visibility()
+    {
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, platform =>
+        {
+            AddUser(platform, RowUser);
+            platform.TenantPermissionRules.Add(RowRule("erp.customers.read", TenantPermissionEffect.Allow, RowUser, "resource.customerType", "Customer"));
+        });
+        var tenant = ErpOperationCatalogTests.TenantA;
+        var other = ErpOperationCatalogTests.TenantB;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            CustomerAccount Row(Guid tenantId, string code, string name, CounterpartyType type = CounterpartyType.Customer, bool active = true, string? tax = null) =>
+                new() { TenantId = tenantId, Code = code, Name = name, Type = type, IsActive = active, CurrencyCode = "TRY", TaxNumber = tax };
+            db.CustomerAccounts.AddRange(
+                Row(tenant, "120.01.011", "A İlker Metal", tax: "1200100021"),
+                Row(tenant, "120.01.012", "B İlker Rulman", tax: "1200100022"),
+                Row(tenant, "120.01.013", "C Işık Plastik"),
+                Row(tenant, "120.01.014", "D İlker Ambalaj", active: false),
+                Row(tenant, "320.01.011", "E İlker Tedarik", CounterpartyType.Supplier),
+                Row(tenant, "120.01.015", "F Kuzey Makine", tax: "9876543210"),
+                Row(other, "120.01.016", "G İlker Diğer Firma"));
+            await db.SaveChangesAsync();
+        }
+
+        using var client = factory.CreateClient();
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+        async Task<(int Total, string[] Codes)> List(string parameters)
+        {
+            using var json = await client.GetFromJsonAsync<JsonDocument>("/api/customers?" + parameters);
+            var root = json!.RootElement;
+            return (root.GetProperty("totalCount").GetInt32(), root.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("code").GetString()!).ToArray());
+        }
+        string Term(string value) => "codeOrName=" + Uri.EscapeDataString(value);
+        var scopeQuery = Term("  iLkEr  ") + "&type=Customer&status=Active";
+        var first = await List(scopeQuery + "&page=1&pageSize=1");
+        var second = await List(scopeQuery + "&page=2&pageSize=1");
+        Assert.Equal(2, first.Total);
+        Assert.Equal(2, second.Total);
+        Assert.Equal(["120.01.011"], first.Codes);
+        Assert.Equal(["120.01.012"], second.Codes);
+        Assert.Equal(["120.01.011", "120.01.012"], (await List(scopeQuery + "&pageSize=100")).Codes);
+        Assert.Equal(["120.01.013"], (await List(Term("ışIK"))).Codes);
+        Assert.Equal(["120.01.013"], (await List(Term("120.01.013"))).Codes);
+        Assert.Empty((await List(Term("9876543210"))).Codes); // Tax-only is never a match here.
+        Assert.Equal(["120.01.015"], (await List("q=9876543210")).Codes); // The top search still matches it.
+        Assert.Equal(["120.01.012"], (await List(scopeQuery + "&q=1200100022")).Codes);
+        Assert.Empty((await List(scopeQuery + "&q=9876543210")).Codes);
+        Assert.Equal(6, (await List(Term("  "))).Total);
+        ErpOperationCatalogTests.SetIdentity(client, RowUser, "TenantUser");
+        Assert.Equal(3, (await List(Term("ilker"))).Total); // Two active + one inactive visible customer only.
+    }
+
+    [Fact]
+    public void Scoped_search_update_is_additive_to_an_older_customized_list()
+    {
+        var standard = SystemPageStandards.All["customers"];
+        var update = Assert.Single(standard.Updates, x => x.Id == "kod-unvan-ara");
+        var current = Definition("customers");
+        var customized = (JsonObject)current.DeepClone();
+        var filters = Props(customized, "suzgec")["filters"]!.AsArray();
+        filters.RemoveAt(0);
+        filters[0] = "type|select|row|type|Özel cari türü";
+        var parameters = customized["queries"]!.AsArray().OfType<JsonObject>().Single(q => (string?)q["id"] == "cariler")["parameters"]!.AsArray();
+        parameters.RemoveAt(1);
+        Assert.Equal(8, update.Below);
+        Assert.True(SystemPageUpdates.TryApply(update, current, customized));
+        Assert.False(SystemPageUpdates.TryApply(update, current, customized));
+        Assert.Equal(["type|select|row|type|Özel cari türü", "status|select|row|status|Durum", "codeOrName|text|row|codeOrName|Cari kodu veya ünvan"],
+            filters.Select(x => x!.GetValue<string>()).ToArray());
+        Assert.Equal("{{suzgec.codeOrName}}", (string?)Parameter(customized, "cariler", "codeOrName")["binding"]);
+        Assert.Equal("{{suzgec.q}}", (string?)Parameter(customized, "cariler", "q")["binding"]);
+    }
+
     // ---- Catalog ----
 
     [Fact]
@@ -59,7 +135,7 @@ public sealed class CustomerSystemPagesTests
 
         var list = Op("cari.listele");
         Assert.Equal(("GET", "/api/customers", "items"), (list.Method, list.Route, list.Result.RowsPath));
-        Assert.Equal(new[] { "q", "type", "status", "page", "pageSize" }, list.Parameters.Select(x => x.Name));
+        Assert.Equal(new[] { "q", "codeOrName", "type", "status", "page", "pageSize" }, list.Parameters.Select(x => x.Name));
         Assert.Equal(new[] { "page", "pageSize", "totalCount" }, list.Result.MetaPaths);
         Assert.Equal(("GET", "/api/customers/counts", "record"), (Op("cari.sayaclar").Method, Op("cari.sayaclar").Route, Op("cari.sayaclar").Result.Shape));
         Assert.Equal(new[] { "totalCount", "activeCount", "inactiveCount", "customerCount", "supplierCount", "bothCount", "dealerCount",
@@ -629,7 +705,7 @@ public sealed class CustomerSystemPagesTests
 
     [Theory]
     // Satış & cari 1. dalga: customers v3 (Liste), customer-create v2 (Kayıt kartı), customer-ledger v3 (Liste) kalıplarına çizildi.
-    [InlineData("customers", "Cari Hesaplar", 7)]
+    [InlineData("customers", "Cari Hesaplar", 8)]
     [InlineData("customer-create", "Yeni Cari Kart", 8)]
     [InlineData("customer-ledger", "Cari Hesap Hareketleri", 3)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
@@ -657,10 +733,12 @@ public sealed class CustomerSystemPagesTests
         foreach (var field in fields.Where(x => x.Key != "actions")) Assert.Equal(field.Label, labels[view.Fields[field.Key]]);
         Assert.Equal(("server", 25), ((string)props["paging"]!, (int)props["pageSize"]!));
         Assert.Equal("{{suzgec.q}}", Binding("customers", "cariler", "q"));
+        Assert.Equal("{{suzgec.codeOrName}}", Binding("customers", "cariler", "codeOrName"));
         Assert.Equal("{{suzgec.type}}", Binding("customers", "cariler", "type"));
         Assert.Equal("{{suzgec.status}}", Binding("customers", "cariler", "status"));
         // Tür ve durum süzgeç alanının satırında; Pasif göstergesi süzgeç alanının Durum süzgecini süzer.
-        Assert.Equal(new[] { "type|select|row|type|Cari türü", "status|select|row|status|Durum" }, Strings(Props("customers", "suzgec")["filters"]));
+        Assert.Equal(new[] { "codeOrName|text|row|codeOrName|Cari kodu veya ünvan", "type|select|row|type|Cari türü", "status|select|row|status|Durum" },
+            Strings(Props("customers", "suzgec")["filters"]));
         Assert.Equal(("suzgec.status", "Inactive"), ((string)Props("customers", "pasifGostergesi")["filterInput"]!, (string)Props("customers", "pasifGostergesi")["filterValue"]!));
         Assert.Equal("{{suzgec.q}}", Binding("customers", "sayaclar", "q"));
         var bar = Props("customers", "komutlar");

@@ -133,7 +133,7 @@ describe('Hesap Planı standart tanımı', { timeout: 30000 }, () => {
     const passive = screen.getAllByRole('row').find((row) => within(row).queryByText('Yurt içi satışlar'))!;
     expect(passive.textContent).toContain('Gelir');
     expect(passive.textContent).toContain('Alacak');
-    expect(within(passive).getByText('Pasif').className).toContain('tone-info');
+    expect(within(passive).getByText('Pasif').getAttribute('data-value')).toBe('false');
     expect(screen.queryByText('Hesap planını firma yöneticisi düzenler.')).toBeNull();
     // Hesap kartı ve muavin seçimle okunur.
     expect(calls.filter((call) => new RegExp(`^${ACCOUNTS}/[0-9a-f-]{36}`).test(call.url))).toEqual([]);

@@ -58,29 +58,42 @@
 .tenant-page-button:hover:not(:disabled), .tenant-page-submit:hover:not(:disabled) { background: var(--nx-primary-hover); border-color: var(--nx-primary-hover); }
 .tenant-page-button:focus-visible, .tenant-page-submit:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 2px; }
 .tenant-page-button:disabled { opacity: .38; cursor: not-allowed; }
-.tenant-customer-code-series { min-inline-size: 0; }
-.tenant-customer-code-series-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-  margin-block-start: 4px;
+.tenant-customer-code-series { display: grid; gap: 5px; min-inline-size: 0; }
+.tenant-customer-code-series-label { color: var(--nx-text); font: 600 12.5px var(--nx-font); }
+.tenant-customer-code-series.is-required .tenant-customer-code-series-label::after { content: " *"; color: var(--nx-bad); }
+.tenant-customer-code-series-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  block-size: var(--record-field-height, var(--nx-control-h));
+  min-inline-size: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--record-field-radius, var(--nx-radius-control));
+  background: var(--nx-surface);
 }
-.tenant-customer-code-series-tools .tenant-page-button.is-secondary {
-  min-block-size: 32px;
+.tenant-customer-code-series-group:focus-within { outline: 2px solid var(--nx-primary); outline-offset: -1px; }
+.tenant-customer-code-series.is-invalid .tenant-customer-code-series-group { border-color: var(--nx-bad); }
+#root .app-shell .tenant-custom-page .tenant-customer-code-series-group > input {
+  min-width: 0;
+  block-size: 100% !important;
+  min-block-size: 0 !important;
+  border: 0 !important;
+  border-radius: var(--record-field-radius, var(--nx-radius-control)) 0 0 var(--record-field-radius, var(--nx-radius-control));
+  box-shadow: none;
+}
+.tenant-customer-code-series-group > .tenant-page-button.is-secondary {
+  align-self: stretch;
+  min-block-size: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--nx-line);
+  border-radius: 0 var(--record-field-radius, var(--nx-radius-control)) var(--record-field-radius, var(--nx-radius-control)) 0;
   padding-inline: 8px;
   gap: 5px;
   white-space: nowrap;
   font-size: 12px;
 }
-.tenant-customer-code-series-tools .tenant-page-button.is-secondary:hover:not(:disabled) {
-  border-color: var(--nx-primary);
-  background: var(--nx-surface);
-}
-.tenant-customer-code-series-tools .tenant-page-disabled-reason { margin: 0; }
-@media (pointer: coarse) {
-  .tenant-customer-code-series-tools .tenant-page-button.is-secondary { min-block-size: 44px; }
-}
+.tenant-customer-code-series-group > .tenant-page-button.is-secondary:focus-visible { outline-offset: -3px; }
+.tenant-customer-code-series > .tenant-page-disabled-reason { margin: 0; }
 .tenant-page-cell-link { border: 0; padding: 0; background: transparent; color: var(--nx-primary); font: inherit; text-decoration: underline; cursor: pointer; }
 .tenant-page-cell-link:hover { color: var(--nx-primary-hover); }
 .tenant-page-submit:disabled { opacity: .6; cursor: wait; }
@@ -361,8 +374,12 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 #root .app-shell .tenant-page-filter-bar label.list-v2-filter { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
 #root .app-shell .tenant-page-filter-bar label.list-v2-filter > span { margin: 0; color: var(--lv2-muted, var(--nx-muted)) !important; font-size: 12px !important; font-weight: 600 !important; }
 #root .app-shell :is(.tenant-page-filter-bar label.list-v2-filter select, .tenant-page-filter-bar label.list-v2-filter input, .tenant-page-filter-popover select) {
-  box-sizing: border-box; width: 160px; min-width: 0; height: 32px; min-height: 32px; margin: 0; padding: 0 30px 0 10px; border: 1px solid #d8e2ec !important; border-radius: 5px !important;
-  background-color: var(--erp-color-surface) !important; color: #26384c !important; font: 600 13px var(--nx-font) !important; box-shadow: none;
+  box-sizing: border-box; width: 160px; min-width: 0; height: 32px; min-height: 32px; margin: 0; padding: 0 30px 0 10px;
+  font: 600 13px var(--nx-font) !important; box-shadow: none;
+}
+#root .app-shell :is(.tenant-page-filter-bar label.list-v2-filter select, .tenant-page-filter-bar label.list-v2-filter input:not(.erp-date-input > input), .tenant-page-filter-popover select) {
+  border: 1px solid #d8e2ec !important; border-radius: 5px !important;
+  background-color: var(--erp-color-surface) !important; color: #26384c !important;
 }
 #root .app-shell :is(.tenant-page-filter-bar label.list-v2-filter select, .tenant-page-filter-popover select) {
   appearance: none; -webkit-appearance: none; text-overflow: ellipsis; cursor: pointer;

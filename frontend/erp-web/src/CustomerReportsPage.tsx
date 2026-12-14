@@ -119,14 +119,13 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
     title: "Toplam · " + currencyCode,
     entries: agingBuckets.map(([bucket, label]) => [label, money(values[bucket] ?? 0, currencyCode)] as const),
   }))} />;
-  const balanceSummary = !aging && totals.length > 0 && <section className="customer-aging-totals" aria-label="Bakiye toplamları">
-    <dl className="list-workspace-report-totals">
-      {([["debit", "Toplam borç bakiye"], ["credit", "Toplam alacak bakiye"], ["net", "Net (B/A)"]] as const).map(([key, label]) => {
-        const values = Object.entries(data.totals[key] ?? {});
-        return values.length > 0 && <div key={key}><dt>{label}</dt><dd>{values.map(([c, n]) => key === "net" ? money(Math.abs(n), c) + (n < 0 ? " A" : " B") : money(n, c)).join(" · ")}</dd></div>;
-      })}
-    </dl>
-  </section>;
+  const balanceSummary = !aging && <ReportGridSummary label="Bakiye toplamları" groups={[{
+    key: "balance",
+    entries: ([["debit", "Toplam borç bakiye"], ["credit", "Toplam alacak bakiye"], ["net", "Net (B/A)"]] as const).map(([key, label]) => {
+      const values = Object.entries(data.totals[key] ?? {});
+      return [label, values.length > 0 ? values.map(([c, n]) => key === "net" ? money(Math.abs(n), c) + (n < 0 ? " A" : " B") : money(n, c)).join(" · ") : null] as const;
+    }),
+  }]} />;
   const select = (setter: (value: string) => void) => (value: string) => { setter(value); resetPage(); };
   return <main className={"customer-reports-page customer-reports-page--" + report}>
     <PageCommandsSlot commands={{ export: { run: exportExcel, disabledReason: !asOf || exporting ? "Excel hazır değil" : undefined } }} />
@@ -153,12 +152,11 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
           unavailable={!asOf || !!error || loading} onPage={(page) => setQueryState((previous) => ({ ...previous, page }))}
           onPageSize={(pageSize) => setQueryState({ page: 1, pageSize })}
           refresh={{ id: "refresh", label: "Yenile", kind: "normal", run: refresh, disabled: !asOf }} settings={<div className="list-workspace-settings" ref={setSettingsHost} />} />
-        {balanceSummary}
       </>}>
       <div className="customer-report-workspace-grid tenant-page-data-grid" aria-busy={loading} inert={loading || undefined}>
         <AdvancedDataGrid gridId={"customer-report-" + report} settingsOwner={sessionPreferenceOwner(token)} workspaceSettings settingsContainer={settingsHost}
           serverData={{ page: data.page, pageSize: data.pageSize, total: data.total, loading, hideFooter: true, onQueryChange: ({ page, pageSize }) => setQueryState({ page, pageSize }) }}
-          rowsSummary={agingSummary}
+          rowsSummary={aging ? agingSummary : balanceSummary}
           initialColumnWidths={aging ? [300, 140, 100, 100, 100, 100, 130, 50] : balanceColumnWidths} hideSearch hideFilters hideExport hideExportCommand hideFooter enableRowSelection={false}>
           <table className="customer-table tenant-page-grid-table">
             <thead><tr>{sortColumns.map((label, index) => label ? <th key={index}>{label}</th> : <th key={index} data-grid-utility="menu" aria-label="İşlemler" />)}</tr></thead>

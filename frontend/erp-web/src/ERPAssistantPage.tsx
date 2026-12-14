@@ -18,6 +18,9 @@ export function ERPAssistantPage({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const questionId = useId();
+  const promptHeadingId = useId();
+  const guidanceId = useId();
+  const lengthId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   async function sendQuestion(event: React.FormEvent) {
     event.preventDefault();
@@ -76,21 +79,24 @@ export function ERPAssistantPage({ token }: { token: string }) {
       <label className="assistant-template-label" htmlFor={questionId}>Sorunuz</label>
       <div className="assistant-template-editor">
         <textarea id={questionId} ref={inputRef} value={question} onChange={(event) => setQuestion(event.target.value)}
-          placeholder="ERP verileriniz hakkında bir soru yazın…" maxLength={2000} rows={4} disabled={busy} />
-        <div className="assistant-template-editor-actions">
-          <span>{question.length}/2000</span>
+          placeholder="ERP verileriniz hakkında bir soru yazın…" maxLength={2000} rows={4} disabled={busy}
+          aria-describedby={`${guidanceId} ${lengthId}`} />
+      </div>
+      <div className="assistant-template-editor-actions">
+        <p id={guidanceId} className="assistant-template-footnote">Yalnızca erişebildiğiniz kayıtlar okunur; değişiklik yapılmaz.</p>
+        <div className="assistant-template-editor-controls">
+          <span id={lengthId} className="assistant-template-counter">{question.length}/2000</span>
           <button className="assistant-template-submit" type="submit" disabled={busy || !question.trim()}>
-            <Send size={16} aria-hidden="true" /> {busy ? "Gönderiliyor…" : "Gönder"}
+            <Send size={15} aria-hidden="true" /> {busy ? "Gönderiliyor…" : "Gönder"}
           </button>
         </div>
       </div>
-      <p className="assistant-template-footnote">Yalnızca erişebildiğiniz kayıtlar okunur; değişiklik yapılmaz.</p>
     </form>}
-    prompts={<section className="assistant-template-examples">
-      <h2>Örnek sorular</h2>
+    prompts={<section className="assistant-template-examples" aria-labelledby={promptHeadingId}>
+      <h2 id={promptHeadingId}>Örnek sorular</h2>
       <div className="assistant-template-prompts">
         {EXAMPLES.map((item) => <button type="button" key={item} onClick={() => { setQuestion(item); inputRef.current?.focus(); }}>
-          {item}<ArrowRight size={16} aria-hidden="true" />
+          <span>{item}</span><ArrowRight size={16} aria-hidden="true" />
         </button>)}
       </div>
     </section>}

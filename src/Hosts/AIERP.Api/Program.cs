@@ -1276,7 +1276,7 @@ customers.MapGet("/price-list-options", async (ClaimsPrincipal principal, Tenant
     var codes = await query.Select(x => x.PriceListCode!).Distinct().OrderBy(x => x).Take(200).ToListAsync(ct);
     return Results.Ok(codes.Select(code => new CustomerPriceListOption(code)).ToList());
 });
-customers.MapGet("/", async (string? q, string? type, string? status, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct, int page = 1, int pageSize = 25, Guid? includeId = null) =>
+customers.MapGet("/", async (string? q, string? codeOrName, string? type, string? status, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct, int page = 1, int pageSize = 25, Guid? includeId = null) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -1291,6 +1291,22 @@ customers.MapGet("/", async (string? q, string? type, string? status, ClaimsPrin
         var term = q.Trim();
         query = query.Where(x => x.Code.Contains(term) || x.Name.Contains(term) || (x.TaxNumber != null && x.TaxNumber.Contains(term)));
     }
+    if (!string.IsNullOrWhiteSpace(codeOrName))
+    {
+        var term = codeOrName.Trim();
+        // Use explicit Turkish case pairs (i/İ and ı/I) regardless of the tenant database's default collation.
+        const string searchCollation = "Turkish_100_CI_AS";
+        if (db.Database.IsSqlServer())
+            query = query.Where(x => EF.Functions.Collate(x.Code, searchCollation).Contains(term)
+                || EF.Functions.Collate(x.Name, searchCollation).Contains(term));
+        else
+        {
+            // Synthetic hosts use InMemory; preserve the same case and accent distinctions there.
+            var compare = System.Globalization.CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
+            const System.Globalization.CompareOptions options = System.Globalization.CompareOptions.IgnoreCase;
+            query = query.Where(x => compare.IndexOf(x.Code, term, options) >= 0 || compare.IndexOf(x.Name, term, options) >= 0);
+        }
+    }
     var parsedTypes = CounterpartyTypeFilter.Parse(type);
     if (parsedTypes.Length > 0) query = query.Where(x => parsedTypes.Contains(x.Type));
     if (status is "Active") query = query.Where(x => x.IsActive);
@@ -1299,7 +1315,7 @@ customers.MapGet("/", async (string? q, string? type, string? status, ClaimsPrin
     var pageRows = query.OrderBy(x => x.Name).ThenBy(x => x.Code).Skip((page - 1) * pageSize).Take(pageSize);
     // A picker showing a saved choice asks for it by id: it leads the unsearched first page even when it sorts later.
     // Only an account the caller can see is added.
-    if (includeId is { } wanted && page == 1 && string.IsNullOrWhiteSpace(q))
+    if (includeId is { } wanted && page == 1 && string.IsNullOrWhiteSpace(q) && string.IsNullOrWhiteSpace(codeOrName))
     {
         var ids = await pageRows.Select(x => x.Id).ToListAsync(ct);
         if (!ids.Contains(wanted)) ids.Add(wanted);

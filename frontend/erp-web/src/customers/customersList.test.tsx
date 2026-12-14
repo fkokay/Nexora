@@ -148,8 +148,8 @@ describe('Cari Hesaplar list', () => {
     expect(screen.getByRole('checkbox', { name: 'Tümünü seç' })).toBeTruthy();
     expect(within(row('C-c1')).getByText('C-c1').closest('td')!.className).toContain('nx-code');
     expect(within(row('C-c1')).getByText('e-Fatura').className).toContain('is-ok');
-    expect(within(row('C-c3')).getByText('Pasif').className).toContain('is-off');
-    expect(within(row('C-c1')).getByText('Aktif').className).toContain('is-ok');
+    expect(within(row('C-c3')).getByText('Pasif').getAttribute('data-value')).toBe('false');
+    expect(within(row('C-c1')).getByText('Aktif').getAttribute('data-value')).toBe('true');
     expect(within(row('C-c1')).getByText('gün').closest('td')!.className).toContain('nx-num');
     const footer = document.querySelector<HTMLElement>('.nx-list-footer')!;
     expect(footer.textContent).toContain('Enter kartı aç');

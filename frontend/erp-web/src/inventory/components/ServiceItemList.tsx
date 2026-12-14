@@ -1,3 +1,4 @@
+import { activeBooleanCell } from "../../list-page/BooleanCell";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { useEffect, useState } from "react";
 import { api } from "../../erpApi";
@@ -38,7 +39,7 @@ export default function ServiceItemList({
                 <td>{item.name}</td>
                 <td>{item.unitCode}</td>
                 <td className="nx-num">{item.salesListPrice == null ? "—" : `${item.salesListPrice.toLocaleString("tr-TR")} ${item.priceCurrencyCode ?? ""}`}</td>
-                <td>{item.isActive ? "Aktif" : "Pasif"}</td>
+                <td>{activeBooleanCell(item.isActive)}</td>
               </tr>
             ))}
           </tbody>

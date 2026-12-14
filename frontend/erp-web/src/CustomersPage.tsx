@@ -33,6 +33,7 @@ import "./list-page/list-page-v2.css";
 import "./sales/sales-list-v2.css";
 import "./customers/customers-list.css";
 import "./customers/customer-modals.css";
+import { activeBooleanCell } from "./list-page/BooleanCell";
 import { StatusTag } from "./list-page/StatusTag";
 import { CUSTOMER_GROUPS_CHANGED_EVENT } from "./customer-groups/customerGroupsEvents";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -1898,7 +1899,7 @@ function CustomersPage({
       case "createdAt":
         return new Date(item.createdAt).toLocaleDateString("tr-TR");
       case "status":
-        return <StatusTag tone={item.isActive ? "ok" : "off"}>{item.isActive ? "Aktif" : "Pasif"}</StatusTag>;
+        return activeBooleanCell(item.isActive);
       default:
         return "—";
     }

@@ -52,6 +52,7 @@ import {
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
 import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
+import { activeBooleanCell } from "./list-page/BooleanCell";
 import { StatusTag } from "./list-page/StatusTag";
 import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import type { GridExportActions } from "./AdvancedDataGrid";
@@ -247,9 +248,7 @@ function renderWorkCenterCell(center: WorkCenter, key: string) {
       return center.overheadCostPerHourBase.toLocaleString("tr-TR");
     case "status":
       return (
-        <StatusTag tone={center.isActive ? "ok" : "off"}>
-          {center.isActive ? "Aktif" : "Pasif"}
-        </StatusTag>
+        activeBooleanCell(center.isActive)
       );
     case "shift":
       return `${minuteOfDayLabel(center.shiftStartMinuteOfDay)}–${minuteOfDayLabel(center.shiftEndMinuteOfDay)}`;

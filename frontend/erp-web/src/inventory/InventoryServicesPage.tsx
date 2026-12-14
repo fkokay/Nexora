@@ -5,7 +5,7 @@ import { sessionPreferenceOwner } from "../authApi";
 import { api } from "../erpApi";
 import type { StockItem } from "../erp-types";
 import { NativeListSearch, NativeListWorkspace } from "../list-page/NativeListWorkspace";
-import { StatusTag } from "../list-page/StatusTag";
+import { activeBooleanCell } from "../list-page/BooleanCell";
 import { setPageParams } from "../pageNavigation";
 import "./inventory-services-search.css";
 
@@ -88,7 +88,7 @@ function ServiceWorkspace({ token, owner, onNavigate }: { token: string; owner: 
                 <td>{item.name}</td>
                 <td>{item.unitCode}</td>
                 <td className="nx-num">{item.salesListPrice == null ? "—" : item.salesListPrice.toLocaleString("tr-TR") + (item.priceCurrencyCode ? " " + item.priceCurrencyCode : "")}</td>
-                <td><StatusTag tone={item.isActive ? "ok" : "off"}>{item.isActive ? "Aktif" : "Pasif"}</StatusTag></td>
+                <td>{activeBooleanCell(item.isActive)}</td>
               </tr>)}
             </tbody>
           </AdvancedDataGrid>
