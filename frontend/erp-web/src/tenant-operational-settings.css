@@ -236,7 +236,7 @@ html[data-theme="dark"] .tenant-operational-settings-page .company-identity-valu
   width: 25px; height: 25px; border-radius: 50%; color: var(--nx-text); background: transparent;
 }
 #root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button.active .tenant-settings-nav-icon {
-  background: var(--nx-primary); color: #0a192f;
+  background: var(--nx-brand-accent); color: var(--nx-brand-ink);
 }
 #root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button b { color: var(--nx-text); font-size: 13px; }
 #root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button small,

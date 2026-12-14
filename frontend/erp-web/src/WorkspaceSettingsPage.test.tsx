@@ -111,7 +111,7 @@ describe('Reference settings layout', () => {
     expect(last.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tabpanel', { name: 'Email (SMTP)' }).id).toBe(last.getAttribute('aria-controls'));
     fireEvent.click(screen.getByRole('button', { name: 'Notification settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'General settings', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'General settings' }));
     expect(screen.getByRole('tab', { name: 'Email (SMTP)' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getAllByRole('button', { name: 'Save changes' })).toHaveLength(1);
     expect((screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled).toBe(true);

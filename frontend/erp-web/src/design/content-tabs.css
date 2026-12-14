@@ -40,7 +40,7 @@
   color: var(--nx-text) !important;
 }
 #root .app-shell :is([role="tablist"]:not(.workspace-tab-list, .rf-snav-list, [aria-orientation="vertical"]), .nx-content-mode-tabs) > button:is([aria-selected="true"], [aria-current="page"]) {
-  border-block-end-color: var(--nx-primary, #f6c23e);
+  border-block-end-color: var(--nx-brand-accent, #f6c23e) !important;
   font-weight: 650;
 }
 #root .app-shell :is([role="tablist"]:not(.workspace-tab-list, .rf-snav-list, [aria-orientation="vertical"]), .nx-content-mode-tabs) > button:focus-visible {
