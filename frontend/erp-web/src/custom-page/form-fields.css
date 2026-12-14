@@ -1,0 +1,131 @@
+/* Stock pricing and logistics opt into side labels; list filters keep their own layout. */
+#root .app-shell .tenant-custom-page .tenant-page-form-card.has-side-labels {
+  --price-label-width: clamp(124px, 23%, 310px);
+  --price-label-gap: clamp(16px, 3vw, 40px);
+  --price-input-max: 650px;
+  padding: 16px 20px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--nx-surface) !important;
+  box-shadow: none !important;
+}
+#root .app-shell .tenant-custom-page .has-side-labels + .has-side-labels {
+  border-block-start: 1px solid var(--nx-line) !important;
+}
+#root .app-shell .tenant-custom-page .has-side-labels > .tenant-page-form-card-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+#root .app-shell .tenant-custom-page .has-side-labels .tenant-page-input > label {
+  grid-template-columns: minmax(0, var(--price-label-width)) minmax(0, var(--price-input-max));
+  align-items: center;
+  gap: 6px var(--price-label-gap);
+  color: var(--nx-text);
+  font-size: 13px;
+}
+#root .app-shell .tenant-custom-page .has-side-labels .tenant-page-input > label > span:first-child {
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input > label :is(input:is([type="text"], [type="number"]), select, textarea) {
+  min-height: var(--record-field-height);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--record-field-radius) !important;
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input > label :is(input:is([type="text"], [type="number"]), select, textarea):disabled {
+  background: var(--nx-line-soft) !important;
+  color: var(--nx-muted) !important;
+}
+#root .app-shell .tenant-custom-page .has-side-labels .tenant-page-input.is-invalid :is(input, select) {
+  border-color: var(--nx-bad) !important;
+}
+#root .app-shell .tenant-custom-page .has-side-labels :is(.tenant-page-input-error, .tenant-page-query-error) {
+  margin-inline-start: calc(var(--price-label-width) + var(--price-label-gap));
+}
+.stock-price-amount { position: relative; display: block; min-width: 0; }
+.stock-price-unit {
+  position: absolute;
+  inset-inline-end: 32px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--nx-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+#root .app-shell .tenant-custom-page .has-side-labels .stock-price-amount > input { padding-inline-end: 4.9rem; }
+@media (max-width: 780px) {
+  #root .app-shell .tenant-custom-page .tenant-page-form-card.has-side-labels { padding: 12px !important; }
+  #root .app-shell .tenant-custom-page .has-side-labels .tenant-page-input > label { grid-template-columns: minmax(0, 1fr); }
+  #root .app-shell .tenant-custom-page .has-side-labels .tenant-page-input > label > span:first-child { text-align: start; }
+  #root .app-shell .tenant-custom-page .has-side-labels :is(.tenant-page-input-error, .tenant-page-query-error) { margin-inline-start: 0; }
+}
+
+/* Standard form cards only. Lookup/calendar/composite controls keep their own surface. */
+.tenant-page-form-card.has-standard-record-fields {
+  --record-field-height: 40px;
+  --record-field-radius: 7px;
+  --record-switch-on: var(--nx-brand-accent);
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label {
+  display: flex;
+  justify-content: start;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  flex-wrap: wrap;
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label > input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  margin: 0;
+  width: 42px;
+  min-width: 42px;
+  height: 22px;
+  min-height: 22px;
+  border: 1px solid var(--nx-line);
+  border-radius: 999px !important;
+  box-shadow: none;
+  background: var(--nx-line-soft);
+  cursor: pointer;
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label > input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--nx-surface);
+  border: 1px solid var(--nx-line);
+  box-sizing: border-box;
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label > input[type="checkbox"]:checked {
+  background: var(--record-switch-on);
+  border-color: var(--record-switch-on);
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label > input[type="checkbox"]:checked::before {
+  inset-inline-start: auto;
+  inset-inline-end: 2px;
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label > input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: 2px;
+}
+#root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label > input[type="checkbox"]:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  #root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label > input[type="checkbox"] {
+    appearance: auto;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+  }
+  #root .app-shell .tenant-custom-page .has-standard-record-fields .tenant-page-input-checkbox > label > input[type="checkbox"]::before {
+    content: none;
+  }
+}

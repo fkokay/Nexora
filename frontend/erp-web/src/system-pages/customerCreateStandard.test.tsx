@@ -162,6 +162,27 @@ afterEach(() => {
 });
 
 describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
+  it("uses shared record fields without altering the real text, number, or e-invoice checkbox bindings", async () => {
+    await openCard();
+    expect(input("unvan").closest(".has-standard-record-fields")).toBeTruthy();
+    expect(input("unvan").type).toBe("text");
+    goTo("Finans ve vergi");
+    const invoice = input("eFaturaMukellefi");
+    expect(invoice.closest(".has-standard-record-fields")).toBeTruthy();
+    expect(invoice.closest("label")).toBeTruthy();
+    expect(invoice.type).toBe("checkbox");
+    const checked = invoice.checked;
+    fireEvent.click(invoice);
+    expect(invoice.checked).toBe(!checked);
+    fireEvent.click(invoice);
+    expect(invoice.checked).toBe(checked);
+    expect(input("vadeGunu").closest(".has-standard-record-fields")).toBeTruthy();
+    expect(input("vadeGunu").type).toBe("number");
+    type("vadeGunu", "45");
+    expect(input("vadeGunu").value).toBe("45");
+    expect(writes()).toEqual([]);
+  });
+
   it('Yeni adres d??mesi Adresler sekme panelinde g?sterilir', async () => {
     await openCard();
     goTo('Adresler');

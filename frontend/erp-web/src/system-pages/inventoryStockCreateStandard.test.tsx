@@ -182,6 +182,55 @@ afterEach(() => {
   setPageParams(KEY, {});
 });
 
+describe("Stock price and tax input layout", () => {
+  it("keeps all five logistics values numeric with existing units, nullable zero, and four decimals", async () => {
+    await openCard();
+    fireEvent.click(tab("Lojistik ve muhasebe"));
+    const panel = screen.getByRole("tabpanel", { name: "Lojistik ve muhasebe" });
+    expect(panel.querySelectorAll(".has-side-labels")).toHaveLength(1);
+    for (const [id, unit] of [
+      ["netAgirlik", "kg"], ["brutAgirlik", "kg"], ["uzunluk", "cm"], ["genislik", "cm"], ["yukseklik", "cm"],
+    ]) {
+      const field = input(id);
+      expect(field.type).toBe("number");
+      expect(field.min).toBe("0");
+      expect(field.step).toBe("0.0001");
+      expect(field.closest(".stock-price-amount")?.textContent).toBe(unit);
+      expect(field.getAttribute("aria-description")).toBe(unit);
+      type(id, "0");
+      expect(field.value).toBe("0");
+      type(id, "12.3456");
+      expect(field.value).toBe("12.3456");
+      type(id, "");
+      expect(field.value).toBe("");
+    }
+    expect(writes()).toEqual([]);
+  });
+
+  it("keeps the standard bindings, four decimal steps, and validation in the opt-in editor layout", async () => {
+    await openCard();
+    fireEvent.click(tab("Fiyat ve vergi"));
+    const panel = screen.getByRole("tabpanel", { name: "Fiyat ve vergi" });
+    expect(panel.querySelectorAll(".has-side-labels")).toHaveLength(2);
+    const sale = input("satisFiyati");
+    expect(sale.type).toBe("number");
+    expect(sale.step).toBe("0.0001");
+    expect(sale.min).toBe("0");
+    expect(sale.value).toBe("8");
+    expect(sale.closest(".stock-price-amount")?.textContent).toBe("TRY");
+    expect(input("satisKdv").tagName).toBe("SELECT");
+    type("fiyatParaBirimi", "eur");
+    expect(input("fiyatParaBirimi").value).toBe("EUR");
+    expect(sale.closest(".stock-price-amount")?.textContent).toBe("EUR");
+    type("satisFiyati", "12.3405");
+    expect(sale.value).toBe("12.3405");
+    type("satisIndirimi", "101");
+    fireEvent.blur(input("satisIndirimi"));
+    expect(input("satisIndirimi").getAttribute("aria-invalid")).toBe("true");
+    expect(writes()).toEqual([]);
+  });
+});
+
 describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));

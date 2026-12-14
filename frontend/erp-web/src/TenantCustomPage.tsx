@@ -94,6 +94,7 @@ import { deletedRecordIds } from "./custom-page/deletedRecords";
 import { CanvasAnchorContext, CanvasDialogContext } from "./designer-canvas/anchorContext";
 import { ANCHOR_ATTRIBUTE } from "./designer-canvas/canvasProtocol";
 import "./tenant-custom-page.css";
+import "./custom-page/form-fields.css";
 import "./system-pages/system-pages.css";
 import { isPaymentTermsList, paymentTermRowActionsMenu, restoreStandardPaymentTermRowActions } from "./system-pages/paymentTermsPresentation";
 import "./custom-page/detail-panel.css";
@@ -213,6 +214,8 @@ type PageRuntime = {
   tablePaging: (table: ComponentDefinition) => Omit<TablePaging, "meta"> | undefined;
   standardListWorkspace?: StandardListWorkspace;
   workspaceListId?: string;
+  stockEditorStandard?: boolean;
+  standardFormFields?: boolean;
   workspaceDetailActionIds?: string[];
   openWorkspaceRecordFacts?: (row: Record<string, unknown>, opener: HTMLElement | null) => void;
   /** En güncel bağlama kapsamı (ref): bekleyen işlemler render anındaki kapsamı değil bunu okur. */
@@ -1125,12 +1128,13 @@ const INLINE_TOGGLE_ICONS: Record<string, LucideIcon> = { panel: PanelRight, arc
  * yer tutuculu metin girişi büyüteçli arama kutusu (`list-v2-search`), arama kutusu (lookup) açılır liste, onay kutusu çip
  * (`list-v2-chip`; `description` sayaç olur) ya da `icon` verilmişse düz anahtar düğmesi (eski "Detay paneli" düğmesi).
  */
-export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason }: {
+export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit }: {
   component: ComponentDefinition; props: Record<string, unknown>; raw: InputRaw; onChange: (value: InputRaw) => void;
   optionsState?: QueryState; style: CSSProperties; error?: string; disabled?: boolean; onBlur?: () => void; lookup?: LookupBinding;
   inline?: boolean;
   /** Kayıt kartı: kilitli alanın nedeni; sarmalayıcı ve denetim `title`'ında (ipucu) gösterilir. Verilmezse çizim değişmez. */
   lockedReason?: string;
+  trailingUnit?: string;
 }) {
   const inputType = textValue(props.inputType, "text");
   const label = textValue(props.label);
@@ -1159,7 +1163,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   // Erişilebilir ad sarmalayan etiketten de gelir; `aria-label` onu etiket ağacını izlemeyen araçlar (ve tarih girişinin
   // parçalı denetimi) için de açık kılar.
   const locked = disabled && lockedReason ? lockedReason : undefined;
-  const common = { id: inputId, required: rules.required || undefined, "aria-invalid": invalid || undefined, "aria-label": label || undefined, onBlur, title: locked };
+  const common = { id: inputId, required: rules.required || undefined, "aria-invalid": invalid || undefined, "aria-label": label || undefined, "aria-description": trailingUnit, onBlur, title: locked };
   const limit = (value: number | string | undefined) =>
     value === undefined ? undefined : inputType === "number" ? (typeof value === "number" ? value : undefined) : inputType === "date" ? (typeof value === "string" ? value : undefined) : undefined;
   let control;
@@ -1216,7 +1220,9 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   }
   // Etiket girişi sarar ve `htmlFor` taşımaz: açık tutulan sekmelerde aynı bileşen kimliği (`page-input-kod`) birden çok sayfada
   // bulunabilir; `for` belgedeki ilk kimliğe (gizli sekmedeki girişe) gider ve görünen giriş adsız kalırdı.
-  let field = <label>{label && <span>{label}</span>}{control}</label>;
+  let field = <label>{label && <span>{label}</span>}{trailingUnit
+    ? <span className="stock-price-amount">{control}<span className="stock-price-unit" aria-hidden="true">{trailingUnit}</span></span>
+    : control}</label>;
   if (inline && inputType === "checkbox") {
     const Icon = INLINE_TOGGLE_ICONS[textValue(props.icon)];
     const count = textValue(props.description);
@@ -1268,7 +1274,7 @@ const withConditionalRequired = (props: Record<string, unknown>, raw: Record<str
   props.required !== true && conditionHolds(raw?.requiredWhen, scope, false) ? { ...props, required: true } : props;
 
 function renderPageInput(component: ComponentDefinition, boundProps: Record<string, unknown>, style: CSSProperties, runtime?: PageRuntime, inline = false,
-  lockedReason?: string) {
+  lockedReason?: string, trailingUnit?: string) {
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
   const props = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
@@ -1279,7 +1285,7 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
     error={error} disabled={componentDisabled(component, runtime)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
-    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} />;
+    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} trailingUnit={trailingUnit} />;
   if (!series) return input;
   return <CustomerCodeSeriesField key={component.id} style={style} series={series} disabled={componentDisabled(component, runtime)}>
     {input}
@@ -1438,11 +1444,15 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const owned = runtime ? idList(props.inputs).map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input)) : [];
       const changes = runtime && props.trackChanges === true ? runtime.cardChanges(component) : 0;
       const inline = props.layout === "inline";
+      const stockEditorFields = runtime?.stockEditorStandard === true && !inline
+        && ["fiyatKarti", "vergiKarti", "lojistikKarti"].includes(component.id);
+      const currency = runtime?.inputValues.fiyatParaBirimi;
+      const priceUnit = typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : undefined;
       // Kayıt kartında çok satırlı girdi tam satırdır.
       const wideCells = runtime?.record ? owned.map((input) => input.props?.multiline === true && textValue(input.props?.inputType, "text") === "text") : undefined;
       // Bütün alanları salt okunur kart (görüntüleme ekranı): alanlar kutu değil düz değer olarak çizilir.
       const readOnlyCard = owned.length > 0 && owned.every((input) => input.props?.readOnly === true);
-      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard}>
+      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} labelLayout={stockEditorFields ? "side" : undefined} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard ? "standard" : undefined}>
         {owned.map((input) => {
           const bound = bindProps(input.props ?? {}, runtime!.scope);
           if (!runtime?.record) return renderPageInput(input, bound, {}, runtime, inline);
@@ -1459,7 +1469,15 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           }
           // Kayıt kartı: kilitli alanın nedeni ipucunda; tuvalde her alanın kendi işaretçisi (Studio alanı seçer, taşır).
           // Çizilmeyen (gizli) alan sarılmaz: FormCard boş hücre çizmesin.
-          const body = renderPageInput(input, bound, {}, runtime, inline, lockedReason(input, bound, runtime));
+          let unit: string | undefined;
+          if (stockEditorFields && bound.inputType === "number") {
+            if (component.id === "fiyatKarti" && ["alisFiyati", "satisFiyati"].includes(input.id)) unit = priceUnit;
+            if (component.id === "lojistikKarti") {
+              if (["netAgirlik", "brutAgirlik"].includes(input.id)) unit = "kg";
+              if (["uzunluk", "genislik", "yukseklik"].includes(input.id)) unit = "cm";
+            }
+          }
+          const body = renderPageInput(input, bound, {}, runtime, inline, lockedReason(input, bound, runtime), unit);
           return body === null ? null : <Anchored key={input.id} id={input.id}>{body}</Anchored>;
         })}
       </FormCard>;
@@ -4302,6 +4320,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
+    stockEditorStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
+    standardFormFields: !previewId && !onCanvas && page.source === "standard",
     unplaced,
     record: recordBlocks,
     allowRecordGridFrame: !previewId && !onCanvas,
