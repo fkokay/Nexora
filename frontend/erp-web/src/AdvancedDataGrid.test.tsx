@@ -73,7 +73,8 @@ describe("standard ERP grid", () => {
       search="" status="" onSearchChange={()=>{}} onStatusChange={()=>{}} onRefresh={()=>{}} onOpen={onOpen} onImport={()=>{}} onExport={()=>{}} />);
     expect(container.querySelector(".advanced-grid-table")).toBeTruthy();
     expect(container.querySelector(".advanced-grid-table tbody .nx-num")?.textContent).toContain("1.500,00");
-    expect(container.querySelector(".advanced-grid")?.getAttribute("data-server-hide-footer")).toBe("true");
+    expect(container.querySelector(".list-workspace-pager")).not.toBeNull();
+    expect(container.querySelector(".advanced-grid-toolbar")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "BST-001 ekstresini aç" }));
     expect(onOpen).toHaveBeenCalledWith(statement);
   });

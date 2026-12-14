@@ -1,5 +1,5 @@
 import { StrictMode, type ReactNode } from 'react';
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
 import { CommandProvider } from '../commands/CommandProvider';
@@ -160,6 +160,18 @@ describe('eski satınalma ekranları sayfa parametreleri', { timeout: 30000 }, (
 
 
 
+
+  it('supplier-scope reset clears the query and returns to the unscoped invoice list', async () => {
+    setPageParams('sales-purchase-invoices', { supplierId: 's1' });
+    renderScreen(<PurchaseInvoicesScreen token="t" onNavigate={() => {}} />);
+    const latest = () => String(apiMock.mock.calls.filter(([url]) => String(url).startsWith('/api/purchasing/invoices/?')).at(-1)?.[0]);
+    await waitFor(() => expect(latest()).toContain('supplierId=s1'), T);
+    fireEvent.change(screen.getByRole('searchbox', { name: /fatura numarası/i }), { target: { value: 'AF-1' } });
+    await waitFor(() => expect(latest()).toContain('q=AF-1'), T);
+    fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => expect(latest()).toBe('/api/purchasing/invoices/?page=1&pageSize=25&q='), T);
+    expect(screen.queryByRole('button', { name: 'Sıfırla' })).toBeNull();
+  });
 
   it('İrsaliyeler opens the create / link view on purchaseOrderId', async () => {
     setPageParams('sales-purchase-delivery-notes', { purchaseOrderId: 'po1' });

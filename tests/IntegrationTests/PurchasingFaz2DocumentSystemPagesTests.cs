@@ -32,7 +32,7 @@ public sealed class PurchasingFaz2DocumentSystemPagesTests
 
     public static TheoryData<string, string, int> Keys => new()
     {
-        { "sales-purchase-delivery-notes", "Satınalma İrsaliyeleri", 4 },
+        { "sales-purchase-delivery-notes", "Satınalma İrsaliyeleri", 5 },
         { "sales-purchase-invoices", "Satınalma Faturaları", 7 },
         { "sales-purchase-returns", "Satınalma İadeleri", 3 },
         { "sales-purchase-invoice-drafts", "Satınalma faturası taslakları", 3 },

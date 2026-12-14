@@ -720,6 +720,12 @@ export default function ForeignTradePage({
         </div>
       )}
       <ForeignTradeFilters
+        filterReset={{ label: tr("Sıfırla", "Reset"), enabled: Boolean(query || stage || filter !== "All") && !creating, run: () => {
+          setQuery("");
+          setFilter("All");
+          setStage(null);
+          selectCase(null);
+        } }}
         query={query}
         direction={filter}
         counts={{

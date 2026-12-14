@@ -522,6 +522,7 @@ function CustomersPage({
   }
   // Only the latest list request may write the list: a slower, earlier one (e.g. the unfiltered first load) is dropped.
   const loadSeq = useRef(0);
+  const [directoryGridReset, setDirectoryGridReset] = useState(0);
   async function load() {
     const seq = ++loadSeq.current;
     setLoading(true);
@@ -2094,6 +2095,20 @@ function CustomersPage({
         </div>
       )}
       <CustomerFilters
+        filterReset={pageSettings.showTypeFilter || pageSettings.showStatusFilter ? {
+          enabled: !busy && Boolean(filter || search || typeFilter || statusFilter),
+          run: () => {
+            if (filter || typeFilter || statusFilter || page !== 1) loadSeq.current += 1;
+            setFilter("");
+            setSearch("");
+            setTypeFilter("");
+            setStatusFilter("");
+            setPage(1);
+            setSelectedCustomerId(null);
+            list.selection.onTickedChange?.([]);
+            setDirectoryGridReset((key) => key + 1);
+          },
+        } : undefined}
         search={search}
         typeFilter={typeFilter}
         statusFilter={statusFilter}
@@ -2125,6 +2140,7 @@ function CustomersPage({
       </CustomerFilters>
       <div ref={list.panelRootRef} className={`sales-list-body customer-list-body${list.panelOpen ? " has-detail" : ""}`}>
         <CustomerGrid
+          key={directoryGridReset}
           items={items}
           fields={visibleScreenFields}
           loading={loading}

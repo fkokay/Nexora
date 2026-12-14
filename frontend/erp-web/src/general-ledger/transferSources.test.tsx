@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
@@ -137,6 +137,29 @@ describe('Aktarılabilir Kaynaklar (characterization)', () => {
     expect(calls(PREVIEW).at(-1)).toEqual({ method: 'POST', body: { sourceType: 'SalesInvoice', sourceId: 's1' } });
     await previewRow('AF-1');
     expect(calls(PREVIEW).at(-1)).toEqual({ method: 'POST', body: { sourceType: 'PurchaseInvoice', sourceId: 'p1' } });
+    expect(calls(TRANSFER)).toEqual([]);
+  });
+
+  it('uses the common workspace with real filters and resets without posting a journal', async () => {
+    renderScreen(<GeneralLedgerPage token="t" role="TenantAdmin" view="transfer-sources" />);
+    await settle(1200);
+    const filter = screen.getByRole('complementary', { name: 'Filtre' });
+    const reset = within(filter).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    const transferPreview = screen.getByRole('complementary', { name: 'Oluşacak yevmiye fişi' });
+    expect(reset.disabled).toBe(true);
+    expect(document.querySelector('.ledger-native-transfer .native-list-page .list-workspace-results')).not.toBeNull();
+    expect(document.querySelector('.nx-summary-item')).toBeNull();
+    fireEvent.click(within(filter).getByRole('button', { name: /Eşleştirme eksik/ }));
+    await settle();
+    expect(within(transferPreview).getByText('Hesap eşleştirmesi eksik.')).toBeTruthy();
+    expect(screen.queryByText('SF-1 açıklama')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Kaynakta ara' }), { target: { value: 'AF-1' } });
+    await settle();
+    expect(reset.disabled).toBe(false);
+    fireEvent.click(reset);
+    await settle();
+    expect(screen.getByText('SF-1 açıklama')).toBeTruthy();
+    expect(reset.disabled).toBe(true);
     expect(calls(TRANSFER)).toEqual([]);
   });
 

@@ -98,7 +98,7 @@ const input = (id: string) => document.getElementById(`page-input-${id}`) as HTM
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const settle = (ms = 30) => new Promise((done) => setTimeout(done, ms));
 const cell = (text: string) => screen.getByText(text, { selector: '.tenant-page-data-grid td' });
-const warehouseSelect = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole('combobox', { name: 'Depo' }) as HTMLInputElement;
+const warehouseSelect = () => within(screen.getByRole('region', { name: 'Süzgeçler' })).getByRole<HTMLButtonElement>('button', { name: 'Depo' });
 /** Depolar'dan geçiş: sayfa `warehouseId` parametresiyle açılır. */
 const openOn = async (warehouseId = W1, role = 'TenantAdmin') => {
   setPageParams(KEY, { warehouseId });
@@ -129,6 +129,19 @@ afterEach(() => {
 });
 
 describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
+  it('resets the selected warehouse to the first configured option rather than clearing it', async () => {
+    localStorage.setItem(`nexora.filterBar.t1.@${KEY}.suzgec`, JSON.stringify({ search: '', values: { warehouseId: W2 } }));
+    setup();
+    await waitFor(() => expect(warehouseSelect().textContent).toContain('Yedek'), T);
+    const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const reset = within(panel).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(false);
+    fireEvent.click(reset);
+    await screen.findByText('A-01', { selector: '.tenant-page-data-grid td' }, T);
+    expect(warehouseSelect().textContent).toContain('Merkez');
+    expect(reset.disabled).toBe(true);
+    expect(writes()).toEqual([]);
+  });
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
@@ -137,7 +150,7 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
 
   it('opens on the first warehouse and keeps count and reconciliation without KPI cards', async () => {
     setup();
-    await waitFor(() => expect(warehouseSelect().value).toBe('MRK · Merkez'), T);
+    await waitFor(() => expect(warehouseSelect().textContent).toBe('MRK · Merkez'), T);
     expect(gets(`/api/warehouses/${W2}/locations`)).toEqual([]);
     await screen.findByText('A-01', { selector: '.tenant-page-data-grid td' }, T);
     await waitFor(() => expect(gets(`/api/warehouses/${W1}/location-reconciliation`).length).toBeGreaterThan(0), T);
@@ -148,7 +161,7 @@ describe('Raf ve Konumlar standart tanımı', { timeout: 30000 }, () => {
   it('a hand-off from Depolar opens on that warehouse (page parameter wins over the stored filter)', async () => {
     localStorage.setItem(`nexora.filterBar.t1.@${KEY}.suzgec`, JSON.stringify({ search: '', values: { warehouseId: W2 } }));
     await openOn(W1);
-    expect(warehouseSelect().value).toBe('MRK · Merkez');
+    expect(warehouseSelect().textContent).toBe('MRK · Merkez');
     expect(gets(`/api/warehouses/${W2}/locations`)).toEqual([]);
   });
 

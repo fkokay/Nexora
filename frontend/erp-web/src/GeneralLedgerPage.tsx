@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
-  CircleDollarSign,
   FileText,
   Landmark,
   ListTree,
@@ -45,9 +44,9 @@ import {
 } from "./record-form/RecordForm";
 import "./finance-record-forms.css";
 import { ListPageHeader } from "./list-page/ListPageHeader";
-import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
+import { ListChipGroup } from "./list-page/ListToolbar";
+import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { StatusTag } from "./list-page/StatusTag";
-import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
 import { ListFooter } from "./list-page/ListFooter";
 import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -160,6 +159,7 @@ export default function GeneralLedgerPage({
   const [journalSourceChip, setJournalSourceChip] = useState("");
   // Server-side accounting basis filter of the journal ledger ("" = all; the endpoint already takes it).
   const [entryBasis, setEntryBasis] = useState("");
+  const journalRequest = useRef(0);
   // The journal ledger shows "—" (not 0 / "no entries") until its first load answers.
   const [entriesLoading, setEntriesLoading] = useState(view === "journal-ledger");
   const [manualDate, setManualDate] = useState(localDateString()),
@@ -239,6 +239,8 @@ export default function GeneralLedgerPage({
   // list-v2: status chips of the three client-side lists ("" = all).
   const [transferStatus, setTransferStatus] = useState("");
   // list-v2: the page toolbar hosts the visible list's own tools (columns, export…).
+  const [transferFiltersOpen, setTransferFiltersOpen] = useState(true);
+  const [transferGridEpoch, setTransferGridEpoch] = useState(0);
   const [listToolsSlot, setListToolsSlot] = useState<HTMLDivElement | null>(
     null,
   );
@@ -270,6 +272,8 @@ export default function GeneralLedgerPage({
     );
   }
   async function load(targetPage = entryPage) {
+    const requestId = view === "journal-ledger" ? ++journalRequest.current : null;
+    const stillCurrent = () => requestId === null || requestId === journalRequest.current;
     try {
       setError("");
       const needsAccounts =
@@ -291,6 +295,7 @@ export default function GeneralLedgerPage({
               )
             : Promise.resolve(mappings),
         ]);
+        if (!stillCurrent()) return;
         setAccounts(a);
         setAccountsLoaded(true);
         setMappings(m);
@@ -313,6 +318,7 @@ export default function GeneralLedgerPage({
           }>(`/api/finance/general-ledger/entries?${entryParams}`, token),
           api<typeof sources>("/api/finance/general-ledger/sources", token),
         ]);
+        if (!stillCurrent()) return;
         setEntries(e.items);
         setEntryTotal(e.total);
         setSources(s);
@@ -326,6 +332,7 @@ export default function GeneralLedgerPage({
         setSources(s);
       }
     } catch (e) {
+      if (!stillCurrent()) return;
       setError((e as Error).message);
       setEntriesLoading(false);
     }
@@ -945,26 +952,8 @@ export default function GeneralLedgerPage({
       csvExportCommand(transferExportRef),
     ],
   };
-  const allMissingCount = transferSourceRows.filter(({ source }) => isTransferMappingMissing(source)).length;
-  const transferCards: SummaryCard[] = [
-    {
-      id: "waiting",
-      label: "Aktarılmayı bekleyen",
-      value: transferSourceRows.length.toLocaleString("tr-TR"),
-      icon: CircleDollarSign,
-      hint: <span>{transferTotalsLabel || "kaynak yok"}</span>,
-    },
-    {
-      id: "missing",
-      label: "Eşleştirme eksik",
-      value: allMissingCount.toLocaleString("tr-TR"),
-      icon: AlertTriangle,
-      tone: allMissingCount > 0 ? "warn" : "primary",
-      hint: <span>tüm kaynaklar</span>,
-      filterActive: transferStatus === "missing",
-      onFilter: () => setTransferStatus(transferStatus === "missing" ? "" : "missing"),
-    },
-  ];
+  const missingSourceCount = searchedTransferSourceRows.filter(({ source }) => isTransferMappingMissing(source)).length;
+  const ownsTransferList = view === "transfer-sources" && role === "TenantAdmin";
   const accountFormOpen = accountCreateOpen && view === "accounts";
   // The record lists follow the list-v2 structure (see list-page/README.md); the account
   // card form keeps the classic heading because it hides everything else on the page.
@@ -975,7 +964,7 @@ export default function GeneralLedgerPage({
     view === "transfer-sources";
   const showListHeader = isListView;
   // The chart of accounts, the mappings and the journal ledger render their own list-v2 header inside the view.
-  const ownsHeader = view === "accounts" || view === "mappings" || view === "journal-ledger";
+  const ownsHeader = ownsTransferList || view === "accounts" || view === "mappings" || view === "journal-ledger";
   // Mizan and Bilanço render their own list-v2 header (with report exports) inside the view.
   const isReportView = view === "trial-balance" || view === "balance-sheet";
   const isTenantAdmin = role === "TenantAdmin";
@@ -1212,30 +1201,56 @@ export default function GeneralLedgerPage({
       {view === "trial-balance" && <TrialBalanceView token={token} />}
       {view === "balance-sheet" && <BalanceSheetView token={token} />}
       {view === "transfer-sources" && role === "TenantAdmin" && (
-        <section className="ledger-subpanel ledger-transfer-sources" aria-label="Muhasebeye aktarım">
+        <section className="ledger-transfer-sources ledger-native-transfer" aria-label="Muhasebeye aktarım">
           <PageCommandsSlot commands={transferCommands} />
-          <ListSummaryCards cards={transferCards} />
-          <ListToolbar
-            search={transferSourceSearch}
-            onSearchChange={setTransferSourceSearch}
-            searchLabel="Kaynakta ara"
-            searchPlaceholder="Kaynak, kod veya açıklama"
-            toolsSlotRef={setListToolsSlot}
-            onRefresh={() => void load()}
+          <NativeListWorkspace
+            title={viewTitles["transfer-sources"]}
+            description={viewDescriptions["transfer-sources"]}
+            search={<NativeListSearch label="Kaynakta ara" placeholder="Kaynak, kod veya açıklama" value={transferSourceSearch} onChange={setTransferSourceSearch} />}
+            filters={{
+              id: "ledger-transfer-filter",
+              label: "Filtre",
+              open: transferFiltersOpen,
+              leadingToggle: () => setTransferFiltersOpen((open) => !open),
+              reset: {
+                label: "Sıfırla",
+                enabled: !busy && !confirmingTransfer && Boolean(transferSourceSearch || transferStatus || selectedTransferKeys.size || previewKey),
+                run: () => {
+                  if (busy || confirmingTransfer) return;
+                  setTransferSourceSearch("");
+                  setTransferStatus("");
+                  setPreviewKey("");
+                  setConfirmingTransfer(false);
+                  setSelectedTransferKeys(new Set());
+                  setTransferGridEpoch((epoch) => epoch + 1);
+                },
+              },
+              content: <div className="ledger-transfer-filter-list">
+                <span>Kaynak türü</span>
+                <ListChipGroup
+                  label="Kaynak türü"
+                  value={transferStatus}
+                  onChange={setTransferStatus}
+                  options={[
+                    { value: "", label: "Tümü", count: searchedTransferSourceRows.length },
+                    { value: "missing", label: "Eşleştirme eksik", count: missingSourceCount },
+                    ...transferTypeChips,
+                  ]}
+                />
+              </div>,
+            }}
+            footer={<ListFooter hints="Satır önizler · Boşluk işaretle · İşlemler › Bu kaynağı aktar / Seçilenleri aktar">
+              <button type="button" className="secondary small-button" onClick={() => void load()}>Yenile</button>
+              <span>{visibleTransferSourceRows.length.toLocaleString("tr-TR")} / {transferSourceRows.length.toLocaleString("tr-TR")}</span>
+              {selectedTransferRows.length > 0 && <span>{selectedTransferRows.length} seçili · {readyTransferRows.length} aktarıma hazır</span>}
+              {transferTotalsLabel && <span title="Tüm bekleyen kaynakların döviz bazında tutarı">{transferTotalsLabel}</span>}
+              <div ref={setListToolsSlot} className="list-workspace-settings" />
+            </ListFooter>}
           >
-            <ListChipGroup
-              label="Kaynak türü"
-              value={transferStatus}
-              onChange={setTransferStatus}
-              options={[
-                { value: "", label: "Tümü", count: searchedTransferSourceRows.length },
-                ...transferTypeChips,
-              ]}
-            />
-          </ListToolbar>
           <div className="ledger-transfer-layout">
             <div className="ledger-list list-v2-list">
               <FinanceStudioGrid
+                key={transferGridEpoch}
                 token={token}
                 screenKey="finance-transfer-sources"
                 defaults={financeGridDefaults["finance-transfer-sources"]}
@@ -1243,7 +1258,7 @@ export default function GeneralLedgerPage({
                 hideSearch
                 hideExport
                 exportActionsRef={transferExportRef}
-                toolbarContainer={listToolsSlot}
+                workspaceSettingsContainer={listToolsSlot}
               >
                 <table className="customer-table">
                   <thead>
@@ -1328,20 +1343,6 @@ export default function GeneralLedgerPage({
                   </tbody>
                 </table>
               </FinanceStudioGrid>
-              <ListFooter hints="Satır önizler · Boşluk işaretle · İşlemler › Bu kaynağı aktar / Seçilenleri aktar">
-                {selectedTransferRows.length > 0 && (
-                  <span>
-                    <span>{selectedTransferRows.length}</span> <span>seçili</span> ·{" "}
-                    <span>{readyTransferRows.length}</span> <span>aktarıma hazır</span>
-                  </span>
-                )}
-                <span>
-                  <span>Gösterilen</span>{" "}
-                  <span>
-                    {visibleTransferSourceRows.length.toLocaleString("tr-TR")} / {transferSourceRows.length.toLocaleString("tr-TR")}
-                  </span>
-                </span>
-              </ListFooter>
             </div>
             <aside className="ledger-transfer-preview" aria-label="Oluşacak yevmiye fişi" aria-live="polite">
               {previewRow ? (
@@ -1436,6 +1437,7 @@ export default function GeneralLedgerPage({
               )}
             </aside>
           </div>
+          </NativeListWorkspace>
         </section>
       )}
       {view === "journal-ledger" && (
@@ -1461,6 +1463,14 @@ export default function GeneralLedgerPage({
           }}
           sourceChip={journalSourceChip}
           setSourceChip={setJournalSourceChip}
+          onResetFilters={() => {
+            if (entryFrom || entryTo || entryBasis || entryPage !== 1) journalRequest.current += 1;
+            setEntryPage(1);
+            setEntryFrom("");
+            setEntryTo("");
+            setEntryBasis("");
+            setJournalSourceChip("");
+          }}
           busy={busy}
           onReverse={reverseJournalEntry}
           onRefresh={() => void load()}

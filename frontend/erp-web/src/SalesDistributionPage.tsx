@@ -52,6 +52,7 @@ export default function SalesDistributionPage({ token }: Props) {
   const [page, setPage] = useState<DistributionPage | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [selectedStockId, setSelectedStockId] = useState("");
+  const listRequest = useRef(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [screenFields, setScreenFields] =
@@ -92,8 +93,10 @@ export default function SalesDistributionPage({ token }: Props) {
     );
   }, [token]);
   const load = useCallback(async () => {
+    const requestId = ++listRequest.current;
     if (!warehouseId) {
       setPage(null);
+      setBusy(false);
       return;
     }
     setBusy(true);
@@ -109,6 +112,7 @@ export default function SalesDistributionPage({ token }: Props) {
         `/api/sales/orders/distribution-plan?${params}`,
         token,
       );
+      if (requestId !== listRequest.current) return;
       setPage(result);
       setSelectedStockId((current) =>
         result.items.some((item) => item.stockItemId === current)
@@ -116,9 +120,9 @@ export default function SalesDistributionPage({ token }: Props) {
           : "",
       );
     } catch (e) {
-      setError((e as Error).message);
+      if (requestId === listRequest.current) setError((e as Error).message);
     } finally {
-      setBusy(false);
+      if (requestId === listRequest.current) setBusy(false);
     }
   }, [token, warehouseId, query, pageNumber]);
   useEffect(() => {
@@ -127,6 +131,8 @@ export default function SalesDistributionPage({ token }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+  // The server requires a warehouse; its initial value is the first active warehouse.
+  const defaultWarehouse = warehouses[0]?.id ?? "";
   const selected = useMemo(
     () =>
       page?.items.find((item) => item.stockItemId === selectedStockId) ?? null,
@@ -157,6 +163,13 @@ export default function SalesDistributionPage({ token }: Props) {
         />
       )}
       <DistributionFilters
+        filterReset={{ enabled: Boolean(query || warehouseId !== defaultWarehouse), run: () => {
+          listRequest.current += 1;
+          setWarehouseId(defaultWarehouse);
+          setQuery("");
+          setPageNumber(1);
+          setSelectedStockId("");
+        } }}
         warehouses={warehouses}
         warehouseId={warehouseId}
         query={query}

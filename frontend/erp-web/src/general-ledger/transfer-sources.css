@@ -155,3 +155,8 @@
   #root .general-ledger-panel.list-v2 .ledger-transfer-layout { grid-template-columns: minmax(0, 1fr); }
   #root .general-ledger-panel.list-v2 .ledger-transfer-preview { position: static; }
 }
+/* Keep the authorization/confirmation preview, not a record-detail side panel. */
+#root .general-ledger-panel.list-v2 .ledger-native-transfer .ledger-transfer-layout { flex: 1; min-height: 0; width: 100%; overflow: auto; }
+#root .general-ledger-panel.list-v2 .ledger-native-transfer .ledger-transfer-layout > .ledger-list { border: 0; border-radius: 0; min-width: 0; }
+.ledger-native-transfer .ledger-transfer-filter-list { display: grid; gap: 6px; }
+.ledger-native-transfer .ledger-transfer-filter-list > span { font-weight: 600; }

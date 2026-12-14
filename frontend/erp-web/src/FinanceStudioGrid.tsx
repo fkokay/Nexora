@@ -35,6 +35,7 @@ export function FinanceStudioGrid({
   enableRowSelection = true,
   onSelectionChange,
   toolbarContainer,
+  workspaceSettingsContainer,
   hideExport = false,
   exportActionsRef,
   children,
@@ -48,6 +49,8 @@ export function FinanceStudioGrid({
   onSelectionChange?: (keys: string[]) => void;
   /** Page toolbar element (list-v2) that hosts the grid's own tools. */
   toolbarContainer?: HTMLElement | null;
+  /** Dock compact appearance controls in the native list footer when supplied. */
+  workspaceSettingsContainer?: HTMLElement | null;
   hideExport?: boolean;
   /** Receives the grid's export actions (XLSX / CSV of the shown rows) for the page's own commands. */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
@@ -78,6 +81,14 @@ export function FinanceStudioGrid({
     };
   }, [screenKey, token]);
 
+  const workspaceProps = workspaceSettingsContainer === undefined ? {} : {
+    workspaceSettings: true,
+    settingsContainer: workspaceSettingsContainer,
+    fillColumns: true,
+    hideFilters: true,
+    hidePivot: true,
+  };
+
   const table = Children.toArray(children).find((child) =>
     isValidElement(child),
   ) as ReactElement<{ children?: ReactNode; className?: string }> | undefined;
@@ -102,6 +113,7 @@ export function FinanceStudioGrid({
         enableRowSelection={enableRowSelection}
         onSelectionChange={onSelectionChange}
         toolbarContainer={toolbarContainer}
+        {...workspaceProps}
         hideExport={hideExport}
       >
         {children}
@@ -230,6 +242,7 @@ export function FinanceStudioGrid({
       enableRowSelection={enableRowSelection}
       onSelectionChange={onSelectionChange}
       toolbarContainer={toolbarContainer}
+      {...workspaceProps}
       hideExport={hideExport}
       exportActionsRef={exportActionsRef}
     >

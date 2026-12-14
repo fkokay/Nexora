@@ -3,9 +3,14 @@
  * the running balance the API does not give). Colours are --nx-* tokens. Class names avoid "-panel/-card/-tag/-chip".
  */
 
-/* Header → bar → cards → toolbar → list: the kit's 12px rhythm. */
+/* Keep notices in the finance wrapper without changing shared grid geometry. */
 #root .finance-page.fin-acc-page.list-v2 { display: grid; gap: 12px; min-width: 0; }
 #root .finance-page.fin-acc-page.list-v2 > :is(.alert, .notice) { margin: 0; }
+
+/* The workspace owns the search outline, not the input inside it. */
+#root .app-shell .finance-page.fin-acc-page .native-list-page .nx-page-heading .list-workspace-search > input {
+  height: auto; min-height: 0; padding: 0; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none;
+}
 
 #root .list-v2 .fin-acc-negative { color: var(--nx-bad); }
 

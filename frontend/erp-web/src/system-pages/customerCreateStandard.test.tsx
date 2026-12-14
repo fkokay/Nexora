@@ -119,10 +119,14 @@ const posts = () => writes().filter((call) => call.method === 'POST' && call.url
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 /** Aranabilir açılır liste (il, ilçe): yazılır ve listelenen seçenek tıklanır. */
+const searchableTrigger = (id: string) => document.getElementById(`page-input-${id}`) as HTMLButtonElement;
 const pick = async (id: string, option: string) => {
-  fireEvent.focus(input(id));
-  fireEvent.change(input(id), { target: { value: option } });
-  fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${option}`) }, T));
+  const trigger = searchableTrigger(id);
+  await waitFor(() => expect(trigger.disabled).toBe(false), T);
+  fireEvent.click(trigger);
+  const search = await screen.findByRole('combobox', { name: trigger.getAttribute('aria-label') + ' ara' }, T);
+  fireEvent.change(search, { target: { value: option } });
+  fireEvent.click(await screen.findByRole('option', { name: option }, T));
 };
 const settle = (ms = 50) => new Promise((done) => setTimeout(done, ms));
 const title = () => document.querySelector('.page-shell-sr-title, .tenant-custom-page-header h1, .list-v2-title h1')?.textContent;
@@ -162,6 +166,28 @@ afterEach(() => {
 });
 
 describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
+  it("uses shared record fields without altering the real text, number, or e-invoice checkbox bindings", async () => {
+    await openCard();
+    expect(input("unvan").closest(".has-standard-record-fields")).toBeTruthy();
+    expect(input("unvan").type).toBe("text");
+    expect(screen.getByRole("checkbox", { name: /E-Fatura/ })).toBe(input("eFaturaMukellefi"));
+    const invoice = input("eFaturaMukellefi");
+    expect(invoice.closest(".has-standard-record-fields")).toBeTruthy();
+    expect(invoice.closest("label")).toBeTruthy();
+    expect(invoice.type).toBe("checkbox");
+    const checked = invoice.checked;
+    fireEvent.click(invoice);
+    expect(invoice.checked).toBe(!checked);
+    fireEvent.click(invoice);
+    expect(invoice.checked).toBe(checked);
+    goTo("Finans ve vergi");
+    expect(input("vadeGunu").closest(".has-standard-record-fields")).toBeTruthy();
+    expect(input("vadeGunu").type).toBe("number");
+    type("vadeGunu", "45");
+    expect(input("vadeGunu").value).toBe("45");
+    expect(writes()).toEqual([]);
+  });
+
   it('Yeni adres d??mesi Adresler sekme panelinde g?sterilir', async () => {
     await openCard();
     goTo('Adresler');
@@ -273,10 +299,10 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await pick('il', 'Konya');
     await waitFor(() => expect(calls.some((call) => call.url.includes('/api/location-definitions/districts') && call.url.includes('provinceName=Konya'))).toBe(true), T);
     await pick('ilce', 'Selçuklu');
-    expect(input('ilce').value).toBe('Selçuklu');
+    expect(searchableTrigger('ilce').textContent).toBe('Selçuklu');
     // Listede olmayan değer (yurt dışı adres) yazıldığı gibi seçilebilir.
     await pick('il', 'Berlin');
-    expect(input('il').value).toBe('Berlin');
+    expect(searchableTrigger('il').textContent).toBe('Berlin');
   });
 
   it('opening the card with tab=Adresler activates the Adresler tab', async () => {
@@ -337,7 +363,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await openCard();
     await waitFor(() => expect(title()).toBe('FATİH KOKAY'), T);
     goTo('İletişim ve adres');
-    expect(input('il').value).toBe('Konya');
+    expect(searchableTrigger('il').textContent).toBe('Konya');
     type('unvan', 'FATİH KOKAY LTD.');
     goTo('İletişim ve adres');
     await pick('ilce', 'Meram');
@@ -461,9 +487,9 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await openCard();
     goTo('Finans ve vergi');
     await pick('fiyatListesi', 'BAYI-2026');
-    expect(input('fiyatListesi').value).toBe('BAYI-2026');
+    expect(searchableTrigger('fiyatListesi').textContent).toBe('BAYI-2026');
     await pick('fiyatListesi', 'YENI-LISTE');
-    expect(input('fiyatListesi').value).toBe('YENI-LISTE');
+    expect(searchableTrigger('fiyatListesi').textContent).toBe('YENI-LISTE');
   });
 
   it('IBAN: a pasted IBAN with spaces and lowercase is grouped by four and saved without spaces', async () => {
@@ -512,7 +538,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(input('adresDuzEtiketi').value).toBe('Merkez'), T);
     expect(input('adresDuzSatiri').tagName).toBe('TEXTAREA');
     expect(input('adresDuzSatiri').value).toBe('Feritpaşa Mah.');
-    expect(input('adresDuzIl').value).toBe('Konya');
+    expect(searchableTrigger('adresDuzIl').textContent).toBe('Konya');
     expect(input('adresDuzVarsayilan').checked).toBe(true);
     type('adresDuzEtiketi', 'Merkez ofis');
     type('adresDuzSatiri', 'Feritpaşa Mah.\nNo: 7');

@@ -169,6 +169,39 @@ public sealed class SystemPageRequiredUpdateTests
         Assert.False(await db.TenantCustomPageRevisions.AnyAsync(x => x.CustomPageId == pageId && x.ChangeKind == "Update:list-filters"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Purchase_delivery_filter_update_only_applies_to_untouched_company_filters(bool customized)
+    {
+        await using var app = await StartApplicationAsync();
+        const string key = "sales-purchase-delivery-notes";
+        var copy = Standard(key).DeepClone();
+        var props = Find(copy, "suzgec")!["props"]!.AsObject();
+        props.Remove("filters");
+        const string custom = "documentDate|date|row||Firma belge tarihi";
+        if (customized) props["filters"] = new JsonArray(JsonValue.Create(custom));
+        var labels = Find(copy, "liste")!["props"]!["valueLabels"]!.AsArray();
+        labels.RemoveAt(labels.Count - 1);
+        labels.RemoveAt(labels.Count - 1);
+        var parameters = Query(copy, "irsaliyeler")!["parameters"]!.AsArray();
+        for (var i = 0; i < 4; i++) parameters.RemoveAt(1);
+        var id = await SeedRowAsync(app, TenantA, key, copy.ToJsonString(), published: true, 4);
+        using var client = Client(app, Mehmet, "TenantUser");
+        var definition = await PublishedDefinitionAsync(client, key);
+        var expected = customized ? copy : Standard(key);
+        Assert.True(JsonNode.DeepEquals(Find(expected, "suzgec"), Find(definition, "suzgec")));
+        static string[] Bindings(JsonNode value) => Query(value, "irsaliyeler")!["parameters"]!.AsArray()
+            .Select(binding => string.Join("|", binding!["name"], binding["type"], binding["binding"]))
+            .OrderBy(binding => binding, StringComparer.Ordinal).ToArray();
+        Assert.Equal(Bindings(expected), Bindings(definition));
+        Assert.True(JsonNode.DeepEquals(Find(expected, "liste")!["props"]!["valueLabels"], Find(definition, "liste")!["props"]!["valueLabels"]));
+        await PublishedDefinitionAsync(client, key);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Equal(customized ? 0 : 1, await db.TenantCustomPageRevisions.CountAsync(x => x.CustomPageId == id && x.ChangeKind == "Update:list-filters"));
+    }
+
     [Fact]
     public async Task Item_deleted_after_the_update_stays_deleted_across_publish()
     {

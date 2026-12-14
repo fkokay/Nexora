@@ -26,7 +26,7 @@ const K1 = 'aaaaaaaa-0000-0000-0000-000000000001';
 const K2 = 'aaaaaaaa-0000-0000-0000-000000000002';
 const K3 = 'aaaaaaaa-0000-0000-0000-000000000003';
 const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role, tenant_id: 't1' })).replace(/=+$/, '')}.y`;
-const category = (id: string, name: string, isActive = true) => ({ id, name, isActive, createdAt: '2026-11-12T08:00:00Z' });
+const category = (id: string, name: string, isActive = true, parentCategoryId: string | null = null) => ({ id, name, isActive, parentCategoryId, createdAt: '2026-11-12T08:00:00Z' });
 
 type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
@@ -40,15 +40,21 @@ function respond(url: string, method: string, body?: string): unknown {
     const existing = rows.find((row) => row.name === name);
     return existing ? { ...existing, isActive: true } : category('aaaaaaaa-0000-0000-0000-0000000000aa', name);
   }
+  if (method === 'PUT' && /^\/api\/stock\/categories\/[^/]+\/parent$/.test(path)) {
+    const id = path.split('/')[4];
+    const parentCategoryId = (JSON.parse(body ?? '{}') as { parentCategoryId: string | null }).parentCategoryId;
+    rows = rows.map((row) => row.id === id ? { ...row, parentCategoryId } : row);
+    return rows.find((row) => row.id === id);
+  }
   if (method === 'DELETE' && /^\/api\/stock\/categories\/[^/]+$/.test(path)) return null;
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(role = 'TenantAdmin') {
+function setup(role = 'TenantAdmin', source = 'standard') {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
-        screenKey: KEY, source: 'standard', standardVersion: standard.version, definitionJson: JSON.stringify(standard.definition) };
+        screenKey: KEY, source, standardVersion: standard.version, definitionJson: JSON.stringify(standard.definition) };
     }
     if (endpoint === '/api/custom-pages/erp-operations') {
       // The catalog folds the TenantAdmin-only handlers into "allowed".
@@ -96,7 +102,7 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
   it('uses only the category operations of the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
-    expect(standard.version).toBe(1);
+    expect(standard.version).toBe(2);
   });
 
   it('lists categories with Etkin / Pasif and filters by Durum; there is no delete command', async () => {
@@ -117,7 +123,7 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     fireEvent.change(input('yeniKategoriAdi'), { target: { value: 'Yedek parça' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
-    expect(writes()[0]).toEqual({ method: 'POST', url: '/api/stock/categories', body: '{"name":"Yedek parça"}' });
+    expect(writes()[0]).toEqual({ method: 'POST', url: '/api/stock/categories', body: '{"name":"Yedek parça","parentCategoryId":null}' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Yeni kategori' })).toBeNull(), T);
     await waitFor(() => expect(gets().length).toBeGreaterThan(1), T);
   });
@@ -156,4 +162,59 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(writes()).toEqual([]);
   });
+  it('keeps the grid instance and applies the same search to real child categories with their ancestors', async () => {
+    rows = [category(K1, 'Hammadde'), category(K2, 'Yarı mamul', true, K1), category(K3, 'Ambalaj')];
+    await openList();
+    const initialCell = cell('Hammadde');
+    fireEvent.click(screen.getByRole('button', { name: 'Ağaç görünümü' }));
+    const tree = await screen.findByRole('tree', { name: 'Kategori ağacı' });
+    const parent = within(tree).getByRole('treeitem', { name: /^Hammadde/ });
+    expect(parent.getAttribute('aria-expanded')).toBe('false');
+    expect(within(tree).queryByRole('treeitem', { name: 'Yarı mamul' })).toBeNull();
+    parent.focus();
+    fireEvent.keyDown(parent, { key: 'ArrowRight' });
+    expect(parent.getAttribute('aria-expanded')).toBe('true');
+    const child = within(tree).getByRole('treeitem', { name: 'Yarı mamul' });
+    expect(child.getAttribute('aria-level')).toBe('2');
+    fireEvent.keyDown(parent, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(child);
+    fireEvent.keyDown(child, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(parent);
+    const search = screen.getByRole('searchbox', { name: 'Listede ara' });
+    fireEvent.change(search, { target: { value: 'yarı' } });
+    expect(within(tree).getByRole('treeitem', { name: /^Hammadde/ }).classList.contains('is-filter-context')).toBe(true);
+    expect(within(tree).queryByRole('treeitem', { name: 'Ambalaj' })).toBeNull();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Liste görünümü' }));
+    expect(cell('Hammadde')).toBe(initialCell);
+    expect(gets()).toHaveLength(1);
+    expect(writes()).toEqual([]);
+  });
+
+  it('edits the parent from an authorized tree row and can move it to the root', async () => {
+    rows = [category(K1, 'Hammadde'), category(K2, 'Yarı mamul', true, K1), category(K3, 'Ambalaj')];
+    await openList();
+    fireEvent.click(screen.getByRole('button', { name: 'Ağaç görünümü' }));
+    const parent = screen.getByRole('treeitem', { name: /^Hammadde/ });
+    fireEvent.keyDown(parent, { key: 'ArrowRight' });
+    const child = screen.getByRole('treeitem', { name: 'Yarı mamul' });
+    fireEvent.keyDown(child, { key: ' ' });
+    fireEvent.click(screen.getByRole('button', { name: 'Seçili kategori işlemleri' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Üst kategoriyi değiştir' }));
+    const dialog = await screen.findByRole('dialog', { name: /Üst kategoriyi değiştir/ }, T);
+    const select = within(dialog).getByRole('combobox', { name: 'Üst kategori' }) as HTMLSelectElement;
+    expect(select.value).toBe(K1);
+    expect(within(select).queryByRole('option', { name: 'Yarı mamul' })).toBeNull();
+    fireEvent.change(select, { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(writes()[0]).toEqual({ method: 'PUT', url: `/api/stock/categories/${K2}/parent`, body: '{"parentCategoryId":null}' }), T);
+    await waitFor(() => expect(screen.getByRole('treeitem', { name: 'Yarı mamul' }).getAttribute('aria-level')).toBe('1'), T);
+  });
+
+  it('does not replace a customized category page with the built-in tree', async () => {
+    setup('TenantAdmin', 'override');
+    await screen.findByText('Hammadde', { selector: '.tenant-page-data-grid td' }, T);
+    expect(screen.queryByRole('button', { name: 'Ağaç görünümü' })).toBeNull();
+  });
+
 });

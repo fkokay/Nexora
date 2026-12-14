@@ -184,8 +184,9 @@ public sealed record InventoryTrackingAllocationRequest(string TrackingCode, dec
 public sealed record InventoryTrackingAllocationView(string TrackingCode, decimal Quantity, DateOnly? ExpiryDate);
 public sealed record StockItemUnitConversionView(Guid Id, string UnitCode, decimal FactorToBase, bool IsActive);
 public sealed record StockItemUnitConversionWriteRequest(string UnitCode, decimal FactorToBase);
-public sealed record StockItemCategoryView(Guid Id, string Name, bool IsActive, DateTimeOffset CreatedAt);
-public sealed record StockItemCategoryWriteRequest(string Name);
+public sealed record StockItemCategoryView(Guid Id, string Name, bool IsActive, DateTimeOffset CreatedAt, Guid? ParentCategoryId = null);
+public sealed record StockItemCategoryWriteRequest(string Name, Guid? ParentCategoryId = null);
+public sealed record StockItemCategoryParentRequest(Guid? ParentCategoryId);
 public sealed record StockCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record StockCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);
@@ -503,7 +504,11 @@ public sealed record SalesInvoiceSummary(Guid Id, string Code, Guid? DeliveryId,
     string? OrderCode, Guid CustomerId, string CustomerName, DateOnly InvoiceDate, string CurrencyCode,
     SalesInvoiceStatus Status, decimal GrandTotal, int LineCount, DateTimeOffset CreatedAt,
     string? CustomerTaxNumber = null, IReadOnlyDictionary<string, string>? ListCustomFields = null, SalesInvoiceType InvoiceType = SalesInvoiceType.Wholesale,
-    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null);
+    Guid? ProjectId = null, string? ProjectCode = null, string? ProjectName = null)
+{
+    public Guid? OrderDocumentId { get; init; }
+    public Guid? DeliveryDocumentId { get; init; }
+}
 public sealed record SalesInvoiceCustomFieldDefinitionView(Guid Id, string Code, string Label, CustomFieldDataType DataType, int MaxLength, int Version, bool IsRequired, bool IsActive);
 public sealed record SalesInvoiceCustomFieldDefinitionRevisionView(Guid Id, Guid DefinitionId, int Version, string Code, string Label,
     CustomFieldDataType DataType, int MaxLength, bool IsRequired, bool IsActive, string ChangeKind, Guid? ChangedByUserId, DateTimeOffset CreatedAt);

@@ -47,7 +47,7 @@ export function SalesFormLines({
         meta={<SalesLinesMeta lines={lines} extra={extra} />}
         hints={addHint ? [{ keys: "Ctrl+Shift+Enter", label: "satır ekle" }] : undefined}
       />
-      <div className="dd-lines-wrap">{children}</div>
+      <div className="dd-lines-wrap nx-record-grid-frame">{children}</div>
       {totals && <DetailLinesFooter aside={notes} totals={totals} label={totalsLabel} />}
     </section>
   );

@@ -1,42 +1,25 @@
-import { PageHeadingFrame, PageHeadingIdentity } from "../../page-header/PageHeadingFrame";
 import type { ReactNode } from "react";
-import { RotateCcw, Save } from "lucide-react";
+import { Check } from "lucide-react";
+import { PageHeadingFrame, PageHeadingIdentity } from "../../page-header/PageHeadingFrame";
 
-type Props = {
+export function SettingsPageHeader({ title, description, english, dirty, onSave }: {
   title: string;
   description: ReactNode;
   english: boolean;
-  saved: boolean;
-  onReset: () => void;
-  onSave: () => void;
-  showActions?: boolean;
-};
-
-export function SettingsPageHeader({
-  title,
-  description,
-  english,
-  saved,
-  onReset,
-  onSave,
-  showActions = true,
-}: Props) {
-  return (
-    <PageHeadingFrame
-      identity={<>
-        <PageHeadingIdentity title={title} />
-        <p className="nx-page-heading__description">{description}</p>
-      </>}
-      actions={showActions ? <>
-        <button type="button" className="secondary page-shell-action page-shell-action--normal" onClick={onReset}>
-          <RotateCcw size={16} />
-          {english ? "Restore defaults" : "Varsayılanlara dön"}
-        </button>
-        <button type="button" className="primary page-shell-action page-shell-action--primary" onClick={onSave}>
-          <Save size={16} />
-          {saved ? (english ? "Saved" : "Kaydedildi") : (english ? "Save" : "Kaydet")}
-        </button>
-      </> : undefined}
-    />
-  );
+  dirty: boolean;
+  onSave?: () => void;
+}) {
+  return <PageHeadingFrame className="nx-settings-heading"
+    identity={<><PageHeadingIdentity title={title} /><p className="nx-page-heading__description">{description}</p></>}
+    actions={onSave && <div className="nx-settings-heading-actions">
+      <span className="settings-draft-status" role="status">
+        {dirty && (english ? "You have unsaved changes" : "Kaydedilmemiş değişiklikleriniz var")}
+      </span>
+      <button type="button" className="primary" disabled={!dirty} onClick={onSave}
+        aria-label={english ? "Save changes" : "Değişiklikleri kaydet"}>
+        <Check size={15} aria-hidden="true" />
+        {english ? "Save" : "Kaydet"}
+      </button>
+    </div>}
+  />;
 }

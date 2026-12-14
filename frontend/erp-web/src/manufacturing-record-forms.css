@@ -46,16 +46,6 @@
 }
 
 /* Alternatif iş merkezi onay kutuları ortak etiket düzenini (üstte etiket) devralmaz. */
-.manufacturing-record-form-host .rf-form .manufacturing-alternates label {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: row;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.2;
-}
 .manufacturing-record-form-host .rf-form .manufacturing-alternates > small { font-size: 11px; }
 
 /* Üretim sonu bildirimi: modal kabı kalır, içerik RecordForm (dialog) olur. */

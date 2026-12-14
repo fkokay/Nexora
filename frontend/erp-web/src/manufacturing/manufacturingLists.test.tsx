@@ -323,6 +323,31 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     await waitFor(() => expect(document.getElementById('mfg-wc-create')).toBeTruthy());
   });
 
+  it('work-center reset cannot discard an edited form without confirmation', async () => {
+    renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
+    await screen.findByText('Dolum hattı');
+    fireEvent.change(document.querySelector<HTMLSelectElement>('.work-center-status-filter select')!, { target: { value: 'Active' } });
+    fireEvent.click(command('new'));
+    const form = await waitFor(() => {
+      const element = document.getElementById('mfg-wc-create');
+      expect(element).toBeTruthy();
+      return element!;
+    });
+    const name = within(form).getByPlaceholderText('Montaj hattı');
+    fireEvent.change(name, { target: { value: 'Paketleme taslağı' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }));
+    let prompt = await screen.findByRole('alertdialog');
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Vazgeç' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect((name as HTMLInputElement).value).toBe('Paketleme taslağı');
+    fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }));
+    prompt = await screen.findByRole('alertdialog');
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Devam' }));
+    await waitFor(() => expect(document.getElementById('mfg-wc-create')).toBeNull());
+    expect(document.querySelector<HTMLSelectElement>('.work-center-status-filter select')?.value).toBe('');
+    expect(writes).toHaveLength(0);
+  });
+
   it('İş merkezleri status filter limits visible rows', async () => {
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
     await screen.findByText('Dolum hattı');

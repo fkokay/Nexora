@@ -1,5 +1,4 @@
 import type { MutableRefObject, ReactNode } from "react";
-import { Banknote } from "lucide-react";
 import AdvancedDataGrid, { type GridExportActions } from "../../AdvancedDataGrid";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
 import type { Item, ScreenField } from "../paymentInstrumentTypes";
@@ -36,7 +35,8 @@ type Props = {
   /** Double click / Enter on a row (Enter through the bar's Aç, which reads the focused row) opens the record. */
   onOpen: (item: Item) => void;
   /** Page-level toolbar element that hosts the grid's own tools. */
-  toolbarContainer?: HTMLElement | null;
+  settingsContainer?: HTMLElement | null;
+  settingsOwner?: string | null;
   renderCell: (field: ScreenField, item: Item) => ReactNode;
   /** Receives the grid's export functions (the action bar's Excel and İşlemler › CSV); the grid's own buttons hide. */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
@@ -49,30 +49,24 @@ export function PaymentInstrumentGrid({
   selectedId,
   onSelect,
   onOpen,
-  toolbarContainer,
+  settingsContainer,
+  settingsOwner,
   renderCell,
   exportActionsRef,
 }: Props) {
-  if (loading && items.length === 0)
-    return <div className="pi-empty" role="status">Kayıtlar yükleniyor…</div>;
-  if (items.length === 0)
-    return (
-      <div className="pi-empty">
-        <Banknote size={20} aria-hidden="true" />
-        <b>Gösterilecek kayıt yok</b>
-        <span>
-          Filtreleri değiştirebilir veya yeni çek/senet ekleyebilirsiniz.
-        </span>
-      </div>
-    );
   const columnClass = (key: string) => (key === "amount" ? "pi-col-num nx-num" : undefined);
   return (
     <div className="pi-table-wrap">
       <AdvancedDataGrid
         hideSearch
+        hideFilters
+        hidePivot
+        workspaceSettings
+        fillColumns
         externalPagination
         enableRowSelection={false}
-        toolbarContainer={toolbarContainer}
+        settingsContainer={settingsContainer}
+        settingsOwner={settingsOwner ?? undefined}
         hideExport={!!exportActionsRef}
         exportActionsRef={exportActionsRef}
         gridId={PAYMENT_INSTRUMENT_GRID_ID}
@@ -92,14 +86,14 @@ export function PaymentInstrumentGrid({
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => (
+          {items.length === 0 ? <tr><td colSpan={fields.length} className="advanced-grid-empty"><span role={loading ? "status" : undefined}>{loading ? "Kayıtlar yükleniyor…" : "Gösterilecek kayıt yok"}</span></td></tr> : items.map((item) => (
             <tr
               key={item.id}
               className={item.id === selectedId ? "is-selected" : undefined}
               aria-selected={item.id === selectedId}
               data-record-id={item.id}
               tabIndex={0}
-              // The whole row selects the instrument for the side column (İşlemler act on it); links keep their own action.
+              // The whole row selects the instrument for the action bar (İşlemler act on it); links keep their own action.
               onClick={(event) => {
                 if ((event.target as HTMLElement).closest("button, a, input, select")) return;
                 onSelect(item);

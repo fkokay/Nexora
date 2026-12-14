@@ -196,6 +196,8 @@ export default function InventoryMovementsPage({
       />
 
       <ListToolbar
+        filterReset={{ label: en ? "Reset" : "Sıfırla", enabled: !!(selectedStock || stockSearch || fromDate || toDate || warehouseId !== "all"),
+          run: () => { setSelectedStock(null); setStockSearch(""); setWarehouseId("all"); setFromDate(""); setToDate(""); setPage(1); } }}
         onRefresh={() => setRefreshKey((current) => current + 1)}
         refreshLabel={en ? "Refresh" : "Yenile"}
         toolsSlotRef={setToolsSlot}

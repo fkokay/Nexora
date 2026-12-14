@@ -1,6 +1,7 @@
-import { forwardRef, type CSSProperties, type KeyboardEventHandler, type ReactNode } from "react";
+import { forwardRef, useRef, type CSSProperties, type KeyboardEventHandler, type ReactNode } from "react";
 import { Maximize2, X } from "lucide-react";
 import "./list-page-v2.css";
+import { useVisibleContentTab } from "../design/useVisibleContentTab";
 
 export type RecordDetailTag = { label: ReactNode; tone?: "ok" | "warn" | "bad" | "off" | "info" };
 export type RecordDetailMetric = {
@@ -48,6 +49,8 @@ export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>
   { ariaLabel, className, style, code, kind, subtitle, title, tags, metrics = [], tabs, activeTab, onTabChange, facts = [], relatedLabel, related = [], actions, note, danger, onOpen, openDisabled, showClose = true, onClose, children, error, emptyMessage, onKeyDown, tabIndex },
   ref,
 ) {
+  const strip = useRef<HTMLDivElement>(null);
+  useVisibleContentTab(strip, emptyMessage == null ? (activeTab ?? "") : "");
   return (
     <aside ref={ref} className={`nx-detail${className ? ` ${className}` : ""}`} style={style} aria-label={ariaLabel} tabIndex={tabIndex} onKeyDown={onKeyDown}>
       {emptyMessage != null ? <p className="nx-detail-empty">{emptyMessage}</p> : <>
@@ -67,7 +70,7 @@ export const RecordDetailPanel = forwardRef<HTMLElement, RecordDetailPanelProps>
           <small>{metric.label}</small><b>{metric.value}{metric.unit != null && <span className="nx-detail-unit"> {metric.unit}</span>}</b>{metric.subline != null && <span className="nx-detail-subline">{metric.subline}</span>}
         </div>)}
       </div>}
-      {tabs && tabs.length > 0 && <div className="nx-detail-tabs" role="tablist" aria-label={`${ariaLabel} sekmeleri`}>
+      {tabs && tabs.length > 0 && <div className="nx-detail-tabs" role="tablist" ref={strip} aria-label={`${ariaLabel} sekmeleri`}>
         {tabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} className={activeTab === tab.id ? "is-active" : undefined} onClick={() => onTabChange?.(tab.id)}>{tab.label}</button>)}
       </div>}
       {error && <div className="nx-detail-error" role="alert">{error}</div>}

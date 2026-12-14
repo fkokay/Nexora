@@ -289,7 +289,7 @@ export function CreditFacilityDetail({
                     {`${f.openScheduleCount} açık taksit`} · <span>planlanan toplam</span> {money(f.openScheduleTotal, f.currencyCode)}
                   </span>
                 </header>
-                <div className="dd-grid credit-table-wrap" role="region" aria-label={`${f.code} ödeme planı tablosu`} tabIndex={0}>
+                <div className="dd-grid credit-table-wrap nx-record-grid-frame" role="region" aria-label={`${f.code} ödeme planı tablosu`} tabIndex={0}>
                   <AdvancedDataGrid
                     hideSearch
                     enableRowSelection={false}
@@ -328,7 +328,7 @@ export function CreditFacilityDetail({
                 {f.movements.length === 0 ? (
                   <p className="fh-empty">Henüz kullandırım veya geri ödeme hareketi yok.</p>
                 ) : (
-                  <div className="dd-grid credit-table-wrap" role="region" aria-label={`${f.code} hareket tablosu`} tabIndex={0}>
+                  <div className="dd-grid credit-table-wrap nx-record-grid-frame" role="region" aria-label={`${f.code} hareket tablosu`} tabIndex={0}>
                     <AdvancedDataGrid
                       hideSearch
                       enableRowSelection={false}
@@ -376,7 +376,7 @@ export function CreditFacilityDetail({
                         <span>Faiz tahakkuk önizlemesi</span> · {interest.from} – {interest.to} · {interest.dayCountConvention} ·{" "}
                         <span>henüz muhasebeleştirilmedi</span>
                       </p>
-                      <table className="dd-lines cf-interest-table">
+                      <table className="dd-lines cf-interest-table nx-record-grid-frame">
                         <thead>
                           <tr>
                             <th scope="col">Ay</th>
@@ -439,7 +439,7 @@ export function CreditFacilityDetail({
                         </strong>{" "}
                         · {effective.dayCountConvention}
                       </p>
-                      <div className="dd-lines-wrap" role="region" aria-label={`${f.code} etkin faiz itfa planı`} tabIndex={0}>
+                      <div className="dd-lines-wrap nx-record-grid-frame" role="region" aria-label={`${f.code} etkin faiz itfa planı`} tabIndex={0}>
                         <table className="dd-lines">
                           <thead>
                             <tr>

@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { authenticatedFetch } from "./authApi";
-import { AlertTriangle, CalendarClock, ShieldCheck, Wallet, XCircle } from "lucide-react";
+import { authenticatedFetch, sessionPreferenceOwner } from "./authApi";
+import { ShieldCheck } from "lucide-react";
 import type { GridExportActions } from "./AdvancedDataGrid";
 import { PageCommandsSlot, documentOpenCommands } from "./commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
 import type { MenuCommand, PageCommands } from "./commands/types";
-import { ListSummaryCards } from "./list-page/ListSummaryCards";
-import { ListFooter } from "./list-page/ListFooter";
-import { ListPagination } from "./list-page/ListPagination";
+import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
+import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import { localDateString } from "./dateUtils";
 import "./list-page/list-page-v2.css";
 import "./document-detail/document-detail.css";
 import "./finance-hub.css";
 import "./payment-instruments.css";
-import { ListPageHeader } from "./list-page/ListPageHeader";
 import {
   DetailDrawer,
   DetailTabs,
@@ -21,16 +19,11 @@ import {
   formatAmount,
   formatDate,
 } from "./document-detail/DocumentDetailLayout";
-import {
-  portfolioCards,
-  type PortfolioTiles,
-} from "./payment-instruments/components/PaymentInstrumentMetrics";
-import { PaymentInstrumentListToolbar } from "./payment-instruments/components/PaymentInstrumentListToolbar";
+import { PaymentInstrumentFilters } from "./payment-instruments/components/PaymentInstrumentFilters";
 import {
   PAYMENT_INSTRUMENT_COLUMNS,
   PaymentInstrumentGrid,
 } from "./payment-instruments/components/PaymentInstrumentGrid";
-import { PaymentInstrumentSidePanel } from "./payment-instruments/components/PaymentInstrumentSidePanel";
 import { PaymentInstrumentDocument } from "./payment-instruments/components/PaymentInstrumentDocument";
 import type {
   Counterparty,
@@ -75,11 +68,7 @@ const initial = (direction: Direction = "Receivable"): Draft => ({
   notes: "",
 });
 
-function addDays(date: string, days: number) {
-  const [year, month, day] = date.split("-").map(Number);
-  const value = new Date(year, month - 1, day + days);
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-}
+
 
 /** Columns of the tenant's screen view restricted to the redesigned set; labels come from the new set. */
 function redesignedColumns(fields: ScreenField[] | null): ScreenField[] {
@@ -130,8 +119,8 @@ export default function PaymentInstrumentsPage({
   const [events, setEvents] = useState<InstrumentEvent[] | null>(null),
     [eventsLoading, setEventsLoading] = useState(false),
     [eventsError, setEventsError] = useState("");
-  const [tiles, setTiles] = useState<PortfolioTiles | null>(null),
-    [tilesLoading, setTilesLoading] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
   const [tabCounts, setTabCounts] = useState<Partial<Record<Direction, number>>>({}),
     [statusCounts, setStatusCounts] = useState<Partial<Record<Status, number>> | undefined>();
   // Bumped after every successful write so the counts and the history reload.
@@ -139,8 +128,7 @@ export default function PaymentInstrumentsPage({
   const [baseCurrency, setBaseCurrency] = useState("");
   const [focusAccount, setFocusAccount] = useState(0);
   const accountSelectRef = useRef<HTMLSelectElement>(null);
-  // list-v2: the page toolbar hosts the list's own tools (columns, pivot, export…).
-  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+  const listRequest = useRef(0);
   const gridExportRef = useRef<GridExportActions | null>(null);
   const isAdmin = role === "TenantAdmin";
 
@@ -163,6 +151,7 @@ export default function PaymentInstrumentsPage({
   );
 
   const load = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setError("");
     try {
@@ -196,65 +185,23 @@ export default function PaymentInstrumentsPage({
             ? "Erişim reddedildi (403). Oturumun firma üyeliği veya rolü finans hesaplarına erişemiyor."
             : "Finans hesapları alınamadı (" + accountRows.status + ").",
         );
-      const result = (await rows.json()) as PageResult;
+      const [result, financeAccounts] = await Promise.all([
+        rows.json() as Promise<PageResult>, accountRows.json() as Promise<FinanceAccount[]>,
+      ]);
+      if (request !== listRequest.current) return;
       setItems(result.items);
       setTotalCount(result.totalCount);
-      setAccounts(
-        ((await accountRows.json()) as FinanceAccount[]).filter(
-          (x) => x.isActive,
-        ),
-      );
+      setAccounts(financeAccounts.filter((account) => account.isActive));
     } catch (cause) {
-      setError((cause as Error).message);
+      if (request === listRequest.current) setError((cause as Error).message);
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   }, [token, page, direction, filter, kindFilter, searchTerm]);
   useEffect(() => {
     void load();
+    return () => { listRequest.current += 1; };
   }, [load]);
-
-  // Portfolio tiles: independent of the tab and chips. The list endpoint has no aggregate
-  // endpoint, so the figures come from page-size-1 calls that return the filtered summary.
-  useEffect(() => {
-    let cancelled = false;
-    const today = localDateString();
-    const soon = addDays(today, 30);
-    const query = (values: Record<string, string>) =>
-      fetchJson<PageResult>(
-        `/api/finance/payment-instruments/?${new URLSearchParams({ page: "1", pageSize: "1", ...values })}`,
-      );
-    setTilesLoading(true);
-    Promise.all([
-      query({ direction: "Receivable", status: "Portfolio" }),
-      query({ direction: "Payable", status: "Portfolio" }),
-      query({ direction: "Receivable", status: "Portfolio", dueFrom: today, dueTo: soon }),
-      query({ direction: "Payable", status: "Portfolio", dueFrom: today, dueTo: soon }),
-      query({ status: "Bounced" }),
-    ])
-      .then(([receivable, payable, soonReceivable, soonPayable, bounced]) => {
-        if (cancelled) return;
-        setTiles({
-          receivableOpen: receivable.summary.openByCurrency,
-          receivableOpenCount: receivable.totalCount,
-          payableOpen: payable.summary.openByCurrency,
-          payableOpenCount: payable.totalCount,
-          dueSoonCount: soonReceivable.totalCount + soonPayable.totalCount,
-          dueSoonReceivable: soonReceivable.summary.openByCurrency,
-          dueSoonPayable: soonPayable.summary.openByCurrency,
-          bouncedCount: bounced.totalCount,
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setTiles(null);
-      })
-      .finally(() => {
-        if (!cancelled) setTilesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchJson, revision]);
 
   // Tab and status-chip counts follow the type chip and the search, not the status chip.
   useEffect(() => {
@@ -329,7 +276,7 @@ export default function PaymentInstrumentsPage({
   useEffect(() => {
     if (openedId && !opened) setOpenedId(null);
   }, [openedId, opened]);
-  const selectedKey = opened?.id ?? selected?.id ?? "";
+  const selectedKey = opened?.id ?? "";
   useEffect(() => {
     if (!selectedKey) {
       setEvents(null);
@@ -356,14 +303,19 @@ export default function PaymentInstrumentsPage({
     };
   }, [fetchJson, selectedKey, revision]);
 
-  // ⋯ → Tahsil et without a chosen account: move the focus to the side column's account list.
+  // Explicit collection or payment opens the document to pick an account.
   useEffect(() => {
     if (!focusAccount) return;
-    const select = accountSelectRef.current;
-    if (!select) return;
-    select.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    select.focus({ preventScroll: true });
-  }, [focusAccount]);
+    // Let the command menu restore its own trigger before moving focus into the document.
+    const timer = window.setTimeout(() => {
+      const select = accountSelectRef.current;
+      if (!select) return;
+      select.scrollIntoView?.({ block: "nearest" });
+      select.focus({ preventScroll: true });
+      setFocusAccount(0);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [focusAccount, opened?.id]);
 
   const searchCounterparties = useCallback(
     async (query: string, forDirection: Direction) => {
@@ -388,13 +340,18 @@ export default function PaymentInstrumentsPage({
 
   // Runs while typing and on Enter. The API needs at least 2 characters, so a single
   // character is not applied; clearing the box clears the search.
-  function applySearch() {
+  const applySearch = useCallback(() => {
     const value = searchDraft.trim();
     if (value.length === 1 || value === searchTerm) return;
     setError("");
     setPage(1);
     setSearchTerm(value);
-  }
+    setSelectedId(null);
+  }, [searchDraft, searchTerm]);
+  useEffect(() => {
+    const timer = window.setTimeout(applySearch, 350);
+    return () => window.clearTimeout(timer);
+  }, [applySearch]);
   async function request<T>(
     path: string,
     method = "GET",
@@ -465,8 +422,7 @@ export default function PaymentInstrumentsPage({
     if (busy) return;
     const accountId = kind === "collect" ? collectAccount[item.id] : undefined;
     if (kind === "collect" && !accountId) {
-      // The account list lives in the side column: select the record and point there.
-      setSelectedId(item.id);
+      if (openedId !== item.id) openDocument(item);
       setError("Tahsilat/ödeme için finans hesabı seçin.");
       setFocusAccount((value) => value + 1);
       return;
@@ -586,7 +542,7 @@ export default function PaymentInstrumentsPage({
         return (
           <span className="pi-two">
             <span className="pi-number">
-              {/* The keyboard path to a row: a click selects the record for the side panel and İşlemler; Enter or a
+              {/* The keyboard path to a row: a click selects the record for İşlemler; Enter or a
                   double click opens it. */}
               <button
                 type="button"
@@ -703,6 +659,7 @@ export default function PaymentInstrumentsPage({
         if (target) openDocument(target);
       },
     },
+    refresh: { disabledReason: loading || busy ? "İşlem sürüyor…" : undefined, run: refresh },
     delete: deleteCommand,
     more: [...actionCommands(selected), csvExportCommand(gridExportRef)],
   };
@@ -714,99 +671,80 @@ export default function PaymentInstrumentsPage({
     delete: deleteCommand,
     more: actionCommands(opened),
   };
-  const pageRange = items.length
-    ? `${((page - 1) * PAGE_SIZE + 1).toLocaleString("tr-TR")}–${((page - 1) * PAGE_SIZE + items.length).toLocaleString("tr-TR")}`
-    : "0";
+  const filters = {
+    id: "payment-instruments-filters",
+    label: "Filtre",
+    open: filtersOpen,
+    leadingToggle: () => setFiltersOpen((value) => !value),
+    reset: {
+      label: "Sıfırla",
+      enabled: !!searchDraft || !!searchTerm || filter !== "All" || kindFilter !== "All",
+      run: () => {
+        setPage(1);
+        setSelectedId(null);
+        setFilter("All");
+        setKindFilter("All");
+        setSearchDraft("");
+        setSearchTerm("");
+      },
+    },
+    content: <PaymentInstrumentFilters
+      filter={filter}
+      kindFilter={kindFilter}
+      statusCounts={statusCounts}
+      totalCount={tabCounts[direction]}
+      onFilterChange={(value) => { setPage(1); setSelectedId(null); setFilter(value); }}
+      onKindFilterChange={(value) => { setPage(1); setSelectedId(null); setKindFilter(value); }}
+    />,
+  };
 
   return (
     <div className="page-content payment-instruments-page pi-page fh-page list-v2">
       {!showCreate && !opened && <PageCommandsSlot commands={commands} />}
-      <ListPageHeader
-        title="Çek ve senet"
-        description="Alınan ve verilen çek/senetleri vadeleri ve durum geçmişiyle izleyin."
-        count={loading && totalCount === 0 ? null : (tabCounts.Receivable ?? 0) + (tabCounts.Payable ?? 0) || totalCount}
-      />
-      {error && !opened && (
-        <div className="alert inline-alert" role="alert">
-          {error}
-          <button onClick={() => setError("")} aria-label="Uyarıyı kapat">
-            ×
-          </button>
-        </div>
-      )}
-      {notice && !opened && (
-        <div className="notice" role="status">
-          {notice}
-          <button onClick={() => setNotice("")} aria-label="Bildirimi kapat">
-            ×
-          </button>
-        </div>
-      )}
-      <ListSummaryCards
-        cards={portfolioCards(tiles, tilesLoading, {
-          icons: { open: Wallet, payable: Wallet, dueSoon: CalendarClock, bounced: tiles?.bouncedCount ? XCircle : AlertTriangle },
-          // Portföyde / Verilen filter the list with today's filters (direction tab + Portföyde status chip); the type
-          // chip and the search are cleared so the list shows what the card counts.
-          portfolioFilter: {
-            active: (side) => direction === side && filter === "Portfolio" && kindFilter === "All" && !searchTerm,
-            toggle: (side) => {
-              const on = direction === side && filter === "Portfolio" && kindFilter === "All" && !searchTerm;
-              setPage(1);
-              setSelectedId(null);
-              if (on) {
+      <div className="pi-workspace" hidden={!!opened}>
+        <NativeListWorkspace
+          title="Çek ve senet"
+          description="Alınan ve verilen çek/senetleri vadeleri ve durum geçmişiyle izleyin."
+          search={<NativeListSearch
+            label="Çek/senet no, portföy kodu veya cari ara"
+            placeholder="Çek/senet no, portföy kodu veya cari ara"
+            value={searchDraft}
+            onChange={(value) => setSearchDraft(value.slice(0, 100))}
+            onApply={applySearch}
+          />}
+          notices={<>
+            {error && !opened && <div className="alert inline-alert" role="alert">{error}<button onClick={() => setError("")} aria-label="Uyarıyı kapat">×</button></div>}
+            {notice && !opened && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Bildirimi kapat">×</button></div>}
+            <DetailTabs<Direction>
+              label="Yön"
+              value={direction}
+              onChange={(value) => {
+                if (value === direction) return;
+                setPage(1);
                 setFilter("All");
-                return;
-              }
-              setDirection(side);
-              setFilter("Portfolio");
-              setKindFilter("All");
-              setSearchDraft("");
-              setSearchTerm("");
-            },
-          },
-        })}
-      />
-      <DetailTabs<Direction>
-        label="Yön"
-        value={direction}
-        onChange={(value) => {
-          if (value === direction) return;
-          setPage(1);
-          setFilter("All");
-          setSelectedId(null);
-          setDirection(value);
-        }}
-        tabs={[
-          { key: "Receivable", label: "Alınan", count: tabCounts.Receivable },
-          { key: "Payable", label: "Verilen", count: tabCounts.Payable },
-        ]}
-      />
-      <div className="pi-layout">
-        <div className="pi-main">
-          <PaymentInstrumentListToolbar
-            searchDraft={searchDraft}
-            filter={filter}
-            kindFilter={kindFilter}
-            statusCounts={statusCounts}
-            totalCount={tabCounts[direction]}
-            onSearchDraftChange={setSearchDraft}
-            onSearch={applySearch}
-            onFilterChange={(value) => {
-              setPage(1);
-              setSelectedId(null);
-              setFilter(value);
-            }}
-            onKindFilterChange={(value) => {
-              setPage(1);
-              setSelectedId(null);
-              setKindFilter(value);
-            }}
-            onRefresh={refresh}
-            toolsSlotRef={setToolsSlot}
-          />
-          <section className="pi-list list-v2-list" aria-label="Çek ve senet listesi">
+                setSelectedId(null);
+                setDirection(value);
+              }}
+              tabs={[
+                { key: "Receivable", label: "Alınan", count: tabCounts.Receivable },
+                { key: "Payable", label: "Verilen", count: tabCounts.Payable },
+              ]}
+            />
+            <p className="fh-note pi-boundary">
+          <ShieldCheck size={14} aria-hidden="true" />
+          <span>Çek/senet işlemleri durum ve denetim geçmişi oluşturur. Tahsilat/ödeme banka veya kasa hareketi yazar; cari fatura tahsilatına otomatik mahsup yapmaz.</span>
+        </p>
+          </>}
+          filters={filters}
+          footer={<PagedTableFooter workspace page={page} pageSize={PAGE_SIZE} total={totalCount} meta={[]} loading={loading}
+            onPage={(value) => { setPage(value); setSelectedId(null); }}
+            refresh={{ id: "payment-instruments-refresh", label: "Yenile", kind: "normal", run: refresh, disabled: loading || busy }}
+            settings={<div className="list-workspace-settings" ref={setSettingsHost} />} />}
+        >
+          <section className="pi-list pi-workspace-list" aria-label="Çek ve senet listesi">
             <PaymentInstrumentGrid
-              toolbarContainer={toolsSlot}
+              settingsContainer={settingsHost}
+              settingsOwner={sessionPreferenceOwner(token)}
               fields={columns}
               items={items}
               loading={loading}
@@ -816,44 +754,8 @@ export default function PaymentInstrumentsPage({
               renderCell={renderCell}
               exportActionsRef={gridExportRef}
             />
-            <ListFooter hints="Tık seçer · Çift tık / Enter açar · İşlemler seçili kayda uygulanır">
-              {totalCount > PAGE_SIZE ? (
-                <span className="pi-pagination">
-                  <ListPagination page={page} total={totalCount} pageSize={PAGE_SIZE} loading={loading} onPageChange={setPage} />
-                </span>
-              ) : (
-                <span>
-                  <span>Gösterilen</span> <span>{`${pageRange} / ${totalCount.toLocaleString("tr-TR")}`}</span>
-                </span>
-              )}
-            </ListFooter>
           </section>
-          <p className="fh-note pi-boundary">
-            <ShieldCheck size={14} aria-hidden="true" />
-            <span>
-              Çek/senet işlemleri durum ve denetim geçmişi oluşturur. Tahsilat/ödeme
-              banka veya kasa hareketi yazar; cari fatura tahsilatına otomatik
-              mahsup yapmaz.
-            </span>
-          </p>
-        </div>
-        {/* While a record is open its surface has the history and the account list; the hidden panel stays empty. */}
-        <PaymentInstrumentSidePanel
-          item={opened ? null : selected}
-          events={events}
-          eventsLoading={eventsLoading}
-          eventsError={eventsError}
-          isAdmin={isAdmin}
-          baseCurrency={baseCurrency}
-          accounts={accounts}
-          accountId={selected ? collectAccount[selected.id] || "" : ""}
-          onAccountChange={(value) => {
-            if (!selected) return;
-            setCollectAccount((current) => ({ ...current, [selected.id]: value }));
-          }}
-          onClose={() => setSelectedId(null)}
-          accountSelectRef={opened ? undefined : accountSelectRef}
-        />
+        </NativeListWorkspace>
       </div>
       {opened && (
         <PaymentInstrumentDocument

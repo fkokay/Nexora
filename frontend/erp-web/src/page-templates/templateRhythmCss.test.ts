@@ -3,9 +3,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const css = readFileSync(resolve(process.cwd(), "src/page-templates/page-templates.css"), "utf8").replace(/\s+/g, " ");
+const listCss = readFileSync(resolve(process.cwd(), "src/page-templates/list-workspace.css"), "utf8").replace(/\s+/g, " ");
 
 // jsdom yerleşim ölçmez; ritim ve yükseklik kuralları CSS metninden doğrulanır.
 describe("kalıp dikey ritmi ve denetim yüksekliği", () => {
+  it("uses the same compact heading gap for native and embedded standard list shells", () => {
+    const shell = '#root .app-shell :is(.tenant-custom-page, .native-list-page):is([data-flat-standard-list="customers"], [data-flat-standard-list="inventory-stock"], [data-flat-standard-list="standard-list"]) .list-template[data-list-workspace] > .page-shell';
+    expect(listCss).toContain(shell + " { row-gap: 8px; }");
+    expect(listCss).toContain(shell + " > .nx-page-heading { padding-block-end: 6px; }");
+    expect(listCss).toContain(shell + " > .page-shell-body > :is(.list-template-above, .list-template-below):empty { display: none; }");
+  });
   it("caps ordinary grid height without making short lists fill unused vertical space", () => {
     expect(css).toMatch(/\.advanced-grid:not\(\.is-fullscreen\) \.advanced-grid-scroll:not\(\.is-virtualized\) \{ height: auto; max-height: var\(--list-fill-h\); \}/);
     expect(css).toMatch(/\.advanced-grid:not\(\.is-fullscreen\) \.advanced-grid-scroll\.is-virtualized \{ height: var\(--list-fill-h\); max-height: var\(--list-fill-h\); \}/);

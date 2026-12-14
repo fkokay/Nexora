@@ -87,10 +87,15 @@ public static class PurchaseDeliveryNoteEndpoints
         });
 
         group.MapGet("/", async (ClaimsPrincipal user, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 50,
-            string? q = null,
+            string? q = null, DateOnly? dateFrom = null, DateOnly? dateTo = null, string? supplier = null, bool? hasReceipt = null,
             CancellationToken ct = default) =>
         {
             if (!TryTenant(user, out var tenantId)) return Results.Forbid();
+            if (dateFrom > dateTo)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
+            var supplierTerm = supplier?.Trim();
+            if (supplierTerm is { Length: > 150 })
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["supplier"] = ["Tedarikçi araması en fazla 150 karakter olabilir."] });
             page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
             var orders = await AccessibleOrdersAsync(user, tenantId, db, platformDb, ct);
             var orderIds = orders.Select(x => x.Id);
@@ -104,8 +109,23 @@ public static class PurchaseDeliveryNoteEndpoints
                     || x.PurchaseOrder.Supplier.Name.ToUpper().Contains(normalizedTerm)
                     || (x.PurchaseReceipt != null && x.PurchaseReceipt.Code.ToUpper().Contains(normalizedTerm)));
             }
+            if (dateFrom is { } from) query = query.Where(x => x.DocumentDate >= from);
+            if (dateTo is { } to) query = query.Where(x => x.DocumentDate <= to);
+            if (!string.IsNullOrEmpty(supplierTerm))
+            {
+                // SQL uses the tenant database collation for both operands (including Turkish dotted I).
+                // Keep the same case-insensitive behavior when exercising the endpoint with InMemory.
+                if (db.Database.IsSqlServer())
+                    query = query.Where(x => x.PurchaseOrder.Supplier.Name.Contains(supplierTerm)
+                        || x.PurchaseOrder.Supplier.Code.Contains(supplierTerm));
+                else
+                    query = query.Where(x => x.PurchaseOrder.Supplier.Name.Contains(supplierTerm, StringComparison.CurrentCultureIgnoreCase)
+                        || x.PurchaseOrder.Supplier.Code.Contains(supplierTerm, StringComparison.CurrentCultureIgnoreCase));
+            }
+            if (hasReceipt is { } linked) query = query.Where(x => x.PurchaseReceiptId.HasValue == linked);
             var total = await query.CountAsync(ct);
             var notes = await query.OrderByDescending(x => x.DocumentDate).ThenByDescending(x => x.CreatedAt)
+                .ThenBy(x => x.Id)
                 .Skip((page - 1) * pageSize).Take(pageSize).Select(x => new PurchaseDeliveryNoteView(
                     x.Id, x.DocumentNumber, x.DocumentDate, x.PurchaseOrderId, x.PurchaseOrder.Code,
                     x.PurchaseOrder.Supplier.Name, x.PurchaseReceiptId, x.PurchaseReceipt == null ? null : x.PurchaseReceipt.Code,

@@ -105,7 +105,8 @@ internal static partial class ErpOperationCatalog
 
         // ---- Tedarikçi irsaliyeleri (rows follow the caller's purchase order read rules on the server) ----
         yield return Read(PurchasingModule, "satinalma.irsaliye.listele", "Tedarikçi irsaliyelerini listele", "/api/purchasing/delivery-notes",
-            [Query("q", "text"), .. paging], Paged(Columns<PurchaseDeliveryNoteView>()));
+            [Query("q", "text"), Query("dateFrom", "date"), Query("dateTo", "date"), Query("supplier", "text"),
+                Query("hasReceipt", "bool"), .. paging], Paged(Columns<PurchaseDeliveryNoteView>()));
         yield return Read(PurchasingModule, "satinalma.irsaliye.getir", "Tedarikçi irsaliyesi getir", deliveryNote, [id],
             Record(Columns<PurchaseDeliveryNoteView>()));
         yield return Read(PurchasingModule, "satinalma.irsaliye.satirlari", "Tedarikçi irsaliyesinin satırları", deliveryNote, [id],

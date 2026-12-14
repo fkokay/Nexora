@@ -130,6 +130,35 @@ async function openVoucher(code: string) {
 // ---
 
 describe('Kur ve değerleme (characterization)', () => {
+  it('keeps the two common list tabs independent, resetting only real rate filters', async () => {
+    rates = [...rates, rate('r3', 'USD', '2026-11-16', 33, 'Arşiv banka kuru')];
+    await openPage();
+    expect(document.querySelector('.native-list-page .list-workspace-results')).not.toBeNull();
+    expect(document.querySelector('.nx-summary-item')).toBeNull();
+    const filters = screen.getByRole('complementary', { name: 'Filtre' });
+    const reset = within(filters).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    expect(screen.queryByText('Arşiv banka kuru')).toBeNull();
+    fireEvent.click(within(filters).getByRole('button', { name: /^Tüm geçmiş/ }));
+    const rateSearch = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Kur ara' });
+    fireEvent.change(rateSearch, { target: { value: 'Arşiv' } });
+    expect(screen.getByText('Arşiv banka kuru')).toBeTruthy();
+    await showTab('Değerleme fişleri');
+    expect(screen.queryByRole('button', { name: 'Filtre paneli' })).toBeNull();
+    const voucherSearch = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Değerleme fişi ara' });
+    fireEvent.change(voucherSearch, { target: { value: 'bulunamaz' } });
+    expect(screen.queryByText('KDF-2026-0001')).toBeNull();
+    await showTab('Döviz kurları');
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Kur ara' }).value).toBe('Arşiv');
+    expect(screen.getByText('Arşiv banka kuru')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre' })).getByRole('button', { name: 'Sıfırla' }));
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Kur ara' }).value).toBe('');
+    expect(screen.queryByText('Arşiv banka kuru')).toBeNull();
+    await showTab('Değerleme fişleri');
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Değerleme fişi ara' }).value).toBe('bulunamaz');
+    expect(apiMock.mock.calls.some(([, , init]) => !!(init as RequestInit | undefined)?.method)).toBe(false);
+  });
+
   it('posts a manual rate with currency, date, numeric rate and source', async () => {
     await openPage();
     await enterRate('usd', '2026-11-18', '34.5', 'Banka satış kuru');

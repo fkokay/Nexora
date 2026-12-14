@@ -63,6 +63,7 @@ export default function PurchaseSupplierQuotesPage({
   // The row the user chose (click, ↑/↓); never an implicit first row.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
+  const [gridReset, setGridReset] = useState(0);
   const [detail, setDetail] = useState<{ id: string; quote: QuoteDetail | null; error: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
@@ -205,6 +206,15 @@ export default function PurchaseSupplierQuotesPage({
         </div>
       )}
       <SupplierQuotesFilters
+        filterReset={{ enabled: Boolean(search || filter || status), run: () => {
+          setSearch("");
+          setFilter("");
+          setStatus("");
+          setPage(1);
+          setSelectedId(null);
+          setTicked([]);
+          setGridReset((key) => key + 1);
+        } }}
         search={search}
         status={status}
         onSearchChange={setSearch}
@@ -226,6 +236,7 @@ export default function PurchaseSupplierQuotesPage({
       <div ref={panel.rootRef} className={`sales-list-body${listPanel ? " has-detail" : ""}`}>
         <section className="list-v2-list" aria-label="Tedarikçi teklif listesi">
           <SupplierQuotesTable
+            key={gridReset}
             items={items}
             fields={screenFields}
             loading={loading}

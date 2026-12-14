@@ -4,6 +4,19 @@
  * "-panel", "-card", "-badge", "-chip" and "-dialog" (global-components.css restyles every class containing them).
  */
 #root .list-v2 .bst-open-lines { color: var(--nx-warn); }
+#root .app-shell .bank-statements-page .native-list-page .nx-page-heading .list-v2-export-slot:empty { display: none; }
+#root .app-shell .bank-statements-page .native-list-page .nx-page-heading .list-workspace-search > input[type="search"] {
+  min-block-size: 0 !important;
+  block-size: 100%;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+}
+.bank-statements-page .native-list-page .list-workspace-search > svg { flex: none; }
+.bank-statements-page .list-workspace-pager .tenant-page-pager-meta > span + span { margin-inline-start: 8px; }
 
 /* Statement surface: the tabs sit at the top of the lines card, the grids reach its edges. */
 #root .bst-detail .dd-box > .dd-tabs { padding: 0 12px; border-bottom: 1px solid var(--nx-line); }

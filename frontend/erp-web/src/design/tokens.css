@@ -41,6 +41,9 @@
   --nx-radius-control: 6px;
   --nx-radius-card: 8px;
   --nx-control-h: 31px;
+  /* Standalone editor fields; keep the compact control size for grids/toolbars. */
+  --nx-record-field-h: 40px;
+  --nx-record-field-radius: 7px;
   --nx-row-h-dense: 30px;
   --nx-row-h-comfort: 38px;
 }

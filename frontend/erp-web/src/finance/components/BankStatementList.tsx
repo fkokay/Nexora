@@ -1,22 +1,14 @@
-import { useRef, useState } from "react";
-import { AlertTriangle, ListChecks } from "lucide-react";
+import { useId, useState } from "react";
 import type { BankStatement, BuiltInScreenLayoutField } from "../../erp-types";
+import { sessionPreferenceOwner } from "../../authApi";
 import { PageCommandsSlot } from "../../commands/PageCommandsSlot";
 import { focusedRecordId } from "../../commands/gridCommands";
 import type { MenuCommand, PageCommands } from "../../commands/types";
-import { ListChipGroup, ListToolbar } from "../../list-page/ListToolbar";
-import { ListSummaryCards, type SummaryCard } from "../../list-page/ListSummaryCards";
-import { ListFooter } from "../../list-page/ListFooter";
+import { NativeListSearch, NativeListWorkspace } from "../../list-page/NativeListWorkspace";
+import { WorkspaceFilterSelect } from "../../custom-page/WorkspaceFilterSelect";
 import { StatusTag } from "../../list-page/StatusTag";
 import SalesDocumentGrid from "../../sales/components/SalesDocumentGrid";
-import {
-  SalesListDetailEmpty,
-  SalesListDetailPanel,
-  SalesListPanelToggle,
-  SalesPanelFacts,
-  SalesPanelStats,
-} from "../../sales/components/SalesListDetailPanel";
-import { useStockDetailPanelOpen } from "../../inventory/components/InventoryStockDetailPanel";
+import { financePageTitles } from "../../financeCatalog";
 import { formatDate } from "../../document-detail/DocumentDetailLayout";
 import "../../sales/sales-list-v2.css";
 import "../finance-accounts.css";
@@ -112,9 +104,11 @@ const FIELDS: BuiltInScreenLayoutField[] = [
 ];
 const NUMBER_FIELDS = new Set(["openingBalance", "closingBalance", "matched"]);
 const CODE_FIELDS = new Set(["code"]);
-const WIDTHS: Record<string, number> = { code: 130, account: 220, currencyCode: 70, period: 180, openingBalance: 140, closingBalance: 140, matched: 110, status: 100 };
+const WIDTHS: Record<string, number> = { code: 104, account: 142, currencyCode: 77, period: 160, openingBalance: 95, closingBalance: 95, matched: 104, status: 83 };
 
 type Props = {
+  token?: string;
+  description?: string;
   /** The list is the visible screen (no statement or import form over it). */
   active: boolean;
   loading: boolean;
@@ -133,11 +127,12 @@ type Props = {
 };
 
 /**
- * Banka Ekstreleri (list type A, mockup 09 map): pending / unmatched-line cards from the loaded list, search and status
- * chips, checkbox list, detail panel and footer. A click makes a statement current; a double click / Enter / Aç / the
+ * The bank statement list uses the standard workspace. A click makes a statement current; double click / Enter / Aç / the
  * code opens it for reconciliation. Yeni imports a statement; Excel / CSV write the listed statements (same columns).
  */
 export function BankStatementList({
+  token,
+  description,
   active,
   loading,
   busy,
@@ -152,37 +147,15 @@ export function BankStatementList({
   onImport,
   onExport,
 }: Props) {
-  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+  const filtersId = useId();
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [resetVersion, setResetVersion] = useState(0);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const panel = useStockDetailPanelOpen(active, rootRef);
   const current = visibleStatements.find((statement) => statement.id === currentId) ?? null;
 
-  const searched = searchBankStatements(statements, search);
-  const pendingCount = searched.filter((statement) => statement.status === "Imported").length;
   const allPending = statements.filter((statement) => statement.status === "Imported");
   const openLines = allPending.reduce((sum, statement) => sum + Math.max(0, statement.lineCount - statement.matchedLineCount), 0);
-  const cards: SummaryCard[] = [
-    {
-      id: "pending",
-      label: "Mutabakat bekleyen",
-      value: loading ? "—" : allPending.length.toLocaleString("tr-TR"),
-      icon: AlertTriangle,
-      tone: allPending.length > 0 ? "warn" : "primary",
-      hint: <span>tüm ekstreler</span>,
-      filterActive: status === "Imported",
-      onFilter: () => onStatusChange(status === "Imported" ? "" : "Imported"),
-    },
-    {
-      id: "open-lines",
-      label: "Eşleşmemiş satır",
-      value: loading ? "—" : openLines.toLocaleString("tr-TR"),
-      icon: ListChecks,
-      tone: openLines > 0 ? "warn" : "primary",
-      hint: <span>mutabakat bekleyen ekstreler</span>,
-    },
-  ];
 
   const selectReason = "Önce bir kayıt seçin";
   const emptyReason = "Listede ekstre yok";
@@ -248,73 +221,26 @@ export function BankStatementList({
     }
   };
 
-  const listPanel =
-    panel.open && active ? (
-      current ? (
-        <SalesListDetailPanel
-          label="Banka ekstresi özeti"
-          code={current.code}
-          title={current.accountName}
-          tags={
-            <>
-              <BankStatementStatusTag status={current.status} />
-              <StatusTag tone="off">{current.currencyCode}</StatusTag>
-            </>
-          }
-          tabs={[{ id: "summary", label: "Özet" }]}
-          tab="summary"
-          onTabChange={() => {}}
-          onOpen={() => onOpen(current)}
-          onClose={panel.close}
-          takeFocus={panel.takeFocus}
-        >
-          <SalesPanelStats
-            items={[
-              { label: "Açılış", value: statementAmount(current.openingBalance, current.currencyCode) },
-              { label: "Kapanış", value: statementAmount(current.closingBalance, current.currencyCode) },
-            ]}
-          />
-          <SalesPanelFacts
-            items={[
-              { label: "Dönem", value: `${formatDate(current.startDate)} – ${formatDate(current.endDate)}` },
-              { label: "Eşleşen satır", value: `${current.matchedLineCount} / ${current.lineCount}` },
-              { label: "Aktarıldı", value: formatDate(current.createdAt) },
-            ]}
-          />
-          <p className="sales-ld-muted">Satırlar ve mutabakat için Aç (Enter).</p>
-        </SalesListDetailPanel>
-      ) : (
-        <SalesListDetailEmpty label="Banka ekstresi özeti" text="Özetini görmek için listeden bir ekstre seçin." />
-      )
-    ) : null;
-
   return (
-    <>
+    <NativeListWorkspace title={financePageTitles["finance-statements"]} description={description}
+      search={<NativeListSearch label="Banka ekstresi ara" placeholder="Ekstre, hesap veya döviz" value={search} onChange={onSearchChange} />}
+      filters={{ id: filtersId, label: "Filtre", open: filtersOpen,
+        leadingToggle: () => setFiltersOpen(value => !value),
+        reset: { label: "Sıfırla", enabled: Boolean(search || status), run: () => {
+          onSearchChange("");
+          onStatusChange("");
+          setCurrentId(null);
+          setTicked([]);
+          setResetVersion(version => version + 1);
+        } },
+        content: <WorkspaceFilterSelect id={filtersId + "-status"} label="Durum" value={status}
+          placeholder="Tümü" choices={[{value: "Imported", label: "Bekliyor"}, {value: "Reconciled", label: "Mutabık"}]}
+          onChange={value => onStatusChange(value as BankStatementStatusFilter)} />,
+      }}>
       {active && <PageCommandsSlot commands={commands} />}
-      <ListSummaryCards cards={cards} />
-      <ListToolbar
-        search={search}
-        onSearchChange={onSearchChange}
-        searchLabel="Banka ekstresi ara"
-        searchPlaceholder="Ekstre, hesap veya döviz"
-        toolsSlotRef={setToolsSlot}
-        onRefresh={onRefresh}
-      >
-        <ListChipGroup
-          label="Durum"
-          value={status}
-          allowClear
-          onChange={(value) => onStatusChange(value as BankStatementStatusFilter)}
-          options={[
-            { value: "Imported", label: "Bekliyor", count: pendingCount },
-            { value: "Reconciled", label: "Mutabık", count: searched.length - pendingCount },
-          ]}
-        />
-        <SalesListPanelToggle open={panel.open} onToggle={panel.toggle} />
-      </ListToolbar>
-      <div ref={rootRef} className={`sales-list-body${listPanel ? " has-detail" : ""}`}>
-        <section className="list-v2-list fin-acc-list bst-list">
+      <section className="tenant-page-data-grid bst-list" aria-label="Banka ekstreleri">
           <SalesDocumentGrid
+            key={resetVersion}
             gridId="studio-finance-bank-statements-v2"
             hideExport
             fields={FIELDS}
@@ -328,7 +254,6 @@ export function BankStatementList({
             }
             search=""
             searchEmptyMessage=""
-            toolbarContainer={toolsSlot}
             renderCell={renderCell}
             ariaLabel="Banka ekstreleri"
             columnWidths={WIDTHS}
@@ -345,26 +270,16 @@ export function BankStatementList({
                 if (statement) onOpen(statement);
               },
             }}
-            footer={
-              <ListFooter hints="↑↓ gez · Boşluk işaretle · Enter aç · Çift tık aç · Ctrl+. detay paneli">
-                {ticked.length > 0 && (
-                  <span>
-                    <span>{ticked.length}</span> <span>seçili</span>
-                  </span>
-                )}
-                <span>
-                  <span>Gösterilen</span>{" "}
-                  <span>
-                    {visibleStatements.length.toLocaleString("tr-TR")} / {statements.length.toLocaleString("tr-TR")}
-                  </span>
-                </span>
-              </ListFooter>
-            }
+            workspace={{
+              settingsOwner: token ? sessionPreferenceOwner(token) : undefined,
+              refresh: { id: "refresh", kind: "normal", label: "Yenile", run: onRefresh, disabled: busy },
+              meta: [
+                { label: "Mutabakat bekleyen", value: loading ? "—" : allPending.length.toLocaleString("tr-TR") },
+                { label: "Eşleşmemiş satır", value: loading ? "—" : openLines.toLocaleString("tr-TR") },
+              ],
+            }}
           />
-        </section>
-        {listPanel}
-      </div>
-    </>
+      </section>
+    </NativeListWorkspace>
   );
 }
-

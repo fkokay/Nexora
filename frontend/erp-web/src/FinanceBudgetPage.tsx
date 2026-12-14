@@ -7,6 +7,7 @@ import "./credit-facilities.css";
 import "./finance-budget.css";
 import "./list-page/action-bar-list-pages.css";
 import {
+  BUDGET_DESCRIPTION,
   BudgetBoundaryNote,
   BudgetPageChrome,
 } from "./finance-budget/BudgetPageChrome";
@@ -320,6 +321,7 @@ export default function FinanceBudgetPage({
   return (
     <div className="finance-page finance-budget-page list-v2 fh-page cf-page fin-budget-page">
       <BudgetPageChrome
+        showHeader={admin && editing}
         plans={plans}
         loading={loading}
         error={selected && !(admin && editing) ? "" : error}
@@ -328,6 +330,8 @@ export default function FinanceBudgetPage({
       />
       {!(admin && editing) && (
         <BudgetPlanList
+          token={token}
+          description={BUDGET_DESCRIPTION}
           active={!selected}
           plans={plans}
           statusFilter={statusFilter}

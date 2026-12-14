@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
@@ -125,6 +125,26 @@ const createVisible = () => bar().querySelector<HTMLElement>('[data-command="new
 // ---
 
 describe('Doğrudan nakit bütçesi (characterization)', () => {
+  it('docks the plan status filter and resets without touching the separate forecast', async () => {
+    renderScreen(<DirectCashBudgetPage token="t" role="TenantAdmin" />);
+    await screen.findByRole('button', { name: 'Aç: Nakit planı 2026' });
+    const list = document.querySelector<HTMLElement>('.native-list-page')!;
+    const sidebar = within(within(list).getByRole('complementary', { name: 'Filtre' }));
+    const forecastBefore = document.querySelector('.fin-cash-forecast')?.textContent;
+    const callsBefore = fetchCalls.length;
+    expect(forecastBefore).toContain('125.000');
+    expect(list.querySelector('.list-workspace-pager')).not.toBeNull();
+    expect(list.querySelector('.advanced-grid-toolbar,.sales-list-detail,.nx-summary-card')).toBeNull();
+    fireEvent.click(sidebar.getByRole('combobox', { name: 'Durum' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Onaylı' }));
+    expect(within(list).queryByRole('button', { name: 'Aç: Nakit planı 2026' })).toBeNull();
+    expect(within(list).getByRole('button', { name: 'Aç: Onaylı nakit planı' })).toBeTruthy();
+    fireEvent.click(sidebar.getByRole('button', { name: 'Sıfırla' }));
+    expect(within(list).getByRole('button', { name: 'Aç: Nakit planı 2026' })).toBeTruthy();
+    expect(document.querySelector('.fin-cash-forecast')?.textContent).toBe(forecastBefore);
+    expect(fetchCalls.length).toBe(callsBefore);
+  });
+
   it('loads the plans, the 12-month forecast from this month and the screen view; opening a plan reads it', async () => {
     renderScreen(<DirectCashBudgetPage token="t" role="TenantAdmin" />);
     await settle(900);

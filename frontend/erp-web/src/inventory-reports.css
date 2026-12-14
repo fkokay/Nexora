@@ -34,12 +34,6 @@
   width: 100%;
 }
 
-.inventory-report-filters .inventory-report-check {
-  display: flex;
-  align-items: center;
-  min-width: 180px;
-}
-
 .inventory-report-totals {
   display: flex;
   flex-wrap: wrap;
@@ -64,3 +58,36 @@
 .foreign-trade-report-tabs button.active { border-color: var(--nx-line); background: var(--nx-surface); color: var(--nx-primary-strong); box-shadow: 0 1px 2px color-mix(in srgb, var(--nx-text) 8%, transparent); }
 html[data-theme="dark"] .foreign-trade-report-tabs { border-color: var(--erp-border); background: var(--erp-surface-soft); }
 html[data-theme="dark"] .foreign-trade-report-tabs button.active { border-color: var(--erp-border); background: var(--erp-surface); color: var(--nx-primary); }
+
+/* Report filters share the standard list rail, leaving the grid full-height. */
+.inventory-report-docked-filters { display: grid; gap: 10px; }
+.inventory-report-docked-filters > label { display: grid; gap: 6px; color: var(--nx-muted); font-size: 12px; font-weight: 550; }
+.inventory-report-docked-filters > label > input[type="date"] {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--nx-control-h);
+  padding: 0 8px; border: 1px solid var(--nx-line); border-radius: var(--nx-radius-control);
+  background: var(--nx-surface); color: var(--nx-text);
+}
+.inventory-report-docked-filters > .inventory-report-docked-check { display: flex; gap: 6px; align-items: center; }
+#root .app-shell .inventory-reports-page--workspace .nx-page-heading .list-v2-export-slot:empty { display: none; }
+#root .app-shell .inventory-reports-page--workspace .list-template[data-list-workspace] .nx-page-heading .list-workspace-search {
+  box-sizing: border-box;
+  height: 38px;
+}
+#root .app-shell .inventory-reports-page--workspace .list-template[data-list-workspace] .nx-page-heading .list-workspace-search > input[type="search"] {
+  min-block-size: 0 !important;
+  block-size: 100%;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+}
+#root .app-shell .inventory-reports-page--workspace .list-workspace-search > svg { flex: none; }
+
+@container nx-list-workspace (max-width: 500px) {
+  #root .app-shell .inventory-reports-page--workspace .nx-page-heading :is(.nx-page-heading__actions, .heading-actions),
+  #root .app-shell .inventory-reports-page--workspace .list-template[data-list-workspace] .nx-page-heading .list-workspace-search {
+    width: 100%;
+  }
+}

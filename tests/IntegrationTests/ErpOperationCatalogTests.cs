@@ -735,11 +735,12 @@ public sealed class ErpOperationCatalogTests
     };
 
     [Fact]
-    public void Collection_parameters_only_extend_three_operations()
+    public void Published_parameters_only_extend_explicitly_documented_operations()
     {
         var additions = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             ["stok.kart.olustur"] = ["customFields", "variants"],
+            ["stok.kategori.ekle"] = ["parentCategoryId"],
             ["stok.hareket.ekle"] = ["projectId", "tracking"],
             ["stok.kart.ozelAlanKaydet"] = ["values"],
             ["depo.olustur"] = ["customFields"],
@@ -756,6 +757,8 @@ public sealed class ErpOperationCatalogTests
             && !x.Name.StartsWith("disTicaret.", StringComparison.Ordinal)
             // The project lookup is a new selector operation; its q search parameter is part of the new contract.
             && x.Name != "proje.listele"
+            // Category reparenting is a new operation with its own contract in InventoryCategoriesStandardTests.
+            && x.Name != "stok.kategori.ustDegistir"
             // The definition lists (DefinitionListsTests) are new names with their own contract.
             && !x.Name.StartsWith("tanim.", StringComparison.Ordinal)
             && !ManufacturingSystemPagesTests.IsNewOperation(x.Name)

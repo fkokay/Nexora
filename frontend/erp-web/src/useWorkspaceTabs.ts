@@ -3,11 +3,11 @@ import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
 import { getInitialPage, isPersistablePage, readWorkspacePreferences, readWorkspaceTabs, workspaceStorageKey } from './workspace-storage'
 import { knownPageTitle, newSalesTabTitle } from './workspace-navigation'
-import { customerGroupsRailForPage, isWorkCenterPage, workCenterRailForPage, type CustomerGroupsRail, type WorkCenterRail, type WorkspaceMenuRail } from './shell/moduleMenus'
+import { sharedDefinitionRailForPage, isWorkCenterPage, workCenterRailForPage, type SharedDefinitionRail, type WorkCenterRail, type WorkspaceMenuRail } from './shell/moduleMenus'
 import { projectIdFromPage } from './operational-projects/projectWorkspace'
 import { CLOSE_PAGE_EVENT, forgetOpener, OPEN_PAGE_EVENT, RECORDS_DELETED_EVENT, pageParamsOf, setPageParams, tabRecordIds, usePageParams, type RecordsDeletedDetail, type WorkspaceOpenRequest } from './pageNavigation'
 
-type Tab = { id: string; label: string; workCenterRail?: WorkCenterRail; customerGroupsRail?: CustomerGroupsRail }
+type Tab = { id: string; label: string; workCenterRail?: WorkCenterRail; sharedDefinitionRail?: SharedDefinitionRail; customerGroupsRail?: "customers" | "modules" }
 type PendingOpen = { page: string; label?: string; sourceRail?: WorkspaceMenuRail }
 type Props = {
   standaloneStudio: boolean
@@ -78,18 +78,18 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     // The latest tabs, not the render's: a tab closed by an event just before this open (CLOSE_PAGE_EVENT) no longer counts.
     const { moduleTabs: openTabs, page: sourcePage } = latestTabs.current
     const workCenterRail = workCenterRailForPage(nextPage, sourceRail)
-    const customerGroupsRail = customerGroupsRailForPage(nextPage, sourceRail)
+    const sharedDefinitionRail = sharedDefinitionRailForPage(nextPage, sourceRail)
     if (!pendingCustomerAction && !openTabs.some(tab => tab.id === nextPage) && openTabs.length >= TAB_LIMIT) {
-      blockedOpen.current = { page: nextPage, label: labelOverride, sourceRail: workCenterRail ?? customerGroupsRail }
+      blockedOpen.current = { page: nextPage, label: labelOverride, sourceRail: workCenterRail ?? sharedDefinitionRail }
       setNotice(tabLimitNotice(locale))
       return false
     }
     clearTabLimitNotice()
     // A menu click can change the context of an already open tab. Do not replace the list's opener with its own form.
-    if ((workCenterRail || customerGroupsRail) && sourcePage !== nextPage && sourcePage !== 'manufacturing-work-center-create') {
+    if ((workCenterRail || sharedDefinitionRail) && sourcePage !== nextPage && sourcePage !== 'manufacturing-work-center-create') {
       openers.current.set(nextPage, sourcePage)
     }
-    const context = { ...(workCenterRail ? { workCenterRail } : {}), ...(customerGroupsRail ? { customerGroupsRail } : {}) }
+    const context = { ...(workCenterRail ? { workCenterRail } : {}), ...(sharedDefinitionRail ? { sharedDefinitionRail } : {}) }
     setActivePage(nextPage)
     setModuleTabs(current => current.some(tab => tab.id === nextPage)
       ? current.map(tab => tab.id === nextPage ? { ...tab, label: knownLabel || tab.label, ...context } : tab)
@@ -330,6 +330,6 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
 
   const activeTab = moduleTabs.find(tab => tab.id === page)
   const workCenterRail = workCenterRailForPage(page, activeTab?.workCenterRail)
-  const customerGroupsRail = customerGroupsRailForPage(page, activeTab?.customerGroupsRail)
-  return { page, setActivePage, setPage, moduleTabs, workCenterRail, customerGroupsRail, setModuleTabs, dirtyTabs, setDirtyTabs, notice, setNotice, closeModuleTab, closeTabForBlockedOpen, dismissNotice, tabLastUsed: tabLastUsed.current, confirmCloseModuleTab, pendingCloseTab, cancelCloseModuleTab: () => setPendingCloseTab(null), moveModuleTab, resetWorkspace }
+  const sharedDefinitionRail = sharedDefinitionRailForPage(page, activeTab?.sharedDefinitionRail ?? activeTab?.customerGroupsRail)
+  return { page, setActivePage, setPage, moduleTabs, workCenterRail, sharedDefinitionRail, setModuleTabs, dirtyTabs, setDirtyTabs, notice, setNotice, closeModuleTab, closeTabForBlockedOpen, dismissNotice, tabLastUsed: tabLastUsed.current, confirmCloseModuleTab, pendingCloseTab, cancelCloseModuleTab: () => setPendingCloseTab(null), moveModuleTab, resetWorkspace }
 }

@@ -211,7 +211,7 @@ export function FinanceAccountStatement({
             />
             <div className="fin-acc-tools" ref={setToolsSlot} />
           </div>
-          <div className="dd-grid">
+          <div className="dd-grid nx-record-grid-frame">
             <FinanceStudioGrid
               token={token}
               screenKey="finance-account-transactions"

@@ -33,6 +33,7 @@ export const english: Record<string, string> = {
   'Stok kartları yükleniyor…': 'Loading stock items…', 'Düzenlemeyi bitir': 'Finish editing', 'Grubu sil': 'Delete group',
   'Alan tanımları': 'Field definitions', '· sürüm geçmişi': '· version history', 'Hareket ekle': 'Add transaction',
   'Mal kabul bağlantısı yok': 'No linked purchase receipt', 'Siparişi aç': 'Open order',
+  'Mal kabul bağlantısı': 'Purchase receipt link',
   // Satınalma talepleri / teklifleri / siparişleri on the list and document type (Faz 4).
   'Satınalma talebi özeti': 'Purchase request summary', 'Satınalma teklifi özeti': 'Supplier quote summary',
   'Satınalma siparişi özeti': 'Purchase order summary', 'Satınalma talebi kayıtları': 'Purchase request records',

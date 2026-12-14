@@ -200,3 +200,57 @@ html[data-theme="dark"] .tenant-operational-settings-page .company-identity-valu
   .tenant-operational-settings-page .tenant-settings-commandbar { align-items: flex-start; flex-wrap: wrap; }
   .tenant-operational-settings-page .tenant-settings-commandbar>div:last-child { width: 100%; justify-content: flex-end; }
 }
+
+/* The routed company settings (separate permission checks) keep the same calm sidebar. */
+#root .app-shell .tenant-operational-settings-page {
+  --company-settings-rail: color-mix(in srgb, var(--nx-text) 5%, var(--nx-surface));
+  --company-settings-selected: color-mix(in srgb, var(--nx-text) 12%, var(--nx-surface));
+}
+#root .app-shell .tenant-operational-settings-page .tenant-settings-workbench {
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 22px;
+  padding: 12px;
+  background: var(--nx-surface);
+}
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav {
+  background: var(--company-settings-rail);
+  border: 0;
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: none;
+}
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button {
+  grid-template-columns: 25px minmax(0, 1fr);
+  min-height: 36px;
+  align-items: center;
+  padding: 5px 6px;
+  border: 0;
+  box-shadow: none;
+  color: var(--nx-text);
+}
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button:hover,
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button.active {
+  background: var(--company-settings-selected);
+}
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button .tenant-settings-nav-icon {
+  width: 25px; height: 25px; border-radius: 50%; color: var(--nx-text); background: transparent;
+}
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button.active .tenant-settings-nav-icon {
+  background: var(--nx-brand-accent); color: var(--nx-brand-ink);
+}
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button b { color: var(--nx-text); font-size: 13px; }
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button small,
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button em { color: var(--nx-muted); font-size: 11px; }
+#root .app-shell .tenant-operational-settings-page .tenant-settings-nav > button em {
+  grid-column: 2; text-align: start; white-space: normal;
+}
+#root .app-shell .tenant-operational-settings-page .tenant-settings-detail {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+@media (max-width: 760px) {
+  #root .app-shell .tenant-operational-settings-page .tenant-settings-workbench { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #root .app-shell .tenant-operational-settings-page .tenant-settings-detail { min-height: 0; }
+}

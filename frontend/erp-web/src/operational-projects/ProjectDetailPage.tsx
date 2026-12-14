@@ -446,7 +446,7 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                     hideSearch
                     selectable
                     hideExportCommand
-                    className="op-project-detail-grid"
+                    className="op-project-detail-grid nx-record-grid-frame"
                     gridId="operational-project-tasks"
                     {...screenViewGridDefaults(visibleTaskFields, field => taskColumnWidths[field.key])}
                   >
@@ -612,7 +612,7 @@ export default function ProjectDetailPage({ token, projectId, tabKey, locale, on
                   hideSearch
                   selectable
                   hideExportCommand
-                  className="op-project-detail-grid"
+                  className="op-project-detail-grid nx-record-grid-frame"
                   gridId="operational-project-time-entries"
                   {...screenViewGridDefaults(visibleTimeFields, field => timeColumnWidths[field.key])}
                 >

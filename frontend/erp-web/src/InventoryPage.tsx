@@ -1651,17 +1651,21 @@ export function InventoryPage({
       setBusy(false);
     }
   }
+  const [transferGridReset, setTransferGridReset] = useState(0);
+  const latestTransferPageRequest = useRef(0);
   async function loadTransfers(page = transferPage) {
+    const request = ++latestTransferPageRequest.current;
     try {
       const result = await api<InventoryTransferPage>(
         `/api/warehouses/transfers?page=${page}&pageSize=50`,
         token,
       );
+      if (request !== latestTransferPageRequest.current) return;
       setTransfers(result.items);
       setTransferPage(result.page);
       setTransferTotal(result.totalCount);
     } catch (e) {
-      setError((e as Error).message);
+      if (request === latestTransferPageRequest.current) setError((e as Error).message);
     }
   }
   async function openTransfer(transfer: InventoryTransfer) {
@@ -2583,6 +2587,13 @@ export function InventoryPage({
                 setInventoryPage(1);
               }}
               onToggleBelowMinimum={toggleBelowMinimum}
+              filterReset={{
+                enabled: !!stockSearch || belowMinimumOnly || warehouseId !== (section === "inventory-cost" ? warehouses.find((row) => row.isActive)?.id || "" : ""),
+                run: () => {
+                  setWarehouseId(section === "inventory-cost" ? warehouses.find((row) => row.isActive)?.id || "" : "");
+                  setStockSearch(""); setBelowMinimumOnly(false); setInventoryPage(1);
+                },
+              }}
               onApplyFilters={() => void loadBalances()}
               toolsSlotRef={section === "inventory-stock" ? setStockToolsSlot : setListToolsSlot}
               extra={section === "inventory-stock" ? stockList.panelToggle : undefined}
@@ -2632,6 +2643,14 @@ export function InventoryPage({
           {section === "inventory-transfers" && (
             <div className="warehouse-management">
               <ListToolbar
+                filterReset={{ enabled: !busy && !selectedTransfer && Boolean(transferSearch || transferStatusFilter), run: () => {
+                  setTransferSearch("");
+                  setTransferStatusFilter("");
+                  transferList.grid.onCurrentRowChange(null);
+                  transferList.grid.onSelectionChange([]);
+                  setTransferGridReset((key) => key + 1);
+                  void loadTransfers(1);
+                } }}
                 search={transferSearch}
                 onSearchChange={setTransferSearch}
                 searchLabel="Transfer ara"
@@ -2651,6 +2670,7 @@ export function InventoryPage({
                 />
               </ListToolbar>
               <InventoryTransferGrid
+                key={transferGridReset}
                 fields={visibleTransferFields}
                 transfers={visibleTransfers}
                 busy={busy}

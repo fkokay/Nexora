@@ -323,6 +323,7 @@ const actionVerbs: Record<string, string> = {
   "cash-flow-classified": "nakit akışı sınıflandırıldı",
   "change-requested": "değişiklik istendi",
   changed: "değiştirildi",
+  "parent-changed": "üst kategorisi değiştirildi",
   checked: "kontrol edildi",
   completed: "tamamlandı",
   "component-preview": "bileşen önizlemesi görüntülendi",

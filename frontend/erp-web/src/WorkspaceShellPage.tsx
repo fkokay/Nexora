@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
+  PanelLeftClose, PanelLeftOpen, LayoutGrid,
   Eye,
   EyeOff,
   Home,
@@ -34,8 +35,8 @@ import {
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import type { Tenant, Theme } from "./erp-types";
 import { workbenchRailItems, type WorkbenchRailItem } from "./shell/railItems";
-import { isWorkCenterPage, moduleForPage, workCenterRailForPage, type CustomerGroupsRail, type WorkCenterRail, type WorkspaceMenuRail } from "./shell/moduleMenus";
-import { WorkspaceSubNav } from "./shell/WorkspaceSubNav";
+import { isWorkCenterPage, moduleForPage, moduleMenus, subNavRows, workCenterRailForPage, type SharedDefinitionRail, type WorkCenterRail, type WorkspaceMenuRail } from "./shell/moduleMenus";
+import { MenuFlyout, WorkspaceSubNav } from "./shell/WorkspaceSubNav";
 import { ShellNoticeToast } from "./shell/ShellNoticeToast";
 type ApiRequest = typeof import("./erpApi").api;
 
@@ -59,13 +60,16 @@ const standardListPages = new Set([
   "business-rules", "screen-views", "access", "audit", "reports", "integrations",
 ]);
 
-function WorkspaceRail({
+export function WorkspaceRail({
   page,
   locale,
   token,
   role,
   hiddenPages,
   sourceRail,
+  pageLabels,
+  activatedModuleMenuItems,
+  onSelectModule,
   onNavigate,
 }: {
   page: string;
@@ -74,8 +78,79 @@ function WorkspaceRail({
   role: string;
   hiddenPages?: ReadonlySet<string>;
   sourceRail?: WorkspaceMenuRail;
-  onNavigate: (page: string, label?: string) => void;
+  pageLabels: GlobalSearchResult[];
+  activatedModuleMenuItems: ActiveModuleMenuItem[];
+  onSelectModule: (item: ModuleMenuSelection) => void;
+  onNavigate: Navigate;
 }) {
+  const english = locale === "en";
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem("nexora.workspace-menu") === "compact"; }
+    catch { return false; }
+  });
+  const [mobile, setMobile] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches);
+  const [open, setOpen] = useState<{ id: string; anchor: HTMLButtonElement; pinned: boolean } | null>(null);
+  const railRef = useRef<HTMLElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const idPrefix = useId();
+  const compact = mobile || collapsed;
+  const cancelClose = () => window.clearTimeout(closeTimer.current);
+  const closeSoon = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setOpen(current => current?.pinned ? current : null), 180);
+  };
+  useEffect(() => {
+    const query = window.matchMedia?.("(max-width: 760px)");
+    if (!query) return;
+    const change = () => { setMobile(query.matches); setOpen(null); };
+    query.addEventListener?.("change", change);
+    return () => query.removeEventListener?.("change", change);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!railRef.current?.contains(event.target as Node)) setOpen(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setOpen(null);
+      open.anchor.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  useEffect(() => { setOpen(null); }, [token]);
+  const toggleCompact = () => {
+    const next = !collapsed;
+    cancelClose();
+    setOpen(null);
+    setCollapsed(next);
+    try { localStorage.setItem("nexora.workspace-menu", next ? "compact" : "expanded"); } catch { /* storage may be off */ }
+  };
+  const reveal = (id: string, anchor: HTMLButtonElement, pinned: boolean, moveFocus = false) => {
+    cancelClose();
+    setOpen(current => current?.id === id && current.pinned && pinned && !moveFocus
+      ? null
+      : { id, anchor, pinned });
+    if (moveFocus) requestAnimationFrame(() => document.getElementById(idPrefix + "-" + id)?.querySelector<HTMLElement>("button")?.focus());
+  };
+  const navigateFromMenu: Navigate = (nextPage, label, rail) => {
+    if (compact) {
+      open?.anchor.focus();
+      setOpen(null);
+    }
+    onNavigate(nextPage, label, rail);
+  };
+  const submenuProps = { page, locale, token, pageLabels, hiddenPages, sourceRail, onNavigate: navigateFromMenu,
+    onSelectModule: (selection: ModuleMenuSelection) => {
+      if (compact) { open?.anchor.focus(); setOpen(null); }
+      onSelectModule(selection);
+    }, activatedModuleMenuItems };
   const defaultOrder = workbenchRailItems.map((item) => item.id);
   const [order, setOrder] = useState(defaultOrder);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -109,6 +184,7 @@ function WorkspaceRail({
   const pageRailId = moduleForPage(page, sourceRail)?.railId;
   const isActive = (item: WorkbenchRailItem) => (exactItem ? item.page === page : item.id === pageRailId);
   const startEditing = () => {
+    setOpen(null);
     setDraftOrder(order);
     setDraftHidden(hidden);
     setPreferenceError("");
@@ -142,43 +218,86 @@ function WorkspaceRail({
     }
   };
   return (
-    <aside className="workspace-rail">
-      <span className="workspace-rail-brand" title="Nexora ERP" aria-hidden="true"><Link2 size={16} /></span>
-      <nav aria-label={locale === "en" ? "Main navigation" : "Ana menü"}>
+    <aside ref={railRef} className="workspace-rail" data-menu-compact={compact}
+      onPointerEnter={cancelClose} onPointerLeave={compact && !mobile ? closeSoon : undefined}>
+      <div className="workspace-rail-logo"><span className="workspace-rail-brand" aria-hidden="true"><Link2 size={17} /></span><b>Nexora ERP</b></div>
+      <nav className="workspace-rail-nav" aria-label={english ? "Main navigation" : "Ana menü"}>
         {visibleItems.map((item) => {
           const Icon = item.icon;
-          const label = item.label[locale === "en" ? 1 : 0];
-          const active = isActive(item);
+          const label = pageLabels.find(entry => entry.page === item.page && entry.label)?.label;
           const name = item.id === "customer-create"
-            ? (locale === "en" ? "Create customer card" : "Cari Kart Oluştur")
+            ? (english ? "Create customer card" : "Cari Kart Oluştur")
             : item.id === "inventory-stock-create"
-              ? (locale === "en" ? "Create stock card" : "Stok Kartı Oluştur")
-              : label;
+              ? (english ? "Create stock card" : "Stok Kartı Oluştur")
+              : item.id === "projects" ? label ?? item.label[english ? 1 : 0] : item.label[english ? 1 : 0];
+          const active = isActive(item);
+          const module = moduleMenus.find(menu => menu.railId === item.id);
+          const hasMenu = !!module && subNavRows(module, hiddenPages).length > 0;
+          const expanded = hasMenu && open?.id === item.id;
+          const menuId = idPrefix + "-" + item.id;
+          const panel = expanded && <WorkspaceSubNav {...submenuProps} railOverride={item.id}
+            mode={compact ? "flyout" : "inline"} narrow={mobile} id={menuId} />;
           return (
-            <button
-              type="button"
-              key={item.id}
-              className={`workspace-rail-item${active ? " active" : ""}`}
-              aria-current={active ? "page" : undefined}
-              aria-label={name}
-              title={name}
-              // Sekme, menüdeki modül adını ("Satış") değil açılan ekranın kendi başlığını ("Satış Faturaları") taşır.
-              onClick={() => onNavigate(item.page)}
-            >
-              <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
-            </button>
+            <div className="workspace-rail-entry" key={item.id}>
+              <button type="button" className={`workspace-rail-item${active ? " active" : ""}`}
+                aria-current={active ? "page" : undefined} aria-label={name} title={compact && !hasMenu ? name : undefined}
+                aria-expanded={hasMenu ? expanded : undefined} aria-controls={expanded ? menuId : undefined}
+                onPointerEnter={compact && !mobile ? event => {
+                  if (event.pointerType !== "mouse" || open?.pinned) return;
+                  if (hasMenu) reveal(item.id, event.currentTarget, false); else setOpen(null);
+                } : undefined}
+                onKeyDown={hasMenu ? event => {
+                  if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    reveal(item.id, event.currentTarget, true, true);
+                  }
+                } : undefined}
+                onClick={event => {
+                  if (hasMenu) reveal(item.id, event.currentTarget, true, event.detail === 0 && !expanded);
+                  else { setOpen(null); onNavigate(item.page); }
+                }}>
+                <Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{name}</span>
+                {hasMenu && <ChevronRight className="workspace-rail-chevron" size={13} aria-hidden="true" />}
+              </button>
+              {expanded && (compact
+                ? <MenuFlyout anchor={open.anchor} rail narrow={mobile} onEnter={cancelClose}>{panel}</MenuFlyout>
+                : panel)}
+            </div>
           );
         })}
+        <div className="workspace-rail-entry workspace-rail-custom-entry">
+          <button type="button" className="workspace-rail-item" aria-label={english ? "Custom" : "Özel"}
+            aria-expanded={open?.id === "custom"} aria-controls={open?.id === "custom" ? idPrefix + "-custom" : undefined}
+            onPointerEnter={compact && !mobile ? event => {
+              if (event.pointerType === "mouse" && !open?.pinned) reveal("custom", event.currentTarget, false);
+            } : undefined}
+            onKeyDown={event => {
+              if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                event.preventDefault(); reveal("custom", event.currentTarget, true, true);
+              }
+            }}
+            onClick={event => reveal("custom", event.currentTarget, true, event.detail === 0 && open?.id !== "custom")}>
+            <LayoutGrid size={18} aria-hidden="true" /><span>{english ? "Custom" : "Özel"}</span><ChevronRight className="workspace-rail-chevron" size={13} aria-hidden="true" />
+          </button>
+          <MenuFlyout anchor={open?.id === "custom" && compact ? open.anchor : null} rail narrow={mobile} onEnter={cancelClose}
+            inline={!compact} hidden={open?.id !== "custom"}>
+            <WorkspaceSubNav {...submenuProps} customOnly mode={compact ? "flyout" : "inline"} id={idPrefix + "-custom"} />
+          </MenuFlyout>
+        </div>
       </nav>
-      <button
-        type="button"
-        className="workspace-rail-edit"
-        aria-label={locale === "en" ? "Edit menu" : "Menüyü düzenle"}
-        title={locale === "en" ? "Edit menu" : "Menüyü düzenle"}
-        onClick={startEditing}
-      >
-        <SlidersHorizontal size={17} aria-hidden="true" />
-      </button>
+      {mobile && open && <div className="workspace-menu-mobile-scrim" aria-hidden="true"
+        onClick={() => { setOpen(null); open.anchor.focus(); }} />}
+      <div className="workspace-rail-footer">
+        {!mobile && <button type="button" className="workspace-rail-edit workspace-rail-toggle"
+          aria-label={collapsed ? (english ? "Expand menu" : "Menüyü aç") : (english ? "Collapse menu" : "Menüyü kapat")}
+          onClick={toggleCompact}>
+          {collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
+          <span>{collapsed ? (english ? "Expand" : "Aç") : (english ? "Collapse" : "Kapat")}</span>
+        </button>}
+        <button type="button" className="workspace-rail-edit" aria-label={english ? "Edit menu" : "Menüyü düzenle"} onClick={startEditing}>
+          <SlidersHorizontal size={17} aria-hidden="true" /><span>{english ? "Actions" : "Eylemler"}</span>
+        </button>
+      </div>
       {editing && (
         <div className="workspace-rail-editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(false); }}>
           <section className="workspace-rail-editor" role="dialog" aria-modal="true" aria-labelledby="workspace-rail-editor-title">
@@ -230,7 +349,7 @@ type Props = {
   developerModeOpen: boolean;
   moduleTabs: Tab[];
   workCenterRail?: WorkCenterRail;
-  customerGroupsRail?: CustomerGroupsRail;
+  sharedDefinitionRail?: SharedDefinitionRail;
   dirtyTabs: Set<string>;
   error: string;
   notice: string;
@@ -306,7 +425,7 @@ export function WorkspaceShellPage(props: Props) {
     developerModeOpen,
     moduleTabs,
     workCenterRail: tabWorkCenterRail,
-    customerGroupsRail: tabCustomerGroupsRail,
+    sharedDefinitionRail: tabSharedDefinitionRail,
     dirtyTabs,
     error,
     notice,
@@ -366,8 +485,8 @@ export function WorkspaceShellPage(props: Props) {
     requestApi,
   } = props;
   const workCenterRail = tenant.role === "TenantAdmin" ? tabWorkCenterRail : undefined;
-  const customerGroupsRail = tabCustomerGroupsRail === "customers" || tenant.role === "TenantAdmin" ? tabCustomerGroupsRail : undefined;
-  const sourceRail = workCenterRail ?? customerGroupsRail;
+  const sharedDefinitionRail = tabSharedDefinitionRail !== "modules" || tenant.role === "TenantAdmin" ? tabSharedDefinitionRail : undefined;
+  const sourceRail = workCenterRail ?? sharedDefinitionRail;
   const onNavigateWithinWorkCenters: Navigate = (nextPage, label) => {
     const rail = isWorkCenterPage(page) ? workCenterRail ?? "manufacturing" : "manufacturing";
     onNavigate(nextPage, label, workCenterRailForPage(nextPage, rail));
@@ -463,20 +582,9 @@ export function WorkspaceShellPage(props: Props) {
   return (
     <div className={`app-shell${standaloneStudio ? " standalone-studio" : ""}`}>
       {!standaloneStudio && (
-        <>
-          <WorkspaceRail page={page} locale={locale} token={token} role={tenant.role} hiddenPages={hiddenMenuPages} sourceRail={sourceRail} onNavigate={onNavigate} />
-          <WorkspaceSubNav
-            page={page}
-            locale={locale}
-            token={token}
-            pageLabels={globalSearchPages}
-            hiddenPages={hiddenMenuPages}
-            sourceRail={sourceRail}
-            onNavigate={onNavigate}
-            onSelectModule={onSelectModule}
-            activatedModuleMenuItems={activatedModuleMenuItems}
-          />
-        </>
+        <WorkspaceRail page={page} locale={locale} token={token} role={tenant.role} hiddenPages={hiddenMenuPages}
+          sourceRail={sourceRail} pageLabels={globalSearchPages} activatedModuleMenuItems={activatedModuleMenuItems}
+          onSelectModule={onSelectModule} onNavigate={onNavigate} />
       )}
       <main className="main-area">
         <WorkspaceTopbar

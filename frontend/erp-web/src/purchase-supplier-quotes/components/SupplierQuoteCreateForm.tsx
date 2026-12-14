@@ -241,7 +241,7 @@ export default function SupplierQuoteCreateForm({ token, onCancel, onCreated }: 
             </label>
           }
         >
-          <table className="dd-lines po-create-lines">
+          <table className="dd-lines po-create-lines nx-record-grid-frame">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>

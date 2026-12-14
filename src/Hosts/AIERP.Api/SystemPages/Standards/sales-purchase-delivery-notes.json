@@ -3,7 +3,7 @@
   "title": "Satınalma İrsaliyeleri",
   "description": "Tedarikçi belge numarası ve sipariş miktarlarını kaydedin; mal kabul öncesi veya sonrasında bağlantı kurun.",
   "module": "Satın Alma",
-  "version": 4,
+  "version": 5,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -329,6 +329,7 @@
           "search": true,
           "searchPlaceholder": "İrsaliye no, sipariş, tedarikçi veya mal kabul ara",
           "searchParam": "q",
+          "filters": ["documentDate|date|row||Belge tarihi", "supplier|text|row|supplier|Tedarikçi", "purchaseReceiptId|select|row|hasReceipt|Mal kabul bağlantısı"],
           "slot": "filters"
         }
       },
@@ -380,7 +381,9 @@
             "pricingState:PartlyFree=Kısmen bedelsiz",
             "pricingState:Free=Bedelsiz",
             "pricingState:Unpriced=Fiyatsız",
-            "pricingState:PartlyUnpriced=Kısmen fiyatsız"
+            "pricingState:PartlyUnpriced=Kısmen fiyatsız",
+            "purchaseReceiptId:true=Bağlı",
+            "purchaseReceiptId:false=Bağlantısı yok"
           ],
           "toneMap": [
             "Bedelsiz=info",
@@ -776,6 +779,10 @@
             "binding": "{{suzgec.q}}",
             "type": "text"
           },
+          {"name": "dateFrom", "binding": "{{suzgec.documentDate.min}}", "type": "date"},
+          {"name": "dateTo", "binding": "{{suzgec.documentDate.max}}", "type": "date"},
+          {"name": "supplier", "binding": "{{suzgec.supplier}}", "type": "text"},
+          {"name": "hasReceipt", "binding": "{{suzgec.hasReceipt}}", "type": "bool"},
           {
             "name": "page",
             "binding": "{{liste.sayfa}}",
@@ -943,5 +950,11 @@
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 5,
+      "set": [{"component": "suzgec", "prop": "filters", "from": [null]}],
+      "parameters": [{"query": "irsaliyeler", "names": ["dateFrom", "dateTo", "supplier", "hasReceipt"]}],
+      "append": [{"component": "liste", "prop": "valueLabels", "values": ["purchaseReceiptId:true=Bağlı", "purchaseReceiptId:false=Bağlantısı yok"]}]}
+  ]
 }

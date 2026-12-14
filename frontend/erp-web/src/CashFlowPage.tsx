@@ -600,7 +600,9 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
 
         {tab === "classification" && (
           <div className="cf-tabbody" role="tabpanel" aria-label="Hesap sınıflandırması">
-            <ListToolbar search={classQuery} onSearchChange={setClassQuery} searchLabel="Hesap ara" searchPlaceholder="Hesap kodu veya adı">
+            <ListToolbar search={classQuery} onSearchChange={setClassQuery} searchLabel="Hesap ara" searchPlaceholder="Hesap kodu veya adı"
+              filterReset={{ enabled: !!classQuery || classFilter !== (movedIds ? "moved" : "all"),
+                run: () => { setClassQuery(""); setClassFilter(movedIds ? "moved" : "all"); } }}>
               <ListChipGroup
                 label="Hesap filtresi"
                 value={classFilter}

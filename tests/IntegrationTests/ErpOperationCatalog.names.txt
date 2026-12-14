@@ -400,6 +400,7 @@ stok.kart.sil
 stok.kart.varyantlari
 stok.kategori.ekle
 stok.kategori.pasifeAl
+stok.kategori.ustDegistir
 stok.kategoriler
 stok.maliyet.kayitlari
 stok.maliyet.tersKayit

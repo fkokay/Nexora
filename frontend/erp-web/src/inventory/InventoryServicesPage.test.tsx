@@ -44,4 +44,21 @@ describe("Hizmet Kartları sayfası", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yeni stok kartı" }));
     expect(setPageParams).toHaveBeenLastCalledWith("inventory-stock-create", {});
   });
+  it("keeps a single labelled heading search and filters by the service barcode", async () => {
+    api.mockResolvedValue({ totalCount: 1, items: [
+      { id: "s1", code: "HZ.610.001", name: "Periyodik Bakim", barcode: "8690000001012", unitCode: "EA", isActive: true },
+    ] });
+    render(<InventoryServicesPage token="t" onNavigate={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "HZ.610.001" })).toBeTruthy();
+    const [search] = screen.getAllByRole("searchbox");
+    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+    expect(search).toBe(screen.getByRole("searchbox", { name: "Hizmet ara" }));
+    expect(search.closest(".inventory-services-page .nx-page-heading .list-workspace-search")).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: "no-match" } });
+    expect(screen.queryByRole("button", { name: "HZ.610.001" })).toBeNull();
+    fireEvent.change(search, { target: { value: "8690000001012" } });
+    expect(screen.getByRole("button", { name: "HZ.610.001" })).toBeTruthy();
+    expect(api).toHaveBeenCalledTimes(1);
+  });
 });

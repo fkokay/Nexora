@@ -245,6 +245,7 @@ export default function FixedAssetsPage({
       null,
     ),
     [assignmentView, setAssignmentView] = useState<ScreenView | null>(null);
+  const [assetGridReset, setAssetGridReset] = useState(0);
   const [assetSearch, setAssetSearch] = useState(""),
     [assetStatus, setAssetStatus] = useState("all"),
     [panelMode, setPanelMode] = useState<PanelMode>("summary"),
@@ -2161,6 +2162,13 @@ export default function FixedAssetsPage({
             defaultLayout={!assetListView?.id}
             loading={loading}
             busy={busy}
+            filterReset={{ label: en ? "Reset" : "Sıfırla", enabled: !busy && Boolean(assetSearch || assetStatus !== "all"), run: () => {
+              setAssetSearch("");
+              setAssetStatus("all");
+              setSelected(null);
+              setAssetGridReset((key) => key + 1);
+            } }}
+            resetGridKey={assetGridReset}
             search={assetSearch}
             status={assetStatus}
             selectedId={selected?.id ?? null}

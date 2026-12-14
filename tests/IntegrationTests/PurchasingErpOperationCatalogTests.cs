@@ -93,7 +93,7 @@ public sealed class PurchasingErpOperationCatalogTests
         { "satinalma.siparis.malKabulleri", "GET", "/api/purchasing/orders/{id}", "id:route:guid*", "list", "receipts", "" },
         { "satinalma.siparis.ozelAlanTanimlari", "GET", "/api/purchasing/orders/custom-fields", "", "list", null, "" },
         { "satinalma.siparis.ozelAlanDegerleri", "GET", "/api/purchasing/orders/{id}/custom-fields", "id:route:guid*", "list", null, "" },
-        { "satinalma.irsaliye.listele", "GET", "/api/purchasing/delivery-notes", "q:query:text,page:query:int,pageSize:query:int", "list", "items", "page,pageSize,totalCount" },
+        { "satinalma.irsaliye.listele", "GET", "/api/purchasing/delivery-notes", "q:query:text,dateFrom:query:date,dateTo:query:date,supplier:query:text,hasReceipt:query:bool,page:query:int,pageSize:query:int", "list", "items", "page,pageSize,totalCount" },
         { "satinalma.irsaliye.getir", "GET", "/api/purchasing/delivery-notes/{id}", "id:route:guid*", "record", null, "" },
         { "satinalma.irsaliye.satirlari", "GET", "/api/purchasing/delivery-notes/{id}", "id:route:guid*", "list", "lines", "" },
         { "satinalma.malKabul.sayfaliListe", "GET", "/api/purchasing/receipts", "page:query:int,pageSize:query:int", "list", "items", "page,pageSize,totalCount" },

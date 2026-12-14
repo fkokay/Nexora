@@ -554,3 +554,64 @@
 
 /* Görüntüle ile açılan salt okunur kayıt: alanlar kilitli; düzen fieldset yokmuş gibi kalır. */
 .rf-view-only { display: contents; margin: 0; padding: 0; border: 0; min-width: 0; }
+
+/* Keep the same surface on native editor fields. Do not re-size line editors, filters or composite controls. */
+#root .app-shell .record-form .rf-form .rf-group-body :where(label, .rf-field) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea):where(:not(.nx-record-grid-frame *, table *, [role="listbox"] *)) {
+  min-block-size: var(--nx-record-field-h);
+  border-radius: var(--nx-record-field-radius) !important;
+}
+#root .app-shell .record-form .rf-form .rf-group-body :where(label, .rf-field) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea):where(:not(.nx-record-grid-frame *, table *, [role="listbox"] *)):not(:focus, :user-invalid, [aria-invalid="true"], [readonly], :disabled) {
+  border-color: var(--nx-line) !important;
+}
+#root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:where(:not(table *, .nx-record-grid-frame *)) {
+  appearance: none;
+  box-sizing: border-box;
+  position: relative;
+  inline-size: 42px;
+  block-size: 22px;
+  flex: 0 0 42px;
+  margin: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: 999px;
+  background-color: var(--nx-line-soft);
+  cursor: pointer;
+}
+#root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:where(:not(table *, .nx-record-grid-frame *))::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 16px;
+  block-size: 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--nx-line);
+  border-radius: 50%;
+  background-color: var(--nx-surface);
+}
+#root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:where(:not(table *, .nx-record-grid-frame *)):checked {
+  border-color: var(--nx-brand-accent);
+  background-color: var(--nx-brand-accent);
+}
+#root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:where(:not(table *, .nx-record-grid-frame *)):checked::before {
+  inset-inline-start: auto;
+  inset-inline-end: 2px;
+}
+#root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: 2px;
+}
+#root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  #root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:where(:not(table *, .nx-record-grid-frame *)) {
+    appearance: auto;
+    inline-size: auto;
+    block-size: auto;
+    flex: initial;
+  }
+  #root .app-shell .record-form .rf-form label.rf-check > input[type="checkbox"]:where(:not(table *, .nx-record-grid-frame *))::before {
+    content: none;
+  }
+}

@@ -78,6 +78,21 @@ function menuItems() {
 }
 
 describe('CRM Fırsatları list', () => {
+  it('resets the applied stage and search, clearing the checked rows', async () => {
+    renderPage();
+    await settle();
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /^Teklif/ }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Akdeniz' } });
+    await waitFor(() => expect(requests.some(({url}) => url.includes('pageSize=50') && url.includes('stage=Proposal') && url.includes('q=Akdeniz'))).toBe(true));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tümünü seç' }));
+    fireEvent.click(reset);
+    await waitFor(() => expect(requests.filter(({url}) => url.includes('pageSize=50') && url.startsWith('/api/crm/opportunities/')).at(-1)?.url).toBe('/api/crm/opportunities/?page=1&pageSize=50'));
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Tümünü seç' }).checked).toBe(false);
+    expect(reset.disabled).toBe(true);
+  });
+
   it('the create form keeps save-and-new and clear reachable from the action bar', async () => {
     renderPage(true);
     await settle();

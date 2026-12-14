@@ -88,6 +88,7 @@ describe('kayıt kartı kutu genişliği', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/page-templates/page-templates.css'), 'utf8');
     expect(css).toMatch(/\.record-template-summary\s*\{[^}]*container:\s*record-summary\s*\/\s*inline-size/);
     expect(css).toMatch(/\.record-template-summary\[data-narrow\] \.tenant-page-record-header-fields\s*\{[^}]*flex:\s*1 0 100%/);
+    expect(css).toMatch(/\.record-template-summary\[data-narrow\] \.tenant-page-record-header-fields\s*\{[^}]*box-sizing:\s*border-box[^}]*margin:\s*0[^}]*padding-inline-start:/);
     expect(css).toMatch(/@container record-summary \(max-width:\s*480px\)/);
   });
 

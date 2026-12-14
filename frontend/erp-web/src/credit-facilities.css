@@ -208,8 +208,12 @@ html[data-theme="dark"] .credit-facilities-page .credit-state {
   max-width: none;
 }
 
-/* List (type A): the 30-day card lists one amount per currency; the footer carries the per-currency limit line. */
-#root .cf-page .cf-card-lines { display: flex; flex-direction: column; gap: 2px; }
+/* Refresh is visible in the pager; its action-bar registration still handles F5. */
+#root .cf-page .native-list-page .nx-action-bar :is([data-command="refresh"], .nx-action-bar__sep:has(+ [data-command="refresh"])) {
+  display: none;
+}
+
+/* List information keeps credit amounts separate by currency. */
 #root .cf-page .cf-overdue { color: var(--nx-bad); font-weight: 600; }
 #root .cf-page .cf-footer-currency { color: var(--nx-muted); font-variant-numeric: tabular-nums; }
 #root .cf-page .cf-footer-currency b { color: var(--nx-text); font-weight: 600; }

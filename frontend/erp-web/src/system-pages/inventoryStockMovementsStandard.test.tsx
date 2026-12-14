@@ -111,15 +111,18 @@ const gets = (path: string) => calls.filter((call) => call.method === 'GET' && c
 const summaryCalls = (path = BALANCES) => gets(path).filter((call) => query(call.url).has('stockItemId'));
 const transactionCalls = () => calls.filter((call) => call.url.includes('/transactions'));
 const filters = () => screen.getByRole('region', { name: 'Süzgeçler' });
-// Depo süzgeci "Daha fazla süzgeç" açılır panelindedir; panel kapalıysa açılır.
-const combo = (name: string) => {
-  const bar = within(filters());
-  if (!bar.queryByRole('combobox', { name })) fireEvent.click(bar.getByRole('button', { name: /Daha fazla süzgeç/ }));
-  return bar.getByRole('combobox', { name }) as HTMLInputElement;
-};
+// Each searchable filter exposes its trigger in the open sidebar; the options are portaled.
+const filterTrigger = (name: string) => within(filters()).getByRole('button', { name }) as HTMLButtonElement;
 const choose = async (name: string, option: RegExp) => {
-  fireEvent.click(combo(name));
-  fireEvent.click(await screen.findByRole('option', { name: option }, T));
+  const trigger = await waitFor(() => {
+    const button = filterTrigger(name);
+    expect(button.disabled).toBe(false);
+    return button;
+  }, T);
+  fireEvent.click(trigger);
+  const choices = await screen.findByRole('listbox', { name }, T);
+  fireEvent.click(await within(choices).findByRole('option', { name: option }, T));
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
 };
 const grid = () => document.querySelector('.tenant-page-data-grid') as HTMLElement | null;
 
@@ -145,12 +148,12 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
   it('opens with a hint and the stock / depot filters: no summary or movement read, no list', async () => {
     setup();
     expect(await screen.findByText(HINT, {}, T)).toBeTruthy();
-    await waitFor(() => expect(combo('Stok')).not.toBeNull(), T);
+    await waitFor(() => expect(filterTrigger('Stok').getAttribute('aria-haspopup')).toBe('listbox'), T);
     const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
     expect(panel.hasAttribute('hidden')).toBe(false);
     expect(screen.getByRole('button', { name: 'Filtre paneli' }).getAttribute('aria-expanded')).toBe('true');
-    expect(combo('Stok').getAttribute('placeholder')).toBe('Stok seçin');
-    expect(combo('Depo')).not.toBeNull();
+    expect(filterTrigger('Stok').textContent?.trim()).toBe('Stok seçin');
+    expect(filterTrigger('Depo').getAttribute('aria-haspopup')).toBe('listbox');
     expect(grid()).toBeNull();
     expect(summaryCalls()).toEqual([]);
     expect(transactionCalls()).toEqual([]);
@@ -195,10 +198,13 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(last().get('to')).toBe('2026-11-30'), T);
     expect(last().get('from')).toBe('2026-11-01');
     expect(last().get('page')).toBe('1');
-    const start = () => within(filters()).getByLabelText('Tarih başlangıç') as HTMLInputElement;
+    const beforeReset = transactionCalls().length;
     fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
     await screen.findByText(HINT, {}, T);
-    expect(start().value).toBe('');
+    expect((within(filters()).getByLabelText('Tarih başlangıç') as HTMLInputElement).value).toBe('');
+    expect((within(filters()).getByLabelText('Tarih bitiş') as HTMLInputElement).value).toBe('');
+    expect(filterTrigger('Stok').textContent?.trim()).toBe('Stok seçin');
+    expect(transactionCalls()).toHaveLength(beforeReset);
     calls = [];
     await choose('Stok', /Kalem/);
     await waitFor(() => expect(history().length).toBeGreaterThan(0), T);

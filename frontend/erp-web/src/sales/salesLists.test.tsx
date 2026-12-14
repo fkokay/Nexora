@@ -14,6 +14,7 @@ import SalesCustomerRequestsPage from '../sales-customer-requests/SalesCustomerR
 import SalesReturnsPage from '../SalesReturnsPage';
 import PurchaseReturnsPage from '../PurchaseReturnsPage';
 import { salesListTag } from './salesListStatus';
+import {setPageParams} from '../pageNavigation';
 import AdvancedDataGrid from '../AdvancedDataGrid';
 import { commandReason } from '../action-bar/commandReason';
 
@@ -60,12 +61,12 @@ const purchaseReturn = {
 };
 
 /** Overrides per test (e.g. a slow detail). */
-const overrides = new Map<string, () => unknown>();
+const overrides = new Map<string, (url: string) => unknown>();
 
 function respond(url: string): unknown {
   const path = url.split('?')[0];
   const override = overrides.get(path);
-  if (override) return override();
+  if (override) return override(url);
   if (path === '/api/warehouses/') return warehouses;
   if (path.startsWith('/api/screen-views/')) return { fields: [] };
   if (path.endsWith('/custom-fields') || path === '/api/hr/employees/' || path === '/api/finance/accounts') return [];
@@ -114,6 +115,7 @@ afterEach(() => {
   cleanup();
   apiMock.mockClear();
   overrides.clear();
+  setPageParams('sales-invoices', {});
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -178,6 +180,18 @@ describe('salesListTag', () => {
 });
 
 describe('Satış Faturaları list', () => {
+  it('offers reset only with a real customer scope and clears the server customer and search', async () => {
+    setPageParams('sales-invoices', { customerId: 'c1' });
+    renderScreen(<SalesInvoicesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
+    const latest = () => String(apiMock.mock.calls.filter(([url]) => String(url).startsWith('/api/sales/invoices/?')).at(-1)?.[0]);
+    await waitFor(() => expect(latest()).toContain('customerId=c1'));
+    fireEvent.change(screen.getAllByRole('searchbox')[0], { target: { value: 'Acme' } });
+    await waitFor(() => expect(latest()).toContain('q=Acme'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => expect(latest()).toBe('/api/sales/invoices/?q=&page=1&pageSize=25'));
+    expect(screen.queryByRole('button', { name: 'Sıfırla' })).toBeNull();
+  });
+
   it('shows the list type: cards from the page, checkbox column, tags, numbers, footer, no row menu', async () => {
     renderScreen(<SalesInvoicesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
     await settle();
@@ -290,6 +304,27 @@ describe('Satış Faturaları list', () => {
 });
 
 describe('Satış Teklifleri list', () => {
+  it('reset clears applied dates, status, query, and checkbox state to page one', async () => {
+    renderScreen(<SalesQuotesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
+    await settle();
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'İletildi' }));
+    fireEvent.change(screen.getByLabelText('Başlangıç'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('Bitiş'), { target: { value: '2026-11-23' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Acme' } });
+    const query = () => new URLSearchParams(String(apiMock.mock.calls.filter(([url]) => String(url).startsWith('/api/sales/quotes/?')).at(-1)?.[0]).split('?')[1]);
+    await waitFor(() => expect(query().get('dateFrom')).toBe('2026-11-01'));
+    expect(query().get('dateTo')).toBe('2026-11-23');
+    expect(query().get('status')).toBe('Sent');
+    expect(query().get('q')).toBe('Acme');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tümünü seç' }));
+    fireEvent.click(reset);
+    await waitFor(() => expect(query().toString()).toBe('q=&page=1&pageSize=25'));
+    expect(reset.disabled).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Tümünü seç' }).checked).toBe(false);
+  });
+
   it('keeps the status chips, uses tags and moves the row actions to İşlemler for the current row', async () => {
     renderScreen(<SalesQuotesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
     await settle();
@@ -332,6 +367,25 @@ describe('Satış Siparişleri list', () => {
 });
 
 describe('Satış İrsaliyeleri list', () => {
+  it('reset clears search and the uninvoiced server filter, ignoring the old response', async () => {
+    let releaseOld: (() => void) | undefined;
+    overrides.set('/api/sales/deliveries/', (url) => url.includes('unbilledOnly=true')
+      ? new Promise((resolve) => { releaseOld = () => resolve(page([delivery('late', 'Posted')])); })
+      : page([delivery('d1', 'Posted'), delivery('d2', 'Voided')]));
+    renderScreen(<SalesDeliveriesScreenPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
+    await settle();
+    const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
+    expect(reset.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Faturalanmamış/ }));
+    await waitFor(() => expect(releaseOld).toBeTypeOf('function'));
+    fireEvent.click(reset);
+    await waitFor(() => expect(apiMock.mock.calls.filter(([url]) => String(url).startsWith('/api/sales/deliveries/?')).at(-1)?.[0]).toBe('/api/sales/deliveries/?page=1&pageSize=25'));
+    await act(async () => releaseOld?.());
+    expect(within(grid()).getByText('I-d2')).toBeTruthy();
+    expect(within(grid()).queryByText('I-late')).toBeNull();
+    expect(reset.disabled).toBe(true);
+  });
+
   it('no implicit first row, Faturalanmamış filters with the existing query, the panel shows the chain', async () => {
     renderScreen(<SalesDeliveriesScreenPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
     await settle();

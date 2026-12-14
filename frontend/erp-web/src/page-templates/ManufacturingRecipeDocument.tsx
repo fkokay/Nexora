@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, loadAllPages } from "../erpApi";
+import { SearchMultiSelect } from "../custom-page/SearchSelectControl";
 import { PageShell, type ShellAction } from "./PageShell";
 import "./page-templates.css";
 import "./manufacturing-recipe-document.css";
@@ -85,11 +86,13 @@ export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string
 function RecipeGrid({ title, labels, rows, fields, onRows, max = 200, options = [], displayValue, workCenters = [] }: { title: string; labels: string[]; rows: Record<string, unknown>[]; fields: string[]; onRows: (rows: Record<string, unknown>[]) => void; max?: number; options?: { id: string; label: string }[]; displayValue?: (row: Record<string, unknown>) => string; workCenters?: WorkCenterOption[] }) {
   const update = (index: number, field: string, value: unknown) => onRows(rows.map((x, ix) => ix === index ? { ...x, [field]: value } : x));
   const centerField = title === "Rota";
-  return <section className="mrd-card" aria-label={title}><div className="mrd-card-head"><h2>{title}</h2><button type="button" disabled={rows.length >= max} onClick={() => onRows([...rows, Object.fromEntries(fields.map(x => [x, x === "eligibleWorkCenterIds" ? [] : ""]))])}>Satır ekle</button></div><div className="belge-grid-scroll"><table><thead><tr>{labels.map(x => <th key={x}>{x}</th>)}<th /></tr></thead><tbody>
+  return <section className="mrd-card" aria-label={title}><div className="mrd-card-head"><h2>{title}</h2><button type="button" disabled={rows.length >= max} onClick={() => onRows([...rows, Object.fromEntries(fields.map(x => [x, x === "eligibleWorkCenterIds" ? [] : ""]))])}>Satır ekle</button></div><div className="belge-grid-scroll nx-record-grid-frame"><table><thead><tr>{labels.map(x => <th key={x}>{x}</th>)}<th /></tr></thead><tbody>
     {rows.map((row, i) => <tr key={i}>{fields.map((field, j) => <td key={field}>
-      {field === "eligibleWorkCenterIds" && centerField ? <select multiple size={3} aria-label={`Alternatif iş merkezleri ${i + 1}`} value={(row.eligibleWorkCenterIds as string[] ?? []).filter(x => x !== row.workCenterId)} onChange={e => update(i, field, [...Array.from(e.currentTarget.selectedOptions, x => x.value), ...(row.workCenterId ? [String(row.workCenterId)] : [])])}>
-        {workCenters.filter(x => x.id !== row.workCenterId && (x.isActive || (row.eligibleWorkCenterIds as string[] ?? []).includes(x.id))).map(x => <option key={x.id} value={x.id}>{recordLabel(x)}{x.isActive ? "" : " (pasif)"}</option>)}
-      </select> : (field === "componentStockItemId" || (field === "workCenterId" && centerField)) ? <select aria-label={`${labels[j]} ${i + 1}`} value={String(row[field] ?? "")} onChange={e => {
+      {field === "eligibleWorkCenterIds" && centerField ? <SearchMultiSelect mode="both" label={`Alternatif iş merkezleri ${i + 1}`}
+        values={((row.eligibleWorkCenterIds ?? []) as string[]).filter((id) => id !== row.workCenterId)}
+        choices={workCenters.filter((x) => x.id !== row.workCenterId && (x.isActive || ((row.eligibleWorkCenterIds ?? []) as string[]).includes(x.id)))
+          .map((x) => ({ value: x.id, label: recordLabel(x) + (x.isActive ? "" : " (pasif)") }))}
+        maximum={19} onChange={(ids) => update(i, field, [...ids, ...(row.workCenterId ? [String(row.workCenterId)] : [])])} /> : (field === "componentStockItemId" || (field === "workCenterId" && centerField)) ? <select aria-label={`${labels[j]} ${i + 1}`} value={String(row[field] ?? "")} onChange={e => {
         if (field === "workCenterId") {
           const selected = e.target.value;
           onRows(rows.map((x, ix) => ix === i ? { ...x, workCenterId: selected,

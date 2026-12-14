@@ -173,7 +173,7 @@ export default function BudgetDetail({
       ) : tab === "accounts" ? (
         <AccountSummary selected={selected} baseCurrency={baseCurrency} currencyMismatch={currencyMismatch} money={money} />
       ) : (
-        <div className="ledger-list budget-ledger-wrap">
+        <div className="ledger-list budget-ledger-wrap nx-record-grid-frame">
           <AdvancedDataGrid
             className="customer-table budget-ledger"
             gridId="finance-budget-scenarios"
@@ -276,7 +276,7 @@ function AccountSummary({
     rows.set(line.accountId, row);
   }
   return (
-    <div className="table-scroll budget-account-summary">
+    <div className="table-scroll budget-account-summary nx-record-grid-frame">
       <table>
         <thead>
           <tr>

@@ -3,6 +3,7 @@ import { ListChipGroup, ListToolbar } from "../../list-page/ListToolbar";
 import { tradeStageFlow, type Direction, type TradeStatus } from "../types";
 
 type Props = {
+  filterReset?: { label?: string; enabled: boolean; run: () => void };
   query: string;
   direction: "All" | Direction;
   /** Counts shown on the direction chips; null while unknown. */
@@ -32,6 +33,7 @@ export function ForeignTradeFilters({
   onStageChange,
   statusLabel,
   onRefresh,
+  filterReset,
   toolsSlotRef,
 }: Props) {
   return (
@@ -42,6 +44,7 @@ export function ForeignTradeFilters({
       searchPlaceholder={localizedText("Referans ara…", "Search references…")}
       toolsSlotRef={toolsSlotRef}
       onRefresh={onRefresh}
+      filterReset={filterReset}
     >
       <ListChipGroup
         label={localizedText("Yön filtresi", "Filter by direction")}
