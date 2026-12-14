@@ -14,6 +14,7 @@ import "./customer-reports/customer-reports-list-v2.css";
 type BalanceRow = { customerId: string; code: string; name: string; type: string; currencyCode: string; debit: number; credit: number; balance: number; balanceDirection: string };
 type AgingRow = { customerId: string; code: string; name: string; currencyCode: string; notDue: number; days1To30: number; days31To60: number; days61To90: number; over90: number; total: number };
 type Invoice = { id: string; customerId: string; code: string; invoiceDate: string; dueDate: string; currencyCode: string; remaining: number };
+type CurrencyOption = { code: string; label: string };
 type Result<T> = { rows: T[]; total: number; page: number; pageSize: number; totals: Record<string, Record<string, number>>; invoices?: Invoice[] };
 const localToday = new Date();
 const today = `${localToday.getFullYear()}-${String(localToday.getMonth() + 1).padStart(2, "0")}-${String(localToday.getDate()).padStart(2, "0")}`;
@@ -29,18 +30,23 @@ const balanceColumns = ["Cari", "Tür", "Döviz", "Borç", "Alacak", "Bakiye (B/
 const typeLabel = (type: string) => ({ Customer: "Müşteri", Supplier: "Tedarikçi", Both: "Her ikisi", Dealer: "Bayi", Employee: "Personel" }[type] ?? type);
 const directionChoices = [{ value: "receivables", label: "Alacaklar" }, { value: "payables", label: "Borçlar" }];
 const typeChoices = [{ value: "all", label: "Tümü" }, { value: "customer", label: "Müşteri" }, { value: "supplier", label: "Tedarikçi" }, { value: "both", label: "Her ikisi" }];
+const hideZeroChoices = [{ value: "true", label: "Evet" }, { value: "false", label: "Hayır" }];
 const blank: Result<BalanceRow | AgingRow> = { rows: [], total: 0, page: 1, pageSize: 50, totals: {} };
 
 export function CustomerReportsPage({ token, report }: { token: string; report: "balances" | "aging" }) {
-  const [asOf, setAsOf] = useState(today), [currency, setCurrency] = useState(""), [type, setType] = useState("all"),
+  const [asOf, setAsOf] = useState(today), [currencyFilter, setCurrencyFilter] = useState({ session: token, value: "" }), [type, setType] = useState("all"),
     [direction, setDirection] = useState("receivables"), [hideZero, setHideZero] = useState(true), [search, setSearch] = useState(""),
     [queryState, setQueryState] = useState({ page: 1, pageSize: 50 }), [reload, setReload] = useState(0),
     [response, setResponse] = useState<{ key: string; session: string; data: Result<BalanceRow | AgingRow> | null; error?: string } | null>(null),
     [exporting, setExporting] = useState(false), [exportError, setExportError] = useState(""), [filtersOpen, setFiltersOpen] = useState(true),
     [selected, setSelected] = useState<(AgingRow & { opener: HTMLElement; requestKey: string; session: string }) | null>(null),
     [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
+  const [currencies, setCurrencies] = useState<{ session: string; options: CurrencyOption[]; failed?: boolean } | null>(null);
   const filtersId = useId();
   const aging = report === "aging";
+  const currency = currencyFilter.session === token ? currencyFilter.value : "";
+  const setCurrency = (value: string) => setCurrencyFilter({ session: token, value });
+  const currencyOptions = currencies?.session === token ? currencies : null;
   const resetPage = () => setQueryState((current) => ({ ...current, page: 1 }));
   const filterParams = new URLSearchParams({ asOfDate: asOf });
   if (currency.trim()) filterParams.set("currencyCode", currency.trim());
@@ -54,6 +60,16 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const loading = Boolean(asOf) && !current;
   const data = current?.data ?? blank;
   const error = current?.error;
+  useEffect(() => {
+    if (aging) return;
+    const abort = new AbortController();
+    void api<CurrencyOption[]>("/api/customers/currency-options", token, { signal: abort.signal }).then((options) => {
+      if (!abort.signal.aborted) setCurrencies({ session: token, options: Array.isArray(options) ? options : [] });
+    }, () => {
+      if (!abort.signal.aborted) setCurrencies({ session: token, options: [], failed: true });
+    });
+    return () => abort.abort();
+  }, [aging, reload, token]);
   useEffect(() => {
     if (!asOf) return;
     const abort = new AbortController();
@@ -119,8 +135,15 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
           <label>Tarih itibarıyla<input aria-label="Tarih itibarıyla" type="date" required value={asOf} onChange={(event) => select(setAsOf)(event.target.value)} /></label>
           <WorkspaceFilterSelect id={filtersId + "-scope"} label={aging ? "Yön" : "Cari türü"} value={aging ? direction : type}
             choices={aging ? directionChoices : typeChoices} placeholder="Tümü" clearable={false} onChange={select(aging ? setDirection : setType)} />
-          <label>Döviz<input aria-label="Döviz" value={currency} onChange={(event) => select(setCurrency)(event.target.value.toUpperCase())} placeholder="Tümü" maxLength={3} /></label>
-          {!aging && <label className="customer-report-checkbox"><input type="checkbox" checked={hideZero} onChange={(event) => { setHideZero(event.target.checked); resetPage(); }} /> Sıfır bakiyeleri gizle</label>}
+          {aging ? <label>Döviz<input aria-label="Döviz" value={currency} onChange={(event) => select(setCurrency)(event.target.value.toUpperCase())} placeholder="Tümü" maxLength={3} /></label>
+            : <>
+              <WorkspaceFilterSelect id={filtersId + "-currency"} label="Döviz" value={currency}
+                choices={(currencyOptions?.options ?? []).map(({ code, label }) => ({ value: code, label }))}
+                placeholder="Tümü" onChange={select(setCurrency)} />
+              {currencyOptions?.failed && <small role="status">Döviz seçenekleri yüklenemedi.</small>}
+              <WorkspaceFilterSelect id={filtersId + "-hide-zero"} label="Sıfır bakiyeleri gizle" value={String(hideZero)}
+                choices={hideZeroChoices} placeholder="Evet" clearable={false} onChange={select((value) => setHideZero(value === "true"))} />
+            </>}
         </div> }} footer={<>
         <PagedTableFooter workspace page={data.page} pageSize={queryState.pageSize} total={data.total} meta={[]} loading={loading}
           unavailable={!asOf || !!error || loading} onPage={(page) => setQueryState((previous) => ({ ...previous, page }))}
