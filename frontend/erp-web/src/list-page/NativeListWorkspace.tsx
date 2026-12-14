@@ -9,14 +9,14 @@ import "../page-templates/page-templates.css";
 import "../page-templates/list-workspace.css";
 
 /** Use the same list surface for code-owned pages without introducing a Studio layout. */
-export function NativeListWorkspace({ title, description, search, notices, commands, filters, footer, children }: {
-  title: string; description?: string; search?: ReactNode; notices?: ReactNode; commands?: ReactNode; children: ReactNode;
+export function NativeListWorkspace({ title, description, search, notices, commands, filters, footer, children, className }: {
+  title: string; description?: string; className?: string; search?: ReactNode; notices?: ReactNode; commands?: ReactNode; children: ReactNode;
   footer?: ReactNode;
   filters?: { id: string; label: string; open: boolean; content: ReactNode; leadingToggle?: () => void; reset: { label: string; enabled: boolean; run: () => void } };
 }) {
   const workspace = useRef<HTMLDivElement>(null);
   useListWorkspaceHeight(workspace, true);
-  return <div className="native-list-page" data-flat-standard-list="standard-list"><div className="list-template" data-list-workspace>
+  return <div className={className ? "native-list-page " + className : "native-list-page"} data-flat-standard-list="standard-list"><div className="list-template" data-list-workspace>
     <div className="page-shell">
       <ListPageHeader title={title} description={description} renderBelowHeading={(slot) =>
         <div className="page-shell-body">
