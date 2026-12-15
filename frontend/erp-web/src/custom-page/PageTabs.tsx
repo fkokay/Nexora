@@ -1,9 +1,12 @@
 import { useVisibleContentTab } from "../design/useVisibleContentTab";
-import { Fragment, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { CanvasTabsContext } from "../designer-canvas/anchorContext";
 import { displayText, interpolate, literalText, resolvePath, type PageScope } from "./pageBindings";
 
-const INVALID_CONTROL = ".tenant-page-input.is-invalid input, .tenant-page-input.is-invalid select";
+const INVALID_CONTROL = [
+  ".tenant-page-input.is-invalid :is(input:not([type=hidden]), select, textarea, button[aria-invalid=true]):not(:disabled)",
+  ".tenant-page-input [aria-invalid=true]:not(:disabled)",
+].join(", ");
 
 export type PageTab = { label: string; ids: string[]; count?: string };
 const TRAILING_BINDING = /^([^{}]*?)\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/;
@@ -46,6 +49,7 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
   const canvasTab = useContext(CanvasTabsContext)?.get(id);
   const [active, setActive] = useState(() => clamp(canvasTab?.index ?? defaultTab));
   const current = clamp(activeIndex ?? active);
+  const instanceId = useId();
   const strip = useRef<HTMLDivElement>(null);
   useVisibleContentTab(strip, current);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -108,8 +112,8 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
     event.preventDefault();
     choose(keys[event.key]);
   };
-  const tabId = (index: number) => `page-tabs-${id}-tab-${index}`;
-  const panelId = (index: number) => `page-tabs-${id}-panel-${index}`;
+  const tabId = (index: number) => `page-tabs-${id}-${instanceId}-tab-${index}`;
+  const panelId = (index: number) => `page-tabs-${id}-${instanceId}-panel-${index}`;
 
   return <section className="tenant-page-block tenant-page-tabs" style={style}>
     <div className="tenant-page-tablist" role="tablist" ref={strip} onKeyDown={onKeyDown}>

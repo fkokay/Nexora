@@ -151,3 +151,46 @@
 
 /* Keep native text legible in the existing dark theme; gold controls keep dark ink. */
 html[data-theme="dark"] #root .nx-page-heading { --nx-heading-title: var(--nx-text); }
+
+/* The customer facts stay under the identity as one compact group, separate from record actions. */
+#root .nx-page-heading--record .record-template-summary > .tenant-page-record-header[data-customer-facts] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 10px;
+}
+#root .nx-page-heading--record [data-customer-facts] > .tenant-page-record-header-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  width: min(100%, 420px);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, .76fr) minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-surface);
+}
+#root .nx-page-heading--record [data-customer-facts] > dl > div {
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 6px clamp(6px, 1.3vw, 11px);
+}
+#root .nx-page-heading--record [data-customer-facts] > dl > div + div {
+  border-inline-start: 1px solid var(--nx-line);
+}
+#root .nx-page-heading--record [data-customer-facts] > dl dt {
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#root .nx-page-heading--record [data-customer-facts] > dl dd {
+  color: var(--nx-heading-title);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#root .nx-page-heading--record [data-customer-facts] > .tenant-page-record-header-actions {
+  grid-column: 1 / -1;
+}

@@ -825,11 +825,9 @@ export default function IntegrationQueuePage({ token, requestApi }: Props) {
                     setSourcePreview(null);
                   }}
                 >
-                  <option value="">
-                    {sourceDocumentsLoading
+                  <option value="" hidden disabled>{sourceDocumentsLoading
                       ? tr("Belgeler yükleniyor…", "Loading documents…")
-                      : tr("Belge seçin", "Select a document")}
-                  </option>
+                      : tr("Belge seçin", "Select a document")}</option>
                   {sourceDocuments.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.number} ·{" "}

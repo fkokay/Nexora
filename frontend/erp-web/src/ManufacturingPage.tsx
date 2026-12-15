@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
 import type { ScreenColumnPin } from "./erp-types";
@@ -2392,7 +2393,7 @@ export default function ManufacturingPage({
                                           }
                                           required
                                         >
-                                          <option value="">Personel seçin</option>
+                                          <option value="" hidden disabled>Personel seçin</option>
                                           {employees.map((employee) => (
                                             <option key={employee.id} value={employee.id}>
                                               {employee.personnelCode} · {employee.fullName}
@@ -2896,7 +2897,7 @@ export default function ManufacturingPage({
                                 }
                                 required
                               >
-                                <option value="">İş merkezi seçin</option>
+                                <option value="" hidden disabled>İş merkezi seçin</option>
                                 {workCenters
                                   .filter((x) => x.isActive)
                                   .map((x) => (
@@ -2991,7 +2992,7 @@ export default function ManufacturingPage({
                                     }))
                                   }
                                 >
-                                  <option value="">Aile seçin</option>
+                                  <NativeSelectEmptyOption value={operation.setupFamilyCode}>Aile seçin</NativeSelectEmptyOption>
                                   {operation.setupFamilyCode && !setupFamilies.some(f => f.code === operation.setupFamilyCode) && <option value={operation.setupFamilyCode}>{operation.setupFamilyCode} (tanımsız / pasif)</option>}
                                   {setupFamilies.filter(f => f.isActive).map(f => <option key={f.code} value={f.code}>{f.code} · {f.name}</option>)}
                                 </select>
@@ -3244,7 +3245,7 @@ export default function ManufacturingPage({
                   onChange={(e) => setBomId(e.target.value)}
                   required
                 >
-                  <option value="">Reçete seçin</option>
+                  <option value="" hidden disabled>Reçete seçin</option>
                   {boms
                     .filter((x) => x.isActive)
                     .map((x) => (
@@ -3349,7 +3350,7 @@ export default function ManufacturingPage({
                       onChange={(e) => void selectSourceSalesOrder(e.target.value)}
                       required
                     >
-                      <option value="">Açık sipariş seçin</option>
+                      <option value="" hidden disabled>Açık sipariş seçin</option>
                       {sourceSalesOrders.map((order) => (
                         <option key={order.id} value={order.id}>
                           {order.code} · {order.customerName}
@@ -3365,7 +3366,7 @@ export default function ManufacturingPage({
                       required
                       disabled={!sourceSalesOrderId || sourceSalesOrderLines.length === 0}
                     >
-                      <option value="">Üretilecek mamul satırını seçin</option>
+                      <option value="" hidden disabled>Üretilecek mamul satırını seçin</option>
                       {sourceSalesOrderLines.map((line) => (
                         <option key={line.lineNumber} value={line.lineNumber}>
                           {line.stockCode} · {line.stockName} · kalan {line.remainingQuantity.toLocaleString("tr-TR")}
@@ -5248,7 +5249,7 @@ export default function ManufacturingPage({
                                 }))
                               }
                             >
-                              <option value="">Ürün reçetesi seçin</option>
+                              <NativeSelectEmptyOption value={mrpBomSelections[i] ?? ""}>Ürün reçetesi seçin</NativeSelectEmptyOption>
                               {boms
                                 .filter(
                                   (b) =>

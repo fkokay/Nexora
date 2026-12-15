@@ -21,6 +21,11 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets(route, {})).toBe(true);
   });
 
+  it("does not mount reference widgets on General Settings in any mode", () => {
+    expect(workspacePageUsesWidgets("settings", {})).toBe(false);
+    expect(workspacePageUsesWidgets("settings", { id, mode: "view" }, { kind: "published-page" })).toBe(false);
+  });
+
   it("preserves read-only mode without changing edit mode on the same card route", () => {
     expect(workspacePageUsesWidgets("customer-create", { customerId: id, mode: "view" })).toBe(true);
     expect(workspacePageUsesWidgets("customer-create", { customerId: id })).toBe(false);

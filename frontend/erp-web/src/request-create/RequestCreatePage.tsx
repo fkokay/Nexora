@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../design/NativeSelectEmptyOption";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PurchaseRequestFieldDefinition, StockItem, StockItemUnitConversion } from "../erp-types";
 import { api } from "../erpApi";
@@ -227,7 +228,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
         const value = draft.custom[field.code] ?? "";
         const update = (next: string) => setDraft((current) => ({ ...current, custom: { ...current.custom, [field.code]: next } }));
         return <label key={field.id}><span>{field.label}{field.isRequired && " *"}</span>{field.dataType === "Boolean"
-          ? <select required={field.isRequired} disabled={busy} value={value} onChange={(event) => update(event.target.value)}><option value="">{tr("Seçin", "Select")}</option><option value="true">{tr("Evet", "Yes")}</option><option value="false">{tr("Hayır", "No")}</option></select>
+          ? <select required={field.isRequired} disabled={busy} value={value} onChange={(event) => update(event.target.value)}><NativeSelectEmptyOption value={value} required={field.isRequired} clearLabel={tr("Seçimi temizle", "Clear selection")}>{tr("Seçin", "Select")}</NativeSelectEmptyOption><option value="true">{tr("Evet", "Yes")}</option><option value="false">{tr("Hayır", "No")}</option></select>
           : <input required={field.isRequired} disabled={busy} type={field.dataType === "Decimal" ? "number" : field.dataType === "Date" ? "date" : "text"} step={field.dataType === "Decimal" ? "any" : undefined} maxLength={field.dataType === "Text" ? field.maxLength : undefined} value={value} onChange={(event) => update(event.target.value)} />}
         </label>;
       })}

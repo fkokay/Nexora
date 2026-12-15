@@ -40,7 +40,7 @@ it("keeps the filter and all 12 report columns in their own layout without chang
   expect(visibleHeaders.some(header => header.textContent?.includes("Fiili varış"))).toBe(true);
   fireEvent.change(filters.getByRole("textbox", { name: /^Ara$/ }), { target: { value: "QA-TRADE" } });
   fireEvent.change(filters.getByRole("combobox", { name: /^Durum$/ }), { target: { value: "Draft" } });
-  await waitFor(() => expect(api).toHaveBeenCalledWith("/api/foreign-trade/reports/cases?q=QA-TRADE&status=Draft", "mock-token"));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("/api/foreign-trade/reports/cases?q=QA-TRADE&status=Draft", "mock-token", expect.objectContaining({ signal: expect.any(AbortSignal) })));
 });
 
 it("preserves tab switching, the refresh action, and the separate cases navigation", async () => {
@@ -51,12 +51,32 @@ it("preserves tab switching, the refresh action, and the separate cases navigati
   expect(screen.getByRole("heading", { name: "İthalat masraf dağılımı" })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "Masraf dağılımı" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.queryByRole("combobox", { name: "Durum" })).toBeNull();
-  expect(screen.getByText(mockCost.invoiceNumber)).toBeTruthy();
+  expect(await screen.findByText(mockCost.invoiceNumber)).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", { name: "Masraf türleri" }));
-  expect(screen.getByText("QA-EXP-01")).toBeTruthy();
+  expect(await screen.findByText("QA-EXP-01")).toBeTruthy();
   api.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
-  await waitFor(() => expect(api).toHaveBeenCalledWith("/api/foreign-trade/reports/cost-types", "mock-token"));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("/api/foreign-trade/reports/cost-types", "mock-token", expect.objectContaining({ signal: expect.any(AbortSignal) })));
   fireEvent.click(screen.getByRole("button", { name: "Dosyalar" }));
   expect(onNavigate).toHaveBeenCalledWith("foreign-trade");
+});
+
+
+it("isolates report searches and switches tabs with the keyboard", async () => {
+  render(<CommandProvider><ForeignTradeReportsPage token="mock-token" onNavigate={vi.fn()} /></CommandProvider>);
+  await screen.findByText(mockCase.referenceCode);
+  const tab = screen.getByRole("tab", { name: "Durum raporu" });
+  const cost = screen.getByRole("tab", { name: "Masraf dağılımı" });
+  fireEvent.change(screen.getByRole("textbox", { name: "Ara" }), { target: { value: "DOSYA" } });
+  fireEvent.keyDown(tab, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(cost);
+  expect(screen.getByRole("tabpanel").id).toBe(cost.getAttribute("aria-controls"));
+  expect(screen.getByRole("textbox", { name: "Ara" })).toHaveProperty("value", "");
+  await screen.findByText(mockCost.invoiceNumber);
+  expect(api.mock.calls.some(([path]) => path === "/api/foreign-trade/reports/import-costs?q=DOSYA")).toBe(false);
+  fireEvent.change(screen.getByRole("textbox", { name: "Ara" }), { target: { value: "MASRAF" } });
+  fireEvent.keyDown(cost, { key: "Home" });
+  expect(document.activeElement).toBe(tab);
+  expect(screen.getByRole("textbox", { name: "Ara" })).toHaveProperty("value", "DOSYA");
+  expect(api.mock.calls.some(([path]) => path === "/api/foreign-trade/reports/cases?q=MASRAF")).toBe(false);
 });

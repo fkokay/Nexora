@@ -213,6 +213,34 @@ describe("Stock editor visual states", () => {
     expect(screen.getByRole("button", { name: "Ana birim" })).toBeTruthy();
   });
 
+  it.each(["Goods", "Service"])("adapts the published %s editor without dropping custom facts or exposing Seçin as an option", async (itemKind) => {
+    cardExtra = { itemKind, category: null };
+    definition = {
+      ...standard.definition, components: standard.definition.components.map((component) =>
+        component.id === "kartOzeti" ? {
+          ...component, props: { ...component.props, fields: [...((component.props?.fields as string[] | undefined) ?? []), "Özel not=Korunacak"] },
+        } : component),
+    };
+    setup(S1, "TenantAdmin", "override");
+    const heading = await screen.findByRole("region", { name: "Kalem" }, T);
+    await waitFor(() => expect(input("ad").value).toBe("Kalem"), T);
+    expect(heading.textContent).toContain("KLM");
+    expect(within(heading).getByText("Korunacak")).toBeTruthy();
+    expect(heading.querySelectorAll("dt")).toHaveLength(1);
+    const plus = screen.getByRole("button", { name: "Yeni kategori" });
+    expect(plus.closest(".stock-category-field")?.contains(selector("kategori"))).toBe(true);
+    expect(plus.textContent).toBe("");
+    expect(selector("kategori").textContent).toBe("Seçin");
+    const options = await openOptions("kategori");
+    expect(within(options).queryByRole("option", { name: "Seçin" })).toBeNull();
+    expect(within(options).getByRole("option", { name: "Kırtasiye" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Kategori ara" }), { key: "Escape" });
+    expect(selector("anaBirim").textContent).toBe("ADET · Adet");
+    fireEvent.click(plus);
+    expect(await screen.findByRole("dialog", { name: "Yeni kategori" }, T)).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
   it("keeps default choices, puts category creation beside the field, and explains unavailable sections", async () => {
     await openNew();
     for (const [name, label, labels, selected] of [
@@ -223,6 +251,12 @@ describe("Stock editor visual states", () => {
       fireEvent.click(field);
       expect(within(screen.getByRole("listbox", { name: label })).getAllByRole("option").map((option) => option.textContent)).toEqual(labels);
       expect(screen.queryByRole("button", { name: /seçimini temizle/ })).toBeNull();
+      fireEvent.keyDown(screen.getByRole("combobox", { name: label + " ara" }), { key: "Escape" });
+    }
+    for (const [id, label] of [["kategori", "Kategori"], ["anaBirim", "Ana birim"]]) {
+      expect(selector(id).textContent).toBe("Seçin");
+      const menu = await openOptions(id);
+      expect(within(menu).queryByRole("option", { name: "Seçin" })).toBeNull();
       fireEvent.keyDown(screen.getByRole("combobox", { name: label + " ara" }), { key: "Escape" });
     }
     const plus = screen.getByRole("button", { name: "Yeni kategori" });

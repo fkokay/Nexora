@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { ShieldCheck, Sparkles } from "lucide-react";
 import type { FormEvent } from "react";
@@ -119,7 +120,7 @@ function OpenAIModelSettings({
             onChange={(event) => setModel(event.target.value)}
             disabled={models.length === 0 && !model}
           >
-            <option value="">Model seçin</option>
+            <NativeSelectEmptyOption value={model}>Model seçin</NativeSelectEmptyOption>
             {model && !models.includes(model) && (
               <option value={model}>{model} · kayıtlı</option>
             )}
@@ -264,7 +265,7 @@ function NvidiaModelSettings({
             onChange={(event) => setModel(event.target.value)}
             disabled={models.length === 0 && !model}
           >
-            <option value="">Model seçin</option>
+            <NativeSelectEmptyOption value={model}>Model seçin</NativeSelectEmptyOption>
             {model && !models.includes(model) && (
               <option value={model}>{model} · kayıtlı</option>
             )}

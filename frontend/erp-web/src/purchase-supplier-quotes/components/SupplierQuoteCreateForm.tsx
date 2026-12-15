@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { useEffect, useRef, useState } from "react";
 import { api, localDateString } from "../../erpApi";
 import type { PurchaseSupplierQuoteFieldDefinition, SalesCustomer, StockItem } from "../../erp-types";
@@ -329,7 +330,7 @@ export default function SupplierQuoteCreateForm({ token, onCancel, onCreated }: 
                       value={fieldValues[field.code] || ""}
                       onChange={(e) => setFieldValues((current) => ({ ...current, [field.code]: e.target.value }))}
                     >
-                      <option value="">Seçin</option>
+                      <NativeSelectEmptyOption value={fieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                       <option value="true">Evet</option>
                       <option value="false">Hayır</option>
                     </select>

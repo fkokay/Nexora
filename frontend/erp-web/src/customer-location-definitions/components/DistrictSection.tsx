@@ -78,7 +78,7 @@ export function DistrictForm({
             onChange={(event) => onProvinceIdChange(event.target.value)}
             required
           >
-            <option value="">İl seçin</option>
+            <option value="" hidden disabled>İl seçin</option>
             {provinces.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}

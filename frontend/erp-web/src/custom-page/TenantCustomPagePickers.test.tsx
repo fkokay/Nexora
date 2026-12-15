@@ -191,7 +191,7 @@ describe('optionsWhen and clearsOnChange', () => {
     await waitFor(() => expect(input('not').value).toBe(''), T);
     expect(cell(1, 'miktar').value).toBe('');
     // The target's current value (now equal to the source) still renders although the condition hides it.
-    expect([...hedef.options].map((option) => option.textContent)).toEqual(['Seçin', 'Merkez', 'Şube']);
+    expect([...hedef.options].map((option) => option.textContent)).toEqual(['Seçimi temizle', 'Merkez', 'Şube']);
     expect(hedef.value).toBe('D2');
   });
 });

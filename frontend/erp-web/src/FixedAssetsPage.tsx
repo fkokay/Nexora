@@ -1916,9 +1916,7 @@ export default function FixedAssetsPage({
                       onChange={(e) => setOffsetAccountId(e.target.value)}
                       required
                     >
-                      <option value="">
-                        {en ? "Select active account" : "Etkin hesap seçin"}
-                      </option>
+                      <option value="" hidden disabled>{en ? "Select active account" : "Etkin hesap seçin"}</option>
                       {accounts.map((account) => (
                         <option key={account.id} value={account.id}>
                           {account.code} · {account.name}

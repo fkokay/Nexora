@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import ServiceItemList from "./inventory/components/ServiceItemList";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { setPageParams, usePageParams } from "./pageNavigation";
@@ -2917,7 +2918,7 @@ export function InventoryPage({
                                       }))
                                     }
                                   >
-                                    <option value="">Seçin</option>
+                                    <NativeSelectEmptyOption value={customFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                                     <option value="true">Evet</option>
                                     <option value="false">Hayır</option>
                                   </select>
@@ -3352,7 +3353,7 @@ export function InventoryPage({
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                 >
-                  <option value="">Kategori seçin</option>
+                  <NativeSelectEmptyOption value={category}>Kategori seçin</NativeSelectEmptyOption>
                   {stockCategoryOptions.map((option) => (
                     <option key={option} value={option}>
                       {option}
@@ -3581,7 +3582,7 @@ export function InventoryPage({
                                 }))
                               }
                             >
-                              <option value="">Seçin</option>
+                              <NativeSelectEmptyOption value={itemCustomFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                               <option value="true">Evet</option>
                               <option value="false">Hayır</option>
                             </select>
@@ -4822,7 +4823,7 @@ export function InventoryPage({
                       }}
                       required
                     >
-                      <option value="">Mal kabul seçin</option>
+                      <option value="" hidden disabled>Mal kabul seçin</option>
                       {receipts.map((receipt) => (
                         <option key={receipt.id} value={receipt.id}>
                           {receipt.code} · {receipt.warehouseName} ·{" "}

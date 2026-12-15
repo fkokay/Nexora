@@ -1279,7 +1279,7 @@ function FinancePage({
                   onChange={(e) => setStatementAccountId(e.target.value)}
                   required
                 >
-                  <option value="">Hesap seçin</option>
+                  <option value="" hidden disabled>Hesap seçin</option>
                   {accounts
                     .filter((a) => a.type === "Bank" && a.isActive)
                     .map((a) => (
@@ -1560,7 +1560,7 @@ function FinancePage({
                       }}
                       required
                     >
-                      <option value="">Hesap seçin</option>
+                      <option value="" hidden disabled>Hesap seçin</option>
                       {accounts
                         .filter((a) => a.id !== detail.id && a.isActive)
                         .map((a) => (

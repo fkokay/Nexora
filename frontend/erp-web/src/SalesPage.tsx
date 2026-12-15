@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { openRequestCreate, REQUEST_CREATED_EVENT } from "./request-create/requestCreateNavigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { approveSalesOrder, decideSalesOrder, warningsText } from "./sales/orderApproval";
@@ -2985,7 +2986,7 @@ export function SalesPage({
                               }))
                             }
                           >
-                            <option value="">Seçin</option>
+                            <NativeSelectEmptyOption value={directOrderFields[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                             <option value="true">Evet</option>
                             <option value="false">Hayır</option>
                           </select>
@@ -3367,7 +3368,7 @@ export function SalesPage({
                             }))
                           }
                         >
-                          <option value="">Seçin</option>
+                          <NativeSelectEmptyOption value={quoteFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                           <option value="true">Evet</option>
                           <option value="false">Hayır</option>
                         </select>
@@ -3614,7 +3615,7 @@ export function SalesPage({
                                   }))
                                 }
                               >
-                                <option value="">Seçin</option>
+                                <NativeSelectEmptyOption value={quoteDetailValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                                 <option value="true">Evet</option>
                                 <option value="false">Hayır</option>
                               </select>
@@ -4325,7 +4326,7 @@ function PurchaseOrderCreatePage({
                         }))
                       }
                     >
-                      <option value="">Seçin</option>
+                      <NativeSelectEmptyOption value={fieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                       <option value="true">Evet</option>
                       <option value="false">Hayır</option>
                     </select>
@@ -8010,7 +8011,7 @@ function PurchasingPanel({
                             }))
                           }
                         >
-                          <option value="">Seçin</option>
+                          <NativeSelectEmptyOption value={orderFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                           <option value="true">Evet</option>
                           <option value="false">Hayır</option>
                         </select>
@@ -8832,7 +8833,7 @@ function PurchasingPanel({
                                     }))
                                   }
                                 >
-                                  <option value="">Seçin</option>
+                                  <NativeSelectEmptyOption value={supplierQuoteFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                                   <option value="true">Evet</option>
                                   <option value="false">Hayır</option>
                                 </select>
@@ -9113,7 +9114,7 @@ function PurchasingPanel({
                                       }))
                                     }
                                   >
-                                    <option value="">Seçin</option>
+                                    <NativeSelectEmptyOption value={conversionFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                                     <option value="true">Evet</option>
                                     <option value="false">Hayır</option>
                                   </select>
@@ -9209,7 +9210,7 @@ function PurchasingPanel({
                                   }))
                                 }
                               >
-                                <option value="">Seçin</option>
+                                <NativeSelectEmptyOption value={requestFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                                 <option value="true">Evet</option>
                                 <option value="false">Hayır</option>
                               </select>
@@ -10094,7 +10095,7 @@ function SalesOrderModal({
                         }))
                       }
                     >
-                      <option value="">Seçin</option>
+                      <NativeSelectEmptyOption value={customFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                       <option value="true">Evet</option>
                       <option value="false">Hayır</option>
                     </select>

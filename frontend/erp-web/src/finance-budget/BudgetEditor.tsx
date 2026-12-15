@@ -178,7 +178,7 @@ export default function BudgetEditor({
                     required
                     disabled={controlsLocked}
                   >
-                    <option value="">Hesap seçin</option>
+                    <option value="" hidden disabled>Hesap seçin</option>
                     {eligible.map((account) => (
                       <option key={account.id} value={account.id}>
                         {account.code} · {account.name} (

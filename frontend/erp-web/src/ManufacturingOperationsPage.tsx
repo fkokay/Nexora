@@ -165,7 +165,7 @@ export default function ManufacturingOperationsPage({ token, onNavigate }: Props
       <label>Çalışma dk<input type="number" min="0" step="0.01" value={run} onChange={e=>setRun(e.target.value)} required/></label>
       <label>Enerji kWh<input type="number" min="0" step="0.001" value={energy} onChange={e=>setEnergy(e.target.value)} required/></label>
       <label>Baz para / kWh<input type="number" min="0" step="0.000001" value={rate} onChange={e=>setRate(e.target.value)} required/></label>
-      <label>Operatör<select aria-label="Operatör" value={employeeId} onChange={e=>setEmployeeId(e.target.value)} required><option value="">Personel seçin</option>{operators.map(x=><option key={x.id} value={x.id}>{x.personnelCode} · {x.fullName}</option>)}</select></label>
+      <label>Operatör<select aria-label="Operatör" value={employeeId} onChange={e=>setEmployeeId(e.target.value)} required><option value="" hidden disabled>Personel seçin</option>{operators.map(x=><option key={x.id} value={x.id}>{x.personnelCode} · {x.fullName}</option>)}</select></label>
     </OperationCompletionDialog>}
   </div>;
 }

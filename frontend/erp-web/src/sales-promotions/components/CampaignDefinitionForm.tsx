@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import type { FormEvent, ReactNode } from "react";
 import { useState } from "react";
 import { formatAmount, formatDate } from "../../document-detail/DocumentDetailLayout";
@@ -317,7 +318,7 @@ function CampaignApply({
           <label>
             <span>Taslak teklif</span>
             <select id={selectId} value={quoteId} onChange={(event) => onQuoteChange(event.target.value)}>
-              <option value="">Teklif seçin</option>
+              <NativeSelectEmptyOption value={quoteId}>Teklif seçin</NativeSelectEmptyOption>
               {eligible.map((quote) => (
                 <option key={quote.id} value={quote.id}>
                   {quote.code} · {quote.customerName} · {formatDate(quote.quoteDate)} · {formatAmount(quote.grandTotal)}

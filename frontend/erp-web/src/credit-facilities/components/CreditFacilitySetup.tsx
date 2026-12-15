@@ -262,7 +262,7 @@ export function CreditFacilitySetup(props: Props) {
                   }
                   required
                 >
-                  <option value="">Aktif kredi seçin</option>
+                  <option value="" hidden disabled>Aktif kredi seçin</option>
                   {activeFacilities.map((facility) => (
                     <option key={facility.id} value={facility.id}>
                       {facility.code} · {facility.lenderName}

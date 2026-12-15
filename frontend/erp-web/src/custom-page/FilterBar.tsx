@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../design/NativeSelectEmptyOption";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { DateInput } from "./DateInput";
 import { Search } from "lucide-react";
@@ -133,7 +134,7 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
       return <div className="tenant-page-input tenant-page-input-select">
         <label htmlFor={id} className="list-v2-filter">{!inPopover && <span>{filter.label}</span>}
           <select id={id} aria-label={inPopover ? filter.label : undefined} value={text} onChange={(event) => onChange(filter.key, event.target.value || undefined)}>
-            <option value="">{filter.key === "stockItemId" ? "Stok seçin" : "Tümü"}</option>
+            {filter.key === "stockItemId" ? <NativeSelectEmptyOption value={text}>Stok seçin</NativeSelectEmptyOption> : <option value="">Tümü</option>}
             {filter.choices.map((choice, index) => <option key={`${index}-${choice.value}`} value={choice.value}>{choice.label}</option>)}
             {orphan && <option value={text}>{text}</option>}
           </select>

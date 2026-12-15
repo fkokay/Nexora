@@ -25,6 +25,31 @@ describe('getInitialPage ?page=', () => {
     expect(readWorkspaceTabs('t1')).toEqual([{ id: page, label: 'Cari raporu' }]);
   });
 
+  it.each([
+    'inventory-stock-balance-report', 'inventory-stock-movement-report', 'warehouse-location-report', 'warehouse-transfer-report',
+    'inventory-stock-count', 'sales-quick-sale', 'ready-reports', 'foreign-trade-reports', 'sales-purchase-invoice-entry',
+    'settings-series', 'settings-members', 'settings-e-transactions', 'settings-notifications', 'settings-storage', 'settings-system',
+  ])('opens and restores the native route %s', (page) => {
+    setQuery('?page=' + page);
+    expect(getInitialPage(false)).toBe(page);
+    sessionStorage.setItem(workspaceStorageKey('t1'), JSON.stringify({ activePage: page, tabs: [{ id: page, label: page }] }));
+    setQuery('');
+    expect(getInitialPage(false)).toBe(page);
+    expect(readWorkspaceTabs('t1')).toEqual([{ id: page, label: page }]);
+  });
+
+  it.each([
+    'sales-invoice-create', 'sales-delivery-create', 'sales-purchase-order-create', 'finance-journal-vouchers',
+    'sales-customer-request-create', 'purchase-request-create', 'commercial-contract-create',
+  ])('opens entry-only route %s without restoring its draft tab', (page) => {
+    setQuery('?page=' + page);
+    expect(getInitialPage(false)).toBe(page);
+    sessionStorage.setItem(workspaceStorageKey('t1'), JSON.stringify({ activePage: page, tabs: [{ id: page, label: page }] }));
+    setQuery('');
+    expect(getInitialPage(false)).toBe('launcher');
+    expect(readWorkspaceTabs('t1')).toEqual([]);
+  });
+
   it('opens a known built-in page key before restoring the session', () => {
     setQuery('?page=inventory-warehouses');
     expect(getInitialPage(false)).toBe('inventory-warehouses');

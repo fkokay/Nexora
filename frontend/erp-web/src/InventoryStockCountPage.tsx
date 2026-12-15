@@ -206,10 +206,14 @@ export default function InventoryStockCountPage({token}:{token:string}) {
     </ol>
     <div className={"nx-count-scope nx-filter-panel"+(count?" has-count":"")} role="group" aria-label="Sayım kapsamı">
       <label>Depo<select aria-label="Depo" value={warehouse} onChange={e=>{setWarehouse(e.target.value);setBin("");}} disabled={!!count||busy}>
-        <option value="">{warehouseName||"Depo seçin"}</option>{warehouses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
+        <option value="" hidden disabled>Depo seçin</option>
+        {warehouse&&!warehouses.some(x=>x.id===warehouse)&&<option value={warehouse}>{warehouseName||"Depo"}</option>}
+        {warehouses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
       </select></label>
       <label>Raf<select aria-label="Raf" value={bin} onChange={e=>setBin(e.target.value)} disabled={!warehouse||!!count||busy}>
-        <option value="">{binName||"Raf seçin"}</option>{bins.map(x=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
+        <option value="" hidden disabled>Raf seçin</option>
+        {bin&&!bins.some(x=>x.id===bin)&&<option value={bin}>{binName||"Raf"}</option>}
+        {bins.map(x=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}
       </select></label>
       <label>Kesim zamanı<span className="nx-count-cutoff"><LockKeyhole size={15} aria-hidden="true"/> {count?localTime(count.cutoffAt):"Sayım başlatılırken belirlenir"}</span></label>
       <p>Kesimden sonra bu rafta hareket olursa yeniden sayım gerekir.</p>

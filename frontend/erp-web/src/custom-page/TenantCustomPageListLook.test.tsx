@@ -130,12 +130,16 @@ describe('liste görünümü', () => {
     const { container, rerender } = render(<PageInput component={component('takip')} raw="Lot" onChange={() => {}} style={{}}
       props={{ inputType: 'select', label: 'Takip', staticOptions: ['None=Yok', 'Lot=Lot', 'Serial=Seri'] }} />);
     const labels = () => Array.from(container.querySelectorAll('option')).map((option) => `${option.value}|${option.textContent}`);
-    expect(labels()).toEqual(['|Seçin', 'None|Yok', 'Lot|Lot', 'Serial|Seri']);
+    expect(labels()).toEqual(['|Seçimi temizle', 'None|Yok', 'Lot|Lot', 'Serial|Seri']);
     expect((container.querySelector('select') as HTMLSelectElement).value).toBe('Lot');
     rerender(<PageInput component={component('kat')} raw="Eski kategori" onChange={() => {}} style={{}} optionsState={options}
       props={{ inputType: 'select', label: 'Kategori', optionsQuery: 'kategoriler', optionValueColumn: 'name', optionLabelColumn: 'name' }} />);
-    expect(labels()).toEqual(['|Seçin', 'Kırtasiye|Kırtasiye', 'Eski kategori|Eski kategori']);
+    expect(labels()).toEqual(['|Seçimi temizle', 'Kırtasiye|Kırtasiye', 'Eski kategori|Eski kategori']);
     expect((container.querySelector('select') as HTMLSelectElement).value).toBe('Eski kategori');
+    rerender(<PageInput component={component('kat')} raw="" onChange={() => {}} style={{}} optionsState={options}
+      props={{ inputType: 'select', label: 'Kategori', optionsQuery: 'kategoriler', optionValueColumn: 'name', optionLabelColumn: 'name' }} />);
+    const prompt = container.querySelector<HTMLOptionElement>('option[value=""]')!;
+    expect(prompt).toMatchObject({ text: 'Seçin', hidden: true, disabled: true });
   });
 
   it('sütunlar seçim sırasıyla, columnLabels başlıklarıyla; birim ve değer etiketi hücreye yazılır', () => {

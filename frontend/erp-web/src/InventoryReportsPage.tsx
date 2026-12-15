@@ -2,11 +2,9 @@ import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { DateInput } from "./custom-page/DateInput";
 import { useEffect, useId, useState } from "react";
 import { sessionPreferenceOwner } from "./authApi";
-import { FilterResetButton } from "./list-page/FilterResetButton";
 import { api } from "./erpApi";
 import { localDateString } from "./dateUtils";
 import AdvancedDataGrid from "./AdvancedDataGrid";
-import { ListPageHeader } from "./list-page/ListPageHeader";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { WorkspaceFilterSelect } from "./custom-page/WorkspaceFilterSelect";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -55,9 +53,8 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
   const [lookups, setLookups] = useState<{ token: string; warehouses: Warehouse[]; categories: Category[] }>();
   const filtersId = useId();
   const [resetRevision, setResetRevision] = useState(0);
-  const docked = kind === "balance" || kind === "movement";
   const asOfReport = kind === "balance" || kind === "location";
-  const requiredDatesPresent = !docked || (asOfReport ? Boolean(asOf) : Boolean(from && to));
+  const requiredDatesPresent = asOfReport ? Boolean(asOf) : Boolean(from && to);
   const english = locale === "en";
   const t = (tr: string, en: string) => english ? en : tr;
   const title = titles[kind][english ? 1 : 0];
@@ -122,10 +119,10 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
     } catch (cause) { setExportError((cause as Error).message); }
   };
   const heading = (label: string) => english ? englishLabels[label] ?? label : label;
-  const renderTable = (flat: boolean) => [
-    <thead key="head"><tr>{labels.map(([key, label]) => <th key={key} className={flat && numberFields.has(key) ? "nx-num" : undefined}>{heading(label)}</th>)}</tr></thead>,
-    <tbody key="body">{rows.map((row, i) => <tr key={String(row.id ?? ((row.stockItemId ?? row.stockCode) + "-" + (row.warehouseId ?? row.locationCode ?? i)))}>{labels.map(([key]) =>
-      <td key={key} className={flat && typeof row[key] === "number" ? "nx-num" : undefined} data-grid-sort-value={flat && typeof row[key] === "number" ? row[key] : undefined}>{flat ? cellText(row[key]) : typeof row[key] === "number" ? money(row[key] as number) : row[key]}</td>
+  const renderTable = () => [
+    <thead key="head"><tr>{labels.map(([key, label]) => <th key={key} className={numberFields.has(key) ? "nx-num" : undefined}>{heading(label)}</th>)}</tr></thead>,
+    <tbody key="body">{rows.map((row, i) => <tr key={String(row.id ?? ((row.stockItemId ?? row.stockCode) + "-" + (kind === "location" ? [row.warehouseId, row.locationCode ?? i].join("-") : row.warehouseId ?? i)))}>{labels.map(([key]) =>
+      <td key={key} className={typeof row[key] === "number" ? "nx-num" : undefined} data-grid-sort-value={typeof row[key] === "number" ? row[key] : undefined}>{cellText(row[key])}</td>
     )}</tr>)}</tbody>
   ];
 
@@ -138,66 +135,57 @@ export function InventoryReportsPage({ token, kind, locale = "tr" }: { token: st
     setResetRevision((revision) => revision + 1);
   };
 
-  if (docked) {
-    const startLabel = t("Başlangıç", "From"), endLabel = t("Bitiş", "To"), asOfLabel = t("Tarih itibarıyla", "As of");
-    const stockValue = data.totalValue == null ? null : term ? rows.reduce((sum, row) => sum + Number(row.value ?? 0), 0) : data.totalValue;
-    const notice = error || exportError || (!requiredDatesPresent ? t("Rapor için tarih alanlarını doldurun.", "Enter the dates for the report.") : "");
-    return <main className="inventory-reports-page inventory-reports-page--workspace">
-      <PageCommandsSlot commands={{ export: { run: exportExcel, disabledReason: !current || !!error ? t("Excel hazır değil", "Excel is not ready") : undefined } }} />
-      <NativeListWorkspace title={title} description={description}
-        search={<NativeListSearch label={t("Stok ara", "Search stock")} placeholder={kind === "balance" ? t("Rapor satırlarında ara", "Search report rows") : t("Stok kodu veya adıyla ara", "Search by stock code or name")} value={search} onChange={setSearch} />}
-        notices={notice && <div role="alert" className="alert inline-alert">{notice}</div>}
-        footer={kind === "balance" && stockValue != null && <dl className="list-workspace-report-totals" aria-live="polite">
-          <div><dt>{t("Toplam stok değeri", "Total stock value")}</dt><dd>{numericText(stockValue)}</dd></div>
-        </dl>}
-        filters={{ count: countActiveFilters(dateAltered, Boolean(warehouse), Boolean(category), kind === "balance" && !hideZero), locale: locale === "en" ? "en" : "tr",
-          id: filtersId, label: t("Filtre", "Filter"), open: filtersOpen, leadingToggle: () => setFiltersOpen(value => !value),
-          reset: { label: t("Sıfırla", "Reset"), enabled: filtersAltered, run: resetFilters },
-          content: <div className="inventory-report-docked-filters">
-            {asOfReport ? <label>{asOfLabel}<DateInput aria-label={asOfLabel} required value={asOf} locale={locale} onChange={setAsOf} /></label> :
-              <><label>{startLabel}<DateInput aria-label={t("Başlangıç tarihi", "From date")} required value={from} locale={locale} onChange={setFrom} /></label>
-              <label>{endLabel}<DateInput aria-label={t("Bitiş tarihi", "To date")} required value={to} locale={locale} onChange={setTo} /></label></>}
-            <WorkspaceFilterSelect id={filtersId + "-warehouse"} label={t("Depo", "Warehouse")} value={warehouse}
-              choices={warehouses.map(row => ({ value: row.id, label: row.code + " · " + row.name }))} placeholder={t("Tüm depolar", "All warehouses")} onChange={setWarehouse} />
-            <WorkspaceFilterSelect id={filtersId + "-category"} label={t("Kategori", "Category")} value={category}
-              choices={categories.map(row => ({ value: row.name, label: row.name }))} placeholder={t("Tüm kategoriler", "All categories")} onChange={setCategory} />
-            {kind === "balance" && <label className="inventory-report-docked-check"><input type="checkbox" checked={hideZero} onChange={event => setHideZero(event.target.checked)} /> {t("Sıfır bakiyeleri gizle", "Hide zero balances")}</label>}
-          </div>,
-        }}>
-        <section className="tenant-page-data-grid" aria-label={title}>
-          {loading && <span className="page-shell-sr-title" role="status">{t("Rapor yükleniyor…", "Loading report…")}</span>}
-          <div className="list-workspace-data-surface" aria-busy={loading}>
-            <div className="customer-table-wrap tenant-page-data-grid-wrap" inert={loading || undefined}>
-              <AdvancedDataGrid key={resetRevision} gridId={"inventory-report-" + kind} settingsOwner={sessionPreferenceOwner(token)}
-                className="customer-table tenant-page-grid-table" aria-label={t("Rapor kayıtları", "Report records")}
-                initialColumnWidths={kind === "balance" ? [106, 212, 158, 91, 66, 117, 126] : [152, 110, 110, 110, 110, 125]}
-                enableRowSelection={false} fillColumns workspaceSettings hideSearch hideFilters hidePivot hideExport hideExportCommand
-                clientWorkspaceFooter={{ loading,
-                  refresh: { id: "refresh", kind: "normal", label: t("Yenile", "Refresh"), run: refresh, disabled: !requiredDatesPresent },
-                }}>
-                {renderTable(true)}
-              </AdvancedDataGrid>
-            </div>
-            {loading && <div className="list-workspace-grid-blocker" data-initial="true" aria-hidden="true"><span className="list-workspace-grid-spinner" /></div>}
+  const startLabel = t("Başlangıç", "From"), endLabel = t("Bitiş", "To"), asOfLabel = t("Tarih itibarıyla", "As of");
+  const stockValue = data.totalValue == null ? null : term ? rows.reduce((sum, row) => sum + Number(row.value ?? 0), 0) : data.totalValue;
+  const warehouseChoices = warehouses.map(row => ({ value: row.id, label: row.code + " · " + row.name }));
+  const searchLabel = kind === "transfer" ? t("Transfer ara", "Search transfers") : t("Stok ara", "Search stock");
+  const widths = { balance: [106, 212, 158, 91, 66, 117, 126], movement: [152, 110, 110, 110, 110, 125],
+    location: [106, 212, 158, 120, 91, 66, 117, 126], transfer: [150, 120, 220, 220] }[kind];
+  const notice = error || exportError || (!requiredDatesPresent ? t("Rapor için tarih alanlarını doldurun.", "Enter the dates for the report.") : "");
+  return <main className="inventory-reports-page inventory-reports-page--workspace">
+    <PageCommandsSlot commands={{ export: { run: exportExcel, disabledReason: !current || !!error ? t("Excel hazır değil", "Excel is not ready") : undefined } }} />
+    <NativeListWorkspace title={title} description={description}
+      search={kind !== "location" && <NativeListSearch label={searchLabel} placeholder={kind === "balance" ? t("Rapor satırlarında ara", "Search report rows") : kind === "transfer" ? t("Transfer numarası veya depo adı", "Transfer number or warehouse") : t("Stok kodu veya adıyla ara", "Search by stock code or name")} value={search} onChange={setSearch} />}
+      notices={notice && <div role="alert" className="alert inline-alert">{notice}</div>}
+      footer={(kind === "balance" || kind === "location") && stockValue != null && <dl className="list-workspace-report-totals" aria-live="polite">
+        <div><dt>{t("Toplam stok değeri", "Total stock value")}</dt><dd>{numericText(stockValue)}</dd></div>
+      </dl>}
+      filters={{ count: countActiveFilters(dateAltered, Boolean(warehouse), Boolean(source), Boolean(target), Boolean(category), kind === "balance" && !hideZero), locale: locale === "en" ? "en" : "tr",
+        id: filtersId, label: t("Filtre", "Filter"), open: filtersOpen, leadingToggle: () => setFiltersOpen(value => !value),
+        reset: { label: t("Sıfırla", "Reset"), enabled: filtersAltered, run: resetFilters },
+        content: <div className="inventory-report-docked-filters">
+          {asOfReport ? <label>{asOfLabel}<DateInput aria-label={asOfLabel} required value={asOf} locale={locale} onChange={setAsOf} /></label> :
+            <><label>{startLabel}<DateInput aria-label={t("Başlangıç tarihi", "From date")} required value={from} locale={locale} onChange={setFrom} /></label>
+            <label>{endLabel}<DateInput aria-label={t("Bitiş tarihi", "To date")} required value={to} locale={locale} onChange={setTo} /></label></>}
+          {kind === "transfer" ? <>
+            <WorkspaceFilterSelect id={filtersId + "-source"} label={t("Çıkış deposu", "Source warehouse")} value={source}
+              choices={warehouseChoices} placeholder={t("Tüm depolar", "All warehouses")} onChange={setSource} />
+            <WorkspaceFilterSelect id={filtersId + "-target"} label={t("Varış deposu", "Target warehouse")} value={target}
+              choices={warehouseChoices} placeholder={t("Tüm depolar", "All warehouses")} onChange={setTarget} />
+          </> : <WorkspaceFilterSelect id={filtersId + "-warehouse"} label={t("Depo", "Warehouse")} value={warehouse}
+            choices={warehouseChoices} placeholder={t("Tüm depolar", "All warehouses")} onChange={setWarehouse} />}
+          {(kind === "balance" || kind === "movement") && <WorkspaceFilterSelect id={filtersId + "-category"} label={t("Kategori", "Category")} value={category}
+            choices={categories.map(row => ({ value: row.name, label: row.name }))} placeholder={t("Tüm kategoriler", "All categories")} onChange={setCategory} />}
+          {kind === "balance" && <label className="inventory-report-docked-check"><input type="checkbox" checked={hideZero} onChange={event => setHideZero(event.target.checked)} /> {t("Sıfır bakiyeleri gizle", "Hide zero balances")}</label>}
+        </div>,
+      }}>
+      <section className="tenant-page-data-grid" aria-label={title}>
+        {loading && <span className="page-shell-sr-title" role="status">{t("Rapor yükleniyor…", "Loading report…")}</span>}
+        <div className="list-workspace-data-surface" aria-busy={loading}>
+          <div className="customer-table-wrap tenant-page-data-grid-wrap" inert={loading || undefined}>
+            <AdvancedDataGrid key={resetRevision} gridId={"inventory-report-" + kind} settingsOwner={sessionPreferenceOwner(token)}
+              className="customer-table tenant-page-grid-table" aria-label={t("Rapor kayıtları", "Report records")}
+              initialColumnWidths={widths}
+              enableRowSelection={false} fillColumns workspaceSettings hideSearch hideFilters hidePivot hideExport hideExportCommand
+              clientWorkspaceFooter={{ loading,
+                refresh: { id: "refresh", kind: "normal", label: t("Yenile", "Refresh"), run: refresh, disabled: !requiredDatesPresent },
+              }}>
+              {renderTable()}
+            </AdvancedDataGrid>
           </div>
-        </section>
-      </NativeListWorkspace>
-    </main>;
-  }
-
-  return <main className="list-v2 inventory-reports-page">
-    <PageCommandsSlot commands={{ refresh: { run: refresh }, export: { run: exportExcel } }} />
-    <ListPageHeader title={title} description={description} count={data.total} countLabel={t("satır", "rows")} />
-    <div className="inventory-report-filters">
-      {kind === "location" ? <label>{t("Tarih itibarıyla", "As of")}<DateInput aria-label={t("Tarih itibarıyla", "As of date")} value={asOf} locale={locale} onChange={setAsOf} /></label> : <><label>{t("Başlangıç", "From")}<DateInput aria-label={t("Başlangıç tarihi", "From date")} value={from} locale={locale} onChange={setFrom} /></label><label>{t("Bitiş", "To")}<DateInput aria-label={t("Bitiş tarihi", "To date")} value={to} locale={locale} onChange={setTo} /></label></>}
-      {kind === "location" ? <label>{t("Depo", "Warehouse")}<select aria-label={t("Depo", "Warehouse")} value={warehouse} onChange={e => setWarehouse(e.target.value)}><option value="">{t("Tüm depolar", "All warehouses")}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label> :
-        <><label>{t("Çıkış deposu", "Source warehouse")}<select aria-label={t("Çıkış deposu", "Source warehouse")} value={source} onChange={e => setSource(e.target.value)}><option value="">{t("Tümü", "All")}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label>
-        <label>{t("Varış deposu", "Target warehouse")}<select aria-label={t("Varış deposu", "Target warehouse")} value={target} onChange={e => setTarget(e.target.value)}><option value="">{t("Tümü", "All")}</option>{warehouses.map(row => <option key={row.id} value={row.id}>{row.code} · {row.name}</option>)}</select></label>
-        <label>{t("Ara", "Search")}<input aria-label={t("Ara", "Search")} value={search} onChange={e => setSearch(e.target.value)} /></label></>}
-      <FilterResetButton label={t("Sıfırla", "Reset")} enabled={filtersAltered} run={resetFilters} />
-    </div>
-    {(error || exportError) && <div role="alert" className="alert inline-alert">{error || exportError}</div>}
-    <AdvancedDataGrid key={resetRevision} gridId={"inventory-report-" + kind} hideExport enableRowSelection={false}><table className="customer-table">{renderTable(false)}</table></AdvancedDataGrid>
-    {kind === "location" && <section className="inventory-report-totals"><strong>{t("Toplamlar", "Totals")}</strong><span>{t("Değer", "Value")}: {money(data.totalValue ?? 0)}</span></section>}
+          {loading && <div className="list-workspace-grid-blocker" data-initial="true" aria-hidden="true"><span className="list-workspace-grid-spinner" /></div>}
+        </div>
+      </section>
+    </NativeListWorkspace>
   </main>;
 }

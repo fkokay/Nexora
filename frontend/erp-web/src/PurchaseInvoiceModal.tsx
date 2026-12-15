@@ -996,7 +996,7 @@ export function PurchaseInvoiceModal({
                         onChange={(e) => setFinancialAccountId(e.target.value)}
                         required
                       >
-                        <option value="">Hesap seçin</option>
+                        <option value="" hidden disabled>Hesap seçin</option>
                         {eligibleAccounts.map((a) => (
                           <option key={a.id} value={a.id}>
                             {a.code} · {a.name} ({formatAmount(a.balance, a.currencyCode)})

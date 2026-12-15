@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { Fragment, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { isTurkishCountry, normalizeIban, validateCustomerIdentifiers } from "../identifierValidation";
 import type {
@@ -622,7 +623,7 @@ export default function CustomerCreatePage({
                               }))
                             }
                           >
-                            <option value="">Seçin</option>
+                            <NativeSelectEmptyOption value={customerCreateValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                             <option value="true">Evet</option>
                             <option value="false">Hayır</option>
                           </select>

@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { RefreshCw } from "lucide-react";
 import { RecordFormGroup } from "../../record-form/RecordForm";
 import { deliveryNotePageSize, type OrderSummary } from "../types";
@@ -63,7 +64,7 @@ export function OrderSelectionPanel({
       <label className="rf-span-2">
         Sipariş
         <select value={orderId} onChange={(event) => onSelect(event.target.value)}>
-          <option value="">İrsaliye kaydedilebilir sipariş seçin</option>
+          <NativeSelectEmptyOption value={orderId}>İrsaliye kaydedilebilir sipariş seçin</NativeSelectEmptyOption>
           {orders.map((order) => (
             <option key={order.id} value={order.id}>
               {order.code} · {order.supplierName} · {order.status}

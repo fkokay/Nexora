@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { Plus, Trash2 } from "lucide-react";
 import { localizedCatalogLabel, localizedText as tx } from "../../locale";
 import type { Column, FilterRow } from "../reportTypes";
@@ -68,7 +69,7 @@ function ValueInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">{tx("Seçin", "Select")}</option>
+        <NativeSelectEmptyOption value={value} clearLabel={tx("Seçimi temizle", "Clear selection")}>{tx("Seçin", "Select")}</NativeSelectEmptyOption>
         {column.options.map((option) => (
           <option value={option} key={option}>
             {option}
@@ -84,7 +85,7 @@ function ValueInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">{tx("Seçin", "Select")}</option>
+        <NativeSelectEmptyOption value={value} clearLabel={tx("Seçimi temizle", "Clear selection")}>{tx("Seçin", "Select")}</NativeSelectEmptyOption>
         <option value="true">{tx("Aktif", "Active")}</option>
         <option value="false">{tx("Pasif", "Inactive")}</option>
       </select>

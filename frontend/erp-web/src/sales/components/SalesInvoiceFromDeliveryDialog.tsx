@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
@@ -117,7 +118,7 @@ export default function SalesInvoiceFromDeliveryDialog({
       ["carrierTaxId", "Taşıyıcı VKN/TCKN"], ["carrierName", "Taşıyıcı adı/ünvanı"], ["carrierSurname", "Taşıyıcı soyadı"],
     );
     const renderField = ([key, label, placeholder]: [keyof typeof eDocument, string, string?]) => (
-      <label key={key}>{label}{key === "scenario" ? <select value={eDocument[key]} onChange={(event) => setEDocument((value) => ({ ...value, [key]: event.target.value }))}><option value="">Senaryo seçin</option>{[["TEMELFATURA", "Temel e-Fatura"], ["TICARIFATURA", "Ticari e-Fatura"], ["EARSIVFATURA", "e-Arşiv Fatura"], ["IHRACAT", "İhracat"], ["YOLCUBERABERFATURA", "Yolcu beraber"], ["KAMU", "Kamu"], ["HKS", "Hal Kayıt Sistemi"], ["ENERJI", "Enerji"], ["ILAC_TIBBICIHAZ", "İlaç / tıbbi cihaz"]].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select> : key === "typeCode" ? <select value={eDocument[key]} onChange={(event) => setEDocument((value) => ({ ...value, [key]: event.target.value }))}>{[["SATIS", "Satış"], ["IADE", "İade"], ["TEVKIFAT", "Tevkifat"], ["ISTISNA", "İstisna"], ["OZELMATRAH", "Özel matrah"], ["IHRACKAYITLI", "İhraç kayıtlı"], ["TEVKIFATIADE", "Tevkifat iade"], ["HKSSATIS", "Hal satış"], ["HKSKOMISYONCU", "Hal komisyoncu"]].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select> : <input value={eDocument[key]} placeholder={placeholder} onChange={(event) => setEDocument((value) => ({ ...value, [key]: event.target.value }))} />}</label>
+      <label key={key}>{label}{key === "scenario" ? <select value={eDocument[key]} onChange={(event) => setEDocument((value) => ({ ...value, [key]: event.target.value }))}><NativeSelectEmptyOption value={eDocument[key]}>Senaryo seçin</NativeSelectEmptyOption>{[["TEMELFATURA", "Temel e-Fatura"], ["TICARIFATURA", "Ticari e-Fatura"], ["EARSIVFATURA", "e-Arşiv Fatura"], ["IHRACAT", "İhracat"], ["YOLCUBERABERFATURA", "Yolcu beraber"], ["KAMU", "Kamu"], ["HKS", "Hal Kayıt Sistemi"], ["ENERJI", "Enerji"], ["ILAC_TIBBICIHAZ", "İlaç / tıbbi cihaz"]].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select> : key === "typeCode" ? <select value={eDocument[key]} onChange={(event) => setEDocument((value) => ({ ...value, [key]: event.target.value }))}>{[["SATIS", "Satış"], ["IADE", "İade"], ["TEVKIFAT", "Tevkifat"], ["ISTISNA", "İstisna"], ["OZELMATRAH", "Özel matrah"], ["IHRACKAYITLI", "İhraç kayıtlı"], ["TEVKIFATIADE", "Tevkifat iade"], ["HKSSATIS", "Hal satış"], ["HKSKOMISYONCU", "Hal komisyoncu"]].map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select> : <input value={eDocument[key]} placeholder={placeholder} onChange={(event) => setEDocument((value) => ({ ...value, [key]: event.target.value }))} />}</label>
     );
     const hint = eDocument.scenario ? "Seçilen senaryonun alanları" : "Devam etmek için belge senaryosunu seçin";
     const body = (
@@ -208,7 +209,7 @@ export default function SalesInvoiceFromDeliveryDialog({
   }, [token]);
   function renderAccountingProfileSelect(asGroup = false) {
     if (!accountingProfiles.length) return null;
-    const select = <select value={accountingProfileCode} onChange={(event) => setAccountingProfileCode(event.target.value)} required><option value="">Profil seçin</option>{accountingProfiles.map((item) => <option key={item.profileCode} value={item.profileCode}>{item.name} · {item.jurisdictionCode} · {item.reportingStandard}</option>)}</select>;
+    const select = <select value={accountingProfileCode} onChange={(event) => setAccountingProfileCode(event.target.value)} required><option value="" hidden disabled>Profil seçin</option>{accountingProfiles.map((item) => <option key={item.profileCode} value={item.profileCode}>{item.name} · {item.jurisdictionCode} · {item.reportingStandard}</option>)}</select>;
     if (asGroup)
       return (
         <RecordFormGroup title="Vergi Mevzuatı Profili">
@@ -238,7 +239,7 @@ export default function SalesInvoiceFromDeliveryDialog({
                       }))
                     }
                   >
-                    <option value="">Seçin</option>
+                    <NativeSelectEmptyOption value={invoiceCustomFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                     <option value="true">Evet</option>
                     <option value="false">Hayır</option>
                   </select>
@@ -811,7 +812,7 @@ export default function SalesInvoiceFromDeliveryDialog({
                 value={orderId}
                 onChange={(event) => setOrderId(event.target.value)}
               >
-                <option value="">Sipariş seçin</option>
+                <NativeSelectEmptyOption value={orderId}>Sipariş seçin</NativeSelectEmptyOption>
                 {orders
                   .filter((item) => item.status === "Open")
                   .map((item) => (
@@ -839,7 +840,7 @@ export default function SalesInvoiceFromDeliveryDialog({
                       onChange={(event) => setWarehouseId(event.target.value)}
                       disabled={reservedWarehouseIds.length === 1}
                     >
-                      <option value="">Depo seçin</option>
+                      <NativeSelectEmptyOption value={warehouseId}>Depo seçin</NativeSelectEmptyOption>
                       {warehouses
                         .filter(
                           (item) =>

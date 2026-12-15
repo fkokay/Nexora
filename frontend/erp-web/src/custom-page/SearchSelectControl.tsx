@@ -6,6 +6,7 @@ import "./search-select-empty-choice.css";
 
 export type SelectChoice = Readonly<{ value: string; label: string }>;
 const fold = (term: string) => term.trim().toLocaleLowerCase("tr-TR");
+export const isSelectPrompt = (label: string) => ["", "seçin", "select"].includes(fold(label));
 type ChoiceListProps = {
   label: string; choices: readonly SelectChoice[]; values: readonly string[]; multi?: boolean;
   select: (value: string) => void; maximum?: number;
@@ -137,7 +138,7 @@ export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "
   // Preserve previously saved inactive / unavailable codes, even if the option request failed.
   if (value && !options.some((choice) => choice.value === value)) options.push({ value, label: value });
   // Generic prompts are never selectable rows. Keep explicitly labeled domain values (including filter "Tümü").
-  const emptyChoice = choices.find((choice) => choice.value === "" && choice.label.trim() !== "" && fold(choice.label) !== "seçin")
+  const emptyChoice = choices.find((choice) => choice.value === "" && !isSelectPrompt(choice.label))
     ?? (emptyLabel === "Tümü" ? { value: "", label: emptyLabel } : undefined);
   if (emptyChoice) options.unshift(emptyChoice);
   const selected = options.find((choice) => choice.value === value)?.label ?? emptyLabel;

@@ -70,6 +70,18 @@ describe("shared dropdown search selection", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith("");
   });
 
+  it("keeps the English prompt off the list while keeping real values", () => {
+    const onChange = vi.fn();
+    render(<DropdownSearchSelect id="single" label="Unit" value="" emptyLabel="Select"
+      choices={[{ value: "", label: "Select" }, ...choices]} onChange={onChange} />);
+    const trigger = screen.getByRole("button", { name: "Unit" });
+    expect(trigger.textContent).toBe("Select");
+    fireEvent.click(trigger);
+    const list = screen.getByRole("listbox", { name: "Unit" });
+    expect(within(list).queryByRole("option", { name: "Select" })).toBeNull();
+    expect(within(list).getByRole("option", { name: "Adet" })).toBeTruthy();
+  });
+
   it("shows an unknown stored value, rejects typed values by default and allows only the explicitly configured custom case", () => {
     const onChange = vi.fn();
     const { rerender } = render(<DropdownSearchSelect id="single" label="Birim" value="LEGACY" choices={choices} onChange={onChange} />);

@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { forwardRef } from "react";
 import { AlertTriangle, Globe2, PackageCheck, X } from "lucide-react";
 import { localizedText } from "../../locale";
@@ -279,7 +280,7 @@ export const ForeignTradeDetail = forwardRef<HTMLElement, Props>(function Foreig
                     value={inputs.incotermsCode || ""}
                     onChange={(e) => set("incotermsCode", e.target.value)}
                   >
-                    <option value="">{tr("Seçin", "Select")}</option>
+                    <NativeSelectEmptyOption value={inputs.incotermsCode || ""} clearLabel={tr("Seçimi temizle", "Clear selection")}>{tr("Seçin", "Select")}</NativeSelectEmptyOption>
                     {incotermsCodes.map((code) => (
                       <option key={code}>{code}</option>
                     ))}
