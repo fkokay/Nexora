@@ -1,3 +1,4 @@
+import { LIST_SEARCH_SHORTCUT } from '../list-page/ListSearchShortcut';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -16,7 +17,8 @@ const BAR_ROWS: readonly Row[] = [
 ];
 
 const GLOBAL_ROWS: readonly Row[] = [
-  ['Ctrl+K', 'Arama'],
+  ['Ctrl+K', 'Genel arama'],
+  [LIST_SEARCH_SHORTCUT, 'Açık ekranda ara'],
   ['Ctrl+B', 'Aramayı aç / kapat'],
   ['Ctrl+W', 'Geçerli ekranı kapat'],
   ['Ctrl+Tab', 'Sonraki ekran'],

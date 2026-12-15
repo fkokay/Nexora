@@ -1,0 +1,15 @@
+.nx-list-search-shortcut {
+  flex: none;
+  order: 3;
+  padding: 2px 4px;
+  border: 1px solid var(--nx-line);
+  border-radius: 4px;
+  background: var(--nx-surface);
+  color: var(--nx-muted);
+  font: 500 10px/1.15 var(--nx-font);
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .nx-list-search-shortcut { display: none; }
+}

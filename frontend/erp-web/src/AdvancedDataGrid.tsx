@@ -1192,7 +1192,7 @@ export default function AdvancedDataGrid({
       ...(pinnedSide(index) && !workspaceSettings
         ? { background: "var(--erp-surface, #fff)" }
         : {}),
-      ...(isHeader ? { top: columns[index]?.dedicatedMenu ? "auto" : 0, zIndex: pinnedSide(index) ? 5 : 4 } : {}),
+      ...(isHeader ? { ...(columns[index]?.dedicatedMenu ? { top: "auto" } : {}), zIndex: pinnedSide(index) ? 5 : 4 } : {}),
       ...(pinnedSide(index) && isHeader
         ? { background: "var(--erp-surface-soft, #f4f6f9)" }
         : {}),
@@ -1302,7 +1302,7 @@ export default function AdvancedDataGrid({
       maxWidth: selectColumnWidth,
       position: "sticky",
       left: 0,
-      ...(isHeader ? { top: 0, zIndex: 6 } : { zIndex: 3 }),
+      zIndex: isHeader ? 6 : 3,
     };
   }
   function toggleRow(key: string, checked = !selected.has(key)) {

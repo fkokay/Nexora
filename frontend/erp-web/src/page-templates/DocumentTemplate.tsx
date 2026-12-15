@@ -1,3 +1,4 @@
+import { WorkspacePageLoading } from "../shell/WorkspacePageLoading";
 import { createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DateInput } from "../custom-page/DateInput";
 import { ExternalLink } from "lucide-react";
@@ -458,7 +459,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     } finally { setBusy(false); }
   };
 
-  if (loading && !model) return <div className="tenant-custom-page-state" role="status">Belge yükleniyor…</div>;
+  if (loading && !model) return <WorkspacePageLoading variant="document" />;
   if (loadError || !model) return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert">{loadError || "Belge yüklenemedi."}</div>;
 
   const stateLabel = (code: string) => binding.kind === "inventory-transfer" && code === "Draft" ? "Taslak" : model.states.find((s) => s.code === code)?.label ?? code;

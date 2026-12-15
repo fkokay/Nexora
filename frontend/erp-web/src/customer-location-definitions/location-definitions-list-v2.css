@@ -78,8 +78,9 @@
   padding: 10px 14px;
   border-bottom: 1px solid var(--nx-line);
 }
-#root .cld-v2 .cld-search {
+#root .app-shell .cld-v2 .cld-filters > label.cld-search {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 7px;
   min-width: 0;
@@ -90,10 +91,17 @@
   background: var(--nx-surface);
   color: var(--nx-muted);
 }
-#root .cld-v2 .cld-search:focus-within { border-color: var(--nx-primary); }
+#root .app-shell .cld-v2 .cld-filters > .cld-search:focus-within {
+  border-color: var(--nx-field-focus-line);
+  outline: 2px solid var(--nx-field-focus-line);
+  outline-offset: -1px;
+}
+#root .cld-v2 .cld-search > svg { flex: none; }
+#root .cld-v2 .cld-search > input::placeholder { color: var(--nx-muted); opacity: 1; }
 #root .app-shell .cld-v2 .cld-search input,
 #root .app-shell .cld-v2 .cld-search input[type="search"] {
-  flex: 1;
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
   height: 100%;
   min-height: 0;

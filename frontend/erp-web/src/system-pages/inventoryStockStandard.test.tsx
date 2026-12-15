@@ -393,6 +393,21 @@ describe('Stok Kartları standart tanımı', { timeout: 30000 }, () => {
     expect(writes()).toEqual([]);
   });
 
+  it('keeps Hareketler on the toolbar, then opens movements for the selected card without writing', async () => {
+    setup();
+    const toolbar = await screen.findByRole('toolbar', { name: 'İşlemler' }, T);
+    const button = await within(toolbar).findByRole<HTMLButtonElement>('button', { name: 'Hareketler' }, T);
+    expect(button.disabled || button.getAttribute('aria-disabled') === 'true').toBe(true);
+    fireEvent.click(button);
+    expect(navigations).toEqual([]);
+    await selectCard();
+    await waitFor(() => expect(button.disabled || button.getAttribute('aria-disabled') === 'true').toBe(false), T);
+    fireEvent.click(button);
+    await waitFor(() => expect(navigations).toHaveLength(1), T);
+    expect(navigations[0]).toMatchObject({ page: 'inventory-stock-movements', params: { stockItemId: S1 }, replace: false });
+    expect(writes()).toEqual([]);
+  });
+
   it('Hareketler › opens the movements screen with the card as page parameter', async () => {
     setup();
     await selectCard();

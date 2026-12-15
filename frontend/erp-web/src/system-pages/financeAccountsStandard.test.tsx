@@ -176,6 +176,27 @@ afterEach(() => {
 });
 
 describe('Kasalar standart tanımı', { timeout: 30000 }, () => {
+  it('opens the selected cash statement from the toolbar in the embedded grid', async () => {
+    setup('finance-accounts');
+    const toolbar = await screen.findByRole('toolbar', { name: '\u0130\u015flemler' }, T);
+    const action = () => within(toolbar).getByRole<HTMLButtonElement>('button', { name: 'Hareketler' });
+    expect(action().disabled || action().getAttribute('aria-disabled') === 'true').toBe(true);
+    await select('Merkez kasa');
+    expect(action().disabled || action().getAttribute('aria-disabled') === 'true').toBe(false);
+    fireEvent.click(action());
+    const statement = await screen.findByRole('dialog', { name: /Ekstre.*KASA-01/ }, T);
+    expect(within(statement).getByText('Kasa', { selector: 'dd' })).toBeTruthy();
+    const table = await within(statement).findByRole('table', { name: 'Hesap hareketleri' }, T);
+    expect(table.closest('.tenant-page-embedded-grid')).not.toBeNull();
+    await within(table).findByText('Elle giri\u015f \u00b7 avans', {}, T);
+    expect(query(statements(K1).at(-1)!.url).get('pageSize')).toBe('50');
+    expect(within(statement).getAllByRole('navigation', { name: 'Sayfalama' })).toHaveLength(1);
+    const previousReads = statements(K1).length;
+    fireEvent.click(within(statement).getByRole('button', { name: 'Yenile' }));
+    await waitFor(() => expect(statements(K1).length).toBeGreaterThan(previousReads), T);
+    expect(writes()).toHaveLength(0);
+  });
+
   it('both standards use exactly the operations of the catalog fixture; the status operations carry a fixed isActive query', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     for (const key of ['finance-accounts', 'finance-banks']) {

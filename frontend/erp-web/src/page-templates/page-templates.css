@@ -408,6 +408,13 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
 }
 .belge-template-page [data-grid="belge-satirlar"] td.tenant-page-grid-picker[data-column="unitCode"] { min-width: 100px; }
 .belge-template-page [data-grid="belge-satirlar"] .tenant-page-grid-actions { min-width: 52px; }
+/* Amount and currency are one value, even when the table needs horizontal scrolling. */
+.belge-template-page [data-grid="belge-satirlar"] td[data-calc] {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-variant-numeric: tabular-nums;
+}
 .belge-template-page .searchable-record-trigger {
   box-sizing: border-box;
   min-height: 36px;

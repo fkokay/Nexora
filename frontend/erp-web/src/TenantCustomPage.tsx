@@ -1,3 +1,4 @@
+import { ListSearchShortcutHint, LIST_SEARCH_SHORTCUT } from "./list-page/ListSearchShortcut";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
@@ -146,6 +147,10 @@ const textValue = (value: unknown, fallback = "") =>
 
 const BINDABLE_PROPS = ["text", "title", "description", "label", "value", "placeholder", "defaultValue", "disabledReason",
   "promptLabel", "fixedRowLabel", "matrixCode", "matrixName", "recordKey", "compareValue", "progressTotal"];
+const CASH_STATEMENT_WIDTHS = {
+  transactionDate: 102, sourceType: 123, description: 166, cashFlowCategory: 119,
+  reference: 96, inflow: 94, outflow: 94, isReversed: 98, isReversal: 99,
+};
 type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
 type PageRuntime = {
@@ -153,7 +158,9 @@ type PageRuntime = {
   standardMeasureUnits?: boolean;
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
-  refreshStockCardGrid?: (queryId: "varyantlar" | "receteler") => void;
+  refreshCashStatement?: () => void;
+  compactCashStatement?: boolean;
+  refreshStockCardGrid?: (queryId: "varyantlar" | "receteler" | "birimler") => void;
   /** Record/dialog visual treatment; not a change to the published layout or data actions. */
   recordGridFrame?: boolean;
   allowRecordGridFrame?: boolean;
@@ -1709,6 +1716,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "recordHeader": {
       if (!runtime) return null;
       const raw = component.props ?? {};
+      if (runtime.compactCashStatement && component.id === "hesapBasligi") {
+        return <dl className="cash-statement-facts" aria-label="Kasa özeti">
+          {recordHeaderFields(raw, runtime.scope).map(({ label, text }) =>
+            <div key={label}><dt>{label}</dt><dd>{label === "Tür" && text === "Cash" ? "Kasa" : text}</dd></div>)}
+        </dl>;
+      }
       if (runtime.compactPurchaseReceipt && component.id === "belgeBasligi") {
         const selectedId = runtime.selections.liste?.id;
         const state = runtime.states[runtime.queryNames.kabul];
@@ -1829,13 +1842,17 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const stockRequired = movementGrid && !textValue(resolvePath(runtime.scope, "suzgec.stockItemId")).trim();
         const compactReceiptLines = runtime.compactPurchaseReceipt === true && component.id === "belgeSatirlari";
         const stockGridQuery = component.id === "varyantListesi" && props.query === "varyantlar" ? "varyantlar"
-          : component.id === "receteListesi" && props.query === "receteler" ? "receteler" : undefined;
+          : component.id === "receteListesi" && props.query === "receteler" ? "receteler"
+          : component.id === "birimIzgarasi" && props.query === "birimler" ? "birimler" : undefined;
         const stockGridRefresh = runtime.refreshStockCardGrid;
-        const embeddedStockTitle = stockGridRefresh && stockGridQuery && (stockGridQuery === "varyantlar" ? "Varyantlar" : "Reçeteler");
+        const cashGridRefresh = runtime.compactCashStatement && component.id === "hareketler" && props.query === "ekstre"
+          ? runtime.refreshCashStatement : undefined;
+        const embeddedStockTitle = stockGridRefresh && stockGridQuery && (stockGridQuery === "varyantlar" ? "Varyantlar" : stockGridQuery === "receteler" ? "Reçeteler" : title || "Birim dönüşümleri");
         const selectedReceiptId = runtime.selections.liste?.id;
         // Hide another receipt's rows during a fresh request; keep the existing query error/empty states.
         const staleReceiptLines = compactReceiptLines && queried.ranWith?.id !== selectedReceiptId && !queried.error;
-        const liveState = staleReceiptLines ? { ...queried, rows: [], rowCount: 0, loading: true } : runtime.visibleRows(component, queried);
+        const staleCashStatement = cashGridRefresh && queried.ranWith?.id !== runtime.selections.liste?.id && !queried.error;
+        const liveState = staleReceiptLines || staleCashStatement ? { ...queried, rows: [], rowCount: 0, loading: true } : runtime.visibleRows(component, queried);
         const state = stockRequired ? {
           ...liveState, ran: true, rows: [], rowCount: 0, loading: false, error: "", meta: undefined,
           columns: columns.map((code) => liveState.columns.find((column) => column.code === code) ?? {
@@ -1974,14 +1991,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }] : undefined;
         const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
-          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
+          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : cashGridRefresh ? { refresh: cashGridRefresh, keepExport: true } : undefined}
           recordGridFrame={!workbench && runtime.recordGridFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
           cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
             ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
             : null : undefined}
-          gridSettingsOwner={workbench || embeddedStockTitle ? sessionPreferenceOwner(token) : undefined}
-          initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : undefined}
+          gridSettingsOwner={workbench || embeddedStockTitle || cashGridRefresh ? sessionPreferenceOwner(token) : undefined}
+          initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : cashGridRefresh ? CASH_STATEMENT_WIDTHS : undefined}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {
             if (typeof row.expiryDate !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(row.expiryDate)) return undefined;
             // Preserve the original read-only expiry semantics after removing the selection-dependent panel.
@@ -2084,7 +2101,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const detailReceipt = selectedReceipt?.id ? runtime.states[runtime.queryNames.kabul]?.rows[0] : undefined;
       const receiptCode = detailReceipt && detailReceipt.id === selectedReceipt?.id ? detailReceipt.code : selectedReceipt?.code;
       const receiptStatus = detailReceipt && detailReceipt.id === selectedReceipt?.id ? detailReceipt.status : undefined;
+      const compactCashStatement = !!runtime.refreshCashStatement && component.id === "ekstrePenceresi"
+        && saveIds.length === 0 && props.presentation === "dialog" && ids.length === 2
+        && ids.includes("hesapBasligi") && ids.includes("hareketler")
+        && runtime.topLevelById.hesapBasligi?.type === "recordHeader"
+        && runtime.topLevelById.hareketler?.type === "dataTable";
       const inner: PageRuntime = {
+        compactCashStatement,
         ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt,
         recordGridFrame: runtime.allowRecordGridFrame,
       };
@@ -2111,7 +2134,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
       return <PageDialog key={component.id} id={component.id} title={compactInvoice ? "Satış faturası" : compactReceipt ? ["Mal kabul", textValue(receiptCode).trim()].filter(Boolean).join(" · ") : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
-        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : flatFields ? "tenant-page-dialog--flat-fields" : undefined} hideCloseFooter={compactInvoice}
+        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : undefined} hideCloseFooter={compactInvoice}
         titleContent={compactReceipt ? <PurchaseReceiptDetailTitle code={receiptCode} /> : undefined}
         headerEnd={compactReceipt ? <PurchaseReceiptDetailStatus status={receiptStatus} /> : undefined}
         open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned}
@@ -2531,7 +2554,15 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     buttonGate: (id) => {
       const component = flat.find((item) => item.id === id && item.type === "button");
       if (!component) return undefined;
-      if (!componentVisible(component, runtime)) return { hidden: true };
+      if (!componentVisible(component, runtime)) {
+        // Keep the built-in stock movement shortcut discoverable before a card is selected.
+        // Do not override a firm's custom visibility condition or a different action.
+        const isStockMovements = shell && id === "hareketlerDugmesi"
+          && (page.code === "@inventory-stock" || runtime.tabKey === "inventory-stock")
+          && component.props?.actionType === "page" && component.props?.pageCode === "@inventory-stock-movements"
+          && component.props?.visibleWhen === "liste.seciliSatir.stockItem.id != null";
+        return isStockMovements ? { disabled: true, disabledReason: "Önce bir stok kartı seçin." } : { hidden: true };
+      }
       if (operationBlocked(runtime.buttonAction(component), runtime)) return { disabled: true, disabledReason: NO_OPERATION_RIGHT };
       if (!componentDisabled(component, runtime)) return undefined;
       return { disabled: true, disabledReason: disabledReasonOf(component, buttonProps(component), runtime) || BUTTON_UNAVAILABLE };
@@ -2603,6 +2634,21 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       button: runButton,
     },
   });
+  const statementAction = shell && runtime.refreshCashStatement && flat.find((item) =>
+    item.id === "acDugmesi" && item.type === "button" && item.props?.actionType === "openDialog"
+    && item.props?.dialogId === "ekstrePenceresi");
+  if (statementAction && actionAllowed(runtime.buttonAction(statementAction), runtime.rights)
+    && componentVisible(statementAction, runtime)) {
+    const selected = Boolean(runtime.selections.liste?.id);
+    const disabledReason = !selected ? "Önce bir kasa seçin." : componentDisabled(statementAction, runtime)
+      ? disabledReasonOf(statementAction, buttonProps(statementAction), runtime) || BUTTON_UNAVAILABLE : undefined;
+    commands.inlineMore = [...(commands.inlineMore ?? []), {
+      id: "cash-statement", label: "Hareketler", disabledReason,
+      run: disabledReason ? undefined : () => {
+        if (latest.current.selections.liste?.id && latest.current.queryAllowed("ekstre")) runButton(statementAction.id);
+      },
+    }];
+  }
   if (commands.delete?.run) {
     const blocked = guardedDeleteReason(runtime, deleteId);
     if (blocked) commands.delete = { disabledReason: blocked };
@@ -4570,7 +4616,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const runtime: PageRuntime | undefined = isV2 ? {
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
-    refreshStockCardGrid: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create" && rights.view
+    refreshCashStatement: !previewId && !onCanvas && (systemScreenKey === "finance-accounts" || page.code === "@finance-accounts")
+      && rights.view && queryById.ekstre?.kind === "read" && queryById.ekstre.operation === "finans.hesap.ekstre"
+      && runtimeQueryAllowed("ekstre") ? () => { void runRead("ekstre"); } : undefined,
+    refreshStockCardGrid: stockCardEditorHeader && rights.view
       ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
     stockCardSelectStandard: stockCardEditorHeader,
     customerCardStandard,
@@ -4992,8 +5041,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const searchLabel = standardWorkspace === "inventory-stock" ? "Stok ara" : standardWorkspace === "customers" ? "Cari ara" : "Listede ara";
     const headingSearch = filterView?.search ? <label className="list-workspace-search list-v2-search" title={filterView.search.hint || undefined}>
       <Search size={16} aria-hidden="true" />
-      <input type="search" id={filterView.searchInputId} aria-label={searchLabel} placeholder={filterView.search.placeholder}
+      <input type="search" id={filterView.searchInputId} aria-label={searchLabel} aria-keyshortcuts={LIST_SEARCH_SHORTCUT} placeholder={filterView.search.placeholder}
         value={filterView.values.search} onChange={(event) => filterView.onSearch(event.target.value)} />
+      <ListSearchShortcutHint />
     </label> : undefined;
     const renderSlot = (component: ComponentDefinition, isDetail = false) => {
       const shortcut = purchasingSelects.get(component);

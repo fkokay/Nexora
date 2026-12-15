@@ -85,7 +85,7 @@ export type DataTableGridProps = {
   /** Opt-in to one compact menu instead of inline row buttons, including wide layouts. */
   rowActionsMenuOnly?: boolean;
   listWorkspace?: boolean;
-  embedded?: { refresh: () => void };
+  embedded?: { refresh: () => void; keepExport?: boolean };
   recordGridFrame?: boolean;
   /** A dedicated row-menu column is not a user-configurable data column; its header scrolls vertically. */
   dedicatedRowMenuColumn?: boolean;
@@ -359,7 +359,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                 initialPinned={listWorkspace && actionsShown ? { [visible.length]: "right" } : undefined}
                 externalPagination={!!paging} hideFooter={hideFooter} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!!embedded || !tools.pivot}
-                embedded={!!embedded} hideExportCommand={!!embedded} workspaceSettings={!!embedded || listWorkspace} settingsContainer={settingsHost}
+                embedded={!!embedded} hideExportCommand={!!embedded && !embedded.keepExport} workspaceSettings={!!embedded || listWorkspace} settingsContainer={settingsHost}
                 clientWorkspaceFooter={!paging && (listWorkspace || embedded) ? {
                   refresh: embedded ? { id: "refresh", kind: "normal", label: "Yenile", run: embedded.refresh, disabled: state.loading } : workspaceRefresh,
                   loading: embedded ? state.loading : workspaceBusy,
@@ -425,9 +425,10 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     {status && <p className={`tenant-page-action-feedback is-${status.tone}`} role={status.tone === "error" ? "alert" : "status"}>{status.text}</p>}
     {!paging && !state.loading && !state.error && state.truncated && <p className="tenant-page-truncated" role="status">İlk 5.000 satır gösteriliyor.</p>}
     {mode === "cards" && pageSize && showGrid && <PagedTableFooter page={shownPage} pageSize={pageSize} total={drawn.length} meta={[]} onPage={setClientPage} />}
-    {paging && (listWorkspace || (!state.error && !neverRan(state))) && <PagedTableFooter page={paging.page} pageSize={paging.pageSize} total={state.rowCount}
+    {paging && (listWorkspace || embedded || (!state.error && !neverRan(state))) && <PagedTableFooter page={paging.page} pageSize={paging.pageSize} total={state.rowCount}
       meta={paging.meta} onPage={paging.onPage} onPageSize={paging.onPageSize} loading={state.loading}
-      refresh={listWorkspace ? workspaceRefresh : undefined} unavailable={listWorkspace && (!showGrid || !!state.error || workspaceStarting)}
-      settings={listWorkspace && mode !== "cards" ? <div className="list-workspace-settings" ref={setSettingsHost} /> : undefined} />}
+      workspace={!!embedded} refresh={embedded ? { id: "refresh", kind: "normal", label: "Yenile", run: embedded.refresh } : listWorkspace ? workspaceRefresh : undefined}
+      unavailable={(listWorkspace || !!embedded) && (!showGrid || !!state.error || workspaceStarting)}
+      settings={(listWorkspace || embedded) && mode !== "cards" ? <div className="list-workspace-settings" ref={setSettingsHost} /> : undefined} />}
   </section>;
 }
