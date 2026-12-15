@@ -312,6 +312,22 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
 .record-template-page .tenant-page-tab.is-active { color: var(--nx-primary-strong, var(--nx-primary)); border-bottom-color: var(--nx-primary); }
 .record-template-page .page-shell-bar { padding: 8px 10px; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
 .page-shell-action { display: inline-flex; align-items: center; gap: 6px; }
+.page-shell-selection-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 16px;
+  min-block-size: 16px;
+  padding-inline: 3px;
+  flex: none;
+  background: #198754;
+  color: #fff;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.page-shell-menu-item .page-shell-selection-count { margin-inline-start: 6px; }
 .page-shell-action-icon { flex: 0 0 auto; }
 /* Liste ızgarası pencerenin altına kadar uzar (useFillHeight); satırlar ızgaranın içinde kayar, sayfa kaymaz. */
 /* Ordinary lists use natural content height up to the workspace cap. Virtualized lists still need an explicit viewport. */
@@ -435,6 +451,16 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
 #root .app-shell .tenant-custom-page:is([data-payment-terms-standard], [data-system-screen="crm-opportunities"][data-flat-standard-list]) .list-workspace-results .advanced-grid:not(.is-fullscreen),
 #root .app-shell .tenant-custom-page:is([data-payment-terms-standard], [data-system-screen="crm-opportunities"][data-flat-standard-list]) .list-workspace-results .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll {
   border-radius: 0 !important;
+}
+
+/* The dialog supplies the frame; these definition fields don't need a second inner panel. */
+#root .app-shell .tenant-custom-page:is([data-payment-terms-standard], [data-vat-rates-standard]) .tenant-page-dialog-body > .tenant-page-form-card,
+#root .app-shell .tenant-custom-page .tenant-page-dialog--flat-fields .tenant-page-dialog-body > .tenant-page-form-card {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
 }
 
 /* Keep the payment terms commands in view with the compact list/row menus. */

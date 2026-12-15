@@ -385,7 +385,14 @@ html[data-theme="dark"] .customer-mobile-actions>div button{color:var(--erp-text
 }
 #root .app-shell:not(.standalone-studio) > .main-area > .content {
   padding: 18px 14px 36px;
-  background: #f3f5fb;
+  background: var(--nx-page-canvas);
+}
+
+/* Tighten the gutter above list headings without shifting widgets relative to search. */
+@media (width > 760px) {
+  #root .app-shell:not(.standalone-studio) > .main-area > .content.workspace-content.standard-list-screen {
+    padding-block-start: 10px;
+  }
 }
 
 /* Customer and stock workbench styling from the new reference screens. */
@@ -606,12 +613,13 @@ html[data-theme="dark"] #root .module-launcher-profile-menu > button:hover { bac
   --erp-workbench-shadow: 0 4px 14px #1b2d4b0a;
 }
 #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content {
+  --workspace-widget-column-width: max(240px, 15vw);
   display: block;
   min-width: 0;
 }
 #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.with-reference-widgets {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 15vw);
+  grid-template-columns: minmax(0, 1fr) var(--workspace-widget-column-width);
   align-items: start;
   gap: 14px;
 }
@@ -786,20 +794,11 @@ html[data-theme="dark"] #root .workspace-page-main .customer-directory-search-fi
 html[data-theme="dark"] #root .workspace-page-main .customer-directory-toolbar .customer-filter-field > span { color: #e4eaf3; }
 html[data-theme="dark"] #root .workspace-page-main .customer-directory-search-field .customer-search,
 html[data-theme="dark"] #root .workspace-page-main .customer-directory-toolbar .customer-filter-field select { border-color: #46556e; background: #111c2e; color: #e4eaf3; }
-html[data-theme="dark"] #root .workspace-page-main .advanced-grid-toolbar,
+html[data-theme="dark"] #root .workspace-page-main .advanced-grid-toolbar { border-color: var(--dg-border-color, var(--nx-line)); background: var(--dg-toolbar-bg, var(--nx-table-head)); }
 html[data-theme="dark"] #root .workspace-page-main .erp-pane-heading { border-color: #35435b; background: #1a263a; }
 html[data-theme="dark"] #root .workspace-page-main .customer-table th,
 html[data-theme="dark"] #root .workspace-page-main .inventory-table th { background: #222f45; color: #d6deeb; }
 html[data-theme="dark"] #root .workspace-page-main :is(.customer-actions-menu > summary, .customer-actions-trigger, .advanced-grid-menu > summary) { border-color: #46556e; background: #1e2b40; color: #e4eaf3; }
-@media (max-width: 1450px) {
-  #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.with-reference-widgets { grid-template-columns: minmax(0, 1fr); }
-  #root .workspace-content > .customer-reference-aside { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-/* On compact laptop and tablet widths, keep the shared side widgets hidden instead of
-   moving them below the active page content. */
-@media (max-width: 1450px) {
-  #root .workspace-content > .customer-reference-aside { display: none !important; }
-}
 @media (max-width: 900px) {
   #root .workspace-content > .customer-reference-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #root .workspace-page-main .customer-directory-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, .48fr) minmax(125px, .48fr); }
@@ -908,9 +907,39 @@ html[data-theme="dark"] #root .workspace-page-main :is(.customer-actions-menu > 
 #root .app-shell:not(.standalone-studio) .workspace-content.with-reference-widgets > .customer-reference-aside {
   position: static;
   align-self: start;
-  margin-top: 37px;
+  margin-top: 0;
   max-height: none;
   overflow: visible;
+}
+@media (width > 1200px) {
+  #root .workspace-content.with-reference-widgets > .workspace-page-main { grid-area: 1 / 1; }
+  #root .workspace-content.with-reference-widgets > .customer-reference-aside { grid-area: 1 / 2; }
+  /* Match the heading inset whether the list has a search field or not. */
+  #root .app-shell:not(.standalone-studio) .workspace-content.with-reference-widgets:has(.workspace-view:not([hidden]) :is(.list-v2-heading, .nx-page-heading:has(.list-workspace-search))):not(:has(> .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) > .customer-reference-aside {
+    margin-block-start: 4px;
+  }
+}
+/* Collapsed: keep just the header in normal flow so it cannot cover page controls or reserve a column. */
+#root .workspace-content.widgets-collapsed > .customer-reference-aside {
+  position: static;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+  margin: 0 0 4px;
+}
+@media (max-width: 1200px) {
+  #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.with-reference-widgets {
+    display: block;
+  }
+  #root .app-shell:not(.standalone-studio) .workspace-content.with-reference-widgets > .customer-reference-aside {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 0 12px;
+  }
+  #root .workspace-content > .customer-reference-aside > .customer-widgets-header { box-sizing: border-box; inline-size: 100%; }
+  #root .customer-widgets-content:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+  #root .customer-widget-library { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  #root .customer-widgets-content:not([hidden]) { max-block-size: 38svh; overflow: auto; }
 }
 
 /* Detail tabs use a compact segmented control that fills the record card. */
@@ -958,8 +987,68 @@ html[data-theme="dark"] #root .workspace-page-main .customer-detail-tabs button:
 html[data-theme="dark"] #root .workspace-page-main .customer-detail-tabs button.active { border-color: #46556e; background: #26334a; color: var(--nx-primary-strong); }
 
 /* Widget library, customization controls, and equal vertical card spacing. */
+/* The search field and widget controls share one heading height, not their row/grid height.
+   On touch screens allow room for the existing larger widget buttons. */
+#root .app-shell:not(.standalone-studio) .workspace-content:has(.workspace-view:not([hidden]) .nx-page-heading .list-workspace-search) {
+  --workspace-heading-control-height: 38px;
+  & :is(.customer-widgets-header, .workspace-view:not([hidden]) .nx-page-heading .list-workspace-search) {
+    box-sizing: border-box;
+    block-size: var(--workspace-heading-control-height);
+    min-block-size: var(--workspace-heading-control-height);
+  }
+  & .customer-widgets-header { padding-block: 3px; }
+}
+@media (pointer: coarse) {
+  #root .app-shell:not(.standalone-studio) .workspace-content:has(.workspace-view:not([hidden]) .nx-page-heading .list-workspace-search) {
+    --workspace-heading-control-height: 46px;
+  }
+}
+
 #root .workspace-content > .customer-reference-aside {
   gap: 12px;
+}
+#root .customer-widgets-content:not([hidden]) { display: grid; gap: 12px; min-width: 0; }
+#root .workspace-content.widgets-collapsed .customer-widgets-header {
+  min-height: 32px;
+  padding: 1px 3px 1px 8px;
+  border-radius: 8px;
+}
+/* Dock the collapsed widget header in the desktop heading row, including lists without search.
+   Only the heading reserves room; the results keep the full width. */
+@media (width > 1200px) {
+  #root .app-shell:not(.standalone-studio) .workspace-content:is(.with-reference-widgets, .widgets-collapsed):has(.workspace-view:not([hidden]) .list-v2-heading):not(:has(.workspace-view:not([hidden]) .nx-page-heading__crumbs, > .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) {
+    --workspace-heading-control-height: 38px;
+    @media (pointer: coarse) { --workspace-heading-control-height: 46px; }
+    & > .customer-reference-aside > .customer-widgets-header {
+      box-sizing: border-box;
+      block-size: var(--workspace-heading-control-height);
+      min-block-size: var(--workspace-heading-control-height);
+      padding-block: 3px;
+    }
+    & .workspace-view:not([hidden]) .list-v2-heading:not(:has(.list-workspace-search)) > .nx-page-heading__identity {
+      display: grid;
+      align-content: center;
+      min-block-size: var(--workspace-heading-control-height);
+    }
+  }
+  #root .workspace-content.widgets-collapsed > .customer-reference-aside > .customer-widgets-header {
+    box-sizing: border-box;
+    inline-size: var(--workspace-widget-column-width);
+    max-inline-size: 100%;
+  }
+  #root .app-shell:not(.standalone-studio) > .main-area > .workspace-content.widgets-collapsed:has(.workspace-view:not([hidden]) :is(.list-v2-heading, .nx-page-heading:has(.list-workspace-search))):not(:has(.workspace-view:not([hidden]) .nx-page-heading__crumbs, > .workspace-page-main > :is(.inline-alert, .workspace-breadcrumb))) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    & > :is(.workspace-page-main, .customer-reference-aside) { grid-area: 1 / 1; }
+    & > .customer-reference-aside {
+      align-self: start;
+      justify-self: end;
+      margin: 4px 0 0;
+      z-index: 1;
+    }
+    & .workspace-view:not([hidden]) :is(.list-v2-heading, .nx-page-heading:has(.list-workspace-search)) { padding-inline-end: calc(var(--workspace-widget-column-width) + 14px); }
+    & .customer-widgets-header { box-sizing: border-box; inline-size: var(--workspace-widget-column-width); min-height: var(--workspace-heading-control-height, 38px); }
+  }
 }
 #root .customer-widgets-header {
   display: flex;
@@ -993,6 +1082,11 @@ html[data-theme="dark"] #root .workspace-page-main .customer-detail-tabs button.
 #root .customer-widgets-header button:hover,
 #root .customer-widget-library header button:hover,
 #root .customer-widget-edit-actions button:hover:not(:disabled) { border-color: var(--nx-primary); background: color-mix(in srgb, var(--nx-primary) 5%, var(--nx-surface)); color: var(--nx-primary-strong); }
+#root .customer-widgets-header .customer-widgets-toggle { background: var(--nx-surface); color: var(--nx-text); }
+#root .customer-widgets-header .customer-widgets-toggle:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 1px; }
+@media (pointer: coarse) {
+  #root .customer-widgets-header button { width: 38px; height: 38px; }
+}
 #root .customer-widget-item { display: grid; min-width: 0; gap: 4px; }
 #root .customer-widget-edit-actions { display: flex; justify-content: flex-end; gap: 5px; }
 #root .customer-widget-edit-actions button:disabled { cursor: default; opacity: .4; }
@@ -3306,7 +3400,8 @@ html[data-theme="dark"] #root .customer-directory-toolbar .customer-filter-refre
   .integration-queue-table-wrap, .table-wrap, .ledger-list, .customer-ledger-table-panel
 ) { min-width: 0; overflow: auto; border: 1px solid var(--erp-workbench-border); border-radius: 12px; background: var(--erp-workbench-surface); box-shadow: var(--erp-workbench-shadow); }
 #root .workspace-content.standard-list-screen .workspace-page-main :is(.erp-pane-heading, .customer-ledger-table-heading, .panel-heading) { min-height: 52px; padding: 12px 14px; border-bottom: 1px solid var(--erp-workbench-border); }
-#root .workspace-content.standard-list-screen .workspace-page-main :is(.advanced-grid-toolbar, .advanced-grid-footer) { border-color: var(--erp-workbench-border); background: var(--erp-workbench-surface); }
+#root .workspace-content.standard-list-screen .workspace-page-main .advanced-grid-toolbar { border-color: var(--dg-border-color, var(--erp-workbench-border)); background: var(--dg-toolbar-bg, var(--erp-workbench-surface)); }
+#root .workspace-content.standard-list-screen .workspace-page-main .advanced-grid-footer { border-color: var(--dg-border-color, var(--erp-workbench-border)); background: var(--dg-footer-bg, var(--erp-workbench-surface)); }
 #root .workspace-content.standard-list-screen .workspace-page-main :is(.advanced-grid-toolbar .advanced-grid-action, .table-pagination button, .customer-table-wrap button, .erp-list-pane button) { border-radius: 9px; }
 #root .workspace-content.standard-list-screen .workspace-page-main table :is(th, td) { border-bottom-color: #e7ebf2; }
 #root .workspace-content.standard-list-screen .workspace-page-main table th { min-height: 40px; background: #f4f6fb; color: #52617a; font-size: 10px; font-weight: 700; }

@@ -66,8 +66,8 @@ usePageCommands({
 
 Çubuk hiçbir genişlikte İşlemler menüsünü gizlemez:
 
-- Standart düğmeler kendi alanında (`.nx-action-bar__commands`) durur; Geri Al ve İşlemler sağda, kaydırılmayan ayrı
-  bir grupta (`.nx-action-bar__end`) sabittir.
+- Standart düğmeler kendi alanında (`.nx-action-bar__commands`) durur; Geri Al, İşlemler ve Sil sağda, kaydırılmayan ayrı
+  bir grupta (`.nx-action-bar__end`) sabittir. Sil sunuluyorsa en sağda durur.
 - Düğmeler sığmazsa önce kısayol ipuçları (`kbd`) gizlenir (`data-compact="no-keys"`), yine sığmazsa etiketler gizlenir
   ve düğmeler yalnızca simge olur (`data-compact="icons"`; etiket `aria-label` ve `title` olarak kalır, ör. "Kaydet
   (Ctrl+S)"; kapalı düğmenin `title`'ı yine nedenidir). İşlemler etiketi her zaman görünür.

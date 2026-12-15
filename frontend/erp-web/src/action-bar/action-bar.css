@@ -81,11 +81,26 @@
   overflow-x: auto;
   scrollbar-width: thin;
 }
-/* Geri Al and İşlemler: pinned at the right, never scrolled away. */
+/* Geri Al, İşlemler, and Sil: pinned at the right, never scrolled away. */
 .nx-action-bar__end { display: flex; flex-shrink: 0; align-items: center; gap: 2px; margin-left: 6px; }
+.nx-action-bar .nx-action-bar__button > .nx-action-bar__selection-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 16px;
+  min-block-size: 16px;
+  padding-inline: 3px;
+  flex: none;
+  color: #fff;
+  background: #198754;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
 .nx-action-bar[data-compact="no-keys"] .nx-action-bar__button kbd,
 .nx-action-bar[data-compact="icons"] .nx-action-bar__button kbd { display: none; }
-.nx-action-bar[data-compact="icons"] .nx-action-bar__button:not(.nx-action-bar__more, [data-leading-filter]) > span:not(.nx-action-bar__sr) { display: none; }
+.nx-action-bar[data-compact="icons"] .nx-action-bar__button:not(.nx-action-bar__more, [data-leading-filter]) > span:not(.nx-action-bar__sr, .nx-action-bar__selection-count) { display: none; }
 .nx-action-bar[data-compact="icons"] .nx-action-bar__button:not(.nx-action-bar__more) { padding-inline: 7px; }
 .nx-action-bar[data-compact="icons"] .nx-action-bar__sep { margin: 0 3px; }
 .nx-action-bar__more { border-color: var(--nx-line); background: var(--nx-surface); }
@@ -127,7 +142,7 @@
 /* content=text drops the icons, but the 'icons' compaction level hides the labels: there the icon comes back, so a
    button is never empty. content=icon always shows icons only (the label stays aria-label and tooltip). */
 .nx-action-bar[data-content="text"]:not([data-compact="icons"]) .nx-action-bar__button:not(.nx-action-bar__more) > svg { display: none; }
-.nx-action-bar[data-content="icon"] .nx-action-bar__button:not(.nx-action-bar__more, [data-leading-filter]) > span:not(.nx-action-bar__sr) { display: none; }
+.nx-action-bar[data-content="icon"] .nx-action-bar__button:not(.nx-action-bar__more, [data-leading-filter]) > span:not(.nx-action-bar__sr, .nx-action-bar__selection-count) { display: none; }
 .nx-action-bar[data-content="icon"] .nx-action-bar__button:not(.nx-action-bar__more) { padding-inline: 7px; }
 .nx-action-bar[data-border="none"] { border-color: transparent; }
 .nx-action-bar[data-border="bottom"] { border-color: transparent transparent var(--nx-line); border-radius: 0; }

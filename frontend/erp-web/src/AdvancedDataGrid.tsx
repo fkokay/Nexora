@@ -1,3 +1,4 @@
+import { FilterCountBadge, filterCountDescription } from "./list-page/FilterCountBadge";
 import {
   Children,
   cloneElement,
@@ -61,7 +62,7 @@ type ServerData = {
 };
 type WorkspaceView = { lines: boolean; alternateColumns: boolean; striped: boolean; hover: boolean };
 type ColumnDropMarker = { target: number; side: "before" | "after"; x: number; y: number; height: number };
-const workspaceDefaults: WorkspaceView = { lines: true, alternateColumns: false, striped: true, hover: true };
+const workspaceDefaults: WorkspaceView = { lines: true, alternateColumns: false, striped: false, hover: true };
 
 type GridSettings = {
   workspaceView?: WorkspaceView;
@@ -91,6 +92,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   fillColumns?: boolean;
   externalPagination?: boolean;
   workspaceSettings?: boolean;
+  /** Caller-owned saved-on-demand lane; stays outside row counts, selection and export. */
+  inlineDraftRow?: { replaceKey?: string; requiredColumns: number[]; renderCell: (index: number, isFirst: boolean) => ReactNode; onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) => void };
   /** Compact grid embedded in a record, not a full-page list. */
   embedded?: boolean;
   settingsContainer?: HTMLElement | null;
@@ -392,7 +395,7 @@ function readSettings(key: string | null): GridSettings {
       : defaultSettings.pageSize;
     const rawView = saved.workspaceView as Partial<WorkspaceView> | undefined;
     const workspaceView = rawView && typeof rawView === "object" ? {
-      lines: rawView.lines !== false, alternateColumns: rawView.alternateColumns === true, striped: rawView.striped !== false, hover: rawView.hover !== false,
+      lines: rawView.lines !== false, alternateColumns: rawView.alternateColumns === true, striped: rawView.striped === true, hover: rawView.hover !== false,
     } : undefined;
     return {
       workspaceView,
@@ -536,6 +539,7 @@ export default function AdvancedDataGrid({
   settingsContainer,
   clientWorkspaceFooter,
   fixedPageSize,
+  inlineDraftRow,
   hideSearch = false,
   enableRowSelection = true,
   selectable = false,
@@ -867,7 +871,7 @@ export default function AdvancedDataGrid({
   const hiddenIndexes = (settings.hiddenSet ? settings.hidden : (initialHidden ?? settings.hidden))
     .filter((index) => !columns[index]?.dedicatedMenu);
   const visibleColumns = columnOrder.filter(
-    (index) => !hiddenIndexes.includes(index),
+    (index) => !hiddenIndexes.includes(index) || !!inlineDraftRow?.requiredColumns.includes(index),
   );
   const filterEntries = Object.entries(filters).filter(
     ([, rule]) => rule.value || rule.valueTo,
@@ -1020,16 +1024,28 @@ export default function AdvancedDataGrid({
     });
     setCurrentKey((current) => (current !== null && !keys.has(current) ? null : current));
   }, [pageKeySignature, selectable]);
-  const virtualized = pageRows.length > 180,
-    // Estimated row height for the virtual spacers: the single-line minimum per density in advanced-data-grid.css
-    // (compact 26px, normal --nx-row-h-dense, comfortable --nx-row-h-comfort); taller (wrapping) rows make it approximate.
-    rowHeight =
-      settings.density === "compact"
-        ? 26
-        : settings.density === "comfortable"
-          ? 38
-          : 30,
-    virtualStart = virtualized
+  const virtualized = pageRows.length > 180;
+  const [virtualRowSize, setVirtualRowSize] = useState<{ density: GridSettings["density"]; height: number }>();
+  // The token sizes give the initial estimate. Real controls and line heights can make the row taller.
+  const singleLineMinimum = settings.density === "compact" ? 26 : settings.density === "comfortable" ? 39 : 35;
+  const rowHeight = virtualRowSize?.density === settings.density ? virtualRowSize.height : singleLineMinimum;
+  useLayoutEffect(() => {
+    if (!virtualized) return;
+    const row = scrollRef.current?.querySelector<HTMLTableRowElement>("tbody > tr[data-grid-row]");
+    if (!row) return;
+    const measure = () => {
+      const height = row.getBoundingClientRect().height;
+      if (height > 0) {
+        setVirtualRowSize((last) => last?.density === settings.density && last.height === height ? last : { density: settings.density, height });
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [virtualized, settings.density]);
+  const virtualStart = virtualized
       ? Math.max(
           0,
           Math.min(
@@ -1926,6 +1942,7 @@ export default function AdvancedDataGrid({
   });
   const renderedHead = cloneElement(thead, {}, renderedHeadRows);
   const renderedRows = renderPageRows.map((row, rowIndex) => {
+    if (inlineDraftRow?.replaceKey === row.key) return null;
     const pageIndex = virtualStart + rowIndex,
       rowNumber = start + pageIndex + 1,
       checked = selected.has(row.key);
@@ -1935,7 +1952,6 @@ export default function AdvancedDataGrid({
       ? {
           "aria-selected": checked,
           "aria-current": activeKey === row.key ? "true" : undefined,
-          "data-grid-row": pageIndex,
           onClick: (event: ReactMouseEvent) => {
             row.element.props.onClick?.(event);
             makeCurrent(row.key);
@@ -1950,6 +1966,7 @@ export default function AdvancedDataGrid({
       row.element,
       {
         ...selectionProps,
+        "data-grid-row": pageIndex,
         className:
           `${row.element.props.className || ""}${selectionEnabled && checked ? " advanced-grid-row-selected" : ""}`.trim(),
       },
@@ -2131,18 +2148,38 @@ export default function AdvancedDataGrid({
           : []),
       ]
     : special.length
-      ? special
+      ? special.map((row) => {
+          if (!workspaceSettings || embedded || serverData?.loading || clientWorkspaceFooter?.loading) return row;
+          return cloneElement(row, {}, Children.map(row.props.children, (child) => {
+            if (!isCell(child)) return child;
+            const cell = child as ReactElement<any>;
+            // Only plain data-state cells are compacted. Structured prompts, error and live-status rows retain their layout.
+            if (!String(cell.props.className ?? "").split(/\s+/).includes("table-empty")
+              || !cell.props.children || typeof cell.props.children !== "string"
+              || row.props["aria-hidden"] || row.props.role || cell.props.role) return cell;
+            return cloneElement(cell, { className: "nx-workspace-empty-cell" });
+          }));
+        })
       : [
           <tr key="advanced-grid-empty">
             <td
               colSpan={Math.max(1, visibleColumns.length) + selectColumns}
-              className="advanced-grid-empty"
+              className={`advanced-grid-empty${workspaceSettings && !embedded && !serverData?.loading && !clientWorkspaceFooter?.loading ? " nx-workspace-empty-cell" : ""}`}
             >
-              {serverData?.loading ? labels.loading : labels.noRows}
+              {serverData?.loading || clientWorkspaceFooter?.loading ? labels.loading
+                : workspaceSettings && !embedded && !query.trim() && !filterEntries.length && !rows.length
+                  ? (locale === "en" ? "No data" : "Veri yok") : labels.noRows}
             </td>
           </tr>,
         ];
-  const renderedBody = cloneElement(tbody, {}, bodyChildren);
+  const draftLane = inlineDraftRow && <tr key="workspace-inline-draft" className="nx-inline-row" onKeyDown={inlineDraftRow.onKeyDown}>
+    {selectable && <td className="advanced-grid-select-cell" style={selectCellStyle(false)} />}
+    {visibleColumns.map((index) => <td key={index} style={cellStyle(index)}
+      className={pinnedSide(index) ? "advanced-grid-pinned" : undefined}>
+      {inlineDraftRow.renderCell(index, index === visibleColumns.find((column) => inlineDraftRow.requiredColumns.includes(column)))}
+    </td>)}
+  </tr>;
+  const renderedBody = cloneElement(tbody, {}, inlineDraftRow ? [draftLane, ...(rows.length ? bodyChildren : [])] : bodyChildren);
   const finalChildren = tableChildren.map((node) =>
     node === thead ? renderedHead : node === tbody ? renderedBody : node,
   );
@@ -2365,10 +2402,10 @@ export default function AdvancedDataGrid({
         )}
         {!hideFilters && (!serverData || serverData.supported?.filters !== false) && (
           <details className="advanced-grid-menu advanced-grid-filters-menu" data-grid-tool ref={filtersMenuRef}>
-            <summary className={filterEntries.length ? "has-filters" : undefined}>
+            <summary className={filterEntries.length ? "has-filters" : undefined} aria-description={filterCountDescription(filterEntries.length, locale)}>
               <Filter size={15} aria-hidden="true" />
               {labels.filters}
-              {filterEntries.length > 0 && <b>{filterEntries.length}</b>}
+              <FilterCountBadge count={filterEntries.length} />
             </summary>
             <div className="advanced-grid-popover advanced-grid-filters">
               <h3>{labels.filters}</h3>

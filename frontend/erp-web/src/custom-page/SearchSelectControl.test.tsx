@@ -42,6 +42,34 @@ describe("shared dropdown search selection", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it("keeps Seçin as the trigger placeholder and clears an optional value outside the list", () => {
+    function Form() {
+      const [value, setValue] = useState("EA");
+      return <DropdownSearchSelect id="single" label="Birim" value={value} choices={[{ value: "", label: "Seçin" }, ...choices]} onChange={setValue} />;
+    }
+    render(<Form />);
+    const button = screen.getByRole("button", { name: "Birim" });
+    fireEvent.click(button);
+    const list = screen.getByRole("listbox", { name: "Birim" });
+    expect(within(list).queryByRole("option", { name: "Seçin" })).toBeNull();
+    const clear = screen.getByRole("button", { name: "Birim seçimini temizle" });
+    expect(list.contains(clear)).toBe(false);
+    fireEvent.click(clear);
+    expect(button.textContent).toBe("Seçin");
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("keeps an explicit business default and a literal stored option named Seçin", () => {
+    const onChange = vi.fn();
+    render(<DropdownSearchSelect id="single" label="Ülke" value="TR" emptyLabel="Türkiye (varsayılan)"
+      choices={[{ value: "", label: "Türkiye (varsayılan)" }, { value: "TR", label: "Türkiye" }, { value: "literal", label: "Seçin" }]} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ülke" }));
+    const list = screen.getByRole("listbox", { name: "Ülke" });
+    expect(within(list).getByRole("option", { name: "Seçin" })).toBeDefined();
+    fireEvent.click(within(list).getByRole("option", { name: "Türkiye (varsayılan)" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("");
+  });
+
   it("shows an unknown stored value, rejects typed values by default and allows only the explicitly configured custom case", () => {
     const onChange = vi.fn();
     const { rerender } = render(<DropdownSearchSelect id="single" label="Birim" value="LEGACY" choices={choices} onChange={onChange} />);

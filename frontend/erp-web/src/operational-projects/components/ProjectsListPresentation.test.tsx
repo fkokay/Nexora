@@ -15,13 +15,12 @@ describe("project list presentation", () => {
       onPageChange={vi.fn()} onClearFilters={onClearFilters} />
   );
 
-  it("keeps one compact empty state, pointing an editor to the existing page action", () => {
+  it("shows one compact empty row without duplicating the toolbar action", () => {
     const { rerender } = render(register(true), { wrapper: CommandProvider });
-    expect(screen.getByText("Henüz proje yok")).toBeTruthy();
-    expect(screen.getByText("İlk projenizi üstteki düğmeyle oluşturabilirsiniz.")).toBeTruthy();
+    expect(screen.getByText("Veri yok").classList.contains("nx-workspace-empty-cell")).toBe(true);
     expect(screen.queryByRole("button", { name: "Proje oluştur" })).toBeNull();
     rerender(register(false));
-    expect(screen.queryByText("İlk projenizi üstteki düğmeyle oluşturabilirsiniz.")).toBeNull();
+    expect(screen.getAllByText("Veri yok")).toHaveLength(1);
   });
 
   it("can still clear filters directly from an empty filtered list", () => {

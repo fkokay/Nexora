@@ -1,0 +1,17 @@
+/* Optional searchable selects clear outside their actual options. */
+.nx-find-select-popup:has(.nx-find-select-clear-choice) .nx-find-select-options {
+  max-block-size: max(44px, calc(var(--nx-find-select-max, 224px) - 34px));
+}
+.nx-find-select-clear-choice {
+  justify-self: start;
+  margin: 2px 6px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--nx-radius-control);
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--nx-text);
+  font: 600 12px var(--nx-font);
+  cursor: pointer;
+}
+.nx-find-select-clear-choice:hover { background: var(--nx-line-soft); }
+.nx-find-select-clear-choice:focus-visible { outline: 2px solid var(--nx-brand-focus, var(--nx-primary)); outline-offset: -1px; }

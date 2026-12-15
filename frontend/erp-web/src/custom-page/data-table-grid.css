@@ -1,7 +1,7 @@
 /* Sayfa tasarımcısı dataTable: gelişmiş ızgara (AdvancedDataGrid) çevresi. */
 .tenant-page-data-grid { min-width: 0; }
 .tenant-page-data-grid-wrap { max-width: 100%; }
-#root .tenant-page-data-grid .advanced-grid-scroll > table.advanced-grid-table > tbody > tr:hover > td { background: color-mix(in srgb, var(--nx-primary) 6%, var(--nx-surface)); }
+#root .tenant-page-data-grid .advanced-grid-scroll > table.advanced-grid-table > tbody > tr:hover > td { background: var(--dg-row-hover-color); }
 .tenant-page-data-grid td.tenant-page-row-actions, .tenant-page-data-grid th.tenant-page-row-actions { white-space: nowrap; text-align: right; }
 .tenant-page-data-grid td.tenant-page-row-actions > .list-row-menu { margin-left: 4px; }
 .tenant-page-data-grid td.code { font-family: var(--nx-font-mono); font-size: 12px; white-space: nowrap; }
@@ -53,41 +53,41 @@
   background: transparent;
 }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid {
-  --grid-frame: var(--nx-line);
+  --grid-frame: var(--dg-border-color);
   --grid-frame-radius: var(--nx-radius-card, 8px);
   --nx-bulk-space: 0px;
   --embedded-grid-row-size: 33px;
-  --embedded-grid-row-padding: 4px;
+  --embedded-grid-row-padding: var(--dg-cell-padding-y);
   min-inline-size: 0;
   font-family: var(--nx-font);
 }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid.compact {
   --embedded-grid-row-size: 28px;
-  --embedded-grid-row-padding: 3px;
+  --embedded-grid-row-padding: calc(var(--dg-cell-padding-y) - 5px);
 }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid.comfortable {
   --embedded-grid-row-size: 42px;
-  --embedded-grid-row-padding: 7px;
+  --embedded-grid-row-padding: calc(var(--dg-cell-padding-y) + 2px);
 }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid-toolbar {
   min-block-size: 42px;
   gap: 4px 8px;
   padding: 4px 8px;
   font-size: 13px;
-  background: var(--nx-table-head);
+  background: var(--dg-toolbar-bg);
 }
-#root .app-shell .tenant-page-embedded-grid .advanced-grid-search { flex: 0 1 250px; min-inline-size: 0; }
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-search { flex: 0 1 var(--dg-search-width, 350px); min-inline-size: 0; }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid-search kbd { display: none; }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid > .advanced-grid-scroll {
   min-block-size: 0;
   max-block-size: min(22rem, 60vh);
   border-radius: 0 !important;
-  background: var(--nx-surface);
+  background: var(--dg-row-bg);
 }
-#root .app-shell .tenant-page-embedded-grid .advanced-grid-table { --grid-border: var(--nx-line); }
+#root .app-shell .tenant-page-embedded-grid .advanced-grid-table { --grid-border: var(--dg-border-color); }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid-table > thead > tr > th {
   block-size: 35px;
-  background: var(--nx-table-head);
+  background: var(--dg-header-bg);
 }
 #root .app-shell .tenant-page-embedded-grid .advanced-grid-table :is(th, .advanced-grid-sort) {
   font: var(--nx-grid-heading-weight, 600) var(--nx-grid-text-size, 13px)/1.5 var(--nx-font);
@@ -119,10 +119,10 @@
   gap: 2px 8px;
   margin: 0;
   padding: 2px 8px;
-  border: 1px solid var(--nx-line);
+  border: 1px solid var(--dg-border-color);
   border-block-start: 0;
   border-radius: 0 0 var(--nx-radius-card, 8px) var(--nx-radius-card, 8px);
-  background: var(--nx-table-head);
+  background: var(--dg-pager-bg);
 }
 #root .app-shell .tenant-page-embedded-grid .list-workspace-page-size select {
   min-inline-size: 0;
@@ -145,8 +145,8 @@
 
 /* Shared inner-table appearance. Native controls retain their own paging, actions and sizing. */
 #root .app-shell .nx-record-grid-frame {
-  --record-grid-head: var(--nx-table-head);
-  --record-grid-line: var(--nx-line);
+  --record-grid-head: var(--dg-header-bg);
+  --record-grid-line: var(--dg-border-color);
   min-inline-size: 0;
 }
 #root .app-shell .nx-record-grid-frame.tenant-page-report-widget {
@@ -163,17 +163,36 @@
   min-block-size: 0;
   max-block-size: min(22rem, 60vh);
 }
-#root .app-shell .nx-record-grid-frame .advanced-grid-toolbar,
-#root .app-shell .nx-record-grid-frame .advanced-grid-footer {
-  background: var(--record-grid-head);
-}
+#root .app-shell .nx-record-grid-frame .advanced-grid-toolbar { background: var(--dg-toolbar-bg); }
+#root .app-shell .nx-record-grid-frame .advanced-grid-footer { background: var(--dg-footer-bg); }
 #root .app-shell :is(.nx-record-grid-frame table, table.nx-record-grid-frame) > thead > tr > th {
-  background: var(--nx-table-head);
-  border-block-end: 1px solid var(--nx-line);
+  background: var(--record-grid-head, var(--dg-header-bg));
+  border-block-end: 1px solid var(--dg-border-color);
   font: var(--nx-grid-heading-weight, 600) var(--nx-grid-text-size, 13px)/1.5 var(--nx-font);
 }
 #root .app-shell :is(.nx-record-grid-frame table, table.nx-record-grid-frame) > tbody > tr > td {
-  border-block-end: 1px solid var(--nx-line);
+  border-block-end: 1px solid var(--dg-border-color);
   font-family: var(--nx-font);
   font-size: var(--nx-grid-text-size, 13px);
+}
+
+@media screen {
+  /* Native record tables share the surfaces but keep their own alignment,
+     editors, intentionally highlighted rows and print layout. */
+  #root .app-shell:not(.standalone-studio) :is(.nx-record-grid-frame table, table.nx-record-grid-frame):not(.advanced-grid-table) > :is(thead, tbody) > tr > :is(th, td) {
+    padding: var(--dg-cell-padding-y) var(--dg-cell-padding-x);
+    vertical-align: middle;
+  }
+  #root .app-shell:not(.standalone-studio) :is(.nx-record-grid-frame table, table.nx-record-grid-frame):not(.advanced-grid-table) > tbody > tr:not(.is-total, .is-fixed) > td {
+    background-color: var(--dg-row-bg);
+  }
+  #root .app-shell:not(.standalone-studio) :is(.nx-record-grid-frame table, table.nx-record-grid-frame):not(.advanced-grid-table) > tbody > tr:is(.is-inactive, [aria-disabled="true"]) > td {
+    background-color: var(--dg-row-inactive-color);
+  }
+  #root .app-shell:not(.standalone-studio) :is(.nx-record-grid-frame table, table.nx-record-grid-frame):not(.advanced-grid-table) > tbody > tr:hover:not(.is-total, .is-fixed) > td {
+    background-color: var(--dg-row-hover-color);
+  }
+  #root .app-shell:not(.standalone-studio) :is(.nx-record-grid-frame table, table.nx-record-grid-frame):not(.advanced-grid-table) > tbody > tr:is(.erp-selected-row, [aria-current="true"], [aria-selected="true"]) > td {
+    background-color: var(--dg-row-active-color);
+  }
 }

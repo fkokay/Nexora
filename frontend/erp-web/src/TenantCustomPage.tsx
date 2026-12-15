@@ -1,8 +1,11 @@
+import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
+import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
 import { openRequestCreate, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
+import { CustomerParentCompanyPicker } from "./system-pages/customerCardFields";
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
 import { DocumentTemplate } from "./page-templates/DocumentTemplate";
 import { ManufacturingRecipeDocument } from "./page-templates/ManufacturingRecipeDocument";
@@ -15,13 +18,14 @@ import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import type { ShellAction, ShellCommandsProps } from "./page-templates/PageShell";
 import { shellCommandActions, templateBarProps } from "./page-templates/templateCommands";
 import { hasRecordSlot, layoutRecordTemplate, recordKeyParam } from "./page-templates/recordTemplateModel";
+import { WorkspaceCustomPageWidgets } from "./shell/workspaceWidgets";
 import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/RecordTemplate";
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { ReportTemplate } from "./page-templates/ReportTemplate";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Hash, Info, LayoutTemplate, Maximize2, PanelRight, Play, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Hash, Info, LayoutTemplate, Maximize2, PanelRight, Play, Plus, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import { sessionPreferenceOwner } from "./authApi";
 import TenantReportWidget from "./TenantReportWidget";
@@ -67,9 +71,11 @@ import { WeeklySchedule } from "./custom-page/WeeklySchedule";
 import { DateOverrides } from "./custom-page/DateOverrides";
 import { gridColumnTotals, parseGridTotals } from "./custom-page/gridTotals";
 import { CALC_EMPTY, calcText, previewRows, previewScopeState, usePreviewQueries, withRowKeys, type PreviewPlan } from "./custom-page/previewQueries";
-import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS } from "./custom-page/DataTableGrid";
+import { DataTableGrid, gridToolsOf, NO_GRID_TOOLS, type BulkGridSelection } from "./custom-page/DataTableGrid";
 import { ReportGridSummary } from "./list-page/ReportGridSummary";
 import { CLIENT_PAGE_SIZES, DEFAULT_CLIENT_PAGE_SIZE } from "./page-templates/listResponsive";
+import { StockListThumbnail } from "./inventory/components/StockListThumbnail";
+import { RecordInfoState } from "./custom-page/RecordInfoState";
 import { CustomFieldsBlock } from "./custom-page/CustomFieldsBlock";
 import { StockCardImageTab } from "./inventory/components/StockCardImages";
 import { emptyGridState, fixedRowValues, gridReducer, gridScope, iterationRows, parseColumnEntries, parseGridColumns, sentDrafts, validateGrid, wireRow, MATRIX_MAX_ROWS,
@@ -115,6 +121,7 @@ type DynamicField = {
 type EmbeddedForm = { id: string; code: string; name: string; description?: string | null; version: number; fields: DynamicField[] };
 type ComponentDefinition = {
   id: string; type: string; name?: string; props?: Record<string, unknown>; children?: ComponentDefinition[];
+  [movementGridLayout]?: true;
   [customerLedgerPresentation]?: "picker" | "empty" | "document-links";
   [paymentTermRowActionsMenu]?: true;
 };
@@ -125,6 +132,13 @@ type PublishedPage = {
   source?: "standard" | "override";
 };
 
+const measureUnitInlineFields: InlineDefinitionGrid["fields"] = [
+  { key: "code", label: "Kod", kind: "text", required: true, maxLength: 8, uppercase: true,
+    readOnly: (row) => Number(row?.usageCount ?? 0) > 0 },
+  { key: "name", label: "Birim adı", kind: "text", required: true, maxLength: 80 },
+  { key: "eInvoiceCode", label: "e-Fatura kodu", kind: "text", maxLength: 8, uppercase: true },
+  { key: "decimalPlaces", label: "Ondalık basamak", kind: "integer", required: true, min: 0, max: 6, initial: "0" },
+];
 const textValue = (value: unknown, fallback = "") =>
   typeof value === "string" || typeof value === "number" ? String(value) : fallback;
 
@@ -133,6 +147,8 @@ const BINDABLE_PROPS = ["text", "title", "description", "label", "value", "place
 type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
 type PageRuntime = {
+  inlineMeasureUnits?: InlineDefinitionGrid;
+  standardMeasureUnits?: boolean;
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
   refreshStockCardGrid?: (queryId: "varyantlar" | "receteler") => void;
@@ -144,6 +160,7 @@ type PageRuntime = {
   compactSalesInvoice?: boolean;
   purchaseReceiptStandard?: boolean;
   stockCardSelectStandard?: boolean;
+  customerCardStandard?: boolean;
   inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void };
   compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
@@ -158,6 +175,8 @@ type PageRuntime = {
   /** Seçim girişinin seçenek sorgusu durumu, `optionsWhen` ile süzülmüş (geçerli değerin satırı kalır). */
   inputOptions: (component: ComponentDefinition) => QueryState | undefined;
   selections: Record<string, Record<string, unknown> | null>;
+  workspaceBulkSelection: BulkGridSelection | null;
+  setWorkspaceBulkSelection: (selection: BulkGridSelection | null) => void;
   selectMany: (tableName: string, rows: Record<string, unknown>[]) => void;
   /** Liste kalıbında arama kutusu kabuğa taşınan süzgeç alanları (alan aramasız çizilir). */
   /**
@@ -219,6 +238,8 @@ type PageRuntime = {
   standardListWorkspace?: StandardListWorkspace;
   workspaceListId?: string;
   stockEditorStandard?: boolean;
+  standardListDialogs?: boolean;
+  stockCategoryInIdentity?: boolean;
   standardFormFields?: boolean;
   workspaceDetailActionIds?: string[];
   openWorkspaceRecordFacts?: (row: Record<string, unknown>, opener: HTMLElement | null) => void;
@@ -836,6 +857,31 @@ async function runButtonClick(component: ComponentDefinition, props: Record<stri
   }
 }
 
+const MOVEMENT_GRID_ID = "custom-page.@inventory-stock-movements.liste";
+const MOVEMENT_VOUCHER_LABEL = "Fiş numarası";
+const MOVEMENT_STOCK_HINT = "Hareketleri görmek için filtreden bir stok seçin.";
+const movementGridLayout = Symbol("movementGridLayout");
+
+function migrateMovementGrid(owner: string) {
+  const key = (id: string) => "nexora.grid.user.v1:" + JSON.stringify([owner, id]);
+  try {
+    const current = key(MOVEMENT_GRID_ID + ".voucher");
+    if (localStorage.getItem(current) !== null) return;
+    const previous = localStorage.getItem(key(MOVEMENT_GRID_ID));
+    if (!previous) return;
+    const settings = JSON.parse(previous);
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return;
+    const mapIndex = (index: number) => index === 0 ? 0 : index + 1;
+    const valid = (index: unknown): index is number => typeof index === "number" && Number.isInteger(index) && index >= 0 && index <= 8;
+    const indices = (value: unknown) => Array.isArray(value) ? value.filter(valid).map(mapIndex) : [];
+    const record = (value: unknown) => Object.fromEntries(Object.entries(value && typeof value === "object" ? value : {})
+      .filter(([index]) => /^[0-8]$/.test(index)).map(([index, item]) => [mapIndex(Number(index)), item]));
+    const order = indices(settings.order);
+    if (order.length > 0) order.splice(order.indexOf(0) + 1, 0, 1);
+    localStorage.setItem(current, JSON.stringify({ ...settings, order, hidden: indices(settings.hidden), widths: record(settings.widths), pinned: record(settings.pinned) }));
+  } catch { /* Inaccessible or malformed preferences should not prevent viewing stock movements. */ }
+}
+
 const PLACEHOLDER_PATH = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/;
 const stockDocumentPage = (type: unknown): string | null => ({
   SalesDelivery: "sales-delivery-document", StandaloneSalesDelivery: "sales-delivery-document",
@@ -861,8 +907,8 @@ function recordKeyInput(components: ComponentDefinition[], inputById: Record<str
  * Eylemli düğme (sorgu, kayıt dizisi, pencere): hak yoksa gizlenir; yazma türünde isteğe bağlı onay sorar, çalışırken pasif
  * kalır ve sonucu bildirir. İstemli yazma ve dizi `runtime.runSequence` ile, düz sorgu Faz A yoluyla çalışır.
  */
-function QueryActionButton({ component, props, label, runtime, disabled: conditionDisabled = false, disabledReason: conditionReason = "" }: {
-  component: ComponentDefinition; props: Record<string, unknown>; label: ReactNode; runtime: PageRuntime; disabled?: boolean; disabledReason?: string;
+function QueryActionButton({ component, props, label, runtime, iconLabel, disabled: conditionDisabled = false, disabledReason: conditionReason = "" }: {
+  component: ComponentDefinition; props: Record<string, unknown>; label: ReactNode; runtime: PageRuntime; iconLabel?: string; disabled?: boolean; disabledReason?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<ActionStatus | null>(null);
@@ -893,8 +939,8 @@ function QueryActionButton({ component, props, label, runtime, disabled: conditi
   };
   return <div className="tenant-page-query-action">
     <button className={`tenant-page-button is-secondary${danger ? " is-danger" : ""}`} type="button"
-      disabled={busy || disabled} title={disabled && disabledReason ? disabledReason : undefined} onClick={(event) => void click(event.currentTarget)}>{busy ? "Çalışıyor…" : label}</button>
-    {disabled && disabledReason && <small className="tenant-page-disabled-reason">{disabledReason}</small>}
+      disabled={busy || disabled} aria-label={iconLabel} aria-busy={iconLabel && busy ? true : undefined} title={disabled && disabledReason ? disabledReason : iconLabel} onClick={(event) => void click(event.currentTarget)}>{busy ? "Çalışıyor…" : label}</button>
+    {!iconLabel && disabled && disabledReason && <small className="tenant-page-disabled-reason">{disabledReason}</small>}
     {feedback && <p className={`tenant-page-action-feedback is-${feedback.tone}`} role={feedback.tone === "error" ? "alert" : "status"}>{feedback.text}</p>}
   </div>;
 }
@@ -1134,7 +1180,7 @@ const INLINE_TOGGLE_ICONS: Record<string, LucideIcon> = { panel: PanelRight, arc
  * yer tutuculu metin girişi büyüteçli arama kutusu (`list-v2-search`), arama kutusu (lookup) açılır liste, onay kutusu çip
  * (`list-v2-chip`; `description` sayaç olur) ya da `icon` verilmişse düz anahtar düğmesi (eski "Detay paneli" düğmesi).
  */
-export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries }: {
+export function PageInput({ component, props, raw, onChange, optionsState, style, error, disabled = false, onBlur, lookup, inline = false, lockedReason, trailingUnit, customerCodeSeries, customerCardField }: {
   component: ComponentDefinition; props: Record<string, unknown>; raw: InputRaw; onChange: (value: InputRaw) => void;
   optionsState?: QueryState; style: CSSProperties; error?: string; disabled?: boolean; onBlur?: () => void; lookup?: LookupBinding;
   inline?: boolean;
@@ -1142,6 +1188,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   lockedReason?: string;
   trailingUnit?: string;
   customerCodeSeries?: PageRuntime["customerCodeSeries"];
+  customerCardField?: "group" | "parent" | "recipient-alias";
 }) {
   const inputType = textValue(props.inputType, "text");
   const label = textValue(props.label);
@@ -1156,13 +1203,20 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
       {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
     </div>;
   }
+  if (inputType === "lookup" && customerCardField === "parent" && lookup) {
+    return <div className={"tenant-page-input tenant-page-input-lookup" + (error ? " is-invalid" : "")} style={style} onBlur={onBlur}>
+      <CustomerParentCompanyPicker inputId={inputId} label={label} raw={typeof raw === "string" ? raw : ""}
+        placeholder={textValue(props.placeholder)} disabled={disabled} allowClear={props.allowClear === true} {...lookup} />
+      {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
+    </div>;
+  }
   if (inputType === "lookup") {
     // Arama kutusu yalnız `required` kuralını destekler; bulanıklaşma sarmalayıcıda yakalanır (doğrulama iletisi için).
     return <div className={`tenant-page-input tenant-page-input-lookup${requiredClass}${error ? " is-invalid" : ""}`} style={style} onBlur={onBlur}>
       <LookupInput inputId={inputId} label={label} raw={typeof raw === "string" ? raw : ""} placeholder={textValue(props.placeholder)}
         allowClear={props.allowClear === true} disabled={disabled} options={lookup?.options ?? []} loading={lookup?.loading ?? false}
         error={lookup?.error} selected={lookup?.selected} onChange={(value, row, chosenLabel) => (lookup ? lookup.onChange(value, row, chosenLabel) : onChange(value))}
-        onSearch={(text) => lookup?.onSearch(text)} appearance={inline ? "select" : "search"} />
+        onSearch={(text) => lookup?.onSearch(text)} appearance={inline || customerCardField === "group" ? "select" : "search"} />
       {error && <small className="tenant-page-input-error" role="alert">{error}</small>}
     </div>;
   }
@@ -1182,7 +1236,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
     return <div className={`tenant-page-input tenant-page-input-lookup tenant-page-input-searchable${requiredClass}${invalid ? " is-invalid" : ""}`} style={style}>
       <SearchableSelect inputId={inputId} label={label} value={typeof raw === "string" ? raw : ""} choices={choices}
         emptyLabel={optionsState && neverRan(optionsState) && !optionsState.loading ? MANUAL_QUERY_IDLE : choices.find((option) => option.value === "")?.label || "Seçin"} loading={Boolean(optionsState?.loading)}
-        disabled={disabled} required={rules.required} invalid={invalid} describedBy={error ? searchableErrorId : undefined} title={locked} onBlur={onBlur} allowCustom={props.allowCustom === true} onChange={(next) => onChange(next)} />
+        disabled={disabled} required={rules.required} invalid={invalid} describedBy={error ? searchableErrorId : undefined} title={locked} onBlur={onBlur} allowCustom={props.allowCustom === true} allowClear={props._showSelectClear !== false} onChange={(next) => onChange(next)} />
       {optionsState?.error && <QueryError message={optionsState.error} />}
       {error && <small id={searchableErrorId} className="tenant-page-input-error" role="alert">{error}</small>}
     </div>;
@@ -1204,7 +1258,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
     control = <textarea {...common} rows={3} disabled={disabled} maxLength={rules.maxLength}
       placeholder={textValue(props.placeholder)} value={typeof raw === "string" ? raw : ""} onChange={(event) => onChange(applyTyping(rules, event.target.value))} />;
   } else if (inputType === "date") {
-    control = <DateInput id={common.id} aria-label={common["aria-label"]} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
+    control = <DateInput id={common.id} aria-label={common["aria-label"]} aria-invalid={common["aria-invalid"]} required={rules.required || undefined} onBlur={onBlur} title={locked} disabled={disabled} min={typeof rules.min === "string" ? rules.min : undefined} max={typeof rules.max === "string" ? rules.max : undefined}
       placeholder={textValue(props.placeholder) || undefined} value={typeof raw === "string" ? raw : ""} onChange={(iso) => onChange(applyTyping(rules, iso))} />;
   } else {
     const htmlType = inputType === "number" || inputType === "date" ? inputType : inputType === "datetime" ? "datetime-local" : "text";
@@ -1232,7 +1286,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
       <span className="tenant-customer-code-series-label">{label}</span>
       <div className="tenant-customer-code-series-group" role="group" aria-label={label}>
         {control}
-        <button type="button" className="tenant-page-button is-secondary tenant-customer-code-series-button" onClick={customerCodeSeries.suggest}
+        <button type="button" className="tenant-customer-code-series-button" onClick={customerCodeSeries.suggest}
           disabled={customerCodeSeries.pending || disabled} aria-busy={customerCodeSeries.pending || undefined} aria-describedby={hintId}>
           <Hash size={14} aria-hidden="true" />
           {customerCodeSeries.pending ? "Kod aranıyor…" : "Otomatik kod"}
@@ -1263,7 +1317,7 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
   }
   // Hazır değerler (`presets`: "değer=Etiket", ör. olasılık %10…%90): girişin altında bitişik düğmeler; seçili olan basılı görünür.
   const presets = !inline && (inputType === "text" || inputType === "number") ? parsePresets(props.presets) : [];
-  return <div className={`tenant-page-input tenant-page-input-${inputType}${props.multiline === true ? " tenant-page-input-multiline" : ""}${requiredClass}${invalid ? " is-invalid" : ""}${locked ? " is-locked" : ""}`} style={style} title={locked}>
+  return <div className={`tenant-page-input tenant-page-input-${inputType}${props.multiline === true ? " tenant-page-input-multiline" : ""}${requiredClass}${invalid ? " is-invalid" : ""}${locked ? " is-locked" : ""}${customerCardField === "recipient-alias" ? " customer-card-recipient-alias" : ""}`} style={style} title={locked}>
     {field}
     {presets.length > 0 && <div className="tenant-page-presets" role="group" aria-label={label ? `${label}: hazır değerler` : "Hazır değerler"}>
       {presets.map((preset) => <button key={preset.value} type="button" disabled={disabled} aria-pressed={String(raw ?? "") === preset.value}
@@ -1303,17 +1357,25 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
   const requiredProps = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
-  const props = runtime?.stockCardSelectStandard && requiredProps.inputType === "select" &&
-    (component.id === "anaBirim" || component.id === "kategori" || component.id === "yeniBirimKodu")
-    ? { ...requiredProps, searchable: true } : requiredProps;
+  const searchableStockField = runtime?.stockCardSelectStandard === true;
+  const searchableCountry = runtime?.customerCardStandard && component.id === "ulke";
+  const props = requiredProps.inputType === "select" && (searchableStockField || searchableCountry)
+    ? { ...requiredProps, searchable: true, _showSelectClear: !searchableStockField || requiredProps.defaultFirst !== true || Boolean(requiredProps.defaultOptionWhen) } : requiredProps;
   // İstemci doğrulama iletisi sunucunun alan hatasından önce gelir.
   const error = runtime ? runtime.validationErrors[component.id] ?? (component.name ? runtime.inputErrors[component.name] : undefined) : undefined;
   const series = component.id === "kod" ? runtime?.customerCodeSeries : undefined;
+  const customerCardField = runtime?.customerCardStandard
+    ? component.id === "cariGrubu" ? "group" : component.id === "anaFirma" ? "parent"
+      : component.id === "eFaturaEtiketi" ? "recipient-alias" : undefined
+    : undefined;
+  // An unmodified primary country means the real Türkiye default; only the district needs a province first.
+  const addressPrerequisite = runtime?.customerCardStandard && component.id === "ilce" && !textValue(runtime.inputValues.il).trim()
+    ? "Önce il seçin." : undefined;
   return <PageInput key={component.id} component={component} props={props} style={style}
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
-    error={error} disabled={componentDisabled(component, runtime)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
+    error={error} disabled={componentDisabled(component, runtime) || Boolean(addressPrerequisite)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
     optionsState={runtime ? runtime.inputOptions(component) : undefined}
-    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason} trailingUnit={trailingUnit} customerCodeSeries={series} />;
+    lookup={runtime && textValue(props.inputType, "text") === "lookup" ? runtime.lookupFor(component, props) : undefined} inline={inline} lockedReason={lockedReason ?? addressPrerequisite} trailingUnit={trailingUnit} customerCodeSeries={series} customerCardField={customerCardField} />;
 }
 
 /**
@@ -1327,7 +1389,7 @@ function lockedReason(component: ComponentDefinition, boundProps: Record<string,
 }
 
 /** Sayfa düğmesi (üst düzeyde ya da kayıt özetinin sağında): eylemli düğme, iş akışı ya da pasif düğme. */
-function renderPageButton(component: ComponentDefinition, props: Record<string, unknown>, style: CSSProperties, token: string, pageCode: string, runtime?: PageRuntime): ReactNode {
+function renderPageButton(component: ComponentDefinition, props: Record<string, unknown>, style: CSSProperties, token: string, pageCode: string, runtime?: PageRuntime, plusOnly = false): ReactNode {
   const text = textValue(props.text ?? props.label);
   const title = textValue(props.title);
   const disabled = componentDisabled(component, runtime);
@@ -1337,7 +1399,7 @@ function renderPageButton(component: ComponentDefinition, props: Record<string, 
   const action = runtime?.buttonAction(component);
   return <div className="tenant-page-action" style={style} key={component.id}>
     {runtime && action && action.type !== "workflow"
-      ? <QueryActionButton component={component} props={props} label={BUTTON_ICONS[textValue(props.icon)] ? <>{createElement(BUTTON_ICONS[textValue(props.icon)], { size: 13, "aria-hidden": true })}<span>{text || title || "Eylem"}</span></> : text || title || "Eylem"} runtime={runtime} disabled={disabled} disabledReason={reason} />
+      ? <QueryActionButton component={component} props={props} iconLabel={plusOnly ? text || title || "Yeni kategori" : undefined} label={plusOnly ? <Plus size={16} aria-hidden="true" /> : BUTTON_ICONS[textValue(props.icon)] ? <>{createElement(BUTTON_ICONS[textValue(props.icon)], { size: 13, "aria-hidden": true })}<span>{text || title || "Eylem"}</span></> : text || title || "Eylem"} runtime={runtime} disabled={disabled} disabledReason={reason} />
       : workflow && !disabled
         ? <TenantWorkflowAction token={token} workflowId={props.workflowId as string} title={text || title || "İş akışını başlat"} pageCode={pageCode} componentId={component.id} />
         : <>
@@ -1455,7 +1517,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const wideCells = runtime?.record ? owned.map((input) => input.props?.multiline === true && textValue(input.props?.inputType, "text") === "text") : undefined;
       // Bütün alanları salt okunur kart (görüntüleme ekranı): alanlar kutu değil düz değer olarak çizilir.
       const readOnlyCard = owned.length > 0 && owned.every((input) => input.props?.readOnly === true);
-      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} labelLayout={stockEditorFields ? "side" : undefined} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
+      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 && !runtime?.customerCardStandard ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
         {owned.map((input) => {
           const bound = bindProps(input.props ?? {}, runtime!.scope);
           if (!runtime?.record) return renderPageInput(input, bound, {}, runtime, inline);
@@ -1481,7 +1543,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             }
           }
           const body = renderPageInput(input, bound, {}, runtime, inline, lockedReason(input, bound, runtime), unit);
-          return body === null ? null : <Anchored key={input.id} id={input.id}>{body}</Anchored>;
+          const categoryAction = runtime.stockCategoryInIdentity && component.id === "kimlikKarti" && input.id === "kategori"
+            ? runtime.buttonById.yeniKategoriDugmesi : undefined;
+          return body === null ? null : <Anchored key={input.id} id={input.id}>{categoryAction && componentVisible(categoryAction, runtime)
+            ? <div className="stock-category-field">{body}{renderPageButton(categoryAction, bindProps(categoryAction.props ?? {}, runtime.scope), {}, token, pageCode, runtime, true)}</div>
+            : body}</Anchored>;
         })}
       </FormCard>;
     }
@@ -1667,7 +1733,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           returnAction={compactAction("iadeEkleDugmesi", "İade ekle")} cancelAction={compactAction("faturaIptalDugmesi")} />;
       }
       // Özetin düğmeleri sayfa düğmesi gibi çalışır (koşulları dahil); en fazla 3.
-      const buttons = idList(raw.buttons, 3).map((id) => runtime.buttonById[id])
+      const buttons = idList(raw.buttons, 3).filter((id) => !runtime.stockCategoryInIdentity || id !== "yeniKategoriDugmesi").map((id) => runtime.buttonById[id])
         .filter((button): button is ComponentDefinition => !!button && componentVisible(button, runtime))
         .map((button) => renderPageButton(button, bindProps(button.props ?? {}, runtime.scope), {}, token, pageCode, runtime));
       // Kayıt kartının yeni kayıt kipi: "Yeni <sayfa adı>", "Kaydedilmedi", değer yok (taslak 08).
@@ -1676,7 +1742,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       return <RecordHeader key={component.id} icon={textValue(raw.icon) || undefined} style={style} record={runtime.record ? { isNew: runtime.record.isNew } : undefined}
         title={fresh ? conditionalNewTitle(raw.newTitleWhen, runtime.scope) ?? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
         subtitle={fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope)}
-        fields={fresh ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
+        fields={fresh || (runtime.stockEditorStandard && component.id === "kartOzeti") ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
         token={imageItemId ? token : undefined} imageItemId={imageItemId}
         badgeText={!fresh && conditionHolds(raw.badgeVisibleWhen, runtime.scope, false) ? textValue(raw.badgeText) : undefined} />;
     }
@@ -1706,6 +1772,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         if (!record) return renderComponent(owned, forms, token, pageCode, runtime);
         // Kayıt kartı: yalnız bölüm, satır tablosu ve not; tuval işareti sarıcının (iskelet / yer tutucu dahil) önündedir.
         if (owned.type === "button" && owned.props?.slot === "tabAction") return null;
+        if (runtime.stockEditorStandard && record.isNew && component.id === "kartSekmeleri") {
+          if (id === "birimIzgarasi") return <RecordInfoState key={id} icon="units" title="Birim dönüşümleri"
+            message="Stok kartını kaydettikten sonra alternatif birim ve ana birim katsayısı ekleyebilirsiniz." />;
+          if (id === "varyantListesi") return <RecordInfoState key={id} icon="variants" title="Varyantlar ve reçeteler"
+            message="Stok kartını kaydettikten sonra bu karta bağlı varyantlar ve üretim reçeteleri burada görünür." />;
+          if (id === "receteListesi") return null;
+        }
         if (!record.blockIds.has(id) || !componentVisible(owned, runtime)) return null;
         return <Anchored key={owned.id} id={owned.id}>{record.block(owned, () => renderComponentBody(owned, forms, token, pageCode, runtime))}</Anchored>;
       };
@@ -1740,6 +1813,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }
         const totals = Array.isArray(props.totals) ? props.totals.filter((code): code is string => typeof code === "string") : [];
         const queried = runtime.states[queryName];
+        const movementGrid = component[movementGridLayout] === true;
+        const stockRequired = movementGrid && !textValue(resolvePath(runtime.scope, "suzgec.stockItemId")).trim();
         const compactReceiptLines = runtime.compactPurchaseReceipt === true && component.id === "belgeSatirlari";
         const stockGridQuery = component.id === "varyantListesi" && props.query === "varyantlar" ? "varyantlar"
           : component.id === "receteListesi" && props.query === "receteler" ? "receteler" : undefined;
@@ -1748,7 +1823,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const selectedReceiptId = runtime.selections.liste?.id;
         // Hide another receipt's rows during a fresh request; keep the existing query error/empty states.
         const staleReceiptLines = compactReceiptLines && queried.ranWith?.id !== selectedReceiptId && !queried.error;
-        const state = staleReceiptLines ? { ...queried, rows: [], rowCount: 0, loading: true } : runtime.visibleRows(component, queried);
+        const liveState = staleReceiptLines ? { ...queried, rows: [], rowCount: 0, loading: true } : runtime.visibleRows(component, queried);
+        const state = stockRequired ? {
+          ...liveState, ran: true, rows: [], rowCount: 0, loading: false, error: "", meta: undefined,
+          columns: columns.map((code) => liveState.columns.find((column) => column.code === code) ?? {
+            code, label: code, dataType: code === "entryDate" ? "date" : code === "displayQuantity" ? "decimal" : "text",
+          }),
+        } : liveState;
         const pager = runtime.tablePaging(component);
         let paging: TablePaging | undefined;
         if (pager) {
@@ -1808,7 +1889,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         } : documentActions.length > 0
           ? (code: string, row: Record<string, unknown>) => code === "sourceCode" && textValue(row.sourceCode).trim()
             ? documentActions.find((action) => action.visible(row) && action.disabled(row) === null) : undefined
-          : undefined;
+          : movementGrid ? (code: string, row: Record<string, unknown>) => {
+            if (code !== "documentCode" || !textValue(row.documentCode).trim() || typeof row.documentId !== "string" || !row.documentId) return undefined;
+            const page = stockDocumentPage(row.documentType);
+            if (!page) return undefined;
+            const id = row.documentId;
+            return { label: "Fişi aç", run: () => openWorkspacePage({ page, params: { id }, replace: false, from: pageCode }) };
+          } : undefined;
         const limit = tableLimit(props.limit);
         // `bulkDeleteQuery`: ızgaranın işaretli satırları için "Seçilenleri sil"; tek silme gibi sayfanın silme hakkını ve işlemin
         // katalog iznini ister (yoksa nedeniyle pasif).
@@ -1822,6 +1909,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const openAction = openButton ? runtime.buttonAction(openButton) : null;
         const openByAction = openButton && openAction && ROW_OPEN_ACTIONS.has(openAction.type) && actionAllowed(openAction, runtime.rights)
           ? (row: Record<string, unknown>) => runtime.runRowAction(component, openButton, row, null) : undefined;
+        const measureUnitList = runtime.standardMeasureUnits && component.id === "liste" && tableName === "liste";
+        if (measureUnitList && openButton && openByAction && !runtime.inlineMeasureUnits?.canUpdate
+          && runtime.rights.update === true && !runtime.readOnly && conditionHolds("kullanici.rol == 'TenantAdmin'", runtime.scope, false)) {
+          rowActions.unshift({ id: "measure-unit-edit", label: "Düzenle", visible: (row) => typeof row.id === "string" && row.id !== "",
+            disabled: () => null, run: (row, opener) => runtime.runRowAction(component, openButton, row, opener) });
+        }
         const workbench = workspaceKind !== undefined;
         if (workbench && runtime.openWorkspaceRecordFacts && runtime.rights.view === true) {
           const showFacts = runtime.openWorkspaceRecordFacts;
@@ -1867,10 +1960,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           icon: <PanelRight size={15} aria-hidden="true" />,
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
-        const grid = <DataTableGrid key={component.id} gridId={`custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
+        const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
+          inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : undefined}
           recordGridFrame={!workbench && runtime.recordGridFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
+          cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
+            ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
+            : null : undefined}
           gridSettingsOwner={workbench || embeddedStockTitle ? sessionPreferenceOwner(token) : undefined}
           initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : undefined}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {
@@ -1887,23 +1984,20 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             const fields = Array.isArray(props.selectionFields) ? props.selectionFields.filter((field): field is string => typeof field === "string") : [];
             const selectedRows = rows.map((row) => Object.fromEntries(fields.filter((field) => Object.prototype.hasOwnProperty.call(row, field)).map((field) => [field, row[field]])));
             runtime.selectMany(tableName, selectedRows);
-          } : undefined} paging={paging}
+          } : undefined}
+          onBulkSelectionChange={workspaceKind && bulkDelete ? runtime.setWorkspaceBulkSelection : undefined} paging={paging}
           hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
-          rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
+          rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
           onCellLink={(row) => { const target = stockDocumentPage(row.documentType); if (target && typeof row.documentId === "string") openWorkspacePage({ page: target, params: { id: row.documentId }, replace: false, from: pageCode }); }} />;
-        if (runtime.inventoryCategoryView && component.id === "liste" && tableName) {
-          const { tree } = runtime.inventoryCategoryView;
-          return <Fragment key={component.id}>
-            <div className="nx-category-surface" hidden={tree}>{grid}</div>
-            <div className="nx-category-surface" hidden={!tree}><InventoryCategoryTree source={queried} filtered={state}
-              selection={runtime.selections[tableName]} select={(row) => runtime.select(tableName, row)}
-              actions={rowActions} status={runtime.tableStatus[component.id]} /></div>
-          </Fragment>;
+        if (runtime.inventoryCategoryView?.tree && component.id === "liste" && tableName) {
+          return <InventoryCategoryTree key={component.id} source={queried} filtered={state}
+            selection={runtime.selections[tableName]} select={(row) => runtime.select(tableName, row)}
+            actions={rowActions} status={runtime.tableStatus[component.id]} />;
         }
         return grid;
       }
@@ -1958,6 +2052,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const saveIds = steps.length > 0 ? steps : typeof props.saveQuery === "string" && props.saveQuery.trim() ? [props.saveQuery.trim()] : [];
       const saveQueries = saveIds.map((id) => runtime.queryById[id]);
       const canSave = !runtime.readOnly && saveQueries.length > 0 && saveQueries.every((query) => query && query.kind !== "read" && runtime.rights[query.kind] === true);
+      const standardListEditor = runtime.standardListDialogs && props.presentation !== "drawer" && canSave;
+      const dialogKinds = ids.map((id) => runtime.topLevelById[id]?.type);
+      const flatFields = standardListEditor && dialogKinds.filter((kind) => kind === "formCard").length === 1
+        && dialogKinds.every((kind) => kind === "formCard" || kind === "text" || kind === "label" || kind === "alert");
       // Kayıt kartı kalıbındaki pencerenin içeriği kartın bölüm/satır/not kurallarıyla (yeni kayıt kipi dahil) çizilmez.
       const compactInvoice = runtime.salesInvoiceStandard && component.id === "faturaPenceresi"
         && !canSave && props.presentation === "dialog" && ids.length === 3
@@ -2001,12 +2099,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
       return <PageDialog key={component.id} id={component.id} title={compactInvoice ? "Satış faturası" : compactReceipt ? ["Mal kabul", textValue(receiptCode).trim()].filter(Boolean).join(" · ") : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
-        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : undefined} hideCloseFooter={compactInvoice}
+        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : flatFields ? "tenant-page-dialog--flat-fields" : undefined} hideCloseFooter={compactInvoice}
         titleContent={compactReceipt ? <PurchaseReceiptDetailTitle code={receiptCode} /> : undefined}
         headerEnd={compactReceipt ? <PurchaseReceiptDetailStatus status={receiptStatus} /> : undefined}
         open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned}
         ids={compactReceipt ? ["belgeBasligi", "belgeSatirlari"] : parts ? parts.body : ids} onNew={onNew}
         skeleton={parts !== null} footerStart={footerStart}
+        saveInDialogOnly={standardListEditor || (runtime.topLevelById.liste?.[paymentTermRowActionsMenu] === true && ["yeniPenceresi", "duzenlePenceresi"].includes(component.id))}
         save={canSave ? { label: textValue(props.saveLabel).trim() || "Kaydet", busy: runtime.dialogBusy[component.id] === true, run: () => runtime.saveDialog(component.id),
           ...(props.saveAndNew === true ? { andNew: () => runtime.saveDialog(component.id, true) } : {}) } : undefined}
         status={runtime.dialogStatus[component.id] ?? null} returnFocus={runtime.dialogOpener(component.id)} />;
@@ -2025,11 +2124,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const block = runtime.blockFor(component);
       const disabled = componentDisabled(component, runtime);
       const columns = props.columns === 1 || props.columns === 3 ? props.columns : 2;
-      return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} />;
+      return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} styledEmpty={runtime.stockEditorStandard} />;
     }
     case "stockImages": {
       if (!runtime) return null;
       const itemId = templateText("{{kart.rows[0].id}}", runtime.scope);
+      if (runtime.stockEditorStandard && runtime.record?.isNew) return <RecordInfoState key={component.id} icon="images" title="Resimler"
+        message="Resimler kart kaydedildikten sonra eklenebilir. Bir ana resim ve en fazla sekiz ek resim yükleyebilirsiniz." />;
       return <StockCardImageTab key={component.id} token={token} itemId={itemId || undefined} isNew={runtime.record?.isNew === true || !itemId} readOnly={props.mode !== "edit" || runtime.readOnly} />;
     }
     case "image": {
@@ -2286,6 +2387,9 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     const action = latest.current.buttonAction(component);
     if (!actionAllowed(action, latest.current.rights) || operationBlocked(action, latest.current)) return;
     if (action?.type === "openDialog") {
+      const inlineInsert = id === "yeniDugmesi" && latest.current.inlineMeasureUnits?.canInsert
+        ? latest.current.inlineMeasureUnits.insertCommand?.current : undefined;
+      if (inlineInsert) { onStatus(null); inlineInsert(); return; }
       const createKind = latest.current.requestCreateStandard && !latest.current.isPreview && !props.assignments && standardRequestCreateKind(latest.current.tabKey, id, props.dialogId);
       if (createKind) { openRequestCreate(createKind); return; }
       latest.current.openDialog(props.dialogId as string, document.activeElement instanceof HTMLElement ? document.activeElement : null);
@@ -2323,6 +2427,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     if (!table || !loaded) return;
     // Aktarım listede görünen (süzgeç alanının sayfada uyguladığı) satırları kullanır.
     const state = current.visibleRows(table, loaded);
+    const exportLabels = table[movementGridLayout] ? pairMap(table.props?.columnLabels) : {};
+    const exportColumns = table[movementGridLayout] ? state.columns.map((column) => ({ ...column, label: exportLabels[column.code] ?? column.label })) : state.columns;
     const chosen = Array.isArray(table.props?.columns) ? table.props.columns.filter((column): column is string => typeof column === "string").slice(0, 20) : [];
     const title = interpolate(textValue(table.props?.title), current.scope).trim() || "Liste";
     // `limit`: aktarım da yalnız çizilen satırları kullanır.
@@ -2332,8 +2438,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     onStatus(null);
     try {
       // CSV: eski listelerle aynı yardımcı (UTF-8 BOM, virgül ayraç, formül korumalı hücreler).
-      if (format === "csv") downloadCsv(`${page.code}.csv`, exportRows(state.columns, rows, chosen));
-      else await downloadXlsx(`${page.code}.xlsx`, title, exportRows(state.columns, rows, chosen));
+      if (format === "csv") downloadCsv(`${page.code}.csv`, exportRows(exportColumns, rows, chosen));
+      else await downloadXlsx(`${page.code}.xlsx`, title, exportRows(exportColumns, rows, chosen));
       // Sunucu sayfalı liste her zaman "kesilmiş"tir: yalnız görünen sayfa aktarılır ve bu bildirilir.
       if (mounted.current && table.props?.paging === "server") onStatus({ tone: "warning", text: `Yalnız görünen sayfa aktarıldı (${state.rows.length} satır).` });
       else if (mounted.current && state.truncated) onStatus({ tone: "warning", text: `Liste ilk ${state.rows.length} satırla sınırlı` });
@@ -2342,6 +2448,41 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     }
   };
 
+  // Checkbox selection is independent of the focused record. Only route the toolbar to it
+  // when the primary grid and the toolbar are bound to the very same delete operation.
+  const workspaceBulkDelete = (current: PageRuntime, queryId: string) => {
+    const table = current.workspaceListId ? current.tableById[current.workspaceListId] : undefined;
+    const selection = current.workspaceBulkSelection;
+    if (!table || !selection || textValue(table.props?.bulkDeleteQuery).trim() !== queryId) return undefined;
+    const state = current.states[current.queryNames[textValue(table.props?.query)]];
+    const visible = state && !state.loading && !state.error ? current.visibleRows(table, state).rows : [];
+    const ready = selection.rows.every((row) => visible.includes(row));
+    return { table, selection, ready };
+  };
+
+  const guardedDeleteReason = (current: PageRuntime, queryId: string): string | undefined => {
+    const table = current.workspaceListId ? current.tableById[current.workspaceListId] : undefined;
+    const operation = current.queryById[queryId]?.operation;
+    const isStockCategory = operation === "stok.kategori.sil";
+    if (queryId !== "sil" || (!isStockCategory && (operation !== "tanim.vade.sil" || !table?.[paymentTermRowActionsMenu])) || !table?.name) return undefined;
+    const checked = workspaceBulkDelete(current, queryId);
+    const focused = current.selections[table.name];
+    const rows = checked?.selection.rows ?? (focused ? [focused] : []);
+    const state = current.states[current.queryNames[textValue(table.props?.query)]];
+    const visible = state && !state.loading && !state.error ? current.visibleRows(table, state).rows : [];
+    if (!rows.length || rows.some((row) => !visible.includes(row))) return "Önce bir kayıt seçin";
+    const tableName = table.name;
+    // Keep the canonical per-record condition, including admin and usageCount == 0.
+    if (rows.some((row) => (isStockCategory ? row.canDelete !== true : row.usageCount !== 0)
+      || !barCommandVisible(barProps, mergeOverlay(current.scope, { [tableName]: { seciliSatir: row } }))("delete")))
+      return isStockCategory ? "Yalnızca kullanılmayan ve alt kategorisi olmayan kategoriler firma yöneticisince silinebilir."
+        : "Kullanılan tanım silinemez; pasifleştirin. Silme yalnız firma yöneticisindedir.";
+  };
+  const deleteId = textValue(barProps.deleteQuery).trim();
+  const paymentTermToolbar = deleteId === "sil" && runtime.queryById[deleteId]?.operation === "tanim.vade.sil"
+    && !!(runtime.workspaceListId && runtime.tableById[runtime.workspaceListId]?.[paymentTermRowActionsMenu]);
+  const categoryToolbar = deleteId === "sil" && runtime.queryById[deleteId]?.operation === "stok.kategori.sil";
+  const checkedDelete = workspaceBulkDelete(runtime, deleteId);
   const commands = buildPageCommands(barProps, {
     rights: runtime.rights, busy,
     queryKind: (id) => runtime.queryById[id]?.kind,
@@ -2385,13 +2526,14 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     },
     deleteNeedsSelection: (() => {
       const deleteQuery = latest.current.queryById[typeof barProps.deleteQuery === "string" ? barProps.deleteQuery.trim() : ""];
+      if (deleteQuery && checkedDelete) return !checkedDelete.ready;
       return !!deleteQuery && deleteQuery.parameters.some((parameter) => {
         const table = /^([A-Za-z_][A-Za-z0-9_]*)\.seciliSatir(?:\.|$)/.exec(bindingPath(parameter.binding) ?? "")?.[1];
         return !!table && !runtime.selections[table];
       });
     })(),
     queryAllowed: (id) => runtime.queryAllowed(id),
-    commandVisible: barCommandVisible(barProps, runtime.scope),
+    commandVisible: (id) => ((paymentTermToolbar || categoryToolbar) && id === "delete") || barCommandVisible(barProps, runtime.scope)(id),
     readOnly: runtime.readOnly,
     formDialog: runtime.formDialog ? {
       hasRecord: runtime.formDialog.hasRecord, recordLoading: runtime.formDialog.recordLoading, recordFailed: runtime.formDialog.recordFailed,
@@ -2409,8 +2551,17 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
         const query = latest.current.queryById[queryId];
         if (!query) return;
         if (kind === "save") void writeThroughBar(query, { enabled: false }, "İşlem tamamlandı.", "", [], afterSave);
-        else void writeThroughBar(query, { enabled: true, title: barDeleteConfirmTitle(barProps.deleteConfirmText, latest.current.scope), confirmLabel: "Sil", tone: "danger" }, "İşlem tamamlandı.", "", [],
-          afterDeleteFallback ? () => { if (mounted.current) afterDeleteFallback(); } : undefined, { recordDelete: true });
+        else {
+          if (guardedDeleteReason(latest.current, query.id)) return;
+          const checked = workspaceBulkDelete(latest.current, query.id);
+          if (checked) {
+            if (checked.ready) void latest.current.bulkDelete(checked.table, query, checked.selection.rows)
+              .then((ran) => { if (ran) checked.selection.clear(); });
+            return;
+          }
+          void writeThroughBar(query, { enabled: true, title: barDeleteConfirmTitle(barProps.deleteConfirmText, latest.current.scope), confirmLabel: "Sil", tone: "danger" }, "İşlem tamamlandı.", "", [],
+            afterDeleteFallback ? () => { if (mounted.current) afterDeleteFallback(); } : undefined, { recordDelete: query.operation !== "stok.kategori.sil" });
+        }
       },
       saveSequence: () => {
         onStatus(null);
@@ -2440,6 +2591,11 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       button: runButton,
     },
   });
+  if (commands.delete?.run) {
+    const blocked = guardedDeleteReason(runtime, deleteId);
+    if (blocked) commands.delete = { disabledReason: blocked };
+    else if (checkedDelete?.ready) commands.delete.selectionCount = checkedDelete.selection.rows.length;
+  }
   // Yeni: kaydedilmemiş değişiklik varsa önce sorulur; devam edilirse tablolar, bloklar ve kayıt sonuçları da sıfırlanır.
   const clearAndFocus = commands.new?.run;
   newAfterSave.current = clearAndFocus ?? null;
@@ -2489,11 +2645,12 @@ function TemplateShellCommands({ barId, pageButtons, keepPagePrimary, children }
 }
 
 /** Sayfa içeriği: v2 tanımlarda sorguları çalıştırır, girişleri ve ızgara seçimini tutar, bağlama kapsamını kurar. v1'de bağlama yoktur. */
-function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false }: {
+function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false, onInlineGridDirty }: {
   page: PublishedPage; components: ComponentDefinition[]; queryDefinitions: ReturnType<typeof readPageQueries>; isV2: boolean;
   /** Sayfa tanımındaki kalıp (yoksa null: eski çizim). Liste yerinde tablo yoksa da eski çizim kullanılır. */
   pageTemplate?: PageTemplate | null; token: string; previewId?: string;
   adaptDeliveryOverride?: boolean;
+  onInlineGridDirty?: (dirty: boolean) => void;
   /** Sayfanın çalışma sekmesi anahtarı ve "Sayfa aç" eyleminin verdiği parametreler (`{{sayfa.parametre.<ad>}}`). */
   tabKey?: string; pageParams: PageParams;
   /** İşlem çubuklu sayfada başlık satırına konan "Eski ekranda aç" bağlantısı. */
@@ -2508,6 +2665,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Görüntüleme kipi: başka bir sayfanın Görüntüle komutu bu sayfayı `mode=view` ile açtı (kayıt salt okunur).
   const [activeTabLabel, setActiveTabLabel] = useState("");
   const onCanvas = useContext(CanvasAnchorContext);
+  const movementOwner = components.some((component) => component[movementGridLayout]) ? sessionPreferenceOwner(token) : null;
+  const [migratedMovementOwner, setMigratedMovementOwner] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (movementOwner !== null) migrateMovementGrid(movementOwner);
+    setMigratedMovementOwner(movementOwner);
+  }, [movementOwner]);
   const workspaceList = !previewId && !onCanvas && (page.source === "standard" || adaptDeliveryOverride) && isV2 && pageTemplate?.name === "list"
     ? components.find((component) => component.type === "dataTable" && component.props?.slot === "list") : undefined;
   const standardWorkspace = workspaceList
@@ -2552,6 +2715,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   touchedRef.current = touched;
   const [selections, setSelections] = useState<Record<string, Record<string, unknown> | null>>({});
   const [multiSelections, setMultiSelections] = useState<Record<string, Record<string, unknown>[]>>({});
+  const [workspaceBulkSelection, updateWorkspaceBulkSelection] = useState<BulkGridSelection | null>(null);
   const selectionsRef = useRef(selections);
   selectionsRef.current = selections;
   const [actionStatus, setActionStatus] = useState<ActionStatus | null>(initialStatus);
@@ -2942,8 +3106,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const inputErrors = operationInputErrors(queryDefinitions, states);
   const events = useMemo(() => createPageEvents(), []);
   const rights = page.rights ?? { view: true };
-  const hasCustomerCodeSeries = !previewId && page.source === "standard" && page.code === "@customer-create"
-    && !pageParams.customerId && rights.insert === true;
+  const customerCardStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@customer-create";
+  const hasCustomerCodeSeries = customerCardStandard && !pageParams.customerId && rights.insert === true;
   const [customerCodePending, setCustomerCodePending] = useState(false);
   const [customerCodeError, setCustomerCodeError] = useState("");
   const customerCodeRequest = useRef<AbortController | null>(null);
@@ -3336,13 +3500,18 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const own = !stored && value !== "" && shownState !== optionsState ? lookupCandidates(props, optionsState, "", false).find((option) => option.value === value) : undefined;
     const search = lookupState[id]?.search ?? "";
     // Keep stale choices from being selected during a popup search or the reset on reopening.
-    const isLedgerSearchPending = component[customerLedgerPresentation] === "picker" && serverSearch && !optionsState?.error
+    const isCustomerParentPicker = customerCardStandard && id === "anaFirma";
+    const isPickerSearchPending = (component[customerLedgerPresentation] === "picker" || isCustomerParentPicker) && serverSearch && !optionsState?.error
       && (!optionsState?.ran || textValue(optionsState.ranWith?.q).trim() !== search.trim());
+    const customerCard = customerCardStandard && (isCustomerParentPicker || id === "cariGrubu") ? states[queryNames.kart]?.rows[0] : undefined;
+    const cardRelationId = textValue(isCustomerParentPicker ? customerCard?.parentCompanyId : customerCard?.groupId);
+    const cardRelationName = textValue(isCustomerParentPicker ? customerCard?.parentCompanyName : customerCard?.groupName);
+    const initialRelation = value && cardRelationId === value && cardRelationName ? { value, label: cardRelationName } : null;
     return {
       options: lookupOptionsWithValue(props, shownState, search, serverSearch, value),
-      loading: Boolean(optionsState?.loading || isLedgerSearchPending), error: optionsState?.error || undefined,
+      loading: Boolean(optionsState?.loading || isPickerSearchPending), error: optionsState?.error || undefined,
       onSearch: (text) => setLookupState((previous) => ({ ...previous, [id]: { ...previous[id], search: text } })),
-      selected: stored ?? (own ? { value: own.value, label: own.label } : null),
+      selected: stored ?? initialRelation ?? (own ? { value: own.value, label: own.label } : null),
       onChange: (next, row, label) => {
         setLookupState((previous) => ({ ...previous, [id]: { search: previous[id]?.search ?? "", value: next, row, label } }));
         changeInput(id, next);
@@ -3676,7 +3845,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const value = scope[component.name];
     return isPlainObject(value) && value.degisti === true;
   };
-  const isDirty = () => [...formCards, ...gridComponents, ...blockComponents].some(componentDirty);
+  const inlineDefinitionDirty = useRef(false);
+  const measureUnitInsert = useRef<(() => void) | null>(null);
+  const isDirty = () => inlineDefinitionDirty.current || [...formCards, ...gridComponents, ...blockComponents].some(componentDirty);
   /** Kayıt tabloları: `recordKey` bağlamasının ve ondan ulaşılan sorguların parametre bağlamalarının kökündeki tablolar. */
   const recordTableSets = useMemo(() => {
     const tableNames = new Set(Object.values(tableById).map((table) => table.name).filter((name): name is string => !!name));
@@ -3828,6 +3999,51 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const query = queryById[queryId];
     return !query?.operation || erpOperations.operations?.get(query.operation)?.allowed !== false;
   };
+  const measureUnitWriteQuery = (original: Record<string, unknown> | null) => {
+    if (previewId || onCanvas || readOnly || page.source !== "standard" || page.code !== "@inventory-units" ||
+      workspaceList?.id !== "liste" || resolvePath(currentScope(), "kullanici.rol") !== "TenantAdmin") return undefined;
+    const kind = original ? "update" : "insert";
+    const id = original ? "guncelle" : "ekle";
+    const operation = original ? "tanim.birim.guncelle" : "tanim.birim.ekle";
+    const candidate = queryById[id];
+    return candidate?.kind === kind && candidate.operation === operation && rights[kind] === true
+      && erpOperations.operations?.get(operation)?.allowed === true ? candidate : undefined;
+  };
+  const saveInlineMeasureUnit: InlineDefinitionGrid["save"] = async (original, values) => {
+    const query = measureUnitWriteQuery(original);
+    if (!query) throw new Error("Bu satırı düzenleme yetkiniz yok.");
+    if (writeLock.current) throw new Error(WRITE_BUSY);
+    const current = statesRef.current.kayitlar;
+    if (!current?.ran || current.loading || current.error)
+      throw new Error("Liste güncelleniyor. Satırı biraz sonra yeniden deneyin.");
+    writeLock.current = true;
+    try {
+      // The definition endpoint has no row version. Re-read just before an update to catch
+      // changes since the draft opened; the server still protects in-use codes and duplicates.
+      let latest: Record<string, unknown> | undefined;
+      if (original) {
+        const read = queryById.kayitlar;
+        if (!read || read.kind !== "read" || read.operation !== "tanim.birim.listele" || !runtimeQueryAllowed(read.id))
+          throw new Error("Güncel ölçü birimi okunamadı.");
+        const fresh = await fetchRead(read, resolveQueryParameters(read, currentScope()));
+        if (!fresh.ran || fresh.error) throw new Error("Güncel ölçü birimi okunamadı. Yeniden deneyin.");
+        latest = fresh.rows.find((row) => row.id === original.id);
+        if (!latest || ["code", "name", "eInvoiceCode", "decimalPlaces", "isActive", "usageCount"].some((field) => latest?.[field] !== original[field])) {
+          rerun([read.id]);
+          throw new Error("Kayıt değişti. İptal edip güncel satırı yeniden açın.");
+        }
+        if (Number(latest.usageCount ?? 0) > 0 && latest.code !== values.code)
+          throw new Error("Kullanılan birimin kodu değiştirilemez.");
+      }
+      const prefix = original ? "duzenle" : "yeni";
+      const overlay = Object.fromEntries(Object.entries(values).map(([key, value]) => [prefix + key[0].toUpperCase() + key.slice(1), { value }]));
+      const bindingScope = mergeOverlay(currentScope(), { ...overlay, ...(latest ? { liste: { seciliSatir: latest } } : {}) });
+      await writeWith(query, resolveQueryParameters(query, bindingScope), false);
+      rerun(["kayitlar"]);
+    } finally {
+      writeLock.current = false;
+    }
+  };
   const runRowAction = (table: ComponentDefinition, button: ComponentDefinition, row: Record<string, unknown>, opener: HTMLElement | null) => {
     const tableName = table.name;
     const action = buttonActionOf(button.props ?? {}, queryById, dialogIds, inputIds);
@@ -3865,7 +4081,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       const barMatches = barProps && textValue(barProps.deleteQuery).trim() === query.id;
       const blockedRow = rows.some((row) => {
         const scope = mergeOverlay(currentScope(), { [tableName]: { seciliSatir: row } });
-        return (barMatches && !barCommandVisible(barProps, scope)("delete"))
+        return (table[paymentTermRowActionsMenu] && query.operation === "tanim.vade.sil" && row.usageCount !== 0)
+          || (barMatches && !barCommandVisible(barProps, scope)("delete"))
           || (actions.length > 0 && !actions.some((button) =>
             conditionHolds(button.props?.visibleWhen, scope, true) && !conditionHolds(button.props?.disabledWhen, scope, false)));
       });
@@ -4335,12 +4552,25 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     refreshStockCardGrid: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create" && rights.view
       ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
     stockCardSelectStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
+    customerCardStandard,
     inventoryCategoryView: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-categories" && queryById.ustKategoriKaydet?.operation === "stok.kategori.ustDegistir"
       ? { tree: categoryTree, change: setCategoryTree } : undefined,
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
     stockEditorStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
+    stockCategoryInIdentity: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create"
+      && Boolean(recordLayout?.head.some((component) => component.id === "kimlikKarti" && idList(component.props?.inputs).includes("kategori"))),
     standardFormFields: !previewId && !onCanvas && page.source === "standard",
+    standardListDialogs: !previewId && !onCanvas && page.source === "standard" && !!listLayout,
+    standardMeasureUnits: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-units",
+    inlineMeasureUnits: measureUnitWriteQuery(null) || measureUnitWriteQuery({}) ? {
+      fields: measureUnitInlineFields,
+      canInsert: !!measureUnitWriteQuery(null),
+      insertCommand: measureUnitInsert,
+      canUpdate: !!measureUnitWriteQuery({}),
+      onDirty: (dirty) => { inlineDefinitionDirty.current = dirty; onInlineGridDirty?.(dirty); },
+      save: saveInlineMeasureUnit,
+    } : undefined,
     unplaced,
     record: recordBlocks,
     allowRecordGridFrame: !previewId && !onCanvas,
@@ -4353,6 +4583,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // sekmeye geçmek): ileti ve sekme işareti ancak değişiklikten ya da eylem denemesinden (validateFor) sonra görünür.
     blurInput: (componentId) => { if (componentId in touchedRef.current) storeMessage(componentId, inputMessage(componentId, inputValues[componentId])); },
     tabOwned, topLevelById, ancestorsOf,
+    workspaceBulkSelection,
+    setWorkspaceBulkSelection: (next) => updateWorkspaceBulkSelection((previous) =>
+      previous && next && previous.rows.length === next.rows.length && previous.rows.every((row, index) => row === next.rows[index])
+        ? previous : next),
     selections, select, selectMany: (tableName, rows) => setMultiSelections((current) => current[tableName]?.length === rows.length && current[tableName]?.every((row, index) => {
       const next = rows[index];
       const keys = Object.keys(row);
@@ -4586,7 +4820,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // İşlemler gizliyken (`more`) moreButtons sayfada çizilir ama yine çubuğun düğmesidir: kartın Kaydet'i/Sil'i sayılmaz,
     // silme sorgulu olsa da "normal" çizilir (ekranda iki kırmızı Sil olmaz).
     const barRun = templateBar ? movedButtonIds(flat) : new Set<string>();
-    const pageButtons = shellActionsFor(withoutBarButtons(recordLayout.actions, runtime), runtime,
+    const recordButtons = runtime.stockCategoryInIdentity ? recordLayout.actions.filter((component) => component.id !== "yeniKategoriDugmesi") : recordLayout.actions;
+    const pageButtons = shellActionsFor(withoutBarButtons(recordButtons, runtime), runtime,
       (button) => !barRun.has(button.id) && runtime.buttonAction(button)?.type === "sequence",
       (button, kind) => (barRun.has(button.id) ? undefined : recordDoneFor(button, kind, runtime)),
       (button, action) => (barRun.has(button.id) ? null : recordSequenceGate(button, action, runtime)),
@@ -4605,7 +4840,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
           {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}
         </>} />;
-    return <div className="record-template-page" ref={contentRef}>
+    return <div className={`record-template-page${runtime.stockEditorStandard ? " is-stock-editor" : ""}`} ref={contentRef}>
       {templateBar ? <>
         {templateCommands(runtime, { afterSaveFallback: recordSaveDone(runtime), afterDeleteFallback: recordDeleteDone(), hide: isNewRecord ? ["delete"] : [] })}
         <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons} keepPagePrimary={recordSaveButton}>{record}</TemplateShellCommands>
@@ -4753,10 +4988,14 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       }
       // The independent overdue control is already represented by its shortcut above; avoid a duplicate checkbox.
       if (component === runtime.inputById.gecikmisSecimi && purchasingInputs.includes("gecikmisSecimi")) return null;
+      if (component[movementGridLayout] && movementOwner !== migratedMovementOwner) return null;
       if (filterView && component === listLayout.filters) {
-        const dockedFilters = standardWorkspace === "standard-list" && page.code === "@customer-payment-terms"
-          ? filterView.filters.map((filter) => filter.key === "isActive" ? { ...filter, chips: false } : filter)
-          : filterView.filters;
+        const statusSelect = standardWorkspace === "standard-list"
+          ? page.code === "@sales-promotions" ? "state"
+            : (["@customer-payment-terms", "@inventory-vat-rates"].includes(page.code) || runtime.standardMeasureUnits) ? "isActive" : null
+          : null;
+        const dockedFilters = statusSelect
+          ? filterView.filters.map((filter) => filter.key === statusSelect ? { ...filter, chips: false } : filter) : filterView.filters;
         return <FilterBar key={component.id} {...filterView} filters={dockedFilters} style={{}} placement="sidebar" toggleAsSelect={standardWorkspace === "inventory-stock"} />;
       }
       if (filterView && deliveryFilters && component.type === "formCard" && component.id === "suzgecSecimleri") {
@@ -4825,13 +5064,16 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
             const defaults = Object.fromEntries(model.filters.filter((field) => isPanelBar || metricKeys.includes(field.key))
               .map((field) => [field.key, field.defaultFirst ? firstChoiceValue(field.choices) ?? "" : undefined]));
             const clearSearch = isPanelBar && model.search;
-            const changed = (clearSearch && model.values.search.trim() !== "") || Object.entries(defaults).some(([key, value]) =>
-              value ? model.values.values[key] !== value : !isEmptyFilterValue(model.values.values[key]));
-            return [{ id: bar.id, defaults, clearSearch, changed }];
+            const count = Object.entries(defaults).filter(([key, value]) =>
+              value ? model.values.values[key] !== value : !isEmptyFilterValue(model.values.values[key])).length;
+            const changed = count > 0 || (clearSearch && model.values.search.trim() !== "");
+            return [{ id: bar.id, defaults, clearSearch, changed, count }];
           });
           if (!ids.length && !resets.length) return undefined;
+          const changedInputs = ids.filter((id) => runtime.inputValues[id] !== current.defaults[id]);
           return {
-            enabled: ids.some((id) => runtime.inputValues[id] !== current.defaults[id]) || resets.some((item) => item.changed),
+            enabled: changedInputs.length > 0 || resets.some((item) => item.changed),
+            count: changedInputs.length + resets.reduce((total, item) => total + item.count, 0),
             run: () => {
               // Drop overrides so bound date, checkbox, and lookup defaults keep their original behavior.
               setTouched((previous) => without(previous, ids));
@@ -4864,7 +5106,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         </>} />;
     return <div className="list-template-page" ref={contentRef}>
       {templateBar ? <>
-        {templateCommands(runtime)}
+        {templateCommands(runtime, {
+          hide: runtime.inventoryCategoryView?.tree ? ["export", "print", "open", "delete"] : runtime.standardMeasureUnits ? ["open"] : [],
+          exportRequiresRows: listLayout.list[movementGridLayout] === true,
+        })}
         <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons}>{listView}</TemplateShellCommands>
       </> : listView(pageButtons)}
     </div>;
@@ -4951,9 +5196,10 @@ type TenantCustomPageProps = {
   belgePreviewState?: string | null;
   /** Called on a 404 in system mode (stale runtime map) instead of showing an error. */
   onSystemPageMissing?: () => void;
+  onInlineGridDirty?: (dirty: boolean) => void;
 };
 
-export default function TenantCustomPage({ code, previewId, token, systemScreenKey, tabKey: aliasTabKey, onOpenLegacy, onSystemPageMissing, belgePreviewState = null }: TenantCustomPageProps) {
+export default function TenantCustomPage({ code, previewId, token, systemScreenKey, tabKey: aliasTabKey, onOpenLegacy, onSystemPageMissing, onInlineGridDirty, belgePreviewState = null }: TenantCustomPageProps) {
   const [page, setPage] = useState<PublishedPage | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -5024,7 +5270,7 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
   const legacyLink = onOpenLegacy
     ? <button type="button" className="link-button system-page-legacy-link" onClick={onOpenLegacy}>Eski ekranda aç</button>
     : null;
-  if (loading) return <div className="tenant-custom-page-state" role="status">Sayfa yükleniyor…</div>;
+  if (loading) return <WorkspacePageLoading />;
   if (error || !page) return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert"><AlertCircle size={18} /><span>{error || "Yayımlanmış sayfa bulunamadı."}</span>{legacyLink}</div>;
 
   let components: ComponentDefinition[] = [];
@@ -5047,9 +5293,27 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     }
     isV2 = definition.schemaVersion === 2;
     if (isV2) queryDefinitions = readPageQueries(definition);
+    if (systemScreenKey === "inventory-stock-movements" && page.source === "standard" && !previewId && isV2 && pageTemplate?.name === "list"
+      && queryDefinitions.some((query) => query.id === "gecmis" && query.operation === "stok.hareket.gecmisi")) {
+      // Local previews can receive the older published standard from the live API. Leave tenant overrides intact.
+      components = components.filter((item) => item.id !== "secimIpucu").map((item) => {
+        if (item.id !== "liste" || item.type !== "dataTable" || item.props?.query !== "gecmis") return item;
+        const columns = stringList(item.props.columns).filter((code) => code !== "documentCode");
+        columns.splice(columns.indexOf("entryDate") + 1, 0, "documentCode");
+        return { ...item, [movementGridLayout]: true, props: {
+          ...item.props, visibleWhen: undefined, columns,
+          columnLabels: [...stringList(item.props.columnLabels).filter((label) => !label.startsWith("documentCode=")), "documentCode=" + MOVEMENT_VOUCHER_LABEL],
+        } };
+      });
+    }
     if (standardPaymentTerms && isV2 && pageTemplate?.name === "list")
       components = restoreStandardPaymentTermRowActions(components, queryDefinitions)
-        .map(item => isPaymentTermsList(item) ? { ...item, [paymentTermRowActionsMenu]: true as const } : item);
+        .map(item => isPaymentTermsList(item) ? {
+          ...item,
+          [paymentTermRowActionsMenu]: true as const,
+          props: { ...item.props, ...(queryDefinitions.some(q => q.id === "sil" && q.kind === "delete" && q.operation === "tanim.vade.sil")
+            ? { bulkDeleteQuery: "sil" } : {}) },
+        } : item);
   } catch { return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert">Sayfa tanımı okunamadı.{legacyLink}</div>; }
 
   if (isV2 && pageTemplate?.name === "belge") {
@@ -5079,16 +5343,22 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     </main>;
   }
 
+  const customRecordEditor = isV2 && pageTemplate?.name === "record" && hasRecordSlot(components)
+    && pageParams[VIEW_MODE_PARAM] !== VIEW_MODE_VALUE
+    && queryDefinitions.some((query) => (query.kind === "insert" || query.kind === "update") && page.rights?.[query.kind] === true);
+  const allowPublishedPageWidgets = code && !systemScreenKey && !previewId && !customRecordEditor;
   const adaptDeliveryOverride = !previewId && isV2 && pageTemplate?.name === "list" && systemScreenKey === "sales-deliveries"
     && page.source === "override" && page.code === "@sales-deliveries" && compatibleDeliveryListOverride(components);
   return <main className={`tenant-custom-page${previewId ? " is-preview" : ""}`} data-system-screen={systemScreenKey === "customer-ledger" || systemScreenKey === "crm-opportunities" ? systemScreenKey : undefined} data-ledger-standard={standardLedger ? "" : undefined}
     data-payment-terms-standard={standardPaymentTerms && pageTemplate?.name === "list" ? "" : undefined}
+    data-vat-rates-standard={systemScreenKey === "inventory-vat-rates" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-flat-standard-list={(page.source === "standard" || adaptDeliveryOverride) && !previewId && systemScreenKey && isV2
       && pageTemplate?.name === "list" && hasListSlot(components)
       ? FLAT_STANDARD_LIST_KEYS.has(systemScreenKey) ? systemScreenKey : "standard-list"
       : undefined}>
+    {allowPublishedPageWidgets && <WorkspaceCustomPageWidgets />}
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
-    <PageBody key={`${page.id}:${page.revision}:${paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} />
+    <PageBody key={`${page.id}:${page.revision}:${paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
   </main>;
 }

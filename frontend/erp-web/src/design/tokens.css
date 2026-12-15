@@ -6,7 +6,11 @@
   --nx-primary: #1f5fd1;
   --nx-primary-strong: #1846a3;
   --nx-primary-soft: #e8f0fd;
-  --nx-canvas: #f3f5f8;
+  --primary-bg-subtle: var(--nx-primary-soft);
+  --white: #fff;
+  --iceblue: #f8fafd;
+  --nx-canvas: var(--iceblue);
+  --nx-page-canvas: var(--white);
   --nx-surface: #ffffff;
   --nx-filter-panel: #F8F9FA;
   --nx-line: #dfe3e9;
@@ -48,6 +52,13 @@
   --nx-row-h-comfort: 38px;
 }
 
+/* Keep the static fallback on browsers without relative OKLCH channels. */
+@supports (color: oklch(from white l calc(c * .7) h)) {
+  :root {
+    --iceblue: oklch(from color-mix(in srgb, var(--primary-bg-subtle) 35%, var(--white)) l calc(c * .7) h);
+  }
+}
+
 html[data-theme="dark"] {
   --nx-ink: #070d17;
   --nx-ink-2: #15233a;
@@ -56,6 +67,7 @@ html[data-theme="dark"] {
   --nx-primary-strong: #9dbcff;
   --nx-primary-soft: #1b2c4d;
   --nx-canvas: #0e1520;
+  --nx-page-canvas: var(--nx-canvas);
   --nx-surface: #151e2c;
   --nx-filter-panel: var(--nx-line-soft);
   --nx-line: #2a3649;

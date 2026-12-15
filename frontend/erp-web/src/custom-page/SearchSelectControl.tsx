@@ -2,6 +2,7 @@ import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "./search-select-control.css";
+import "./search-select-empty-choice.css";
 
 export type SelectChoice = Readonly<{ value: string; label: string }>;
 const fold = (term: string) => term.trim().toLocaleLowerCase("tr-TR");
@@ -50,7 +51,7 @@ function ChoiceList({ label, choices, values, multi, select, maximum, close, all
     if (event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
-      // A single-select starts with an empty option: an untouched search must not clear the saved value.
+      // An untouched search must not replace or clear the saved value.
       if (!multi && active < 0 && !needle) return;
       const choice = results[active < 0 ? 0 : active];
       if (choice && !blocked(choice.value)) select(choice.value);
@@ -123,9 +124,9 @@ function useAnchoredDropdown(open: boolean, close: () => void) {
     node instanceof Node && (shell.current?.contains(node) || popup.current?.contains(node)) };
 }
 
-export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "Seçin", loading, disabled, required, invalid, describedBy, title, onBlur, onChange, allowCustom }: {
+export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "Seçin", loading, disabled, required, invalid, describedBy, title, onBlur, onChange, allowCustom, allowClear = true }: {
   id: string; label: string; value: string; choices: readonly SelectChoice[]; emptyLabel?: string; loading?: boolean; disabled?: boolean;
-  required?: boolean; allowCustom?: boolean; invalid?: boolean; describedBy?: string; title?: string; onBlur?: () => void; onChange: (value: string) => void;
+  required?: boolean; allowCustom?: boolean; allowClear?: boolean; invalid?: boolean; describedBy?: string; title?: string; onBlur?: () => void; onChange: (value: string) => void;
 }) {
   const panelId = useId();
   const selectedId = useId();
@@ -135,7 +136,10 @@ export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "
   const options = [...new Map(choices.filter((choice) => choice.value !== "").map((choice) => [choice.value, choice])).values()];
   // Preserve previously saved inactive / unavailable codes, even if the option request failed.
   if (value && !options.some((choice) => choice.value === value)) options.push({ value, label: value });
-  options.unshift({ value: "", label: emptyLabel });
+  // Generic prompts are never selectable rows. Keep explicitly labeled domain values (including filter "Tümü").
+  const emptyChoice = choices.find((choice) => choice.value === "" && choice.label.trim() !== "" && fold(choice.label) !== "seçin")
+    ?? (emptyLabel === "Tümü" ? { value: "", label: emptyLabel } : undefined);
+  if (emptyChoice) options.unshift(emptyChoice);
   const selected = options.find((choice) => choice.value === value)?.label ?? emptyLabel;
   return <div className="nx-find-select" ref={ui.shell} onBlur={(event) => { if (!ui.inside(event.relatedTarget)) onBlur?.(); }}>
     <button ref={ui.trigger} type="button" id={id} className="nx-find-select-trigger" aria-label={label}
@@ -144,8 +148,14 @@ export function DropdownSearchSelect({ id, label, value, choices, emptyLabel = "
       onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); } }}>
       <span id={selectedId}>{loading ? "Yükleniyor…" : selected}</span><ChevronDown size={14} aria-hidden="true" />
     </button>
-    {ui.panel(<ChoiceList label={label} choices={options} values={[value]} close={ui.restore} allowCustom={allowCustom} listId={panelId}
-      select={(next) => { onChange(next); ui.restore(); }} />)}
+    {ui.panel(<>
+      <ChoiceList label={label} choices={options} values={[value]} close={ui.restore} allowCustom={allowCustom} listId={panelId}
+        select={(next) => { onChange(next); ui.restore(); }} />
+      {allowClear && !emptyChoice && value !== "" && !required && <button type="button" className="nx-find-select-clear-choice"
+        aria-label={label + " seçimini temizle"}
+        onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); ui.restore(); } }}
+        onClick={() => { onChange(""); ui.restore(); }}>Seçimi temizle</button>}
+    </>)}
   </div>;
 }
 

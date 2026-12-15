@@ -18,8 +18,11 @@ import { showAllGridColumns } from './gridShowAll';
 // `inventoryStockMovementsOperations.fixture.json`, ErpOperationCatalog'un bu sayfanın kullandığı işlemlerinin anlık
 // görüntüsüdür (allowed: true); InventoryStockMovementsStandardTests.Frontend_fixture_matches_catalog canlı katalogla karşılaştırır.
 
-const { api } = vi.hoisted(() => ({ api: vi.fn() }));
+const { api, downloadXlsx } = vi.hoisted(() => ({ api: vi.fn(), downloadXlsx: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
+vi.mock('../general-ledger/ledgerReportUtils', async (load) => ({
+  ...await load<typeof import('../general-ledger/ledgerReportUtils')>(), downloadXlsx,
+}));
 
 type Definition = { schemaVersion: number; components: { id: string; type: string; props?: Record<string, unknown> }[]; queries: { id: string; operation: string }[] };
 
@@ -126,14 +129,14 @@ const choose = async (name: string, option: RegExp) => {
 };
 const grid = () => document.querySelector('.tenant-page-data-grid') as HTMLElement | null;
 
-const HINT = 'Hareketleri görmek için yukarıdan bir stok seçin.';
+const HINT = 'Hareketleri görmek için filtreden bir stok seçin.';
 const writes = () => calls.filter((call) => call.method !== 'GET');
 const CELL = { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' };
 const readRow = (text: string) => within(grid()!).getByText(text, CELL).closest('tr') as HTMLElement;
 
 showAllGridColumns();
 beforeEach(() => {
-  calls = []; movementRows = [movement(E1)]; api.mockReset();
+  calls = []; movementRows = [movement(E1)]; api.mockReset(); downloadXlsx.mockReset();
   localStorage.clear();
 });
 afterEach(() => { cleanup(); setPageParams(KEY, {}); });
@@ -145,7 +148,7 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(catalog.operations.filter((operation) => operation.kind !== 'read').map((operation) => operation.name)).toEqual(['stok.hareket.tersKayit']);
   });
 
-  it('opens with a hint and the stock / depot filters: no summary or movement read, no list', async () => {
+  it('mounts the grid with its hint, headers and filters before any stock-specific read', async () => {
     setup();
     expect(await screen.findByText(HINT, {}, T)).toBeTruthy();
     await waitFor(() => expect(filterTrigger('Stok').getAttribute('aria-haspopup')).toBe('listbox'), T);
@@ -154,7 +157,9 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(screen.getByRole('button', { name: 'Filtre paneli' }).getAttribute('aria-expanded')).toBe('true');
     expect(filterTrigger('Stok').textContent?.trim()).toBe('Stok seçin');
     expect(filterTrigger('Depo').getAttribute('aria-haspopup')).toBe('listbox');
-    expect(grid()).toBeNull();
+    expect(grid()).toBeTruthy();
+    expect(within(grid()!).getByText(HINT).closest('td')).not.toBeNull();
+    expect(within(grid()!).getByRole('columnheader', { name: 'Fiş numarası' })).toBeTruthy();
     expect(summaryCalls()).toEqual([]);
     expect(transactionCalls()).toEqual([]);
     expect(screen.queryByText('Mevcut', { selector: '.tenant-metric-label' })).toBeNull();
@@ -228,7 +233,7 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
 
   it('draws the movement columns: date, direction tag, reversal, entered quantity with unit, warehouse, lot / serial', async () => {
     movementRows = [
-      movement(E1),
+      movement(E1, { documentCode: 'TR-QA-00001', documentType: 'InventoryTransfer', documentId: W }),
       movement('eeeeeeee-0000-0000-0000-000000000002', {
         direction: 'Issue', isReversal: true, reversalOfId: E1, enteredQuantity: null, enteredUnitCode: null,
         quantity: 1.5, displayQuantity: 1.5, displayUnitCode: 'ADET', tracking: null, trackingText: null, storageLocationCode: 'A-01', storageLocationName: 'Raf 1',
@@ -238,11 +243,14 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     await screen.findByText('Hareket 1', CELL, T);
     const headers = within(grid()!).getAllByRole('columnheader').map((cell) => cell.textContent?.trim());
     expect(headers).toEqual(expect.arrayContaining(['Tarih', 'Yön', 'Ters kayıt', 'Miktar', 'Depo', 'Konum', 'Lot / seri', 'Açıklama']));
+    expect(headers[headers.indexOf('Tarih') + 1]).toBe('Fiş numarası');
     expect(headers).not.toContain('Birim maliyet');
     const rows = within(grid()!).getAllByRole('row').filter((row) => row.querySelector('td'));
     expect(rows).toHaveLength(2);
     const [receipt, reversal] = rows.map((row) => row.textContent ?? '');
     expect(receipt).toContain('02.11.2026');
+    expect(within(rows[0]).getByText('TR-QA-00001').closest('button')).not.toBeNull();
+    expect(rows[1].querySelectorAll('td')[headers.indexOf('Fiş numarası')]?.textContent).toBe('—');
     expect(receipt).toContain('Giriş');
     expect(receipt).toContain('2 KOLI');
     expect(receipt).toContain('MRK Merkez');
@@ -253,6 +261,21 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(reversal).toContain('A-01 Raf 1');
     expect(within(rows[0]).getByText('Giriş').className).toContain('tone-success');
     expect(within(rows[1]).getByText('Çıkış').className).toContain('tone-info');
+  });
+
+  it('exports the real voucher number and keeps unlinked rows blank', async () => {
+    movementRows = [
+      movement(E1, { documentType: 'InventoryTransfer', documentId: W, documentCode: 'TR-QA-00001' }),
+      movement('eeeeeeee-0000-0000-0000-000000000002', { description: 'Aciklama FAKE-001', documentCode: null }),
+    ];
+    setup({ stockItemId: S1 });
+    await screen.findByText('Hareket 1', CELL, T);
+    fireEvent.click(screen.getByRole('button', { name: 'Excel' }));
+    await waitFor(() => expect(downloadXlsx).toHaveBeenCalledTimes(1), T);
+    const exported = downloadXlsx.mock.calls[0][2] as unknown[][];
+    expect(exported[0].slice(0, 2)).toEqual(['Tarih', 'Fiş numarası']);
+    expect(exported[1][1]).toBe('TR-QA-00001');
+    expect(exported[2][1]).toBeNull();
   });
 
   it('Ters kayıt asks for a reason and posts the reversal of the picked row; reversed rows are disabled with a reason', async () => {

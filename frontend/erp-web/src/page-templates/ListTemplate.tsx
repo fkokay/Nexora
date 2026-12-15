@@ -1,10 +1,12 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Ban, CheckCircle2, Eye, History, PlusCircle } from "lucide-react";
 import "./list-workspace.css";
+import "../list-page/report-grid-summary.css";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, useListMode } from "./listResponsive";
 import { useFillHeight } from "./useFillHeight";
 import { WorkspaceFilterGlyph } from "../list-page/WorkspaceFilterGlyph";
+import { filterCountDescription } from "../list-page/FilterCountBadge";
 import { FilterResetButton } from "../list-page/FilterResetButton";
 import { workspaceLeadingLaneStyle } from "../list-page/listWorkspaceGeometry";
 import { useListWorkspaceHeight } from "./useListWorkspaceHeight";
@@ -35,7 +37,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   filtersRequired?: boolean;
   hasFilterFields: boolean;
   isFilterControlVisible?: (component: C) => boolean;
-  filterReset?: (inputIds: string[], metricTargets: string[]) => { enabled: boolean; run: () => void } | undefined;
+  filterReset?: (inputIds: string[], metricTargets: string[]) => { enabled: boolean; count?: number; run: () => void } | undefined;
   reportTotals?: ReactNode;
   recordFacts?: ReactNode;
   /** A filter control at the leading edge does not move when its sidebar is opened. */
@@ -114,9 +116,9 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
         {showDetail && detail && <div className="list-template-detail">{render(detail, true)}</div>}
       </div>;
   const drawToolbar = (toolbar?: ReactNode) => <div className="list-workspace-commands">
-    {hasSidebarFilters && <span className="list-workspace-filter-lane"><button className="list-workspace-filter-toggle" type="button" aria-label="Filtre paneli"
-      title="Filtre paneli" aria-expanded={filtersOpen} aria-controls={filterId} onClick={() => setFiltersOpen((open) => !open)}>
-      <WorkspaceFilterGlyph />
+    {hasSidebarFilters && <span className="list-workspace-filter-lane" role="group" aria-label="Filtre"><button className="list-workspace-filter-toggle" type="button" aria-label="Filtre paneli"
+      title="Filtre paneli" aria-expanded={filtersOpen} aria-controls={filterId} aria-description={filterCountDescription(reset?.count)} onClick={() => setFiltersOpen((open) => !open)}>
+      <WorkspaceFilterGlyph count={reset?.count} />
     </button></span>}
     {toolbar}
   </div>;

@@ -1,3 +1,4 @@
+import { countActiveFilters } from "../../list-page/FilterCountBadge";
 import { Download, Plus } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
@@ -120,7 +121,7 @@ export default function ContractRegister(props: Props) {
         <button type="button" className="page-shell-action page-shell-action--normal" disabled={exportDisabled}
           title={tx("Listelenen sözleşmeleri CSV olarak indir")} onClick={props.onExportCsv}>CSV</button>
       </div></div>}
-      filters={{ id: filtersId, label: tx("Filtre"), open: filtersOpen, leadingToggle: () => setFiltersOpen(!filtersOpen),
+      filters={{ count: countActiveFilters(Boolean(props.typeFilter), Boolean(props.statusFilter)), id: filtersId, label: tx("Filtre"), open: filtersOpen, leadingToggle: () => setFiltersOpen(!filtersOpen),
         reset: { label: tx("Sıfırla"), enabled: filterActive && !props.busy, run: () => {
            props.onClearFilters(); props.onClearSelection(); setResetRevision((revision) => revision + 1);
          } },

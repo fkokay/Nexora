@@ -1,3 +1,4 @@
+using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,8 +12,8 @@ using Xunit;
 
 /// <summary>
 /// "Kategoriler" standard (inventory-categories, Liste kalıbı): stock card categories with Yeni kategori, Pasife al and
-/// Etkinleştir. There is no delete: pasife al is the DELETE handler, which only clears IsActive, and Etkinleştir adds the
-/// passive category's name again, which the handler turns into a reactivation. Both writes are TenantAdmin-only.
+/// Etkinleştir. Pasife al only clears IsActive, and Etkinleştir adds the
+/// passive category's name again, which the handler turns into a reactivation. The permanent delete contract is separate.
 /// </summary>
 public sealed class InventoryCategoriesStandardTests
 {
@@ -23,18 +24,18 @@ public sealed class InventoryCategoriesStandardTests
     public void Header_is_a_preview_list_on_the_stock_menu()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal((2, "preview", "Kategoriler", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((3, "preview", "Kategoriler", "Stok & Depo"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.Equal("list", (string)Definition()["template"]!["name"]!);
         Assert.Contains(Key, StandardMenuEndpoints.PageKeys);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
-        Assert.All(standard.Items, x => Assert.True(x.Since is 1 or 2 && x.Label.Length is > 0 and <= 80, x.Key));
+        Assert.All(standard.Items, x => Assert.True(x.Since is >= 1 and <= 3 && x.Label.Length is > 0 and <= 80, x.Key));
     }
 
     [Fact]
     public void Writes_are_add_and_deactivate_and_etkinlestir_re_adds_the_row_name()
     {
         var queries = Definition()["queries"]!.AsArray().OfType<JsonObject>().ToDictionary(x => (string)x["id"]!);
-        Assert.Equal(new[] { "kategoriler", "ekle", "pasifeAl", "aktifEt", "ustKategoriKaydet" }, queries.Keys);
+        Assert.Equal(new[] { "kategoriler", "ekle", "pasifeAl", "aktifEt", "sil", "ustKategoriKaydet" }, queries.Keys);
         foreach (var query in queries.Values)
         {
             Assert.True(ErpOperationCatalog.TryGet((string)query["operation"]!, out var operation), (string)query["operation"]!);
@@ -51,13 +52,17 @@ public sealed class InventoryCategoriesStandardTests
         Assert.Equal(("DELETE", "update"), (deactivate.Method, deactivate.PageKind));
 
         // Row actions follow the row state; the window's name is required and bounded like the handler (120).
-        Assert.Equal(new[] { "pasifeAlDugmesi", "etkinlestirDugmesi", "ustKategoriDugmesi" }, Strings(Props("liste")["rowActions"]));
+        Assert.Equal(new[] { "pasifeAlDugmesi", "etkinlestirDugmesi", "ustKategoriDugmesi", "silDugmesi" }, Strings(Props("liste")["rowActions"]));
         Assert.Equal("liste.seciliSatir.isActive == true", (string)Props("pasifeAlDugmesi")["visibleWhen"]!);
         Assert.Equal("liste.seciliSatir.isActive == false", (string)Props("etkinlestirDugmesi")["visibleWhen"]!);
         Assert.Equal((true, 120), ((bool)Props("yeniKategoriAdi")["required"]!, (int)Props("yeniKategoriAdi")["maxLength"]!));
         Assert.All(new[] { "yeniKategoriDugmesi", "pasifeAlDugmesi", "etkinlestirDugmesi", "ustKategoriDugmesi" },
             id => Assert.Equal("kullanici.rol != 'TenantAdmin'", (string)Props(id)["disabledWhen"]!));
-        Assert.Contains("delete", Strings(Props("komutlar")["hiddenCommands"]));
+        Assert.DoesNotContain("delete", Strings(Props("komutlar")["hiddenCommands"]));
+        Assert.Equal("sil", (string)Props("komutlar")["deleteQuery"]!);
+        Assert.Equal("liste.seciliSatir.canDelete == true", (string)Props("silDugmesi")["visibleWhen"]!);
+        Assert.True(ErpOperationCatalog.TryGet("stok.kategori.sil", out var delete));
+        Assert.Equal(("DELETE", "delete", "/api/stock/categories/{id}/permanent"), (delete.Method, delete.PageKind, delete.Route));
     }
 
     [Fact]
@@ -95,6 +100,62 @@ public sealed class InventoryCategoriesStandardTests
         Assert.True(Assert.Single(await client.GetFromJsonAsync<JsonElement[]>("/api/stock/categories") ?? []).GetProperty("isActive").GetBoolean());
     }
 
+
+    [Fact]
+    public async Task Permanent_delete_is_admin_only_and_leaves_referenced_categories_and_other_tenants_untouched()
+    {
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        var tenant = ErpOperationCatalogTests.TenantA;
+        var tenantB = ErpOperationCatalogTests.TenantB;
+        var used = new StockItemCategory { TenantId = tenant, Name = "Metal" };
+        var parent = new StockItemCategory { TenantId = tenant, Name = "Hammadde" };
+        var child = new StockItemCategory { TenantId = tenant, Name = "Levha", ParentCategoryId = parent.Id };
+        var unused = new StockItemCategory { TenantId = tenant, Name = "Ambalaj" };
+        var foreign = new StockItemCategory { TenantId = tenantB, Name = "Yabancı" };
+        await ErpOperationCatalogTests.SeedAsync(factory, db =>
+        {
+            foreach (var code in new[] { "erp.custom-menus.read", "erp.stock-items.delete" })
+                db.TenantPermissionRules.Add(new TenantPermissionRule
+                {
+                    TenantId = tenant, SubjectType = TenantPermissionSubjectType.Role, SubjectRole = "TenantUser",
+                    PermissionCode = code, ResourceType = PlatformPermissionCatalog.Definitions.Single(x => x.Code == code).ResourceType,
+                    Effect = TenantPermissionEffect.Allow, IsActive = true
+                });
+        });
+        using (var seedScope = factory.Services.CreateScope())
+        {
+            var setupDb = seedScope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            setupDb.StockItemCategories.AddRange(used, parent, child, unused, foreign);
+            setupDb.StockItems.AddRange(
+                new StockItem { TenantId = tenant, Code = "HZ-01", Name = "Pasif hizmet", UnitCode = "EA", Category = " METAL ", IsActive = false, ItemKind = StockItemKind.Service },
+                new StockItem { TenantId = tenantB, Code = "ST-01", Name = "Başka firmanın stoku", UnitCode = "EA", Category = unused.Name, IsActive = true });
+            await setupDb.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        async Task<bool> CatalogAllowsDelete() => (await client.GetFromJsonAsync<JsonElement>("/api/custom-pages/erp-operations"))
+            .GetProperty("operations").EnumerateArray()
+            .Single(x => x.GetProperty("name").GetString() == "stok.kategori.sil").GetProperty("allowed").GetBoolean();
+        ErpOperationCatalogTests.SetIdentity(client, TenantUser, "TenantUser");
+        Assert.False(await CatalogAllowsDelete());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/stock/categories/{unused.Id}/permanent")).StatusCode);
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+        Assert.True(await CatalogAllowsDelete());
+        var listing = (await client.GetFromJsonAsync<JsonElement[]>("/api/stock/categories") ?? [])
+            .ToDictionary(x => x.GetProperty("id").GetGuid(), x => x.GetProperty("canDelete").GetBoolean());
+        Assert.False(listing[used.Id]);
+        Assert.False(listing[parent.Id]);
+        Assert.True(listing[unused.Id]);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/stock/categories/{used.Id}/permanent")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/stock/categories/{parent.Id}/permanent")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/stock/categories/{foreign.Id}/permanent")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/stock/categories/{unused.Id}/permanent")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/stock/categories/{unused.Id}/permanent")).StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        var audit = Assert.Single(db.AuditEvents, x => x.Action == "stock-category.deleted");
+        Assert.Equal((tenant, unused.Name), (audit.TenantId, audit.Resource));
+        Assert.NotNull(db.StockItemCategories.Find(foreign.Id));
+    }
 
     [Fact]
     public async Task Hierarchy_persists_and_rejects_cycles_foreign_parents_and_unauthorized_changes()

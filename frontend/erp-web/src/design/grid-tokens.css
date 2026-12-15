@@ -1,0 +1,31 @@
+/* ERP grid palette. Do not substitute these for the surrounding application canvas. */
+#root .app-shell:not(.standalone-studio) {
+  --dg-border-color: #dee2e6;
+  --dg-header-bg: #f8f9fa;
+  --dg-footer-bg: #fff;
+  --dg-pager-bg: #f8f9fa;
+  --dg-toolbar-bg: #f8f9fa;
+  --dg-row-bg: #fff;
+  --dg-row-even-bg: #fff;
+  --dg-row-hover-color: #f0f6fa;
+  --dg-row-active-color: #f0f6fa;
+  --dg-row-inactive-color: #fcfdfd;
+  --dg-cell-padding-x: 12px;
+  --dg-cell-padding-y: 8px;
+  --dg-cell-align: center;
+  --dg-cell-justify: flex-start;
+  --dg-search-width: 350px;
+}
+
+html[data-theme="dark"] #root .app-shell:not(.standalone-studio) {
+  --dg-border-color: var(--nx-line);
+  --dg-header-bg: var(--nx-table-head);
+  --dg-footer-bg: var(--nx-surface);
+  --dg-pager-bg: var(--nx-table-head);
+  --dg-toolbar-bg: var(--nx-table-head);
+  --dg-row-bg: var(--nx-surface);
+  --dg-row-even-bg: var(--nx-surface);
+  --dg-row-hover-color: color-mix(in srgb, var(--nx-primary-strong) 12%, var(--nx-surface));
+  --dg-row-active-color: color-mix(in srgb, var(--nx-primary-strong) 16%, var(--nx-surface));
+  --dg-row-inactive-color: color-mix(in srgb, var(--nx-ink) 19%, var(--nx-surface));
+}

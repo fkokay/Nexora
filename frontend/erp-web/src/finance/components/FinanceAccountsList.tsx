@@ -1,3 +1,4 @@
+import { countActiveFilters } from "../../list-page/FilterCountBadge";
 import { useEffect, useId, useRef, useState } from "react";
 import AdvancedDataGrid, { type GridExportActions } from "../../AdvancedDataGrid";
 import { NativeListSearch, NativeListWorkspace } from "../../list-page/NativeListWorkspace";
@@ -162,7 +163,7 @@ export function FinanceAccountsList({
     {active && <PageCommandsSlot commands={commands} />}
     <NativeListWorkspace title={title} description={description}
       search={<NativeListSearch label="Hesap ara" placeholder="Kod, ad veya döviz ile ara" value={query} onChange={onQueryChange} onApply={() => onApplyQuery(query)} />}
-      filters={{
+      filters={{ count: countActiveFilters(status !== "all", kind === "Bank" && negativeOnly),
         id: filterId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen(open => !open),
         reset: { label: "Sıfırla", enabled: active && !busy && Boolean(query || appliedQuery || status !== "all" || negativeOnly),
           run: () => { onResetQuery(); onStatusChange("all"); setNegativeOnly(false); setCurrentId(null); } },

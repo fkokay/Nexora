@@ -249,7 +249,7 @@
 }
 #root .app-shell:not(.standalone-studio) .topbar .tenant-context > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #root .app-shell:not(.standalone-studio) .topbar .tenant-context > svg { flex: none; }
-#root .app-shell:not(.standalone-studio) .topbar :is(.tenant-context, .assistant-trigger, .icon-button, .topbar-widgets-toggle):hover,
+#root .app-shell:not(.standalone-studio) .topbar :is(.tenant-context, .assistant-trigger, .icon-button):hover,
 #root .app-shell:not(.standalone-studio) .topbar .tenant-context[aria-expanded="true"] {
   background: var(--nx-canvas);
   color: var(--nx-text);
@@ -268,8 +268,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-#root .app-shell:not(.standalone-studio) .topbar .icon-button,
-#root .app-shell:not(.standalone-studio) .topbar .topbar-widgets-toggle {
+#root .app-shell:not(.standalone-studio) .topbar .icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -284,7 +283,6 @@
   font-size: 12px;
   cursor: pointer;
 }
-#root .app-shell:not(.standalone-studio) .topbar .topbar-widgets-toggle[aria-pressed="true"] { color: var(--nx-primary-strong); }
 #root .app-shell:not(.standalone-studio) .topbar .notification-count { border-color: var(--nx-surface); background: var(--nx-bad); color: var(--nx-on-primary); }
 #root .app-shell:not(.standalone-studio) .topbar .top-avatar {
   display: inline-flex;
@@ -310,7 +308,7 @@
   font-size: 11px;
   font-weight: 700;
 }
-#root .app-shell:not(.standalone-studio) .topbar :is(.global-search, .tenant-context, .assistant-trigger, .icon-button, .topbar-widgets-toggle, .top-avatar):focus-visible {
+#root .app-shell:not(.standalone-studio) .topbar :is(.global-search, .tenant-context, .assistant-trigger, .icon-button, .top-avatar):focus-visible {
   outline: 2px solid var(--nx-primary);
   outline-offset: 1px;
 }

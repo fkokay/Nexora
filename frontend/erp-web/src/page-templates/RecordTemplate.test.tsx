@@ -258,6 +258,21 @@ describe('kayıt kartı kalıbı', () => {
     expect(css).toMatch(/\.page-shell\.is-record \.nx-action-bar-slot\s*\{[^}]*display:\s*none/);
   });
 
+  it('omits both workspace and fallback page breadcrumbs under the ERP shell policy', async () => {
+    existing();
+    const trail = <nav className="workspace-breadcrumb" aria-label="Sayfa yolu">Ana Sayfa</nav>;
+    const { container } = render(<ActionBarSlotProvider breadcrumb={trail} hidePageBreadcrumbs>
+      <ShellBreadcrumbRow>{trail}</ShellBreadcrumbRow>
+      <ActionBar locale="tr" />
+      <KeepAliveViews activeKey="v" openKeys={['v']}><TenantCustomPage code="p" token="t" /></KeepAliveViews>
+    </ActionBarSlotProvider>);
+    await screen.findByText('Akdeniz Gıda A.Ş.', { selector: 'b' }, T);
+    const shell = container.querySelector('.record-template-page .page-shell')!;
+    expect(screen.getByRole('heading', { name: 'Cari kartı' })).toBeTruthy();
+    expect(container.querySelector('.workspace-breadcrumb, .page-shell-crumbs, .nx-page-heading__crumbs')).toBeNull();
+    await waitFor(() => expect(shell.querySelector('[data-nx-action-bar-slot] [data-nx-action-bar]')).toBeTruthy(), T);
+  });
+
   it('sectionColumns thresholds', () => {
     expect(sectionColumns(3, 721)).toBe(3);
     expect(sectionColumns(3, 720)).toBe(2);

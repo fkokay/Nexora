@@ -1,0 +1,38 @@
+.customer-parent-company-picker { display: grid; gap: 3px; min-width: 0; }
+.customer-parent-company-picker > label { color: var(--nx-text); font-size: 12px; font-weight: 600; }
+#root .app-shell .tenant-custom-page .customer-parent-company-picker > .searchable-record-trigger {
+  width: 100%;
+  min-width: 0;
+  gap: 8px;
+  padding-inline: 9px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--record-field-radius, var(--nx-radius-control));
+  background: var(--nx-surface);
+  color: var(--nx-text);
+  font: 500 12.5px var(--nx-font);
+  box-shadow: none;
+}
+.customer-parent-company-picker .searchable-record-trigger span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.customer-parent-company-picker .searchable-record-trigger svg { flex: none; color: var(--nx-muted); }
+#root .app-shell .tenant-custom-page .customer-parent-company-picker > .searchable-record-trigger:is(:hover, [aria-expanded="true"]):not(:disabled) {
+  border-color: var(--nx-brand-focus, var(--nx-primary));
+}
+#root .app-shell .tenant-custom-page .customer-parent-company-picker > .searchable-record-trigger:focus-visible {
+  outline: 2px solid var(--nx-brand-focus, var(--nx-primary));
+  outline-offset: -1px;
+}
+#root .app-shell .tenant-custom-page .tenant-page-input.is-invalid .customer-parent-company-picker > .searchable-record-trigger {
+  border-color: var(--nx-bad);
+}
+#root .app-shell .tenant-custom-page .customer-parent-company-picker > .searchable-record-trigger:disabled {
+  color: var(--nx-muted);
+  background: var(--nx-line-soft);
+}
+.tenant-page-form-card-grid:not(.is-inline) > .tenant-page-form-card-cell:has(> .customer-card-recipient-alias) {
+  grid-column-start: 1;
+}

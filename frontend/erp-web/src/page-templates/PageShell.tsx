@@ -4,6 +4,7 @@ import { tooltipText, useActionTooltip } from "../action-bar/ActionTooltip";
 import { useOptionalCommandRegistry, ViewKeyContext } from "../commands/CommandProvider";
 import { formatShortcut, MORE_MENU_SHORTCUT } from "../commands/shortcuts";
 import { ListFooter } from "../list-page/ListFooter";
+import { ListToolbarGroups, listToolbarGroup } from "../list-page/listToolbarGroups";
 import { ListPageHeader } from "../list-page/ListPageHeader";
 import { PageHeadingFrame, PageHeadingIdentity } from "../page-header/PageHeadingFrame";
 import { Download, FileDown, FilePlus2, Filter, FolderOpen, History, Plus, PlusCircle, Printer, ReceiptText, RotateCw, Save, ShoppingCart, Trash2, Truck, type LucideIcon } from "lucide-react";
@@ -49,6 +50,7 @@ export type ShellAction = {
   disabledReason?: string;
   /** Destructive page action rendered inline beside Yeni. */
   destructive?: boolean;
+  selectionCount?: number;
   separatorBefore?: boolean;
   /**
    * Komutun kısayolu (ör. "Ctrl+S"): düğmede rozet yoktur; üzerine gelince ya da odakta "<Etiket> · <Kısayol>", pasifken
@@ -82,7 +84,13 @@ const CHAR_WIDTH = 8;
 const GAP = 8;
 const SEARCH_WIDTH = 240;
 const MORE_WIDTH = 44;
-const widthOf = (action: ShellAction) => BUTTON_PAD + action.label.length * CHAR_WIDTH + GAP;
+const widthOf = (action: ShellAction) => BUTTON_PAD + action.label.length * CHAR_WIDTH + GAP
+  + (action.selectionCount ? Math.max(16, String(action.selectionCount).length * 7 + 4) + 6 : 0);
+
+function selectionBadge(action: ShellAction) {
+  return action.selectionCount ? <span className="page-shell-selection-count" aria-hidden="true">{action.selectionCount}</span> : null;
+}
+const selectionLabel = (action: ShellAction) => action.selectionCount ? `${action.label}, ${action.selectionCount} seçili kayıt` : undefined;
 
 /** Sığmayan `normal` ve `danger` düğmeleri ayırır; `primary` hiçbir zaman menüye girmez. Genişlik bilinmiyorsa hepsi görünür. */
 function splitByWidth(actions: ShellAction[], width: number | null, hasSearch: boolean, hasMenu: boolean) {
@@ -116,8 +124,8 @@ function ActionButton({ action }: { action: ShellAction }) {
 function CommandButton({ action, shortcut }: { action: ShellAction; shortcut: string }) {
   const tip = useActionTooltip<HTMLButtonElement>(tooltipText(action.label, formatShortcut(shortcut, "tr"), action.disabled ? action.disabledReason : undefined));
   return <>{action.anchor}{action.separatorBefore && <span className="page-shell-action-separator" aria-hidden="true" />}<button ref={tip.anchorRef} type="button" className={`${actionClass(action)}${action.destructive ? " page-shell-action--destructive" : ""}`} data-command={action.command ?? action.id}
-    aria-keyshortcuts={shortcut} aria-disabled={action.disabled ? "true" : undefined} aria-describedby={tip.describedBy} {...tip.handlers}
-    onClick={(event) => { if (!action.disabled) action.run(event.currentTarget); }}>{commandIcon(action)}{action.icon}{action.label}</button>{tip.tooltip}</>;
+    aria-label={selectionLabel(action)} aria-keyshortcuts={shortcut} aria-disabled={action.disabled ? "true" : undefined} aria-describedby={tip.describedBy} {...tip.handlers}
+    onClick={(event) => { if (!action.disabled) action.run(event.currentTarget); }}>{commandIcon(action)}{action.icon}{action.label}{selectionBadge(action)}</button>{tip.tooltip}</>;
 }
 
 /** "⋯" düğmesi; kabuk Alt+İ'yi üstlendiyse ipucu "Diğer işlemler · Alt+İ". */
@@ -135,13 +143,13 @@ function PlainCrumbs({ crumbs }: { crumbs: string[] }) {
   return crumbs.length > 0 ? <nav className="page-shell-crumbs" aria-label="Konum">{crumbs.map((crumb, index) => <span key={`${index}:${crumb}`}>{crumb}</span>)}</nav> : null;
 }
 
-/** Keep the shell slot registered for its breadcrumb without replacing record-owned actions. */
+/** Keep the shared action bar slot registered without replacing record-owned actions. */
 function RecordTitle({ title, crumbs, summary, toolbar }: { title: string; crumbs: string[]; summary?: ReactNode; toolbar: ReactNode }) {
-  const { slotRef, breadcrumb } = useSlotBreadcrumb();
+  const { slotRef, breadcrumb, hidePageBreadcrumbs } = useSlotBreadcrumb();
   return <>
     <PageHeadingFrame
       className="nx-page-heading--record"
-      crumbs={breadcrumb ? <div className="page-shell-crumbs is-workspace">{breadcrumb}</div> : (crumbs.length ? <PlainCrumbs crumbs={crumbs} /> : undefined)}
+      crumbs={hidePageBreadcrumbs ? undefined : breadcrumb ? <div className="page-shell-crumbs is-workspace">{breadcrumb}</div> : (crumbs.length ? <PlainCrumbs crumbs={crumbs} /> : undefined)}
       identity={summary ? <><h1 className="page-shell-sr-title">{title}</h1>{summary}</> : <PageHeadingIdentity title={title} />}
       actions={toolbar}
     />
@@ -244,7 +252,10 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
   });
   const toolbar = <>{barAnchor}
     <div className="page-shell-bar" ref={barRef} role="toolbar" aria-label="İşlemler">
-      <div className="page-shell-bar-left">{shownLeft.map((action) => <ActionButton key={action.id} action={action} />)}</div>
+      <div className="page-shell-bar-left">{renderBody && variant === "list"
+        ? <ListToolbarGroups items={shownLeft} group={(action) => listToolbarGroup(action.command)} itemKey={(action) => action.id}
+            render={(action, index) => <ActionButton action={index === 0 && action.separatorBefore ? { ...action, separatorBefore: false } : action} />} />
+        : shownLeft.map((action) => <ActionButton key={action.id} action={action} />)}</div>
       {search != null && <div className="page-shell-bar-search">{search}</div>}
       <div className="page-shell-bar-right">
         {hasMore && <div className="page-shell-more" ref={moreRef}>
@@ -253,9 +264,9 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
             {overflow.map((action, index) => <Fragment key={action.id}>
               {action.destructive && (index === 0 || !overflow[index - 1].destructive) && <div role="separator" className="page-shell-menu-separator" />}
               <button type="button" role="menuitem" className={`page-shell-menu-item page-shell-menu-item--${action.kind}${action.destructive ? " page-shell-menu-item--destructive" : ""}`}
-                disabled={action.disabled} title={action.disabled ? action.disabledReason : undefined} aria-keyshortcuts={action.shortcut}
+                disabled={action.disabled} title={action.disabled ? action.disabledReason : undefined} aria-label={selectionLabel(action)} aria-keyshortcuts={action.shortcut}
                 onClick={() => closeAndRun(() => action.run(moreButtonRef.current ?? undefined))}>
-                {action.shortcut ? <><span>{action.label}</span><kbd>{formatShortcut(action.shortcut, "tr")}</kbd></> : action.label}
+                {action.shortcut ? <><span>{action.label}{selectionBadge(action)}</span><kbd>{formatShortcut(action.shortcut, "tr")}</kbd></> : action.label}
               </button>
             </Fragment>)}
             {overflow.length > 0 && others.length > 0 && <div role="separator" className="page-shell-menu-separator" />}

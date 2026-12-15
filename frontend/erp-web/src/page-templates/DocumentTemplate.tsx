@@ -3,6 +3,7 @@ import { DateInput } from "../custom-page/DateInput";
 import { ExternalLink } from "lucide-react";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
 import { ViewActiveContext } from "../commands/CommandProvider";
+import { useReadOnlyWorkspaceDocument } from "../shell/workspaceWidgets";
 import { ANCHOR_ATTRIBUTE } from "../designer-canvas/canvasProtocol";
 import { confirmDialog, promptDialog } from "../confirmDialog";
 import { EditableGrid, type GridPicker } from "../custom-page/EditableGrid";
@@ -230,7 +231,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   }, [active, orderId, sample, dirty, busy]);
 
   const status = doc?.doc.status ?? "Draft";
-  const editable = (binding.kind === "inventory-transfer" ? !doc : isEditable(status)) && !loading && !busy && !invoiceLocked;
+  const documentCanEdit = binding.kind === "inventory-transfer" ? !doc : isEditable(status);
+  const editable = documentCanEdit && !loading && !busy && !invoiceLocked;
+  useReadOnlyWorkspaceDocument(!sample && !loadError && doc?.doc.id === orderId && !documentCanEdit ? orderId : null);
   const dispatch = useCallback((action: GridAction) => setGrid((state) => gridReducer(state, action, gridOptions)), [gridOptions]);
 
   const unpricedLines = binding.unpricedLines === true;

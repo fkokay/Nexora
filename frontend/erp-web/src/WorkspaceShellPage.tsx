@@ -1,5 +1,6 @@
+import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import { requestCreateKind } from "./request-create/requestCreateNavigation";
-import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -7,7 +8,6 @@ import {
   PanelLeftClose, PanelLeftOpen, LayoutGrid,
   Eye,
   EyeOff,
-  Home,
   Link2,
   SlidersHorizontal,
   AlertTriangle,
@@ -15,14 +15,12 @@ import {
 } from "lucide-react";
 import { api } from "./erpApi";
 import { ActionBar } from "./action-bar/ActionBar";
-import { ActionBarSlotProvider, ShellBreadcrumbRow } from "./action-bar/ActionBarSlot";
+import { ActionBarSlotProvider } from "./action-bar/ActionBarSlot";
 import { WorkspaceSearchDialog } from "./WorkspaceSearchDialog";
 import type { ActiveModuleMenuItem } from "./useWorkspaceMenuData";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
 import { StandaloneStudioHeader } from "./StandaloneStudioHeader";
 import { WorkspacePageRouter } from "./WorkspacePageRouter";
-import { workspacePageLabel } from "./workspace-navigation";
-import { subrouteCrumbs } from "./shell/breadcrumb";
 import { useWorkspacePageTitles, withPageTitles } from "./workspacePageTitles";
 import type { SystemPageMap } from "./system-pages/useSystemPageMap";
 import { CustomerReferenceSidebar } from "./customers/components/CustomerReferenceSidebar";
@@ -38,6 +36,8 @@ import { workbenchRailItems, type WorkbenchRailItem } from "./shell/railItems";
 import { isWorkCenterPage, moduleForPage, moduleMenus, subNavRows, workCenterRailForPage, type SharedDefinitionRail, type WorkCenterRail, type WorkspaceMenuRail } from "./shell/moduleMenus";
 import { MenuFlyout, WorkspaceSubNav } from "./shell/WorkspaceSubNav";
 import { ShellNoticeToast } from "./shell/ShellNoticeToast";
+import { WorkspaceWidgetSignalContext, workspacePageUsesWidgets, type WorkspaceWidgetSignal } from "./shell/workspaceWidgets";
+import { usePageParams } from "./pageNavigation";
 type ApiRequest = typeof import("./erpApi").api;
 
 const standardListPages = new Set([
@@ -493,24 +493,28 @@ export function WorkspaceShellPage(props: Props) {
   };
   const searchDialogId = useId();
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
-  const [subrouteTitle, setSubrouteTitle] = useState<{ page: string; title: string } | null>(null);
-  useEffect(() => {
-    const onSubrouteTitle = (event: Event) => {
-      const detail = (event as CustomEvent<{ page?: string; title?: string }>).detail;
-      if (!detail?.page) return;
-      setSubrouteTitle(detail.title ? { page: detail.page, title: detail.title } : null);
-    };
-    window.addEventListener("workspace-subroute-title", onSubrouteTitle);
-    return () => window.removeEventListener("workspace-subroute-title", onSubrouteTitle);
-  }, []);
   const [rightWidgetsOpen, setRightWidgetsOpen] = useState(() => {
+    const defaultOpen = !(window.matchMedia?.("(max-width: 1450px)").matches ?? false);
     try {
-      return window.localStorage.getItem("nexora.workspace-right-widgets") !== "closed";
+      const saved = window.localStorage.getItem("nexora.workspace-right-widgets");
+      return saved === "open" ? true : saved === "closed" ? false : defaultOpen;
     } catch {
-      return true;
+      return defaultOpen;
     }
   });
-  const showRightWidgets = !standaloneStudio && rightWidgetsOpen;
+  const pageParams = usePageParams(page);
+  const [widgetSignals, setWidgetSignals] = useState<Record<string, WorkspaceWidgetSignal>>({});
+  const registerWidgetSignal = useCallback((viewKey: string, signal: WorkspaceWidgetSignal) => {
+    setWidgetSignals((current) => ({ ...current, [viewKey]: signal }));
+    return () => setWidgetSignals((current) => {
+      if (current[viewKey] !== signal) return current;
+      const next = { ...current };
+      delete next[viewKey];
+      return next;
+    });
+  }, []);
+  const hasRightWidgets = !standaloneStudio && workspacePageUsesWidgets(page, pageParams, widgetSignals[page]);
+  const showRightWidgets = hasRightWidgets && rightWidgetsOpen;
   useEffect(() => {
     try {
       window.localStorage.setItem(
@@ -529,43 +533,9 @@ export function WorkspaceShellPage(props: Props) {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [pendingCloseTab, onCancelCloseTab]);
-  // Sayfanın görünen başlığı (ör. düzenlenen kaydın adı) sekme adının ve sayfa yolunun yerine geçer; yoksa sabit ad kalır.
+  // Sayfanın görünen başlığı (ör. düzenlenen kaydın adı) sekme adının yerine geçer; yoksa sabit ad kalır.
   const pageTitles = useWorkspacePageTitles();
   const shownTabs = useMemo(() => withPageTitles(moduleTabs, pageTitles), [moduleTabs, pageTitles]);
-  const activeTabLabel = workspacePageLabel(page, locale, shownTabs, globalSearchPages);
-  const currentSubrouteTitle = subrouteTitle?.page === page ? subrouteTitle.title : null;
-  const crumbs = subrouteCrumbs({
-    page,
-    locale: locale === "en" ? "en" : "tr",
-    labelOf: (key) => workspacePageLabel(key, locale, moduleTabs, globalSearchPages),
-    recordTitle: currentSubrouteTitle ?? pageTitles[page],
-  });
-  const breadcrumbNav = (
-    <nav
-      className="workspace-breadcrumb"
-      aria-label={locale === "en" ? "Breadcrumb" : "Sayfa yolu"}
-    >
-      <button type="button" onClick={() => onNavigate("launcher")}>
-        <Home size={14} aria-hidden="true" />
-        <span>{locale === "en" ? "Home" : "Ana Sayfa"}</span>
-      </button>
-      <ChevronRight size={13} aria-hidden="true" />
-      {crumbs ? crumbs.map((crumb, index) => (
-        <Fragment key={`${index}-${crumb.label}`}>
-          {index > 0 && <ChevronRight size={13} aria-hidden="true" />}
-          {index === crumbs.length - 1
-            ? <span aria-current="page">{crumb.label}</span>
-            : crumb.page
-              ? <button type="button" onClick={() => onNavigate(crumb.page!)}><span>{crumb.label}</span></button>
-              : <span>{crumb.label}</span>}
-        </Fragment>
-      )) : currentSubrouteTitle ? <>
-        <span>{activeTabLabel}</span>
-        <ChevronRight size={13} aria-hidden="true" />
-        <span aria-current="page">{currentSubrouteTitle}</span>
-      </> : <span aria-current="page">{activeTabLabel}</span>}
-    </nav>
-  );
   // Open-screen tabs sit inside the top bar; studio mode hides the top bar, so they stay a row of their own there.
   const workspaceTabs = (
     <WorkspaceTabs
@@ -595,8 +565,6 @@ export function WorkspaceShellPage(props: Props) {
           tenants={tenants}
           theme={theme}
           standaloneStudio={standaloneStudio}
-          rightWidgetsOpen={rightWidgetsOpen}
-          onToggleRightWidgets={() => setRightWidgetsOpen((open) => !open)}
           developerModeOpen={developerModeOpen}
           onOpenSearch={onOpenSearch}
           searchOpen={globalSearchOpen}
@@ -633,7 +601,7 @@ export function WorkspaceShellPage(props: Props) {
         )}
         {standaloneStudio && workspaceTabs}
         <section
-          className={`content workspace-content${standardListPages.has(page) ? " standard-list-screen" : ""}${showRightWidgets ? " with-reference-widgets" : ""}${!rightWidgetsOpen ? " widgets-collapsed" : ""}`}
+          className={`content workspace-content${standardListPages.has(page) ? " standard-list-screen" : ""}${showRightWidgets ? " with-reference-widgets" : ""}${hasRightWidgets && !rightWidgetsOpen ? " widgets-collapsed" : ""}`}
           onChangeCapture={(event) => {
             const target = event.target as HTMLElement;
             if (
@@ -646,9 +614,10 @@ export function WorkspaceShellPage(props: Props) {
               onMarkDirty(page);
           }}
         >
+          {hasRightWidgets && <CustomerReferenceSidebar token={token} page={page} locale={locale}
+            open={showRightWidgets} onToggle={() => setRightWidgetsOpen((open) => !open)} />}
           <div className="workspace-page-main">
-          <ActionBarSlotProvider breadcrumb={standaloneStudio ? null : breadcrumbNav}>
-          {!standaloneStudio && <ShellBreadcrumbRow>{breadcrumbNav}</ShellBreadcrumbRow>}
+          <ActionBarSlotProvider hidePageBreadcrumbs={!standaloneStudio}>
           {error && (
             <div className="alert inline-alert">
               {error}
@@ -662,16 +631,13 @@ export function WorkspaceShellPage(props: Props) {
             onCloseTab={onCloseTabForOpen} openTabCount={moduleTabs.length} />
           {/* Standalone Studio has no ERP commands; its forms keep their own buttons. */}
           {!standaloneStudio && page !== "launcher" && page !== "dashboard" && !requestCreateKind(page) && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
+          <WorkspaceWidgetSignalContext.Provider value={registerWidgetSignal}>
           <KeepAliveViews
             activeKey={page}
             openKeys={moduleTabs.map((tab) => tab.id)}
           >
             <Suspense
-              fallback={
-                <div className="panel page-loading" role="status">
-                  Sayfa yükleniyor…
-                </div>
-              }
+              fallback={<WorkspacePageLoading locale={locale} />}
             >
               <WorkspacePageRouter
                 page={page}
@@ -700,6 +666,7 @@ export function WorkspaceShellPage(props: Props) {
               />
             </Suspense>
           </KeepAliveViews>
+          </WorkspaceWidgetSignalContext.Provider>
           </ActionBarSlotProvider>
           <WorkspaceSearchDialog
             open={globalSearchOpen}
@@ -757,7 +724,6 @@ export function WorkspaceShellPage(props: Props) {
             </div>
           )}
           </div>
-          {showRightWidgets && <CustomerReferenceSidebar token={token} page={page} />}
         </section>
       </main>
     </div>

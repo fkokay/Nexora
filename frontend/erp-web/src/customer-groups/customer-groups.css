@@ -71,3 +71,35 @@
   #root .customer-groups-page .cgr-record-dialog :is(.tenant-page-button, .tenant-page-dialog-close) { min-height: 44px; }
   #root .customer-groups-page .cgr-record-dialog .tenant-page-dialog-close { width: 44px; }
 }
+
+
+/* Keep the existing action column; square the control inside it. */
+#root .app-shell .customer-groups-page .advanced-grid .advanced-grid-table > tbody > tr > td.tenant-page-row-actions {
+  --dg-cell-padding-x: 4px;
+  padding-inline: 4px;
+  text-align: center;
+}
+#root .app-shell .customer-groups-page .tenant-page-row-actions > .list-row-menu {
+  margin: 0;
+  vertical-align: middle;
+}
+#root .app-shell .customer-groups-page .advanced-grid .advanced-grid-table td.tenant-page-row-actions > .list-row-menu > button.list-row-menu-trigger {
+  --cgr-row-action-size: 30px;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--cgr-row-action-size);
+  block-size: var(--cgr-row-action-size);
+  min-inline-size: var(--cgr-row-action-size);
+  min-block-size: var(--cgr-row-action-size);
+  margin-block: 0;
+  line-height: 1;
+  padding: 0;
+}
+#root .app-shell .customer-groups-page .advanced-grid .advanced-grid-table td.tenant-page-row-actions > .list-row-menu > button.list-row-menu-trigger:not(:is(:hover, :focus-visible, [aria-expanded="true"])) {
+  border-color: var(--dg-border-color);
+  background: var(--dg-toolbar-bg);
+}
+@media (pointer: coarse) {
+  #root .app-shell .customer-groups-page .advanced-grid .advanced-grid-table td.tenant-page-row-actions > .list-row-menu > button.list-row-menu-trigger { --cgr-row-action-size: 44px; }
+}

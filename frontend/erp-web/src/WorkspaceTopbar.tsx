@@ -14,8 +14,6 @@ import {
   KeyRound,
   LogOut,
   Moon,
-  PanelRightOpen,
-  PanelRightClose,
   Search,
   Settings,
   Sun,
@@ -36,8 +34,6 @@ type Props = {
   tenants: Tenant[];
   theme: Theme;
   standaloneStudio: boolean;
-  rightWidgetsOpen: boolean;
-  onToggleRightWidgets: () => void;
   developerModeOpen: boolean;
   onOpenSearch: () => void;
   searchOpen: boolean;
@@ -60,8 +56,6 @@ export function WorkspaceTopbar({
   tenants,
   theme,
   standaloneStudio,
-  rightWidgetsOpen,
-  onToggleRightWidgets,
   onOpenSearch,
   searchOpen,
   searchDialogId,
@@ -183,20 +177,6 @@ export function WorkspaceTopbar({
         >
           <Grid2X2 size={19} />
         </button>
-        {!standaloneStudio && (
-          <button
-            type="button"
-            className="topbar-widgets-toggle"
-            aria-label={english ? (rightWidgetsOpen ? "Hide side widgets" : "Show side widgets") : (rightWidgetsOpen ? "Yan paneli kapat" : "Yan paneli aç")}
-            aria-pressed={rightWidgetsOpen}
-            title={english ? (rightWidgetsOpen ? "Hide side widgets" : "Show side widgets") : (rightWidgetsOpen ? "Yan paneli kapat" : "Yan paneli aç")}
-            onClick={onToggleRightWidgets}
-          >
-            {rightWidgetsOpen
-              ? <PanelRightClose size={19} strokeWidth={2.25} aria-hidden="true" />
-              : <PanelRightOpen size={19} strokeWidth={2.25} aria-hidden="true" />}
-          </button>
-        )}
         <div className="profile-menu-wrap" ref={profileRef}>
           <button
             className="top-avatar"

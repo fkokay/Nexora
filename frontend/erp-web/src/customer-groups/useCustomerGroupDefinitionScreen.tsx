@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
 import type { CommandSpec } from "../commands/types";
 import { confirmDialog, type ConfirmOptions } from "../confirmDialog";
 import type { CustomerGroupItem } from "../erp-types";
@@ -34,13 +33,15 @@ type Options = {
   clearNotice: () => void;
   setError: (error: string) => void;
   save: (draft: CustomerGroupDraft, editing: CustomerGroupItem | null) => Promise<CustomerGroupItem | null>;
-  remove: (group: CustomerGroupItem) => Promise<boolean>;
+  remove: (groups: readonly CustomerGroupItem[]) => Promise<boolean>;
   onRefresh: () => void;
 };
 
 export function useCustomerGroupDefinitionScreen(o: Options) {
   const [search, setSearch] = useState(""),
     [mode, setMode] = useState<"none" | "create" | "edit">("none"),
+    [focusedId, setFocusedId] = useState<string | null>(null),
+    [checkedIds, setCheckedIds] = useState<string[]>([]),
     [selectedId, setSelectedId] = useState<string | null>(null),
     [draft, setDraft] = useState<CustomerGroupDraft>(EMPTY),
     [baseline, setBaseline] = useState<CustomerGroupDraft | null>(null),
@@ -79,6 +80,7 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
 
   function openRecord(group: CustomerGroupItem) {
     const base = draftOf(group);
+    setFocusedId(group.id);
     setSelectedId(group.id);
     setMode("edit");
     setBaseline(base);
@@ -101,11 +103,9 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
       if (!returnFocus.current?.isConnected && document.activeElement === document.body) listTarget()?.focus();
     }, 0);
   }
-  function requestRow(key: string | null) {
-    if (formOpen || isBusy()) return;
-    const group = key ? o.groups.find((row) => row.id === key) : undefined;
-    if (!group) return;
-    rememberOpener(listTarget());
+  function requestOpen(group: CustomerGroupItem, opener?: HTMLElement | null) {
+    if (formOpen || o.loading || isBusy() || !visible.some((row) => row.id === group.id)) return;
+    rememberOpener(opener ?? listTarget());
     o.clearNotice();
     openRecord(group);
   }
@@ -113,9 +113,9 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
     if (!formOpen || isBusy() || !(await confirmDiscard("Vazgeç"))) return;
     dismissRecord();
   }
-  async function startCreate(trigger?: HTMLElement) {
+  async function startCreate() {
     if (isBusy() || !(await confirmDiscard("Yeni kayıt"))) return;
-    if (!formOpen) rememberOpener(trigger);
+    if (!formOpen) rememberOpener();
     closeRecord();
     o.clearNotice();
     setMode("create");
@@ -145,36 +145,47 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
     }
   }
 
-  async function remove(group: CustomerGroupItem) {
-    if (hasChanges || !(await confirmAction({
-      title: "Cari grubunu sil",
-      message: '"' + group.name + '" grubu silinsin mi? Gruba bağlı cari kartlar varsa silme işlemi engellenir.',
+  const term = search.trim().toLocaleLowerCase("tr-TR");
+  const visible = o.groups.filter((group) => (group.code + " " + group.name).toLocaleLowerCase("tr-TR").includes(term));
+  const checked = visible.filter((group) => checkedIds.includes(group.id));
+  const focused = visible.find((group) => group.id === focusedId);
+  const targets = formOpen ? (current ? [current] : []) : checked.length ? checked : focused ? [focused] : [];
+
+  async function remove(groups: readonly CustomerGroupItem[]) {
+    if (o.loading || hasChanges || !groups.length || !(await confirmAction({
+      title: groups.length === 1 ? "Cari grubunu sil" : `Seçilen ${groups.length} cari grubu silinsin mi?`,
+      message: (groups.length === 1 ? '"' + groups[0].name + '" grubu silinsin mi? ' : '') +
+        "Gruba bağlı cari kartlar varsa silme işlemi engellenir.",
       tone: "danger",
-      confirmLabel: "Grubu sil",
+      confirmLabel: groups.length === 1 ? "Grubu sil" : "Grupları sil",
       cancelLabel: "Vazgeç",
       keyHints: true,
     }))) return;
     mutation.current = true;
     try {
-      if (await o.remove(group)) dismissRecord();
+      if (await o.remove(groups)) {
+        if (formOpen) dismissRecord();
+        setFocusedId(null);
+      }
     } finally {
       mutation.current = false;
     }
   }
 
-  const deleteDisabledReason = !current || mode !== "edit" ? NO_RECORD : hasChanges ? UNSAVED : o.busy ? BUSY : undefined;
+  const deleteDisabledReason = !targets.length ? NO_RECORD : hasChanges ? UNSAVED : o.busy || o.loading ? BUSY : undefined;
   const commands: { new: CommandSpec; delete: CommandSpec } = {
     new: { disabledReason: o.busy ? BUSY : undefined, run: () => void startCreate() },
-    delete: { disabledReason: deleteDisabledReason, run: () => { if (current) void remove(current); } },
+    delete: {
+      disabledReason: deleteDisabledReason,
+      selectionCount: !formOpen && !deleteDisabledReason && checked.length ? checked.length : undefined,
+      run: () => { if (!deleteDisabledReason) void remove(targets); },
+    },
   };
-  const term = search.trim().toLocaleLowerCase("tr-TR");
-  const visible = o.groups.filter((group) => (group.code + " " + group.name).toLocaleLowerCase("tr-TR").includes(term));
   const list = <div ref={listRef} className="tenant-page-data-grid">
     <CustomerGroupDefinitionList groups={o.groups} visible={visible} loading={o.loading} loaded={o.loaded}
-      currentId={selectedId} settingsOwner={o.settingsOwner} onRefresh={o.onRefresh} onCurrentRowChange={requestRow}
-      emptyAction={<button type="button" className="primary small-button" onClick={(event) => void startCreate(event.currentTarget)}>
-        <Plus size={15} /> Grup ekle
-      </button>}
+      currentId={focusedId} settingsOwner={o.settingsOwner} onRefresh={o.onRefresh} onCurrentRowChange={setFocusedId}
+      onSelectionChange={(ids) => setCheckedIds((prev) => prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids)}
+      onOpen={requestOpen} onDelete={(group) => void remove([group])} actionDisabledReason={o.loading || o.busy ? BUSY : null}
     />
   </div>;
   const editor = mode !== "none" && <CustomerGroupDefinitionForm
@@ -195,7 +206,7 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
         onSubmit={(event) => void submit(event)}
         onCancel={() => void close()}
         onNew={() => void startCreate()}
-        onDelete={mode === "edit" && current ? () => void remove(current) : undefined}
+        onDelete={mode === "edit" && current ? () => void remove([current]) : undefined}
       />;
 
   return { commands, list, editor, formOpen, search, setSearch };

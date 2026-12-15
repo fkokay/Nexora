@@ -203,12 +203,46 @@ afterEach(() => {
   setPageParams(KEY, {});
 });
 
+describe("Stock editor visual states", () => {
+  it("keeps the saved card title and code without repeating header facts", async () => {
+    await openCard();
+    const heading = screen.getByRole("region", { name: "Kalem" });
+    expect(heading.textContent).toContain("KLM");
+    expect(heading.querySelector(".tenant-page-record-header-fields")).toBeNull();
+    expect(screen.getByRole("button", { name: "Kategori" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ana birim" })).toBeTruthy();
+  });
+
+  it("keeps default choices, puts category creation beside the field, and explains unavailable sections", async () => {
+    await openNew();
+    for (const [name, label, labels, selected] of [
+      ["kartTuru", "Kart türü", ["Mal", "Hizmet"], "Mal"], ["takipTuru", "Lot / seri takibi", ["Yok", "Lot", "Seri"], "Yok"],
+    ] as const) {
+      const field = input(name);
+      expect(field.textContent).toBe(selected);
+      fireEvent.click(field);
+      expect(within(screen.getByRole("listbox", { name: label })).getAllByRole("option").map((option) => option.textContent)).toEqual(labels);
+      expect(screen.queryByRole("button", { name: /seçimini temizle/ })).toBeNull();
+      fireEvent.keyDown(screen.getByRole("combobox", { name: label + " ara" }), { key: "Escape" });
+    }
+    const plus = screen.getByRole("button", { name: "Yeni kategori" });
+    expect(plus.closest(".stock-category-field")).not.toBeNull();
+    expect(plus.textContent).toBe("");
+    fireEvent.click(tab("Birimler"));
+    expect(screen.getByRole("region", { name: "Birim dönüşümleri" }).textContent).toContain("ana birim katsayısı");
+    fireEvent.click(tab("Varyantlar ve reçeteler"));
+    expect(within(screen.getByRole("tabpanel", { name: "Varyantlar ve reçeteler" })).getByText(/Stok kartını kaydettikten sonra/)).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+});
+
 describe("Stock price and tax input layout", () => {
   it("keeps all five logistics values numeric with existing units, nullable zero, and four decimals", async () => {
     await openCard();
     fireEvent.click(tab("Lojistik ve muhasebe"));
     const panel = screen.getByRole("tabpanel", { name: "Lojistik ve muhasebe" });
-    expect(panel.querySelectorAll(".has-side-labels")).toHaveLength(1);
+    expect(panel.querySelectorAll(".has-side-labels")).toHaveLength(0);
+    expect(panel.querySelectorAll(".tenant-page-form-card-grid.is-cols-3")).toHaveLength(2);
     for (const [id, unit] of [
       ["netAgirlik", "kg"], ["brutAgirlik", "kg"], ["uzunluk", "cm"], ["genislik", "cm"], ["yukseklik", "cm"],
     ]) {
@@ -232,14 +266,15 @@ describe("Stock price and tax input layout", () => {
     await openCard();
     fireEvent.click(tab("Fiyat ve vergi"));
     const panel = screen.getByRole("tabpanel", { name: "Fiyat ve vergi" });
-    expect(panel.querySelectorAll(".has-side-labels")).toHaveLength(2);
+    expect(panel.querySelectorAll(".has-side-labels")).toHaveLength(0);
+    expect(panel.querySelectorAll(".tenant-page-form-card-grid.is-cols-3")).toHaveLength(2);
     const sale = input("satisFiyati");
     expect(sale.type).toBe("number");
     expect(sale.step).toBe("0.0001");
     expect(sale.min).toBe("0");
     expect(sale.value).toBe("8");
     expect(sale.closest(".stock-price-amount")?.textContent).toBe("TRY");
-    expect(input("satisKdv").tagName).toBe("SELECT");
+    expect(input("satisKdv").classList.contains("nx-find-select-trigger")).toBe(true);
     type("fiyatParaBirimi", "eur");
     expect(input("fiyatParaBirimi").value).toBe("EUR");
     expect(sale.closest(".stock-price-amount")?.textContent).toBe("EUR");
@@ -418,7 +453,8 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     await openNew();
     expect(input('takipTuru')).toBeTruthy();
     expect(input('minimumStok')).toBeTruthy();
-    type('kartTuru', 'Service');
+    fireEvent.click(input('kartTuru'));
+    fireEvent.click(screen.getByRole('option', { name: 'Hizmet' }));
     await waitFor(() => expect(input('takipTuru')).toBeNull(), T);
     expect(input('minimumStok')).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Genel' })).toBeNull();
@@ -461,7 +497,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     type('ad', 'Yeni kart');
     await choose('anaBirim', /^ADET/);
     fireEvent.click(tab('Fiyat ve vergi'));
-    await waitFor(() => expect([input('alisKdv').value, input('satisKdv').value]).toEqual(['10', '18']), T);
+    await waitFor(() => expect([input('alisKdv').textContent, input('satisKdv').textContent]).toEqual(['10 · Oran 10', '18 · Oran 18']), T);
     expect(await postedCard()).toMatchObject({ unitCode: 'ADET', purchaseVatPercent: '10', salesVatPercent: '18' });
   });
 
@@ -485,7 +521,7 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(within(units).getByRole('option', { name: 'KUTU', selected: true })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Ana birim ara' }), { key: 'Escape' });
     fireEvent.click(tab('Fiyat ve vergi'));
-    await waitFor(() => expect([input('alisKdv').value, input('satisKdv').value]).toEqual(['8.5', '8']), T);
+    await waitFor(() => expect([input('alisKdv').textContent, input('satisKdv').textContent]).toEqual(['8.5', '8 · Oran 8']), T);
     fireEvent.click(tab('Genel'));
     type('ad', 'Kalem 2');
     expect(await postedCard()).toMatchObject({ name: 'Kalem 2', unitCode: 'KUTU', purchaseVatPercent: '8.5', salesVatPercent: '8' });
@@ -494,7 +530,6 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
   it('clearing a non-nullable number on edit is required', async () => {
     await openCard();
     fireEvent.click(tab('Fiyat ve vergi'));
-    type('alisKdv', '');
     fireEvent.click(tab('Genel'));
     type('minimumStok', '');
     ctrlS();
@@ -708,7 +743,7 @@ describe('Stok kartı: Resimler sekmesi', { timeout: 30000 }, () => {
   it('new card says images come after saving', async () => {
     await openNew();
     fireEvent.click(tab('Resimler'));
-    expect(await screen.findByText('Resimler kart kaydedildikten sonra eklenebilir.', {}, T)).toBeTruthy();
+    expect(await screen.findByText(/Resimler kart kaydedildikten sonra eklenebilir/, {}, T)).toBeTruthy();
     expect(screen.queryByLabelText('Resim ekle')).toBeNull();
   });
 });

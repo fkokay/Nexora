@@ -12,7 +12,7 @@ import TenantCustomPage from '../TenantCustomPage';
 import catalog from './inventoryCategoriesOperations.fixture.json';
 
 // Kategoriler standart tanımı (inventory-categories.json, taslak 25 · 2): Yeni kategori penceresi, Pasife al ve Etkinleştir satır
-// eylemleri. Silme yok: Pasife al kategoriyi pasif yapar, Etkinleştir aynı adı yeniden ekler (sunucu pasif kategoriyi açar).
+// eylemleri. Kalıcı silme ve pasife alma ayrı işlemlerdir.
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
@@ -26,7 +26,7 @@ const K1 = 'aaaaaaaa-0000-0000-0000-000000000001';
 const K2 = 'aaaaaaaa-0000-0000-0000-000000000002';
 const K3 = 'aaaaaaaa-0000-0000-0000-000000000003';
 const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role, tenant_id: 't1' })).replace(/=+$/, '')}.y`;
-const category = (id: string, name: string, isActive = true, parentCategoryId: string | null = null) => ({ id, name, isActive, parentCategoryId, createdAt: '2026-11-12T08:00:00Z' });
+const category = (id: string, name: string, isActive = true, parentCategoryId: string | null = null) => ({ id, name, isActive, parentCategoryId, createdAt: '2026-11-12T08:00:00Z', canDelete: id !== K1 });
 
 type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
@@ -45,6 +45,10 @@ function respond(url: string, method: string, body?: string): unknown {
     const parentCategoryId = (JSON.parse(body ?? '{}') as { parentCategoryId: string | null }).parentCategoryId;
     rows = rows.map((row) => row.id === id ? { ...row, parentCategoryId } : row);
     return rows.find((row) => row.id === id);
+  }
+  if (method === 'DELETE' && /^\/api\/stock\/categories\/[^/]+\/permanent$/.test(path)) {
+    rows = rows.filter((row) => row.id !== path.split('/')[4]);
+    return null;
   }
   if (method === 'DELETE' && /^\/api\/stock\/categories\/[^/]+$/.test(path)) return null;
   throw new Error(`unexpected ${method} ${url}`);
@@ -102,18 +106,41 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
   it('uses only the category operations of the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
-    expect(standard.version).toBe(2);
+    expect(standard.version).toBe(3);
   });
 
-  it('lists categories with Etkin / Pasif and filters by Durum; there is no delete command', async () => {
+  it('lists categories with Etkin / Pasif and filters by Durum', async () => {
     await openList();
     expect(screen.getAllByText('Pasif', { selector: '.tenant-page-data-grid td *' })).toHaveLength(1);
-    expect(document.body.textContent).toContain('Kategori silinmez');
-    expect(command('delete')).toBeNull();
+    expect(document.body.textContent).toContain('Yalnızca kullanılmayan');
+    expect(command('delete')?.getAttribute('aria-disabled')).toBe('true');
     await chooseListFilter(screen.getByRole('region', { name: 'Süzgeçler' }), 'Durum', 'Pasif');
     await waitFor(() => expect(screen.queryByText('Hammadde', { selector: '.tenant-page-data-grid td' })).toBeNull(), T);
     expect(cell('Ambalaj')).toBeTruthy();
     expect(gets()).toHaveLength(1);
+  });
+
+  it('deletes a checked eligible category after confirming its count, not the focused row', async () => {
+    await openList();
+    fireEvent.click(cell('Hammadde'));
+    fireEvent.click(within(rowOf('Yarı mamul')).getByRole('checkbox'));
+    fireEvent.click(command('delete'));
+    const dialog = await screen.findByRole('alertdialog', {}, T);
+    expect(dialog.textContent).toMatch(/Seçilen 1 kayıt/);
+    expect(writes()).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sil' }));
+    await waitFor(() => expect(writes()).toEqual([{ method: 'DELETE', url: '/api/stock/categories/' + K2 + '/permanent', body: undefined }]), T);
+    expect(cell('Hammadde')).toBeTruthy();
+  });
+
+  it('blocks deletion if a checked category is in use even when an eligible row is focused', async () => {
+    await openList();
+    fireEvent.click(cell('Yarı mamul'));
+    fireEvent.click(within(rowOf('Hammadde')).getByRole('checkbox'));
+    expect(command('delete')?.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(command('delete'));
+    expect(writes()).toEqual([]);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('Yeni kategori posts the name from the window and refreshes the list', async () => {
@@ -162,12 +189,14 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(writes()).toEqual([]);
   });
-  it('keeps the grid instance and applies the same search to real child categories with their ancestors', async () => {
+  it('unmounts the grid and applies the same search to real child categories with their ancestors', async () => {
     rows = [category(K1, 'Hammadde'), category(K2, 'Yarı mamul', true, K1), category(K3, 'Ambalaj')];
     await openList();
-    const initialCell = cell('Hammadde');
+    expect(cell('Hammadde')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ağaç görünümü' }));
     const tree = await screen.findByRole('tree', { name: 'Kategori ağacı' });
+    expect(screen.queryByRole('button', { name: 'Excel' })).toBeNull();
+    expect(document.querySelector('[role="grid"], table')).toBeNull();
     const parent = within(tree).getByRole('treeitem', { name: /^Hammadde/ });
     expect(parent.getAttribute('aria-expanded')).toBe('false');
     expect(within(tree).queryByRole('treeitem', { name: 'Yarı mamul' })).toBeNull();
@@ -186,7 +215,7 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     expect(within(tree).queryByRole('treeitem', { name: 'Ambalaj' })).toBeNull();
     fireEvent.change(search, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Liste görünümü' }));
-    expect(cell('Hammadde')).toBe(initialCell);
+    expect(cell('Hammadde')).toBeTruthy();
     expect(gets()).toHaveLength(1);
     expect(writes()).toEqual([]);
   });

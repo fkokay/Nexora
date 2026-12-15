@@ -103,7 +103,7 @@ describe('kalıpsız sayfalar eski gövde düzenini korur', { timeout: 30000 }, 
     // ERP işlem kataloğu yerleşene kadar beklenir (yük altında 300 ms yetmez): kataloğa bağlı bütün iletiler çizilmiş,
     // yükleme göstergesi kalkmış olmalı.
     await waitFor(() => {
-      for (const text of ['ERP işlemi bulunamadı: cari.gruplar', 'ERP işlemi bulunamadı: cari.anaFirmaSecenekleri', 'ERP işlemi bulunamadı: cari.iller',
+      for (const text of ['ERP işlemi bulunamadı: cari.gruplar', 'ERP işlemi bulunamadı: cari.iller',
         'ERP işlemi bulunamadı: cari.ozelAlanTanimlari', 'Önizleme işlemi bulunamadı.']) expect(container.textContent).toContain(text);
       expect(container.textContent).not.toContain('Yükleniyor…');
       expect(container.querySelector('#page-input-ilce')?.textContent).toBe('Seçin');

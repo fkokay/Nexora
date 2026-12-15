@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import termCatalog from './customerPaymentTermsOperations.fixture.json';
 import unitCatalog from './inventoryUnitsOperations.fixture.json';
@@ -26,8 +26,8 @@ describe('Ölçü birimleri standart tanımı', { timeout: 60000 }, () => {
 
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
-  it('creates a unit from the dialog', async () => {
-    h.setup(respond);
+  it('keeps the dialog available on a published override', async () => {
+    h.setup(respond, { publishedOverride: h.standard.definition });
     await h.cell('Adet');
     fireEvent.click(h.command('new'));
     await waitFor(() => expect(h.input('yeniCode')).toBeTruthy(), T);
@@ -49,12 +49,31 @@ describe('Ölçü birimleri standart tanımı', { timeout: 60000 }, () => {
     await h.select('Adet');
     expect(container.querySelector('.list-template-detail')).toBeNull();
     const menu = await unitMenu();
-    for (const name of ['Stok kartlarını aç', 'Pasifleştir']) expect(menu.getByRole('menuitem', { name })).toBeTruthy();
+    for (const name of ['Düzenle', 'Stok kartlarını aç', 'Pasifleştir']) expect(menu.getByRole('menuitem', { name })).toBeTruthy();
     expect(menu.queryByRole('menuitem', { name: /^Etkinleştir$/ })).toBeNull();
     expect(menu.queryByRole('menuitem', { name: /^Aç$/ })).toBeNull();
   });
 
-  it('deactivates the selected unit keeping the other fields', async () => {
+  it('uses the standard status select and resets to all', async () => {
+    const spare = { ...unit, id: 'aaaaaaaa-4444-0000-0000-000000000003', code: 'ST', name: 'Pasif birim', isActive: false };
+    h.setup((path, method) => path === '/api/stock/units' && method === 'GET' ? [unit, spare] : undefined);
+    await h.cell(unit.name);
+    await h.cell(spare.name);
+    const picker = screen.getByRole('combobox', { name: 'Durum' });
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('option', { name: 'Etkin' }));
+    await waitFor(() => expect(screen.queryByText(spare.name)).toBeNull());
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('option', { name: 'Pasif' }));
+    await h.cell(spare.name);
+    expect(screen.queryByText(unit.name)).toBeNull();
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
+    await h.cell(unit.name);
+    await h.cell(spare.name);
+    expect(h.writes()).toHaveLength(0);
+  });
+
+  it('deactivates the selected unit keeping the other fields' , async () => {
     h.setup(respond);
     const menu = await unitMenu();
     fireEvent.click(menu.getByRole('menuitem', { name: 'Pasifleştir' }));
@@ -112,6 +131,23 @@ describe('Ödeme vadeleri standart tanımı', { timeout: 60000 }, () => {
     expect(container.querySelector('[data-payment-terms-standard], [data-flat-standard-list]')).toBeNull();
     expect(container.querySelector('.workspace-filter-select')).toBeNull();
     expect(within(screen.getByRole('group', { name: 'Durum' })).getByRole('button', { name: 'Tümü' })).toBeTruthy();
+  });
+
+  it('keeps edit available by keyboard and double click without an Aç toolbar button or a code link', async () => {
+    const { container } = h.setup((path, method) => path === termPath && method === 'GET' ? [used, spare] : undefined);
+    const row = await h.row(spare.name);
+    expect(container.querySelector('[data-command="open"]')).toBeNull();
+    const code = within(row).getByText(spare.code);
+    expect(code.closest('button, a, [role="button"], [role="link"]')).toBeNull();
+    fireEvent.doubleClick(code);
+    let dialog = await screen.findByRole('dialog', { name: /QA45/ }, T);
+    expect(h.input('duzenleCode').value).toBe(spare.code);
+    expect(screen.getAllByRole('button', { name: /^Kaydet$/ })).toEqual([within(dialog).getByRole('button', { name: /^Kaydet$/ })]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    fireEvent.keyDown(row, { key: 'Enter' });
+    dialog = await screen.findByRole('dialog', { name: /QA45/ }, T);
+    expect(h.input('duzenleCode').value).toBe(spare.code);
+    expect(h.writes()).toEqual([]);
   });
 
   it('binds edit to its own row, saves without changing state, and preserves filters', async () => {
@@ -183,12 +219,53 @@ describe('Ödeme vadeleri standart tanımı', { timeout: 60000 }, () => {
   });
 
 
+  it('shows Sil in the toolbar, blocks referenced or mixed rows, and confirms the exact checked unused row', async () => {
+    let rows = [used, spare];
+    h.setup((path, method) => {
+      if (path === termPath && method === 'GET') return rows;
+      if (path === termPath + '/' + spare.id && method === 'DELETE') {
+        rows = rows.filter(row => row.id !== spare.id);
+        return null;
+      }
+      return undefined;
+    });
+    const usedRow = await h.row(used.name);
+    const spareRow = await h.row(spare.name);
+    expect(h.command('delete').getAttribute('aria-disabled')).toBe('true');
+    await h.select(used.name);
+    expect(h.command('delete').getAttribute('aria-disabled')).toBe('true');
+    const checked = (row: HTMLElement) => within(row).getByRole('checkbox');
+    fireEvent.click(checked(usedRow));
+    fireEvent.click(checked(spareRow));
+    await waitFor(() => expect(h.command('delete').getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.click(h.command('delete'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(h.writes()).toEqual([]);
+
+    fireEvent.click(checked(usedRow));
+    await waitFor(() => expect(h.command('delete').getAttribute('aria-disabled')).not.toBe('true'));
+    expect(h.command('delete').getAttribute('aria-label')).toBe('Sil, 1 seçili kayıt');
+    fireEvent.click(h.command('delete'));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toContain('Seçilen 1 kayıt silinsin mi?');
+    expect(h.writes()).toEqual([]);
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' })); });
+    expect(h.writes()).toEqual([]);
+
+    fireEvent.click(h.command('delete'));
+    await screen.findByRole('alertdialog');
+    await h.answer(/^Sil$/);
+    await waitFor(() => expect(h.writes()).toHaveLength(1));
+    expect(h.writes()[0]).toMatchObject({ method: 'DELETE', url: termPath + '/' + spare.id });
+  });
+
   it('lists terms and keeps writes to the company admin', async () => {
     h.setup((path, method) => method === 'GET' && path === '/api/customers/payment-terms'
       ? [{ id: 'aaaaaaaa-5555-0000-0000-000000000001', code: 'V30', name: '30 gün', days: 30, isActive: true, usageCount: 4 }] : undefined,
     { role: 'TenantUser' });
     await h.cell('30 gün');
     expect(h.command('new').getAttribute('aria-disabled')).toBe('true');
+    expect(h.command('delete').getAttribute('aria-disabled')).toBe('true');
     const row = await h.row('30 gün');
     expect(within(row).queryByRole('button', { name: 'Düzenle' })).toBeNull();
     fireEvent.click(within(row).getByRole('button', { name: 'Satır işlemleri' }));
@@ -207,6 +284,24 @@ describe('KDV oranları standart tanımı', { timeout: 60000 }, () => {
 
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  it('filters VAT rates with the common Durum select and resets to all', async () => {
+    const active = { id: 'aaaaaaaa-6666-0000-0000-000000000081', code: 'QA20', name: 'Sentetik etkin oran', percent: 20, isActive: true };
+    const inactive = { ...active, id: 'aaaaaaaa-6666-0000-0000-000000000082', code: 'QA10', name: 'Sentetik pasif oran', isActive: false };
+    const { container } = h.setup((path, method) => path === '/api/stock/vat-rates' && method === 'GET' ? [active, inactive] : undefined);
+    await h.cell(active.name);
+    await h.cell(inactive.name);
+    expect(container.querySelector('[data-vat-rates-standard]')).not.toBeNull();
+    const picker = screen.getByRole('combobox', { name: 'Durum' });
+    expect(picker.textContent).toContain('Tümü');
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('option', { name: 'Pasif' }));
+    expect(screen.queryByText(active.name)).toBeNull();
+    await h.cell(inactive.name);
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
+    await h.cell(active.name);
+    expect(h.writes()).toHaveLength(0);
+  });
+
   it('creates a rate with its default flags', async () => {
     h.setup((path, method) => {
       if (method === 'GET' && path === '/api/stock/vat-rates') {
@@ -219,11 +314,15 @@ describe('KDV oranları standart tanımı', { timeout: 60000 }, () => {
     expect(screen.getAllByText('Satış · Alış').length).toBeGreaterThan(0);
     fireEvent.click(h.command('new'));
     await waitFor(() => expect(h.input('yeniCode')).toBeTruthy(), T);
+    const box = screen.getByRole('dialog');
+    expect(box.classList.contains('tenant-page-dialog--flat-fields')).toBe(true);
+    expect(box.closest('.tenant-custom-page')?.querySelector('[data-command="save"]')).toBeNull();
+    expect(within(box).getByRole('button', { name: 'Kaydet' })).toBeTruthy();
     h.type(h.input('yeniCode'), 'KDV8');
     h.type(h.input('yeniName'), 'Eski oran');
     h.type(h.input('yeniPercent'), '8');
     fireEvent.click(h.input('yeniIsDefaultSales'));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kaydet' }));
+    fireEvent.keyDown(h.input('yeniName'), { key: 's', ctrlKey: true });
     await waitFor(() => expect(h.writes()).toHaveLength(1), T);
     expect(h.bodyOf(h.writes()[0])).toMatchObject({ code: 'KDV8', percent: 8, isDefaultSales: true, isDefaultPurchase: false });
   });

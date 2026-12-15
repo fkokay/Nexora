@@ -54,9 +54,26 @@ describe('ActionBar', () => {
 
   it('renders the standard buttons in fixed order plus the actions menu', () => {
     setup(all());
-    expect(commandIds()).toEqual([...ACTION_BAR_ORDER, 'more']);
-    expect(layout()).toEqual(['new', 'open', 'view', 'save', 'delete', '|', 'refresh', 'filter', '|', 'print', 'export']);
+    expect(commandIds()).toEqual([...ACTION_BAR_ORDER.filter(id => id !== 'delete'), 'more', 'delete']);
+    expect(layout()).toEqual(['new', 'open', 'view', 'save', '|', 'refresh', 'filter', '|', 'print', 'export']);
     expect(button('view').textContent).toBe('Görüntüle');
+  });
+
+  it('pins offered delete outside the scroll lane and keeps the count gated by permission', () => {
+    const remove = vi.fn();
+    const view = setup({ delete: { run: remove, selectionCount: 3 }, export: { run: vi.fn() }, more: [{ id: 'csv', label: 'CSV', run: vi.fn() }] });
+    expect(button('delete').parentElement).toBe(bar().querySelector('.nx-action-bar__end'));
+    expect(button('delete').previousElementSibling).toBe(button('more'));
+    expect(button('delete').getAttribute('aria-label')).toBe('Sil, 3 seçili kayıt');
+    expect(button('delete').querySelector('.nx-action-bar__selection-count')?.textContent).toBe('3');
+    fireEvent.click(button('delete'));
+    expect(remove).toHaveBeenCalledOnce();
+    view.unmount();
+    setup({ delete: { run: remove, disabledReason: 'Bu işlem için yetkiniz yok', selectionCount: 3 } });
+    expect(button('delete').querySelector('.nx-action-bar__selection-count')).toBeNull();
+    expect(isDisabled(button('delete'))).toBe(true);
+    fireEvent.click(button('delete'));
+    expect(remove).toHaveBeenCalledOnce();
   });
 
   it('hides the workspace save command on read-only screens', () => {
@@ -84,7 +101,7 @@ describe('ActionBar', () => {
     const { save: _save, ...list } = all();
     setup({ ...list, open: { run: open }, delete: { disabledReason: 'Önce bir kayıt seçin' } });
     expect(button('save')).toBeNull();
-    expect(layout()).toEqual(['new', 'open', 'view', 'delete', '|', 'refresh', 'filter', '|', 'print', 'export']);
+    expect(layout()).toEqual(['new', 'open', 'view', '|', 'refresh', 'filter', '|', 'print', 'export']);
     expect(isDisabled(button('delete'))).toBe(true);
     const event = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true });
     document.body.dispatchEvent(event);
@@ -131,7 +148,7 @@ describe('ActionBar', () => {
         </KeepAliveViews>
       </CommandProvider>,
     );
-    expect(layout()).toEqual(['new', 'save', 'delete', '|', 'refresh', '|', 'print']);
+    expect(layout()).toEqual(['new', 'save', '|', 'refresh', '|', 'print']);
     expect(button('save').getAttribute('data-primary')).toBe('true');
     fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true });
     fireEvent.keyDown(document.body, { key: 'e', ctrlKey: true });
@@ -154,7 +171,7 @@ describe('ActionBar', () => {
           </KeepAliveViews>
         </CommandProvider>,
       );
-      expect(commandIds()).toEqual([...ACTION_BAR_ORDER, 'more']);
+      expect(commandIds()).toEqual([...ACTION_BAR_ORDER.filter(id => id !== 'delete'), 'more', 'delete']);
       unmount();
     }
   });
@@ -319,7 +336,8 @@ describe('ActionBar compaction (narrow bar)', () => {
     const area = bar().querySelector<HTMLElement>('.nx-action-bar__commands')!;
     expect(area.contains(button('more'))).toBe(false);
     expect(area.contains(button('undo'))).toBe(false);
-    expect(Array.from(area.querySelectorAll('[data-command]')).map((el) => el.getAttribute('data-command'))).toEqual([...ACTION_BAR_ORDER]);
+    expect(area.contains(button('delete'))).toBe(false);
+    expect(Array.from(area.querySelectorAll('[data-command]')).map((el) => el.getAttribute('data-command'))).toEqual(ACTION_BAR_ORDER.filter(id => id !== "delete"));
   });
 
   it('stays full when the buttons fit (and without layout)', () => {
@@ -410,7 +428,7 @@ describe('ActionBar compaction (narrow bar)', () => {
       expect(button('save')).toBeNull();
       expect(button('export')).toBeNull();
       expect(button('refresh')).toBeNull();
-      expect(layout()).toEqual(['new', 'open', 'view', 'delete', '|', 'filter', '|', 'print']);
+      expect(layout()).toEqual(['new', 'open', 'view', '|', 'filter', '|', 'print']);
       const event = new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true });
       document.body.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(true);

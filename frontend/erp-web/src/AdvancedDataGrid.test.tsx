@@ -19,6 +19,39 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("standard ERP grid", () => {
+  it("renders a compact, full-span empty row in a workspace without replacing loading or form prompts", () => {
+    const { rerender } = render(<AdvancedDataGrid workspaceSettings selectable clientWorkspaceFooter={{}}>{headers}<tbody /></AdvancedDataGrid>);
+    const empty = screen.getByText("Veri yok");
+    expect(empty.classList.contains("nx-workspace-empty-cell")).toBe(true);
+    expect(empty.getAttribute("colspan")).toBe("3");
+    expect(screen.getByText("Kayıtları göster 0-0 / Toplam 0")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sayfa 1" })).toBeNull();
+    rerender(<AdvancedDataGrid workspaceSettings selectable clientWorkspaceFooter={{ loading: true }}>{headers}<tbody /></AdvancedDataGrid>);
+    expect(screen.queryByText("Veri yok")).toBeNull();
+    rerender(<AdvancedDataGrid workspaceSettings selectable>{headers}<tbody><tr><td colSpan={2} className="table-empty">
+      <div><button>Cari seç</button></div>
+    </td></tr></tbody></AdvancedDataGrid>);
+    expect(screen.getByRole("button", { name: "Cari seç" }).closest("td")?.classList.contains("nx-workspace-empty-cell")).toBe(false);
+  });
+
+  it("uses the rendered row height for long-list scrolling and spacers", () => {
+    const records = Array.from({ length: 220 }, (_, index) => <tr key={index}><td>{index}</td><td>Record</td></tr>);
+    const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.matches("tr[data-grid-row]") ? 41 : 0;
+      return { top: 0, left: 0, bottom: height, right: 0, x: 0, y: 0, width: 0, height, toJSON() {} };
+    });
+    try {
+      const { container } = render(<AdvancedDataGrid aria-label="Long list" serverData={{
+        page: 1, pageSize: 250, total: records.length, onQueryChange: vi.fn(),
+      }}>{headers}<tbody>{records}</tbody></AdvancedDataGrid>);
+      const scroll = container.querySelector<HTMLElement>(".advanced-grid-scroll")!;
+      scroll.scrollTop = 41 * 110;
+      fireEvent.scroll(scroll);
+      expect(container.querySelector<HTMLElement>(".advanced-grid-virtual-spacer")?.style.height).toBe((102 * 41) + "px");
+      expect(container.querySelector("tbody > tr[data-grid-row]")?.getAttribute("data-grid-row")).toBe("102");
+    } finally { box.mockRestore(); }
+  });
+
   it("sorts using native header buttons and preserves checkbox selection", () => {
     const { container } = render(<AdvancedDataGrid aria-label="Yerel kayıtlar" selectable>{headers}{rows}</AdvancedDataGrid>);
     const sort = screen.getByRole("button", { name: "Kod" });

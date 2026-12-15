@@ -17,6 +17,7 @@ import "./list-page/filter-field-layout.css";
 import "./design/content-tabs.css";
 // The app frame is styled last so it is the single source for rail, sub-menu and top bar.
 import "./shell/shell.css";
+import "./design/field-interaction.css";
 import { installModalBehavior } from "./modalBehavior";
 import { ConfirmDialogHost } from "./confirmDialog";
 

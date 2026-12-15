@@ -33,13 +33,13 @@ html {
   font-family: var(--nx-font);
   font-size: 14px;
   color: var(--erp-color-text);
-  background: var(--erp-color-surface-muted);
+  background: var(--nx-page-canvas);
 }
 
 body,
 .app-shell,
 .main-area {
-  background: var(--erp-color-surface-muted);
+  background: var(--nx-page-canvas);
   color: var(--erp-color-text);
 }
 
@@ -93,7 +93,7 @@ body,
   [class*='-panel'], [class*='-card'], [class*='-hero'], [class*='-dialog'],
   .panel, .card, .metric-card, .request-row, .empty-state, .customer-summary,
   .auth-card, .modal, .tenant-option, .advanced-grid, .advanced-grid-popover,
-  .advanced-grid-toolbar, .advanced-grid-footer, .credit-page-actions
+  .credit-page-actions
 ):not([class^='nx-'], [class*=' nx-']) {
   background-color: var(--erp-color-surface) !important;
 }
@@ -152,7 +152,8 @@ body,
   box-shadow: none !important;
 }
 
-.app-shell :is(input, select, textarea, .input-field):focus {
+.app-shell.standalone-studio :is(input, select, textarea, .input-field):focus,
+.app-shell:not(.standalone-studio) :is(input:where([type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"]), .input-field:not(input, select, textarea)):focus {
   border-color: var(--erp-color-primary) !important;
   box-shadow: none !important;
 }

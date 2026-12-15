@@ -1,3 +1,4 @@
+import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { DateInput } from "./custom-page/DateInput";
 import { useEffect, useId, useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
@@ -27,8 +28,30 @@ const agingBuckets = [
   ["notDue", agingColumns[1]], ["days1To30", agingColumns[2]], ["days31To60", agingColumns[3]],
   ["days61To90", agingColumns[4]], ["over90", agingColumns[5]], ["total", agingColumns[6]],
 ] as const;
-const balanceColumnWidths = [336];
-const balanceColumns = ["Cari", "Tür", "Döviz", "Borç", "Alacak", "Bakiye (B/A)"];
+const balanceColumnWidths = [126, 336];
+const balanceGridId = "customer-report-balances-v2";
+const balanceColumns = ["Cari kodu", "Cari", "Tür", "Döviz", "Borç", "Alacak", "Bakiye (B/A)"];
+// Saved grid layout fields are positional. Move the old six columns one slot
+// over; the new code starts visible and does not inherit a former column's width.
+function migrateBalanceLayout(owner: string) {
+  const storageKey = (gridId: string) => `nexora.grid.user.v1:${JSON.stringify([owner, gridId])}`;
+  try {
+    const current = storageKey(balanceGridId);
+    if (localStorage.getItem(current) !== null) return;
+    const previous = localStorage.getItem(storageKey("customer-report-balances"));
+    if (!previous) return;
+    const settings = JSON.parse(previous);
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return;
+    const valid = (index: unknown): index is number => typeof index === "number" && Number.isInteger(index) && index >= 0 && index < 6;
+    const indices = (value: unknown) => Array.isArray(value) ? value.filter(valid).map((index) => index + 1) : [];
+    const record = (value: unknown) => Object.fromEntries(Object.entries(value && typeof value === "object" ? value : {})
+      .filter(([key]) => /^[0-5]$/.test(key)).map(([key, setting]) => [Number(key) + 1, setting]));
+    localStorage.setItem(current, JSON.stringify({
+      ...settings, order: [0, ...indices(settings.order)], hidden: indices(settings.hidden),
+      widths: record(settings.widths), pinned: record(settings.pinned),
+    }));
+  } catch { /* Private browsing, inaccessible storage or a corrupt layout should not prevent reading the report. */ }
+}
 const typeLabel = (type: string) => ({ Customer: "Müşteri", Supplier: "Tedarikçi", Both: "Her ikisi", Dealer: "Bayi", Employee: "Personel" }[type] ?? type);
 const directionChoices = [{ value: "receivables", label: "Alacaklar" }, { value: "payables", label: "Borçlar" }];
 const typeChoices = [{ value: "all", label: "Tümü" }, { value: "customer", label: "Müşteri" }, { value: "supplier", label: "Tedarikçi" }, { value: "both", label: "Her ikisi" }];
@@ -46,6 +69,13 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const [currencies, setCurrencies] = useState<{ session: string; options: CurrencyOption[]; failed?: boolean } | null>(null);
   const filtersId = useId();
   const aging = report === "aging";
+  const settingsOwner = sessionPreferenceOwner(token);
+  const [balanceLayoutOwner, setBalanceLayoutOwner] = useState<string | null>(null);
+  useEffect(() => {
+    if (aging || settingsOwner === null) return;
+    migrateBalanceLayout(settingsOwner);
+    setBalanceLayoutOwner(settingsOwner);
+  }, [aging, settingsOwner]);
   const currency = currencyFilter.session === token ? currencyFilter.value : "";
   const setCurrency = (value: string) => setCurrencyFilter({ session: token, value });
   const currencyOptions = currencies?.session === token ? currencies : null;
@@ -117,13 +147,13 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
   const agingSummary = aging && <ReportGridSummary label="Döviz bazında toplamlar" groups={totals.map(([currencyCode, values]) => ({
     key: currencyCode,
     title: "Toplam · " + currencyCode,
-    entries: agingBuckets.map(([bucket, label]) => [label, money(values[bucket] ?? 0, currencyCode)] as const),
+    entries: agingBuckets.map(([bucket, label]) => [label, money(values[bucket] ?? 0, currencyCode), bucket === "total" ? "primary" : undefined] as const),
   }))} />;
   const balanceSummary = !aging && <ReportGridSummary label="Bakiye toplamları" groups={[{
     key: "balance",
     entries: ([["debit", "Toplam borç bakiye"], ["credit", "Toplam alacak bakiye"], ["net", "Net (B/A)"]] as const).map(([key, label]) => {
       const values = Object.entries(data.totals[key] ?? {});
-      return [label, values.length > 0 ? values.map(([c, n]) => key === "net" ? money(Math.abs(n), c) + (n < 0 ? " A" : " B") : money(n, c)).join(" · ") : null] as const;
+      return [label, values.length > 0 ? values.map(([c, n]) => key === "net" ? money(Math.abs(n), c) + (n < 0 ? " A" : " B") : money(n, c)).join(" · ") : null, key === "net" ? "primary" : undefined] as const;
     }),
   }]} />;
   const select = (setter: (value: string) => void) => (value: string) => { setter(value); resetPage(); };
@@ -132,7 +162,7 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
     <NativeListWorkspace title={titles.title} description={titles.desc}
       search={aging ? <NativeListSearch label="Cari ara" placeholder="Kod veya unvan" value={search} onChange={select(setSearch)} /> : undefined}
       notices={<>{(error || exportError) && <div role="alert" className="alert inline-alert">{error || exportError}</div>}{exporting && <span role="status">Excel hazırlanıyor…</span>}</>}
-      filters={{ id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
+      filters={{ count: countActiveFilters(asOf !== today, Boolean(currency), aging ? direction !== "receivables" : type !== "all", !aging && !hideZero), id: filtersId, label: "Filtre", open: filtersOpen, leadingToggle: () => setFiltersOpen((value) => !value),
         reset: { label: "Sıfırla", enabled: asOf !== today || Boolean(currency || search) || type !== "all" || direction !== "receivables" || !hideZero, run: reset },
         content: <div className="customer-report-docked-filters">
           <label>Tarih itibarıyla<DateInput aria-label="Tarih itibarıyla" required value={asOf} onChange={(iso) => select(setAsOf)(iso)} /></label>
@@ -154,8 +184,8 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
           refresh={{ id: "refresh", label: "Yenile", kind: "normal", run: refresh, disabled: !asOf }} settings={<div className="list-workspace-settings" ref={setSettingsHost} />} />
       </>}>
       <div className="customer-report-workspace-grid tenant-page-data-grid" aria-busy={loading} inert={loading || undefined}>
-        <AdvancedDataGrid gridId={"customer-report-" + report} settingsOwner={sessionPreferenceOwner(token)} workspaceSettings settingsContainer={settingsHost}
-          serverData={{ page: data.page, pageSize: data.pageSize, total: data.total, loading, hideFooter: true, onQueryChange: ({ page, pageSize }) => setQueryState({ page, pageSize }) }}
+        {(aging || settingsOwner === balanceLayoutOwner) && <AdvancedDataGrid key={aging ? "aging" : balanceGridId} gridId={aging ? "customer-report-aging" : balanceGridId} settingsOwner={settingsOwner} workspaceSettings settingsContainer={settingsHost}
+          serverData={{ page: data.page, pageSize: data.pageSize, total: data.total, loading, hideFooter: true, ...(aging ? {} : { sortableColumns: [] }), onQueryChange: ({ page, pageSize }) => setQueryState({ page, pageSize }) }}
           rowsSummary={aging ? agingSummary : balanceSummary}
           initialColumnWidths={aging ? [300, 140, 100, 100, 100, 100, 130, 50] : balanceColumnWidths} hideSearch hideFilters hideExport hideExportCommand hideFooter enableRowSelection={false}>
           <table className="customer-table tenant-page-grid-table">
@@ -171,12 +201,12 @@ export function CustomerReportsPage({ token, report }: { token: string; report: 
                     onClick={(event) => setSelected({ ...entry, opener: event.currentTarget, requestKey, session: token })}><FileSpreadsheet size={15} aria-hidden="true" /></button></td></tr>;
               }
               const entry = row as BalanceRow;
-              return <tr key={identity}><td><span className="customer-balance-grid-customer">{name}</span></td><td>{typeLabel(entry.type)}</td>
+              return <tr key={identity}><td className="customer-balance-grid-code">{entry.code}</td><td><span className="customer-balance-grid-customer">{entry.name}</span></td><td>{typeLabel(entry.type)}</td>
                 <td>{entry.currencyCode}</td><td className="nx-num">{money(entry.debit, entry.currencyCode)}</td><td className="nx-num">{money(entry.credit, entry.currencyCode)}</td>
                 <td className="nx-num">{money(entry.balance, entry.currencyCode)} {entry.balanceDirection}</td></tr>;
             })}</tbody>
           </table>
-        </AdvancedDataGrid>
+        </AdvancedDataGrid>}
       </div>
     </NativeListWorkspace>
     <PageDialog id={filtersId + "-invoices"} presentation="dialog" title={activeDetail ? "Açık faturalar · " + activeDetail.name : "Açık faturalar"}

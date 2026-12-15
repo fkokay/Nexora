@@ -1,0 +1,30 @@
+.list-toolbar-group {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+}
+.list-toolbar-group + .list-toolbar-group {
+  position: relative;
+  padding-inline-start: 10px;
+  margin-inline-start: 5px;
+}
+.list-toolbar-group + .list-toolbar-group::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  block-size: 20px;
+  border-inline-start: 1px solid var(--nx-line);
+  pointer-events: none;
+}
+.nx-action-bar[data-separators="false"] .list-toolbar-group + .list-toolbar-group::before { content: none; }
+.nx-action-bar[data-compact="icons"] .list-toolbar-group + .list-toolbar-group { padding-inline-start: 5px; margin-inline-start: 2px; }
+/* These native lists already show Refresh in their footer. Don't leave a visual empty group. */
+#root .app-shell :is(.operational-projects, .cf-page) .list-workspace .list-toolbar-group:has(> [data-command="refresh"]:only-child) { display: none; }
+
+/* A filter on its own has no dividing line. A pinned More/Undo still counts as neighboring tools. */
+.list-workspace .list-workspace-filter-lane:not(:has(~ .list-toolbar-group, ~ .page-shell-bar button, ~ .nx-action-bar-slot button))::after { content: none; }
+.list-workspace .nx-action-bar:has(.nx-action-bar__end button) .list-workspace-filter-lane::after { content: ""; }

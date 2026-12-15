@@ -5,6 +5,7 @@ type SlotContextValue = {
   /** The visible slot of the active view, or null (the bar then stays at the shell position). */
   target: HTMLElement | null;
   breadcrumb: ReactNode;
+  hidePageBreadcrumbs: boolean;
   register: (element: HTMLElement) => () => void;
 };
 
@@ -38,7 +39,9 @@ function visibleSlotOfView(slots: Set<HTMLElement>, activeView: string | undefin
  * Lets pages show the action bar right under their own title row. Slots register here as they mount, so the single
  * ActionBar instance in the shell can portal into the active view's slot without polling the DOM.
  */
-export function ActionBarSlotProvider({ breadcrumb, children }: { breadcrumb: ReactNode; children: ReactNode }) {
+export function ActionBarSlotProvider({ breadcrumb = null, hidePageBreadcrumbs = false, children }: {
+  breadcrumb?: ReactNode; hidePageBreadcrumbs?: boolean; children: ReactNode;
+}) {
   const registry = useCommandRegistry();
   const activeView = useSyncExternalStore(registry.subscribe, registry.getActiveView, registry.getActiveView);
   const [slots, setSlots] = useState<Set<HTMLElement>>(() => new Set());
@@ -65,7 +68,8 @@ export function ActionBarSlotProvider({ breadcrumb, children }: { breadcrumb: Re
     for (const slot of slots) if (slot.parentElement) observer.observe(slot.parentElement);
     return () => observer.disconnect();
   }, [slots, registry]);
-  const value = useMemo(() => ({ target, breadcrumb, register }), [target, breadcrumb, register]);
+  const value = useMemo(() => ({ target, breadcrumb: hidePageBreadcrumbs ? null : breadcrumb, hidePageBreadcrumbs, register }),
+    [target, breadcrumb, hidePageBreadcrumbs, register]);
   return <SlotContext.Provider value={value}>{children}</SlotContext.Provider>;
 }
 
@@ -76,14 +80,15 @@ export function useActionBarTarget(): HTMLElement | null {
 
 /** The shell's breadcrumb row; hidden while the active page shows the breadcrumb in its own title block. */
 export function ShellBreadcrumbRow({ children }: { children: ReactNode }) {
-  return useActionBarTarget() ? null : <>{children}</>;
+  const slot = useContext(SlotContext);
+  return slot?.hidePageBreadcrumbs || slot?.target ? null : <>{children}</>;
 }
 
 /**
  * Registers a slot element and returns the breadcrumb the title block should render: it is non-null only while
  * this slot is the one the action bar occupies, so the breadcrumb never shows twice.
  */
-export function useSlotBreadcrumb(): { slotRef: RefCallback<HTMLDivElement>; breadcrumb: ReactNode } {
+export function useSlotBreadcrumb(): { slotRef: RefCallback<HTMLDivElement>; breadcrumb: ReactNode; hidePageBreadcrumbs: boolean } {
   const context = useContext(SlotContext);
   const register = context?.register;
   const disposeRef = useRef<(() => void) | null>(null);
@@ -94,7 +99,11 @@ export function useSlotBreadcrumb(): { slotRef: RefCallback<HTMLDivElement>; bre
     setElement(node);
     if (node && register) disposeRef.current = register(node);
   }, [register]);
-  return { slotRef, breadcrumb: context && element && context.target === element ? context.breadcrumb : null };
+  return {
+    slotRef,
+    breadcrumb: context && element && context.target === element ? context.breadcrumb : null,
+    hidePageBreadcrumbs: context?.hidePageBreadcrumbs ?? false,
+  };
 }
 
 function SlotElement({ slotRef }: { slotRef: RefCallback<HTMLDivElement> }) {

@@ -103,6 +103,10 @@ async function click(element: HTMLElement) {
   });
   await settle();
 }
+async function open(code: string) {
+  await act(async () => fireEvent.doubleClick(rowOf(code).querySelector('td:nth-child(2)')!));
+  await settle();
+}
 async function ctrlS() {
   await act(async () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 's', ctrlKey: true });
@@ -136,7 +140,7 @@ it('uses noninteractive status markers and keeps the labels and ascending/descen
 });
 
 describe('Cari Grupları definition screen', () => {
-  it('lists the groups with Kod, Ad and Durum and loads the selected one into the form', async () => {
+  it('lists the groups with a fixed action column and opens only on double click', async () => {
     renderPage();
     await settle();
     const headers = within(listRegion()).getAllByRole('columnheader').map((cell) => cell.textContent?.trim());
@@ -153,9 +157,15 @@ describe('Cari Grupları definition screen', () => {
     expect(enabled('delete')).toBe(false);
     expect(commandReason(command('delete'))).toBe('Önce bir kayıt seçin');
     expect(command('open')).toBeNull();
+    expect(within(listRegion()).getByRole('columnheader', { name: 'İşlemler' }).getAttribute('aria-sort')).toBeNull();
     await click(rowOf('KUR'));
     expect(rowOf('KUR').getAttribute('aria-current')).toBe('true');
-+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(enabled('delete')).toBe(true);
+    fireEvent.doubleClick(within(rowOf('KUR')).getByRole('checkbox'));
+    fireEvent.doubleClick(within(rowOf('KUR')).getByRole('button', { name: 'Satır işlemleri' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await open('KUR');
     expect(within(pane()).getByText('Yalnızca bu firmada kullanılır.')).toBeTruthy();
     expect(field(/^Kod/).value).toBe('KUR');
     expect(field(/^Ad/).value).toBe('Kurumsal müşteriler');
@@ -188,10 +198,39 @@ describe('Cari Grupları definition screen', () => {
     window.removeEventListener(CUSTOMER_GROUPS_CHANGED_EVENT, changed);
   });
 
+  it('keeps Kaydet and Ctrl+S in the create and edit dialog, not in the list toolbar', async () => {
+    renderPage();
+    await settle();
+    const opener = command('new')!;
+    opener.focus();
+    await click(opener);
+    expect(command('save')).toBeNull();
+    expect(command('export')).toBeTruthy();
+    expect(localButton('Kaydet').disabled).toBe(false);
+    fireEvent.change(field(/^Kod/), { target: { value: 'NEW' } });
+    fireEvent.change(field(/^Ad/), { target: { value: 'Yeni örnek' } });
+    field(/^Ad/).focus();
+    await ctrlS();
+    expect(calls('POST', /customer-groups/)).toHaveLength(1);
+    expect(command('save')).toBeNull();
+    expect(localButton('Kaydet').disabled).toBe(true);
+    await ctrlS();
+    expect(calls('PUT', /customer-groups/)).toHaveLength(0);
+    await click(localButton('Kapat'));
+    expect(document.activeElement).toBe(opener);
+    await open('BAY');
+    fireEvent.change(field(/^Ad/), { target: { value: 'Bayiler güncellendi' } });
+    field(/^Ad/).focus();
+    await ctrlS();
+    expect(calls('PUT', /^\/api\/customer-groups\/g1$/)).toHaveLength(1);
+    expect(command('save')).toBeNull();
+    expect(localButton('Kaydet').disabled).toBe(true);
+  });
+
   it('editing a group PUTs { code, name } to its id', async () => {
     renderPage();
     await settle();
-    await click(rowOf('BAY'));
+    await open('BAY');
     fireEvent.change(field(/^Ad/), { target: { value: 'Bayi ağı' } });
     expect(within(pane()).getByText('Önceki: Bayiler')).toBeTruthy();
     expect(localButton('Kaydet').disabled).toBe(false);
@@ -208,7 +247,7 @@ describe('Cari Grupları definition screen', () => {
     conflicts['PUT /api/customer-groups/g1'] = 'Bu grup kodu bu firmada zaten kullanılıyor.';
     renderPage();
     await settle();
-    await click(rowOf('BAY'));
+    await open('BAY');
     fireEvent.change(field(/^Kod/), { target: { value: 'KUR' } });
     await click(localButton('Kaydet'));
     expect(within(pane()).getByText('Bu grup kodu bu firmada zaten kullanılıyor.')).toBeTruthy();
@@ -219,7 +258,7 @@ describe('Cari Grupları definition screen', () => {
   it('Sil asks first and DELETEs the group; a group in use (409) stays with the reason in the form', async () => {
     renderPage();
     await settle();
-    await click(rowOf('ESK'));
+    await open('ESK');
     await click(localButton('Sil'));
     let dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain('"Eski grup" grubu silinsin mi?');
@@ -238,7 +277,7 @@ describe('Cari Grupları definition screen', () => {
 
     const inUse = 'Bu gruba bağlı cari kartları var. Önce bu kartları başka bir gruba taşıyın veya grup alanını boşaltın.';
     conflicts['DELETE /api/customer-groups/g1'] = inUse;
-    await click(rowOf('BAY'));
+    await open('BAY');
     await click(localButton('Sil'));
     await click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^Grubu sil/ }));
     expect(within(pane()).getByText(inUse)).toBeTruthy();
@@ -246,17 +285,50 @@ describe('Cari Grupları definition screen', () => {
     expect(field(/^Kod/).value).toBe('BAY');
   });
 
-  it('shows the existing add action just after the empty-state message and opens the form without saving', async () => {
+  it('the row menu opens its edit popup and returns focus to that row', async () => {
+    renderPage();
+    await settle();
+    const trigger = within(rowOf('ESK')).getByRole('button', { name: 'Satır işlemleri' });
+    await click(trigger);
+    await click(screen.getByRole('menuitem', { name: 'Düzenle' }));
+    expect(field(/^Kod/).value).toBe('ESK');
+    await click(localButton('Kapat'));
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('uses checked rows instead of the focused row and surfaces refused deletions on the list', async () => {
+    renderPage();
+    await settle();
+    await click(rowOf('BAY'));
+    await click(within(rowOf('KUR')).getByRole('checkbox'));
+    await click(within(rowOf('ESK')).getByRole('checkbox'));
+    await click(command('delete')!);
+    let confirm = await screen.findByRole('alertdialog');
+    expect(confirm.textContent).toContain('Seçilen 2 cari grubu');
+    expect(calls('DELETE', /customer-groups/)).toHaveLength(0);
+    await click(within(confirm).getByRole('button', { name: /^Vazgeç/ }));
+    expect(calls('DELETE', /customer-groups/)).toHaveLength(0);
+    conflicts['DELETE /api/customer-groups/g2'] = 'Bu gruba bağlı cari kartlar var.';
+    await click(command('delete')!);
+    confirm = await screen.findByRole('alertdialog');
+    await click(within(confirm).getByRole('button', { name: /^Grupları sil/ }));
+    expect(calls('DELETE', /customer-groups/).map(([path]) => path).sort()).toEqual(['/api/customer-groups/g2', '/api/customer-groups/g3']);
+    expect(screen.getByRole('alert').textContent).toContain('KUR: Bu gruba bağlı cari kartlar var.');
+    expect(rowOf('BAY')).toBeTruthy();
+    expect(rowOf('ESK')).toBeUndefined();
+  });
+
+  it('uses the compact empty row and keeps the toolbar action available without saving', async () => {
     groups = [];
     renderPage();
     await settle();
-    expect(screen.getByText('Henüz grup tanımı yok')).toBeTruthy();
-    const copy = screen.getByText('Henüz grup tanımı yok').closest('.cgr-empty-message');
-    const add = screen.getByRole('button', { name: 'Grup ekle' });
-    expect(copy?.querySelector('.cgr-empty-icon')).toBeTruthy();
-    expect(copy?.nextElementSibling).toBe(add);
+    expect(screen.getByText('Veri yok').classList.contains('nx-workspace-empty-cell')).toBe(true);
+    const add = command('new')!;
+    expect(add).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Sayfalama' })).toBeTruthy();
+    expect(screen.getByText('Kayıtları göster 0-0 / Toplam 0')).toBeTruthy();
+    add.focus();
     await click(add);
     expect(field(/^Kod/).value).toBe('');
     expect(field(/^Ad/).value).toBe('');
@@ -302,7 +374,8 @@ describe('Cari Grupları definition screen', () => {
     groups = [];
     renderPage();
     await settle();
-    const add = screen.getByRole('button', { name: 'Grup ekle' });
+    const add = command('new')!;
+    add.focus();
     await click(add);
     await click(localButton('Kaydet'));
     expect(calls('POST', /customer-groups/)).toHaveLength(0);

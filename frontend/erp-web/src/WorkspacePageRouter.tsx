@@ -1,3 +1,4 @@
+import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import { requestCreateKind } from "./request-create/requestCreateNavigation";
 import { lazy } from "react";
 import type { Locale } from "./WorkspaceComponents";
@@ -201,7 +202,7 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   }
   // The employee view must never fall back to a writable form or replace an open edit tab.
   if (key === HR_EMPLOYEE_VIEW_TAB) {
-    if (aliasMap?.status === "loading") return <div className="panel page-loading" role="status">Sayfa yükleniyor…</div>;
+    if (aliasMap?.status === "loading") return <WorkspacePageLoading locale={props.locale} />;
     const alias = aliasMap?.aliases[key];
     if (alias?.screenKey !== "hr-employee-create" || alias.param !== "employeeId" || !aliasMap?.screens[alias.screenKey]
       || aliasMap.legacy.has(alias.screenKey) || !aliasParams.employeeId || aliasParams.mode !== "view")
@@ -210,7 +211,7 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   }
   if (aliasMap) {
     if (aliasMap.status === "loading")
-      return <div className="panel page-loading" role="status">Sayfa yükleniyor…</div>;
+      return <WorkspacePageLoading locale={props.locale} />;
     const alias = aliasMap.aliases[key];
     const usable = !!alias && Object.prototype.hasOwnProperty.call(aliasMap.screens, alias.screenKey) && (aliasParams[alias.param] ?? "") !== "";
     if (!alias || !usable) return <LegacyPageRouter {...props} />;
@@ -239,7 +240,7 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   // A key without a standard definition is never in the runtime map, so it need not wait for the map to load.
   if (!systemPages || !isBuiltInPageKey(key) || !canBeSystemPage(key)) return <LegacyPageRouter {...props} />;
   if (systemPages.status === "loading")
-    return <div className="panel page-loading" role="status">Sayfa yükleniyor…</div>;
+    return <WorkspacePageLoading locale={props.locale} />;
   if (systemPages.legacy.has(key))
     return (
       <>
@@ -252,6 +253,7 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
       <TenantCustomPage
         token={props.token}
         systemScreenKey={key}
+        onInlineGridDirty={key === "inventory-units" ? (dirty) => props.onFormDirty?.(key, dirty) : undefined}
         onOpenLegacy={() => systemPages.openLegacy(key)}
         onSystemPageMissing={() => systemPages.dropScreen(key)}
       />

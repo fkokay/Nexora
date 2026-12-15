@@ -1,3 +1,4 @@
+import { useInlineDefinitionGrid, type InlineDefinitionGrid } from "./useInlineDefinitionGrid";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AlertCircle, CalendarClock, CalendarX } from "lucide-react";
 import AdvancedDataGrid, { type GridExportActions, type GridToolbarToggle } from "../AdvancedDataGrid";
@@ -47,6 +48,7 @@ export const SELECTED_DELETE_LABEL = "Seçilenleri sil";
  * ve ızgaranın işaretleri kalkar (liste yeniden yüklenince aynı anahtarlar başka satırları gösterir). Vazgeçilirse işaretler kalır.
  */
 export type BulkDelete = { disabledReason: string | null; run: (rows: Record<string, unknown>[]) => Promise<boolean> };
+export type BulkGridSelection = { rows: Record<string, unknown>[]; clear: () => void };
 export type DataTableGridProps = {
   tools?: GridTools;
   /** Görünüm ayarlarının anahtarı: `custom-page.<sayfaKodu>.<bileşenId>`. */
@@ -54,12 +56,15 @@ export type DataTableGridProps = {
   /** Omit for legacy settings; null means this session has no identifiable preference owner. */
   gridSettingsOwner?: string | null;
   state: QueryState; columns: string[]; title: string; description: string; style: CSSProperties;
+  inlineDefinition?: InlineDefinitionGrid;
   countInHeading?: boolean; initialWidthsByCode?: Record<string, number>; wrapToolbarTools?: boolean;
   valueLabels?: Record<string, Record<string, string>>;
   columnLabels?: Record<string, string>; columnUnits?: Record<string, string>; columnSubtexts?: Record<string, string>; positiveToneColumns?: string[];
   cellLinks?: string[]; onCellLink?: (row: Record<string, unknown>) => void;
   /** A visible, enabled row action attached to a specific cell instead of the entire row. */
   cellAction?: (columnCode: string, row: Record<string, unknown>) => Pick<RowAction, "label" | "run"> | undefined;
+  /** Optional decoration only; values used for sorting and export remain unchanged. */
+  cellLeading?: (columnCode: string, row: Record<string, unknown>) => ReactNode;
   /** Non-textual status cue; keep the underlying cell value intact for sorting and export. */
   expiryCue?: (row: Record<string, unknown>) => "expired" | "near" | undefined;
   /** `columns` içinde olup varsayılan olarak gizli sütunlar; kullanıcı Sütunlar seçicisinden açar, kayıtlı seçimi üstündür. */
@@ -69,6 +74,8 @@ export type DataTableGridProps = {
   onSelectedRowsChange?: (rows: Record<string, unknown>[]) => void;
   /** Satırı aç (çift tıklama veya Enter); verilmezse Enter yalnız seçimi değiştirir. */
   onOpenRow?: (row: Record<string, unknown>) => void;
+  /** Keep row opening by double-click/Enter and render the code as plain text. */
+  hideOpenCodeLink?: boolean;
   formats?: Record<string, ColumnFormat>; toneMap?: { key: string; tone: Tone }[]; totals?: string[]; density?: "dense" | "comfort";
   rowsSummary?: ReactNode;
   paging?: TablePaging;
@@ -84,6 +91,7 @@ export type DataTableGridProps = {
   dedicatedRowMenuColumn?: boolean;
   /** `bulkDeleteQuery` bağlıysa İşlemler çubuğunda "Seçilenleri sil". */
   bulkDelete?: BulkDelete;
+  onBulkSelectionChange?: (selection: BulkGridSelection | null) => void;
   emptyText?: string;
   /** Elle çalışan sorgu henüz çalışmadığında gösterilen ileti. */
   idleText?: string;
@@ -120,9 +128,18 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
-  const mode = useContext(ListModeContext);
+  const preferredMode = useContext(ListModeContext);
+  const inline = useInlineDefinitionGrid(inlineDefinition);
+  const inlineBlocked = state.loading || !!state.error || neverRan(state);
+  const insertCommand = inlineDefinition?.canInsert ? inlineDefinition.insertCommand : undefined;
+  useLayoutEffect(() => {
+    if (!insertCommand) return;
+    insertCommand.current = () => { if (!inlineBlocked) inline.start(null, ""); };
+    return () => { insertCommand.current = null; };
+  }, [insertCommand, inline.start, inlineBlocked]);
+  const mode = inline.draft ? "full" : preferredMode;
   // Kabukta arama kutusu varsa ızgara araç çubuğundaki arama gizlenir; diğer araçlar kalır.
   const shellSearch = useContext(ShellSearchContext);
   const workspaceRefresh = useContext(ListWorkspaceRefreshContext);
@@ -141,7 +158,17 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   const cardPages = pageSize ? Math.max(1, Math.ceil(drawn.length / pageSize)) : 1;
   const shownPage = Math.min(clientPage, cardPages);
   const cardRows = pageSize ? drawn.slice((shownPage - 1) * pageSize, shownPage * pageSize) : drawn;
-  const actionsShown = rowActions.length > 0 && drawn.some((row) => rowActions.some((action) => action.visible(row)));
+  const inlineRowAction: RowAction | undefined = inlineDefinition?.canUpdate ? {
+    id: "inline-edit", label: "Düzenle",
+    visible: (row) => typeof row.id === "string" && row.id.length > 0,
+    disabled: () => inlineBlocked ? "Liste güncelleniyor." : !inline.canStart ? "Açık satır düzenlemesini tamamlayın." : null,
+    run: (row, opener) => { if (!inlineBlocked && drawn.includes(row)) inline.start(row, rowKey(drawn.indexOf(row)), opener); },
+  } : undefined;
+  const effectiveRowActions = inlineRowAction ? [inlineRowAction, ...rowActions] : rowActions;
+  const actionsShown = !!inline.draft || effectiveRowActions.some((action) => drawn.some(action.visible));
+  const openRow = inlineRowAction ? (row: Record<string, unknown>) => {
+    if (inlineRowAction.visible(row) && !inlineRowAction.disabled(row)) inlineRowAction.run(row, null);
+  } : onOpenRow;
   // Yeni sonuç gelince aynı kimlikli satır varsa seçim ona geçer, yoksa kalkar (açık kayıt penceresi aynı kaydı izler).
   useEffect(() => {
     if (!selected || state.rows.includes(selected)) return;
@@ -162,6 +189,9 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     rowsRef.current = state.rows;
     exportRef.current?.clearSelection?.();
   }, [state.rows]);
+  const reportBulkSelection = useRef(onBulkSelectionChange);
+  reportBulkSelection.current = onBulkSelectionChange;
+  useLayoutEffect(() => () => reportBulkSelection.current?.(null), [mode]);
   const bulkList: BulkAction[] = [];
   if (tools.selectedExport) bulkList.push({ id: "export-selected", label: SELECTED_EXPORT_LABEL, run: () => void exportRef.current?.exportExcel() });
   if (bulkDelete) {
@@ -229,7 +259,10 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     const raw = row[column.code];
     // Do not interpret string states such as "Aktif" as boolean values.
     if (typeof raw === "boolean" && text !== "—") return <BooleanCell value={raw}>{text}</BooleanCell>;
-    if (formats[column.code] !== "status" || text === "—") return text;
+    if (formats[column.code] !== "status" || text === "—") {
+      const leading = cellLeading?.(column.code, row);
+      return leading ? <span className="tenant-page-cell-leading">{leading}<span title={text}>{text}</span></span> : text;
+    }
     const tone = toneFor(text, toneMap);
     return <span className={`tenant-page-tag${tone ? ` tone-${tone}` : ""}`}>{text}</span>;
   };
@@ -242,7 +275,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   // Geniş listede işlem sütunu düğmelerine göre boyutlanır; sığmayanlar satırın "⋯" menüsüne taşınır.
   const compactActions = rowActionsMenuOnly || (!!mode && mode !== "full");
   const [wrapRef, actionSpace] = useRowActionSpace(actionsShown && !compactActions);
-  const rowVisibleActions = actionsShown ? drawn.map((row) => rowActions.filter((action) => action.visible(row))) : [];
+  const rowVisibleActions = actionsShown ? drawn.map((row) => effectiveRowActions.filter((action) => action.visible(row))) : [];
   const actionFit = actionsShown && !compactActions ? fitRowActions(rowVisibleActions.map((actions) => actions.map((action) => action.label)), actionSpace) : null;
   const actionWidth = actionFit?.width ?? (actionsShown && rowActionsMenuOnly ? (listWorkspace ? 78 : 96) : null);
   // A small menu minimum still honors wider saved widths; only the default becomes compact.
@@ -269,22 +302,22 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   const numericCodes = new Set(allVisible.filter((column) => isRightAligned(formats[column.code], column.dataType)).map((column) => column.code));
   const fields = cardFields(visible.map((column) => column.code), numericCodes);
   const byCode = (code: string | null) => visible.find((column) => column.code === code);
-  const openCodeColumn = visible.findIndex((column) => formats[column.code] === "code");
+  const openCodeColumn = hideOpenCodeLink ? -1 : visible.findIndex((column) => formats[column.code] === "code");
   const extraExpiryColumn = expiryCue && ![fields.title, fields.amount, ...fields.sub].includes("expiryDate")
     ? byCode("expiryDate") : undefined;
   // Kart kipi (dar kutu): satır bir kart; başlık, iki alt satır ve sağda tutar.
   // Karta tek dokunuş (ya da Enter) kaydı açar (açma eylemi varsa); yoksa seçer. Dokunmatik ve klavyede çift tıklama yoktur.
   const activate = (row: Record<string, unknown>) => {
-    if (onOpenRow) { if (selected !== row) onSelect?.(row, { user: true }); onOpenRow(row); } else toggle(row);
+    if (openRow) { if (selected !== row) onSelect?.(row, { user: true }); openRow(row); } else toggle(row);
   };
   const workspaceBusy = listWorkspace && state.loading && !state.error;
   const workspaceStarting = workspaceBusy && !state.ran;
-  const cards = <ul className="list-cards" role="listbox" aria-label={title || "Kayıtlar"} inert={workspaceBusy || undefined}>
-    {cardRows.length === 0 && !workspaceBusy && <li className="table-empty tenant-report-state">{emptyText || "Gösterilecek kayıt bulunamadı."}</li>}
+  const cards = <ul className={`list-cards${listWorkspace && cardRows.length === 0 && !workspaceBusy ? " is-empty-workspace" : ""}`} role={listWorkspace && cardRows.length === 0 && !workspaceBusy ? "list" : "listbox"} aria-label={title || "Kayıtlar"} inert={workspaceBusy || undefined}>
+    {cardRows.length === 0 && !workspaceBusy && <li className={listWorkspace ? "nx-workspace-empty-card" : "table-empty tenant-report-state"}>{emptyText || (listWorkspace ? "Veri yok" : "Gösterilecek kayıt bulunamadı.")}</li>}
     {cardRows.map((row, index) => {
       const titleColumn = byCode(fields.title);
       const amountColumn = byCode(fields.amount);
-      const interactive = !!onSelect || !!onOpenRow;
+      const interactive = !!onSelect || !!openRow;
       return <li key={rowKey(index)} role="option" aria-selected={onSelect ? selected === row : undefined} className={`list-card${selected === row ? " is-selected" : ""}`} tabIndex={interactive ? 0 : undefined}
         onClick={interactive ? () => activate(row) : undefined}
         onKeyDown={interactive ? (event) => { if (event.defaultPrevented || event.key !== "Enter") return; event.preventDefault(); activate(row); } : undefined}>
@@ -294,7 +327,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
           {extraExpiryColumn && typeof row.expiryDate === "string" && row.expiryDate && <span className="list-card-sub">{renderCell(extraExpiryColumn, row)}</span>}
         </div>
         {amountColumn && <span className="list-card-amount">{renderCell(amountColumn, row)}</span>}
-        <RowActionsMenu actions={rowActions.filter((action) => action.visible(row))} row={row} />
+        <RowActionsMenu actions={effectiveRowActions.filter((action) => action.visible(row))} row={row} />
       </li>;
     })}
   </ul>;
@@ -311,6 +344,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     {description && <p>{description}</p>}
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}
     {paging?.search && <div className="tenant-page-table-search">{paging.search}</div>}
+    {inline.feedback}
     {state.error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{state.error}</span></div>
       : neverRan(state) ? <div className="tenant-report-state" role="status">{idleText || emptyText || MANUAL_QUERY_IDLE}</div>
         : !showGrid ? (mode ? <div className="list-skeleton" role="status"><span className="list-skeleton-text">Yükleniyor…</span>
@@ -331,7 +365,21 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                   loading: embedded ? state.loading : workspaceBusy,
                 } : undefined}
                 bulkActions={bulkActions} exportActionsRef={exportRef} toolbarToggles={toolbarToggles}
-                onSelectionChange={onSelectedRowsChange ? (keys) => onSelectedRowsChange(keys.map(keyIndex).map((index) => drawn[index]).filter((row): row is Record<string, unknown> => !!row)) : undefined}
+                onSelectionChange={onSelectedRowsChange || onBulkSelectionChange ? (keys) => {
+                  const rows = keys.map(keyIndex).map((index) => drawn[index]).filter((row): row is Record<string, unknown> => !!row);
+                  onSelectedRowsChange?.(rows);
+                  onBulkSelectionChange?.(rows.length ? { rows, clear: () => exportRef.current?.clearSelection?.() } : null);
+                } : undefined}
+                inlineDraftRow={inline.draft && inlineDefinition ? {
+                  replaceKey: inline.draft.original ? rowKey(drawn.findIndex((row) => row.id === inline.draft?.original?.id)) : undefined,
+                  requiredColumns: visible.flatMap((column, index) => inlineDefinition.fields.some((field) => field.key === column.code) ? [index] : []),
+                  renderCell: (index, first) => {
+                    const column = visible[index];
+                    return column ? inline.input(column.code, inline.draft?.original ? renderCell(column, inline.draft.original) : null, first)
+                      : inline.rowActions;
+                  },
+                  onKeyDown: inline.keydown,
+                } : undefined}
                 currentRowKey={currentRowKey} onCurrentRowChange={onCurrentRowChange}>
                 <thead><tr>
                   {visible.map((column) => <th key={column.code} className={isRightAligned(formats[column.code], column.dataType) ? "nx-num" : undefined}>{column.label || column.code}</th>)}
@@ -340,24 +388,24 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                     : <th className="tenant-page-row-actions">İşlemler</th>)}
                 </tr></thead>
                 <tbody>
-                  {drawn.length === 0 ? <tr aria-hidden={workspaceBusy || undefined}><td colSpan={Math.max(2, colCount)} className="table-empty tenant-report-state">{!workspaceBusy && (embedded ? <span className="embedded-grid-empty-text">{emptyText || "Gösterilecek kayıt bulunamadı."}</span> : emptyText || "Gösterilecek kayıt bulunamadı.")}</td></tr>
+                  {drawn.length === 0 ? <tr aria-hidden={workspaceBusy || undefined}><td colSpan={Math.max(2, colCount)} className="table-empty tenant-report-state">{!workspaceBusy && (embedded ? <span className="embedded-grid-empty-text">{emptyText || "Gösterilecek kayıt bulunamadı."}</span> : emptyText || (listWorkspace ? "Veri yok" : "Gösterilecek kayıt bulunamadı."))}</td></tr>
                     : drawn.map((row, index) => <tr key={rowKey(index)} className={onSelect ? `tenant-page-row-selectable${selected === row ? " is-selected" : ""}` : undefined}
                       onClick={onSelect ? () => { clickRef.current = true; queueMicrotask(() => { clickRef.current = false; }); toggle(row); } : undefined}
-                      tabIndex={onSelect || onOpenRow ? 0 : undefined}
-                      onDoubleClick={onOpenRow ? () => onOpenRow(row) : undefined}
-                      onKeyDown={onSelect || onOpenRow ? (event) => {
+                      tabIndex={onSelect || openRow ? 0 : undefined}
+                      onDoubleClick={openRow ? () => openRow(row) : undefined}
+                      onKeyDown={onSelect || openRow ? (event) => {
                         // Boşluk ızgaranın onay kutusudur. Enter satırı açar (açılamıyorsa seçer); bir sayfa komutu
                         // Enter'ı aldıysa (Aç) seçim değişmez.
                         if (event.defaultPrevented || event.key !== "Enter") return;
                         event.preventDefault();
-                        if (onOpenRow) { if (selected !== row) onSelect?.(row, { user: true }); onOpenRow(row); }
+                        if (openRow) { if (selected !== row) onSelect?.(row, { user: true }); openRow(row); }
                         else toggle(row);
                       } : undefined}>
-                      {visible.map((column, columnIndex) => <td key={column.code} className={cellClass(column)}>{onOpenRow && columnIndex === openCodeColumn
+                      {visible.map((column, columnIndex) => <td key={column.code} className={cellClass(column)}>{openRow && columnIndex === openCodeColumn
                         ? <button type="button" className="tenant-page-code-open" onClick={(event) => {
                           event.stopPropagation();
                           if (selected !== row) onSelect?.(row, { user: true });
-                          onOpenRow(row);
+                          openRow(row);
                         }}>{renderCell(column, row)}</button>
                         : withSubtext(column, row)}</td>)}
                       {actionsShown && actionCell(row, index)}

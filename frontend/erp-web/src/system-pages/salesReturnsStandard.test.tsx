@@ -49,6 +49,8 @@ describe('Satış iadeleri standart tanımı', { timeout: 60000 }, () => {
     h.setup(respond);
     await h.cell('SI-0001');
     const rail = screen.getByRole('complementary', { name: 'Filtre paneli' });
+    const badge = () => screen.getByRole('button', { name: 'Filtre paneli' }).querySelector('.nx-filter-count-badge');
+    expect(badge()).toBeNull();
     const q = () => new URL(h.gets('/api/sales/returns').at(-1)!.url, 'http://local.test').searchParams;
     const warehouse = within(rail).getByRole('button', { name: 'Depo' });
     fireEvent.click(warehouse);
@@ -65,10 +67,12 @@ describe('Satış iadeleri standart tanımı', { timeout: 60000 }, () => {
     await waitFor(() => expect(Object.fromEntries(q())).toMatchObject({
       status: 'Voided', warehouseId: W1, dateFrom: '2026-11-12', dateTo: '2026-11-12', currencyCode: 'TRY', page: '1',
     }), T);
+    expect(badge()?.textContent).toBe('4');
     await waitFor(() => expect(screen.queryByText('SI-0001', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td *' })).toBeNull(), T);
     fireEvent.click(within(rail.querySelector<HTMLElement>('.list-workspace-filter-header')!).getByRole('button', { name: 'Sıfırla' }));
     await waitFor(() => expect(Object.fromEntries(q())).toEqual({ page: '1', pageSize: '25' }), T);
     await h.cell('SI-0001');
+    expect(badge()).toBeNull();
     expect(h.writes()).toEqual([]);
   });
 

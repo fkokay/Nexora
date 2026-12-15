@@ -74,7 +74,7 @@ function moreSignature(more: MenuCommand[] | undefined) {
 function structureSignature(commands: PageCommands): string {
   const specs = STANDARD_IDS.flatMap((id) => {
     const spec = commands[id];
-    return spec ? [[id, typeof spec.run === 'function', spec.disabledReason ?? '', Boolean(spec.primary), Boolean(spec.hidden), spec.label ?? '', spec.disclosure?.id, spec.disclosure?.open, Boolean(spec.leadingFilter)]] : [];
+    return spec ? [[id, typeof spec.run === 'function', spec.disabledReason ?? '', Boolean(spec.primary), Boolean(spec.hidden), spec.label ?? '', spec.disclosure?.id, spec.disclosure?.open, Boolean(spec.leadingFilter), spec.filterCount ?? 0, spec.selectionCount ?? 0]] : [];
   });
   const look = commands.look ? BAR_LOOK_KEYS.map((key) => commands.look![key] ?? null) : null;
   return JSON.stringify([specs, moreSignature(commands.more), moreSignature(commands.inlineMore), moreSignature(commands.barItems), Boolean(commands.besideList), Boolean(commands.moreHidden), look, Boolean(commands.shell)]);
@@ -93,6 +93,8 @@ function buildStable(ref: { current: PageCommands }): PageCommands {
       primary: spec.primary,
       disclosure: spec.disclosure,
       leadingFilter: spec.leadingFilter,
+      filterCount: spec.filterCount,
+      selectionCount: spec.selectionCount,
       ...(spec.hidden ? { hidden: true } : {}),
       ...(spec.label ? { label: spec.label } : {}),
     };

@@ -6,6 +6,7 @@ import { CommandProvider } from './commands/CommandProvider';
 
 const token = 'x.' + btoa(JSON.stringify({ sub: 'report-test', tenant_id: 'qa' })) + '.z';
 const gridSettingsKey = 'nexora.grid.user.v1:' + JSON.stringify([sessionPreferenceOwner(token), 'customer-report-balances']);
+const balanceLayoutKey = 'nexora.grid.user.v1:' + JSON.stringify([sessionPreferenceOwner(token), 'customer-report-balances-v2']);
 const apiMock = vi.hoisted(() => vi.fn());
 vi.mock('./erpApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('./erpApi')>()), api: apiMock }));
 vi.mock('./commands/PageCommandsSlot', () => ({ PageCommandsSlot: () => null }));
@@ -117,7 +118,7 @@ describe('Cari raporları', () => {
     expect(within(screen.getByRole('region', { name: 'Bakiye toplamları' })).queryByText('3,00 EUR B')).toBeNull();
     fireEvent.click(currency);
     fireEvent.click(await screen.findByRole('option', { name: 'CHF' }));
-    await screen.findByText('Kayıt yok / Toplam 0');
+    await screen.findByText('Kayıtları göster 0-0 / Toplam 0');
     expect(screen.queryByRole('region', { name: 'Bakiye toplamları' })).toBeNull();
   });
 
@@ -136,16 +137,25 @@ describe('Cari raporları', () => {
   });
 
   it.each([undefined, 240])('uses a wider default Cari column without replacing a saved width (%s)', async (storedWidth) => {
-    if (storedWidth) localStorage.setItem(gridSettingsKey, JSON.stringify({ widths: { 0: storedWidth } }));
+    if (storedWidth) localStorage.setItem(gridSettingsKey, JSON.stringify({ order: [0, 2, 1], widths: { 0: storedWidth }, pinned: { 2: 'left' }, hidden: [4], hiddenSet: true }));
     const customerName = 'Birlikova Paslanmaz Gıda Makine ve Otomasyon Sanayi Ticaret Limited Şirketi';
     apiMock.mockResolvedValue({
       rows: [{ customerId: '1', code: '120.01.087', name: customerName, type: 'Customer', currencyCode: 'EUR', debit: 56, credit: 156, balance: 100, balanceDirection: 'A' }],
       total: 1, page: 1, pageSize: 50, totals: { debit: { TRY: 1243.25, EUR: 56 }, credit: { TRY: 43.25, EUR: 156 }, net: { TRY: 1200, EUR: -100 } },
     });
     render(<CustomerReportsPage token={token} report="balances" />, { wrapper: CommandProvider });
-    const customer = await screen.findByRole('cell', { name: `120.01.087 · ${customerName}` });
+    const customer = await screen.findByRole('cell', { name: customerName });
+    const code = screen.getByRole('cell', { name: '120.01.087' });
+    if (!storedWidth) expect(code.nextElementSibling).toBe(customer);
+    expect(code.style.width).toBe('126px');
+    expect(screen.getByRole('columnheader', { name: /^Cari kodu/ }).querySelector('button')).toBeNull();
     expect(customer.style.width).toBe(`${storedWidth ?? 336}px`);
-    if (storedWidth) expect(JSON.parse(localStorage.getItem(gridSettingsKey)!).widths[0]).toBe(storedWidth);
+    if (storedWidth) {
+      expect(JSON.parse(localStorage.getItem(gridSettingsKey)!).widths[0]).toBe(storedWidth);
+      expect(JSON.parse(localStorage.getItem(balanceLayoutKey)!)).toMatchObject({
+        widths: { 1: storedWidth }, order: [0, 1, 3, 2], hidden: [5], pinned: { 3: 'left' },
+      });
+    }
     const region = screen.getByRole('region', { name: 'Bakiye toplamları' });
     expect(region.previousElementSibling).toBe(customer.closest('table'));
     expect(region.closest('.advanced-grid-scroll')).not.toBeNull();
@@ -226,7 +236,7 @@ it("drops older totals and lets only the current server filter result render", a
   fireEvent.change(search, { target: { value: "old" } });
   fireEvent.change(search, { target: { value: "none" } });
   await waitFor(() => expect(apiMock.mock.calls.some(([url]) => String(url).includes("q=none"))).toBe(true));
-  await screen.findByText("Kayıt yok / Toplam 0");
+  await screen.findByText("Kayıtları göster 0-0 / Toplam 0");
   await new Promise((resolve) => setTimeout(resolve, 90));
   expect(screen.queryByText("150,00 TRY")).toBeNull();
 });

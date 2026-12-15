@@ -1,6 +1,8 @@
 import { Fragment, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { usePageCommands } from "../commands/CommandProvider";
+import { openModals } from "../commands/modals";
+import { matchesShortcut, parseShortcut, STANDARD_SHORTCUTS } from "../commands/shortcuts";
 
 export type ActionStatus = { tone: "success" | "error" | "warning"; text: string };
 export type DialogSave = { label: string; busy: boolean; disabledReason?: string; run: () => void; andNew?: () => void };
@@ -9,6 +11,7 @@ export type DialogSize = "sm" | "md" | "lg" | "xl" | "full";
 
 const FIELD_SELECTOR = "input:not([disabled]):not([readonly]):not([type=hidden]), select:not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])";
 const TAB_SELECTOR = 'a[href], button, input, select, textarea, summary, [tabindex]';
+const SAVE_SHORTCUT = parseShortcut(STANDARD_SHORTCUTS.save);
 const BUSY_TEXT = "Kaydediliyor…";
 
 /**
@@ -20,7 +23,7 @@ function DialogSaveCommands({ save, root }: { save?: DialogSave; root: RefObject
   return null;
 }
 
-function OpenDialog({ id, title, titleContent, headerEnd, presentation, size, backdropClose, trapFocus, onClose, renderOwned, ids, save, status, returnFocus, onNew, skeleton, footerStart, className, hideCloseFooter }:Omit<PageDialogProps, "open">) {
+function OpenDialog({ id, title, titleContent, headerEnd, presentation, size, backdropClose, trapFocus, onClose, renderOwned, ids, save, status, returnFocus, onNew, skeleton, footerStart, className, hideCloseFooter, saveInDialogOnly }:Omit<PageDialogProps, "open">) {
   const ref = useRef<HTMLDivElement>(null);
   // Dışarı tıklama yalnız basma ve bırakma ikisi de arka planda olursa kapatır (pencere içinden sürükleyip dışarıda bırakmak kapatmaz).
   const backdropDown = useRef(false);
@@ -34,6 +37,14 @@ function OpenDialog({ id, title, titleContent, headerEnd, presentation, size, ba
   }, []);
   // Esc yalnız pencerenin kendi öğelerinden gelirse kapatır (üstte açılan onay/istem kutusu sayfa dışındadır).
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (saveInDialogOnly && save && matchesShortcut(event, SAVE_SHORTCUT)
+        && event.target instanceof Node && ref.current?.contains(event.target) && openModals().at(-1) === ref.current) {
+      // The registry suppresses the background save; the active dialog alone owns this key.
+      event.preventDefault();
+      event.stopPropagation();
+      if (!save.busy && !save.disabledReason && !event.repeat) save.run();
+      return;
+    }
     if (trapFocus && event.key === "Tab" && !event.defaultPrevented && ref.current) {
       const tabbables = Array.from(ref.current.querySelectorAll<HTMLElement>(TAB_SELECTOR)).filter((element) =>
         element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[hidden], [inert]") && element.getClientRects().length > 0);
@@ -82,7 +93,7 @@ function OpenDialog({ id, title, titleContent, headerEnd, presentation, size, ba
           <button type="button" className="tenant-page-button" disabled={save.busy || !!save.disabledReason} title={save.disabledReason} onClick={save.run}>{save.busy ? BUSY_TEXT : save.label}</button>
         </> : <button type="button" className="tenant-page-button is-secondary" onClick={onClose}>Kapat</button>}
       </footer>}
-      <DialogSaveCommands save={save} root={ref} />
+      <DialogSaveCommands save={saveInDialogOnly ? undefined : save} root={ref} />
     </div>
   </div>;
 }
@@ -110,6 +121,8 @@ type PageDialogProps = {
   className?: string;
   /** Read-only details with a header close button don't need a duplicate footer. */
   hideCloseFooter?: boolean;
+  /** Keep the save button and Ctrl+S inside the dialog, not in the background toolbar. */
+  saveInDialogOnly?: boolean;
 };
 
 /** Sayfa penceresi (`dialog`): görünüm içinde çizilir (portal yok); sahiplendiği bileşenler yalnız açıkken çizilir. */

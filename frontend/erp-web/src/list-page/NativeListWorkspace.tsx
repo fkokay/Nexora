@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { Search } from "lucide-react";
+import { filterCountDescription } from "./FilterCountBadge";
 import { FilterResetButton } from "./FilterResetButton";
 import { ListPageHeader } from "./ListPageHeader";
 import { WorkspaceFilterGlyph } from "./WorkspaceFilterGlyph";
@@ -7,12 +8,13 @@ import { workspaceLeadingLaneStyle } from "./listWorkspaceGeometry";
 import { useListWorkspaceHeight } from "../page-templates/useListWorkspaceHeight";
 import "../page-templates/page-templates.css";
 import "../page-templates/list-workspace.css";
+import "./report-grid-summary.css";
 
 /** Use the same list surface for code-owned pages without introducing a Studio layout. */
 export function NativeListWorkspace({ title, description, search, notices, commands, filters, footer, children, className }: {
   title: string; description?: string; className?: string; search?: ReactNode; notices?: ReactNode; commands?: ReactNode; children: ReactNode;
   footer?: ReactNode;
-  filters?: { id: string; label: string; open: boolean; content: ReactNode; leadingToggle?: () => void; reset: { label: string; enabled: boolean; run: () => void } };
+  filters?: { id: string; label: string; open: boolean; content: ReactNode; count?: number; locale?: "tr" | "en"; leadingToggle?: () => void; reset: { label: string; enabled: boolean; run: () => void } };
 }) {
   const workspace = useRef<HTMLDivElement>(null);
   useListWorkspaceHeight(workspace, true);
@@ -28,7 +30,7 @@ export function NativeListWorkspace({ title, description, search, notices, comma
             </aside>}
             <div className="list-workspace-results">
               <div className="list-workspace-commands">
-                {filters?.leadingToggle && <span className="list-workspace-filter-lane"><button type="button" className="list-workspace-filter-toggle" aria-label="Filtre paneli" title="Filtre paneli" aria-expanded={filters.open} aria-controls={filters.id} onClick={filters.leadingToggle}><WorkspaceFilterGlyph /></button></span>}
+                {filters?.leadingToggle && <span className="list-workspace-filter-lane" role="group" aria-label="Filtre"><button type="button" className="list-workspace-filter-toggle" aria-label="Filtre paneli" title="Filtre paneli" aria-expanded={filters.open} aria-controls={filters.id} aria-description={filterCountDescription(filters.count, filters.locale)} onClick={filters.leadingToggle}><WorkspaceFilterGlyph count={filters.count} /></button></span>}
                 {commands ?? slot}
               </div>
               <div className="list-template-main is-stacked">

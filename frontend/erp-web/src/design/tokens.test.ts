@@ -18,7 +18,7 @@ const dark = block('html[data-theme="dark"]')
 
 const colorTokens = [
   '--nx-ink', '--nx-ink-2', '--nx-primary', '--nx-primary-strong', '--nx-primary-soft',
-  '--nx-canvas', '--nx-surface', '--nx-line', '--nx-line-soft', '--nx-text', '--nx-muted',
+  '--nx-canvas', '--nx-page-canvas', '--nx-surface', '--nx-line', '--nx-line-soft', '--nx-text', '--nx-muted',
   '--nx-ok', '--nx-ok-bg', '--nx-warn', '--nx-warn-bg', '--nx-bad', '--nx-bad-bg', '--nx-changed',
   '--nx-primary-on-ink', '--nx-primary-hover', '--nx-on-primary', '--nx-table-head',
 ]
@@ -57,7 +57,7 @@ describe('design tokens', () => {
       '--nx-primary-soft': '#e8f0fd',
       '--nx-ink': '#0f1b2d',
       '--nx-ink-2': '#1a2a40',
-      '--nx-canvas': '#f3f5f8',
+      '--nx-canvas': 'var(--iceblue)',
       '--nx-surface': '#ffffff',
       '--nx-line': '#dfe3e9',
       '--nx-line-soft': '#eef1f4',
@@ -75,6 +75,18 @@ describe('design tokens', () => {
       '--nx-row-h-dense': '30px',
       '--nx-row-h-comfort': '38px',
     })
+  })
+
+  it('uses the reference white for light page backgrounds without changing secondary surfaces or dark mode', () => {
+    expect(light['--primary-bg-subtle']).toBe('var(--nx-primary-soft)')
+    expect(light['--white']).toBe('#fff')
+    expect(light['--iceblue']).toBe('#f8fafd')
+    expect(css).toContain('--iceblue: oklch(from color-mix(in srgb, var(--primary-bg-subtle) 35%, var(--white)) l calc(c * .7) h);')
+    expect(light['--nx-page-canvas']).toBe('var(--white)')
+    expect(dark['--nx-canvas']).toBe('#0e1520')
+    expect(dark['--nx-page-canvas']).toBe('var(--nx-canvas)')
+    const workspace = readFileSync(resolve(__dirname, '..', 'module-workspace.css'), 'utf8')
+    expect(workspace).toMatch(/\.main-area > \.content\s*\{[^}]*background:\s*var\(--nx-page-canvas\)/)
   })
 
   it('legacy --erp-* aliases point at --nx tokens', () => {

@@ -1804,7 +1804,10 @@ stockCategories.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var categories = await db.StockItemCategories.AsNoTracking().Where(x => x.TenantId == tenantId)
-        .OrderBy(x => x.Name).Select(x => new StockItemCategoryView(x.Id, x.Name, x.IsActive, x.CreatedAt, x.ParentCategoryId)).ToListAsync();
+        .OrderBy(x => x.Name).Select(x => new StockItemCategoryView(x.Id, x.Name, x.IsActive, x.CreatedAt, x.ParentCategoryId,
+            !db.StockItemCategories.Any(child => child.TenantId == tenantId && child.ParentCategoryId == x.Id)
+            && !db.StockItems.Any(item => item.TenantId == tenantId && item.Category != null
+                && item.Category.Trim().ToUpper() == x.Name.ToUpper()))).ToListAsync();
     return Results.Ok(categories);
 });
 stockCategories.MapPost("/", async (StockItemCategoryWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -1866,6 +1869,34 @@ stockCategories.MapPut("/{id:guid}/parent", async (Guid id, StockItemCategoryPar
         return Results.Ok(new StockItemCategoryView(category.Id, category.Name, category.IsActive, category.CreatedAt, category.ParentCategoryId));
     }
     catch (Exception ex) when (ex is SqlException { Number: 547 or 1205 or 1222 } ||
+        ex is DbUpdateException { InnerException: SqlException { Number: 547 or 1205 or 1222 } })
+    {
+        return Results.Conflict(new { error = "Kategori aynı anda değiştirildi. Listeyi yenileyip tekrar deneyin." });
+    }
+});
+stockCategories.MapDelete("/{id:guid}/permanent", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
+{
+    if (!TryGetTenantId(principal, out var tenantId) || principal.FindFirstValue("role") != "TenantAdmin") return Results.Forbid();
+    try
+    {
+        // The cards store the category name, not an FK. Lock the reference checks and removal in the same transaction.
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
+        var category = await db.StockItemCategories.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+        if (category is null) return Results.NotFound();
+        if (await db.StockItemCategories.AnyAsync(x => x.TenantId == tenantId && x.ParentCategoryId == id, ct))
+            return Results.Conflict(new { error = "Alt kategorisi bulunan kategori silinemez." });
+        if (await db.StockItemCategories.Where(c => c.TenantId == tenantId && c.Id == id)
+            .AnyAsync(c => db.StockItems.Any(item => item.TenantId == tenantId && item.Category != null
+                && item.Category.Trim().ToUpper() == c.Name.ToUpper()), ct))
+            return Results.Conflict(new { error = "Stok veya hizmet kartında kullanılan kategori silinemez. Kategoriyi pasife alabilirsiniz." });
+        db.StockItemCategories.Remove(category);
+        db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "stock-category.deleted", Resource = category.Name });
+        await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return Results.NoContent();
+    }
+    catch (Exception ex) when (ex is DbUpdateConcurrencyException or SqlException { Number: 547 or 1205 or 1222 } ||
         ex is DbUpdateException { InnerException: SqlException { Number: 547 or 1205 or 1222 } })
     {
         return Results.Conflict(new { error = "Kategori aynı anda değiştirildi. Listeyi yenileyip tekrar deneyin." });

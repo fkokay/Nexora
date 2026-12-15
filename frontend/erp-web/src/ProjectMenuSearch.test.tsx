@@ -10,9 +10,15 @@ vi.mock("./erpApi", async (importOriginal) => ({
 }));
 // Keep the real App, shell, menu, search dialog, keyboard handling and tab navigation.
 // Only the loaded screen bodies are substituted with a route probe.
-vi.mock("./WorkspacePageRouter", () => ({
-  WorkspacePageRouter: ({ page }: { page: string }) => <div data-testid="route">{page}</div>,
-}));
+vi.mock("./WorkspacePageRouter", async () => {
+  const { ListPageHeader } = await import("./list-page/ListPageHeader");
+  return {
+    WorkspacePageRouter: ({ page }: { page: string }) => <>
+      {page === "customers" && <ListPageHeader title="Cari Hesaplar" fallbackCrumbs={<nav aria-label="Konum">Cari</nav>} />}
+      <div data-testid="route">{page}</div>
+    </>,
+  };
+});
 vi.mock("./designer-canvas/DesignerCanvasHost", () => ({ default: () => null }));
 vi.mock("./WorkspaceAuthPage", () => ({ WorkspaceAuthPage: () => null }));
 vi.mock("./PlatformAdminShellPage", () => ({ PlatformAdminShellPage: () => null }));
@@ -78,6 +84,21 @@ afterEach(() => {
   sessionStorage.clear();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
+});
+
+it("renders no breadcrumb in either a slotted list heading or an unslotted workspace screen", async () => {
+  const { rail } = await setup();
+  const title = screen.getByRole("heading", { name: "Cari Hesaplar" });
+  const heading = title.closest("header")!;
+  expect(heading.querySelector("[data-nx-action-bar-slot]")).toBeTruthy();
+  expect(heading.querySelector(".nx-page-heading__crumbs")).toBeNull();
+  expect(screen.queryByRole("navigation", { name: /^(Sayfa yolu|Konum)$/ })).toBeNull();
+
+  const { input } = searchFromWorkspace(rail!, "Projeler");
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(activeRoute()).toBe(project);
+  expect(screen.getByRole("tab", { name: "Projeler" }).getAttribute("aria-selected")).toBe("true");
+  expect(document.querySelector(".workspace-breadcrumb")).toBeNull();
 });
 
 describe("Projeler global menu search", () => {
