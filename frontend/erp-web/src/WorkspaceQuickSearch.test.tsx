@@ -130,7 +130,7 @@ describe("workspace widget header toggle", () => {
     const checkIcon = (direction: "open" | "close") => {
       expect(button.textContent).toBe("");
       expect(button.children).toHaveLength(1);
-      expect(button.querySelector('svg[aria-hidden="true"]')?.classList.contains("lucide-panel-right-" + direction)).toBe(true);
+      expect(button.querySelector('svg[aria-hidden="true"]')?.classList.contains(direction === "open" ? "lucide-chevron-down" : "lucide-chevron-up")).toBe(true);
     };
 
     expect(button.title).toBe("Yan paneli aç");
