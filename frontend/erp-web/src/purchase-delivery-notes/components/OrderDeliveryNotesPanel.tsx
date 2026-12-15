@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { Link2 } from "lucide-react";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
@@ -74,7 +75,7 @@ export function OrderDeliveryNotesPanel({
                             onReceiptChange(event.target.value)
                           }
                         >
-                          <option value="">Mal kabul seçin</option>
+                          <NativeSelectEmptyOption value={receiptId}>Mal kabul seçin</NativeSelectEmptyOption>
                           {detail.receipts
                             .filter(
                               (receipt) =>

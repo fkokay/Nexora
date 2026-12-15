@@ -112,7 +112,7 @@ export function CreditMovementForm(props: Props) {
               onChange={(event) => props.onFacilityChange(event.target.value)}
               required
             >
-              <option value="">Aktif kredi seçin</option>
+              <option value="" hidden disabled>Aktif kredi seçin</option>
               {props.facilities
                 .filter((facility) => facility.status === "Active")
                 .map((facility) => (
@@ -145,11 +145,9 @@ export function CreditMovementForm(props: Props) {
               onChange={(event) => props.onAccountChange(event.target.value)}
               required
             >
-              <option value="">
-                {movementFacility
+              <option value="" hidden disabled>{movementFacility
                   ? `${movementFacility.currencyCode} hesabı seçin`
-                  : "Önce kredi seçin"}
-              </option>
+                  : "Önce kredi seçin"}</option>
               {usableAccounts.map((account) => (
                 <option key={account.id} value={account.id}>
                   {account.code} · {account.name} ·{" "}

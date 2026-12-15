@@ -648,7 +648,7 @@ export function StandaloneFulfillmentPanel({
               }}
               required
             >
-              <option value="">Depo seçin</option>
+              <option value="" hidden disabled>Depo seçin</option>
               {warehouses
                 .filter((x) => x.isActive)
                 .map((x) => (

@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { useEffect, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
 import { api, localDateString } from "./erpApi";
@@ -448,7 +449,7 @@ export function SalesDeliveriesScreen({
                       }))
                     }
                   >
-                    <option value="">Seçin</option>
+                    <NativeSelectEmptyOption value={invoiceCustomFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                     <option value="true">Evet</option>
                     <option value="false">Hayır</option>
                   </select>
@@ -981,7 +982,7 @@ export function SalesDeliveriesScreen({
                           }
                           required
                         >
-                          <option value="">Müşteri seçin</option>
+                          <option value="" hidden disabled>Müşteri seçin</option>
                           {customers
                             .filter(
                               (customer) =>

@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { activeBooleanCell } from "../../list-page/BooleanCell";
 import { Fragment, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
@@ -170,7 +171,7 @@ export function WarehouseDefinitionForm(p: Props) {
                 const control =
                   field.dataType === "Boolean" ? (
                     <select required={required(field)} disabled={readOnlyCustom} value={value} onChange={(e) => setCustom(field.code, e.target.value)}>
-                      <option value="">Seçin</option>
+                      <NativeSelectEmptyOption value={value} required={required(field)}>Seçin</NativeSelectEmptyOption>
                       <option value="true">Evet</option>
                       <option value="false">Hayır</option>
                     </select>

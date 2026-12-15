@@ -3,3 +3,14 @@
 #root .integration-queue-page.list-v2 .integration-queue-panel > .list-v2-toolbar {
   margin: 0 0 12px;
 }
+
+/* Keep page actions inside the header on narrow screens; only the grid scrolls sideways. */
+@media (max-width: 640px) {
+  #root .app-shell .integration-queue-page.list-v2 > .list-v2-heading .heading-actions {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

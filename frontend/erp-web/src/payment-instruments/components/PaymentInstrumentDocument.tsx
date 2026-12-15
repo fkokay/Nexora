@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { useRef, type Ref } from "react";
 import { DocumentSurface, type DocumentStatusTone } from "../../document-page/DocumentSurface";
 import { DocumentStatusFlow, type DocumentFlowStep } from "../../document-page/DocumentStatusFlow";
@@ -136,7 +137,7 @@ export function PaymentInstrumentDocument({
               <span>{item.direction === "Receivable" ? "Tahsilat hesabı" : "Ödeme hesabı"}</span>
               <select ref={accountSelectRef} aria-label={`${item.code} finans hesabı`} value={accountId}
                 onChange={(event) => onAccountChange(event.target.value)}>
-                <option value="">Hesap seçin</option>
+                <NativeSelectEmptyOption value={accountId}>Hesap seçin</NativeSelectEmptyOption>
                 {matchingAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currencyCode}</option>)}
               </select>
             </label>

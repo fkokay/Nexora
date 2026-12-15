@@ -567,6 +567,7 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     await openCard();
     const summary = () => document.querySelector('.tenant-page-record-header') as HTMLElement;
     await waitFor(() => expect(summary().textContent).toContain('C-1001'), T);
+    expect(summary().hasAttribute('data-customer-facts')).toBe(true);
     const summaryField = (label: string) => within(summary()).getByText(label).nextElementSibling?.textContent;
     await waitFor(() => expect(summaryField('Bakiye')).toBe('186.242,00 TRY Borç'), T);
     expect([summaryField('Vade (gün)'), summaryField('Vergi no')]).toEqual(['30', '1234567890']);

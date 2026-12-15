@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { csvExportCommand } from "./commands/gridCommands";
@@ -862,9 +863,7 @@ export default function ForeignTradePage({
                       }));
                     }}
                   >
-                    <option value="">
-                      {tr("Sipariş seçin", "Select an order")}
-                    </option>
+                    <option value="" hidden disabled>{tr("Sipariş seçin", "Select an order")}</option>
                     {orders
                       .filter(
                         (order) =>
@@ -961,7 +960,7 @@ export default function ForeignTradePage({
                       setDraft((x) => ({ ...x, incotermsCode: e.target.value }))
                     }
                   >
-                    <option value="">{tr("Seçin", "Select")}</option>
+                    <NativeSelectEmptyOption value={draft.incotermsCode} clearLabel={tr("Seçimi temizle", "Clear selection")}>{tr("Seçin", "Select")}</NativeSelectEmptyOption>
                     {incotermsCodes.map((code) => (
                       <option key={code}>{code}</option>
                     ))}

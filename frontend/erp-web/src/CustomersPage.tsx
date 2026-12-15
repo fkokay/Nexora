@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
@@ -2227,7 +2228,7 @@ function CustomersPage({
                               }))
                             }
                           >
-                            <option value="">Seçin</option>
+                            <NativeSelectEmptyOption value={customerFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                             <option value="true">Evet</option>
                             <option value="false">Hayır</option>
                           </select>

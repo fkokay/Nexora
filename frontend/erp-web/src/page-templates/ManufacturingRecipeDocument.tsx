@@ -66,7 +66,7 @@ export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string
     {message && <p role="status" className="mrd-message">{message}</p>}
     <section className="belge-fields" aria-label="Reçete alanları">{cell("Kod", recipe.code, v => edit("code", v))}{cell("Ad", recipe.name, v => edit("name", v))}
       <label>Mamul stok kartı<select aria-label="Mamul stok kartı" value={recipe.productStockItemId} onChange={e => edit("productStockItemId", e.target.value)} required>
-        <option value="">Mamul seçin</option>{recipe.productStockItemId && !activeStock.some(x => x.id === recipe.productStockItemId) && <option value={recipe.productStockItemId}>{stockLabel(recipe.productStockItemId, recipe.productName)} (pasif)</option>}
+        <option value="" hidden disabled>Mamul seçin</option>{recipe.productStockItemId && !activeStock.some(x => x.id === recipe.productStockItemId) && <option value={recipe.productStockItemId}>{stockLabel(recipe.productStockItemId, recipe.productName)} (pasif)</option>}
         {activeStock.map(x => <option key={x.id} value={x.id}>{recordLabel(x)}</option>)}</select></label>{cell("Çıktı miktarı", recipe.outputQuantity, v => edit("outputQuantity", num(v)), "number")}</section>
     <RecipeGrid title="Bileşenler" labels={["Stok kartı", "Miktar", "Fire %", "Standart maliyet"]} rows={recipe.lines} fields={["componentStockItemId", "quantity", "scrapPercent", "standardUnitCostBase"]}
       options={activeStock.map(x => ({ id: x.id, label: recordLabel(x) }))} displayValue={row => stockLabel(String(row.componentStockItemId ?? ""), typeof row.componentName === "string" ? row.componentName : undefined)}
@@ -98,7 +98,7 @@ function RecipeGrid({ title, labels, rows, fields, onRows, max = 200, options = 
           onRows(rows.map((x, ix) => ix === i ? { ...x, workCenterId: selected,
             eligibleWorkCenterIds: [...(row.eligibleWorkCenterIds as string[] ?? []).filter(x => x !== row.workCenterId), ...(selected ? [selected] : [])] } : x));
         } else update(i, field, e.target.value);
-      }} required><option value="">{field === "workCenterId" ? "İş merkezi seçin" : "Stok kartı seçin"}</option>{String(row[field] ?? "") && !options.some(x => x.id === row[field]) && <option value={String(row[field])}>{displayValue?.(row)} (pasif)</option>}{options.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+      }} required><option value="" hidden disabled>{field === "workCenterId" ? "İş merkezi seçin" : "Stok kartı seçin"}</option>{String(row[field] ?? "") && !options.some(x => x.id === row[field]) && <option value={String(row[field])}>{displayValue?.(row)} (pasif)</option>}{options.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
         : <input aria-label={`${labels[j]} ${i + 1}`} value={Array.isArray(row[field]) ? (row[field] as string[]).join(", ") : String(row[field] ?? "")} onChange={e => update(i, field, e.target.value)} />}</td>)}<td><button aria-label={`${title} satırını sil`} onClick={() => onRows(rows.filter((_, ix) => ix !== i))}>Sil</button></td></tr>)}
     {rows.length === 0 && <tr><td className="mrd-empty" colSpan={labels.length + 1}>Henüz satır yok.</td></tr>}</tbody></table></div></section>;
 }

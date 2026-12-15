@@ -702,7 +702,7 @@ export default function PurchaseInvoiceEntryPage({
             <label className="rf-span-2">
               <span>Vergi mevzuatı profili <RequiredMark /></span>
               <select value={accountingProfileCode} onChange={(e) => setAccountingProfileCode(e.target.value)} required disabled={busy}>
-                <option value="">Profil seçin</option>
+                <option value="" hidden disabled>Profil seçin</option>
                 {accountingProfiles.map((profile) => <option key={profile.profileCode} value={profile.profileCode}>{profile.name} · {profile.jurisdictionCode} · {profile.reportingStandard}</option>)}
               </select>
             </label>

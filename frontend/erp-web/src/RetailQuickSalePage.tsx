@@ -270,7 +270,7 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
   };
   const selectable=(title:string,list:Option[],key:"warehouseId"|"customerId"|"cashAccountId"|"operatorId",optional=false)=>
     <label>{title}<select aria-label={title} value={config[key]} onChange={e=>setConfig({...config,[key]:e.target.value})} required={!optional}>
-      <option value="">{optional?"Ben":"Seçin"}</option>
+      <option value="" hidden={!optional} disabled={!optional}>{optional ? "Ben" : "Seçin"}</option>
       {list.map(x=><option key={x.id} value={x.id}>{(x.code?x.code+" · ":"")+x.name}</option>)}
     </select></label>;
   const provisional=basket.map(x=>{

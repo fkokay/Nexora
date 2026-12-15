@@ -169,13 +169,26 @@ describe("Inventory report workspaces", () => {
     expect(apiMock.mock.calls.every(([, , init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 
-  it.each(["transfer", "location"] as const)("leaves the %s report on its existing route and layout", async (kind) => {
+  it.each(["transfer", "location"] as const)("uses the shared list and keeps the original endpoint for %s", async (kind) => {
     installApi(() => ({ rows: kind === "transfer" ? [{ id: "t1", code: "TR-1", transferDate: "2026-12-01", sourceWarehouseName: "Merkez", targetWarehouseName: "Şube" }] : [{ stockCode: "TR-1", locationCode: "A1" }], total: 1, totalValue: 4 }));
     const { container } = render(<InventoryReportsPage token="token" kind={kind} />, { wrapper: CommandProvider });
     await screen.findByText("TR-1");
     expect(latestReport()?.[0]).toContain("/api/warehouses/reports/" + (kind === "transfer" ? "transfers" : "locations") + "?");
     expect(container.querySelectorAll("table thead tr > th")).toHaveLength(kind === "transfer" ? 4 : 8);
-    expect(container.querySelector(".inventory-report-filters")).toBeTruthy();
-    expect(container.querySelector(".list-workspace")).toBeNull();
+    expect(container.querySelector(".inventory-report-filters")).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Filtre" })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Sayfalama" })).toBeTruthy();
+    if (kind === "transfer") {
+      await choose("Çıkış deposu", "MRK · Merkez");
+      await choose("Varış deposu", "MRK · Merkez");
+      fireEvent.change(screen.getByRole("searchbox", { name: "Transfer ara" }), { target: { value: "TR-1" } });
+      await waitFor(() => expect(latestReport()?.[0]).toMatch(/sourceWarehouseId=wh1&targetWarehouseId=wh1&q=TR-1$/));
+      expect(screen.queryByRole("combobox", { name: "Kategori" })).toBeNull();
+    } else {
+      await choose("Depo", "MRK · Merkez");
+      await waitFor(() => expect(latestReport()?.[0]).toMatch(/&warehouseId=wh1$/));
+      expect(screen.queryByRole("searchbox")).toBeNull();
+      expect(within(screen.getByText("Toplam stok değeri").closest("dl")!).getByText("4,00")).toBeTruthy();
+    }
   });
 });

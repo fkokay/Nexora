@@ -212,7 +212,7 @@ export function CreditSecuritiesPanel(props: Props) {
                 onChange={(event) => props.onFacilityChange(event.target.value)}
                 required
               >
-                <option value="">Kredi seçin</option>
+                <option value="" hidden disabled>Kredi seçin</option>
                 {props.facilities.map((facility) => (
                   <option key={facility.id} value={facility.id}>
                     {facility.code} · {facility.lenderName} ·{" "}

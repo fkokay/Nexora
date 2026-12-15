@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { authenticatedFetch } from "./authApi";
 import { useLowCodeCapabilities } from "./useLowCodeCapabilities";
@@ -368,7 +369,7 @@ export default function CustomFormsPage({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">Seçin</option>
+        <NativeSelectEmptyOption value={value} required={required}>Seçin</NativeSelectEmptyOption>
         <option value="true">Evet</option>
         <option value="false">Hayır</option>
       </select>
@@ -378,7 +379,7 @@ export default function CustomFormsPage({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">Seçin</option>
+        <NativeSelectEmptyOption value={value} required={required}>Seçin</NativeSelectEmptyOption>
         {(field.options ?? []).map((option) => (
           <option key={option}>{option}</option>
         ))}

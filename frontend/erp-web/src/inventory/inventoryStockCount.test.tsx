@@ -44,6 +44,19 @@ function install(initial:ReturnType<typeof fixture>, onApprove?:(body:unknown)=>
 beforeEach(()=>{auth.mockReset();});
 afterEach(cleanup);
 describe("physical stock count",()=>{
+  it("shows warehouse and shelf prompts without making them selectable", async()=>{
+    install(fixture());
+    await screen.findByRole("option",{name:"Merkez Hammadde"});
+    const warehouse=screen.getByLabelText<HTMLSelectElement>("Depo");
+    const shelf=screen.getByLabelText<HTMLSelectElement>("Raf");
+    expect(warehouse.options[0]).toMatchObject({textContent:"Depo seçin",hidden:true,disabled:true});
+    expect(shelf.options[0]).toMatchObject({textContent:"Raf seçin",hidden:true,disabled:true});
+    expect(shelf.disabled).toBe(true);
+    fireEvent.change(warehouse,{target:{value:"W1"}});
+    await screen.findByRole("option",{name:"A-03-02 · Raf"});
+    expect(shelf.disabled).toBe(false);
+    expect(auth.mock.calls.every(call=>!call[2]?.method)).toBe(true);
+  });
   it("distinguishes blank, zero, invalid serial fractions and missing variance reasons",async()=>{
     install(fixture());
     await screen.findByRole("option",{name:"Merkez Hammadde"});

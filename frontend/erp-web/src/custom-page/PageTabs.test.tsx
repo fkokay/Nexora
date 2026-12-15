@@ -54,6 +54,25 @@ describe('PageTabs', () => {
     await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith('Ayrıntı'));
   });
 
+  it('keeps tab and panel associations unique across saved open views', () => {
+    setup();
+    setup();
+    const buttons = screen.getAllByRole('tab');
+    const panels = screen.getAllByRole('tabpanel', { hidden: true });
+    expect(new Set(buttons.map(button => button.id)).size).toBe(6);
+    expect(new Set(panels.map(panel => panel.id)).size).toBe(6);
+    expect(buttons.map(button => document.getElementById(button.getAttribute('aria-controls')!))).toEqual(panels);
+  });
+
+  it('focuses an invalid searchable choice on a different tab after save validation', async () => {
+    const renderChoice = (id: string) => id === 'b'
+      ? <div className="tenant-page-input is-invalid"><button type="button" aria-invalid="true">Province</button></div>
+      : renderOwned(id);
+    const view = setup({ renderOwned: renderChoice });
+    view.rerender(<PageTabs id="t" tabs={tabs} defaultTab={0} renderOwned={renderChoice} errorCounts={[0,1,0]} jumpTo={{ tab: 1, signal: 1 }} style={{}} />);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Province' })));
+  });
+
   it('shows error badge', () => {
     setup({ errorCounts: [0, 2, 0] });
     const tabButtons = screen.getAllByRole('tab');

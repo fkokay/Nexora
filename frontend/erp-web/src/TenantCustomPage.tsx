@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
@@ -91,6 +92,7 @@ import { PageImage } from "./custom-page/PageImage";
 import { CompactList, compactCell } from "./custom-page/CompactList";
 import { FilterBar } from "./custom-page/FilterBar";
 import { SearchableSelect } from "./custom-page/SearchableSelect";
+import { isSelectPrompt } from "./custom-page/SearchSelectControl";
 import { applyFirstChoices, firstChoiceValue, applyClientFilters, filterChoices, filterScope, filterStorageKey, isEmptyFilterValue, loadFilterValues, parseFilterEntries, presetFromPageParams, resolveKind, saveFilterValues, EMPTY_FILTER_VALUES, type FilterBarValues, type FilterValue, type ResolvedFilter } from "./custom-page/filterBarModel";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { iterationOf, NOTHING_TO_SAVE, runSaveSequence, stepLabel, type SequenceList, type SequenceStep } from "./custom-page/saveSequence";
@@ -161,6 +163,7 @@ type PageRuntime = {
   purchaseReceiptStandard?: boolean;
   stockCardSelectStandard?: boolean;
   customerCardStandard?: boolean;
+  customerCardSummary?: boolean;
   inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void };
   compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
@@ -238,6 +241,7 @@ type PageRuntime = {
   standardListWorkspace?: StandardListWorkspace;
   workspaceListId?: string;
   stockEditorStandard?: boolean;
+  stockCardEditorHeader?: boolean;
   standardListDialogs?: boolean;
   stockCategoryInIdentity?: boolean;
   standardFormFields?: boolean;
@@ -626,7 +630,7 @@ function EmbeddedCustomForm({ form, token }: { form: EmbeddedForm; token: string
       return <label className="tenant-page-form-field" key={field.code}>
         <span>{field.label}{required && <b aria-hidden="true"> *</b>}</span>
         {field.dataType === "Boolean" ? <input type="checkbox" checked={values[field.code] === "true"} onChange={(event) => setValues((current) => ({ ...current, [field.code]: String(event.target.checked) }))} />
-          : field.dataType === "Choice" ? <select required={required} value={values[field.code] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field.code]: event.target.value }))}><option value="">Seçin</option>{(field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}</select>
+          : field.dataType === "Choice" ? <select required={required} value={values[field.code] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field.code]: event.target.value }))}><NativeSelectEmptyOption value={values[field.code] ?? ""} required={required}>Seçin</NativeSelectEmptyOption>{(field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}</select>
           : field.isMultiline ? <textarea required={required} minLength={field.minLength || undefined} maxLength={field.maxLength || undefined} placeholder={field.placeholder ?? ""} value={values[field.code] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field.code]: event.target.value }))} />
           : <input required={required} minLength={field.dataType === "Text" ? field.minLength || undefined : undefined} maxLength={field.dataType === "Text" ? field.maxLength || undefined : undefined} min={field.dataType === "Decimal" ? field.minValue ?? undefined : field.dataType === "Date" ? field.minDate ?? undefined : undefined} max={field.dataType === "Decimal" ? field.maxValue ?? undefined : field.dataType === "Date" ? field.maxDate ?? undefined : undefined} type={field.dataType === "Date" ? "date" : field.dataType === "Decimal" ? "number" : "text"} step={field.dataType === "Decimal" ? "any" : undefined} placeholder={field.placeholder ?? ""} value={values[field.code] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field.code]: event.target.value }))} />}
         {field.helpText && <small>{field.helpText}</small>}
@@ -1247,10 +1251,12 @@ export function PageInput({ component, props, raw, onChange, optionsState, style
     const orphan = current !== "" && !optionsState?.loading && !options.some((option) => option.value === current);
     // Boş değerli bir sabit seçenek (ör. "=Türkiye (varsayılan)") varsa "Seçin" eklenmez: boş değer tek seçenekle gösterilir.
     const loading = Boolean(optionsState?.loading);
-    const ownEmpty = !loading && options.some((option) => option.value === "");
+    const ownEmpty = !loading && options.find((option) => option.value === "");
+    const hasDomainEmpty = ownEmpty && !isSelectPrompt(ownEmpty.label);
+    const canClear = !rules.required && current !== "" && !loading;
     control = <select {...common} value={current} disabled={disabled || loading} onChange={(event) => onChange(event.target.value)}>
-      {!ownEmpty && <option value="">{loading ? "Yükleniyor…" : "Seçin"}</option>}
-      {options.filter((option) => !loading || option.value !== "").map((option, index) => <option key={`${index}-${option.value}`} value={option.value}>{option.label}</option>)}
+      {!hasDomainEmpty && <option value="" hidden={!canClear} disabled={!canClear}>{loading ? "Yükleniyor…" : canClear ? "Seçimi temizle" : ownEmpty ? ownEmpty.label || "Seçin" : "Seçin"}</option>}
+      {options.filter((option) => option.value !== "" || hasDomainEmpty).map((option, index) => <option key={`${index}-${option.value}`} value={option.value}>{option.label}</option>)}
       {orphan && <option value={current}>{current}</option>}
     </select>;
   } else if (inputType === "text" && props.multiline === true) {
@@ -1739,10 +1745,16 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       // Kayıt kartının yeni kayıt kipi: "Yeni <sayfa adı>", "Kaydedilmedi", değer yok (taslak 08).
       const fresh = runtime.record?.isNew === true;
       const imageItemId = raw.stockImageHeader === true ? templateText("{{kart.rows[0].id}}", runtime.scope) : undefined;
+      // Hide the three built-in facts, but keep any extra summary a firm added to its copy.
+      const stockFields = runtime.stockCardEditorHeader && component.id === "kartOzeti"
+        ? { ...raw, fields: idList(raw.fields).filter((field) =>
+          !/^(?:Kategori\s*=\s*\{\{\s*kart\.rows\[0\]\.category\s*\}\}|Ana birim\s*=\s*\{\{\s*kart\.rows\[0\]\.unitCode\s*\}\}|Durum\s*=\s*\{\{\s*kart\.rows\[0\]\.isActive\s*\}\})$/.test(field)) }
+        : raw;
       return <RecordHeader key={component.id} icon={textValue(raw.icon) || undefined} style={style} record={runtime.record ? { isNew: runtime.record.isNew } : undefined}
+        customerFacts={runtime.customerCardSummary && component.id === "kartOzeti"}
         title={fresh ? conditionalNewTitle(raw.newTitleWhen, runtime.scope) ?? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
         subtitle={fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope)}
-        fields={fresh || (runtime.stockEditorStandard && component.id === "kartOzeti") ? [] : recordHeaderFields(raw, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
+        fields={fresh ? [] : recordHeaderFields(stockFields, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
         token={imageItemId ? token : undefined} imageItemId={imageItemId}
         badgeText={!fresh && conditionHolds(raw.badgeVisibleWhen, runtime.scope, false) ? textValue(raw.badgeText) : undefined} />;
     }
@@ -2645,10 +2657,10 @@ function TemplateShellCommands({ barId, pageButtons, keepPagePrimary, children }
 }
 
 /** Sayfa içeriği: v2 tanımlarda sorguları çalıştırır, girişleri ve ızgara seçimini tutar, bağlama kapsamını kurar. v1'de bağlama yoktur. */
-function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false, onInlineGridDirty }: {
+function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, systemScreenKey, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false, onInlineGridDirty }: {
   page: PublishedPage; components: ComponentDefinition[]; queryDefinitions: ReturnType<typeof readPageQueries>; isV2: boolean;
   /** Sayfa tanımındaki kalıp (yoksa null: eski çizim). Liste yerinde tablo yoksa da eski çizim kullanılır. */
-  pageTemplate?: PageTemplate | null; token: string; previewId?: string;
+  pageTemplate?: PageTemplate | null; token: string; previewId?: string; systemScreenKey?: string;
   adaptDeliveryOverride?: boolean;
   onInlineGridDirty?: (dirty: boolean) => void;
   /** Sayfanın çalışma sekmesi anahtarı ve "Sayfa aç" eyleminin verdiği parametreler (`{{sayfa.parametre.<ad>}}`). */
@@ -4528,6 +4540,15 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const recordLayout = isV2 && pageTemplate?.name === "record" && hasRecordSlot(components)
     ? layoutRecordTemplate(components.filter((component) => !ownedInputs.has(component.id) && !dialogOwned.has(component.id) && !rowOwned.has(component.id) && !headerOwned.has(component.id)))
     : null;
+  const stockEditorStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create";
+  // Published copies of the stock editor retain the system screen key, but may have a different code.
+  // Apply the stock-card presentation only to the canonical record layout, not Studio or custom pages.
+  const stockCardEditorHeader = stockEditorStandard || (!previewId && !onCanvas
+    && systemScreenKey === "inventory-stock-create" && page.source === "override"
+    && recordLayout?.summary?.id === "kartOzeti"
+    && recordLayout.head.some((component) => component.id === "kimlikKarti"
+      && idList(component.props?.inputs).includes("kategori")));
+
   const recordParam = recordLayout ? recordKeyParam(components, queryDefinitions) : null;
   // Serbest gövde: bölümler sırayla (ya da sekmelerinde), üyeler bölümün `members`'ından; bölümü olmayan sayfa eski biçimde çizilir.
   const freeLayout = isV2 && pageTemplate?.name === "free" && hasFreeSlot(components)
@@ -4551,14 +4572,17 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
     refreshStockCardGrid: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create" && rights.view
       ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
-    stockCardSelectStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
+    stockCardSelectStandard: stockCardEditorHeader,
     customerCardStandard,
+    customerCardSummary: recordLayout?.summary?.id === "kartOzeti" && (customerCardStandard || (!previewId && !onCanvas
+      && systemScreenKey === "customer-create" && page.source === "override")),
     inventoryCategoryView: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-categories" && queryById.ustKategoriKaydet?.operation === "stok.kategori.ustDegistir"
       ? { tree: categoryTree, change: setCategoryTree } : undefined,
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
-    stockEditorStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create",
-    stockCategoryInIdentity: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create"
+    stockEditorStandard,
+    stockCardEditorHeader,
+    stockCategoryInIdentity: stockCardEditorHeader
       && Boolean(recordLayout?.head.some((component) => component.id === "kimlikKarti" && idList(component.props?.inputs).includes("kategori"))),
     standardFormFields: !previewId && !onCanvas && page.source === "standard",
     standardListDialogs: !previewId && !onCanvas && page.source === "standard" && !!listLayout,
@@ -5359,6 +5383,6 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     {allowPublishedPageWidgets && <WorkspaceCustomPageWidgets />}
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
-    <PageBody key={`${page.id}:${page.revision}:${paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
+    <PageBody key={`${page.id}:${page.revision}:${paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
   </main>;
 }

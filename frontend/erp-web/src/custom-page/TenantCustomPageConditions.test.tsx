@@ -203,6 +203,17 @@ describe('TenantCustomPage koşullar, doğrulama ve sekmeler', () => {
     expect([...ulke.options].map((option) => [option.value, option.textContent])).toEqual([['', 'Türkiye (varsayılan)'], ['TR', 'Türkiye'], ['DE', 'Almanya']]);
     const tur = screen.getByLabelText('Tür') as HTMLSelectElement;
     expect([...tur.options].map((option) => option.textContent)).toEqual(['Seçin', 'Alıcı', 'Satıcı']);
+    expect(tur.options[0].hidden).toBe(true);
+    expect(tur.options[0].disabled).toBe(true);
+    expect(ulke.options[0].disabled).toBe(false);
+    fireEvent.change(tur, { target: { value: 'A' } });
+    expect(tur.value).toBe('A');
+    expect(tur.options[0].textContent).toBe('Seçimi temizle');
+    expect(tur.options[0].hidden).toBe(false);
+    fireEvent.change(tur, { target: { value: '' } });
+    expect(tur.value).toBe('');
+    expect(tur.options[0].textContent).toBe('Seçin');
+    expect(tur.options[0].hidden).toBe(true);
   });
 
   it('formCard inputs keep their label name when another kept-alive page has the same component ids', async () => {

@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { localizedText } from "./locale";
@@ -134,9 +135,7 @@ function ModuleInvokePanel({
             value={action}
             onChange={(event) => setAction(event.target.value)}
           >
-            <option value="">
-              {localizedText("Eylem seçin", "Select an action")}
-            </option>
+            <option value="" hidden disabled>{localizedText("Eylem seçin", "Select an action")}</option>
             {(item.manifest?.menuEntries || []).map((entry) => (
               <option key={entry.code} value={entry.code}>
                 {entry.label} · {entry.code}
@@ -896,7 +895,7 @@ export function TenantModuleScreen({
                         }))
                       }
                     >
-                      <option value="">Seçin</option>
+                      <NativeSelectEmptyOption value={String(formValues[field.code] ?? "")} required={field.required}>Seçin</NativeSelectEmptyOption>
                       {(field.options || []).map((option) => (
                         <option value={option} key={option}>
                           {option}

@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import React, { useEffect, useState } from "react";
 import type * as AppTypes from "./erp-types";
 import { api, localDateString } from "./erpApi";
@@ -799,7 +800,7 @@ export function SalesInvoiceModal({
                                   }))
                                 }
                               >
-                                <option value="">Seçin</option>
+                                <NativeSelectEmptyOption value={customFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
                                 <option value="true">Evet</option>
                                 <option value="false">Hayır</option>
                               </select>
@@ -1072,7 +1073,7 @@ export function SalesInvoiceModal({
                         onChange={(e) => setFinancialAccountId(e.target.value)}
                         required
                       >
-                        <option value="">Hesap seçin</option>
+                        <option value="" hidden disabled>Hesap seçin</option>
                         {eligibleAccounts.map((a) => (
                           <option key={a.id} value={a.id}>
                             {a.code} · {a.name} (

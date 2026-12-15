@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { Eye, GripVertical, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
@@ -543,7 +544,7 @@ export function CustomFormBuilder(props: Props) {
                                   onUpdateField(index, { visibleWhenValue: event.target.value })
                                 }
                               >
-                                <option value="">Değer seçin</option>
+                                <NativeSelectEmptyOption value={field.visibleWhenValue ?? ""}>Değer seçin</NativeSelectEmptyOption>
                                 {choices.map((choice) => (
                                   <option key={choice.value} value={choice.value}>{choice.label}</option>
                                 ))}
@@ -606,7 +607,7 @@ export function CustomFormBuilder(props: Props) {
                                 value={field.requiredWhenValue ?? ""}
                                 onChange={(event) => onUpdateField(index, { requiredWhenValue: event.target.value })}
                               >
-                                <option value="">Değer seçin</option>
+                                <NativeSelectEmptyOption value={field.requiredWhenValue ?? ""}>Değer seçin</NativeSelectEmptyOption>
                                 {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
                               </select>
                             ) : (

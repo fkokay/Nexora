@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { Plus, Zap } from "lucide-react";
 import type {
   Condition,
@@ -118,7 +119,7 @@ export function RuleBuilder({
             value={workflowCode}
             onChange={(event) => onWorkflowChange(event.target.value)}
           >
-            <option value="">Akış seçin</option>
+            <NativeSelectEmptyOption value={workflowCode}>Akış seçin</NativeSelectEmptyOption>
             {publishedWorkflows.map((flow) => (
               <option value={flow.code} key={flow.id}>
                 {flow.name} · v{flow.version}

@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import type { Ref } from "react";
 import {
   formatAmount,
@@ -168,7 +169,7 @@ export function PaymentInstrumentSidePanel({
                   value={accountId}
                   onChange={(event) => onAccountChange(event.target.value)}
                 >
-                  <option value="">Hesap seçin</option>
+                  <NativeSelectEmptyOption value={accountId}>Hesap seçin</NativeSelectEmptyOption>
                   {matchingAccounts.map((account) => (
                     <option key={account.id} value={account.id}>
                       {account.name} · {account.currencyCode}

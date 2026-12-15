@@ -1,3 +1,4 @@
+import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { useState } from "react";
 import { X } from "lucide-react";
 import type {
@@ -306,7 +307,7 @@ export function BankStatementDetailPanel({
                                     onLineMatchChange(line.id, event.target.value);
                                   }}
                                 >
-                                  <option value="">Defter hareketi seçin</option>
+                                  <NativeSelectEmptyOption value={lineMatches[line.id] || ""}>Defter hareketi seçin</NativeSelectEmptyOption>
                                   {candidates.map((candidate) => (
                                     <option key={candidate.id} value={candidate.id}>
                                       {formatDate(candidate.transactionDate)} · {candidate.direction === "Inflow" ? "Giriş" : "Çıkış"} ·{" "}

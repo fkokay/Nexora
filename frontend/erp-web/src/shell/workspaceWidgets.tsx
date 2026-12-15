@@ -31,6 +31,8 @@ const documentRoutes = new Set([
 export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string } | { kind: "published-page" };
 
 export function workspacePageUsesWidgets(page: string, params: PageParams, signal?: WorkspaceWidgetSignal): boolean {
+  // General Settings owns its whole workspace; it must not mount the reference widget rail.
+  if (page === "settings") return false;
   if (recordEditors.has(page)) return params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;
   if (nativeEditors.has(page) || requestCreateKind(page) || projectIdFromPage(page)) return false;
   const readOnlyDocument = !!params.id && signal?.kind === "read-only-document" && params.id === signal.id;
