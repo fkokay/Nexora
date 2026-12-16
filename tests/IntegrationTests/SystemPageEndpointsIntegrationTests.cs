@@ -214,10 +214,13 @@ public sealed class SystemPageEndpointsIntegrationTests
         Assert.True(JsonNode.DeepEquals(save, Component(Definition(copy), "yeniTeklifPenceresi")["props"]));
 
         var preview = await client.GetFromJsonAsync<JsonElement>($"/api/system-pages/{quotes}/new-items");
-        Assert.Equal(4, preview.GetProperty("standardVersion").GetInt32());
+        Assert.Equal(5, preview.GetProperty("standardVersion").GetInt32());
         Assert.Equal(3, preview.GetProperty("baseVersion").GetInt32());
         var keys = preview.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("key").GetString()).ToArray();
-        Assert.Equal(10, keys.Length);
+        Assert.Equal(13, keys.Length);
+        Assert.Contains("component:teklifBagliBelgeBilgileri", keys);
+        Assert.Contains("component:teklifTalebiAc", keys);
+        Assert.Contains("component:teklifSiparisiAc", keys);
         Assert.All(indicators, indicator => Assert.Contains($"component:{indicator}", keys));
 
         await using var scope = app.Services.CreateAsyncScope();
