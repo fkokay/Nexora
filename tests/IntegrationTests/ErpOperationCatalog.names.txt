@@ -16,6 +16,7 @@ cari.gruplar
 cari.guncelle
 cari.ilceler
 cari.iller
+cari.listeDovizleri
 cari.listele
 cari.olustur
 cari.ozelAlanDegerleri

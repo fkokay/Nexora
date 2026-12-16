@@ -80,6 +80,7 @@ it("keeps the exact attempted allocation and idempotency id after an unknown res
   fireEvent.click(screen.getByLabelText("AI-2026-0014 belgesini seç"));
   fireEvent.click(submit());
   await screen.findByText(/Sonuç doğrulanamadı/);
+  expect(sessionStorage.length).toBe(0);
   first.unmount();
   mount();
   fireEvent.click(await screen.findByRole("button", { name: "Aynı Eşleştirmeyi Yeniden Dene" }));

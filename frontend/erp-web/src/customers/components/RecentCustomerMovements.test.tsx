@@ -54,7 +54,7 @@ describe("Cari kartın son hareketleri", () => {
       expect(mocked).toHaveBeenCalledTimes(1);
       fireEvent.click(open);
       expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ detail: {
-        page: "sales-invoices", params: { invoiceId }, replace: false, legacy: true,
+        page: "sales-invoice-view", params: { id: invoiceId }, replace: false,
       } }));
     } finally {
       window.removeEventListener(OPEN_PAGE_EVENT, navigate);

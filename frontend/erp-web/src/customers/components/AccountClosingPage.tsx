@@ -35,11 +35,22 @@ function pendingKey(token: string, tenantId: string) {
     return typeof subject === "string" && subject && tenantId ? "nexora.account-closing.v1:" + tenantId + ":" + subject : "";
   } catch { return ""; }
 }
+// Retain the exact ambiguous request for a same-tab retry, not in browser storage.
+const pendingAttempts = new Map<string, { body: Attempt; expires: number }>();
+const pendingTtl = 15 * 60 * 1000;
 function getPending(key: string): Attempt | null {
-  try {
-    const body: Attempt | null = key ? JSON.parse(sessionStorage.getItem(key) || "null") : null;
-    return body?.requestId && body.customerId && scopeFor[body.sourceKind] && body.sourceId && body.lines?.length ? body : null;
-  } catch { return null; }
+  const entry = pendingAttempts.get(key);
+  if (entry && entry.expires > Date.now()) return entry.body;
+  pendingAttempts.delete(key);
+  return null;
+}
+function rememberPending(key: string, body: Attempt) {
+  if (!key) return;
+  const expires = Date.now() + pendingTtl;
+  pendingAttempts.set(key, { body, expires });
+  window.setTimeout(() => {
+    if (pendingAttempts.get(key)?.expires === expires) pendingAttempts.delete(key);
+  }, pendingTtl);
 }
 export default function AccountClosingPage({ token, tenantId, locale, onDirty }: {
   token: string; tenantId: string; locale: Locale; onDirty: (dirty: boolean) => void;
@@ -49,8 +60,8 @@ export default function AccountClosingPage({ token, tenantId, locale, onDirty }:
   const fmt = new Intl.NumberFormat(en ? "en-US" : "tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const valueText = (n: number) => fmt.format(n / 100);
   const pathCustomer = usePageParams(ACCOUNT_CLOSING_PAGE).customerId ?? "";
-  const storage = pendingKey(token, tenantId);
-  const [attempt, setAttempt] = useState(() => getPending(storage));
+  const pendingScope = pendingKey(token, tenantId);
+  const [attempt, setAttempt] = useState(() => getPending(pendingScope));
   const [customerId, setCustomerId] = useState(attempt?.customerId ?? pathCustomer);
   const [party, setParty] = useState<Party | null>(null);
   const [search, setSearch] = useState("");
@@ -213,10 +224,10 @@ export default function AccountClosingPage({ token, tenantId, locale, onDirty }:
     if (!body) return;
     writing.current = true; setSaving(true); setError(""); setNotice("");
     setAttempt(body);
-    try { if (storage) sessionStorage.setItem(storage, JSON.stringify(body)); } catch { /* State still prevents a second request id. */ }
+    rememberPending(pendingScope, body);
     const unlock = () => {
       setAttempt(null);
-      try { if (storage) sessionStorage.removeItem(storage); } catch { /* Browser storage unavailable. */ }
+      pendingAttempts.delete(pendingScope);
     };
     try {
       const saved = await api<{ id: string; requestId: string }>(endpoint, token, {
@@ -231,7 +242,7 @@ export default function AccountClosingPage({ token, tenantId, locale, onDirty }:
         if (status === 404 || status === 409) setDocs({});
         setError(failure instanceof Error ? failure.message : t("Eşleştirme kaydedilemedi.", "Matching could not be saved."));
         setRevision(n => n + 1);
-      } else setError(t("Sonuç doğrulanamadı. Aynı eşleştirmeyi güvenle yeniden deneyebilirsiniz.", "The result could not be verified. You can safely retry the same matching."));
+      } else setError(t("Sonuç doğrulanamadı. Bu ekranda aynı eşleştirmeyi yeniden deneyebilirsiniz. Sayfa yenilendiyse önce Geçmiş bölümünü kontrol edin.", "The result could not be verified. You can retry the same matching here. If you reloaded the page, check History before submitting again."));
     } finally { writing.current = false; setSaving(false); }
   }
   const labelFor = (kind: string) => kind === "SupplierPayment" ? t("Tedarikçiye ödeme", "Supplier payment")

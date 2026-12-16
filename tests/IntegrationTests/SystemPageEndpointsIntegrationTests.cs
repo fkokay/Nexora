@@ -185,7 +185,7 @@ public sealed class SystemPageEndpointsIntegrationTests
 
         var clean = await client.GetFromJsonAsync<JsonElement>(published);
         Assert.Equal("standard", clean.GetProperty("source").GetString());
-        Assert.Equal(4, clean.GetProperty("standardVersion").GetInt32());
+        Assert.Equal(5, clean.GetProperty("standardVersion").GetInt32());
         Assert.Equal(indicators, IndicatorIds(Definition(clean)));
 
         var custom = JsonNode.Parse(SystemPageStandards.Restrict(standard, 3))!;
