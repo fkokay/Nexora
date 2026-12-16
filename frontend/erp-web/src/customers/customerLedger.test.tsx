@@ -115,7 +115,7 @@ describe('Cari Hesap Hareketleri (taslak 03 ekstre)', () => {
 });
 
 describe('Belgeye git (taslak 28)', () => {
-  it('shows the document kind and number and opens its legacy screen in a new tab; a manual movement has none', async () => {
+  it('shows the document kind and number and opens modern invoice detail in a new tab; a manual movement has none', async () => {
     const opened: WorkspaceOpenRequest[] = [];
     const listen = (event: Event) => opened.push((event as CustomEvent<WorkspaceOpenRequest>).detail);
     window.addEventListener(OPEN_PAGE_EVENT, listen);
@@ -126,8 +126,8 @@ describe('Belgeye git (taslak 28)', () => {
       fireEvent.click(within(collection).getByRole('button', { name: 'Belgeye git ›' }));
       fireEvent.click(within(collection).getByRole('button', { name: 'THS-7' }));
       expect(opened).toEqual([
-        { page: 'sales-invoices', params: { invoiceId: 'inv1', tab: 'transactions' }, replace: false, legacy: true },
-        { page: 'sales-invoices', params: { invoiceId: 'inv1', tab: 'transactions' }, replace: false, legacy: true },
+        { page: 'sales-invoice-view', params: { id: 'inv1', tab: 'transactions' }, replace: false, legacy: undefined },
+        { page: 'sales-invoice-view', params: { id: 'inv1', tab: 'transactions' }, replace: false, legacy: undefined },
       ]);
       const manual = screen.getByText('Hatalı fiyat').closest('tr')!;
       const button = within(manual).getByRole('button', { name: 'Belgeye git ›' }) as HTMLButtonElement;

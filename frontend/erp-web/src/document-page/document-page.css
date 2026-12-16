@@ -51,6 +51,22 @@
 .doc-surface-heading-identity > .doc-surface-title { flex: 1 1 auto; }
 .doc-surface-heading-identity .doc-surface-party { max-width: 100%; }
 .doc-surface > .doc-surface-head .doc-surface-side { margin-inline-start: 0; }
+/* Compact invoice identity: the back control and the type/number share a single flat header. */
+#root .doc-surface > .doc-surface-head--compact {
+  padding: 6px 0 10px;
+  background: var(--doc-paper);
+}
+.doc-surface-head--compact .doc-surface-heading-identity { align-items: center; }
+#root .app-shell .doc-surface .doc-surface-head--compact .doc-surface-back {
+  align-self: center;
+  margin: 0;
+}
+.doc-surface-head--compact .doc-surface-eyebrow { font-weight: 550; }
+.doc-surface-head--compact .doc-surface-party { font-size: 14px; }
+@container nx-page-heading (max-width: 560px) {
+  #root .doc-surface-head--compact .nx-page-heading__title { display: grid; gap: 2px; }
+}
+
 
 .doc-surface > .nx-action-bar-slot:not(:empty) { padding-top: 0; margin: 0 0 12px; }
 #root .app-shell .doc-surface .doc-surface-back {

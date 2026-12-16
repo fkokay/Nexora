@@ -70,6 +70,8 @@ export type BelgeDocument = {
   doc: DocView; amounts: DocumentAmounts; allowedTransitions: string[]; activity: ActivityRow[]; activityStartedLate: boolean; approval: DocumentApproval | null;
   /** Bu belgeden şimdi yaratılabilen sonraki belgeler (modelin `creations` kodları). */
   allowedCreations: string[];
+  salesRelations?: { requestId?: string; requestCode?: string; orderId?: string; orderCode?: string; quoteId?: string; quoteCode?: string };
+  purchaseReceipts?: unknown[];
 };
 
 export type PreviewLine = {
@@ -311,6 +313,11 @@ export function normalizeDocument(binding: DocumentBinding, raw: RawDocument): B
     },
     amounts: raw.amounts, allowedTransitions: raw.allowedTransitions, activity: raw.activity, activityStartedLate: raw.activityStartedLate,
     approval: raw.approval ?? null, allowedCreations: raw.allowedCreations ?? [],
+    ...(binding.code === "satis.teklif" ? { salesRelations: {
+      requestId: str(entity.salesRequestId), requestCode: str(entity.salesRequestCode),
+      orderId: str(entity.salesOrderId), orderCode: str(entity.salesOrderCode),
+    } } : binding.code === "satis.siparis" ? { salesRelations: { quoteId: str(entity.quoteId), quoteCode: str(entity.quoteCode) } } : {}),
+    ...(binding.code === "satinalma.siparis" && Array.isArray(entity.receipts) ? { purchaseReceipts: entity.receipts } : {}),
   };
 }
 

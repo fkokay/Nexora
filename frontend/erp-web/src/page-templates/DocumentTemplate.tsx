@@ -1,4 +1,9 @@
 import { api } from "../erpApi";
+import AdvancedDataGrid from "../AdvancedDataGrid";
+import { CommerceDetailGridContext } from "../document-detail/CommerceDetailGridContext";
+import { DocumentLinesHeader } from "../document-page/DocumentLinesHeader";
+import { DetailTabs } from "../document-detail/DocumentDetailLayout";
+import { DETAIL_DOCUMENT_LABELS, DocumentRelatedPanel, type DetailDocumentCode } from "./DocumentRelatedPanel";
 import { WorkspacePageLoading } from "../shell/WorkspacePageLoading";
 import { createElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { DateInput } from "../custom-page/DateInput";
@@ -22,6 +27,7 @@ import {
 import { loadQuotePrefill } from "./quoteFromRequest";
 import { fieldEditable, isEditable, visibleColumns, type BelgeComponent, type BelgeLayout } from "./documentTemplateModel";
 import { useDocumentCalculation } from "./useDocumentCalculation";
+import { estimateOrderBeforeCustomer } from "./orderDraftEstimate";
 import { INVOICE_RECOVERY_ACTION, INVOICE_RECOVERY_HELP, useStandaloneInvoicePosting } from "./standaloneInvoiceRetry";
 import "./page-templates.css";
 
@@ -138,19 +144,22 @@ function Mark({ id }: { id: string | null }) {
  * `previewState` verilirse (Studio tuvali) modelden örnek belge çizilir. `isPreview`: kayıt ve geçişler gönderilmez.
  */
 export function DocumentTemplate<C extends BelgeComponent>({ document: documentCode, layout, token, orderId, isPreview, previewState, title,
-  salesRequestId, createSupplierId, onSaved, onOpenDocument, renderExtra, onRecordTitle }: {
+  salesRequestId, createSupplierId, createCustomerId, onSaved, onOpenDocument, renderExtra, onRecordTitle }: {
   document: string; layout: BelgeLayout<C>; token?: string; orderId: string | null; isPreview: boolean; previewState?: string | null;
   title: string; onSaved?: (id: string) => void;
   /** Yeni satış teklifinin doldurulacağı satış talebi (`salesRequestId` sayfa parametresi). */
   salesRequestId?: string | null;
   /** Supplier from Cari Hesaplar; only for a new purchase order or invoice. */
   createSupplierId?: string | null;
+  createCustomerId?: string | null;
   /** Belgeden belge yeni belgeyi açar: belgeyi gösteren sayfanın anahtarı ve yeni belgenin kimliği. */
   onOpenDocument?: (pageKey: string, id: string) => void; renderExtra?: (components: C[]) => ReactNode;
   /** Kayıtlı belgenin adı (belge kodu): çalışma sekmesi ve sayfa yolu "Yeni …" sayfa adı yerine bunu gösterir. */
   onRecordTitle?: (title: string | null) => void;
 }) {
   const fieldIdPrefix = useId();
+  const [detailSelection, setDetailSelection] = useState<{ id: string | null; tab: "information" | "related" }>({ id: null, tab: "information" });
+  const detailTab = detailSelection.id === orderId ? detailSelection.tab : "information";
   const [model, setModel] = useState<DocumentModel | null>(null);
   const known = bindingOf(documentCode);
   // Bilinmeyen model yükleme hatasıyla biter; sipariş bağı yalnız kancaların boş kalmaması için tutulur.
@@ -235,29 +244,33 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     if (returned && orderId && !sample && !dirty && !busy) setReload((n) => n + 1);
   }, [active, orderId, sample, dirty, busy]);
 
-  const supplierShortcut = !isPreview && !sample && !orderId && !doc &&
-    (documentCode === "satinalma.siparis" || documentCode === "satinalma.fatura") ? createSupplierId : null;
+  const purchaseShortcut = documentCode === "satinalma.siparis" || documentCode === "satinalma.fatura";
+  const saleShortcut = documentCode === "satis.siparis" || documentCode === "satis.fatura";
+  const supplierShortcut = !isPreview && !sample && !orderId && !doc
+    ? (purchaseShortcut ? createSupplierId : saleShortcut ? createCustomerId : null) : null;
   const [handledSupplier, setHandledSupplier] = useState<string | null>(null);
   const supplierPending = !!supplierShortcut && supplierShortcut !== handledSupplier && !dirty;
   useEffect(() => {
     if (!supplierShortcut || handledSupplier === supplierShortcut || loading || loadError) return;
     if (dirty) {
       setHandledSupplier(supplierShortcut);
-      setMessage({ tone: "info", text: "Açık taslak korunuyor. Başka bir tedarikçiyle başlamak için önce bu taslağı kapatın." });
+      setMessage({ tone: "info", text: purchaseShortcut ? "Açık taslak korunuyor. Başka bir tedarikçiyle başlamak için önce bu taslağı kapatın." : "Açık taslak korunuyor. Başka bir müşteriyle başlamak için önce bu taslağı kapatın." });
       return;
     }
     const ctrl = new AbortController();
     const notAvailable = () => {
       if (ctrl.signal.aborted) return;
       setHandledSupplier(supplierShortcut);
-      setMessage({ tone: "info", text: "Tedarikçi otomatik seçilemedi. Belgeden aktif bir tedarikçi seçin." });
+      setMessage({ tone: "info", text: purchaseShortcut ? "Tedarikçi otomatik seçilemedi. Belgeden aktif bir tedarikçi seçin." : "Müşteri otomatik seçilemedi. Belgeden aktif bir müşteri seçin." });
     };
     void api<{ id?: string; code?: string; name?: string; type?: string; isActive?: boolean; currencyCode?: string }>(
       `/api/customers/${encodeURIComponent(supplierShortcut)}`, token, { signal: ctrl.signal },
     ).then((row) => {
       if (ctrl.signal.aborted) return;
       const currencyCode = currencyCodeOf(row?.currencyCode);
-      if (row?.id !== supplierShortcut || row.isActive !== true || (row.type !== "Supplier" && row.type !== "Both") || !row.name || !currencyCode) {
+      const typeAllowed = purchaseShortcut ? row?.type === "Supplier" || row?.type === "Both"
+        : row?.type === "Customer" || row?.type === "Both" || row?.type === "Dealer";
+      if (row?.id !== supplierShortcut || row.isActive !== true || !typeAllowed || !row.name || !currencyCode) {
         notAvailable();
         return;
       }
@@ -266,7 +279,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       setHandledSupplier(supplierShortcut);
     }).catch(notAvailable);
     return () => ctrl.abort();
-  }, [supplierShortcut, handledSupplier, loading, loadError, dirty, token]);
+  }, [supplierShortcut, handledSupplier, loading, loadError, dirty, token, purchaseShortcut]);
 
   const status = doc?.doc.status ?? "Draft";
   const documentCanEdit = binding.kind === "inventory-transfer" ? !doc : isEditable(status);
@@ -279,12 +292,15 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const headerValues = { code: header.code, customerId: header.customerId, salespersonEmployeeId: header.salespersonEmployeeId,
     currencyCode: header.currencyCode, values: header.values, prospectCustomerName: header.prospectCustomerName, requestId: requestId.current };
   const awaitingInvoiceCustomer = standaloneInvoice && !header.customerId;
+  const newSalesOrder = documentCode === "satis.siparis" && !orderId && !sample && !isPreview;
+  const awaitingOrderCustomer = newSalesOrder && !header.customerId;
   const linesToCalculate = lines.filter((line, index): line is PreviewLineRequest => !!line &&
-    (!awaitingInvoiceCustomer || String(grid.rows[index].cells.unitPrice ?? "").trim() !== ""));
+    (!(awaitingInvoiceCustomer || awaitingOrderCustomer) || String(grid.rows[index].cells.unitPrice ?? "").trim() !== ""));
+  const orderEstimate = awaitingOrderCustomer && dirty ? estimateOrderBeforeCustomer(linesToCalculate) : null;
   const calculationInput = linesToCalculate.length ? binding.previewBody(headerValues, linesToCalculate) : null;
   const calculation = useDocumentCalculation(binding, calculationInput, token, editable && dirty && !sample);
   // A draft invoice must not retain a provisional or a prior customer's total after any input changes.
-  const preview: OrderPreview | null = dirty ? (standaloneInvoice ? calculation.currentResult : calculation.result) : null;
+  const preview: OrderPreview | null = dirty ? (awaitingOrderCustomer ? orderEstimate : standaloneInvoice || newSalesOrder ? calculation.currentResult : calculation.result) : null;
   // Değişiklik yoksa tutarlar kayıttan, değişiklik varsa yalnız sunucu hesabından gelir (hesap gelene kadar "—").
   const lineAmounts = useMemo(() => {
     const map: Record<string, Record<string, number>> = {};
@@ -364,7 +380,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   };
   const explainSalesCurrency = documentCode === "satis.siparis" || documentCode === "satis.teklif";
   const currentPreview = calculation.currentResult;
-  const documentCurrency = currencyCodeOf(currentPreview?.currencyCode) || currencyCodeOf(header.currencyCode);
+  const documentCurrency = currencyCodeOf(currentPreview?.currencyCode) || orderEstimate?.currencyCode || currencyCodeOf(header.currencyCode);
   const previewRates = new Map(currentPreview?.lines.map((line) => [line.rowKey, line]));
   const priceHint = (column: GridColumn, draft: GridDraft) => {
     if (column.code !== "unitPrice") return;
@@ -590,15 +606,11 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       <div className="belge-field-control">{control}{definition.linkPage && canEdit && linkId && <button type="button" className="belge-field-open" aria-label={`${label} kaydını aç`} title="Kaydı aç" onClick={openLink}><ExternalLink size={14} /></button>}</div></div>;
   };
 
-  return <div className={`belge-template-page is-${layout.density}`} data-belge-status={status}>
-    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={statusBadge} crumbs={[]} actions={actions}>
-      {head}
-      {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">
-      {INVOICE_RECOVERY_HELP}
-      {pendingInvoice.customerLabel && <span> {pendingInvoice.customerLabel} • {String(pendingInvoice.body.invoiceDate)}</span>}
-    </div>}
-    {standaloneInvoice && invoicePosting.error && <div className="belge-message is-error" role="alert">{invoicePosting.error}</div>}
-    {message && <div className={`belge-message is-${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.text}</div>}
+  const detailDocumentCode = !isPreview && !sample && orderId && doc?.doc.id === orderId && Object.hasOwn(DETAIL_DOCUMENT_LABELS, documentCode)
+    ? documentCode as DetailDocumentCode : null;
+  const detailLabel = detailDocumentCode ? DETAIL_DOCUMENT_LABELS[detailDocumentCode] : null;
+  const showRelated = detailDocumentCode !== null && detailTab === "related";
+  const informationPanel = <>
       {renderExtra && layout.above.length > 0 && renderExtra(layout.above)}
       <Mark id={layout.ids.fields} />
       <section className="belge-fields" aria-label="Başlık alanları">{layout.fields.map(field)}</section>
@@ -618,9 +630,34 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       <Mark id={layout.ids.lines} />
       {/* Hesap hatası satırların üstünde gösterilir: ızgaraya verilirse tablo kaybolur ve hatalı değer düzeltilemez. */}
       {calculation.error && <div className="belge-message is-error" role="alert">{calculation.error}</div>}
-      <EditableGrid id="belge-satirlar" title="Satırlar" addPlacement="header"
+      {detailDocumentCode && !documentCanEdit ? (
+        <section className="tenant-page-grid nx-record-grid-frame" data-grid="belge-satirlar">
+          <DocumentLinesHeader title="Satırlar" addLabel="Satır ekle" disabled onAdd={() => {}} />
+          <p className="tenant-page-disabled-reason">{stateLabel(status)} belgenin satırları değişmez.</p>
+          <div className="tenant-page-embedded-grid">
+            <AdvancedDataGrid gridId={detailDocumentCode + "-saved-lines"} aria-label="Belge satırları" hideSearch hideFilters embedded workspaceSettings
+              clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false}>
+              <thead><tr>{gridColumns.map((column) => <th key={column.code} className={column.inputType === "calc" || column.inputType === "number" ? "belge-read-number" : undefined}>{column.label}</th>)}</tr></thead>
+              <tbody>{grid.rows.map((row) => <tr key={row.key}>{gridColumns.map((column) => {
+                const raw = row.cells[column.code];
+                const calc = column.inputType === "calc";
+                const numeric = calc || column.inputType === "number";
+                const display = calc ? calcText(column, row)
+                  : column.inputType === "lookup" ? row.labels?.[column.code] || raw
+                  : column.inputType === "checkbox" ? raw ? "Evet" : "Hayır"
+                  : raw;
+                const sort = calc ? lineAmounts[row.key]?.[column.code] : numeric && typeof raw === "string" && raw !== "" ? Number(raw) : undefined;
+                return <td key={column.code} className={numeric ? "belge-read-number" : undefined}
+                  data-grid-sort-value={typeof sort === "number" && Number.isFinite(sort) ? sort : undefined}>{String(display || "—")}</td>;
+              })}</tr>)}
+              {!grid.rows.length && <tr><td colSpan={gridColumns.length} className="tenant-report-state">Henüz satır yok.</td></tr>}</tbody>
+            </AdvancedDataGrid>
+          </div>
+        </section>
+      ) : (
+      <EditableGrid recordGridFrame={detailDocumentCode !== null} id="belge-satirlar" title="Satırlar" addPlacement="header"
         description={explainSalesCurrency
-          ? `${documentCode === "satis.siparis" ? "Sipariş" : "Teklif"} para birimi: ${documentCurrency || "henüz belirlenmedi"}. Birim fiyatı satırın para biriminde girin.`
+          ? `${orderEstimate ? "Ön hesap" : documentCode === "satis.siparis" ? "Sipariş" : "Teklif"} para birimi: ${documentCurrency || "henüz belirlenmedi"}. Birim fiyatı satırın para biriminde girin.`
           : undefined}
         hintFor={explainSalesCurrency ? priceHint : undefined} mode="list" columns={gridColumns} state={grid} sourceRows={[]} rowKey="lineNumber"
         dispatch={(action) => { if (action.type !== "add") { setDirty(true); requestId.current = crypto.randomUUID(); } dispatch(action); }} errors={{}} fixedRowLabel="" addLabel="Satır ekle"
@@ -633,6 +670,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
             required={column.rules.required} disabled={!editable} onChange={field.picker.onChange} /> : null;
         }}
         pickerLabel={(column, value, draft) => draft?.labels?.[column.code] ?? value} calcText={calcText} />
+      )}
       <div className="belge-bottom">
         {layout.activity && <section className="belge-activity" aria-label="İşlem günlüğü"><h3>İşlem günlüğü</h3>
           {doc?.activityStartedLate && <p className="belge-note">Bu {binding.noun} günlük tutulmaya başlamadan önce oluşturuldu.</p>}
@@ -642,6 +680,10 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         </section>}
         <Mark id={layout.ids.summary} />
         <section className="belge-totals" aria-label="Toplamlar" aria-busy={calculation.pending || undefined}><h3>Toplamlar</h3>
+          {awaitingOrderCustomer && linesToCalculate.length > 0 && <p className="belge-note" role="status">
+            {orderEstimate ? `Stok döviziyle ön hesap (${orderEstimate.currencyCode}). Kesin tutar için müşteri seçin.`
+              : "Sipariş dövizi ve toplamı için müşteri seçin."}
+          </p>}
           {awaitingInvoiceCustomer && <p className="belge-note" role="status">
             {preview
               ? `Stok döviziyle ön hesap (${preview.currencyCode}). Fatura tutarı için aktif bir müşteri seçin.`
@@ -661,8 +703,25 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
         </section>
       </div>
       {renderExtra && layout.below.length > 0 && renderExtra(layout.below)}
+  </>;
+  return <CommerceDetailGridContext.Provider value={!!detailDocumentCode}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={detailDocumentCode ? true : undefined}>
+    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={statusBadge} crumbs={[]} actions={actions}>
+      {head}
+      {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">
+      {INVOICE_RECOVERY_HELP}
+      {pendingInvoice.customerLabel && <span> {pendingInvoice.customerLabel} • {String(pendingInvoice.body.invoiceDate)}</span>}
+    </div>}
+    {standaloneInvoice && invoicePosting.error && <div className="belge-message is-error" role="alert">{invoicePosting.error}</div>}
+    {message && <div className={`belge-message is-${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.text}</div>}
+      {detailLabel && <DetailTabs label="Belge detay bölümleri" value={detailTab}
+        onChange={(tab) => setDetailSelection({ id: orderId, tab })}
+        tabs={[{ key: "information", label: detailLabel }, { key: "related", label: "İlgili Belgeler" }]} />}
+      {detailLabel ? <div className="belge-detail-panel" hidden={showRelated} role="tabpanel" aria-label={detailLabel}>{informationPanel}</div> : informationPanel}
+      {showRelated && doc && <div role="tabpanel" aria-label="İlgili Belgeler">
+        <DocumentRelatedPanel key={doc.doc.id} documentCode={detailDocumentCode} document={doc} token={token} onOpenDocument={onOpenDocument} />
+      </div>}
     </PageShell>
-  </div>;
+  </div></CommerceDetailGridContext.Provider>;
 }
 
 /** Studio tuvalinin kullandığı durum seçeneği; DesignerCanvasHost bu değeri `previewState` mesajından alır. */

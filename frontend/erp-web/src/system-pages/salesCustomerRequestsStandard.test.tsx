@@ -114,6 +114,13 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
 
   it('opens the request named by the requestId page parameter', async () => {
     h.setup(respond, { params: { requestId: R1 } });
-    expect(await screen.findByRole('dialog', { name: /Satış talebi · ST-0011/ }, T)).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: /Satış talebi · ST-0011/ }, T);
+    const details = within(dialog);
+    expect(details.getByRole('tab', { name: 'Talep Bilgileri' }).getAttribute('aria-selected')).toBe('true');
+    expect(details.getByRole('table', { name: 'Talep satırları' }).classList.contains('advanced-grid-table')).toBe(true);
+    fireEvent.click(details.getByRole('tab', { name: 'İlgili Belgeler' }));
+    expect(details.queryByRole('table', { name: 'Talep satırları' })).toBeNull();
+    expect(await details.findByText('Bu talepten henüz teklif hazırlanmadı.', {}, T)).toBeTruthy();
+    expect(h.writes()).toEqual([]);
   });
 });

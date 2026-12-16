@@ -103,9 +103,13 @@ const SalesDeliveriesScreenPage = lazy(
 );
 const SupplierOrdersPage = lazy(() => import("./SupplierOrdersPage"));
 const PurchaseInvoicesPage = lazy(() => import("./PurchaseInvoicesPage"));
+const PurchaseInvoiceViewPage = lazy(() => import("./purchasing/PurchaseInvoiceViewPage"));
+const SalesInvoiceViewPage = lazy(() => import("./sales/SalesInvoiceViewPage"));
 const PurchaseReceiptsPage = lazy(() => import("./PurchaseReceiptsPage"));
 const SalesReturnsPage = lazy(() => import("./SalesReturnsPage"));
 const RequestCreatePage = lazy(() => import("./request-create/RequestCreatePage"));
+const AccountClosingPage = lazy(() => import("./customers/components/AccountClosingPage"));
+const CustomerFreeReceiptPage = lazy(() => import("./customers/components/CustomerFreeReceiptPage"));
 const ContractCreatePage = lazy(() => import("./request-create/ContractCreatePage"));
 const SalesCustomerRequestsPage = lazy(() => import("./sales-customer-requests/SalesCustomerRequestsPage"));
 const PurchaseReturnsPage = lazy(() => import("./PurchaseReturnsPage"));
@@ -194,6 +198,11 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   // with the alias tab's page params. Without the required param (a tab restored after reload) it stays on the legacy screen.
   const aliasMap = systemPages && canBeSystemPageAlias(key) ? systemPages : undefined;
   const aliasParams = usePageParams(aliasMap ? key : undefined);
+  if (key === "purchase-invoice-view") return <PurchaseInvoiceViewPage token={props.token} />;
+  if (key === "sales-invoice-view") return <SalesInvoiceViewPage token={props.token} role={props.tenant.role} />;
+  if (key === "customer-account-closing") return <AccountClosingPage key={props.tenant.id} token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
+  if (key === "customer-free-receipt" || key === "supplier-free-payment") return <CustomerFreeReceiptPage key={props.tenant.id} token={props.token}
+    tenantId={props.tenant.id} locale={props.locale} outgoing={key === "supplier-free-payment"} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
   if (createKind) {
     const dirty = (value: boolean) => props.onFormDirty?.(key, value);
     return createKind === "contract"
@@ -241,7 +250,8 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   if (!systemPages || !isBuiltInPageKey(key) || !canBeSystemPage(key)) return <LegacyPageRouter {...props} />;
   if (systemPages.status === "loading")
     return <WorkspacePageLoading locale={props.locale} />;
-  if (systemPages.legacy.has(key))
+  const legacyInvoiceListRetired = key === "sales-purchase-invoices" || key === "sales-invoices";
+  if (!legacyInvoiceListRetired && systemPages.legacy.has(key))
     return (
       <>
         <LegacyScreenBar onBack={() => systemPages.closeLegacy(key)} />
@@ -254,7 +264,7 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
         token={props.token}
         systemScreenKey={key}
         onInlineGridDirty={key === "inventory-units" ? (dirty) => props.onFormDirty?.(key, dirty) : undefined}
-        onOpenLegacy={() => systemPages.openLegacy(key)}
+        onOpenLegacy={legacyInvoiceListRetired ? undefined : () => systemPages.openLegacy(key)}
         onSystemPageMissing={() => systemPages.dropScreen(key)}
       />
     );

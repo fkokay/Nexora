@@ -517,3 +517,45 @@ html[data-theme="dark"] .dd-tabs { --dd-link: var(--nx-primary-strong); }
 }
 #root .app-shell :is(.doc-surface, .doc-form) button.dd-related-link:hover,
 #root .app-shell :is(.doc-surface, .doc-form) button.dd-related-link:focus-visible { text-decoration: underline; }
+
+/* Invoice detail lines use the grid header directly; pagination stays in the footer. */
+#root .app-shell .invoice-lines-no-tools .advanced-grid > .advanced-grid-toolbar { display: none; }
+
+
+/* The invoice section owns the single frame; the embedded grid contributes internal dividers only. */
+#root .app-shell :is(.dd-box, .dd-section) .advanced-grid[data-commerce-detail] > :is(.advanced-grid-toolbar, .advanced-grid-scroll, .advanced-grid-footer, .list-workspace-pager) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+}
+#root .app-shell :is(.dd-box, .dd-section) .advanced-grid[data-commerce-detail] > :is(.advanced-grid-footer, .list-workspace-pager) {
+  border-block-start: 1px solid var(--dd-line) !important;
+}
+#root .app-shell .dd-section:has(> :is(.tenant-page-embedded-grid, .dd-grid) > .advanced-grid[data-commerce-detail]) {
+  padding: 0;
+}
+#root .app-shell .dd-section:has(> :is(.tenant-page-embedded-grid, .dd-grid) > .advanced-grid[data-commerce-detail]) > .dd-section-head {
+  margin: 0;
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--dd-line);
+}
+#root .app-shell .dd-section .advanced-grid[data-commerce-detail] > .advanced-grid-toolbar {
+  padding-inline: 10px;
+}
+#root .app-shell .dd-section .advanced-grid[data-commerce-detail] > :is(.advanced-grid-footer, .list-workspace-pager) {
+  border-end-start-radius: calc(var(--nx-radius-card) - 1px) !important;
+  border-end-end-radius: calc(var(--nx-radius-card) - 1px) !important;
+}
+/* A short detail grid needs a row count, not disabled paging buttons. */
+#root .advanced-grid[data-commerce-detail] .list-workspace-pagination:not(:has(button:not(:disabled))) { display: none; }
+#root .advanced-grid[data-commerce-detail] .list-workspace-pager > .tenant-page-pager-range { margin-inline-start: auto; }
+#root .advanced-grid[data-commerce-detail] .advanced-grid-footer .advanced-grid-pagination:not(:has(button:not(:disabled))) { display: none; }
+
+/* The previous padded sections used negative margins; the new flush grid does not. */
+#root .app-shell .doc-surface.doc-detail .dd-section > :is(.tenant-page-embedded-grid, .dd-grid):has(> .advanced-grid[data-commerce-detail]) {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}

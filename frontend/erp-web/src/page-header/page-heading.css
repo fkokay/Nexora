@@ -194,3 +194,37 @@ html[data-theme="dark"] #root .nx-page-heading { --nx-heading-title: var(--nx-te
 #root .nx-page-heading--record [data-customer-facts] > .tenant-page-record-header-actions {
   grid-column: 1 / -1;
 }
+
+/* Customer identity: one compact pair, with the same rhythm in edit and view. */
+#root .nx-page-heading--record .tenant-page-record-header-title.has-customer-identity {
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cari-heading-identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.cari-heading-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 0;
+  min-block-size: 25px;
+  padding: 2px 7px;
+  border: 1px solid var(--nx-line);
+  border-radius: 6px;
+  background: var(--nx-surface);
+  color: var(--nx-text);
+  font-size: 11px;
+  line-height: 1.3;
+}
+.cari-heading-chip svg { flex: none; }
+.cari-heading-code > span { color: var(--nx-muted); white-space: nowrap; }
+.cari-heading-code > strong { overflow-wrap: anywhere; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cari-heading-status { background: transparent; color: var(--nx-muted); font-weight: 650; }
+.cari-heading-status[data-active="true"] { background: var(--nx-ok-bg); color: var(--nx-ok); }

@@ -163,6 +163,8 @@ describe('Depolar definition screen', () => {
     expect(calls('GET', /^\/api\/warehouses\/w1\/custom-fields$/)).toHaveLength(1);
     // Lokasyonlar: the warehouse's locations, read-only, with the parent shown as a child row.
     const card = within(pane()).getByRole('region', { name: 'Lokasyonlar' });
+    expect(within(card).getByRole('table', { name: 'Depo lokasyonları' }).closest('.advanced-grid')).not.toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Kod' })).toBeNull();
     expect(within(card).getAllByRole('row').map((row) => row.textContent)).toEqual([
       'KodAdDurum',
       'A-01Raf AAktif',

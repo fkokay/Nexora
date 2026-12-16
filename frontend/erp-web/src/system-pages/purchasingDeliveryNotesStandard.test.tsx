@@ -117,6 +117,10 @@ describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
     await waitFor(() => expect(h.gets(`/api/purchasing/delivery-notes/${N1}`).length).toBeGreaterThan(0), T);
     const dialog = await screen.findByRole('dialog', {}, T);
     expect(dialog.textContent).toContain('IRS-0001');
+    expect(within(dialog).getByRole('tab', { name: 'İrsaliye Bilgileri' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'İlgili Belgeler' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Siparişi aç' }, T));
+    await waitFor(() => expect(h.state.navigations[0]).toMatchObject({ page: 'purchase-order-document', params: { id: PO } }), T);
     expect(h.writes()).toEqual([]);
   });
 

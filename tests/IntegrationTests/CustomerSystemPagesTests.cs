@@ -30,7 +30,7 @@ public sealed class CustomerSystemPagesTests
         "cari.listele", "cari.getir", "cari.olustur", "cari.guncelle", "cari.pasifeAl", "cari.aktifEt", "cari.bakiye", "cari.adresleri",
         "cari.anaFirmaSecenekleri", "cari.gruplar", "cari.ozelAlanTanimlari", "cari.ozelAlanDegerleri", "cari.ozelAlanKaydet", "cari.iller",
         "cari.ilceler", "cari.adres.ekle", "cari.adres.guncelle", "cari.adres.pasifeAl", "cari.adres.aktifEt", "cari.ekstre", "cari.sayaclar",
-        "cari.dovizler", "cari.fiyatListeleri", "cari.acikFaturalar"
+        "cari.dovizler", "cari.listeDovizleri", "cari.fiyatListeleri", "cari.acikFaturalar"
     ];
 
     private static readonly string[] AddressParameters =
@@ -50,16 +50,16 @@ public sealed class CustomerSystemPagesTests
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-            CustomerAccount Row(Guid tenantId, string code, string name, CounterpartyType type = CounterpartyType.Customer, bool active = true, string? tax = null) =>
-                new() { TenantId = tenantId, Code = code, Name = name, Type = type, IsActive = active, CurrencyCode = "TRY", TaxNumber = tax };
+            CustomerAccount Row(Guid tenantId, string code, string name, CounterpartyType type = CounterpartyType.Customer, bool active = true, string? tax = null, string currency = "TRY") =>
+                new() { TenantId = tenantId, Code = code, Name = name, Type = type, IsActive = active, CurrencyCode = currency, TaxNumber = tax };
             db.CustomerAccounts.AddRange(
                 Row(tenant, "120.01.011", "A İlker Metal", tax: "1200100021"),
-                Row(tenant, "120.01.012", "B İlker Rulman", tax: "1200100022"),
+                Row(tenant, "120.01.012", "B İlker Rulman", tax: "1200100022", currency: "EUR"),
                 Row(tenant, "120.01.013", "C Işık Plastik"),
                 Row(tenant, "120.01.014", "D İlker Ambalaj", active: false),
-                Row(tenant, "320.01.011", "E İlker Tedarik", CounterpartyType.Supplier),
+                Row(tenant, "320.01.011", "E İlker Tedarik", CounterpartyType.Supplier, currency: "CHF"),
                 Row(tenant, "120.01.015", "F Kuzey Makine", tax: "9876543210"),
-                Row(other, "120.01.016", "G İlker Diğer Firma"));
+                Row(other, "120.01.016", "G İlker Diğer Firma", currency: "GBP"));
             await db.SaveChangesAsync();
         }
 
@@ -87,8 +87,21 @@ public sealed class CustomerSystemPagesTests
         Assert.Equal(["120.01.012"], (await List(scopeQuery + "&q=1200100022")).Codes);
         Assert.Empty((await List(scopeQuery + "&q=9876543210")).Codes);
         Assert.Equal(6, (await List(Term("  "))).Total);
+        var eur = await List(scopeQuery + "&currencyCode=%20eur%20&page=1&pageSize=1");
+        Assert.Equal(1, eur.Total);
+        Assert.Equal(["120.01.012"], eur.Codes);
+        Assert.Empty((await List(scopeQuery + "&currencyCode=EUR&page=2&pageSize=1")).Codes);
+        Assert.Equal(0, (await List("currencyCode=GBP")).Total); // Only the other company uses GBP.
+        async Task<string[]> CurrencyChoices()
+        {
+            using var json = await client.GetFromJsonAsync<JsonDocument>("/api/customers/list-currency-options");
+            return json!.RootElement.EnumerateArray().Select(x => x.GetProperty("code").GetString()!).ToArray();
+        }
+        Assert.Equal(["CHF", "EUR", "TRY"], await CurrencyChoices());
         ErpOperationCatalogTests.SetIdentity(client, RowUser, "TenantUser");
         Assert.Equal(3, (await List(Term("ilker"))).Total); // Two active + one inactive visible customer only.
+        Assert.Equal(["EUR", "TRY"], await CurrencyChoices()); // Supplier-only CHF is not visible to the row-restricted user.
+        Assert.Empty((await List("currencyCode=CHF")).Codes);
     }
 
     [Fact]
@@ -106,10 +119,34 @@ public sealed class CustomerSystemPagesTests
         Assert.Equal(8, update.Below);
         Assert.True(SystemPageUpdates.TryApply(update, current, customized));
         Assert.False(SystemPageUpdates.TryApply(update, current, customized));
-        Assert.Equal(["type|select|row|type|Özel cari türü", "status|select|row|status|Durum", "codeOrName|text|row|codeOrName|Cari kodu veya ünvan"],
+        Assert.Equal(["type|select|row|type|Özel cari türü", "status|select|row|status|Durum", "currencyCode|select|row|currencyCode|Döviz|listeDovizleri:code:code:label", "codeOrName|text|row|codeOrName|Cari kodu veya ünvan"],
             filters.Select(x => x!.GetValue<string>()).ToArray());
         Assert.Equal("{{suzgec.codeOrName}}", (string?)Parameter(customized, "cariler", "codeOrName")["binding"]);
         Assert.Equal("{{suzgec.q}}", (string?)Parameter(customized, "cariler", "q")["binding"]);
+    }
+
+    [Fact]
+    public void Currency_filter_upgrade_preserves_custom_filters_and_adds_the_options_query_once()
+    {
+        const string filter = "currencyCode|select|row|currencyCode|Döviz|listeDovizleri:code:code:label";
+        var standard = SystemPageStandards.All["customers"];
+        var update = Assert.Single(standard.Updates, x => x.Id == "cari-doviz");
+        var current = Definition("customers");
+        var customized = (JsonObject)current.DeepClone();
+        var filters = Props(customized, "suzgec")["filters"]!.AsArray();
+        filters.RemoveAt(filters.Count - 1);
+        filters[1] = "type|select|row|type|Özel cari türü";
+        var queries = customized["queries"]!.AsArray();
+        var list = queries.OfType<JsonObject>().Single(q => (string?)q["id"] == "cariler");
+        var parameters = list["parameters"]!.AsArray();
+        parameters.Remove(parameters.OfType<JsonObject>().Single(p => (string?)p["name"] == "currencyCode"));
+        queries.Remove(queries.OfType<JsonObject>().Single(q => (string?)q["id"] == "listeDovizleri"));
+        Assert.True(SystemPageUpdates.TryApply(update, current, customized));
+        Assert.False(SystemPageUpdates.TryApply(update, current, customized));
+        Assert.Equal("type|select|row|type|Özel cari türü", filters[1]!.GetValue<string>());
+        Assert.Equal(filter, filters[filters.Count - 1]!.GetValue<string>());
+        Assert.Equal("{{suzgec.currencyCode}}", (string?)Parameter(customized, "cariler", "currencyCode")["binding"]);
+        Assert.Single(queries.OfType<JsonObject>(), q => (string?)q["operation"] == "cari.listeDovizleri");
     }
 
     // ---- Catalog ----
@@ -135,7 +172,7 @@ public sealed class CustomerSystemPagesTests
 
         var list = Op("cari.listele");
         Assert.Equal(("GET", "/api/customers", "items"), (list.Method, list.Route, list.Result.RowsPath));
-        Assert.Equal(new[] { "q", "codeOrName", "type", "status", "page", "pageSize" }, list.Parameters.Select(x => x.Name));
+        Assert.Equal(new[] { "q", "codeOrName", "type", "status", "currencyCode", "includeLedgerTotals", "page", "pageSize" }, list.Parameters.Select(x => x.Name));
         Assert.Equal(new[] { "page", "pageSize", "totalCount" }, list.Result.MetaPaths);
         Assert.Equal(("GET", "/api/customers/counts", "record"), (Op("cari.sayaclar").Method, Op("cari.sayaclar").Route, Op("cari.sayaclar").Result.Shape));
         Assert.Equal(new[] { "totalCount", "activeCount", "inactiveCount", "customerCount", "supplierCount", "bothCount", "dealerCount",
@@ -705,7 +742,7 @@ public sealed class CustomerSystemPagesTests
 
     [Theory]
     // Satış & cari 1. dalga: customers v3 (Liste), customer-create v2 (Kayıt kartı), customer-ledger v3 (Liste) kalıplarına çizildi.
-    [InlineData("customers", "Cari Hesaplar", 8)]
+    [InlineData("customers", "Cari Hesaplar", 10)]
     [InlineData("customer-create", "Yeni Cari Kart", 8)]
     [InlineData("customer-ledger", "Cari Hesap Hareketleri", 3)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
@@ -728,7 +765,13 @@ public sealed class CustomerSystemPagesTests
         Assert.Equal(fields.Where(x => x.Key != "actions").Select(x => x.Key), view.Fields.Keys);
         Assert.Equal("isActive", view.Fields["status"]);
         var props = Props("customers", "liste");
-        Assert.Equal(fields.Where(x => x.DefaultVisible && x.Key != "actions").Select(x => view.Fields[x.Key]), Strings(props["columns"]));
+        string[] financeColumns = ["ledgerBalanceText", "ledgerDebitText", "ledgerCreditText"];
+        var columns = Strings(props["columns"]);
+        Assert.Equal(fields.Where(x => x.DefaultVisible && x.Key != "actions").Select(x => view.Fields[x.Key]),
+            columns.Where(x => !financeColumns.Contains(x, StringComparer.Ordinal)));
+        Assert.Equal(financeColumns, columns.Where(x => financeColumns.Contains(x, StringComparer.Ordinal)));
+        Assert.Equal(financeColumns, Strings(props["optionalColumns"]).Where(x => financeColumns.Contains(x, StringComparer.Ordinal)));
+        Assert.All(fields.Where(x => financeColumns.Contains(x.Key, StringComparer.Ordinal)), x => Assert.False(x.DefaultVisible));
         var labels = Strings(props["columnLabels"]).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);
         foreach (var field in fields.Where(x => x.Key != "actions")) Assert.Equal(field.Label, labels[view.Fields[field.Key]]);
         Assert.Equal(("server", 25), ((string)props["paging"]!, (int)props["pageSize"]!));
@@ -737,7 +780,7 @@ public sealed class CustomerSystemPagesTests
         Assert.Equal("{{suzgec.type}}", Binding("customers", "cariler", "type"));
         Assert.Equal("{{suzgec.status}}", Binding("customers", "cariler", "status"));
         // Tür ve durum süzgeç alanının satırında; Pasif göstergesi süzgeç alanının Durum süzgecini süzer.
-        Assert.Equal(new[] { "codeOrName|text|row|codeOrName|Cari kodu veya ünvan", "type|select|row|type|Cari türü", "status|select|row|status|Durum" },
+        Assert.Equal(new[] { "codeOrName|text|row|codeOrName|Cari kodu veya ünvan", "type|select|row|type|Cari türü", "status|select|row|status|Durum", "currencyCode|select|row|currencyCode|Döviz|listeDovizleri:code:code:label" },
             Strings(Props("customers", "suzgec")["filters"]));
         Assert.Equal(("suzgec.status", "Inactive"), ((string)Props("customers", "pasifGostergesi")["filterInput"]!, (string)Props("customers", "pasifGostergesi")["filterValue"]!));
         Assert.Equal("{{suzgec.q}}", Binding("customers", "sayaclar", "q"));

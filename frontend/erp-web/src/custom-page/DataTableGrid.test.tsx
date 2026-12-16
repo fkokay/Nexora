@@ -320,7 +320,10 @@ describe('DataTableGrid satır işlemleri sütunu', () => {
     try {
       const run = vi.fn();
       render(<Harness formats={{ kod: 'code', miktar: 'number', durum: 'status' }} rowActions={actions(run)} />);
-      await waitFor(() => expect(buttons()).toEqual(['Aç', '⋯']));
+      await waitFor(() => expect(within(cell()).getAllByRole('button')).toHaveLength(2));
+      expect(within(cell()).getByRole('button', { name: 'Aç' })).toBeTruthy();
+      const overflow = within(cell()).getByRole('button', { name: 'Satır işlemleri' });
+      expect(overflow.querySelectorAll('svg[aria-hidden="true"] circle')).toHaveLength(3);
       expect(parseFloat(header().style.width)).toBeLessThanOrEqual(100);
       fireEvent.click(within(cell()).getByRole('button', { name: 'Satır işlemleri' }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'İptal et' }));

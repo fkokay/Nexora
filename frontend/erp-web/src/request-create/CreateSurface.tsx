@@ -10,8 +10,8 @@ import "./request-create.css";
 
 export type Locale = "tr" | "en";
 
-export function CreateSurface({ title, locale, busy, blocked, dirty, error, clearError, notice, primary, onSubmit, onCancel, onDraft, onClear, children }: {
-  title: string; locale: Locale; busy: boolean; blocked?: boolean; dirty: boolean; error: string; clearError: () => void;
+export function CreateSurface({ title, subtitle, titleIcon, locale, busy, blocked, dirty, error, clearError, notice, primary, onSubmit, onCancel, onDraft, onClear, formClassName, children }: {
+  title: string; subtitle?: string; titleIcon?: ReactNode; locale: Locale; formClassName?: string; busy: boolean; blocked?: boolean; dirty: boolean; error: string; clearError: () => void;
   notice?: string; primary: string; onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void; onDraft?: () => void; onClear?: () => void; children: ReactNode;
 }) {
@@ -81,12 +81,12 @@ export function CreateSurface({ title, locale, busy, blocked, dirty, error, clea
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, busy]);
   return (
-    <form className="nx-create-document" ref={form} onSubmit={onSubmit} aria-label={title}>
+    <form className={formClassName ? "nx-create-document " + formClassName : "nx-create-document"} ref={form} onSubmit={onSubmit} aria-label={title}>
       <PageHeadingFrame
         className="nx-create-document-heading"
         identity={<div className="nx-create-title">
-          <button type="button" className="nx-create-back" aria-label={en ? "Back to list" : "Listeye dön"} disabled={busy} onClick={() => void discard(onCancel)}><ArrowLeft size={24} aria-hidden="true" /></button>
-          <h1>{title}</h1>
+          {titleIcon ? <span className="nx-create-title-icon" aria-hidden="true">{titleIcon}</span> : <button type="button" className="nx-create-back" aria-label={en ? "Back to list" : "Listeye dön"} disabled={busy} onClick={() => void discard(onCancel)}><ArrowLeft size={24} aria-hidden="true" /></button>}
+          {subtitle ? <div><h1>{title}</h1><p className="nx-closing-subtitle">{subtitle}</p></div> : <h1>{title}</h1>}
         </div>}
         actions={<div className="nx-create-actions">
           <button type="button" className="secondary nx-create-cancel" disabled={busy} onClick={() => void discard(onCancel)}>{en ? "Cancel" : "Vazgeç"}</button>

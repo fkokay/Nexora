@@ -1,0 +1,86 @@
+/* Native purchase invoice: one document grid, a compact reading lane and a balanced summary. */
+#root .purchase-invoice-record.doc-surface > .doc-surface-aside {
+  inline-size: clamp(270px, 19vw, 336px);
+  min-inline-size: 0;
+}
+#root .purchase-invoice-record .purchase-invoice-metrics {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+#root .purchase-invoice-record .purchase-invoice-metrics > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+}
+#root .purchase-invoice-record .purchase-invoice-metrics > div + div {
+  border-block-start: 1px solid var(--dd-line, var(--nx-line));
+}
+#root .purchase-invoice-record .purchase-invoice-metrics dt {
+  color: var(--nx-muted);
+  font-size: 12px;
+}
+#root .purchase-invoice-record .purchase-invoice-metrics dd {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+#root .purchase-invoice-record .purchase-invoice-metrics .is-outstanding { color: var(--nx-warn); }
+#root .app-shell .purchase-invoice-record .dd-lines .dd-stock small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
+#root .purchase-invoice-record :is(.dd-num, .dd-totals dd) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#root .app-shell .purchase-invoice-record .dd-lines-wrap.tenant-page-embedded-grid .advanced-grid {
+  border-inline: 0;
+  border-bottom: 0;
+  border-radius: 0;
+}
+#root .purchase-invoice-record .tenant-page-embedded-grid .list-workspace-page-size > select + svg {
+  display: none;
+}
+#root .purchase-invoice-record .tenant-page-embedded-grid .list-workspace-settings summary::-webkit-details-marker {
+  display: none;
+}
+@media (min-width: 721px) {
+  #root .purchase-invoice-record .tenant-page-embedded-grid .list-workspace-pager > .tenant-page-pager-range {
+    margin-inline-start: auto;
+  }
+}
+#root .purchase-invoice-record [data-nx-action-bar-slot] :is([data-command="filter"], [data-command="export"])[aria-disabled="true"] {
+  display: none;
+}
+@media (max-width: 1060px) {
+  #root .purchase-invoice-record.doc-surface > .doc-surface-aside { inline-size: auto; }
+}
+
+/* PageDialog supplies the only title, action row and outer frame. Keep the native form's validation and status. */
+#root .purchase-invoice-transaction-dialog .record-form {
+  min-block-size: 0;
+  background: transparent;
+}
+#root .purchase-invoice-transaction-dialog .record-form > .rf-toolbar { display: none; }
+#root .purchase-invoice-transaction-dialog .record-form .rf-form { padding: 0; }
+#root .purchase-invoice-transaction-dialog .record-form .rf-error { margin: 0 0 12px; }
+#root .purchase-invoice-transaction-dialog .record-form .rf-status {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#root .purchase-invoice-transaction-dialog .prf-return-form .ledger-list { max-inline-size: 100%; }
+#root .purchase-invoice-transaction-dialog .prf-return-form .ledger-list table { min-inline-size: 620px; }
+@media (max-width: 540px) {
+  #root .purchase-invoice-transaction-dialog .record-form .rf-identity.prf-identity-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

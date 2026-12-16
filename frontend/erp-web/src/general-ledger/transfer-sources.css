@@ -105,7 +105,7 @@
 }
 #root .general-ledger-panel.list-v2 .ledger-transfer-preview-table {
   width: 100%;
-  margin: 12px 0 0;
+  margin: 0;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12.5px;
@@ -124,12 +124,24 @@
 #root .general-ledger-panel.list-v2 .ledger-transfer-preview-table :is(th, td):first-child { width: 50%; text-align: left; }
 #root .general-ledger-panel.list-v2 .ledger-transfer-preview-table td:first-child b { display: block; font-weight: 500; }
 #root .general-ledger-panel.list-v2 .ledger-transfer-preview-table td:first-child small { display: block; color: var(--nx-muted); font-size: 11.5px; overflow-wrap: anywhere; }
-#root .general-ledger-panel.list-v2 .ledger-transfer-preview-table tfoot :is(th, td) { border-bottom: 0; font-weight: 600; }
+#root .general-ledger-panel.list-v2 .ledger-transfer-preview-grid { margin-top: 12px; min-width: 0; }
+#root .general-ledger-panel.list-v2 .ledger-transfer-preview-totals {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 7px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#root .general-ledger-panel.list-v2 .ledger-transfer-preview-totals > strong { text-align: left; }
 #root .general-ledger-panel.list-v2 .ledger-transfer-preview-balance {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin: 12px 0 0;
+  margin: 0;
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.45;
@@ -138,7 +150,7 @@
 #root .general-ledger-panel.list-v2 .ledger-transfer-preview-balance.is-ready { color: var(--nx-ok); }
 #root .general-ledger-panel.list-v2 .ledger-transfer-preview-balance.is-blocked { color: var(--nx-bad); }
 #root .general-ledger-panel.list-v2 .ledger-transfer-confirm {
-  margin: 12px 0 0;
+  margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--nx-line);
   border-radius: var(--nx-radius-control, 6px);

@@ -3,7 +3,7 @@
   "title": "Satış Talepleri",
   "description": "Müşteriden gelen ürün talepleri; talepten satış teklifi hazırlanır.",
   "module": "Satış & cari",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -102,6 +102,7 @@
       "since": 1,
       "label": "Talep detayı penceresi",
       "requires": [
+        "component:talepSekmeleri",
         "component:detayDuzenleDugmesi",
         "component:detayIptalDugmesi",
         "component:detayTeklifDugmesi",
@@ -118,6 +119,7 @@
         "query:talep"
       ]
     },
+    "component:talepSekmeleri": { "since": 4, "label": "Talep sekmeleri", "requires": ["component:satirTablosu", "component:teklifTablosu"] },
     "component:satirTablosu": {
       "since": 1,
       "label": "Talep satırları tablosu",
@@ -663,9 +665,7 @@
           "size": "xl",
           "title": "Satış talebi · {{talep.rows[0].code}}",
           "contains": [
-            "talepBasligi",
-            "satirTablosu",
-            "teklifTablosu",
+            "talepBasligi", "talepSekmeleri",
             "detayTeklifDugmesi",
             "detayDuzenleDugmesi",
             "detayIptalDugmesi"
@@ -696,12 +696,13 @@
           "slot": "dialog"
         }
       },
+      {"id": "talepSekmeleri", "type": "tabs", "name": "talepSekmeleri", "props": {"tabs": ["Talep Bilgileri=satirTablosu", "İlgili Belgeler=teklifTablosu"], "slot": "dialog"}},
       {
         "id": "satirTablosu",
         "type": "dataTable",
         "name": "satirTablosu",
         "props": {
-          "title": "Talep satırları",
+          "showExport": false, "showPivot": false, "showCsv": false, "showSelectedExport": false, "title": "Talep satırları",
           "query": "satirlar",
           "columns": [
             "lineNumber",
@@ -729,7 +730,7 @@
         "type": "dataTable",
         "name": "teklifTablosu",
         "props": {
-          "title": "Bu talepten hazırlanan teklifler",
+          "showExport": false, "showPivot": false, "showCsv": false, "showSelectedExport": false, "title": "Bu talepten hazırlanan teklifler",
           "query": "teklifler",
           "columns": [
             "code",
@@ -1388,6 +1389,7 @@
   },
   "updates": [
     {"id": "taslak-31", "label": "Aç komutu ve Kaydet ve Yeni", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "yeniPenceresi", "prop": "saveAndNew", "from": [null]}]},
-    {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 3, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "talepler", "names": ["status", "dateFrom", "dateTo", "neededByFrom", "neededByTo"]}]}
+    {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 3, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "talepler", "names": ["status", "dateFrom", "dateTo", "neededByFrom", "neededByTo"]}]},
+    {"id": "detail-tabs", "label": "Belge ve ilgili kayıtlar ortak sekme düzenine alındı", "below": 4, "set": [{"component": "detayPenceresi", "prop": "contains", "from": [["talepBasligi", "satirTablosu", "teklifTablosu", "detayTeklifDugmesi", "detayDuzenleDugmesi", "detayIptalDugmesi"]]}, {"component": "satirTablosu", "prop": "showExport", "from": [null]}, {"component": "satirTablosu", "prop": "showPivot", "from": [null]}, {"component": "satirTablosu", "prop": "showCsv", "from": [null]}, {"component": "satirTablosu", "prop": "showSelectedExport", "from": [null]}, {"component": "teklifTablosu", "prop": "showExport", "from": [null]}, {"component": "teklifTablosu", "prop": "showPivot", "from": [null]}, {"component": "teklifTablosu", "prop": "showCsv", "from": [null]}, {"component": "teklifTablosu", "prop": "showSelectedExport", "from": [null]}], "add": ["component:talepSekmeleri"]}
   ]
 }

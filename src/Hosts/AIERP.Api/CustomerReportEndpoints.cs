@@ -72,7 +72,7 @@ public static class CustomerReportEndpoints
             var sales = await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && ids.Contains(x.CustomerId) && x.Status == SalesInvoiceStatus.Posted && x.InvoiceDate <= asOf)
                 .Select(x => new AgingInvoice(x.Id, x.CustomerId, x.Code, x.InvoiceDate, x.InvoiceDate.AddDays(x.Customer.PaymentTermDays), x.CurrencyCode, x.GrandTotal)).ToListAsync(ct);
             var salesIds = sales.Select(x => x.Id).ToArray();
-            var collected = await db.CustomerCollectionAllocations.AsNoTracking().Where(x => x.TenantId == tenantId && salesIds.Contains(x.SalesInvoiceId) && x.CustomerCollection.Status == CustomerCollectionStatus.Posted)
+            var collected = await AccountClosureBalances.SalesSettlements(db, tenantId, asOf).Where(x => salesIds.Contains(x.SalesInvoiceId) && x.SettlementDate <= asOf)
                 .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(y => y.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
             var returned = await db.SalesReturns.AsNoTracking().Where(x => x.TenantId == tenantId && salesIds.Contains(x.SalesInvoiceId) && x.Status == SalesReturnStatus.Posted)
                 .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(y => y.GrandTotal) }).ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
@@ -89,7 +89,7 @@ public static class CustomerReportEndpoints
             var purchases = await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && ids.Contains(x.SupplierId) && x.Status == PurchaseInvoiceStatus.Posted && x.InvoiceDate <= asOf)
                 .Select(x => new AgingInvoice(x.Id, x.SupplierId, x.Code, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.GrandTotal)).ToListAsync(ct);
             var purchaseIds = purchases.Select(x => x.Id).ToArray();
-            var paid = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && purchaseIds.Contains(x.PurchaseInvoiceId) && x.Status == SupplierPaymentStatus.Posted)
+            var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId, asOf).Where(x => purchaseIds.Contains(x.PurchaseInvoiceId) && x.SettlementDate <= asOf)
                 .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(y => y.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
             var returned = await db.SupplierReturns.AsNoTracking().Where(x => x.TenantId == tenantId && purchaseIds.Contains(x.PurchaseInvoiceId) && x.Status == SupplierReturnStatus.Posted)
                 .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(y => y.GrandTotal) }).ToDictionaryAsync(x => x.Id, x => x.Amount, ct);

@@ -1,3 +1,4 @@
+import { useRecordPanelHeight } from "./useRecordPanelHeight";
 import { useInlineDefinitionGrid, type InlineDefinitionGrid } from "./useInlineDefinitionGrid";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AlertCircle, CalendarClock, CalendarX } from "lucide-react";
@@ -85,7 +86,7 @@ export type DataTableGridProps = {
   /** Opt-in to one compact menu instead of inline row buttons, including wide layouts. */
   rowActionsMenuOnly?: boolean;
   listWorkspace?: boolean;
-  embedded?: { refresh: () => void; keepExport?: boolean };
+  embedded?: { refresh: () => void; keepExport?: boolean; leading?: ReactNode; hideHeading?: boolean; fillViewport?: boolean };
   recordGridFrame?: boolean;
   /** A dedicated row-menu column is not a user-configurable data column; its header scrolls vertically. */
   dedicatedRowMenuColumn?: boolean;
@@ -118,6 +119,8 @@ function rowIdentity(row: Record<string, unknown>): string | null {
   return parts.length > 0 ? parts.sort().join("|") : null;
 }
 
+const ledgerAmountColumns = new Set(["ledgerBalanceText", "ledgerDebitText", "ledgerCreditText"]);
+
 const labeledCell = (labels: Record<string, Record<string, string>>, code: string, value: unknown, format?: ColumnFormat, dataType?: string) => {
   const own = labels[code];
   const key = value == null ? "" : typeof value === "object" ? null : String(value);
@@ -130,6 +133,7 @@ const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.
 
 export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
+  const panelRef = useRecordPanelHeight(embedded?.fillViewport);
   const preferredMode = useContext(ListModeContext);
   const inline = useInlineDefinitionGrid(inlineDefinition);
   const inlineBlocked = state.loading || !!state.error || neverRan(state);
@@ -220,9 +224,11 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   // İsteğe bağlı sütunlar varsayılan gizlidir (en az bir sütun görünür kalır); kullanıcının kayıtlı seçimi bunun yerine geçer.
   const optionalIndexes = visible.flatMap((column, index) => optionalColumns.includes(column.code) ? [index] : []);
   const initialHidden = optionalIndexes.length > 0 && optionalIndexes.length < visible.length ? optionalIndexes : undefined;
+  const newLedgerOptionalIndexes = optionalIndexes.filter((index) => ledgerAmountColumns.has(visible[index].code));
   const columnWidths = visible.map((column) => {
     if (initialWidthsByCode?.[column.code] !== undefined) return initialWidthsByCode[column.code];
     const format = formats[column.code];
+    if (ledgerAmountColumns.has(column.code)) return 132;
     if (format === "status") return 128;
     if (format === "code" || format === "date" || format === "datetime" || /date|time/i.test(column.dataType ?? "")) return 116;
     if (isRightAligned(format, column.dataType)) return 104;
@@ -230,13 +236,18 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
   });
   const cellClass = (column: { code: string; dataType?: string }) => {
     const format = formats[column.code];
-    const right = isRightAligned(format, column.dataType);
+    const right = ledgerAmountColumns.has(column.code) || isRightAligned(format, column.dataType);
     return [right ? "nx-num" : "", format === "code" ? "code" : ""].filter(Boolean).join(" ") || undefined;
   };
   const renderCell = (column: { code: string; dataType?: string }, row: Record<string, unknown>): ReactNode => {
     const value = labeledCell(valueLabels, column.code, row[column.code], formats[column.code], column.dataType);
     const unit = columnUnits[column.code] ? displayText(row[columnUnits[column.code]]) : "";
     const text = unit && value !== "—" ? `${value} ${unit}` : value;
+    if (ledgerAmountColumns.has(column.code) && typeof row[column.code] === "string" && text !== "-") {
+      return <span title={text} style={{ display: "block", fontVariantNumeric: "tabular-nums" }}>
+        {text.split(" · ").map((amount, index) => <span key={index} style={{ display: "block" }}>{amount}{" "}</span>)}
+      </span>;
+    }
     if (positiveToneColumns.includes(column.code) && typeof row[column.code] === "number" && (row[column.code] as number) > 0)
       return <span className="tenant-page-tag tone-danger">{text}</span>;
     const action = cellAction?.(column.code, row);
@@ -339,8 +350,8 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
     </div>}
   </div> : grid;
 
-  return <section className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget${embedded ? " tenant-page-embedded-grid" : recordGridFrame ? " nx-record-grid-frame" : ""} ${state.error ? "is-error" : ""}`} style={style}>
-    {title && <h3>{title}{countInHeading && <>{" "}<span className="tenant-page-grid-heading-count" ref={setCountSlot} /></>}</h3>}
+  return <section ref={panelRef} className={`tenant-page-block tenant-page-data-grid tenant-page-report-widget${embedded?.fillViewport ? " nx-record-grid-fill" : ""}${embedded ? " tenant-page-embedded-grid" : recordGridFrame ? " nx-record-grid-frame" : ""} ${state.error ? "is-error" : ""}`} style={style}>
+    {title && !embedded?.hideHeading && <h3>{title}{countInHeading && <>{" "}<span className="tenant-page-grid-heading-count" ref={setCountSlot} /></>}</h3>}
     {description && <p>{description}</p>}
     {/* Arama girişi yükleme sırasında da yerinde kalır (yazarken odak kaybolmasın). */}
     {paging?.search && <div className="tenant-page-table-search">{paging.search}</div>}
@@ -356,10 +367,11 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
             {renderWorkspaceRows(mode === "cards" ? (rowsSummary ? <div className="list-workspace-summary-cards" tabIndex={0}
               role="region" aria-label={title || "Kayıtlar"}>{cards}{rowsSummary}</div> : cards) : <div ref={wrapRef} inert={workspaceBusy || undefined} className={`customer-table-wrap tenant-page-data-grid-wrap${density === "comfort" ? " is-comfort" : ""}`}>
               <AdvancedDataGrid key={gridSettingsOwner ?? gridId} className="customer-table tenant-page-grid-table" gridId={gridId} settingsOwner={gridSettingsOwner} aria-label={title || "Kayıtlar"} countContainer={countSlot} wrapToolbarTools={wrapToolbarTools} initialColumnWidths={actionWidth === null ? columnWidths : [...columnWidths, actionWidth]} minimumColumnWidths={actionWidths} initialHidden={initialHidden}
+                newlyHiddenDefaults={newLedgerOptionalIndexes.length > 0 ? { key: "customer-ledger-totals-v10", indexes: newLedgerOptionalIndexes } : undefined}
                 initialPinned={listWorkspace && actionsShown ? { [visible.length]: "right" } : undefined}
                 externalPagination={!!paging} hideFooter={hideFooter} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!!embedded || !tools.pivot}
-                embedded={!!embedded} hideExportCommand={!!embedded && !embedded.keepExport} workspaceSettings={!!embedded || listWorkspace} settingsContainer={settingsHost}
+                embedded={!!embedded} toolbarLeading={embedded?.leading} hideExportCommand={!!embedded && !embedded.keepExport} workspaceSettings={!!embedded || listWorkspace} settingsContainer={settingsHost}
                 clientWorkspaceFooter={!paging && (listWorkspace || embedded) ? {
                   refresh: embedded ? { id: "refresh", kind: "normal", label: "Yenile", run: embedded.refresh, disabled: state.loading } : workspaceRefresh,
                   loading: embedded ? state.loading : workspaceBusy,
@@ -382,7 +394,9 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                 } : undefined}
                 currentRowKey={currentRowKey} onCurrentRowChange={onCurrentRowChange}>
                 <thead><tr>
-                  {visible.map((column) => <th key={column.code} className={isRightAligned(formats[column.code], column.dataType) ? "nx-num" : undefined}>{column.label || column.code}</th>)}
+                  {visible.map((column) => <th key={column.code} data-ledger-amount-column={ledgerAmountColumns.has(column.code) || undefined} className={ledgerAmountColumns.has(column.code) || isRightAligned(formats[column.code], column.dataType) ? "nx-num" : undefined}>{ledgerAmountColumns.has(column.code)
+                    ? <span title="Fişleşmiş cari hareketler, döviz bazında">{column.label || column.code}</span>
+                    : column.label || column.code}</th>)}
                   {actionsShown && (listWorkspace
                     ? <th className="tenant-page-row-actions" data-grid-utility={dedicatedRowMenuColumn ? "menu" : true} aria-label="İşlemler" />
                     : <th className="tenant-page-row-actions">İşlemler</th>)}

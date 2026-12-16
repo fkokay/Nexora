@@ -26,9 +26,27 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("settings", { id, mode: "view" }, { kind: "published-page" })).toBe(false);
   });
 
-  it("preserves read-only mode without changing edit mode on the same card route", () => {
+  it("hides widgets only for the matching standard customer overview in read-only mode", () => {
+    const overview = { kind: "customer-overview", id } as const;
+    expect(workspacePageUsesWidgets("customer-create", { customerId: id, mode: "view" }, overview)).toBe(false);
     expect(workspacePageUsesWidgets("customer-create", { customerId: id, mode: "view" })).toBe(true);
-    expect(workspacePageUsesWidgets("customer-create", { customerId: id })).toBe(false);
+    expect(workspacePageUsesWidgets("customer-create", { customerId: "other", mode: "view" }, overview)).toBe(true);
+    expect(workspacePageUsesWidgets("customer-create", { customerId: id }, overview)).toBe(false);
+    expect(workspacePageUsesWidgets("customers", {}, overview)).toBe(true);
+    expect(workspacePageUsesWidgets("customer-card", { customerId: id, mode: "view" }, overview)).toBe(true);
+  });
+
+  it("hides the widget rail on standalone receipt and payment forms, not the customer list", () => {
+    expect(workspacePageUsesWidgets("customer-free-receipt", { customerId: id })).toBe(false);
+    expect(workspacePageUsesWidgets("supplier-free-payment", { supplierId: id })).toBe(false);
+    expect(workspacePageUsesWidgets("customers", {})).toBe(true);
+  });
+
+  it("hides widgets in a native purchase invoice detail, but not in its list", () => {
+    const detail = { kind: "purchase-invoice-detail", id } as const;
+    expect(workspacePageUsesWidgets("sales-purchase-invoices", {})).toBe(true);
+    expect(workspacePageUsesWidgets("sales-purchase-invoices", {}, detail)).toBe(false);
+    expect(workspacePageUsesWidgets("sales-orders", {}, detail)).toBe(true);
   });
 
   it("waits for widget eligibility on a tenant-published page", () => {

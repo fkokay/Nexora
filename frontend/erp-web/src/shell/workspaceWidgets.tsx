@@ -14,6 +14,9 @@ const recordEditors = new Set([
 ]);
 
 const nativeEditors = new Set([
+  "customer-free-receipt",
+  "supplier-free-payment",
+  "customer-account-closing",
   "manufacturing-recipe-create", "manufacturing-recipe-document", "manufacturing-work-center-create",
   "sales-order-create", "sales-quote-create", "sales-delivery-create", "sales-invoice-create", "sales-purchase-order-create",
   "finance-journal-vouchers", "finance-credit-facility-create", "finance-credit-schedule-create",
@@ -28,11 +31,19 @@ const documentRoutes = new Set([
   "inventory-transfer-document", "finance-journal-voucher-document",
 ]);
 
-export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string } | { kind: "published-page" };
+export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string }
+  | { kind: "customer-overview"; id: string }
+  | { kind: "purchase-invoice-detail"; id: string }
+  | { kind: "sales-invoice-detail"; id: string }
+  | { kind: "published-page" };
 
 export function workspacePageUsesWidgets(page: string, params: PageParams, signal?: WorkspaceWidgetSignal): boolean {
   // General Settings owns its whole workspace; it must not mount the reference widget rail.
-  if (page === "settings") return false;
+  if (page === "settings" || page === "purchase-invoice-view" || page === "sales-invoice-view") return false;
+  if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
+  if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
+  if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
+    && signal?.kind === "customer-overview" && params.customerId === signal.id) return false;
   if (recordEditors.has(page)) return params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;
   if (nativeEditors.has(page) || requestCreateKind(page) || projectIdFromPage(page)) return false;
   const readOnlyDocument = !!params.id && signal?.kind === "read-only-document" && params.id === signal.id;
@@ -44,6 +55,28 @@ export function workspacePageUsesWidgets(page: string, params: PageParams, signa
 
 export const WorkspaceWidgetSignalContext =
   createContext<((viewKey: string, signal: WorkspaceWidgetSignal) => () => void) | null>(null);
+
+/** Only the standard overview suppresses widgets; customized read-only cards keep their shell. */
+export function useCustomerOverviewWidgetsHidden(customerId: string | null) {
+  const register = useContext(WorkspaceWidgetSignalContext);
+  const viewKey = useContext(ViewKeyContext);
+  useLayoutEffect(() => customerId && register ? register(viewKey, { kind: "customer-overview", id: customerId }) : undefined,
+    [customerId, register, viewKey]);
+}
+
+export function useSalesInvoiceDetailWidgetsHidden(invoiceId: string) {
+  const register = useContext(WorkspaceWidgetSignalContext);
+  const viewKey = useContext(ViewKeyContext);
+  useLayoutEffect(() => invoiceId && register
+    ? register(viewKey, { kind: "sales-invoice-detail", id: invoiceId }) : undefined, [invoiceId, register, viewKey]);
+}
+
+export function usePurchaseInvoiceDetailWidgetsHidden(invoiceId: string) {
+  const register = useContext(WorkspaceWidgetSignalContext);
+  const viewKey = useContext(ViewKeyContext);
+  useLayoutEffect(() => invoiceId && register
+    ? register(viewKey, { kind: "purchase-invoice-detail", id: invoiceId }) : undefined, [invoiceId, register, viewKey]);
+}
 
 export function useReadOnlyWorkspaceDocument(id: string | null) {
   const register = useContext(WorkspaceWidgetSignalContext);

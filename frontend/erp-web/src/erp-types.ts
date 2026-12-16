@@ -15,7 +15,7 @@ export type ScreenColumnPin = "left" | "right"
 export type FinanceGridColumn = { key: string; label: string; width?: number }
 export type CustomerGroupItem = { id: string; code: string; name: string; isActive: boolean }
 export type CustomerAddressItem = { id: string; kind: 'General' | 'Billing' | 'Delivery'; label: string; addressLine: string; city: string; district: string | null; postalCode: string | null; countryCode: string; isDefault: boolean; isActive: boolean; latitude: number | null; longitude: number | null }
-export type CustomerLedgerItem = { id: string; entryDate: string; direction: 'Debit' | 'Credit'; amount: number; currencyCode: string; description: string; reversalOfId: string | null; isReversal: boolean; hasReversal: boolean }
+export type CustomerLedgerItem = { id: string; entryDate: string; direction: 'Debit' | 'Credit'; amount: number; currencyCode: string; description: string; reversalOfId: string | null; isReversal: boolean; hasReversal: boolean; sourceType?: string | null; sourceCode?: string | null; sourceOpenId?: string | null }
 export type CustomerStatementLine = CustomerLedgerItem & {
   balance: number;
   /** Source document (reversal: its original's); null for a manual movement. `sourceOpenId` is the record its screen opens. */

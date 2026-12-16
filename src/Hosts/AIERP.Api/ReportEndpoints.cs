@@ -262,7 +262,7 @@ public static class ReportEndpoints
         new("accountType", "Hesap türü", "text", ["Cash", "Bank"]), new("transactionDate", "Hareket tarihi", "date"),
         new("direction", "Yön", "text", ["Inflow", "Outflow"]), new("currencyCode", "Para birimi", "text"),
         new("amount", "Tutar", "decimal"), new("description", "Açıklama", "text"), new("reference", "Referans", "text"),
-        new("sourceType", "Kaynak türü", "text", ["CustomerCollection", "SupplierPayment", "AccountTransfer", "BankStatement", "Manual"]),
+        new("sourceType", "Kaynak türü", "text", ["CustomerCollection", "SupplierPayment", "SupplierRefund", "CustomerRefund", "AccountTransfer", "BankStatement", "Manual"]),
         new("sourceCode", "Kaynak kodu", "text"), new("reversalOfId", "Ters kayıt kimliği", "text"),
         new("createdAt", "Oluşturulma", "date")
     ];
@@ -324,7 +324,7 @@ public static class ReportEndpoints
         new("customerName", "Cari adı", "text"), new("counterpartyType", "Cari türü", "text", ["Customer", "Supplier", "Both"]),
         new("direction", "Yön", "text", ["Debit", "Credit"]),
         new("amount", "Tutar", "decimal"), new("currencyCode", "Para birimi", "text"),
-        new("description", "Açıklama", "text"), new("sourceType", "Belge türü", "text", ["SalesInvoice", "CustomerCollection", "SalesReturn", "PurchaseInvoice", "SupplierPayment", "SupplierReturn", "Manual"]),
+        new("description", "Açıklama", "text"), new("sourceType", "Belge türü", "text", ["SalesInvoice", "CustomerCollection", "SalesReturn", "PurchaseInvoice", "SupplierPayment", "SupplierReturn", "SupplierRefund", "CustomerRefund", "Manual"]),
         new("sourceCode", "Belge kodu", "text"), new("collectionPaymentMethod", "Tahsilat yöntemi", "text"),
         new("collectionAccountCode", "Tahsilat kasa/banka hesabı", "text"), new("collectionReference", "Tahsilat referansı", "text"),
         new("reversalOfId", "Ters kayıt bağlantısı", "text"),
@@ -335,7 +335,7 @@ public static class ReportEndpoints
         new("entryDate", "Hareket tarihi", "date"), new("supplierCode", "Tedarikçi kodu", "text"),
         new("supplierName", "Tedarikçi adı", "text"), new("direction", "Yön", "text", ["Debit", "Credit"]),
         new("amount", "Tutar", "decimal"), new("currencyCode", "Para birimi", "text"),
-        new("description", "Açıklama", "text"), new("sourceType", "Belge türü", "text", ["SalesInvoice", "CustomerCollection", "SalesReturn", "PurchaseInvoice", "SupplierPayment", "SupplierReturn", "Manual"]),
+        new("description", "Açıklama", "text"), new("sourceType", "Belge türü", "text", ["SalesInvoice", "CustomerCollection", "SalesReturn", "PurchaseInvoice", "SupplierPayment", "SupplierReturn", "SupplierRefund", "CustomerRefund", "Manual"]),
         new("sourceCode", "Belge kodu", "text"), new("createdAt", "Oluşturulma", "date")
     ];
 
@@ -1079,13 +1079,13 @@ public static class ReportEndpoints
             case "sourceType":
                 query = value.ToLowerInvariant() switch
                 {
-                    "salesinvoice" => query.Where(x => x.SalesInvoiceId != null), "customercollection" => query.Where(x => x.CustomerCollectionId != null),
+                    "salesinvoice" => query.Where(x => x.SalesInvoiceId != null), "customercollection" => query.Where(x => x.CustomerCollection != null && !x.CustomerCollection.IsCounterpartyRefund), "supplierrefund" => query.Where(x => x.CustomerCollection != null && x.CustomerCollection.IsCounterpartyRefund),
                     "salesreturn" => query.Where(x => x.SalesReturnId != null), "purchaseinvoice" => query.Where(x => x.PurchaseInvoiceId != null),
-                    "supplierpayment" => query.Where(x => x.SupplierPaymentId != null), "supplierreturn" => query.Where(x => x.SupplierReturnId != null),
+                    "supplierpayment" => query.Where(x => x.SupplierPayment != null && !x.SupplierPayment.IsCounterpartyRefund), "customerrefund" => query.Where(x => x.SupplierPayment != null && x.SupplierPayment.IsCounterpartyRefund), "supplierreturn" => query.Where(x => x.SupplierReturnId != null),
                     "manual" => query.Where(x => x.SalesInvoiceId == null && x.CustomerCollectionId == null && x.SalesReturnId == null && x.PurchaseInvoiceId == null && x.SupplierPaymentId == null && x.SupplierReturnId == null),
                     _ => query
                 };
-                if (value.ToLowerInvariant() is not ("salesinvoice" or "customercollection" or "salesreturn" or "purchaseinvoice" or "supplierpayment" or "supplierreturn" or "manual")) { error = "Belge türü geçersiz."; return false; }
+                if (value.ToLowerInvariant() is not ("salesinvoice" or "customercollection" or "salesreturn" or "purchaseinvoice" or "supplierpayment" or "supplierreturn" or "supplierrefund" or "customerrefund" or "manual")) { error = "Belge türü geçersiz."; return false; }
                 return true;
             case "sourceCode":
                 query = filter.Operator == "contains"
@@ -1151,7 +1151,7 @@ public static class ReportEndpoints
         "counterpartyType" => row.Customer.Type.ToString(),
         "direction" => row.Direction.ToString(), "amount" => row.Amount, "currencyCode" => row.CurrencyCode,
         "description" => row.Description,
-        "sourceType" => row.SalesInvoiceId is not null ? "SalesInvoice" : row.CustomerCollectionId is not null ? "CustomerCollection" : row.SalesReturnId is not null ? "SalesReturn" : row.PurchaseInvoiceId is not null ? "PurchaseInvoice" : row.SupplierPaymentId is not null ? "SupplierPayment" : row.SupplierReturnId is not null ? "SupplierReturn" : "Manual",
+        "sourceType" => row.SalesInvoiceId is not null ? "SalesInvoice" : row.CustomerCollectionId is not null ? (row.CustomerCollection?.IsCounterpartyRefund == true ? "SupplierRefund" : "CustomerCollection") : row.SalesReturnId is not null ? "SalesReturn" : row.PurchaseInvoiceId is not null ? "PurchaseInvoice" : row.SupplierPaymentId is not null ? (row.SupplierPayment?.IsCounterpartyRefund == true ? "CustomerRefund" : "SupplierPayment") : row.SupplierReturnId is not null ? "SupplierReturn" : "Manual",
         "sourceCode" => row.SalesInvoice?.Code ?? row.CustomerCollection?.Code ?? row.SalesReturn?.Code ?? row.PurchaseInvoice?.Code ?? row.SupplierPayment?.Code ?? row.SupplierReturn?.Code,
         "collectionPaymentMethod" => row.CustomerCollection?.TenantId == row.TenantId ? row.CustomerCollection.PaymentMethod : null,
         "collectionAccountCode" => row.CustomerCollection?.TenantId == row.TenantId && row.CustomerCollection.FinancialAccount?.TenantId == row.TenantId ? row.CustomerCollection.FinancialAccount.Code : null,
@@ -1731,17 +1731,19 @@ public static class ReportEndpoints
         // Apply the same row-level permission rules as the erp.purchase-invoices list endpoint.
         query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, role,
             "erp.purchase-invoices.read", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId, cancellationToken: ct) ?? query;
+        var settlements = AccountClosureBalances.PurchaseSettlements(db, tenantId);
         foreach (var filter in report.Filters)
-            if (!TryApplyPurchaseInvoiceFilter(ref query, filter, out var error))
+            if (!TryApplyPurchaseInvoiceFilter(ref query, settlements, filter, out var error))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { [$"filters.{filter.Field}"] = [error!] });
         var totalCount = await query.CountAsync(ct);
-        var rows = await ApplyPurchaseInvoiceSort(query, report.SortBy, report.Descending)
+        var rows = await ApplyPurchaseInvoiceSort(query, settlements, report.SortBy, report.Descending)
             .Skip((report.Page - 1) * report.PageSize).Take(report.PageSize)
             .Include(x => x.PurchaseOrder).Include(x => x.PurchaseReceipt).Include(x => x.Supplier).Include(x => x.Lines)
-            .Include(x => x.Payments).Include(x => x.Returns)
+            .Include(x => x.Returns)
             .AsSplitQuery().ToListAsync(ct);
+        var paidByInvoice = await ReadPurchaseSettlementsAsync(settlements, rows.Select(x => x.Id).ToArray(), ct);
         var resultRows = rows.Select(invoice => (IReadOnlyDictionary<string, object?>)report.Columns.ToDictionary(
-            code => code, code => ReadPurchaseInvoiceValue(invoice, code), StringComparer.Ordinal)).ToArray();
+            code => code, code => ReadPurchaseInvoiceValue(invoice, code, paidByInvoice.GetValueOrDefault(invoice.Id)), StringComparer.Ordinal)).ToArray();
         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "erp.report.executed", Resource = "purchaseInvoices" });
         await db.SaveChangesAsync(ct);
         return Results.Ok(new ReportResult(report.Source, report.Columns.Select(PurchaseInvoiceColumnByCode).ToArray(), resultRows,
@@ -1755,17 +1757,19 @@ public static class ReportEndpoints
         // Apply the same row-level permission rules as the erp.purchase-invoices list endpoint.
         query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, role,
             "erp.purchase-invoices.read", "erp.purchase-invoices", query, x => x.Status, null, x => x.SupplierId, cancellationToken: ct) ?? query;
+        var settlements = AccountClosureBalances.PurchaseSettlements(db, tenantId);
         foreach (var filter in report.Filters)
-            if (!TryApplyPurchaseInvoiceFilter(ref query, filter, out var error))
+            if (!TryApplyPurchaseInvoiceFilter(ref query, settlements, filter, out var error))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { [$"filters.{filter.Field}"] = [error!] });
         var count = await query.CountAsync(ct);
         if (count > 10_000) return Results.Problem("CSV dışa aktarma en fazla 10.000 satır destekler. Filtreleri daraltın.", statusCode: StatusCodes.Status413PayloadTooLarge);
-        var rows = await ApplyPurchaseInvoiceSort(query, report.SortBy, report.Descending).Take(10_000)
+        var rows = await ApplyPurchaseInvoiceSort(query, settlements, report.SortBy, report.Descending).Take(10_000)
             .Include(x => x.PurchaseOrder).Include(x => x.PurchaseReceipt).Include(x => x.Supplier).Include(x => x.Lines)
-            .Include(x => x.Payments).Include(x => x.Returns)
+            .Include(x => x.Returns)
             .AsSplitQuery().ToListAsync(ct);
+        var paidByInvoice = await ReadPurchaseSettlementsAsync(settlements, rows.Select(x => x.Id).ToArray(), ct);
         var csv = new StringBuilder().Append('\uFEFF').AppendLine(string.Join(',', report.Columns.Select(code => Csv(PurchaseInvoiceColumnByCode(code).Label))));
-        foreach (var invoice in rows) csv.AppendLine(string.Join(',', report.Columns.Select(code => CsvValue(ReadPurchaseInvoiceValue(invoice, code)))));
+        foreach (var invoice in rows) csv.AppendLine(string.Join(',', report.Columns.Select(code => CsvValue(ReadPurchaseInvoiceValue(invoice, code, paidByInvoice.GetValueOrDefault(invoice.Id))))));
         db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = userId, Action = "erp.report.exported", Resource = $"purchaseInvoices:{rows.Count}" });
         await db.SaveChangesAsync(ct);
         return Results.File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8", "nexora-report.csv");
@@ -3102,7 +3106,7 @@ public static class ReportEndpoints
         query.Select(x => new FinancialAccountTransactionReportRow(
             x.Id, x.FinancialAccount.Code, x.FinancialAccount.Name, x.FinancialAccount.Type, x.TransactionDate, x.Direction, x.CurrencyCode,
             x.Amount, x.Description, x.Reference,
-            x.CustomerCollectionId != null ? "CustomerCollection" : x.SupplierPaymentId != null ? "SupplierPayment" :
+            x.CustomerCollectionId != null ? (x.CustomerCollection != null && x.CustomerCollection.IsCounterpartyRefund ? "SupplierRefund" : "CustomerCollection") : x.SupplierPaymentId != null ? (x.SupplierPayment != null && x.SupplierPayment.IsCounterpartyRefund ? "CustomerRefund" : "SupplierPayment") :
             x.TransferId != null ? "AccountTransfer" : x.BankStatementMatch != null ? "BankStatement" : "Manual",
             x.CustomerCollection != null ? x.CustomerCollection.Code : x.SupplierPayment != null ? x.SupplierPayment.Code :
             x.Transfer != null ? x.Transfer.Code : x.BankStatementMatch != null ? x.BankStatementMatch.Statement.Code : null,
@@ -3145,11 +3149,11 @@ public static class ReportEndpoints
     }
 
     private static IQueryable<SupplierPayment> SupplierPaymentQuery(TenantDbContext db, Guid tenantId) =>
-        db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId);
+        db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && !x.IsCounterpartyRefund);
 
     private static IQueryable<SupplierPaymentReportRow> ProjectSupplierPayments(IQueryable<SupplierPayment> query) =>
         query.Select(x => new SupplierPaymentReportRow(
-            x.Id, x.Code, x.PurchaseInvoice.Code, x.Supplier.Code, x.Supplier.Name, x.PaymentDate, x.CurrencyCode, x.Amount,
+            x.Id, x.Code, x.PurchaseInvoice == null ? "" : x.PurchaseInvoice.Code, x.Supplier.Code, x.Supplier.Name, x.PaymentDate, x.CurrencyCode, x.Amount,
             x.PaymentMethod, x.Reference, x.Status, x.FinancialAccount == null ? null : x.FinancialAccount.Code,
             x.FinancialAccount == null ? null : x.FinancialAccount.Name, x.CreatedAt));
 
@@ -3213,7 +3217,7 @@ public static class ReportEndpoints
             query = (filter.Field, filter.Operator) switch
             {
                 ("code", "contains") => query.Where(x => x.Code.Contains(value)), ("code", _) => query.Where(x => x.Code == value),
-                ("invoiceCode", "contains") => query.Where(x => x.PurchaseInvoice.Code.Contains(value)), ("invoiceCode", _) => query.Where(x => x.PurchaseInvoice.Code == value),
+                ("invoiceCode", "contains") => query.Where(x => x.PurchaseInvoice != null && x.PurchaseInvoice.Code.Contains(value)), ("invoiceCode", _) => query.Where(x => x.PurchaseInvoice != null && x.PurchaseInvoice.Code == value),
                 ("supplierCode", "contains") => query.Where(x => x.Supplier.Code.Contains(value)), ("supplierCode", _) => query.Where(x => x.Supplier.Code == value),
                 ("supplierName", "contains") => query.Where(x => x.Supplier.Name.Contains(value)), ("supplierName", _) => query.Where(x => x.Supplier.Name == value),
                 ("currencyCode", "contains") => query.Where(x => x.CurrencyCode.Contains(value)), ("currencyCode", _) => query.Where(x => x.CurrencyCode == value),
@@ -3269,7 +3273,7 @@ public static class ReportEndpoints
         IOrderedQueryable<SupplierPayment> ordered = (field, descending) switch
         {
             ("code", false) => query.OrderBy(x => x.Code), ("code", true) => query.OrderByDescending(x => x.Code),
-            ("invoiceCode", false) => query.OrderBy(x => x.PurchaseInvoice.Code), ("invoiceCode", true) => query.OrderByDescending(x => x.PurchaseInvoice.Code),
+            ("invoiceCode", false) => query.OrderBy(x => x.PurchaseInvoice == null ? "" : x.PurchaseInvoice.Code), ("invoiceCode", true) => query.OrderByDescending(x => x.PurchaseInvoice == null ? "" : x.PurchaseInvoice.Code),
             ("supplierCode", false) => query.OrderBy(x => x.Supplier.Code), ("supplierCode", true) => query.OrderByDescending(x => x.Supplier.Code),
             ("supplierName", false) => query.OrderBy(x => x.Supplier.Name), ("supplierName", true) => query.OrderByDescending(x => x.Supplier.Name),
             ("paymentDate", false) => query.OrderBy(x => x.PaymentDate), ("paymentDate", true) => query.OrderByDescending(x => x.PaymentDate),
@@ -3346,11 +3350,13 @@ public static class ReportEndpoints
             }
             else
             {
-                if (value is not ("CustomerCollection" or "SupplierPayment" or "AccountTransfer" or "BankStatement" or "Manual")) { error = "Hareket kaynak türü geçersiz."; return false; }
+                if (value is not ("CustomerCollection" or "SupplierPayment" or "SupplierRefund" or "CustomerRefund" or "AccountTransfer" or "BankStatement" or "Manual")) { error = "Hareket kaynak türü geçersiz."; return false; }
                 query = value switch
                 {
-                    "CustomerCollection" => query.Where(x => x.CustomerCollectionId != null),
-                    "SupplierPayment" => query.Where(x => x.CustomerCollectionId == null && x.SupplierPaymentId != null),
+                    "CustomerCollection" => query.Where(x => x.CustomerCollection != null && !x.CustomerCollection.IsCounterpartyRefund),
+                    "SupplierRefund" => query.Where(x => x.CustomerCollection != null && x.CustomerCollection.IsCounterpartyRefund),
+                    "SupplierPayment" => query.Where(x => x.CustomerCollectionId == null && x.SupplierPayment != null && !x.SupplierPayment.IsCounterpartyRefund),
+                    "CustomerRefund" => query.Where(x => x.CustomerCollectionId == null && x.SupplierPayment != null && x.SupplierPayment.IsCounterpartyRefund),
                     "AccountTransfer" => query.Where(x => x.CustomerCollectionId == null && x.SupplierPaymentId == null && x.TransferId != null),
                     "BankStatement" => query.Where(x => x.CustomerCollectionId == null && x.SupplierPaymentId == null && x.TransferId == null && x.BankStatementMatch != null),
                     _ => query.Where(x => x.CustomerCollectionId == null && x.SupplierPaymentId == null && x.TransferId == null && x.BankStatementMatch == null)
@@ -3410,8 +3416,8 @@ public static class ReportEndpoints
             ("direction", false) => query.OrderBy(x => x.Direction), ("direction", true) => query.OrderByDescending(x => x.Direction),
             ("currencyCode", false) => query.OrderBy(x => x.CurrencyCode), ("currencyCode", true) => query.OrderByDescending(x => x.CurrencyCode),
             ("amount", false) => query.OrderBy(x => x.Amount), ("amount", true) => query.OrderByDescending(x => x.Amount),
-            ("sourceType", false) => query.OrderBy(x => x.CustomerCollectionId != null ? "CustomerCollection" : x.SupplierPaymentId != null ? "SupplierPayment" : x.TransferId != null ? "AccountTransfer" : x.BankStatementMatch != null ? "BankStatement" : "Manual"),
-            ("sourceType", true) => query.OrderByDescending(x => x.CustomerCollectionId != null ? "CustomerCollection" : x.SupplierPaymentId != null ? "SupplierPayment" : x.TransferId != null ? "AccountTransfer" : x.BankStatementMatch != null ? "BankStatement" : "Manual"),
+            ("sourceType", false) => query.OrderBy(x => x.CustomerCollectionId != null ? (x.CustomerCollection != null && x.CustomerCollection.IsCounterpartyRefund ? "SupplierRefund" : "CustomerCollection") : x.SupplierPaymentId != null ? (x.SupplierPayment != null && x.SupplierPayment.IsCounterpartyRefund ? "CustomerRefund" : "SupplierPayment") : x.TransferId != null ? "AccountTransfer" : x.BankStatementMatch != null ? "BankStatement" : "Manual"),
+            ("sourceType", true) => query.OrderByDescending(x => x.CustomerCollectionId != null ? (x.CustomerCollection != null && x.CustomerCollection.IsCounterpartyRefund ? "SupplierRefund" : "CustomerCollection") : x.SupplierPaymentId != null ? (x.SupplierPayment != null && x.SupplierPayment.IsCounterpartyRefund ? "CustomerRefund" : "SupplierPayment") : x.TransferId != null ? "AccountTransfer" : x.BankStatementMatch != null ? "BankStatement" : "Manual"),
             ("sourceCode", false) => query.OrderBy(x => x.CustomerCollection != null ? x.CustomerCollection.Code : x.SupplierPayment != null ? x.SupplierPayment.Code : x.Transfer != null ? x.Transfer.Code : x.BankStatementMatch != null ? x.BankStatementMatch.Statement.Code : null),
             ("sourceCode", true) => query.OrderByDescending(x => x.CustomerCollection != null ? x.CustomerCollection.Code : x.SupplierPayment != null ? x.SupplierPayment.Code : x.Transfer != null ? x.Transfer.Code : x.BankStatementMatch != null ? x.BankStatementMatch.Statement.Code : null),
             ("createdAt", false) => query.OrderBy(x => x.CreatedAt), ("createdAt", true) => query.OrderByDescending(x => x.CreatedAt),
@@ -3833,7 +3839,7 @@ public static class ReportEndpoints
         query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, role,
             "erp.sales-invoices.read", "erp.sales-invoices", query, x => x.Status, x => x.CustomerId, cancellationToken: ct) ?? query;
         foreach (var filter in report.Filters)
-            if (!TryApplyInvoiceFilter(ref query, db, filter, out var error))
+            if (!TryApplyInvoiceFilter(ref query, db, tenantId, filter, out var error))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { [$"filters.{filter.Field}"] = [error!] });
         var totalCount = await query.CountAsync(ct);
         if (report.GroupByFields.Count > 0)
@@ -3846,7 +3852,7 @@ public static class ReportEndpoints
             return Results.Ok(new ReportResult(report.Source, [], [], report.Page, report.PageSize, totalCount,
                 report.GroupByFields.Count == 1 ? report.GroupByFields[0] : groupBy, report.Aggregate, grouped.Rows, grouped.TotalGroups, report.GroupByFields));
         }
-        var rows = await ApplyInvoiceSort(query, db, report.SortBy, report.Descending)
+        var rows = await ApplyInvoiceSort(query, db, tenantId, report.SortBy, report.Descending)
             .Skip((report.Page - 1) * report.PageSize).Take(report.PageSize).ToListAsync(ct);
         var invoiceIds = rows.Select(x => x.Id).ToArray();
         var paidByInvoice = await GetPostedCollectionTotalsAsync(db, tenantId, invoiceIds, ct);
@@ -3867,7 +3873,7 @@ public static class ReportEndpoints
         query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId, role,
             "erp.sales-invoices.read", "erp.sales-invoices", query, x => x.Status, x => x.CustomerId, cancellationToken: ct) ?? query;
         foreach (var filter in report.Filters)
-            if (!TryApplyInvoiceFilter(ref query, db, filter, out var error))
+            if (!TryApplyInvoiceFilter(ref query, db, tenantId, filter, out var error))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { [$"filters.{filter.Field}"] = [error!] });
 
         var csv = new StringBuilder();
@@ -3890,7 +3896,7 @@ public static class ReportEndpoints
         {
             var totalCount = await query.CountAsync(ct);
             if (totalCount > 10_000) return Results.Problem("CSV dışa aktarma en fazla 10.000 satır destekler. Filtreleri daraltın.", statusCode: StatusCodes.Status413PayloadTooLarge);
-            var rows = await ApplyInvoiceSort(query, db, report.SortBy, report.Descending).Take(10_000).ToListAsync(ct);
+            var rows = await ApplyInvoiceSort(query, db, tenantId, report.SortBy, report.Descending).Take(10_000).ToListAsync(ct);
             var invoiceIds = rows.Select(x => x.Id).ToArray();
             var paidByInvoice = await GetPostedCollectionTotalsAsync(db, tenantId, invoiceIds, ct);
             var returnedByInvoice = await GetPostedSalesReturnTotalsAsync(db, tenantId, invoiceIds, ct);
@@ -4194,7 +4200,7 @@ public static class ReportEndpoints
         }
     }
 
-    private static bool TryApplyPurchaseInvoiceFilter(ref IQueryable<PurchaseInvoice> query, ReportFilter filter, out string? error)
+    private static bool TryApplyPurchaseInvoiceFilter(ref IQueryable<PurchaseInvoice> query, IQueryable<AccountClosureBalances.PurchaseSettlement> settlements, ReportFilter filter, out string? error)
     {
         error = null;
         var value = filter.Value?.Trim() ?? "";
@@ -4225,17 +4231,17 @@ public static class ReportEndpoints
                 query = filter.Operator switch { "gt" => query.Where(x => x.CreatedAt > createdAt), "gte" => query.Where(x => x.CreatedAt >= createdAt), "lt" => query.Where(x => x.CreatedAt < createdAt), "lte" => query.Where(x => x.CreatedAt <= createdAt), _ => query.Where(x => x.CreatedAt == createdAt) }; return true;
             case "outstandingAmount":
                 if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var outstandingAmount)) { error = "Açık bakiye filtresi sayısal olmalıdır."; return false; }
-                query = ApplyPurchaseInvoiceOutstandingFilter(query, filter.Operator, outstandingAmount);
+                query = ApplyPurchaseInvoiceOutstandingFilter(query, settlements, filter.Operator, outstandingAmount);
                 return true;
             case "paidAmount": case "returnedAmount": case "subtotal": case "discountTotal": case "taxTotal": case "grandTotal":
                 if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)) { error = "Tutar filtresi sayısal olmalıdır."; return false; }
                 query = (filter.Field, filter.Operator) switch
                 {
-                    ("paidAmount", "gt") => query.Where(x => (x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m) > amount),
-                    ("paidAmount", "gte") => query.Where(x => (x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m) >= amount),
-                    ("paidAmount", "lt") => query.Where(x => (x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m) < amount),
-                    ("paidAmount", "lte") => query.Where(x => (x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m) <= amount),
-                    ("paidAmount", _) => query.Where(x => (x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m) == amount),
+                    ("paidAmount", "gt") => query.Where(x => (settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m) > amount),
+                    ("paidAmount", "gte") => query.Where(x => (settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m) >= amount),
+                    ("paidAmount", "lt") => query.Where(x => (settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m) < amount),
+                    ("paidAmount", "lte") => query.Where(x => (settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m) <= amount),
+                    ("paidAmount", _) => query.Where(x => (settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m) == amount),
                     ("returnedAmount", "gt") => query.Where(x => (x.Returns.Where(r => r.TenantId == x.TenantId && r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m) > amount),
                     ("returnedAmount", "gte") => query.Where(x => (x.Returns.Where(r => r.TenantId == x.TenantId && r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m) >= amount),
                     ("returnedAmount", "lt") => query.Where(x => (x.Returns.Where(r => r.TenantId == x.TenantId && r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m) < amount),
@@ -4717,10 +4723,10 @@ public static class ReportEndpoints
         (_, false) => query.OrderBy(x => x.ReceiptDate).ThenBy(x => x.Id), _ => query.OrderByDescending(x => x.ReceiptDate).ThenBy(x => x.Id)
     };
 
-    private static IQueryable<PurchaseInvoice> ApplyPurchaseInvoiceOutstandingFilter(IQueryable<PurchaseInvoice> query, string operation, decimal amount)
+    private static IQueryable<PurchaseInvoice> ApplyPurchaseInvoiceOutstandingFilter(IQueryable<PurchaseInvoice> query, IQueryable<AccountClosureBalances.PurchaseSettlement> settlements, string operation, decimal amount)
     {
         var balances = from invoice in query
-            let paid = invoice.Payments.Where(x => x.TenantId == invoice.TenantId && x.Status == SupplierPaymentStatus.Posted).Sum(x => (decimal?)x.Amount) ?? 0m
+            let paid = settlements.Where(x => x.PurchaseInvoiceId == invoice.Id).Sum(x => (decimal?)x.Amount) ?? 0m
             let returned = invoice.Returns.Where(x => x.TenantId == invoice.TenantId && x.Status == SupplierReturnStatus.Posted).Sum(x => (decimal?)x.GrandTotal) ?? 0m
             let raw = invoice.GrandTotal - paid - returned
             select new { Invoice = invoice, Outstanding = raw > 0m ? raw : 0m };
@@ -4733,12 +4739,12 @@ public static class ReportEndpoints
         return filtered.Select(x => x.Invoice);
     }
 
-    private static IQueryable<PurchaseInvoice> ApplyPurchaseInvoiceSort(IQueryable<PurchaseInvoice> query, string field, bool descending)
+    private static IQueryable<PurchaseInvoice> ApplyPurchaseInvoiceSort(IQueryable<PurchaseInvoice> query, IQueryable<AccountClosureBalances.PurchaseSettlement> settlements, string field, bool descending)
     {
         if (field == "paidAmount")
             return descending
-                ? query.OrderByDescending(x => x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m).ThenBy(x => x.Id)
-                : query.OrderBy(x => x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m).ThenBy(x => x.Id);
+                ? query.OrderByDescending(x => settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m).ThenBy(x => x.Id)
+                : query.OrderBy(x => settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m).ThenBy(x => x.Id);
         if (field == "returnedAmount")
             return descending
                 ? query.OrderByDescending(x => x.Returns.Where(r => r.TenantId == x.TenantId && r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m).ThenBy(x => x.Id)
@@ -4746,7 +4752,7 @@ public static class ReportEndpoints
         if (field == "outstandingAmount")
         {
             var balances = from invoice in query
-                let paid = invoice.Payments.Where(x => x.TenantId == invoice.TenantId && x.Status == SupplierPaymentStatus.Posted).Sum(x => (decimal?)x.Amount) ?? 0m
+                let paid = settlements.Where(x => x.PurchaseInvoiceId == invoice.Id).Sum(x => (decimal?)x.Amount) ?? 0m
                 let returned = invoice.Returns.Where(x => x.TenantId == invoice.TenantId && x.Status == SupplierReturnStatus.Posted).Sum(x => (decimal?)x.GrandTotal) ?? 0m
                 let raw = invoice.GrandTotal - paid - returned
                 select new { Invoice = invoice, Outstanding = raw > 0m ? raw : 0m };
@@ -4775,17 +4781,23 @@ public static class ReportEndpoints
         };
     }
 
-    private static object? ReadPurchaseInvoiceValue(PurchaseInvoice x, string code) => code switch
+    private static async Task<Dictionary<Guid, decimal>> ReadPurchaseSettlementsAsync(
+        IQueryable<AccountClosureBalances.PurchaseSettlement> settlements, Guid[] invoiceIds, CancellationToken ct) =>
+        invoiceIds.Length == 0 ? new Dictionary<Guid, decimal>() : await settlements
+            .Where(x => invoiceIds.Contains(x.PurchaseInvoiceId)).GroupBy(x => x.PurchaseInvoiceId)
+            .Select(g => new { Id = g.Key, Paid = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Paid, ct);
+
+    private static object? ReadPurchaseInvoiceValue(PurchaseInvoice x, string code, decimal paid) => code switch
     {
         "code" => x.Code, "orderCode" => x.PurchaseOrder.Code, "receiptCode" => x.PurchaseReceipt?.Code,
         "supplierCode" => x.Supplier.Code, "supplierName" => x.Supplier.Name, "invoiceDate" => x.InvoiceDate,
         "dueDate" => x.DueDate, "currencyCode" => x.CurrencyCode, "status" => x.Status.ToString(),
         "subtotal" => x.Subtotal, "discountTotal" => x.DiscountTotal, "taxTotal" => x.TaxTotal,
         "grandTotal" => x.GrandTotal,
-        "paidAmount" => x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => p.Amount),
+        "paidAmount" => paid,
         "returnedAmount" => x.Returns.Where(r => r.TenantId == x.TenantId && r.Status == SupplierReturnStatus.Posted).Sum(r => r.GrandTotal),
         "outstandingAmount" => Math.Max(0m, x.GrandTotal -
-            x.Payments.Where(p => p.TenantId == x.TenantId && p.Status == SupplierPaymentStatus.Posted).Sum(p => p.Amount) -
+            paid -
             x.Returns.Where(r => r.TenantId == x.TenantId && r.Status == SupplierReturnStatus.Posted).Sum(r => r.GrandTotal)),
         "lineCount" => x.Lines.Count, "createdAt" => x.CreatedAt, _ => null
     };
@@ -5019,8 +5031,9 @@ public static class ReportEndpoints
         "lineCount" => x.Lines.Count, "totalQuantity" => x.Lines.Sum(line => line.Quantity), "createdAt" => x.CreatedAt, _ => null
     };
 
-    private static bool TryApplyInvoiceFilter(ref IQueryable<SalesInvoice> query, TenantDbContext db, ReportFilter filter, out string? error)
+    private static bool TryApplyInvoiceFilter(ref IQueryable<SalesInvoice> query, TenantDbContext db, Guid tenantId, ReportFilter filter, out string? error)
     {
+        var settlements = AccountClosureBalances.SalesSettlements(db, tenantId);
         error = null;
         var value = filter.Value?.Trim() ?? "";
         switch (filter.Field)
@@ -5046,18 +5059,18 @@ public static class ReportEndpoints
                 if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)) { error = "Tutar filtresi geçersiz."; return false; }
                 if (filter.Field == "outstandingAmount")
                 {
-                    query = ApplySalesInvoiceOutstandingFilter(query, db, filter.Operator, amount);
+                    query = ApplySalesInvoiceOutstandingFilter(query, db, tenantId, filter.Operator, amount);
                     return true;
                 }
                 if (filter.Field == "paidAmount")
                 {
                     query = filter.Operator switch
                     {
-                        "gt" => query.Where(x => (db.CustomerCollectionAllocations.Where(a => a.TenantId == x.TenantId && a.SalesInvoiceId == x.Id && a.CustomerCollection.TenantId == x.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m) > amount),
-                        "gte" => query.Where(x => (db.CustomerCollectionAllocations.Where(a => a.TenantId == x.TenantId && a.SalesInvoiceId == x.Id && a.CustomerCollection.TenantId == x.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m) >= amount),
-                        "lt" => query.Where(x => (db.CustomerCollectionAllocations.Where(a => a.TenantId == x.TenantId && a.SalesInvoiceId == x.Id && a.CustomerCollection.TenantId == x.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m) < amount),
-                        "lte" => query.Where(x => (db.CustomerCollectionAllocations.Where(a => a.TenantId == x.TenantId && a.SalesInvoiceId == x.Id && a.CustomerCollection.TenantId == x.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m) <= amount),
-                        _ => query.Where(x => (db.CustomerCollectionAllocations.Where(a => a.TenantId == x.TenantId && a.SalesInvoiceId == x.Id && a.CustomerCollection.TenantId == x.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m) == amount)
+                        "gt" => query.Where(x => (settlements.Where(a => a.SalesInvoiceId == x.Id).Sum(a => (decimal?)a.Amount) ?? 0m) > amount),
+                        "gte" => query.Where(x => (settlements.Where(a => a.SalesInvoiceId == x.Id).Sum(a => (decimal?)a.Amount) ?? 0m) >= amount),
+                        "lt" => query.Where(x => (settlements.Where(a => a.SalesInvoiceId == x.Id).Sum(a => (decimal?)a.Amount) ?? 0m) < amount),
+                        "lte" => query.Where(x => (settlements.Where(a => a.SalesInvoiceId == x.Id).Sum(a => (decimal?)a.Amount) ?? 0m) <= amount),
+                        _ => query.Where(x => (settlements.Where(a => a.SalesInvoiceId == x.Id).Sum(a => (decimal?)a.Amount) ?? 0m) == amount)
                     };
                     return true;
                 }
@@ -5086,10 +5099,11 @@ public static class ReportEndpoints
         }
     }
 
-    private static IQueryable<SalesInvoice> ApplySalesInvoiceOutstandingFilter(IQueryable<SalesInvoice> query, TenantDbContext db, string operation, decimal amount)
+    private static IQueryable<SalesInvoice> ApplySalesInvoiceOutstandingFilter(IQueryable<SalesInvoice> query, TenantDbContext db, Guid tenantId, string operation, decimal amount)
     {
+        var settlements = AccountClosureBalances.SalesSettlements(db, tenantId);
         var balances = from invoice in query
-            let paid = db.CustomerCollectionAllocations.Where(a => a.TenantId == invoice.TenantId && a.SalesInvoiceId == invoice.Id && a.CustomerCollection.TenantId == invoice.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m
+            let paid = settlements.Where(a => a.SalesInvoiceId == invoice.Id).Sum(a => (decimal?)a.Amount) ?? 0m
             let returned = db.SalesReturns.Where(r => r.TenantId == invoice.TenantId && r.SalesInvoiceId == invoice.Id && r.Status == SalesReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m
             let raw = invoice.GrandTotal - paid - returned
             select new { Invoice = invoice, Outstanding = raw > 0m ? raw : 0m };
@@ -5105,9 +5119,7 @@ public static class ReportEndpoints
     private static async Task<Dictionary<Guid, decimal>> GetPostedCollectionTotalsAsync(TenantDbContext db, Guid tenantId, Guid[] invoiceIds, CancellationToken ct)
     {
         if (invoiceIds.Length == 0) return [];
-        return await db.CustomerCollectionAllocations.AsNoTracking()
-            .Where(a => a.TenantId == tenantId && invoiceIds.Contains(a.SalesInvoiceId) &&
-                a.CustomerCollection.TenantId == tenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted)
+        return await AccountClosureBalances.SalesSettlements(db, tenantId).Where(a => invoiceIds.Contains(a.SalesInvoiceId))
             .GroupBy(a => a.SalesInvoiceId)
             .Select(group => new { InvoiceId = group.Key, Amount = group.Sum(a => a.Amount) })
             .ToDictionaryAsync(x => x.InvoiceId, x => x.Amount, ct);
@@ -5123,12 +5135,13 @@ public static class ReportEndpoints
             .ToDictionaryAsync(x => x.InvoiceId, x => x.Amount, ct);
     }
 
-    private static IQueryable<SalesInvoice> ApplyInvoiceSort(IQueryable<SalesInvoice> query, TenantDbContext db, string field, bool descending)
+    private static IQueryable<SalesInvoice> ApplyInvoiceSort(IQueryable<SalesInvoice> query, TenantDbContext db, Guid tenantId, string field, bool descending)
     {
+        var settlements = AccountClosureBalances.SalesSettlements(db, tenantId);
         if (field == "paidAmount")
             return descending
-                ? query.OrderByDescending(invoice => db.CustomerCollectionAllocations.Where(a => a.TenantId == invoice.TenantId && a.SalesInvoiceId == invoice.Id && a.CustomerCollection.TenantId == invoice.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m).ThenBy(invoice => invoice.Id)
-                : query.OrderBy(invoice => db.CustomerCollectionAllocations.Where(a => a.TenantId == invoice.TenantId && a.SalesInvoiceId == invoice.Id && a.CustomerCollection.TenantId == invoice.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m).ThenBy(invoice => invoice.Id);
+                ? query.OrderByDescending(invoice => settlements.Where(a => a.SalesInvoiceId == invoice.Id).Sum(a => (decimal?)a.Amount) ?? 0m).ThenBy(invoice => invoice.Id)
+                : query.OrderBy(invoice => settlements.Where(a => a.SalesInvoiceId == invoice.Id).Sum(a => (decimal?)a.Amount) ?? 0m).ThenBy(invoice => invoice.Id);
         if (field == "returnedAmount")
             return descending
                 ? query.OrderByDescending(invoice => db.SalesReturns.Where(r => r.TenantId == invoice.TenantId && r.SalesInvoiceId == invoice.Id && r.Status == SalesReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m).ThenBy(invoice => invoice.Id)
@@ -5136,7 +5149,7 @@ public static class ReportEndpoints
         if (field == "outstandingAmount")
         {
             var balances = from invoice in query
-                let paid = db.CustomerCollectionAllocations.Where(a => a.TenantId == invoice.TenantId && a.SalesInvoiceId == invoice.Id && a.CustomerCollection.TenantId == invoice.TenantId && a.CustomerCollection.Status == CustomerCollectionStatus.Posted).Sum(a => (decimal?)a.Amount) ?? 0m
+                let paid = settlements.Where(a => a.SalesInvoiceId == invoice.Id).Sum(a => (decimal?)a.Amount) ?? 0m
                 let returned = db.SalesReturns.Where(r => r.TenantId == invoice.TenantId && r.SalesInvoiceId == invoice.Id && r.Status == SalesReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m
                 let raw = invoice.GrandTotal - paid - returned
                 select new { Invoice = invoice, Outstanding = raw > 0m ? raw : 0m };

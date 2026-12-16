@@ -105,8 +105,17 @@
 .list-row-menu-trigger { background: transparent; border: 0; padding: 2px 8px; font-size: 18px; line-height: 1; border-radius: 6px; cursor: pointer; }
 /* The row ellipsis stays flat at rest. Reserve its border so highlighting never resizes the row. */
 .list-row-menu > .list-row-menu-trigger {
+  --nx-row-menu-size: 28px;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--nx-row-menu-size);
+  block-size: var(--nx-row-menu-size);
+  min-inline-size: var(--nx-row-menu-size);
+  min-block-size: var(--nx-row-menu-size);
+  vertical-align: middle;
   border: 1px solid transparent;
-  padding: 1px 7px;
+  padding: 0;
   border-radius: var(--nx-radius-control);
 }
 #root .workspace-content.standard-list-screen .workspace-page-main .list-row-menu > .list-row-menu-trigger {
@@ -128,7 +137,35 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
   .list-row-menu > .list-row-menu-trigger:focus-visible { outline-color: Highlight; }
 }
 .list-row-menu-list { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 150px; padding: 4px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
+/* Explicit row action groups only; ungrouped menus keep their previous presentation. */
+.list-row-menu-list:has(.list-row-menu-group) { min-width: 176px; max-height: calc(100dvh - 16px); overflow-y: auto; }
+.list-row-menu-group { display: grid; }
+.list-row-menu-group + .list-row-menu-group { border-top: 1px solid var(--nx-line); padding-top: 4px; margin-top: 4px; }
+.list-row-menu-submenu-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.list-row-menu-submenu-trigger > svg { flex: none; transition: transform 120ms; }
+.list-row-menu-submenu-trigger[data-side="inline"] > svg { transform: rotate(90deg); }
+.list-row-menu-submenu-trigger[data-side="left"] > svg { transform: rotate(180deg); }
+.list-row-menu-submenu { position: fixed; z-index: 1001; display: grid; min-width: 176px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 4px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
+.list-row-menu-group-label { padding: 4px 10px 2px; color: var(--nx-muted); font-size: 11px; font-weight: 600; }
+.list-row-menu-group[data-danger="true"] .list-row-menu-item { color: var(--nx-danger, #b42318); }
+html[data-theme="dark"] .list-row-menu-group[data-danger="true"] .list-row-menu-item { color: var(--nx-danger, #fca5a5); }
+.list-row-menu-submenu .list-row-menu-item { text-transform: capitalize; }
+.list-row-menu-icon-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.list-row-menu-icon-label > svg { flex: 0 0 auto; }
+.list-row-menu-icon-label > span { min-width: 0; }
 .list-row-menu-item { text-align: left; background: transparent; border: 0; padding: 6px 10px; border-radius: 6px; }
+.list-row-menu-item:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background-color: color-mix(in srgb, var(--nx-text) 11%, var(--nx-surface));
+}
+.list-row-menu-item:not(:disabled):focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: -2px;
+}
+html[data-theme="dark"] .list-row-menu-item:not(:disabled):focus-visible { outline-color: var(--nx-brand-on-dark); }
+@media (forced-colors: active) {
+  .list-row-menu-item:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) { background: Highlight; color: HighlightText; }
+  .list-row-menu-item:not(:disabled):focus-visible { outline-color: Highlight; }
+}
 .list-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .list-card { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 10px 12px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 8px; }
 .list-card.is-selected { border-color: var(--nx-accent, currentColor); }
@@ -499,4 +536,110 @@ html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
 #root .app-shell .belge-fields :is(.belge-field, .belge-field-control) > :is(input:not([type]), input:where([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="date"], [type="datetime-local"]), select:not([multiple]), textarea) {
   min-block-size: var(--nx-record-field-h);
   border-radius: var(--nx-record-field-radius) !important;
+}
+
+/* Scoped Cari address dialog: flat frame, consistent fields, full-width address. */
+#root .app-shell .tenant-page-dialog.tenant-page-dialog--customer-address {
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  place-self: center;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.tenant-page-dialog--customer-address .tenant-page-dialog-header {
+  padding: 14px 18px;
+}
+.cari-address-dialog-identity { display: flex; align-items: center; gap: 10px; }
+.cari-address-dialog-identity strong { display: block; font-size: 16px; line-height: 1.25; }
+.cari-address-dialog-identity small { display: block; margin-top: 3px; color: var(--nx-muted); font-size: 11px; font-weight: 500; }
+.cari-address-dialog-identity small b { color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.cari-address-dialog-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border: 1px solid var(--nx-line);
+  border-radius: 6px;
+  background: var(--nx-surface);
+  color: var(--nx-text);
+}
+#root .app-shell .tenant-page-dialog--customer-address .tenant-page-dialog-body > .tenant-page-form-card {
+  border: 0 !important;
+  padding: 0 !important;
+}
+.tenant-page-dialog--customer-address .tenant-page-dialog-body { padding: 14px 18px 16px; }
+.tenant-page-dialog--customer-address .tenant-page-form-card > h3 { display: none; }
+.tenant-page-dialog--customer-address .tenant-page-form-card-grid { gap: 12px; }
+.tenant-page-dialog--customer-address .tenant-page-form-card-cell:has(#page-input-yeniAdresSatiri, #page-input-yeniAdresVarsayilan) {
+  grid-column: 1 / -1;
+}
+.tenant-page-dialog--customer-address .tenant-page-form-card-cell:has(#page-input-yeniAdresVarsayilan) {
+  padding: 9px 10px;
+  border: 1px solid var(--nx-line);
+  border-radius: 6px;
+}
+.tenant-page-dialog--customer-address textarea { min-block-size: 68px; resize: vertical; }
+@media (max-width: 640px) {
+  .tenant-page-dialog--customer-address .tenant-page-form-card-grid.is-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 375px) {
+  .tenant-page-dialog--customer-address .tenant-page-form-card-grid.is-cols-3 { grid-template-columns: minmax(0, 1fr); }
+}
+.cari-custom-fields-fill { min-block-size: var(--nx-record-panel-height, 0px); }
+.nx-record-grid-fill {
+  box-sizing: border-box;
+  block-size: max(190px, var(--nx-record-panel-height, 0px));
+  display: flex;
+  flex-direction: column;
+}
+.nx-record-grid-fill > .tenant-page-data-grid-wrap,
+.nx-record-grid-fill .advanced-grid:not(.is-fullscreen) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-block-size: 0;
+}
+#root .app-shell .nx-record-grid-fill.tenant-page-embedded-grid .advanced-grid:not(.is-fullscreen) > .advanced-grid-scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  max-block-size: none;
+}
+/* Saved commercial documents keep their editor frame and draft while browsing related records. */
+.belge-detail-panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-section-gap);
+  min-width: 0;
+}
+
+.belge-detail-panel .belge-read-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+}
+.belge-detail-panel .belge-totals dd { white-space: nowrap; }
+
+
+/* Saved commercial documents follow the native detail's flat header and single section outline. */
+#root .app-shell [data-commerce-saved] > .page-shell > .nx-page-heading,
+#root .app-shell .tenant-page-dialog--commerce-detail > .tenant-page-dialog-header {
+  background: var(--nx-surface);
+}
+#root .app-shell [data-commerce-saved] .belge-detail-panel > .tenant-page-grid:has(.advanced-grid[data-commerce-detail]) {
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  padding: 0;
+  overflow: hidden;
+}
+#root .app-shell [data-commerce-saved] .belge-detail-panel > .tenant-page-grid:has(.advanced-grid[data-commerce-detail]) .tenant-page-disabled-reason {
+  margin: 0;
+  padding: 0 12px 8px;
+}
+#root .app-shell [data-commerce-saved] .tenant-page-grid .advanced-grid[data-commerce-detail] > :is(.advanced-grid-scroll, .advanced-grid-toolbar, .advanced-grid-footer, .list-workspace-pager) {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+#root .app-shell [data-commerce-saved] .tenant-page-grid .advanced-grid[data-commerce-detail] > :is(.advanced-grid-scroll, .advanced-grid-footer, .list-workspace-pager) {
+  border-block-start: 1px solid var(--nx-line) !important;
 }

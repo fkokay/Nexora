@@ -23,6 +23,9 @@ public sealed record CustomerView(Guid Id, string Code, string Name, Counterpart
     // The primary (active, default, General) address of the card; set only by the single-card read. These members are
     // deliberately not constructor parameters: the ERP operation catalog derives result columns from the constructor, so
     // the list keeps its columns and only cari.getir declares them.
+    public string? LedgerBalanceText { get; init; }
+    public string? LedgerDebitText { get; init; }
+    public string? LedgerCreditText { get; init; }
     public Guid? DefaultAddressId { get; init; }
     public string? DefaultAddressLabel { get; init; }
     public string? DefaultAddressLine { get; init; }
@@ -82,7 +85,12 @@ public sealed record CustomerLocationDefinitionsView(IReadOnlyList<CustomerLocat
     IReadOnlyList<CustomerLocationDistrictView> Districts);
 public sealed record CustomerLocationDefinitionWriteRequest(string Name, int? ProvinceId = null, bool IsActive = true);
 public sealed record CustomerLedgerView(Guid Id, DateOnly EntryDate, CustomerLedgerDirection Direction, decimal Amount,
-    string CurrencyCode, string Description, Guid? ReversalOfId, bool IsReversal, bool HasReversal);
+    string CurrencyCode, string Description, Guid? ReversalOfId, bool IsReversal, bool HasReversal)
+{
+    public string? SourceType { get; init; }
+    public string? SourceCode { get; init; }
+    public Guid? SourceOpenId { get; init; }
+}
 public sealed record CustomerLedgerWriteRequest(DateOnly EntryDate, CustomerLedgerDirection Direction, decimal Amount,
     string CurrencyCode, string Description);
 public sealed record CustomerLedgerReverseRequest(string Reason);

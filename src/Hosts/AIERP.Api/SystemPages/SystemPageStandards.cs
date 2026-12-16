@@ -434,6 +434,10 @@ internal static class SystemPageStandards
                         && (choice == "clear" && props["newInputs"] is null || choice == "dialog" && props["formDialog"] is null)) props.Remove(key);
             }
             if (type is "formCard" or "filterChips" or "facetPanel") StripList(props, "inputs", removed, dropWhenEmpty: false);
+            if (type == "filterBar" && props["filters"] is JsonArray filters)
+                foreach (var entry in filters.OfType<JsonValue>().ToArray())
+                    if (entry.TryGetValue<string>(out var item) && item.Split('|') is { Length: >= 6 } parts
+                        && removed.Contains(parts[5].Split(':', 2)[0])) filters.Remove(entry);
             // Summary buttons added in a later version (e.g. inventory-stock-create v5 "Yeni kategori") leave the older summary.
             if (type == "recordHeader") StripList(props, "buttons", removed, dropWhenEmpty: true);
             if (type == "dataTable" && props["bulkDeleteQuery"] is JsonValue bulkDelete && bulkDelete.TryGetValue<string>(out var bulkDeleteId)

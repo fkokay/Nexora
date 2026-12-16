@@ -105,7 +105,8 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   }
 
   // Teklif detayındaki belge zincirinden talep açma: `requestId` sayfa parametresi bir kez okunur.
-  const paramRequestId = usePageParams("sales-customer-requests").requestId ?? "";
+  const requestParams = usePageParams("sales-customer-requests");
+  const paramRequestId = requestParams.requestId ?? requestParams.id ?? "";
   useEffect(() => {
     if (!paramRequestId) return;
     setPageParams("sales-customer-requests", {});
@@ -394,6 +395,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
       </div>
       {detail && (
         <SalesRequestDetailSurface
+          key={detail.id}
           detail={detail}
           error={detailError}
           notice={detailNotice}

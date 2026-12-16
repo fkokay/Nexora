@@ -1,7 +1,7 @@
 {
   "screenKey": "sales-orders", "title": "Satış Siparişleri",
   "description": "Bağımsız veya kabul edilen tekliflerden oluşan siparişleri ve sevkiyat süreçlerini yönetin.", "module": "Satış & cari",
-  "version": 11, "stage": "preview",
+  "version": 12, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:acDugmesi", "component:duzenleDugmesi", "component:irsaliyeOlusturDugmesi", "component:liste", "component:suzgec", "component:yeniDugmesi", "query:siparisSil", "query:siparisler"]},
     "component:yeniDugmesi": {"since": 1, "label": "Yeni sipariş komutu (Belge sayfası)"},
@@ -68,7 +68,9 @@
     { "id": "irsaliye-ac", "label": "Sipariş penceresinde İrsaliyeyi aç düğmesi", "below": 9, "children": [{ "parent": "siparisIslemleri", "ids": ["detayIrsaliyeAc"] }] }
   ,
     {"id":"project-context","label":"Project reference is available on document rows","below":10,"set":[{"component":"liste","prop":"columns","from":[["code","quoteCode","customerName","orderDate","requestedDeliveryDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","quoteCode=Kaynak teklif","customerName=Müşteri","orderDate=Sipariş tarihi","requestedDeliveryDate=Teslim tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","currencyCode=Döviz","createdAt=Oluşturulma"]]}]},
-    {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 11, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "siparisler", "names": ["status", "dateFrom", "dateTo", "deliveryFrom", "deliveryTo", "currencyCode"]}]}],
+    {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 11, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "siparisler", "names": ["status", "dateFrom", "dateTo", "deliveryFrom", "deliveryTo", "currencyCode"]}]},
+    {"id": "detail-tabs", "label": "Belge ve ilgili kayıtlar ortak sekme düzenine alındı", "below": 12, "set": [{"component": "siparisSekmeleri", "prop": "tabs", "from": [["Sipariş Bilgileri=kalemTablosu,teslimBolumu,rezervasyonBolumu", "İrsaliye Geçmişi {{sevkler.satirSayisi}}=irsaliyeTablosu"]]}]}
+  ],
   "definition": {
     "schemaVersion": 2,
     "components": [
@@ -130,7 +132,7 @@
           { "id": "detayRezervasyonBirak", "type": "button", "name": "detayRezervasyonBirak", "props": { "text": "Rezervasyonu bırak", "actionType": "query", "queryId": "rezervasyonBirak", "promptLabel": "Gerekçe", "promptRequired": true, "promptMaxLength": 500, "promptText": "Stok rezervasyonu bırakılsın mı? {{siparis.rows[0].code}} siparişinin aktif rezervasyonları serbest kalır; gerekçe denetim kaydına yazılır.", "visibleWhen": "kullanici.rol == 'TenantAdmin' && siparis.rows[0].status == 'Open' && kalemler.rows[0].reservationId != null", "successMessage": "Stok rezervasyonu bırakıldı.", "refreshQueries": ["siparis", "kalemler"] } },
           { "id": "detaySil", "type": "button", "name": "detaySil", "props": { "text": "Sil", "actionType": "query", "queryId": "siparisSil", "confirmEnabled": true, "confirmText": "Sipariş silinsin mi? “{{siparis.rows[0].code}}” siparişi ve özel alan geçmişi silinecek.", "visibleWhen": "kullanici.rol == 'TenantAdmin' && siparis.rows[0].status != 'Cancelled'", "successMessage": "Sipariş silindi.", "refreshQueries": ["siparisler"] } }
         ] },
-      { "id": "siparisSekmeleri", "type": "tabs", "name": "siparisSekmeleri", "props": { "tabs": ["Sipariş Bilgileri=kalemTablosu,teslimBolumu,rezervasyonBolumu", "İrsaliye Geçmişi {{sevkler.satirSayisi}}=irsaliyeTablosu"], "slot": "dialog" } },
+      { "id": "siparisSekmeleri", "type": "tabs", "name": "siparisSekmeleri", "props": { "tabs": ["Sipariş Bilgileri=kalemTablosu,teslimBolumu,rezervasyonBolumu", "İlgili Belgeler {{sevkler.satirSayisi}}=irsaliyeTablosu"], "slot": "dialog" } },
       { "id": "kalemTablosu", "type": "dataTable", "name": "kalemTablosu", "props": { "title": "Sipariş satırları", "query": "kalemler", "showGridSearch": false, "showColumnFilters": false, "showColumnChooser": false, "showExport": false, "showPivot": false, "showCsv": false, "showSelectedExport": false, "columns": ["stockCode", "stockName", "quantity", "deliveredQuantity", "remainingQuantity", "reservedQuantity", "unitPrice", "lineTotal"], "columnLabels": ["stockCode=Stok kodu", "stockName=Stok adı", "quantity=Sipariş", "deliveredQuantity=Teslim edilen", "remainingQuantity=Kalan", "reservedQuantity=Rezerve", "unitPrice=Birim fiyat", "lineTotal=Satır toplamı", "discountPercent=İsk. %", "vatPercent=KDV %", "taxAmount=KDV tutarı", "enteredUnitPrice=Girilen fiyat"], "columnFormats": ["stockCode=code", "quantity=number", "deliveredQuantity=number", "remainingQuantity=number", "reservedQuantity=number", "unitPrice=money", "lineTotal=money", "discountPercent=number", "vatPercent=number", "taxAmount=money", "enteredUnitPrice=money"], "columnUnits": ["quantity=unitCode", "reservedQuantity=reservationWarehouseName", "enteredUnitPrice=enteredCurrencyCode"], "totals": ["lineTotal"], "emptyText": "Sipariş satırı yok. Miktarlar temel birimdedir.", "slot": "dialog" } },
       { "id": "teslimBolumu", "type": "section", "name": "teslimBolumu", "props": { "title": "Teslim tarihi", "description": "MRP, onaylı sipariş talebini bu tarihte karşılamaya çalışır.", "visibleWhen": "siparis.rows[0].status == 'Draft' || siparis.rows[0].status == 'Open'", "slot": "dialog" },
         "children": [

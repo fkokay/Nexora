@@ -283,3 +283,31 @@ describe("workbench sort cycle", () => {
     expect(onQueryChange).toHaveBeenLastCalledWith(expect.objectContaining({ search: "Finans", page: 1 }));
   });
 });
+
+
+it("defaults only newly added optional columns to hidden without discarding earlier visibility choices", () => {
+  const key = "nexora.grid.ledger-visibility-migration";
+  localStorage.setItem(key, JSON.stringify({ hiddenSet: true, hidden: [1], widths: { 0: 150 }, order: [1, 0] }));
+  const view = <AdvancedDataGrid gridId="ledger-visibility-migration" initialHidden={[1, 2, 3]}
+    newlyHiddenDefaults={{ key: "new-ledger", indexes: [2, 3] }}>
+    <thead><tr><th>Kod</th><th>Departman</th><th>Cari Bakiye</th><th>Cari Borç</th></tr></thead>
+    <tbody><tr><td>C1</td><td>Operasyon</td><td>90 TRY</td><td>150 TRY</td></tr></tbody>
+  </AdvancedDataGrid>;
+  const first = render(view);
+  const header = (name: string) => screen.queryByRole("columnheader", { name });
+  expect(header("Kod")).toBeTruthy();
+  expect(header("Departman")).toBeNull();
+  expect(header("Cari Bakiye")).toBeNull();
+  expect(header("Cari Borç")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Cari Bakiye", { selector: 'input[type="checkbox"]' }));
+  expect(header("Cari Bakiye")).toBeTruthy();
+  expect(header("Cari Borç")).toBeNull();
+  const saved = JSON.parse(localStorage.getItem(key)!);
+  expect(saved.hidden).toEqual([1, 3]);
+  expect(saved.widths[0]).toBe(150);
+  first.unmount();
+  render(view);
+  expect(header("Cari Bakiye")).toBeTruthy();
+  expect(header("Departman")).toBeNull();
+  expect(header("Cari Borç")).toBeNull();
+});

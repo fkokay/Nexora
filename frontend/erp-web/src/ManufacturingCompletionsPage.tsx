@@ -1,3 +1,5 @@
+import "./custom-page/data-table-grid.css";
+import AdvancedDataGrid from "./AdvancedDataGrid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, PackageCheck, Scale, Trash2 } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
@@ -56,6 +58,6 @@ export default function ManufacturingCompletionsPage({token,onNavigate}:Props) {
       </tr>)}</tbody>
     </ManufacturingListGrid>
     <ListPagination page={page} total={data?.totalCount??0} pageSize={25} loading={loading} onPageChange={setPage}/>
-    <section className="mwb-reasons" aria-label="Fire nedenleri"><h2>Fire nedenleri</h2><table className="mwb-table"><thead><tr><th>Neden</th><th>Emir sayısı</th><th>Toplam fire</th></tr></thead><tbody>{(data?.scrapReasons??[]).map(x=><tr key={x.reason}><td>{x.reason}</td><td>{x.orderCount}</td><td>{amount(x.scrapQuantity)}</td></tr>)}</tbody></table>{!data?.scrapReasons.length&&<p className="mwb-empty">Fire kaydı yok.</p>}</section>
+    <section className="mwb-reasons tenant-page-embedded-grid" aria-label="Fire nedenleri"><h2>Fire nedenleri</h2><AdvancedDataGrid gridId="manufacturing-completion-scrap-reasons" aria-label="Fire nedenleri tablosu" embedded workspaceSettings fillColumns initialColumnWidths={[210, 110, 120]} hideFilters hidePivot hideExport hideExportCommand enableRowSelection={false} clientWorkspaceFooter={{loading}}><thead><tr><th>Neden</th><th>Emir sayısı</th><th>Toplam fire</th></tr></thead><tbody>{(data?.scrapReasons??[]).map(x=><tr key={x.reason}><td>{x.reason}</td><td className="nx-num" data-grid-sort-value={x.orderCount}>{x.orderCount}</td><td className="nx-num" data-grid-sort-value={x.scrapQuantity}>{amount(x.scrapQuantity)}</td></tr>)}</tbody></AdvancedDataGrid>{!data?.scrapReasons.length&&<p className="mwb-empty">Fire kaydı yok.</p>}</section>
   </div>;
 }

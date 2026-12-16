@@ -74,7 +74,10 @@ function respond(url: string): unknown {
   if (path === '/api/purchasing/requests/r2/supplier-quotes' || path === '/api/purchasing/requests/r3/supplier-quotes') return [supplierQuote];
   if (path === '/api/purchasing/supplier-quotes/')
     return page([listQuote('a', 'Submitted'), listQuote('b', 'Selected'), listQuote('c', 'NotSelected'), { ...listQuote('d', 'Submitted'), purchaseRequestId: null, requestCode: null }]);
-  if (/^\/api\/purchasing\/supplier-quotes\/[a-z0-9]+$/.test(path)) return { ...supplierQuote, id: path.split('/').pop() };
+  if (/^\/api\/purchasing\/supplier-quotes\/[a-z0-9]+$/.test(path)) {
+    const id = path.split('/').pop();
+    return { ...supplierQuote, id, code: `TKL-${id}`, ...(id === 'd' ? { purchaseRequestId: null, requestCode: null } : {}) };
+  }
   if (path === '/api/customers/') return page(params.get('type') === 'Supplier' ? [{ id: 'sup1', code: 'TED-1', name: 'Ege Ambalaj', type: 'Supplier', isActive: true, currencyCode: 'TRY' }] : []);
   if (path === '/api/stock/items/') return page([{ id: 's1', code: 'AMB-2040', name: 'Koli 40×30×30', unitCode: 'ADET', isActive: true, purchaseListPrice: 4.5, priceCurrencyCode: 'TRY' }]);
   if (path === '/api/warehouses/') return [{ id: 'w1', code: 'D1', name: 'Ana depo', isActive: true }];
@@ -287,7 +290,12 @@ describe('Satınalma Talepleri list', () => {
     expect(enabled('filter')).toBe(false);
     expect(openMenu()).toEqual(['Teklif ekle', 'Siparişe dönüştür']);
     const surface = document.querySelector<HTMLElement>('.doc-surface')!;
+    expect(within(surface).getByRole('tabpanel', { name: 'Talep Bilgileri' })).toBeTruthy();
+    expect(within(surface).queryByRole('button', { name: 'Bu teklifle sipariş' })).toBeNull();
+    fireEvent.click(within(surface).getByRole('tab', { name: /^İlgili Belgeler/ }));
     expect(within(surface).getByRole('button', { name: 'Bu teklifle sipariş' })).toBeTruthy();
+    fireEvent.click(within(surface).getByRole('button', { name: 'Kalem fiyatlarını incele' }));
+    expect(within(surface).getByRole('table', { name: 'TKL-77 kalem fiyatları' }).textContent).toContain('AMB-2040');
     // The quote is a row of the quotes section and a link of the document chain.
     expect(within(surface.querySelector<HTMLElement>('.pr-detail-quotes')!).getByText('TKL-77')).toBeTruthy();
     expect(within(surface.querySelector<HTMLElement>('.dd-chain')!).getByText('TKL-77')).toBeTruthy();
@@ -342,7 +350,7 @@ describe('Satınalma Teklifleri list', () => {
     expect(reset.disabled).toBe(true);
   });
 
-  it('Yeni is available; Aç opens the quote\'s request in Satınalma talepleri', async () => {
+  it('Aç shows the quote document and its related tab opens the source request', async () => {
     const onOpenRequests = vi.fn();
     renderScreen(<PurchaseSupplierQuotesPage token={token} role="TenantAdmin" onOpenRequests={onOpenRequests} />);
     await waitFor(() => expect(within(grid()).getByText('TKL-a')).toBeTruthy());
@@ -355,6 +363,11 @@ describe('Satınalma Teklifleri list', () => {
     fireEvent.click(row('TKL-a').querySelectorAll('td')[3]);
     expect(enabled('open')).toBe(true);
     fireEvent.click(command('open'));
+    await screen.findByRole('tabpanel', { name: 'Teklif Bilgileri' });
+    expect((await screen.findByRole('table', { name: 'Teklif satırları' })).textContent).toContain('AMB-2040');
+    expect(onOpenRequests).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: /^İlgili Belgeler/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'ST-r2' }));
     expect(onOpenRequests).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem('nexora.purchase-request.open')).toBe('r2');
   });
@@ -366,15 +379,19 @@ describe('Satınalma Teklifleri list', () => {
     expect(reason('new')).toContain('Teklifi yalnızca firma yöneticisi kaydedebilir');
   });
 
-  it('a requestless quote shows a dash as its request and cannot be opened', async () => {
+  it('a requestless quote opens with no false request or order links', async () => {
     const onOpenRequests = vi.fn();
     renderScreen(<PurchaseSupplierQuotesPage token={token} role="TenantAdmin" onOpenRequests={onOpenRequests} />);
     await waitFor(() => expect(within(grid()).getByText('TKL-d')).toBeTruthy());
     expect(row('TKL-d').textContent).toContain('—');
     fireEvent.click(row('TKL-d').querySelectorAll('td')[3]);
-    expect(enabled('open')).toBe(false);
-    expect(reason('open')).toContain('Bu teklif bir talebe bağlı değil');
+    expect(enabled('open')).toBe(true);
     fireEvent.doubleClick(row('TKL-d').querySelectorAll('td')[3]);
+    await screen.findByRole('table', { name: 'Teklif satırları' });
+    fireEvent.click(screen.getByRole('tab', { name: /^İlgili Belgeler/ }));
+    const related = within(screen.getByRole('tabpanel', { name: 'İlgili Belgeler' }));
+    expect(related.getAllByText('Bağlantısı yok')).toHaveLength(2);
+    expect(related.queryByRole('button')).toBeNull();
     expect(onOpenRequests).not.toHaveBeenCalled();
   });
 

@@ -3,9 +3,12 @@
   "title": "Satınalma teklifleri",
   "description": "Taleplere gelen tedarikçi tekliflerini, geçerlilik tarihlerini ve seçilen teklifleri izleyin.",
   "module": "Satın Alma",
-  "version": 4,
+  "version": 5,
   "stage": "preview",
   "items": {
+    "component:teklifBagliBelgeBilgileri": {"since":5,"label":"Teklifin bağlı belge numaraları","requires":["query:teklif"]},
+    "component:teklifTalebiAc": {"since":5,"label":"Teklifin talebini aç","requires":["query:teklif"]},
+    "component:teklifSiparisiAc": {"since":5,"label":"Teklifin siparişini aç","requires":["query:teklif"]},
     "component:teklifSayacSayfaBoyutu": {
       "since": 4,
       "label": "Teklif sayacı sayfa boyutu"
@@ -320,6 +323,9 @@
   "definition": {
     "schemaVersion": 2,
     "components": [
+      {"id":"teklifBagliBelgeBilgileri","type":"text","name":"teklifBagliBelgeBilgileri","props":{"text":"Satınalma talebi : {{teklif.rows[0].requestCode}}    ·    Satınalma siparişi : {{teklif.rows[0].purchaseOrderCode}}","slot":"dialog"}},
+      {"id":"teklifTalebiAc","type":"button","name":"teklifTalebiAc","props":{"text":"Talebi aç","icon":"open","actionType":"erpPage","pageKey":"sales-requests","params":["requestId={{teklif.rows[0].purchaseRequestId}}"],"disabledWhen":"teklif.rows[0].purchaseRequestId == null","disabledReason":"Bağlı belge bulunmuyor.","legacyScreen":true,"slot":"dialog"}},
+      {"id":"teklifSiparisiAc","type":"button","name":"teklifSiparisiAc","props":{"text":"Siparişi aç","icon":"open","actionType":"erpPage","pageKey":"purchase-order-document","params":["id={{teklif.rows[0].purchaseOrderId}}"],"disabledWhen":"teklif.rows[0].purchaseOrderId == null","disabledReason":"Bağlı belge bulunmuyor.","slot":"dialog"}},
       {
         "id": "teklifSayacSayfaBoyutu",
         "type": "input",
@@ -803,9 +809,7 @@
         "type": "tabs",
         "name": "teklifSekmeleri",
         "props": {
-          "tabs": [
-            "Satırlar {{kalemler.satirSayisi}}=kalemTablosu"
-          ],
+          "tabs": ["Teklif Bilgileri=kalemTablosu","İlgili Belgeler=teklifBagliBelgeBilgileri,teklifTalebiAc,teklifSiparisiAc"],
           "slot": "dialog"
         }
       },
@@ -1382,6 +1386,7 @@
       ],
       "append": [],
       "children": []
-    }
+    },
+    {"id":"belge-sekmeleri","label":"Belge bilgileri ve ilgili belgeler sekmeleri","below":5,"set":[{"component":"teklifSekmeleri","prop":"tabs","from":[["Satırlar {{kalemler.satirSayisi}}=kalemTablosu"]]}],"add":["component:teklifBagliBelgeBilgileri","component:teklifTalebiAc","component:teklifSiparisiAc"]}
   ]
 }

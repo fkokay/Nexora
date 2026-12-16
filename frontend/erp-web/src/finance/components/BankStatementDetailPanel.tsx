@@ -78,7 +78,6 @@ export function BankStatementDetailPanel({
 }: Props) {
   const [tab, setTab] = useState<StatementTab>("lines");
   const [currentLineId, setCurrentLineId] = useState<string | null>(null);
-  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const matchedCount = statement.lines.filter((line) => line.financialAccountTransactionId).length;
   const hasOpenLines = matchedCount < statement.lines.length;
   const open = statement.status === "Imported";
@@ -241,7 +240,6 @@ export function BankStatementDetailPanel({
                   </span>
                 }
               />
-              <div className="fin-acc-tools" ref={setToolsSlot} />
               </div>
               <div className="dd-grid nx-record-grid-frame">
                 <FinanceStudioGrid
@@ -251,7 +249,7 @@ export function BankStatementDetailPanel({
                   enableRowSelection={false}
                   hideSearch
                   externalPagination
-                  toolbarContainer={toolsSlot}
+                  embedded
                 >
                   <table className="customer-table">
                     <thead>
@@ -351,7 +349,6 @@ export function BankStatementDetailPanel({
                 title="Eşleşmeyen defter hareketleri"
                 meta={<span>Defterde olup ekstreden henüz eşleşmeyen hareketler. Eşleştirme, ekstre satırları sekmesinden yapılır.</span>}
               />
-              <div className="fin-acc-tools" ref={setToolsSlot} />
               </div>
               <div className="dd-grid nx-record-grid-frame">
                 <FinanceStudioGrid
@@ -361,7 +358,7 @@ export function BankStatementDetailPanel({
                   enableRowSelection={false}
                   hideSearch
                   externalPagination
-                  toolbarContainer={toolsSlot}
+                  embedded
                 >
                   <table className="customer-table">
                     <thead>

@@ -106,7 +106,7 @@ export function chooseRoute(op: ErpOperation, values: Record<string, unknown>): 
  * `cleared`: kullanıcının bilerek boşalttığı gövde parametreleri; değerleri null ise kaynak kaydın değerini de ezerek null yazılır.
  */
 export function buildOperationRequest(op: ErpOperation, values: Record<string, unknown>, source: Record<string, unknown> | null,
-  mapSourceRows?: Record<string, unknown>[] | null, cleared?: ReadonlySet<string>): OperationRequest {
+  mapSourceRows?: Record<string, unknown>[] | null, cleared?: ReadonlySet<string>, omittedBodyFields?: ReadonlySet<string>): OperationRequest {
   // Gövde eşlemesi kaynak satırlar olmadan kurulmaz: başka bir kaydın değerleri ya da boş eşlem yazılmasın.
   if (op.bodyMap && !mapSourceRows) throw new Error(MAP_SOURCE_MISSING);
   const byName = new Map(op.parameters.map((parameter) => [parameter.name.toLowerCase(), parameter]));
@@ -225,6 +225,10 @@ export function buildOperationRequest(op: ErpOperation, values: Record<string, u
     }
     for (const key of Object.keys(body)) if (key.toLowerCase() === lowerParent) delete body[key];
   }
+  // Some standard screens manage fields through a separate API. Omitting the binding would
+  // preserve the old source value above, so exclusions also apply to the final merged body.
+  if (omittedBodyFields?.size)
+    for (const key of Object.keys(body)) if (omittedBodyFields.has(key.toLowerCase())) delete body[key];
   request.body = JSON.stringify(body);
   return request;
 }

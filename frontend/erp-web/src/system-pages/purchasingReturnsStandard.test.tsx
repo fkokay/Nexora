@@ -113,12 +113,12 @@ describe('Alış iadeleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.writes()[0]).toMatchObject({ method: 'POST', url: `/api/purchasing/returns/${S1}/void` });
   });
 
-  it('Faturayı aç opens the legacy invoice screen with purchaseInvoiceId', async () => {
+  it('Faturayı aç opens the modern invoice detail by id', async () => {
     h.setup(respond);
     await h.select('AI-0002');
     fireEvent.click(await rowAction('AI-0002', /^Faturayı aç/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
-    expect(h.state.navigations[0]).toMatchObject({ page: 'sales-purchase-invoices', params: { purchaseInvoiceId: INV }, legacy: true });
+    expect(h.state.navigations[0]).toMatchObject({ page: 'purchase-invoice-view', params: { id: INV } });
   });
 
   it('Yeni iade picks a posted invoice, fills its returnable lines and posts only the non-zero ones with a requestId', async () => {

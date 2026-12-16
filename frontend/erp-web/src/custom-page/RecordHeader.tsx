@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { BadgeCheck, CircleMinus, Hash } from "lucide-react";
 import { formatCell, type ColumnFormat } from "./cellFormat";
 import { METRIC_ICONS } from "./metricIcons";
 import { bindingPath, interpolate, literalText, resolvePath, type PageScope } from "./pageBindings";
@@ -58,9 +59,10 @@ export function recordHeaderFields(props: Record<string, unknown>, scope: PageSc
  * Kayıt özeti (yalnız sunum; taslak 16'nın 2. adımı): simge karesi, kalın başlık ve soluk alt satır, anahtar/değer çiftleri,
  * sağa yaslı düğmeler. Düğmeleri çağıran çizer (sayfa düğmeleri gibi çalışırlar).
  */
-export function RecordHeader({ icon, title, subtitle, fields, buttons, style, record, badgeText, token, imageItemId, customerFacts }: {
+export function RecordHeader({ icon, title, subtitle, fields, buttons, style, record, badgeText, token, imageItemId, customerFacts, customerIdentity }: {
   icon?: string; title: string; subtitle: string; fields: RecordHeaderField[]; buttons?: ReactNode; style?: CSSProperties; badgeText?: string;
   token?: string; imageItemId?: string; customerFacts?: boolean;
+  customerIdentity?: { code: string; active?: boolean };
   /**
    * Kayıt kartı özeti: simge yoksa baş harfli kare (yeni kayıtta "+"), en çok 3 değer, kısaltılan metnin tamamı `title`'da.
    * Verilmezse eski özet birebir çizilir.
@@ -76,7 +78,19 @@ export function RecordHeader({ icon, title, subtitle, fields, buttons, style, re
     {headerImage && <span className="tenant-page-record-header-icon tenant-page-record-header-image"><img className="stock-image-header" src={headerImage} alt="" /></span>}
     {!headerImage && Icon && <span className="tenant-page-record-header-icon" aria-hidden="true"><Icon size={17} /></span>}
     {!headerImage && !Icon && record && <span className="tenant-page-record-header-icon record-summary-avatar" aria-hidden="true">{record.isNew ? "+" : initials(title)}</span>}
-    <span className="tenant-page-record-header-title"><b title={full(title)}>{title || EMPTY}{badgeText && <span className="tenant-page-badge tone-danger">{badgeText}</span>}</b>{subtitle && <small title={full(subtitle)}>{subtitle}</small>}</span>
+    <span className={`tenant-page-record-header-title${customerIdentity ? " has-customer-identity" : ""}`}>
+      <b title={full(title)}>{title || EMPTY}{badgeText && <span className="tenant-page-badge tone-danger">{badgeText}</span>}</b>
+      {customerIdentity && <span className="cari-heading-identity">
+        {customerIdentity.code && <span className="cari-heading-chip cari-heading-code" title={customerIdentity.code}>
+          <Hash size={13} aria-hidden="true" /><span>Cari Kod</span><strong>{customerIdentity.code}</strong>
+        </span>}
+        {customerIdentity.active !== undefined && <span className="cari-heading-chip cari-heading-status" data-active={customerIdentity.active}>
+          {customerIdentity.active ? <BadgeCheck size={14} aria-hidden="true" /> : <CircleMinus size={14} aria-hidden="true" />}
+          <span>{customerIdentity.active ? "Aktif" : "Pasif"}</span>
+        </span>}
+      </span>}
+      {subtitle && <small title={full(subtitle)}>{subtitle}</small>}
+    </span>
     {shown.length > 0 && <dl className="tenant-page-record-header-fields">
       {shown.map((field) => <div key={field.label}><dt>{field.label}</dt><dd title={full(field.text)}>{field.text}</dd></div>)}
     </dl>}

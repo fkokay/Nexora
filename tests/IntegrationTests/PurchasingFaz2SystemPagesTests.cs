@@ -19,7 +19,7 @@ public sealed class PurchasingFaz2SystemPagesTests
     private static readonly string[] Keys = ["sales-requests", "sales-purchasing"];
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 5, ["sales-purchasing"] = 9,
+        ["sales-requests"] = 6, ["sales-purchasing"] = 10,
     };
 
     /// <summary>Every line grid of these pages: grid → (page, write query, fill query or null).</summary>
@@ -66,7 +66,8 @@ public sealed class PurchasingFaz2SystemPagesTests
                 var v5 = key == "sales-purchasing" && (item.Key is "component:kabulIzlemeDugmesi" or "component:kabulIzlemePenceresi" or "component:kabulIzlemeIzgarasi")
                     || key == "sales-requests" && (item.Key is "component:talepProjesi" or "query:projeListesi");
                 var v7 = key == "sales-purchasing" && (item.Key is "component:onaylaDugmesi" or "component:iptalDugmesi" or "query:onayla" or "query:iptal");
-                Assert.True(item.Since == (v7 ? 7 : v5 ? 5 : v3.Contains(item.Key) ? 3 : faz1.Contains(item.Key) ? 1 : 2), $"{key}: {item.Key} since {item.Since}");
+                var v6 = key == "sales-requests" && item.Key == "component:talepBagliBelgeBilgileri";
+                Assert.True(item.Since == (v6 ? 6 : v7 ? 7 : v5 ? 5 : v3.Contains(item.Key) ? 3 : faz1.Contains(item.Key) ? 1 : 2), $"{key}: {item.Key} since {item.Since}");
             }
         }
     }

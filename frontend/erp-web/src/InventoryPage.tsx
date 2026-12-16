@@ -1,3 +1,4 @@
+import "./custom-page/data-table-grid.css";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import ServiceItemList from "./inventory/components/ServiceItemList";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -2218,26 +2219,28 @@ export function InventoryPage({
     const baseUnit = unitCode || "temel birim";
     return (
       <RecordFormGroup title="Birim dönüşümleri" hint={`Ana birim: ${baseUnit}`}>
-        <table className="inv-card-units" aria-label="Birim dönüşümleri">
+        <div className="tenant-page-embedded-grid"><AdvancedDataGrid gridId="inventory-record-unit-conversions" aria-label="Birim dönüşümleri"
+          embedded workspaceSettings fillColumns initialColumnWidths={[128, 110, 238, 104]} hideFilters
+          hideColumnChooser hidePivot hideExport hideExportCommand enableRowSelection={false} clientWorkspaceFooter={{}}>
           <thead>
             <tr>
               <th>Birim</th>
               <th className="nx-num">Katsayı</th>
               <th>Açıklama</th>
-              {role === "TenantAdmin" && <th aria-label="İşlem" />}
+              {role === "TenantAdmin" && <th aria-label="İşlem" data-grid-utility />}
             </tr>
           </thead>
           <tbody>
             <tr>
               <td className="nx-code">{unitCode || "—"}</td>
-              <td className="nx-num">1</td>
+              <td className="nx-num" data-grid-sort-value={1}>1</td>
               <td>Ana birim</td>
               {role === "TenantAdmin" && <td />}
             </tr>
             {itemUnitConversions.map((conversion) => (
               <tr key={conversion.id}>
                 <td className="nx-code">{conversion.unitCode}</td>
-                <td className="nx-num">{conversion.factorToBase.toLocaleString("tr-TR", { maximumFractionDigits: 8 })}</td>
+                <td className="nx-num" data-grid-sort-value={conversion.factorToBase}>{conversion.factorToBase.toLocaleString("tr-TR", { maximumFractionDigits: 8 })}</td>
                 <td>{`1 ${conversion.unitCode} = ${conversion.factorToBase.toLocaleString("tr-TR", { maximumFractionDigits: 8 })} ${baseUnit}`}</td>
                 {role === "TenantAdmin" && (
                   <td className="inv-card-units-action">
@@ -2253,15 +2256,9 @@ export function InventoryPage({
                 )}
               </tr>
             ))}
-            {itemUnitConversions.length === 0 && (
-              <tr>
-                <td colSpan={role === "TenantAdmin" ? 4 : 3} className="inv-card-units-empty">
-                  Henüz alternatif birim tanımlanmadı.
-                </td>
-              </tr>
-            )}
           </tbody>
-        </table>
+        </AdvancedDataGrid></div>
+        {itemUnitConversions.length === 0 && <small className="muted">Henüz alternatif birim tanımlanmadı.</small>}
         {role === "TenantAdmin" && (
           // Enter in these fields adds the unit; it must not save the whole card. The factor has no browser
           // constraints (addItemUnitConversion rejects ≤ 0), so an unfinished entry never blocks Kaydet.
@@ -3698,13 +3695,15 @@ export function InventoryPage({
                 ? "Kaydedildi"
                 : "İptal edildi"}
             </p>
-            <div className="ledger-list">
-              <table className="customer-table">
+            <div className="ledger-list tenant-page-embedded-grid">
+              <AdvancedDataGrid gridId="inventory-transfer-detail-lines" aria-label="Transfer kalemleri"
+                embedded workspaceSettings fillColumns initialColumnWidths={[145, 325, 140]} hideFilters
+                hidePivot hideExport hideExportCommand enableRowSelection={false} clientWorkspaceFooter={{}}>
                 <thead>
                   <tr>
                     <th>Stok kodu</th>
                     <th>Stok adı</th>
-                    <th>Miktar</th>
+                    <th className="nx-num">Miktar</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3728,7 +3727,7 @@ export function InventoryPage({
                           </small>
                         )}
                       </td>
-                      <td>
+                      <td className="nx-num" data-grid-sort-value={line.enteredQuantity ?? line.quantity}>
                         {(line.enteredQuantity ?? line.quantity).toLocaleString(
                           "tr-TR",
                           { maximumFractionDigits: 4 },
@@ -3755,7 +3754,7 @@ export function InventoryPage({
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </AdvancedDataGrid>
             </div>
             <div className="modal-foot">
               <span>

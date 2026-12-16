@@ -79,6 +79,8 @@ public sealed class CustomerBalanceIntegrationTests
 
         using var denied = await client.GetAsync($"/api/customers/{AccountIds.Debit:D}/balance");
         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var deniedTotals = await client.GetAsync($"/api/customers/{AccountIds.Debit:D}/balance?includeLedgerTotals=true");
+        Assert.Equal(HttpStatusCode.NotFound, deniedTotals.StatusCode);
 
         using var allowed = await client.GetAsync($"/api/customers/{AccountIds.Credit:D}/balance");
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
@@ -106,6 +108,36 @@ public sealed class CustomerBalanceIntegrationTests
         client.DefaultRequestHeaders.Add("X-Test-Role", "TenantAdmin");
         using var admin = await client.GetAsync($"/api/customers/{AccountIds.Debit:D}/balance");
         Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Opt_in_totals_exclude_other_currencies_and_future_transactions()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var account = await db.CustomerAccounts.SingleAsync(x => x.Id == AccountIds.Debit);
+            var euros = Entry(account, CustomerLedgerDirection.Credit, 725m);
+            euros.CurrencyCode = "EUR";
+            var future = Entry(account, CustomerLedgerDirection.Debit, 999m);
+            future.EntryDate = new DateOnly(2100, 1, 1);
+            db.CustomerLedgerEntries.AddRange(euros, future);
+            await db.SaveChangesAsync();
+        }
+
+        using var response = await client.GetAsync($"/api/customers/{AccountIds.Debit:D}/balance?includeLedgerTotals=true");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(AccountIds.Debit, json.RootElement.GetProperty("customerId").GetGuid());
+        Assert.Equal("TRY", json.RootElement.GetProperty("currencyCode").GetString());
+        Assert.Equal(125m, json.RootElement.GetProperty("debitTotal").GetDecimal());
+        Assert.Equal(25m, json.RootElement.GetProperty("creditTotal").GetDecimal());
+        Assert.Equal(100m, json.RootElement.GetProperty("balance").GetDecimal());
+        using var crossTenant = await client.GetAsync($"/api/customers/{AccountIds.TenantB:D}/balance?includeLedgerTotals=true");
+        Assert.Equal(HttpStatusCode.NotFound, crossTenant.StatusCode);
     }
 
     private static async Task<WebApplication> StartApplicationAsync()
@@ -149,7 +181,7 @@ public sealed class CustomerBalanceIntegrationTests
 
     private static CustomerLedgerEntry Entry(CustomerAccount account, CustomerLedgerDirection direction, decimal amount) =>
         new() { TenantId = account.TenantId, CustomerId = account.Id, Customer = account,
-            EntryDate = new DateOnly(2026, 10, 1), Direction = direction, Amount = amount, CurrencyCode = account.CurrencyCode,
+            EntryDate = new DateOnly(2020, 1, 1), Direction = direction, Amount = amount, CurrencyCode = account.CurrencyCode,
             Description = "Synthetic balance test" };
 
     private static class AccountIds

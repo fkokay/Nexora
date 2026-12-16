@@ -72,6 +72,7 @@ public static class PlatformPermissionCatalog
         new("erp.sales-deliveries", "/api/sales/deliveries", "Sales deliveries"),
         new("erp.sales-invoices", "/api/sales/invoices", "Sales invoices"),
         new("erp.customer-collections", "/api/customer-collections", "Customer collections"),
+        new("erp.account-closures", "/api/account-closures", "Account closures"),
         new("erp.sales-returns", "/api/sales/returns", "Sales returns"),
         new("erp.purchase-requests", "/api/purchasing/requests", "Purchase requests"),
         new("erp.supplier-quotes", "/api/purchasing/supplier-quotes", "Supplier quotes"),
@@ -222,6 +223,15 @@ public static class PlatformPermissionCatalog
         {
             resource = Resources.First(x => x.ResourceType == "erp.customer-collections");
             nestedWriteAction = true;
+        }
+        else if (path.StartsWith("/api/customers/", StringComparison.OrdinalIgnoreCase)
+            && (normalizedRoute.Equals("/api/customers/{id:guid}/bank-accounts", StringComparison.OrdinalIgnoreCase)
+                || normalizedRoute.Equals("/api/customers/{id:guid}/bank-accounts/{accountId:guid}/deactivate", StringComparison.OrdinalIgnoreCase))
+            && method.Equals("POST", StringComparison.OrdinalIgnoreCase))
+        {
+            // Editing the banking data of an existing card is not customer creation.
+            resource = Resources.First(x => x.ResourceType == "erp.customers");
+            explicitUpdateAction = true;
         }
         else if (path.StartsWith("/api/screen-views/", StringComparison.OrdinalIgnoreCase)
             && method.Equals("POST", StringComparison.OrdinalIgnoreCase)

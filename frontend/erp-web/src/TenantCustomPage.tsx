@@ -1,3 +1,6 @@
+import { CommerceDetailGridContext } from "./document-detail/CommerceDetailGridContext";
+import { CustomerRecordOverview } from "./customers/components/CustomerRecordOverview";
+import { CustomerBankEditor, useCustomerBankAccounts, type CustomerBankAccess } from "./customers/components/CustomerBankAccounts";
 import { ListSearchShortcutHint, LIST_SEARCH_SHORTCUT } from "./list-page/ListSearchShortcut";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
@@ -20,14 +23,14 @@ import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
 import type { ShellAction, ShellCommandsProps } from "./page-templates/PageShell";
 import { shellCommandActions, templateBarProps } from "./page-templates/templateCommands";
 import { hasRecordSlot, layoutRecordTemplate, recordKeyParam } from "./page-templates/recordTemplateModel";
-import { WorkspaceCustomPageWidgets } from "./shell/workspaceWidgets";
+import { useCustomerOverviewWidgetsHidden, WorkspaceCustomPageWidgets } from "./shell/workspaceWidgets";
 import { RecordLines, RecordSection, RecordTemplate } from "./page-templates/RecordTemplate";
 import { hasFreeSlot, layoutFreeTemplate } from "./page-templates/freeTemplateModel";
 import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { ReportTemplate } from "./page-templates/ReportTemplate";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, CheckCircle2, Eye, Filter, Hash, Info, LayoutTemplate, Maximize2, PanelRight, Play, Plus, RefreshCw, Search, ShieldAlert, ShieldCheck, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, CheckCircle2, ClipboardList, Eye, FileText, Filter, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import { sessionPreferenceOwner } from "./authApi";
 import TenantReportWidget from "./TenantReportWidget";
@@ -156,17 +159,62 @@ const PURCHASE_QUOTE_SCREEN = "sales-purchase-quotes";
 const PURCHASE_DELIVERY_PARTY_PARAM = "deliverySupplierId";
 const PURCHASE_DELIVERY_SCREEN = "sales-purchase-delivery-notes";
 const customerPurchaseDocuments = [
-  { id: "yeniSatinalmaTalebi", label: "Satınalma talebi", page: "purchase-request-create", param: "" },
-  { id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi", page: PURCHASE_QUOTE_SCREEN, param: PURCHASE_QUOTE_PARTY_PARAM },
-  { id: "yeniSatinalmaSiparisi", label: "Satınalma siparişi", page: "purchase-order-document", param: "createSupplierId" },
-  { id: "yeniSatinalmaFaturasi", label: "Satınalma faturası", page: "purchase-invoice-document", param: "createSupplierId" },
-  { id: "yeniSatinalmaIrsaliyesi", label: "Satınalma irsaliyesi", page: PURCHASE_DELIVERY_SCREEN, param: PURCHASE_DELIVERY_PARTY_PARAM },
+  { id: "yeniSatinalmaTalebi", label: "Satınalma talebi", icon: ClipboardList, page: "purchase-request-create", param: "" },
+  { id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi", icon: FileText, page: PURCHASE_QUOTE_SCREEN, param: PURCHASE_QUOTE_PARTY_PARAM },
+  { id: "yeniSatinalmaSiparisi", label: "Satınalma siparişi", icon: ShoppingCart, page: "purchase-order-document", param: "createSupplierId" },
+  { id: "yeniSatinalmaIrsaliyesi", label: "Satınalma irsaliyesi", icon: Truck, page: PURCHASE_DELIVERY_SCREEN, param: PURCHASE_DELIVERY_PARTY_PARAM },
+  { id: "yeniSatinalmaFaturasi", label: "Satınalma faturası", icon: ReceiptText, page: "purchase-invoice-document", param: "createSupplierId" },
 ] as const;
-const customerSalesDocuments = new Set(["yeniTeklif", "yeniSiparis", "yeniIrsaliye", "yeniFatura"]);
+const customerSalesActions = [
+  { id: "yeniSatisTalebi", label: "Satış talebi", icon: ClipboardList, page: "sales-customer-request-create" },
+  { id: "yeniTeklif", label: "Satış teklifi", icon: FileText, page: "sales-quote-create" },
+  { id: "yeniSiparis", label: "Satış siparişi", icon: ShoppingCart, page: "sales-order-document" },
+  { id: "yeniIrsaliye", label: "Satış irsaliyesi", icon: Truck, page: "sales-delivery-create" },
+  { id: "yeniFatura", label: "Satış faturası", icon: ReceiptText, page: "sales-invoice-document" },
+] as const;
+const customerMenuGroups = {
+  record: { id: "record" },
+  sales: { id: "sales", title: "Satış", icon: Tag, nested: true },
+  purchase: { id: "purchase", title: "Satınalma", icon: ShoppingCart, nested: true },
+  collections: { id: "collections", title: "Tahsilat", icon: Wallet, nested: true },
+  payments: { id: "payments", title: "Ödeme", icon: Wallet, nested: true },
+  danger: { id: "danger", danger: true },
+};
 const isSalesParty = (type: unknown) => type === "Customer" || type === "Both" || type === "Dealer";
 const isPurchaseParty = (type: unknown) => type === "Supplier" || type === "Both";
+const isCashParty = (type: unknown) => isSalesParty(type) || isPurchaseParty(type);
 const activePartyId = (party?: Record<string, unknown> | null) =>
   typeof party?.id === "string" && party.isActive !== false ? party.id : "";
+/** Compatibility for published standards whose return button still refers to the old invoice list. */
+function invoiceNavigationProps(component: ComponentDefinition, otherwise = component.props ?? {}): Record<string, unknown> {
+  const props = component.props ?? {};
+  return component.id === "iadeEkleDugmesi" && props.pageKey === "sales-invoices" && props.legacyScreen === true
+    ? { ...props, target: "newTab", params: [...stringList(props.params), "initialAction=return", "tab=transactions"] }
+    : otherwise;
+}
+function openCustomerAccountClosing(customerId?: string, from?: string) {
+  const page = "customer-account-closing";
+  const existing = pageParamsOf(page).customerId;
+  openWorkspacePage({ page, params: customerId ? { customerId } : {}, replace: false, from,
+    ...(!customerId ? { keepParams: true } : existing && existing !== customerId
+      ? { keepParams: true, notice: "Başka bir cari için açık Hesap Kapatma sekmesini önce kapatın." } : {}) });
+}
+function openStandaloneCustomerCollection(customerId: string, from?: string) {
+  const page = "customer-free-receipt";
+  const existing = pageParamsOf(page).customerId;
+  openWorkspacePage({ page, params: { customerId }, replace: false, from,
+    ...(existing && existing !== customerId
+      ? { keepParams: true, notice: "Başka bir cari için tahsilat açmadan önce açık tahsilat sekmesini kapatın." } : {}) });
+}
+
+function openStandaloneSupplierPayment(supplierId: string, from?: string) {
+  const page = "supplier-free-payment";
+  const existing = pageParamsOf(page).supplierId;
+  openWorkspacePage({ page, params: { supplierId }, replace: false, from,
+    ...(existing && existing !== supplierId
+      ? { keepParams: true, notice: "Başka bir tedarikçi için ödeme açmadan önce açık ödeme sekmesini kapatın." } : {}) });
+}
+
 function openPurchaseDocumentFor(action: typeof customerPurchaseDocuments[number], party: Record<string, unknown> | null | undefined, runtime: PageRuntime) {
   const id = activePartyId(party);
   if (!id || !runtime.rights.view || runtime.readOnly || !isPurchaseParty(party?.type)
@@ -177,14 +225,38 @@ function openPurchaseDocumentFor(action: typeof customerPurchaseDocuments[number
     replace: false, from: runtime.tabKey,
     ...(recordOpen ? { keepParams: true, notice: "Yeni belge açmak için önce açık belge sekmesini kapatın." } : {}), });
 }
+function openSalesDocumentFor(action: typeof customerSalesActions[number], party: Record<string, unknown> | null | undefined, runtime: PageRuntime) {
+  const customerId = activePartyId(party);
+  if (!customerId || !runtime.rights.view || runtime.readOnly || !isSalesParty(party?.type)) return;
+  const existing = pageParamsOf(action.page);
+  const occupied = [existing.id, existing.orderId, existing.invoiceId, existing.deliveryId, existing.quoteId].some(Boolean);
+  openWorkspacePage({ page: action.page, params: { customerId }, replace: false, from: runtime.tabKey,
+    ...(occupied ? { keepParams: true, notice: "Yeni belge açmak için önce açık belge sekmesini kapatın." } : {}) });
+}
 type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
+const commerceDetailDialogs: Readonly<Record<string, string>> = {
+  "@sales-customer-requests": "detayPenceresi",
+  "@sales-orders": "siparisPenceresi",
+  "@sales-deliveries": "irsaliyePenceresi",
+  "@sales-invoices": "faturaPenceresi",
+  "@sales-purchase-invoices": "belgePenceresi",
+  "@sales-purchasing": "siparisDetayPenceresi",
+  "@sales-purchase-delivery-notes": "irsaliyeDetayPenceresi",
+  "@sales-requests": "talepDetayPenceresi",
+  "@sales-purchase-quotes": "teklifPenceresi",
+};
+const commerceDetailLines = new Set(["satirTablosu", "kalemTablosu", "belgeSatirlari", "faturaSatirlari"]);
 type PageRuntime = {
+  commerceDetailDialog?: string;
+  compactCommerceDetail?: boolean;
   inlineMeasureUnits?: InlineDefinitionGrid;
   standardMeasureUnits?: boolean;
   /** Presentation is limited to the built-in standard, never a firm override. */
   salesInvoiceStandard?: boolean;
   refreshCashStatement?: () => void;
+  refreshCustomerAddresses?: () => void;
+  recordReadRefresh?: (id: string) => (() => void) | undefined;
   compactCashStatement?: boolean;
   refreshStockCardGrid?: (queryId: "varyantlar" | "receteler" | "birimler") => void;
   /** Record/dialog visual treatment; not a change to the published layout or data actions. */
@@ -196,6 +268,7 @@ type PageRuntime = {
   purchaseReceiptStandard?: boolean;
   stockCardSelectStandard?: boolean;
   customerCardStandard?: boolean;
+  customerBank?: { access: CustomerBankAccess; onAfterWrite: () => Promise<void> };
   customerCardSummary?: boolean;
   inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void };
   compactPurchaseReceipt?: boolean;
@@ -404,6 +477,8 @@ type SequenceSource = {
 type ButtonAction = { type: "query" | "sequence" | "openDialog" | "workflow" | "navigate" | "setInput"; rights: string[]; query?: PageQueryDefinition; creates?: boolean };
 export type RowAction = {
   id: string; label: string; visible: (row: Record<string, unknown>) => boolean;
+  icon?: LucideIcon;
+  menuGroup?: { id: string; title?: string; icon?: LucideIcon; danger?: boolean; nested?: boolean };
   /** Pasifse nedeni, değilse null. */
   disabled: (row: Record<string, unknown>) => string | null;
   run: (row: Record<string, unknown>, opener: HTMLElement | null) => void;
@@ -850,7 +925,7 @@ async function runButtonClick(component: ComponentDefinition, props: Record<stri
     if (inFlight.current) return;
     inFlight.current = true;
     try {
-      const failure = await runNavigation(component.props ?? {}, runtime.currentScope, runtime.tabKey);
+      const failure = await runNavigation(invoiceNavigationProps(component), runtime.currentScope, runtime.tabKey);
       if (failure) setFeedback({ tone: "error", text: failure });
     } finally { inFlight.current = false; }
     return;
@@ -1545,7 +1620,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "input": return runtime?.ownedInputs.has(component.id) ? null : renderPageInput(component, props, style, runtime);
     case "formCard": {
       const columns = props.columns === 1 || props.columns === 3 ? props.columns : 2;
-      const owned = runtime ? idList(props.inputs).map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input)) : [];
+      const customerBank = component.id === "muhasebeKarti" ? runtime?.customerBank : undefined;
+      const bank = customerBank?.access.state.phase !== "legacy" ? customerBank : undefined;
+      const owned = runtime ? idList(props.inputs).filter((id) => !bank || !["bankaAdi", "subeKodu", "iban"].includes(id))
+        .map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input)) : [];
       const changes = runtime && props.trackChanges === true ? runtime.cardChanges(component) : 0;
       const inline = props.layout === "inline";
       const stockEditorFields = runtime?.stockEditorStandard === true && !inline
@@ -1556,7 +1634,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const wideCells = runtime?.record ? owned.map((input) => input.props?.multiline === true && textValue(input.props?.inputType, "text") === "text") : undefined;
       // Bütün alanları salt okunur kart (görüntüleme ekranı): alanlar kutu değil düz değer olarak çizilir.
       const readOnlyCard = owned.length > 0 && owned.every((input) => input.props?.readOnly === true);
-      return <FormCard key={component.id} title={title} columns={columns} style={style} meta={changes > 0 && !runtime?.customerCardStandard ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
+      const card = <FormCard key={component.id} title={bank ? "Muhasebe" : title} columns={bank ? 2 : columns} style={style} meta={changes > 0 && !runtime?.customerCardStandard ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
         {owned.map((input) => {
           const bound = bindProps(input.props ?? {}, runtime!.scope);
           if (!runtime?.record) return renderPageInput(input, bound, {}, runtime, inline);
@@ -1589,6 +1667,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             : body}</Anchored>;
         })}
       </FormCard>;
+      return bank && runtime ? <div className="cari-bank-edit-stack">{card}
+        <CustomerBankEditor access={bank.access} editable={runtime.rights.update === true && !runtime.readOnly}
+          blockedByCard={() => runtime.writeLock.current || runtime.isDirty()} onAfterWrite={bank.onAfterWrite} />
+      </div> : customerBank?.access.state.phase === "legacy" && !runtime?.readOnly
+        ? <div className="cari-bank-edit-stack">{card}<p className="cari-bank-note">Bu sunucu sürümünde tek banka hesabı düzenlenebilir.</p></div>
+        : card;
     }
     case "filterChips": {
       if (!runtime) return null;
@@ -1789,11 +1873,20 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         ? { ...raw, fields: idList(raw.fields).filter((field) =>
           !/^(?:Kategori\s*=\s*\{\{\s*kart\.rows\[0\]\.category\s*\}\}|Ana birim\s*=\s*\{\{\s*kart\.rows\[0\]\.unitCode\s*\}\}|Durum\s*=\s*\{\{\s*kart\.rows\[0\]\.isActive\s*\}\})$/.test(field)) }
         : raw;
+      const hideStandardCustomerFacts = runtime.customerCardStandard && component.id === "kartOzeti";
+      const subtitle = fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope);
+      const customerCode = !fresh && hideStandardCustomerFacts ? textValue(resolvePath(runtime.scope, "kart.rows[0].code")).trim() : "";
+      const customerActive = !fresh && hideStandardCustomerFacts ? resolvePath(runtime.scope, "kart.rows[0].isActive") : undefined;
+      const customerIdentity = customerCode || typeof customerActive === "boolean"
+        ? { code: customerCode, active: typeof customerActive === "boolean" ? customerActive : undefined }
+        : undefined;
+      const remainingSubtitle = customerCode && subtitle.startsWith(customerCode + " · ")
+        ? subtitle.slice(customerCode.length + 3) : customerCode && subtitle === customerCode ? "" : subtitle;
       return <RecordHeader key={component.id} icon={textValue(raw.icon) || undefined} style={style} record={runtime.record ? { isNew: runtime.record.isNew } : undefined}
-        customerFacts={runtime.customerCardSummary && component.id === "kartOzeti"}
+        customerFacts={!hideStandardCustomerFacts && runtime.customerCardSummary && component.id === "kartOzeti"}
         title={fresh ? conditionalNewTitle(raw.newTitleWhen, runtime.scope) ?? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
-        subtitle={fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope)}
-        fields={fresh ? [] : recordHeaderFields(stockFields, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
+        subtitle={remainingSubtitle} customerIdentity={customerIdentity}
+        fields={fresh || hideStandardCustomerFacts ? [] : recordHeaderFields(stockFields, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
         token={imageItemId ? token : undefined} imageItemId={imageItemId}
         badgeText={!fresh && conditionHolds(raw.badgeVisibleWhen, runtime.scope, false) ? textValue(raw.badgeText) : undefined} />;
     }
@@ -1835,10 +1928,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       };
       return <PageTabs key={component.id} id={component.id} tabs={tabs} defaultTab={requestedTab ?? defaultTab}
         requestedTab={requestedTab === null ? null : { tab: requestedTab, key: JSON.stringify(resolvePath(runtime.scope, "sayfa.parametre") ?? null) }} renderOwned={renderOwned}
-        renderActions={(ids) => ids.some((id) => runtime.topLevelById[id]?.props?.slot === "tabAction") ? <div className="record-tab-actions">{ids.filter((id) => runtime.topLevelById[id]?.props?.slot === "tabAction").map((id) => {
-          const button = runtime.topLevelById[id];
-          return button && componentVisible(button, runtime) ? <Anchored key={id} id={id}>{renderPageButton(button, bindProps(button.props ?? {}, runtime.scope), {}, token, pageCode, runtime)}</Anchored> : null;
-        })}</div> : null}
+        renderActions={(ids) => {
+          const tabActions = ids.filter((id) => runtime.topLevelById[id]?.props?.slot === "tabAction"
+            && !(runtime.refreshCustomerAddresses && ids.includes("adresTablosu") && id === "yeniAdresDugmesi"));
+          return tabActions.length > 0 ? <div className="record-tab-actions">{tabActions.map((id) => {
+            const button = runtime.topLevelById[id];
+            return button && componentVisible(button, runtime) ? <Anchored key={id} id={id}>{renderPageButton(button, bindProps(button.props ?? {}, runtime.scope), {}, token, pageCode, runtime)}</Anchored> : null;
+          })}</div> : null;
+        }}
         errorCounts={errorCounts} jumpTo={jumpTo} style={style} onActiveChange={props.slot === "tabs" ? runtime.setActiveTabLabel : undefined} tabAnchor={record || runtime.free ? (index) => <AnchorMark id={`${component.id}#tab${index}`} /> : undefined} />;
     }
     case "dataTable": {
@@ -1874,6 +1971,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const cashGridRefresh = runtime.compactCashStatement && component.id === "hareketler" && props.query === "ekstre"
           ? runtime.refreshCashStatement : undefined;
         const embeddedStockTitle = stockGridRefresh && stockGridQuery && (stockGridQuery === "varyantlar" ? "Varyantlar" : stockGridQuery === "receteler" ? "Reçeteler" : title || "Birim dönüşümleri");
+        const addressGridRefresh = component.id === "adresTablosu" && props.query === "adresler" ? runtime.refreshCustomerAddresses : undefined;
+        const genericRecordRefresh = runtime.recordGridFrame && component.id !== runtime.workspaceListId
+          && typeof props.query === "string" && !movementGrid && !compactReceiptLines
+          ? runtime.recordReadRefresh?.(props.query) : undefined;
+        const embeddedGridRefresh = cashGridRefresh ?? addressGridRefresh ?? genericRecordRefresh;
+        const addressButton = addressGridRefresh ? runtime.topLevelById.yeniAdresDugmesi : undefined;
+        const addressGridAction = addressButton && componentVisible(addressButton, runtime)
+          ? renderPageButton(addressButton, bindProps(addressButton.props ?? {}, runtime.scope), {}, token, pageCode, runtime) : undefined;
         const selectedReceiptId = runtime.selections.liste?.id;
         // Hide another receipt's rows during a fresh request; keep the existing query error/empty states.
         const staleReceiptLines = compactReceiptLines && queried.ranWith?.id !== selectedReceiptId && !queried.error;
@@ -1989,7 +2094,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }
         if (workspaceKind === "customers" && openButton && openByAction) {
           const rowAction = (id: string, label: string, button: ComponentDefinition): RowAction => ({
-            id, label, visible: (row) => typeof row.id === "string" && row.id !== "", disabled: () => null,
+            id, label, icon: id === "workspace-edit" ? SquarePen : Eye, menuGroup: customerMenuGroups.record,
+            visible: (row) => typeof row.id === "string" && row.id !== "", disabled: () => null,
             run: (row, opener) => runtime.runRowAction(component, button, row, opener),
           });
           if (runtime.rights.update === true && !runtime.readOnly) rowActions.push(rowAction("workspace-edit", "Düzenle", openButton));
@@ -1998,18 +2104,45 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             ...openButton.props, params: [...params.filter((param) => !param.startsWith(VIEW_MODE_PARAM + "=")), VIEW_MODE_PARAM + "=" + VIEW_MODE_VALUE],
           } }));
         }
+        if (workspaceKind === "customers" && runtime.rights.view) {
+          rowActions.push({ id: "workspace-customer-ledger", label: "Cari Hesap Hareketleri", icon: ListOrdered, menuGroup: customerMenuGroups.record,
+            visible: (row) => typeof row.id === "string" && row.id !== "", disabled: () => null, run: (row) => {
+              if (typeof row.id === "string" && row.id) openWorkspacePage({ page: "customer-ledger",
+                params: { customerId: row.id }, replace: false, from: runtime.tabKey });
+            } });
+          rowActions.push({ id: "workspace-account-closing", label: "Hesap Kapatma", icon: ClipboardList, menuGroup: customerMenuGroups.record,
+            visible: (row) => typeof row.id === "string" && !!row.id && (isSalesParty(row.type) || isPurchaseParty(row.type)),
+            disabled: () => null, run: (row) => {
+              if (typeof row.id === "string" && row.id) openCustomerAccountClosing(row.id, runtime.tabKey);
+            } });
+        }
         if (workspaceKind === "customers" && runtime.rights.view && !runtime.readOnly) {
-          const quote = runtime.buttonById.yeniTeklif;
-          if (quote && actionAllowed(runtime.buttonAction(quote), runtime.rights)) {
-            rowActions.push({ id: quote.id, label: "Satış teklifi",
+          for (const action of customerSalesActions) {
+            const defined = runtime.buttonById[action.id];
+            if (action.id !== "yeniSatisTalebi" && (!defined || !actionAllowed(runtime.buttonAction(defined), runtime.rights))) continue;
+            rowActions.push({ id: action.id, label: action.label, icon: action.icon, menuGroup: customerMenuGroups.sales,
               visible: (row) => !!activePartyId(row) && isSalesParty(row.type),
-              disabled: () => null, run: (row, opener) => runtime.runRowAction(component, quote, row, opener) });
+              disabled: () => null, run: (row) => openSalesDocumentFor(action, row, runtime) });
           }
           if (resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin") {
-            rowActions.push(...customerPurchaseDocuments.map((action) => ({ id: action.id, label: action.label,
+            rowActions.push(...customerPurchaseDocuments.map((action) => ({ id: action.id, label: action.label, icon: action.icon, menuGroup: customerMenuGroups.purchase,
               visible: (row: Record<string, unknown>) => !!activePartyId(row) && isPurchaseParty(row.type),
               disabled: () => null, run: (row: Record<string, unknown>) => openPurchaseDocumentFor(action, row, runtime) })));
           }
+        }
+        if (workspaceKind === "customers" && runtime.rights.view && !runtime.readOnly) {
+          rowActions.push({ id: "collection-standalone", label: "Serbest Tahsilat", icon: Wallet, menuGroup: customerMenuGroups.collections,
+            visible: (row) => !!activePartyId(row) && isCashParty(row.type), disabled: () => null, run: (row) => {
+              const customerId = activePartyId(row);
+              if (!customerId || !isCashParty(row.type)) return;
+              openStandaloneCustomerCollection(customerId, runtime.tabKey);
+            } });
+          rowActions.push({ id: "payment-standalone", label: "Serbest Ödeme", icon: Wallet, menuGroup: customerMenuGroups.payments,
+            visible: (row) => !!activePartyId(row) && isCashParty(row.type), disabled: () => null, run: (row) => {
+              const supplierId = activePartyId(row);
+              if (!supplierId || !isCashParty(row.type)) return;
+              openStandaloneSupplierPayment(supplierId, runtime.tabKey);
+            } });
         }
         // Prefer the explicit per-row delete action; the generic entry must not bypass its conditions.
         const explicitDelete = bulkQuery && rowActionKeys.some((id) => {
@@ -2017,7 +2150,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           return !!button && runtime.buttonAction(button)?.query?.id === bulkQuery.id;
         });
         if (workbench && bulkDelete && !explicitDelete && runtime.rights.delete === true) {
-          rowActions.push({ id: "workspace-delete", label: "Sil", visible: (row) => typeof row.id === "string" && row.id !== "",
+          rowActions.push({ id: "workspace-delete", label: "Sil", icon: workspaceKind === "customers" ? Trash2 : undefined, menuGroup: workspaceKind === "customers" ? customerMenuGroups.danger : undefined, visible: (row) => typeof row.id === "string" && row.id !== "",
             disabled: () => bulkDelete.disabledReason, run: (row) => { void bulkDelete.run([row]); } });
         }
         // `detailToggleInput`: araç çubuğundaki "Detay paneli" düğmesi bağlı onay kutusunu açıp kapatır (etiket girişin etiketidir);
@@ -2030,13 +2163,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }] : undefined;
         const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
-          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : cashGridRefresh ? { refresh: cashGridRefresh, keepExport: true } : undefined}
+          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : embeddedGridRefresh ? { refresh: embeddedGridRefresh, keepExport: !addressGridRefresh, leading: addressGridAction, hideHeading: !!addressGridRefresh, fillViewport: !!addressGridRefresh } : undefined}
           recordGridFrame={!workbench && runtime.recordGridFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
           cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
             ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
             : null : undefined}
-          gridSettingsOwner={workbench || embeddedStockTitle || cashGridRefresh ? sessionPreferenceOwner(token) : undefined}
+          gridSettingsOwner={workbench || embeddedStockTitle || embeddedGridRefresh ? sessionPreferenceOwner(token) : undefined}
           initialWidthsByCode={workspaceKind && workspaceKind !== "standard-list" ? STANDARD_WORKSPACE_WIDTHS[workspaceKind] : compactReceiptLines ? PURCHASE_RECEIPT_LINE_WIDTHS : cashGridRefresh ? CASH_STATEMENT_WIDTHS : undefined}
           expiryCue={workbench && runtime.tabKey === "inventory-tracking" && component.id === "liste" ? (row) => {
             if (typeof row.expiryDate !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(row.expiryDate)) return undefined;
@@ -2057,7 +2190,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
           rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
-          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.free && props.slot === "item" ? NO_GRID_TOOLS : gridToolsOf(props)} toolbarToggles={toolbarToggles}
+          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={runtime.compactCommerceDetail && commerceDetailLines.has(component.id) ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
@@ -2107,6 +2240,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         <aside className={`tenant-page-alert tone-${variant}${close ? " is-dismissible" : ""}`} style={style} role={role}>{close}<strong>{title || "Bilgilendirme"}</strong>{alertItems.length ? <ul>{alertItems.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : text && <p>{text}</p>}</aside>}</DismissibleBox>;
     }
     case "badge": {
+      if (runtime?.customerCardStandard && (component.id === "durumAktif" || component.id === "durumPasif")) return null;
       return <PageBadge key={component.id} text={text || title || "Durum"} variant={props.variant} toneMap={props.toneMap} title={title && text ? title : undefined} style={style} />;
     }
     case "list": {
@@ -2145,10 +2279,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         && ids.includes("hesapBasligi") && ids.includes("hareketler")
         && runtime.topLevelById.hesapBasligi?.type === "recordHeader"
         && runtime.topLevelById.hareketler?.type === "dataTable";
+      const compactCommerceDetail = !canSave && runtime.commerceDetailDialog === component.id;
       const inner: PageRuntime = {
         compactCashStatement,
         ...runtime, record: undefined, compactSalesInvoice: compactInvoice, compactPurchaseReceipt: compactReceipt,
         recordGridFrame: runtime.allowRecordGridFrame,
+        compactCommerceDetail,
       };
       const renderOwned = (id: string) => {
         if (compactInvoice && id === "faturaDurumu") return null; // Özete taşındı.
@@ -2171,10 +2307,15 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const footerStart = parts && parts.footer.length > 0 ? parts.footer.map((id) => <Fragment key={id}>{renderOwned(id)}</Fragment>) : undefined;
       // Kayıt penceresi açıkken (kısayollar pencere içinde çalışmaz) F2 İşlem Çubuğu'nun Yeni komutunu çalıştırır.
       const onNew = runtime.formDialog?.id === component.id ? () => { void runtime.newCommand.current?.(); } : undefined;
-      return <PageDialog key={component.id} id={component.id} title={compactInvoice ? "Satış faturası" : compactReceipt ? ["Mal kabul", textValue(receiptCode).trim()].filter(Boolean).join(" · ") : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
+      const newCustomerAddress = runtime.customerCardStandard && component.id === "yeniAdresPenceresi";
+      const addressCardCode = newCustomerAddress ? textValue(resolvePath(runtime.scope, "kart.rows[0].code")).trim() : "";
+      return <CommerceDetailGridContext.Provider key={component.id} value={compactCommerceDetail}><PageDialog id={component.id} title={compactInvoice ? "Satış faturası" : compactReceipt ? ["Mal kabul", textValue(receiptCode).trim()].filter(Boolean).join(" · ") : title || "Pencere"} presentation={props.presentation === "drawer" ? "drawer" : "dialog"}
         size={compactInvoice ? "lg" : props.size === "sm" || props.size === "lg" || props.size === "xl" || props.size === "full" ? props.size : undefined} backdropClose={props.backdropClose === true}
-        className={compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : undefined} hideCloseFooter={compactInvoice}
-        titleContent={compactReceipt ? <PurchaseReceiptDetailTitle code={receiptCode} /> : undefined}
+        className={newCustomerAddress ? "tenant-page-dialog--customer-address" : compactInvoice ? "tenant-page-dialog--sales-invoice" : compactReceipt ? "tenant-page-dialog--purchase-receipt" : compactCashStatement ? "tenant-page-dialog--cash-statement" : flatFields ? "tenant-page-dialog--flat-fields" : compactCommerceDetail ? "tenant-page-dialog--commerce-detail" : undefined} hideCloseFooter={compactInvoice}
+        titleContent={newCustomerAddress ? <span className="cari-address-dialog-identity">
+          <span className="cari-address-dialog-icon"><MapPin size={19} aria-hidden="true" /></span>
+          <span><strong>Yeni adres</strong>{addressCardCode && <small>Cari Kod <b>{addressCardCode}</b></small>}</span>
+        </span> : compactReceipt ? <PurchaseReceiptDetailTitle code={receiptCode} /> : undefined}
         headerEnd={compactReceipt ? <PurchaseReceiptDetailStatus status={receiptStatus} /> : undefined}
         open={runtime.dialogs[component.id] === true} onClose={() => runtime.requestCloseDialog(component.id)} renderOwned={renderOwned}
         ids={compactReceipt ? ["belgeBasligi", "belgeSatirlari"] : parts ? parts.body : ids} onNew={onNew}
@@ -2182,7 +2323,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         saveInDialogOnly={standardListEditor || (runtime.topLevelById.liste?.[paymentTermRowActionsMenu] === true && ["yeniPenceresi", "duzenlePenceresi"].includes(component.id))}
         save={canSave ? { label: textValue(props.saveLabel).trim() || "Kaydet", busy: runtime.dialogBusy[component.id] === true, run: () => runtime.saveDialog(component.id),
           ...(props.saveAndNew === true ? { andNew: () => runtime.saveDialog(component.id, true) } : {}) } : undefined}
-        status={runtime.dialogStatus[component.id] ?? null} returnFocus={runtime.dialogOpener(component.id)} />;
+        status={runtime.dialogStatus[component.id] ?? null} returnFocus={runtime.dialogOpener(component.id)} /></CommerceDetailGridContext.Provider>;
     }
     case "editableGrid": {
       if (!runtime || !component.name) return null;
@@ -2198,7 +2339,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const block = runtime.blockFor(component);
       const disabled = componentDisabled(component, runtime);
       const columns = props.columns === 1 || props.columns === 3 ? props.columns : 2;
-      return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} styledEmpty={runtime.stockEditorStandard} />;
+      return <CustomFieldsBlock key={component.id} {...block} title={title} columns={columns} disabled={disabled} style={style} styledEmpty={runtime.stockEditorStandard} fillViewport={runtime.customerCardStandard && component.id === "ozelAlanlar"} />;
     }
     case "stockImages": {
       if (!runtime) return null;
@@ -2473,7 +2614,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     if (action?.type === "setInput") { onStatus(null); latest.current.applyAssignments(component.props ?? {}, {}); return; }
     if (action?.type === "navigate") {
       onStatus(null);
-      void runNavigation(component.props ?? {}, latest.current.currentScope, latest.current.tabKey, options)
+      void runNavigation(invoiceNavigationProps(component), latest.current.currentScope, latest.current.tabKey, options)
         .then((failure) => { if (failure && mounted.current) onStatus({ tone: "error", text: failure }); });
       return;
     }
@@ -2675,11 +2816,16 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
   });
   if (shell && runtime.standardListWorkspace === "customers" && page.code === "@customers" && commands.more) {
     const party = runtime.selections.liste;
-    const entries = commands.more.flatMap((item) => {
-      if (!customerSalesDocuments.has(item.id)) return [item];
-      if (runtime.readOnly || !activePartyId(party) || !isSalesParty(party?.type)) return [];
-      return [item.id === "yeniTeklif" ? { ...item, label: "Satış teklifi" } : item];
-    });
+    const entries = commands.more.filter((item) => !customerSalesActions.some((action) => action.id === item.id));
+    if (runtime.rights.view && !runtime.readOnly && activePartyId(party) && isSalesParty(party?.type)) {
+      const original = commands.more;
+      entries.unshift(...customerSalesActions.flatMap((action) => {
+        const item = original.find((entry) => entry.id === action.id);
+        if (!item && action.id !== "yeniSatisTalebi") return [];
+        return [{ ...item, id: action.id, label: action.label,
+          run: () => openSalesDocumentFor(action, latest.current.selections.liste, latest.current) }];
+      }));
+    }
     if (runtime.rights.view && !runtime.readOnly && activePartyId(party) &&
       isPurchaseParty(party?.type) && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin") {
       entries.unshift(...customerPurchaseDocuments.map((action) => ({ id: action.id, label: action.label,
@@ -3222,6 +3368,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const events = useMemo(() => createPageEvents(), []);
   const rights = page.rights ?? { view: true };
   const customerCardStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@customer-create";
+  const customerOverviewId = customerCardStandard && readOnly ? pageParams.customerId || null : null;
+  const customerOverview = Boolean(customerOverviewId);
+  useCustomerOverviewWidgetsHidden(customerOverviewId);
+  const bankCustomerId = customerCardStandard && rights.view && pageParams.customerId && states.kart?.rows[0]?.id === pageParams.customerId
+    ? pageParams.customerId : null;
+  const customerBankAccounts = useCustomerBankAccounts(bankCustomerId, token);
   const hasCustomerCodeSeries = customerCardStandard && !pageParams.customerId && rights.insert === true;
   const [customerCodePending, setCustomerCodePending] = useState(false);
   const [customerCodeError, setCustomerCodeError] = useState("");
@@ -3279,6 +3431,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Başarılı yazma `{{<tablo>.satirlar}}` bağlıyorsa o list/matrix tablosunun satırları sıfırlanır (her yazma yolu buradan geçer).
   const trackedWrite = async (query: PageQueryDefinition, resolved: Record<string, unknown>, confirmWrite: boolean, options?: WriteOptions) => {
     const values = editMapValues(query, resolved);
+    const omittedBodyFields = customerCardStandard && customerBankAccounts.managed && query.operation === "cari.guncelle"
+      ? new Set(["bankname", "bankbranchcode", "iban"]) : undefined;
     if (hasCustomerCodeSeries && query.operation === "cari.olustur") {
       if (customerCodeRequest.current) throw new Error("Otomatik kodun gelmesini bekleyin.");
       const proposal = customerCodeProposal.current;
@@ -3289,7 +3443,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       const spec = gridSpecOf(grid);
       return [spec.name, gridSentRows(spec, gridStateOf(spec, statesRef.current)).map((row) => row.key)];
     }));
-    const result = await runWrite(query, values, confirmWrite, clearedParameters(query, values));
+    const result = await runWrite(query, values, confirmWrite, clearedParameters(query, values), omittedBodyFields);
     // Silinen kaydın kart sekmeleri kapanır (her silme yolu: İşlem Çubuğu, toplu/satır silme, düğme, dizi). Bu sekme yalnız
     // kendi kaydını sildiğinde (`recordDelete`) kapanır; satır silmesi belgeyi gösteren kartı kapatmaz.
     const recordDelete = options?.recordDelete === true;
@@ -4244,7 +4398,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       if (action.type === "setInput") { onStatus(null); applyAssignments(props, overlay); return; }
       if (action.type === "navigate") {
         onStatus(null);
-        void runNavigation(props, () => mergeOverlay(currentScope(), overlay), tabKey).then((failure) => { if (failure) onStatus({ tone: "error", text: failure }); });
+        void runNavigation(invoiceNavigationProps(button, props), () => mergeOverlay(currentScope(), overlay), tabKey).then((failure) => { if (failure) onStatus({ tone: "error", text: failure }); });
         return;
       }
       if (usesSequence(action, props)) { onStatus(null); void sequenceRef.current({ props, name: button.name, overlay, onStatus, onBusy: () => undefined, rowAction: true }); return; }
@@ -4741,14 +4895,19 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const recordBlocks = recordLayout ? recordBlockRuntime(recordLayout, isNewRecord, queryDefinitions, (id) => states[queryNames[id]], page.name) : undefined;
   const runtime: PageRuntime | undefined = isV2 ? {
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
+    commerceDetailDialog: !previewId && !onCanvas && page.source === "standard" ? commerceDetailDialogs[page.code] : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
     refreshCashStatement: !previewId && !onCanvas && (systemScreenKey === "finance-accounts" || page.code === "@finance-accounts")
       && rights.view && queryById.ekstre?.kind === "read" && queryById.ekstre.operation === "finans.hesap.ekstre"
       && runtimeQueryAllowed("ekstre") ? () => { void runRead("ekstre"); } : undefined,
     refreshStockCardGrid: stockCardEditorHeader && rights.view
       ? (id) => { if (queryDefinitions.some((query) => query.id === id && query.kind === "read")) void runRead(id); } : undefined,
+    refreshCustomerAddresses: customerCardStandard && !isNewRecord && rights.view && runtimeQueryAllowed("adresler")
+      && queryById.adresler?.kind === "read" && queryById.adresler.operation === "cari.adresleri"
+      ? () => { void runRead("adresler"); } : undefined,
     stockCardSelectStandard: stockCardEditorHeader,
     customerCardStandard,
+    customerBank: bankCustomerId ? { access: customerBankAccounts, onAfterWrite: async () => { await runRead("kart"); } } : undefined,
     customerCardSummary: recordLayout?.summary?.id === "kartOzeti" && (customerCardStandard || (!previewId && !onCanvas
       && systemScreenKey === "customer-create" && page.source === "override")),
     inventoryCategoryView: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-categories" && queryById.ustKategoriKaydet?.operation === "stok.kategori.ustDegistir"
@@ -4773,6 +4932,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     unplaced,
     record: recordBlocks,
     allowRecordGridFrame: !previewId && !onCanvas,
+    recordReadRefresh: !previewId && !onCanvas && page.source === "standard" && rights.view
+      ? (id) => queryById[id]?.kind === "read" && runtimeQueryAllowed(id) ? () => { void runRead(id); } : undefined
+      : undefined,
     recordGridFrame: !previewId && !onCanvas && !!recordBlocks,
     free: freeBlocks,
     scope, setActiveTabLabel, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
@@ -4791,7 +4953,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       const keys = Object.keys(row);
       return keys.length === Object.keys(next).length && keys.every((key) => Object.is(row[key], next[key]));
     }) ? current : { ...current, [tableName]: rows }),
-    queryById, inputErrors, ownedInputs, inputById, tableById, rights, rerun, isPreview,
+    queryById, inputErrors, ownedInputs, inputById, tableById, rights, isPreview,
+    rerun: (ids) => {
+      if (bankCustomerId && ids.includes("kart")) customerBankAccounts.reload();
+      return rerun(ids);
+    },
     writeFor, events, codeHost,
     movedButtons, writeLock, actionStatus,
     currentScope, writeWith, runSequence: (source) => sequenceRef.current(source), gridIteration, commitGrid,
@@ -4933,10 +5099,26 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     });
   };
   // Görüntüleme kipi şeridi: kayıt salt okunur; Düzenle aynı kaydı (mode parametresi olmadan) düzenleme kipinde yeniden açar.
+  const movementCustomerId = customerOverview && states.kart?.rows[0]?.id === pageParams.customerId ? pageParams.customerId : null;
+  const enterRecordEdit = tabKey && runtime?.rights.update === true
+    ? () => setPageParams(tabKey, Object.fromEntries(Object.entries(pageParams).filter(([key]) => key !== VIEW_MODE_PARAM))) : undefined;
+  const customerOverviewEdit: ShellAction | undefined = customerOverview && enterRecordEdit
+    ? { id: "customer-overview-edit", label: "Düzenle", kind: "primary", run: enterRecordEdit } : undefined;
+  const collectionParty = customerCardStandard && rights.view ? states.kart?.rows[0] : undefined;
+  const collectionCustomerId = collectionParty?.id === pageParams.customerId && isCashParty(collectionParty?.type)
+    ? activePartyId(collectionParty) : "";
+  const customerCollect: ShellAction | undefined = collectionCustomerId
+    ? { id: "customer-standalone-collection", label: "Serbest Tahsilat", icon: <Wallet size={15} aria-hidden="true" />,
+      kind: "normal", run: () => openStandaloneCustomerCollection(collectionCustomerId, tabKey) } : undefined;
+  const paymentSupplierId = collectionParty?.id === pageParams.customerId && isCashParty(collectionParty?.type)
+    ? activePartyId(collectionParty) : "";
+  const supplierPay: ShellAction | undefined = paymentSupplierId
+    ? { id: "supplier-standalone-payment", label: "Serbest Ödeme", icon: <Wallet size={15} aria-hidden="true" />,
+      kind: "normal", run: () => openStandaloneSupplierPayment(paymentSupplierId, tabKey) } : undefined;
+  const partyCashActions = [customerCollect, supplierPay].filter((action): action is ShellAction => !!action);
   const viewModeStrip = readOnly && <div className="tenant-page-view-mode" role="status">
     <Eye size={15} aria-hidden="true" /><span>Görüntüleme kipi: kayıt salt okunur.</span>
-    {tabKey && runtime?.rights.update === true && <button type="button" className="tenant-page-button"
-      onClick={() => setPageParams(tabKey, Object.fromEntries(Object.entries(pageParams).filter(([key]) => key !== VIEW_MODE_PARAM)))}>Düzenle</button>}
+    {!customerOverview && enterRecordEdit && <button type="button" className="tenant-page-button" onClick={enterRecordEdit}>Düzenle</button>}
   </div>;
   /**
    * Kayıt kartında Kaydet (ana kayıt dizisi düğmesi) ve Sil (silme sorgulu düğme) tam başarılı olunca: var olan kayıt zaten
@@ -5030,10 +5212,15 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       && runtime.buttonAction(buttonById[action.id])?.type === "sequence");
     const summaryTitle = recordLayout.summary ? templateText(textValue(recordLayout.summary.props?.title), scope) : "";
     const crumbs = [page.name, isNewRecord ? "Yeni kayıt" : summaryTitle].filter((crumb) => crumb.trim() !== "");
+    const knownCustomerBalance = customerOverview && recordLayout.summary?.props && states.bakiye?.ran && !states.bakiye.loading
+      && !states.bakiye.error && states.bakiye.rows[0]?.balanceAmount != null
+      ? recordHeaderFields(recordLayout.summary.props, runtime.scope).find((field) => field.label === "Bakiye")?.text : undefined;
     const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, runtime);
     // Kalıp eski 12 sütunlu `.tenant-custom-page-content` ızgarasının dışında çizilir (Liste gibi).
     const record = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
-      <RecordTemplate layout={recordLayout} render={renderSlot} title={(pageTitleComponent && pageTitle) || page.name} crumbs={crumbs} actions={shellActions} isNew={isNewRecord} commands={commands}
+      <RecordTemplate layout={recordLayout} render={renderSlot} title={(pageTitleComponent && pageTitle) || page.name} crumbs={crumbs} actions={customerOverview ? [...shellActions, ...(customerOverviewEdit ? [customerOverviewEdit] : []), ...partyCashActions] : [...partyCashActions, ...shellActions]} isNew={isNewRecord} commands={commands}
+        body={customerOverview ? <CustomerRecordOverview cardState={states.kart} addresses={states.adresler} definitions={states.ozelTanimlar} values={states.ozelDegerler} token={token} balance={knownCustomerBalance} bankAccounts={bankCustomerId ? customerBankAccounts : undefined}
+          movementAccount={movementCustomerId ? { id: movementCustomerId, open: () => openWorkspacePage({ page: "customer-ledger", params: { customerId: movementCustomerId }, replace: false, ...(tabKey ? { from: tabKey } : {}) }) } : undefined} /> : undefined}
         notices={<>
           {viewModeStrip}
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
@@ -5105,6 +5292,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Kayıt sayısı tablonun (süzülmüş) satır sayısıdır; yüklenirken, hatada ya da hiç çalışmamışken gösterilmez.
     const count = listState && !listState.loading && !listState.error && !neverRan(listState) ? runtime.visibleRows(list, listState).rowCount : null;
     const pageButtons = shellActionsFor(withoutBarButtons(listLayout.actions, runtime), runtime);
+    if (standardWorkspace === "customers" && runtime.rights.view) {
+      pageButtons.push({ id: "customer-account-closing", label: "Hesap Kapatma",
+        icon: <ClipboardList size={15} aria-hidden="true" />, kind: "normal", run: () => openCustomerAccountClosing(undefined, tabKey) });
+    }
     const detailOpen = !!list.name && !!runtime.selections[list.name];
     // Panelin `actionIds`i satır eylemi düğmelerini de adlandırabilir; bunlar kalıp dizilimlerinden ayıklanır, o yüzden tüm düğmeler verilir.
     // Detay panelinin tablosu yazılmamışsa listenin kendisidir.
@@ -5537,9 +5728,10 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
         isPreview={!!previewId} previewState={belgePreviewState} title={page.name}
         salesRequestId={orderId ? null : pageParams.salesRequestId || null}
         createSupplierId={!orderId && !previewId && page.source === "standard" && page.rights?.insert === true ? pageParams.createSupplierId || null : null}
+        createCustomerId={!orderId && !previewId && page.source === "standard" && page.rights?.insert === true ? pageParams.customerId || null : null}
         onRecordTitle={(code) => onPageTitle(code, code !== null)}
-        onSaved={(id) => { if (tabKey) { const { salesRequestId: _used, createSupplierId: _supplier, ...kept } = pageParams; setPageParams(tabKey, { ...kept, id }); } }}
-        onOpenDocument={(pageKey, id) => openWorkspacePage({ page: pageKey, params: pageKey === "customer-create" ? { customerId: id } : { id }, replace: false, ...(tabKey ? { from: tabKey } : {}) })}
+        onSaved={(id) => { if (tabKey) { const { salesRequestId: _used, createSupplierId: _supplier, customerId: _customer, ...kept } = pageParams; setPageParams(tabKey, { ...kept, id }); } }}
+        onOpenDocument={(pageKey, id) => openWorkspacePage({ page: pageKey, params: pageKey === "customer-create" ? { customerId: id } : pageKey === "sales-customer-requests" ? { requestId: id } : { id }, replace: false, ...(tabKey ? { from: tabKey } : {}) })}
         renderExtra={(part) => extra(part.filter((c) => !(BELGE_PARTS as readonly string[]).includes(c.type)))} />
     </main>;
   }

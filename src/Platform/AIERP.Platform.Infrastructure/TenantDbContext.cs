@@ -44,9 +44,25 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     public DbSet<InventoryStockCountLine> InventoryStockCountLines => Set<InventoryStockCountLine>();
     public DbSet<RetailQuickSaleRegister> RetailQuickSaleRegisters => Set<RetailQuickSaleRegister>();
     public DbSet<RetailQuickSaleIntent> RetailQuickSaleIntents => Set<RetailQuickSaleIntent>();
+    public DbSet<CustomerBankAccount> CustomerBankAccounts => Set<CustomerBankAccount>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        AccountClosureModel.Configure(modelBuilder);
+        modelBuilder.Entity<CustomerCollection>().Property<bool>("IsStandalone").HasDefaultValue(false);
+        modelBuilder.Entity<SupplierPayment>().ToTable(t => t.HasCheckConstraint("CK_SupplierPayments_StandaloneAccount",
+            "[PurchaseInvoiceId] IS NOT NULL OR [FinancialAccountId] IS NOT NULL"));
+        modelBuilder.Entity<CustomerBankAccount>(e =>
+        {
+            e.HasKey(x => new { x.TenantId, x.CustomerId, x.Id });
+            e.Property(x => x.BankName).HasMaxLength(120);
+            e.Property(x => x.BankBranchCode).HasMaxLength(40);
+            e.Property(x => x.Iban).HasMaxLength(34).IsUnicode(false);
+            e.HasIndex(x => new { x.TenantId, x.CustomerId }).IsUnique().HasFilter("[IsPrimary] = 1");
+            e.HasOne<CustomerAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.CustomerId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable("CustomerBankAccounts", t => t.HasCheckConstraint("CK_CustomerBankAccounts_ActivePrimary", "[IsPrimary] = 0 OR [IsActive] = 1"));
+        });
         modelBuilder.Entity<RetailQuickSaleRegister>(e =>
         {
             e.HasKey(x => new { x.TenantId, x.OperatorId });

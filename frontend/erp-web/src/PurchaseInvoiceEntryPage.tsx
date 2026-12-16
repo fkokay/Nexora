@@ -726,7 +726,7 @@ export default function PurchaseInvoiceEntryPage({
           totalsLabel="Fatura toplamları"
         >
           {formLines && <InvoiceAmountsAlert missing={missingInvoiceAmounts(formLines)} />}
-          <table className="dd-lines">
+          <table className="dd-lines nx-record-grid-frame">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>

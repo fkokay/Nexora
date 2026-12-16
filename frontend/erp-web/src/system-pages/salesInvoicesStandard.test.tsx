@@ -228,13 +228,13 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
     expect(h.state.navigations[1]).toMatchObject({ page: 'sales-invoice-document', params: { id: I1 } });
   });
 
-  it('İade ekle opens the legacy invoice screen; a TenantUser cannot cancel the invoice', async () => {
+  it('İade ekle opens the return action on modern invoice detail; a TenantUser cannot cancel the invoice', async () => {
     h.setup('TenantUser');
     const opened = await openInvoice('F-1');
     expect(within(opened).queryByRole('button', { name: 'Faturayı iptal et' })).toBeNull();
     expect(within(opened).queryByText('İşlemler', { selector: 'summary' })).toBeNull();
     fireEvent.click(within(opened).getByRole('button', { name: /İade ekle/ }));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
-    expect(h.state.navigations[0]).toMatchObject({ page: KEY, params: { invoiceId: I1 }, legacy: true });
+    expect(h.state.navigations[0]).toMatchObject({ page: 'sales-invoice-view', params: { id: I1, tab: 'transactions', initialAction: 'return', intent: expect.any(String) } });
   });
 });

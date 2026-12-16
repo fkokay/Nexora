@@ -45,6 +45,7 @@ let calls: Call[] = [];
 let navigations: WorkspaceOpenRequest[] = [];
 let failures: { method: string; url: string; status: number; error: string; fieldErrors?: Record<string, string[]> }[] = [];
 let cardExtra: Record<string, unknown> = {};
+let bankRows: unknown[] | null = null;
 const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
 
 function respond(url: string, method: string): unknown {
@@ -69,7 +70,12 @@ function respond(url: string, method: string): unknown {
     if (path === '/api/customers/price-list-options') return [{ code: 'BAYI-2026' }, { code: 'PERAKENDE' }];
     if (path === '/api/customers/custom-fields') return [];
     if (path === `/api/customers/${C1}`) return card(cardExtra);
+    if (path === `/api/customers/${C1}/bank-accounts`) {
+      if (bankRows !== null) return bankRows;
+      throw Object.assign(new Error("Not found"), { status: 404 });
+    }
     if (path === `/api/customers/${C1}/custom-fields`) return [];
+    if (path === `/api/customers/${C1}/ledger`) return { items: [] };
     if (path === `/api/customers/${C1}/balance`) {
       return { currencyCode: 'TRY', balance: 186242, balanceSide: 'Debit', riskLimit: 250000, balanceAmount: 186242, balanceSideCode: 'B', limitUsagePercent: 74.5 };
     }
@@ -213,13 +219,17 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     // Görüntüle'nin açtığı gibi: kart parametresinin yanında mode=view.
     setPageParams(KEY, { customerId: C1, mode: 'view' });
     await waitFor(() => expect(document.querySelector('.tenant-page-view-mode')?.textContent).toContain('Görüntüleme kipi: kayıt salt okunur.'), T);
-    await waitFor(() => expect(input('unvan').value).toBe('FATİH KOKAY'), T);
-    expect(input('unvan').disabled).toBe(true);
+    const overview = await screen.findByLabelText('Cari kart ayrıntıları', {}, T);
+    const finance = await within(overview).findByRole('region', { name: 'Finans ve muhasebe' }, T);
+    expect(await within(finance).findByText('186.242,00 TRY Borç', {}, T)).toBeTruthy();
+    expect(overview.querySelector('input, select, textarea')).toBeNull();
+    expect(document.querySelector('.tenant-page-record-header-fields')).toBeNull();
     for (const id of ['save', 'delete', 'new', 'open', 'view']) expect(command(id)).toBeNull();
-    fireEvent.click(within(document.querySelector<HTMLElement>('.tenant-page-view-mode')!).getByRole('button', { name: 'Düzenle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Düzenle' }));
     await waitFor(() => expect(document.querySelector('.tenant-page-view-mode')).toBeNull(), T);
     await waitFor(() => expect(input('unvan').value).toBe('FATİH KOKAY'), T);
     expect(input('unvan').disabled).toBe(false);
+    expect(document.querySelector('.tenant-page-record-header-fields')).toBeNull();
     await ready('save');
     expect(writes()).toEqual([]);
   });
@@ -547,31 +557,63 @@ describe('Cari kart standart tanımı', { timeout: 30000 }, () => {
     expect(input('vadeGunu').value).toBe('0');
   });
 
-  it('edit: stored currency and a stored 0 term win over emptyDefault; the summary drops empty parts', async () => {
+  it('edit: stored currency and a stored 0 term win over emptyDefault without displaying header facts', async () => {
     cardExtra = { currencyCode: 'EUR', paymentTermDays: 0, taxNumber: null };
     await openCard();
     goTo('Finans ve vergi');
     await waitFor(() => expect(input('doviz').value).toBe('EUR'), T);
     expect(input('vadeGunu').value).toBe('0');
-    // Kayıt özeti: kod, bakiye (cari.bakiye), vade (0 boş değildir); vergi numarası yok → "—".
-    const summaryField = (label: string) => within(document.querySelector<HTMLElement>('.tenant-page-record-header')!).getByText(label).nextElementSibling?.textContent;
-    await waitFor(() => expect(summaryField('Bakiye')).toBe('186.242,00 TRY Borç'), T);
     expect(document.querySelector('.tenant-page-record-header')?.textContent).toContain('C-1001');
-    expect([summaryField('Vade (gün)'), summaryField('Vergi no')]).toEqual(['0', '—']);
+    expect(document.querySelector('.tenant-page-record-header-fields')).toBeNull();
     fireEvent.click(command('save'));
     await waitFor(() => expect(writes().some((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)).toBe(true), T);
     expect(JSON.parse(writes().find((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)!.body!)).toMatchObject({ currencyCode: 'EUR', paymentTermDays: 0 });
   });
 
-  it('edit: the summary shows the name, code, balance with its side, term and tax number', async () => {
+  it('edit: the header only keeps the identity; tax and term remain editable in their respective sections', async () => {
     await openCard();
     const summary = () => document.querySelector('.tenant-page-record-header') as HTMLElement;
     await waitFor(() => expect(summary().textContent).toContain('C-1001'), T);
-    expect(summary().hasAttribute('data-customer-facts')).toBe(true);
-    const summaryField = (label: string) => within(summary()).getByText(label).nextElementSibling?.textContent;
-    await waitFor(() => expect(summaryField('Bakiye')).toBe('186.242,00 TRY Borç'), T);
-    expect([summaryField('Vade (gün)'), summaryField('Vergi no')]).toEqual(['30', '1234567890']);
+    expect(summary().hasAttribute('data-customer-facts')).toBe(false);
+    expect(summary().querySelector('.tenant-page-record-header-fields')).toBeNull();
     expect(within(summary()).getByText('FATİH KOKAY')).toBeTruthy();
+    expect(input('vergiNo').value).toBe('1234567890');
+    expect(input('vergiNo').disabled).toBe(false);
+    goTo('Finans ve vergi');
+    expect(input('vadeGunu').value).toBe('30');
+    expect(input('vadeGunu').disabled).toBe(false);
+  });
+
+  it('edit: older APIs keep the original bank fields and do not expose multiple-account actions', async () => {
+    cardExtra = { bankName: 'Eski Banka', bankBranchCode: '0042', iban: 'TR330006100519786457841326' };
+    await openCard();
+    goTo('Finans ve vergi');
+    await waitFor(() => expect(input('bankaAdi').value).toBe('Eski Banka'), T);
+    expect(input('subeKodu').value).toBe('0042');
+    expect(input('iban').value.replaceAll(' ', '')).toBe('TR330006100519786457841326');
+    expect(screen.queryByRole('button', { name: 'Hesap ekle' })).toBeNull();
+  });
+
+  it('edit: multiple bank accounts are separate and ordinary card saves cannot overwrite them', async () => {
+    cardExtra = { bankName: 'Birincil Banka', bankBranchCode: '0042', iban: 'TR330006100519786457841326' };
+    bankRows = [
+      { id: 'bank-a', bankName: 'Birincil Banka', bankBranchCode: '0042', iban: 'TR330006100519786457841326', isPrimary: true, isActive: true },
+      { id: 'bank-b', bankName: 'İkinci Banka', bankBranchCode: '0070', iban: 'GB82WEST12345698765432', isPrimary: false, isActive: true },
+    ];
+    try {
+      await openCard();
+      goTo('Finans ve vergi');
+      const bankTable = await screen.findByRole('table', { name: 'Banka hesapları' }, T);
+      expect(within(bankTable).getByText('Birincil Banka')).toBeTruthy();
+      expect(within(bankTable).getByText('İkinci Banka')).toBeTruthy();
+      expect(within(bankTable).getByText('Birincil')).toBeTruthy();
+      expect(document.querySelector('#page-input-bankaAdi')).toBeNull();
+      expect(input('aliciHesabi').disabled).toBe(false);
+      fireEvent.click(command('save'));
+      await waitFor(() => expect(writes().some((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)).toBe(true), T);
+      const body = JSON.parse(writes().find((call) => call.method === 'PUT' && call.url === `/api/customers/${C1}`)!.body!);
+      for (const key of ['bankName', 'bankBranchCode', 'iban']) expect(body).not.toHaveProperty(key);
+    } finally { bankRows = null; }
   });
 
   it('the workspace tab and breadcrumb title follow the record-naming page title only', async () => {

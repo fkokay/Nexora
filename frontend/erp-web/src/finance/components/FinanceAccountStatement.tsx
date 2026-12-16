@@ -80,7 +80,6 @@ export function FinanceAccountStatement({
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [section, setSection] = useState<"account" | "movements">("movements");
-  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const kindLabel = detail.type === "Cash" ? "Kasa" : "Banka";
   const rows = detail.transactions;
   const selected = rows.find((item) => item.id === selectedId) ?? null;
@@ -209,7 +208,6 @@ export function FinanceAccountStatement({
                 </>
               }
             />
-            <div className="fin-acc-tools" ref={setToolsSlot} />
           </div>
           <div className="dd-grid nx-record-grid-frame">
             <FinanceStudioGrid
@@ -220,7 +218,7 @@ export function FinanceAccountStatement({
               hideSearch
               hideExport
               externalPagination
-              toolbarContainer={toolsSlot}
+              embedded
             >
               <table className="customer-table">
                 <thead>

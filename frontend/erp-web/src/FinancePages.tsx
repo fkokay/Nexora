@@ -3,6 +3,7 @@ import { lazy, useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
 import { api, parseBankStatementCsv, localDateString } from "./erpApi";
 import { sessionPreferenceOwner } from "./authApi";
+import AdvancedDataGrid from "./AdvancedDataGrid";
 import { FinanceStudioGrid } from "./FinanceStudioGrid";
 import { CashFlowReportPanel } from "./finance/components/CashFlowReportPanel";
 import { MaturityReportView } from "./finance/components/MaturityReportView";
@@ -1013,6 +1014,7 @@ function FinancePage({
             <FinanceStudioGrid
               token={token}
               screenKey="finance-fx-exposure"
+              embedded
               defaults={financeGridDefaults["finance-fx-exposure"]}
             >
               <table className="customer-table">
@@ -1360,7 +1362,7 @@ function FinancePage({
                 />
               </label>
             </RecordFormGroup>
-            {statementLines.length > 0 && <section className="dd-box" aria-label="İçe alınacak satırlar"><h3>İçe alınacak satırlar</h3><div className="ledger-list"><table className="customer-table"><thead><tr><th>Tarih</th><th>Açıklama</th><th className="nx-num">Giriş</th><th className="nx-num">Çıkış</th></tr></thead><tbody>{statementLines.slice(0, 8).map((line, index) => <tr key={`${line.transactionDate}-${index}`}><td>{line.transactionDate}</td><td>{line.description || "—"}</td><td className="nx-num">{line.signedAmount > 0 ? line.signedAmount.toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : "—"}</td><td className="nx-num">{line.signedAmount < 0 ? Math.abs(line.signedAmount).toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : "—"}</td></tr>)}</tbody></table></div><div className="fin-rf-summary"><span>{statementLines.length} satır · Giriş {statementLines.filter((line) => line.signedAmount > 0).reduce((sum, line) => sum + line.signedAmount, 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} · Çıkış {Math.abs(statementLines.filter((line) => line.signedAmount < 0).reduce((sum, line) => sum + line.signedAmount, 0)).toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</span><strong>Net {statementLines.reduce((sum, line) => sum + line.signedAmount, 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</strong></div></section>}
+            {statementLines.length > 0 && <section className="dd-box" aria-label="İçe alınacak satırlar"><h3>İçe alınacak satırlar</h3><div className="nx-record-grid-frame"><AdvancedDataGrid gridId="finance.bank-statement.import-preview" aria-label="İçe alınacak satırlar" className="customer-table" embedded workspaceSettings fillColumns hideSearch hideFilters hideColumnChooser hideExport hideExportCommand hidePivot externalPagination enableRowSelection={false}><table><thead><tr><th>Tarih</th><th>Açıklama</th><th className="nx-num">Giriş</th><th className="nx-num">Çıkış</th></tr></thead><tbody>{statementLines.slice(0, 8).map((line, index) => <tr key={`${line.transactionDate}-${index}`}><td>{line.transactionDate}</td><td>{line.description || "—"}</td><td className="nx-num">{line.signedAmount > 0 ? line.signedAmount.toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : "—"}</td><td className="nx-num">{line.signedAmount < 0 ? Math.abs(line.signedAmount).toLocaleString("tr-TR", { minimumFractionDigits: 2 }) : "—"}</td></tr>)}</tbody></table></AdvancedDataGrid></div><div className="fin-rf-summary"><span>{statementLines.length} satır · Giriş {statementLines.filter((line) => line.signedAmount > 0).reduce((sum, line) => sum + line.signedAmount, 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} · Çıkış {Math.abs(statementLines.filter((line) => line.signedAmount < 0).reduce((sum, line) => sum + line.signedAmount, 0)).toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</span><strong>Net {statementLines.reduce((sum, line) => sum + line.signedAmount, 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</strong></div></section>}
           </RecordFormPage>
         )}
       </dialog>

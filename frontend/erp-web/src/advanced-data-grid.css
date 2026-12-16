@@ -311,7 +311,7 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) .advanced-grid-toggle
 }
 /* In-cell controls (row "⋯" buttons, status pills) fit the dense row: about 24px high, and a negative block
    margin lets them overhang the 5px cell padding so a single-line row with one stays 30px. Look only. */
-#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr > td :is(button, a.button, select):not(.advanced-grid-cell-editor) {
+#root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table > tbody > tr > td :is(button, a.button, select):not(.advanced-grid-cell-editor, .list-row-menu-trigger) {
   min-height: 0;
   height: 24px;
   margin-block: -3px;

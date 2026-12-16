@@ -6,7 +6,8 @@ import { useErpOperations } from "../custom-page/useErpOperations";
 import { localDateString } from "../dateUtils";
 import SearchableRecordPicker, { type SearchableRecordOption } from "../SearchableRecordPicker";
 import { CreateSurface, RequestLinesGrid, type Locale } from "./CreateSurface";
-import { finishRequestCreate, notifyRequestCreated } from "./requestCreateNavigation";
+import { finishRequestCreate, notifyRequestCreated, requestCreatePages } from "./requestCreateNavigation";
+import { dropPageParam, usePageParams } from "../pageNavigation";
 
 type Choice = { id: string; code: string; name: string; currencyCode?: string };
 type Page<T> = { items: T[]; totalCount?: number };
@@ -41,6 +42,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
   const storageKey = draftKey(token, tenantId, kind);
   const operations = useErpOperations(token, true);
   const allowed = operations.operations?.get(sales ? "satis.talep.olustur" : "satinalma.talep.olustur")?.allowed === true;
+  const actionCustomerId = usePageParams(sales ? requestCreatePages.sales : undefined).customerId;
   const [draft, setDraft] = useState(() => readDraft(storageKey));
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(draft));
   const [customers, setCustomers] = useState<Choice[]>([]);
@@ -58,6 +60,36 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
   const unitLoads = useRef(new Set<string>());
   const dirty = JSON.stringify(draft) !== savedSnapshot;
   useEffect(() => { onDirty(dirty || busy); }, [dirty, busy, onDirty]);
+
+  const draftOccupied = !!(dirty || busy || draft.party || draft.code || draft.description || draft.due
+    || draft.lines.some((line) => line.stockItemId || line.quantity !== "1") || Object.keys(draft.custom).length);
+  useEffect(() => {
+    if (!actionCustomerId || !allowed) return;
+    const page = requestCreatePages.sales;
+    if (draftOccupied) {
+      if (draft.party?.id !== actionCustomerId) setNotice(en ? "The open draft was kept." : "Açık taslak korundu.");
+      dropPageParam(page, "customerId");
+      return;
+    }
+    const controller = new AbortController();
+    const unavailable = () => {
+      if (controller.signal.aborted) return;
+      setNotice(en ? "Select an active customer for this request." : "Bu talep için aktif bir müşteri seçin.");
+      dropPageParam(page, "customerId");
+    };
+    void api<Choice & { isActive: boolean; type: string }>(`/api/customers/${encodeURIComponent(actionCustomerId)}`, token,
+      { signal: controller.signal }).then((party) => {
+      if (controller.signal.aborted) return;
+      if (party?.id !== actionCustomerId || party.isActive !== true || !["Customer", "Both", "Dealer"].includes(party.type)) {
+        unavailable();
+        return;
+      }
+      setCustomers((current) => merge(current, [party]));
+      setDraft((current) => ({ ...current, party }));
+      dropPageParam(page, "customerId");
+    }).catch(unavailable);
+    return () => controller.abort();
+  }, [actionCustomerId, allowed, draftOccupied, draft.party?.id, en, token]);
 
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
   const patchLine = (index: number, patch: Partial<Line>) => setDraft((current) => ({
@@ -95,7 +127,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     let cancelled = false;
     const onFailure = (cause: Error) => { if (!cancelled) setError(cause.message); };
     const tasks = [getStock().then((list) => { if (!cancelled) setStocks(list); }, onFailure)];
-    if (sales) tasks.push(getCustomers().then((list) => { if (!cancelled) setCustomers(list); }, onFailure));
+    if (sales) tasks.push(getCustomers().then((list) => { if (!cancelled) setCustomers((current) => merge(current, list)); }, onFailure));
     else tasks.push(
       getProjects().then((list) => { if (!cancelled) setProjects(list); }, () => undefined),
       api<PurchaseRequestFieldDefinition[]>("/api/purchasing/requests/custom-fields", token).then((list) => { if (!cancelled) setFields(list); }, (cause: Error & { status?: number }) => { if (cause.status !== 403) onFailure(cause); }),

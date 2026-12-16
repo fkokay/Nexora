@@ -32,7 +32,7 @@ public sealed class PurchasingFaz2DocumentSystemPagesTests
 
     public static TheoryData<string, string, int> Keys => new()
     {
-        { "sales-purchase-delivery-notes", "Satınalma İrsaliyeleri", 5 },
+        { "sales-purchase-delivery-notes", "Satınalma İrsaliyeleri", 6 },
         { "sales-purchase-invoices", "Satınalma Faturaları", 7 },
         { "sales-purchase-returns", "Satınalma İadeleri", 3 },
         { "sales-purchase-invoice-drafts", "Satınalma faturası taslakları", 3 },
@@ -243,7 +243,7 @@ public sealed class PurchasingFaz2DocumentSystemPagesTests
         Assert.Equal(("baglantiKaldir", true), ((string)unlink["queryId"]!, (bool)unlink["confirmEnabled"]!));
         Assert.Equal(("satinalma.irsaliye.malKabulBaglantisiKaldir", "{{liste.seciliSatir.id}}"), (Operation(key, "baglantiKaldir"), Binding(key, "baglantiKaldir", "id")));
         var legacy = Components(Definition(key)).Where(x => (bool?)x["props"]?["legacyScreen"] == true).Select(x => (string)x["id"]!).ToArray();
-        Assert.Equal(new[] { "malKabuluAcDugmesi" }, legacy);
+        Assert.Equal(new[] { "irsaliyeMalKabuluAc", "malKabuluAcDugmesi" }, legacy);
     }
 
     // ---- Satınalma Faturaları v2 / Satınalma İadeleri v2 ----

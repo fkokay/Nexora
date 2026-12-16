@@ -349,13 +349,14 @@ describe('Satış faturası detayı', () => {
   it('lines before the notes, VAT by rate, the cancel only in İşlemler, the chain and the payment state', async () => {
     renderScreen(<SalesInvoicesPage token="t" role="TenantAdmin" onNavigate={vi.fn()} />);
     await openRow('F-i1');
-    expect(flowSteps()).toEqual([{ label: 'Kesildi', state: 'current' }]);
+    expect(flowSteps()).toEqual([]);
+    expect(within(surface().querySelector('header')!).getAllByText('Kesildi', { exact: true })).toHaveLength(1);
     expectNoHeaderActions();
     expect(openMenu()).toEqual(['Faturayı iptal et']);
     // The old body button is gone; the reason stays on the İşlemler item.
     expect(within(surface()).queryByRole('button', { name: /Faturayı iptal et|Önce tahsilat ve iadeleri iptal edin/ })).toBeNull();
     const table = within(surface()).getByRole('table', { name: 'Fatura satırları' });
-    expect(table.className).toBe('dd-lines');
+    expect(table.classList.contains('advanced-grid-table')).toBe(true);
     const note = within(surface()).getByText('SS-0411 siparişine istinaden.');
     expect(table.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(totals()).toEqual([
@@ -409,7 +410,7 @@ describe('Satış irsaliyesi detayı', () => {
       { label: 'Faturalandı', state: 'current' },
     ]);
     expectNoHeaderActions();
-    expect(within(surface()).getByRole('table', { name: 'İrsaliye satırları' }).className).toBe('dd-lines');
+    expect(within(surface()).getByRole('table', { name: 'İrsaliye satırları' }).classList.contains('advanced-grid-table')).toBe(true);
     expect(surface().textContent).toContain('I-d3');
     expect(surface().textContent).toContain('Acme');
     expect(surface().textContent).toContain('Cari');
@@ -429,7 +430,7 @@ describe('Satış irsaliyesi detayı', () => {
       { text: 'I-d3 Bu irsaliye', current: true, opens: false, status: 'Sevk edildi' },
       { text: 'F-i1 Satış faturası', current: false, opens: true, status: 'Kesildi' },
     ]);
-    fireEvent.click(within(surface()).getByRole('tab', { name: /Fatura İşlemleri/ }));
+    fireEvent.click(within(surface()).getByRole('tab', { name: /İlgili Belgeler/ }));
     await waitFor(() => expect(surface().textContent).toContain('Tahsil edilen'));
     expect(surface().textContent).toContain('Fatura tarihi');
     expect(surface().textContent).toContain('Genel toplam');
@@ -609,13 +610,14 @@ describe('Satış talebi detayı', () => {
     expect(openMenu()).toEqual(['Düzenle', 'Teklif hazırla']);
     expect(surface().querySelector('.dd-tiles')).toBeNull();
     expect(surface().querySelector('.dd-info')!.textContent).toContain('İhtiyaç tarihi');
-    expect(within(surface()).getByRole('table', { name: 'Talep satırları' }).className).toBe('dd-lines');
+    expect(within(surface()).getByRole('table', { name: 'Talep satırları' }).classList.contains('advanced-grid-table')).toBe(true);
     expect(chain()).toEqual([
       { text: 'TLP-r1 Bu talep', current: true, opens: false, status: 'Teklif verildi' },
       { text: 'T-q3 Satış teklifi', current: false, opens: true, status: 'Kabul edildi' },
     ]);
     // The linked quotes stay in the body too.
-    expect(within(surface()).getByRole('table', { name: 'Bu talepten hazırlanan teklifler' })).toBeTruthy();
+    fireEvent.click(within(surface()).getByRole('tab', { name: /İlgili Belgeler/ }));
+    expect(within(surface()).getByRole('table', { name: 'Bu talepten hazırlanan teklifler' }).classList.contains('advanced-grid-table')).toBe(true);
   });
 });
 
@@ -626,7 +628,7 @@ describe('İade detayı (satış ve alış)', () => {
     expect(flowSteps()).toEqual([{ label: 'İşlendi', state: 'current' }]);
     expectNoHeaderActions();
     expect(openMenu()).toEqual(['Faturayı aç', 'İadeyi iptal et']);
-    expect(within(surface()).getByRole('table', { name: 'İade satırları' }).className).toBe('dd-lines');
+    expect(within(surface()).getByRole('table', { name: 'İade satırları' }).classList.contains('advanced-grid-table')).toBe(true);
     expect(totals()).toEqual([
       ['Ara toplam', '150,00 TRY', ''],
       ['Toplam iskonto', '0,00 TRY', ''],

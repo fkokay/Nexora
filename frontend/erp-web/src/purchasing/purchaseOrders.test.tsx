@@ -287,7 +287,10 @@ describe('Satınalma Siparişleri list', () => {
   it('Faturala still posts to /receipts/{id}/invoice; a cancelled order is the İptal end state without Mal kabul ekle', async () => {
     await openOrderList();
     const surface = await openOrderDocument('SA-o1');
-    const receipts = surface.querySelector<HTMLElement>('[aria-label="Mal kabuller"]') ?? surface;
+    expect(within(surface).getByRole('tabpanel', { name: 'Sipariş Bilgileri' })).toBeTruthy();
+    expect(within(surface).queryByRole('button', { name: 'Fatura oluştur' })).toBeNull();
+    fireEvent.click(within(surface).getByRole('tab', { name: /^İlgili Belgeler/ }));
+    const receipts = within(surface).getByRole('tabpanel', { name: 'İlgili Belgeler' });
     // Mal kabul iptali only for a posted receipt without an invoice.
     expect(within(receipts).getAllByRole('button', { name: 'İptal et' })).toHaveLength(1);
     fireEvent.click(within(receipts).getByRole('button', { name: 'Fatura oluştur' }));

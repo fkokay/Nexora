@@ -1,0 +1,11 @@
+.purchase-document-tab-panel:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.purchase-document-tab-panel .dd-num,
+.purchase-document-tab-panel .purchase-document-amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

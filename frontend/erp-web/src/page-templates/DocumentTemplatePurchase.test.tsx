@@ -35,6 +35,10 @@ describe("Satınalma belge modeli", () => {
   beforeEach(() => mockedApi.mockImplementation((async (url: string, _token?: string, init?: RequestInit) => {
     if (!url) return {};
     if (url === "/api/document-models/satinalma.fatura") return model;
+    if (url === "/api/document-models/satis.siparis" || url === "/api/document-models/satis.fatura") {
+      return { ...model, code: url.split("/").at(-1), fields: model.fields.map((field) => field.code === "supplierId"
+        ? { ...field, code: "customerId", label: "Müşteri", optionsOperation: "cari.listele" } : field) };
+    }
     if (url === "/api/document-models/satinalma.siparis") return { ...model, code: "satinalma.siparis" };
     if (url === "/api/purchasing/orders/custom-fields") return [];
     if (url === `/api/customers/${SUP}`) return { id: SUP, code: "320.01.78", name: "Elbhafen", currencyCode: "EUR", isActive: true, type: "Both" };
@@ -52,6 +56,15 @@ describe("Satınalma belge modeli", () => {
   it.each(["satinalma.siparis", "satinalma.fatura"])("prefills the validated supplier and EUR without saving (%s)", async (document) => {
     render(<DocumentTemplate document={document} layout={layoutDocumentTemplate(components)} orderId={null} createSupplierId={SUP} isPreview={false} title="Satınalma belgesi" />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Tedarikçi" }).textContent).toContain("Elbhafen"));
+    expect((screen.getByLabelText(/Para birimi/) as HTMLInputElement).value).toBe("EUR");
+    expect(mockedApi.mock.calls.some(([, , init]) => init?.method && init.method !== "GET")).toBe(false);
+  });
+
+  it.each(["satis.siparis", "satis.fatura"])("prefills the validated sales customer and EUR without saving (%s)", async (document) => {
+    const salesComponents = components.map((c) => c.type === "documentFields" ? { ...c, props: { ...c.props,
+      fields: ["invoiceNumber", "customerId", "invoiceDate", "dueDate", "currencyCode", "notes", "projectId"] } } : c);
+    render(<DocumentTemplate document={document} layout={layoutDocumentTemplate(salesComponents)} orderId={null} createCustomerId={SUP} isPreview={false} title="Satış belgesi" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Müşteri" }).textContent).toContain("Elbhafen"));
     expect((screen.getByLabelText(/Para birimi/) as HTMLInputElement).value).toBe("EUR");
     expect(mockedApi.mock.calls.some(([, , init]) => init?.method && init.method !== "GET")).toBe(false);
   });

@@ -81,8 +81,8 @@ const chooseDeliveryFilter = async (name: string, option: string) => {
 };
 
 describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v6 preview standard with the customer column and catalog-backed queries', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 6, stage: 'preview' });
+  it('is a v7 preview standard with the customer column and catalog-backed queries', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 7, stage: 'preview' });
     expect(h.standard.definition.components.find((component) => component.id === 'liste')?.props?.columns).toContain('customerName');
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
@@ -208,7 +208,7 @@ describe('Satış İrsaliyeleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(opened.textContent).toContain('STK-1'), T);
     // The free line is marked; its amount is entered on the invoice.
     expect(within(opened).getAllByText('Bedelsiz').length).toBeGreaterThan(0);
-    fireEvent.click(within(opened).getByRole('tab', { name: /Fatura İşlemleri/ }));
+    fireEvent.click(within(opened).getByRole('tab', { name: /İlgili Belgeler/ }));
     await waitFor(() => expect(opened.textContent).toContain('1 bedelsiz ve 0 fiyatsız satır var'), T);
     fireEvent.change(await within(opened).findByLabelText('Alıcı e-Fatura etiketi', {}, T), { target: { value: 'urn:mail:a@b.test' } });
     fireEvent.click(within(opened).getByRole('button', { name: 'Faturalaştır' }));

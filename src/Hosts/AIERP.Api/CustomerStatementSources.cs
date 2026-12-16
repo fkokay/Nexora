@@ -45,7 +45,7 @@ internal static class CustomerStatementSources
         var salesInvoices = salesInvoiceIds.Count == 0 ? [] : await db.SalesInvoices.AsNoTracking()
             .Where(x => x.TenantId == tenantId && salesInvoiceIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code);
         var collections = collectionIds.Count == 0 ? [] : await db.CustomerCollections.AsNoTracking()
-            .Where(x => x.TenantId == tenantId && collectionIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code);
+            .Where(x => x.TenantId == tenantId && collectionIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => new { x.Code, x.IsCounterpartyRefund });
         // A collection is recorded against one invoice; with several allocations the first one opens.
         var collectionInvoices = collectionIds.Count == 0 ? [] : (await db.CustomerCollectionAllocations.AsNoTracking()
                 .Where(x => x.TenantId == tenantId && collectionIds.Contains(x.CustomerCollectionId))
@@ -59,7 +59,7 @@ internal static class CustomerStatementSources
             .Where(x => x.TenantId == tenantId && draftIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.InvoiceNumber);
         var payments = paymentIds.Count == 0 ? [] : await db.SupplierPayments.AsNoTracking()
             .Where(x => x.TenantId == tenantId && paymentIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, x => new { x.Code, x.PurchaseInvoiceId });
+            .ToDictionaryAsync(x => x.Id, x => new { x.Code, x.PurchaseInvoiceId, x.IsCounterpartyRefund });
         var supplierReturns = supplierReturnIds.Count == 0 ? [] : await db.SupplierReturns.AsNoTracking()
             .Where(x => x.TenantId == tenantId && supplierReturnIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code);
 
@@ -69,12 +69,12 @@ internal static class CustomerStatementSources
         {
             Source? source =
                 k.SalesInvoiceId is { } si ? new("SalesInvoice", si, Code(salesInvoices, si, x => x), salesInvoices.ContainsKey(si) ? si : null)
-                : k.CustomerCollectionId is { } cc ? new("CustomerCollection", cc, Code(collections, cc, x => x),
+                : k.CustomerCollectionId is { } cc ? new(collections.GetValueOrDefault(cc)?.IsCounterpartyRefund == true ? "SupplierRefund" : "CustomerCollection", cc, Code(collections, cc, x => x.Code),
                     collectionInvoices.TryGetValue(cc, out var invoice) ? invoice : null)
                 : k.SalesReturnId is { } sr ? new("SalesReturn", sr, Code(salesReturns, sr, x => x), salesReturns.ContainsKey(sr) ? sr : null)
                 : k.PurchaseInvoiceId is { } pi ? new("PurchaseInvoice", pi, Code(purchaseInvoices, pi, x => x), purchaseInvoices.ContainsKey(pi) ? pi : null)
                 : k.PurchaseInvoiceDraftId is { } pd ? new("PurchaseInvoiceDraft", pd, Code(drafts, pd, x => x), drafts.ContainsKey(pd) ? pd : null)
-                : k.SupplierPaymentId is { } sp ? new("SupplierPayment", sp, Code(payments, sp, x => x.Code),
+                : k.SupplierPaymentId is { } sp ? new(payments.GetValueOrDefault(sp)?.IsCounterpartyRefund == true ? "CustomerRefund" : "SupplierPayment", sp, Code(payments, sp, x => x.Code),
                     payments.TryGetValue(sp, out var payment) ? payment.PurchaseInvoiceId : null)
                 : k.SupplierReturnId is { } su ? new("SupplierReturn", su, Code(supplierReturns, su, x => x), supplierReturns.ContainsKey(su) ? su : null)
                 : null;

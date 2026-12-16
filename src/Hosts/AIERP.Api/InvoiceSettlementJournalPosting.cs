@@ -32,7 +32,7 @@ public static class InvoiceSettlementJournalPosting
         CancellationToken cancellationToken = default,
         string? journalCode = null)
     {
-        if (sourceType is not ("CustomerCollection" or "SupplierPayment"))
+        if (sourceType is not ("CustomerCollection" or "SupplierPayment" or "SupplierRefund" or "CustomerRefund"))
             throw new ArgumentOutOfRangeException(nameof(sourceType));
 
         var existing = await db.JournalEntries.Include(x => x.Lines)
@@ -65,7 +65,14 @@ public static class InvoiceSettlementJournalPosting
             : sourceType == "CustomerCollection"
                 ? paymentMethod == "Card" ? LedgerMappingKeys.CustomerCardClearing : LedgerMappingKeys.CustomerCheckClearing
                 : paymentMethod == "Card" ? LedgerMappingKeys.SupplierCardClearing : LedgerMappingKeys.SupplierCheckClearing;
-        var controlKey = sourceType == "CustomerCollection" ? LedgerMappingKeys.SalesReceivable : LedgerMappingKeys.PurchasePayable;
+        var isCollection = sourceType is "CustomerCollection" or "SupplierRefund";
+        var receivableControl = sourceType is "CustomerCollection" or "CustomerRefund";
+        var controlKey = receivableControl ? LedgerMappingKeys.SalesReceivable : LedgerMappingKeys.PurchasePayable;
+        var movementLabel = sourceType switch
+        {
+            "CustomerCollection" => "Müşteri tahsilatı", "SupplierPayment" => "Tedarikçi ödemesi",
+            "SupplierRefund" => "Tedarikçiden para iadesi", _ => "Müşteriye para iadesi"
+        };
         var mappings = await db.LedgerAccountMappings.AsNoTracking()
             .Where(x => x.TenantId == tenantId && (x.MappingKey == settlementKey || x.MappingKey == controlKey))
             .Join(db.LedgerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive),
@@ -75,22 +82,22 @@ public static class InvoiceSettlementJournalPosting
             .ToDictionaryAsync(x => x.MappingKey, x => x.AccountId, cancellationToken);
         if (!mappings.TryGetValue(settlementKey, out var settlementAccountId)
             || !mappings.TryGetValue(controlKey, out var controlAccountId))
-            return new(null, sourceType == "CustomerCollection"
+            return new(null, receivableControl
                 ? "Tahsilatın kasa/banka ve müşteri alacak hesap eşleştirmeleri etkin hesaplara yapılmamış."
                 : "Ödemenin kasa/banka ve tedarikçi borç hesap eşleştirmeleri etkin hesaplara yapılmamış.");
         if (settlementAccountId == controlAccountId)
-            return new(null, sourceType == "CustomerCollection"
+            return new(null, receivableControl
                 ? "Tahsilat karşı hesabı ve müşteri alacak hesabı farklı olmalıdır."
                 : "Ödeme karşı hesabı ve tedarikçi borç hesabı farklı olmalıdır.");
 
-        var isCollection = sourceType == "CustomerCollection";
+
         journalCode ??= await TenantDocumentNumbering.NextAsync(db, tenantId, TenantDocumentNumbering.Internal.JournalEntry, null, entryDate, cancellationToken);
         var entry = new JournalEntry
         {
             TenantId = tenantId,
             Code = journalCode,
             EntryDate = entryDate,
-            Description = (isCollection ? "Müşteri tahsilatı" : "Tedarikçi ödemesi") + $" · {sourceCode}"
+            Description = movementLabel + $" · {sourceCode}"
                 + (currencyCode == tenant.BaseCurrencyCode ? "" : $" · {currencyCode}/{tenant.BaseCurrencyCode} {exchangeRate}"),
             SourceType = sourceType,
             SourceId = sourceId,

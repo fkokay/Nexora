@@ -1,3 +1,4 @@
+import AdvancedDataGrid from "../AdvancedDataGrid";
 import { useState } from "react";
 import type * as AppTypes from "../erp-types";
 import { DocumentSurface } from "../document-page/DocumentSurface";
@@ -22,7 +23,7 @@ import {
 } from "../sales/components/SalesListDetailPanel";
 import { SALES_DETAIL_HINTS, SalesFooterStatus, SalesLinesMeta } from "../sales/salesDocumentDetail";
 import { headerTotals, priceDraftFrom, type DeliveryHeaderPricing } from "../delivery-pricing/deliveryPricing";
-import { FreeTag, PriceHeadCells, PriceReadCells, PricingStateTag, PricingTotalsCards, ReceiptCostTag } from "../delivery-pricing/DeliveryPricingCells";
+import { FreeTag, priceHeadCells, priceReadCells, PricingStateTag, PricingTotalsCards, ReceiptCostTag } from "../delivery-pricing/DeliveryPricingCells";
 
 /*
  * Mal kabulleri (taslak 07 / 02): listenin sağ paneli ve kayıtlı mal kabulün belge ekranı. Liste satırında satır ve
@@ -226,20 +227,15 @@ export function PurchaseReceiptDocument({
       </div>
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={lines.length} extra={receipt.warehouseName} />} />
-        <div className="dd-lines-wrap nx-record-grid-frame">
-          <table className="dd-lines" aria-label="Mal kabul satırları">
+        <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
+          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={showPrices ? "purchase-receipt-detail-lines-priced" : "purchase-receipt-detail-lines"} key={receipt.id} aria-label="Mal kabul satırları">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
                 <th>Stok kartı</th>
                 <th className="dd-num">Sipariş satırı</th>
                 <th className="dd-num">Kabul miktarı</th>
-                {showPrices && (
-                  <>
-                    <PriceHeadCells />
-                    <th>Stok maliyeti</th>
-                  </>
-                )}
+                {showPrices && [...priceHeadCells(), <th key="cost">Stok maliyeti</th>]}
               </tr>
             </thead>
             <tbody>
@@ -252,15 +248,10 @@ export function PurchaseReceiptDocument({
                   </td>
                   <td className="dd-num">{line.orderLineNumber}</td>
                   <td className="dd-num">{quantityOf(line)}</td>
-                  {showPrices && (
-                    <>
-                      <PriceReadCells line={line} />
-                      <td>
+                  {showPrices && [...priceReadCells({ line }), <td key="cost">
                         {/* A free / unpriced line carries a provisional cost until its purchase invoice is posted (server CostPending). */}
                         <ReceiptCostTag price={priceDraftFrom(line)} unitCode={line.enteredUnitCode ?? line.unitCode} pending={line.costPending ?? (!!line.isFreeOfCharge && !invoice)} />
-                      </td>
-                    </>
-                  )}
+                      </td>]}
                 </tr>
               ))}
               {lines.length === 0 && (
@@ -269,7 +260,7 @@ export function PurchaseReceiptDocument({
                 </tr>
               )}
             </tbody>
-          </table>
+          </AdvancedDataGrid>
         </div>
         {showPrices && receipt.pricingState && (
           <PricingTotalsCards totals={headerTotals(receipt)} currency={receipt.currencyCode ?? order.currencyCode} label="Mal kabul fiyat toplamları" />

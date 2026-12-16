@@ -37,6 +37,9 @@ export function FinanceStudioGrid({
   toolbarContainer,
   workspaceSettingsContainer,
   hideExport = false,
+  embedded = false,
+  fixedPageSize,
+  hideColumnChooser = false,
   exportActionsRef,
   children,
 }: {
@@ -52,6 +55,10 @@ export function FinanceStudioGrid({
   /** Dock compact appearance controls in the native list footer when supplied. */
   workspaceSettingsContainer?: HTMLElement | null;
   hideExport?: boolean;
+  /** Record detail mode: use the new grid chrome without replacing Studio columns or row controls. */
+  embedded?: boolean;
+  fixedPageSize?: number;
+  hideColumnChooser?: boolean;
   /** Receives the grid's export actions (XLSX / CSV of the shown rows) for the page's own commands. */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
   children: ReactNode;
@@ -81,7 +88,15 @@ export function FinanceStudioGrid({
     };
   }, [screenKey, token]);
 
-  const workspaceProps = workspaceSettingsContainer === undefined ? {} : {
+  const workspaceProps = embedded ? {
+    embedded: true,
+    workspaceSettings: true,
+    fillColumns: true,
+    hidePivot: true,
+    hideExportCommand: hideExport,
+    fixedPageSize,
+    hideColumnChooser,
+  } : workspaceSettingsContainer === undefined ? {} : {
     workspaceSettings: true,
     settingsContainer: workspaceSettingsContainer,
     fillColumns: true,
@@ -112,7 +127,7 @@ export function FinanceStudioGrid({
         externalPagination={externalPagination}
         enableRowSelection={enableRowSelection}
         onSelectionChange={onSelectionChange}
-        toolbarContainer={toolbarContainer}
+        toolbarContainer={embedded ? undefined : toolbarContainer}
         {...workspaceProps}
         hideExport={hideExport}
       >
@@ -241,7 +256,7 @@ export function FinanceStudioGrid({
       externalPagination={externalPagination}
       enableRowSelection={enableRowSelection}
       onSelectionChange={onSelectionChange}
-      toolbarContainer={toolbarContainer}
+      toolbarContainer={embedded ? undefined : toolbarContainer}
       {...workspaceProps}
       hideExport={hideExport}
       exportActionsRef={exportActionsRef}

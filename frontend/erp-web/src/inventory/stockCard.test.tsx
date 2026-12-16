@@ -188,6 +188,7 @@ describe('Stok kartı record screen (mockup 01 record part)', () => {
     factor.focus();
     fireEvent.keyDown(factor, { key: 'Enter' });
     const table = within(form()).getByRole('table', { name: 'Birim dönüşümleri' });
+    expect(table.classList.contains('advanced-grid-table')).toBe(true);
     expect(table.textContent).toContain('1 PALET = 500 ADET');
     expect(apiMock).not.toHaveBeenCalledWith('/api/stock/items/s2', 't', expect.objectContaining({ method: 'PUT' }));
     // An emptied factor does not stop Kaydet.

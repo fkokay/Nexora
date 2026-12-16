@@ -51,8 +51,8 @@ beforeEach(() => { api.mockReset(); localStorage.clear(); created = null; setPag
 afterEach(() => { h.reset(); cleanup(); });
 
 describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v4 preview Liste standard that uses operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 4, stage: 'preview' });
+  it('is a v5 preview Liste standard that uses operations from the catalog fixture', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 5, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
     expect((h.standard.definition.queries as unknown as { kind: string }[]).filter((item) => item.kind !== 'read').length).toBe(1);
@@ -138,7 +138,10 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(h.command('open'));
     const opened = await h.dialog(/Teklif · TT-0001/);
     await waitFor(() => expect(opened.textContent).toContain('AMB-1'), T);
-    expect(within(opened).getByRole('tab', { name: /Satırlar/ })).toBeTruthy();
+    expect(within(opened).getByRole('tab', { name: 'Teklif Bilgileri' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(within(opened).getByRole('tab', { name: 'İlgili Belgeler' }));
+    fireEvent.click(await within(opened).findByRole('button', { name: 'Siparişi aç' }, T));
+    await waitFor(() => expect(h.state.navigations[0]).toMatchObject({ page: 'purchase-order-document', params: { id: PO } }), T);
     expect(h.writes()).toEqual([]);
   });
 

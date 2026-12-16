@@ -79,12 +79,23 @@ export function useTakePageParam(page: string | undefined, name: string, onValue
 // Her sekmeyi "Sayfa aç" ile açan sekme. Açan sekmenin yerine açılınca da (`replace`) kalır: kayıt kartı kaydedilince ya da
 // silinince listeye döner (liste kapandıysa yeniden açılır). Sekme kapanınca kaydı silinir (forgetOpener).
 const openers = new Map<string, string>();
+let invoiceViewIntent = 0;
 
 export const openerOf = (page: string): string | undefined => openers.get(page);
 export function forgetOpener(page: string) { openers.delete(page); }
 
 /** Parametreleri hedef sekmeye yazar, sonra çalışma alanından sekmeyi açmasını ister (useWorkspaceTabs dinler). */
 export function openWorkspacePage(request: WorkspaceOpenRequest) {
+  // Saved standards and older ledger links still address invoice details through the old lists.
+  if ((request.page === "sales-purchase-invoices" || request.page === "sales-invoices") && request.legacy) {
+    const { legacy: _legacy, ...modern } = request;
+    const { invoiceId, purchaseInvoiceId, ...params } = request.params;
+    const purchase = request.page === "sales-purchase-invoices";
+    const id = invoiceId || (purchase ? purchaseInvoiceId : "");
+    const explicitSalesAction = !purchase && (params.initialAction === "return" || params.initialAction === "collection");
+    request = id ? { ...modern, page: purchase ? "purchase-invoice-view" : "sales-invoice-view",
+      params: { ...params, id, ...(explicitSalesAction ? { intent: String(++invoiceViewIntent) } : {}) } } : modern;
+  }
   if (!request.keepParams) {
     setPageParams(request.page, request.params);
     if (request.from && request.from !== request.page) openers.set(request.page, request.from);

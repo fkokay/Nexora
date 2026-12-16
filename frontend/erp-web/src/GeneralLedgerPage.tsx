@@ -1,7 +1,7 @@
 import { countActiveFilters } from "./list-page/FilterCountBadge";
 import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { GridExportActions } from "./AdvancedDataGrid";
+import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
 import { csvExportCommand } from "./commands/gridCommands";
 import { api, localDateString } from "./erpApi";
 import {
@@ -1360,7 +1360,16 @@ export default function GeneralLedgerPage({
                   {transferPreview?.key === previewRow.key && transferPreview.data ? (
                     <>
                       {transferPreview.data.lines.length > 0 && (
-                        <table className="ledger-transfer-preview-table">
+                        <div className="ledger-transfer-preview-grid">
+                          <AdvancedDataGrid gridId="finance.transfer-source.preview" aria-label="Oluşacak fiş satırları"
+                            className="ledger-transfer-preview-table" embedded workspaceSettings fillColumns hideSearch hideFilters hideColumnChooser
+                            hideExport hideExportCommand hidePivot externalPagination enableRowSelection={false}
+                            rowsSummary={<div className="ledger-transfer-preview-totals" aria-label="Fiş toplamları">
+                              <strong>Toplam</strong>
+                              <span title="Toplam borç">{fmt(transferPreview.data.totalDebit)}</span>
+                              <span title="Toplam alacak">{fmt(transferPreview.data.totalCredit)}</span>
+                            </div>}>
+                        <table>
                           <thead>
                             <tr>
                               <th scope="col">Hesap</th>
@@ -1380,14 +1389,9 @@ export default function GeneralLedgerPage({
                               </tr>
                             ))}
                           </tbody>
-                          <tfoot>
-                            <tr>
-                              <th scope="row">Toplam</th>
-                              <td>{fmt(transferPreview.data.totalDebit)}</td>
-                              <td>{fmt(transferPreview.data.totalCredit)}</td>
-                            </tr>
-                          </tfoot>
                         </table>
+                          </AdvancedDataGrid>
+                        </div>
                       )}
                       {transferPreview.data.canTransfer ? (
                         <p className="ledger-transfer-preview-balance is-ready">

@@ -7,6 +7,7 @@ import { AuditRetentionSettings } from "./audit-log/components/AuditRetentionSet
 import { AuditEventGrid } from "./audit-log/components/AuditEventGrid";
 import { AuditEventDetail } from "./audit-log/components/AuditEventDetail";
 import type { AuditEvent, AuditRetentionPolicy } from "./audit-log/types";
+import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import type { PageCommands } from "./commands/types";
@@ -37,6 +38,7 @@ export function AuditLogPage({ token }: { token: string }) {
     null,
   );
   const exportRef = useRef<GridExportActions | null>(null);
+  const [gridSettingsSlot, setGridSettingsSlot] = useState<HTMLDivElement | null>(null);
   async function load() {
     setLoading(true);
     setError("");
@@ -131,7 +133,7 @@ export function AuditLogPage({ token }: { token: string }) {
       )}
       <div className="audit-workbench">
         <section
-          className="erp-list-pane audit-list-pane list-v2-list"
+          className="erp-list-pane audit-list-pane list-v2-list list-workspace-results"
           aria-label="Denetim kayıtları"
         >
           <AuditLogFilters
@@ -161,37 +163,17 @@ export function AuditLogPage({ token }: { token: string }) {
             selectedId={selectedAudit?.id ?? null}
             loading={loading}
             toolbarContainer={gridToolsSlot}
+            settingsContainer={gridSettingsSlot}
             exportActionsRef={exportRef}
             onSelect={(id) => {
               setSelectedAuditId(id);
               setDetailOpen(true);
             }}
           />
+          <PagedTableFooter page={page} pageSize={50} total={total} meta={[]} onPage={setPage} loading={loading} workspace
+            settings={<div className="list-workspace-settings" ref={setGridSettingsSlot} />} />
         </section>
         {detailOpen && selectedAudit && <AuditEventDetail item={selectedAudit} onClose={() => setDetailOpen(false)} />}
-      </div>
-      <div className="table-pagination">
-        <span>
-          {total
-            ? `${(page - 1) * 50 + 1}–${Math.min(page * 50, total)} / ${total} kayıt`
-            : "0 kayıt"}
-        </span>
-        <div>
-          <button
-            className="secondary small-button"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage(page - 1)}
-          >
-            Önceki
-          </button>
-          <button
-            className="secondary small-button"
-            disabled={page * 50 >= total || loading}
-            onClick={() => setPage(page + 1)}
-          >
-            Sonraki
-          </button>
-        </div>
       </div>
       <AuditRetentionSettings
         retention={retention}

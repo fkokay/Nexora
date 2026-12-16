@@ -57,6 +57,98 @@ public sealed class CustomerOpenInvoiceIntegrationTests
         Assert.Equal("erp.customers.read", permission!.Permission.Code);
     }
 
+    [Fact]
+    public async Task Open_invoices_count_standalone_receipts_once_at_the_closing_date()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-Tenant", TenantA.ToString());
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var invoice = await db.SalesInvoices.SingleAsync(x => x.TenantId == TenantA && x.Code == "SF-001");
+            var customer = await db.CustomerAccounts.Include(x => x.Tenant).SingleAsync(x => x.Id == CustomerA);
+            var receipt = new CustomerCollection
+            {
+                Id = Guid.NewGuid(), TenantId = TenantA, Tenant = customer.Tenant, CustomerId = customer.Id,
+                Customer = customer, RequestId = Guid.NewGuid(), Code = "TH-SERBEST-001", CurrencyCode = "TRY",
+                CollectionDate = new DateOnly(2026, 11, 20), Amount = 300m, Status = CustomerCollectionStatus.Posted
+            };
+            var closure = new AccountClosure
+            {
+                TenantId = TenantA, RequestId = Guid.NewGuid(), CustomerId = CustomerA, CurrencyCode = "TRY",
+                ClosingDate = new DateOnly(2026, 12, 1), SourceKind = AccountClosureBalances.Receipt,
+                SourceId = receipt.Id, Fingerprint = "open-invoices-test", CreatedByUserId = Guid.NewGuid()
+            };
+            closure.Lines.Add(new AccountClosureLine
+            {
+                TenantId = TenantA, ClosureId = closure.Id, Closure = closure, DocumentId = invoice.Id,
+                DocumentKind = AccountClosureBalances.Sale, Amount = 175m
+            });
+            db.CustomerCollections.Add(receipt);
+            db.Entry(receipt).Property("IsStandalone").CurrentValue = true;
+            db.Set<AccountClosure>().Add(closure);
+            await db.SaveChangesAsync();
+            Assert.Empty(receipt.Allocations);
+        }
+
+        var beforeClosing = await ReadInvoice("2026-11-30");
+        Assert.Equal(250m, beforeClosing.GetProperty("paid").GetDecimal());
+        Assert.Equal(750m, beforeClosing.GetProperty("remaining").GetDecimal());
+        var afterClosing = await ReadInvoice("2026-12-01");
+        Assert.Equal(425m, afterClosing.GetProperty("paid").GetDecimal());
+        Assert.Equal(575m, afterClosing.GetProperty("remaining").GetDecimal());
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var closure = await db.Set<AccountClosure>().SingleAsync();
+            closure.VoidedDate = new DateOnly(2026, 12, 3);
+            closure.VoidedByUserId = Guid.NewGuid();
+            await db.SaveChangesAsync();
+        }
+        var beforeReversal = await ReadInvoice("2026-12-02");
+        Assert.Equal(425m, beforeReversal.GetProperty("paid").GetDecimal());
+        var afterReversal = await ReadInvoice("2026-12-03");
+        Assert.Equal(250m, afterReversal.GetProperty("paid").GetDecimal());
+        Assert.Equal(750m, afterReversal.GetProperty("remaining").GetDecimal());
+
+        async Task<JsonElement> ReadInvoice(string cutoff)
+        {
+            using var response = await client.GetAsync($"/api/customers/{CustomerA:D}/open-invoices?asOfDate={cutoff}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return Assert.Single(json.RootElement.EnumerateArray(), row => row.GetProperty("documentCode").GetString() == "SF-001").Clone();
+        }
+    }
+
+    [Fact]
+    public void Sales_paid_amount_can_be_grouped_and_used_for_sort_and_filter_in_sql()
+    {
+        using var db = new TenantDbContext(new DbContextOptionsBuilder<TenantDbContext>()
+            .UseSqlServer("Server=localhost;Database=unused_translation_only;Integrated Security=True;TrustServerCertificate=True")
+            .Options);
+        var cutoff = new DateOnly(2026, 12, 1);
+        var settlements = AccountClosureBalances.SalesSettlements(db, TenantA, cutoff);
+        var relatedQuery = from invoice in db.SalesInvoices
+            where invoice.TenantId == TenantA
+            let paid = settlements.Where(x => x.SalesInvoiceId == invoice.Id && x.CustomerId == invoice.CustomerId
+                && x.SettlementDate <= cutoff).Sum(x => (decimal?)x.Amount) ?? 0m
+            where invoice.GrandTotal - paid > 0m
+            orderby paid descending, invoice.Id
+            select new { invoice.Id, Paid = paid };
+        var groupQuery = settlements.Where(x => x.SettlementDate <= cutoff).GroupBy(x => x.SalesInvoiceId)
+            .Select(g => new { Id = g.Key, Paid = g.Sum(x => x.Amount) });
+
+        foreach (var sql in new[] { relatedQuery.ToQueryString(), groupQuery.ToQueryString() })
+        {
+            Assert.Contains("UNION ALL", sql);
+            Assert.Contains("[CustomerCollectionAllocations]", sql);
+            Assert.Contains("[AccountClosureLines]", sql);
+            Assert.Contains("[ClosingDate]", sql);
+            Assert.Contains("[CollectionDate]", sql);
+        }
+    }
+
     private static async Task<WebApplication> StartApplicationAsync()
     {
         var builder = WebApplication.CreateBuilder();

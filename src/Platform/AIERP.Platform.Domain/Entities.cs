@@ -2300,9 +2300,10 @@ public sealed class SupplierPayment
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
     public Tenant Tenant { get; set; } = null!;
+    public bool IsCounterpartyRefund { get; set; }
     public Guid RequestId { get; set; }
-    public Guid PurchaseInvoiceId { get; set; }
-    public PurchaseInvoice PurchaseInvoice { get; set; } = null!;
+    public Guid? PurchaseInvoiceId { get; set; }
+    public PurchaseInvoice? PurchaseInvoice { get; set; }
     public Guid SupplierId { get; set; }
     public CustomerAccount Supplier { get; set; } = null!;
     public string Code { get; set; } = "";
@@ -2896,6 +2897,7 @@ public sealed class CustomerCollection
     public Tenant Tenant { get; set; } = null!;
     public Guid CustomerId { get; set; }
     public CustomerAccount Customer { get; set; } = null!;
+    public bool IsCounterpartyRefund { get; set; }
     public Guid RequestId { get; set; }
     public string Code { get; set; } = "";
     public DateOnly CollectionDate { get; set; }

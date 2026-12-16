@@ -1,3 +1,4 @@
+import AdvancedDataGrid from "../../AdvancedDataGrid";
 import type { JournalEntrySummary, JournalEntryView } from "../../erp-types";
 import { DocumentSurface, type DocumentStatus } from "../../document-page/DocumentSurface";
 import {
@@ -122,7 +123,10 @@ export function JournalEntryDocument({ summary, detail, error, reversal, reverse
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={detail ? <span>{`${lines.length} satır`}</span> : undefined} />
         <div className="dd-lines-wrap nx-record-grid-frame">
-          <table className="dd-lines" aria-label="Yevmiye satırları">
+          <AdvancedDataGrid gridId="finance.journal-entry.detail-lines" aria-label="Yevmiye satırları"
+            className="dd-lines" embedded workspaceSettings fillColumns hideSearch hideFilters hideColumnChooser
+            hideExport hideExportCommand hidePivot externalPagination enableRowSelection={false}>
+          <table aria-label="Yevmiye satırları">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
@@ -157,6 +161,7 @@ export function JournalEntryDocument({ summary, detail, error, reversal, reverse
               ))}
             </tbody>
           </table>
+          </AdvancedDataGrid>
         </div>
         {detail && (
           <DetailLinesFooter

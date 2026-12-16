@@ -27,6 +27,17 @@ describe('runWriteAction', () => {
     expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: 'Kayıt silinsin mi?', confirmLabel: 'Sil', tone: 'danger', cancelLabel: 'Vazgeç' }));
   });
 
+  it.each([
+    { operation: 'cari.aktifEt', title: 'Kayıt etkinleştirilsin mi?', label: 'Etkinleştir', tone: 'success' },
+    { operation: 'cari.pasifeAl', title: 'Emin misiniz?', label: 'Onayla', tone: 'danger' },
+  ])('uses the semantic consent tone for $operation', async ({ operation, title, label, tone }) => {
+    confirmDialog.mockResolvedValue(false);
+    const { opts, write } = setup({ query: { ...query, operation, kind: 'update' }, confirm: { enabled: true, tone: 'danger' } });
+    expect(await runWriteAction(opts)).toEqual({ ok: false, cancelled: true });
+    expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title, confirmLabel: label, tone }));
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('onay sonrası yazar ve satır sayısını döner', async () => {
     confirmDialog.mockResolvedValue(true);
     const { write, opts } = setup();

@@ -778,6 +778,7 @@ export default function PurchaseDeliveryNotesPage({
       )}
       {selectedNote && (
         <DeliveryNoteDocument
+          key={selectedNote.id}
           note={selectedNote}
           loading={noteDetailLoading}
           fields={visibleDetailFields("purchase-delivery-note-lines")}

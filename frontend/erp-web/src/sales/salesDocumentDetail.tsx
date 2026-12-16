@@ -1,3 +1,4 @@
+import "../custom-page/data-table-grid.css";
 import type { ReactNode } from "react";
 import { DocumentStatusFlow, type DocumentFlowStep } from "../document-page/DocumentStatusFlow";
 import type { DocumentTotalRow } from "../document-detail/DocumentDetailLayout";

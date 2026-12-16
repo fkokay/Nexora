@@ -270,8 +270,8 @@ public sealed class SalesSystemPagesTests
     // Aşama B bumps sales-orders (the order card's Yeni / Düzenle params) and sales-invoices (Yeni stays legacy, P3) to version 2;
     // their buttons changed in place, so every item stays since 1.
     [InlineData("sales-quotes", "Satış Teklifleri", 5)]
-    [InlineData("sales-orders", "Satış Siparişleri", 11)]
-    [InlineData("sales-deliveries", "Satış İrsaliyeleri", 6)]
+    [InlineData("sales-orders", "Satış Siparişleri", 12)]
+    [InlineData("sales-deliveries", "Satış İrsaliyeleri", 7)]
     [InlineData("sales-invoices", "Satış Faturaları", 7)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {

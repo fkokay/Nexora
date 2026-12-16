@@ -27,6 +27,9 @@ export type QuoteLine = {
 
 export type QuoteDetail = {
   id: string
+  purchaseRequestId?: string | null
+  purchaseOrderId?: string | null
+  purchaseOrderCode?: string | null
   code: string
   requestCode: string | null
   supplierName: string
