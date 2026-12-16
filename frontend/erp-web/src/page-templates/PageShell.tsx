@@ -23,7 +23,7 @@ function commandIcon(action: ShellAction) {
 export type ShellMenuItem = { id: string; label: string; shortcut?: string; disabledReason?: string; danger?: boolean; run: () => void };
 
 const customerMenuGroups = [
-  { label: "Belge oluştur", ids: ["yeniTeklif", "yeniSiparis", "yeniIrsaliye", "yeniFatura"] },
+  { label: "Belge oluştur", ids: ["yeniTeklif", "yeniSatinalmaTeklifi", "yeniSiparis", "yeniIrsaliye", "yeniFatura"] },
   { label: "Cari hesap", ids: ["hareketlerDugmesi", "pasifeAlDugmesi", "etkinlestirDugmesi"] },
   { label: "Dışa aktar", ids: ["export-csv"] },
 ];
@@ -33,7 +33,7 @@ const stockMenuGroups = [
   { label: "Dışa aktar", ids: ["export-csv"] },
 ];
 const workspaceMenuIcons: Record<string, LucideIcon> = {
-  yeniTeklif: FilePlus2, yeniSiparis: ShoppingCart, yeniIrsaliye: Truck,
+  yeniTeklif: FilePlus2, yeniSatinalmaTeklifi: FilePlus2, yeniSiparis: ShoppingCart, yeniIrsaliye: Truck,
   yeniFatura: ReceiptText, hareketGirDugmesi: PlusCircle, hareketlerDugmesi: History, "export-csv": FileDown,
 };
 

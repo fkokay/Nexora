@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTakePageParam } from "./pageNavigation";
 import { authenticatedFetch } from "./authApi";
 import SupplierQuotesFilters from "./purchase-supplier-quotes/components/SupplierQuotesFilters";
 import SupplierQuotesHeader from "./purchase-supplier-quotes/components/SupplierQuotesHeader";
@@ -69,6 +70,12 @@ export default function PurchaseSupplierQuotesPage({
   const [reload, setReload] = useState(0);
   // Yeni: talepsiz teklif formu listenin yerine açılır.
   const [creating, setCreating] = useState(false);
+  const [prefillSupplierId, setPrefillSupplierId] = useState("");
+  useTakePageParam("sales-purchase-quotes", "quoteSupplierId", (id) => {
+    if (role !== "TenantAdmin" || creating) return;
+    setPrefillSupplierId(id);
+    setCreating(true);
+  });
   const [error, setError] = useState("");
   const [screenFields, setScreenFields] = useState<ScreenField[]>(
     defaultSupplierQuoteFields,
@@ -148,7 +155,7 @@ export default function PurchaseSupplierQuotesPage({
   const commands: PageCommands = {
     new: {
       disabledReason: role === "TenantAdmin" ? undefined : "Teklifi yalnızca firma yöneticisi kaydedebilir",
-      run: () => setCreating(true),
+      run: () => { setPrefillSupplierId(""); setCreating(true); },
     },
     open: {
       disabledReason: !target ? "Önce bir kayıt seçin" : target.purchaseRequestId ? undefined : "Bu teklif bir talebe bağlı değil",
@@ -183,6 +190,7 @@ export default function PurchaseSupplierQuotesPage({
     return (
       <SupplierQuoteCreateForm
         token={token}
+        initialSupplierId={prefillSupplierId}
         onCancel={() => setCreating(false)}
         onCreated={(quote) => {
           setCreating(false);

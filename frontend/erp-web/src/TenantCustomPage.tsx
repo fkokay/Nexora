@@ -98,7 +98,7 @@ import { applyFirstChoices, firstChoiceValue, applyClientFilters, filterChoices,
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { iterationOf, NOTHING_TO_SAVE, runSaveSequence, stepLabel, type SequenceList, type SequenceStep } from "./custom-page/saveSequence";
 import { isNavigationType, runNavigation } from "./custom-page/navigationActions";
-import { OPEN_PAGE_EVENT, openerOf, openWorkspacePage, publishRecordsDeleted, requestClosePage, setPageParams, usePageParams, type PageParams, type WorkspaceOpenRequest } from "./pageNavigation";
+import { dropPageParam, OPEN_PAGE_EVENT, openerOf, openWorkspacePage, pageParamsOf, publishRecordsDeleted, requestClosePage, setPageParams, usePageParams, type PageParams, type WorkspaceOpenRequest } from "./pageNavigation";
 import { afterRecordDelete, afterRecordSave, RECORD_DELETED_NOTICE, RECORD_SAVED_NOTICE, type AfterSave } from "./page-templates/recordAfterSave";
 import { deletedRecordIds } from "./custom-page/deletedRecords";
 import { CanvasAnchorContext, CanvasDialogContext } from "./designer-canvas/anchorContext";
@@ -151,6 +151,19 @@ const CASH_STATEMENT_WIDTHS = {
   transactionDate: 102, sourceType: 123, description: 166, cashFlowCategory: 119,
   reference: 96, inflow: 94, outflow: 94, isReversed: 98, isReversal: 99,
 };
+const PURCHASE_QUOTE_PARTY_PARAM = "quoteSupplierId";
+const PURCHASE_QUOTE_SCREEN = "sales-purchase-quotes";
+const customerSalesDocuments = new Set(["yeniTeklif", "yeniSiparis", "yeniIrsaliye", "yeniFatura"]);
+const isSalesParty = (type: unknown) => type === "Customer" || type === "Both" || type === "Dealer";
+const isPurchaseParty = (type: unknown) => type === "Supplier" || type === "Both";
+const activePartyId = (party?: Record<string, unknown> | null) =>
+  typeof party?.id === "string" && party.isActive !== false ? party.id : "";
+function openPurchaseQuoteFor(party: Record<string, unknown> | null | undefined, runtime: PageRuntime) {
+  const id = activePartyId(party);
+  if (!id || !runtime.rights.view || runtime.readOnly || !isPurchaseParty(party?.type)
+    || resolvePath(runtime.scope, "kullanici.rol") !== "TenantAdmin") return;
+  openWorkspacePage({ page: PURCHASE_QUOTE_SCREEN, params: { [PURCHASE_QUOTE_PARTY_PARAM]: id }, replace: false, from: runtime.tabKey });
+}
 type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
 type PageRuntime = {
@@ -1972,6 +1985,19 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             ...openButton.props, params: [...params.filter((param) => !param.startsWith(VIEW_MODE_PARAM + "=")), VIEW_MODE_PARAM + "=" + VIEW_MODE_VALUE],
           } }));
         }
+        if (workspaceKind === "customers" && runtime.rights.view && !runtime.readOnly) {
+          const quote = runtime.buttonById.yeniTeklif;
+          if (quote && actionAllowed(runtime.buttonAction(quote), runtime.rights)) {
+            rowActions.push({ id: quote.id, label: "Satış teklifi",
+              visible: (row) => !!activePartyId(row) && isSalesParty(row.type),
+              disabled: () => null, run: (row, opener) => runtime.runRowAction(component, quote, row, opener) });
+          }
+          if (resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin") {
+            rowActions.push({ id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi",
+              visible: (row) => !!activePartyId(row) && isPurchaseParty(row.type),
+              disabled: () => null, run: (row) => openPurchaseQuoteFor(row, runtime) });
+          }
+        }
         // Prefer the explicit per-row delete action; the generic entry must not bypass its conditions.
         const explicitDelete = bulkQuery && rowActionKeys.some((id) => {
           const button = runtime.buttonById[id];
@@ -2634,6 +2660,20 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       button: runButton,
     },
   });
+  if (shell && runtime.standardListWorkspace === "customers" && page.code === "@customers" && commands.more) {
+    const party = runtime.selections.liste;
+    const entries = commands.more.flatMap((item) => {
+      if (!customerSalesDocuments.has(item.id)) return [item];
+      if (runtime.readOnly || !activePartyId(party) || !isSalesParty(party?.type)) return [];
+      return [item.id === "yeniTeklif" ? { ...item, label: "Satış teklifi" } : item];
+    });
+    if (runtime.rights.view && !runtime.readOnly && activePartyId(party) &&
+      isPurchaseParty(party?.type) && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin") {
+      entries.unshift({ id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi",
+        run: () => openPurchaseQuoteFor(latest.current.selections.liste, latest.current) });
+    }
+    commands.more = entries;
+  }
   const statementAction = shell && runtime.refreshCashStatement && flat.find((item) =>
     item.id === "acDugmesi" && item.type === "button" && item.props?.actionType === "openDialog"
     && item.props?.dialogId === "ekstrePenceresi");
@@ -4057,6 +4097,43 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const query = queryById[queryId];
     return !query?.operation || erpOperations.operations?.get(query.operation)?.allowed !== false;
   };
+  // The purchasing dialog owns its original validation and writes. This shortcut only loads
+  // the selected supplier and opens that existing dialog; it never creates a quote.
+  const quoteHandoff = useRef<(row?: Record<string, unknown>) => void>(() => {});
+  quoteHandoff.current = (row) => {
+    if (Object.values(dialogs).some(Boolean) || isDirty()) {
+      setActionStatus({ tone: "warning", text: "Önce açık teklif işlemini tamamlayın veya kapatın." });
+      return;
+    }
+    openDialog("yeniTeklifPenceresi", null);
+    if (row && typeof row.id === "string" && typeof row.name === "string") {
+      const id = "yeniTeklifTedarikci";
+      const { id: value, name: label } = row;
+      setInput(id, value);
+      setLookupState((previous) => ({ ...previous, [id]: { search: "", value, row, label } }));
+    } else {
+      setActionStatus({ tone: "warning", text: "Tedarikçi seçili gelmedi. Aktif tedarikçiyi teklif formundan seçin." });
+    }
+  };
+  const purchaseQuoteSupplierId = pageParams[PURCHASE_QUOTE_PARTY_PARAM];
+  const quoteWriteAllowed = erpOperations.operations?.get("satinalma.talep.teklifKaydet")?.allowed === true;
+  const isQuoteHandoffTarget = !previewId && !onCanvas && !readOnly && page.source === "standard" && page.code === "@sales-purchase-quotes"
+    && !!tabKey && !!dialogById.yeniTeklifPenceresi && flatById.yeniTeklifTedarikci?.props?.inputType === "lookup"
+    && rights.view === true && rights.insert === true && resolvePath(scope, "kullanici.rol") === "TenantAdmin"
+    && queryById.yeniTeklifKaydet?.operation === "satinalma.talep.teklifKaydet";
+  useEffect(() => {
+    if (!tabKey || !purchaseQuoteSupplierId || !isQuoteHandoffTarget || !quoteWriteAllowed) return;
+    const ctrl = new AbortController();
+    const finish = (row?: Record<string, unknown>) => {
+      if (ctrl.signal.aborted || pageParamsOf(tabKey)[PURCHASE_QUOTE_PARTY_PARAM] !== purchaseQuoteSupplierId) return;
+      dropPageParam(tabKey, PURCHASE_QUOTE_PARTY_PARAM);
+      quoteHandoff.current(row);
+    };
+    void api<Record<string, unknown>>(`/api/customers/${encodeURIComponent(purchaseQuoteSupplierId)}`, token, { signal: ctrl.signal })
+      .then((row) => finish(row && row.id === purchaseQuoteSupplierId && row.isActive === true && isPurchaseParty(row.type) ? row : undefined))
+      .catch(() => finish());
+    return () => ctrl.abort();
+  }, [tabKey, purchaseQuoteSupplierId, isQuoteHandoffTarget, quoteWriteAllowed, token]);
   const measureUnitWriteQuery = (original: Record<string, unknown> | null) => {
     if (previewId || onCanvas || readOnly || page.source !== "standard" || page.code !== "@inventory-units" ||
       workspaceList?.id !== "liste" || resolvePath(currentScope(), "kullanici.rol") !== "TenantAdmin") return undefined;
@@ -5433,6 +5510,6 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     {allowPublishedPageWidgets && <WorkspaceCustomPageWidgets />}
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
-    <PageBody key={`${page.id}:${page.revision}:${paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
+    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && systemScreenKey === PURCHASE_QUOTE_SCREEN ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
   </main>;
 }

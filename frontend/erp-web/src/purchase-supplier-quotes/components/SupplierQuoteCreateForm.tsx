@@ -33,17 +33,18 @@ const emptyLine = (): DraftLine => ({ rowKey: nextRowKey++, stockItemId: "", uni
 
 type Props = {
   token: string;
+  initialSupplierId?: string;
   onCancel: () => void;
   onCreated: (quote: { id: string; code: string }) => void;
 };
 
 /** Yeni tedarikçi teklifi (talep olmadan): tedarikçi, tarih, geçerlilik, not ve stok / miktar / birim fiyat satırları. */
-export default function SupplierQuoteCreateForm({ token, onCancel, onCreated }: Props) {
+export default function SupplierQuoteCreateForm({ token, initialSupplierId = "", onCancel, onCreated }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [code, setCode] = useState("");
-  const [supplierId, setSupplierId] = useState("");
+  const [supplierId, setSupplierId] = useState(initialSupplierId);
   const [quoteDate, setQuoteDate] = useState(() => localDateString());
   const [validUntil, setValidUntil] = useState("");
   const [notes, setNotes] = useState("");

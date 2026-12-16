@@ -1,3 +1,4 @@
+import { openListRowMenu } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -31,7 +32,8 @@ const customer = (id: string, code: string, name: string, extra: Record<string, 
   phone: '0 332 000 00 00', email: 'info@ornek.test', website: null, contactName: 'Ali Veli', contactPhone: null, contactEmail: null,
   priceListCode: null, receivableAccountCode: '120.01', payableAccountCode: null, bankName: null, bankBranchCode: null, iban: null, ...extra,
 });
-const rows = () => [customer(C1, 'C-1001', 'FATİH KOKAY'), customer(C2, 'C-1002', 'ÖRNEK TEKSTİL', { type: 'Supplier', currencyCode: 'EUR', taxNumber: null })];
+let extraRows: ReturnType<typeof customer>[] = [];
+const rows = () => [customer(C1, 'C-1001', 'FATİH KOKAY'), customer(C2, 'C-1002', 'ÖRNEK TEKSTİL', { type: 'Supplier', currencyCode: 'EUR', taxNumber: null }), ...extraRows];
 
 type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
@@ -122,7 +124,7 @@ const select = async (name: string, id: string) => {
 };
 
 beforeEach(() => {
-  calls = []; navigations = []; deletions = []; pendingListRead = null; deleteConflicts = new Set(); api.mockReset(); localStorage.clear();
+  calls = []; navigations = []; deletions = []; pendingListRead = null; extraRows = []; deleteConflicts = new Set(); api.mockReset(); localStorage.clear();
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
   window.addEventListener(RECORDS_DELETED_EVENT, onDeleted);
 });
@@ -147,6 +149,41 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(page?.getAttribute('data-flat-standard-list')).toBe(source === 'standard' ? KEY : null);
     expect(page?.querySelector('.list-template-filters > .tenant-page-filter-bar')).toBeTruthy();
     expect(page?.querySelectorAll('.list-template-indicators > article')).toHaveLength(source === 'standard' ? 0 : 4);
+  });
+
+  it('shows only the appropriate quote actions and opens the chosen account without writing', async () => {
+    const retail = '22222222-0000-0000-0000-000000000003';
+    extraRows = [customer(retail, 'C-1003', 'Ada Perakende', { type: 'Customer' })];
+    setup();
+    await screen.findByText('Ada Perakende', { selector: '.tenant-page-data-grid td' }, T);
+    expect(await menuNames()).not.toContain('Sat\u0131nalma teklifi');
+    await select('\u00d6RNEK TEKST\u0130L', C2);
+    const supplier = await menuNames();
+    expect(supplier).toContain('Sat\u0131nalma teklifi');
+    expect(supplier).not.toContain('Sat\u0131\u015f teklifi');
+    expect(supplier).not.toContain('Yeni sipari\u015f');
+    fireEvent.click(await menuItem(/^Sat\u0131nalma teklifi$/));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-purchase-quotes', params: { quoteSupplierId: C2 } }), T);
+    await select('Ada Perakende', retail);
+    const buyer = await menuNames();
+    expect(buyer).toContain('Sat\u0131\u015f teklifi');
+    expect(buyer).not.toContain('Sat\u0131nalma teklifi');
+    fireEvent.click(await menuItem(/^Sat\u0131\u015f teklifi$/));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-quote-create', params: { customerId: retail } }), T);
+    await select('FAT\u0130H KOKAY', C1);
+    expect(await menuNames()).toEqual(expect.arrayContaining(['Sat\u0131nalma teklifi', 'Sat\u0131\u015f teklifi']));
+    expect(writes()).toEqual([]);
+  });
+
+  it('offers the proper quote from the row menu even when a different account is selected', async () => {
+    setup();
+    await select('FAT\u0130H KOKAY', C1);
+    const row = (await screen.findByText('\u00d6RNEK TEKST\u0130L', { selector: '.tenant-page-data-grid td' }, T)).closest('tr')!;
+    const menu = openListRowMenu(row);
+    expect(menu.queryByRole('menuitem', { name: 'Sat\u0131\u015f teklifi' })).toBeNull();
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Sat\u0131nalma teklifi' }));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-purchase-quotes', params: { quoteSupplierId: C2 } }), T);
+    expect(writes()).toEqual([]);
   });
 
   it('combines the separate sidebar code/title and header search, then resets both with type and status', async () => {
@@ -397,15 +434,14 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(navigations[1]).toEqual({ page: 'customer-ledger', params: { customerId: C1 }, replace: false, from: KEY });
   });
 
-  it('sales document starts are disabled for a supplier', async () => {
-    setup();
-    await select('ÖRNEK TEKSTİL', C2);
+  it('does not offer purchase quote creation to non-admin users', async () => {
+    setup('TenantUser');
+    await select('\u00d6RNEK TEKST\u0130L', C2);
     expect(document.querySelector('.list-workspace-results .list-template-detail')).toBeNull();
-    const item = await menuItem(/Yeni sipariş/);
-    // Kabuk menüsünde pasif öğe `disabled` olur; nedeni başlıkta (title) yazar.
-    expect(item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true').toBe(true);
-    expect(item.getAttribute('title') ?? '').toContain('yalnız müşteri ve bayi kartlarında');
-    closeMenu();
+    const entries = await menuNames();
+    expect(entries).not.toContain('Sat\u0131nalma teklifi');
+    expect(entries).not.toContain('Sat\u0131\u015f teklifi');
+    expect(entries).toContain('Hesap hareketleri');
   });
 
   it('Pasife al asks first, then PUTs the source card with isActive false and no address', async () => {
