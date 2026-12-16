@@ -151,7 +151,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(page?.querySelectorAll('.list-template-indicators > article')).toHaveLength(source === 'standard' ? 0 : 4);
   });
 
-  it('shows only the appropriate quote actions and opens the chosen account without writing', async () => {
+  it('routes all five supplier documents and keeps sales actions exclusive to the appropriate parties', async () => {
     const retail = '22222222-0000-0000-0000-000000000003';
     extraRows = [customer(retail, 'C-1003', 'Ada Perakende', { type: 'Customer' })];
     setup();
@@ -159,19 +159,28 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(await menuNames()).not.toContain('Sat\u0131nalma teklifi');
     await select('\u00d6RNEK TEKST\u0130L', C2);
     const supplier = await menuNames();
-    expect(supplier).toContain('Sat\u0131nalma teklifi');
+    const purchaseActions = [
+      ['Satınalma talebi', 'purchase-request-create', {}],
+      ['Satınalma teklifi', 'sales-purchase-quotes', { quoteSupplierId: C2 }],
+      ['Satınalma siparişi', 'purchase-order-document', { createSupplierId: C2 }],
+      ['Satınalma faturası', 'purchase-invoice-document', { createSupplierId: C2 }],
+      ['Satınalma irsaliyesi', 'sales-purchase-delivery-notes', { deliverySupplierId: C2 }],
+    ] as const;
+    expect(supplier).toEqual(expect.arrayContaining(purchaseActions.map(([label]) => label)));
     expect(supplier).not.toContain('Sat\u0131\u015f teklifi');
     expect(supplier).not.toContain('Yeni sipari\u015f');
-    fireEvent.click(await menuItem(/^Sat\u0131nalma teklifi$/));
-    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-purchase-quotes', params: { quoteSupplierId: C2 } }), T);
+    for (const [label, page, params] of purchaseActions) {
+      fireEvent.click(await menuItem(new RegExp('^' + label + '$')));
+      await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page, params }), T);
+    }
     await select('Ada Perakende', retail);
     const buyer = await menuNames();
     expect(buyer).toContain('Sat\u0131\u015f teklifi');
-    expect(buyer).not.toContain('Sat\u0131nalma teklifi');
+    expect(buyer.filter((label) => label.startsWith('Satınalma'))).toEqual([]);
     fireEvent.click(await menuItem(/^Sat\u0131\u015f teklifi$/));
     await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-quote-create', params: { customerId: retail } }), T);
     await select('FAT\u0130H KOKAY', C1);
-    expect(await menuNames()).toEqual(expect.arrayContaining(['Sat\u0131nalma teklifi', 'Sat\u0131\u015f teklifi']));
+    expect(await menuNames()).toEqual(expect.arrayContaining([...purchaseActions.map(([label]) => label), 'Satış teklifi']));
     expect(writes()).toEqual([]);
   });
 
@@ -181,8 +190,11 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     const row = (await screen.findByText('\u00d6RNEK TEKST\u0130L', { selector: '.tenant-page-data-grid td' }, T)).closest('tr')!;
     const menu = openListRowMenu(row);
     expect(menu.queryByRole('menuitem', { name: 'Sat\u0131\u015f teklifi' })).toBeNull();
-    fireEvent.click(menu.getByRole('menuitem', { name: 'Sat\u0131nalma teklifi' }));
-    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-purchase-quotes', params: { quoteSupplierId: C2 } }), T);
+    expect(menu.getByRole('menuitem', { name: 'Satınalma talebi' })).toBeTruthy();
+    expect(menu.getByRole('menuitem', { name: 'Satınalma siparişi' })).toBeTruthy();
+    expect(menu.getByRole('menuitem', { name: 'Satınalma faturası' })).toBeTruthy();
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Satınalma irsaliyesi' }));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-purchase-delivery-notes', params: { deliverySupplierId: C2 } }), T);
     expect(writes()).toEqual([]);
   });
 

@@ -1,5 +1,6 @@
+import { api } from "../erpApi";
 import { WorkspacePageLoading } from "../shell/WorkspacePageLoading";
-import { createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { DateInput } from "../custom-page/DateInput";
 import { ExternalLink } from "lucide-react";
 import { CanvasAnchorContext } from "../designer-canvas/anchorContext";
@@ -137,16 +138,19 @@ function Mark({ id }: { id: string | null }) {
  * `previewState` verilirse (Studio tuvali) modelden örnek belge çizilir. `isPreview`: kayıt ve geçişler gönderilmez.
  */
 export function DocumentTemplate<C extends BelgeComponent>({ document: documentCode, layout, token, orderId, isPreview, previewState, title,
-  salesRequestId, onSaved, onOpenDocument, renderExtra, onRecordTitle }: {
+  salesRequestId, createSupplierId, onSaved, onOpenDocument, renderExtra, onRecordTitle }: {
   document: string; layout: BelgeLayout<C>; token?: string; orderId: string | null; isPreview: boolean; previewState?: string | null;
   title: string; onSaved?: (id: string) => void;
   /** Yeni satış teklifinin doldurulacağı satış talebi (`salesRequestId` sayfa parametresi). */
   salesRequestId?: string | null;
+  /** Supplier from Cari Hesaplar; only for a new purchase order or invoice. */
+  createSupplierId?: string | null;
   /** Belgeden belge yeni belgeyi açar: belgeyi gösteren sayfanın anahtarı ve yeni belgenin kimliği. */
   onOpenDocument?: (pageKey: string, id: string) => void; renderExtra?: (components: C[]) => ReactNode;
   /** Kayıtlı belgenin adı (belge kodu): çalışma sekmesi ve sayfa yolu "Yeni …" sayfa adı yerine bunu gösterir. */
   onRecordTitle?: (title: string | null) => void;
 }) {
+  const fieldIdPrefix = useId();
   const [model, setModel] = useState<DocumentModel | null>(null);
   const known = bindingOf(documentCode);
   // Bilinmeyen model yükleme hatasıyla biter; sipariş bağı yalnız kancaların boş kalmaması için tutulur.
@@ -231,9 +235,42 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     if (returned && orderId && !sample && !dirty && !busy) setReload((n) => n + 1);
   }, [active, orderId, sample, dirty, busy]);
 
+  const supplierShortcut = !isPreview && !sample && !orderId && !doc &&
+    (documentCode === "satinalma.siparis" || documentCode === "satinalma.fatura") ? createSupplierId : null;
+  const [handledSupplier, setHandledSupplier] = useState<string | null>(null);
+  const supplierPending = !!supplierShortcut && supplierShortcut !== handledSupplier && !dirty;
+  useEffect(() => {
+    if (!supplierShortcut || handledSupplier === supplierShortcut || loading || loadError) return;
+    if (dirty) {
+      setHandledSupplier(supplierShortcut);
+      setMessage({ tone: "info", text: "Açık taslak korunuyor. Başka bir tedarikçiyle başlamak için önce bu taslağı kapatın." });
+      return;
+    }
+    const ctrl = new AbortController();
+    const notAvailable = () => {
+      if (ctrl.signal.aborted) return;
+      setHandledSupplier(supplierShortcut);
+      setMessage({ tone: "info", text: "Tedarikçi otomatik seçilemedi. Belgeden aktif bir tedarikçi seçin." });
+    };
+    void api<{ id?: string; code?: string; name?: string; type?: string; isActive?: boolean; currencyCode?: string }>(
+      `/api/customers/${encodeURIComponent(supplierShortcut)}`, token, { signal: ctrl.signal },
+    ).then((row) => {
+      if (ctrl.signal.aborted) return;
+      const currencyCode = currencyCodeOf(row?.currencyCode);
+      if (row?.id !== supplierShortcut || row.isActive !== true || (row.type !== "Supplier" && row.type !== "Both") || !row.name || !currencyCode) {
+        notAvailable();
+        return;
+      }
+      const supplier = { id: supplierShortcut, code: row.code, name: row.name };
+      setHeader((current) => ({ ...current, customerId: supplier.id, customerLabel: lookupLabel(supplier), currencyCode }));
+      setHandledSupplier(supplierShortcut);
+    }).catch(notAvailable);
+    return () => ctrl.abort();
+  }, [supplierShortcut, handledSupplier, loading, loadError, dirty, token]);
+
   const status = doc?.doc.status ?? "Draft";
   const documentCanEdit = binding.kind === "inventory-transfer" ? !doc : isEditable(status);
-  const editable = documentCanEdit && !loading && !busy && !invoiceLocked;
+  const editable = documentCanEdit && !loading && !busy && !invoiceLocked && !supplierPending;
   useReadOnlyWorkspaceDocument(!sample && !loadError && doc?.doc.id === orderId && !documentCanEdit ? orderId : null);
   const dispatch = useCallback((action: GridAction) => setGrid((state) => gridReducer(state, action, gridOptions)), [gridOptions]);
 
@@ -360,6 +397,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
 
   const save = async () => {
     if (isPreview) { setMessage({ tone: "info", text: PREVIEW_WRITE_BLOCKED }); return; }
+    if (supplierPending) return;
     const sent = lines.filter((x): x is PreviewLineRequest => !!x);
     if (binding.kind !== "inventory-transfer" && !header.customerId && !header.prospectCustomerName) { setMessage({ tone: "error", text: binding.code.startsWith("satinalma.") ? "Tedarikçi seçin." : "Müşteri seçin." }); return; }
     if (binding.invoiceDraft && sent.length !== grid.rows.length) { setMessage({ tone: "error", text: "Her fatura satırında açıklama, pozitif miktar, fiyat ve gider hesabı girin." }); return; }
@@ -459,7 +497,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     } finally { setBusy(false); }
   };
 
-  if (loading && !model) return <WorkspacePageLoading variant="document" />;
+  if ((loading && !model) || (supplierPending && !loadError)) return <WorkspacePageLoading variant="document" />;
   if (loadError || !model) return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert">{loadError || "Belge yüklenemedi."}</div>;
 
   const stateLabel = (code: string) => binding.kind === "inventory-transfer" && code === "Draft" ? "Taslak" : model.states.find((s) => s.code === code)?.label ?? code;
@@ -503,7 +541,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     if (!definition) return null;
     const label = layout.fieldLabels[code] ?? definition.label;
     const canEdit = fieldEditable(model, code, status) && !busy && !invoiceLocked;
-    const id = `belge-alan-${code}`;
+    const id = `belge-alan-${code}-${fieldIdPrefix}`;
     const set = (patch: Partial<Header>) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, ...patch })); };
     let control: ReactNode;
     if (code === "code" && definition.readOnly) control = <input id={id} value={header.code || (doc ? "" : "Kayıtta verilir")} readOnly />;
@@ -566,7 +604,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       <section className="belge-fields" aria-label="Başlık alanları">{layout.fields.map(field)}</section>
       {definitions.length > 0 && <section className="belge-fields belge-custom-fields" aria-label="Özel alanlar">
         {definitions.map((d) => {
-          const id = `belge-ozel-${d.code}`;
+          const id = `belge-ozel-${d.code}-${fieldIdPrefix}`;
           return <div className="belge-field tenant-page-input" key={d.code}><label htmlFor={id}>{d.label}{d.isRequired ? " *" : ""}</label>
             {(() => {
               const change = (value: string) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, customFields: { ...h.customFields, [d.code]: value } })); };

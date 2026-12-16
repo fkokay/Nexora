@@ -1,6 +1,7 @@
 import { listRowAction } from './listRowMenu';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageParamsOf, setPageParams } from '../pageNavigation';
 import catalog from './purchasingDeliveryNotesOperations.fixture.json';
 import { T, createHarness, page } from './purchasingStandardHarness';
 
@@ -56,6 +57,25 @@ afterEach(() => h.after(['sales-purchasing', 'sales-purchase-receipts']));
 
 describe('Gelen irsaliyeler standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
+
+  it('opens the supplier shortcut and restricts eligible orders to the validated supplier', async () => {
+    setPageParams(KEY, { deliverySupplierId: 's1' });
+    h.setup((path, method) => {
+      if (path === '/api/customers/s1') return { id: 's1', code: 'EGE', name: 'Ege Ambalaj', type: 'Supplier', isActive: true };
+      if (path === '/api/purchasing/orders') return page([
+        order, { ...order, id: 'other-id', code: 'SA-OTHER', supplierId: 's2' },
+        { ...order, id: 'draft-id', code: 'SA-DRAFT', status: 'Draft' },
+      ]);
+      return respond(path, method);
+    });
+    const dialog = await screen.findByRole('dialog', { name: /Siparişten tedarikçi irsaliyesi/ }, T);
+    const picker = within(dialog).getByRole('combobox', { name: 'Satın alma siparişi' });
+    fireEvent.click(picker);
+    expect(await within(dialog).findByRole('option', { name: /^SA-0001/ }, T)).toBeTruthy();
+    expect(within(dialog).queryByRole('option', { name: /^SA-(OTHER|DRAFT)/ })).toBeNull();
+    expect(pageParamsOf(KEY).deliverySupplierId).toBeUndefined();
+    expect(h.writes()).toEqual([]);
+  });
 
   it('filters the server list by date, supplier and receipt link; Excel exports only the filtered visible page', async () => {
     downloadXlsx.mockReset();

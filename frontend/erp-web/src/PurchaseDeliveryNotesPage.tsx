@@ -100,6 +100,7 @@ export default function PurchaseDeliveryNotesPage({
     [mutationOrderError, setMutationOrderError] = useState(""),
     [notice, setNotice] = useState("");
   // List type (mockup 07): the current row (click, ↑/↓) and ticked rows; the create view replaces the list.
+  const [deliverySupplierId, setDeliverySupplierId] = useState("");
   const [creating, setCreating] = useState(false),
     [currentId, setCurrentId] = useState<string | null>(null),
     [ticked, setTicked] = useState<string[]>([]),
@@ -118,6 +119,7 @@ export default function PurchaseDeliveryNotesPage({
       .filter((field) => field.visible || field.fixed)
       .sort((a, b) => a.position - b.position);
   const orderLoadSequence = useRef(0);
+  const ordersPageSequence = useRef(0);
   const orderSelectionGeneration = useRef(0);
   const noteDetailSequence = useRef(0);
   // The search runs while typing, so a slower earlier response must not win.
@@ -173,6 +175,7 @@ export default function PurchaseDeliveryNotesPage({
 
   const loadOrders = useCallback(
     async (pageNumber = 1, query = orderQuery) => {
+      const sequence = ++ordersPageSequence.current;
       setLoading(true);
       setError("");
       try {
@@ -184,13 +187,14 @@ export default function PurchaseDeliveryNotesPage({
           `/api/purchasing/orders/?q=${encodeURIComponent(query.trim())}&page=${pageNumber}&pageSize=25`,
           token,
         );
+        if (sequence !== ordersPageSequence.current) return;
         setOrders(page.items);
         setOrderPage(page.page);
         setOrderTotal(page.totalCount);
       } catch (e) {
-        setError((e as Error).message);
+        if (sequence === ordersPageSequence.current) setError((e as Error).message);
       } finally {
-        setLoading(false);
+        if (sequence === ordersPageSequence.current) setLoading(false);
       }
     },
     [orderQuery, token],
@@ -374,7 +378,8 @@ export default function PurchaseDeliveryNotesPage({
     if (generation === orderSelectionGeneration.current)
       await loadOrder(id, true);
   }
-  const noteEligibleOrders = orders.filter(
+  const visibleOrders = deliverySupplierId ? orders.filter((order) => order.supplierId === deliverySupplierId) : orders;
+  const noteEligibleOrders = visibleOrders.filter(
     (order) =>
       !["Cancelled", "PendingApproval", "Rejected"].includes(order.status),
   );
@@ -511,7 +516,34 @@ export default function PurchaseDeliveryNotesPage({
     if (orderToOpen) selectOrder(orderToOpen);
   }
   // A system page opens this tab with `purchaseOrderId` (K7): the create / link view opens on that order.
-  usePurchasingPageParams("sales-purchase-delivery-notes", ["purchaseOrderId"], ({ purchaseOrderId }) => { if (purchaseOrderId) startCreate(purchaseOrderId); });
+  const shortcutRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => shortcutRequest.current?.abort(), [token]);
+  usePurchasingPageParams("sales-purchase-delivery-notes", ["purchaseOrderId", "deliverySupplierId"], ({ purchaseOrderId, deliverySupplierId: supplierId }) => {
+    shortcutRequest.current?.abort();
+    if (purchaseOrderId) {
+      setDeliverySupplierId("");
+      startCreate(purchaseOrderId);
+      return;
+    }
+    if (!supplierId || creating) return;
+    const ctrl = new AbortController();
+    shortcutRequest.current = ctrl;
+    void request<{ id: string; code: string; isActive: boolean; type: string }>(`/api/customers/${encodeURIComponent(supplierId)}`, token, { signal: ctrl.signal })
+      .then((party) => {
+        if (ctrl.signal.aborted) return;
+        if (party?.id !== supplierId || party.isActive !== true || !["Supplier", "Both"].includes(party.type)) {
+          setError("İrsaliye için aktif tedarikçi doğrulanamadı.");
+          return;
+        }
+        setDeliverySupplierId(party.id);
+        setOrders([]);
+        setOrderQuery(party.code);
+        selectOrder("");
+        startCreate();
+        void loadOrders(1, party.code);
+      })
+      .catch((cause) => { if (!ctrl.signal.aborted) setError((cause as Error).message); });
+  });
   const commands: PageCommands = {};
   const more: MenuCommand[] = [];
   if (creating) {
@@ -526,7 +558,7 @@ export default function PurchaseDeliveryNotesPage({
       },
     };
   } else {
-    commands.new = { primary: !selectedNote, run: () => startCreate() };
+    commands.new = { primary: !selectedNote, run: () => { shortcutRequest.current?.abort(); startCreate(); } };
     commands.delete = {
       disabledReason: target
         ? "İrsaliye kaydı silinemez — mal kabul bağlantısı İşlemler › Siparişi aç'ta yönetilir"
@@ -589,7 +621,14 @@ export default function PurchaseDeliveryNotesPage({
           onSubmit={(event) => {
             void createNote(event);
           }}
-          onCancel={() => setCreating(false)}
+          onCancel={() => {
+            setCreating(false);
+            if (deliverySupplierId) {
+              setDeliverySupplierId("");
+              setOrderQuery("");
+              void loadOrders(1, "");
+            }
+          }}
           onDismissError={() => {
             setError("");
             setMutationOrderError("");

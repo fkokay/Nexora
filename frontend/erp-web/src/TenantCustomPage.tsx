@@ -153,16 +153,29 @@ const CASH_STATEMENT_WIDTHS = {
 };
 const PURCHASE_QUOTE_PARTY_PARAM = "quoteSupplierId";
 const PURCHASE_QUOTE_SCREEN = "sales-purchase-quotes";
+const PURCHASE_DELIVERY_PARTY_PARAM = "deliverySupplierId";
+const PURCHASE_DELIVERY_SCREEN = "sales-purchase-delivery-notes";
+const customerPurchaseDocuments = [
+  { id: "yeniSatinalmaTalebi", label: "Satınalma talebi", page: "purchase-request-create", param: "" },
+  { id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi", page: PURCHASE_QUOTE_SCREEN, param: PURCHASE_QUOTE_PARTY_PARAM },
+  { id: "yeniSatinalmaSiparisi", label: "Satınalma siparişi", page: "purchase-order-document", param: "createSupplierId" },
+  { id: "yeniSatinalmaFaturasi", label: "Satınalma faturası", page: "purchase-invoice-document", param: "createSupplierId" },
+  { id: "yeniSatinalmaIrsaliyesi", label: "Satınalma irsaliyesi", page: PURCHASE_DELIVERY_SCREEN, param: PURCHASE_DELIVERY_PARTY_PARAM },
+] as const;
 const customerSalesDocuments = new Set(["yeniTeklif", "yeniSiparis", "yeniIrsaliye", "yeniFatura"]);
 const isSalesParty = (type: unknown) => type === "Customer" || type === "Both" || type === "Dealer";
 const isPurchaseParty = (type: unknown) => type === "Supplier" || type === "Both";
 const activePartyId = (party?: Record<string, unknown> | null) =>
   typeof party?.id === "string" && party.isActive !== false ? party.id : "";
-function openPurchaseQuoteFor(party: Record<string, unknown> | null | undefined, runtime: PageRuntime) {
+function openPurchaseDocumentFor(action: typeof customerPurchaseDocuments[number], party: Record<string, unknown> | null | undefined, runtime: PageRuntime) {
   const id = activePartyId(party);
   if (!id || !runtime.rights.view || runtime.readOnly || !isPurchaseParty(party?.type)
     || resolvePath(runtime.scope, "kullanici.rol") !== "TenantAdmin") return;
-  openWorkspacePage({ page: PURCHASE_QUOTE_SCREEN, params: { [PURCHASE_QUOTE_PARTY_PARAM]: id }, replace: false, from: runtime.tabKey });
+  const existing = pageParamsOf(action.page);
+  const recordOpen = action.param === "createSupplierId" && !!existing.id;
+  openWorkspacePage({ page: action.page, params: action.param ? { [action.param]: id } : {},
+    replace: false, from: runtime.tabKey,
+    ...(recordOpen ? { keepParams: true, notice: "Yeni belge açmak için önce açık belge sekmesini kapatın." } : {}), });
 }
 type InputRaw = string | boolean;
 /** v2 sayfaların çalışma zamanı: bağlama kapsamı, sorgu durumları, giriş değerleri ve ızgara seçimleri. */
@@ -1993,9 +2006,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
               disabled: () => null, run: (row, opener) => runtime.runRowAction(component, quote, row, opener) });
           }
           if (resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin") {
-            rowActions.push({ id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi",
-              visible: (row) => !!activePartyId(row) && isPurchaseParty(row.type),
-              disabled: () => null, run: (row) => openPurchaseQuoteFor(row, runtime) });
+            rowActions.push(...customerPurchaseDocuments.map((action) => ({ id: action.id, label: action.label,
+              visible: (row: Record<string, unknown>) => !!activePartyId(row) && isPurchaseParty(row.type),
+              disabled: () => null, run: (row: Record<string, unknown>) => openPurchaseDocumentFor(action, row, runtime) })));
           }
         }
         // Prefer the explicit per-row delete action; the generic entry must not bypass its conditions.
@@ -2669,8 +2682,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     });
     if (runtime.rights.view && !runtime.readOnly && activePartyId(party) &&
       isPurchaseParty(party?.type) && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin") {
-      entries.unshift({ id: "yeniSatinalmaTeklifi", label: "Satınalma teklifi",
-        run: () => openPurchaseQuoteFor(latest.current.selections.liste, latest.current) });
+      entries.unshift(...customerPurchaseDocuments.map((action) => ({ id: action.id, label: action.label,
+        run: () => openPurchaseDocumentFor(action, latest.current.selections.liste, latest.current) })));
     }
     commands.more = entries;
   }
@@ -2914,6 +2927,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const [tablePages, setTablePages] = useState<Record<string, { page: number; key: string }>>({});
   // Pencereler: açık durumu, kayıt sonucu ve meşguliyeti; açan öğe odağın döneceği yerdir.
   const [dialogs, setDialogs] = useState<Record<string, boolean>>({});
+  const [deliverySupplier, setDeliverySupplier] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!dialogs.yeniIrsaliyePenceresi) setDeliverySupplier(null);
+  }, [dialogs.yeniIrsaliyePenceresi]);
   const [dialogStatus, setDialogStatus] = useState<Record<string, ActionStatus | null>>({});
   const [dialogBusy, setDialogBusy] = useState<Record<string, boolean>>({});
   const dialogOpeners = useRef<Record<string, HTMLElement | null>>({});
@@ -3589,7 +3606,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const optionsId = typeof props.optionsQuery === "string" ? props.optionsQuery : "";
     const optionsState = optionsId ? states[queryNames[optionsId]] : undefined;
     // `optionsWhen` tutmayan satırları listeden gizler; seçili değerin etiketi süzülmemiş satırlardan çözülür.
-    const shownState = filterOptionRows(optionsState, props.optionsWhen, scope);
+    const eligibleState = filterOptionRows(optionsState, props.optionsWhen, scope);
+    const supplierId = component.id === "irsaliyeSiparisi" ? deliverySupplier?.id : undefined;
+    const shownState = eligibleState && supplierId ? {
+      ...eligibleState, rows: eligibleState.rows.filter((row) => row.supplierId === supplierId),
+    } : eligibleState;
     // Sunucu araması: seçenek sorgusunun bir parametresi `{{<ad>.search}}` bağlıyor; değilse satırlar istemcide süzülür.
     const serverSearch = !!component.name && !!queryById[optionsId]?.parameters.some((parameter) => bindingPath(parameter.binding) === `${component.name}.search`);
     const id = component.id;
@@ -4134,6 +4155,34 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       .catch(() => finish());
     return () => ctrl.abort();
   }, [tabKey, purchaseQuoteSupplierId, isQuoteHandoffTarget, quoteWriteAllowed, token]);
+  const deliveryHandoff = useRef<(row: Record<string, unknown>) => void>(() => {});
+  deliveryHandoff.current = (row) => {
+    if (Object.values(dialogs).some(Boolean) || isDirty()) {
+      setActionStatus({ tone: "warning", text: "Önce açık irsaliye işlemini tamamlayın veya kapatın." });
+      return;
+    }
+    openDialog("yeniIrsaliyePenceresi", null);
+    setDeliverySupplier({ id: String(row.id), name: String(row.name) });
+    setLookupState((previous) => ({ ...previous, irsaliyeSiparisi: { search: textValue(row.code) } }));
+  };
+  const deliverySupplierId = pageParams[PURCHASE_DELIVERY_PARTY_PARAM];
+  const deliveryWriteAllowed = erpOperations.operations?.get("satinalma.irsaliye.olustur")?.allowed === true;
+  const isDeliveryHandoffTarget = !previewId && !onCanvas && !readOnly && page.source === "standard" && page.code === "@sales-purchase-delivery-notes"
+    && !!dialogById.yeniIrsaliyePenceresi && !!flatById.irsaliyeSiparisi && rights.view === true && rights.insert === true
+    && queryById.irsaliyeOlustur?.operation === "satinalma.irsaliye.olustur";
+  useEffect(() => {
+    if (!tabKey || !deliverySupplierId || !isDeliveryHandoffTarget || !deliveryWriteAllowed) return;
+    const ctrl = new AbortController();
+    const finish = (row?: Record<string, unknown>) => {
+      if (ctrl.signal.aborted || pageParamsOf(tabKey)[PURCHASE_DELIVERY_PARTY_PARAM] !== deliverySupplierId) return;
+      dropPageParam(tabKey, PURCHASE_DELIVERY_PARTY_PARAM);
+      if (row?.id === deliverySupplierId && row.isActive === true && isPurchaseParty(row.type)) deliveryHandoff.current(row);
+      else setActionStatus({ tone: "warning", text: "İrsaliye için aktif tedarikçi doğrulanamadı." });
+    };
+    void api<Record<string, unknown>>(`/api/customers/${encodeURIComponent(deliverySupplierId)}`, token, { signal: ctrl.signal })
+      .then(finish).catch(() => finish());
+    return () => ctrl.abort();
+  }, [tabKey, deliverySupplierId, isDeliveryHandoffTarget, deliveryWriteAllowed, token]);
   const measureUnitWriteQuery = (original: Record<string, unknown> | null) => {
     if (previewId || onCanvas || readOnly || page.source !== "standard" || page.code !== "@inventory-units" ||
       workspaceList?.id !== "liste" || resolvePath(currentScope(), "kullanici.rol") !== "TenantAdmin") return undefined;
@@ -5487,8 +5536,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
       <DocumentTemplate key={`${page.id}:${page.revision}`} document={pageTemplate.document} layout={belgeLayout} token={token} orderId={orderId}
         isPreview={!!previewId} previewState={belgePreviewState} title={page.name}
         salesRequestId={orderId ? null : pageParams.salesRequestId || null}
+        createSupplierId={!orderId && !previewId && page.source === "standard" && page.rights?.insert === true ? pageParams.createSupplierId || null : null}
         onRecordTitle={(code) => onPageTitle(code, code !== null)}
-        onSaved={(id) => { if (tabKey) { const { salesRequestId: _used, ...kept } = pageParams; setPageParams(tabKey, { ...kept, id }); } }}
+        onSaved={(id) => { if (tabKey) { const { salesRequestId: _used, createSupplierId: _supplier, ...kept } = pageParams; setPageParams(tabKey, { ...kept, id }); } }}
         onOpenDocument={(pageKey, id) => openWorkspacePage({ page: pageKey, params: pageKey === "customer-create" ? { customerId: id } : { id }, replace: false, ...(tabKey ? { from: tabKey } : {}) })}
         renderExtra={(part) => extra(part.filter((c) => !(BELGE_PARTS as readonly string[]).includes(c.type)))} />
     </main>;
@@ -5510,6 +5560,6 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     {allowPublishedPageWidgets && <WorkspaceCustomPageWidgets />}
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
-    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && systemScreenKey === PURCHASE_QUOTE_SCREEN ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
+    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && (systemScreenKey === PURCHASE_QUOTE_SCREEN || systemScreenKey === PURCHASE_DELIVERY_SCREEN) ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM && name !== PURCHASE_DELIVERY_PARTY_PARAM)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
   </main>;
 }

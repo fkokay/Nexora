@@ -6,7 +6,7 @@ import { pageParamsOf, setPageParams, usePageParams } from "../pageNavigation";
  * Page params a purchasing system page passes when it opens a legacy purchasing screen (erpPage `params`, or the tab's own
  * params when the user picks "Eski ekranda aç"). Decision K7 of the purchasing inventory.
  */
-export type PurchasingPageParam = "purchaseOrderId" | "receiptId" | "purchaseInvoiceId" | "requestId" | "supplierId";
+export type PurchasingPageParam = "purchaseOrderId" | "receiptId" | "purchaseInvoiceId" | "requestId" | "supplierId" | "deliverySupplierId";
 export type PurchasingPageParams = Partial<Record<PurchasingPageParam, string>>;
 
 /** The named params that have a value. */
