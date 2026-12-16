@@ -119,8 +119,8 @@ describe('kalıpsız sayfalar eski gövde düzenini korur', { timeout: 30000 }, 
     for (const id of ['kod', 'unvan', 'ulke', 'il', 'ilce']) {
       expect(container.querySelector('#page-input-' + id), id).not.toBeNull();
     }
-    expect(screen.getByRole('tab', { name: 'Finans ve Muhasebe', exact: true })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Vergi ve E-Fatura', exact: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Finans ve Muhasebe' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Vergi ve E-Fatura' })).toBeTruthy();
     expect(container.querySelector('#page-input-ilce')?.hasAttribute('disabled')).toBe(true);
 
   });
