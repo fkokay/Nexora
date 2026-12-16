@@ -78,9 +78,9 @@ function RecordSummary({ children }: { children: ReactNode }) {
  * alt bilgi. Bileşenleri çizen `render` sayfanın kendi çizicisidir (tuval işaretleri onunla gelir); bölüm, satır tablosu ve
  * notlar sekme bileşeninin içinde çizilir. Yeni kayıt kipinde silme düğmesi gösterilmez.
  */
-export function RecordTemplate<C extends Component>({ layout, render, title, crumbs, actions, isNew, notices, commands }: {
+export function RecordTemplate<C extends Component>({ layout, render, title, crumbs, actions, isNew, notices, commands, body }: {
   layout: RecordLayout<C>; render: (component: C) => ReactNode; title: string; crumbs: string[];
-  actions: ShellAction[]; isNew: boolean; notices?: ReactNode;
+  actions: ShellAction[]; isNew: boolean; notices?: ReactNode; body?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
   commands?: ShellCommandsProps;
 }) {
@@ -97,10 +97,12 @@ export function RecordTemplate<C extends Component>({ layout, render, title, cru
   return <div className="record-template" data-level={recordTemplateLevel(layout)} data-record-mode={isNew ? "new" : "existing"}>
     <PageShell variant="record" title={title} crumbs={crumbs} actions={shown} summary={drawnNode(summary) ? <RecordSummary>{summary}</RecordSummary> : undefined} head={head} {...commands}>
       {notices}
+      {body ?? <>
       {layout.head.length > 0 && <div className="record-template-head">{layout.head.map(render)}</div>}
       {layout.tabs && <div className="record-template-tabs">{render(layout.tabs)}</div>}
       {layout.below.length > 0 && <div className="record-template-below">{layout.below.map(render)}</div>}
       {layout.dialogs.map(render)}
+      </>}
     </PageShell>
   </div>;
 }

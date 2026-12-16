@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkspacePageRouter } from '../WorkspacePageRouter';
 import { useSystemPageMap } from './useSystemPageMap';
 import { navigationTarget, runNavigation } from '../custom-page/navigationActions';
-import { OPEN_PAGE_EVENT, pageParamsOf, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
+import { OPEN_PAGE_EVENT, openWorkspacePage, pageParamsOf, setPageParams, type WorkspaceOpenRequest } from '../pageNavigation';
 import type * as AppTypes from '../erp-types';
 
 // E-L: erpPage `legacyScreen: true` sets the target tab's page params and opens that key's legacy screen, also when the key has
@@ -60,6 +60,25 @@ describe('erpPage legacyScreen flag', () => {
     } finally { window.removeEventListener(OPEN_PAGE_EVENT, listener); }
     expect(seen).toEqual([{ page: KEY, params: { warehouseId: 'w1' }, replace: true, from: 'from-tab', legacy: true }]);
     expect(pageParamsOf(KEY)).toEqual({ warehouseId: 'w1' });
+  });
+
+  it('retired purchase invoice legacy links open the exact invoice without opening the legacy list', () => {
+    const seen: WorkspaceOpenRequest[] = [];
+    const listener = (event: Event) => seen.push((event as CustomEvent<WorkspaceOpenRequest>).detail);
+    window.addEventListener(OPEN_PAGE_EVENT, listener);
+    try {
+      openWorkspacePage({ page: 'sales-purchase-invoices', params: { invoiceId: 'covered-invoice' }, replace: false, legacy: true });
+      openWorkspacePage({ page: 'sales-purchase-invoices', params: { supplierId: 'covered-supplier' }, replace: false, legacy: true });
+      expect(seen).toEqual([
+        { page: 'purchase-invoice-view', params: { id: 'covered-invoice' }, replace: false },
+        { page: 'sales-purchase-invoices', params: { supplierId: 'covered-supplier' }, replace: false },
+      ]);
+      expect(pageParamsOf('purchase-invoice-view')).toEqual({ id: 'covered-invoice' });
+    } finally {
+      window.removeEventListener(OPEN_PAGE_EVENT, listener);
+      setPageParams('purchase-invoice-view', {});
+      setPageParams('sales-purchase-invoices', {});
+    }
   });
 
   it('a button on the system page opens its own key legacy screen with the params; Geri returns to the system page', async () => {

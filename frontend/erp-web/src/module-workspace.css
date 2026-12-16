@@ -3775,6 +3775,9 @@ html[data-theme="dark"] .launcher-agenda-primary:hover:not(:disabled) { backgrou
 /* Shared in-app confirm / prompt dialog (confirmDialog.tsx) on top of the workspace confirm styles. */
 .app-confirm.is-danger .workspace-confirm-icon { background: #fde8ea; color: #b93c4a; }
 .app-confirm.is-default .workspace-confirm-icon { background: #e7f0fb; color: #315f8b; }
+.app-confirm.is-success .workspace-confirm-icon { background: var(--nx-ok-bg); color: var(--nx-ok); }
+.app-confirm.is-success .workspace-confirm-actions button.app-confirm-primary { border-color: #247347; background: #247347; color: #fff; }
+.app-confirm.is-success .workspace-confirm-actions button.app-confirm-primary:hover { border-color: #1a6039; background: #1a6039; color: #fff; }
 .app-confirm-field { display: grid; gap: 5px; margin-top: 12px; color: #4a5a72; font-size: 12px; font-weight: 600; }
 .app-confirm-field input,
 .app-confirm-field textarea { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid #d5dde8; border-radius: 8px; background: #fff; color: #14213a; font: inherit; font-size: 13px; font-weight: 400; box-sizing: border-box; }

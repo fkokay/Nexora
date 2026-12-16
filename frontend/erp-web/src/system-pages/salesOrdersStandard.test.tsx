@@ -65,8 +65,8 @@ const openOrder = async (code: string) => {
 };
 
 describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v11 preview standard that uses only operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 11, stage: 'preview' });
+  it('is a v12 preview standard that uses only operations from the catalog fixture', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 12, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
@@ -103,7 +103,7 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
     expect(opened.textContent).toContain('Teklif T-1');
     await waitFor(() => expect(h.gets('/api/sales/deliveries').length).toBeGreaterThan(0), T);
     expect(query(h.gets('/api/sales/deliveries')[0].url).get('orderId')).toBe(O1);
-    fireEvent.click(within(opened).getByRole('tab', { name: /İrsaliye Geçmişi/ }));
+    fireEvent.click(within(opened).getByRole('tab', { name: /İlgili Belgeler/ }));
     fireEvent.click(await within(opened).findByRole('button', { name: 'Faturayı aç' }, T));
     await waitFor(() => expect(h.state.navigations.some((item) => item.page === 'sales-invoices')).toBe(true), T);
     expect(h.state.navigations.find((item) => item.page === 'sales-invoices')).toMatchObject({ params: { invoiceId: I1 }, replace: false });

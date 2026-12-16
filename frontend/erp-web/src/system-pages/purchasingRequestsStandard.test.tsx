@@ -217,7 +217,7 @@ describe('Satınalma talepleri standart tanımı', { timeout: 60000 }, () => {
     await h.select('TLP-0003');
     fireEvent.click(await rowAction('TLP-0003', /^Aç$/));
     const dialog = await screen.findByRole('dialog', {}, T);
-    fireEvent.click(await within(dialog).findByRole('tab', { name: /^Teklifler/ }, T));
+    fireEvent.click(await within(dialog).findByRole('tab', { name: /^İlgili Belgeler/ }, T));
     return dialog;
   };
 

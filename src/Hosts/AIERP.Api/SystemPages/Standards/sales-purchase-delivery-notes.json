@@ -3,9 +3,13 @@
   "title": "Satınalma İrsaliyeleri",
   "description": "Tedarikçi belge numarası ve sipariş miktarlarını kaydedin; mal kabul öncesi veya sonrasında bağlantı kurun.",
   "module": "Satın Alma",
-  "version": 5,
+  "version": 6,
   "stage": "preview",
   "items": {
+    "component:irsaliyeDetaySekmeleri": {"since":6,"label":"İrsaliye bilgileri ve ilgili belgeler sekmeleri","requires":["component:satirTablosu","component:irsaliyeBagliBelgeBilgileri","component:irsaliyeSiparisiAc","component:irsaliyeMalKabuluAc"]},
+    "component:irsaliyeBagliBelgeBilgileri": {"since":6,"label":"İrsaliyenin bağlı belge numaraları","requires":["query:irsaliye"]},
+    "component:irsaliyeSiparisiAc": {"since":6,"label":"İrsaliyenin siparişini aç","requires":["query:irsaliye"]},
+    "component:irsaliyeMalKabuluAc": {"since":6,"label":"İrsaliyenin mal kabulünü aç","requires":["query:irsaliye"]},
     "component:komutlar": {
       "since": 1,
       "label": "İşlem çubuğu",
@@ -249,6 +253,7 @@
       "since": 3,
       "label": "İrsaliye detay penceresi",
       "requires": [
+        "component:irsaliyeDetaySekmeleri",
         "component:irsaliyeDetayBasligi",
         "component:liste",
         "component:satirTablosu"
@@ -288,6 +293,10 @@
   "definition": {
     "schemaVersion": 2,
     "components": [
+      {"id":"irsaliyeDetaySekmeleri","type":"tabs","name":"irsaliyeDetaySekmeleri","props":{"tabs":["İrsaliye Bilgileri=satirTablosu","İlgili Belgeler=irsaliyeBagliBelgeBilgileri,irsaliyeSiparisiAc,irsaliyeMalKabuluAc"],"slot":"dialog"}},
+      {"id":"irsaliyeBagliBelgeBilgileri","type":"text","name":"irsaliyeBagliBelgeBilgileri","props":{"text":"Satınalma siparişi : {{irsaliye.rows[0].purchaseOrderCode}}    ·    Mal kabul : {{irsaliye.rows[0].purchaseReceiptCode}}","slot":"dialog"}},
+      {"id":"irsaliyeSiparisiAc","type":"button","name":"irsaliyeSiparisiAc","props":{"text":"Siparişi aç","icon":"open","actionType":"erpPage","pageKey":"purchase-order-document","params":["id={{irsaliye.rows[0].purchaseOrderId}}"],"disabledWhen":"irsaliye.rows[0].purchaseOrderId == null","disabledReason":"Bağlı belge bulunmuyor.","slot":"dialog"}},
+      {"id":"irsaliyeMalKabuluAc","type":"button","name":"irsaliyeMalKabuluAc","props":{"text":"Mal kabulü aç","icon":"open","actionType":"erpPage","pageKey":"sales-purchase-receipts","params":["receiptId={{irsaliye.rows[0].purchaseReceiptId}}"],"disabledWhen":"irsaliye.rows[0].purchaseReceiptId == null","disabledReason":"Bağlı belge bulunmuyor.","legacyScreen":true,"slot":"dialog"}},
       {
         "id": "komutlar",
         "type": "actionBar",
@@ -501,10 +510,7 @@
           "presentation": "dialog",
           "size": "xl",
           "title": "İrsaliye · {{liste.seciliSatir.documentNumber}}",
-          "contains": [
-            "irsaliyeDetayBasligi",
-            "satirTablosu"
-          ],
+          "contains": ["irsaliyeDetayBasligi","irsaliyeDetaySekmeleri"],
           "slot": "dialogs"
         }
       },
@@ -955,6 +961,7 @@
     {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 5,
       "set": [{"component": "suzgec", "prop": "filters", "from": [null]}],
       "parameters": [{"query": "irsaliyeler", "names": ["dateFrom", "dateTo", "supplier", "hasReceipt"]}],
-      "append": [{"component": "liste", "prop": "valueLabels", "values": ["purchaseReceiptId:true=Bağlı", "purchaseReceiptId:false=Bağlantısı yok"]}]}
+      "append": [{"component": "liste", "prop": "valueLabels", "values": ["purchaseReceiptId:true=Bağlı", "purchaseReceiptId:false=Bağlantısı yok"]}]},
+    {"id":"belge-sekmeleri","label":"Belge bilgileri ve ilgili belgeler sekmeleri","below":6,"set":[{"component":"irsaliyeDetayPenceresi","prop":"contains","from":[["irsaliyeDetayBasligi","satirTablosu"],["irsaliyeDetayBasligi"]]}],"add":["component:irsaliyeDetaySekmeleri","component:irsaliyeBagliBelgeBilgileri","component:irsaliyeSiparisiAc","component:irsaliyeMalKabuluAc"]}
   ]
 }

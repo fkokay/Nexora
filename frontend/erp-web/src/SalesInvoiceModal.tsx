@@ -1,11 +1,15 @@
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
 import { api, localDateString } from "./erpApi";
 import { setPageParams } from "./pageNavigation";
 import { X } from "lucide-react";
 import { FinanceStudioGrid } from "./FinanceStudioGrid";
 import AdvancedDataGrid from "./AdvancedDataGrid";
+import { PageDialog } from "./custom-page/PageDialog";
+import { useSalesInvoiceDetailWidgetsHidden } from "./shell/workspaceWidgets";
+import "./tenant-custom-page.css";
+import "./sales/sales-invoice-record.css";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import { financeGridDefaults } from "./financeCatalog";
@@ -57,6 +61,7 @@ export function SalesInvoiceModal({
   newCommand,
   onNavigate,
   initialTab = "information",
+  initialAction,
 }: {
   invoiceId: string;
   token: string;
@@ -69,6 +74,8 @@ export function SalesInvoiceModal({
   onNavigate?: (page: AppTypes.SalesPageKey) => void;
   /** The tab the detail opens on (Cari Hesap Hareketleri opens a collection's invoice on "transactions"). */
   initialTab?: "information" | "transactions";
+  /** Optional explicit open intent from an invoice action; never opens a popup on the ordinary detail route. */
+  initialAction?: "collection" | "return";
 }) {
   const openRelated = (page: AppTypes.SalesPageKey, id: string | null | undefined) => {
     if (!id || !onNavigate) return;
@@ -76,6 +83,9 @@ export function SalesInvoiceModal({
     onNavigate(page);
   };
   const [detailTab, setDetailTab] = useState<"information" | "transactions">(initialTab);
+  const [transactionDialog, setTransactionDialog] = useState<"collection" | "return" | null>(null);
+  const transactionOpener = useRef<HTMLElement | null>(null);
+  const handledInitialAction = useRef<string | null>(null);
   const [invoice, setInvoice] = useState<SalesInvoiceDetail | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -393,6 +403,7 @@ export function SalesInvoiceModal({
       );
       setCollectionRequestId(crypto.randomUUID());
       setReference("");
+      setTransactionDialog(null);
       setNotice("Tahsilat kaydedildi ve fatura bakiyesine mahsup edildi.");
       await onSaved();
       await load();
@@ -484,6 +495,7 @@ export function SalesInvoiceModal({
       setReturnRequestId(crypto.randomUUID());
       setReturnQuantities({});
       setReturnLocationIds({});
+      setTransactionDialog(null);
       setNotice(
         "Satış iadesi kaydedildi; stok girişi ve cari alacak oluşturuldu.",
       );
@@ -557,6 +569,18 @@ export function SalesInvoiceModal({
           line.salesInvoiceLineId,
           (returnedByLine.get(line.salesInvoiceLineId) || 0) + line.quantity,
         );
+  const canOpenCollection = invoice?.status === "Posted" && invoice.outstandingAmount > 0;
+  const canOpenReturn = invoice?.status === "Posted" && invoice.lines.some((line) => line.quantity > (returnedByLine.get(line.id) || 0));
+  const loadedInvoiceId = invoice?.id;
+  useEffect(() => {
+    if (!initialAction || loadedInvoiceId !== invoiceId) return;
+    const intent = invoiceId + ":" + initialAction;
+    if (handledInitialAction.current === intent) return;
+    handledInitialAction.current = intent;
+    if (initialAction === "collection" ? !canOpenCollection : !canOpenReturn) return;
+    setDetailTab("transactions");
+    setTransactionDialog(initialAction);
+  }, [canOpenCollection, canOpenReturn, initialAction, invoiceId, loadedInvoiceId]);
   // Action bar while the invoice is open: a posted (kesilmiş) invoice is cancelled, never deleted.
   const commands: PageCommands = documentOpenCommands(() => load());
   if (newCommand) commands.new = newCommand;
@@ -611,9 +635,28 @@ export function SalesInvoiceModal({
           invoice.deliverySentAt ? ` · Sevk ${invoice.deliverySentAt}` : "",
         ].join("")
       : null;
+  useSalesInvoiceDetailWidgetsHidden(invoiceId);
+  const collectionFormId = "sales-invoice-collection-" + invoiceId;
+  const returnFormId = "sales-invoice-return-" + invoiceId;
+  const openTransaction = (kind: "collection" | "return", opener: HTMLElement) => {
+    transactionOpener.current = opener;
+    setError("");
+    setTransactionDialog(kind);
+  };
+  const closeTransaction = () => {
+    if (busy) return;
+    setError("");
+    setTransactionDialog(null);
+  };
+  const submitTransaction = (id: string) => {
+    const form = document.getElementById(id);
+    if (form instanceof HTMLFormElement) form.requestSubmit();
+  };
   return (
     <DocumentSurface
       variant="detail"
+      className="sales-invoice-record"
+      compactHeading
       title="Satış faturası"
       code={invoice?.code}
       subtitle={invoice ? invoice.customerName : "Yükleniyor…"}
@@ -627,7 +670,7 @@ export function SalesInvoiceModal({
           </>
         )
       }
-      statusFlow={invoice && <SalesInvoiceFlow status={invoice.status} />}
+      statusFlow={invoice?.status === "Voided" ? <SalesInvoiceFlow status={invoice.status} /> : undefined}
       onClose={onClose}
       aside={
         invoice && (
@@ -667,7 +710,7 @@ export function SalesInvoiceModal({
       footerStatus={invoice && <SalesFooterStatus lines={invoice.lines.length} total={money(invoice.grandTotal)} />}
     >
         <PageCommandsSlot commands={commands} />
-        {error && (
+        {error && !transactionDialog && (
           <div className="alert inline-alert">
             {error}
             <button onClick={() => setError("")}>
@@ -720,8 +763,8 @@ export function SalesInvoiceModal({
             </div>
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={invoice.lines.length} extra={invoice.currencyCode} />} />
-              <div className="dd-lines-wrap">
-                <table className="dd-lines" aria-label="Fatura satırları">
+              <div className="dd-lines-wrap tenant-page-embedded-grid invoice-lines-no-tools">
+                <AdvancedDataGrid className="dd-lines" hideSearch hideFilters embedded workspaceSettings selectable initialColumnWidths={[48,272,92,110,97,102,120]} minimumColumnWidths={[44,190,82,102,94,90,110]} clientWorkspaceFooter={{}} fixedPageSize={25} hideColumnChooser hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="sales-invoice-document-lines" key={invoice.id} aria-label="Fatura satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -737,7 +780,7 @@ export function SalesInvoiceModal({
                     {invoice.lines.map((line, index) => (
                       <tr key={line.id ?? line.orderLineNumber}>
                         <td className="dd-ix">{index + 1}</td>
-                        <td className="dd-stock">
+                        <td className="dd-stock" title={line.stockName}>
                           <b>{line.stockCode}</b>
                           <small>{line.stockName}</small>
                         </td>
@@ -755,11 +798,11 @@ export function SalesInvoiceModal({
                           {formatAmount(line.taxAmount)}
                           <small>%{line.vatPercent}</small>
                         </td>
-                        <td className="dd-num">{formatAmount(line.lineTotal)}</td>
+                        <td data-grid-sort-value={line.lineTotal} className="dd-num">{formatAmount(line.lineTotal)}</td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </AdvancedDataGrid>
               </div>
               <DetailLinesFooter
                 label="Fatura toplamları"
@@ -919,6 +962,8 @@ export function SalesInvoiceModal({
             <DetailSection
               title="Tahsilatlar"
               count={invoice.collections.length}
+              actions={canOpenCollection
+                ? <button type="button" className="secondary" disabled={busy} onClick={(event) => openTransaction("collection", event.currentTarget)}>Tahsilat ekle</button> : undefined}
               description={
                 <>
                   {invoice.paidAmount.toLocaleString("tr-TR", {
@@ -928,13 +973,14 @@ export function SalesInvoiceModal({
                 </>
               }
             >
-            <div className="ledger-list invoice-collections-wrap">
+            <div className="invoice-collections-wrap tenant-page-embedded-grid">
               <AdvancedDataGrid
                 className="customer-table"
-                gridId="sales-invoice-payments"
+                aria-label="Fatura tahsilatları"
+                gridId="sales-invoice-payments" embedded workspaceSettings selectable
                 {...screenViewGridDefaults(visiblePaymentFields)}
-                externalPagination
-                hideSearch
+                clientWorkspaceFooter={{}} fixedPageSize={25} hideColumnChooser
+                hideSearch hidePivot hideExport hideExportCommand
                 enableRowSelection={false}
               >
                 <thead>
@@ -1004,8 +1050,16 @@ export function SalesInvoiceModal({
               </AdvancedDataGrid>
             </div>
             </DetailSection>
-            {invoice.status === "Posted" && invoice.outstandingAmount > 0 && (
+            <PageDialog id={collectionFormId + "-dialog"} title="Tahsilat ekle" presentation="dialog" size="md"
+              open={transactionDialog === "collection"} onClose={closeTransaction} returnFocus={transactionOpener.current}
+              trapFocus saveInDialogOnly className="invoice-transaction-dialog"
+              status={error ? { tone: "error", text: error } : null}
+              save={{ label: "Tahsilat kaydet", busy,
+                disabledReason: (paymentMethod === "Cash" || paymentMethod === "Bank transfer") && !eligibleAccounts.length ? "Bu dövizde aktif hesap yok." : undefined,
+                run: () => submitTransaction(collectionFormId) }}
+              ids={["collection"]} renderOwned={() => (
               <form
+                id={collectionFormId}
                 onSubmit={createCollection}
                 className="collection-form invoice-collection-form"
               >
@@ -1101,23 +1155,15 @@ export function SalesInvoiceModal({
                     })}{" "}
                     {invoice.currencyCode} tahsil edilebilir.
                   </span>
-                  <button
-                    className="primary"
-                    disabled={
-                      busy ||
-                      ((paymentMethod === "Cash" ||
-                        paymentMethod === "Bank transfer") &&
-                        !eligibleAccounts.length)
-                    }
-                  >
-                    {busy ? "Kaydediliyor…" : "Tahsilat kaydet"}
-                  </button>
+
                 </div>
               </form>
-            )}
+            )} />
             <DetailSection
               title="Satış iadeleri"
               count={invoice.returns.length}
+              actions={canOpenReturn
+                ? <button type="button" className="secondary" disabled={busy} onClick={(event) => openTransaction("return", event.currentTarget)}>İade oluştur</button> : undefined}
               description={
                 <>
                   {invoice.returnedAmount.toLocaleString("tr-TR", {
@@ -1127,13 +1173,13 @@ export function SalesInvoiceModal({
                 </>
               }
             >
-            <div className="ledger-list invoice-returns-wrap">
+            <div className="invoice-returns-wrap tenant-page-embedded-grid">
               <FinanceStudioGrid
                 token={token}
-                screenKey="sales-returns"
+                screenKey="sales-returns" embedded fixedPageSize={25} hideColumnChooser hideExport enableRowSelection={false}
                 defaults={financeGridDefaults["sales-returns"]}
               >
-                <table className="customer-table">
+                <table className="customer-table" aria-label="Fatura satış iadeleri">
                   <thead>
                     <tr>
                       <th>İade no</th>
@@ -1194,8 +1240,16 @@ export function SalesInvoiceModal({
               </FinanceStudioGrid>
             </div>
             </DetailSection>
-            {invoice.status === "Posted" && (
+            <PageDialog id={returnFormId + "-dialog"} title="İade oluştur" presentation="dialog" size="xl"
+              open={transactionDialog === "return"} onClose={closeTransaction} returnFocus={transactionOpener.current}
+              trapFocus saveInDialogOnly className="invoice-transaction-dialog"
+              status={error ? { tone: "error", text: error } : null}
+              save={{ label: "İadeyi kaydet", busy,
+                disabledReason: !invoice.lines.some((line) => Number(returnQuantities[line.id] || 0) > 0) ? "İade miktarı girin." : undefined,
+                run: () => submitTransaction(returnFormId) }}
+              ids={["return"]} renderOwned={() => (
               <form
+                id={returnFormId}
                 onSubmit={createReturn}
                 className="collection-form invoice-return-form"
               >
@@ -1211,7 +1265,10 @@ export function SalesInvoiceModal({
                   </label>
                   <label>
                     İade deposu
-                    <SearchableRecordPicker
+                    <div onKeyDown={(event) => {
+                      if (!event.currentTarget.contains(event.target as Node)) event.stopPropagation();
+                    }}>
+                      <SearchableRecordPicker
                       options={warehouses
                         .filter((item) => item.isActive)
                         .map((item) => ({
@@ -1223,12 +1280,14 @@ export function SalesInvoiceModal({
                         setReturnWarehouseId(id);
                         void loadReturnLocations(id);
                       }}
-                      title="İade deposu seçin"
+                      modalKeyboard overlayClassName="invoice-transaction-picker"
+                      title="İade deposu seçin" triggerLabel="İade deposu seçin"
                       placeholder="Depo seçin"
                       searchPlaceholder="Depo kodu veya adıyla ara"
                       emptyMessage="Aramanızla eşleşen aktif depo bulunamadı."
                       required
                     />
+                    </div>
                   </label>
                 </div>
                 <div className="ledger-list">
@@ -1255,18 +1314,18 @@ export function SalesInvoiceModal({
                                 {line.stockName}
                               </small>
                             </td>
-                            <td>
+                            <td data-mobile-label="Faturalanan">
                               {line.quantity.toLocaleString("tr-TR", {
                                 maximumFractionDigits: 4,
                               })}{" "}
                               {line.unitCode}
                             </td>
-                            <td>
+                            <td data-mobile-label="İade kalan">
                               {remaining.toLocaleString("tr-TR", {
                                 maximumFractionDigits: 4,
                               })}
                             </td>
-                            <td>
+                            <td className="sales-return-line-inputs">
                               <select
                                 aria-label={`${line.stockCode} iade birimi`}
                                 value={
@@ -1337,20 +1396,10 @@ export function SalesInvoiceModal({
                     İade girişi seçilen depoya eklenir; müşteri cari hesabına
                     alacak yazılır.
                   </span>
-                  <button
-                    className="primary"
-                    disabled={
-                      busy ||
-                      !invoice.lines.some(
-                        (line) => Number(returnQuantities[line.id] || 0) > 0,
-                      )
-                    }
-                  >
-                    {busy ? "Kaydediliyor…" : "İadeyi kaydet"}
-                  </button>
+
                 </div>
               </form>
-            )}
+            )} />
             </>}
           </>
         )}

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { useRecordPanelHeight } from "./useRecordPanelHeight";
 import { RecordInfoState } from "./RecordInfoState";
 import { AlertCircle } from "lucide-react";
 import type { CustomFieldSpec } from "./customFields";
@@ -10,21 +11,23 @@ export const CUSTOM_FIELDS_EMPTY_TEXT = "Bu kart için tanımlı özel alan yok.
  * Özel alanlar bloğu (`customFieldsBlock`): tanım satırlarından türüne göre girişler (`page-cf-<blok>-<KOD>`).
  * Onay kutusunun değeri "true"/"false" metnidir.
  */
-export function CustomFieldsBlock({ id, title, columns, specs, values, onChange, errors, disabled, loading, error, style, styledEmpty }: {
+export function CustomFieldsBlock({ id, title, columns, specs, values, onChange, errors, disabled, loading, error, style, styledEmpty, fillViewport }: {
   id: string; title: string; columns: 1 | 2 | 3; specs: CustomFieldSpec[];
   values: Record<string, string>; onChange: (code: string, value: string) => void; errors: Record<string, string>;
-  disabled: boolean; loading: boolean; error?: string; style: CSSProperties; styledEmpty?: boolean;
+  disabled: boolean; loading: boolean; error?: string; style: CSSProperties; styledEmpty?: boolean; fillViewport?: boolean;
 }) {
+  const panelRef = useRecordPanelHeight(fillViewport);
+  const fill = fillViewport ? " cari-custom-fields-fill" : "";
   // Tanım yoksa boş kart yerine kısa bir yol gösterici not çizilir (ör. kayıt kartının "Özel alanlar" sekmesi boş kalmaz).
   if (!loading && !error && specs.length === 0) {
     if (styledEmpty) return <RecordInfoState icon="fields" title={title || "Özel alanlar"} style={style}
       message={CUSTOM_FIELDS_EMPTY_TEXT} />;
-    return <section className="tenant-page-block tenant-page-form-card tenant-page-custom-fields is-empty" style={style}>
+    return <section ref={panelRef} className={`tenant-page-block tenant-page-form-card tenant-page-custom-fields is-empty${fill}`} style={style}>
       {title && <h3>{title}</h3>}
       <div className="tenant-report-state" role="status">{CUSTOM_FIELDS_EMPTY_TEXT}</div>
     </section>;
   }
-  return <section className={`tenant-page-block tenant-page-form-card tenant-page-custom-fields${disabled ? " is-disabled" : ""}`} style={style}>
+  return <section ref={panelRef} className={`tenant-page-block tenant-page-form-card tenant-page-custom-fields${disabled ? " is-disabled" : ""}${fill}`} style={style}>
     {title && <h3>{title}</h3>}
     {loading ? <div className="tenant-report-state" role="status">Yükleniyor…</div>
       : error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{error}</span></div>

@@ -33,17 +33,18 @@ const emptyLine = (): DraftLine => ({ rowKey: nextRowKey++, stockItemId: "", uni
 
 type Props = {
   token: string;
+  initialSupplierId?: string;
   onCancel: () => void;
   onCreated: (quote: { id: string; code: string }) => void;
 };
 
 /** Yeni tedarikçi teklifi (talep olmadan): tedarikçi, tarih, geçerlilik, not ve stok / miktar / birim fiyat satırları. */
-export default function SupplierQuoteCreateForm({ token, onCancel, onCreated }: Props) {
+export default function SupplierQuoteCreateForm({ token, initialSupplierId = "", onCancel, onCreated }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [code, setCode] = useState("");
-  const [supplierId, setSupplierId] = useState("");
+  const [supplierId, setSupplierId] = useState(initialSupplierId);
   const [quoteDate, setQuoteDate] = useState(() => localDateString());
   const [validUntil, setValidUntil] = useState("");
   const [notes, setNotes] = useState("");
@@ -97,11 +98,21 @@ export default function SupplierQuoteCreateForm({ token, onCancel, onCreated }: 
         const next = { ...line, stockItemId: item.id, unitCode: item.unitCode || "" };
         // Alış liste fiyatı yalnızca fiyat hâlâ boş/0 ve para birimi tedarikçininkiyle aynıysa önerilir.
         if ((line.unitPrice.trim() === "" || Number(line.unitPrice) === 0) && item.purchaseListPrice != null
-          && priceCurrency === currencyCode.toUpperCase())
+          && supplier && priceCurrency === currencyCode.toUpperCase())
           next.unitPrice = String(item.purchaseListPrice);
         return next;
       }),
     );
+  }
+
+  function changeSupplier(nextId: string) {
+    if (nextId === supplierId) return;
+    const nextCurrency = suppliers.find((entry) => entry.id === nextId)?.currencyCode || "";
+    if (currencyCode.toUpperCase() !== nextCurrency.toUpperCase() && lines.some((line) => Number(line.unitPrice) > 0)) {
+      setLines((current) => current.map((line) => ({ ...line, unitPrice: "" })));
+      setError("Tedarikçinin para birimi değişti. Birim fiyatları yeni para birimiyle tekrar girin.");
+    }
+    setSupplierId(nextId);
   }
 
   async function save(e: React.FormEvent) {
@@ -203,7 +214,7 @@ export default function SupplierQuoteCreateForm({ token, onCancel, onCreated }: 
                 searchText: x.currencyCode,
               }))}
               selectedId={supplierId}
-              onSelect={setSupplierId}
+              onSelect={changeSupplier}
               title="Tedarikçi seçin"
               placeholder="Tedarikçi seçin"
               searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"
@@ -290,6 +301,7 @@ export default function SupplierQuoteCreateForm({ token, onCancel, onCreated }: 
                       step="0.0001"
                       aria-label={`Satır ${index + 1} birim fiyat`}
                       value={line.unitPrice}
+                      disabled={!supplier}
                       onChange={(e) => updateLine(index, { unitPrice: e.target.value })}
                       required
                     />

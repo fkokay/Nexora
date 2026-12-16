@@ -1,6 +1,6 @@
 import type { ScreenColumnPin } from '../erp-types'
 import type { DeliveryHeaderPricing, DeliveryLinePricing } from '../delivery-pricing/deliveryPricing'
-export type OrderSummary = { id: string; code: string; supplierName: string; orderDate: string; status: string; lineCount: number }
+export type OrderSummary = { id: string; supplierId?: string; code: string; supplierName: string; orderDate: string; status: string; lineCount: number }
 export type OrderLine = { lineNumber: number; stockCode: string; stockName: string; unitCode: string; quantity: number; unitPrice?: number; discountPercent?: number; vatPercent?: number }
 export type ReceiptLine = { orderLineNumber: number; quantity: number }
 export type Receipt = { id: string; code: string; receiptDate: string; status: string; lines: ReceiptLine[] }

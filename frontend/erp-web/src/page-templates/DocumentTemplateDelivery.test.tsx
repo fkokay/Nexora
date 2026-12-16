@@ -85,6 +85,24 @@ const show = (props: Partial<Parameters<typeof DocumentTemplate>[0]> = {}) =>
   render(<DocumentTemplate document="satis.irsaliye" layout={layoutDocumentTemplate(components)} orderId={DELIVERY} isPreview={false} title="İrsaliye" {...props} />);
 
 describe("Belge kalıbı · satış irsaliyesi", () => {
+  it("shows an accessible document skeleton until the model arrives", async () => {
+    let release!: (loaded: typeof model) => void;
+    const pending = new Promise<typeof model>((resolve) => { release = resolve; });
+    const existing = mockedApi.getMockImplementation()!;
+    mockedApi.mockImplementation((url, ...args) =>
+      url === "/api/document-models/satis.irsaliye" ? pending : existing(url, ...args));
+
+    show();
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Belge yükleniyor…");
+    const skeleton = status.querySelector(".workspace-page-loading__document-body");
+    expect(skeleton?.getAttribute("aria-hidden")).toBe("true");
+    expect(skeleton?.querySelectorAll("button, input, [role=table]").length).toBe(0);
+    release(model);
+    await screen.findByText(/^IRS-7/, undefined, T);
+    expect(screen.queryByText("Belge yükleniyor…")).toBeNull();
+  });
+
   it("taslağı yükler: düzenlenebilir irsaliye no, fiyatsız satır boş, özel alan ve hesap uçları çağrılmaz", async () => {
     show();
     await screen.findByText(/^IRS-7/, undefined, T);

@@ -1,3 +1,4 @@
+import AdvancedDataGrid from "./AdvancedDataGrid";
 import { PageHeadingFrame, PageHeadingIdentity } from "./page-header/PageHeadingFrame";
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, Circle, CircleAlert } from "lucide-react";
@@ -270,7 +271,10 @@ function LedgerOverview({
                   <p className="fh-empty">Henüz yevmiye fişi yok.</p>
                 ) : (
                   <div className="fh-table-wrap">
-                    <table className="fh-table">
+                    <AdvancedDataGrid gridId="finance.ledger-overview.recent" aria-label="Son fişler" className="fh-table"
+                      embedded workspaceSettings fillColumns hideSearch hideFilters hideColumnChooser hideExport hideExportCommand
+                      hidePivot externalPagination enableRowSelection={false}>
+                    <table>
                       <thead>
                         <tr>
                           <th>Fiş</th>
@@ -293,6 +297,7 @@ function LedgerOverview({
                         ))}
                       </tbody>
                     </table>
+                    </AdvancedDataGrid>
                   </div>
                 ))}
               <p className="fh-box-foot">

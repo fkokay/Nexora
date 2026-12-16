@@ -1223,3 +1223,8 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
 .list-workspace-metric-value small { color: var(--nx-muted); }
 .list-workspace-metric-value strong,
 .list-workspace-metric-filter strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Leave more horizontal room for the three financial columns in the standard customer register. */
+[data-flat-standard-list="customers"] .list-workspace:has([data-ledger-amount-column]) {
+  --list-workspace-filter-width: 240px;
+}

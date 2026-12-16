@@ -1027,8 +1027,10 @@ app.MapPost("/api/ai-settings/nvidia-models", async (NvidiaModelsRequest request
 app.MapAuditEndpoints();
 
 var customers = app.MapGroup("/api/customers").WithTags("Cari Yönetimi").RequireAuthorization();
+customers.MapCustomerBankAccounts();
 customers.RequireVisibleCustomerRows();
 app.MapCustomerReportEndpoints();
+app.MapAccountClosures();
 app.MapInventoryReportEndpoints();
 customers.MapCustomerBalanceEndpoint();
 customers.MapCustomerOpenInvoiceEndpoint();
@@ -1276,7 +1278,15 @@ customers.MapGet("/price-list-options", async (ClaimsPrincipal principal, Tenant
     var codes = await query.Select(x => x.PriceListCode!).Distinct().OrderBy(x => x).Take(200).ToListAsync(ct);
     return Results.Ok(codes.Select(code => new CustomerPriceListOption(code)).ToList());
 });
-customers.MapGet("/", async (string? q, string? codeOrName, string? type, string? status, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct, int page = 1, int pageSize = 25, Guid? includeId = null) =>
+customers.MapGet("/list-currency-options", async (ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct) =>
+{
+    if (!TryGetTenantId(principal, out var tenantId) || GetUserId(principal) is not { } userId) return Results.Forbid();
+    var visible = await CustomerCollectionPermissionFilter.ApplyAsync(platformDb, tenantId, userId,
+        principal.FindFirstValue("role") ?? string.Empty, db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId), ct);
+    var codes = await visible.Select(x => x.CurrencyCode).Distinct().OrderBy(x => x).ToListAsync(ct);
+    return Results.Ok(codes.Select(code => new CustomerCurrencyOption(code, CustomerCurrencyNames.Label(code), false)));
+});
+customers.MapGet("/", async (string? q, string? codeOrName, string? type, string? status, string? currencyCode, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct, int page = 1, int pageSize = 25, Guid? includeId = null, bool includeLedgerTotals = false) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -1311,6 +1321,11 @@ customers.MapGet("/", async (string? q, string? codeOrName, string? type, string
     if (parsedTypes.Length > 0) query = query.Where(x => parsedTypes.Contains(x.Type));
     if (status is "Active") query = query.Where(x => x.IsActive);
     else if (status is "Inactive") query = query.Where(x => !x.IsActive);
+    if (!string.IsNullOrWhiteSpace(currencyCode))
+    {
+        var currency = currencyCode.Trim().ToUpperInvariant();
+        query = query.Where(x => x.CurrencyCode == currency);
+    }
     var total = await query.CountAsync();
     var pageRows = query.OrderBy(x => x.Name).ThenBy(x => x.Code).Skip((page - 1) * pageSize).Take(pageSize);
     // A picker showing a saved choice asks for it by id: it leads the unsearched first page even when it sorts later.
@@ -1318,7 +1333,7 @@ customers.MapGet("/", async (string? q, string? codeOrName, string? type, string
     if (includeId is { } wanted && page == 1 && string.IsNullOrWhiteSpace(q) && string.IsNullOrWhiteSpace(codeOrName))
     {
         var ids = await pageRows.Select(x => x.Id).ToListAsync(ct);
-        if (!ids.Contains(wanted)) ids.Add(wanted);
+        if (!ids.Contains(wanted) && (string.IsNullOrWhiteSpace(currencyCode) || await query.AnyAsync(x => x.Id == wanted, ct))) ids.Add(wanted);
         pageRows = visibleAccounts.Where(x => ids.Contains(x.Id)).OrderBy(x => x.Id == wanted ? 0 : 1).ThenBy(x => x.Name).ThenBy(x => x.Code);
     }
     var items = await pageRows
@@ -1337,6 +1352,8 @@ customers.MapGet("/", async (string? q, string? codeOrName, string? type, string
     var valuesByCustomer = customValues.GroupBy(x => x.CustomerId).ToDictionary(x => x.Key,
         x => (IReadOnlyDictionary<string, string>)x.ToDictionary(v => $"custom:{v.DefinitionId:D}", v => v.Value));
     items = items.Select(item => item with { CustomFields = valuesByCustomer.GetValueOrDefault(item.Id) }).ToList();
+    if (includeLedgerTotals && items.Count > 0)
+        items = await CustomerListLedgerTotals.AddAsync(db, tenantId, items, BusinessDate.Today, ct);
     return Results.Ok(new CustomerPage(items, page, pageSize, total));
 });
 customers.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db,
@@ -1479,12 +1496,12 @@ customers.MapPut("/{id:guid}", async (Guid id, CustomerWriteRequest request, Cla
             ancestorId = await db.CustomerAccounts.Where(x => x.TenantId == tenantId && x.Id == ancestor).Select(x => x.ParentCompanyId).SingleOrDefaultAsync();
         }
     }
-    var customer = await db.CustomerAccounts.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id);
+    await using var transaction = await db.Database.BeginTransactionAsync();
+    var customer = await CustomerBankAccountEndpoints.LockCustomer(db, tenantId, id).SingleOrDefaultAsync();
     if (customer is null) return Results.NotFound();
     var code = request.Code.Trim().ToUpperInvariant();
     if (await db.CustomerAccounts.AnyAsync(x => x.TenantId == tenantId && x.Id != id && x.Code == code))
         return Results.Conflict(new { error = "Bu cari kodu bu firmada zaten kullanılıyor." });
-    await using var transaction = await db.Database.BeginTransactionAsync();
     if (request.CustomFields is { } requestedCustomFields)
     {
         if (requestedCustomFields.Count > 40)
@@ -1542,7 +1559,7 @@ customers.MapPut("/{id:guid}", async (Guid id, CustomerWriteRequest request, Cla
     customer.Phone = NormalizeTaxNumber(request.Phone); customer.Email = NormalizeTaxNumber(request.Email); customer.Website = NormalizeTaxNumber(request.Website);
     customer.ContactName = NormalizeTaxNumber(request.ContactName); customer.ContactPhone = NormalizeTaxNumber(request.ContactPhone); customer.ContactEmail = NormalizeTaxNumber(request.ContactEmail);
     customer.PriceListCode = NormalizeTaxNumber(request.PriceListCode); customer.ReceivableAccountCode = NormalizeTaxNumber(request.ReceivableAccountCode); customer.PayableAccountCode = NormalizeTaxNumber(request.PayableAccountCode);
-    customer.BankName = NormalizeTaxNumber(request.BankName); customer.BankBranchCode = NormalizeTaxNumber(request.BankBranchCode); customer.Iban = TurkishIdentifierValidation.NormalizeIban(request.Iban);
+    if (await CustomerBankAccountEndpoints.ApplyLegacyEditAsync(request, customer, db) is { } bankConflict) return bankConflict;
     if (request.Address is { } addressRequest)
     {
         var address = await db.CustomerAddresses.FirstOrDefaultAsync(x => x.TenantId == tenantId && x.CustomerId == id && x.Kind == addressRequest.Kind && x.IsDefault);
@@ -1659,7 +1676,8 @@ customers.MapGet("/{id:guid}/statement", async (Guid id, DateOnly from, DateOnly
     return Results.Ok(new CustomerStatementView(customer.Id, customer.Code, customer.Name, customer.CurrencyCode,
         from, to, openingBalance, debitTotal, creditTotal, runningBalance, items));
 });
-customers.MapGet("/{id:guid}/ledger", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, DateOnly? from, DateOnly? to, int page = 1, int pageSize = 50) =>
+customers.MapGet("/{id:guid}/ledger", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, IPlatformPermissionAuthorizer authorizer,
+    DateOnly? from, DateOnly? to, CancellationToken ct, int page = 1, int pageSize = 50, bool includeSources = false) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     if (!await db.CustomerAccounts.AnyAsync(x => x.TenantId == tenantId && x.Id == id)) return Results.NotFound();
@@ -1668,9 +1686,30 @@ customers.MapGet("/{id:guid}/ledger", async (Guid id, ClaimsPrincipal principal,
     if (from is not null) query = query.Where(x => x.EntryDate >= from);
     if (to is not null) query = query.Where(x => x.EntryDate <= to);
     var total = await query.CountAsync();
-    var items = await query.OrderByDescending(x => x.EntryDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
-        .Select(x => new CustomerLedgerView(x.Id, x.EntryDate, x.Direction, x.Amount, x.CurrencyCode, x.Description,
-            x.ReversalOfId, x.ReversalOfId != null, db.CustomerLedgerEntries.Any(y => y.TenantId == x.TenantId && y.ReversalOfId == x.Id))).ToListAsync();
+    var rows = await query.OrderByDescending(x => x.EntryDate).ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+        .Skip((page - 1) * pageSize).Take(pageSize)
+        .Select(x => new
+        {
+            Item = new CustomerLedgerView(x.Id, x.EntryDate, x.Direction, x.Amount, x.CurrencyCode, x.Description,
+                x.ReversalOfId, x.ReversalOfId != null, db.CustomerLedgerEntries.Any(y => y.TenantId == x.TenantId && y.ReversalOfId == x.Id)),
+            Keys = new CustomerStatementSources.Keys(x.SalesInvoiceId, x.CustomerCollectionId, x.SalesReturnId, x.PurchaseInvoiceId,
+                x.PurchaseInvoiceDraftId, x.SupplierPaymentId, x.SupplierReturnId)
+        }).ToListAsync(ct);
+    if (!includeSources || rows.Count == 0)
+        return Results.Ok(new CustomerLedgerPage(rows.Select(x => x.Item).ToList(), page, pageSize, total));
+
+    var sources = await CustomerStatementSources.ResolveAsync(db, tenantId, rows.Select(x => (x.Item.Id, x.Item.ReversalOfId, x.Keys)).ToList());
+    var targets = await CustomerLedgerDocumentLinks.AllowedAsync(sources.Values, db, authorizer, principal, tenantId, ct);
+    var items = rows.Select(x =>
+    {
+        if (!sources.TryGetValue(x.Item.Id, out var source)) return x.Item;
+        return x.Item with
+        {
+            SourceType = source.Type,
+            SourceCode = source.Code,
+            SourceOpenId = source.OpenId is { } openId && targets.Contains((source.Type, openId)) ? openId : null
+        };
+    }).ToList();
     return Results.Ok(new CustomerLedgerPage(items, page, pageSize, total));
 });
 customers.MapPost("/{id:guid}/ledger", async (Guid id, CustomerLedgerWriteRequest request, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -4743,6 +4782,7 @@ salesInvoices.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal,
     if (invoice.Status != SalesInvoiceStatus.Voided)
         return Results.Conflict(new { error = "Kesilmiş faturalar silinemez. Önce faturayı iptal edin; iptal edilmiş fatura daha sonra silinebilir." });
     if (await db.CustomerCollectionAllocations.AnyAsync(x => x.TenantId == tenantId && x.SalesInvoiceId == id, ct) ||
+        await db.Set<AccountClosureLine>().AnyAsync(x => x.TenantId == tenantId && x.DocumentKind == AccountClosureBalances.Sale && x.DocumentId == id, ct) ||
         await db.SalesReturns.AnyAsync(x => x.TenantId == tenantId && x.SalesInvoiceId == id, ct))
         return Results.Conflict(new { error = "Faturaya bağlı tahsilat veya iade kaydı bulunduğu için silinemez." });
 
@@ -5035,8 +5075,7 @@ salesInvoices.MapGet("/assistant-detail", async (string? q, ClaimsPrincipal prin
     }
 
     var invoice = await query.SingleAsync(cancellationToken);
-    var paid = await db.CustomerCollectionAllocations.AsNoTracking()
-        .Where(x => x.TenantId == tenantId && x.SalesInvoiceId == invoice.Id && x.CustomerCollection.Status == CustomerCollectionStatus.Posted)
+    var paid = await AccountClosureBalances.SalesSettlements(db, tenantId).Where(x => x.SalesInvoiceId == invoice.Id)
         .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
     var returned = await db.SalesReturns.AsNoTracking()
         .Where(x => x.TenantId == tenantId && x.SalesInvoiceId == invoice.Id && x.Status == SalesReturnStatus.Posted)
@@ -5105,7 +5144,7 @@ salesInvoices.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, Te
             x.CustomerCollection.CollectionDate, x.Amount, x.CustomerCollection.CurrencyCode,
             x.CustomerCollection.PaymentMethod, x.CustomerCollection.Reference, x.CustomerCollection.Status,
             x.CustomerCollection.CreatedAt)).ToListAsync();
-    var paidAmount = collections.Where(x => x.Status == CustomerCollectionStatus.Posted).Sum(x => x.Amount);
+    var paidAmount = await AccountClosureBalances.SalesSettlements(db, tenantId).Where(x => x.SalesInvoiceId == invoice.Id).SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
     var returnEntities = await db.SalesReturns.AsNoTracking().Include(x => x.Warehouse).Include(x => x.Lines)
         .Where(x => x.TenantId == tenantId && x.SalesInvoiceId == invoice.Id)
         .OrderBy(x => x.ReturnDate).ThenBy(x => x.CreatedAt).ToListAsync();
@@ -5192,7 +5231,7 @@ static async Task<IResult> CollectInvoicePaymentAsync(Guid id, CustomerCollectio
         if (!financialAccount.IsActive || financialAccount.Type != expectedType || financialAccount.CurrencyCode != invoice.CurrencyCode)
             return Results.Conflict(new { error = "Seçilen finans hesabı tahsilat yöntemi, para birimi veya aktiflik durumu ile uyumlu değil." });
     }
-    var paid = await db.CustomerCollectionAllocations.Where(x => x.TenantId == tenantId && x.SalesInvoiceId == id && x.CustomerCollection.Status == CustomerCollectionStatus.Posted).SumAsync(x => (decimal?)x.Amount) ?? 0m;
+    var paid = await AccountClosureBalances.SalesSettlements(db, tenantId).Where(x => x.SalesInvoiceId == id).SumAsync(x => (decimal?)x.Amount) ?? 0m;
     var returned = await db.SalesReturns.Where(x => x.TenantId == tenantId && x.SalesInvoiceId == id && x.Status == SalesReturnStatus.Posted).SumAsync(x => (decimal?)x.GrandTotal) ?? 0m;
     var outstanding = Math.Max(0m, invoice.GrandTotal - paid - returned);
     if (outstanding <= 0) return Results.Conflict(new { error = "Fatura tamamen tahsil edilmiş.", outstandingAmount = 0m });
@@ -5415,7 +5454,9 @@ salesInvoices.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal princip
     if (await HasUnreversedJournalEntryAsync(db, tenantId, "SalesInvoice", invoice.Id)) return Results.Conflict(new { error = "Fatura yevmiyeye aktarılmış. Önce yevmiye fişini ters kayıtla kapatın." });
     var customer = await db.CustomerAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {invoice.CustomerId}").SingleOrDefaultAsync();
     if (customer is null) return Results.NotFound();
-    var activePaid = await db.CustomerCollectionAllocations.Where(x => x.TenantId == tenantId && x.SalesInvoiceId == invoice.Id && x.CustomerCollection.Status == CustomerCollectionStatus.Posted).SumAsync(x => (decimal?)x.Amount) ?? 0m;
+    if (await AccountClosureBalances.HasActiveSalesClosureAsync(db, tenantId, invoice.Id, CancellationToken.None))
+        return Results.Conflict(new { code = "active_account_closure", error = "Faturada aktif hesap kapatma işlemi var. Önce bu eşleştirmeyi iptal edin." });
+    var activePaid = await AccountClosureBalances.SalesSettlements(db, tenantId).Where(x => x.SalesInvoiceId == invoice.Id).SumAsync(x => (decimal?)x.Amount) ?? 0m;
     var activeReturns = await db.SalesReturns.Where(x => x.TenantId == tenantId && x.SalesInvoiceId == invoice.Id && x.Status == SalesReturnStatus.Posted).SumAsync(x => (decimal?)x.GrandTotal) ?? 0m;
     if (activePaid > 0 || activeReturns > 0) return Results.Conflict(new { error = "Bu faturada aktif tahsilat veya iade bulunuyor. Önce bağlı kayıtları iptal edin.", paidAmount = activePaid, returnedAmount = activeReturns });
     var original = await db.CustomerLedgerEntries.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerLedgerEntries] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [CustomerId] = {invoice.CustomerId} AND [SalesInvoiceId] = {invoice.Id} AND [ReversalOfId] IS NULL").SingleOrDefaultAsync();
@@ -5443,7 +5484,9 @@ salesInvoices.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal princip
     return Results.Ok(new { invoice.Id, invoice.Code, invoice.Status });
 });
 var customerCollections = app.MapGroup("/api/customer-collections").RequireAuthorization();
-customerCollections.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
+customerCollections.MapStandaloneCustomerCollection();
+customerCollections.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal principal, TenantDbContext db,
+    HttpContext http, PlatformDbContext platformDb, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var context = await db.CustomerCollections.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id)
@@ -5460,10 +5503,19 @@ customerCollections.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal p
         return Results.Conflict(new { error = "Tahsilatın bağlı faturası bulunamadı." });
     var customer = await db.CustomerAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {context.CustomerId}").SingleOrDefaultAsync();
     if (customer is null) return Results.NotFound();
+    // Existing invoice collection behavior stays unchanged; standalone cancellation requires scope over the exact customer.
+    if (context.InvoiceId is null && !await StandaloneCustomerCollectionEndpoints.CanActOnCustomerAsync(http, db, platformDb, authorizer, customer, ct))
+        return Results.NotFound();
     var collection = await db.CustomerCollections.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerCollections] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync();
     if (collection is null) return Results.NotFound();
+    if (await AccountClosureBalances.HasClosureForSourceAsync(db, tenantId, AccountClosureBalances.Receipt, id, ct)
+        || await AccountClosureBalances.HasClosureForSourceAsync(db, tenantId, AccountClosureBalances.SupplierRefund, id, ct))
+        return Results.Conflict(new { error = "Tahsilata bağlı hesap kapatma kaydı var. Önce eşleştirmeyi kaldırın." });
+    if (context.InvoiceId is { } settledSalesInvoiceId
+        && await AccountClosureBalances.HasActiveRefundForInvoiceAsync(db, tenantId, true, settledSalesInvoiceId, ct))
+        return Results.Conflict(new { error = "Faturanın iadesine bağlı hesap kapatma kaydı var. Önce iade eşleştirmesini kaldırın." });
     if (collection.Status != CustomerCollectionStatus.Posted) return Results.Conflict(new { error = "Tahsilat daha önce iptal edildi." });
-    if (await HasUnreversedJournalEntryAsync(db, tenantId, "CustomerCollection", collection.Id)) return Results.Conflict(new { error = "Tahsilat yevmiyeye aktarılmış. Önce yevmiye fişini ters kayıtla kapatın." });
+    if (await HasUnreversedJournalEntryAsync(db, tenantId, collection.IsCounterpartyRefund ? "SupplierRefund" : "CustomerCollection", collection.Id)) return Results.Conflict(new { error = "Tahsilat yevmiyeye aktarılmış. Önce yevmiye fişini ters kayıtla kapatın." });
     FinancialAccount? financialAccount = null;
     FinancialAccountTransaction? financialMovement = null;
     if (context.FinancialAccountId is { } accountId)
@@ -5514,6 +5566,8 @@ salesReturns.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal principa
     if (invoice is null) return Results.NotFound();
     var salesReturn = await db.SalesReturns.FromSqlInterpolated($"SELECT * FROM [dbo].[SalesReturns] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync();
     if (salesReturn is null) return Results.NotFound();
+    if (await AccountClosureBalances.HasClosureForDocumentAsync(db, tenantId, AccountClosureBalances.SalesReturn, id))
+        return Results.Conflict(new { error = "İadeye bağlı hesap kapatma kaydı var. Önce eşleştirmeyi kaldırın." });
     if (salesReturn.Status != SalesReturnStatus.Posted) return Results.Conflict(new { error = "Satış iadesi daha önce iptal edildi." });
     if (await HasUnreversedJournalEntryAsync(db, tenantId, "SalesReturn", salesReturn.Id)) return Results.Conflict(new { error = "Satış iadesi yevmiyeye aktarılmış. Önce yevmiye fişini ters kayıtla kapatın." });
     var customer = await db.CustomerAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {salesReturn.CustomerId}").SingleOrDefaultAsync();
@@ -6635,10 +6689,11 @@ purchaseOrders.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, T
         x.StockName, x.UnitCode, x.Quantity, x.UnitPrice, x.DiscountPercent, x.VatPercent, x.LineSubtotal, x.DiscountAmount,
         x.TaxAmount, x.LineTotal, received.GetValueOrDefault(x.LineNumber), Math.Max(0m, x.Quantity - received.GetValueOrDefault(x.LineNumber)))
         { TrackingMode = trackingModes.TryGetValue(x.StockItemId, out var trackingMode) ? trackingMode : null }).ToList();
+    var settlements = AccountClosureBalances.PurchaseSettlements(db, tenantId);
     var activeInvoices = await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseOrderId == id && x.Status == PurchaseInvoiceStatus.Posted)
         .Select(x => new { x.Id, x.Code, x.PurchaseReceiptId, ReceiptCode = x.PurchaseReceipt == null ? null : x.PurchaseReceipt.Code, x.PurchaseOrderId, OrderCode = x.PurchaseOrder.Code,
             x.SupplierId, SupplierName = x.Supplier.Name, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status, x.GrandTotal,
-            Paid = x.Payments.Where(p => p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m,
+            Paid = settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m,
             Returned = x.Returns.Where(r => r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m,
             LineCount = x.Lines.Count, x.CreatedAt }).ToListAsync();
     // Raw rows first, views in memory: the stored line prices, amounts and header pricing come from the same helpers as
@@ -7076,7 +7131,7 @@ purchaseReceipts.MapPost("/{id:guid}/invoice", async (Guid id, PurchaseInvoiceCr
             || !string.Equals(activeInvoice.ProviderInvoiceTypeCode, request.ProviderInvoiceTypeCode?.Trim(), StringComparison.Ordinal)
             || !string.Equals(activeInvoice.ProviderSenderAlias, request.ProviderSenderAlias?.Trim(), StringComparison.Ordinal))
             return Results.Conflict(new { error = "Bu mal kabul için farklı bilgilerle aktif alış faturası zaten var.", invoiceId = activeInvoice.Id });
-        var replayPaid = await db.SupplierPayments.Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == activeInvoice.Id && x.Status == SupplierPaymentStatus.Posted)
+        var replayPaid = await AccountClosureBalances.PurchaseSettlements(db, tenantId).Where(x => x.PurchaseInvoiceId == activeInvoice.Id)
             .SumAsync(x => (decimal?)x.Amount) ?? 0m;
         var replayReturned = await db.SupplierReturns.Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == activeInvoice.Id && x.Status == SupplierReturnStatus.Posted)
             .SumAsync(x => (decimal?)x.GrandTotal) ?? 0m;
@@ -7163,11 +7218,12 @@ purchaseInvoices.MapGet("/", async (string? q, Guid? supplierId, ClaimsPrincipal
     if (supplierId.HasValue) query = query.Where(x => x.SupplierId == supplierId.Value);
     if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || x.Supplier.Name.Contains(term) || x.PurchaseReceipt!.Code.Contains(term)); }
     var total = await query.CountAsync();
+    var settlements = AccountClosureBalances.PurchaseSettlements(db, tenantId);
     var rows = await query.OrderByDescending(x => x.InvoiceDate).ThenByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
         .Select(x => new PurchaseInvoiceSummary(x.Id, x.Code, x.PurchaseReceiptId, x.PurchaseReceipt == null ? null : x.PurchaseReceipt.Code, x.PurchaseOrderId,
             x.PurchaseOrder.Code, x.SupplierId, x.Supplier.Name, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status,
-            x.GrandTotal, x.Payments.Where(p => p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m,
-            Math.Max(0m, x.GrandTotal - (x.Payments.Where(p => p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m)
+            x.GrandTotal, settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m,
+            Math.Max(0m, x.GrandTotal - (settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m)
                 - (x.Returns.Where(r => r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m)),
             x.Lines.Count, x.CreatedAt, x.ProjectId, x.Project == null ? null : x.Project.Code, x.Project == null ? null : x.Project.Name)).ToListAsync();
     return Results.Ok(new PurchaseInvoicePage(rows, page, pageSize, total));
@@ -7229,8 +7285,8 @@ purchaseInvoices.MapGet("/assistant-detail", async (string? q, bool? exactReceip
         x.Id, x.Code, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status, x.GrandTotal,
         receiptCode = exactReceipt == true && x.PurchaseReceipt != null && x.PurchaseReceipt.TenantId == tenantId ? x.PurchaseReceipt.Code : null
     }).SingleAsync(cancellationToken);
-    var paid = await db.SupplierPayments.AsNoTracking()
-        .Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == invoice.Id && x.Status == SupplierPaymentStatus.Posted)
+    var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId)
+        .Where(x => x.PurchaseInvoiceId == invoice.Id)
         .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
     var returned = await db.SupplierReturns.AsNoTracking()
         .Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == invoice.Id && x.Status == SupplierReturnStatus.Posted)
@@ -7265,9 +7321,9 @@ purchaseInvoices.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal,
     if (invoice is null) return Results.NotFound();
     var payments = await db.SupplierPayments.AsNoTracking().Include(x => x.FinancialAccount).Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == id)
         .OrderByDescending(x => x.PaymentDate).ThenByDescending(x => x.CreatedAt)
-        .Select(x => new SupplierPaymentSummary(x.Id, x.Code, x.PurchaseInvoiceId, invoice.Code, x.PaymentDate, x.Amount,
+        .Select(x => new SupplierPaymentSummary(x.Id, x.Code, id, invoice.Code, x.PaymentDate, x.Amount,
             x.CurrencyCode, x.PaymentMethod, x.Reference, x.Status, x.CreatedAt, x.FinancialAccountId, x.FinancialAccount == null ? null : x.FinancialAccount.Name)).ToListAsync();
-    var paid = payments.Where(x => x.Status == SupplierPaymentStatus.Posted).Sum(x => x.Amount);
+    var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId).Where(x => x.PurchaseInvoiceId == id).SumAsync(x => (decimal?)x.Amount) ?? 0m;
     var returns = await db.SupplierReturns.AsNoTracking().Include(x => x.Warehouse).Include(x => x.Lines)
         .Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == id).OrderByDescending(x => x.ReturnDate).ThenByDescending(x => x.CreatedAt).ToListAsync();
     var supplierReturnLineIds = returns.SelectMany(x => x.Lines).Select(x => x.Id).ToArray();
@@ -7326,7 +7382,7 @@ purchaseInvoices.MapPost("/{id:guid}/payments", async (Guid id, SupplierPaymentW
             if (request.Amount > balance) return Results.Conflict(new { error = "Kasa bakiyesi ödemeyi karşılamıyor.", currentBalance = balance });
         }
     }
-    var paid = await db.SupplierPayments.Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == id && x.Status == SupplierPaymentStatus.Posted).SumAsync(x => (decimal?)x.Amount) ?? 0m;
+    var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId).Where(x => x.PurchaseInvoiceId == id).SumAsync(x => (decimal?)x.Amount) ?? 0m;
     var returned = await db.SupplierReturns.Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == id && x.Status == SupplierReturnStatus.Posted).SumAsync(x => (decimal?)x.GrandTotal) ?? 0m;
     var outstanding = PurchaseInvoiceWorkflow.Outstanding(invoice.GrandTotal, paid, returned);
     if (outstanding <= 0) return Results.Conflict(new { error = "Alış faturası tamamen ödendi.", outstandingAmount = 0m });
@@ -7567,6 +7623,8 @@ purchaseInvoices.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     if (supplier is null) return Results.NotFound();
     if (await db.SupplierPayments.AnyAsync(x => x.TenantId == tenantId && x.PurchaseInvoiceId == id && x.Status == SupplierPaymentStatus.Posted))
         return Results.Conflict(new { error = "Alış faturası önce bağlı tedarikçi ödemeleri iptal edilerek kapatılmalıdır." });
+    if (await AccountClosureBalances.HasActivePurchaseClosureAsync(db, tenantId, id, CancellationToken.None))
+        return Results.Conflict(new { error = "Alış faturası hesap kapatma işlemine bağlı. Önce eşleştirmeyi geri alın." });
     if (await db.SupplierReturns.AnyAsync(x => x.TenantId == tenantId && x.PurchaseInvoiceId == id && x.Status == SupplierReturnStatus.Posted))
         return Results.Conflict(new { error = "Alış faturası önce bağlı alış iadeleri iptal edilerek kapatılmalıdır." });
     var original = await db.CustomerLedgerEntries.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerLedgerEntries] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [CustomerId] = {supplier.Id} AND [PurchaseInvoiceId] = {id} AND [ReversalOfId] IS NULL").SingleOrDefaultAsync();
@@ -7610,6 +7668,8 @@ supplierReturns.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal princ
     if (supplier is null) return Results.NotFound();
     var supplierReturn = await db.SupplierReturns.FromSqlInterpolated($"SELECT * FROM [dbo].[SupplierReturns] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync();
     if (supplierReturn is null) return Results.NotFound();
+    if (await AccountClosureBalances.HasClosureForDocumentAsync(db, tenantId, AccountClosureBalances.SupplierReturn, id))
+        return Results.Conflict(new { error = "İadeye bağlı hesap kapatma kaydı var. Önce eşleştirmeyi kaldırın." });
     if (supplierReturn.Status != SupplierReturnStatus.Posted) return Results.Conflict(new { error = "Alış iadesi daha önce iptal edildi." });
     if (await HasUnreversedJournalEntryAsync(db, tenantId, "SupplierReturn", supplierReturn.Id)) return Results.Conflict(new { error = "Alış iadesi yevmiyeye aktarılmış. Önce yevmiye fişini ters kayıtla kapatın." });
     var lines = await db.SupplierReturnLines.Where(x => x.TenantId == tenantId && x.SupplierReturnId == id).ToListAsync();
@@ -7641,7 +7701,9 @@ supplierReturns.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal princ
     return Results.Ok(new { supplierReturn.Id, supplierReturn.Code, supplierReturn.Status });
 });
 var supplierPayments = app.MapGroup("/api/purchasing/payments").RequireAuthorization();
-supplierPayments.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
+supplierPayments.MapStandaloneSupplierPayment();
+supplierPayments.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, HttpContext http,
+    PlatformDbContext platformDb, IPlatformPermissionAuthorizer authorizer, CancellationToken ct) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var identity = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id)
@@ -7653,14 +7715,20 @@ supplierPayments.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     var closedReversalPeriod = await FiscalYearCloseEndpoints.FindClosedPeriodAsync(db, tenantId, reversalDate);
     if (FiscalYearCloseEndpoints.CreateClosedPeriodConflict(closedReversalPeriod, "tedarikçi ödemesi iptali") is { } paymentVoidConflict)
         return paymentVoidConflict;
-    var invoice = await db.PurchaseInvoices.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseInvoices] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {identity.PurchaseInvoiceId}").SingleOrDefaultAsync();
-    if (invoice is null) return Results.NotFound();
+    if (identity.PurchaseInvoiceId is { } invoiceId && !await db.PurchaseInvoices.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseInvoices] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {invoiceId}").AnyAsync(ct)) return Results.NotFound();
     var supplier = await db.CustomerAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {identity.SupplierId}").SingleOrDefaultAsync();
     if (supplier is null) return Results.NotFound();
     var payment = await db.SupplierPayments.FromSqlInterpolated($"SELECT * FROM [dbo].[SupplierPayments] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {id}").SingleOrDefaultAsync();
     if (payment is null) return Results.NotFound();
+    if (payment.PurchaseInvoiceId is null && !await StandaloneSupplierPaymentEndpoints.CanActOnSupplierAsync(http, db, platformDb, authorizer, supplier, payment.Status, ct)) return Results.NotFound();
+    if (await AccountClosureBalances.HasClosureForSourceAsync(db, tenantId, AccountClosureBalances.Payment, id, ct)
+        || await AccountClosureBalances.HasClosureForSourceAsync(db, tenantId, AccountClosureBalances.CustomerRefund, id, ct))
+        return Results.Conflict(new { error = "Ödemeye bağlı hesap kapatma kaydı var. Önce eşleştirmeyi kaldırın." });
+    if (payment.PurchaseInvoiceId is { } settledPurchaseInvoiceId
+        && await AccountClosureBalances.HasActiveRefundForInvoiceAsync(db, tenantId, false, settledPurchaseInvoiceId, ct))
+        return Results.Conflict(new { error = "Faturanın iadesine bağlı hesap kapatma kaydı var. Önce iade eşleştirmesini kaldırın." });
     if (payment.Status != SupplierPaymentStatus.Posted) return Results.Conflict(new { error = "Tedarikçi ödemesi daha önce iptal edildi." });
-    if (await HasUnreversedJournalEntryAsync(db, tenantId, "SupplierPayment", payment.Id)) return Results.Conflict(new { error = "Tedarikçi ödemesi yevmiyeye aktarılmış. Önce yevmiye fişini ters kayıtla kapatın." });
+    if (await HasUnreversedJournalEntryAsync(db, tenantId, payment.IsCounterpartyRefund ? "CustomerRefund" : "SupplierPayment", payment.Id)) return Results.Conflict(new { error = "Tedarikçi ödemesi yevmiyeye aktarılmış. Önce yevmiye fişini ters kayıtla kapatın." });
     var original = await db.CustomerLedgerEntries.FromSqlInterpolated($"SELECT * FROM [dbo].[CustomerLedgerEntries] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [CustomerId] = {supplier.Id} AND [SupplierPaymentId] = {payment.Id} AND [ReversalOfId] IS NULL").SingleOrDefaultAsync();
     if (original is null) return Results.Conflict(new { error = "Ödemenin cari hareketi bulunamadığı için güvenli iptal yapılamadı." });
     if (await db.CustomerLedgerEntries.AnyAsync(x => x.TenantId == tenantId && x.ReversalOfId == original.Id)) return Results.Conflict(new { error = "Ödeme cari hareketi zaten ters kayıtla kapatılmış." });
@@ -7668,8 +7736,10 @@ supplierPayments.MapPost("/{id:guid}/void", async (Guid id, ClaimsPrincipal prin
     {
         var financialAccount = await db.FinancialAccounts.FromSqlInterpolated($"SELECT * FROM [dbo].[FinancialAccounts] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Id] = {accountId}").SingleOrDefaultAsync();
         if (financialAccount is null) return Results.Conflict(new { error = "Ödemeye bağlı finans hesabı bulunamadı." });
+        if (payment.PurchaseInvoiceId is null && !await StandaloneSupplierPaymentEndpoints.CanReadAccountAsync(http, authorizer, financialAccount, ct)) return Results.NotFound();
         var financialMovement = await db.FinancialAccountTransactions.FromSqlInterpolated($"SELECT * FROM [dbo].[FinancialAccountTransactions] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [SupplierPaymentId] = {payment.Id}").SingleOrDefaultAsync();
-        if (financialMovement is null || financialMovement.Direction != FinancialDirection.Outflow || financialMovement.Amount != payment.Amount)
+        if (financialMovement is null || financialMovement.Direction != FinancialDirection.Outflow || financialMovement.Amount != payment.Amount
+            || financialMovement.FinancialAccountId != financialAccount.Id || financialMovement.CurrencyCode != payment.CurrencyCode)
             return Results.Conflict(new { error = "Ödemenin finans hareketi kaynak belgeyle eşleşmediği için güvenli iptal yapılamadı." });
         if (await db.FinancialAccountTransactions.AnyAsync(x => x.TenantId == tenantId && x.ReversalOfId == financialMovement.Id))
             return Results.Conflict(new { error = "Ödemenin finans hareketi daha önce ters kayıtla kapatılmış." });
@@ -7731,15 +7801,14 @@ app.MapGet("/api/finance/fx-exposure", async (ClaimsPrincipal principal, TenantD
     var asOf = BusinessDate.Today;
     var sales = await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesInvoiceStatus.Posted)
         .Select(x => new { x.Id, x.Code, Counterparty = x.Customer.Name, x.InvoiceDate, x.CurrencyCode, x.GrandTotal }).ToListAsync();
-    var collected = await db.CustomerCollectionAllocations.AsNoTracking()
-        .Where(x => x.TenantId == tenantId && x.CustomerCollection.Status == CustomerCollectionStatus.Posted)
+    var collected = await AccountClosureBalances.SalesSettlements(db, tenantId, asOf).Where(x => x.SettlementDate <= asOf)
         .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var salesReturns = await db.SalesReturns.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesReturnStatus.Posted)
         .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.GrandTotal) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var purchases = await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseInvoiceStatus.Posted)
         .Select(x => new { x.Id, x.Code, Counterparty = x.Supplier.Name, x.InvoiceDate, x.CurrencyCode, x.GrandTotal }).ToListAsync();
-    var paid = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SupplierPaymentStatus.Posted)
-        .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
+    var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId, asOf)
+        .Where(x => x.SettlementDate <= asOf).GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var purchaseReturns = await db.SupplierReturns.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SupplierReturnStatus.Posted)
         .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.GrandTotal) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var exchangeRates = await db.TenantExchangeRates.AsNoTracking().Where(x => x.TenantId == tenantId)
@@ -7821,15 +7890,14 @@ fxRevaluations.MapPost("/", async (FxRevaluationCreateRequest request, ClaimsPri
 
     var sales = await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesInvoiceStatus.Posted)
         .Select(x => new { x.Id, x.Code, Counterparty = x.Customer.Name, x.InvoiceDate, x.CurrencyCode, x.GrandTotal }).ToListAsync();
-    var collected = await db.CustomerCollectionAllocations.AsNoTracking()
-        .Where(x => x.TenantId == tenantId && x.CustomerCollection.Status == CustomerCollectionStatus.Posted)
+    var collected = await AccountClosureBalances.SalesSettlements(db, tenantId, request.AsOfDate).Where(x => x.SettlementDate <= request.AsOfDate)
         .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var salesReturns = await db.SalesReturns.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesReturnStatus.Posted)
         .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.GrandTotal) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var purchases = await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseInvoiceStatus.Posted)
         .Select(x => new { x.Id, x.Code, Counterparty = x.Supplier.Name, x.InvoiceDate, x.CurrencyCode, x.GrandTotal }).ToListAsync();
-    var paid = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SupplierPaymentStatus.Posted)
-        .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
+    var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId, request.AsOfDate)
+        .Where(x => x.SettlementDate <= request.AsOfDate).GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var purchaseReturns = await db.SupplierReturns.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SupplierReturnStatus.Posted)
         .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.GrandTotal) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var openInvoices = sales.Select(x => (Direction: FxRevaluationDirection.Receivable, x.Id, x.Code, x.Counterparty,
@@ -8231,7 +8299,7 @@ generalLedger.MapGet("/sources", async (ClaimsPrincipal principal, TenantDbConte
             x.currencyCode, x.description, x.requiredMappings
         }).ToList();
     var collectionRows = await db.CustomerCollections.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == CustomerCollectionStatus.Posted
-            && !collectionDone.Contains(x.Id))
+            && !x.IsCounterpartyRefund && !collectionDone.Contains(x.Id))
         .OrderByDescending(x => x.CollectionDate).Take(200).Select(x => new
         {
             x.Id, x.Code, EntryDate = x.CollectionDate, x.Amount, x.CurrencyCode, CounterpartyName = x.Customer.Name,
@@ -8246,10 +8314,10 @@ generalLedger.MapGet("/sources", async (ClaimsPrincipal principal, TenantDbConte
             : x.PaymentMethod == "Card" ? LedgerMappingKeys.CustomerCardClearing : LedgerMappingKeys.CustomerCheckClearing }
     }).ToList();
     var paymentRows = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SupplierPaymentStatus.Posted
-            && !paymentDone.Contains(x.Id))
+            && !x.IsCounterpartyRefund && !paymentDone.Contains(x.Id))
         .OrderByDescending(x => x.PaymentDate).Take(200).Select(x => new
         {
-            x.Id, x.Code, EntryDate = x.PaymentDate, x.Amount, CurrencyCode = x.PurchaseInvoice.CurrencyCode,
+            x.Id, x.Code, EntryDate = x.PaymentDate, x.Amount, x.CurrencyCode,
             CounterpartyName = x.Supplier.Name, x.PaymentMethod, x.FinancialAccountId
         }).ToListAsync();
     var supplierPayments = paymentRows.Select(x => new
@@ -8502,8 +8570,7 @@ app.MapGet("/api/finance/maturities", async (DateOnly? asOfDate, ClaimsPrincipal
         .Select(x => new SalesInvoiceReceivableCalculator.Source(x.Id, x.Code, x.Customer.Name, x.InvoiceDate, x.CurrencyCode,
             x.GrandTotal, x.Customer.PaymentTermDays))
         .ToListAsync();
-    var collected = await db.CustomerCollectionAllocations.AsNoTracking()
-        .Where(x => x.TenantId == tenantId && x.CustomerCollection.Status == CustomerCollectionStatus.Posted)
+    var collected = await AccountClosureBalances.SalesSettlements(db, tenantId, asOf).Where(x => x.SettlementDate <= asOf)
         .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var salesReturns = await db.SalesReturns.AsNoTracking()
         .Where(x => x.TenantId == tenantId && x.Status == SalesReturnStatus.Posted)
@@ -8512,9 +8579,8 @@ app.MapGet("/api/finance/maturities", async (DateOnly? asOfDate, ClaimsPrincipal
     var purchases = await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseInvoiceStatus.Posted)
         .Select(x => new { x.Id, x.Code, CounterpartyName = x.Supplier.Name, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.GrandTotal })
         .ToListAsync();
-    var paid = await db.SupplierPayments.AsNoTracking()
-        .Where(x => x.TenantId == tenantId && x.Status == SupplierPaymentStatus.Posted)
-        .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
+    var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId, asOf)
+        .Where(x => x.SettlementDate <= asOf).GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
     var purchaseReturns = await db.SupplierReturns.AsNoTracking()
         .Where(x => x.TenantId == tenantId && x.Status == SupplierReturnStatus.Posted)
         .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.GrandTotal) }).ToDictionaryAsync(x => x.Id, x => x.Amount);
@@ -8646,13 +8712,13 @@ financeAccounts.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, 
         .Where(x => x.TenantId == tenantId && x.ReversalOfId != null && transactionIds.Contains(x.ReversalOfId.Value))
         .Select(x => x.ReversalOfId!.Value).ToListAsync()).ToHashSet();
     var transactions = rows.Select(x => new FinancialAccountTransactionView(x.Id, x.TransactionDate, x.Direction, x.Amount,
-        x.CurrencyCode, x.Description, x.Reference, x.ReversalOfId is not null ? "Ters kayıt" : x.CustomerCollectionId is not null ? "Tahsilat" : x.SupplierPaymentId is not null ? "Tedarikçi ödemesi" : x.TransferId is not null ? "Hesap transferi" : creditMovementTransactionIds.Contains(x.Id) ? "Kredi / finansman" : x.RequestId is not null ? "Manuel hareket" : x.Description == "Açılış bakiyesi" ? "Açılış bakiyesi" : null,
+        x.CurrencyCode, x.Description, x.Reference, x.ReversalOfId is not null ? "Ters kayıt" : x.CustomerCollectionId is not null ? (x.CustomerCollection?.IsCounterpartyRefund == true ? "Tedarikçiden para iadesi" : "Tahsilat") : x.SupplierPaymentId is not null ? (x.SupplierPayment?.IsCounterpartyRefund == true ? "Müşteriye para iadesi" : "Tedarikçi ödemesi") : x.TransferId is not null ? "Hesap transferi" : creditMovementTransactionIds.Contains(x.Id) ? "Kredi / finansman" : x.RequestId is not null ? "Manuel hareket" : x.Description == "Açılış bakiyesi" ? "Açılış bakiyesi" : null,
         x.CustomerCollection?.Code ?? x.SupplierPayment?.Code ?? x.Transfer?.Code, x.ReversalOfId, x.CreatedAt, x.TransferId, x.CashFlowCategory)
         {
             // Same precedence as the SourceType text above.
             SourceKind = x.ReversalOfId is not null ? FinancialTransactionSourceKinds.Reversal
-                : x.CustomerCollectionId is not null ? FinancialTransactionSourceKinds.CustomerCollection
-                : x.SupplierPaymentId is not null ? FinancialTransactionSourceKinds.SupplierPayment
+                : x.CustomerCollectionId is not null ? (x.CustomerCollection?.IsCounterpartyRefund == true ? "SupplierRefund" : FinancialTransactionSourceKinds.CustomerCollection)
+                : x.SupplierPaymentId is not null ? (x.SupplierPayment?.IsCounterpartyRefund == true ? "CustomerRefund" : FinancialTransactionSourceKinds.SupplierPayment)
                 : x.TransferId is not null ? FinancialTransactionSourceKinds.Transfer
                 : creditMovementTransactionIds.Contains(x.Id) ? FinancialTransactionSourceKinds.CreditFacility
                 : x.RequestId is not null ? FinancialTransactionSourceKinds.Manual

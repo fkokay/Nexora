@@ -1,3 +1,4 @@
+import "./custom-page/data-table-grid.css";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import AdvancedDataGrid from "./AdvancedDataGrid";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
@@ -3392,16 +3393,18 @@ export default function ManufacturingPage({
                     </>
                   }
                 />
-                <div className="dd-lines-wrap">
-                  <table className="dd-lines">
+                <div className="dd-lines-wrap tenant-page-embedded-grid">
+                  <AdvancedDataGrid gridId="manufacturing-order-component-preview" aria-label="Emir bileşenleri"
+                    embedded workspaceSettings fillColumns initialColumnWidths={[62, 230, 85, 130, 120, 135]} hideFilters
+                    hidePivot hideExport hideExportCommand enableRowSelection={false} clientWorkspaceFooter={{}}>
                     <thead>
                       <tr>
-                        <th className="dd-ix">Sıra</th>
+                        <th className="nx-num">Sıra</th>
                         <th>Bileşen</th>
-                        <th className="dd-num">Fire %</th>
-                        <th className="dd-num">Gereken miktar</th>
-                        <th className="dd-num">Birim maliyet</th>
-                        <th className="dd-num">Planlanan maliyet</th>
+                        <th className="nx-num">Fire %</th>
+                        <th className="nx-num">Gereken miktar</th>
+                        <th className="nx-num">Birim maliyet</th>
+                        <th className="nx-num">Planlanan maliyet</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3409,12 +3412,12 @@ export default function ManufacturingPage({
                         const required = line.quantity * (1 + line.scrapPercent / 100) * orderFactor;
                         return (
                           <tr key={`${line.componentStockItemId}-${index}`}>
-                            <td className="dd-ix">{index + 1}</td>
+                            <td className="nx-num" data-grid-sort-value={index + 1}>{index + 1}</td>
                             <td>{line.componentName}</td>
-                            <td className="dd-num">{line.scrapPercent.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}</td>
-                            <td className="dd-num">{required.toLocaleString("tr-TR", { maximumFractionDigits: 4 })}</td>
-                            <td className="dd-num">{line.standardUnitCostBase.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
-                            <td className="dd-num">
+                            <td className="nx-num" data-grid-sort-value={line.scrapPercent}>{line.scrapPercent.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}</td>
+                            <td className="nx-num" data-grid-sort-value={required}>{required.toLocaleString("tr-TR", { maximumFractionDigits: 4 })}</td>
+                            <td className="nx-num" data-grid-sort-value={line.standardUnitCostBase}>{line.standardUnitCostBase.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</td>
+                            <td className="nx-num" data-grid-sort-value={required * line.standardUnitCostBase}>
                               {(required * line.standardUnitCostBase).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </td>
                           </tr>
@@ -3426,7 +3429,7 @@ export default function ManufacturingPage({
                         </tr>
                       )}
                     </tbody>
-                  </table>
+                  </AdvancedDataGrid>
                 </div>
               </section>
             )}
@@ -3440,23 +3443,25 @@ export default function ManufacturingPage({
                     </>
                   }
                 />
-                <div className="dd-lines-wrap">
-                  <table className="dd-lines">
+                <div className="dd-lines-wrap tenant-page-embedded-grid">
+                  <AdvancedDataGrid gridId="manufacturing-order-routing-preview" aria-label="Emir operasyon rotası"
+                    embedded workspaceSettings fillColumns initialColumnWidths={[62, 255, 120, 120]} hideFilters
+                    hidePivot hideExport hideExportCommand enableRowSelection={false} clientWorkspaceFooter={{}}>
                     <thead>
                       <tr>
-                        <th className="dd-ix">Sıra</th>
+                        <th className="nx-num">Sıra</th>
                         <th>İş merkezi</th>
-                        <th className="dd-num">Kurulum dk</th>
-                        <th className="dd-num">Çalışma dk</th>
+                        <th className="nx-num">Kurulum dk</th>
+                        <th className="nx-num">Çalışma dk</th>
                       </tr>
                     </thead>
                     <tbody>
                       {orderBom.operations.map((op, index) => (
                         <tr key={`${op.sequence}-${index}`}>
-                          <td className="dd-ix">{op.sequence}</td>
+                          <td className="nx-num" data-grid-sort-value={op.sequence}>{op.sequence}</td>
                           <td>{op.workCenterName}</td>
-                          <td className="dd-num">{op.setupMinutes.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}</td>
-                          <td className="dd-num">
+                          <td className="nx-num" data-grid-sort-value={op.setupMinutes}>{op.setupMinutes.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}</td>
+                          <td className="nx-num" data-grid-sort-value={op.runMinutesPerOutputUnit * (Number.isFinite(orderQuantity) ? orderQuantity : 0)}>
                             {(op.runMinutesPerOutputUnit * (Number.isFinite(orderQuantity) ? orderQuantity : 0)).toLocaleString("tr-TR", {
                               maximumFractionDigits: 1,
                             })}
@@ -3469,7 +3474,7 @@ export default function ManufacturingPage({
                         </tr>
                       )}
                     </tbody>
-                  </table>
+                  </AdvancedDataGrid>
                 </div>
               </section>
             )}

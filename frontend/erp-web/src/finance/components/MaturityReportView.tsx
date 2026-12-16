@@ -63,7 +63,6 @@ export function MaturityReportView({
   payableCount,
 }: Props) {
   const [agingTools, setAgingTools] = useState<HTMLDivElement | null>(null);
-  const [itemTools, setItemTools] = useState<HTMLDivElement | null>(null);
   const asOf = maturity?.asOfDate ?? localDateString();
 
   function exportRows(): ExportCell[][] {
@@ -181,16 +180,14 @@ export function MaturityReportView({
       <section className="glrp-card cf-grid" aria-label="Açık faturalar">
         <div className="cf-card-head">
           <h2>Açık faturalar</h2>
-          <ListToolbar search={query} onSearchChange={onQueryChange} searchLabel="Fatura veya cari ara" searchPlaceholder="Fatura no veya cari adı">
-            <div className="cf-card-tools" ref={setItemTools} />
-          </ListToolbar>
+          <ListToolbar search={query} onSearchChange={onQueryChange} searchLabel="Fatura veya cari ara" searchPlaceholder="Fatura no veya cari adı" />
         </div>
         <div className="ledger-list">
           <FinanceStudioGrid
             token={token}
             screenKey="finance-maturities"
             defaults={financeGridDefaults["finance-maturities"]}
-            toolbarContainer={itemTools}
+            embedded
             enableRowSelection={false}
             hideSearch
             hideExport

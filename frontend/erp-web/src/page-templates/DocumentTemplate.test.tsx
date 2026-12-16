@@ -342,6 +342,29 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect((save?.body as { lines: Record<string, unknown>[] }).lines[0]).not.toHaveProperty("exchangeRateToQuoteCurrency");
   });
 
+  it("shows a stock-currency estimate before customer selection, then switches to the server total", async () => {
+    customerCurrency = "EUR";
+    show({ orderId: null });
+    await screen.findByText("Yeni sipariş", undefined, T);
+    fireEvent.click(screen.getByRole("button", { name: /Satır ekle/ }));
+    await pickFromPopup("Stok (satır 1)", "UN", /UN-07/);
+    const price = screen.getByLabelText<HTMLInputElement>("Birim fiyat (satır 1)");
+    await waitFor(() => expect(price.value).toBe("92.4"), T);
+    fireEvent.change(price, { target: { value: "252" } });
+    fireEvent.change(screen.getByLabelText("Miktar (satır 1)"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("İsk. % (satır 1)"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("KDV % (satır 1)"), { target: { value: "20" } });
+    expect(screen.getByTestId("belge-ara-toplam").textContent).toContain("504,00");
+    expect(screen.getByTestId("belge-genel-toplam").textContent).toContain("604,80");
+    expect(screen.getByText(/Stok döviziyle ön hesap \(TRY\)/)).toBeTruthy();
+    expect(calls.some((call) => call.url === "/api/sales/orders/preview")).toBe(false);
+    previewReplies = async (body) => ({ ...previewOf(body, 50), currencyCode: "EUR" });
+    await pickFromPopup("Cari", "Akdeniz", /Akdeniz Gıda/);
+    await waitFor(() => expect(screen.getByTestId("belge-genel-toplam").textContent).toBe("120,00 EUR"), T);
+    expect(screen.queryByText(/Stok döviziyle ön hesap/)).toBeNull();
+    expect(calls.some((call) => call.url === "/api/sales/orders" && call.method === "POST")).toBe(false);
+  });
+
   it("eski hesap yanıtı yenisinin üstüne yazılmaz", async () => {
     const pending: ((value: unknown) => void)[] = [];
     previewReplies = (body) => new Promise((resolve) => pending.push(() => resolve(previewOf(body))));

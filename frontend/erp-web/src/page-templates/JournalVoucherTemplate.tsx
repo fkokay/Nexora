@@ -1,3 +1,4 @@
+import { WorkspacePageLoading } from "../shell/WorkspacePageLoading";
 import { createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DateInput } from "../custom-page/DateInput";
 import { ViewActiveContext } from "../commands/CommandProvider";
@@ -194,7 +195,7 @@ export function JournalVoucherTemplate<C extends BelgeComponent>({ layout, token
     } finally { setBusy(false); }
   };
 
-  if (loading && !model) return <div className="tenant-custom-page-state" role="status">Belge yükleniyor…</div>;
+  if (loading && !model) return <WorkspacePageLoading variant="document" />;
   if (loadError || !model) return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert">{loadError || "Belge yüklenemedi."}</div>;
 
   const actions: ShellAction[] = [];

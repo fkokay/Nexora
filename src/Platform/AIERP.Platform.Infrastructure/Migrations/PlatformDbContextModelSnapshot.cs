@@ -13289,6 +13289,41 @@ namespace AIERP.Platform.Infrastructure.Migrations
                         },
                         new
                         {
+                            Code = "erp.account-closures.read",
+                            Action = "read",
+                            Description = "read · Account closures",
+                            ResourceType = "erp.account-closures"
+                        },
+                        new
+                        {
+                            Code = "erp.account-closures.create",
+                            Action = "create",
+                            Description = "create · Account closures",
+                            ResourceType = "erp.account-closures"
+                        },
+                        new
+                        {
+                            Code = "erp.account-closures.update",
+                            Action = "update",
+                            Description = "update · Account closures",
+                            ResourceType = "erp.account-closures"
+                        },
+                        new
+                        {
+                            Code = "erp.account-closures.delete",
+                            Action = "delete",
+                            Description = "delete · Account closures",
+                            ResourceType = "erp.account-closures"
+                        },
+                        new
+                        {
+                            Code = "erp.account-closures.execute",
+                            Action = "execute",
+                            Description = "execute · Account closures",
+                            ResourceType = "erp.account-closures"
+                        },
+                        new
+                        {
                             Code = "erp.sales-returns.read",
                             Action = "read",
                             Description = "read · Sales returns",

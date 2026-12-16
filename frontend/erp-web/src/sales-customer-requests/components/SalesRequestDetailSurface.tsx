@@ -1,3 +1,5 @@
+import { useState } from "react";
+import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { X } from "lucide-react";
 import { DocumentSurface } from "../../document-page/DocumentSurface";
 import { DocumentStatusBadge } from "../../document-page/DocumentStatusBadge";
@@ -9,6 +11,7 @@ import {
   DetailLinesHead,
   DetailNotes,
   DetailSection,
+  DetailTabs,
 } from "../../document-detail/DocumentDetailLayout";
 import { SALES_DETAIL_HINTS, SalesFooterStatus, SalesLinesMeta, SalesRequestFlow } from "../../sales/salesDocumentDetail";
 import { formatRequestAmount, formatRequestDate, formatRequestQuantity, type SalesRequestDetail } from "../types";
@@ -30,6 +33,7 @@ type Props = {
  * Düzenle / Sil İşlem Çubuğu'nda; Teklif hazırla ve Talebi iptal et İşlemler menüsündedir.
  */
 export function SalesRequestDetailSurface({ detail, error, notice, onDismissError, onDismissNotice, onClose, onOpenQuote }: Props) {
+  const [tab, setTab] = useState<"information" | "related">("information");
   const cancelled = detail.status === "Cancelled";
   const quoteIdByCode = new Map(detail.quotes.map((quote) => [quote.code, quote.id]));
   const quoteLink = (code: string) => {
@@ -43,7 +47,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
     );
   };
   return (
-    <DocumentSurface
+    <DocumentSurface compactHeading
       variant="detail"
       title="Satış talebi"
       code={detail.code}
@@ -84,6 +88,11 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
           <button type="button" aria-label="Kapat" onClick={onDismissNotice}><X size={15} /></button>
         </div>
       )}
+      <DetailTabs label="Talep detay bölümleri" value={tab} onChange={setTab} tabs={[
+        { key: "information", label: "Talep Bilgileri" },
+        { key: "related", label: "İlgili Belgeler", count: detail.quotes.length },
+      ]} />
+      {tab === "information" ? <div role="tabpanel" aria-label="Talep Bilgileri">
       <div className="dd-box">
         <DetailInfoGrid
           label="Talep bilgileri"
@@ -103,8 +112,8 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
       </div>
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} />} />
-        <div className="dd-lines-wrap nx-record-grid-frame">
-          <table className="dd-lines" aria-label="Talep satırları">
+        <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
+          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="customer-request-detail-lines" key={detail.id} hideSearch hideFilters aria-label="Talep satırları">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
@@ -124,7 +133,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
                     <b>{line.stockCode}</b>
                     <small>{line.stockName}</small>
                   </td>
-                  <td className="dd-num">
+                  <td className="dd-num" data-grid-sort-value={line.quantity}>
                     <span>{formatRequestQuantity(line.quantity)}</span> <span>{line.unitCode}</span>
                     {line.enteredQuantity && line.enteredUnitCode && line.enteredUnitCode !== line.unitCode && (
                       <small><span>{formatRequestQuantity(line.enteredQuantity)}</span> <span>{line.enteredUnitCode}</span></small>
@@ -138,15 +147,16 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AdvancedDataGrid>
         </div>
       </div>
+      </div> : <div role="tabpanel" aria-label="İlgili Belgeler">
       <DetailSection title="Bu talepten hazırlanan teklifler" count={detail.quotes.length}>
         {detail.quotes.length === 0 ? (
           <p className="dd-empty">Bu talep için henüz teklif hazırlanmadı.</p>
         ) : (
-          <div className="dd-lines-wrap nx-record-grid-frame">
-            <table className="dd-lines" aria-label="Bu talepten hazırlanan teklifler">
+          <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
+            <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="customer-request-linked-quotes" key={detail.id} aria-label="Bu talepten hazırlanan teklifler">
               <thead>
                 <tr>
                   <th>Teklif no</th>
@@ -159,16 +169,17 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
                 {detail.quotes.map((quote) => (
                   <tr key={quote.id}>
                     <td>{quoteLink(quote.code)}</td>
-                    <td>{formatRequestDate(quote.quoteDate)}</td>
-                    <td className="dd-num"><span>{formatRequestAmount(quote.grandTotal)}</span> <span>{quote.currencyCode}</span></td>
+                    <td data-grid-sort-value={Number(quote.quoteDate.slice(0, 10).replaceAll("-", ""))}>{formatRequestDate(quote.quoteDate)}</td>
+                    <td className="dd-num" data-grid-sort-value={quote.grandTotal}><span>{formatRequestAmount(quote.grandTotal)}</span> <span>{quote.currencyCode}</span></td>
                     <td><DocumentStatusBadge status={salesQuoteStatus(quote.status)} /></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </AdvancedDataGrid>
           </div>
         )}
       </DetailSection>
+      </div>}
       <p className="dd-muted">
         {cancelled
           ? "Bu talep iptal edildi; teklif hazırlanamaz."

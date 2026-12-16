@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { openWorkspacePage } from "../../pageNavigation";
+import "../../purchasing/purchase-document-tabs.css";
 import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
@@ -8,6 +11,7 @@ import {
   DetailKeyValues,
   DetailInfoGrid,
   DetailTiles,
+  DetailTabs,
   DetailLinesHead,
   formatDate,
   formatQuantity,
@@ -33,12 +37,15 @@ export function DeliveryNoteDocument({
   fields: ScreenField[];
   onClose: () => void;
 }) {
+  const [tab, setTab] = useState<"information" | "related">("information");
   const lines = note.lines ?? [];
+  const openOrder = () => openWorkspacePage({ page: "purchase-order-document", params: { id: note.purchaseOrderId }, replace: false, from: "sales-purchase-delivery-notes" });
+  const openReceipt = (id: string) => openWorkspacePage({ page: "sales-purchase-receipts", params: { receiptId: id }, legacy: true, replace: false, from: "sales-purchase-delivery-notes" });
   const numberFields = new Set(["orderLineNumber", "quantity"]);
   // Taslak 20: price columns once the server sends line prices (or a line is Bedelsiz).
   const showPrices = lines.some((line) => line.unitPrice !== undefined || line.isFreeOfCharge);
   return (
-    <DocumentSurface
+    <DocumentSurface compactHeading
       variant="detail"
       title="Tedarikçi irsaliyesi"
       code={note.documentNumber}
@@ -69,6 +76,9 @@ export function DeliveryNoteDocument({
       hints={SALES_DETAIL_HINTS}
       footerStatus={<SalesFooterStatus lines={loading ? note.lineCount : lines.length} />}
     >
+      <DetailTabs label="İrsaliye ayrıntıları" value={tab} onChange={setTab}
+        tabs={[{ key: "information", label: "İrsaliye Bilgileri" }, { key: "related", label: "İlgili Belgeler", count: note.purchaseReceiptId ? 2 : 1 }]} />
+      <div className="purchase-document-tab-panel" role="tabpanel" aria-label="İrsaliye Bilgileri" hidden={tab !== "information"}>
       <div className="dd-box">
         <DetailInfoGrid
           label="İrsaliye bilgileri"
@@ -92,7 +102,8 @@ export function DeliveryNoteDocument({
           <div className="dd-grid nx-record-grid-frame">
             <AdvancedDataGrid
               className="customer-table"
-              gridId="purchase-delivery-note-lines"
+              gridId="purchase-delivery-note-lines" hideSearch hideFilters hideExport hideExportCommand hidePivot clientWorkspaceFooter={{}}
+              embedded workspaceSettings
               {...screenViewGridDefaults(fields)}
               enableRowSelection={false}
             >
@@ -139,6 +150,17 @@ export function DeliveryNoteDocument({
           İrsaliye kaydı stok hareketi oluşturmaz. Stok girişi bağlı mal kabulde kaydedilir; irsaliye durumu ayrıca
           yönetilmez.
         </p>
+      </div>
+      </div>
+      <div className="purchase-document-tab-panel" role="tabpanel" aria-label="İlgili Belgeler" hidden={tab !== "related"}>
+        <div className="dd-box">
+          <DetailInfoGrid label="Bağlı belgeler" items={[
+            { label: "Satınalma siparişi", value: <button type="button" className="dd-link" onClick={openOrder}>{note.purchaseOrderCode}</button> },
+            { label: "Mal kabul", value: note.purchaseReceiptId && note.purchaseReceiptCode
+              ? <button type="button" className="dd-link" onClick={() => openReceipt(note.purchaseReceiptId!)}>{note.purchaseReceiptCode}</button>
+              : "Bağlantısı yok" },
+          ]} />
+        </div>
       </div>
     </DocumentSurface>
   );

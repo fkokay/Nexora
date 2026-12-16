@@ -49,7 +49,11 @@ internal sealed class PermissionAuthorizationHandler(IPlatformPermissionAuthoriz
         var routePattern = (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? string.Empty;
         if (!PlatformPermissionCatalog.TryResolve(http.Request.Path.Value ?? string.Empty, http.Request.Method,
                 routePattern, routeValues, tenantId, userId, role, out var resolved) || resolved is null) return;
-        if (IsStatusFilteredCollection(http.Request.Method, http.Request.Path.Value, resolved.Permission.ResourceType))
+        var checksCustomerAfterBinding = http.GetEndpoint()?.Metadata.GetMetadata<StandaloneCustomerCollectionEndpoints.RequiresCustomerScope>() is not null
+            && resolved.Permission.Code == "erp.customer-collections.create";
+        var checksSupplierAfterBinding = http.GetEndpoint()?.Metadata.GetMetadata<StandaloneSupplierPaymentEndpoints.RequiresSupplierScope>() is not null
+            && resolved.Permission.Code == "erp.supplier-payments.create";
+        if (checksCustomerAfterBinding || checksSupplierAfterBinding || IsStatusFilteredCollection(http.Request.Method, http.Request.Path.Value, resolved.Permission.ResourceType))
         {
             var attributes = new Dictionary<string, string>(resolved.Attributes, StringComparer.OrdinalIgnoreCase)
             {
@@ -85,6 +89,7 @@ internal sealed class PermissionAuthorizationHandler(IPlatformPermissionAuthoriz
         return (resourceType, route) is
             ("erp.customers", "/api/customers") or
             ("erp.customers", "/api/customers/counts") or
+            ("erp.customers", "/api/customers/list-currency-options") or
             ("erp.sales-deliveries", "/api/sales/standalone-deliveries") or
             // Unified delivery list: its handler re-decides each kind as the two old list routes would.
             ("erp.sales-deliveries", "/api/sales/deliveries/all") or

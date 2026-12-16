@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, X } from "lucide-react";
 import { ActionBarSlot, useSlotBreadcrumb } from "../action-bar/ActionBarSlot";
 import type { RecordNav } from "../record-form/RecordForm";
+import { CommerceDetailGridContext } from "../document-detail/CommerceDetailGridContext";
 import { PageHeadingFrame, PageHeadingIdentity } from "../page-header/PageHeadingFrame";
 import { isInScrollableRegion, isTextEntry, openDialogs, useWindowKeyDown } from "../record-form/recordFormKeys";
 import "./document-page.css";
@@ -56,6 +57,7 @@ export type DocumentSurfaceProps = {
   variant?: "legacy" | "detail";
   /** Başlığın üst satırı (belge türü); verilmezse `title`. Örn. "Satış teklifi · Revizyon 2". */
   eyebrow?: ReactNode;
+  compactHeading?: boolean;
   children: ReactNode;
 };
 
@@ -97,6 +99,7 @@ export function DocumentSurface({
   bodyClassName,
   variant = "legacy",
   eyebrow,
+  compactHeading = false,
   children,
 }: DocumentSurfaceProps) {
   const detail = variant === "detail";
@@ -195,8 +198,8 @@ export function DocumentSurface({
       aria-modal={floating ? true : undefined}
       aria-labelledby={titleId}
     >
-      <PageHeadingFrame className="doc-surface-head"
-        crumbs={(showBreadcrumb || eyebrow != null || code) && <div className="doc-surface-eyebrow">
+      <PageHeadingFrame className={`doc-surface-head${compactHeading ? " doc-surface-head--compact" : ""}`}
+        crumbs={(!compactHeading && (showBreadcrumb || eyebrow != null || code)) && <div className="doc-surface-eyebrow">
           {showBreadcrumb && <span className="doc-surface-crumb">{breadcrumb}</span>}
           {(eyebrow != null || code) && <span>{eyebrow ?? title}</span>}
         </div>}
@@ -205,6 +208,7 @@ export function DocumentSurface({
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
           <div className="doc-surface-title">
+            {compactHeading && code && <div className="doc-surface-eyebrow">{eyebrow ?? title}</div>}
             <PageHeadingIdentity id={titleId} accessibleName={code ? `${title} ${code}` : undefined}
               title={code ? <><span className="doc-surface-sr">{title} </span><b>{code}</b></> : title}
               aside={subtitle && <div className="doc-surface-party">{subtitle}</div>} />
@@ -285,7 +289,7 @@ export function DocumentSurface({
   return (
     <>
       <span ref={anchorRef} hidden />
-      {host && createPortal(surface, host)}
+      {host && createPortal(<CommerceDetailGridContext.Provider value={compactHeading}>{surface}</CommerceDetailGridContext.Provider>, host)}
     </>
   );
 }

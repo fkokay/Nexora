@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTakePageParam } from "./pageNavigation";
 import { authenticatedFetch } from "./authApi";
 import SupplierQuotesFilters from "./purchase-supplier-quotes/components/SupplierQuotesFilters";
 import SupplierQuotesHeader from "./purchase-supplier-quotes/components/SupplierQuotesHeader";
@@ -12,9 +13,10 @@ import type {
   ScreenField,
 } from "./purchase-supplier-quotes/types";
 import { problemDetail } from "./erpApi";
+import { SupplierQuoteDocument } from "./purchase-supplier-quotes/components/SupplierQuoteDocument";
 import SupplierQuoteCreateForm from "./purchase-supplier-quotes/components/SupplierQuoteCreateForm";
 import type { GridExportActions } from "./AdvancedDataGrid";
-import { PageCommandsSlot } from "./commands/PageCommandsSlot";
+import { PageCommandsSlot, documentOpenCommands } from "./commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
 import type { PageCommands } from "./commands/types";
 import { SalesListFooter } from "./sales/components/SalesListFooter";
@@ -47,7 +49,7 @@ async function request<T>(url: string, token: string): Promise<T> {
 
 /**
  * Satınalma Teklifleri (taslak 07): taleplere bağlı tedarikçi tekliflerinin salt okunur listesi. Liste tipi Satış
- * listeleriyle aynıdır: tek tık satırı seçer (sağ panel), çift tık / Enter / Aç teklifin talebini açar.
+ * listeleriyle aynıdır: tek tık satırı seçer, çift tık / Enter / Aç teklif belgesini açar.
  */
 export default function PurchaseSupplierQuotesPage({
   token,
@@ -65,17 +67,24 @@ export default function PurchaseSupplierQuotesPage({
   const [ticked, setTicked] = useState<string[]>([]);
   const [gridReset, setGridReset] = useState(0);
   const [detail, setDetail] = useState<{ id: string; quote: QuoteDetail | null; error: string } | null>(null);
+  const [opened, setOpened] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
   // Yeni: talepsiz teklif formu listenin yerine açılır.
   const [creating, setCreating] = useState(false);
+  const [prefillSupplierId, setPrefillSupplierId] = useState("");
+  useTakePageParam("sales-purchase-quotes", "quoteSupplierId", (id) => {
+    if (role !== "TenantAdmin" || creating) return;
+    setPrefillSupplierId(id);
+    setCreating(true);
+  });
   const [error, setError] = useState("");
   const [screenFields, setScreenFields] = useState<ScreenField[]>(
     defaultSupplierQuoteFields,
   );
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const gridExportRef = useRef<GridExportActions | null>(null);
-  const panel = usePurchaseListPanel(true);
+  const panel = usePurchaseListPanel(!opened);
   const items = data?.items ?? [];
   const current = items.find((item) => item.id === selectedId) ?? null;
 
@@ -120,42 +129,40 @@ export default function PurchaseSupplierQuotesPage({
 
   // The panel's lines come from the quote detail endpoint (requestless quotes have no request to read), only while the
   // panel shows the row.
-  const panelVisible = panel.open && !!current;
+  const activeQuoteId = opened?.id ?? (panel.open ? current?.id : undefined);
   useEffect(() => {
     // Runs again on Yenile (`reload`), so the panel's lines follow the refreshed list.
-    if (!panelVisible || !current) return;
+    if (!activeQuoteId) return;
     let cancelled = false;
-    request<QuoteDetail>(`/api/purchasing/supplier-quotes/${current.id}`, token)
+    request<QuoteDetail>(`/api/purchasing/supplier-quotes/${activeQuoteId}`, token)
       .then((quote) => {
-        if (!cancelled) setDetail({ id: current.id, quote, error: "" });
+        if (!cancelled) setDetail({ id: activeQuoteId, quote, error: "" });
       })
       .catch((error) => {
-        if (!cancelled) setDetail({ id: current.id, quote: null, error: (error as Error).message });
+        if (!cancelled) setDetail({ id: activeQuoteId, quote: null, error: (error as Error).message });
       });
     return () => {
       cancelled = true;
     };
-  }, [token, panelVisible, current?.id, reload]);
+  }, [token, activeQuoteId, reload]);
 
-  /** Aç: the quote is read-only here; its request opens in Satınalma talepleri. Requestless quotes have nothing to open. */
-  function openRequest(quote: Quote) {
-    if (!quote.purchaseRequestId) return;
-    requestPurchaseRequestOpen(quote.purchaseRequestId);
+  function openRequest(requestId: string) {
+    requestPurchaseRequestOpen(requestId);
     onOpenRequests();
   }
 
   const target = current ?? (ticked.length === 1 ? items.find((item) => item.id === ticked[0]) : undefined);
-  const commands: PageCommands = {
+  const commands: PageCommands = opened ? documentOpenCommands(() => setReload((value) => value + 1)) : {
     new: {
       disabledReason: role === "TenantAdmin" ? undefined : "Teklifi yalnızca firma yöneticisi kaydedebilir",
-      run: () => setCreating(true),
+      run: () => { setPrefillSupplierId(""); setCreating(true); },
     },
     open: {
-      disabledReason: !target ? "Önce bir kayıt seçin" : target.purchaseRequestId ? undefined : "Bu teklif bir talebe bağlı değil",
+      disabledReason: !target ? "Önce bir kayıt seçin" : undefined,
       run: () => {
         const id = focusedRecordId() ?? target?.id;
         const quote = items.find((item) => item.id === id);
-        if (quote) openRequest(quote);
+        if (quote) setOpened(quote);
       },
     },
     more: [
@@ -170,7 +177,7 @@ export default function PurchaseSupplierQuotesPage({
         row={current}
         detail={shownDetail?.quote ?? null}
         error={shownDetail ? shownDetail.error || (shownDetail.quote ? "" : "Teklif bulunamadı.") : ""}
-        onOpen={() => openRequest(current)}
+        onOpen={() => setOpened(current)}
         onClose={panel.close}
         takeFocus={panel.takeFocus}
       />
@@ -183,6 +190,7 @@ export default function PurchaseSupplierQuotesPage({
     return (
       <SupplierQuoteCreateForm
         token={token}
+        initialSupplierId={prefillSupplierId}
         onCancel={() => setCreating(false)}
         onCreated={(quote) => {
           setCreating(false);
@@ -196,7 +204,9 @@ export default function PurchaseSupplierQuotesPage({
       />
     );
 
+  const openedDetail = opened && detail?.id === opened.id ? detail : null;
   return (
+    <>
     <div className="pq-lv2 sales-lv2-stack list-v2">
       <PageCommandsSlot commands={commands} />
       <SupplierQuotesHeader total={data?.totalCount ?? null} />
@@ -249,7 +259,7 @@ export default function PurchaseSupplierQuotesPage({
               bulkActions: [{ id: "export-selected", label: "Excel (seçilenler)", run: () => void gridExportRef.current?.exportExcel() }],
               onOpen: (id) => {
                 const quote = items.find((item) => item.id === id);
-                if (quote) openRequest(quote);
+                if (quote) setOpened(quote);
               },
             }}
             footer={
@@ -268,5 +278,8 @@ export default function PurchaseSupplierQuotesPage({
         {listPanel}
       </div>
     </div>
+    {opened && <SupplierQuoteDocument key={opened.id} row={opened} detail={openedDetail?.quote ?? null}
+      error={openedDetail?.error ?? ""} onClose={() => setOpened(null)} onOpenRequest={openRequest} />}
+    </>
   );
 }

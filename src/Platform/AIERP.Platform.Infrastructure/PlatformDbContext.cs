@@ -2491,7 +2491,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.Reference).HasMaxLength(100);
             e.ToTable(t => t.HasCheckConstraint("CK_SupplierPayments_AmountPositive", "[Amount] > 0"));
             e.HasOne(x => x.Tenant).WithMany(x => x.SupplierPayments).HasForeignKey(x => x.TenantId);
-            e.HasOne(x => x.PurchaseInvoice).WithMany(x => x.Payments).HasForeignKey(x => new { x.TenantId, x.PurchaseInvoiceId, x.SupplierId }).HasPrincipalKey(x => new { x.TenantId, x.Id, x.SupplierId }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.PurchaseInvoice).WithMany(x => x.Payments).HasForeignKey(x => new { x.TenantId, x.PurchaseInvoiceId, x.SupplierId }).HasPrincipalKey(x => new { x.TenantId, x.Id, x.SupplierId }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => new { x.TenantId, x.SupplierId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.FinancialAccount).WithMany().HasForeignKey(x => new { x.TenantId, x.FinancialAccountId, x.CurrencyCode }).HasPrincipalKey(x => new { x.TenantId, x.Id, x.CurrencyCode }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         });
@@ -3277,6 +3277,13 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
                 if (property is not null) property.SetMaxLength(500);
             }
         }
+        // Refund discriminator is tenant-only; maintain legacy platform schema.
+        modelBuilder.Entity<CustomerCollection>().Ignore(x => x.IsCounterpartyRefund);
+        modelBuilder.Entity<SupplierPayment>().Ignore(x => x.IsCounterpartyRefund);
+        // Legacy platform storage is not used by tenant standalone payments; do not change its schema.
+        modelBuilder.Entity<SupplierPayment>().HasOne(x => x.PurchaseInvoice).WithMany(x => x.Payments)
+            .HasForeignKey(x => new { x.TenantId, x.PurchaseInvoiceId, x.SupplierId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id, x.SupplierId }).IsRequired().OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Warehouse>().Ignore(x => x.IsQualityQuarantine);
         modelBuilder.Entity<ManufacturingQualityInspection>().Ignore(x => x.QuarantineSourceReceiptId);
         modelBuilder.Entity<ManufacturingQualityInspection>().Ignore(x => x.QuarantineTransferId);

@@ -16,7 +16,8 @@ public sealed class PurchasingQuoteCreateStandardUpdateTests
 
         Assert.True(SystemPageStandards.TryGet("sales-purchase-quotes", out var standard));
         var standardDefinition = JsonNode.Parse(standard.DefinitionJson)!;
-        var update = Assert.Single(standard.Updates);
+        Assert.Equal(new[] { "yeni-teklif", "belge-sekmeleri" }, standard.Updates.Select(x => x.Id));
+        var update = Assert.Single(standard.Updates, x => x.Id == "yeni-teklif");
 
         Assert.True(SystemPageUpdates.TryApply(update, standardDefinition, copy));
         Assert.Equal("yeniTeklifDugmesi", copy["components"]!.AsArray().Single(x => (string?)x!["id"] == "komutlar")["props"]!["newButton"]!.GetValue<string>());

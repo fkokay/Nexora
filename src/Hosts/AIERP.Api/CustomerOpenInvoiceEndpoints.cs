@@ -20,8 +20,8 @@ public static class CustomerOpenInvoiceEndpoints
                 .Select(x => new SalesInvoiceReceivableCalculator.Source(x.Id, x.Code, x.Customer.Name, x.InvoiceDate,
                     x.CurrencyCode, x.GrandTotal, x.Customer.PaymentTermDays)).ToListAsync(cancellationToken);
             var ids = invoices.Select(x => x.Id).ToArray();
-            var collected = await db.CustomerCollectionAllocations.AsNoTracking()
-                .Where(x => x.TenantId == tenantId && ids.Contains(x.SalesInvoiceId) && x.CustomerCollection.Status == CustomerCollectionStatus.Posted)
+            var collected = await AccountClosureBalances.SalesSettlements(db, tenantId, asOf)
+                .Where(x => ids.Contains(x.SalesInvoiceId) && x.SettlementDate <= asOf)
                 .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) })
                 .ToDictionaryAsync(x => x.Id, x => x.Amount, cancellationToken);
             var returned = await db.SalesReturns.AsNoTracking()

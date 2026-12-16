@@ -1,3 +1,4 @@
+import { ListSearchShortcutHint, LIST_SEARCH_SHORTCUT } from "./ListSearchShortcut";
 import { useRef, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { filterCountDescription } from "./FilterCountBadge";
@@ -48,7 +49,7 @@ export function NativeListSearch({ label, placeholder, value, onChange, onApply 
   label: string; placeholder: string; value: string; onChange: (value: string) => void; onApply?: () => void;
 }) {
   const control = <><Search size={16} aria-hidden="true" />
-    <input type="search" aria-label={label} placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} /></>;
+    <input type="search" aria-label={label} aria-keyshortcuts={LIST_SEARCH_SHORTCUT} placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} /><ListSearchShortcutHint /></>;
   return onApply ? <form className="list-workspace-search" role="search" onSubmit={(event) => { event.preventDefault(); onApply(); }}>{control}</form>
     : <label className="list-workspace-search">{control}</label>;
 }

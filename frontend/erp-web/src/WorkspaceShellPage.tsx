@@ -629,8 +629,8 @@ export function WorkspaceShellPage(props: Props) {
           <ShellNoticeToast notice={notice} locale={locale} onDismiss={onDismissNotice}
             tabs={moduleTabs.filter((tab) => tab.id !== page).map((tab) => ({ id: tab.id, label: tab.label, dirty: dirtyTabs.has(tab.id), lastUsed: tabLastUsed[tab.id] ?? 0 }))}
             onCloseTab={onCloseTabForOpen} openTabCount={moduleTabs.length} />
-          {/* Standalone Studio has no ERP commands; its forms keep their own buttons. */}
-          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && !requestCreateKind(page) && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
+          {/* Standalone forms can own the visible actions while keeping their scoped shortcuts. */}
+          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && page !== "customer-free-receipt" && page !== "supplier-free-payment" && page !== "customer-account-closing" && !requestCreateKind(page) && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
           <WorkspaceWidgetSignalContext.Provider value={registerWidgetSignal}>
           <KeepAliveViews
             activeKey={page}

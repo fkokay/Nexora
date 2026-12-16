@@ -12,7 +12,7 @@ public sealed class SalesCariWave1StandardTests
 {
     public static TheoryData<string, string, int> Pages => new()
     {
-        { "customers", "list", 8 },
+        { "customers", "list", 10 },
         { "customer-ledger", "list", 3 },
         { "crm-opportunities", "list", 3 },
         { "customer-create", "record", 8 },
@@ -65,7 +65,7 @@ public sealed class SalesCariWave1StandardTests
     }
 
     [Theory]
-    [InlineData("customers", "cari.listele,cari.sayaclar,cari.getir,cari.bakiye", "cari.pasifeAl,cari.aktifEt,cari.sil")]
+    [InlineData("customers", "cari.listele,cari.sayaclar,cari.getir,cari.bakiye,cari.listeDovizleri", "cari.pasifeAl,cari.aktifEt,cari.sil")]
     [InlineData("customer-ledger", "cari.listele,cari.ekstre", "")]
     [InlineData("crm-opportunities", "crm.firsat.listele,crm.firsat.ozet",
         "crm.firsat.sil,crm.firsat.nitelikliYap,crm.firsat.teklifeGecir,crm.firsat.muzakereyeGecir,crm.firsat.kazanildi,crm.firsat.kaybedildi")]

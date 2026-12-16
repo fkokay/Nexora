@@ -4,7 +4,7 @@
   .nx-filter-panel, .list-workspace-filters, .list-v2-toolbar,
   .nx-report-filters, .report-filter-bar, .report-filter-row,
   .inventory-report-filters, .cf-filters, .cld-filters
-) label:not(.list-v2-search):has(> :is(
+) label:not(.list-v2-search, .list-workspace-search, .cld-search):has(> :is(
   select, input:not([type="checkbox"], [type="radio"], [type="hidden"]),
   .erp-date-input, [role="combobox"]
 )),
@@ -88,7 +88,7 @@
   .nx-report-filters, .report-filter-bar, .report-filter-row,
   .inventory-report-filters, .cf-filters, .cld-filters
 ) :is(
-  label:not(.list-v2-search, .list-v2-chip, .tenant-page-toggle, .list-workspace-filter-header *),
+  label:not(.list-v2-search, .list-workspace-search, .cld-search, .list-v2-chip, .tenant-page-toggle, .list-workspace-filter-header *),
   label.list-v2-filter > span:first-child,
   .tenant-page-input > label:not(.list-v2-search, .list-v2-chip, .tenant-page-toggle) > span:first-child,
   .tenant-page-filter-range-label,

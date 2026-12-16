@@ -167,7 +167,7 @@ describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(dialog.getAllByRole('button', { name: 'Kapat' }).at(-1)!);
     fireEvent.click(await h.menuItem(/^Alış faturasını aç$/));
     await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
-    expect(h.state.navigations[0]).toMatchObject({ page: 'sales-purchase-invoices', params: { purchaseInvoiceId: 'fi-1' }, legacy: true });
+    expect(h.state.navigations[0]).toMatchObject({ page: 'purchase-invoice-view', params: { id: 'fi-1' } });
     expect(h.writes()).toHaveLength(0);
   });
 

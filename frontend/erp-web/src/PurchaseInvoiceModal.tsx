@@ -1,11 +1,17 @@
-import React, { useEffect, useRef, useState } from "react";
+import AdvancedDataGrid from "./AdvancedDataGrid";
+import React, { useEffect, useId, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
 import { api, localDateString } from "./erpApi";
 import { Plus, Undo2, X } from "lucide-react";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import { confirmDialog } from "./confirmDialog";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "./record-form/RecordForm";
+import { PageDialog } from "./custom-page/PageDialog";
 import "./purchasing-record-forms.css";
+import "./purchasing/purchase-invoice-record.css";
+import "./sales/sales-invoice-record.css";
+import "./tenant-custom-page.css";
+import { usePurchaseInvoiceDetailWidgetsHidden } from "./shell/workspaceWidgets";
 import { DocumentSurface } from "./document-page/DocumentSurface";
 import { DocumentStatusBadge } from "./document-page/DocumentStatusBadge";
 import { purchaseInvoiceStatus, returnStatus } from "./document-page/documentStatus";
@@ -17,13 +23,11 @@ import SalesRowActionsMenu from "./sales/components/SalesRowActionsMenu";
 import {
   DetailChain,
   DetailContext,
-  DetailDrawer,
-  DetailKeyValues,
   DetailInfoGrid,
-  DetailTiles,
   DetailLinesFooter,
   DetailLinesHead,
   DetailSection,
+  DetailTabs,
   formatAmount,
   formatDate,
   formatQuantity,
@@ -127,9 +131,22 @@ export function PurchaseInvoiceModal({
       .then(setFinanceAccounts)
       .catch((e) => setError((e as Error).message));
   }, [invoiceId, token]);
-  /** Payment and return forms open in the right-side panel; only one at a time. */
-  const [drawer, setDrawer] = useState<"payment" | "return" | null>(null);
-  const returnEditor = drawer === "return";
+  const [detailTab, setDetailTab] = useState<"information" | "transactions">("information");
+  const [transaction, setTransaction] = useState<"payment" | "return" | null>(null);
+  const transactionId = useId();
+  const paymentFormId = `${transactionId}-purchase-payment`;
+  const returnFormId = `${transactionId}-purchase-return`;
+  const returnFocus = useRef<HTMLElement | null>(null);
+  function closeTransaction() {
+    if (busy) return;
+    setError("");
+    setTransaction(null);
+  }
+  function openTransaction(kind: "payment" | "return") {
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setError("");
+    setTransaction(kind);
+  }
   const canReturn = (current: PurchaseInvoiceDetail) =>
     current.status === "Posted" && warehouses.some((x) => x.isActive);
   const canPay = (current: PurchaseInvoiceDetail) =>
@@ -140,11 +157,10 @@ export function PurchaseInvoiceModal({
     setError("");
     setReturnWarehouseId(warehouseId);
     void loadReturnLocations(warehouseId);
-    setDrawer("return");
+    openTransaction("return");
   }
   function openPaymentPanel() {
-    setError("");
-    setDrawer("payment");
+    openTransaction("payment");
   }
   const initialActionHandled = useRef(false);
   useEffect(() => {
@@ -214,9 +230,18 @@ export function PurchaseInvoiceModal({
       a.currencyCode === invoice?.currencyCode &&
       a.type === (method === "Cash" ? "Cash" : "Bank"),
   );
+  const paymentAccountRequired = method === "Cash" || method === "Bank transfer";
+  const paymentDisabledReason = paymentAccountRequired && !eligibleAccounts.length
+    ? "Bu ödeme için uygun finans hesabı yok."
+    : undefined;
+  const returnDisabledReason = !returnWarehouseId
+    ? "Çıkış deposunu seçin."
+    : !invoice?.lines.some((line) => Number(returnQuantities[line.id] || 0) > 0)
+      ? "En az bir kaleme iade miktarı girin."
+      : undefined;
   async function createPayment(e: React.FormEvent) {
     e.preventDefault();
-    if (!invoice) return;
+    if (!invoice || busy || paymentDisabledReason) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -242,7 +267,8 @@ export function PurchaseInvoiceModal({
       setRequestId(crypto.randomUUID());
       setAmount("");
       setReference("");
-      setDrawer(null);
+      setTransaction(null);
+      setDetailTab("transactions");
       setNotice("Tedarikçi ödemesi kaydedildi; cari borçtan düşüldü.");
       await load();
       await onChanged();
@@ -330,7 +356,7 @@ export function PurchaseInvoiceModal({
   }
   async function createReturn(e: React.FormEvent) {
     e.preventDefault();
-    if (!invoice) return;
+    if (!invoice || busy || returnDisabledReason) return;
     const lines = invoice.lines
       .map((line) => ({
         purchaseInvoiceLineId: line.id,
@@ -360,7 +386,8 @@ export function PurchaseInvoiceModal({
       setReturnRequestId(crypto.randomUUID());
       setReturnQuantities({});
       setReturnLocationIds({});
-      setDrawer(null);
+      setTransaction(null);
+      setDetailTab("transactions");
       setNotice(
         "Alış iadesi kaydedildi; stoktan düşüldü ve tedarikçi borcu azaltıldı.",
       );
@@ -452,7 +479,6 @@ export function PurchaseInvoiceModal({
     totals.push({ label: "Ödenen", value: money(invoice.paidAmount), emphasis: "muted", key: "paid" });
     totals.push({ label: "Kalan", value: money(invoice.outstandingAmount), emphasis: "muted", key: "outstanding" });
   }
-  const drawerError = drawer ? error : "";
   // Action bar while the invoice is open: Excel / Filtre act on the document (hidden list rule), Yenile reloads it. A
   // posted invoice is cancelled with a reversal, never deleted; the header's former buttons are İşlemler items.
   const commands: PageCommands = documentOpenCommands(() => load());
@@ -476,9 +502,12 @@ export function PurchaseInvoiceModal({
       commands.more = more;
     }
   }
+  usePurchaseInvoiceDetailWidgetsHidden(invoiceId);
   return (
     <DocumentSurface
       variant="detail"
+      className="purchase-invoice-record"
+      compactHeading
       title="Alış faturası"
       eyebrow="Alış faturası"
       code={invoice?.code}
@@ -489,7 +518,7 @@ export function PurchaseInvoiceModal({
         <span>{formatDate(invoice.invoiceDate)}</span>
         {invoice.accountingProfileCode && <span className="doc-tax-profile">Mevzuat: {invoice.accountingProfileCode}</span>}
       </>}
-      statusFlow={invoice && <PurchaseInvoiceFlow status={invoice.status} />}
+      statusFlow={invoice?.status === "Voided" ? <PurchaseInvoiceFlow status={invoice.status} /> : undefined}
       onClose={onClose}
       aside={
         invoice && (
@@ -510,12 +539,11 @@ export function PurchaseInvoiceModal({
                 ]}
               />
             </DetailContext>
-            <DetailContext title="Tedarikçi">
-              <DetailTiles items={[
-                { label: "Fatura toplamı", value: money(invoice.grandTotal) },
-                { label: "Kalan", value: money(invoice.outstandingAmount), tone: invoice.outstandingAmount > 0 ? "warning" : "success" },
-              ]} />
-              <DetailKeyValues items={[{ label: "Unvan", value: invoice.supplierName }]} />
+            <DetailContext title="Fatura özeti">
+              <dl className="purchase-invoice-metrics">
+                <div><dt>Fatura toplamı</dt><dd>{money(invoice.grandTotal)}</dd></div>
+                <div><dt>Kalan</dt><dd className={invoice.outstandingAmount > 0 ? "is-outstanding" : ""}>{money(invoice.outstandingAmount)}</dd></div>
+              </dl>
             </DetailContext>
           </>
         )
@@ -524,7 +552,7 @@ export function PurchaseInvoiceModal({
       footerStatus={invoice && <SalesFooterStatus lines={invoice.lines.length} total={money(invoice.grandTotal)} />}
     >
       <PageCommandsSlot commands={commands} />
-      {error && !drawer && (
+      {error && !transaction && (
         <div className="alert inline-alert">
           {error}
           <button type="button" aria-label="Hatayı kapat" onClick={() => setError("")}>
@@ -545,6 +573,16 @@ export function PurchaseInvoiceModal({
       ) : (
         invoice && (
           <>
+            <DetailTabs<"information" | "transactions">
+              label="Fatura detay bölümleri"
+              value={detailTab}
+              onChange={setDetailTab}
+              tabs={[
+                { key: "information", label: "Fatura Bilgileri" },
+                { key: "transactions", label: "Ödemeler ve İadeler", count: invoice.payments.length + invoice.returns.length },
+              ]}
+            />
+            {detailTab === "information" && <>
             <div className="dd-box">
               <DetailInfoGrid
                 label="Fatura bilgileri"
@@ -579,8 +617,8 @@ export function PurchaseInvoiceModal({
             </div>
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={invoice.lines.length} extra={invoice.currencyCode} />} />
-              <div className="dd-lines-wrap">
-                <table className="dd-lines" aria-label="Fatura satırları">
+              <div className="dd-lines-wrap tenant-page-embedded-grid invoice-lines-no-tools">
+                <AdvancedDataGrid className="dd-lines purchase-invoice-lines" hideSearch hideFilters embedded workspaceSettings selectable initialColumnWidths={[48, 272, 92, 110, 97, 66, 120]} minimumColumnWidths={[44, 190, 82, 102, 94, 64, 110]} clientWorkspaceFooter={{}} fixedPageSize={25} hideColumnChooser hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="purchase-invoice-detail-lines" key={invoice.id} aria-label="Fatura satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -596,11 +634,11 @@ export function PurchaseInvoiceModal({
                     {invoice.lines.map((line, index) => (
                       <tr key={line.id}>
                         <td className="dd-ix">{index + 1}</td>
-                        <td className="dd-stock">
+                        <td className="dd-stock" title={line.stockName}>
                           <b>{line.stockCode}</b>
                           <small>{line.stockName}</small>
                         </td>
-                        <td className="dd-num">
+                        <td className="dd-num" data-grid-sort-value={line.quantity}>
                           {formatQuantity(line.quantity)} {line.unitCode}
                         </td>
                         <td className="dd-num">
@@ -623,10 +661,12 @@ export function PurchaseInvoiceModal({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </AdvancedDataGrid>
               </div>
               <DetailLinesFooter label="Fatura toplamları" totals={totals} />
             </div>
+            </>}
+            {detailTab === "transactions" && <>
             <DetailSection
               title="Ödemeler"
               count={invoice.payments.length}
@@ -641,8 +681,8 @@ export function PurchaseInvoiceModal({
               {invoice.payments.length === 0 ? (
                 <p className="dd-empty">Henüz ödeme yok.</p>
               ) : (
-                <div className="dd-lines-wrap">
-                  <table className="dd-lines" aria-label="Tedarikçi ödemeleri">
+                <div className="dd-lines-wrap tenant-page-embedded-grid">
+                  <AdvancedDataGrid className="dd-lines" embedded workspaceSettings selectable initialColumnWidths={[144, 112, 204, 224, 144, 72]} minimumColumnWidths={[120, 92, 130, 130, 135, 56]} clientWorkspaceFooter={{}} fixedPageSize={25} hideColumnChooser hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="purchase-invoice-payments" key={invoice.id} aria-label="Tedarikçi ödemeleri">
                     <thead>
                       <tr>
                         <th>Tarih</th>
@@ -650,7 +690,7 @@ export function PurchaseInvoiceModal({
                         <th>Hesap</th>
                         <th>Referans</th>
                         <th className="dd-num">Tutar</th>
-                        <th className="dd-menu">
+                        <th className="dd-menu" data-grid-utility="menu">
                           <span className="dd-sr">İşlemler</span>
                         </th>
                       </tr>
@@ -670,7 +710,7 @@ export function PurchaseInvoiceModal({
                             <td>{methodName(payment.paymentMethod)}</td>
                             <td>{(payment as PaymentWithAccount).financialAccountName || "—"}</td>
                             <td>{payment.reference || "—"}</td>
-                            <td className="dd-num">{formatAmount(payment.amount, payment.currencyCode)}</td>
+                            <td className="dd-num" data-grid-sort-value={payment.amount}>{formatAmount(payment.amount, payment.currencyCode)}</td>
                             <td className="dd-menu">
                               {!voided && (
                                 <SalesRowActionsMenu label={payment.code}>
@@ -690,7 +730,7 @@ export function PurchaseInvoiceModal({
                         );
                       })}
                     </tbody>
-                  </table>
+                  </AdvancedDataGrid>
                 </div>
               )}
             </DetailSection>
@@ -710,8 +750,8 @@ export function PurchaseInvoiceModal({
                   Bu faturadan iade yapılmadı. İade, faturalanan miktarı ve depodaki stoğu aşamaz.
                 </p>
               ) : (
-                <div className="dd-lines-wrap">
-                  <table className="dd-lines" aria-label="Alış iadeleri">
+                <div className="dd-lines-wrap tenant-page-embedded-grid">
+                  <AdvancedDataGrid className="dd-lines" embedded workspaceSettings selectable initialColumnWidths={[138, 120, 240, 64, 146, 112, 72]} minimumColumnWidths={[108, 95, 136, 56, 130, 86, 56]} clientWorkspaceFooter={{}} fixedPageSize={25} hideColumnChooser hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="purchase-invoice-returns" key={invoice.id} aria-label="Alış iadeleri">
                     <thead>
                       <tr>
                         <th>İade no</th>
@@ -720,7 +760,7 @@ export function PurchaseInvoiceModal({
                         <th className="dd-num">Satır</th>
                         <th className="dd-num">Tutar</th>
                         <th>Durum</th>
-                        <th className="dd-menu">
+                        <th className="dd-menu" data-grid-utility="menu">
                           <span className="dd-sr">İşlemler</span>
                         </th>
                       </tr>
@@ -731,10 +771,10 @@ export function PurchaseInvoiceModal({
                           <td>
                             <b>{item.code}</b>
                           </td>
-                          <td>{formatDate(item.returnDate)}</td>
+                          <td data-grid-sort-value={Number(item.returnDate.slice(0, 10).replaceAll("-", ""))}>{formatDate(item.returnDate)}</td>
                           <td>{item.warehouseName}</td>
                           <td className="dd-num">{item.lineCount}</td>
-                          <td className="dd-num">{money(item.grandTotal)}</td>
+                          <td className="dd-num" data-grid-sort-value={item.grandTotal}>{money(item.grandTotal)}</td>
                           <td>
                             <DocumentStatusBadge
                               status={item.status === "Posted" ? { label: "İşlendi", tone: "success" } : { label: "İptal", tone: "danger" }}
@@ -758,26 +798,30 @@ export function PurchaseInvoiceModal({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </AdvancedDataGrid>
                 </div>
               )}
             </DetailSection>
-            <DetailDrawer open={returnEditor} label="Alış iadesi" onClose={() => setDrawer(null)}>
+            </>}
+            <PageDialog
+              id={`${returnFormId}-dialog`} title="Alış iadesi" presentation="dialog" size="xl"
+              open={transaction === "return"} onClose={closeTransaction} returnFocus={returnFocus.current}
+              trapFocus saveInDialogOnly className="invoice-transaction-dialog purchase-invoice-transaction-dialog"
+              status={null} ids={[returnFormId]}
+              save={{ busy, disabledReason: returnDisabledReason, label: "İadeyi kaydet", run: () => (document.getElementById(returnFormId) as HTMLFormElement | null)?.requestSubmit() }}
+              renderOwned={() => (
               <RecordFormPage
                 variant="dialog"
-                className={`prf-embedded prf-return-form${
-                  !returnWarehouseId ||
-                  !invoice.lines.some((line) => Number(returnQuantities[line.id] || 0) > 0)
-                    ? " prf-save-blocked"
-                    : ""
-                }`}
+                className="prf-return-form"
+                ownSave
+                formId={returnFormId}
                 title="Alış İadesi"
                 mode="create"
                 busy={busy}
                 saveLabel="İadeyi kaydet"
                 onSubmit={createReturn}
-                onCancel={() => setDrawer(null)}
-                error={drawerError}
+                onCancel={closeTransaction}
+                error={error}
                 onDismissError={() => setError("")}
                 status={<span>İade, tedarikçi cari borcunu azaltır.</span>}
               >
@@ -905,26 +949,27 @@ export function PurchaseInvoiceModal({
                   </div>
                 </RecordFormGroup>
               </RecordFormPage>
-            </DetailDrawer>
-            <DetailDrawer
-              open={drawer === "payment" && canPay(invoice)}
-              label="Tedarikçi ödemesi"
-              onClose={() => setDrawer(null)}
-            >
+              )}
+            />
+            <PageDialog
+              id={`${paymentFormId}-dialog`} title="Tedarikçi ödemesi" presentation="dialog" size="md"
+              open={transaction === "payment" && canPay(invoice)} onClose={closeTransaction} returnFocus={returnFocus.current}
+              trapFocus saveInDialogOnly className="invoice-transaction-dialog purchase-invoice-transaction-dialog"
+              status={null} ids={[paymentFormId]}
+              save={{ busy, disabledReason: paymentDisabledReason, label: "Ödeme kaydet", run: () => (document.getElementById(paymentFormId) as HTMLFormElement | null)?.requestSubmit() }}
+              renderOwned={() => (
               <RecordFormPage
                 variant="dialog"
-                className={`prf-embedded prf-payment-form${
-                  (method === "Cash" || method === "Bank transfer") && !eligibleAccounts.length
-                    ? " prf-save-blocked"
-                    : ""
-                }`}
+                className="prf-payment-form"
+                ownSave
+                formId={paymentFormId}
                 title="Tedarikçi Ödemesi"
                 mode="create"
                 busy={busy}
                 saveLabel="Ödeme kaydet"
                 onSubmit={createPayment}
-                onCancel={() => setDrawer(null)}
-                error={drawerError}
+                onCancel={closeTransaction}
+                error={error}
                 onDismissError={() => setError("")}
                 status={
                   <span>
@@ -1012,7 +1057,8 @@ export function PurchaseInvoiceModal({
                   </RecordFormGroup>
                 )}
               </RecordFormPage>
-            </DetailDrawer>
+              )}
+            />
           </>
         )
       )}

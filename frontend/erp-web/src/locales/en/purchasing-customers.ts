@@ -1,5 +1,14 @@
 /** English labels for the purchasing-customers screens. Keys are exact Turkish source texts as rendered (trimmed, single-spaced). */
 export const english: Record<string, string> = {
+  // Purchase document detail tabs
+  "İlgili Belgeler": "Related Documents", "Talep Bilgileri": "Request Information", "Teklif Bilgileri": "Quote Information",
+  "Bağlı belgeler": "Linked documents", "Talep ayrıntıları": "Request details", "Teklif ayrıntıları": "Quote details",
+  "Sipariş ayrıntıları": "Order details", "İrsaliye ayrıntıları": "Delivery note details",
+  "Bağlı belgeler yükleniyor…": "Loading linked documents…", "Bağlı belgeler yüklenemedi.": "Linked documents could not load.",
+  "Bağlı belge bulunmuyor.": "No linked document.", "Talebe bağlı belge yok.": "No documents linked to this request.",
+  "Teklif ayrıntısı yükleniyor…": "Loading quote details…", "Teklifte satır yok.": "There are no quote lines.",
+  "Mal kabuller ve alış faturaları": "Goods receipts and purchase invoices",
+  "Doğrulanamadı": "Could not be confirmed",
   // Shared / commercial contracts
   'İlgili kayıtlar': 'Related records', 'Listeyi yenile': 'Refresh list','Seçin': 'Select','Sipariş': 'Order', 'Hatayı kapat': 'Dismiss error', 'Sürüm': 'Version', 'İl': 'Province',
   '· değer geçmişi': '· value history', 'Müşteri kodu veya unvanıyla ara': 'Search by customer code or name',

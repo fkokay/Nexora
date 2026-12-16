@@ -1,6 +1,7 @@
 import { listRowAction } from './listRowMenu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageParamsOf, setPageParams } from '../pageNavigation';
 import catalog from './purchasingQuotesOperations.fixture.json';
 import { T, page, query, salesHarness } from './salesStandardHarness';
 
@@ -33,6 +34,7 @@ function respond(url: string, method: string, body?: string): unknown {
     if (path === '/api/purchasing/requests') return page([request]);
     if (path === `/api/purchasing/requests/${REQ}`) return { ...request, lines: [{ lineNumber: 1, stockCode: 'AMB-1', stockName: 'Koli 40x30', unitCode: 'ADET', quantity: 200 }] };
     if (path === '/api/customers') return page([supplier]);
+    if (path === '/api/customers/s1') return supplier;
     if (path === `/api/purchasing/supplier-quotes/${SQ1}`)
       return { ...quote, subtotal: 7000, discountTotal: 0, taxTotal: 1400, notes: 'Teslim 5 iş günü', baseCurrencyCode: 'TRY',
         lines: [{ stockCode: 'AMB-1', stockName: 'Koli 40x30', quantity: 200, unitPrice: 35, discountPercent: 0, vatPercent: 20, lineTotal: 8400 }], customFields: [] };
@@ -45,12 +47,12 @@ function respond(url: string, method: string, body?: string): unknown {
 }
 
 const h = salesHarness(KEY, api, catalog, respond);
-beforeEach(() => { api.mockReset(); localStorage.clear(); created = null; h.listen(); });
+beforeEach(() => { api.mockReset(); localStorage.clear(); created = null; setPageParams(KEY, {}); h.listen(); });
 afterEach(() => { h.reset(); cleanup(); });
 
 describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
-  it('is a v4 preview Liste standard that uses operations from the catalog fixture', () => {
-    expect(h.standard).toMatchObject({ screenKey: KEY, version: 4, stage: 'preview' });
+  it('is a v5 preview Liste standard that uses operations from the catalog fixture', () => {
+    expect(h.standard).toMatchObject({ screenKey: KEY, version: 5, stage: 'preview' });
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(h.standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
     expect((h.standard.definition.queries as unknown as { kind: string }[]).filter((item) => item.kind !== 'read').length).toBe(1);
@@ -76,6 +78,16 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
         .filter(p => p.get('pageSize') === '1' && p.get('search') === 'Ege');
       expect(new Set(filtered.map(p => p.get('status')))).toEqual(new Set(['Submitted', 'Selected', 'NotSelected']));
     }, T);
+  });
+
+  it('opens the existing form with the validated supplier from Cari Hesaplar and does not write', async () => {
+    setPageParams(KEY, { quoteSupplierId: supplier.id });
+    h.setup();
+    const opened = await h.dialog(/Yeni tedarik\u00e7i teklifi/);
+    const input = within(opened).getByLabelText('Tedarik\u00e7i') as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe(supplier.name), T);
+    expect(pageParamsOf(KEY).quoteSupplierId).toBeUndefined();
+    expect(h.writes()).toEqual([]);
   });
 
   it('Yeni teklif selects an approved request, supplier and line price, then posts to that request', async () => {
@@ -126,7 +138,10 @@ describe('Tedarikçi teklifleri standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(h.command('open'));
     const opened = await h.dialog(/Teklif · TT-0001/);
     await waitFor(() => expect(opened.textContent).toContain('AMB-1'), T);
-    expect(within(opened).getByRole('tab', { name: /Satırlar/ })).toBeTruthy();
+    expect(within(opened).getByRole('tab', { name: 'Teklif Bilgileri' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(within(opened).getByRole('tab', { name: 'İlgili Belgeler' }));
+    fireEvent.click(await within(opened).findByRole('button', { name: 'Siparişi aç' }, T));
+    await waitFor(() => expect(h.state.navigations[0]).toMatchObject({ page: 'purchase-order-document', params: { id: PO } }), T);
     expect(h.writes()).toEqual([]);
   });
 

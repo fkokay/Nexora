@@ -1,3 +1,4 @@
+import { ListSearchShortcutHint, LIST_SEARCH_SHORTCUT } from "./ListSearchShortcut";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { usePageCommands } from "../commands/CommandProvider";
@@ -150,7 +151,9 @@ export function ListToolbar({
             onChange={(event) => onSearchChange?.(event.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchLabel}
+            aria-keyshortcuts={LIST_SEARCH_SHORTCUT}
           />
+          <ListSearchShortcutHint />
         </form>
       )}
       {children}

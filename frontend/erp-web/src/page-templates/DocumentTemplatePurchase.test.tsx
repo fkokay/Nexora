@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../erpApi";
 import { DocumentTemplate } from "./DocumentTemplate";
@@ -9,6 +9,8 @@ vi.mock("../authApi", () => ({ authenticatedFetch: vi.fn() }));
 vi.mock("../confirmDialog", () => ({ confirmDialog: vi.fn(async () => true), promptDialog: vi.fn(async () => "gerekçe") }));
 const mockedApi = vi.mocked(api);
 const DRAFT = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+const SUP = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+const SECOND = "abc00000-0000-0000-a000-000000000001";
 const components: BelgeComponent[] = [
   { id: "baslik", type: "documentFields", props: { slot: "fields", fields: ["invoiceNumber", "supplierId", "invoiceDate", "dueDate", "currencyCode", "notes", "projectId"], labels: {} } },
   { id: "satirlar", type: "documentLines", props: { slot: "lines", columns: ["description", "quantity", "unitCode", "unitPrice", "vatRate", "total"], labels: {}, density: "normal" } },
@@ -33,6 +35,14 @@ describe("Satınalma belge modeli", () => {
   beforeEach(() => mockedApi.mockImplementation((async (url: string, _token?: string, init?: RequestInit) => {
     if (!url) return {};
     if (url === "/api/document-models/satinalma.fatura") return model;
+    if (url === "/api/document-models/satis.siparis" || url === "/api/document-models/satis.fatura") {
+      return { ...model, code: url.split("/").at(-1), fields: model.fields.map((field) => field.code === "supplierId"
+        ? { ...field, code: "customerId", label: "Müşteri", optionsOperation: "cari.listele" } : field) };
+    }
+    if (url === "/api/document-models/satinalma.siparis") return { ...model, code: "satinalma.siparis" };
+    if (url === "/api/purchasing/orders/custom-fields") return [];
+    if (url === `/api/customers/${SUP}`) return { id: SUP, code: "320.01.78", name: "Elbhafen", currencyCode: "EUR", isActive: true, type: "Both" };
+    if (url === `/api/customers/${SECOND}`) return { id: SECOND, code: "120.08.01", name: "Yalnız müşteri", currencyCode: "TRY", isActive: true, type: "Customer" };
     if (url.startsWith("/api/purchasing/standalone-invoices/suppliers?")) {
       return { items: [{ id: "ffffffff-ffff-ffff-ffff-ffffffffffff", code: "320.01.78", name: "Örnek Makine Ltd.", currencyCode: "EUR" }], totalCount: 1 };
     }
@@ -43,6 +53,47 @@ describe("Satınalma belge modeli", () => {
   }) as never));
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+  it.each(["satinalma.siparis", "satinalma.fatura"])("prefills the validated supplier and EUR without saving (%s)", async (document) => {
+    render(<DocumentTemplate document={document} layout={layoutDocumentTemplate(components)} orderId={null} createSupplierId={SUP} isPreview={false} title="Satınalma belgesi" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Tedarikçi" }).textContent).toContain("Elbhafen"));
+    expect((screen.getByLabelText(/Para birimi/) as HTMLInputElement).value).toBe("EUR");
+    expect(mockedApi.mock.calls.some(([, , init]) => init?.method && init.method !== "GET")).toBe(false);
+  });
+
+  it.each(["satis.siparis", "satis.fatura"])("prefills the validated sales customer and EUR without saving (%s)", async (document) => {
+    const salesComponents = components.map((c) => c.type === "documentFields" ? { ...c, props: { ...c.props,
+      fields: ["invoiceNumber", "customerId", "invoiceDate", "dueDate", "currencyCode", "notes", "projectId"] } } : c);
+    render(<DocumentTemplate document={document} layout={layoutDocumentTemplate(salesComponents)} orderId={null} createCustomerId={SUP} isPreview={false} title="Satış belgesi" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Müşteri" }).textContent).toContain("Elbhafen"));
+    expect((screen.getByLabelText(/Para birimi/) as HTMLInputElement).value).toBe("EUR");
+    expect(mockedApi.mock.calls.some(([, , init]) => init?.method && init.method !== "GET")).toBe(false);
+  });
+
+  it("waits for currency before the price editor is available", async () => {
+    const original = mockedApi.getMockImplementation()!;
+    let release!: (row: unknown) => void;
+    mockedApi.mockImplementation(((url: string, token?: string, init?: RequestInit) => url === `/api/customers/${SUP}`
+      ? new Promise((resolve) => { release = resolve; }) : original(url, token, init)) as never);
+    render(<DocumentTemplate document="satinalma.siparis" layout={layoutDocumentTemplate(components)} orderId={null} createSupplierId={SUP} isPreview={false} title="Satınalma siparişi" />);
+    await waitFor(() => expect(release).toBeTypeOf("function"));
+    expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
+    await act(async () => release({ id: SUP, code: "320.01.78", name: "Elbhafen", currencyCode: "EUR", isActive: true, type: "Supplier" }));
+    expect(await screen.findByRole("button", { name: "Kaydet" })).toBeTruthy();
+    expect((screen.getByLabelText(/Para birimi/) as HTMLInputElement).value).toBe("EUR");
+  });
+  it("does not apply a requester-only account or overwrite a saved/locally edited draft", async () => {
+    const props = { document: "satinalma.fatura", layout: layoutDocumentTemplate(components), isPreview: false, title: "Satınalma faturası" };
+    const view = render(<DocumentTemplate {...props} orderId={null} createSupplierId={SECOND} />);
+    await screen.findByText(/Tedarikçi otomatik seçilemedi/);
+    expect(screen.getByRole("button", { name: "Tedarikçi" }).textContent).not.toContain("Yalnız müşteri");
+    fireEvent.change(screen.getByLabelText("Tedarikçi fatura no *"), { target: { value: "KORU-77" } });
+    view.rerender(<DocumentTemplate {...props} orderId={null} createSupplierId={SUP} />);
+    await screen.findByText(/Açık taslak korunuyor/);
+    expect((screen.getByLabelText("Tedarikçi fatura no *") as HTMLInputElement).value).toBe("KORU-77");
+    view.rerender(<DocumentTemplate {...props} orderId={DRAFT} createSupplierId={SUP} />);
+    await screen.findByText(/^GF-77/);
+    expect(mockedApi.mock.calls.some(([path]) => path === `/api/customers/${SUP}`)).toBe(false);
+  });
   it("tedarikçiyi kod veya unvan ile aranan ayrı pencereden seçer", async () => {
     render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)} orderId={DRAFT} isPreview={false} title="Satınalma faturası" />);
     await screen.findByText(/^GF-77/);

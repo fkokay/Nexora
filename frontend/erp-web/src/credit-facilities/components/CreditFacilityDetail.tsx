@@ -440,7 +440,10 @@ export function CreditFacilityDetail({
                         · {effective.dayCountConvention}
                       </p>
                       <div className="dd-lines-wrap nx-record-grid-frame" role="region" aria-label={`${f.code} etkin faiz itfa planı`} tabIndex={0}>
-                        <table className="dd-lines">
+                        <AdvancedDataGrid gridId="finance.credit-facility.effective-interest" aria-label="Etkin faiz itfa planı"
+                          className="dd-lines" embedded workspaceSettings fillColumns hideSearch hideFilters hideColumnChooser
+                          hideExport hideExportCommand hidePivot externalPagination enableRowSelection={false}>
+                        <table>
                           <thead>
                             <tr>
                               <th scope="col">Tarih</th>
@@ -462,6 +465,7 @@ export function CreditFacilityDetail({
                             ))}
                           </tbody>
                         </table>
+                        </AdvancedDataGrid>
                       </div>
                       <p className="fh-note">{effective.note}</p>
                     </>

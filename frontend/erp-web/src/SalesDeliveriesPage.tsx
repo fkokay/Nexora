@@ -7,7 +7,7 @@ import {
   FilePlus2,
   X,
 } from "lucide-react";
-import type { GridExportActions } from "./AdvancedDataGrid";
+import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
 import { PageCommandsSlot, documentOpenCommands } from "./commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
 import type { MenuCommand, PageCommands } from "./commands/types";
@@ -59,7 +59,7 @@ import {
   type DeliveryLinePricing,
   type InvoicePriceLine,
 } from "./delivery-pricing/deliveryPricing";
-import { FreeTag, InvoiceAmountsAlert, InvoicePriceCells, PriceHeadCells, PriceReadCells, PricingStateTag } from "./delivery-pricing/DeliveryPricingCells";
+import { FreeTag, InvoiceAmountsAlert, InvoicePriceCells, PricingStateTag, priceHeadCells, priceReadCells } from "./delivery-pricing/DeliveryPricingCells";
 type BuiltInScreenLayoutField = AppTypes.BuiltInScreenLayoutField;
 type SalesCustomer = AppTypes.SalesCustomer;
 type SalesDeliverySummary = AppTypes.SalesDeliverySummary;
@@ -760,7 +760,7 @@ export function SalesDeliveriesScreen({
         </div>
       )}
       {detail && (
-          <DocumentSurface
+          <DocumentSurface compactHeading
             variant="detail"
             title="Satış irsaliyesi"
             code={detail.code}
@@ -801,7 +801,7 @@ export function SalesDeliveriesScreen({
               onChange={setDetailTab}
               tabs={[
                 { key: "information", label: "İrsaliye Bilgileri" },
-                { key: "invoice", label: "Fatura İşlemleri", count: detail.hasSalesInvoice ? 1 : 0 },
+                { key: "invoice", label: "İlgili Belgeler", count: detail.hasSalesInvoice ? 1 : 0 },
               ]}
             />
             {detailTab === "information" && <>
@@ -826,15 +826,15 @@ export function SalesDeliveriesScreen({
             </div>
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} extra={detail.warehouseName} />} />
-              <div className="dd-lines-wrap">
-                <table className="dd-lines" aria-label="İrsaliye satırları">
+              <div className="dd-lines-wrap tenant-page-embedded-grid">
+                <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={showPrices ? "sales-delivery-document-lines-priced" : "sales-delivery-document-lines"} key={detail.id} hideSearch hideFilters aria-label="İrsaliye satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
                       <th>Stok kartı</th>
                       <th className="dd-num">Sipariş satırı</th>
                       <th className="dd-num">Sevk miktarı</th>
-                      {showPrices && <PriceHeadCells gross />}
+                      {showPrices && priceHeadCells({ gross: true })}
                     </tr>
                   </thead>
                   <tbody>
@@ -852,7 +852,7 @@ export function SalesDeliveriesScreen({
                         <td className="dd-num">
                           {formatQuantity(line.quantity)} {line.unitCode}
                         </td>
-                        {showPrices && <PriceReadCells line={withLineAmounts(line)} gross />}
+                        {showPrices && priceReadCells({ line: withLineAmounts(line), gross: true })}
                       </tr>
                     ))}
                     {detail.lines.length === 0 && (
@@ -861,7 +861,7 @@ export function SalesDeliveriesScreen({
                       </tr>
                     )}
                   </tbody>
-                </table>
+                </AdvancedDataGrid>
               </div>
               {priced && (
                 <DetailLinesFooter
@@ -1017,8 +1017,8 @@ export function SalesDeliveriesScreen({
                 )}
                     <RecordFormGroup title="Fatura Satırları">
                     <InvoiceAmountsAlert missing={missingInvoiceAmounts(invoiceLines)} />
-                    <div className="customer-table-wrap sales-delivery-lines-wrap sales-rf-lines">
-                      <table className="customer-table">
+                    <div className="customer-table-wrap nx-record-grid-frame sales-delivery-lines-wrap sales-rf-lines">
+                      <table className="customer-table" aria-label="Fatura satırları">
                         <thead>
                           <tr>
                             <th>İrsaliye satırı</th>

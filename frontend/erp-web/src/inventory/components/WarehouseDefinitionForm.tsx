@@ -1,3 +1,4 @@
+import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { activeBooleanCell } from "../../list-page/BooleanCell";
 import { Fragment, type FormEvent, type ReactNode } from "react";
@@ -245,28 +246,32 @@ export function WarehouseDefinitionForm(p: Props) {
             ) : p.locations.length === 0 ? (
               <div className="empty-small">Bu depoda henüz konum yok.</div>
             ) : (
-              <table className="nx-def-subtable nx-record-grid-frame">
-                <thead>
-                  <tr>
-                    <th>Kod</th>
-                    <th>Ad</th>
-                    <th>Durum</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {locationTree(p.locations).map(({ row, depth }) => (
-                    <tr key={row.id}>
-                      <td className="nx-code">
-                        {depth ? <span style={{ paddingLeft: (depth - 1) * 12 }}>{`└ ${row.code}`}</span> : row.code}
-                      </td>
-                      <td>{row.name}</td>
-                      <td>
-                        {activeBooleanCell(row.isActive)}
-                      </td>
+              <div className="tenant-page-embedded-grid">
+                <AdvancedDataGrid className="warehouse-location-tree-grid" aria-label="Depo lokasyonları"
+                  embedded hideSearch hideColumnChooser hideFilters hidePivot hideExport hideExportCommand
+                  enableRowSelection={false} externalPagination hideFooter fillColumns>
+                  <thead>
+                    <tr>
+                      <th><span>Kod</span></th>
+                      <th><span>Ad</span></th>
+                      <th><span>Durum</span></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {locationTree(p.locations).map(({ row, depth }) => (
+                      <tr key={row.id}>
+                        <td className="nx-code">
+                          {depth ? <span style={{ paddingLeft: (depth - 1) * 12 }}>{`└ ${row.code}`}</span> : row.code}
+                        </td>
+                        <td>{row.name}</td>
+                        <td>
+                          {activeBooleanCell(row.isActive)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </AdvancedDataGrid>
+              </div>
             )}
             {p.onAddLocation && (
               <div className="nx-def-subtable-foot">

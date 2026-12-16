@@ -34,7 +34,7 @@ public sealed class PurchasingSystemPagesTests
     /// <summary>Current version per standard: quote creation was added as a request-backed dialog.</summary>
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 5, ["sales-purchase-quotes"] = 4, ["sales-purchasing"] = 9, ["sales-purchase-delivery-notes"] = 5,
+        ["sales-requests"] = 6, ["sales-purchase-quotes"] = 5, ["sales-purchasing"] = 10, ["sales-purchase-delivery-notes"] = 6,
     };
 
     /// <summary>Non-purchasing reads a purchasing standard may bind (pickers of the Faz 2 line forms).</summary>
@@ -52,8 +52,8 @@ public sealed class PurchasingSystemPagesTests
         ["sales-purchase-invoices"] = ["supplierId", "purchaseInvoiceId"],
         ["sales-purchase-quotes"] = [],
         ["sales-purchase-delivery-notes"] = ["purchaseOrderId"],
-        // Faz 2: the new order form reads no page param (it opens the created order in sales-purchasing).
-        ["purchase-order-document"] = [],
+        // The shared order form accepts no ID for creation; detail links pass the saved document ID.
+        ["purchase-order-document"] = ["id"],
         ["sales-purchase-invoice-entry"] = ["receiptId"],
     };
 
@@ -67,6 +67,7 @@ public sealed class PurchasingSystemPagesTests
             // Liste template (satın alma 1. dalga): "Talepsiz teklif" is gone; the request opens from the row action and the panel.
             ["talebiAcDugmesi"] = ("sales-requests", ["requestId={{liste.seciliSatir.purchaseRequestId}}"]),
             ["detayAc"] = ("sales-requests", ["requestId={{liste.seciliSatir.purchaseRequestId}}"]),
+            ["teklifTalebiAc"] = ("sales-requests", ["requestId={{teklif.rows[0].purchaseRequestId}}"]),
         },
         // Faz 2: Yeni sipariş opens purchase-order-document and Mal kabul oluştur is the receipt dialog; lot/serial
         // tracked receipts stay on the legacy screen (K2).
@@ -80,6 +81,7 @@ public sealed class PurchasingSystemPagesTests
         ["sales-purchase-delivery-notes"] = new()
         {
             ["malKabuluAcDugmesi"] = ("sales-purchase-receipts", ["receiptId={{liste.seciliSatir.purchaseReceiptId}}"]),
+            ["irsaliyeMalKabuluAc"] = ("sales-purchase-receipts", ["receiptId={{irsaliye.rows[0].purchaseReceiptId}}"]),
         },
     };
 

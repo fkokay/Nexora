@@ -39,6 +39,7 @@ export const permissionResourceLabels: Record<string, string> = {
   "erp.sales-deliveries": "Satış irsaliyeleri",
   "erp.sales-invoices": "Satış faturaları",
   "erp.customer-collections": "Cari tahsilatları",
+  "erp.account-closures": "Cari hesap kapatma",
   "erp.sales-returns": "Satış iadeleri",
   "erp.purchase-requests": "Satın alma talepleri",
   "erp.supplier-quotes": "Tedarikçi teklifleri",

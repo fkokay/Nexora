@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { AlertTriangle, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, CircleCheck, RotateCcw, Trash2 } from "lucide-react";
 import { localizedUiText } from "./locale";
 
 /**
@@ -11,7 +11,7 @@ import { localizedUiText } from "./locale";
  *
  * One <ConfirmDialogHost /> is mounted at the root (main.tsx); requests are queued and shown one at a time.
  */
-export type DialogTone = "danger" | "warning" | "default";
+export type DialogTone = "danger" | "warning" | "default" | "success";
 
 export type ConfirmOptions = {
   title: string;
@@ -109,7 +109,7 @@ function ConfirmDialogView({ current, onDone }: { current: Request; onDone: () =
     if (missing || mismatch) return;
     finish(true);
   }
-  const Icon = tone === "danger" ? Trash2 : tone === "warning" ? AlertTriangle : RotateCcw;
+  const Icon = tone === "danger" ? Trash2 : tone === "warning" ? AlertTriangle : tone === "success" ? CircleCheck : RotateCcw;
   return (
     <div
       className="workspace-confirm-backdrop app-confirm-backdrop"

@@ -869,3 +869,7 @@ html[data-theme="dark"] #root .hr-page .hr-status--muted { border-color: #34445c
 #root .app-shell .hr-page.list-v2 .hr-rp-table thead th { font-size: 11.5px; font-weight: 600; color: var(--nx-muted); background: var(--nx-table-head); }
 #root .app-shell .hr-page.list-v2 .hr-rp-table tfoot :is(th, td) { font-weight: 600; color: var(--nx-text); background: var(--nx-table-head); text-align: left; }
 #root .app-shell .hr-page.list-v2 .hr-rp-table tfoot td.nx-num { text-align: right; }
+
+#root .hr-page .hr-rp-grid { min-inline-size: 0; }
+#root .hr-page .hr-rp-grid > h3 { margin: 0 0 7px; font-size: 13px; font-weight: 650; }
+#root .hr-page .hr-rp-grid-total { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; border-top: 1px solid var(--nx-line); font-size: 12px; font-variant-numeric: tabular-nums; }

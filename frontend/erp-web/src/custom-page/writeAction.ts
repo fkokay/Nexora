@@ -9,7 +9,7 @@ export const PREVIEW_ERP_WRITE_BLOCKED = "Önizlemede kayıt yapılmaz; yayımla
 export const blockedInPreview = (isPreview: boolean, queries: readonly PageQueryDefinition[]) =>
   isPreview && queries.some((query) => query.operation !== undefined);
 
-export type WriteConfirm = { enabled: boolean; text?: string; title?: string; confirmLabel?: string; tone?: "danger" | "default" };
+export type WriteConfirm = { enabled: boolean; text?: string; title?: string; confirmLabel?: string; tone?: "danger" | "default" | "success" };
 export type WriteOutcome =
   | { ok: true; affectedRows: number; sonuc?: unknown }
   | { ok: false; cancelled: true }
@@ -51,9 +51,12 @@ export async function runWriteAction(opts: {
     if (confirm.enabled || isPreview) {
       const configured = confirm.enabled ? confirm.text ?? "" : "";
       const message = isPreview ? [configured, PREVIEW_WRITE_WARNING].filter(Boolean).join(" ") : configured;
+      const activate = query.kind === "update" && /\.(?:aktifEt|etkinlestir|adresAktifEt)$/.test(query.operation ?? "");
       const confirmed = await confirmDialog({
-        title: confirm.title ?? "Emin misiniz?", message: message || undefined, confirmLabel: confirm.confirmLabel ?? "Onayla", cancelLabel: "Vazgeç",
-        tone: isPreview ? "danger" : confirm.tone ?? "default",
+        title: confirm.title ?? (activate ? "Kayıt etkinleştirilsin mi?" : "Emin misiniz?"),
+        message: message || undefined,
+        confirmLabel: confirm.confirmLabel ?? (activate ? "Etkinleştir" : "Onayla"), cancelLabel: "Vazgeç",
+        tone: isPreview ? "danger" : activate ? "success" : confirm.tone ?? "default",
       });
       if (!confirmed) return { ok: false, cancelled: true };
     }

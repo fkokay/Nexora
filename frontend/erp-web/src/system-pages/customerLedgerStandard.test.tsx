@@ -248,7 +248,7 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(screen.getByText('Kayıtları göster 1–4 / Toplam 4')).toBeTruthy();
   });
 
-  it('a line with a document draws one Belgeye git › that opens its legacy screen in a new tab; a manual line draws none', async () => {
+  it('a line with a document draws one Belgeye git › that opens modern invoice detail in a new tab; a manual line draws none', async () => {
     const opened: WorkspaceOpenRequest[] = [];
     const listen = (event: Event) => opened.push((event as CustomEvent<WorkspaceOpenRequest>).detail);
     window.addEventListener(OPEN_PAGE_EVENT, listen);
@@ -265,7 +265,7 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
       fireEvent.click(within(collection).getByRole('button', { name: 'Satır işlemleri' }));
       fireEvent.click(screen.getByRole('menuitem', { name: /^Belgeye git\s*[>\u203a\u00bb]$/ }));
       await waitFor(() => expect(opened).toHaveLength(1), T);
-      expect(opened[0]).toMatchObject({ page: 'sales-invoices', params: { invoiceId: 'si1', tab: 'transactions' }, replace: false, legacy: true });
+      expect(opened[0]).toMatchObject({ page: 'sales-invoice-view', params: { id: 'si1', tab: 'transactions' }, replace: false });
     } finally {
       window.removeEventListener(OPEN_PAGE_EVENT, listen);
     }
@@ -289,7 +289,7 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
       fireEvent.click(payment);
       await waitFor(() => expect(opened).toHaveLength(2), T);
       for (const request of opened) expect(request).toMatchObject({
-        page: 'sales-purchase-invoices', params: { invoiceId: 'purchase-fixture' }, replace: false, legacy: true,
+        page: 'purchase-invoice-view', params: { id: 'purchase-fixture' }, replace: false,
       });
       expect(calls.every(({method}) => method === 'GET')).toBe(true);
     } finally {

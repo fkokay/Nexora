@@ -9,7 +9,7 @@ public static class CustomerBalanceEndpoints
     public static RouteGroupBuilder MapCustomerBalanceEndpoint(this RouteGroupBuilder customers)
     {
         customers.MapGet("/{id:guid}/balance", async (Guid id, ClaimsPrincipal principal, TenantDbContext db,
-            PlatformDbContext platformDb, CancellationToken cancellationToken) =>
+            PlatformDbContext platformDb, CancellationToken cancellationToken, bool includeLedgerTotals = false) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
             var userId = TryGetUserId(principal);
@@ -20,6 +20,20 @@ public static class CustomerBalanceEndpoints
             var customer = await query.SingleOrDefaultAsync(cancellationToken);
             if (customer is null) return Results.NotFound();
             var entries = db.CustomerLedgerEntries.Where(x => x.TenantId == tenantId && x.CustomerId == id);
+            if (includeLedgerTotals)
+            {
+                var asOf = BusinessDate.Today;
+                var currency = customer.CurrencyCode;
+                var totals = await entries.Where(x => x.CurrencyCode == currency && x.EntryDate <= asOf)
+                    .GroupBy(_ => 1).Select(g => new
+                    {
+                        Debit = g.Sum(x => x.Direction == CustomerLedgerDirection.Debit ? x.Amount : 0m),
+                        Credit = g.Sum(x => x.Direction == CustomerLedgerDirection.Credit ? x.Amount : 0m)
+                    }).SingleOrDefaultAsync(cancellationToken);
+                var debitTotal = totals?.Debit ?? 0m;
+                var creditTotal = totals?.Credit ?? 0m;
+                return Results.Ok(new { customerId = id, currencyCode = currency, debitTotal, creditTotal, balance = debitTotal - creditTotal });
+            }
             var debit = await entries.Where(x => x.Direction == CustomerLedgerDirection.Debit).SumAsync(x => (decimal?)x.Amount) ?? 0m;
             var credit = await entries.Where(x => x.Direction == CustomerLedgerDirection.Credit).SumAsync(x => (decimal?)x.Amount) ?? 0m;
             return Results.Ok(CustomerLedgerBalanceCalculator.Calculate(customer.CurrencyCode, debit, credit, customer.RiskLimit));

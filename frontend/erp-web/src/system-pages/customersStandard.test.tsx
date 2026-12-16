@@ -1,3 +1,4 @@
+import { openListRowMenu } from './listRowMenu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -31,7 +32,8 @@ const customer = (id: string, code: string, name: string, extra: Record<string, 
   phone: '0 332 000 00 00', email: 'info@ornek.test', website: null, contactName: 'Ali Veli', contactPhone: null, contactEmail: null,
   priceListCode: null, receivableAccountCode: '120.01', payableAccountCode: null, bankName: null, bankBranchCode: null, iban: null, ...extra,
 });
-const rows = () => [customer(C1, 'C-1001', 'FATİH KOKAY'), customer(C2, 'C-1002', 'ÖRNEK TEKSTİL', { type: 'Supplier', currencyCode: 'EUR', taxNumber: null })];
+let extraRows: ReturnType<typeof customer>[] = [];
+const rows = () => [customer(C1, 'C-1001', 'FATİH KOKAY'), customer(C2, 'C-1002', 'ÖRNEK TEKSTİL', { type: 'Supplier', currencyCode: 'EUR', taxNumber: null }), ...extraRows];
 
 type Call = { url: string; method: string; body?: string };
 let calls: Call[] = [];
@@ -122,7 +124,7 @@ const select = async (name: string, id: string) => {
 };
 
 beforeEach(() => {
-  calls = []; navigations = []; deletions = []; pendingListRead = null; deleteConflicts = new Set(); api.mockReset(); localStorage.clear();
+  calls = []; navigations = []; deletions = []; pendingListRead = null; extraRows = []; deleteConflicts = new Set(); api.mockReset(); localStorage.clear();
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
   window.addEventListener(RECORDS_DELETED_EVENT, onDeleted);
 });
@@ -147,6 +149,124 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(page?.getAttribute('data-flat-standard-list')).toBe(source === 'standard' ? KEY : null);
     expect(page?.querySelector('.list-template-filters > .tenant-page-filter-bar')).toBeTruthy();
     expect(page?.querySelectorAll('.list-template-indicators > article')).toHaveLength(source === 'standard' ? 0 : 4);
+  });
+
+  it('routes all five supplier documents and keeps sales actions exclusive to the appropriate parties', async () => {
+    const retail = '22222222-0000-0000-0000-000000000003';
+    extraRows = [customer(retail, 'C-1003', 'Ada Perakende', { type: 'Customer' })];
+    setup();
+    await screen.findByText('Ada Perakende', { selector: '.tenant-page-data-grid td' }, T);
+    expect(await menuNames()).not.toContain('Sat\u0131nalma teklifi');
+    await select('\u00d6RNEK TEKST\u0130L', C2);
+    const supplier = await menuNames();
+    const purchaseActions = [
+      ['Satınalma talebi', 'purchase-request-create', {}],
+      ['Satınalma teklifi', 'sales-purchase-quotes', { quoteSupplierId: C2 }],
+      ['Satınalma siparişi', 'purchase-order-document', { createSupplierId: C2 }],
+      ['Satınalma irsaliyesi', 'sales-purchase-delivery-notes', { deliverySupplierId: C2 }],
+      ['Satınalma faturası', 'purchase-invoice-document', { createSupplierId: C2 }],
+    ] as const;
+    expect(supplier).toEqual(expect.arrayContaining(purchaseActions.map(([label]) => label)));
+    expect(supplier).not.toContain('Sat\u0131\u015f teklifi');
+    expect(supplier).not.toContain('Yeni sipari\u015f');
+    for (const [label, page, params] of purchaseActions) {
+      fireEvent.click(await menuItem(new RegExp('^' + label + '$')));
+      await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page, params }), T);
+    }
+    await select('Ada Perakende', retail);
+    const buyer = await menuNames();
+    expect(buyer).toContain('Sat\u0131\u015f teklifi');
+    expect(buyer.filter((label) => label.startsWith('Satınalma'))).toEqual([]);
+    fireEvent.click(await menuItem(/^Sat\u0131\u015f teklifi$/));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-quote-create', params: { customerId: retail } }), T);
+    await select('FAT\u0130H KOKAY', C1);
+    expect(await menuNames()).toEqual(expect.arrayContaining([...purchaseActions.map(([label]) => label), 'Satış teklifi']));
+    expect(writes()).toEqual([]);
+  });
+
+  it('offers the proper quote from the row menu even when a different account is selected', async () => {
+    setup();
+    await select('FAT\u0130H KOKAY', C1);
+    const row = (await screen.findByText('\u00d6RNEK TEKST\u0130L', { selector: '.tenant-page-data-grid td' }, T)).closest('tr')!;
+    const menu = openListRowMenu(row);
+    expect(menu.queryByRole('menuitem', { name: 'Satış' })).toBeNull();
+    const purchase = menu.getByRole('menuitem', { name: 'Satınalma' });
+    expect(purchase.getAttribute('aria-expanded')).toBe('false');
+    expect(menu.queryByRole('menuitem', { name: 'Satınalma talebi' })).toBeNull();
+    fireEvent.click(purchase);
+    expect(within(menu.getByRole('menu', { name: 'Satınalma' })).getAllByRole('menuitem').map(item => item.textContent))
+      .toEqual(['Satınalma talebi', 'Satınalma teklifi', 'Satınalma siparişi', 'Satınalma irsaliyesi', 'Satınalma faturası']);
+    expect(menu.getByRole('menuitem', { name: 'Satınalma talebi' })).toBeTruthy();
+    expect(menu.getByRole('menuitem', { name: 'Satınalma siparişi' })).toBeTruthy();
+    expect(menu.getByRole('menuitem', { name: 'Satınalma faturası' })).toBeTruthy();
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Satınalma irsaliyesi' }));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'sales-purchase-delivery-notes', params: { deliverySupplierId: C2 } }), T);
+    expect(writes()).toEqual([]);
+  });
+
+  it('groups row actions and passes the clicked sales account to all five destinations', async () => {
+    const buyer = '22222222-0000-0000-0000-000000000003';
+    extraRows = [customer(buyer, 'C-1003', 'Ada Perakende', { type: 'Customer' })];
+    setup();
+    await select('ÖRNEK TEKSTİL', C2);
+    const row = (await screen.findByText('Ada Perakende', { selector: '.tenant-page-data-grid td' }, T)).closest('tr')!;
+    const routes = [
+      ['Satış talebi', 'sales-customer-request-create'],
+      ['Satış teklifi', 'sales-quote-create'],
+      ['Satış siparişi', 'sales-order-document'],
+      ['Satış irsaliyesi', 'sales-delivery-create'],
+      ['Satış faturası', 'sales-invoice-document'],
+    ] as const;
+    for (const [name, page] of routes) {
+      const menu = openListRowMenu(row);
+      expect(menu.queryByText('Cari kart', { exact: true })).toBeNull();
+      expect(menu.getByRole('menuitem', { name: 'Cari Hesap Hareketleri' })).toBeTruthy();
+      expect(menu.queryByRole('group', { name: 'Satınalma' })).toBeNull();
+      expect(menu.getByRole('group', { name: 'Silme' })).toBeTruthy();
+      const salesTrigger = menu.getByRole('menuitem', { name: 'Satış' });
+      expect(salesTrigger.getAttribute('aria-expanded')).toBe('false');
+      expect(menu.queryByRole('menuitem', { name })).toBeNull();
+      fireEvent.click(salesTrigger);
+      const sales = within(menu.getByRole('menu', { name: 'Satış' }));
+      expect(sales.getAllByRole('menuitem').map(item => item.textContent)).toEqual(routes.map(([label]) => label));
+      fireEvent.click(sales.getByRole('menuitem', { name }));
+      await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page, params: { customerId: buyer } }), T);
+    }
+    const buyerMenu = openListRowMenu(row);
+    fireEvent.click(buyerMenu.getByRole('menuitem', { name: 'Tahsilat' }));
+    fireEvent.click(within(buyerMenu.getByRole('menu', { name: 'Tahsilat' })).getByRole('menuitem', { name: 'Serbest Tahsilat' }));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'customer-free-receipt', params: { customerId: buyer } }), T);
+    fireEvent.click(openListRowMenu(row).getByRole('menuitem', { name: 'Cari Hesap Hareketleri' }));
+    await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'customer-ledger', params: { customerId: buyer } }), T);
+    const supplier = (await screen.findByText('ÖRNEK TEKSTİL', { selector: '.tenant-page-data-grid td' }, T)).closest('tr')!;
+    const supplierMenu = openListRowMenu(supplier);
+    expect(supplierMenu.getByRole('group', { name: 'Tahsilat' })).toBeTruthy();
+    expect(supplierMenu.getByRole('group', { name: 'Satınalma' })).toBeTruthy();
+    expect(supplierMenu.queryByRole('group', { name: 'Satış' })).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
+  it('opens standalone payment for any active clicked customer, supplier or mixed party', async () => {
+    const buyer = '22222222-0000-0000-0000-000000000003';
+    const inactive = '22222222-0000-0000-0000-000000000004';
+    extraRows = [customer(buyer, 'C-1003', 'Ada Perakende', { type: 'Customer' }),
+      customer(inactive, 'C-1004', 'Pasif Tedarik', { type: 'Supplier', isActive: false })];
+    setup();
+    await select('Ada Perakende', buyer);
+    for (const [label, id] of [['ÖRNEK TEKSTİL', C2], ['FATİH KOKAY', C1], ['Ada Perakende', buyer]] as const) {
+      const row = (await screen.findByText(label, { selector: '.tenant-page-data-grid td' }, T)).closest('tr')!;
+      const menu = openListRowMenu(row);
+      fireEvent.click(menu.getByRole('menuitem', { name: 'Ödeme' }));
+      fireEvent.click(within(menu.getByRole('menu', { name: 'Ödeme' })).getByRole('menuitem', { name: 'Serbest Ödeme' }));
+      await waitFor(() => expect(navigations.at(-1)).toMatchObject({ page: 'supplier-free-payment', params: { supplierId: id } }), T);
+    }
+    for (const label of ['Pasif Tedarik']) {
+      const row = (await screen.findByText(label, { selector: '.tenant-page-data-grid td' }, T)).closest('tr')!;
+      const menu = openListRowMenu(row);
+      expect(menu.queryByRole('group', { name: 'Ödeme' })).toBeNull();
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    }
+    expect(writes()).toEqual([]);
   });
 
   it('combines the separate sidebar code/title and header search, then resets both with type and status', async () => {
@@ -180,7 +300,7 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Sıfırla' }));
     await waitFor(() => {
       const params = query(gets('/api/customers').at(-1)!.url);
-      expect(Object.fromEntries(params)).toEqual({ page: '1', pageSize: '25' });
+      expect(Object.fromEntries(params)).toEqual({ page: '1', pageSize: '25', includeLedgerTotals: 'true' });
     }, T);
     expect((scoped as HTMLInputElement).value).toBe('');
     expect((heading as HTMLInputElement).value).toBe('');
@@ -381,13 +501,12 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(navigations[0]).toEqual({ page: 'customer-create', params: { customerId: C1, mode: 'view' }, replace: false, from: KEY });
   });
 
-  it('İşlemler opens the legacy sales screens with customerId and the ledger with the selected account', async () => {
+  it('İşlemler opens the sales order and ledger with the selected account', async () => {
     setup();
     await select('FATİH KOKAY', C1);
-    fireEvent.click(await menuItem(/Yeni sipariş/));
+    fireEvent.click(await menuItem(/Satış siparişi/));
     await waitFor(() => expect(navigations).toHaveLength(1), T);
-    // "Yeni sipariş" Belge sayfasını (sales-order-document) açar; Belge cari önerisi almaz.
-    expect(navigations[0]).toEqual({ page: 'sales-order-document', params: {}, replace: false, from: KEY });
+    expect(navigations[0]).toEqual({ page: 'sales-order-document', params: { customerId: C1 }, replace: false, from: KEY });
     // "Satış faturaları" ve "Adresler" düğmeleri kalktı (faturalar fatura listesinde cari süzgeciyle, adresler kartın Adresler sekmesinde).
     const names = await menuNames();
     expect(names.some((name) => /^Satış faturaları/.test(name))).toBe(false);
@@ -397,15 +516,27 @@ describe('Cari Hesaplar standart tanımı', { timeout: 30000 }, () => {
     expect(navigations[1]).toEqual({ page: 'customer-ledger', params: { customerId: C1 }, replace: false, from: KEY });
   });
 
-  it('sales document starts are disabled for a supplier', async () => {
-    setup();
-    await select('ÖRNEK TEKSTİL', C2);
+  it('does not offer purchase quote creation to non-admin users', async () => {
+    setup('TenantUser');
+    await select('\u00d6RNEK TEKST\u0130L', C2);
     expect(document.querySelector('.list-workspace-results .list-template-detail')).toBeNull();
-    const item = await menuItem(/Yeni sipariş/);
-    // Kabuk menüsünde pasif öğe `disabled` olur; nedeni başlıkta (title) yazar.
-    expect(item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true').toBe(true);
-    expect(item.getAttribute('title') ?? '').toContain('yalnız müşteri ve bayi kartlarında');
-    closeMenu();
+    const entries = await menuNames();
+    expect(entries).not.toContain('Sat\u0131nalma teklifi');
+    expect(entries).not.toContain('Sat\u0131\u015f teklifi');
+    expect(entries).toContain('Hesap hareketleri');
+  });
+
+  it('confirms an inactive card in the positive tone without writing on cancel', async () => {
+    const inactive = '22222222-0000-0000-0000-000000000009';
+    extraRows = [customer(inactive, 'C-1009', 'Pasif Tedarikçi', { type: 'Supplier', isActive: false })];
+    setup();
+    await select('Pasif Tedarikçi', inactive);
+    fireEvent.click(await menuItem(/^Etkinleştir$/));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Kayıt etkinleştirilsin mi?' }, T);
+    expect(dialog.classList.contains('is-success')).toBe(true);
+    expect(within(dialog).getByRole('button', { name: 'Etkinleştir' })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    expect(writes()).toEqual([]);
   });
 
   it('Pasife al asks first, then PUTs the source card with isActive false and no address', async () => {

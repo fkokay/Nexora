@@ -602,8 +602,10 @@ internal static partial class ErpOperationCatalog
         (string, object?)[] primaryAddressFixed = [("address.kind", "General"), ("address.isDefault", true)];
 
         yield return Read(CustomerModule, "cari.listele", "Cari kartlarını listele", customersRoute,
-            [Query("q", "text"), Query("codeOrName", "text"), Query("type", "text"), Query("status", "text"), .. paging],
-            List(customerColumns, "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
+            [Query("q", "text"), Query("codeOrName", "text"), Query("type", "text"), Query("status", "text"), Query("currencyCode", "text"), Query("includeLedgerTotals", "bool"), .. paging],
+            List([.. customerColumns, new ErpOperationColumn("ledgerBalanceText", "Cari bakiye", "text"),
+                new ErpOperationColumn("ledgerDebitText", "Cari borç", "text"),
+                new ErpOperationColumn("ledgerCreditText", "Cari alacak", "text")], "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
         yield return Read(CustomerModule, customerRead, "Cari kartı getir", customerRoute, [id], Record(cardColumns));
         // isActive is fixed (a new card is active); rowVersion belongs to updates, which take it from the source record.
         yield return Write(CustomerModule, "cari.olustur", "Cari kartı oluştur", "insert", "POST", customersRoute,
@@ -666,6 +668,8 @@ internal static partial class ErpOperationCatalog
         yield return Write(CustomerModule, "cari.adres.guncelle", "Cari adresini güncelle", "update", "PUT", addressRoute,
             [id, Route("addressId"), .. BodyParameters<CustomerAddressWriteRequest>(sourceBacked: false)], Record(addressColumns), null, null);
         // Döviz and fiyat listesi choices of the card (cari.guncelle/olustur keep accepting any valid code).
+        yield return Read(CustomerModule, "cari.listeDovizleri", "Görülebilir cari hesapların dövizleri", customersRoute + "/list-currency-options", [],
+            List(Columns<CustomerCurrencyOption>(), null));
         yield return Read(CustomerModule, "cari.dovizler", "Cari döviz seçenekleri", customersRoute + "/currency-options", [],
             List(Columns<CustomerCurrencyOption>(), null));
         yield return Read(CustomerModule, "cari.fiyatListeleri", "Cari fiyat listesi kodları", customersRoute + "/price-list-options", [],

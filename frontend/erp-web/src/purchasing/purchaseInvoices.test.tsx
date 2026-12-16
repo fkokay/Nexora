@@ -398,26 +398,73 @@ describe('Alış faturası document', () => {
     expect(reason('delete')).toContain('İşlenmiş belge silinemez — İşlemler › Faturayı iptal et');
     expect(reason('export')).toContain('Belge açıkken kullanılamaz');
     expect(enabled('refresh')).toBe(true);
-    // Flow: İşlendi (current); İptal only when voided.
-    const flow = document.querySelector<HTMLElement>('.doc-flow')!;
-    expect(flow.querySelector('[aria-current="step"]')?.textContent).toContain('İşlendi');
-    expect(flow.textContent).not.toContain('İptal');
-    expect(document.querySelector('.doc-surface-body .dd-tiles')).toBeNull();
-    expect(document.querySelector('.doc-surface-aside .dd-tiles')).not.toBeNull();
+    // A posted invoice shows one status in the header. The terminal flow remains on voided invoices.
+    expect(within(head).getAllByText('İşlendi', { exact: true })).toHaveLength(1);
+    expect(document.querySelector('.doc-flow')).toBeNull();
+    const summary = document.querySelector<HTMLElement>('.doc-surface-aside .purchase-invoice-metrics')!;
+    expect(Array.from(summary.querySelectorAll('dd'), (amount) => amount.textContent)).toEqual(['1.200,00 TRY', '800,00 TRY']);
     const totals = Array.from(document.querySelectorAll<HTMLElement>('.dd-totals > div')).map((item) => [
       item.querySelector('dt')?.textContent,
       item.querySelector('dd')?.textContent,
     ]);
     expect(totals).toContainEqual(['Ödenen', '400,00 TRY']);
     expect(totals).toContainEqual(['Kalan', '800,00 TRY']);
-    // Context panel: chain and supplier.
+    // Context panel: exact document chain; supplier stays in the main document.
     const chain = screen.getByRole('list', { name: 'Belge zinciri', hidden: true });
     expect(within(chain).getByText('SA-0007')).toBeTruthy();
     expect(within(chain).getByText('MK-pi2')).toBeTruthy();
     expect(within(chain).getByText('Bu fatura')).toBeTruthy();
-    expect(screen.getByText('Unvan').nextElementSibling?.textContent).toBe('Marmara Kimya');
+    expect(within(head).getByText('Marmara Kimya')).toBeTruthy();
     await runMenu('Ödeme ekle');
     expect(await screen.findByRole('dialog', { name: 'Tedarikçi ödemesi' })).toBeTruthy();
+  });
+
+  it('matches the invoice detail tabs and keeps supplier payment and return in single dialogs', async () => {
+    await openInvoice('pi2');
+    const surface = document.querySelector<HTMLElement>('.purchase-invoice-record')!;
+    const documentUi = within(surface);
+    const information = documentUi.getByRole('tab', { name: 'Fatura Bilgileri' });
+    const transactions = documentUi.getByRole('tab', { name: /Ödemeler ve İadeler/ });
+    expect(information.getAttribute('aria-selected')).toBe('true');
+    expect(documentUi.getByRole('table', { name: 'Fatura satırları' })).toBeTruthy();
+    expect(surface.querySelector('.doc-surface-head--compact .doc-surface-eyebrow')?.textContent).toBe('Alış faturası');
+    expect(surface.querySelector('.invoice-lines-no-tools .advanced-grid-search')).toBeNull();
+    expect(surface.querySelector('.invoice-lines-no-tools .advanced-grid-filters-menu')).toBeNull();
+    expect(surface.querySelector('.list-workspace-settings, .list-workspace-page-size')).toBeNull();
+    expect(surface.querySelector('.list-workspace-pager')).not.toBeNull();
+    expect(documentUi.queryByRole('table', { name: 'Tedarikçi ödemeleri' })).toBeNull();
+    expect(documentUi.queryByRole('dialog')).toBeNull();
+    information.focus();
+    fireEvent.keyDown(information, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(transactions);
+    expect(transactions.getAttribute('aria-selected')).toBe('true');
+    expect(documentUi.queryByRole('table', { name: 'Fatura satırları' })).toBeNull();
+    expect(within(documentUi.getByRole('table', { name: 'Tedarikçi ödemeleri' })).getByText('TO-1')).toBeTruthy();
+
+    expect(surface.querySelector('.list-workspace-settings, .list-workspace-page-size')).toBeNull();
+
+    const paymentAction = documentUi.getByRole('button', { name: 'Ödeme ekle' });
+    paymentAction.focus();
+    fireEvent.click(paymentAction);
+    const payment = documentUi.getByRole('dialog', { name: 'Tedarikçi ödemesi' });
+    expect(payment.getAttribute('aria-modal')).toBe('true');
+    expect(payment.classList.contains('is-drawer')).toBe(false);
+    expect(document.activeElement).toBe(within(payment).getByLabelText('Ödeme tarihi', { exact: false }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(documentUi.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(paymentAction);
+
+    overrides.set('/api/warehouses/w1/locations', () => []);
+    fireEvent.click(documentUi.getByRole('button', { name: 'İade oluştur' }));
+    const supplierReturn = documentUi.getByRole('dialog', { name: 'Alış iadesi' });
+    const save = within(supplierReturn).getByRole<HTMLButtonElement>('button', { name: 'İadeyi kaydet' });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(within(supplierReturn).getByRole('spinbutton', { name: 'STK-1 alış iade miktarı' }), { target: { value: '2' } });
+    expect(save.disabled).toBe(false);
+    fireEvent.click(within(supplierReturn.querySelector<HTMLElement>('.tenant-page-dialog-footer')!).getByRole('button', { name: 'Vazgeç' }));
+    expect(documentUi.queryByRole('dialog')).toBeNull();
+    expect(transactions.getAttribute('aria-selected')).toBe('true');
+    expect(apiMock.mock.calls.filter(([, , options]) => options?.method === 'POST')).toEqual([]);
   });
 
   it('an unpaid invoice can be cancelled from İşlemler (confirmation first); a voided one has no actions', async () => {

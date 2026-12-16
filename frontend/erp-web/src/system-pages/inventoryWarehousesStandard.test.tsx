@@ -223,7 +223,7 @@ describe('Depo Yönetimi standart tanımı', { timeout: 30000 }, () => {
     const passive = openRowMenu('Eski depo');
     expect(passive.queryByRole('menuitem', { name: 'Pasife al' })).toBeNull();
     fireEvent.click(passive.getByRole('menuitem', { name: 'Etkinleştir' }));
-    fireEvent.click(within(await screen.findByRole('alertdialog', {}, T)).getByRole('button', { name: 'Onayla' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog', {}, T)).getByRole('button', { name: 'Etkinleştir' }));
     await waitFor(() => expect(writes()).toHaveLength(2), T);
     expect(writes()[1]).toEqual({ method: 'POST', url: `/api/warehouses/${W3}/status`, body: '{"isActive":true,"confirmation":true}' });
   });

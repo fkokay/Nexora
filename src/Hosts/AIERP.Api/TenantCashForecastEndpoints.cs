@@ -40,8 +40,7 @@ public static class TenantCashForecastEndpoints
             var sales = await db.SalesInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesInvoiceStatus.Posted)
                 .Select(x => new { x.Id, x.Code, x.Customer.Name, x.CurrencyCode, x.InvoiceDate, x.GrandTotal, Terms = x.Customer.PaymentTermDays })
                 .ToListAsync(ct);
-            var collected = await db.CustomerCollectionAllocations.AsNoTracking()
-                .Where(x => x.TenantId == tenantId && x.CustomerCollection.Status == CustomerCollectionStatus.Posted)
+            var collected = await AccountClosureBalances.SalesSettlements(db, tenantId)
                 .GroupBy(x => x.SalesInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) })
                 .ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
             var salesReturns = await db.SalesReturns.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SalesReturnStatus.Posted)
@@ -50,8 +49,7 @@ public static class TenantCashForecastEndpoints
 
             var purchases = await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == PurchaseInvoiceStatus.Posted)
                 .Select(x => new { x.Id, x.Code, Counterparty = x.Supplier.Name, x.CurrencyCode, x.DueDate, x.GrandTotal }).ToListAsync(ct);
-            var paid = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SupplierPaymentStatus.Posted)
-                .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) })
+            var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId).GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.Amount) })
                 .ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
             var purchaseReturns = await db.SupplierReturns.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == SupplierReturnStatus.Posted)
                 .GroupBy(x => x.PurchaseInvoiceId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.GrandTotal) })

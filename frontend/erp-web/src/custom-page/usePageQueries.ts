@@ -109,7 +109,8 @@ export function usePageQueries(options: {
   /** Verilen okuma sorgularını (id) güncel parametrelerle hemen yeniden çalıştırır. */
   rerun: (queryIds: string[]) => void;
   /** Yazma sorgusunu çalıştırır; hata durumunda sunucu mesajıyla fırlatır. Önizlemede `confirmWrite` açık onayı taşır. */
-  runWrite: (query: PageQueryDefinition, values: Record<string, unknown>, confirmWrite?: boolean, cleared?: ReadonlySet<string>) => Promise<WriteResult>;
+  runWrite: (query: PageQueryDefinition, values: Record<string, unknown>, confirmWrite?: boolean, cleared?: ReadonlySet<string>,
+    omittedBodyFields?: ReadonlySet<string>) => Promise<WriteResult>;
   /** Okuma sorgusunu hemen çalıştırır ve sonucunu bekler; çalıştırılamazsa reddeder. */
   runRead: (queryId: string) => Promise<QueryState>;
   /** ERP işlemini doğrudan çağırır (yetki ve önizleme denetimi çağıranındır); JSON yanıtını döner. */
@@ -255,7 +256,8 @@ export function usePageQueries(options: {
     }
   };
 
-  const runOperationWrite = async (query: PageQueryDefinition, values: Record<string, unknown>, cleared?: ReadonlySet<string>): Promise<WriteResult> => {
+  const runOperationWrite = async (query: PageQueryDefinition, values: Record<string, unknown>, cleared?: ReadonlySet<string>,
+    omittedBodyFields?: ReadonlySet<string>): Promise<WriteResult> => {
     if (previewId) throw new Error("Önizlemede ERP yazma işlemi çalıştırılmaz.");
     const pending = operationOf(query);
     const op = pending instanceof Promise ? await pending : pending;
@@ -276,7 +278,7 @@ export function usePageQueries(options: {
     const row = sourceRow(op);
     const mismatch = sourceRecordError(op, values, row);
     if (mismatch) throw new Error(mismatch);
-    const request = buildOperationRequest(op, values, row, mapSourceRows(op), cleared);
+    const request = buildOperationRequest(op, values, row, mapSourceRows(op), cleared, omittedBodyFields);
     setStates((current) => ({ ...current, [query.name]: { ...(current[query.name] ?? emptyState(false)), fieldErrors: undefined } }));
     try {
       const json = await api<unknown>(request.url, token, operationInit(request));
@@ -350,9 +352,10 @@ export function usePageQueries(options: {
     const request = buildOperationRequest(op, values, null);
     try { return await api<unknown>(request.url, token, operationInit(request)); } catch (cause) { throw operationFailure(cause); }
   };
-  const runWrite = async (query: PageQueryDefinition, values: Record<string, unknown>, confirmWrite = false, cleared?: ReadonlySet<string>): Promise<WriteResult> => {
+  const runWrite = async (query: PageQueryDefinition, values: Record<string, unknown>, confirmWrite = false, cleared?: ReadonlySet<string>,
+    omittedBodyFields?: ReadonlySet<string>): Promise<WriteResult> => {
     if (query.catalogError) throw new Error(query.catalogError);
-    if (query.operation !== undefined) return runOperationWrite(query, values, cleared);
+    if (query.operation !== undefined) return runOperationWrite(query, values, cleared, omittedBodyFields);
     const result = await api<Partial<WriteResult>>(endpointFor(query), token, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(confirmWrite ? { parameters: values, confirmWrite: true } : { parameters: values }),

@@ -1,3 +1,4 @@
+import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { X } from "lucide-react";
 import { DocumentSurface } from "../../document-page/DocumentSurface";
 import { returnStatus } from "../../document-page/documentStatus";
@@ -88,8 +89,8 @@ export function ReturnDetailSurface({ detail, config, error, notice, onDismissEr
       </div>
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} />} />
-        <div className="dd-lines-wrap nx-record-grid-frame">
-          <table className="dd-lines" aria-label="İade satırları">
+        <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
+          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="trade-return-detail-lines" key={detail.id} aria-label="İade satırları">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
@@ -127,11 +128,11 @@ export function ReturnDetailSurface({ detail, config, error, notice, onDismissEr
                     {formatReturnAmount(line.taxAmount)}
                     <small>%{line.vatPercent}</small>
                   </td>
-                  <td className="dd-num">{formatReturnAmount(line.lineTotal)}</td>
+                  <td className="dd-num" data-grid-sort-value={line.lineTotal}>{formatReturnAmount(line.lineTotal)}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AdvancedDataGrid>
         </div>
         <DetailLinesFooter
           label="İade toplamları"

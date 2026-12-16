@@ -122,9 +122,15 @@ internal static class SystemPageUpdates
                 parameters.Add(new SystemPageUpdateParameters(query!, names));
             }
 
-            // Yalnız alt bileşen ekleyen ya da sorgu parametresi taşıyan (öğe eklemeyen) güncelleme set'siz olabilir; öteki her güncelleme en az bir set ister.
+            // Additive query updates can bring along the standard's hidden input for a newly bound parameter.
+            // They never replace an existing component or the tenant's existing parameter binding.
             var childrenOnly = children.Count > 0 && add.Count == 0 && appends.Count == 0;
-            var parameterUpdate = parameters.Count > 0 && add.Count == 0;
+            var parameterUpdate = parameters.Count > 0 && add.All(key =>
+                key.StartsWith("query:", StringComparison.Ordinal) ||
+                (key.StartsWith("component:", StringComparison.Ordinal)
+                    && Find(definition, key["component:".Length..]) is JsonObject input
+                    && input["type"]?.GetValue<string>() == "input"
+                    && input["props"]?["hidden"]?.GetValue<bool>() == true));
             if (sets.Count == 0 && !childrenOnly && !parameterUpdate) errors.Add($"{where}: en az bir set gerekli.");
 
             if (errors.Count == count)
@@ -158,7 +164,14 @@ internal static class SystemPageUpdates
         // Set'siz güncelleme, kopyada eksik alt bileşen ya da sorgu parametresi varsa uygulanır.
         if (update.Set.Count == 0)
             pending = update.Children.Any(group => Find(copy, group.Parent) is JsonObject && group.Ids.Any(id => Find(copy, id) is null))
-                || update.Parameters.Any(group => MissingParameters(copy, group).Any());
+                || update.Parameters.Any(group => MissingParameters(copy, group).Any())
+                || (update.Parameters.Count > 0 && update.Add.Any(key =>
+                    key.StartsWith("query:", StringComparison.Ordinal)
+                        ? FindQuery(copy, key["query:".Length..]) is null
+                        : key.StartsWith("component:", StringComparison.Ordinal) && Find(copy, key["component:".Length..]) is null))
+                || update.Append.Any(item => Find(copy, item.Component)?["props"] is JsonObject props
+                    && (props[item.Prop] is not JsonArray values || item.Values.Any(value => !values.Any(node =>
+                        node is JsonValue existing && existing.TryGetValue<string>(out var text) && text == value))));
         if (!pending) return false;
 
         foreach (var set in update.Set)

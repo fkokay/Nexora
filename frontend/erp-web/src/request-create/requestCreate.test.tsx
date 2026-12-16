@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandProvider } from "../commands/CommandProvider";
 import { ConfirmDialogHost } from "../confirmDialog";
-import { CLOSE_PAGE_EVENT, OPEN_PAGE_EVENT, type WorkspaceOpenRequest } from "../pageNavigation";
+import { CLOSE_PAGE_EVENT, OPEN_PAGE_EVENT, pageParamsOf, setPageParams, type WorkspaceOpenRequest } from "../pageNavigation";
 import RequestCreatePage from "./RequestCreatePage";
 import ContractCreatePage from "./ContractCreatePage";
 import { openRequestCreate, requestCreateKind, requestCreatePages, standardRequestCreateKind } from "./requestCreateNavigation";
@@ -21,11 +21,13 @@ const onOpen = (event: Event) => navigation.push((event as CustomEvent<Workspace
 const onClose = (event: Event) => closed.push((event as CustomEvent<{ page: string }>).detail.page);
 
 beforeEach(() => {
+  setPageParams(requestCreatePages.sales, {});
   navigation.length = 0; closed.length = 0; sessionStorage.clear(); api.mockReset();
   window.addEventListener(OPEN_PAGE_EVENT, onOpen); window.addEventListener(CLOSE_PAGE_EVENT, onClose);
   api.mockImplementation(async (url: string, _token: string, init?: RequestInit) => {
     if (url === "/api/custom-pages/erp-operations") return { operations: ["satis.talep.olustur", "satinalma.talep.olustur"].map(name => ({ name, allowed: true })) };
     if (init?.method === "POST") return { id: "saved", code: "ST-0001" };
+    if (url === "/api/customers/c1") return { ...client, type: "Customer", isActive: true };
     if (url.startsWith("/api/customers/")) return { items: url.includes("type=Both") ? [] : [client] };
     if (url.startsWith("/api/stock/items/?")) return { items: [stock] };
     if (url.startsWith("/api/stock/items/s1/units")) return { conversions: [{ id: "u2", unitCode: "PAK", factorToBase: 5, isActive: true }] };
@@ -52,6 +54,26 @@ async function canSubmit() {
 }
 
 describe("full-page entry workflows", () => {
+  it("prefills the exact customer from the accounts shortcut and does not submit", async () => {
+    setPageParams(requestCreatePages.sales, { customerId: "c1" });
+    render(getRequest("sales"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Müşteri/ }).textContent).toContain("Rota Makine"));
+    expect(pageParamsOf(requestCreatePages.sales)).toEqual({});
+    expect(posts()).toEqual([]);
+  });
+
+  it("keeps an existing browser request draft instead of replacing it with the shortcut", async () => {
+    sessionStorage.setItem("nexora.request-create.v1:company1:user1:sales", JSON.stringify({
+      code: "TALEP-42", date: "2026-12-16", due: "", description: "Korunacak metin",
+      party: null, project: null, lines: [{ key: "draft", stockItemId: "", quantity: "1" }], custom: {}
+    }));
+    setPageParams(requestCreatePages.sales, { customerId: "c1" });
+    render(getRequest("sales"));
+    await screen.findByText("Açık taslak korundu.");
+    expect(api.mock.calls.some(([path]) => path === "/api/customers/c1")).toBe(false);
+    expect(posts()).toEqual([]);
+  });
+
   it("maps only standard create actions, sets route parents, and opens a distinct tab", () => {
     expect(standardRequestCreateKind("sales-customer-requests", "yeniDugmesi", "yeniPenceresi")).toBe("sales");
     expect(standardRequestCreateKind("sales-requests", "yeniTalepDugmesi", "yeniTalepPenceresi")).toBe("purchase");

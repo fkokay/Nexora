@@ -40,6 +40,7 @@ export default function FxRevaluationVoucherDetail({
         <FinanceStudioGrid
           token={token}
           screenKey="finance-fx-revaluation-lines"
+          embedded
           defaults={financeGridDefaults["finance-fx-revaluation-lines"]}
         >
           <table className="customer-table">

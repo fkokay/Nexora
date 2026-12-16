@@ -1071,7 +1071,7 @@ export default function SalesInvoiceFromDeliveryDialog({
                   </label>
                 }
               >
-                <table className="dd-lines">
+                <table className="dd-lines nx-record-grid-frame">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>

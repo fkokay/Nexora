@@ -1,0 +1,140 @@
+#root .sales-invoice-record.doc-surface > .doc-surface-aside {
+  inline-size: clamp(266px, 19vw, 332px);
+  min-inline-size: 0;
+}
+#root .sales-invoice-record > .doc-surface-head {
+  position: static;
+}
+#root .app-shell .sales-invoice-record .dd-lines .dd-stock small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
+#root .sales-invoice-record :is(.dd-num, .dd-kv dd, .dd-totals dd) {
+  font-variant-numeric: tabular-nums;
+}
+#root .sales-invoice-record :is(.dd-num, .dd-totals dd) { white-space: nowrap; }
+#root .sales-invoice-record .dd-kv dd { min-inline-size: 0; }
+#root .sales-invoice-record .dd-kv dd:not(:has(button)) { white-space: nowrap; }
+#root .app-shell .sales-invoice-record .dd-lines-wrap.tenant-page-embedded-grid .advanced-grid {
+  border-inline: 0;
+  border-bottom: 0;
+  border-radius: 0;
+}
+#root .sales-invoice-record .tenant-page-embedded-grid .list-workspace-page-size > select + svg { display: none; }
+#root .sales-invoice-record .tenant-page-embedded-grid .list-workspace-settings summary::-webkit-details-marker { display: none; }
+#root .sales-invoice-record [data-nx-action-bar-slot] :is([data-command="filter"], [data-command="export"])[aria-disabled="true"] {
+  display: none;
+}
+#root .sales-invoice-record :is(.invoice-collections-wrap, .invoice-returns-wrap) {
+  max-block-size: none;
+  min-inline-size: 0;
+  overflow: visible;
+}
+#root .sales-invoice-record :is(.invoice-collections-wrap, .invoice-returns-wrap) .advanced-grid-scroll {
+  max-block-size: min(44vh, 360px);
+  overflow: auto;
+}
+
+:is(#root .app-shell, body) .tenant-page-dialog-backdrop:has(> .invoice-transaction-dialog) {
+  place-items: center;
+  padding: 12px;
+}
+:is(#root .app-shell, body) .tenant-page-dialog.invoice-transaction-dialog {
+  width: min(100%, 610px);
+  max-height: min(90dvh, 760px);
+  border-radius: 9px;
+}
+:is(#root .app-shell, body) .tenant-page-dialog.invoice-transaction-dialog[data-size="xl"] {
+  width: min(100%, 980px);
+}
+#root .invoice-transaction-dialog .tenant-page-dialog-body > * {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+#root .invoice-transaction-dialog .collection-form {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  background: transparent;
+}
+#root .invoice-transaction-dialog .collection-form .form-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+#root .invoice-transaction-dialog .collection-form .form-two > label { min-inline-size: 0; }
+#root .invoice-transaction-dialog .collection-form :is(input, select) { min-block-size: 36px; }
+#root .invoice-transaction-dialog .collection-form .modal-foot {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--nx-muted);
+  font-size: 12px;
+}
+#root .invoice-transaction-dialog .invoice-return-form .ledger-list {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+#root .invoice-transaction-dialog .invoice-return-form .ledger-list table { min-inline-size: 670px; }
+@media (min-width: 721px) {
+  #root .sales-invoice-record .tenant-page-embedded-grid .list-workspace-pager > .tenant-page-pager-range { margin-inline-start: auto; }
+}
+@media (max-width: 1060px) {
+  #root .sales-invoice-record.doc-surface > .doc-surface-aside { inline-size: auto; }
+}
+@media (max-width: 540px) {
+  #root .invoice-transaction-dialog .collection-form .form-two { grid-template-columns: minmax(0, 1fr); }
+}
+body .customer-picker-backdrop.invoice-transaction-picker { z-index: 1100; }
+
+@media (max-width: 540px) {
+  #root .invoice-transaction-dialog .invoice-return-form .ledger-list .customer-table {
+    display: block;
+    min-inline-size: 0;
+  }
+  #root .invoice-transaction-dialog .invoice-return-form .customer-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  #root .invoice-transaction-dialog .invoice-return-form .customer-table tbody { display: block; }
+  #root .invoice-transaction-dialog .invoice-return-form .customer-table tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 7px;
+    gap: 4px;
+    border-block-end: 1px solid var(--nx-line);
+  }
+  #root .invoice-transaction-dialog .invoice-return-form .customer-table tbody > tr:last-child { border-block-end: 0; }
+  #root .invoice-transaction-dialog .invoice-return-form .customer-table td {
+    min-inline-size: 0;
+    white-space: normal;
+    border: 0;
+    padding: 3px;
+  }
+  #root .invoice-transaction-dialog .invoice-return-form .customer-table td[data-mobile-label]::before {
+    content: attr(data-mobile-label);
+    display: block;
+    color: var(--nx-muted);
+    font-size: 11px;
+  }
+  #root .invoice-transaction-dialog .invoice-return-form .customer-table td:is(:first-child, :last-child) {
+    grid-column: 1 / -1;
+  }
+  #root .invoice-transaction-dialog .invoice-return-form .sales-return-line-inputs {
+    display: grid;
+    grid-template-columns: minmax(56px, .7fr) minmax(62px, 1fr) minmax(92px, 1.45fr);
+    gap: 5px;
+  }
+  #root .invoice-transaction-dialog .invoice-return-form .sales-return-line-inputs > * {
+    inline-size: 100%;
+    min-inline-size: 0;
+    margin: 0;
+  }
+}

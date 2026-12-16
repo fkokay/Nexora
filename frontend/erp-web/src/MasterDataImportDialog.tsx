@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import AdvancedDataGrid from "./AdvancedDataGrid";
 import { Download, FileSpreadsheet, Upload, X } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
 import "./master-data-import.css";
@@ -559,12 +560,14 @@ export default function MasterDataImportDialog({
                 firmadaki kayıtlarla sunucuda karşılaştırılır.
               </span>
             </div>
-            <div className="master-import-preview">
-              <table>
+            <div className="master-import-preview tenant-page-embedded-grid">
+              <AdvancedDataGrid className="master-import-preview-grid" aria-label="İçe aktarma önizlemesi"
+                embedded hideSearch hideColumnChooser hideFilters hidePivot hideExport hideExportCommand
+                enableRowSelection={false} externalPagination hideFooter fillColumns>
                 <thead>
                   <tr>
                     {settings.headers.slice(0, 6).map((header) => (
-                      <th key={header}>{header}</th>
+                      <th key={header}><span>{header}</span></th>
                     ))}
                   </tr>
                 </thead>
@@ -577,7 +580,7 @@ export default function MasterDataImportDialog({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </AdvancedDataGrid>
             </div>
           </>
         )}

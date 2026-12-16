@@ -283,8 +283,7 @@ internal static class RetailQuickSaleEndpoints
 
     private static async Task<decimal> Remaining(TenantDbContext db, SalesInvoice invoice, CancellationToken ct)
     {
-        var paid = await db.CustomerCollectionAllocations.AsNoTracking().Where(x => x.TenantId == invoice.TenantId && x.SalesInvoiceId == invoice.Id
-            && x.CustomerCollection.Status == CustomerCollectionStatus.Posted).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
+        var paid = await AccountClosureBalances.SalesSettlements(db, invoice.TenantId).Where(x => x.SalesInvoiceId == invoice.Id).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
         var returned = await db.SalesReturns.AsNoTracking().Where(x => x.TenantId == invoice.TenantId && x.SalesInvoiceId == invoice.Id
             && x.Status == SalesReturnStatus.Posted).SumAsync(x => (decimal?)x.GrandTotal, ct) ?? 0m;
         return Math.Max(0, invoice.GrandTotal - paid - returned);

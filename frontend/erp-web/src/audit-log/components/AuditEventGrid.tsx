@@ -12,6 +12,7 @@ type Props = {
   loading: boolean;
   /** Page-level toolbar element that hosts the grid's own tools. */
   toolbarContainer?: HTMLElement | null;
+  settingsContainer?: HTMLElement | null;
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
   onSelect: (id: number) => void;
 };
@@ -22,6 +23,7 @@ export function AuditEventGrid({
   selectedId,
   loading,
   toolbarContainer,
+  settingsContainer,
   exportActionsRef,
   onSelect,
 }: Props) {
@@ -31,6 +33,8 @@ export function AuditEventGrid({
         token={token}
         screenKey="audit-events"
         defaults={auditGridDefaults}
+        externalPagination
+        workspaceSettingsContainer={settingsContainer}
         hideSearch
         hideExport
         exportActionsRef={exportActionsRef}

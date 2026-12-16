@@ -335,7 +335,7 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
           }}
           onNew={openNewProvince}
         />
-        <section className="cld-panel cld-districts" aria-labelledby="cld-districts-title">
+        <section className="cld-panel cld-districts" data-nx-search-scope aria-labelledby="cld-districts-title">
           <header className="cld-panel-head">
             <div className="cld-panel-title">
               <h2 id="cld-districts-title">

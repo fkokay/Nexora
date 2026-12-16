@@ -46,6 +46,7 @@ internal static class TenantScreenViewEndpoints
         new("identityNumber", "T.C. kimlik no", false), new("taxOffice", "Vergi dairesi", false),
         new("riskLimit", "Risk limiti", false), new("parentCompanyName", "Ana firma", false),
         new("subsidiaryCount", "Bağlı firma sayısı", false), new("createdAt", "Oluşturulma tarihi", false),
+        new("ledgerBalanceText", "Cari Bakiye", false), new("ledgerDebitText", "Cari Borç", false), new("ledgerCreditText", "Cari Alacak", false),
         new("actions", "İşlemler", true, Fixed: true)
     ];
     private static readonly ScreenViewField[] CustomerDetailFields =

@@ -1,0 +1,48 @@
+.cari-bank-editor { padding: 0; min-width: 0; }
+.cari-bank-edit-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.cari-bank-edit-stack > * { grid-column: 1 / -1 !important; min-width: 0; }
+.cari-bank-heading, .cari-bank-dialog > header, .cari-bank-dialog footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px;
+}
+.cari-bank-heading h2, .cari-bank-dialog h2 {
+  display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--nx-text);
+}
+.cari-bank-heading > button { white-space: nowrap; flex-shrink: 0; }
+.cari-bank-editor .tenant-page-button:not(.is-primary), .cari-bank-dialog .tenant-page-button:not(.is-primary) {
+  border: 1px solid var(--nx-line); color: var(--nx-text); background: var(--nx-surface); box-shadow: none;
+}
+.cari-bank-editor .tenant-page-button:not(.is-primary):hover:not(:disabled), .cari-bank-dialog .tenant-page-button:not(.is-primary):hover:not(:disabled) {
+  background: var(--nx-line-soft);
+}
+.cari-bank-heading svg { flex-shrink: 0; color: var(--nx-muted); }
+.cari-bank-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; padding: 12px 14px; color: var(--nx-muted); font-size: 12px; }
+.cari-bank-error { color: var(--nx-bad); }
+.cari-bank-grid { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cari-bank-grid th, .cari-bank-grid td { padding: 8px 12px; text-align: start; border-block-start: 1px solid var(--nx-line); overflow-wrap: anywhere; }
+.cari-bank-grid th { color: var(--nx-muted); background: var(--nx-surface-2, var(--nx-line-soft)); font-size: 11px; font-weight: 600; }
+.cari-bank-grid tbody tr:nth-child(even) { background: var(--nx-surface-2, var(--nx-line-soft)); }
+.cari-bank-iban { font-variant-numeric: tabular-nums; }
+.cari-bank-status { border-radius: 4px; background: var(--nx-line-soft); color: var(--nx-muted); padding: 3px 6px; white-space: nowrap; }
+.cari-bank-status[data-primary] { color: var(--nx-primary-strong, var(--nx-text)); background: var(--nx-primary-soft); }
+.cari-bank-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.cari-bank-actions > button { min-height: 28px; padding: 4px 7px; font-size: 11px; }
+.cari-bank-dialog { width: min(470px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--nx-line); border-radius: 8px; color: var(--nx-text); background: var(--nx-surface); }
+.cari-bank-dialog::backdrop { background: rgba(10, 25, 47, .44); }
+.cari-bank-dialog > header { border-bottom: 1px solid var(--nx-line); }
+.cari-bank-dialog footer { justify-content: end; background: var(--nx-surface-2, var(--nx-line-soft)); border-top: 1px solid var(--nx-line); }
+.cari-bank-dialog footer .is-primary { background: var(--nx-brand-accent); color: var(--nx-brand-ink); }
+.cari-bank-form-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; padding: 14px; }
+.cari-bank-form-fields > label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
+.cari-bank-form-fields input:not([type="checkbox"]) { min-width: 0; min-height: 38px; padding: 7px 9px; border: 1px solid var(--nx-line); border-radius: 5px; background: var(--nx-surface); color: var(--nx-text); }
+.cari-bank-form-fields input:focus-visible { outline: 2px solid var(--nx-primary-strong, var(--nx-primary)); outline-offset: 1px; }
+.cari-bank-form-fields > .cari-bank-check { display: flex; align-items: center; gap: 7px; }
+.cari-bank-field-wide { grid-column: 1 / -1; }
+.cari-bank-error.cari-bank-field-wide { margin: 0; font-size: 12px; }
+@media (max-width: 610px) {
+  .cari-bank-grid thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cari-bank-grid, .cari-bank-grid tbody, .cari-bank-grid tr { display: block; }
+  .cari-bank-grid tr { border-block-start: 1px solid var(--nx-line); padding: 5px 0; }
+  .cari-bank-grid td { display: grid; grid-template-columns: minmax(76px, .4fr) minmax(0, 1fr); align-items: start; gap: 9px; border: 0; padding-block: 4px; }
+  .cari-bank-grid td::before { content: attr(data-label); color: var(--nx-muted); font-size: 11px; }
+  .cari-bank-grid .cari-bank-status { justify-self: start; }
+}

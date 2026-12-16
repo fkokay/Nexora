@@ -141,6 +141,8 @@ const actionFamilies: Record<string, string> = {
   "customer-address": "Cari adresi",
   "customer-location": "Cari adresi",
   "customer-collection": "Cari tahsilatı",
+  "account-closure": "Cari hesap kapatma",
+  "customer-bank-account": "Cari banka hesabı",
   "customer-custom-field": "Cari özel alanı",
   "customer-group": "Cari grubu",
   "customer-ledger": "Cari hesap hareketi",

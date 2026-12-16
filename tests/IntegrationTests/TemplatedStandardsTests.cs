@@ -24,9 +24,9 @@ public sealed class TemplatedStandardsTests
     }
 
     [Theory]
-    [InlineData("sales-orders", 11)]
+    [InlineData("sales-orders", 12)]
     [InlineData("sales-invoices", 7)]
-    [InlineData("sales-deliveries", 6)]
+    [InlineData("sales-deliveries", 7)]
     [InlineData("inventory-cost", 2)]
     [InlineData("inventory-tracking", 3)]
     public void Templated_standard_version_was_bumped(string key, int version) =>

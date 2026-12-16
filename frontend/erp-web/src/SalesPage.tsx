@@ -60,6 +60,7 @@ import type { CommandSpec, MenuCommand, PageCommands } from "./commands/types";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
 import PurchaseInvoiceEntryPage from "./PurchaseInvoiceEntryPage";
 import PurchaseSupplierQuotesPage from "./PurchaseSupplierQuotesPage";
+import "./purchasing/purchase-document-tabs.css";
 import StandaloneSupplierInvoiceDraftPage from "./StandaloneSupplierInvoiceDraftPage";
 import {
   api,
@@ -3414,7 +3415,7 @@ export function SalesPage({
         const isLatestRevision = quoteRevisions[quoteRevisions.length - 1]?.id === detail.id;
         const canRevise = !detail.hasSalesOrder && isLatestRevision;
         return (
-          <DocumentSurface
+          <DocumentSurface compactHeading
             variant="detail"
             title="Satış teklifi"
             eyebrow="Satış teklifi"
@@ -3483,8 +3484,8 @@ export function SalesPage({
               value={quoteDetailTab}
               onChange={setQuoteDetailTab}
               tabs={[
-                { key: "information", label: "Teklif bilgileri" },
-                { key: "revisions", label: "Geçmiş", count: quoteRevisions.length },
+                { key: "information", label: "Teklif Bilgileri" },
+                { key: "revisions", label: "İlgili Belgeler", count: quoteRevisions.length },
               ]}
             />
             {quoteDetailTab === "information" && (
@@ -3507,8 +3508,8 @@ export function SalesPage({
                     title="Satırlar"
                     meta={<SalesLinesMeta lines={detail.lines.length} extra={usesForeignCurrency ? undefined : detail.currencyCode} />}
                   />
-                  <div className="nx-record-grid-frame dd-lines-wrap">
-                    <table className="nx-record-grid-frame dd-lines" aria-label="Teklif satırları">
+                  <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
+                    <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={usesForeignCurrency ? "sales-quote-detail-lines-fx" : "sales-quote-detail-lines"} key={detail.id} hideSearch hideFilters aria-label="Teklif satırları">
                       <thead>
                         <tr>
                           <th className="dd-ix">#</th>
@@ -3566,7 +3567,7 @@ export function SalesPage({
                                   "—"
                                 )}
                               </td>
-                              <td className="dd-num">%{line.vatPercent}</td>
+                              <td className="dd-num" data-grid-sort-value={line.vatPercent}>%{line.vatPercent}</td>
                               <td className="dd-num">
                                 <b>{formatAmount(line.lineSubtotal - line.discountAmount)}</b>
                               </td>
@@ -3574,7 +3575,7 @@ export function SalesPage({
                           );
                         })}
                       </tbody>
-                    </table>
+                    </AdvancedDataGrid>
                   </div>
                   <DetailLinesFooter
                     label="Teklif toplamları"
@@ -3697,8 +3698,8 @@ export function SalesPage({
                   )
                 }
               >
-                <div className="nx-record-grid-frame dd-lines-wrap">
-                  <table className="nx-record-grid-frame dd-lines" aria-label="Revizyon geçmişi">
+                <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
+                  <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="sales-quote-revisions" key={detail.id} aria-label="Revizyon geçmişi">
                     <thead>
                       <tr>
                         <th>Revizyon</th>
@@ -3706,7 +3707,7 @@ export function SalesPage({
                         <th>Durum</th>
                         <th>Teklif tarihi</th>
                         <th className="dd-num">Genel toplam</th>
-                        <th className="dd-menu">
+                        <th className="dd-menu" data-grid-utility="menu">
                           <span className="dd-sr">İşlemler</span>
                         </th>
                       </tr>
@@ -3721,8 +3722,8 @@ export function SalesPage({
                           <td>
                             <DocumentStatusBadge status={salesQuoteStatus(revision.status)} />
                           </td>
-                          <td>{formatDate(revision.quoteDate)}</td>
-                          <td className="dd-num">{formatAmount(revision.grandTotal, revision.currencyCode)}</td>
+                          <td data-grid-sort-value={Number(revision.quoteDate.slice(0, 10).replaceAll("-", ""))}>{formatDate(revision.quoteDate)}</td>
+                          <td className="dd-num" data-grid-sort-value={revision.grandTotal}>{formatAmount(revision.grandTotal, revision.currencyCode)}</td>
                           <td className="dd-menu">
                             {revision.id === detail.id ? (
                               <span className="dd-muted">Açık</span>
@@ -3740,7 +3741,7 @@ export function SalesPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </AdvancedDataGrid>
                 </div>
               </DetailSection>
             )}
@@ -5394,6 +5395,10 @@ function PurchasingPanel({
         `/api/purchasing/orders/${id}`,
         token,
       );
+      if (detail?.id !== order.id) {
+        setPurchaseOrderTab("information");
+        setReceiptEditor(false);
+      }
       setDetail(order);
       setOrderFieldValues(
         Object.fromEntries(
@@ -5408,6 +5413,7 @@ function PurchasingPanel({
   }
   /** Opens the goods-receipt form of an open or partially received order (detail "Mal kabul ekle"). */
   function beginReceipt(order: PurchaseOrderDetail) {
+    setPurchaseOrderTab("related");
     const targetWarehouseId = warehouses.find((x) => x.isActive)?.id || "";
     setWarehouseId(targetWarehouseId);
     setReceiptProjectId(order.projectId || "");
@@ -5470,6 +5476,11 @@ function PurchasingPanel({
         `/api/purchasing/requests/${id}`,
         token,
       );
+      if (requestDetail?.id !== request.id) {
+        setPurchaseRequestTab("information");
+        setOpenQuoteLinesId(null);
+        setRequestValueHistoryField(null);
+      }
       setRequestDetail(request);
       setRequestFieldValues(
         Object.fromEntries(
@@ -5954,6 +5965,7 @@ function PurchasingPanel({
     request: PurchaseRequestDetail,
     quote?: PurchaseSupplierQuote,
   ) {
+    setPurchaseRequestTab("related");
     setConversionCode("");
     setConversionSupplierId(quote?.supplierId || "");
     setConversionDate(today);
@@ -6039,6 +6051,7 @@ function PurchasingPanel({
     }
   }
   function beginQuoteCapture(request: PurchaseRequestDetail) {
+    setPurchaseRequestTab("related");
     setQuoteCode("");
     setQuoteSupplierId("");
     setQuoteDate(today);
@@ -7369,6 +7382,8 @@ function PurchasingPanel({
   const purchaseGridExportRef = useRef<GridExportActions | null>(null);
   /** Supplier quote whose line prices are expanded in the request document. */
   const [openQuoteLinesId, setOpenQuoteLinesId] = useState<string | null>(null);
+  const [purchaseOrderTab, setPurchaseOrderTab] = useState<"information" | "related">("information");
+  const [purchaseRequestTab, setPurchaseRequestTab] = useState<"information" | "related">("information");
   // ---- List type and İşlem Çubuğu (Faz 4, mockup 07): the current row is the one the user chose; Aç / Enter / double
   // click / the number link open it. The page owns the bar while it is on screen; an open alış faturası owns its own.
   const busyReason = busy ? "Kaydediliyor…" : undefined;
@@ -7397,6 +7412,7 @@ function PurchasingPanel({
         label: "Mal kabul ekle",
         disabledReason: busyReason,
         run: () => {
+          setPurchaseOrderTab("related");
           if (!receiptEditor) beginReceipt(detail);
           focusReceiptForm();
         },
@@ -7406,8 +7422,8 @@ function PurchasingPanel({
     Object.assign(purchaseCommands, documentOpenCommands(() => void openRequest(requestDetail.id)));
     purchaseCommands.new = { run: () => void beginRequestCreate() };
     if (canDecideRequest(requestDetail)) {
-      purchaseMore.push({ id: "pr-approve", label: "Onayla", disabledReason: busyReason, run: () => { startDecision(requestDetail, true); focusRequestDecision(true); } });
-      purchaseMore.push({ id: "pr-reject", label: "Reddet", disabledReason: busyReason, run: () => { startDecision(requestDetail, false); focusRequestDecision(false); } });
+      purchaseMore.push({ id: "pr-approve", label: "Onayla", disabledReason: busyReason, run: () => { setPurchaseRequestTab("information"); startDecision(requestDetail, true); focusRequestDecision(true); } });
+      purchaseMore.push({ id: "pr-reject", label: "Reddet", disabledReason: busyReason, run: () => { setPurchaseRequestTab("information"); startDecision(requestDetail, false); focusRequestDecision(false); } });
     }
     if (role === "TenantAdmin" && requestDetail.status === "Approved")
       purchaseMore.push({
@@ -7415,6 +7431,7 @@ function PurchasingPanel({
         label: "Teklif ekle",
         disabledReason: busyReason,
         run: () => {
+          setPurchaseRequestTab("related");
           if (!quoteEditor) beginQuoteCapture(requestDetail);
           focusRequestDetailForm(".pr-detail-quotes");
         },
@@ -7425,6 +7442,7 @@ function PurchasingPanel({
         label: "Siparişe dönüştür",
         disabledReason: busyReason,
         run: () => {
+          setPurchaseRequestTab("related");
           if (!orderConversion) beginOrderConversion(requestDetail);
           focusRequestDetailForm(".pr-detail-conversion");
         },
@@ -7869,7 +7887,7 @@ function PurchasingPanel({
         const orderMoney = (value: number) => formatAmount(value, detail.currencyCode);
         const targetWarehouse = warehouses.find((x) => x.id === detail.targetWarehouseId);
         return (
-          <DocumentSurface
+          <DocumentSurface compactHeading
             variant="detail"
             title="Satınalma siparişi"
             code={detail.code}
@@ -7926,6 +7944,9 @@ function PurchasingPanel({
                 </button>
               </div>
             )}
+            <DetailTabs label="Sipariş ayrıntıları" value={purchaseOrderTab} onChange={setPurchaseOrderTab}
+              tabs={[{ key: "information", label: "Sipariş Bilgileri" }, { key: "related", label: "İlgili Belgeler", count: detail.receipts.length }]} />
+            <div className="purchase-document-tab-panel" role="tabpanel" aria-label="Sipariş Bilgileri" hidden={purchaseOrderTab !== "information"}>
             <div className="dd-box">
               <DetailInfoGrid
                 label="Sipariş üst bilgileri"
@@ -7939,8 +7960,8 @@ function PurchasingPanel({
             </div>
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} extra={detail.currencyCode} />} />
-              <div className="nx-record-grid-frame dd-lines-wrap">
-                <table className="nx-record-grid-frame dd-lines" aria-label="Sipariş satırları">
+              <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
+                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={"purchase-order-detail-lines"} key={detail.id} hideSearch hideFilters aria-label="Sipariş satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -7962,13 +7983,13 @@ function PurchasingPanel({
                         <td className="dd-num">
                           <span>{formatQuantity(line.quantity)}</span> <span>{line.unitCode}</span>
                         </td>
-                        <td className="dd-num">{formatQuantity(line.receivedQuantity)}</td>
-                        <td className="dd-num">{formatQuantity(line.remainingQuantity)}</td>
-                        <td className="dd-num">{orderMoney(line.lineTotal)}</td>
+                        <td className="dd-num" data-grid-sort-value={line.receivedQuantity}>{formatQuantity(line.receivedQuantity)}</td>
+                        <td className="dd-num" data-grid-sort-value={line.remainingQuantity}>{formatQuantity(line.remainingQuantity)}</td>
+                        <td className="dd-num" data-grid-sort-value={line.lineTotal}>{orderMoney(line.lineTotal)}</td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </AdvancedDataGrid>
               </div>
               <DetailLinesFooter
                 label="Sipariş toplamları"
@@ -8061,6 +8082,8 @@ function PurchasingPanel({
               </form>
               </DetailSection>
             )}
+            </div>
+            <div className="purchase-document-tab-panel" role="tabpanel" aria-label="İlgili Belgeler" hidden={purchaseOrderTab !== "related"}>
             <DetailSection
               title="Mal kabuller"
               count={detail.receipts.length}
@@ -8075,7 +8098,7 @@ function PurchasingPanel({
             >
               <AdvancedDataGrid
                 className="customer-table"
-                gridId="purchase-order-receipts"
+                gridId="purchase-order-receipts" embedded workspaceSettings
                 {...screenViewGridDefaults(visibleReceiptScreenFields)}
                 externalPagination
                 hideSearch
@@ -8397,11 +8420,12 @@ function PurchasingPanel({
               );
             })()}
             <p className="dd-muted">Alış faturası vade gününü tedarikçi kartından alır.</p>
+            </div>
           </DocumentSurface>
         );
       })()}
       {requestDetail && (
-          <DocumentSurface
+          <DocumentSurface compactHeading
             variant="detail"
             title="Satınalma talebi"
             code={requestDetail.code}
@@ -8457,6 +8481,10 @@ function PurchasingPanel({
                 </button>
               </div>
             )}
+            <DetailTabs label="Talep ayrıntıları" value={purchaseRequestTab} onChange={setPurchaseRequestTab}
+              tabs={[{ key: "information", label: "Talep Bilgileri" }, { key: "related", label: "İlgili Belgeler",
+                count: supplierQuotes.length + (requestDetail.purchaseOrderCode ? 1 : 0) }]} />
+            <div className="purchase-document-tab-panel" role="tabpanel" aria-label="Talep Bilgileri" hidden={purchaseRequestTab !== "information"}>
             <div className="dd-box">
               <DetailInfoGrid
                 label="Talep üst bilgileri"
@@ -8472,8 +8500,8 @@ function PurchasingPanel({
             </div>
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={requestDetail.lines.length} />} />
-              <div className="nx-record-grid-frame dd-lines-wrap">
-                <table className="nx-record-grid-frame dd-lines" aria-label="Talep satırları">
+              <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
+                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="purchase-request-detail-lines" key={requestDetail.id} hideSearch hideFilters aria-label="Talep satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -8495,7 +8523,7 @@ function PurchasingPanel({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </AdvancedDataGrid>
               </div>
               <div className="nx-record-grid-frame dd-lines-footer">
                 <div className="nx-record-grid-frame dd-lines-aside">
@@ -8512,6 +8540,188 @@ function PurchasingPanel({
               <div className="pr-detail-decision">
                 <DetailSection title="Talep kararı">{renderDecisionControls(requestDetail, "detail")}</DetailSection>
               </div>
+            )}
+            {requestDetail.customFields &&
+              requestDetail.customFields.length > 0 && (
+                <DetailSection
+                  title="Özel alanlar"
+                  description="Bu değerler satın alma talebiyle saklanır."
+                >
+                  {requestDetail.status === "Submitted" ? (
+                    <form onSubmit={saveRequestCustomFields}>
+                      <div className="form-two">
+                        {requestDetail.customFields.map((field) => (
+                          <label key={field.definitionId}>
+                            {field.label}
+                            {field.isRequired ? " *" : ""}
+                            <small>
+                              {field.code} · v{field.definitionVersion}
+                            </small>
+                            {field.dataType === "Boolean" ? (
+                              <select
+                                required={field.isRequired}
+                                value={requestFieldValues[field.code] || ""}
+                                onChange={(e) =>
+                                  setRequestFieldValues((current) => ({
+                                    ...current,
+                                    [field.code]: e.target.value,
+                                  }))
+                                }
+                              >
+                                <NativeSelectEmptyOption value={requestFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
+                                <option value="true">Evet</option>
+                                <option value="false">Hayır</option>
+                              </select>
+                            ) : (
+                              <input
+                                type={
+                                  field.dataType === "Decimal"
+                                    ? "number"
+                                    : field.dataType === "Date"
+                                      ? "date"
+                                      : "text"
+                                }
+                                step={
+                                  field.dataType === "Decimal"
+                                    ? "any"
+                                    : undefined
+                                }
+                                maxLength={
+                                  field.dataType === "Text"
+                                    ? field.maxLength
+                                    : undefined
+                                }
+                                required={field.isRequired}
+                                value={requestFieldValues[field.code] || ""}
+                                onChange={(e) =>
+                                  setRequestFieldValues((current) => ({
+                                    ...current,
+                                    [field.code]: e.target.value,
+                                  }))
+                                }
+                              />
+                            )}
+                          </label>
+                        ))}
+                      </div>
+                      <div className="requests-list">
+                        {requestDetail.customFields.map((field) => (
+                          <article
+                            className="request-row"
+                            key={field.definitionId}
+                          >
+                            <div className="request-info">
+                              <b>{field.label}</b>
+                              <small>{field.code}</small>
+                            </div>
+                            <button
+                              type="button"
+                              className="row-action"
+                              disabled={busy}
+                              onClick={() =>
+                                void openRequestValueHistory(field)
+                              }
+                            >
+                              Değer geçmişi
+                            </button>
+                          </article>
+                        ))}
+                      </div>
+                      <div className="modal-foot">
+                        <span>Onay sonrası alanlar değiştirilemez.</span>
+                        <button className="secondary" disabled={busy}>
+                          Alanları kaydet
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="requests-list">
+                      {requestDetail.customFields.map((field) => (
+                        <article
+                          className="request-row"
+                          key={field.definitionId}
+                        >
+                          <div className="request-info">
+                            <b>{field.label}</b>
+                            <small>
+                              {field.code} · v{field.definitionVersion}
+                            </small>
+                          </div>
+                          <span>{field.value || "—"}</span>
+                          <button
+                            type="button"
+                            className="row-action"
+                            disabled={busy}
+                            onClick={() => void openRequestValueHistory(field)}
+                          >
+                            Değer geçmişi
+                          </button>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                  {requestValueHistoryField && (
+                    <div className="pr-value-history">
+                      <div className="pr-value-history-head">
+                        <div>
+                          <b>
+                            {requestValueHistoryField.label} · değer geçmişi
+                          </b>
+                          <small>
+                            Geri yükleme yeni bir geçmiş kaydı oluşturur.
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          className="secondary small-button"
+                          onClick={() => setRequestValueHistoryField(null)}
+                        >
+                          Kapat
+                        </button>
+                      </div>
+                      <div className="requests-list">
+                        {requestFieldValueHistory.map((revision) => (
+                          <article className="request-row" key={revision.id}>
+                            <div className="request-info">
+                              <b>
+                                {revision.previousValue ?? "—"} →{" "}
+                                {revision.newValue ?? "—"}
+                              </b>
+                              <small>
+                                Tanım v{revision.definitionVersion} ·{" "}
+                                {new Date(revision.createdAt).toLocaleString(
+                                  "tr-TR",
+                                )}
+                              </small>
+                            </div>
+                            {requestDetail?.status === "Submitted" && (
+                              <button
+                                type="button"
+                                className="secondary small-button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void restoreRequestValueRevision(revision)
+                                }
+                              >
+                                Önceki değeri geri yükle
+                              </button>
+                            )}
+                          </article>
+                        ))}
+                        {requestFieldValueHistory.length === 0 && (
+                          <div className="empty-small">
+                            Bu alan için değişiklik geçmişi yok.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </DetailSection>
+              )}
+            </div>
+            <div className="purchase-document-tab-panel" role="tabpanel" aria-label="İlgili Belgeler" hidden={purchaseRequestTab !== "related"}>
+            {!requestDetail.purchaseOrderCode && supplierQuotes.length === 0 && requestDetail.status !== "Approved" && (
+              <p className="dd-empty">Talebe bağlı belge yok.</p>
             )}
             {requestDetail.status === "Ordered" &&
               requestDetail.purchaseOrderCode && (
@@ -8544,7 +8754,9 @@ function PurchasingPanel({
                 >
                   {supplierQuotes.length > 0 ? (
                     <div className="nx-record-grid-frame dd-lines-wrap">
-                      <table className="nx-record-grid-frame dd-lines pr-quotes" aria-label="Tedarikçi teklifleri">
+                      <AdvancedDataGrid className="dd-lines pr-quotes" aria-label="Tedarikçi teklifleri"
+                        gridId="purchase-request-supplier-quotes" key={requestDetail.id} embedded workspaceSettings clientWorkspaceFooter={{}}
+                        hideExport hideExportCommand hidePivot enableRowSelection={false}>
                         <thead>
                           <tr>
                             <th>Tedarikçi</th>
@@ -8562,8 +8774,7 @@ function PurchasingPanel({
                             const linesOpen = openQuoteLinesId === quote.id;
                             const values = quote.customFields.filter((field) => field.value);
                             return (
-                              <React.Fragment key={quote.id}>
-                                <tr>
+                                <tr key={quote.id}>
                                   <td className="pr-quote-supplier">
                                     <b>{quote.supplierName}</b>
                                     {values.length > 0 && (
@@ -8573,6 +8784,7 @@ function PurchasingPanel({
                                       type="button"
                                       className="pr-quote-lines-toggle"
                                       aria-expanded={linesOpen}
+                                      aria-controls={linesOpen ? `purchase-quote-lines-${quote.id}` : undefined}
                                       onClick={() => setOpenQuoteLinesId(linesOpen ? null : quote.id)}
                                     >
                                       Kalem fiyatlarını incele
@@ -8581,8 +8793,8 @@ function PurchasingPanel({
                                   <td className="nx-code">{quote.code}</td>
                                   <td>{formatDate(quote.quoteDate)}</td>
                                   <td>{quote.validUntil ? formatDate(quote.validUntil) : "Geçerlilik tarihi yok"}</td>
-                                  <td className="dd-num">{formatAmount(quote.grandTotal, quote.currencyCode)}</td>
-                                  <td className="dd-num">
+                                  <td className="dd-num" data-grid-sort-value={quote.grandTotal}>{formatAmount(quote.grandTotal, quote.currencyCode)}</td>
+                                  <td className="dd-num" data-grid-sort-value={quote.comparableGrandTotal ?? undefined}>
                                     {quote.comparableGrandTotal === null ? (
                                       "Baz para birimine çevrilemedi"
                                     ) : (
@@ -8613,10 +8825,20 @@ function PurchasingPanel({
                                       )}
                                   </td>
                                 </tr>
-                                {linesOpen && (
-                                  <tr className="pr-quote-lines-row">
-                                    <td colSpan={8}>
-                                      <table className="pr-quote-lines nx-record-grid-frame" aria-label={`${quote.code} kalem fiyatları`}>
+                            );
+                          })}
+                        </tbody>
+                      </AdvancedDataGrid>
+                    </div>
+                  ) : (
+                    <p className="dd-empty">
+                      Henüz tedarikçi teklifi kaydedilmedi.
+                    </p>
+                  )}
+                {supplierQuotes.filter((quote) => quote.id === openQuoteLinesId).map((quote) => (
+                  <div id={`purchase-quote-lines-${quote.id}`} key={quote.id} className="nx-record-grid-frame dd-lines-wrap">
+                    <DetailLinesHead title={`${quote.code} · Kalem fiyatları`} />
+                    <AdvancedDataGrid className="pr-quote-lines nx-record-grid-frame" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="purchase-request-supplier-quote-lines" key={quote.id} aria-label={`${quote.code} kalem fiyatları`}>
                                         <thead>
                                           <tr>
                                             <th>Kalem</th>
@@ -8640,25 +8862,13 @@ function PurchasingPanel({
                                                 {line.unitPrice.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                                               </td>
                                               <td className="dd-num">{line.vatPercent}%</td>
-                                              <td className="dd-num">{formatAmount(line.lineTotal)}</td>
+                                              <td className="dd-num">{formatAmount(line.lineTotal, quote.currencyCode)}</td>
                                             </tr>
                                           ))}
                                         </tbody>
-                                      </table>
-                                    </td>
-                                  </tr>
-                                )}
-                              </React.Fragment>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="dd-empty">
-                      Henüz tedarikçi teklifi kaydedilmedi.
-                    </p>
-                  )}
+                                      </AdvancedDataGrid>
+                  </div>
+                ))}
                 {quoteEditor && (
                   <form onSubmit={createSupplierQuote} className="pr-detail-form">
                     <div className="form-two">
@@ -9183,186 +9393,10 @@ function PurchasingPanel({
                   </DetailSection>
                 </div>
               )}
-            {requestDetail.customFields &&
-              requestDetail.customFields.length > 0 && (
-                <DetailSection
-                  title="Özel alanlar"
-                  description="Bu değerler satın alma talebiyle saklanır."
-                >
-                  {requestDetail.status === "Submitted" ? (
-                    <form onSubmit={saveRequestCustomFields}>
-                      <div className="form-two">
-                        {requestDetail.customFields.map((field) => (
-                          <label key={field.definitionId}>
-                            {field.label}
-                            {field.isRequired ? " *" : ""}
-                            <small>
-                              {field.code} · v{field.definitionVersion}
-                            </small>
-                            {field.dataType === "Boolean" ? (
-                              <select
-                                required={field.isRequired}
-                                value={requestFieldValues[field.code] || ""}
-                                onChange={(e) =>
-                                  setRequestFieldValues((current) => ({
-                                    ...current,
-                                    [field.code]: e.target.value,
-                                  }))
-                                }
-                              >
-                                <NativeSelectEmptyOption value={requestFieldValues[field.code] || ""} required={field.isRequired}>Seçin</NativeSelectEmptyOption>
-                                <option value="true">Evet</option>
-                                <option value="false">Hayır</option>
-                              </select>
-                            ) : (
-                              <input
-                                type={
-                                  field.dataType === "Decimal"
-                                    ? "number"
-                                    : field.dataType === "Date"
-                                      ? "date"
-                                      : "text"
-                                }
-                                step={
-                                  field.dataType === "Decimal"
-                                    ? "any"
-                                    : undefined
-                                }
-                                maxLength={
-                                  field.dataType === "Text"
-                                    ? field.maxLength
-                                    : undefined
-                                }
-                                required={field.isRequired}
-                                value={requestFieldValues[field.code] || ""}
-                                onChange={(e) =>
-                                  setRequestFieldValues((current) => ({
-                                    ...current,
-                                    [field.code]: e.target.value,
-                                  }))
-                                }
-                              />
-                            )}
-                          </label>
-                        ))}
-                      </div>
-                      <div className="requests-list">
-                        {requestDetail.customFields.map((field) => (
-                          <article
-                            className="request-row"
-                            key={field.definitionId}
-                          >
-                            <div className="request-info">
-                              <b>{field.label}</b>
-                              <small>{field.code}</small>
-                            </div>
-                            <button
-                              type="button"
-                              className="row-action"
-                              disabled={busy}
-                              onClick={() =>
-                                void openRequestValueHistory(field)
-                              }
-                            >
-                              Değer geçmişi
-                            </button>
-                          </article>
-                        ))}
-                      </div>
-                      <div className="modal-foot">
-                        <span>Onay sonrası alanlar değiştirilemez.</span>
-                        <button className="secondary" disabled={busy}>
-                          Alanları kaydet
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <div className="requests-list">
-                      {requestDetail.customFields.map((field) => (
-                        <article
-                          className="request-row"
-                          key={field.definitionId}
-                        >
-                          <div className="request-info">
-                            <b>{field.label}</b>
-                            <small>
-                              {field.code} · v{field.definitionVersion}
-                            </small>
-                          </div>
-                          <span>{field.value || "—"}</span>
-                          <button
-                            type="button"
-                            className="row-action"
-                            disabled={busy}
-                            onClick={() => void openRequestValueHistory(field)}
-                          >
-                            Değer geçmişi
-                          </button>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                  {requestValueHistoryField && (
-                    <div className="pr-value-history">
-                      <div className="pr-value-history-head">
-                        <div>
-                          <b>
-                            {requestValueHistoryField.label} · değer geçmişi
-                          </b>
-                          <small>
-                            Geri yükleme yeni bir geçmiş kaydı oluşturur.
-                          </small>
-                        </div>
-                        <button
-                          type="button"
-                          className="secondary small-button"
-                          onClick={() => setRequestValueHistoryField(null)}
-                        >
-                          Kapat
-                        </button>
-                      </div>
-                      <div className="requests-list">
-                        {requestFieldValueHistory.map((revision) => (
-                          <article className="request-row" key={revision.id}>
-                            <div className="request-info">
-                              <b>
-                                {revision.previousValue ?? "—"} →{" "}
-                                {revision.newValue ?? "—"}
-                              </b>
-                              <small>
-                                Tanım v{revision.definitionVersion} ·{" "}
-                                {new Date(revision.createdAt).toLocaleString(
-                                  "tr-TR",
-                                )}
-                              </small>
-                            </div>
-                            {requestDetail?.status === "Submitted" && (
-                              <button
-                                type="button"
-                                className="secondary small-button"
-                                disabled={busy}
-                                onClick={() =>
-                                  void restoreRequestValueRevision(revision)
-                                }
-                              >
-                                Önceki değeri geri yükle
-                              </button>
-                            )}
-                          </article>
-                        ))}
-                        {requestFieldValueHistory.length === 0 && (
-                          <div className="empty-small">
-                            Bu alan için değişiklik geçmişi yok.
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </DetailSection>
-              )}
             <p className="dd-muted">
               Onay, sipariş ve finans kaydı birbirinden ayrı adımlardır.
             </p>
+            </div>
           </DocumentSurface>
           )}
       {invoiceReceiptId && (
@@ -9953,7 +9987,7 @@ function SalesOrderModal({
   if (orderMore.length) orderCommands.more = orderMore;
   const orderMoney = (value: number) => formatAmount(value, order.currencyCode);
   return (
-    <DocumentSurface
+    <DocumentSurface compactHeading
       variant="detail"
       title="Satış siparişi"
       code={order.code}
@@ -10015,7 +10049,7 @@ function SalesOrderModal({
           onChange={setDetailTab}
           tabs={[
             { key: "information", label: "Sipariş Bilgileri" },
-            { key: "deliveries", label: "İrsaliye Geçmişi", count: deliveries.length },
+            { key: "deliveries", label: "İlgili Belgeler", count: deliveries.length },
           ]}
         />
         {detailTab === "information" && <>
@@ -10164,7 +10198,7 @@ function SalesOrderModal({
         <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={order.lines.length} extra={order.currencyCode} />} />
         <div className="dd-grid nx-record-grid-frame">
-          <AdvancedDataGrid className="customer-table quote-detail-table" gridId="sales-order-lines" {...screenViewGridDefaults(visibleOrderLineFields)} enableRowSelection={false}>
+          <AdvancedDataGrid className="customer-table quote-detail-table" gridId="sales-order-lines" hideSearch hideFilters hideExport hideExportCommand hidePivot embedded workspaceSettings clientWorkspaceFooter={{}} {...screenViewGridDefaults(visibleOrderLineFields)} enableRowSelection={false}>
             <thead>
               <ScreenViewGroupHeader fields={visibleOrderLineFields} />
               <tr>

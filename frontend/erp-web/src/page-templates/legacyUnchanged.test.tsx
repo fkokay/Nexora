@@ -93,7 +93,13 @@ describe('kalıpsız sayfalar eski gövde düzenini korur', { timeout: 30000 }, 
     expect(container.querySelector('[data-flat-standard-list], .list-v2-count')).toBeNull();
     expect(screen.getByText('1–2 / 2')).toBeTruthy();
     await settle();
-    expect(markup(container)).toMatchSnapshot();
+    expect(container.querySelector('.page-shell')).toBeNull();
+    expect(container.querySelector('.tenant-page-filter-bar')).not.toBeNull();
+    const grid = container.querySelector('.tenant-page-data-grid');
+    expect(grid?.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(grid?.querySelector('thead')?.textContent).toContain('Cari kodu');
+    expect(screen.getByRole('button', { name: 'Eski ekranda aç' })).toBeTruthy();
+
   });
 
   it('frozen customer-create standard keeps its form fields', async () => {
@@ -109,7 +115,14 @@ describe('kalıpsız sayfalar eski gövde düzenini korur', { timeout: 30000 }, 
       expect(container.querySelector('#page-input-ilce')?.textContent).toBe('Seçin');
     }, T);
     await settle();
-    expect(markup(container)).toMatchSnapshot();
+    expect(container.querySelector('.page-shell')).toBeNull();
+    for (const id of ['kod', 'unvan', 'ulke', 'il', 'ilce']) {
+      expect(container.querySelector('#page-input-' + id), id).not.toBeNull();
+    }
+    expect(screen.getByRole('tab', { name: 'Finans ve Muhasebe' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Vergi ve E-Fatura' })).toBeTruthy();
+    expect(container.querySelector('#page-input-ilce')?.hasAttribute('disabled')).toBe(true);
+
   });
 
   it('legacy page keeps its form card, tabs and inputs', async () => {

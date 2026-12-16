@@ -132,11 +132,12 @@ public static class DocumentListEndpoints
                 .Include(x => x.Lines).Include(x => x.CustomFieldValues)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (receipt is null) return Results.NotFound();
+            var settlements = AccountClosureBalances.PurchaseSettlements(db, tenantId);
             var invoice = await db.PurchaseInvoices.AsNoTracking().Where(x => x.TenantId == tenantId && x.PurchaseReceiptId == id && x.Status == PurchaseInvoiceStatus.Posted)
                 .Select(x => new
                 {
                     x.Id, x.Code, x.SupplierId, SupplierName = x.Supplier.Name, x.InvoiceDate, x.DueDate, x.CurrencyCode, x.Status, x.GrandTotal,
-                    Paid = x.Payments.Where(p => p.Status == SupplierPaymentStatus.Posted).Sum(p => (decimal?)p.Amount) ?? 0m,
+                    Paid = settlements.Where(p => p.PurchaseInvoiceId == x.Id).Sum(p => (decimal?)p.Amount) ?? 0m,
                     Returned = x.Returns.Where(r => r.Status == SupplierReturnStatus.Posted).Sum(r => (decimal?)r.GrandTotal) ?? 0m,
                     LineCount = x.Lines.Count, x.CreatedAt
                 }).FirstOrDefaultAsync(ct);

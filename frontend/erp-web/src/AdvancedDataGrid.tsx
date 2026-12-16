@@ -3,6 +3,7 @@ import {
   Children,
   cloneElement,
   isValidElement,
+  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -26,6 +27,7 @@ import { openModals, usePageCommands } from "./commands/CommandProvider";
 import { BulkActionBar, type BulkAction } from "./list-page/BulkActionBar";
 import { WORKSPACE_SELECTION_COLUMN_WIDTH } from "./list-page/listWorkspaceGeometry";
 import { PagedTableFooter } from "./custom-page/PagedTableFooter";
+import { CommerceDetailGridContext } from "./document-detail/CommerceDetailGridContext";
 import type { ShellAction } from "./page-templates/PageShell";
 
 type Operator =
@@ -70,6 +72,7 @@ type GridSettings = {
   hidden: number[];
   /** The viewer chose the visible columns: `hidden` wins over the page's `initialHidden` defaults. */
   hiddenSet?: boolean;
+  hiddenDefaultsKey?: string;
   widths: Record<number, number>;
   // "none" records that the viewer unpinned a column the tenant layout pins by default.
   pinned: Record<number, "left" | "right" | "none">;
@@ -88,6 +91,7 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   initialPinned?: Record<number, "left" | "right">;
   /** Columns hidden until the viewer shows them from the column chooser (list `optionalColumns`); a saved choice wins. */
   initialHidden?: number[];
+  newlyHiddenDefaults?: { key: string; indexes: number[] };
   minimumColumnWidths?: number[];
   fillColumns?: boolean;
   externalPagination?: boolean;
@@ -96,6 +100,8 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   inlineDraftRow?: { replaceKey?: string; requiredColumns: number[]; renderCell: (index: number, isFirst: boolean) => ReactNode; onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) => void };
   /** Compact grid embedded in a record, not a full-page list. */
   embedded?: boolean;
+  /** Page-owned leading action; renders in the grid toolbar before grid tools. */
+  toolbarLeading?: ReactNode;
   settingsContainer?: HTMLElement | null;
   clientWorkspaceFooter?: { refresh?: ShellAction; loading?: boolean; meta?: { label: string; value: string }[] };
   /** The page fixes the page size (list template `pageSize`): the "Rows per page" choice is hidden. Filters, search and sort still run over all rows before paging. */
@@ -402,6 +408,7 @@ function readSettings(key: string | null): GridSettings {
       order: indexes(saved.order),
       hidden: indexes(saved.hidden),
       hiddenSet: saved.hiddenSet === true || indexes(saved.hidden).length > 0,
+      hiddenDefaultsKey: typeof saved.hiddenDefaultsKey === "string" ? saved.hiddenDefaultsKey : undefined,
       widths,
       pinned,
       density,
@@ -531,6 +538,7 @@ export default function AdvancedDataGrid({
   initialColumnWidths,
   initialPinned,
   initialHidden,
+  newlyHiddenDefaults,
   minimumColumnWidths,
   fillColumns = false,
   externalPagination = false,
@@ -538,9 +546,9 @@ export default function AdvancedDataGrid({
   embedded = false,
   settingsContainer,
   clientWorkspaceFooter,
-  fixedPageSize,
+  fixedPageSize: providedPageSize,
   inlineDraftRow,
-  hideSearch = false,
+  hideSearch: providedHideSearch = false,
   enableRowSelection = true,
   selectable = false,
   bulkActions,
@@ -559,15 +567,21 @@ export default function AdvancedDataGrid({
   wrapToolbarTools = false,
   hideExport = false,
   hideCsv = false,
-  hideFilters = false,
+  hideFilters: providedHideFilters = false,
   hideExportCommand = false,
-  hideColumnChooser = false,
+  toolbarLeading,
+  hideColumnChooser: providedHideColumnChooser = false,
   hidePivot = false,
   pivotToggleRef,
   exportActionsRef,
   toolbarToggles,
   ...tableProps
 }: Props) {
+  const compactDetail = useContext(CommerceDetailGridContext);
+  const hideSearch = compactDetail || providedHideSearch;
+  const hideFilters = compactDetail || providedHideFilters;
+  const hideColumnChooser = compactDetail || providedHideColumnChooser;
+  const fixedPageSize = providedPageSize ?? (compactDetail && !serverData ? 25 : undefined);
   const tableElement = Children.toArray(children).find(
     (node) => asElement(node) && node.type === "table",
   ) as ReactElement<any> | undefined;
@@ -868,8 +882,12 @@ export default function AdvancedDataGrid({
     return utilityColumn === undefined ? order : [...order.filter((index) => index !== utilityColumn), utilityColumn];
   }, [settings.order, columns.length, utilityColumn]);
   // Previously saved layouts could hide the menu when it was still in the column chooser.
-  const hiddenIndexes = (settings.hiddenSet ? settings.hidden : (initialHidden ?? settings.hidden))
-    .filter((index) => !columns[index]?.dedicatedMenu);
+  const effectiveHidden = (value: GridSettings) => {
+    if (!value.hiddenSet) return initialHidden ?? value.hidden;
+    if (!newlyHiddenDefaults || value.hiddenDefaultsKey === newlyHiddenDefaults.key) return value.hidden;
+    return [...new Set([...value.hidden, ...newlyHiddenDefaults.indexes])];
+  };
+  const hiddenIndexes = effectiveHidden(settings).filter((index) => !columns[index]?.dedicatedMenu);
   const visibleColumns = columnOrder.filter(
     (index) => !hiddenIndexes.includes(index) || !!inlineDraftRow?.requiredColumns.includes(index),
   );
@@ -1192,7 +1210,7 @@ export default function AdvancedDataGrid({
       ...(pinnedSide(index) && !workspaceSettings
         ? { background: "var(--erp-surface, #fff)" }
         : {}),
-      ...(isHeader ? { top: columns[index]?.dedicatedMenu ? "auto" : 0, zIndex: pinnedSide(index) ? 5 : 4 } : {}),
+      ...(isHeader ? { ...(columns[index]?.dedicatedMenu ? { top: "auto" } : {}), zIndex: pinnedSide(index) ? 5 : 4 } : {}),
       ...(pinnedSide(index) && isHeader
         ? { background: "var(--erp-surface-soft, #f4f6f9)" }
         : {}),
@@ -1277,10 +1295,11 @@ export default function AdvancedDataGrid({
   }
   function toggleColumn(index: number) {
     setSettings((current) => {
-      const base = current.hiddenSet ? current.hidden : (initialHidden ?? current.hidden);
+      const base = effectiveHidden(current);
       return {
         ...current,
         hiddenSet: true,
+        hiddenDefaultsKey: newlyHiddenDefaults?.key ?? current.hiddenDefaultsKey,
         hidden: base.includes(index) ? base.filter((x) => x !== index) : [...base, index],
       };
     });
@@ -1302,7 +1321,7 @@ export default function AdvancedDataGrid({
       maxWidth: selectColumnWidth,
       position: "sticky",
       left: 0,
-      ...(isHeader ? { top: 0, zIndex: 6 } : { zIndex: 3 }),
+      zIndex: isHeader ? 6 : 3,
     };
   }
   function toggleRow(key: string, checked = !selected.has(key)) {
@@ -2360,6 +2379,7 @@ export default function AdvancedDataGrid({
   return (
     <div
       className={`advanced-grid ${settings.density} ${fullscreen ? "is-fullscreen" : ""}`}
+      data-commerce-detail={compactDetail || undefined}
       data-workspace-lines={workspaceSettings ? workspaceView.lines : undefined}
       data-workspace-columns={workspaceSettings ? workspaceView.alternateColumns : undefined}
       data-workspace-stripes={workspaceSettings ? workspaceView.striped : undefined}
@@ -2381,11 +2401,12 @@ export default function AdvancedDataGrid({
         document.body,
       )}
       {footerSettings && columnSettings && createPortal(columnSettings, footerSettings)}
-      {placeToolbar(
+      {!(compactDetail && hideSearch && hideFilters && hideExport && !toolbarLeading && !toolbarToggles?.length && !onImportRows && !onEditRows) && placeToolbar(
       <div
         className={`advanced-grid-toolbar${toolbarTarget ? " is-external" : ""}${toolsCollapsed ? ` ${collapsedToolsClass}` : ""}`}
         ref={toolbarRef}
       >
+        {toolbarLeading}
         {!hideSearch && (
           <label className="advanced-grid-search">
             <Search size={15} aria-hidden="true" />

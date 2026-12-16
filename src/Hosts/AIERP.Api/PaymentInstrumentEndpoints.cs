@@ -155,8 +155,7 @@ internal static class PaymentInstrumentEndpoints
                     && x.Status == CustomerCollectionStatus.Posted).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
                 var remainingInstrument = item.Amount - alreadyApplied;
                 if (request.Amount > remainingInstrument) return Results.Conflict(new { error = "Uygulama tutarı çek/senedin kalan tutarını aşamaz.", remainingInstrument });
-                var paid = await db.CustomerCollectionAllocations.Where(x => x.TenantId == tenantId && x.SalesInvoiceId == invoice.Id
-                    && x.CustomerCollection.Status == CustomerCollectionStatus.Posted).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
+                var paid = await AccountClosureBalances.SalesSettlements(db, tenantId).Where(x => x.SalesInvoiceId == invoice.Id).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
                 var returned = await db.SalesReturns.Where(x => x.TenantId == tenantId && x.SalesInvoiceId == invoice.Id && x.Status == SalesReturnStatus.Posted)
                     .SumAsync(x => (decimal?)x.GrandTotal, ct) ?? 0m;
                 var outstanding = Math.Max(0m, invoice.GrandTotal - paid - returned);
@@ -183,11 +182,11 @@ internal static class PaymentInstrumentEndpoints
                 var counterparty = await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == invoice.SupplierId, ct);
                 if (counterparty is null || !await CounterpartyMatchesAsync(db, item, counterparty.Id, counterparty.Name, tenantId, ct))
                     return Results.Conflict(new { error = "Çek/senet carisi fatura tedarikçisiyle eşleşmiyor veya eski kaydın unvanı birden fazla caride kullanılıyor." });
-                var alreadyApplied = await db.SupplierPayments.Where(x => x.TenantId == tenantId && x.Reference == InstrumentReference(item.Id)
+                var alreadyApplied = await db.SupplierPayments.Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId != null && x.Reference == InstrumentReference(item.Id)
                     && x.Status == SupplierPaymentStatus.Posted).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
                 var remainingInstrument = item.Amount - alreadyApplied;
                 if (request.Amount > remainingInstrument) return Results.Conflict(new { error = "Uygulama tutarı çek/senedin kalan tutarını aşamaz.", remainingInstrument });
-                var paid = await db.SupplierPayments.Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == invoice.Id && x.Status == SupplierPaymentStatus.Posted)
+                var paid = await AccountClosureBalances.PurchaseSettlements(db, tenantId).Where(x => x.PurchaseInvoiceId == invoice.Id)
                     .SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
                 var returned = await db.SupplierReturns.Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId == invoice.Id && x.Status == SupplierReturnStatus.Posted)
                     .SumAsync(x => (decimal?)x.GrandTotal, ct) ?? 0m;
@@ -309,7 +308,7 @@ internal static class PaymentInstrumentEndpoints
                 return Results.Conflict(new { error = "Bu durumdaki çek/senet karşılıksız işlemine alınamaz." });
             var activeApplications = item.Direction == PaymentInstrumentDirection.Receivable
                 ? await db.CustomerCollections.Where(x => x.TenantId == tenantId && x.Reference == InstrumentReference(item.Id) && x.Status == CustomerCollectionStatus.Posted).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m
-                : await db.SupplierPayments.Where(x => x.TenantId == tenantId && x.Reference == InstrumentReference(item.Id) && x.Status == SupplierPaymentStatus.Posted).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
+                : await db.SupplierPayments.Where(x => x.TenantId == tenantId && x.PurchaseInvoiceId != null && x.Reference == InstrumentReference(item.Id) && x.Status == SupplierPaymentStatus.Posted).SumAsync(x => (decimal?)x.Amount, ct) ?? 0m;
             if (activeApplications > 0m)
                 return Results.Conflict(new { error = "Enstrümanın faturalara uygulanmış tutarı var. Önce bağlı tahsilat/ödeme kayıtlarını iptal edin.", activeApplications });
             if (string.IsNullOrWhiteSpace(request.Note) || request.Note.Trim().Length > 500)

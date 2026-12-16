@@ -321,6 +321,7 @@ internal static class GeneralLedgerTransferEndpoints
         {
             var source = await db.CustomerCollections.Include(x => x.Customer).SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == sourceId);
             if (source is null) return SourceNotFound();
+            if (source.IsCounterpartyRefund) return Blocked("Para iadesinin yevmiye kaydı doğrudan oluşturulur.");
             if (source.Status != CustomerCollectionStatus.Posted)
                 return Blocked("İptal edilmiş tahsilat deftere aktarılamaz.");
             var baseCurrency = baseCurrencyCode;
@@ -349,9 +350,10 @@ internal static class GeneralLedgerTransferEndpoints
             var source = await db.SupplierPayments.Include(x => x.Supplier).Include(x => x.PurchaseInvoice)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == sourceId);
             if (source is null) return SourceNotFound();
+            if (source.IsCounterpartyRefund) return Blocked("Para iadesinin yevmiye kaydı doğrudan oluşturulur.");
             if (source.Status != SupplierPaymentStatus.Posted)
                 return Blocked("İptal edilmiş ödeme deftere aktarılamaz.");
-            var currencyCode = source.PurchaseInvoice.CurrencyCode;
+            var currencyCode = source.CurrencyCode;
             var baseCurrency = baseCurrencyCode;
             var exchangeRate = currencyCode == baseCurrency ? 1m
                 : await db.TenantExchangeRates.AsNoTracking().Where(x => x.TenantId == tenantId && x.CurrencyCode == currencyCode && x.RateDate <= source.PaymentDate)

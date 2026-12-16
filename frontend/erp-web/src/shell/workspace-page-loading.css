@@ -58,3 +58,73 @@
 .workspace-page-loading__row:nth-child(even) > i:first-child { inline-size: min(50%, 100px); }
 @keyframes nx-workspace-loading-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .workspace-page-loading__indicator > span { animation: none; } }
+
+/* Match the shape of a document, instead of showing a single bordered message. */
+.workspace-page-loading--document .workspace-page-loading__header {
+  gap: 10px;
+  margin-block-end: 12px;
+  min-block-size: 38px;
+}
+.workspace-page-loading__document-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 38px;
+  block-size: 38px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-surface);
+  color: var(--nx-text);
+}
+.workspace-page-loading--document .workspace-page-loading__indicator {
+  inline-size: 22px;
+  block-size: 22px;
+  background: transparent;
+}
+.workspace-page-loading--document .workspace-page-loading__indicator > span {
+  border-block-start-color: var(--nx-brand-accent);
+  border-inline-end-color: var(--nx-brand-accent);
+}
+.workspace-page-loading__document-body {
+  display: grid;
+  gap: 12px;
+}
+.workspace-page-loading__document-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-surface);
+}
+.workspace-page-loading__document-fields i {
+  display: block;
+  inline-size: 42%;
+  max-inline-size: 78px;
+  block-size: 7px;
+  margin-block-end: 7px;
+  border-radius: 3px;
+  background: var(--nx-line);
+}
+.workspace-page-loading__document-fields i + i {
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 32px;
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-control);
+  background: var(--nx-table-head);
+}
+.workspace-page-loading--document :is(.workspace-page-loading__preview-bar, .workspace-page-loading__row) {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  min-block-size: 36px;
+}
+@media (max-width: 600px) {
+  .workspace-page-loading__document-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-page-loading--document :is(.workspace-page-loading__preview-bar, .workspace-page-loading__row) {
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  }
+  .workspace-page-loading--document :is(.workspace-page-loading__preview-bar, .workspace-page-loading__row) > :last-child { display: none; }
+}

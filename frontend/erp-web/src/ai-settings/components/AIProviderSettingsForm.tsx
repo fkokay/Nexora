@@ -184,8 +184,10 @@ function OpenAIModelSettings({
       )}
       <details className="ai-model-comparison">
         <summary>{"GPT-6 model kar\u015f\u0131la\u015ft\u0131rmas\u0131"}</summary>
-        <div className="ai-model-comparison-scroll nx-record-grid-frame">
-          <AdvancedDataGrid>
+        <div className="ai-model-comparison-scroll tenant-page-embedded-grid">
+          <AdvancedDataGrid className="ai-model-comparison-grid" aria-label="GPT-6 model karşılaştırması"
+            embedded hideSearch hideColumnChooser hideFilters hidePivot hideExport hideExportCommand
+            enableRowSelection={false} externalPagination hideFooter fillColumns>
             <thead>
               <tr>
                 <th>Model</th>

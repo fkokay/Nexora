@@ -1,3 +1,4 @@
+import AdvancedDataGrid from "../../AdvancedDataGrid";
 import { useRef } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ListFooter } from "../../list-page/ListFooter";
@@ -186,9 +187,11 @@ export function HrPeriodReport({
             </p>
           ) : (
             <div className="hr-rp-body">
-              <div className="hr-rp-table">
-                <table>
-                  <caption>{tr("Personel ve puantaj", "Employees and attendance")}</caption>
+              <div className="hr-rp-grid tenant-page-embedded-grid">
+                <h3>{tr("Personel ve puantaj", "Employees and attendance")}</h3>
+                <AdvancedDataGrid className="hr-rp-data-grid" aria-label={tr("Personel ve puantaj", "Employees and attendance")}
+                  embedded hideSearch hideColumnChooser hideFilters hidePivot hideExport hideExportCommand
+                  enableRowSelection={false} externalPagination hideFooter fillColumns>
                   <thead>
                     <tr>
                       <th scope="col">{tr("Gösterge", "Measure")}</th>
@@ -205,11 +208,18 @@ export function HrPeriodReport({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </AdvancedDataGrid>
               </div>
-              <div className="hr-rp-table">
-                <table>
-                  <caption>{tr("İzin durumu kırılımı", "Leave status breakdown")}</caption>
+              <div className="hr-rp-grid tenant-page-embedded-grid">
+                <h3>{tr("İzin durumu kırılımı", "Leave status breakdown")}</h3>
+                <AdvancedDataGrid className="hr-rp-data-grid" aria-label={tr("İzin durumu kırılımı", "Leave status breakdown")}
+                  embedded hideSearch hideColumnChooser hideFilters hidePivot hideExport hideExportCommand
+                  enableRowSelection={false} externalPagination hideFooter fillColumns
+                  rowsSummary={!!summary.leaveStatuses.length && leaveTotals && <div className="hr-rp-grid-total" role="note">
+                    <strong>{tr("Toplam", "Total")}</strong>
+                    <span>{tr("Talep", "Requests")}: {number(leaveTotals.requests)}</span>
+                    <span>{tr("Talep edilen gün", "Requested days")}: {number(leaveTotals.days)}</span>
+                  </div>}>
                   <thead>
                     <tr>
                       <th scope="col">{tr("İzin durumu", "Leave status")}</th>
@@ -235,16 +245,7 @@ export function HrPeriodReport({
                       </tr>
                     )}
                   </tbody>
-                  {!!summary.leaveStatuses.length && leaveTotals && (
-                    <tfoot>
-                      <tr>
-                        <th scope="row">{tr("Toplam", "Total")}</th>
-                        <td className="nx-num">{number(leaveTotals.requests)}</td>
-                        <td className="nx-num">{number(leaveTotals.days)}</td>
-                      </tr>
-                    </tfoot>
-                  )}
-                </table>
+                </AdvancedDataGrid>
               </div>
             </div>
           )}

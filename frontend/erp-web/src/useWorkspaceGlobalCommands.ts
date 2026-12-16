@@ -1,3 +1,4 @@
+import { activeListSearch, LIST_SEARCH_SHORTCUT } from './list-page/ListSearchShortcut'
 import { useEffect, useRef, type RefObject } from 'react'
 import { useCommandRegistry } from './commands/CommandProvider'
 import { openModals, ownsModalShortcut } from './commands/modals'
@@ -50,6 +51,18 @@ export function useWorkspaceGlobalCommands(props: Props) {
           const { page, searchInputRef, onToggleSearch } = latest.current
           if (page === 'launcher') searchInputRef.current?.focus()
           else onToggleSearch()
+        },
+      }),
+      registry.registerGlobal({
+        id: 'workspace.list-search',
+        shortcut: LIST_SEARCH_SHORTCUT,
+        allowWhileTyping: true,
+        when: event => !event.defaultPrevented && !event.isComposing && !event.repeat && !latest.current.searchOpen
+          && Boolean(activeListSearch(latest.current.page)),
+        run: () => {
+          const input = activeListSearch(latest.current.page)
+          input?.focus()
+          input?.select()
         },
       }),
       registry.registerGlobal({ id: 'workspace.tab-next', shortcut: 'Ctrl+Tab', run: () => cycleTab(1) }),

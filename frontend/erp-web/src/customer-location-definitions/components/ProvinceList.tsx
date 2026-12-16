@@ -1,3 +1,4 @@
+import { ListSearchShortcutHint, LIST_SEARCH_SHORTCUT } from "../../list-page/ListSearchShortcut";
 import { Plus, Search } from "lucide-react";
 import type { CustomerLocationProvinceView } from "../../erp-types";
 
@@ -51,7 +52,9 @@ export function ProvinceList({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="İl ara"
             aria-label="İl ara"
+            aria-keyshortcuts={LIST_SEARCH_SHORTCUT}
           />
+          <ListSearchShortcutHint />
         </label>
         <select
           aria-label="Durum"

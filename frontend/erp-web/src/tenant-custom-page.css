@@ -649,3 +649,23 @@ html:not([data-theme="dark"]) #root .app-shell .tenant-custom-page .tenant-page-
 /* Form kartındaki seçim kutusu (İl, İlçe…) öteki alanlar gibi hücreyi kaplar; 220 px yalnız süzgeç satırında geçerli. */
 .tenant-page-form-card-cell .tenant-page-lookup.is-select .tenant-page-lookup-control,
 .tenant-page-dialog-body .tenant-page-lookup.is-select .tenant-page-lookup-control { width: 100%; }
+
+/* Account identity is already in the title; keep only the relevant statement facts. */
+.tenant-page-dialog.tenant-page-dialog--cash-statement[data-size="xl"] { width: min(1400px, 100%); }
+.tenant-page-dialog--cash-statement .cash-statement-facts {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius-card);
+  background: var(--nx-table-head);
+}
+.cash-statement-facts dt { color: var(--nx-muted); font-size: 11px; }
+.cash-statement-facts dd { margin: 3px 0 0; color: var(--nx-text); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tenant-page-dialog--cash-statement .tenant-page-embedded-grid { min-width: 0; }
+@media (max-width: 560px) {
+  .tenant-page-dialog--cash-statement .cash-statement-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

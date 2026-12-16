@@ -276,7 +276,9 @@ function AccountSummary({
     rows.set(line.accountId, row);
   }
   return (
-    <div className="table-scroll budget-account-summary nx-record-grid-frame">
+    <div className="budget-account-summary nx-record-grid-frame">
+      <AdvancedDataGrid gridId="finance.budget.account-summary" aria-label="Hesap özeti" embedded workspaceSettings fillColumns
+        hideSearch hideFilters hideColumnChooser hideExport hideExportCommand hidePivot externalPagination enableRowSelection={false}>
       <table>
         <thead>
           <tr>
@@ -317,6 +319,7 @@ function AccountSummary({
             })}
         </tbody>
       </table>
+      </AdvancedDataGrid>
     </div>
   );
 }

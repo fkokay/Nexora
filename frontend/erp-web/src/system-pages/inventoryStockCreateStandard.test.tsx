@@ -56,6 +56,7 @@ const rate = (percent: number, extra: Record<string, unknown> = {}) => ({ id: `v
 /** Varsayılan oranlar bilerek listenin ilk satırı değildir. */
 const standardRates = () => [rate(20), rate(18, { isDefaultSales: true }), rate(10, { isDefaultPurchase: true }), rate(8, { isActive: false })];
 let vatRates = standardRates();
+let unitConversions = [{ id: U1, unitCode: 'KOLI', factorToBase: 12 }];
 /** Kayıtlı S1 kartına eklenen alanlar. */
 let cardExtra: Record<string, unknown> = {};
 const onNavigate = (event: Event) => { navigations.push((event as CustomEvent<WorkspaceOpenRequest>).detail); };
@@ -73,7 +74,7 @@ function respond(url: string, method: string): unknown {
     if (path === '/api/stock/vat-rates') return vatRates;
     if (path === `/api/stock/items/${S1}`) return card(S1, 'KLM', 'Kalem', cardExtra);
     if (path === `/api/stock/items/${S2}`) return card(S2, 'DFT', 'Defter');
-    if (/^\/api\/stock\/items\/[^/]+\/units$/.test(path)) return { baseUnitCode: 'ADET', conversions: [{ id: U1, unitCode: 'KOLI', factorToBase: 12 }] };
+    if (/^\/api\/stock\/items\/[^/]+\/units$/.test(path)) return { baseUnitCode: 'ADET', conversions: unitConversions };
     if (/^\/api\/stock\/items\/[^/]+\/custom-fields$/.test(path)) {
       const value = path.includes(S2) ? 'Sarı' : 'Mavi';
       return [{ definitionId: 'd1', code: 'RENK', label: 'Renk', dataType: 'Text', maxLength: 40, definitionVersion: 1, isRequired: false, value }];
@@ -88,8 +89,15 @@ function respond(url: string, method: string): unknown {
       return created;
     }
     if (path === `/api/stock/items/${S1}` && method === 'PUT') return card(S1, 'KLM', 'Kalem');
-    if (/^\/api\/stock\/items\/[^/]+\/units$/.test(path) && method === 'POST') return { id: 'u-new', unitCode: 'PK', factorToBase: 6 };
-    if (/^\/api\/stock\/items\/[^/]+\/units\/[^/]+$/.test(path) && method === 'DELETE') return null;
+    if (/^\/api\/stock\/items\/[^/]+\/units$/.test(path) && method === 'POST') {
+      const created = { id: 'u-new', unitCode: 'PK', factorToBase: 6 };
+      unitConversions = [...unitConversions, created];
+      return created;
+    }
+    if (/^\/api\/stock\/items\/[^/]+\/units\/[^/]+$/.test(path) && method === 'DELETE') {
+      unitConversions = unitConversions.filter((item) => item.id !== path.split('/').at(-1));
+      return null;
+    }
     if (/^\/api\/stock\/items\/[^/]+\/custom-fields$/.test(path) && method === 'PUT') return [];
   }
   throw new Error(`unexpected ${method} ${url}`);
@@ -193,6 +201,7 @@ beforeEach(() => {
   definition = standard.definition;
   calls = []; failures = []; valuesGate = null; operations = catalog.operations; navigations = []; api.mockReset();
   vatRates = standardRates(); cardExtra = {};
+  unitConversions = [{ id: U1, unitCode: 'KOLI', factorToBase: 12 }];
   categories = [{ id: 'k1', name: 'Kırtasiye', isActive: true }, { id: 'k0', name: 'Eski', isActive: false }];
   window.addEventListener(OPEN_PAGE_EVENT, onNavigate);
 });
@@ -405,7 +414,9 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
   it('unit table adds and deletes conversions through the unit window', async () => {
     await openCard();
     fireEvent.click(tab('Birimler'));
-    await screen.findByText('KOLI', {}, T);
+    const grid = await screen.findByRole('table', { name: 'Birim dönüşümleri' }, T);
+    expect(grid.closest('.tenant-page-embedded-grid')).not.toBeNull();
+    await within(grid).findByText('KOLI', {}, T);
     fireEvent.click(screen.getByRole('button', { name: 'Birim ekle' }));
     const dialog = await screen.findByRole('dialog', { name: 'Birim ekle' }, T);
     await choose('yeniBirimKodu', /^PK/);
@@ -415,11 +426,14 @@ describe('Yeni stok kartı standart tanımı', { timeout: 30000 }, () => {
     expect(writes()[0]).toMatchObject({ method: 'POST', url: `/api/stock/items/${S1}/units` });
     expect(JSON.parse(writes()[0].body!)).toEqual({ unitCode: 'PK', factorToBase: 6 });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Birim ekle' })).toBeNull(), T);
-    fireEvent.click(screen.getByText('KOLI', { selector: '.tenant-page-data-grid td' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sil' }));
+    await within(grid).findByText('PK', {}, T);
+    const conversionRow = within(grid).getByText('KOLI').closest('tr')!;
+    fireEvent.click(within(conversionRow).getByRole('button', { name: 'Sil' }));
     fireEvent.click(within(await screen.findByRole('alertdialog', {}, T)).getByRole('button', { name: 'Onayla' }));
     await waitFor(() => expect(writes()).toHaveLength(2), T);
     expect(writes()[1]).toMatchObject({ method: 'DELETE', url: `/api/stock/items/${S1}/units/${U1}` });
+    await waitFor(() => expect(within(grid).queryByText('KOLI')).toBeNull(), T);
+    expect(within(grid).getByText('PK')).toBeTruthy();
   });
 
   it('tenant user gating', async () => {
