@@ -33,7 +33,7 @@ export function adaptQuoteWaitingFilter<T extends {
 export function QuoteWaitingSelect({ id, label, value, change }: {
   id: string; label: string; value: string; change: (value?: string) => void;
 }) {
-  return <div className="tenant-page-input tenant-page-input-select">
+  return <div className="tenant-page-input tenant-page-input-select sales-quote-waiting-filter">
     <label className="list-v2-filter" htmlFor={id}><span>{label}</span>
       <select id={id} value={value === "true" || value === "false" ? value : ""}
         onChange={(event) => {

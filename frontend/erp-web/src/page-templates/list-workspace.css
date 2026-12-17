@@ -655,6 +655,8 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
     }
     .list-workspace[data-full-width-toolbar][data-filters-open="true"] { grid-template-rows: auto auto minmax(0, 1fr); }
     .list-workspace-filters { max-height: min(220px, 40dvh); }
+    /* Satış Teklifleri has three controls; keep its native status choice above the mobile table toolbar. */
+    .list-workspace-filters:has(.sales-quote-waiting-filter) { max-height: min(270px, 45dvh); }
   }
 }
 
