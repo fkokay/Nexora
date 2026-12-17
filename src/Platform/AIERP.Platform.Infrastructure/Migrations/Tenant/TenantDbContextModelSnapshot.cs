@@ -18252,6 +18252,46 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                     b.ToTable("StockItemCustomFieldValueRevisions");
                 });
 
+            modelBuilder.Entity("AIERP.Platform.Domain.ServiceUnitTariff", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StockItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UnitCode")
+                        .HasMaxLength(8)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(8)");
+
+                    b.Property<Guid>("MeasureUnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PriceCurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<decimal?>("PurchaseListPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("SalesListPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("TenantId", "StockItemId", "UnitCode");
+
+                    b.ToTable("ServiceUnitTariffs", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceUnitTariffs_Prices", "([PurchaseListPrice] IS NOT NULL OR [SalesListPrice] IS NOT NULL) AND [PurchaseListPrice] >= 0 AND [SalesListPrice] >= 0");
+
+                            t.HasCheckConstraint("CK_ServiceUnitTariffs_UnitCode", "[UnitCode] IN ('SAAT', 'GUN')");
+                        });
+                });
+
             modelBuilder.Entity("AIERP.Platform.Domain.StockItemImage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -24094,6 +24134,16 @@ namespace AIERP.Platform.Infrastructure.Migrations.Tenant
                         .HasForeignKey("TenantId", "StockItemId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AIERP.Platform.Domain.ServiceUnitTariff", b =>
+                {
+                    b.HasOne("AIERP.Platform.Domain.StockItem", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StockItemId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

@@ -1781,6 +1781,7 @@ customers.MapPost("/{id:guid}/ledger/{entryId:guid}/reverse", async (Guid id, Gu
 
 var stockItems = app.MapGroup("/api/stock/items").RequireAuthorization();
 stockItems.MapStockItemImageEndpoints();
+if (builder.Configuration.GetValue<bool>(ServiceUnitTariffEndpoints.FeatureKey)) stockItems.MapServiceUnitTariffEndpoints();
 stockItems.MapStockBulkImportEndpoint();
 stockItems.MapGet("/{stockItemId:guid}/transactions", async (Guid stockItemId, ClaimsPrincipal principal, TenantDbContext db, int page = 1, int pageSize = 50, DateOnly? from = null, DateOnly? to = null) =>
 {

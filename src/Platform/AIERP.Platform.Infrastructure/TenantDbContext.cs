@@ -49,6 +49,21 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     {
         base.OnModelCreating(modelBuilder);
         AccountClosureModel.Configure(modelBuilder);
+        modelBuilder.Entity<ServiceUnitTariff>(e =>
+        {
+            e.ToTable("ServiceUnitTariffs", t =>
+            {
+                t.HasCheckConstraint("CK_ServiceUnitTariffs_UnitCode", "[UnitCode] IN ('SAAT', 'GUN')");
+                t.HasCheckConstraint("CK_ServiceUnitTariffs_Prices", "([PurchaseListPrice] IS NOT NULL OR [SalesListPrice] IS NOT NULL) AND [PurchaseListPrice] >= 0 AND [SalesListPrice] >= 0");
+            });
+            e.HasKey(x => new { x.TenantId, x.StockItemId, x.UnitCode });
+            e.Property(x => x.UnitCode).HasMaxLength(8).IsUnicode(false);
+            e.Property(x => x.PriceCurrencyCode).HasMaxLength(3).IsUnicode(false);
+            e.Property(x => x.PurchaseListPrice).HasPrecision(18, 4);
+            e.Property(x => x.SalesListPrice).HasPrecision(18, 4);
+            e.HasOne<StockItem>().WithMany().HasForeignKey(x => new { x.TenantId, x.StockItemId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<CustomerCollection>().Property<bool>("IsStandalone").HasDefaultValue(false);
         modelBuilder.Entity<SupplierPayment>().ToTable(t => t.HasCheckConstraint("CK_SupplierPayments_StandaloneAccount",
             "[PurchaseInvoiceId] IS NOT NULL OR [FinancialAccountId] IS NOT NULL"));
