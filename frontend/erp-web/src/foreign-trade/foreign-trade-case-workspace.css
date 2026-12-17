@@ -38,17 +38,11 @@ html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
   border-color: var(--trade-accent) !important;
   color: var(--nx-brand-ink) !important;
 }
-@media (min-width: 1050px) {
-  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands {
-    justify-content: flex-end;
-    gap: 8px;
-    padding-inline: 8px;
-  }
-  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands .page-shell-bar {
-    flex: 0 1 auto;
-    width: auto;
-    column-gap: 8px;
-  }
+/* Use the results toolbar's shared leading lane for Filter and New; the More group stays trailing. */
+#root .app-shell [data-foreign-trade-case-list] .list-workspace-commands > .page-shell-bar {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
 }
 @media (max-width: 760px) {
   #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filters {
