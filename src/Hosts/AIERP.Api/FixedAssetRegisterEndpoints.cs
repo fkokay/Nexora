@@ -34,7 +34,8 @@ public static class FixedAssetRegisterEndpoints
             if (assignedFrom is { } firstDay) query = query.Where(z => z.x.AssignedDate >= firstDay);
             if (assignedTo is { } lastDay) query = query.Where(z => z.x.AssignedDate <= lastDay);
             if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(z => z.e.PersonnelCode.Contains(term) || z.e.FullName.Contains(term) || z.a.AssetCode.Contains(term) || z.a.Name.Contains(term) || (z.x.Location != null && z.x.Location.Contains(term))); }
-            var p = Math.Max(1, page ?? 1); var size = Math.Clamp(pageSize ?? 25, 1, 100); var total = await query.CountAsync(ct);
+            var size = Math.Clamp(pageSize ?? 25, 1, 100); var p = Math.Clamp(page ?? 1, 1, int.MaxValue / size);
+            var total = await query.CountAsync(ct);
             var rows = await query.OrderByDescending(z => z.x.ReturnedDate == null).ThenBy(z => z.e.PersonnelCode).ThenBy(z => z.a.AssetCode).ThenBy(z => z.x.Id).Skip((p - 1) * size).Take(size)
                 .Select(z => new { assignmentId = z.x.Id, assetId = z.a.Id, employeeId = z.e.Id, personnelCode = z.e.PersonnelCode, employeeName = z.e.FullName, department = z.e.Department, employmentStatus = z.e.Status.ToString(), assetCode = z.a.AssetCode, assetName = z.a.Name, category = z.a.Category, assignedDate = z.x.AssignedDate, returnedDate = z.x.ReturnedDate, location = z.x.Location, netBookValueBase = z.a.AcquisitionCostBase - z.a.AccumulatedDepreciationBase, rowVersion = Convert.ToBase64String(z.x.RowVersion) }).ToListAsync(ct);
             return Results.Ok(new { items = rows, page = p, pageSize = size, totalCount = total });

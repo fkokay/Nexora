@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,55 @@ public sealed class FixedAssetRegisterIntegrationTests
         Assert.Equal(0, summary.RootElement.GetProperty("activeAssetsWithoutOpenAssignment").GetInt32());
         Assert.Equal(1400m, summary.RootElement.GetProperty("openNetBookValueBase").GetDecimal());
         Assert.Equal(1, summary.RootElement.GetProperty("terminatedEmployeeOpenAssignmentCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Assignment_lookups_share_the_read_permission_and_exclude_foreign_records()
+    {
+        await using var factory = await SeededFactoryAsync();
+        using var client = factory.CreateClient();
+        var reader = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var routes = new[] { "/api/fixed-assets/assignments", "/api/fixed-assets/assignments/employees", "/api/fixed-assets/assignments/filter-options" };
+        foreach (var endpoint in routes)
+        {
+            Assert.True(PlatformPermissionCatalog.TryResolve(endpoint, "GET", endpoint, new Dictionary<string, string?>(), Tenant, reader, "TenantUser", out var permission));
+            Assert.Equal("erp.fixed-assets.read", permission!.Permission.Code);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(endpoint)).StatusCode);
+        }
+        ErpOperationCatalogTests.SetIdentity(client, reader, "TenantUser");
+        foreach (var endpoint in routes)
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(endpoint)).StatusCode);
+        var foreignTenant = ErpOperationCatalogTests.TenantB;
+        var foreignStaff = new EmployeeRecord { TenantId = foreignTenant, PersonnelCode = "P-OTHER", FullName = "Foreign Person", Department = "Foreign department", HireDate = new(2020, 1, 1) };
+        var foreignAsset = new FixedAsset { TenantId = foreignTenant, AssetCode = "DV-B", Name = "Foreign asset", Category = "Foreign category", AcquisitionDate = new(2023, 1, 1), InServiceDate = new(2023, 1, 1), UsefulLifeMonths = 60 };
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.AddRange(foreignStaff, foreignAsset, new FixedAssetAssignment { TenantId = foreignTenant, AssetId = foreignAsset.Id, EmployeeId = foreignStaff.Id, AssignedDate = new(2024, 2, 1) });
+            await db.SaveChangesAsync();
+            var platform = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            platform.TenantPermissionRules.Add(new TenantPermissionRule
+            {
+                TenantId = Tenant, SubjectType = TenantPermissionSubjectType.User, SubjectUserId = reader,
+                PermissionCode = "erp.fixed-assets.read", ResourceType = "erp.fixed-assets", Effect = TenantPermissionEffect.Allow, IsActive = true
+            });
+            await platform.SaveChangesAsync();
+        }
+        foreach (var endpoint in routes)
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(endpoint)).StatusCode);
+        using var people = JsonDocument.Parse(await client.GetStringAsync(routes[1] + "?q=P-T"));
+        Assert.Equal(EmployeeTerminated, Assert.Single(people.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        using var foreign = JsonDocument.Parse(await client.GetStringAsync(routes[1] + "?employeeId=" + foreignStaff.Id));
+        Assert.Equal(0, foreign.RootElement.GetProperty("totalCount").GetInt32());
+        using var options = JsonDocument.Parse(await client.GetStringAsync(routes[2]));
+        Assert.Equal(new[] { "Makine", "Taşıt" }, options.RootElement.GetProperty("categories").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal("IT", Assert.Single(options.RootElement.GetProperty("departments").EnumerateArray()).GetString());
+        using var filtered = JsonDocument.Parse(await client.GetStringAsync(routes[0] + $"?employeeId={EmployeeTerminated}&employmentStatus=Terminated&category=Makine&assignedFrom=2024-02-01&assignedTo=2024-02-01&page=1&pageSize=1"));
+        Assert.Equal(1, filtered.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(EmployeeTerminated, Assert.Single(filtered.RootElement.GetProperty("items").EnumerateArray()).GetProperty("employeeId").GetGuid());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(routes[0] + "?assignedFrom=2024-03-01&assignedTo=2024-02-01")).StatusCode);
+        using var farPage = JsonDocument.Parse(await client.GetStringAsync(routes[0] + "?page=2147483647&pageSize=100"));
+        Assert.Empty(farPage.RootElement.GetProperty("items").EnumerateArray());
     }
 
     [Fact]
