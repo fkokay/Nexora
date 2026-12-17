@@ -266,6 +266,11 @@ const foreignTradeRowMenu = [
   { id: "iptalDugmesi", icon: Ban, group: "danger", query: "iptalEt" },
   { id: "taslakSilDugmesi", icon: Trash2, group: "danger", access: "delete", query: "taslakSil" },
 ] as const;
+const personnelRowMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" | "menuGroup">>> = {
+  goruntuleDugmesi: { icon: Eye, menuGroup: { id: "personnel-card", title: "Personel kartı" } },
+  acDugmesi: { icon: SquarePen, menuGroup: { id: "personnel-card", title: "Personel kartı" } },
+  "workspace-record-facts": { icon: Info, menuGroup: { id: "personnel-facts", title: "Bilgi" } },
+};
 const stockRowMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" | "menuGroup">>> = {
   detayKartiAc: { icon: Eye, menuGroup: { id: "stock-record", title: "Stok kartı" } },
   "workspace-edit": { icon: SquarePen, menuGroup: { id: "stock-record", title: "Stok kartı" } },
@@ -367,6 +372,7 @@ type PageRuntime = {
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
   quoteWaitingFilterActive?: boolean;
+  standardPersonnelRowMenu?: boolean;
   purchaseReceiptStandard?: boolean;
   stockCardSelectStandard?: boolean;
   customerCardStandard?: boolean;
@@ -2191,6 +2197,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           && component.id === "liste" && tableName === "liste" && props.rowOpenAction === "goruntuleDugmesi"
           && runtime.queryById[queryName]?.operation === "disTicaret.dosya.listele";
         const rowActionKeys: string[] = foreignTradeList ? foreignTradeRowMenu.map(action => action.id) : idList(props.rowActions, 6);
+        const personnelList = runtime.standardPersonnelRowMenu === true && workspaceKind === "standard-list"
+          && component.id === "liste" && tableName === "liste" && runtime.queryById[queryName]?.operation === "ik.personel.listele";
+        if (personnelList) {
+          // Use the same dedicated view/edit pages as the existing commands, with the clicked row's binding.
+          for (const id of ["goruntuleDugmesi", "acDugmesi"]) {
+            if (!rowActionKeys.includes(id)) rowActionKeys.push(id);
+          }
+        }
         // These commands were reachable only from the former side preview on some standard lists.
         if (workspaceKind === "standard-list" && !foreignTradeList) {
           for (const id of runtime.workspaceDetailActionIds ?? []) {
@@ -2221,17 +2235,22 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           const buttonProps = bindProps(raw, runtime.scope);
           const blocked = operationBlocked(runtime.buttonAction(button), runtime);
           const locked = viewModeLocked(button, runtime);
+          // The HR editor is admin-only. A read-only employee may still view their own authorized list row.
+          const personnelCard = personnelList && (id === "goruntuleDugmesi" || id === "acDugmesi");
+          const personnelDenied = personnelCard && (!runtime.rights.view || !runtime.operationAllowed("ik.personel.getir")
+            || (id === "acDugmesi" && (!runtime.rights.update || runtime.readOnly
+              || resolvePath(runtime.scope, "kullanici.rol") !== "TenantAdmin" || !runtime.operationAllowed("ik.personel.guncelle"))));
           return [{
             id, label: stockWorkspace && id === "detayKartiAc" ? "Görüntüle"
-              : salesOrderList && id === "duzenleDugmesi" ? "Düzenle"
+              : (salesOrderList && id === "duzenleDugmesi" || personnelCard && id === "acDugmesi") ? "Düzenle"
               : textValue(buttonProps.text ?? buttonProps.label) || textValue(buttonProps.title) || "Eylem",
             ...(salesOrderList && (id === "acDugmesi" || id === "duzenleDugmesi")
               ? { icon: id === "acDugmesi" ? Eye : SquarePen } : {}),
             ...(trade ? { icon: trade.icon, menuGroup: foreignTradeRowMenuGroups[trade.group] } : {}),
             visible: (row) => (!trade || (typeof row.id === "string" && !!row.id)) && conditionHolds(raw.visibleWhen, rowScope(row), true),
-            disabled: (row) => blocked ? NO_OPERATION_RIGHT : locked ? VIEW_MODE_REASON : conditionHolds(raw.disabledWhen, rowScope(row), false)
+            disabled: (row) => blocked || personnelDenied ? NO_OPERATION_RIGHT : locked ? VIEW_MODE_REASON : conditionHolds(raw.disabledWhen, rowScope(row), false)
               ? interpolate(textValue(raw.disabledReason), rowScope(row)).trim() || BUTTON_UNAVAILABLE : null,
-            run: (row, opener) => runtime.runRowAction(component, button, row, opener),
+            run: (row, opener) => { if (!personnelDenied) runtime.runRowAction(component, button, row, opener); },
           }];
         }) : [];
         if (component[customerLedgerPresentation] === "document-links" && runtime.rights.view === true) {
@@ -2398,9 +2417,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         // Decorate existing actions after evaluating their catalog, row and permission rules.
         const presentedRowActions = salesRequestList
           ? rowActions.map((action) => ({ ...action, ...(Object.hasOwn(salesRequestMenuAppearance, action.id) ? salesRequestMenuAppearance[action.id] : undefined) }))
-          : stockWorkspace
-            ? rowActions.map((action) => ({ ...action, ...(Object.hasOwn(stockRowMenuAppearance, action.id) ? stockRowMenuAppearance[action.id] : undefined) }))
-            : rowActions;
+          : personnelList ? rowActions.map((action) => ({ ...action, ...(Object.hasOwn(personnelRowMenuAppearance, action.id) ? personnelRowMenuAppearance[action.id] : undefined) }))
+            : stockWorkspace
+              ? rowActions.map((action) => ({ ...action, ...(Object.hasOwn(stockRowMenuAppearance, action.id) ? stockRowMenuAppearance[action.id] : undefined) }))
+              : rowActions;
         const documentWidths = compactDocumentLines ? Object.fromEntries(state.columns.map(column => [column.code,
           /^(?:lineNumber|orderLineNumber)$/.test(column.code) ? 48 : documentLineWidth(column.code, isRightAligned(undefined, column.dataType) ? "number" : "text")])) : undefined;
         const unitAdd = stockUnitTools ? runtime.buttonById.birimEkleDugmesi : undefined;
@@ -5489,6 +5509,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       ? (id) => queryById[id]?.kind === "read" && runtimeQueryAllowed(id) ? () => { void runRead(id); } : undefined
       : undefined,
     quoteWaitingFilterActive: supportsQuoteWaitingFilter(erpOperations.operations?.get(quoteWaitingOperation)),
+    standardPersonnelRowMenu: !previewId && !onCanvas && page.source === "standard" && page.code === "@hr-employees",
     recordGridFrame: !previewId && !onCanvas && !!recordBlocks,
     free: freeBlocks,
     scope, setActiveTabLabel, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
