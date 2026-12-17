@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, FileText, Folder, Landmark, Package, Settings2
 import type { GlobalSearchResult, Locale } from "../WorkspaceComponents";
 import type { ModuleMenuSelection } from "../ModuleMarketplacePage";
 import { TenantCustomMenuNavigation } from "../TenantCustomMenuNavigation";
+import { financePageTitles } from "../financeCatalog";
 import { manufacturingPageTitle, standalonePageTitle } from "../workspace-navigation";
 import type { ActiveModuleMenuItem } from "../useWorkspaceMenuData";
 import { moduleForPage, moduleMenus, subNavRowForPage, subNavRows, workspaceMenuRailForPage, type WorkspaceMenuRail } from "./moduleMenus";
@@ -100,7 +101,10 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
     const raw = key.replace(/[-_]/g, " ");
     const published = pageLabels.find((item) => item.page === key)?.label;
     // The authorized search index can omit this built-in page; its rail label must still be localized.
-    if (key === "manufacturing-orders" && (!published || published === raw)) return manufacturingPageTitle(key, locale);
+    if (!published || published === raw) {
+      if (key === "manufacturing-orders") return manufacturingPageTitle(key, locale);
+      if (key === "finance-maturities") return english ? "Maturity tracking" : financePageTitles[key];
+    }
     return published ?? standalonePageTitle(key, locale) ?? raw;
   };
   const rows = menu ? subNavRows(menu, hiddenPages) : [];
