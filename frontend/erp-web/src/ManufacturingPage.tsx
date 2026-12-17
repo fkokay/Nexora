@@ -211,6 +211,13 @@ type MrpPlanHistory = {
   createdAt: string;
   createdByUserId: string;
 };
+function mrpHistoryLabel(plan: MrpPlanHistory) {
+  const created = new Date(plan.createdAt);
+  const planDate = displayDate(plan.planDate);
+  const createdDate = created.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = created.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return `${planDate} · ${createdDate === planDate ? time : `${createdDate} ${time}`}`;
+}
 type PurchaseRequestField = {
   code: string;
   label: string;
@@ -238,6 +245,11 @@ const defaultWorkCenterFields: ScreenViewField[] = [
   { key: "status", label: "Durum", visible: true, position: 5 },
   { key: "shift", label: "Vardiya", visible: false, position: 6 },
 ];
+const MRP_COLUMN_WIDTHS: Readonly<Record<string, number>> = {
+  stockItem: 218, level: 88, grossRequirement: 109, onHandAndReserved: 136,
+  openPurchaseOrders: 138, openManufacturingOrders: 113, netRequirement: 106,
+  requiredByDate: 112, recommendedOrderDate: 194, recommendation: 100,
+};
 const WORK_CENTER_COLUMN_WIDTHS: Readonly<Record<string, number>> = {
   code: 120, name: 200, capacityMinutesPerDay: 144, laborCostPerHourBase: 116,
   overheadCostPerHourBase: 150, status: 90, shift: 118,
@@ -674,8 +686,7 @@ export default function ManufacturingPage({
     >({});
   const mrpGridTools = useRef<GridPageTools | null>(null);
   const mrpGridExports = useRef<GridExportActions | null>(null);
-  const [mrpVisibleCount, setMrpVisibleCount] = useState<number | null>(null);
-  const countMrpRows = useCallback((keys: string[]) => setMrpVisibleCount(keys.length), []);
+  const [mrpCountHost, setMrpCountHost] = useState<HTMLDivElement | null>(null);
   const filledMrpDemands = mrpDemands.filter(
     (x) => x.stockItemId && x.requiredByDate,
   );
@@ -5179,7 +5190,7 @@ export default function ManufacturingPage({
                   value={mrpHistory.some(x => x.id === mrpPlan?.planId) ? mrpPlan?.planId ?? "" : ""}
                   onChange={event => { if (event.target.value) void openMrpPlan(event.target.value); }}>
                   <option value="" disabled>{mrpLatestPlanAt ? `Son plan: ${new Date(mrpLatestPlanAt).toLocaleString("tr-TR")}` : "Kayıtlı plan yok"}</option>
-                  {mrpHistory.map(x => <option key={x.id} value={x.id}>{x.planDate} · {new Date(x.createdAt).toLocaleString("tr-TR")}</option>)}
+                  {mrpHistory.map(x => <option key={x.id} value={x.id}>{mrpHistoryLabel(x)}</option>)}
                 </select>
               </label>
             </div>
@@ -5220,13 +5231,13 @@ export default function ManufacturingPage({
                       externalPagination
                       enableRowSelection={false}
                       fillColumns
-                      onVisibleRowsChange={countMrpRows}
+                      countContainer={mrpCountHost}
                       gridId="manufacturing-mrp-lines"
                       aria-label="Malzeme ihtiyaçları"
                       pageToolsRef={mrpGridTools}
                       exportActionsRef={mrpGridExports}
                       toolbarLeading={<MrpResultToolbar tools={mrpGridTools} exports={mrpGridExports} loadHistory={() => void loadMrpHistory()} busy={busy} hasRows />}
-                      {...screenViewGridDefaults(visibleMrpFields, field => field.key === "stockItem" ? 218 : field.key === "level" ? 68 : 116)}
+                      {...screenViewGridDefaults(visibleMrpFields, field => MRP_COLUMN_WIDTHS[field.key] ?? 116)}
                     >
                       <thead>
                         <ScreenViewGroupHeader fields={visibleMrpFields} />
@@ -5276,9 +5287,9 @@ export default function ManufacturingPage({
                                     {x.unitCode}
                                   </b>
                                 ) : field.key === "requiredByDate" ? (
-                                  x.requiredByDate
+                                  displayDate(x.requiredByDate)
                                 ) : field.key === "recommendedOrderDate" ? (
-                                  x.recommendedOrderDate
+                                  displayDate(x.recommendedOrderDate)
                                 ) : field.key === "recommendation" ? (
                                   <span
                                     className={`mrp-recommendation ${x.recommendation === "Üret" ? "make" : x.recommendation === "Satın al" ? "buy" : "covered"}`}
@@ -5292,7 +5303,7 @@ export default function ManufacturingPage({
                         ))}
                       </tbody>
                     </AdvancedDataGrid>
-                    <div className="mrp-result-count">{(mrpVisibleCount ?? mrpPlan.lines.length).toLocaleString("tr-TR")} kayıt</div>
+                    <div className="mrp-result-count" ref={setMrpCountHost} />
                   </div>
                 )}
                 {mrpPlan.lines.some(
