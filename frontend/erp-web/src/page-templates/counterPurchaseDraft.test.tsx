@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../erpApi";
 import { CommandProvider } from "../commands/CommandProvider";
@@ -92,7 +92,7 @@ describe("sales order to purchase draft handoff", () => {
     window.addEventListener(OPEN_PAGE_EVENT, listen);
     try {
       render(<DocumentTemplate document="satis.siparis" layout={layout(SOURCE)} orderId={ID} token={TOKEN} isPreview={false} title="Satış siparişi"
-        counterPurchaseTab={SOURCE} />);
+        counterPurchaseTab={SOURCE} readOnly />);
       fireEvent.click(await screen.findByRole("button", { name: "Satınalma talebi aç" }));
       expect(screen.queryByRole("button", { name: "Satınalma siparişi aç" })).toBeNull();
       expect(listen.mock.calls[0][0].detail).toMatchObject({ page: REQUEST, params: { [PARAM]: ID }, replace: false, from: SOURCE });
