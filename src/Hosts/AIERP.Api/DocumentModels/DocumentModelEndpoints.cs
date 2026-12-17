@@ -181,12 +181,23 @@ internal static class DocumentModelEndpoints
             var draft = await db.PurchaseInvoiceDrafts.AsNoTracking().Include(x => x.Supplier).Include(x => x.Lines)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
             if (draft is null) return Results.NotFound();
+            var linkedLineIds = draft.Lines.Where(x => x.StandalonePurchaseReceiptLineId.HasValue)
+                .Select(x => x.StandalonePurchaseReceiptLineId!.Value).Distinct().ToArray();
+            var receiptStocks = linkedLineIds.Length == 0 ? null : await db.StandalonePurchaseReceiptLines.AsNoTracking()
+                .Where(x => x.TenantId == tenantId && x.Receipt.TenantId == tenantId
+                    && x.Receipt.SupplierId == draft.SupplierId && linkedLineIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.StockItemId, x.StockCode, x.StockName })
+                .ToDictionaryAsync(x => x.Id, ct);
             var invoice = new { id = draft.Id, code = draft.InvoiceNumber, invoiceNumber = draft.InvoiceNumber, supplierId = draft.SupplierId,
                 supplierName = draft.Supplier.Name, currencyCode = draft.CurrencyCode, status = draft.Status.ToString(), invoiceDate = draft.InvoiceDate,
                 dueDate = draft.DueDate, notes = draft.Notes, rowVersion = Convert.ToBase64String(draft.RowVersion),
-                lines = draft.Lines.OrderBy(x => x.LineNumber).Select(x => new { x.LineNumber,
-                    x.Description, x.Quantity, x.UnitCode, x.UnitPrice, x.Subtotal, DiscountAmount = x.DiscountAmount, TaxAmount = x.TaxAmount,
-                    Total = x.Total, x.ExpenseAccountId, x.VatRate, x.StandalonePurchaseReceiptLineId }).ToArray() };
+                lines = draft.Lines.OrderBy(x => x.LineNumber).Select(x =>
+                {
+                    var stock = x.StandalonePurchaseReceiptLineId is Guid lineId ? receiptStocks?.GetValueOrDefault(lineId) : null;
+                    return new { x.LineNumber, x.Description, StockItemId = stock?.StockItemId, StockCode = stock?.StockCode, StockName = stock?.StockName,
+                        x.Quantity, x.UnitCode, x.UnitPrice, x.Subtotal, x.DiscountAmount, x.TaxAmount,
+                        x.Total, x.ExpenseAccountId, x.VatRate, x.StandalonePurchaseReceiptLineId };
+                }).ToArray() };
             var vat = draft.Lines.GroupBy(x => x.VatRate ?? 0m).Select(g => new DocumentVatRow(g.Key, g.Sum(x => x.Subtotal - x.DiscountAmount), g.Sum(x => x.TaxAmount))).ToArray();
             var activity = await DocumentActivityLog.ReadAsync(db, tenantId, PurchaseInvoiceDocumentModel.Code, draft.Id, ct);
             return Results.Ok(new { invoice, amounts = new DocumentAmounts(draft.CurrencyCode, draft.Subtotal, draft.DiscountTotal, draft.TaxTotal, draft.GrandTotal, vat),
@@ -202,7 +213,7 @@ internal static class DocumentModelEndpoints
             var value = new { id = invoice.Id, code = invoice.Code, invoiceNumber = invoice.Code, supplierId = invoice.SupplierId, supplierName = invoice.Supplier.Name,
                 currencyCode = invoice.CurrencyCode, status = invoice.Status.ToString(), invoiceDate = invoice.InvoiceDate, dueDate = invoice.DueDate,
                 receiptCode = invoice.PurchaseReceipt?.Code,
-                lines = invoice.Lines.OrderBy(x => x.OrderLineNumber).Select(x => new { LineNumber = x.OrderLineNumber, Description = x.StockName, x.Quantity, x.UnitCode, x.UnitPrice,
+                lines = invoice.Lines.OrderBy(x => x.OrderLineNumber).Select(x => new { LineNumber = x.OrderLineNumber, x.StockItemId, x.StockCode, x.StockName, Description = x.StockName, x.Quantity, x.UnitCode, x.UnitPrice,
                     Subtotal = x.LineSubtotal, x.DiscountAmount, x.TaxAmount, Total = x.LineTotal, ExpenseAccountId = (Guid?)null, VatRate = (decimal?)x.VatPercent }).ToArray() };
             var vat = invoice.Lines.GroupBy(x => x.VatPercent).Select(g => new DocumentVatRow(g.Key, g.Sum(x => x.LineSubtotal - x.DiscountAmount), g.Sum(x => x.TaxAmount))).ToArray();
             return Results.Ok(new { invoice = value, amounts = new DocumentAmounts(invoice.CurrencyCode, invoice.Subtotal, invoice.DiscountTotal, invoice.TaxTotal, invoice.GrandTotal, vat),

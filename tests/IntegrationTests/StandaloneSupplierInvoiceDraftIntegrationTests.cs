@@ -54,7 +54,9 @@ public sealed class StandaloneSupplierInvoiceDraftIntegrationTests
         builder.Services.AddAuthorization(options => options.DefaultPolicy = new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser().AddRequirements(new Api::PermissionRequirement()).Build());
         await using var app = builder.Build();
-        app.UseAuthentication(); app.UseAuthorization(); app.MapPurchaseInvoiceDraftEndpoints(); await app.StartAsync();
+        app.UseAuthentication(); app.UseAuthorization(); app.MapPurchaseInvoiceDraftEndpoints();
+        Api::AIERP.Api.DocumentModels.DocumentModelEndpoints.MapDocumentModelEndpoints(app);
+        await app.StartAsync();
 
         var receiptMovement = new InventoryTransaction { TenantId = tenantId, WarehouseId = warehouse.Id, StockItemId = stock.Id,
             StandalonePurchaseReceiptLineId = receiptLine.Id, EntryDate = receipt.ReceiptDate, Direction = InventoryDirection.Receipt,
@@ -96,6 +98,11 @@ public sealed class StandaloneSupplierInvoiceDraftIntegrationTests
         Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
         var created = await createdResponse.Content.ReadFromJsonAsync<StandaloneSupplierInvoiceDraftDetail>();
         Assert.NotNull(created);
+        var documentLine = (await client.GetFromJsonAsync<System.Text.Json.JsonElement>(
+            $"/api/purchasing/standalone-invoices/{created.Id}/document")).GetProperty("invoice").GetProperty("lines")[0];
+        Assert.Equal(receiptLine.StockCode, documentLine.GetProperty("stockCode").GetString());
+        Assert.Equal(receiptLine.StockName, documentLine.GetProperty("stockName").GetString());
+        Assert.Equal("Material invoice part 1", documentLine.GetProperty("description").GetString());
         var fiscalClose = new JournalEntry
         {
             TenantId = tenantId,

@@ -1,5 +1,4 @@
-import AdvancedDataGrid from "../../AdvancedDataGrid";
-import { screenViewGridDefaults } from "../../screenViewGridLayout";
+import { DocumentInputGrid } from "../../AdvancedDataGrid";
 import ScreenViewGroupHeader from "../../ScreenViewGroupHeader";
 import type { OrderDetail, Note, ScreenField } from "../types";
 import { RecordFormGroup, RequiredMark } from "../../record-form/RecordForm";
@@ -101,12 +100,8 @@ export function DeliveryNoteComposePanel({
           }
         />
         <div className="dd-grid nx-record-grid-frame">
-          <AdvancedDataGrid
-            className="customer-table"
-            gridId="purchase-delivery-order-lines"
-            {...screenViewGridDefaults(fields)}
-            enableRowSelection={false}
-          >
+          <DocumentInputGrid className="customer-table dd-lines" aria-label="Alış irsaliyesi satırları"
+            columnWidths={[...fields.map(field => field.width ?? (field.key === "lineNumber" ? 55 : field.key === "product" ? 245 : 115)), 82, 118, 89, 86, 126]}>
             <thead>
               <ScreenViewGroupHeader fields={fields} />
               <tr>
@@ -160,7 +155,7 @@ export function DeliveryNoteComposePanel({
                 </tr>
               ))}
             </tbody>
-          </AdvancedDataGrid>
+          </DocumentInputGrid>
         </div>
         <PricingTotalsCards
           currency={detail.currencyCode}

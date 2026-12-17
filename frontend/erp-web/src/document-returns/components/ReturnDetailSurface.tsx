@@ -90,7 +90,7 @@ export function ReturnDetailSurface({ detail, config, error, notice, onDismissEr
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} />} />
         <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
-          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="trade-return-detail-lines" key={detail.id} aria-label="İade satırları">
+          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 98, 112, 97, 94, 132]} minimumColumnWidths={[44, 176, 85, 104, 87, 86, 114]} gridId="trade-return-detail-lines" key={detail.id} aria-label="İade satırları">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>

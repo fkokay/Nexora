@@ -1,3 +1,4 @@
+import { useCommerceDocumentWidgetsHidden } from "./shell/workspaceWidgets";
 import { useEffect, useRef, useState } from "react";
 import { useTakePageParam } from "./pageNavigation";
 import { authenticatedFetch } from "./authApi";
@@ -72,6 +73,7 @@ export default function PurchaseSupplierQuotesPage({
   const [reload, setReload] = useState(0);
   // Yeni: talepsiz teklif formu listenin yerine açılır.
   const [creating, setCreating] = useState(false);
+  useCommerceDocumentWidgetsHidden(!!opened || creating);
   const [prefillSupplierId, setPrefillSupplierId] = useState("");
   useTakePageParam("sales-purchase-quotes", "quoteSupplierId", (id) => {
     if (role !== "TenantAdmin" || creating) return;

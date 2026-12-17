@@ -503,17 +503,21 @@ export function WorkspaceShellPage(props: Props) {
     }
   });
   const pageParams = usePageParams(page);
-  const [widgetSignals, setWidgetSignals] = useState<Record<string, WorkspaceWidgetSignal>>({});
+  const [widgetSignals, setWidgetSignals] = useState<Record<string, WorkspaceWidgetSignal[]>>({});
   const registerWidgetSignal = useCallback((viewKey: string, signal: WorkspaceWidgetSignal) => {
-    setWidgetSignals((current) => ({ ...current, [viewKey]: signal }));
+    setWidgetSignals((current) => ({ ...current, [viewKey]: [...(current[viewKey] ?? []), signal] }));
     return () => setWidgetSignals((current) => {
-      if (current[viewKey] !== signal) return current;
+      const remaining = current[viewKey]?.filter((value) => value !== signal);
+      if (!remaining) return current;
       const next = { ...current };
-      delete next[viewKey];
+      if (remaining.length) next[viewKey] = remaining;
+      else delete next[viewKey];
       return next;
     });
   }, []);
-  const hasRightWidgets = !standaloneStudio && workspacePageUsesWidgets(page, pageParams, widgetSignals[page]);
+  const activeWidgetSignals = widgetSignals[page] ?? [];
+  const widgetSignal = activeWidgetSignals.find((value) => value.kind === "commerce-document") ?? activeWidgetSignals.at(-1);
+  const hasRightWidgets = !standaloneStudio && workspacePageUsesWidgets(page, pageParams, widgetSignal);
   const showRightWidgets = hasRightWidgets && rightWidgetsOpen;
   useEffect(() => {
     try {

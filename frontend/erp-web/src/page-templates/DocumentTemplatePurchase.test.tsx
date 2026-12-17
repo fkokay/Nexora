@@ -108,6 +108,32 @@ describe("Satınalma belge modeli", () => {
     expect(mockedApi.mock.calls.some(([, , init]) => init?.method === "PUT")).toBe(false);
   });
 
+  it("shows stock identity separately from description and keeps the status out of the secondary header", async () => {
+    const original = mockedApi.getMockImplementation()!;
+    mockedApi.mockImplementation(((url: string, token?: string, init?: RequestInit) => {
+      if (url === `/api/purchasing/standalone-invoices/${DRAFT}/document`)
+        throw Object.assign(new Error("not a standalone draft"), { status: 404 });
+      if (url === `/api/purchasing/invoices/${DRAFT}/document`) {
+        return { ...doc, invoice: { ...doc.invoice, status: "Posted", receiptCode: "GR-92",
+          lines: [{ ...doc.invoice.lines[0], description: "Özel kalem açıklaması", stockCode: "HM.320.061", stockName: "Paslanmaz dolum nozulu" }] } };
+      }
+      return original(url, token, init);
+    }) as never);
+    const { container } = render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)}
+      orderId={DRAFT} isPreview={false} title="Satınalma faturası" />);
+    await screen.findByText(/^GF-77/);
+    const table = within(screen.getByRole("table", { name: "Belge satırları" }));
+    expect(table.getByRole("columnheader", { name: "Stok Kodu" })).toBeTruthy();
+    expect(table.getByRole("columnheader", { name: "Stok Adı" })).toBeTruthy();
+    expect(table.getByRole("cell", { name: "HM.320.061" })).toBeTruthy();
+    expect(table.getByRole("cell", { name: "Paslanmaz dolum nozulu" })).toBeTruthy();
+    expect(table.getByRole("cell", { name: "Özel kalem açıklaması" })).toBeTruthy();
+    expect(container.querySelector(".belge-head .belge-chain")).toBeNull();
+    expect(screen.queryByTestId("belge-durum")).toBeNull();
+    expect(container.querySelector('.belge-template-page[data-belge-status="Posted"]')).not.toBeNull();
+    expect(container.querySelector('.belge-fields--typed [data-field-size="short"] input')).toBe(screen.getByLabelText("Para birimi"));
+  });
+
   it("taslak faturayı çizer, değişikliği hesap ucuna gönderir ve PUT ile kaydeder", async () => {
     const recordTitle = vi.fn();
     render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)} orderId={DRAFT} isPreview={false} title="Satınalma faturası" onRecordTitle={recordTitle} />);

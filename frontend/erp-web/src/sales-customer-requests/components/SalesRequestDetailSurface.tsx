@@ -113,7 +113,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} />} />
         <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
-          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="customer-request-detail-lines" key={detail.id} hideSearch hideFilters aria-label="Talep satırları">
+          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 108, 136]} minimumColumnWidths={[44, 176, 94, 110]} gridId="customer-request-detail-lines" key={detail.id} hideSearch hideFilters aria-label="Talep satırları">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>

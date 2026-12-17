@@ -1,3 +1,4 @@
+import { DocumentInputGrid } from "./AdvancedDataGrid";
 import type { GridExportActions } from "./AdvancedDataGrid";
 import type { ScreenColumnPin } from "./erp-types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -726,7 +727,7 @@ export default function PurchaseInvoiceEntryPage({
           totalsLabel="Fatura toplamları"
         >
           {formLines && <InvoiceAmountsAlert missing={missingInvoiceAmounts(formLines)} />}
-          <table className="dd-lines nx-record-grid-frame">
+          <DocumentInputGrid className="dd-lines" aria-label="Fatura satırları" columnWidths={[48, 244, 101, 84, ...(formLines ? [121, 90, 86] : []), 130, 119]}>
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
@@ -786,7 +787,7 @@ export default function PurchaseInvoiceEntryPage({
                 </tr>
               )}
             </tbody>
-          </table>
+          </DocumentInputGrid>
         </SalesFormLines>
       </RecordFormPage>
     );

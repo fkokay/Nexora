@@ -626,3 +626,13 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) :is(.advanced-grid, .
   #root .app-shell:not(.standalone-studio) .advanced-grid .advanced-grid-table input.nx-check::after { display: none; }
 }
 @media print { .advanced-grid-active-filters { display: none !important; } }
+
+/* The editable document grid owns horizontal scrolling, but never list tools. */
+#root .advanced-grid-document-editor > .advanced-grid-scroll { min-height: 0; max-height: min(22rem, 60vh); box-sizing: border-box; }
+#root .advanced-grid-document-editor > .advanced-grid-scroll > table.advanced-grid-table { width: 100%; }
+#root .advanced-grid-document-editor .advanced-grid-table td[colspan] { white-space: normal; }
+
+/* An existing section frame should not create a second scroll container or outline. */
+#root .app-shell :is(.ledger-list, .customer-table-wrap):has(> .advanced-grid-document-editor) { overflow: hidden; max-height: none; }
+#root .app-shell :is(.ledger-list, .customer-table-wrap, .dd-lines-wrap) > .advanced-grid-document-editor > .advanced-grid-scroll { border: 0; }
+#root .app-shell .invoice-return-form > .ledger-list > .advanced-grid-document-editor > .advanced-grid-scroll { max-height: min(32vh, 300px); }

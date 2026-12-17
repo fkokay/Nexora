@@ -1,3 +1,4 @@
+import { useCommerceDocumentWidgetsHidden } from "./shell/workspaceWidgets";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { authenticatedFetch } from "./authApi";
@@ -129,6 +130,7 @@ export default function StandaloneSupplierInvoiceDraftPage({
   const [currentId, setCurrentId] = useState<string | null>(null);
   // The draft form replaces the list while a new draft is entered or a saved one is edited.
   const [formOpen, setFormOpen] = useState(false);
+  useCommerceDocumentWidgetsHidden(formOpen);
   const [formError, setFormError] = useState("");
   const [draftScreenFields, setDraftScreenFields] = useState(
     defaultDraftScreenFields,

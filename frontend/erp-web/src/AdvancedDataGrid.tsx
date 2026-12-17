@@ -531,6 +531,55 @@ function toolbarWraps(toolbar: HTMLElement, row: HTMLElement) {
   });
 }
 
+type DocumentInputGridProps = TableHTMLAttributes<HTMLTableElement> & {
+  columnWidths?: readonly number[];
+  minimumColumnWidths?: readonly number[];
+};
+
+/**
+ * The native editor variant of the workspace grid. Its rows contain caller-owned
+ * inputs, validation and command rows, so never project, paginate, sort or
+ * flatten the supplied DOM tree as the read-only grid does.
+ */
+export function DocumentInputGrid({
+  children, columnWidths, minimumColumnWidths, className, style, ...tableProps
+}: DocumentInputGridProps) {
+  const widths = Array.from({ length: Math.max(columnWidths?.length ?? 0, minimumColumnWidths?.length ?? 0) },
+    (_, col) => Math.max(columnWidths?.[col] ?? 0, minimumColumnWidths?.[col] ?? 0));
+  const width = widths.reduce((sum, value) => sum + value, 0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollWidth, setScrollWidth] = useState(0);
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    const measure = () => setScrollWidth(scroll.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // Observe the frame, not the table: the table is allowed to exceed it.
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroll);
+    return () => observer.disconnect();
+  }, []);
+  const spare = Math.max(0, scrollWidth - width);
+  // Only descriptive/picker columns absorb spare space, not line numbers, dates, totals or actions.
+  const growable = widths.filter(value => value >= 160).length;
+  let growableSoFar = 0;
+  const painted = widths.map(value => value >= 160
+    ? value + Math.floor(spare * ++growableSoFar / growable) - Math.floor(spare * (growableSoFar - 1) / growable)
+    : value);
+  return <div className="advanced-grid compact advanced-grid-document-editor" data-commerce-detail="true">
+    <div className="advanced-grid-scroll" ref={scrollRef} tabIndex={0} role="region"
+      aria-label={tableProps["aria-label"] || "Belge satırları"}>
+      <table {...tableProps} className={`advanced-grid-table ${className ?? ""}`.trim()}
+        style={{ ...style, ...(width ? { minWidth: `max(100%, ${width}px)` } : {}) }}>
+        {painted.length > 0 && <colgroup>{painted.map((value, index) =>
+          <col key={index} style={value ? { width: value } : undefined} />)}</colgroup>}
+        {children}
+      </table>
+    </div>
+  </div>;
+}
+
 export default function AdvancedDataGrid({
   children,
   gridId,

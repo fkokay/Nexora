@@ -146,7 +146,7 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
     expect(screen.queryByText('Seçili carinin faturaları gösteriliyor.')).toBeNull();
   });
 
-  it('shows two primary totals and four line columns, with other details on demand', async () => {
+  it('shows two primary totals and stocked line columns, with other details on demand', async () => {
     h.setup();
     const opened = await openInvoice('F-1');
     expect(within(opened).getByText('Genel toplam')).toBeTruthy();
@@ -159,8 +159,10 @@ describe('Satış Faturaları standart tanımı', { timeout: 30000 }, () => {
     expect(within(summary).getByText('Ara toplam')).toBeTruthy();
     expect(within(summary).getByText('S-1')).toBeTruthy();
     const table = await within(opened).findByRole('table', { name: 'Fatura satırları' }, T);
-    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Kalem', 'Miktar', 'Birim fiyat', 'Toplam', 'Satır işlemleri']);
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Stok Kodu', 'Stok Adı', 'Miktar', 'Birim fiyat', 'Toplam', 'Satır işlemleri']);
     expect(within(table).getAllByRole('row')).toHaveLength(2);
+    expect(within(table).getByText('STK-1')).toBeTruthy();
+    expect(table.classList.contains('advanced-grid-table')).toBe(true);
     expect(within(opened).queryByRole('button', { name: 'Sonraki' })).toBeNull();
     fireEvent.click(within(table).getByRole('button', { name: 'Koli · Detaylar' }));
     expect(within(table).getAllByRole('row')).toHaveLength(3);

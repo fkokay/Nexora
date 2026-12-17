@@ -1,3 +1,4 @@
+import { DocumentInputGrid } from "./AdvancedDataGrid";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { openRequestCreate, REQUEST_CREATED_EVENT } from "./request-create/requestCreateNavigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -5,6 +6,7 @@ import { approveSalesOrder, decideSalesOrder, warningsText } from "./sales/order
 import type { DocumentApproval } from "./page-templates/documentApi";
 import { createPortal } from "react-dom";
 import { dropPageParam, setPageParams, usePageParams } from "./pageNavigation";
+import { useCommerceDocumentWidgetsHidden } from "./shell/workspaceWidgets";
 import { openSalesRequest } from "./sales/salesNavigation";
 import {
   convertUnitPrice,
@@ -2045,6 +2047,8 @@ export function SalesPage({
   // List type (mockup 06): the current row is the one the user chose (click, ↑/↓; `selectedSalesId`), never an
   // implicit first row. Aç / Sil act on it, else on a single ticked row; the detail panel shows the current row.
   const invoiceListScreen = activeTab === "invoices" && !createQuotePage && !createOrderPage && !createInvoicePage;
+  useCommerceDocumentWidgetsHidden(createQuotePage || createOrderPage || createInvoicePage
+    || (quoteListScreen && !!detail) || (orderListScreen && !!orderDetail) || (invoiceListScreen && (!!invoiceId || invoiceCreateOpen)));
   const visibleInvoices = invoices.filter(
     (x) =>
       !search ||
@@ -2931,7 +2935,7 @@ export function SalesPage({
               totals={salesFormTotalRows(directOrderTotals, (value) => renderOrderCurrency(value, customers.find((x) => x.id === customerId)?.currencyCode || "TRY"))}
               totalsLabel="Sipariş toplamları"
             >
-                <table className="nx-record-grid-frame dd-lines">
+                <DocumentInputGrid className="dd-lines" aria-label="Sipariş satırları" columnWidths={[54, 260, 96, 84, 120, 82, 96, 88, 88, 115, 126, 112, 118, 132]}>
                   <thead><tr><th className="dd-ix">#</th><th>Stok kartı</th><th className="dd-num">Miktar</th><th>Birim</th><th className="dd-num">Birim fiyat</th><th>Döviz</th><th className="dd-num">Kur</th><th className="dd-num">İskonto %</th><th className="dd-num">KDV %</th><th>KDV türü</th><th className="dd-num">Ara toplam</th><th className="dd-num">İskonto</th><th className="dd-num">KDV tutarı</th><th className="dd-num">Satır toplamı</th></tr></thead>
                   <tbody>
                     {directOrderLines.map((line, index) => {
@@ -2961,7 +2965,7 @@ export function SalesPage({
                     })}
                     <tr className="dd-new-line"><td colSpan={14}><button type="button" data-line-add-shortcut title="Ctrl+Shift+Enter ile satır ekle" onClick={() => setDirectOrderLines((current) => [...current, { stockItemId: "", quantity: "1", unitPrice: "0", discountPercent: "0", vatPercent: "20", isVatIncluded: false, unitCode: "", currencyCode: currencyCode || "TRY" }])}><LineAddLabel /></button></td></tr>
                   </tbody>
-                </table>
+                </DocumentInputGrid>
             </SalesFormLines>
               {orderFieldDefinitions.length > 0 && (
                 <RecordFormGroup title="Sipariş Özel Alanları">
@@ -3199,7 +3203,7 @@ export function SalesPage({
                 </>
               }
             >
-                <table className="nx-record-grid-frame dd-lines">
+                <DocumentInputGrid className="dd-lines" aria-label="Teklif satırları" columnWidths={[54, ...(requestColumns ? [66] : []), 260, 96, 84, 120, 82, 96, 88, 88, 115, 126, 112, 118, 132, ...(requestColumns ? [125] : [])]}>
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>{requestColumns && <th className="dd-include">Dahil</th>}<th>Stok kartı</th><th className="dd-num">Miktar</th><th>Birim</th>
@@ -3343,7 +3347,7 @@ export function SalesPage({
                       </td>
                     </tr>
                   </tbody>
-                </table>
+                </DocumentInputGrid>
             </SalesFormLines>
               {quoteFieldDefinitions.length > 0 && (
               <RecordFormGroup title="Teklif Özel Alanları">
@@ -3509,7 +3513,7 @@ export function SalesPage({
                     meta={<SalesLinesMeta lines={detail.lines.length} extra={usesForeignCurrency ? undefined : detail.currencyCode} />}
                   />
                   <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
-                    <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={usesForeignCurrency ? "sales-quote-detail-lines-fx" : "sales-quote-detail-lines"} key={detail.id} hideSearch hideFilters aria-label="Teklif satırları">
+                    <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 264, 96, ...(usesForeignCurrency ? [126, 94] : []), 110, 94, 92, 126]} minimumColumnWidths={[44, 176, 82, ...(usesForeignCurrency ? [115, 86] : []), 102, 88, 84, 113]} gridId={usesForeignCurrency ? "sales-quote-detail-lines-fx" : "sales-quote-detail-lines"} key={detail.id} hideSearch hideFilters aria-label="Teklif satırları">
                       <thead>
                         <tr>
                           <th className="dd-ix">#</th>
@@ -4165,7 +4169,7 @@ function PurchaseOrderCreatePage({
             </label>
           }
         >
-          <table className="nx-record-grid-frame dd-lines po-create-lines">
+          <DocumentInputGrid className="dd-lines po-create-lines" aria-label="Alış siparişi satırları" columnWidths={[54, 255, 94, 82, 120, 90, 86, 136]}>
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
@@ -4306,7 +4310,7 @@ function PurchaseOrderCreatePage({
                 </td>
               </tr>
             </tbody>
-          </table>
+          </DocumentInputGrid>
         </SalesFormLines>
         {fieldDefinitions.length > 0 && (
           <RecordFormGroup title="Sipariş Özel Alanları">
@@ -7391,6 +7395,7 @@ function PurchasingPanel({
     ? !requestDetail && !detail && !requestFieldSettingsOpen
     : !detail && !orderFieldsOpen;
   const purchasePanel = usePurchaseListPanel(purchaseListActive);
+  useCommerceDocumentWidgetsHidden(!!detail || !!requestDetail || !!invoiceId || !!invoiceReceiptId);
   const purchaseRows: Array<PurchaseRequestSummary | PurchaseOrderSummary> = requestsOnly ? purchaseRequests : displayedOrders;
   const purchaseTarget = requestsOnly
     ? (selectedRequestSummary ?? (purchaseTicked.length === 1 ? purchaseRequests.find((item) => item.id === purchaseTicked[0]) : undefined))
@@ -7961,7 +7966,7 @@ function PurchasingPanel({
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} extra={detail.currencyCode} />} />
               <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
-                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId={"purchase-order-detail-lines"} key={detail.id} hideSearch hideFilters aria-label="Sipariş satırları">
+                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 252, 105, 105, 105, 132]} minimumColumnWidths={[44, 176, 95, 94, 94, 114]} gridId={"purchase-order-detail-lines"} key={detail.id} hideSearch hideFilters aria-label="Sipariş satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -8286,7 +8291,7 @@ function PurchasingPanel({
                   </span>
                 </div>
                 <div className="ledger-list sales-rf-lines nx-record-grid-frame">
-                  <table className="customer-table">
+                  <DocumentInputGrid className="customer-table" aria-label="Mal kabul satırları" columnWidths={[245, 114, 164, 165, 76, 117, 88, 86, 125, 143]}>
                     <thead>
                       <tr>
                         <th>Stok</th>
@@ -8400,7 +8405,7 @@ function PurchasingPanel({
                           </tr>
                         ))}
                     </tbody>
-                  </table>
+                  </DocumentInputGrid>
                 </div>
                 <PricingTotalsCards
                   currency={detail.currencyCode}
@@ -8501,7 +8506,7 @@ function PurchasingPanel({
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={requestDetail.lines.length} />} />
               <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
-                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="purchase-request-detail-lines" key={requestDetail.id} hideSearch hideFilters aria-label="Talep satırları">
+                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 108]} minimumColumnWidths={[44, 176, 94]} gridId="purchase-request-detail-lines" key={requestDetail.id} hideSearch hideFilters aria-label="Talep satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
@@ -8838,7 +8843,7 @@ function PurchasingPanel({
                 {supplierQuotes.filter((quote) => quote.id === openQuoteLinesId).map((quote) => (
                   <div id={`purchase-quote-lines-${quote.id}`} key={quote.id} className="nx-record-grid-frame dd-lines-wrap">
                     <DetailLinesHead title={`${quote.code} · Kalem fiyatları`} />
-                    <AdvancedDataGrid className="pr-quote-lines nx-record-grid-frame" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} gridId="purchase-request-supplier-quote-lines" key={quote.id} aria-label={`${quote.code} kalem fiyatları`}>
+                    <AdvancedDataGrid className="pr-quote-lines nx-record-grid-frame" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[259, 105, 112, 94, 132]} minimumColumnWidths={[176, 94, 104, 82, 114]} gridId="purchase-request-supplier-quote-lines" key={quote.id} aria-label={`${quote.code} kalem fiyatları`}>
                                         <thead>
                                           <tr>
                                             <th>Kalem</th>
@@ -8922,7 +8927,7 @@ function PurchasingPanel({
                       </label>
                     </div>
                     <div className="nx-record-grid-frame dd-lines-wrap">
-                      <table className="nx-record-grid-frame dd-lines pr-price-lines">
+                      <DocumentInputGrid className="dd-lines pr-price-lines" aria-label="Tedarikçi teklif satırları" columnWidths={[238, 97, 130, 96, 86]}>
                         <thead>
                           <tr>
                             <th>Stok</th>
@@ -9018,7 +9023,7 @@ function PurchasingPanel({
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </DocumentInputGrid>
                     </div>
                     <label>
                       Teklif notu{" "}
@@ -9199,7 +9204,7 @@ function PurchasingPanel({
                         </label>
                       </div>
                       <div className="nx-record-grid-frame dd-lines-wrap">
-                        <table className="nx-record-grid-frame dd-lines pr-price-lines">
+                        <DocumentInputGrid className="dd-lines pr-price-lines" aria-label="Tedarikçi sipariş satırları" columnWidths={[238, 97, 130, 96, 86]}>
                           <thead>
                             <tr>
                               <th>Stok</th>
@@ -9298,7 +9303,7 @@ function PurchasingPanel({
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </DocumentInputGrid>
                       </div>
                       <label>
                         Not <span className="optional-label">İsteğe bağlı</span>

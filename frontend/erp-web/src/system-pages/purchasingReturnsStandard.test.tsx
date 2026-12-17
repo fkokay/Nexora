@@ -96,9 +96,16 @@ describe('Alış iadeleri standart tanımı', { timeout: 60000 }, () => {
     h.setup(respond);
     await h.select('AI-0001');
     await waitFor(() => expect(h.gets(`/api/purchasing/returns/${S1}`).length).toBeGreaterThan(0), T);
+    expect(screen.getByRole('searchbox', { name: 'Listede ara' })).toBeTruthy();
     fireEvent.click(await rowAction('AI-0001', /^Aç/));
     const dialog = await screen.findByRole('dialog', { name: /Alış iadesi · AI-0001/ }, T);
     expect(await within(dialog).findByText('Koli 40x30', { selector: 'td, td *' }, T)).toBeTruthy();
+    const table = within(dialog).getByRole('table', { name: 'Satırlar' });
+    expect(table.classList.contains('advanced-grid-table')).toBe(true);
+    expect(within(table).getByRole('columnheader', { name: 'Stok kodu' })).toBeTruthy();
+    expect(within(table).getByRole('columnheader', { name: 'Stok adı' })).toBeTruthy();
+    expect(within(dialog).queryByRole('searchbox')).toBeNull();
+    expect(dialog.querySelector('.advanced-grid-page-size, .list-workspace-page-size')).toBeNull();
     expect(h.writes()).toEqual([]);
   });
 

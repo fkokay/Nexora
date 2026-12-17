@@ -1,3 +1,4 @@
+import { DocumentInputGrid } from "../../AdvancedDataGrid";
 import { NativeSelectEmptyOption } from "../../design/NativeSelectEmptyOption";
 import { useEffect, useRef, useState } from "react";
 import { api, localDateString } from "../../erpApi";
@@ -253,7 +254,7 @@ export default function SupplierQuoteCreateForm({ token, initialSupplierId = "",
             </label>
           }
         >
-          <table className="dd-lines po-create-lines nx-record-grid-frame">
+          <DocumentInputGrid className="dd-lines po-create-lines" aria-label="Tedarikçi teklif satırları" columnWidths={[54, 244, 101, 126, 138]}>
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
@@ -326,7 +327,7 @@ export default function SupplierQuoteCreateForm({ token, initialSupplierId = "",
                 </td>
               </tr>
             </tbody>
-          </table>
+          </DocumentInputGrid>
         </SalesFormLines>
         {fieldDefinitions.length > 0 && (
           <RecordFormGroup title="Teklif Özel Alanları">

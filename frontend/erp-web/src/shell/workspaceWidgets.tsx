@@ -25,21 +25,43 @@ const nativeEditors = new Set([
 
 // A document route can show a draft editor or a read-only posted record. Don't mount the widgets
 // until the document model confirms the current record is read-only.
-const documentRoutes = new Set([
+const documentRoutes = new Set(["inventory-transfer-document", "finance-journal-voucher-document"]);
+
+// Keep the workspace rail on commerce lists, but never mount it on a document tab.
+const commerceDocumentRoutes = new Set([
   "sales-order-document", "sales-quote-document", "sales-delivery-document", "sales-invoice-document",
-  "purchase-order-document", "purchase-invoice-document",
-  "inventory-transfer-document", "finance-journal-voucher-document",
+  "purchase-order-document", "purchase-invoice-document", "purchase-invoice-view", "sales-invoice-view",
 ]);
+
+// These built-in list dialogs open the whole record, not a row preview or an auxiliary command.
+const commerceDocumentDialogs: Readonly<Record<string, readonly string[]>> = {
+  "sales-customer-requests": ["detayPenceresi", "duzenlePenceresi", "yeniPenceresi"],
+  "sales-requests": ["talepDetayPenceresi", "teklifPenceresi", "yeniTalepPenceresi", "siparisPenceresi", "teklifSiparisPenceresi"],
+  "sales-purchase-quotes": ["teklifPenceresi", "yeniTeklifPenceresi"],
+  "sales-orders": ["siparisPenceresi"],
+  "sales-purchasing": ["siparisDetayPenceresi"],
+  "sales-deliveries": ["irsaliyePenceresi"],
+  "sales-purchase-delivery-notes": ["irsaliyeDetayPenceresi", "yeniIrsaliyePenceresi"],
+  "sales-invoices": ["faturaPenceresi"],
+  "sales-purchase-invoices": ["belgePenceresi"],
+  "sales-returns": ["belgePenceresi"],
+  "sales-purchase-returns": ["belgePenceresi", "iadePenceresi"],
+};
+
+export function commerceDocumentDialogOpen(page: string | undefined, dialogs: Readonly<Record<string, boolean>>): boolean {
+  return !!page && Object.hasOwn(commerceDocumentDialogs, page) && commerceDocumentDialogs[page].some((id) => dialogs[id] === true);
+}
 
 export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string }
   | { kind: "customer-overview"; id: string }
   | { kind: "purchase-invoice-detail"; id: string }
   | { kind: "sales-invoice-detail"; id: string }
-  | { kind: "published-page" };
+  | { kind: "published-page" }
+  | { kind: "commerce-document" };
 
 export function workspacePageUsesWidgets(page: string, params: PageParams, signal?: WorkspaceWidgetSignal): boolean {
   // General Settings owns its whole workspace; it must not mount the reference widget rail.
-  if (page === "settings" || page === "purchase-invoice-view" || page === "sales-invoice-view") return false;
+  if (page === "settings" || commerceDocumentRoutes.has(page) || signal?.kind === "commerce-document") return false;
   if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
@@ -55,6 +77,14 @@ export function workspacePageUsesWidgets(page: string, params: PageParams, signa
 
 export const WorkspaceWidgetSignalContext =
   createContext<((viewKey: string, signal: WorkspaceWidgetSignal) => () => void) | null>(null);
+
+/** Hide the rail for a document hosted within a list tab, and restore it on close. */
+export function useCommerceDocumentWidgetsHidden(open: boolean) {
+  const register = useContext(WorkspaceWidgetSignalContext);
+  const viewKey = useContext(ViewKeyContext);
+  useLayoutEffect(() => open && register ? register(viewKey, { kind: "commerce-document" }) : undefined,
+    [open, register, viewKey]);
+}
 
 /** Only the standard overview suppresses widgets; customized read-only cards keep their shell. */
 export function useCustomerOverviewWidgetsHidden(customerId: string | null) {

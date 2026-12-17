@@ -457,6 +457,8 @@ describe('Alış faturası document', () => {
     overrides.set('/api/warehouses/w1/locations', () => []);
     fireEvent.click(documentUi.getByRole('button', { name: 'İade oluştur' }));
     const supplierReturn = documentUi.getByRole('dialog', { name: 'Alış iadesi' });
+    const returnTable = within(supplierReturn).getByRole('table', { name: 'Alış iadesi satırları' });
+    expect(returnTable.classList.contains('advanced-grid-table')).toBe(true);
     const save = within(supplierReturn).getByRole<HTMLButtonElement>('button', { name: 'İadeyi kaydet' });
     expect(save.disabled).toBe(true);
     fireEvent.change(within(supplierReturn).getByRole('spinbutton', { name: 'STK-1 alış iade miktarı' }), { target: { value: '2' } });

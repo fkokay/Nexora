@@ -1,4 +1,6 @@
 import { Fragment } from "react";
+import { DocumentInputGrid } from "../../AdvancedDataGrid";
+import { documentLineWidth } from "../../document-detail/documentLineWidths";
 import SearchableRecordPicker from "../../SearchableRecordPicker";
 import type {
   DraftInput,
@@ -22,7 +24,9 @@ type Props = {
   onRemoveLine: (index: number) => void;
 };
 
-const COLUMNS = 12;
+const COLUMNS = 14;
+const lineWidths = [56, 220, documentLineWidth("stockCode", "text"), documentLineWidth("stockName", "text"),
+  documentLineWidth("description", "text"), 104, 80, 124, 124, 106, 124, 78, 190, 124];
 
 /**
  * Fatura satırları belge oluşturma ızgarasında (`table.dd-lines`): her satır bir ızgara satırıdır, tutarlar kaynak
@@ -37,6 +41,7 @@ export function InvoiceDraftLineEditor({
   onAddLine,
   onRemoveLine,
 }: Props) {
+  const receiptById = new Map(receiptOptions.map((receipt) => [receipt.lineId, receipt]));
   const amount = (index: number, field: keyof DraftLineInput, label: string, required: boolean, step = "0.01", max?: string) => (
     <td className="dd-num">
       <input
@@ -53,11 +58,13 @@ export function InvoiceDraftLineEditor({
   );
   return (
     <SalesFormLines label="Fatura satırları" lines={draft.lines.length} extra={draft.currencyCode || undefined}>
-      <table className="dd-lines sid-lines-table">
+      <DocumentInputGrid className="dd-lines sid-lines-table" aria-label="Fatura satırları" columnWidths={lineWidths}>
         <thead>
           <tr>
             <th className="dd-ix">#</th>
             <th>Siparişsiz mal kabul satırı</th>
+            <th>Stok Kodu</th>
+            <th>Stok Adı</th>
             <th>Açıklama *</th>
             <th className="dd-num">Miktar</th>
             <th>Birim</th>
@@ -71,7 +78,9 @@ export function InvoiceDraftLineEditor({
           </tr>
         </thead>
         <tbody>
-          {draft.lines.map((line, index) => (
+          {draft.lines.map((line, index) => {
+            const stock = receiptById.get(line.standalonePurchaseReceiptLineId);
+            return (
             <Fragment key={index}>
               <tr className={line.standalonePurchaseReceiptLineId ? "is-warning" : undefined}>
                 <td className="dd-ix">
@@ -106,6 +115,8 @@ export function InvoiceDraftLineEditor({
                     clearLabel="Mal kabule bağlı değil · gider hesabı seçin"
                   />
                 </td>
+                <td title={stock?.stockCode}>{stock?.stockCode || "-"}</td>
+                <td title={stock?.stockName}>{stock?.stockName || "-"}</td>
                 <td className="sid-description-cell">
                   <input
                     aria-label={`Satır ${index + 1} açıklama`}
@@ -158,7 +169,8 @@ export function InvoiceDraftLineEditor({
                 </tr>
               )}
             </Fragment>
-          ))}
+            );
+          })}
           <tr className="dd-new-line">
             <td colSpan={COLUMNS}>
               <button type="button" data-line-add-shortcut title="Ctrl+Shift+Enter ile satır ekle" onClick={onAddLine}>
@@ -167,7 +179,7 @@ export function InvoiceDraftLineEditor({
             </td>
           </tr>
         </tbody>
-      </table>
+      </DocumentInputGrid>
       <p className="sid-lines-note">
         <span>
           Miktar ve birim fiyat isteğe bağlıdır; satır tutarları kaynak

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { workspacePageUsesWidgets } from "./workspaceWidgets";
+import { commerceDocumentDialogOpen, workspacePageUsesWidgets } from "./workspaceWidgets";
 
 const id = "22222222-0000-0000-0000-000000000001";
 
@@ -54,7 +54,7 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("custom-page:custom-list", {}, { kind: "published-page" })).toBe(true);
   });
 
-  it.each(["sales-invoice-document", "inventory-transfer-document", "finance-journal-voucher-document"])(
+  it.each(["inventory-transfer-document", "finance-journal-voucher-document"])(
     "waits for the active document's read-only state on %s", (route) => {
       expect(workspacePageUsesWidgets(route, {}, { kind: "read-only-document", id })).toBe(false);
       expect(workspacePageUsesWidgets(route, { id })).toBe(false);
@@ -62,4 +62,45 @@ describe("workspace widgets", () => {
       expect(workspacePageUsesWidgets(route, { id }, { kind: "read-only-document", id })).toBe(true);
     },
   );
+});
+
+describe("commerce document widgets", () => {
+  it.each([
+    "sales-order-document", "sales-quote-document", "sales-delivery-document", "sales-invoice-document",
+    "purchase-order-document", "purchase-invoice-document", "purchase-invoice-view", "sales-invoice-view",
+  ])("never mounts the widget rail on %s, in edit or view mode", (route) => {
+    expect(workspacePageUsesWidgets(route, {})).toBe(false);
+    expect(workspacePageUsesWidgets(route, { id })).toBe(false);
+    expect(workspacePageUsesWidgets(route, { id, mode: "view" }, { kind: "read-only-document", id })).toBe(false);
+  });
+
+  it.each([
+    ["sales-customer-requests", "detayPenceresi"],
+    ["sales-customer-requests", "duzenlePenceresi"],
+    ["sales-requests", "talepDetayPenceresi"],
+    ["sales-requests", "teklifPenceresi"],
+    ["sales-purchase-quotes", "teklifPenceresi"],
+    ["sales-orders", "siparisPenceresi"],
+    ["sales-purchasing", "siparisDetayPenceresi"],
+    ["sales-deliveries", "irsaliyePenceresi"],
+    ["sales-purchase-delivery-notes", "irsaliyeDetayPenceresi"],
+    ["sales-invoices", "faturaPenceresi"],
+    ["sales-purchase-invoices", "belgePenceresi"],
+    ["sales-returns", "belgePenceresi"],
+    ["sales-purchase-returns", "belgePenceresi"],
+  ])("restores the %s list widgets after %s closes", (route, dialog) => {
+    expect(workspacePageUsesWidgets(route, { id })).toBe(true);
+    expect(commerceDocumentDialogOpen(route, { [dialog]: true })).toBe(true);
+    expect(workspacePageUsesWidgets(route, { id }, { kind: "commerce-document" })).toBe(false);
+    expect(commerceDocumentDialogOpen(route, { [dialog]: false })).toBe(false);
+    expect(workspacePageUsesWidgets(route, { id })).toBe(true);
+  });
+
+  it("does not treat a row preview or an unrelated dialog as a document screen", () => {
+    expect(commerceDocumentDialogOpen("sales-purchase-invoices", { odemePenceresi: true })).toBe(false);
+    expect(commerceDocumentDialogOpen("sales-purchase-delivery-notes", { baglaPenceresi: true })).toBe(false);
+    expect(commerceDocumentDialogOpen("customers", { detayPenceresi: true })).toBe(false);
+    expect(commerceDocumentDialogOpen("toString", { detayPenceresi: true })).toBe(false);
+    expect(workspacePageUsesWidgets("sales-returns", { id })).toBe(true);
+  });
 });

@@ -1,3 +1,4 @@
+import { DocumentInputGrid } from "../AdvancedDataGrid";
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Trash2, X } from "lucide-react";
 import { DocumentLinesHeader } from "../document-page/DocumentLinesHeader";
@@ -118,13 +119,13 @@ export function RequestLinesGrid({ title, locale, busy, lines, onAdd, onRemove, 
     <DocumentLinesHeader title={title} heading="h2" addLabel={en ? "Add line" : "Satır ekle"}
       disabled={busy || lines.length >= 100} onAdd={onAdd} shortcut />
     <div className="dd-lines-wrap nx-create-grid-scroll">
-      <table className="dd-lines nx-create-grid" aria-label={title}>
+      <DocumentInputGrid className="dd-lines nx-create-grid" aria-label={title} columnWidths={[48, 252, 94, 105, 52]}>
         <thead><tr><th scope="col" className="dd-ix" aria-label={en ? "Line" : "Satır"}>#</th><th scope="col">{en ? "Stock / Service" : "Stok / Hizmet"}</th><th scope="col">{en ? "Unit" : "Birim"}</th><th scope="col" className="dd-num">{en ? "Quantity" : "Miktar"}</th><th scope="col" className="dd-menu" aria-label={en ? "Line actions" : "Satır işlemleri"} /></tr></thead>
         <tbody>{lines.map((line, index) => <tr key={line.key}>
           <td className="dd-ix">{index + 1}</td>{cells(index)}
           <td className="dd-menu"><button type="button" className="dd-line-remove" aria-label={en ? `Remove line ${index + 1}` : `Satır ${index + 1} sil`} disabled={busy || lines.length < 2} onClick={() => onRemove(index)}><Trash2 size={15} aria-hidden="true" /></button></td>
         </tr>)}</tbody>
-      </table>
+      </DocumentInputGrid>
     </div>
   </section>;
 }

@@ -1,3 +1,4 @@
+import { useCommerceDocumentWidgetsHidden } from "../shell/workspaceWidgets";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type * as AppTypes from "../erp-types";
@@ -61,6 +62,7 @@ export function DocumentReturnsPage({ token, role, side, onNavigate }: Props) {
   // The row the user chose (click, ↑/↓); never an implicit first row.
   const current = items.find((item) => item.id === selectedId);
   const listActive = !detail && !invoiceId;
+  useCommerceDocumentWidgetsHidden(!listActive);
   const panel = useSalesListPanel<Parameters<typeof toReturnDetail>[0]>({
     active: listActive,
     token,

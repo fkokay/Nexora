@@ -1,3 +1,4 @@
+import { DocumentInputGrid } from "../../AdvancedDataGrid";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Trash2 } from "lucide-react";
@@ -229,7 +230,7 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
         </label>
       </RecordFormGroup>
       <SalesFormLines label="Talep satırları" lines={lines.length}>
-          <table className="dd-lines sales-request-lines-table nx-record-grid-frame">
+          <DocumentInputGrid className="dd-lines sales-request-lines-table" aria-label="Talep satırları" columnWidths={[52, 252, 102, 94, 52]}>
             <thead>
               <tr>
                 <th className="dd-ix">Sıra</th>
@@ -282,7 +283,7 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
                 </td>
               </tr>
             </tbody>
-          </table>
+          </DocumentInputGrid>
       </SalesFormLines>
     </RecordFormPage>
     </>

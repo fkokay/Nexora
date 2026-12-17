@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
+import { DocumentInputGrid } from "../AdvancedDataGrid";
 import { DocumentLinesHeader } from "../document-page/DocumentLinesHeader";
 import { addBlockedMessage, MATRIX_DIMENSION_COLUMNS, type GridAction, type GridColumn, type GridDraft, type GridState } from "./gridState";
 import { displayText } from "./pageBindings";
@@ -29,13 +30,15 @@ function sourceCell(row: Record<string, unknown>, code: string): string {
  * üzere işaretlenir, "Geri al" ile geri alınır), yeni satırlar düzenlenir; `list`/`matrix` kiplerinde tüm satırlar düzenlenir.
  */
 export function EditableGrid({ id, title, description, mode, columns, state, sourceRows, rowKey, dispatch, errors, fixedRowLabel, addLabel, maxRows,
-  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor, addPlacement = "footer", recordGridFrame = false }: {
+  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor, addPlacement = "footer", recordGridFrame = false, documentGridWidths, documentReadOnlyText = false }: {
   id: string; title: string; /** Başlığın altındaki açıklama (kalıplı pencerede satır tablosu); boşsa çizilmez. */ description?: string; mode: "stage" | "list" | "matrix"; columns: GridColumn[];
   state: GridState; sourceRows: Record<string, unknown>[]; rowKey: string; dispatch: (action: GridAction) => void;
   errors: Record<string, Record<string, string>>; fixedRowLabel: string; addLabel: string; maxRows: number;
   /** Document forms place their one add action by the section title, not in the scroll area. */
   addPlacement?: "header" | "footer";
   recordGridFrame?: boolean;
+  documentGridWidths?: readonly number[];
+  documentReadOnlyText?: boolean;
   disabled: boolean; disabledReason: string; loading: boolean; error?: string; matrixPreviewCount?: number; style: CSSProperties;
   /** Seçim sütununun düzenlenebilir hücresi (yoksa hücre metin girişi gibi çizilir). */
   pickerFor?: (column: GridColumn, draft: GridDraft) => GridPicker;
@@ -79,6 +82,10 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
         {message && <small className="tenant-page-input-error">{message}</small>}
       </td>;
     }
+    if (documentReadOnlyText && column.rules.readOnly) {
+      const text = typeof raw === "string" ? raw : "";
+      return <td key={column.code} title={text || undefined}>{text || "-"}</td>;
+    }
     const hint = hintFor?.(column, draft);
     const hintId = hint ? `${inputId}-hint` : undefined;
     const control = column.inputType === "checkbox"
@@ -88,7 +95,8 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
         min={column.inputType === "number" ? column.rules.min : undefined} max={column.inputType === "number" ? column.rules.max : undefined}
         maxLength={column.inputType === "text" ? column.rules.maxLength : undefined}
         onChange={(event) => dispatch({ type: "edit", key: draft.key, code: column.code, value: column.rules.upperCase ? event.target.value.toUpperCase() : event.target.value })} />;
-    return <td key={column.code} className={message ? "is-invalid" : undefined}>
+    const classes = [message ? "is-invalid" : "", documentGridWidths && column.inputType === "number" ? "belge-read-number" : ""].filter(Boolean).join(" ");
+    return <td key={column.code} className={classes || undefined}>
       {hint
         ? <div className="tenant-page-grid-input-unit">{control}{hint.unit && <span className="tenant-page-grid-unit" aria-hidden="true" title={hint.text}>{hint.unit}</span>}</div>
         : control}
@@ -101,6 +109,11 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
   const tableError = errors[""]?.[""];
   const onAdd = () => dispatch({ type: "add" });
   const addDisabled = disabled || blocked !== null;
+  const Grid = documentGridWidths ? DocumentInputGrid : "table";
+  const gridProps = documentGridWidths ? {
+    columnWidths: [...documentGridWidths, ...(statusColumn ? [108] : []), 64],
+    "aria-label": title,
+  } : {};
   return <section className={`tenant-page-block tenant-page-grid${recordGridFrame ? " nx-record-grid-frame" : ""}${disabled ? " is-disabled" : ""}`} style={style} data-grid={id}>
     {addPlacement === "header"
       ? <DocumentLinesHeader title={title} addLabel={addLabel} disabled={addDisabled} onAdd={onAdd} />
@@ -109,7 +122,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
     {disabled && disabledReason && <p className="tenant-page-disabled-reason">{disabledReason}</p>}
     {loading ? <div className="tenant-report-state" role="status">Yükleniyor…</div>
       : error ? <div className="tenant-custom-page-error tenant-page-query-error" role="alert"><AlertCircle size={16} /><span>{error}</span></div>
-      : <div className="tenant-page-table-scroll"><table className="tenant-page-grid-table">
+      : <div className={documentGridWidths ? "tenant-page-embedded-grid" : "tenant-page-table-scroll"}><Grid {...gridProps} className="tenant-page-grid-table">
         <thead><tr>{shown.map((column) => <th scope="col" key={column.code} data-column={column.code}>{column.label}{column.rules.required && <b aria-hidden="true"> *</b>}</th>)}
           {statusColumn && <th scope="col" aria-label="Durum" />}<th scope="col" aria-label="İşlem" /></tr></thead>
         <tbody>
@@ -148,7 +161,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
             : <td key={column.code}>{index === 0 ? "Toplam" : ""}</td>)}
           {statusColumn && <td />}<td />
         </tr></tfoot>}
-      </table></div>}
+      </Grid></div>}
     {tableError && <p className="tenant-page-input-error" role="alert">{tableError}</p>}
     {mode === "matrix" && matrixPreviewCount !== undefined && matrixPreviewCount > 0 && <p className="tenant-page-grid-preview" role="status">
       {matrixPreviewCount > MATRIX_CAP ? MATRIX_OVER : `${matrixPreviewCount} varyant oluşturulacak`}</p>}
