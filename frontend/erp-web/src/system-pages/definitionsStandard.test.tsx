@@ -133,10 +133,11 @@ describe('Ödeme vadeleri standart tanımı', { timeout: 60000 }, () => {
     expect(within(screen.getByRole('group', { name: 'Durum' })).getByRole('button', { name: 'Tümü' })).toBeTruthy();
   });
 
-  it('keeps edit available by keyboard and double click without an Aç toolbar button or a code link', async () => {
+  it('keeps edit available by keyboard and double click beside Düzenle, without an Aç label or a code link', async () => {
     const { container } = h.setup((path, method) => path === termPath && method === 'GET' ? [used, spare] : undefined);
     const row = await h.row(spare.name);
-    expect(container.querySelector('[data-command="open"]')).toBeNull();
+    expect(container.querySelector('[data-command="open"]')).toBe(screen.getByRole('button', { name: /^Düzenle$/ }));
+    expect(screen.queryByRole('button', { name: /^Aç$/ })).toBeNull();
     const code = within(row).getByText(spare.code);
     expect(code.closest('button, a, [role="button"], [role="link"]')).toBeNull();
     fireEvent.doubleClick(code);
