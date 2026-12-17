@@ -15,8 +15,8 @@ public sealed class AddRequestEntryPolicy : Migration
             name: "CustomerId", table: "SalesRequests", type: "uniqueidentifier", nullable: true,
             oldClrType: typeof(Guid), oldType: "uniqueidentifier");
         migrationBuilder.CreateIndex("IX_SalesRequests_TenantId_CustomerId", "SalesRequests", new[] { "TenantId", "CustomerId" });
-        migrationBuilder.AddForeignKey("FK_SalesRequests_CustomerAccounts_TenantId_CustomerId", "SalesRequests",
-            new[] { "TenantId", "CustomerId" }, "CustomerAccounts", new[] { "TenantId", "Id" }, onDelete: ReferentialAction.Restrict);
+        migrationBuilder.AddForeignKey(name: "FK_SalesRequests_CustomerAccounts_TenantId_CustomerId", table: "SalesRequests",
+            columns: new[] { "TenantId", "CustomerId" }, principalTable: "CustomerAccounts", principalColumns: new[] { "TenantId", "Id" }, onDelete: ReferentialAction.Restrict);
 
         migrationBuilder.AddColumn<decimal>(name: "EstimatedUnitPrice", table: "SalesRequestLines", type: "decimal(18,4)", nullable: true);
         migrationBuilder.AddCheckConstraint("CK_SalesRequestLines_EstimatedUnitPrice", "SalesRequestLines", "[EstimatedUnitPrice] >= 0");
@@ -25,8 +25,8 @@ public sealed class AddRequestEntryPolicy : Migration
         migrationBuilder.AddCheckConstraint("CK_PurchaseRequestLines_EstimatedUnitPrice", "PurchaseRequestLines", "[EstimatedUnitPrice] >= 0");
         migrationBuilder.AddColumn<Guid>(name: "PreferredSupplierId", table: "PurchaseRequests", type: "uniqueidentifier", nullable: true);
         migrationBuilder.CreateIndex("IX_PurchaseRequests_TenantId_PreferredSupplierId", "PurchaseRequests", new[] { "TenantId", "PreferredSupplierId" });
-        migrationBuilder.AddForeignKey("FK_PurchaseRequests_CustomerAccounts_TenantId_PreferredSupplierId", "PurchaseRequests",
-            new[] { "TenantId", "PreferredSupplierId" }, "CustomerAccounts", new[] { "TenantId", "Id" }, onDelete: ReferentialAction.Restrict);
+        migrationBuilder.AddForeignKey(name: "FK_PurchaseRequests_CustomerAccounts_TenantId_PreferredSupplierId", table: "PurchaseRequests",
+            columns: new[] { "TenantId", "PreferredSupplierId" }, principalTable: "CustomerAccounts", principalColumns: new[] { "TenantId", "Id" }, onDelete: ReferentialAction.Restrict);
 
         migrationBuilder.CreateTable(
             name: "TenantRequestEntryPolicies",
@@ -67,7 +67,7 @@ public sealed class AddRequestEntryPolicy : Migration
         migrationBuilder.AlterColumn<Guid>(name: "CustomerId", table: "SalesRequests", type: "uniqueidentifier",
             nullable: false, oldClrType: typeof(Guid), oldType: "uniqueidentifier", oldNullable: true);
         migrationBuilder.CreateIndex("IX_SalesRequests_TenantId_CustomerId", "SalesRequests", new[] { "TenantId", "CustomerId" });
-        migrationBuilder.AddForeignKey("FK_SalesRequests_CustomerAccounts_TenantId_CustomerId", "SalesRequests",
-            new[] { "TenantId", "CustomerId" }, "CustomerAccounts", new[] { "TenantId", "Id" }, onDelete: ReferentialAction.Restrict);
+        migrationBuilder.AddForeignKey(name: "FK_SalesRequests_CustomerAccounts_TenantId_CustomerId", table: "SalesRequests",
+            columns: new[] { "TenantId", "CustomerId" }, principalTable: "CustomerAccounts", principalColumns: new[] { "TenantId", "Id" }, onDelete: ReferentialAction.Restrict);
     }
 }
