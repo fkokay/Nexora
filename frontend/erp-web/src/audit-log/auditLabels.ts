@@ -204,6 +204,7 @@ const actionFamilies: Record<string, string> = {
   "stock-category": "Stok kategorisi",
   "stock-custom-field": "Stok özel alanı",
   "stock-item": "Stok kartı",
+  "service-unit-tariff": "Hizmet tarifesi",
   "stock-unit-conversion": "Stok birim dönüşümü",
   "supplier-payment": "Tedarikçi ödemesi",
   "supplier-return": "Tedarikçi iadesi",
