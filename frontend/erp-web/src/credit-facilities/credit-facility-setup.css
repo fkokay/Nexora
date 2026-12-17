@@ -1,3 +1,4 @@
+.credit-facility-setup .rf-actions [data-nx-action-bar-slot]:not(:empty) { padding-block-start: 0; }
 .credit-facility-setup .rf-actions [data-nx-action-bar] {
   min-block-size: 0;
   padding: 0;
