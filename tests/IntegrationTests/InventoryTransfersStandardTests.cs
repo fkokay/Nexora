@@ -27,7 +27,15 @@ public sealed class InventoryTransfersStandardTests
         Assert.Contains(Key, StandardMenuEndpoints.PageKeys);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since is >= 1 and <= 4 && x.Label.Length is > 0 and <= 80, x.Key));
-        Assert.Empty(standard.Updates);
+        var update = Assert.Single(standard.Updates);
+        Assert.Equal(("optional-cols", 5), (update.Id, update.Below));
+        Assert.Empty(update.Set);
+        Assert.Equal(new[] { "columns", "optionalColumns", "optionalColumnsRollout" }, update.Append.Select(x => x.Prop));
+        Assert.All(update.Append, item =>
+        {
+            Assert.Equal("liste", item.Component);
+            Assert.Equal("createdAt", Assert.Single(item.Values));
+        });
         Assert.True(TenantCustomPageSchema.Validate(SystemPageStandards.Restrict(standard, 1), out var oldVersion), oldVersion);
     }
 
