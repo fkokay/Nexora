@@ -36,7 +36,7 @@ function arrange(config: typeof cases[number], delayedInitial = false, forceErro
     id: DOC, code: "QA-BELGE", invoiceNumber: "QA-BELGE", [config.actor + "Id"]: CUSTOMER, [config.actor + "Name"]: "QA Cari",
     [config.date]: "2026-12-11", currencyCode: "TRY", status: "Draft", rowVersion: "AAAA",
     projectId: EARLIER.id, projectCode: EARLIER.code, projectName: EARLIER.name,
-    lines: [{ lineNumber: 1, stockItemId: ITEM, stockItemCode: "QA-STOK", description: "QA hizmet", expenseAccountId: ITEM, quantity: 2, unitCode: "EA", unitPrice: 125, lineTotal: 250, total: 250 }],
+    lines: [{ lineNumber: 1, stockItemId: ITEM, stockItemCode: "QA-STOK", description: "QA hizmet", expenseAccountId: ITEM, quantity: 2, unitCode: "EA", unitPrice: 125, subtotal: 250, lineSubtotal: 250, discountAmount: 0, taxAmount: 0, vatRate: 0, lineTotal: 250, total: 250 }],
   }, amounts: totals, allowedTransitions: [], activity: [], activityStartedLate: false };
   let finishInitial: (rows: typeof PROJECT[]) => void = () => {};
   let initialWaiting = delayedInitial;
