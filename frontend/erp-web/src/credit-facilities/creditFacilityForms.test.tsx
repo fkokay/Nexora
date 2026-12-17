@@ -121,16 +121,12 @@ describe('Krediler & Finansman: create screens (characterization)', () => {
     renderScreen(<CreditFacilitiesPage token="t" role="TenantAdmin" view="facility-create" onNavigate={onNavigate} />);
     await settle(900);
     expect(allGets()).toEqual(LOAD_GETS);
-    const sections = screen.getAllByRole('tab');
-    expect(sections.map((tab) => tab.textContent)).toEqual(['Kimlik', 'Limit ve faiz', 'Vade', 'Not']);
-    expect(sections[0].getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(sections[0], { key: 'ArrowDown', ctrlKey: true });
-    expect(sections[1].getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(sections[1], { key: 'ArrowDown', ctrlKey: true });
-    expect(sections[2].getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(sections[2], { key: 'ArrowDown', ctrlKey: true });
-    expect(sections[3].getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(sections[0]);
+    expect(screen.queryByRole('tab')).toBeNull();
+    for (const name of ['Kredi kimliği', 'Limit ve faiz', 'Vade', 'Not']) {
+      expect(screen.getByRole('region', { name }).hidden).toBe(false);
+    }
+    expect(screen.getAllByRole('button', { name: /^Kaydet$/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Vazgeç$/ })).toHaveLength(1);
     fill('Kod', 'KRD-010');
     fill('Banka / finansman kurumu', 'Halkbank');
     fill('Ürün türü', 'Revolving');
@@ -138,7 +134,7 @@ describe('Krediler & Finansman: create screens (characterization)', () => {
     fill('Onaylı limit', '500000');
     fill('Yıllık faiz (%)', '35.5');
     fill('Vade sonu', '2027-11-18');
-    fill('Not', 'BCH');
+    fill('Açıklama', 'BCH');
     await save();
     expect(writes()).toEqual([
       {
