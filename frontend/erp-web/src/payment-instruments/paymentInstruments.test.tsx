@@ -128,8 +128,10 @@ async function runAction(label: string) {
 function chooseAccount(code: string, accountId: string) {
   fireEvent.change(screen.getByLabelText(`${code} finans hesabı`), { target: { value: accountId } });
 }
-async function chip(name: RegExp) {
-  fireEvent.click(screen.getAllByRole('button', { name }).find((node) => node.closest('.list-workspace-filters'))!);
+async function chooseFilter(label: 'Durum' | 'Tür', option: RegExp) {
+  const select = screen.getByRole('combobox', { name: label });
+  const value = (within(select).getByRole('option', { name: option }) as HTMLOptionElement).value;
+  fireEvent.change(select, { target: { value } });
   await settle();
 }
 async function search(text: string) {
@@ -220,9 +222,9 @@ describe('Çek ve Senet (characterization)', () => {
     listTotal = 30;
     renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
     await settle(900);
-    await chip(/^Karşılıksız/);
+    await chooseFilter('Durum', /^Karşılıksız/);
     expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Receivable&status=Bounced');
-    await chip(/^Çek/);
+    await chooseFilter('Tür', /^Çek/);
     expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Receivable&status=Bounced&type=Check');
     await search('Akdeniz');
     expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Receivable&status=Bounced&type=Check&term=Akdeniz');
@@ -230,6 +232,13 @@ describe('Çek ve Senet (characterization)', () => {
     expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Payable&type=Check&term=Akdeniz');
     await nextPage();
     expect(mainListUrls().at(-1)).toBe('page=2&pageSize=25&direction=Payable&type=Check&term=Akdeniz');
+    await chooseFilter('Tür', /^Tümü/);
+    expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Payable&term=Akdeniz');
+    const filters = screen.getByRole('combobox', { name: 'Durum' }).closest('.list-workspace-filters')!;
+    fireEvent.click(within(filters as HTMLElement).getByRole('button', { name: 'Sıfırla' }));
+    await settle();
+    expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Payable');
+    expect(posts()).toEqual([]);
   });
 
   it('a new instrument POSTs the draft (free-text counterparty) with a request id, then the list reloads', async () => {
@@ -336,8 +345,8 @@ describe('Çek ve Senet (characterization)', () => {
     const panel = screen.getByRole('complementary', { name: 'Filtre' });
     const reset = within(panel).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
     expect(reset.disabled).toBe(true);
-    await chip(/^Portföyde/);
-    await chip(/^Çek/);
+    await chooseFilter('Durum', /^Portföyde/);
+    await chooseFilter('Tür', /^Çek/);
     await search('Akdeniz');
     expect(mainListUrls().at(-1)).toBe('page=1&pageSize=25&direction=Receivable&status=Portfolio&type=Check&term=Akdeniz');
     await directionTab(/Verilen/);

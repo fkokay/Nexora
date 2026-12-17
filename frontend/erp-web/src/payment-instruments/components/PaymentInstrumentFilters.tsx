@@ -1,4 +1,3 @@
-import { ListChipGroup } from "../../list-page/ListToolbar";
 import type {
   KindFilter,
   Status,
@@ -24,38 +23,35 @@ export function PaymentInstrumentFilters({
   onFilterChange,
   onKindFilterChange,
 }: Props) {
+  const withCount = (label: string, count?: number) =>
+    count == null ? label : `${label} (${count.toLocaleString("tr-TR")})`;
+  const statuses = (Object.keys(statusText) as Status[]).filter(
+    (value) => !statusCounts || value === filter || (statusCounts[value] ?? 0) > 0,
+  );
   return (
     <>
-      <div className="pi-filter-group">
+      <label className="pi-filter-group">
         <span>Durum</span>
-        <ListChipGroup
-          label="Duruma göre filtrele"
+        <select
           value={filter}
-          onChange={(value) => onFilterChange(value as StatusFilter)}
-          hideEmpty={!!statusCounts}
-          options={[
-            { value: "All", label: "Tümü", count: totalCount },
-            ...(Object.keys(statusText) as Status[]).map((value) => ({
-              value,
-              label: statusText[value],
-              count: statusCounts ? (statusCounts[value] ?? 0) : undefined,
-            })),
-          ]}
-        />
-      </div>
-      <div className="pi-filter-group">
+          onChange={(event) => onFilterChange(event.target.value as StatusFilter)}
+        >
+          <option value="All">{withCount("Tümü", totalCount)}</option>
+          {statuses.map((value) => (
+            <option key={value} value={value}>
+              {withCount(statusText[value], statusCounts ? (statusCounts[value] ?? 0) : undefined)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="pi-filter-group">
         <span>Tür</span>
-        <ListChipGroup
-          label="Türe göre filtrele"
-          value={kindFilter === "All" ? "" : kindFilter}
-          allowClear
-          onChange={(value) => onKindFilterChange((value || "All") as KindFilter)}
-          options={[
-            { value: "Check", label: "Çek" },
-            { value: "PromissoryNote", label: "Senet" },
-          ]}
-        />
-      </div>
+        <select value={kindFilter} onChange={(event) => onKindFilterChange(event.target.value as KindFilter)}>
+          <option value="All">Tümü</option>
+          <option value="Check">Çek</option>
+          <option value="PromissoryNote">Senet</option>
+        </select>
+      </label>
     </>
   );
 }

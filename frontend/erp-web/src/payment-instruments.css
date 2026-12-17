@@ -280,5 +280,10 @@
 
 .pi-workspace .pi-filter-group { display: flex; flex-direction: column; gap: 5px; }
 .pi-workspace .pi-filter-group > span { font-weight: 600; }
+.pi-workspace .pi-filter-group > select {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px;
+  padding: 4px 8px; border: 1px solid var(--nx-line); border-radius: 6px;
+  background: var(--nx-surface); color: var(--nx-text); font: inherit;
+}
 .pi-surface-account { display: grid; gap: 4px; margin-block: 8px; padding: 10px; }
 .pi-surface-account .pi-side-field { max-width: 24rem; }
