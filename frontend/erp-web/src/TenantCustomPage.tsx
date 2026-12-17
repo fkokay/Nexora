@@ -1997,6 +1997,15 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         ? { ...raw, fields: idList(raw.fields).filter((field) =>
           !/^(?:Kategori\s*=\s*\{\{\s*kart\.rows\[0\]\.category\s*\}\}|Ana birim\s*=\s*\{\{\s*kart\.rows\[0\]\.unitCode\s*\}\}|Durum\s*=\s*\{\{\s*kart\.rows\[0\]\.isActive\s*\}\})$/.test(field)) }
         : raw;
+      // The employee edit form already exposes these two values in its Görev and Çalışma tabs.
+      // Keep view mode and company-specific summary entries unchanged.
+      const employeeEditSummary = pageCode === "@hr-employee-create" && component.id === "ozet" && raw.slot === "summary"
+        && !runtime.isPreview && !runtime.readOnly && runtime.rights.update
+        && runtime.queryById.kart?.operation === "ik.personel.getir"
+        && !!resolvePath(runtime.scope, "kart.rows[0].id");
+      const summaryFields = employeeEditSummary && Array.isArray(raw.fields)
+        ? { ...raw, fields: raw.fields.filter((field) => field !== "Görev={{kart.rows[0].jobTitle}}" && field !== "İşe giriş={{kart.rows[0].hireDate}}") }
+        : stockFields;
       const hideStandardCustomerFacts = runtime.customerCardStandard && component.id === "kartOzeti";
       const subtitle = fresh ? RECORD_UNSAVED_SUBTITLE : templateText(textValue(raw.subtitle), runtime.scope);
       const customerCode = !fresh && hideStandardCustomerFacts ? textValue(resolvePath(runtime.scope, "kart.rows[0].code")).trim() : "";
@@ -2010,7 +2019,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         customerFacts={!hideStandardCustomerFacts && runtime.customerCardSummary && component.id === "kartOzeti"}
         title={fresh ? conditionalNewTitle(raw.newTitleWhen, runtime.scope) ?? runtime.record!.newTitle : templateText(textValue(raw.title), runtime.scope)}
         subtitle={remainingSubtitle} customerIdentity={customerIdentity}
-        fields={fresh || hideStandardCustomerFacts ? [] : recordHeaderFields(stockFields, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
+        fields={fresh || hideStandardCustomerFacts ? [] : recordHeaderFields(summaryFields, runtime.scope)} buttons={buttons.length > 0 ? buttons : undefined}
         token={imageItemId ? token : undefined} imageItemId={imageItemId}
         badgeText={!fresh && conditionHolds(raw.badgeVisibleWhen, runtime.scope, false) ? textValue(raw.badgeText) : undefined} />;
     }

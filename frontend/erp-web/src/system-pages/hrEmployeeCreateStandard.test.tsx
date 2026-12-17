@@ -30,6 +30,8 @@ const input = (id: string) => document.getElementById(`page-input-${id}`) as HTM
 const type = (id: string, value: string) => fireEvent.change(input(id), { target: { value } });
 const goTo = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
 const title = () => document.querySelector('.page-shell-sr-title, .tenant-custom-page-header h1, .list-v2-title h1')?.textContent;
+const summary = () => document.querySelector('.tenant-page-record-header');
+const summaryFacts = () => Array.from(summary()?.querySelectorAll('dt') ?? [], (entry) => entry.textContent);
 const posts = () => h.writes().filter((call) => call.method === 'POST' && call.url === '/api/hr/employees');
 const puts = () => h.writes().filter((call) => call.method === 'PUT');
 
@@ -53,6 +55,7 @@ describe('Personel kartı standart tanımı', { timeout: 30000 }, () => {
     h.setup(respond, { params: { employeeId: E1, mode: 'view' } });
     await waitFor(() => expect(input('ad')?.value).toBe('Ayşe Yılmaz'), T);
     expect(input('ad').readOnly || input('ad').disabled).toBe(true);
+    expect(summaryFacts()).toEqual(['Görev', 'İşe giriş']);
     goTo('Görev');
     expect(input('departman').value).toBe('Depo');
     expect(input('departman').readOnly || input('departman').disabled).toBe(true);
@@ -144,8 +147,13 @@ describe('Personel kartı standart tanımı', { timeout: 30000 }, () => {
     await openCard();
     await waitFor(() => expect(title()).toBe('Ayşe Yılmaz'), T);
     expect(input('kod').value).toBe('P-0001');
+    expect(summary()?.textContent).toContain('P-0001 · Depo');
+    expect(summaryFacts()).toEqual([]);
+    expect(input('gorev').value).toBe('Operatör');
+    expect(input('gorev').readOnly || input('gorev').disabled).toBe(false);
     goTo('Çalışma');
     expect(input('iseGiris').value).toBe(isoToDisplay('2024-03-01'));
+    expect(input('iseGiris').readOnly || input('iseGiris').disabled).toBe(false);
     expect(input('istenCikis')).toBeTruthy();
     expect(input('istenCikis').placeholder).toContain("Doluysa kayıt 'Ayrıldı' olur");
     expect(input('bagliKullanici')).toBeNull();
@@ -162,6 +170,19 @@ describe('Personel kartı standart tanımı', { timeout: 30000 }, () => {
       employmentCategory: 'Mavi yaka', workEmail: 'ayse@firma.com.tr', hireDate: '2024-03-01', terminationDate: '2026-12-31',
       userId: U1, rowVersion: 'rv-1' });
     expect(posts()).toEqual([]);
+  });
+
+  it('edit: leaves firm-specific summary entries undisturbed', async () => {
+    const publishedOverride = structuredClone(h.standard.definition);
+    const header = publishedOverride.components.find((component) => component.id === 'ozet');
+    const fields = header?.props?.fields;
+    if (!Array.isArray(fields)) throw new Error('Missing standard employee summary fields');
+    fields.push('Departman={{kart.rows[0].department}}', 'Uzmanlık={{kart.rows[0].jobTitle}}');
+    h.setup(respond, { params: { employeeId: E1 }, publishedOverride });
+    await waitFor(() => expect(input('ad')?.value).toBe('Ayşe Yılmaz'), T);
+    expect(summaryFacts()).toEqual(['Departman', 'Uzmanlık']);
+    expect(summary()?.textContent).toContain('Operatör');
+    expect(h.writes()).toEqual([]);
   });
 
   it('edit: no Kaydet ve yeni', async () => {
