@@ -32,11 +32,11 @@ let rows: Row[];
 const findRow = (name: string) => screen.findByRole('row', { name: new RegExp(name) });
 const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role, tenant_id: 't1' })).replace(/=+$/, '')}.y`;
 
-function setup(role = 'TenantAdmin') {
+function setup(role = 'TenantAdmin', title = standard.title, source: 'standard' | 'override' = 'standard') {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) return {
-      id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 2, forms: [],
-      rights: { view: true, insert: true, update: true, delete: true }, screenKey: KEY, source: 'standard',
+      id: 'sp', code: `@${KEY}`, name: title, description: null, revision: 2, forms: [],
+      rights: { view: true, insert: true, update: true, delete: true }, screenKey: KEY, source,
       standardVersion: standard.version, definitionJson: JSON.stringify(standard.definition),
     };
     if (endpoint === '/api/custom-pages/erp-operations') return {
@@ -80,6 +80,7 @@ describe('Duran varlık kategorileri standart tanımı', () => {
   it('keeps category actions in one row menu; codes are immutable and updates bind the row version', () => {
     const names = new Set(catalog.operations.map((x) => x.name));
     expect(standard.stage).toBe('preview');
+    expect(standard.title).toBe('Duran Varlık Kategorileri');
     expect(standard.version).toBe(2);
     expect(standard.definition.queries.map((q) => q.operation).filter((n) => !names.has(n))).toEqual([]);
     const byId = Object.fromEntries(standard.definition.components.map((x) => [x.id, x]));
@@ -88,6 +89,15 @@ describe('Duran varlık kategorileri standart tanımı', () => {
     expect(byId.duzenle.props.disabledReason).toBeTruthy();
     expect(byId.pasiflestir.props).toMatchObject({ confirmEnabled: true, visibleWhen: 'liste.seciliSatir.isActive == true' });
     expect(standard.definition.queries.find((q) => q.id === 'guncelle')?.parameters.map((x) => x.name)).toContain('rowVersion');
+  });
+
+  it.each([
+    ['standard', 'Duran Varlık Kategorileri', 'Duran Varlık Kategorileri'],
+    ['override', 'Duran varlık kategorileri', 'Duran Varlık Kategorileri'],
+    ['override', 'Firma Duran Varlık Sınıfları', 'Firma Duran Varlık Sınıfları'],
+  ] as const)('renders the expected %s heading without changing intentional titles', async (source, title, expected) => {
+    setup('TenantAdmin', title, source);
+    expect(await screen.findByRole('heading', { name: expected, level: 1 })).toBeTruthy();
   });
 
   it('shows one grid Excel action, keeps the plus add button and exports only filtered grid rows', async () => {

@@ -6025,8 +6025,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         standardSalesRequestFacts ? <SalesRequestRecordFacts header={factsQuery("talep")} lines={factsQuery("satirlar")} quotes={factsQuery("teklifler")} />
           : detailPending ? <p role="status">Kayıt bilgileri yükleniyor…</p> : detailError ? <p role="alert">Kayıt bilgileri yüklenemedi.</p>
           : renderComponent(listLayout.detail!, page.forms ?? [], token, page.code, runtime, undefined, components.filter((item) => item.type === "button"))} /> : null;
+    // Older published category copies may still use the original default casing.
+    const listTitle = pageTitle || (fixedAssetCategoryWorkspace && page.name === "Duran varlık kategorileri"
+      ? "Duran Varlık Kategorileri" : page.name);
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
-      <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
+      <ListTemplate layout={listLayout} render={renderSlot} title={listTitle} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
         titleControls={runtime.inventoryCategoryView && <InventoryCategoryViews tree={runtime.inventoryCategoryView.tree} onChange={runtime.inventoryCategoryView.change} />}
         workspaceKind={standardWorkspace} dockGridExcel={fixedAssetCategoryWorkspace ? "end" : runtime.dockGridExcel} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}

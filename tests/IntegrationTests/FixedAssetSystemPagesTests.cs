@@ -256,7 +256,7 @@ public sealed class FixedAssetSystemPagesTests
     [InlineData("fixed-asset-create", "Yeni edinim", 4, "record")]
     [InlineData("fixed-asset-card", "Kıymet kartı", 2, "record")]
     [InlineData("fixed-asset-assignments", "Zimmet listesi", 1, "list")]
-    [InlineData("fixed-asset-categories", "Duran varlık kategorileri", 2, "list")]
+    [InlineData("fixed-asset-categories", "Duran Varlık Kategorileri", 2, "list")]
     [InlineData("fixed-asset-depreciation-report", "Amortisman raporu", 2, "free")]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version, string? template)
     {
