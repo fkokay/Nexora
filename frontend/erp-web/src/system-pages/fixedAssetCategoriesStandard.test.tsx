@@ -158,7 +158,7 @@ describe('Duran varlık kategorileri standart tanımı', () => {
     setup('TenantUser');
     const unused = await findRow('Boş kategori');
     expect((screen.getByRole('button', { name: 'Yeni kategori' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Excel', exact: true }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: /^Excel$/ }) as HTMLButtonElement).disabled).toBe(false);
     const trigger = within(unused).queryByRole('button', { name: 'Satır işlemleri' });
     const remove = (trigger ? openListRowMenu(unused).queryByRole('menuitem', { name: /^Sil$/ }) : null) as HTMLButtonElement | null;
     expect(!remove || remove.disabled || remove.getAttribute('aria-disabled') === 'true').toBe(true);
