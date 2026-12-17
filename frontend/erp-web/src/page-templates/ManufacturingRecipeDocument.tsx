@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { api, loadAllPages } from "../erpApi";
+import { DocumentInputGrid } from "../AdvancedDataGrid";
+import SearchableRecordPicker, { type SearchableRecordOption } from "../SearchableRecordPicker";
 import { SearchMultiSelect } from "../custom-page/SearchSelectControl";
 import { PageShell, type ShellAction } from "./PageShell";
 import "./page-templates.css";
@@ -15,6 +18,17 @@ type Recipe = { id: string; code: string; name: string; productStockItemId: stri
 const blank = (): Recipe => ({ id: "", code: "", name: "", productStockItemId: "", productName: "", outputQuantity: 1, isActive: true, rowVersion: "", lines: [], operations: [] });
 const num = (v: unknown) => Number(v || 0);
 const recordLabel = (item: { code: string; name: string }) => `${item.code} · ${item.name}`;
+const COMPONENT_WIDTHS = [270, 108, 95, 144, 54];
+const ROUTE_WIDTHS = [205, 100, 135, 115, 125, 92, 119, 190, 54];
+
+function RecipeStockPicker({ label, value, selectedLabel, options, change }: {
+  label: string; value: string; selectedLabel?: string; options: SearchableRecordOption[]; change: (id: string) => void;
+}) {
+  return <SearchableRecordPicker title={label} triggerLabel={label} placeholder="Stok kartı seçin"
+    searchPlaceholder="Stok kodu veya adıyla ara" emptyMessage="Eşleşen aktif stok kartı bulunamadı."
+    triggerVariant="ellipsis" overlayClassName="mrd-stock-picker" modalKeyboard required selectedId={value} selectedLabel={value ? selectedLabel : undefined} options={options}
+    onSelect={next => { if (options.some(option => option.id === next)) change(next); }} />;
+}
 
 /** Reçete Belgesi: the component and route grids share one existing BOM create/update request. */
 export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string | null; token?: string; onSaved?: (id: string) => void }) {
@@ -50,9 +64,13 @@ export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string
   const transition = async (action: "activate" | "deactivate") => { if (!id) return; setBusy(true); try { await api(`/api/manufacturing/boms/${encodeURIComponent(id)}/${action}`, token, { method: "POST" }); setRecipe(x => ({ ...x, isActive: action === "activate" })); }
     catch (e) { setMessage(e instanceof Error ? e.message : "Durum değiştirilemedi."); } finally { setBusy(false); } };
   const cell = (label: string, value: string | number, onChange: (value: string) => void, type = "text") => <label>{label}<input type={type} value={value} onChange={e => onChange(e.target.value)} /></label>;
-  const activeStock = stockItems.filter(x => x.isActive);
+  const activeStock = useMemo(() => stockItems.filter(x => x.isActive).map(x => ({ id: x.id, label: recordLabel(x) })), [stockItems]);
   const activeCenters = workCenters.filter(x => x.isActive);
-  const stockLabel = (id: string, fallback?: string) => recordLabel(stockItems.find(x => x.id === id) ?? { code: "", name: fallback || "Pasif veya erişilemeyen stok kartı" });
+  const stockLabel = (id: string, fallback?: string) => {
+    const stock = stockItems.find(x => x.id === id);
+    return stock ? recordLabel(stock) + (stock.isActive ? "" : " (pasif)")
+      : fallback || "Pasif veya erişilemeyen stok kartı";
+  };
   const centerLabel = (id: string, fallback?: string) => recordLabel(workCenters.find(x => x.id === id) ?? { code: "", name: fallback || "Pasif veya erişilemeyen iş merkezi" });
   const actions: ShellAction[] = [{ id: "save", label: "Kaydet", kind: "primary", disabled: busy, run: () => void save() }];
   if (id) {
@@ -65,40 +83,51 @@ export function ManufacturingRecipeDocument({ id, token, onSaved }: { id: string
     <PageShell title={recipe.code || "Yeni üretim reçetesi"} titleAside={status} crumbs={[]} actions={actions}>
     {message && <p role="status" className="mrd-message">{message}</p>}
     <section className="belge-fields" aria-label="Reçete alanları">{cell("Kod", recipe.code, v => edit("code", v))}{cell("Ad", recipe.name, v => edit("name", v))}
-      <label>Mamul stok kartı<select aria-label="Mamul stok kartı" value={recipe.productStockItemId} onChange={e => edit("productStockItemId", e.target.value)} required>
-        <option value="" hidden disabled>Mamul seçin</option>{recipe.productStockItemId && !activeStock.some(x => x.id === recipe.productStockItemId) && <option value={recipe.productStockItemId}>{stockLabel(recipe.productStockItemId, recipe.productName)} (pasif)</option>}
-        {activeStock.map(x => <option key={x.id} value={x.id}>{recordLabel(x)}</option>)}</select></label>{cell("Çıktı miktarı", recipe.outputQuantity, v => edit("outputQuantity", num(v)), "number")}</section>
+      <div className="mrd-field"><span>Mamul stok kartı</span>
+        <RecipeStockPicker label="Mamul stok kartı" value={recipe.productStockItemId} selectedLabel={stockLabel(recipe.productStockItemId, recipe.productName)}
+          options={activeStock} change={value => edit("productStockItemId", value)} />
+      </div>{cell("Çıktı miktarı", recipe.outputQuantity, v => edit("outputQuantity", num(v)), "number")}</section>
     <RecipeGrid title="Bileşenler" labels={["Stok kartı", "Miktar", "Fire %", "Standart maliyet"]} rows={recipe.lines} fields={["componentStockItemId", "quantity", "scrapPercent", "standardUnitCostBase"]}
-      options={activeStock.map(x => ({ id: x.id, label: recordLabel(x) }))} displayValue={row => stockLabel(String(row.componentStockItemId ?? ""), typeof row.componentName === "string" ? row.componentName : undefined)}
+      stockOptions={activeStock} displayValue={row => stockLabel(String(row.componentStockItemId ?? ""), typeof row.componentName === "string" ? row.componentName : undefined)}
       onRows={rows => edit("lines", rows as ComponentLine[])} />
     <RecipeGrid title="Rota" labels={["Tercih edilen iş merkezi", "Kurulum dk", "Birim çalışma dk", "Bekleme günü", "Kurulum ailesi", "Enerji", "Enerji maliyeti", "Alternatif iş merkezleri"]}
       rows={recipe.operations} fields={["workCenterId", "setupMinutes", "runMinutesPerOutputUnit", "minimumWaitDaysAfterPrevious", "setupFamilyCode", "plannedEnergyKwhPerOutput", "plannedEnergyCostPerKwhBase", "eligibleWorkCenterIds"]}
       options={activeCenters.map(x => ({ id: x.id, label: recordLabel(x) }))} displayValue={row => centerLabel(String(row.workCenterId ?? ""), typeof row.workCenterName === "string" ? row.workCenterName : undefined)} workCenters={workCenters}
+      help="Her operasyon için tercih edilen iş merkezi zorunludur. Alternatif iş merkezleri isteğe bağlıdır ve aynı operasyonu yapabilen diğer merkezler olarak seçilir."
       onRows={rows => edit("operations", rows.map((r, i) => ({ ...r, sequence: i + 1 })) as RouteLine[])} max={50} />
-    <p>Her operasyon için tercih edilen iş merkezi zorunludur. Alternatif iş merkezleri isteğe bağlıdır ve aynı operasyonu yapabilen diğer merkezler olarak seçilir.</p>
-    <section className="belge-totals mrd-summary"><h2>Özet</h2><p>Bileşen sayısı: {recipe.lines.length} · Operasyon sayısı: {recipe.operations.length}</p>
-      <p>Toplam standart maliyet: {recipe.lines.reduce((sum, x) => sum + num(x.quantity) * (1 + num(x.scrapPercent) / 100) * num(x.standardUnitCostBase), 0).toLocaleString("tr-TR")}</p></section>
-    <section className="belge-activity" aria-label="İşlem günlüğü"><h2>İşlem günlüğü</h2><ul>{activity.map((item, i) => <li key={`${item.createdAt}-${i}`}><strong>{item.step}</strong>{item.message ? ` — ${item.message}` : ""}</li>)}</ul></section>
+    <section className="mrd-summary" aria-label="Özet"><h2>Özet</h2><dl>
+      <div><dt>Bileşen sayısı</dt><dd>{recipe.lines.length}</dd></div>
+      <div><dt>Operasyon sayısı</dt><dd>{recipe.operations.length}</dd></div>
+      <div><dt>Toplam standart maliyet</dt><dd>{recipe.lines.reduce((sum, x) => sum + num(x.quantity) * (1 + num(x.scrapPercent) / 100) * num(x.standardUnitCostBase), 0).toLocaleString("tr-TR")}</dd></div>
+    </dl></section>
+    <section className="belge-activity" aria-label="İşlem günlüğü"><h2>İşlem günlüğü</h2>
+      {activity.length > 0 ? <ul>{activity.map((item, i) => <li key={`${item.createdAt}-${i}`}><strong>{item.step}</strong>{item.message ? ` - ${item.message}` : ""}</li>)}</ul> : <p>Henüz işlem kaydı yok.</p>}
+    </section>
     </PageShell>
   </div>;
 }
 
-function RecipeGrid({ title, labels, rows, fields, onRows, max = 200, options = [], displayValue, workCenters = [] }: { title: string; labels: string[]; rows: Record<string, unknown>[]; fields: string[]; onRows: (rows: Record<string, unknown>[]) => void; max?: number; options?: { id: string; label: string }[]; displayValue?: (row: Record<string, unknown>) => string; workCenters?: WorkCenterOption[] }) {
+function RecipeGrid({ title, labels, rows, fields, onRows, max = 200, options = [], stockOptions = [], displayValue, workCenters = [], help }: { title: string; labels: string[]; rows: Record<string, unknown>[]; fields: string[]; onRows: (rows: Record<string, unknown>[]) => void; max?: number; options?: { id: string; label: string }[]; stockOptions?: SearchableRecordOption[]; displayValue?: (row: Record<string, unknown>) => string; workCenters?: WorkCenterOption[]; help?: string }) {
   const update = (index: number, field: string, value: unknown) => onRows(rows.map((x, ix) => ix === index ? { ...x, [field]: value } : x));
   const centerField = title === "Rota";
-  return <section className="mrd-card" aria-label={title}><div className="mrd-card-head"><h2>{title}</h2><button type="button" disabled={rows.length >= max} onClick={() => onRows([...rows, Object.fromEntries(fields.map(x => [x, x === "eligibleWorkCenterIds" ? [] : ""]))])}>Satır ekle</button></div><div className="belge-grid-scroll nx-record-grid-frame"><table><thead><tr>{labels.map(x => <th key={x}>{x}</th>)}<th /></tr></thead><tbody>
+  return <section className="mrd-card" aria-label={title}><div className="mrd-card-head"><h2>{title}</h2><button type="button" className="secondary mrd-add" disabled={rows.length >= max} onClick={() => onRows([...rows, Object.fromEntries(fields.map(x => [x, x === "eligibleWorkCenterIds" ? [] : ""]))])}><Plus size={15} aria-hidden="true" />Satır ekle</button></div>
+    <DocumentInputGrid aria-label={title + " satırları"} columnWidths={centerField ? ROUTE_WIDTHS : COMPONENT_WIDTHS}><thead><tr>{labels.map(x => <th key={x} scope="col">{x}</th>)}<th aria-label="Satır işlemleri" scope="col" /></tr></thead><tbody>
     {rows.map((row, i) => <tr key={i}>{fields.map((field, j) => <td key={field}>
-      {field === "eligibleWorkCenterIds" && centerField ? <SearchMultiSelect mode="both" label={`Alternatif iş merkezleri ${i + 1}`}
+      {field === "eligibleWorkCenterIds" && centerField ? <SearchMultiSelect mode="popup" label={`Alternatif iş merkezleri ${i + 1}`}
         values={((row.eligibleWorkCenterIds ?? []) as string[]).filter((id) => id !== row.workCenterId)}
         choices={workCenters.filter((x) => x.id !== row.workCenterId && (x.isActive || ((row.eligibleWorkCenterIds ?? []) as string[]).includes(x.id)))
           .map((x) => ({ value: x.id, label: recordLabel(x) + (x.isActive ? "" : " (pasif)") }))}
-        maximum={19} onChange={(ids) => update(i, field, [...ids, ...(row.workCenterId ? [String(row.workCenterId)] : [])])} /> : (field === "componentStockItemId" || (field === "workCenterId" && centerField)) ? <select aria-label={`${labels[j]} ${i + 1}`} value={String(row[field] ?? "")} onChange={e => {
-        if (field === "workCenterId") {
-          const selected = e.target.value;
-          onRows(rows.map((x, ix) => ix === i ? { ...x, workCenterId: selected,
-            eligibleWorkCenterIds: [...(row.eligibleWorkCenterIds as string[] ?? []).filter(x => x !== row.workCenterId), ...(selected ? [selected] : [])] } : x));
-        } else update(i, field, e.target.value);
-      }} required><option value="" hidden disabled>{field === "workCenterId" ? "İş merkezi seçin" : "Stok kartı seçin"}</option>{String(row[field] ?? "") && !options.some(x => x.id === row[field]) && <option value={String(row[field])}>{displayValue?.(row)} (pasif)</option>}{options.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
-        : <input aria-label={`${labels[j]} ${i + 1}`} value={Array.isArray(row[field]) ? (row[field] as string[]).join(", ") : String(row[field] ?? "")} onChange={e => update(i, field, e.target.value)} />}</td>)}<td><button aria-label={`${title} satırını sil`} onClick={() => onRows(rows.filter((_, ix) => ix !== i))}>Sil</button></td></tr>)}
-    {rows.length === 0 && <tr><td className="mrd-empty" colSpan={labels.length + 1}>Henüz satır yok.</td></tr>}</tbody></table></div></section>;
+        maximum={19} onChange={(ids) => update(i, field, [...ids, ...(row.workCenterId ? [String(row.workCenterId)] : [])])} />
+        : field === "componentStockItemId" ? <RecipeStockPicker label={`${labels[j]} ${i + 1}`} value={String(row[field] ?? "")} selectedLabel={displayValue?.(row)}
+          options={stockOptions} change={value => update(i, field, value)} />
+        : field === "workCenterId" && centerField ? <select aria-label={`${labels[j]} ${i + 1}`} value={String(row[field] ?? "")} onChange={e => {
+            const selected = e.target.value;
+            onRows(rows.map((x, ix) => ix === i ? { ...x, workCenterId: selected,
+              eligibleWorkCenterIds: [...(row.eligibleWorkCenterIds as string[] ?? []).filter(x => x !== row.workCenterId), ...(selected ? [selected] : [])] } : x));
+          }} required><option value="" hidden disabled>İş merkezi seçin</option>{String(row[field] ?? "") && !options.some(x => x.id === row[field]) && <option value={String(row[field])}>{displayValue?.(row)} (pasif)</option>}{options.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+        : <input aria-label={`${labels[j]} ${i + 1}`} value={String(row[field] ?? "")} onChange={e => update(i, field, e.target.value)} />}</td>)}
+      <td className="mrd-row-actions"><button type="button" className="secondary" aria-label={`${title} satırını sil`} title="Satırı sil" onClick={() => onRows(rows.filter((_, ix) => ix !== i))}><Trash2 size={15} aria-hidden="true" /></button></td></tr>)}
+    {rows.length === 0 && <tr><td className="mrd-empty" colSpan={labels.length + 1}>Henüz satır yok.</td></tr>}</tbody></DocumentInputGrid>
+    {help && <p className="mrd-grid-help">{help}</p>}
+  </section>;
 }
