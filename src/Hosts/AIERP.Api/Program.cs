@@ -3574,7 +3574,7 @@ salesQuotes.MapPost("/{id:guid}/custom-fields/{definitionId:guid}/history/{revis
     await db.SaveChangesAsync(); await tx.CommitAsync();
     return Results.Ok(new SalesQuoteCustomFieldValueView(definition.Id, definition.Code, definition.Label, definition.DataType, definition.MaxLength, definition.Version, definition.IsRequired, target, definition.OptionsJson));
 });
-salesQuotes.MapGet("/", async (string? q, SalesQuoteStatus? status, DateOnly? dateFrom, DateOnly? dateTo, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
+salesQuotes.MapGet("/", async (string? q, SalesQuoteStatus? status, bool? awaitingResponse, DateOnly? dateFrom, DateOnly? dateTo, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, int page = 1, int pageSize = 25) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var userId = GetUserId(principal);
@@ -3583,6 +3583,7 @@ salesQuotes.MapGet("/", async (string? q, SalesQuoteStatus? status, DateOnly? da
     var query = db.SalesQuotes.AsNoTracking().Where(x => x.TenantId == tenantId);
     query = await PermissionStatusFilter.ApplyAsync(platformDb, tenantId, userId.Value, principal.FindFirstValue("role")!, "erp.sales-quotes.read", "erp.sales-quotes", query, x => x.Status, x => x.CustomerId ?? Guid.Empty) ?? query;
     if (status is not null) query = query.Where(x => x.Status == status.Value);
+    query = SalesQuoteResponseFilter.Apply(query, awaitingResponse);
     if (dateFrom is not null) query = query.Where(x => x.QuoteDate >= dateFrom.Value);
     if (dateTo is not null) query = query.Where(x => x.QuoteDate <= dateTo.Value);
     if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => x.Code.Contains(term) || (x.Customer != null && (x.Customer.Name.Contains(term) || x.Customer.Code.Contains(term))) || (x.ProspectCustomerName != null && x.ProspectCustomerName.Contains(term))); }

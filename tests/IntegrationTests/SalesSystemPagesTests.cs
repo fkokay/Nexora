@@ -403,6 +403,59 @@ public sealed class SalesSystemPagesTests
     }
 
     [Fact]
+    public async Task Sales_quotes_waiting_filter_is_tri_state_before_paging_and_keeps_row_scope()
+    {
+        await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();
+        await ErpOperationCatalogTests.SeedAsync(factory, platform =>
+        {
+            AddUser(platform, RowUser);
+            platform.TenantPermissionRules.Add(Rule("erp.sales-quotes.read", TenantPermissionEffect.Allow, RowUser, "resource.status", "Sent"));
+        });
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            db.SalesQuotes.AddRange(
+                Quote(ErpOperationCatalogTests.TenantA, "AWAIT-SENT-A", SalesQuoteStatus.Sent, 19),
+                Quote(ErpOperationCatalogTests.TenantA, "AWAIT-SENT-B", SalesQuoteStatus.Sent, 18),
+                Quote(ErpOperationCatalogTests.TenantA, "AWAIT-DRAFT", SalesQuoteStatus.Draft, 20),
+                Quote(ErpOperationCatalogTests.TenantA, "AWAIT-ACCEPTED", SalesQuoteStatus.Accepted, 17),
+                Quote(ErpOperationCatalogTests.TenantB, "AWAIT-OTHER", SalesQuoteStatus.Sent, 21));
+            await db.SaveChangesAsync();
+        }
+
+        const string route = "/api/sales/quotes?q=AWAIT&pageSize=1";
+        using var client = factory.CreateClient();
+        ErpOperationCatalogTests.SetIdentity(client, ErpOperationCatalogTests.Admin, "TenantAdmin");
+        var all = await Read("");
+        Assert.Equal(4, all.GetProperty("totalCount").GetInt32());
+        Assert.Equal("AWAIT-DRAFT", Code(all));
+        var yes1 = await Read("&awaitingResponse=true&page=1");
+        var yes2 = await Read("&awaitingResponse=true&page=2");
+        Assert.Equal(2, yes1.GetProperty("totalCount").GetInt32());
+        Assert.Equal(2, yes2.GetProperty("totalCount").GetInt32());
+        Assert.Equal("AWAIT-SENT-A", Code(yes1));
+        Assert.Equal("AWAIT-SENT-B", Code(yes2));
+        var no1 = await Read("&awaitingResponse=false&page=1");
+        var no2 = await Read("&awaitingResponse=false&page=2");
+        Assert.Equal(2, no1.GetProperty("totalCount").GetInt32());
+        Assert.Equal(2, no2.GetProperty("totalCount").GetInt32());
+        Assert.Equal("AWAIT-DRAFT", Code(no1));
+        Assert.Equal("AWAIT-ACCEPTED", Code(no2));
+        Assert.Equal(0, (await Read("&awaitingResponse=false&status=Sent")).GetProperty("totalCount").GetInt32());
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await client.GetAsync(route + "&awaitingResponse=other")).StatusCode);
+
+        ErpOperationCatalogTests.SetIdentity(client, RowUser, "TenantUser");
+        Assert.Equal(2, (await Read("")).GetProperty("totalCount").GetInt32());
+        Assert.Equal(0, (await Read("&awaitingResponse=false")).GetProperty("totalCount").GetInt32());
+
+        async Task<JsonElement> Read(string suffix) => await client.GetFromJsonAsync<JsonElement>(route + suffix);
+        static string? Code(JsonElement result) => Assert.Single(result.GetProperty("items").EnumerateArray()).GetProperty("code").GetString();
+        static SalesQuote Quote(Guid tenant, string code, SalesQuoteStatus status, int day) =>
+            new() { TenantId = tenant, Code = code, ProspectCustomerName = "Kuzey Ege Ambalaj", Status = status,
+                QuoteDate = new DateOnly(2026, 11, day), ValidUntil = new DateOnly(2026, 12, 31), CurrencyCode = "TRY" };
+    }
+
+    [Fact]
     public async Task Invoice_document_link_ids_follow_the_exact_link_and_the_destination_permissions()
     {
         await using var factory = new ErpOperationCatalogTests.ErpOperationApiFactory();

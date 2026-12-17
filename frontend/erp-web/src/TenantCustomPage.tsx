@@ -1,4 +1,5 @@
 import { adaptReceiptList, canonicalReceiptCopy, receiptDocumentRoute, receiptListFilter, receiptListOperation, receiptSupplierOperation, ReceiptDateFilter, ReceiptSupplierFilter } from "./system-pages/purchaseReceiptFilters";
+import { adaptQuoteWaitingFilter, quoteWaitingChoices, quoteWaitingControl, quoteWaitingOperation, quoteWaitingParameter, QuoteWaitingSelect, supportsQuoteWaitingFilter } from "./system-pages/salesQuoteWaitingFilter";
 import { ForeignTradeCounterpartyFilter } from "./foreign-trade/components/ForeignTradeCounterpartyFilter";
 import { CommerceDetailGridContext } from "./document-detail/CommerceDetailGridContext";
 import { documentLineWidth } from "./document-detail/documentLineWidths";
@@ -154,6 +155,7 @@ type ComponentDefinition = {
   [receiptListFilter]?: true;
   [receiptDocumentRoute]?: true;
   [salesOrderFullPageList]?: true;
+  [quoteWaitingControl]?: true;
   [paymentTermRowActionsMenu]?: true;
 };
 function adaptSalesOrderList(components: ComponentDefinition[], queries: PageQueryDefinition[]): ComponentDefinition[] {
@@ -342,6 +344,8 @@ type PageRuntime = {
   requestCreateStandard?: boolean;
   customerCodeSeries?: { pending: boolean; error: string; suggest: () => void };
   compactSalesInvoice?: boolean;
+  quoteWaitingFilterActive?: boolean;
+  purchaseReceiptStandard?: boolean;
   stockCardSelectStandard?: boolean;
   customerCardStandard?: boolean;
   customerBank?: { access: CustomerBankAccess; onAfterWrite: () => Promise<void> };
@@ -1842,6 +1846,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         detail={props.detailFacts === true || !!onSelectionClose} onClose={onSelectionClose} />;
     }
     case "metric": {
+      if (component[quoteWaitingControl] && runtime?.quoteWaitingFilterActive) return null;
       const queryName = runtime && typeof props.query === "string" ? runtime.queryNames[props.query] : undefined;
       let description = runtime ? metricDescription(component.props?.description, props.descriptionFormat, runtime.scope) : textValue(props.description);
       const tone = runtime ? (["info", "success", "warning", "danger"] as const).find((name) => name === props.variant) ?? "info" : "info";
@@ -3478,9 +3483,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       && (key !== "warehouseId" || erpOperations.operations?.get("depo.listele")?.allowed === true);
     const assignmentListOperation = query.operation === "duranVarlik.zimmet.liste"
       ? erpOperations.operations?.get(query.operation) : undefined;
+    const quoteWaitingFilter = filterBar[quoteWaitingControl] === true && supportsQuoteWaitingFilter(erpOperations.operations?.get(quoteWaitingOperation));
     const stockBalanceOperation = query.operation === "stok.bakiye.sayfa" ? erpOperations.operations?.get(query.operation) : undefined;
     const stockBalanceFilter = (param: string | undefined) => query.operation === "stok.bakiye.sayfa" && (param === "category" || param === "trackingMode");
     const filters: ResolvedFilter[] = parseFilterEntries(props.filters)
+      .filter((spec) => filterBar[quoteWaitingControl] !== true || spec.key !== quoteWaitingParameter || quoteWaitingFilter)
       .filter((spec) => !stockBalanceFilter(spec.param) || (stockBalanceOperation?.allowed === true
         && stockBalanceOperation.parameters.some((item) => item.name === spec.param && item.in === "query")
         && (spec.param !== "category" || !spec.options || queryById[spec.options.query]?.operation !== "stok.kategoriler"
@@ -3501,7 +3508,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         && queryById[spec.options.query]?.operation === "stok.kategoriler";
       // Search the authorized full definition catalog, not categories from this result page.
       // SearchableSelect caps rendered hits after matching, not before filtering.
-      const choices = kind !== "select" ? [] : stockCategory
+      const choices = quoteWaitingFilter && spec.key === quoteWaitingParameter ? quoteWaitingChoices : kind !== "select" ? [] : stockCategory
         ? (optionsState?.rows ?? []).flatMap((row) => typeof row.name === "string" && row.name.trim()
           ? [{ value: row.name, label: row.name, row }] : [])
         : filterChoices(spec, { optionRows: optionsState?.rows, valueLabels: labels[spec.key], rows: tableState?.rows ?? [] });
@@ -5345,6 +5352,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     recordReadRefresh: !previewId && !onCanvas && page.source === "standard" && rights.view
       ? (id) => queryById[id]?.kind === "read" && runtimeQueryAllowed(id) ? () => { void runRead(id); } : undefined
       : undefined,
+    quoteWaitingFilterActive: supportsQuoteWaitingFilter(erpOperations.operations?.get(quoteWaitingOperation)),
     recordGridFrame: !previewId && !onCanvas && !!recordBlocks,
     free: freeBlocks,
     scope, setActiveTabLabel, states, queryNames, inputValues, setInput, changeInput, inputOptions, lookupFor, tablePaging,
@@ -5425,7 +5433,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
             min={field.key === "dateTo" && typeof bounds.dateFrom === "string" ? bounds.dateFrom : undefined}
             max={field.key === "dateFrom" && typeof bounds.dateTo === "string" ? bounds.dateTo : undefined} />;
           return undefined;
-        } : assignmentStandards && filterBar.id === "suzgec" ? (field, id, value, change) =>
+        } : filterBar[quoteWaitingControl] === true ? (field, id, value, change) => field.key === quoteWaitingParameter
+          ? <QuoteWaitingSelect id={id} label={field.label} value={value} change={change} /> : undefined
+          : assignmentStandards && filterBar.id === "suzgec" ? (field, id, value, change) =>
           ["status", "department", "category", "employmentStatus", "employeeId", "assignedFrom", "assignedTo"].includes(field.key)
             ? <AssignmentField field={field.key} id={id} label={field.label} token={token} value={value} onChange={change} options={assignmentFilterOptions} />
             : undefined
@@ -6273,6 +6283,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
       if (capability.document) components = components.map((item) => item.id === "belgePenceresi"
         ? { ...item, [receiptDocumentRoute]: true } : item);
       if (capability.filters) ({ components, queryDefinitions } = adaptReceiptList(components, queryDefinitions));
+    }
+    if (systemScreenKey === "sales-quotes" && page.source === "standard" && !previewId && isV2 && pageTemplate?.name === "list") {
+      ({ components, queryDefinitions } = adaptQuoteWaitingFilter(components, queryDefinitions));
     }
     if (systemScreenKey === "inventory-stock-movements" && page.source === "standard" && !previewId && isV2 && pageTemplate?.name === "list"
       && queryDefinitions.some((query) => query.id === "gecmis" && query.operation === "stok.hareket.gecmisi")) {

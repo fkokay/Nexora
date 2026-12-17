@@ -96,7 +96,7 @@ internal static partial class ErpOperationCatalog
             // Aşama B: the unregistered recipient (null with a customer), for the quote edit card.
             .Append(new ErpOperationColumn("prospectCustomerName", Label("prospectCustomerName"), "text")).ToArray();
         yield return Read(SalesModule, "satis.teklif.listele", "Satış tekliflerini listele", quotesRoute,
-            [Query("q", "text"), Query("status", "text"), Query("dateFrom", "date"), Query("dateTo", "date"), .. paging],
+            [Query("q", "text"), Query("status", "text"), Query("awaitingResponse", "bool"), Query("dateFrom", "date"), Query("dateTo", "date"), .. paging],
             List(quoteSummary, "items") with { MetaPaths = pageTotals });
         yield return Read(SalesModule, "satis.teklif.getir", "Satış teklifi getir", quoteRoute, [id], Record(quoteColumns));
         yield return Read(SalesModule, "satis.teklif.satirlari", "Satış teklifinin satırları", quoteRoute, [id],

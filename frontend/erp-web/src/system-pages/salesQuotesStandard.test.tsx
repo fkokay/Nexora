@@ -52,7 +52,9 @@ function respond(url: string, method: string): unknown {
     const params = new URLSearchParams(url.split('?')[1] ?? '');
     const status = params.get('status'), from = params.get('dateFrom'), to = params.get('dateTo');
     const term = params.get('q')?.toLowerCase();
+    const waiting = params.get('awaitingResponse');
     const items = rows().filter((row) => (!status || row.status === status)
+      && (waiting === null || (row.status === 'Sent') === (waiting === 'true'))
       && (!from || row.quoteDate >= from) && (!to || row.quoteDate <= to)
       && (!term || row.code.toLowerCase().includes(term) || row.customerName.toLowerCase().includes(term)));
     return { items, page: 1, pageSize: 25, totalCount: items.length, pageGrandTotal: 1200 * items.length, pageCurrencyCode: 'TRY', pageMixedCurrencies: false };
@@ -62,13 +64,15 @@ function respond(url: string, method: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(role = 'TenantAdmin') {
+function setup(role = 'TenantAdmin', supportsWaitingFilter = true) {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
       return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
         screenKey: KEY, source: 'standard', standardVersion: standard.version, definitionJson: JSON.stringify(standard.definition) };
     }
-    if (endpoint === '/api/custom-pages/erp-operations') return catalog;
+    if (endpoint === '/api/custom-pages/erp-operations') return supportsWaitingFilter ? catalog : {
+      operations: catalog.operations.map((item) => ({ ...item, parameters: item.parameters.filter((p) => p.name !== 'awaitingResponse') })),
+    };
     const method = init?.method ?? 'GET';
     calls.push({ url: endpoint, method, body: typeof init?.body === 'string' ? init.body : undefined });
     return respond(endpoint, method);
@@ -122,22 +126,54 @@ describe('Satış Teklifleri standart tanımı', { timeout: 30000 }, () => {
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
   });
 
-  it('loads 25 per page; the Yanıt bekleyen metric filters the list to İletildi', async () => {
+  it('filters all quotes by the native Yanıt bekleyen select before paging, with false distinct from no filter', async () => {
     setup();
     await cell('T-1');
-    expect(query(gets('/api/sales/quotes')[0].url).get('pageSize')).toBe('25');
-    const metric = await screen.findByRole('button', { name: /Yanıt bekleyen/ }, T);
-    await waitFor(() => expect(metric.textContent).toContain('1'), T);
-    fireEvent.click(metric);
+    const params = () => query(gets('/api/sales/quotes').at(-1)!.url);
+    const waiting = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Yanıt bekleyen' }, T);
+    expect(waiting.tagName).toBe('SELECT');
+    expect(Array.from(waiting.options).map((option) => [option.value, option.text])).toEqual([['', 'Tümü'], ['true', 'Evet'], ['false', 'Hayır']]);
+    expect(params().has('awaitingResponse')).toBe(false);
+    expect(screen.queryByRole('button', { name: /Yanıt bekleyen/ })).toBeNull();
+
+    fireEvent.change(waiting, { target: { value: 'true' } });
+    await waitFor(() => expect(Object.fromEntries(params())).toEqual({ awaitingResponse: 'true', page: '1', pageSize: '25' }), T);
+    await cell('T-2');
+    await waitFor(() => expect(screen.queryByText('T-1', { selector: '.tenant-page-data-grid td button' })).toBeNull(), T);
+
+    fireEvent.change(waiting, { target: { value: 'false' } });
+    await waitFor(() => expect(Object.fromEntries(params())).toEqual({ awaitingResponse: 'false', page: '1', pageSize: '25' }), T);
+    await cell('T-1');
+    await cell('T-3');
+    expect(screen.queryByText('T-2', { selector: '.tenant-page-data-grid td button' })).toBeNull();
+
+    const filters = screen.getByRole('region', { name: 'Süzgeçler' });
+    await chooseListFilter(filters, 'Durum', 'İletildi');
+    await waitFor(() => expect(Object.fromEntries(params())).toMatchObject({ status: 'Sent', awaitingResponse: 'false' }), T);
+    await waitFor(() => expect(screen.queryByText('T-1', { selector: '.tenant-page-data-grid td button' })).toBeNull(), T);
+
+    const header = screen.getByRole('complementary', { name: 'Filtre paneli' }).querySelector<HTMLElement>('.list-workspace-filter-header')!;
+    fireEvent.click(within(header).getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => expect(Object.fromEntries(params())).toEqual({ page: '1', pageSize: '25' }), T);
+    await cell('T-1'); await cell('T-2'); await cell('T-3');
+    expect(waiting.value).toBe('');
+    expect(writes()).toEqual([]);
+  });
+
+  it('keeps the original quick action if the API has not deployed the new filter contract yet', async () => {
+    setup('TenantAdmin', false);
+    await cell('T-1');
+    expect(screen.queryByRole('combobox', { name: 'Yanıt bekleyen' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /Yanıt bekleyen/ }, T));
     await waitFor(() => expect(query(gets('/api/sales/quotes').at(-1)!.url).get('status')).toBe('Sent'), T);
-    await waitFor(() => expect(screen.queryByText('T-1', { selector: '.tenant-page-data-grid td, .tenant-page-data-grid td button' })).toBeNull(), T);
+    expect(query(gets('/api/sales/quotes').at(-1)!.url).has('awaitingResponse')).toBe(false);
   });
 
   it('keeps both date bounds and the quick filter in the same panel and clears all filters', async () => {
     setup();
     await cell('T-1');
     const filters = screen.getByRole('region', { name: 'Süzgeçler' });
-    expect(screen.getByRole('complementary', { name: 'Filtre paneli' }).contains(screen.getByRole('button', { name: /Yanıt bekleyen/ }))).toBe(true);
+    expect(screen.getByRole('complementary', { name: 'Filtre paneli' }).contains(screen.getByRole('combobox', { name: 'Yanıt bekleyen' }))).toBe(true);
     const controls = within(filters);
     const dates = within(controls.getByRole('group', { name: 'Teklif tarihi' }));
     const from = dates.getByRole<HTMLInputElement>('textbox', { name: 'Teklif tarihi başlangıç' });
