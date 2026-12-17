@@ -41,10 +41,6 @@ const lists = () => h.gets('/api/hr/attendance');
 const input = (id: string) => document.getElementById(`page-input-${id}`) as HTMLInputElement;
 const creates = () => h.writes().filter((call) => call.method === 'POST' && call.url === '/api/hr/attendance');
 const puts = () => h.writes().filter((call) => call.method === 'PUT');
-const pick = async (element: HTMLInputElement, option: string) => {
-  fireEvent.click(element);
-  fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${option}`) }, T));
-};
 
 beforeEach(() => h.before());
 afterEach(() => h.after());
@@ -58,6 +54,7 @@ describe('Puantaj standart tanımı', { timeout: 30000 }, () => {
     const root = document.querySelector('[data-attendance-filters]');
     expect(root?.querySelector('[data-component="tarihAraligi"] .tenant-page-form-card')).toBeTruthy();
     expect(root?.querySelector('.tenant-page-filter-bar')).toBeTruthy();
+    expect(root?.querySelector('.tenant-page-filter-bar [aria-haspopup="listbox"][aria-label="Personel"]')).toBeTruthy();
     const first = query(lists()[0].url);
     expect([first.get('from'), first.get('to')]).toEqual([pageDateScope().ayBasi, today()]);
     expect(first.get('page')).toBe('1');
@@ -80,10 +77,32 @@ describe('Puantaj standart tanımı', { timeout: 30000 }, () => {
     expect(input('kayitCalisma').value).toBe('480');
     expect(input('kayitMesai').value).toBe('0');
     expect(input('kayitGunu').value).toBe(isoToDisplay(today()));
-    expect(input('kayitPersoneli').value).toBe('');
+    const person = within(dialog).getByRole('button', { name: 'Personel' });
+    expect(person.textContent).toBe('Personel seçin');
+    expect(person.getAttribute('aria-haspopup')).toBe('dialog');
     expect(dialog.textContent).toContain('Çalışılan + fazla mesai en çok 1440 dk');
-    await pick(input('kayitPersoneli'), 'Ayşe Yılmaz');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    const save = within(dialog).getByRole('button', { name: 'Kaydet' });
+    fireEvent.click(save);
+    expect(creates()).toHaveLength(0);
+    const errorId = person.getAttribute('aria-describedby');
+    expect(errorId && document.getElementById(errorId)?.textContent).toBe('Bu alan zorunludur.');
+    fireEvent.click(person);
+    const picker = await screen.findByRole('dialog', { name: 'Personel seçin' }, T);
+    const search = within(picker).getByRole('searchbox', { name: 'Personel kodu veya adı' });
+    fireEvent.change(search, { target: { value: 'P-0001' } });
+    await waitFor(() => expect(h.gets('/api/hr/employees').some(({ url }) => query(url).get('q') === 'P-0001')).toBe(true), T);
+    const option = await within(picker).findByRole('option', { name: /P-0001.*Ayşe Yılmaz/ }, T);
+    fireEvent.click(option);
+    await waitFor(() => expect(document.activeElement).toBe(person), T);
+    expect(person.textContent).toContain('Ayşe Yılmaz');
+    expect(creates()).toHaveLength(0);
+    fireEvent.click(person);
+    const reopened = await screen.findByRole('dialog', { name: 'Personel seçin' }, T);
+    fireEvent.keyDown(within(reopened).getByRole('searchbox'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Personel seçin' })).toBeNull();
+    expect(document.activeElement).toBe(person);
+    expect(person.textContent).toContain('Ayşe Yılmaz');
+    fireEvent.click(save);
     await waitFor(() => expect(creates()).toHaveLength(1), T);
     expect(h.bodyOf(creates()[0])).toMatchObject({ employeeId: E1, workDate: today(), workedMinutes: 480, overtimeMinutes: 0 });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Puantaj kaydı' })).toBeNull(), T);
@@ -95,6 +114,7 @@ describe('Puantaj standart tanımı', { timeout: 30000 }, () => {
     await h.ready('open');
     fireEvent.click(h.command('open'));
     const dialog = await screen.findByRole('dialog', { name: /^Puantajı düzelt/ }, T);
+    expect(within(dialog).queryByRole('button', { name: 'Personel' })).toBeNull();
     expect(dialog.textContent).toContain('Kayıt yeniden onaya düşer.');
     await waitFor(() => expect(input('duzeltCalisma').value).toBe('480'), T);
     expect(input('duzeltMesai').value).toBe('30');
@@ -105,6 +125,7 @@ describe('Puantaj standart tanımı', { timeout: 30000 }, () => {
     expect(puts()[0].url).toBe(`/api/hr/attendance/${A1}`);
     expect(h.bodyOf(puts()[0])).toMatchObject({ workDate: '2026-11-20', workedMinutes: 480, overtimeMinutes: 60, note: 'Gece vardiyası',
       rowVersion: 'rv-1' });
+    expect(h.bodyOf(puts()[0]).employeeId).toBe(E1);
   });
 
   it('Onayla posts the rowVersion; disabled with the reason when canApprove is false', async () => {

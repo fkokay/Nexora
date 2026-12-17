@@ -9,7 +9,7 @@ export type DialogSave = { label: string; busy: boolean; disabledReason?: string
 /** Pencere genişliği (`dialog.size`); `md` bugünkü genişliktir ve DOM'a yazılmaz. */
 export type DialogSize = "sm" | "md" | "lg" | "xl" | "full";
 
-const FIELD_SELECTOR = "input:not([disabled]):not([readonly]):not([type=hidden]), select:not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])";
+const FIELD_SELECTOR = 'input:not([disabled]):not([readonly]):not([type=hidden]), select:not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), [data-dialog-initial-focus] button[aria-haspopup="dialog"]:not([disabled])';
 const TAB_SELECTOR = 'a[href], button, input, select, textarea, summary, [tabindex]';
 const SAVE_SHORTCUT = parseShortcut(STANDARD_SHORTCUTS.save);
 const BUSY_TEXT = "Kaydediliyor…";

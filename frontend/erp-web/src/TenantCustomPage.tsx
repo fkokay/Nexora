@@ -71,6 +71,7 @@ import { assignmentsValid, resolveAssignments } from "./custom-page/setInputActi
 import { toIsoDateTime, toLocalInputText } from "./custom-page/dateTimeInput";
 import { EmployeeFilterPicker } from "./system-pages/EmployeeFilterPicker";
 import { LookupInput, lookupCandidates, lookupOptions, lookupOptionsWithValue, staticLookupOptions, type LookupOption } from "./custom-page/LookupInput";
+import SearchableRecordPicker from "./SearchableRecordPicker";
 import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import { blockedInPreview, PREVIEW_ERP_WRITE_BLOCKED, PREVIEW_WRITE_WARNING, runWriteAction } from "./custom-page/writeAction";
 import { conditionHolds } from "./custom-page/conditions";
@@ -451,6 +452,7 @@ type PageRuntime = {
   workspaceListId?: string;
   stockEditorStandard?: boolean;
   stockLedgerChart?: { load?: () => Promise<unknown>; editable: boolean };
+  attendanceStandard?: boolean;
   stockCardEditorHeader?: boolean;
   stockCardOrigin?: ReturnType<typeof stockCardOrigin>;
   standardListDialogs?: boolean;
@@ -1577,6 +1579,10 @@ function parsePresets(value: unknown): { value: string; label: string }[] {
 const withConditionalRequired = (props: Record<string, unknown>, raw: Record<string, unknown> | undefined, scope: PageScope) =>
   props.required !== true && conditionHolds(raw?.requiredWhen, scope, false) ? { ...props, required: true } : props;
 
+function isAttendanceEmployeeLookup(component: ComponentDefinition, props: Record<string, unknown>) {
+  return component.id === "kayitPersoneli" && props.inputType === "lookup" && props.optionsQuery === "kayitPersonelleri" && props.slot === "dialog";
+}
+
 function renderPageInput(component: ComponentDefinition, boundProps: Record<string, unknown>, style: CSSProperties, runtime?: PageRuntime, inline = false,
   lockedReason?: string, trailingUnit?: string) {
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
@@ -1608,6 +1614,29 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
       value={textValue(runtime.inputValues[component.id])} placeholder={textValue(props.placeholder)}
       disabled={componentDisabled(component, runtime) || !runtime.queryAllowed("suzgecPersonelleri")}
       lookup={runtime.lookupFor(component, props)} />;
+  }
+  if (runtime?.attendanceStandard && isAttendanceEmployeeLookup(component, props)) {
+    const lookup = runtime.lookupFor(component, props);
+    const id = `page-input-${component.id}`;
+    const errorId = `${id}-error`;
+    const label = textValue(props.label);
+    const required = props.required === true;
+    const disabled = componentDisabled(component, runtime) || !runtime.queryAllowed("kayitPersonelleri");
+    return <div key={component.id} data-dialog-initial-focus className={`tenant-page-input tenant-page-input-lookup attendance-employee-field${required ? " is-required" : ""}${error ? " is-invalid" : ""}`}
+      style={style} onBlur={() => runtime.blurInput(component.id)}>
+      <label htmlFor={id}><span>{label}</span></label>
+      <SearchableRecordPicker id={id} triggerLabel={label} title="Personel seçin" placeholder={textValue(props.placeholder)}
+        searchPlaceholder="Personel kodu veya adı" emptyMessage="Personel bulunamadı."
+        options={lookup.options.map((option) => ({ id: option.value, label: [option.description, option.label].filter(Boolean).join(" · ") }))}
+        selectedId={textValue(runtime.inputValues[component.id])} selectedLabel={lookup.selected?.label}
+        required={required} disabled={disabled} describedBy={error ? errorId : undefined} modalKeyboard serverFiltered
+        loading={lookup.loading} error={lookup.error} onSearchChange={lookup.onSearch}
+        onSelect={(value) => {
+          const option = lookup.options.find((item) => item.value === value);
+          if (!disabled && !lookup.loading && !lookup.error && option) lookup.onChange(option.value, option.row, option.label);
+        }} />
+      {error && <small id={errorId} className="tenant-page-input-error" role="alert">{error}</small>}
+    </div>;
   }
   if (runtime?.stockLedgerChart && props.inputType === "text" && isStockLedgerCode(component.id)) {
     const chart = runtime.stockLedgerChart;
@@ -4208,6 +4237,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   };
   const hrLeaveEmployeeFilter = !previewId && !onCanvas && page.source === "standard" && page.code === "@hr-leave-requests"
     && queryById.suzgecPersonelleri?.operation === "ik.personel.listele";
+  const attendanceStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@hr-attendance";
   const lookupFor = (component: ComponentDefinition, props: Record<string, unknown>): LookupBinding => {
     const optionsId = typeof props.optionsQuery === "string" ? props.optionsQuery : "";
     const optionsState = optionsId ? states[queryNames[optionsId]] : undefined;
@@ -4227,8 +4257,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // Keep stale choices from being selected during a popup search or the reset on reopening.
     const isCustomerParentPicker = customerCardStandard && id === "anaFirma";
     const isHrLeavePicker = hrLeaveEmployeeFilter && id === "personelSecimi" && optionsId === "suzgecPersonelleri";
-    const isPickerSearchPending = (component[customerLedgerPresentation] === "picker" || isCustomerParentPicker || isHrLeavePicker)
-      && serverSearch && !optionsState?.error && (!optionsState?.ran || textValue(optionsState.ranWith?.q).trim() !== search.trim());
+    const isAttendanceEmployeePicker = attendanceStandard && isAttendanceEmployeeLookup(component, props);
+    const isPickerSearchPending = (component[customerLedgerPresentation] === "picker" || isCustomerParentPicker || isAttendanceEmployeePicker || isHrLeavePicker) && serverSearch && !optionsState?.error
+      && (!optionsState?.ran || textValue(optionsState.ranWith?.q).trim() !== search.trim());
     const customerCard = customerCardStandard && (isCustomerParentPicker || id === "cariGrubu") ? states[queryNames.kart]?.rows[0] : undefined;
     const cardRelationId = textValue(isCustomerParentPicker ? customerCard?.parentCompanyId : customerCard?.groupId);
     const cardRelationName = textValue(isCustomerParentPicker ? customerCard?.parentCompanyName : customerCard?.groupName);
@@ -5379,6 +5410,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
     commerceDetailDialog: !previewId && !onCanvas && page.source === "standard" ? commerceDetailDialogs[page.code] : undefined,
     salesInvoiceStandard: !previewId && page.source === "standard" && page.code === "@sales-invoices",
+    attendanceStandard,
     refreshCashStatement: !previewId && !onCanvas && (systemScreenKey === "finance-accounts" || page.code === "@finance-accounts")
       && rights.view && queryById.ekstre?.kind === "read" && queryById.ekstre.operation === "finans.hesap.ekstre"
       && runtimeQueryAllowed("ekstre") ? () => { void runRead("ekstre"); } : undefined,
