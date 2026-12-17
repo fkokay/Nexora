@@ -16,7 +16,7 @@ const persistablePages=new Set(['projects','foreign-trade','integrations','erp-a
 const nativeReportAndSettingsPages = new Set([
   'inventory-stock-balance-report', 'inventory-stock-movement-report', 'warehouse-location-report', 'warehouse-transfer-report',
   'inventory-stock-count', 'sales-quick-sale', 'ready-reports', 'foreign-trade-reports', 'sales-purchase-invoice-entry',
-  'settings-series', 'settings-members', 'settings-e-transactions', 'settings-notifications', 'settings-storage', 'settings-system',
+  'hr-payroll-rule-sets', 'settings-series', 'settings-members', 'settings-e-transactions', 'settings-notifications', 'settings-storage', 'settings-system',
 ])
 // Old entry links dispatch to a real document tab. Do not restore the redirect itself as a saved tab.
 const directEntryPages = new Set([
@@ -44,6 +44,14 @@ export function systemPreviewFor(screenKey:string):string|undefined{
 }
 /** Tests: forget the preview captured at load. */
 export function resetSystemPreviewForTests(){initialSystemPreview=undefined}
+// A bare legacy bookmark always used to display rules. Do not repurpose links carrying
+// payroll context or change the in-app identity of open/restored Payroll and Pay tabs.
+export function workspaceDirectPage(query: URLSearchParams): string | null {
+  const page = query.get('page')
+  if (page === 'human-resources' && [...query.keys()].every(key => key === 'page' || key === 'section')
+      && (query.size === 1 || (query.size === 2 && query.get('section') === 'rules'))) return 'hr-payroll-rule-sets'
+  return page
+}
 export function getInitialPage(standaloneStudio:boolean,embeddedStudioTool=false){
   if(!embeddedStudioTool&&localStorage.getItem(platformSessionKey)==='true')return 'platform-tenants'
   if(standaloneStudio)return 'studio'
@@ -55,7 +63,7 @@ export function getInitialPage(standaloneStudio:boolean,embeddedStudioTool=false
   const requestedPlatformTool=query.get('platformTool')
   if(requestedPlatformTool&&platformCustomizationPages.includes(requestedPlatformTool))return requestedPlatformTool
   // ?page=<key> opens a built-in screen directly (e.g. a system page link); anything else is ignored.
-  const requestedPage=query.get('page')
+  const requestedPage=workspaceDirectPage(query)
   if(requestedPage&&/^[a-z0-9-]{1,39}$/.test(requestedPage)&&(isPersistablePage(requestedPage)||directEntryPages.has(requestedPage)||requestCreateKind(requestedPage)))return requestedPage
   try{const activeTenant=JSON.parse(localStorage.getItem(activeTenantKey)||'null') as Tenant|null;if(!localStorage.getItem(tokenKey)||!activeTenant?.id)return 'launcher';const workspace=JSON.parse(sessionStorage.getItem(workspaceStorageKey(activeTenant.id))||'null') as {activePage?:unknown}|null;const preferences=readWorkspacePreferences();if(preferences.restoreTabs===false)return 'launcher';return typeof workspace?.activePage==='string'&&isPersistablePage(workspace.activePage)?workspace.activePage:'launcher'}catch{return 'launcher'}
 }

@@ -41,7 +41,7 @@ import { usePageParams } from "./pageNavigation";
 type ApiRequest = typeof import("./erpApi").api;
 
 const standardListPages = new Set([
-  "customers", "customer-ledger", "customer-groups", "customer-payment-terms", "inventory-categories", "inventory-units", "inventory-vat-rates", "crm-opportunities", "fixed-assets", "human-resources",
+  "customers", "customer-ledger", "customer-groups", "customer-payment-terms", "inventory-categories", "inventory-units", "inventory-vat-rates", "crm-opportunities", "fixed-assets", "human-resources", "hr-payroll-rule-sets",
   "hr-employees", "hr-leave-requests", "hr-attendance", "hr-workplace-calendar", "hr-period-summary",
   "manufacturing-cost-variance", "manufacturing-recipes", "manufacturing-work-centers", "manufacturing-setup-families",
   "manufacturing-orders", "manufacturing-operations", "manufacturing-mrp", "manufacturing-capacity", "manufacturing-quality", "manufacturing-completions", "manufacturing-oee", "inventory-tracking", "inventory-stock-movements",

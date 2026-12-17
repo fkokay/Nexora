@@ -404,10 +404,13 @@ function LegacyPageRouter({
         recordParamPage={page === "fixed-asset-card" ? page : undefined}
       />
     );
-  if (page === "human-resources")
-    return (
-      <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection="rules" onNavigate={onNavigate} />
-    );
+  if (page === "hr-payroll-rule-sets")
+    return <HumanResourcesPage key={page} token={token} role={tenant.role} locale={locale} rulesOnly />;
+  if (page === "human-resources") {
+    const payrollLink = new URLSearchParams(window.location.search);
+    const initialSection = payrollLink.get("page") === page && payrollLink.get("section") === "runs" ? "runs" : "compensation";
+    return <HumanResourcesPage token={token} role={tenant.role} locale={locale} initialSection={initialSection} onNavigate={onNavigate} />;
+  }
   // The hr-* system page keys have no legacy screen of their own: they open the matching tab of the HR screen.
   if (page === "hr-employees" || page === "hr-employee-create")
     return (

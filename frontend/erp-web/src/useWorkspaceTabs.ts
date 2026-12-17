@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GlobalSearchResult, Locale } from './WorkspaceComponents'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
-import { getInitialPage, isPersistablePage, readWorkspacePreferences, readWorkspaceTabs, workspaceStorageKey } from './workspace-storage'
+import { getInitialPage, isPersistablePage, readWorkspacePreferences, readWorkspaceTabs, workspaceStorageKey, workspaceDirectPage } from './workspace-storage'
 import { knownPageTitle, newSalesTabTitle } from './workspace-navigation'
 import { sharedDefinitionRailForPage, isWorkCenterPage, workCenterRailForPage, type SharedDefinitionRail, type WorkCenterRail, type WorkspaceMenuRail } from './shell/moduleMenus'
 import { projectIdFromPage } from './operational-projects/projectWorkspace'
@@ -34,7 +34,7 @@ export function useWorkspaceTabs({ standaloneStudio, embeddedStudioTool, tenantI
     const direct = new URLSearchParams(window.location.search)
     // A normal direct link is an open tab, not an ephemeral view that disappears on the first navigation.
     if (!tenantId || platformSession || standaloneStudio || embeddedStudioTool || direct.has('platformTool') || direct.has('systemPreview') ||
-        direct.get('page') !== page || !isPersistablePage(page) || saved.length >= TAB_LIMIT || saved.some(tab => tab.id === page)) return saved
+        workspaceDirectPage(direct) !== page || !isPersistablePage(page) || saved.length >= TAB_LIMIT || saved.some(tab => tab.id === page)) return saved
     const label = pageResults.find(item => item.page === page)?.label || knownPageTitle(page, locale) || page.replace(/[-_]/g, ' ')
     return [...saved, { id: page, label }]
   })

@@ -310,7 +310,7 @@ public sealed class HrSystemPagesTests
     [Fact]
     public void Menu_catalog_has_the_hr_pages_and_the_legacy_payroll_screen()
     {
-        foreach (var key in Keys.Append("human-resources")) Assert.Contains(key, StandardMenuEndpoints.PageKeys);
+        foreach (var key in Keys.Append("human-resources").Append("hr-payroll-rule-sets")) Assert.Contains(key, StandardMenuEndpoints.PageKeys);
     }
 
     [Fact]

@@ -101,6 +101,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   projects: { tr: 'Projeler', en: 'Projects' },
   'foreign-trade': { tr: 'Dış Ticaret', en: 'Foreign trade' },
   'human-resources': { tr: 'Bordro ve ücret', en: 'Payroll and pay' },
+  'hr-payroll-rule-sets': { tr: 'Bordro Kural Setleri', en: 'Payroll Rule Sets' },
   'hr-employees': { tr: 'Personel', en: 'Employees' },
   'hr-employee-create': { tr: 'Personel kartı', en: 'Employee card' },
   'hr-leave-requests': { tr: 'İzin talepleri', en: 'Leave requests' },

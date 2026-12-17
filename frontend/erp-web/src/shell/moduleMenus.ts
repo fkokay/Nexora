@@ -125,7 +125,7 @@ export const moduleMenus: ModuleMenu[] = [
   {
     railId: "human-resources",
     title: ["İnsan Kaynakları", "Human resources"],
-    pages: ["hr-employees", "hr-employee-create", "hr-employee-view", "hr-leave-requests", "hr-attendance", "hr-workplace-calendar", "hr-period-summary", "human-resources"],
+    pages: ["hr-employees", "hr-employee-create", "hr-employee-view", "hr-leave-requests", "hr-attendance", "hr-workplace-calendar", "hr-period-summary", "human-resources", "hr-payroll-rule-sets"],
   },
   { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card", "fixed-asset-depreciation-run", "fixed-asset-assignments", "fixed-asset-depreciation-report", "fixed-asset-categories"] },
   { railId: "foreign-trade", title: ["Dış Ticaret", "Foreign trade"], pages: ["foreign-trade", "foreign-trade-case", "foreign-trade-reports"] },
