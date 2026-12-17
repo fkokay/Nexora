@@ -73,7 +73,8 @@ public static class CustomerCurrencyNames
 }
 public sealed record CustomerPage(IReadOnlyList<CustomerView> Items, int Page, int PageSize, int TotalCount);
 public sealed record CustomerGroupView(Guid Id, string Code, string Name, bool IsActive);
-public sealed record CustomerGroupWriteRequest(string Code, string Name);
+public sealed record CustomerGroupWriteRequest(string Code, string Name, bool? IsActive = null);
+public sealed record CustomerGroupStatusRequest(bool? IsActive);
 public sealed record CustomerAddressView(Guid Id, CustomerAddressKind Kind, string Label, string AddressLine, string City,
     string? District, string? PostalCode, string CountryCode, bool IsDefault, bool IsActive, decimal? Latitude = null, decimal? Longitude = null);
 public sealed record CustomerAddressWriteRequest(CustomerAddressKind Kind, string Label, string AddressLine, string City,

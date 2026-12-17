@@ -51,14 +51,14 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
 
   const changed = () => window.dispatchEvent(new CustomEvent(CUSTOMER_GROUPS_CHANGED_EVENT));
 
-  async function save(draft: CustomerGroupDraft, editing: CustomerGroupItem | null) {
+  async function save(draft: CustomerGroupDraft, editing: CustomerGroupItem | null, statusChanged: boolean) {
     setBusy(true);
     setFormError("");
     setNotice("");
     try {
       const group = await api<CustomerGroupItem>(editing ? `/api/customer-groups/${editing.id}` : "/api/customer-groups/", token, {
         method: editing ? "PUT" : "POST",
-        body: JSON.stringify({ code: draft.code.trim(), name: draft.name.trim() }),
+        body: JSON.stringify({ code: draft.code.trim(), name: draft.name.trim(), ...(editing && statusChanged ? { isActive: draft.isActive } : {}) }),
       });
       setGroups((rows) => sortByName(editing ? rows.map((row) => (row.id === group.id ? group : row)) : [...rows, group]));
       setNotice(editing ? "Cari grubu güncellendi." : "Cari grubu oluşturuldu.");
@@ -70,6 +70,20 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
     } finally {
       setBusy(false);
     }
+  }
+  async function setStatus(group: CustomerGroupItem, isActive: boolean) {
+    setBusy(true);
+    setFormError("");
+    setNotice("");
+    try {
+      const updated = await api<CustomerGroupItem>(`/api/customer-groups/${encodeURIComponent(group.id)}/status`, token, {
+        method: "PATCH", body: JSON.stringify({ isActive }),
+      });
+      setGroups((rows) => sortByName(rows.map((row) => row.id === updated.id ? updated : row)));
+      setNotice(updated.isActive ? "Cari grubu etkinleştirildi." : "Cari grubu pasife alındı.");
+      changed();
+    } catch (e) { setFormError((e as Error).message); }
+    finally { setBusy(false); }
   }
   async function remove(targets: readonly CustomerGroupItem[]) {
     setBusy(true);
@@ -109,6 +123,7 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
     error: formError,
     setError: setFormError,
     save,
+    setStatus,
     remove,
     onRefresh: () => void load(),
   });

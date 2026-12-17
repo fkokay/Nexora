@@ -1471,10 +1471,10 @@ customers.MapPut("/{id:guid}", async (Guid id, CustomerWriteRequest request, Cla
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     // Stored identifiers let legacy VKN/TCKN/IBAN values stay as they are while other fields are edited.
-    var storedIdentifiers = await db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id)
-        .Select(x => new CustomerStoredIdentifiers(x.TaxNumber, x.IdentityNumber, x.Iban)).SingleOrDefaultAsync();
-    if (storedIdentifiers is null) return Results.NotFound();
-    var validation = CustomerValidation.Validate(request, storedIdentifiers);
+    var stored = await db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id)
+        .Select(x => new { Identifiers = new CustomerStoredIdentifiers(x.TaxNumber, x.IdentityNumber, x.Iban), x.GroupId }).SingleOrDefaultAsync();
+    if (stored is null) return Results.NotFound();
+    var validation = CustomerValidation.Validate(request, stored.Identifiers);
     if (validation is not null) return Results.ValidationProblem(validation);
     if (request.Address is { } updatedAddressRequest)
     {
@@ -1483,7 +1483,8 @@ customers.MapPut("/{id:guid}", async (Guid id, CustomerWriteRequest request, Cla
     }
     if (request.RowVersion is null || request.RowVersion.Length == 0)
         return Results.BadRequest(new { error = "RowVersion is required to prevent overwriting a concurrent edit." });
-    if (request.GroupId is { } groupId && !await db.CustomerGroups.AnyAsync(x => x.TenantId == tenantId && x.Id == groupId && x.IsActive))
+    // A disabled group blocks new assignments without invalidating customer cards that already reference it.
+    if (request.GroupId is { } groupId && stored.GroupId != groupId && !await db.CustomerGroups.AnyAsync(x => x.TenantId == tenantId && x.Id == groupId && x.IsActive))
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["groupId"] = ["Seçilen cari grubu bulunamadı veya pasif."] });
     if (request.ParentCompanyId is { } parentCompanyId)
     {

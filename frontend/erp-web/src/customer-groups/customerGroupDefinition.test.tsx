@@ -28,9 +28,16 @@ function respond(url: string, init?: RequestInit): Response {
     return json(row, 201);
   }
   if (path === '/api/customer-groups/') return json(groups);
+  const status = path.match(/^\/api\/customer-groups\/([^/]+)\/status$/);
+  if (status && method === 'PATCH') {
+    const row = { ...groups.find((g) => g.id === status[1])!, isActive: body.isActive };
+    groups = groups.map((g) => g.id === row.id ? row : g);
+    return json(row);
+  }
   const one = path.match(/^\/api\/customer-groups\/([^/]+)$/);
   if (one && method === 'PUT') {
-    const row = { ...groups.find((g) => g.id === one[1])!, code: String(body.code).toUpperCase(), name: body.name };
+    const row = { ...groups.find((g) => g.id === one[1])!, code: String(body.code).toUpperCase(), name: body.name,
+      ...(typeof body.isActive === 'boolean' ? { isActive: body.isActive } : {}) };
     groups = groups.map((g) => (g.id === row.id ? row : g));
     return json(row);
   }
@@ -140,6 +147,45 @@ it('uses noninteractive status markers and keeps the labels and ascending/descen
 });
 
 describe('Cari Grupları definition screen', () => {
+  it('changes status through the row menu without deleting or renaming the group, with an icon for each action', async () => {
+    renderPage();
+    await screen.findByText('Bayiler');
+    const opener = () => within(rowOf('BAY')).getByRole('button', { name: 'Satır işlemleri' });
+    await click(opener());
+    const menu = screen.getByRole('menu');
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Düzenle', 'Pasife al', 'Sil']);
+    expect(items.every((item) => item.querySelector('svg[aria-hidden="true"]'))).toBe(true);
+    await click(within(menu).getByRole('menuitem', { name: 'Pasife al' }));
+    expect(calls('PATCH', /customer-groups/)).toHaveLength(0);
+    await click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Pasife al/ }));
+    expect(bodyOf(calls('PATCH', /g1\/status$/)[0])).toEqual({ isActive: false });
+    expect(within(rowOf('BAY')).getByText('Pasif')).toBeTruthy();
+    expect(within(rowOf('BAY')).getByText('Bayiler')).toBeTruthy();
+    await click(opener());
+    await click(screen.getByRole('menuitem', { name: 'Etkinleştir' }));
+    const confirm = screen.getByRole('alertdialog');
+    expect(confirm.className).toContain('success');
+    await click(within(confirm).getByRole('button', { name: /Etkinleştir/ }));
+    expect(bodyOf(calls('PATCH', /g1\/status$/)[1])).toEqual({ isActive: true });
+    expect(within(rowOf('BAY')).getByText('Aktif')).toBeTruthy();
+    expect(calls('DELETE', /customer-groups/)).toHaveLength(0);
+  });
+
+  it('allows changing status on the edit dialog and only sends it after saving', async () => {
+    renderPage();
+    await screen.findByText('Bayiler');
+    await open('ESK');
+    const status = within(pane()).getByRole('combobox', { name: 'Durum' }) as HTMLSelectElement;
+    expect(status.value).toBe('inactive');
+    fireEvent.change(status, { target: { value: 'active' } });
+    expect(calls('PUT', /customer-groups/)).toHaveLength(0);
+    await click(localButton('Kaydet'));
+    expect(bodyOf(calls('PUT', /g3$/)[0])).toEqual({ code: 'ESK', name: 'Eski grup', isActive: true });
+    expect(within(rowOf('ESK')).getByText('Aktif')).toBeTruthy();
+    expect(calls('PATCH', /customer-groups/)).toHaveLength(0);
+  });
+
   it('lists the groups with a fixed action column and opens only on double click', async () => {
     renderPage();
     await settle();

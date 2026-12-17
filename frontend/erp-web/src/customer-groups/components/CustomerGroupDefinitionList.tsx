@@ -2,6 +2,7 @@ import AdvancedDataGrid from "../../AdvancedDataGrid";
 import type { CustomerGroupItem } from "../../erp-types";
 import { RowActionsMenu } from "../../page-templates/RowActionsMenu";
 import { activeBooleanCell } from "../../list-page/BooleanCell";
+import { CircleCheck, CircleMinus, Pencil, Trash2 } from "lucide-react";
 
 const COLUMNS = ["Kod", "Ad", "Durum"] as const;
 
@@ -17,6 +18,7 @@ type Props = {
   onSelectionChange: (keys: string[]) => void;
   onOpen: (group: CustomerGroupItem, opener?: HTMLElement | null) => void;
   onDelete: (group: CustomerGroupItem) => void;
+  onSetStatus: (group: CustomerGroupItem, isActive: boolean) => void;
   actionDisabledReason: string | null;
 };
 
@@ -63,8 +65,10 @@ export function CustomerGroupDefinitionList(p: Props) {
               <td>{activeBooleanCell(group.isActive)}</td>
               <td className="tenant-page-row-actions" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
                 <RowActionsMenu row={group} actions={[
-                  { id: "edit", label: "Düzenle", visible: () => true, disabled: () => p.actionDisabledReason, run: (_row, opener) => p.onOpen(group, opener) },
-                  { id: "delete", label: "Sil", visible: () => true, disabled: () => p.actionDisabledReason, run: () => p.onDelete(group) },
+                  { id: "edit", label: "Düzenle", icon: Pencil, visible: () => true, disabled: () => p.actionDisabledReason, run: (_row, opener) => p.onOpen(group, opener) },
+                  { id: "status", label: group.isActive ? "Pasife al" : "Etkinleştir", icon: group.isActive ? CircleMinus : CircleCheck,
+                    visible: () => true, disabled: () => p.actionDisabledReason, run: () => p.onSetStatus(group, !group.isActive) },
+                  { id: "delete", label: "Sil", icon: Trash2, visible: () => true, disabled: () => p.actionDisabledReason, run: () => p.onDelete(group) },
                 ]} />
               </td>
             </tr>)}

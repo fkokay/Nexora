@@ -15,10 +15,10 @@ const BUSY = "İşlem sürüyor…";
 const NO_RECORD = "Önce bir kayıt seçin";
 const UNSAVED = "Önce değişiklikleri kaydedin veya vazgeçin";
 const DISCARD = "Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?";
-const KEYS: CustomerGroupDraftKey[] = ["code", "name"];
-const EMPTY: CustomerGroupDraft = { code: "", name: "" };
+const KEYS: CustomerGroupDraftKey[] = ["code", "name", "isActive"];
+const EMPTY: CustomerGroupDraft = { code: "", name: "", isActive: true };
 
-const draftOf = (group: CustomerGroupItem): CustomerGroupDraft => ({ code: group.code, name: group.name });
+const draftOf = (group: CustomerGroupItem): CustomerGroupDraft => ({ code: group.code, name: group.name, isActive: group.isActive });
 /** Refresh an unchanged form when its saved row has changed. The API does not expose a row version. */
 const rowKey = (group: CustomerGroupItem) => JSON.stringify([group.code, group.name, group.isActive]);
 
@@ -32,7 +32,8 @@ type Options = {
   notice: string;
   clearNotice: () => void;
   setError: (error: string) => void;
-  save: (draft: CustomerGroupDraft, editing: CustomerGroupItem | null) => Promise<CustomerGroupItem | null>;
+  save: (draft: CustomerGroupDraft, editing: CustomerGroupItem | null, statusChanged: boolean) => Promise<CustomerGroupItem | null>;
+  setStatus: (group: CustomerGroupItem, isActive: boolean) => Promise<void>;
   remove: (groups: readonly CustomerGroupItem[]) => Promise<boolean>;
   onRefresh: () => void;
 };
@@ -138,7 +139,7 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
     if (isBusy() || !ownsKeyboard(formElement()) || mode === "none" || (mode === "edit" && (!hasChanges || !current))) return;
     mutation.current = true;
     try {
-      const saved = await o.save(draft, mode === "edit" ? current ?? null : null);
+      const saved = await o.save(draft, mode === "edit" ? current ?? null : null, !!baseline && customerGroupFieldChanged("isActive", draft, baseline));
       if (saved) openRecord(saved);
     } finally {
       mutation.current = false;
@@ -150,6 +151,17 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
   const checked = visible.filter((group) => checkedIds.includes(group.id));
   const focused = visible.find((group) => group.id === focusedId);
   const targets = formOpen ? (current ? [current] : []) : checked.length ? checked : focused ? [focused] : [];
+
+  async function setStatus(group: CustomerGroupItem, isActive: boolean) {
+    if (formOpen || o.loading || !(await confirmAction({
+      title: isActive ? "Cari grubunu etkinleştir" : "Cari grubunu pasife al",
+      message: `"${group.name}" grubuna bağlı cari kartlar değişmez.`,
+      tone: isActive ? "success" : "warning",
+      confirmLabel: isActive ? "Etkinleştir" : "Pasife al",
+    }))) return;
+    mutation.current = true;
+    try { await o.setStatus(group, isActive); } finally { mutation.current = false; }
+  }
 
   async function remove(groups: readonly CustomerGroupItem[]) {
     if (o.loading || hasChanges || !groups.length || !(await confirmAction({
@@ -185,7 +197,8 @@ export function useCustomerGroupDefinitionScreen(o: Options) {
     <CustomerGroupDefinitionList groups={o.groups} visible={visible} loading={o.loading} loaded={o.loaded}
       currentId={focusedId} settingsOwner={o.settingsOwner} onRefresh={o.onRefresh} onCurrentRowChange={setFocusedId}
       onSelectionChange={(ids) => setCheckedIds((prev) => prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids)}
-      onOpen={requestOpen} onDelete={(group) => void remove([group])} actionDisabledReason={o.loading || o.busy ? BUSY : null}
+      onOpen={requestOpen} onDelete={(group) => void remove([group])} onSetStatus={(group, active) => void setStatus(group, active)}
+      actionDisabledReason={o.loading || o.busy ? BUSY : null}
     />
   </div>;
   const editor = mode !== "none" && <CustomerGroupDefinitionForm

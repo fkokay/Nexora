@@ -331,10 +331,10 @@ export default function CustomerCreatePage({
               <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                 <option value="">Grup atama</option>
                 {groups
-                  .filter((x) => x.isActive)
+                  .filter((x) => x.isActive || x.id === editingCustomer?.groupId)
                   .map((x) => (
                     <option key={x.id} value={x.id}>
-                      {x.name}
+                      {x.name}{!x.isActive ? " (Pasif)" : ""}
                     </option>
                   ))}
               </select>
