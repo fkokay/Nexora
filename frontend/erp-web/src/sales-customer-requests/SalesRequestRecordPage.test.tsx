@@ -59,7 +59,7 @@ describe("sales request workspace pages", () => {
     expect(screen.queryByRole("spinbutton")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^İlgili Belgeler/ }));
     expect(screen.queryByRole("table", { name: "Talep satırları" })).toBeNull();
-    expect(await screen.findByText(/ilişkili satış teklifi|Bu talepten|Henüz teklif/i)).toBeTruthy();
+    expect(await screen.findByText("Bu talep için henüz teklif hazırlanmadı.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Düzenle" }));
     expect(opened.at(-1)).toMatchObject({ page: SALES_REQUEST_EDIT_PAGE, params: { id }, from: SALES_REQUEST_VIEW_PAGE });
     expect(writes).toEqual([]);
@@ -67,10 +67,10 @@ describe("sales request workspace pages", () => {
 
   it("keeps original alternate units in the edit page and returns to view after a single PUT", async () => {
     show("edit");
-    const quantity = await screen.findByRole<HTMLInputElement>("spinbutton", { name: "Satır 1: Miktar" });
+    const quantity = await screen.findByRole("spinbutton", { name: "Satır 1: Miktar" }) as HTMLInputElement;
     expect(quantity.value).toBe("5");
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Satır 1: Birim" }).value).toBe("TOP");
-    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Talebi kaydet" });
+    expect((screen.getByRole("combobox", { name: "Satır 1: Birim" }) as HTMLSelectElement).value).toBe("TOP");
+    const save = screen.getByRole("button", { name: "Talebi kaydet" }) as HTMLButtonElement;
     await waitFor(() => expect(save.disabled).toBe(false));
     fireEvent.click(save);
     await waitFor(() => expect(writes).toHaveLength(1));
@@ -83,7 +83,7 @@ describe("sales request workspace pages", () => {
   it("does not render edit controls when a request already has a quote", async () => {
     record = { ...detail, status: "Quoted", quotes: [quote] };
     show("edit");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/teklif hazırlanmamış açık/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/teklif hazırlanmamış açık/);
     expect(screen.queryByRole("button", { name: "Talebi kaydet" })).toBeNull();
     expect(writes).toEqual([]);
   });

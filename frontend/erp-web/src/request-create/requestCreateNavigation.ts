@@ -5,8 +5,12 @@ export const SALES_REQUEST_VIEW_PAGE = "sales-customer-request-view";
 export const SALES_REQUEST_EDIT_PAGE = "sales-customer-request-edit";
 
 let salesRequestUpdate = 0;
-export function openSalesRequestRecord(id: string, mode: "view" | "edit" = "view", from = "sales-customer-requests", notice?: string) {
+let dirtySalesRequestEdit = false;
+export function setSalesRequestEditDirty(dirty: boolean) { dirtySalesRequestEdit = dirty; }
+export async function openSalesRequestRecord(id: string, mode: "view" | "edit" = "view", from = "sales-customer-requests", notice?: string) {
   if (!id) return;
+  if (mode === "edit" && dirtySalesRequestEdit && pageParamsOf(SALES_REQUEST_EDIT_PAGE).id !== id
+    && !(await confirmDialog({ title: "Açık talep değiştirilsin mi?", message: "Kaydedilmemiş değişiklikler silinecek.", confirmLabel: "Devam" }))) return;
   openWorkspacePage({ page: mode === "view" ? SALES_REQUEST_VIEW_PAGE : SALES_REQUEST_EDIT_PAGE,
     from, params: { id, ...(notice ? { updated: String(++salesRequestUpdate) } : {}) }, replace: false, notice, refresh: !!notice });
 }

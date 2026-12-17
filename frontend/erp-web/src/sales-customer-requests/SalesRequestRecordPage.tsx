@@ -6,7 +6,7 @@ import { promptDialog } from "../confirmDialog";
 import { openSalesQuote } from "../sales/salesNavigation";
 import RequestCreatePage from "../request-create/RequestCreatePage";
 import {
-  openSalesRequestRecord, requestListPages, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE,
+  openSalesRequestRecord, requestListPages, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE, setSalesRequestEditDirty,
 } from "../request-create/requestCreateNavigation";
 import { SalesRequestDetailSurface } from "./components/SalesRequestDetailSurface";
 import type { SalesRequestDetail } from "./types";
@@ -18,6 +18,7 @@ const route = (id: string) => "/api/sales/requests/" + encodeURIComponent(id);
 
 export default function SalesRequestRecordPage({ mode, token, tenantId, locale, onDirty }: Props) {
   const page = mode === "edit" ? SALES_REQUEST_EDIT_PAGE : SALES_REQUEST_VIEW_PAGE;
+  useEffect(() => () => { if (mode === "edit") setSalesRequestEditDirty(false); }, [mode]);
   const { id: rawId, updated } = usePageParams(page);
   const id = recordIdOf(rawId) ?? "";
   const { operations, error: operationError } = useErpOperations(token, !!id);
@@ -96,7 +97,7 @@ export default function SalesRequestRecordPage({ mode, token, tenantId, locale, 
       {!canUpdate ? "Bu talebi düzenleme yetkiniz yok." : "Yalnızca henüz teklif hazırlanmamış açık talepler düzenlenebilir."}
     </p><button type="button" className="secondary" onClick={() => finishEdit()}>Geri dön</button></div>;
     return <RequestCreatePage key={tenantId + ":" + detail.id} kind="sales" token={token} tenantId={tenantId} locale={locale}
-      onDirty={onDirty} editing={detail} onEditClose={finishEdit} />;
+      onDirty={(dirty) => { setSalesRequestEditDirty(dirty); onDirty(dirty); }} editing={detail} onEditClose={finishEdit} />;
   }
   return <SalesRequestDetailSurface key={detail.id} detail={detail} error={error} notice={notice}
     onDismissError={() => setError("")} onDismissNotice={() => setNotice("")} onClose={back} onOpenQuote={openSalesQuote}
