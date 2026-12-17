@@ -9,6 +9,7 @@ import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
 import { SalesRequestCustomerFilterField, adaptSalesRequestCustomerFilter, salesRequestCustomerFilter } from "./system-pages/salesRequestCustomerFilter";
+import { StockMovementStockFilter, movementStockFilter, movementStockOption } from "./system-pages/StockMovementStockFilter";
 import { AssignmentField, useAssignmentFilterOptions } from "./system-pages/AssetAssignmentFilters";
 import "./system-pages/depreciation-run-workspace.css";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
@@ -18,6 +19,8 @@ import { createElement, Fragment, useCallback, useContext, useId, type Component
 import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
 import { CustomerParentCompanyPicker } from "./system-pages/customerCardFields";
+import { STOCK_LEDGER_CHART, StockLedgerAccountField, isStockLedgerCode } from "./system-pages/StockLedgerAccountField";
+import { ServiceUnitTariffs, serviceUnitTariffsEnabled } from "./system-pages/ServiceUnitTariffs";
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
 import { DocumentTemplate } from "./page-templates/DocumentTemplate";
 import { ManufacturingRecipeDocument } from "./page-templates/ManufacturingRecipeDocument";
@@ -73,7 +76,7 @@ import { createPageEvents, type PageEvents } from "./custom-page/pageEvents";
 import { mapOperationResult, missingRequiredValue, type ErpOperation } from "./custom-page/erpOperations";
 import { CREATED_REOPEN, RECORD_UNSAVED_SUBTITLE, SOURCE_FAILED, SOURCE_LOADING } from "./custom-page/recordMessages";
 import { useErpOperations } from "./custom-page/useErpOperations";
-import { actionBarOf, barCommandHidden, barCommandPlan, buildPageCommands, commandWhenOf, exportRows, movedButtonIds, parseBarLook, SAVE_AND_NEW_COMMAND_ID, VIEW_MODE_PARAM, VIEW_MODE_REASON, VIEW_MODE_VALUE, type BarCommandId, type BarPageNavigation } from "./custom-page/pageActions";
+import { actionBarOf, barCommandHidden, barCommandPlan, buildPageCommands, commandWhenOf, exportRows, movedButtonIds, optionalListExportColumns, parseBarLook, SAVE_AND_NEW_COMMAND_ID, VIEW_MODE_PARAM, VIEW_MODE_REASON, VIEW_MODE_VALUE, type BarCommandId, type BarPageNavigation } from "./custom-page/pageActions";
 import { openDialogs, useWindowKeyDown } from "./record-form/recordFormKeys";
 import { usePageCommands, useViewPageCommands, ViewActiveContext } from "./commands/CommandProvider";
 import type { StandardCommandId } from "./commands/types";
@@ -111,6 +114,8 @@ import { applyFirstChoices, firstChoiceValue, applyClientFilters, filterChoices,
 import { ListPageHeader } from "./list-page/ListPageHeader";
 import { iterationOf, NOTHING_TO_SAVE, runSaveSequence, stepLabel, type SequenceList, type SequenceStep } from "./custom-page/saveSequence";
 import { isNavigationType, runNavigation } from "./custom-page/navigationActions";
+import { STOCK_CARD_ORIGIN_PARAM, persistedStockCardKind, stockCardKindFor, stockCardListFor, stockCardOrigin } from "./inventory/stockCardKind";
+import { StockUnitConversionTools, type ConversionRow } from "./inventory/StockUnitConversionTools";
 import { dropPageParam, OPEN_PAGE_EVENT, openerOf, openWorkspacePage, pageParamsOf, publishRecordsDeleted, requestClosePage, setPageParams, usePageParams, type PageParams, type WorkspaceOpenRequest } from "./pageNavigation";
 import { afterRecordDelete, afterRecordSave, RECORD_DELETED_NOTICE, RECORD_SAVED_NOTICE, type AfterSave } from "./page-templates/recordAfterSave";
 import { deletedRecordIds } from "./custom-page/deletedRecords";
@@ -138,6 +143,7 @@ type EmbeddedForm = { id: string; code: string; name: string; description?: stri
 type ComponentDefinition = {
   id: string; type: string; name?: string; props?: Record<string, unknown>; children?: ComponentDefinition[];
   [movementGridLayout]?: true;
+  [movementStockFilter]?: true;
   [customerLedgerPresentation]?: "picker" | "empty" | "document-links";
   [salesRequestCustomerFilter]?: true;
   [paymentTermRowActionsMenu]?: true;
@@ -204,6 +210,14 @@ const salesRequestMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" 
   iptalDugmesi: { icon: Ban, menuGroup: salesRequestMenuGroups.danger },
   silDugmesi: { icon: Trash2, menuGroup: salesRequestMenuGroups.danger },
   "workspace-record-facts": { icon: Info, menuGroup: salesRequestMenuGroups.info },
+};
+const stockRowMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" | "menuGroup">>> = {
+  detayKartiAc: { icon: Eye, menuGroup: { id: "stock-record", title: "Stok kartı" } },
+  "workspace-edit": { icon: SquarePen, menuGroup: { id: "stock-record", title: "Stok kartı" } },
+  hareketGirDugmesi: { icon: Plus, menuGroup: { id: "stock-movements", title: "Stok hareketleri" } },
+  hareketlerDugmesi: { icon: ListOrdered, menuGroup: { id: "stock-movements", title: "Stok hareketleri" } },
+  devreDisiBirak: { icon: Ban, menuGroup: { id: "stock-status", title: "Durum" } },
+  etkinlestir: { icon: CheckCircle2, menuGroup: { id: "stock-status", title: "Durum" } },
 };
 const isSalesParty = (type: unknown) => type === "Customer" || type === "Both" || type === "Dealer";
 const isPurchaseParty = (type: unknown) => type === "Supplier" || type === "Both";
@@ -306,6 +320,7 @@ type PageRuntime = {
   compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
   depreciationRunWorkspace?: boolean;
+  assignmentWorkspace?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
   states: Record<string, QueryState>;
@@ -343,6 +358,8 @@ type PageRuntime = {
   inputById: Record<string, ComponentDefinition>;
   /** contextPanel'in `table` başvurusu için kimliğe göre veri tabloları. */
   tableById: Record<string, ComponentDefinition>;
+  registerVisibleGridColumns: (tableId: string, read: () => string[] | undefined) => (() => void);
+  visibleGridColumns: (tableId: string) => string[] | undefined;
   rights: NonNullable<PublishedPage["rights"]>;
   rerun: (queryIds: string[]) => void;
   /** Studio taslak önizlemesi: yazma sorguları her zaman onay sorar ve sunucuya açık onay (confirmWrite) gönderir. */
@@ -380,7 +397,9 @@ type PageRuntime = {
   standardListWorkspace?: StandardListWorkspace;
   workspaceListId?: string;
   stockEditorStandard?: boolean;
+  stockLedgerChart?: { load?: () => Promise<unknown>; editable: boolean };
   stockCardEditorHeader?: boolean;
+  stockCardOrigin?: ReturnType<typeof stockCardOrigin>;
   standardListDialogs?: boolean;
   stockCategoryInIdentity?: boolean;
   standardFormFields?: boolean;
@@ -639,7 +658,9 @@ const sessionTenant = (token: string) => {
 
 /** v2 bileşen koşulları (`visibleWhen`, `disabledWhen`) sayfa kapsamında; v1'de (çalışma zamanı yok) her şey görünür ve etkindir. */
 const componentVisible = (component: ComponentDefinition, runtime?: PageRuntime) =>
-  !runtime || conditionHolds(component.props?.visibleWhen, runtime.scope, true);
+  !runtime || (!(runtime.stockCardEditorHeader && component.id === "barkod"
+    && resolvePath(runtime.scope, "kartTuru.value") !== "Goods")
+    && conditionHolds(component.props?.visibleWhen, runtime.scope, true));
 /** Veri yazan düğme eylemi (yazma sorgusu, kayıt dizisi, iş akışı): görüntüleme kipinde kilitlidir. */
 const actionWrites = (action: ButtonAction | null) =>
   !!action && (!!action.creates || action.type === "sequence" || action.type === "workflow" || (action.type === "query" && !!action.query && action.query.kind !== "read"));
@@ -1506,6 +1527,12 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   lockedReason?: string, trailingUnit?: string) {
   // `hidden`: giriş hiç çizilmez, değeri (varsayılan ve sayfa parametresi bağlaması dahil) kapsamda kalır.
   if (!componentVisible(component, runtime) || component.props?.hidden === true) return null;
+  if (runtime?.stockCardEditorHeader && component.id === "kartTuru") {
+    const kind = runtime.inputValues.kartTuru;
+    return <label className="tenant-page-input" style={style}>Kart türü
+      <input id="page-input-kartTuru" type="text" readOnly value={kind === "Service" ? "Hizmet" : kind === "Goods" ? "Mal" : ""} />
+    </label>;
+  }
   const requiredProps = runtime ? withConditionalRequired(boundProps, component.props, runtime.scope) : boundProps;
   const searchableStockField = runtime?.stockCardSelectStandard === true;
   const searchableCountry = runtime?.customerCardStandard && component.id === "ulke";
@@ -1521,6 +1548,15 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   // An unmodified primary country means the real Türkiye default; only the district needs a province first.
   const addressPrerequisite = runtime?.customerCardStandard && component.id === "ilce" && !textValue(runtime.inputValues.il).trim()
     ? "Önce il seçin." : undefined;
+  if (runtime?.stockLedgerChart && props.inputType === "text" && isStockLedgerCode(component.id)) {
+    const chart = runtime.stockLedgerChart;
+    const disabled = componentDisabled(component, runtime) || !chart.editable;
+    return <StockLedgerAccountField key={component.id} id={`page-input-${component.id}`} label={textValue(props.label)}
+      value={textValue(runtime.inputValues[component.id])} style={style} error={error} disabled={disabled}
+      disabledReason={lockedReason ?? (disabled ? disabledReasonOf(component, props, runtime) : undefined)}
+      load={chart.load} onBlur={() => runtime.blurInput(component.id)}
+      onChange={(value) => { if (!disabled) runtime.changeInput(component.id, value); }} />;
+  }
   return <PageInput key={component.id} component={component} props={props} style={style}
     raw={runtime?.inputValues[component.id] ?? ""} onChange={(next) => { if (!(component.props?.readOnly === true)) runtime?.changeInput(component.id, next); }}
     error={error} disabled={componentDisabled(component, runtime) || Boolean(addressPrerequisite)} onBlur={runtime ? () => runtime.blurInput(component.id) : undefined}
@@ -1703,6 +1739,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             : body}</Anchored>;
         })}
       </FormCard>;
+      const savedService = component.id === "fiyatKarti" && runtime?.stockEditorStandard && runtime.rights.view === true && serviceUnitTariffsEnabled()
+        && resolvePath(runtime.scope, "kart.rows[0].itemKind") === "Service" ? textValue(resolvePath(runtime.scope, "kart.rows[0].id")) : "";
+      if (savedService && runtime) return <Fragment key={component.id}>{card}
+        <ServiceUnitTariffs key={savedService} stockId={savedService} token={token}
+          canEdit={runtime.rights.update === true && !runtime.readOnly && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin"}
+          cardDirty={runtime.writeLock.current || runtime.isDirty()} stockCurrency={textValue(runtime.inputValues.fiyatParaBirimi)} />
+      </Fragment>;
       return bank && runtime ? <div className="cari-bank-edit-stack">{card}
         <CustomerBankEditor access={bank.access} editable={runtime.rights.update === true && !runtime.readOnly}
           blockedByCard={() => runtime.writeLock.current || runtime.isDirty()} onAfterWrite={bank.onAfterWrite} />
@@ -1932,8 +1975,16 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const separator = item.indexOf("=");
         return separator > 0 ? [[item.slice(0, separator).trim(), item.slice(separator + 1).trim()] as const] : [];
       }));
+      const serviceSections = runtime.stockCardEditorHeader && component.id === "kartSekmeleri"
+        && resolvePath(runtime.scope, "kartTuru.value") === "Service";
       const tabs = parseTabs(props.tabs).filter((tab) => !tabVisibility.has(tab.label) || conditionHolds(tabVisibility.get(tab.label), runtime.scope, true))
-        .map((tab) => boundTab(tab, runtime.scope));
+        .map((tab) => {
+          const bound = boundTab(tab, runtime.scope);
+          if (!serviceSections) return bound;
+          const ids = bound.ids.filter((id) => id !== "varyantListesi" && id !== "receteListesi");
+          return { ...bound, ids, unavailable: bound.ids.length > 0 && ids.length === 0,
+            ...(bound.label.toLocaleLowerCase("tr-TR") === "lojistik ve muhasebe" ? { displayLabel: "Muhasebe" } : {}) };
+        });
       const defaultTab = typeof props.defaultTab === "number" ? props.defaultTab : 0;
       // `tabParam`: sayfa parametresi (ör. "tab=Adresler" ya da "tab=4") açılış sekmesini seçer; eşleşmezse `defaultTab`.
       const requested = typeof props.tabParam === "string" ? displayText(resolvePath(runtime.scope, `sayfa.parametre.${props.tabParam}`)) : "";
@@ -2004,6 +2055,9 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           : component.id === "receteListesi" && props.query === "receteler" ? "receteler"
           : component.id === "birimIzgarasi" && props.query === "birimler" ? "birimler" : undefined;
         const stockGridRefresh = runtime.refreshStockCardGrid;
+        const stockUnitTools = stockGridQuery === "birimler" && !!stockGridRefresh && runtime.stockCardEditorHeader
+          && runtime.queryById.birimler?.operation === "stok.kart.birimleri";
+        const stockUnitId = stockUnitTools ? textValue(resolvePath(runtime.scope, "kart.rows[0].id")) : "";
         const cashGridRefresh = runtime.compactCashStatement && component.id === "hareketler" && props.query === "ekstre"
           ? runtime.refreshCashStatement : undefined;
         const embeddedStockTitle = stockGridRefresh && stockGridQuery && (stockGridQuery === "varyantlar" ? "Varyantlar" : stockGridQuery === "receteler" ? "Reçeteler" : title || "Birim dönüşümleri");
@@ -2209,18 +2263,48 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         }] : undefined;
         const compactDocumentLines = runtime.compactCommerceDetail && commerceDetailLines.has(component.id);
         const depreciationGrid = runtime.depreciationRunWorkspace && ["kaydedilecekTablo", "atlananTablo", "kayitliTablo", "gecmisTablosu"].includes(component.id);
+        // Published screen variants can retain the original tab/summary layout. Give only the four
+        // period result grids the same single frame without replacing that saved layout.
+        const depreciationQuery = runtime.queryById[queryName]?.operation;
+        const depreciationSingleFrame = pageCode === "@fixed-asset-depreciation-run" && runtime.depreciationRunPreview && (
+          component.id === "kaydedilecekTablo" && depreciationQuery === "duranVarlik.amortisman.topluOnizleme"
+          || component.id === "atlananTablo" && depreciationQuery === "duranVarlik.amortisman.topluAtlanan"
+          || component.id === "kayitliTablo" && depreciationQuery === "duranVarlik.amortisman.topluKayitli"
+          || component.id === "gecmisTablosu" && depreciationQuery === "duranVarlik.amortisman.topluGecmis"
+        );
+        const assignmentQuery = runtime.assignmentWorkspace && component.id === runtime.workspaceListId && typeof props.query === "string"
+          ? runtime.queryById[props.query] : undefined;
+        const assignmentExcel = assignmentQuery?.operation === "duranVarlik.zimmet.liste" ? {
+          allowed: runtime.rights.view === true && runtime.queryAllowed(assignmentQuery.id),
+          pending: !queried.ranWith || Object.entries(resolveQueryParameters(assignmentQuery, runtime.scope))
+            .some(([key, value]) => queried.ranWith?.[key] !== value),
+        } : undefined;
         const salesRequestList = pageCode === "@sales-customer-requests" && component.id === "liste"
           && runtime.queryById[queryName]?.operation === "satis.talep.listele";
         // Decorate existing actions after evaluating their catalog, row and permission rules.
         const presentedRowActions = salesRequestList
           ? rowActions.map((action) => ({ ...action, ...(Object.hasOwn(salesRequestMenuAppearance, action.id) ? salesRequestMenuAppearance[action.id] : undefined) }))
-          : rowActions;
+          : stockWorkspace
+            ? rowActions.map((action) => ({ ...action, ...(Object.hasOwn(stockRowMenuAppearance, action.id) ? stockRowMenuAppearance[action.id] : undefined) }))
+            : rowActions;
         const documentWidths = compactDocumentLines ? Object.fromEntries(state.columns.map(column => [column.code,
           /^(?:lineNumber|orderLineNumber)$/.test(column.code) ? 48 : documentLineWidth(column.code, isRightAligned(undefined, column.dataType) ? "number" : "text")])) : undefined;
+        const unitAdd = stockUnitTools ? runtime.buttonById.birimEkleDugmesi : undefined;
+        const selectedUnitId = tableName ? runtime.selections[tableName]?.id : undefined;
+        const selectedUnit = typeof selectedUnitId === "string" && stockUnitTools ? state.rows.find((row) => row.id === selectedUnitId) : undefined;
+        const logicalUnit = selectedUnit && typeof selectedUnit.unitCode === "string" && typeof selectedUnit.factorToBase === "number"
+          ? selectedUnit as ConversionRow : undefined;
         const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
-          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : embeddedGridRefresh ? { refresh: embeddedGridRefresh, keepExport: !addressGridRefresh, leading: addressGridAction, hideHeading: !!addressGridRefresh, fillViewport: !!addressGridRefresh } : undefined}
+          embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery),
+            leading: stockUnitTools ? (actions) => <StockUnitConversionTools key={stockUnitId} token={token} stockId={stockUnitId}
+              selected={logicalUnit} loading={state.loading} hasRows={state.rows.length > 0} actions={actions} onRefresh={() => stockGridRefresh("birimler")}
+              canEdit={!runtime.readOnly && !!stockUnitId && runtime.rights.update === true && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin"
+                && runtime.operationAllowed("stok.kart.guncelle") && runtime.queryAllowed("birimEkle")}
+              newButton={unitAdd && renderComponent({ ...unitAdd, props: { ...unitAdd.props, text: "Yeni", icon: "plus" } }, forms, token, pageCode, runtime)} /> : undefined,
+          } : embeddedGridRefresh ? { refresh: embeddedGridRefresh, keepExport: !addressGridRefresh, leading: addressGridAction, hideHeading: !!addressGridRefresh, fillViewport: !!addressGridRefresh } : undefined}
           recordGridFrame={!workbench && (runtime.recordGridFrame || depreciationGrid)}
+          singleOuterFrame={depreciationSingleFrame}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
           cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
             ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
@@ -2246,9 +2330,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           hideFooter={!depreciationGrid && runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
           hideExportCommand={runtime.depreciationRunWorkspace}
+          dockWorkspaceExcel={assignmentExcel}
           viewportEmptyMessage={depreciationGrid}
           rowActions={presentedRowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
-          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
+          registerVisibleColumns={workbench && idList(props.optionalColumns, 20).length > 0
+            ? (read) => runtime.registerVisibleGridColumns(component.id, read) : undefined}
+          optionalColumnsRollout={idList(props.optionalColumnsRollout, 20)}
+          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={stockUnitTools ? { ...NO_GRID_TOOLS, columns: gridToolsOf(props).columns } : compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
@@ -2612,12 +2700,29 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
   const afterSavePlan = barPlan.afterSave;
   const navigateBar = (navigation: BarPageNavigation, options?: { refreshTarget?: boolean }) => {
     onStatus(null);
+    const current = latest.current;
+    if (current.stockCardEditorHeader && navigation.pageCode === "@inventory-stock") {
+      openWorkspacePage({ page: current.stockCardOrigin ?? stockCardListFor(current.inputValues.kartTuru),
+        params: {}, replace: navigation.target !== "newTab", from: current.tabKey, keepParams: true, refresh: options?.refreshTarget });
+      return;
+    }
+    if (navigation.pageCode === "@inventory-stock-create" && (current.stockCardEditorHeader || (!current.isPreview && page.code === "@inventory-stock"))) {
+      const target = current.stockCardEditorHeader ? stockCardListFor(current.inputValues.kartTuru) : "inventory-stock";
+      navigation = { ...navigation, params: [`${STOCK_CARD_ORIGIN_PARAM}=${target}`, ...(navigation.params ?? [])] };
+    }
     void runNavigation(navigation, latest.current.currentScope, latest.current.tabKey, options)
       .then((failure) => { if (failure && mounted.current) onStatus({ tone: "error", text: failure }); });
   };
   const afterSave = afterSavePlan.mode === "button" && afterSavePlan.button ? () => {
     if (!mounted.current) return;
     latest.current.clearRecordInputs();
+    const current = latest.current;
+    const target = current.buttonById[afterSavePlan.button!]?.props;
+    if (current.stockCardEditorHeader && target?.actionType === "page" && target.pageCode === "@inventory-stock"
+      && actionAllowed(current.buttonAction(current.buttonById[afterSavePlan.button!]), current.rights)) {
+      navigateBar({ actionType: "page", pageCode: "@inventory-stock", target: textValue(target.target) }, { refreshTarget: true });
+      return;
+    }
     runButton(afterSavePlan.button!, { refreshTarget: true });
   } : afterSavePlan.mode === "page" && afterSavePlan.page ? () => {
     if (!mounted.current) return;
@@ -2714,9 +2819,17 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     if (!table || !loaded || tradeExportPending(current, table, loaded)) return;
     // Aktarım listede görünen (süzgeç alanının sayfada uyguladığı) satırları kullanır.
     const state = current.visibleRows(table, loaded);
-    const exportLabels = table[movementGridLayout] ? pairMap(table.props?.columnLabels) : {};
-    const exportColumns = table[movementGridLayout] ? state.columns.map((column) => ({ ...column, label: exportLabels[column.code] ?? column.label })) : state.columns;
-    const chosen = Array.isArray(table.props?.columns) ? table.props.columns.filter((column): column is string => typeof column === "string").slice(0, 20) : [];
+    const configured = idList(table.props?.columns, 20);
+    const optional = idList(table.props?.optionalColumns, 20);
+    const respectVisibility = tableId === current.workspaceListId && !!current.standardListWorkspace
+      && configured.length > 0 && optional.length > 0;
+    const exportLabels = table[movementGridLayout] || respectVisibility ? pairMap(table.props?.columnLabels) : {};
+    const exportColumns = respectVisibility
+      ? optionalListExportColumns(state.columns, configured, optional, current.visibleGridColumns(tableId), exportLabels)
+      : table[movementGridLayout] ? state.columns.map((column) => ({ ...column, label: exportLabels[column.code] ?? column.label })) : state.columns;
+    const chosen = respectVisibility ? exportColumns.map((column) => column.code)
+      : Array.isArray(table.props?.columns) ? table.props.columns.filter((column): column is string => typeof column === "string").slice(0, 20) : [];
+    if (respectVisibility && exportColumns.length === 0) return;
     const title = interpolate(textValue(table.props?.title), current.scope).trim() || "Liste";
     // `limit`: aktarım da yalnız çizilen satırları kullanır.
     const limit = tableLimit(table.props?.limit);
@@ -3076,14 +3189,25 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Görüntüleme kipi: başka bir sayfanın Görüntüle komutu bu sayfayı `mode=view` ile açtı (kayıt salt okunur).
   const [activeTabLabel, setActiveTabLabel] = useState("");
   const onCanvas = useContext(CanvasAnchorContext);
+  const stockEditorStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create";
+  const stockCardEditorHeader = stockEditorStandard || (!previewId && !onCanvas
+    && systemScreenKey === "inventory-stock-create" && page.source === "override" && pageTemplate?.name === "record"
+    && components.some((component) => component.id === "kartOzeti" && component.type === "recordHeader")
+    && components.some((component) => component.id === "kimlikKarti" && idList(component.props?.inputs).includes("kategori")));
+  const stockOrigin = stockCardOrigin(pageParams[STOCK_CARD_ORIGIN_PARAM]);
   const movementOwner = components.some((component) => component[movementGridLayout]) ? sessionPreferenceOwner(token) : null;
   const [migratedMovementOwner, setMigratedMovementOwner] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (movementOwner !== null) migrateMovementGrid(movementOwner);
     setMigratedMovementOwner(movementOwner);
   }, [movementOwner]);
-  const workspaceList = !previewId && !onCanvas && (page.source === "standard" || adaptDeliveryOverride) && isV2 && pageTemplate?.name === "list"
+  const listedComponent = isV2 && pageTemplate?.name === "list"
     ? components.find((component) => component.type === "dataTable" && component.props?.slot === "list") : undefined;
+  const assignmentWorkspace = !previewId && !onCanvas && systemScreenKey === "fixed-asset-assignments"
+    && (page.source === "standard" || page.source === "override") && !!listedComponent
+    && queryDefinitions.some((query) => query.id === listedComponent.props?.query && query.operation === "duranVarlik.zimmet.liste");
+  const workspaceList = !previewId && !onCanvas && (page.source === "standard" || adaptDeliveryOverride || assignmentWorkspace)
+    ? listedComponent : undefined;
   const standardWorkspace = workspaceList
     ? page.code === "@customers" ? "customers" : page.code === "@inventory-stock" ? "inventory-stock" : "standard-list"
     : undefined;
@@ -3126,6 +3250,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   touchedRef.current = touched;
   const [selections, setSelections] = useState<Record<string, Record<string, unknown> | null>>({});
   const [multiSelections, setMultiSelections] = useState<Record<string, Record<string, unknown>[]>>({});
+  const visibleGridColumns = useRef(new Map<string, () => string[] | undefined>());
   const [workspaceBulkSelection, updateWorkspaceBulkSelection] = useState<BulkGridSelection | null>(null);
   const selectionsRef = useRef(selections);
   selectionsRef.current = selections;
@@ -3251,7 +3376,6 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const gridNames = useMemo(() => new Set(gridComponents.map((grid) => grid.name!)), [gridComponents]);
   const rowScopedQueries = useMemo(() => new Set(queryDefinitions.filter((query) => rowScopeOf(query, gridNames) !== null).map((query) => query.id)), [queryDefinitions, gridNames]);
   // Önizleme sorguları (`runOn` dizisi) sayfa sorgusu olarak çalışmaz; ayrı zamanlayıcıyla çalışır (previewQueries.ts).
-  const pageQueries = useMemo(() => queryDefinitions.filter((query) => !rowScopedQueries.has(query.id) && !query.preview), [queryDefinitions, rowScopedQueries]);
   const previewQueries = useMemo(() => (isV2 ? queryDefinitions.filter((query) => !!query.preview && !!query.operation) : []), [isV2, queryDefinitions]);
   // Seçim hücresinde yazılan arama: tablo başına odaktaki hücre ve metni. `{{<tablo>.arama}}` yalnız odaktaki hücrenin sorgusu
   // onu bağlıyorsa doludur (başka sütunda yazmak sunucu aramasını yeniden çalıştırmaz).
@@ -3309,7 +3433,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       && tradeListOperation.parameters.some((parameter) => parameter.name === "counterpartyId" && parameter.in === "query" && parameter.type === "guid");
     const assignmentListOperation = query.operation === "duranVarlik.zimmet.liste"
       ? erpOperations.operations?.get(query.operation) : undefined;
+    const stockBalanceOperation = query.operation === "stok.bakiye.sayfa" ? erpOperations.operations?.get(query.operation) : undefined;
+    const stockBalanceFilter = (param: string | undefined) => query.operation === "stok.bakiye.sayfa" && (param === "category" || param === "trackingMode");
     const filters: ResolvedFilter[] = parseFilterEntries(props.filters)
+      .filter((spec) => !stockBalanceFilter(spec.param) || (stockBalanceOperation?.allowed === true
+        && stockBalanceOperation.parameters.some((item) => item.name === spec.param && item.in === "query")
+        && (spec.param !== "category" || !spec.options || queryById[spec.options.query]?.operation !== "stok.kategoriler"
+          || erpOperations.operations?.get("stok.kategoriler")?.allowed === true)))
       .filter((spec) => !isTradeFilter || spec.key !== "counterpartyId" || canFilterTradeParty)
       .filter((spec) => !requestCustomerFilter || spec.key !== "customerId" || canFilterCustomer)
       .filter((spec) => query.operation !== "duranVarlik.zimmet.liste" || !spec.param
@@ -3320,7 +3450,14 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       const paramType = spec.param ? query.parameters.find((parameter) => parameter.name === spec.param)?.type : undefined;
       const kind = resolveKind(spec, { format: formats[spec.key], hasValueLabels: !!labels[spec.key], dataType: column?.dataType, paramType });
       const optionsState = spec.options ? states[queryNames[spec.options.query]] : undefined;
-      const choices = kind === "select" ? filterChoices(spec, { optionRows: optionsState?.rows, valueLabels: labels[spec.key], rows: tableState?.rows ?? [] }) : [];
+      const stockCategory = stockBalanceFilter(spec.param) && spec.param === "category" && spec.options
+        && queryById[spec.options.query]?.operation === "stok.kategoriler";
+      // Search the authorized full definition catalog, not categories from this result page.
+      // SearchableSelect caps rendered hits after matching, not before filtering.
+      const choices = kind !== "select" ? [] : stockCategory
+        ? (optionsState?.rows ?? []).flatMap((row) => typeof row.name === "string" && row.name.trim()
+          ? [{ value: row.name, label: row.name, row }] : [])
+        : filterChoices(spec, { optionRows: optionsState?.rows, valueLabels: labels[spec.key], rows: tableState?.rows ?? [] });
       return { ...spec, kind, label: spec.label || headingOf(spec.key), choices };
     });
     const search = props.search === true;
@@ -3442,7 +3579,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         // girişinde şema tek bir tarih bağlamasına da izin verir (`{{bugun}}`: yeni belge bugünle başlar); o da çözülür.
         : rawInputDefault(inputType, interpolate(textValue(input.props?.defaultValue), base) || interpolate(textValue(input.props?.emptyDefault), base));
       if (defaults[input.id] === "" && input.id in firstOptions) defaults[input.id] = firstOptions[input.id];
-      raw[input.id] = input.id in touched ? touched[input.id] : defaults[input.id];
+      if (stockCardEditorHeader && input.id === "kartTuru") {
+        const card = resolvePath(base, "kart.rows[0]") as { id?: string; itemKind?: unknown } | null;
+        defaults[input.id] = !pageParams.id ? stockCardKindFor(stockOrigin)
+          : card?.id === pageParams.id ? persistedStockCardKind(card.itemKind) : "";
+        raw[input.id] = defaults[input.id];
+      } else raw[input.id] = input.id in touched ? touched[input.id] : defaults[input.id];
       if (input.name) scope[input.name] = inputScope(input, raw[input.id], states);
     }
     // `fillsInput` seçimi hedef girişin güncel değerini gösterir; hedef elle değişince seçim de izler.
@@ -3494,6 +3636,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const usesOperations = isV2 && queryDefinitions.some((query) => query.operation !== undefined);
   const [codeWantsOperations, setCodeWantsOperations] = useState(false);
   const erpOperations = useErpOperations(token, usesOperations || codeWantsOperations);
+  const categoryLookupAllowed = page.code !== "@inventory-stock" || erpOperations.operations?.get("stok.kategoriler")?.allowed === true;
+  const pageQueries = useMemo(() => queryDefinitions.filter((query) => !rowScopedQueries.has(query.id) && !query.preview
+    && (query.operation !== "stok.kategoriler" || categoryLookupAllowed)), [queryDefinitions, rowScopedQueries, categoryLookupAllowed]);
   const preview = usePreviewQueries(token, erpOperations.operations);
   // Önizleme sonuçları kapsama sorgu durumu olarak girer; eskimiş önizlemenin satırları gizlenir (`eskidi`).
   const previewStates = useMemo<Record<string, QueryState>>(() => Object.fromEntries(previewQueries.map((query) =>
@@ -3541,7 +3686,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const inputErrors = operationInputErrors(queryDefinitions, states);
   const events = useMemo(() => createPageEvents(), []);
   const rights = page.rights ?? { view: true };
-  const assignmentStandards = !previewId && !onCanvas && page.source === "standard" && page.code === "@fixed-asset-assignments"
+  const assignmentStandards = assignmentWorkspace
     && rights.view === true && erpOperations.operations?.get("duranVarlik.zimmet.liste")?.allowed === true;
   const assignmentFilterOptions = useAssignmentFilterOptions(token, assignmentStandards);
   const customerCardStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@customer-create";
@@ -3608,6 +3753,14 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Başarılı yazma `{{<tablo>.satirlar}}` bağlıyorsa o list/matrix tablosunun satırları sıfırlanır (her yazma yolu buradan geçer).
   const trackedWrite = async (query: PageQueryDefinition, resolved: Record<string, unknown>, confirmWrite: boolean, options?: WriteOptions) => {
     const values = editMapValues(query, resolved);
+    // A hidden field is not an instruction to erase a barcode on an existing card.
+    // For a new service, also ignore any value typed before switching from Mal.
+    if (stockCardEditorHeader && (query.operation === "stok.kart.olustur" || query.operation === "stok.kart.guncelle")) {
+      const effective = resolvePath(currentScope(), "kartTuru.value");
+      if (effective !== "Goods" && effective !== "Service") throw new Error("Kart türü belirlenemedi.");
+      values.itemKind = effective;
+      if (effective === "Service") values.barcode = query.operation === "stok.kart.guncelle" ? resolvePath(currentScope(), "kart.rows[0].barcode") ?? null : null;
+    }
     const omittedBodyFields = customerCardStandard && customerBankAccounts.managed && query.operation === "cari.guncelle"
       ? new Set(["bankname", "bankbranchcode", "iban"]) : undefined;
     if (hasCustomerCodeSeries && query.operation === "cari.olustur") {
@@ -5049,14 +5202,6 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const recordLayout = isV2 && pageTemplate?.name === "record" && hasRecordSlot(components)
     ? layoutRecordTemplate(components.filter((component) => !ownedInputs.has(component.id) && !dialogOwned.has(component.id) && !rowOwned.has(component.id) && !headerOwned.has(component.id)))
     : null;
-  const stockEditorStandard = !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-stock-create";
-  // Published copies of the stock editor retain the system screen key, but may have a different code.
-  // Apply the stock-card presentation only to the canonical record layout, not Studio or custom pages.
-  const stockCardEditorHeader = stockEditorStandard || (!previewId && !onCanvas
-    && systemScreenKey === "inventory-stock-create" && page.source === "override"
-    && recordLayout?.summary?.id === "kartOzeti"
-    && recordLayout.head.some((component) => component.id === "kimlikKarti"
-      && idList(component.props?.inputs).includes("kategori")));
 
   const recordParam = recordLayout ? recordKeyParam(components, queryDefinitions) : null;
   // Serbest gövde: bölümler sırayla (ya da sekmelerinde), üyeler bölümün `members`'ından; bölümü olmayan sayfa eski biçimde çizilir.
@@ -5073,14 +5218,18 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const depreciationRunWorkspace = !!freeLayout?.tabsComponent && !previewId && !onCanvas
     && page.source === "standard" && page.code === "@fixed-asset-depreciation-run"
     && queryById.onizleme?.operation === "duranVarlik.amortisman.topluOnizleme";
+  const workplaceCalendarStandard = !previewId && !onCanvas && page.source === "standard"
+    && page.code === "@hr-workplace-calendar";
   const freeBlocks: PageRuntime["free"] = freeMembers ? {
     blockIds: new Set(freeMembers.keys()),
     block: (component, title, renderMember) => depreciationRunWorkspace && ["kaydedilecekBlok", "atlananBlok", "kayitliBlok", "gecmisBlok"].includes(component.id)
       ? <div className="depreciation-run-grid" key={component.id}>{(freeMembers.get(component.id) ?? []).map((member) =>
         renderMember(member.id === "kaydedilecekTablo" ? { ...member, props: { ...member.props, emptyText: "Kaydedilecek amortisman satırı bulunmuyor." } } : member))}</div>
-      : <FreeSection block={component} title={title} members={freeMembers.get(component.id) ?? []} render={renderMember} />,
+      : <FreeSection block={component} title={title} members={freeMembers.get(component.id) ?? []} render={renderMember}
+        flushTableId={workplaceCalendarStandard && component.id === "calendarBlock" ? "calendarList" : undefined} />,
   } : undefined;
   const isNewRecord = !recordParam || (pageParams[recordParam] ?? "").trim() === "";
+  const stockChart = stockEditorStandard ? erpOperations.operations?.get(STOCK_LEDGER_CHART) : undefined;
   const recordBlocks = recordLayout ? recordBlockRuntime(recordLayout, isNewRecord, queryDefinitions, (id) => states[queryNames[id]], page.name) : undefined;
   const runtime: PageRuntime | undefined = isV2 ? {
     customerCodeSeries: hasCustomerCodeSeries ? { pending: customerCodePending, error: customerCodeError, suggest: suggestCustomerCode } : undefined,
@@ -5104,7 +5253,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     purchaseReceiptStandard: !previewId && !onCanvas && page.source === "standard" && page.code === "@sales-purchase-receipts",
     requestCreateStandard: !previewId && page.source === "standard",
     stockEditorStandard,
+    stockLedgerChart: stockEditorStandard ? {
+      editable: rights.view === true && (isNewRecord ? rights.insert === true : rights.update === true),
+      load: stockChart?.kind === "read" && stockChart.method === "GET" && stockChart.allowed === true
+        ? () => callOperation(stockChart, {}) : undefined,
+    } : undefined,
     stockCardEditorHeader,
+    stockCardOrigin: stockOrigin,
     stockCategoryInIdentity: stockCardEditorHeader
       && Boolean(recordLayout?.head.some((component) => component.id === "kimlikKarti" && idList(component.props?.inputs).includes("kategori"))),
     standardFormFields: !previewId && !onCanvas && page.source === "standard",
@@ -5143,6 +5298,12 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       return keys.length === Object.keys(next).length && keys.every((key) => Object.is(row[key], next[key]));
     }) ? current : { ...current, [tableName]: rows }),
     queryById, inputErrors, ownedInputs, inputById, tableById, rights, isPreview,
+    registerVisibleGridColumns: (tableId, read) => {
+      const registry = visibleGridColumns.current;
+      registry.set(tableId, read);
+      return () => { if (registry.get(tableId) === read) registry.delete(tableId); };
+    },
+    visibleGridColumns: (tableId) => visibleGridColumns.current.get(tableId)?.(),
     rerun: (ids) => {
       if (bankCustomerId && ids.includes("kart")) customerBankAccounts.reload();
       return rerun(ids);
@@ -5174,14 +5335,23 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       ? (row, opener) => userSelect(workspaceList.name!, row, () => setFactsSelection({ row, opener })) : undefined,
     depreciationRunPreview: !!freeLayout && !previewId && !onCanvas && tabKey === "fixed-asset-depreciation-run",
     depreciationRunWorkspace,
+    assignmentWorkspace,
     filterBarFor: (filterBar) => {
       const model = filterBarModel(filterBar, states);
       if (!model) return null;
+      const stockPickerQuery = filterBar[movementStockFilter] ? queryById.stokBakiyeleri : undefined;
+      const selectedStock = model.values.values.stockItemId;
+      const selectedMovementStock = stockPickerQuery && typeof selectedStock === "string"
+        ? states[queryNames.stokOzeti]?.rows.map(movementStockOption).find((option) => option?.id === selectedStock) : undefined;
+      const displayedFilters = selectedMovementStock ? model.filters.map((filter) =>
+        filter.key === "stockItemId" && !filter.choices.some((choice) => choice.value === selectedMovementStock.id)
+          ? { ...filter, choices: [...filter.choices, { value: selectedMovementStock.id, label: selectedMovementStock.label }] }
+          : filter) : model.filters;
       const update = (change: (current: FilterBarValues) => FilterBarValues) =>
         setFilterValues((previous) => ({ ...previous, [filterBar.id]: change(previous[filterBar.id] ?? EMPTY_FILTER_VALUES) }));
       return {
         search: model.search ? { placeholder: textValue(filterBar.props?.searchPlaceholder) || "Ara", hint: model.hint } : null,
-        values: model.values, filters: model.filters, searchInputId: `page-input-${filterBar.id}`,
+        values: model.values, filters: displayedFilters, searchInputId: `page-input-${filterBar.id}`,
         renderField: assignmentStandards && filterBar.id === "suzgec" ? (field, id, value, change) =>
           ["status", "department", "category", "employmentStatus", "employeeId", "assignedFrom", "assignedTo"].includes(field.key)
             ? <AssignmentField field={field.key} id={id} label={field.label} token={token} value={value} onChange={change} options={assignmentFilterOptions} />
@@ -5192,6 +5362,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
             : undefined
           : filterBar[salesRequestCustomerFilter] === true ? (field, id, value, change) => field.key === "customerId"
           ? <SalesRequestCustomerFilterField id={id} label={field.label} token={token} customerId={value} onChange={change} />
+          : undefined : stockPickerQuery ? (field, id, value, change) => field.key === "stockItemId"
+          ? <StockMovementStockFilter id={id} label={field.label} value={value}
+            selectedLabel={field.choices.find((choice) => choice.value === value)?.label}
+            disabled={rights.view !== true || !runtimeQueryAllowed(stockPickerQuery.id)}
+            load={(parameters) => fetchRead(stockPickerQuery, parameters)} onChange={change} />
           : undefined : undefined,
         onSearch: (text) => update((current) => ({ ...current, search: text })),
         // İlk seçenek varsayılanlı süzgeçte "Tümü" boş metin olarak tutulur: varsayılan (yeniden açılışta da) onu ezmez.
@@ -5406,12 +5581,24 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     // İşlemler gizliyken (`more`) moreButtons sayfada çizilir ama yine çubuğun düğmesidir: kartın Kaydet'i/Sil'i sayılmaz,
     // silme sorgulu olsa da "normal" çizilir (ekranda iki kırmızı Sil olmaz).
     const barRun = templateBar ? movedButtonIds(flat) : new Set<string>();
-    const recordButtons = runtime.stockCategoryInIdentity ? recordLayout.actions.filter((component) => component.id !== "yeniKategoriDugmesi") : recordLayout.actions;
+    const unitEditorOwnsCreate = runtime.stockCardEditorHeader && runtime.queryById.birimler?.operation === "stok.kart.birimleri"
+      && runtime.tableById.birimIzgarasi?.props?.query === "birimler";
+    const recordButtons = recordLayout.actions.filter((component) =>
+      (!runtime.stockCategoryInIdentity || component.id !== "yeniKategoriDugmesi")
+      && (!unitEditorOwnsCreate || component.id !== "birimEkleDugmesi"));
     const pageButtons = shellActionsFor(withoutBarButtons(recordButtons, runtime), runtime,
       (button) => !barRun.has(button.id) && runtime.buttonAction(button)?.type === "sequence",
       (button, kind) => (barRun.has(button.id) ? undefined : recordDoneFor(button, kind, runtime)),
       (button, action) => (barRun.has(button.id) ? null : recordSequenceGate(button, action, runtime)),
       (button) => barRun.has(button.id));
+    if (stockCardEditorHeader && tabKey) pageButtons.push({
+      id: "stock-editor-cancel", label: "Vazgeç", kind: "normal", disabled: actionBusy,
+      run: async () => {
+        if (isDirty() && !await confirmDialog({ title: "Karttan çıkılsın mı?", message: LEAVE_MESSAGE, confirmLabel: "Çık" })) return;
+        openWorkspacePage({ page: stockOrigin ?? stockCardListFor(runtime.inputValues.kartTuru),
+          params: {}, replace: true, from: tabKey, keepParams: true });
+      },
+    });
     // Kaydet çubukta değil kayıt dizisi düğmesindeyse o düğme ana düğme kalır.
     const recordSaveButton = pageButtons.some((action) => action.kind === "primary" && !barRun.has(action.id) && !!buttonById[action.id]
       && runtime.buttonAction(buttonById[action.id])?.type === "sequence");
@@ -5752,7 +5939,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
         titleControls={runtime.inventoryCategoryView && <InventoryCategoryViews tree={runtime.inventoryCategoryView.tree} onChange={runtime.inventoryCategoryView.change} />}
-        workspaceKind={standardWorkspace} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
+        workspaceKind={standardWorkspace} dockGridExcel={runtime.assignmentWorkspace} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
         reportTotals={reportTotals} recordFacts={recordFacts} filterReset={(inputIds, metricTargets) => {
           const ids = [...new Set([...inputIds, ...metricTargets]
             .filter((id) => inputById[id]).map((id) => {
@@ -5811,7 +5998,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     return <div className="list-template-page" ref={contentRef}>
       {templateBar ? <>
         {templateCommands(runtime, {
-          hide: runtime.inventoryCategoryView?.tree ? ["export", "print", "open", "delete"] : runtime.standardMeasureUnits ? ["open"] : [],
+          hide: runtime.inventoryCategoryView?.tree ? ["export", "print", "open", "delete"] : runtime.standardMeasureUnits ? ["open"]
+            : runtime.assignmentWorkspace && templateBar.props?.exportTable === list.id ? ["export"] : [],
           exportRequiresRows: listLayout.list[movementGridLayout] === true,
         })}
         <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons}>{listView}</TemplateShellCommands>
@@ -6006,6 +6194,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
       && queryDefinitions.some((query) => query.id === "gecmis" && query.operation === "stok.hareket.gecmisi")) {
       // Local previews can receive the older published standard from the live API. Leave tenant overrides intact.
       components = components.filter((item) => item.id !== "secimIpucu").map((item) => {
+        if (item.id === "suzgec" && item.type === "filterBar" && item.props?.table === "liste"
+          && queryDefinitions.some((query) => query.id === "stokBakiyeleri" && query.kind === "read" && query.operation === "stok.bakiye.sayfa"))
+          return { ...item, [movementStockFilter]: true };
         if (item.id !== "liste" || item.type !== "dataTable" || item.props?.query !== "gecmis") return item;
         const columns = stringList(item.props.columns).filter((code) => code !== "documentCode");
         columns.splice(columns.indexOf("entryDate") + 1, 0, "documentCode");
@@ -6061,6 +6252,8 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
   const adaptDeliveryOverride = !previewId && isV2 && pageTemplate?.name === "list" && systemScreenKey === "sales-deliveries"
     && page.source === "override" && page.code === "@sales-deliveries" && compatibleDeliveryListOverride(components);
   return <main className={`tenant-custom-page${previewId ? " is-preview" : ""}`} data-system-screen={systemScreenKey === "customer-ledger" || systemScreenKey === "crm-opportunities" ? systemScreenKey : undefined} data-ledger-standard={standardLedger ? "" : undefined}
+    data-attendance-filters={systemScreenKey === "hr-attendance" && !previewId && isV2 && pageTemplate?.name === "list" ? "" : undefined}
+    data-personnel-list-filters={systemScreenKey === "hr-employees" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-payment-terms-standard={standardPaymentTerms && pageTemplate?.name === "list" ? "" : undefined}
     data-vat-rates-standard={systemScreenKey === "inventory-vat-rates" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-flat-standard-list={(page.source === "standard" || adaptDeliveryOverride) && !previewId && systemScreenKey && isV2

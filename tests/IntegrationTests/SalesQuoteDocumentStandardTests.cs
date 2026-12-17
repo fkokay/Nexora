@@ -49,12 +49,20 @@ public sealed class SalesQuoteDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-quotes"];
 
-        Assert.Equal(5, standard.Version);
+        Assert.Equal(6, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-quotes.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)
             Assert.True(TenantCustomPageSchema.Validate(SystemPageStandards.Restrict(standard, k), out var restricted), $"v{k}: {restricted}");
         Assert.Equal("list", (string)Definition("sales-quotes")["template"]!["name"]!);
+        var table = Props("sales-quotes", "liste");
+        var columns = table["columns"]!.AsArray().Select(x => (string)x!).ToArray();
+        var optional = table["optionalColumns"]!.AsArray().Select(x => (string)x!).ToArray();
+        var rollout = table["optionalColumnsRollout"]!.AsArray().Select(x => (string)x!).ToArray();
+        Assert.Equal(["currencyCode", "createdAt"], rollout);
+        Assert.Equal(rollout, columns.TakeLast(rollout.Length));
+        Assert.All(rollout, column => Assert.Contains(column, optional));
+        Assert.Equal(["code", "customerName", "quoteDate", "validUntil", "grandTotal", "status"], columns.Where(column => !optional.Contains(column)));
         var bar = Props("sales-quotes", "komutlar");
         Assert.Equal(("page", "@sales-quote-document", "page", "@sales-quote-document"),
             ((string)bar["newAction"]!, (string)bar["newPageCode"]!, (string)bar["openAction"]!, (string)bar["openPageCode"]!));

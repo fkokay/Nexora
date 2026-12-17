@@ -75,7 +75,7 @@ public sealed class InventoryStockStandardEndpointTests
             Assert.Equal("@" + ScreenKey, page.GetProperty("code").GetString());
             Assert.Equal("Stok Kartları", page.GetProperty("name").GetString());
             Assert.Equal("standard", page.GetProperty("source").GetString());
-            Assert.Equal(9, page.GetProperty("standardVersion").GetInt32());
+            Assert.Equal(11, page.GetProperty("standardVersion").GetInt32());
             var definitionJson = page.GetProperty("definitionJson").GetString()!;
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(SystemPageStandards.All[ScreenKey].DefinitionJson), JsonNode.Parse(definitionJson)));
             Assert.DoesNotContain("\"sql\"", definitionJson);
@@ -116,10 +116,19 @@ public sealed class InventoryStockStandardEndpointTests
         var definitionJson = draft.GetProperty("definitionJson").GetString()!;
         var props = JsonNode.Parse(definitionJson)!["components"]!.AsArray().Single(x => (string)x!["id"]! == "liste")!["props"]!;
         var columns = props["columns"]!.AsArray().Select(x => (string)x!).ToArray();
-        Assert.Equal(new[]
+        var expectedVisible = new[]
         {
             "balance.code", "balance.name", "balance.quantityOnHand", "balance.availableQuantity", "balance.minimumStock", "status"
-        }, columns);
+        };
+        var optional = props["optionalColumns"]!.AsArray().Select(x => (string)x!).ToArray();
+        Assert.Equal(new[]
+        {
+            "balance.unitCode", "stockItem.barcode", "stockItem.trackingMode", "balance.reservedQuantity",
+            "stockItem.maximumStock", "stockItem.safetyStock", "stockItem.reorderPoint", "stockItem.procurementLeadTimeDays"
+        }, optional);
+        Assert.Equal(optional, props["optionalColumnsRollout"]!.AsArray().Select(x => (string)x!));
+        Assert.Equal(expectedVisible, columns.Except(optional, StringComparer.Ordinal));
+        Assert.Equal(expectedVisible.Concat(optional), columns);
         // The rest of the standard is untouched: the movement dialog and its queries come along.
         Assert.Contains("\"hareketPenceresi\"", definitionJson);
         Assert.Contains("\"hareketEkle\"", definitionJson);

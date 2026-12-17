@@ -262,13 +262,13 @@ public sealed class CrmSystemPagesTests
     // ---- Standards ----
 
     [Theory]
-    // Satış & cari 1. dalga: crm-opportunities (Liste) ve crm-opportunity-create (Kayıt kartı) v2.
+    // CRM list and record standards continue to use the same catalog operations.
     [InlineData("crm-opportunities", "CRM Fırsatları", "list")]
     [InlineData("crm-opportunity-create", "Yeni fırsat", "record")]
-    public void Standard_is_preview_version_2_and_uses_catalog_operations(string key, string title, string template)
+    public void Standard_is_preview_version_4_and_uses_catalog_operations(string key, string title, string template)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((key == "crm-opportunity-create" ? 4 : 3, "preview", title, "Satış & cari"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((4, "preview", title, "Satış & cari"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.Equal(template, (string)Definition(key)["template"]!["name"]!);
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since is >= 1 and <= 2 && x.Label.Length is > 0 and <= 80, x.Key));
@@ -286,7 +286,10 @@ public sealed class CrmSystemPagesTests
         Assert.True(TenantScreenViewEndpoints.TryGetCatalogFields("crm-opportunities", out var fields));
         Assert.Equal(fields.Where(x => x.Key != "actions").Select(x => x.Key), view.Fields.Keys);
         var props = Props("crm-opportunities", "liste");
-        Assert.Equal(fields.Where(x => x.DefaultVisible && x.Key != "actions").Select(x => view.Fields[x.Key]), Strings(props["columns"]));
+        var added = new[] { "currencyCode", "updatedAt" };
+        Assert.Equal(fields.Where(x => x.DefaultVisible && x.Key != "actions").Select(x => view.Fields[x.Key]).Concat(added), Strings(props["columns"]));
+        Assert.Equal(added, Strings(props["optionalColumnsRollout"]));
+        Assert.All(added, field => Assert.Contains(field, Strings(props["optionalColumns"])));
         Assert.Equal(("server", 50), ((string)props["paging"]!, (int)props["pageSize"]!));
         Assert.Contains("nextActivityAt=datetime", Strings(props["columnFormats"]));
         Assert.Equal("{{firsatlar.meta.totalCount}}", (string)Props("crm-opportunities", "komutlar")["titleCount"]!);

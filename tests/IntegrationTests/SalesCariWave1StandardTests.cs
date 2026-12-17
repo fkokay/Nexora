@@ -12,9 +12,9 @@ public sealed class SalesCariWave1StandardTests
 {
     public static TheoryData<string, string, int> Pages => new()
     {
-        { "customers", "list", 10 },
+        { "customers", "list", 11 },
         { "customer-ledger", "list", 4 },
-        { "crm-opportunities", "list", 3 },
+        { "crm-opportunities", "list", 4 },
         { "customer-create", "record", 8 },
         { "crm-opportunity-create", "record", 4 },
     };

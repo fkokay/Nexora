@@ -34,6 +34,7 @@ const KEY = 'inventory-stock-movements';
 const W = 'aaaaaaaa-0000-0000-0000-000000000001';
 const S1 = '11111111-0000-0000-0000-000000000001';
 const S2 = '11111111-0000-0000-0000-000000000002';
+const S3 = '11111111-0000-0000-0000-000000000003';
 const E1 = 'eeeeeeee-0000-0000-0000-000000000001';
 const BALANCES = '/api/warehouses/balances/page';
 const WAREHOUSE_BALANCES = `/api/warehouses/${W}/balances/page`;
@@ -51,6 +52,7 @@ const balanceItem = (stockItem: ReturnType<typeof card>, quantity: number) => ({
   stockItem, status: 'Yeterli',
 });
 const balanceItems = [balanceItem(card(S1, 'KLM', 'Kalem'), 1100), balanceItem(card(S2, 'DFT', 'Defter'), 20)];
+const searchedItem = balanceItem(card(S3, 'PMP-030', 'Pompa gövdesi'), 17);
 const movement = (id: string, extra: Record<string, unknown> = {}) => ({
   id, entryDate: '2026-11-02', direction: 'Receipt', quantity: 24, description: `Hareket ${id.slice(-1)}`, reversalOfId: null, isReversal: false,
   hasReversal: false, unitCostBase: 5, enteredQuantity: 2, enteredUnitCode: 'KOLI', tracking: [{ trackingCode: 'LOT-1', quantity: 24, expiryDate: null }],
@@ -71,7 +73,9 @@ function respond(url: string, method: string): unknown {
   if (path === BALANCES || path === WAREHOUSE_BALANCES) {
     // stok.bakiye.kart: stockItemId süzgeci tek kartı döndürür; stok.bakiye.sayfa: tüm liste.
     const stockItemId = query(url).get('stockItemId');
-    const items = balanceItems.filter((item) => !stockItemId || item.balance.stockItemId === stockItemId);
+    const term = query(url).get('q');
+    const items = term === 'PMP-030' ? [searchedItem]
+      : stockItemId ? [...balanceItems, searchedItem].filter((item) => item.balance.stockItemId === stockItemId) : balanceItems;
     return { items, page: 1, pageSize: 25, totalCount: items.length, belowMinimumCount: 0, pageValuationAmountBase: 0, pageAvailableQuantity: 0,
       pageUnitCode: 'ADET', pageAvailableCount: items.length, pageUnvaluedCount: 0, baseCurrencyCode: 'TRY' };
   }
@@ -80,16 +84,17 @@ function respond(url: string, method: string): unknown {
     return { items: movementRows, page: 1, pageSize: 50, totalCount: movementRows.length };
   }
   if (path === `/api/stock/items/${S2}/transactions`) return { items: [], page: 1, pageSize: 50, totalCount: 0 };
+  if (path === `/api/stock/items/${S3}/transactions`) return { items: movementRows, page: 1, pageSize: 50, totalCount: movementRows.length };
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(params: Record<string, string> = {}, role = 'TenantAdmin') {
+function setup(params: Record<string, string> = {}, role = 'TenantAdmin', source = 'standard') {
   setPageParams(KEY, params);
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === '/api/system-pages/inventory-stock-movements/published') {
       return {
         id: 'sp', code: '@inventory-stock-movements', name: standard.title, description: null, revision: 1, forms: [],
-        rights: { view: true, insert: true, update: false, delete: false }, screenKey: KEY, source: 'standard', standardVersion: 2,
+        rights: { view: true, insert: true, update: false, delete: false }, screenKey: KEY, source, standardVersion: 2,
         definitionJson: JSON.stringify(standard.definition),
       };
     }
@@ -114,7 +119,7 @@ const gets = (path: string) => calls.filter((call) => call.method === 'GET' && c
 const summaryCalls = (path = BALANCES) => gets(path).filter((call) => query(call.url).has('stockItemId'));
 const transactionCalls = () => calls.filter((call) => call.url.includes('/transactions'));
 const filters = () => screen.getByRole('region', { name: 'Süzgeçler' });
-// Each searchable filter exposes its trigger in the open sidebar; the options are portaled.
+// The stock filter opens a modal; the depot retains its original dropdown.
 const filterTrigger = (name: string) => within(filters()).getByRole('button', { name }) as HTMLButtonElement;
 const choose = async (name: string, option: RegExp) => {
   const trigger = await waitFor(() => {
@@ -123,7 +128,7 @@ const choose = async (name: string, option: RegExp) => {
     return button;
   }, T);
   fireEvent.click(trigger);
-  const choices = await screen.findByRole('listbox', { name }, T);
+  const choices = name === 'Stok' ? await screen.findByRole('dialog', { name: 'Stok seç' }, T) : await screen.findByRole('listbox', { name }, T);
   fireEvent.click(await within(choices).findByRole('option', { name: option }, T));
   expect(trigger.getAttribute('aria-expanded')).toBe('false');
 };
@@ -151,7 +156,8 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
   it('mounts the grid with its hint, headers and filters before any stock-specific read', async () => {
     setup();
     expect(await screen.findByText(HINT, {}, T)).toBeTruthy();
-    await waitFor(() => expect(filterTrigger('Stok').getAttribute('aria-haspopup')).toBe('listbox'), T);
+    await waitFor(() => expect(filterTrigger('Stok').getAttribute('aria-haspopup')).toBe('dialog'), T);
+    expect(filterTrigger('Stok').querySelector('.lucide-ellipsis')).not.toBeNull();
     const panel = screen.getByRole('complementary', { name: 'Filtre paneli' });
     expect(panel.hasAttribute('hidden')).toBe(false);
     expect(screen.getByRole('button', { name: 'Filtre paneli' }).getAttribute('aria-expanded')).toBe('true');
@@ -178,6 +184,36 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     await screen.findByText('Hareket 1', CELL, T);
     expect(screen.queryByText(HINT)).toBeNull();
     expect(await screen.findByRole('button', { name: /Excel/ }, T)).toBeTruthy();
+  });
+
+  it('searches beyond the loaded stock choices and filters by exact stock ID', async () => {
+    setup({}, 'TenantUser');
+    await screen.findByText(HINT, {}, T);
+    await waitFor(() => expect(filterTrigger('Stok').disabled).toBe(false), T);
+    fireEvent.click(filterTrigger('Stok'));
+    const picker = await screen.findByRole('dialog', { name: 'Stok seç' }, T);
+    fireEvent.change(within(picker).getByRole('searchbox'), { target: { value: 'PMP-030' } });
+    const option = await within(picker).findByRole('option', { name: /Pompa gövdesi/ }, T);
+    expect(gets(BALANCES).some((call) => query(call.url).get('q') === 'PMP-030')).toBe(true);
+    expect(transactionCalls()).toEqual([]);
+    fireEvent.click(option);
+    await waitFor(() => expect(gets(`/api/stock/items/${S3}/transactions`)).toHaveLength(1), T);
+    await screen.findByText('Hareket 1', CELL, T);
+    expect(filterTrigger('Stok').textContent).toContain('PMP-030');
+    expect(writes()).toEqual([]);
+  });
+
+  it('resolves the label of a stock seeded outside the first list page', async () => {
+    setup({ stockItemId: S3 });
+    await screen.findByText('Hareket 1', CELL, T);
+    await waitFor(() => expect(filterTrigger('Stok').textContent).toContain('PMP-030'), T);
+    expect(summaryCalls().map((call) => query(call.url).get('stockItemId'))).toEqual([S3]);
+  });
+
+  it('keeps the published override stock filter unchanged', async () => {
+    setup({}, 'TenantAdmin', 'override');
+    const stock = await screen.findByRole('button', { name: 'Stok' }, T);
+    expect(stock.getAttribute('aria-haspopup')).toBe('listbox');
   });
 
   it('the depot filter carries over to the summary and the movements', async () => {

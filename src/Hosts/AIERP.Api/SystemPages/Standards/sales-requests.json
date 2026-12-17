@@ -3,7 +3,7 @@
   "title": "Satınalma talepleri",
   "description": "İhtiyaçları kaydedin, onayları ve tedarikçi tekliflerini takip edin.",
   "module": "Satın Alma",
-  "version": 6,
+  "version": 7,
   "stage": "preview",
   "items": {
     "component:talepBagliBelgeBilgileri": {"since":6,"label":"Talebin bağlı sipariş numarası","requires":["component:liste"]},
@@ -805,13 +805,17 @@
             "lineCount",
             "quoteCount",
             "status",
-            "projectCode"
+            "projectCode",
+            "purchaseOrderCode",
+            "reviewedAt"
           ],
           "optionalColumns": [
             "neededByDays",
             "quoteCount",
-            "projectCode"
-          ],
+            "projectCode",
+            "purchaseOrderCode",
+            "reviewedAt"
+          ], "optionalColumnsRollout": ["purchaseOrderCode","reviewedAt"],
           "columnLabels": [
             "code=Talep no",
             "description=Açıklama",
@@ -825,7 +829,8 @@
             "purchaseOrderCode=Bağlı sipariş",
             "reviewedByName=Karar veren",
             "createdAt=Oluşturulma",
-            "projectCode=Proje"
+            "projectCode=Proje",
+            "reviewedAt=Karar tarihi"
           ],
           "columnFormats": [
             "code=code",
@@ -836,7 +841,8 @@
             "quoteCount=number",
             "status=status",
             "purchaseOrderCode=code",
-            "createdAt=date"
+            "createdAt=date",
+            "reviewedAt=date"
           ],
           "valueLabels": [
             "status:Submitted=Onay bekliyor",
@@ -2304,8 +2310,9 @@
     }
   },
   "updates": [
-    {"id": "istege-sutun", "label": "İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)", "below": 4, "set": [{"component": "liste", "prop": "columns", "from": [["code", "description", "requestedByName", "requestDate", "neededByDate", "neededByDays", "lineCount", "quoteCount", "status"]]}, {"component": "liste", "prop": "optionalColumns", "from": [null]}]},
-    {"id": "project-context", "label": "Belge satırlarında proje alanı eklendi", "below": 5, "set": [{"component": "liste", "prop": "columns", "from": [["code", "description", "requestedByName", "requestDate", "neededByDate", "neededByDays", "lineCount", "quoteCount", "status"]]}, {"component": "liste", "prop": "optionalColumns", "from": [["neededByDays", "quoteCount"]]}, {"component": "liste", "prop": "columnLabels", "from": [["code=Talep no", "description=Açıklama", "requestedByName=Talep sahibi", "requestDate=Talep tarihi", "neededByDate=İhtiyaç tarihi", "neededByDays=Kalan gün", "lineCount=Kalem", "quoteCount=Teklif", "status=Durum", "purchaseOrderCode=Bağlı sipariş", "reviewedByName=Karar veren", "createdAt=Oluşturulma"]]}], "add": ["component:talepProjesi", "query:projeListesi"], "parameters": [{"query": "talepOlustur", "names": ["projectId"]}]},
-    {"id":"belge-sekmeleri","label":"Belge bilgileri ve ilgili belgeler sekmeleri","below":6,"set":[{"component":"talepDetaySekmeleri","prop":"tabs","from":[["Satırlar=kalemTablosu","Teklifler=teklifTablosu","Alanlar=alanTablosu"]]}],"add":["component:talepBagliBelgeBilgileri"]}
+    {"id":"istege-sutun","label":"İkincil sütunlar isteğe bağlı (Sütunlar seçicisinden açılır)","below":4,"set":[{"component":"liste","prop":"columns","from":[["code","description","requestedByName","requestDate","neededByDate","neededByDays","lineCount","quoteCount","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"optionalColumnsRollout","from":[null]}]},
+    {"id":"project-context","label":"Belge satırlarında proje alanı eklendi","below":5,"set":[{"component":"liste","prop":"columns","from":[["code","description","requestedByName","requestDate","neededByDate","neededByDays","lineCount","quoteCount","status"]]},{"component":"liste","prop":"optionalColumns","from":[["neededByDays","quoteCount"]]},{"component":"liste","prop":"columnLabels","from":[["code=Talep no","description=Açıklama","requestedByName=Talep sahibi","requestDate=Talep tarihi","neededByDate=İhtiyaç tarihi","neededByDays=Kalan gün","lineCount=Kalem","quoteCount=Teklif","status=Durum","purchaseOrderCode=Bağlı sipariş","reviewedByName=Karar veren","createdAt=Oluşturulma"]]},{"component":"liste","prop":"optionalColumnsRollout","from":[null]}],"add":["component:talepProjesi","query:projeListesi"],"parameters":[{"query":"talepOlustur","names":["projectId"]}]},
+    {"id":"belge-sekmeleri","label":"Belge bilgileri ve ilgili belgeler sekmeleri","below":6,"set":[{"component":"talepDetaySekmeleri","prop":"tabs","from":[["Satırlar=kalemTablosu","Teklifler=teklifTablosu","Alanlar=alanTablosu"]]}],"add":["component:talepBagliBelgeBilgileri"]},
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":7,"append":[{"component":"liste","prop":"columns","values":["purchaseOrderCode","reviewedAt"]},{"component":"liste","prop":"optionalColumns","values":["purchaseOrderCode","reviewedAt"]},{"component":"liste","prop":"columnLabels","values":["reviewedAt=Karar tarihi"]},{"component":"liste","prop":"columnFormats","values":["reviewedAt=date"]},{"component":"liste","prop":"optionalColumnsRollout","values":["purchaseOrderCode","reviewedAt"]}]}
   ]
 }

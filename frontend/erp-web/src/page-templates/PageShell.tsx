@@ -7,7 +7,7 @@ import { ListFooter } from "../list-page/ListFooter";
 import { ListToolbarGroups, listToolbarGroup } from "../list-page/listToolbarGroups";
 import { ListPageHeader } from "../list-page/ListPageHeader";
 import { PageHeadingFrame, PageHeadingIdentity } from "../page-header/PageHeadingFrame";
-import { Download, FileDown, FilePlus2, Filter, FolderOpen, History, Plus, PlusCircle, Printer, ReceiptText, RotateCw, Save, ShoppingCart, Trash2, Truck, type LucideIcon } from "lucide-react";
+import { Ban, CheckCircle2, Download, FileDown, FilePlus2, Filter, FolderOpen, History, Plus, PlusCircle, Printer, ReceiptText, RotateCw, Save, ShoppingCart, Trash2, Truck, type LucideIcon } from "lucide-react";
 import "./page-templates.css";
 
 /** Komut düğmelerinin simgesi (komut kimliğine göre); bilinmeyen komut ve sayfa düğmesi simgesizdir. */
@@ -31,11 +31,13 @@ const stockMenuGroups = [
   { label: "Stok hareketleri", ids: ["hareketGirDugmesi", "hareketlerDugmesi"] },
   { label: "Stok kartı", ids: ["devreDisiBirak", "etkinlestir"] },
   { label: "Dışa aktar", ids: ["export-csv"] },
+  { label: "Silme", ids: ["delete"] },
 ];
 const workspaceMenuIcons: Record<string, LucideIcon> = {
   yeniSatinalmaTalebi: FilePlus2, yeniSatinalmaTeklifi: FilePlus2, yeniSatinalmaSiparisi: ShoppingCart,
   yeniSatinalmaFaturasi: ReceiptText, yeniSatinalmaIrsaliyesi: Truck, yeniTeklif: FilePlus2, yeniSiparis: ShoppingCart, yeniIrsaliye: Truck,
   yeniFatura: ReceiptText, hareketGirDugmesi: PlusCircle, hareketlerDugmesi: History, "export-csv": FileDown,
+  devreDisiBirak: Ban, etkinlestir: CheckCircle2, delete: Trash2,
 };
 
 export type ShellAction = {

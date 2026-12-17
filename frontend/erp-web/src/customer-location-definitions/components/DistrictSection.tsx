@@ -1,12 +1,13 @@
-import { type FormEvent } from "react";
-import AdvancedDataGrid from "../../AdvancedDataGrid";
+import { type FormEvent, type MutableRefObject } from "react";
+import { Pencil, Power } from "lucide-react";
+import AdvancedDataGrid, { type GridExportActions } from "../../AdvancedDataGrid";
 import { screenViewGridDefaults } from "../../screenViewGridLayout";
 import type {
   BuiltInScreenLayoutField,
   CustomerLocationProvinceView,
   TurkeyDistrictOption,
 } from "../../erp-types";
-import { activeBooleanCell } from "../../list-page/BooleanCell";
+import { RowActionsMenu } from "../../page-templates/RowActionsMenu";
 import { StatusTag } from "../../list-page/StatusTag";
 import { RecordFormGroup, RecordFormPage, RequiredMark } from "../../record-form/RecordForm";
 import "../../purchasing-record-forms.css";
@@ -117,23 +118,23 @@ export function DistrictForm({
 
 type DistrictGridProps = {
   districts: TurkeyDistrictOption[];
-  provinces: CustomerLocationProvinceView[];
   loading: boolean;
   busy: boolean;
   onEdit: (item: TurkeyDistrictOption) => void;
   onToggle: (item: TurkeyDistrictOption) => void;
   fields?: BuiltInScreenLayoutField[];
+  exportActionsRef: MutableRefObject<GridExportActions | null>;
 };
 
 export function DistrictGrid({
   districts,
-  provinces,
   loading,
   busy,
   onEdit,
   onToggle,
   fields,
   toolbarContainer,
+  exportActionsRef,
   emptyMessage = "Seçili il için ilçe bulunamadı.",
 }: DistrictGridProps & { toolbarContainer?: HTMLElement | null; emptyMessage?: string }) {
   const visibleFields = (fields?.length ? fields : defaultDistrictFields)
@@ -145,55 +146,40 @@ export function DistrictGrid({
   function renderCell(item: TurkeyDistrictOption, key: string) {
     switch (key) {
       case "name":
-        return <b>{item.name}</b>;
-      case "province":
-        return (
-          provinces.find((province) => province.id === item.provinceId)
-            ?.name || "—"
-        );
+        return item.name;
       case "status":
-        return activeBooleanCell(item.isActive);
+        return item.isActive ? "Aktif" : "Pasif";
       case "actions":
-        return (
-          <>
-            <button
-              type="button"
-              className="row-action"
-              onClick={() => onEdit(item)}
-            >
-              Düzenle
-            </button>
-            <button
-              type="button"
-              className="row-action"
-              disabled={busy}
-              onClick={() => onToggle(item)}
-            >
-              {item.isActive ? "Pasife al" : "Etkinleştir"}
-            </button>
-          </>
-        );
+        return <RowActionsMenu label={`${item.name} ilçe işlemleri`} row={{ id: item.id }} actions={[
+          { id: "edit", label: "Düzenle", icon: Pencil, visible: () => true, disabled: () => null, run: () => onEdit(item) },
+          { id: "toggle", label: item.isActive ? "Pasife al" : "Etkinleştir", icon: Power, visible: () => true,
+            disabled: () => busy ? "İşleniyor…" : null, run: () => onToggle(item) },
+        ]} />;
       default:
         return null;
     }
   }
   return (
-    <div className="ledger-list">
+    <div className="cld-grid" aria-busy={loading}>
       <AdvancedDataGrid
         className="customer-table"
         gridId="customer-districts"
-        {...screenViewGridDefaults(visibleFields, (field) => (field.key === "actions" ? 190 : field.key === "status" ? 105 : undefined))}
+        {...screenViewGridDefaults(visibleFields, (field) => (field.key === "actions" ? 103 : field.key === "status" ? 155 : 400))}
         externalPagination
+        fillColumns
         hideSearch
         hideExport
+        hideExportCommand
         hidePivot
         enableRowSelection={false}
         toolbarContainer={toolbarContainer}
+        exportActionsRef={exportActionsRef}
+        aria-label="İlçeler"
       >
         <thead>
           <tr>
             {visibleFields.map((field) => (
-              <th key={field.key}>{field.label}</th>
+              <th key={field.key} data-grid-utility={field.key === "actions" ? "menu" : undefined}>{field.label}</th>
             ))}
           </tr>
         </thead>
@@ -201,7 +187,7 @@ export function DistrictGrid({
           {districts.map((item) => (
             <tr key={item.id} className={item.isActive ? undefined : "cld-inactive-row"}>
               {visibleFields.map((field) => (
-                <td key={field.key}>{renderCell(item, field.key)}</td>
+                <td key={field.key} className={`cld-district-cell--${field.key}`}>{renderCell(item, field.key)}</td>
               ))}
             </tr>
           ))}

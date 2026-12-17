@@ -1781,6 +1781,7 @@ customers.MapPost("/{id:guid}/ledger/{entryId:guid}/reverse", async (Guid id, Gu
 
 var stockItems = app.MapGroup("/api/stock/items").RequireAuthorization();
 stockItems.MapStockItemImageEndpoints();
+if (builder.Configuration.GetValue<bool>(ServiceUnitTariffEndpoints.FeatureKey)) stockItems.MapServiceUnitTariffEndpoints();
 stockItems.MapStockBulkImportEndpoint();
 stockItems.MapGet("/{stockItemId:guid}/transactions", async (Guid stockItemId, ClaimsPrincipal principal, TenantDbContext db, int page = 1, int pageSize = 50, DateOnly? from = null, DateOnly? to = null) =>
 {
@@ -2951,12 +2952,13 @@ warehouses.MapPost("/transfers/{transferId:guid}/void", async (Guid transferId, 
     await db.SaveChangesAsync(); if (transaction is not null) await transaction.CommitAsync();
     return Results.Ok(new { transferRecord.Id, transferRecord.Code, transferRecord.Status });
 });
-warehouses.MapGet("/balances/page", async (string? q, ClaimsPrincipal principal, TenantDbContext db, bool belowMinimumOnly = false, int page = 1, int pageSize = 25, bool includeInactive = false, Guid? stockItemId = null) =>
+warehouses.MapGet("/balances/page", async (string? q, ClaimsPrincipal principal, TenantDbContext db, bool belowMinimumOnly = false, int page = 1, int pageSize = 25, bool includeInactive = false, Guid? stockItemId = null, string? category = null, string? trackingMode = null) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
+    if (!InventoryStockBalanceFilters.TryParse(category, trackingMode, out var filters, out var filterErrors)) return Results.ValidationProblem(filterErrors);
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
     var warehouseIds = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && x.IsActive).Select(x => x.Id).ToArrayAsync();
-    var query = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && (includeInactive || x.IsActive));
+    var query = filters.Apply(db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && (includeInactive || x.IsActive)));
     // stok.bakiye.kart: one stock card's balance.
     if (stockItemId is { } onlyStockItemId) query = query.Where(x => x.Id == onlyStockItemId);
     if (!string.IsNullOrWhiteSpace(q))
@@ -3003,7 +3005,7 @@ warehouses.MapGet("/balances/page", async (string? q, ClaimsPrincipal principal,
         .GroupBy(x => x.OrderLine.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Quantity - x.FulfilledQuantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity);
     var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleAsync();
-    var activeItems = await db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && x.IsActive).Select(x => new { x.Id, x.MinimumStock }).ToListAsync();
+    var activeItems = await filters.Apply(db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && x.IsActive)).Select(x => new { x.Id, x.MinimumStock }).ToListAsync();
     var belowTotals = await db.InventoryTransactions.AsNoTracking().Where(x => x.TenantId == tenantId && warehouseIds.Contains(x.WarehouseId))
         .GroupBy(x => x.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Direction == InventoryDirection.Receipt ? x.Quantity : -x.Quantity) })
         .ToDictionaryAsync(x => x.StockItemId, x => x.Quantity);
@@ -3021,14 +3023,15 @@ warehouses.MapGet("/balances/page", async (string? q, ClaimsPrincipal principal,
     return Results.Ok(InventoryBalancePageSummary.Page(result, page, pageSize, totalCount, belowMinimumCount, baseCurrency));
 });
 
-warehouses.MapGet("/{warehouseId:guid}/balances/page", async (Guid warehouseId, string? q, ClaimsPrincipal principal, TenantDbContext db, bool belowMinimumOnly = false, int page = 1, int pageSize = 25, bool includeInactive = false, Guid? stockItemId = null) =>
+warehouses.MapGet("/{warehouseId:guid}/balances/page", async (Guid warehouseId, string? q, ClaimsPrincipal principal, TenantDbContext db, bool belowMinimumOnly = false, int page = 1, int pageSize = 25, bool includeInactive = false, Guid? stockItemId = null, string? category = null, string? trackingMode = null) =>
 {
     if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
     var warehouse = await db.Warehouses.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == warehouseId)
         .Select(x => new { x.IsQualityQuarantine }).SingleOrDefaultAsync();
     if (warehouse is null) return Results.NotFound();
+    if (!InventoryStockBalanceFilters.TryParse(category, trackingMode, out var filters, out var filterErrors)) return Results.ValidationProblem(filterErrors);
     page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
-    var query = db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && (includeInactive || x.IsActive));
+    var query = filters.Apply(db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && (includeInactive || x.IsActive)));
     // stok.bakiye.kart: one stock card's balance.
     if (stockItemId is { } onlyStockItemId) query = query.Where(x => x.Id == onlyStockItemId);
     if (!string.IsNullOrWhiteSpace(q))
@@ -3069,8 +3072,7 @@ warehouses.MapGet("/{warehouseId:guid}/balances/page", async (Guid warehouseId, 
         .GroupBy(x => x.OrderLine.StockItemId).Select(g => new { StockItemId = g.Key, Quantity = g.Sum(x => x.Quantity - x.FulfilledQuantity) }).ToDictionaryAsync(x => x.StockItemId, x => x.Quantity);
     var baseCurrency = await db.Tenants.AsNoTracking().Where(x => x.Id == tenantId).Select(x => x.BaseCurrencyCode).SingleAsync();
 
-    var activeMinimums = await db.StockItems.AsNoTracking()
-        .Where(x => x.TenantId == tenantId && x.IsActive)
+    var activeMinimums = await filters.Apply(db.StockItems.AsNoTracking().Where(x => x.TenantId == tenantId && x.ItemKind == StockItemKind.Goods && x.IsActive))
         .Select(x => new { x.Id, x.MinimumStock })
         .ToListAsync();
     var belowTotals = await db.InventoryTransactions.AsNoTracking()

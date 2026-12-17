@@ -3,7 +3,7 @@
   "title": "Depolar arası transferler",
   "description": "Depolar arasındaki stok aktarım kayıtlarını ve iptal geçmişini yönetin.",
   "module": "Stok & Depo",
-  "version": 4,
+  "version": 5,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -180,8 +180,9 @@
             "fromWarehouseName",
             "toWarehouseName",
             "lineCount",
-            "status"
-          ],
+            "status",
+            "createdAt"
+          ], "optionalColumnsRollout": ["createdAt"], "optionalColumns": ["createdAt"],
           "columnLabels": [
             "code=Transfer kodu",
             "transferDate=Tarih",
@@ -297,5 +298,7 @@
       "name": "list"
     }
   },
-  "updates": []
+  "updates": [
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 5, "append": [{"component": "liste", "prop": "columns", "values": ["createdAt"]}, {"component": "liste", "prop": "optionalColumns", "values": ["createdAt"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["createdAt"]}]}
+  ]
 }

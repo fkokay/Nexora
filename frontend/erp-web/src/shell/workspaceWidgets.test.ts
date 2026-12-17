@@ -39,9 +39,11 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("inventory-stock-movements", { id })).toBe(true);
   });
 
-  it("does not mount reference widgets on General Settings in any mode", () => {
-    expect(workspacePageUsesWidgets("settings", {})).toBe(false);
-    expect(workspacePageUsesWidgets("settings", { id, mode: "view" }, { kind: "published-page" })).toBe(false);
+  it.each(["settings", "settings-series", "settings-members", "settings-e-transactions", "settings-notifications",
+    "settings-storage", "settings-system", "ai-settings"])("does not mount widgets on Settings route %s", page => {
+    expect(workspacePageUsesWidgets(page, {})).toBe(false);
+    expect(workspacePageUsesWidgets(page, { id, mode: "view" }, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("customers", {})).toBe(true);
   });
 
   it("keeps period depreciation full width without stripping widgets from the custody list", () => {

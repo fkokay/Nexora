@@ -33,6 +33,21 @@ describe("canonical workspace search navigation", () => {
     }
   });
 
+  it("finds Number Series once under Settings even with an existing standard menu layout", () => {
+    const settingsSavedByTenant = { revision: 1, items: [{ page: "settings-series", label: "Belge numaraları" }] };
+    for (const [locale, group, canonical] of [
+      ["tr", "Ayarlar", "Numara Serileri"], ["en", "Settings", "Number series"],
+    ] as const) {
+      const base = { locale, labels, standardMenu: settingsSavedByTenant };
+      const admin = buildWorkspaceMenuSearch({ ...base, tenantRole: "TenantAdmin" });
+      expect(admin.filter(row => row.page === "settings-series")).toEqual([
+        { page: "settings-series", label: "Belge numaraları", description: group, searchTerms: [canonical] },
+      ]);
+      const regular = buildWorkspaceMenuSearch({ ...base, tenantRole: "TenantUser" });
+      expect(regular.some(row => row.page === "settings-series")).toBe(false);
+    }
+  });
+
   it("keeps company renames searchable and excludes hidden screens, aliases and child actions", () => {
     const standardMenu = { revision: 3, items: [
       { page: "projects", label: "Portföy" },

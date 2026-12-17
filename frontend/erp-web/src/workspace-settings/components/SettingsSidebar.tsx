@@ -29,7 +29,8 @@ export function SettingsSidebar({ items, category, english, onSelect }: Props) {
   const filteredItems = items.filter((item) =>
     `${item.label} ${item.en}`.toLocaleLowerCase(english ? "en-US" : "tr-TR").includes(normalizedQuery),
   );
-  const groups = [...new Set(filteredItems.map((item) => item.group ?? "workspace"))];
+  const groups = ["workspace", "company", "operations", "system"].filter(group =>
+    filteredItems.some(item => (item.group ?? "workspace") === group));
   return (
     <aside className="settings-sidebar">
       <button type="button" className="nx-settings-disclosure" ref={disclosure} aria-expanded={mobileOpen}
@@ -38,7 +39,11 @@ export function SettingsSidebar({ items, category, english, onSelect }: Props) {
         <span>{currentLabel}</span>
         <ChevronDown aria-hidden="true" size={16} />
       </button>
-      <div className="nx-settings-nav-content" data-open={mobileOpen} id={navId}>
+      <div className="nx-settings-nav-content" data-open={mobileOpen} id={navId}
+        onKeyDown={event => {
+          if (!mobileOpen || event.key !== "Escape") return;
+          event.stopPropagation(); setMobileOpen(false); disclosure.current?.focus();
+        }}>
         <label className="settings-search">
           <Search size={16} aria-hidden="true" />
           <input
@@ -84,7 +89,7 @@ export function SettingsSidebar({ items, category, english, onSelect }: Props) {
 function groupLabel(group: string, english: boolean) {
   const labels: Record<string, [string, string]> = {
     workspace: ["Çalışma alanı", "Workspace"],
-    company: ["Firma ve erişim", "Company & access"],
+    company: ["Şirket", "Company"],
     operations: ["İşlemler", "Operations"],
     system: ["Sistem", "System"],
   };

@@ -114,7 +114,7 @@ export function WorkspaceSubNav({ page, locale, token, pageLabels, hiddenPages, 
   ] as const);
   const isFinance = menu?.railId === "finance";
   const definitionGroups: [string, string[]][] = [
-    [english ? "Company" : "Firma", ["address-definitions", "settings-series"]],
+    [english ? "Company" : "Firma", ["address-definitions"]],
     [english ? "Customer accounts" : "Cari hesaplar", ["customer-groups", "customer-payment-terms"]],
     [english ? "Inventory" : "Stok", ["inventory-categories", "inventory-units", "inventory-vat-rates"]],
     [english ? "Fixed assets" : "Duran varlıklar", ["fixed-asset-categories"]],

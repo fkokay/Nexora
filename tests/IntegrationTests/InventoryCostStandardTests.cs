@@ -11,11 +11,11 @@ public sealed class InventoryCostStandardTests
     private const string Key = "inventory-cost";
 
     [Fact]
-    public void Header_is_preview_version_2_without_screen_views()
+    public void Header_is_preview_version_3_without_screen_views()
     {
         var standard = SystemPageStandards.All[Key];
         // v2: Liste kalıbına taşındı (5b-2 dalga 1); öğeler v1'de kalır.
-        Assert.Equal(2, standard.Version);
+        Assert.Equal(3, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok Değerleme", standard.Title);
         Assert.Equal("Ek maliyetleri, stok değerlemelerini ve alternatif birimleri yönetin.", standard.Description);
@@ -61,10 +61,14 @@ public sealed class InventoryCostStandardTests
     {
         var props = Props("liste");
         Assert.Equal(("bakiye", "server", 25), ((string)props["query"]!, (string)props["paging"]!, (int)props["pageSize"]!));
-        Assert.Equal(new[] { "balance.code", "balance.name", "balance.quantityOnHand", "balance.valuationAmountBase", "balance.unvaluedQuantity" },
-            Strings(props["columns"]));
+        var added = new[] { "balance.reservedQuantity", "balance.availableQuantity" };
+        Assert.Equal(new[] { "balance.code", "balance.name", "balance.quantityOnHand", "balance.valuationAmountBase", "balance.unvaluedQuantity" }
+            .Concat(added), Strings(props["columns"]));
+        Assert.Equal(added, Strings(props["optionalColumns"]));
+        Assert.Equal(added, Strings(props["optionalColumnsRollout"]));
         Assert.Equal(new[] { "balance.code=Stok kodu", "balance.name=Stok adı", "balance.quantityOnHand=Depo miktarı",
-            "balance.valuationAmountBase=Stok değeri", "balance.unvaluedQuantity=Maliyetsiz miktar" }, Strings(props["columnLabels"]));
+            "balance.valuationAmountBase=Stok değeri", "balance.unvaluedQuantity=Maliyetsiz miktar",
+            "balance.reservedQuantity=Rezerve miktar", "balance.availableQuantity=Kullanılabilir miktar" }, Strings(props["columnLabels"]));
         Assert.Contains("balance.valuationAmountBase=money", Strings(props["columnFormats"]));
         Assert.Contains("balance.valuationAmountBase=balance.baseCurrencyCode", Strings(props["columnUnits"]));
         Assert.Equal(new[] { "yonet" }, Strings(props["rowActions"]));

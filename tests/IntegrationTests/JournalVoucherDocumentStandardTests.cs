@@ -20,7 +20,7 @@ public sealed class JournalVoucherDocumentStandardTests
             json.RootElement.GetProperty("components")[0].GetProperty("props").GetProperty("fields").EnumerateArray().Select(x => x.GetString()).ToArray());
 
         var list = SystemPageStandards.All["finance-journal-ledger"];
-        Assert.Equal(3, list.Version);
+        Assert.Equal(4, list.Version);
         Assert.NotEmpty(list.Updates);
         var rowOpen = Definition("finance-journal-ledger")["components"]!.AsArray().OfType<JsonObject>().Single(x => (string)x["id"]! == "acDugmesi")["props"]!.AsObject();
         Assert.Equal("page", (string)rowOpen["actionType"]!);

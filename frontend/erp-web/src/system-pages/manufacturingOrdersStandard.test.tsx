@@ -20,7 +20,7 @@ vi.mock('../erpApi', () => ({ api }));
 type Definition = { schemaVersion: number; components: { id: string; type: string; props?: Record<string, unknown> }[]; queries: { id: string; operation: string }[] };
 const KEY = 'manufacturing-orders';
 const standard = JSON.parse(readFileSync(resolve(process.cwd(), `../../src/Hosts/AIERP.Api/SystemPages/Standards/${KEY}.json`), 'utf8')) as { title: string; definition: Definition };
-const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role })).replace(/=+$/, '')}.y`;
+const jwt = (role: string) => `x.${btoa(JSON.stringify({ sub: 'u1', role, tenant_id: 't1' })).replace(/=+$/, '')}.y`;
 
 const O1 = '77777777-0000-0000-0000-000000000001';
 const O2 = '77777777-0000-0000-0000-000000000002';
@@ -163,6 +163,31 @@ describe('Üretim emirleri standart tanımı', { timeout: 30000 }, () => {
   it('uses only operations from the catalog fixture', () => {
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
+  });
+
+  it('shows a new optional column only when selected and remembers the user preference', async () => {
+    const first = setup();
+    await cell('URE-002');
+    const header = (label: string) => screen.queryByRole('columnheader', { name: label });
+    const settings = () => fireEvent.click(screen.getByLabelText('Görünüm ayarları', { selector: 'summary' }));
+    const choose = (label: string) => screen.getByRole('checkbox', { name: label }) as HTMLInputElement;
+    const label = 'Kaynak satış siparişi';
+    expect(header(label)).toBeNull();
+    settings();
+    expect(choose(label).checked).toBe(false);
+    fireEvent.click(choose(label));
+    expect(header(label)).not.toBeNull();
+    expect((await cell('SS-0001')).closest('tr')).toBe(rowOf('URE-002'));
+    expect(header('Ürün kodu')).toBeNull();
+
+    first.unmount();
+    setup();
+    await cell('URE-002');
+    expect(header(label)).not.toBeNull();
+    settings();
+    fireEvent.click(choose(label));
+    expect(header(label)).toBeNull();
+    expect(writes()).toEqual([]);
   });
 
   it('loads the first page of 25 with source text and Turkish status labels, without summary cards', async () => {

@@ -51,7 +51,8 @@ public static partial class HumanResourcesEndpoints
 
         // Without page/pageSize the response stays the plain array (first 1000) the legacy screen and the AI assistant read;
         // with either one it is the paged envelope {items, page, pageSize, totalCount} the system pages read.
-        employees.MapGet("/", async (string? q, string? status, string? department, int? page, int? pageSize, ClaimsPrincipal user,
+        employees.MapGet("/", async (string? q, string? status, string? department, string? jobTitle, string? employmentCategory,
+            int? page, int? pageSize, ClaimsPrincipal user,
             TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryIdentity(user, out var tenantId, out var userId)) return Results.Forbid();
@@ -73,6 +74,10 @@ public static partial class HumanResourcesEndpoints
             }
             if (Clean(department) is { } departmentText)
                 query = query.Where(x => x.Department != null && x.Department.Contains(departmentText));
+            if (Clean(jobTitle) is { } jobTitleText)
+                query = query.Where(x => x.JobTitle != null && x.JobTitle.Contains(jobTitleText));
+            if (Clean(employmentCategory) is { } categoryText)
+                query = query.Where(x => x.EmploymentCategory != null && x.EmploymentCategory.Contains(categoryText));
             if (!TryPaging(page, pageSize, out var paging, out var pagingError)) return Results.ValidationProblem(pagingError!);
             var ordered = query.OrderBy(x => x.PersonnelCode);
             var rows = paging is { } window ? ordered.Skip((window.Page - 1) * window.PageSize).Take(window.PageSize) : ordered.Take(1000);

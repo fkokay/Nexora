@@ -165,6 +165,35 @@
 }
 #root .app-shell .nx-record-grid-frame .advanced-grid-toolbar { background: var(--dg-toolbar-bg); }
 #root .app-shell .nx-record-grid-frame .advanced-grid-footer { background: var(--dg-footer-bg); }
+/* The panel owns the perimeter; keep only the interior row and toolbar dividers.
+   The fullscreen grid, cell borders and focus outlines keep their existing styles. */
+#root .app-shell .tenant-page-data-grid.tenant-page-data-grid--single-frame {
+  padding: 0;
+  border: 1px solid var(--dg-border-color, var(--nx-line));
+  border-radius: var(--nx-radius-card, 8px);
+}
+#root .app-shell .tenant-page-data-grid--single-frame.is-error {
+  border-color: color-mix(in srgb, var(--nx-bad) 35%, var(--nx-surface));
+}
+#root .app-shell .tenant-page-data-grid--single-frame > :is(h3, p) {
+  margin-inline: 12px;
+}
+#root .app-shell .tenant-page-data-grid--single-frame .tenant-page-data-grid-wrap {
+  border: 0;
+  box-shadow: none;
+}
+#root .app-shell .tenant-page-data-grid--single-frame .advanced-grid:not(.is-fullscreen),
+#root .app-shell .tenant-page-data-grid--single-frame .advanced-grid:not(.is-fullscreen) > :is(.advanced-grid-toolbar, .advanced-grid-scroll, .advanced-grid-footer, .advanced-grid-active-filters) {
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+}
+#root .app-shell .tenant-page-data-grid--single-frame .advanced-grid:not(.is-fullscreen) > .advanced-grid-toolbar {
+  border-block-end: 1px solid var(--dg-border-color, var(--nx-line)) !important;
+}
+#root .app-shell .tenant-page-data-grid--single-frame .advanced-grid:not(.is-fullscreen) > .advanced-grid-footer {
+  border-block-start: 1px solid var(--dg-border-color, var(--nx-line)) !important;
+}
 #root .app-shell :is(.nx-record-grid-frame table, table.nx-record-grid-frame) > thead > tr > th {
   background: var(--record-grid-head, var(--dg-header-bg));
   border-block-end: 1px solid var(--dg-border-color);

@@ -329,6 +329,9 @@ html:not([data-theme="dark"]) .list-workspace .list-workspace-filter-lane {
   overflow: hidden;
 }
 #root .app-shell .list-workspace-results .advanced-grid { border: 0; border-radius: 0; }
+.list-workspace-grid-excel { display: flex; align-items: center; margin-inline-start: auto; }
+.list-workspace-grid-excel:empty { display: none; }
+.list-workspace-excel-action { min-height: 32px; white-space: nowrap; }
 #root .app-shell .list-workspace-results .advanced-grid-toolbar {
   min-height: 33px;
   border-bottom: 1px solid var(--dg-border-color);
@@ -1227,4 +1230,36 @@ html:not([data-theme="dark"]) #root .app-shell :is(.tenant-custom-page, .native-
 /* Leave more horizontal room for the three financial columns in the standard customer register. */
 [data-flat-standard-list="customers"] .list-workspace:has([data-ledger-amount-column]) {
   --list-workspace-filter-width: 240px;
+}
+
+/* Personel: align select and text fields in the existing sidebar without changing other lists. */
+#root .app-shell [data-personnel-list-filters] .list-workspace-filters .tenant-page-filter-row {
+  gap: 10px;
+}
+#root .app-shell [data-personnel-list-filters] .list-workspace-filters .tenant-page-filter-bar.is-sidebar {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#root .app-shell [data-personnel-list-filters] .list-workspace-filters .tenant-page-filter-bar.is-sidebar
+  :is(label.list-v2-filter, .workspace-filter-select) {
+  gap: 4px;
+}
+#root .app-shell [data-personnel-list-filters] .list-workspace-filters .tenant-page-filter-bar.is-sidebar
+  :is(label.list-v2-filter > span, .workspace-filter-select > label) {
+  color: var(--nx-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+#root .app-shell [data-personnel-list-filters] .list-workspace-filters .tenant-page-filter-bar.is-sidebar
+  :is(label.list-v2-filter > input, .workspace-filter-select-trigger) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 34px;
+  min-block-size: 34px;
+  padding-inline: 9px;
+  border-radius: 4px;
 }

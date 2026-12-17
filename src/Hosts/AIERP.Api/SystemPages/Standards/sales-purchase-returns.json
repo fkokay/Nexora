@@ -3,7 +3,7 @@
   "title": "Satınalma İadeleri",
   "description": "Tedarikçilere geri gönderilen ürünler. İade stoktan düşülür ve tedarikçi borcunu azaltır.",
   "module": "Satın Alma",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:suzgec": {
@@ -305,8 +305,10 @@
             "warehouseName",
             "lineCount",
             "grandTotal",
-            "status"
-          ],
+            "status",
+            "currencyCode",
+            "createdAt"
+          ], "optionalColumns": ["currencyCode","createdAt"], "optionalColumnsRollout": ["currencyCode","createdAt"],
           "columnLabels": [
             "code=İade no",
             "returnDate=Tarih",
@@ -859,5 +861,8 @@
     "template": {
       "name": "list"
     }
-  }
+  },
+  "updates": [
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":4,"append":[{"component":"liste","prop":"columns","values":["currencyCode","createdAt"]},{"component":"liste","prop":"optionalColumns","values":["currencyCode","createdAt"]},{"component":"liste","prop":"optionalColumnsRollout","values":["currencyCode","createdAt"]}]}
+  ]
 }

@@ -12,6 +12,7 @@ vi.mock('../TenantCustomMenuNavigation', () => ({ TenantCustomMenuNavigation: ()
 const TENANT = 'customer-groups-menu-test'
 const CUSTOMERS = 'customers'
 const STOCK = 'inventory-stock'
+const FIXED_ASSETS = 'fixed-assets'
 const DEFINITIONS = 'address-definitions'
 const noOp = () => {}
 
@@ -34,6 +35,7 @@ function MenuAndTabs({ definition, rename }: { definition: string; rename?: stri
       onSelectModule={noOp} activatedModuleMenuItems={[]} />
     <button onClick={() => workspace.setPage(CUSTOMERS)}>Open customers</button>
     <button onClick={() => workspace.setPage(STOCK)}>Open stock</button>
+    <button onClick={() => workspace.setPage(FIXED_ASSETS)}>Open fixed assets</button>
     <button onClick={() => workspace.setPage(DEFINITIONS)}>Open definitions</button>
     {workspace.moduleTabs.filter(tab => tab.id === definition).map(tab => (
       <button key={tab.id} role="tab" aria-selected={workspace.page === tab.id} onClick={() => workspace.setPage(tab.id)}>{tab.label}</button>
@@ -58,12 +60,33 @@ afterEach(() => {
   window.history.replaceState({}, '', '/')
 })
 
+it.each(["inline", "flyout"] as const)("keeps address definitions but removes Number Series from the company group (%s)", mode => {
+  const navigate = vi.fn();
+  render(<WorkspaceSubNav page="address-definitions" locale="tr" token="test-token"
+    pageLabels={[{ page: "settings-series", label: "Numara Serileri", description: "Tanımlar" }]}
+    onNavigate={navigate} onSelectModule={noOp} activatedModuleMenuItems={[]} mode={mode} />);
+  const definitions = screen.getByRole('navigation', { name: definitionsMenu });
+  let company: HTMLElement;
+  if (mode === 'inline') {
+    const group = Array.from(definitions.querySelectorAll('details')).find(item => item.querySelector('summary')?.textContent === 'Firma')!;
+    group.open = true;
+    company = group;
+  } else {
+    fireEvent.click(within(definitions).getByRole('button', { name: 'Firma' }));
+    company = screen.getByRole('navigation', { name: 'Firma' });
+  }
+  expect(within(company).getByRole('button', { name: 'Adres tanımları' })).toBeTruthy();
+  expect(within(company).queryByRole('button', { name: 'Numara Serileri', hidden: true })).toBeNull();
+  expect(within(definitions).queryByRole('button', { name: 'Numara Serileri', hidden: true })).toBeNull();
+});
+
 describe.each([
   ['customer-groups', 'Cari Gruplar\u0131', 'customers', customersMenu, 'Cari hesaplar', 'Open customers', CUSTOMERS],
   ['customer-payment-terms', '\u00d6deme Vadeleri', 'customers', customersMenu, 'Cari hesaplar', 'Open customers', CUSTOMERS],
   ['inventory-categories', 'Kategoriler', 'inventory', 'Stok', 'Stok', 'Open stock', STOCK],
   ['inventory-units', '\u00d6l\u00e7\u00fc birimleri', 'inventory', 'Stok', 'Stok', 'Open stock', STOCK],
   ['inventory-vat-rates', 'KDV oranlar\u0131', 'inventory', 'Stok', 'Stok', 'Open stock', STOCK],
+  ['fixed-asset-categories', 'Kategoriler', 'fixed-assets', 'Duran Varl\u0131klar', 'Duran varl\u0131klar', 'Open fixed assets', FIXED_ASSETS],
 ] as const)('%s submenu origin', (definition, label, sourceRail, sourceMenu, accordion, openSource, sourcePage) => {
   it('highlights the entry in the originating menu, keeps one tab and restores its last explicit origin', () => {
     const first = render(<MenuAndTabs definition={definition} />)

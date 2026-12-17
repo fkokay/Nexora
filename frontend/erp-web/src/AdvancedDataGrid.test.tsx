@@ -311,3 +311,35 @@ it("defaults only newly added optional columns to hidden without discarding earl
   expect(header("Departman")).toBeNull();
   expect(header("Cari Borç")).toBeNull();
 });
+
+
+it.each([
+  { previous: undefined, ledgerVisible: false, hidden: [2] },
+  { previous: "customer-ledger-totals-v10", ledgerVisible: true, hidden: [2] },
+])("composes new private defaults with the earlier saved marker ($previous)", ({ previous, ledgerVisible, hidden }) => {
+  const key = "nexora.grid.layered-hidden-rollouts";
+  localStorage.setItem(key, JSON.stringify({ hiddenSet: true, hidden, hiddenDefaultsKey: previous, widths: { 0: 181, 3: 48 }, order: [2, 1, 0] }));
+  const layout = <AdvancedDataGrid gridId="layered-hidden-rollouts" initialHidden={[1, 3, 4]}
+    newlyHiddenDefaults={{ key: "optional-v11", indexes: [3, 4], legacyUtilityIndex: 3,
+      prior: { key: "customer-ledger-totals-v10", indexes: [1] } }}>
+    <thead><tr><th>Kod</th><th>Cari Bakiye</th><th>Grup</th><th>E-posta</th><th>Telefon</th><th data-grid-utility="menu">İşlemler</th></tr></thead>
+    <tbody><tr><td>C1</td><td>90 TRY</td><td>Toptan</td><td>synthetic@example.invalid</td><td>123</td><td></td></tr></tbody>
+  </AdvancedDataGrid>;
+  const first = render(layout);
+  const header = (name: string) => screen.queryByRole("columnheader", { name });
+  expect(Boolean(header("Cari Bakiye"))).toBe(ledgerVisible);
+  expect(header("E-posta")).toBeNull();
+  expect(header("Telefon")).toBeNull();
+  expect(header("Grup")).toBeNull();
+  fireEvent.click(screen.getByLabelText("E-posta", { selector: 'input[type="checkbox"]' }));
+  expect(header("E-posta")).toBeTruthy();
+  expect(Boolean(header("Cari Bakiye"))).toBe(ledgerVisible);
+  const saved = JSON.parse(localStorage.getItem(key)!);
+  expect(saved.widths).toEqual({ 0: 181 });
+  expect(saved.hidden).toEqual(ledgerVisible ? [2, 4] : [2, 1, 4]);
+  first.unmount();
+  render(layout);
+  expect(header("E-posta")).toBeTruthy();
+  expect(header("Telefon")).toBeNull();
+  expect(Boolean(header("Cari Bakiye"))).toBe(ledgerVisible);
+});

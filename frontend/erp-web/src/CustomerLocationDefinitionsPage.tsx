@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Power } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Pencil, Plus, Power, SlidersHorizontal } from "lucide-react";
+import type { GridExportActions } from "./AdvancedDataGrid";
 import { api } from "./erpApi";
 import type * as AppTypes from "./erp-types";
 import { CustomerLocationDefinitionsFeedback } from "./customer-location-definitions/components/CustomerLocationDefinitionsFeedback";
@@ -10,9 +11,9 @@ import {
 } from "./customer-location-definitions/components/DistrictSection";
 import { ProvinceForm } from "./customer-location-definitions/components/ProvinceSection";
 import { ProvinceList, type ProvinceStatusFilter } from "./customer-location-definitions/components/ProvinceList";
-import { LocationStatusTag } from "./customer-location-definitions/components/LocationStatusTag";
 import { ListPageHeader } from "./list-page/ListPageHeader";
-import { ListToolbar } from "./list-page/ListToolbar";
+import { RowActionsMenu } from "./page-templates/RowActionsMenu";
+import { LocationFilters } from "./customer-location-definitions/components/LocationFilters";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import type { PageCommands } from "./commands/types";
 import "./operational-definitions.css";
@@ -34,6 +35,9 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
   const [provinceStatus, setProvinceStatus] = useState<ProvinceStatusFilter>("all");
   const [dialog, setDialog] = useState<"province" | "district" | null>(null);
   const [districtToolsSlot, setDistrictToolsSlot] = useState<HTMLDivElement | null>(null);
+  const [districtToolsOpen, setDistrictToolsOpen] = useState(false);
+  const [districtStatus, setDistrictStatus] = useState<ProvinceStatusFilter>("all");
+  const districtExport = useRef<GridExportActions | null>(null);
   const [provinceEditingId, setProvinceEditingId] = useState<number | null>(
       null,
     ),
@@ -159,7 +163,7 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
           ? "İlçe tanımı güncellendi."
           : "İlçe tanımı oluşturuldu.",
       );
-      setSelectedProvinceId(result.provinceId);
+      if (result.provinceId !== selectedProvinceId) selectProvince(result.provinceId);
       resetDistrict(result.provinceId);
       setDialog(null);
       await load();
@@ -228,10 +232,8 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
     (item) => item.provinceId === selectedProvinceId,
   );
   const visibleDistricts = selectedDistricts.filter((item) =>
-    item.name
-      .toLocaleLowerCase("tr-TR")
-      .includes(districtQuery.toLocaleLowerCase("tr-TR")),
-  );
+    (districtStatus === "all" || item.isActive === (districtStatus === "active")) &&
+    item.name.toLocaleLowerCase("tr-TR").includes(districtQuery.trim().toLocaleLowerCase("tr-TR")));
   const visibleProvinces = definitions.provinces.filter(
     (item) =>
       (provinceStatus === "all" ||
@@ -281,36 +283,24 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
     setDialog(null);
   }
 
-  // Yeni adds a district to the selected province; the province commands are in İşlemler and the panel heads.
+  function selectProvince(id: number) {
+    setSelectedProvinceId(id);
+    setDistrictProvinceId(String(id));
+    setDistrictQuery("");
+    setDistrictStatus("all");
+  }
+
+  // Use the shell commands so keyboard shortcuts still work and Excel uses the same rows as the visible grid.
   const commands: PageCommands = {
-    more: [
-      { id: "location-new-province", label: "Yeni il", run: openNewProvince },
-      {
-        id: "location-edit-province",
-        label: "Seçili ili düzenle",
-        disabledReason: selectedProvince ? undefined : "Önce bir il seçin",
-        run: () => {
-          if (selectedProvince) openEditProvince(selectedProvince);
-        },
-      },
-      {
-        id: "location-toggle-province",
-        label: selectedProvince?.isActive === false ? "Seçili ili etkinleştir" : "Seçili ili pasife al",
-        disabledReason: selectedProvince ? (busy ? "İşleniyor…" : undefined) : "Önce bir il seçin",
-        run: () => {
-          if (selectedProvince) return toggleProvince(selectedProvince);
-        },
-      },
-    ],
+    refresh: { run: load, disabledReason: busy || loading ? "İşleniyor…" : undefined },
+    export: { run: () => districtExport.current?.exportExcel(), disabledReason: loading || !visibleDistricts.length ? "Aktarılacak ilçe yok" : undefined },
   };
 
   return (
     <div className="customer-location-definitions-page list-v2 cld-v2">
       {!dialog && <PageCommandsSlot commands={commands} />}
-      <ListPageHeader
-        title="Adres tanımları"
-        description={`${definitions.provinces.length} il · ${definitions.districts.length} ilçe. Cari adreslerinde kullanılan il ve ilçeler; pasif kayıtlar yeni seçimlerde gösterilmez.`}
-      />
+      <div className="cld-workspace" inert={dialog !== null || undefined}>
+      <ListPageHeader className="cld-heading" title="Adres Tanımları" />
       <CustomerLocationDefinitionsFeedback
         error={dialog ? "" : error}
         notice={notice}
@@ -328,11 +318,7 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
           status={provinceStatus}
           onQueryChange={setProvinceQuery}
           onStatusChange={setProvinceStatus}
-          onSelect={(id) => {
-            setSelectedProvinceId(id);
-            setDistrictProvinceId(String(id));
-            setDistrictQuery("");
-          }}
+          onSelect={selectProvince}
           onNew={openNewProvince}
         />
         <section className="cld-panel cld-districts" data-nx-search-scope aria-labelledby="cld-districts-title">
@@ -341,56 +327,49 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
               <h2 id="cld-districts-title">
                 {selectedProvince ? `${selectedProvince.name} ilçeleri` : "İlçeler"}
               </h2>
-              <span className="cld-count">{selectedDistricts.length}</span>
-              {selectedProvince && <LocationStatusTag active={selectedProvince.isActive} />}
+              <span className="cld-count">{selectedDistricts.length} ilçe</span>
             </div>
             {selectedProvince && (
               <div className="cld-head-actions">
-                <button type="button" className="secondary small-button" onClick={() => openEditProvince(selectedProvince)}>
-                  <Pencil size={14} aria-hidden="true" /> İli düzenle
-                </button>
-                <button
-                  type="button"
-                  className="secondary small-button"
-                  disabled={busy}
-                  onClick={() => void toggleProvince(selectedProvince)}
-                >
-                  <Power size={14} aria-hidden="true" /> {selectedProvince.isActive ? "Pasife al" : "Etkinleştir"}
-                </button>
                 <button type="button" className="primary small-button" onClick={openNewDistrict}>
-                  <Plus size={14} aria-hidden="true" /> Yeni ilçe
+                  <Plus size={17} aria-hidden="true" /> Yeni ilçe
                 </button>
+                <RowActionsMenu label={`${selectedProvince.name} il işlemleri`} row={{ id: selectedProvince.id }} actions={[
+                  { id: "edit-province", label: "İli düzenle", icon: Pencil, visible: () => true, disabled: () => null, run: () => openEditProvince(selectedProvince) },
+                  { id: "toggle-province", label: selectedProvince.isActive ? "İli pasife al" : "İli etkinleştir", icon: Power, visible: () => true,
+                    disabled: () => busy ? "İşleniyor…" : null, run: () => toggleProvince(selectedProvince) },
+                  { id: "district-tools", label: districtToolsOpen ? "Tablo araçlarını gizle" : "Tablo araçları", icon: SlidersHorizontal, visible: () => true,
+                    disabled: () => null, run: () => setDistrictToolsOpen((open) => !open) },
+                ]} />
               </div>
             )}
           </header>
-          <ListToolbar
-            search={districtQuery}
-            onSearchChange={setDistrictQuery}
-            searchLabel="İlçe ara"
-            searchPlaceholder="İlçe ara"
-            toolsSlotRef={setDistrictToolsSlot}
-            onRefresh={() => {
-              if (!loading) void load();
-            }}
-          />
+          <div className="cld-district-filters">
+            <LocationFilters query={districtQuery} status={districtStatus} searchLabel="İlçe ara"
+              statusLabel="İlçe durumu" resetLabel="İlçe filtrelerini sıfırla" showStatusPrefix onQueryChange={setDistrictQuery} onStatusChange={setDistrictStatus} />
+            <div ref={setDistrictToolsSlot} className="cld-advanced-tools" hidden={!districtToolsOpen} />
+          </div>
           <DistrictGrid
+            key={selectedProvinceId}
             districts={visibleDistricts}
-            provinces={definitions.provinces}
             loading={loading}
             busy={busy}
             onEdit={openEditDistrict}
             onToggle={(item) => void toggleDistrict(item)}
             fields={districtFields}
             toolbarContainer={districtToolsSlot}
+            exportActionsRef={districtExport}
             emptyMessage={
               !selectedProvince
                 ? "Soldan bir il seçin."
                 : selectedDistricts.length
-                  ? "Aramanızla eşleşen ilçe yok."
+                  ? "Arama ve filtreyle eşleşen ilçe yok."
                   : "Bu ile henüz ilçe eklenmedi."
             }
           />
+          <footer className="cld-district-footer" aria-live="polite">{visibleDistricts.length} ilçe</footer>
         </section>
+      </div>
       </div>
       {dialog && (
         <div
@@ -419,7 +398,7 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
                 onCancel={closeDialog}
                 districtCount={provinceEditingId == null ? undefined : definitions.districts.filter((item) => item.provinceId === provinceEditingId).length}
                 onOpenDistricts={() => {
-                  if (provinceEditingId != null) setSelectedProvinceId(provinceEditingId);
+                  if (provinceEditingId != null) selectProvince(provinceEditingId);
                   closeDialog();
                 }}
               />
@@ -439,7 +418,7 @@ export function CustomerLocationDefinitionsPage({ token }: { token: string }) {
                 onSubmit={saveDistrict}
                 onCancel={closeDialog}
                 onOpenProvince={(id) => {
-                  setSelectedProvinceId(id);
+                  selectProvince(id);
                   closeDialog();
                 }}
               />

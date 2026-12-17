@@ -3,7 +3,7 @@
   "title": "Üretim emirleri",
   "description": "Üretim emirlerini planlayın, kapasiteye çizelgeleyin, serbest bırakın; rota operasyonlarını yürütüp üretimi bildirin.",
   "module": "Üretim",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:yeniDugmesi": {
@@ -459,7 +459,8 @@
         { "component": "liste", "prop": "rowOpenAction", "from": [null] },
         { "component": "liste", "prop": "openParam", "from": [null] }
       ]
-    }
+    },
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 4, "append": [{"component": "liste", "prop": "columns", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "columnLabels", "values": ["productCode=Ürün kodu", "actualGoodQuantity=Sağlam miktar", "scrapQuantity=Fire miktarı", "completedAt=Tamamlanma tarihi", "sourceSalesOrderCode=Kaynak satış siparişi"]}, {"component": "liste", "prop": "optionalColumns", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"]}, {"component": "liste", "prop": "columnFormats", "values": ["productCode=code", "actualGoodQuantity=number", "scrapQuantity=number", "completedAt=date", "sourceSalesOrderCode=code"]}]}
   ],
   "definition": {
     "schemaVersion": 2,
@@ -737,8 +738,13 @@
             "billOfMaterialName",
             "warehouseName",
             "plannedQuantity",
-            "status"
-          ],
+            "status",
+            "productCode",
+            "actualGoodQuantity",
+            "scrapQuantity",
+            "completedAt",
+            "sourceSalesOrderCode"
+          ], "optionalColumnsRollout": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"], "optionalColumns": ["productCode", "actualGoodQuantity", "scrapQuantity", "completedAt", "sourceSalesOrderCode"],
           "columnLabels": [
             "code=Üretim emri",
             "plannedDate=Plan tarihi",
@@ -746,13 +752,23 @@
             "productName=Mamul",
             "warehouseName=Depo",
             "plannedQuantity=Miktar",
-            "status=Durum"
+            "status=Durum",
+            "productCode=Ürün kodu",
+            "actualGoodQuantity=Sağlam miktar",
+            "scrapQuantity=Fire miktarı",
+            "completedAt=Tamamlanma tarihi",
+            "sourceSalesOrderCode=Kaynak satış siparişi"
           ],
           "columnFormats": [
             "code=code",
             "plannedDate=date",
             "plannedQuantity=number",
-            "status=status"
+            "status=status",
+            "productCode=code",
+            "actualGoodQuantity=number",
+            "scrapQuantity=number",
+            "completedAt=date",
+            "sourceSalesOrderCode=code"
           ],
           "valueLabels": [
             "status:Planned=Planlandı",

@@ -1,7 +1,7 @@
 {
   "screenKey": "hr-attendance", "title": "Puantaj",
   "description": "Günlük çalışma ve fazla mesai sürelerini dakika olarak kaydedin, düzeltin ve onaylayın.", "module": "İnsan Kaynakları",
-  "version": 3, "stage": "preview",
+  "version": 4, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:liste", "component:kayitDugmesi", "component:duzeltDugmesi", "component:onaylaDugmesi", "query:puantajlar"]},
     "component:kayitDugmesi": {"since": 1, "label": "Puantaj kaydı komutu", "requires": ["component:kayitPenceresi"]},
@@ -73,7 +73,9 @@
 
       { "id": "liste", "type": "dataTable", "name": "liste",
         "props": { "title": "Puantaj kayıtları", "query": "puantajlar", "paging": "server", "pageSize": 50,
-                   "columns": ["employee", "workDate", "workedMinutes", "overtimeMinutes", "approvalStatus"],
+                   "columns": ["employee", "workDate", "workedMinutes", "overtimeMinutes", "approvalStatus", "createdAt", "approvedAt"],
+                   "optionalColumns": ["createdAt", "approvedAt"],
+                   "optionalColumnsRollout": ["createdAt", "approvedAt"],
                    "columnLabels": ["employee=Personel", "workDate=İş günü", "workedMinutes=Çalışılan (dk)", "overtimeMinutes=Fazla mesai (dk)",
                                     "note=Not", "approvalStatus=Onay", "approvedAt=Onay zamanı", "createdAt=Kayıt zamanı"],
                    "columnFormats": ["workDate=date", "workedMinutes=number", "overtimeMinutes=number", "approvalStatus=status",
@@ -181,6 +183,14 @@
     "template": { "name": "list" }
   },
   "updates": [
-    {"id": "suzgec-diger", "label": "Düşük öncelikli süzgeç “Daha fazla süzgeç” içine alındı", "below": 3, "set": [{"component": "suzgec", "prop": "filters", "from": [["employeeId|select|row|employeeId|Personel|suzgecPersonelleri:id:fullName:personnelCode|searchable", "approvalStatus|select|row|approvalStatus|Onay durumu"]]}]}
+    {"id": "suzgec-diger", "label": "Düşük öncelikli süzgeç “Daha fazla süzgeç” içine alındı", "below": 3, "set": [{"component": "suzgec", "prop": "filters", "from": [["employeeId|select|row|employeeId|Personel|suzgecPersonelleri:id:fullName:personnelCode|searchable", "approvalStatus|select|row|approvalStatus|Onay durumu"]]}]},
+    {
+      "id": "optional-columns", "label": "Puantaj listesi için isteğe bağlı sütunlar", "below": 4,
+      "set": [
+        {"component": "liste", "prop": "columns", "from": [["employee", "workDate", "workedMinutes", "overtimeMinutes", "approvalStatus"]]},
+        {"component": "liste", "prop": "optionalColumns", "from": [null, []]},
+        {"component": "liste", "prop": "optionalColumnsRollout", "from": [null, []]}
+      ]
+    }
   ]
 }

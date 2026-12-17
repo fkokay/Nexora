@@ -138,7 +138,7 @@ describe('Depolar arası transferler standart tanımı', { timeout: 30000 }, () 
     const names = new Set(catalog.operations.map((operation) => operation.name));
     expect(standard.definition.queries.filter((item) => !names.has(item.operation))).toEqual([]);
     expect([...new Set(standard.definition.queries.map((item) => item.operation))].sort()).toEqual([...names].sort());
-    expect(standard.version).toBe(4);
+    expect(standard.version).toBe(5);
     expect((standard.definition as Definition & { template?: { name: string } }).template?.name).toBe('list');
     const components = standard.definition.components;
     expect(components.map((item) => item.id)).not.toContain('kalemlerDugmesi');

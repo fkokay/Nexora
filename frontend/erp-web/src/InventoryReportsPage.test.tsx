@@ -4,11 +4,25 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InventoryReportsPage } from "./InventoryReportsPage";
 import { CommandProvider } from "./commands/CommandProvider";
+import { read, utils, type WorkBook } from "xlsx";
 
-const apiMock = vi.hoisted(() => vi.fn());
+type ExportAction = { run: () => Promise<void> | void; disabledReason?: string };
+const { apiMock, registered, exported } = vi.hoisted(() => ({
+  apiMock: vi.fn(), registered: {} as { current?: ExportAction },
+  exported: [] as Array<{ name: string; bytes: ArrayBuffer }>,
+}));
 vi.mock("./erpApi", async (importOriginal) => ({ ...(await importOriginal<typeof import("./erpApi")>()), api: apiMock }));
-vi.mock("./commands/PageCommandsSlot", () => ({ PageCommandsSlot: () => null }));
-afterEach(() => { cleanup(); apiMock.mockReset(); localStorage.clear(); });
+vi.mock("./commands/PageCommandsSlot", () => ({ PageCommandsSlot: ({ commands }: { commands: { export?: ExportAction } }) => {
+  registered.current = commands.export;
+  return null;
+} }));
+vi.mock("xlsx", async (importOriginal) => {
+  const xlsx = await importOriginal<typeof import("xlsx")>();
+  return { ...xlsx, writeFileXLSX: (book: WorkBook, name: string) => {
+    exported.push({ name, bytes: xlsx.write(book, { bookType: "xlsx", type: "array" }) as ArrayBuffer });
+  } };
+});
+afterEach(() => { cleanup(); apiMock.mockReset(); localStorage.clear(); registered.current = undefined; exported.length = 0; });
 
 const opts = [
   [{ id: "wh1", code: "MRK", name: "Merkez" }, { id: "wh0", code: "Old", name: "Kapalı", isActive: false }],
@@ -124,6 +138,58 @@ describe("Inventory report workspaces", () => {
     fireEvent.click(sort);
     expect((screen.getByText("QA-31").closest("tbody")?.firstElementChild?.textContent ?? "").startsWith("QA-31")).toBe(true);
     expect(apiMock.mock.calls).toHaveLength(count);
+  });
+
+  it("shows authorized stock names under their codes without coalescing duplicate names, and keeps sorting by code", async () => {
+    const sameName = "316L Paslanmaz Dolum Nozulu";
+    installApi(() => ({ rows: [
+      { ...movement, stockItemId: "i10", stockCode: "HM-10", stockName: sameName, closing: 7 },
+      { ...movement, stockItemId: "i2", stockCode: "HM-2", stockName: sameName, closing: 12 },
+      { ...movement, stockItemId: "i3", stockCode: "HM-3", stockName: "  " },
+    ], total: 3 }));
+    const { container } = render(<InventoryReportsPage token="token" kind="movement" />, { wrapper: CommandProvider });
+    const code = await screen.findByText("HM-10");
+    const cell = code.closest("td")!;
+    expect(within(cell).getByText(sameName)).toBeTruthy();
+    expect(screen.getAllByText(sameName)).toHaveLength(2);
+    expect(screen.getByText("HM-3").closest("td")?.textContent).toBe("HM-3");
+    const readCodes = () => [...container.querySelectorAll("tbody .inventory-report-stock-code")].map(el => el.textContent);
+    const stockSort = screen.getByRole("button", { name: "Stok" });
+    fireEvent.click(stockSort);
+    expect(readCodes()).toEqual(["HM-2", "HM-3", "HM-10"]);
+    fireEvent.click(stockSort);
+    expect(readCodes()).toEqual(["HM-10", "HM-3", "HM-2"]);
+    expect(container.querySelector("table thead tr")?.children).toHaveLength(6);
+  });
+
+  it("exports only the server-filtered rows with names plus the original code and numeric columns", async () => {
+    const sameName = "Dolum nozulu";
+    installApi(path => {
+      const matching = new URL(path, "http://fixture.invalid").searchParams.has("q");
+      return { rows: [
+        { ...movement, stockItemId: "i1", stockCode: "MRK-01", stockName: sameName },
+        { ...movement, stockItemId: "i2", stockCode: "MRK-02", stockName: sameName, closing: 12, value: 36 },
+        ...(!matching ? [{ ...movement, stockItemId: "i3", stockCode: "MRK-03", stockName: "Hortum" }] : []),
+      ], total: matching ? 2 : 3 };
+    });
+    render(<InventoryReportsPage token="token" kind="movement" />, { wrapper: CommandProvider });
+    await screen.findByText("Hortum");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Stok ara" }), { target: { value: sameName } });
+    await waitFor(() => {
+      expect(screen.getAllByText(sameName)).toHaveLength(2);
+      expect(screen.queryByText("Hortum")).toBeNull();
+      expect(registered.current?.disabledReason).toBeUndefined();
+    });
+    expect(new URL(String(latestReport()?.[0]), "http://fixture.invalid").searchParams.get("q")).toBe(sameName);
+    await act(async () => { await registered.current?.run(); });
+    expect(exported).toHaveLength(1);
+    expect(exported[0].name).toBe("movement-raporu.xlsx");
+    const book = read(exported[0].bytes, { type: "array" });
+    expect(utils.sheet_to_json(book.Sheets.Rapor, { header: 1 })).toEqual([
+      ["Stok", "Açılış", "Giriş", "Çıkış", "Kapanış", "Değer", "Stok adı"],
+      ["MRK-01", 4, 5, 2, 7, 21, sameName],
+      ["MRK-02", 4, 5, 2, 12, 36, sameName],
+    ]);
   });
 
   it("clears stale data on new report requests and errors", async () => {

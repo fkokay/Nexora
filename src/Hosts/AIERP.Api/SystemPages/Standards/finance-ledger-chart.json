@@ -3,7 +3,7 @@
   "title": "Hesap Planı",
   "description": "Tek Düzen Hesap Planı'na göre muhasebe hesapları: düz liste, sınıf süzgeci, hesap kartı, pasife alma ve muavin.",
   "module": "Genel Muhasebe",
-  "version": 2,
+  "version": 3,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -455,8 +455,12 @@
             "accountType",
             "normalBalance",
             "isActive",
-            "hasMovements"
-          ],
+            "hasMovements",
+            "statementSection",
+            "currencyCode",
+            "ifrsAccountCode",
+            "ifrsAccountName"
+          ], "optionalColumnsRollout": ["statementSection", "currencyCode", "ifrsAccountCode", "ifrsAccountName"], "optionalColumns": ["statementSection", "currencyCode", "ifrsAccountCode", "ifrsAccountName"],
           "columnLabels": [
             "code=Kod",
             "name=Hesap",
@@ -467,14 +471,17 @@
             "hasMovements=Hareket",
             "statementSection=Finansal tablo sınıfı",
             "currencyCode=Döviz",
-            "ifrsAccountCode=IFRS kodu"
+            "ifrsAccountCode=IFRS kodu",
+            "ifrsAccountName=TFRS hesap adı"
           ],
           "columnFormats": [
             "code=code",
             "accountType=status",
             "normalBalance=status",
             "isActive=status",
-            "hasMovements=status"
+            "hasMovements=status",
+            "currencyCode=code",
+            "ifrsAccountCode=code"
           ],
           "valueLabels": [
             "accountType:Unclassified=Sınıflandırılmamış",
@@ -1417,5 +1424,8 @@
         "parameters": []
       }
     ]
-  }
+  },
+  "updates": [
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 3, "append": [{"component": "liste", "prop": "columns", "values": ["statementSection", "currencyCode", "ifrsAccountCode", "ifrsAccountName"]}, {"component": "liste", "prop": "columnLabels", "values": ["ifrsAccountName=TFRS hesap adı"]}, {"component": "liste", "prop": "optionalColumns", "values": ["statementSection", "currencyCode", "ifrsAccountCode", "ifrsAccountName"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["statementSection", "currencyCode", "ifrsAccountCode", "ifrsAccountName"]}, {"component": "liste", "prop": "columnFormats", "values": ["currencyCode=code", "ifrsAccountCode=code"]}]}
+  ]
 }

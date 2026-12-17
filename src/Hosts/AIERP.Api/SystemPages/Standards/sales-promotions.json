@@ -3,7 +3,7 @@
   "title": "Kampanyalar ve promosyonlar",
   "description": "Tarih aralığına bağlı yüzde indirimleri taslak satış tekliflerine uygulayın.",
   "module": "Satış & cari",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -389,8 +389,9 @@
             "effectiveFrom",
             "effectiveThrough",
             "state",
-            "applicationCount"
-          ],
+            "applicationCount",
+            "daysLeft"
+          ], "optionalColumns": ["daysLeft"], "optionalColumnsRollout": ["daysLeft"],
           "columnLabels": [
             "code=Kampanya kodu",
             "name=Kampanya adı",
@@ -398,7 +399,8 @@
             "effectiveFrom=Başlangıç",
             "effectiveThrough=Bitiş",
             "state=Durum",
-            "applicationCount=Uygulama"
+            "applicationCount=Uygulama",
+            "daysLeft=Kalan gün"
           ],
           "columnFormats": [
             "code=code",
@@ -406,7 +408,8 @@
             "effectiveFrom=date",
             "effectiveThrough=date",
             "state=status",
-            "applicationCount=number"
+            "applicationCount=number",
+            "daysLeft=number"
           ],
           "valueLabels": [
             "state:Current=Geçerli",
@@ -1136,6 +1139,7 @@
   },
   "updates": [
     {"id": "taslak-31", "label": "Aç komutu ve durum çipleri", "below": 2, "set": [{"component": "komutlar", "prop": "openLabel", "from": [null]}, {"component": "suzgec", "prop": "filters", "from": [["state|select|row||Durum"]]}]},
-    {"id": "performans", "label": "Performans raporu ayrı sayfada", "below": 3, "set": [{"component": "raporDugmesi", "prop": "actionType", "from": ["openDialog"]}, {"component": "raporDugmesi", "prop": "dialogId", "from": ["raporPenceresi"]}, {"component": "raporDugmesi", "prop": "pageKey", "from": [null]}, {"component": "raporDugmesi", "prop": "target", "from": [null]}]}
+    {"id": "performans", "label": "Performans raporu ayrı sayfada", "below": 3, "set": [{"component": "raporDugmesi", "prop": "actionType", "from": ["openDialog"]}, {"component": "raporDugmesi", "prop": "dialogId", "from": ["raporPenceresi"]}, {"component": "raporDugmesi", "prop": "pageKey", "from": [null]}, {"component": "raporDugmesi", "prop": "target", "from": [null]}]},
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":4,"append":[{"component":"liste","prop":"columns","values":["daysLeft"]},{"component":"liste","prop":"optionalColumns","values":["daysLeft"]},{"component":"liste","prop":"columnLabels","values":["daysLeft=Kalan gün"]},{"component":"liste","prop":"columnFormats","values":["daysLeft=number"]},{"component":"liste","prop":"optionalColumnsRollout","values":["daysLeft"]}]}
   ]
 }

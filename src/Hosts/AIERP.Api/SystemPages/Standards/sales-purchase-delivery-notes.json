@@ -3,7 +3,7 @@
   "title": "Satınalma İrsaliyeleri",
   "description": "Tedarikçi belge numarası ve sipariş miktarlarını kaydedin; mal kabul öncesi veya sonrasında bağlantı kurun.",
   "module": "Satın Alma",
-  "version": 6,
+  "version": 7,
   "stage": "preview",
   "items": {
     "component:irsaliyeDetaySekmeleri": {"since":6,"label":"İrsaliye bilgileri ve ilgili belgeler sekmeleri","requires":["component:satirTablosu","component:irsaliyeBagliBelgeBilgileri","component:irsaliyeSiparisiAc","component:irsaliyeMalKabuluAc"]},
@@ -359,8 +359,11 @@
             "purchaseReceiptCode",
             "lineCount",
             "pricedGrandTotal",
-            "pricingState"
-          ],
+            "pricingState",
+            "currencyCode",
+            "freeLineCount",
+            "unpricedLineCount"
+          ], "optionalColumns": ["currencyCode","freeLineCount","unpricedLineCount"], "optionalColumnsRollout": ["currencyCode","freeLineCount","unpricedLineCount"],
           "columnLabels": [
             "documentNumber=Tedarikçi irsaliye no",
             "documentDate=Belge tarihi",
@@ -370,7 +373,10 @@
             "pricedGrandTotal=Tutar",
             "pricingState=Fiyat",
             "purchaseReceiptCode=Mal kabul",
-            "createdAt=Oluşturulma"
+            "createdAt=Oluşturulma",
+            "currencyCode=Döviz",
+            "freeLineCount=Bedelsiz satır",
+            "unpricedLineCount=Fiyatsız satır"
           ],
           "columnFormats": [
             "documentNumber=code",
@@ -380,7 +386,9 @@
             "pricedGrandTotal=money",
             "pricingState=status",
             "purchaseReceiptCode=code",
-            "createdAt=date"
+            "createdAt=date",
+            "freeLineCount=number",
+            "unpricedLineCount=number"
           ],
           "columnUnits": [
             "pricedGrandTotal=currencyCode"
@@ -962,6 +970,7 @@
       "set": [{"component": "suzgec", "prop": "filters", "from": [null]}],
       "parameters": [{"query": "irsaliyeler", "names": ["dateFrom", "dateTo", "supplier", "hasReceipt"]}],
       "append": [{"component": "liste", "prop": "valueLabels", "values": ["purchaseReceiptId:true=Bağlı", "purchaseReceiptId:false=Bağlantısı yok"]}]},
-    {"id":"belge-sekmeleri","label":"Belge bilgileri ve ilgili belgeler sekmeleri","below":6,"set":[{"component":"irsaliyeDetayPenceresi","prop":"contains","from":[["irsaliyeDetayBasligi","satirTablosu"],["irsaliyeDetayBasligi"]]}],"add":["component:irsaliyeDetaySekmeleri","component:irsaliyeBagliBelgeBilgileri","component:irsaliyeSiparisiAc","component:irsaliyeMalKabuluAc"]}
+    {"id":"belge-sekmeleri","label":"Belge bilgileri ve ilgili belgeler sekmeleri","below":6,"set":[{"component":"irsaliyeDetayPenceresi","prop":"contains","from":[["irsaliyeDetayBasligi","satirTablosu"],["irsaliyeDetayBasligi"]]}],"add":["component:irsaliyeDetaySekmeleri","component:irsaliyeBagliBelgeBilgileri","component:irsaliyeSiparisiAc","component:irsaliyeMalKabuluAc"]},
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":7,"append":[{"component":"liste","prop":"columns","values":["currencyCode","freeLineCount","unpricedLineCount"]},{"component":"liste","prop":"optionalColumns","values":["currencyCode","freeLineCount","unpricedLineCount"]},{"component":"liste","prop":"columnLabels","values":["currencyCode=Döviz","freeLineCount=Bedelsiz satır","unpricedLineCount=Fiyatsız satır"]},{"component":"liste","prop":"columnFormats","values":["freeLineCount=number","unpricedLineCount=number"]},{"component":"liste","prop":"optionalColumnsRollout","values":["currencyCode","freeLineCount","unpricedLineCount"]}]}
   ]
 }

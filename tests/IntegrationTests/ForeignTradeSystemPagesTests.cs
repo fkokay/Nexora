@@ -302,7 +302,7 @@ public sealed class ForeignTradeSystemPagesTests
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((key == "foreign-trade" ? 6 : 4, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((key == "foreign-trade" ? 7 : 4, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Since >= 1 && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
@@ -320,7 +320,13 @@ public sealed class ForeignTradeSystemPagesTests
         Assert.Equal(fields.Where(x => x.Key != "actions").Select(x => x.Key), view.Fields.Keys);
         var table = Props(key, "liste");
         Assert.Equal(("server", 50, "id", "goruntuleDugmesi"), ((string)table["paging"]!, (int)table["pageSize"]!, (string)table["openParam"]!, (string)table["rowOpenAction"]!));
-        Assert.Equal(new[] { "referenceCode", "direction", "orderCode", "counterpartyName", "route", "incotermsCode", "shipDate", "arrivalDate", "status" }, Strings(table["columns"]));
+        string[] legacyColumns = ["referenceCode", "direction", "orderCode", "counterpartyName", "route", "incotermsCode", "shipDate", "arrivalDate", "status"];
+        string[] rollout = ["transportMode", "plannedShipDate", "actualShipDate", "plannedArrivalDate", "actualArrivalDate"];
+        Assert.Equal(legacyColumns.Concat(rollout), Strings(table["columns"]));
+        Assert.Equal(rollout, Strings(table["optionalColumnsRollout"]));
+        Assert.All(rollout, column => Assert.Contains(column, Strings(table["optionalColumns"])));
+        Assert.Equal(["referenceCode", "orderCode", "counterpartyName", "shipDate", "status"],
+            Strings(table["columns"]).Where(column => !Strings(table["optionalColumns"]).Contains(column)));
         var bar = Props(key, "komutlar");
         Assert.Equal("{{dosyalar.meta.totalCount}}", (string)bar["titleCount"]!);
         Assert.Contains("delete", Strings(bar["hiddenCommands"]));

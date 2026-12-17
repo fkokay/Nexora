@@ -1,13 +1,13 @@
 {
   "screenKey": "hr-employees", "title": "Personel",
-  "description": "Personel kayıtlarını kod, ad, departman ve duruma göre arayın; kartı ayrı sekmede açın.", "module": "İnsan Kaynakları",
-  "version": 3, "stage": "preview",
+  "description": "Personeli arayın; departman, görev, kategori ve duruma göre süzün.", "module": "İnsan Kaynakları",
+  "version": 5, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:suzgec", "component:liste", "component:yeniDugmesi", "component:acDugmesi", "query:personeller"]},
     "component:yeniDugmesi": {"since": 1, "label": "Yeni personel (yalnız yönetici)"},
     "component:acDugmesi": {"since": 1, "label": "Satırı aç (personel kartı)", "requires": ["component:liste"]},
     "component:goruntuleDugmesi": {"since": 3, "label": "Personel kartını görüntüle", "requires": ["component:komutlar", "component:liste"]},
-    "component:suzgec": {"since": 1, "label": "Süzgeç alanı (arama, durum, departman)", "requires": ["component:liste"]},
+    "component:suzgec": {"since": 1, "label": "Süzgeç alanı (arama, durum, departman, görev, kategori)", "requires": ["component:liste"]},
     "component:liste": {"since": 1, "label": "Personel listesi", "requires": ["component:acDugmesi", "query:personeller"]},
     "component:detayKarti": {"since": 1, "label": "Detay: kimlik özeti ve bağlantılar", "requires": ["component:liste"]},
     "query:personeller": {"since": 1, "label": "Personeli listele", "requires": ["component:suzgec", "component:liste"]}
@@ -35,12 +35,15 @@
                    "params": ["employeeId={{liste.seciliSatir.id}}", "mode=view"], "visibleWhen": "liste.seciliSatir.id != null", "slot": "actions" } },
 
       { "id": "suzgec", "type": "filterBar", "name": "suzgec",
-        "props": { "table": "liste", "search": true, "searchPlaceholder": "Kod, ad, departman veya görev", "searchParam": "q",
-                   "filters": ["status|select|row|status|Durum", "department|text|row|department|Departman"], "slot": "filters" } },
+        "props": { "table": "liste", "search": true, "searchPlaceholder": "Kod, ad, departman, görev veya kategori", "searchParam": "q",
+                   "filters": ["status|select|row|status|Durum", "department|text|row|department|Departman",
+                               "jobTitle|text|row|jobTitle|Görev", "employmentCategory|text|row|employmentCategory|Kategori"], "slot": "filters" } },
 
       { "id": "liste", "type": "dataTable", "name": "liste",
         "props": { "title": "Personel", "query": "personeller", "paging": "server", "pageSize": 50,
-                   "columns": ["personnelCode", "fullName", "department", "jobTitle", "employmentCategory", "status"],
+                   "columns": ["personnelCode", "fullName", "department", "jobTitle", "employmentCategory", "status", "hireDate", "terminationDate"],
+                   "optionalColumns": ["hireDate", "terminationDate"],
+                   "optionalColumnsRollout": ["hireDate", "terminationDate"],
                    "columnLabels": ["personnelCode=Personel kodu", "fullName=Ad soyad", "department=Departman", "jobTitle=Görev",
                                     "employmentCategory=Kategori", "status=Durum", "hireDate=İşe giriş", "terminationDate=İşten çıkış",
                                     "workEmail=İş e-postası"],
@@ -77,6 +80,8 @@
           { "name": "q", "binding": "{{suzgec.q}}", "type": "text" },
           { "name": "status", "binding": "{{suzgec.status}}", "type": "text" },
           { "name": "department", "binding": "{{suzgec.department}}", "type": "text" },
+          { "name": "jobTitle", "binding": "{{suzgec.jobTitle}}", "type": "text" },
+          { "name": "employmentCategory", "binding": "{{suzgec.employmentCategory}}", "type": "text" },
           { "name": "page", "binding": "{{liste.sayfa}}", "type": "int" },
           { "name": "pageSize", "binding": "{{liste.sayfaBoyutu}}", "type": "int" } ] }
     ],
@@ -87,6 +92,14 @@
      "add": ["component:goruntuleDugmesi"],
      "set": [{"component": "acDugmesi", "prop": "disabledWhen", "from": ["liste.seciliSatir.id == null"]},
              {"component": "acDugmesi", "prop": "disabledReason", "from": ["Önce bir kayıt seçin"]}],
-     "append": [{"component": "komutlar", "prop": "moreButtons", "values": ["goruntuleDugmesi"]}]}
+     "append": [{"component": "komutlar", "prop": "moreButtons", "values": ["goruntuleDugmesi"]}]},
+    {
+      "id": "optional-columns", "label": "Personel listesi için isteğe bağlı sütunlar", "below": 5,
+      "set": [
+        {"component": "liste", "prop": "columns", "from": [["personnelCode", "fullName", "department", "jobTitle", "employmentCategory", "status"]]},
+        {"component": "liste", "prop": "optionalColumns", "from": [null, []]},
+        {"component": "liste", "prop": "optionalColumnsRollout", "from": [null, []]}
+      ]
+    }
   ]
 }

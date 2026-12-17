@@ -115,9 +115,13 @@ describe('Tanımlı reçeteler standart tanımı', { timeout: 30000 }, () => {
 
   it('lists every recipe without a status filter; content, usage and status columns', async () => {
     expect(standard.definition.template).toEqual({ name: 'list' });
-    expect(standard.definition.components.find((component) => component.id === 'liste')?.props?.columns).toHaveLength(8);
+    const props = standard.definition.components.find((component) => component.id === 'liste')?.props;
+    const columns = props?.columns as string[];
+    const optional = props?.optionalColumns as string[];
+    expect(columns.filter((column) => !optional.includes(column))).toHaveLength(8);
     setup();
     await cell('Salça reçetesi');
+    expect(screen.queryByRole('columnheader', { name: 'Ürün izleme türü' })).toBeNull();
     expect(gets().length).toBeGreaterThan(0);
     expect(query(gets()[0].url).get('isActive') ?? '').toBe('');
     expect(within(rowOf('Salça reçetesi')).getByText('RC-014')).toBeTruthy();

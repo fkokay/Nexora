@@ -27,8 +27,10 @@ export function ReportTemplate({ fields, toggle, dateHelp, run, result, notes, s
       {fields.map(({ id, element }) => <div key={id} className="nx-report-filter">{element}</div>)}
       {dateHelp && !depreciation && <p className="nx-report-date-help">Her iki tarih için ayın ilk gününü seçin.</p>}
       {toggle && <div className="nx-report-toggle">{toggle}</div>}
-      {depreciation && <div className="nx-depreciation-reset"><button type="button" onClick={depreciation.onReset}>Sıfırla</button></div>}
-      <div className="nx-report-run">{run}</div>
+      {depreciation ? <div className="nx-depreciation-filter-actions" role="group" aria-label="Rapor filtre işlemleri">
+        <div className="nx-depreciation-reset"><button type="button" onClick={depreciation.onReset}>Sıfırla</button></div>
+        <div className="nx-report-run">{run}</div>
+      </div> : <div className="nx-report-run">{run}</div>}
       {depreciation?.periodHint && <p className="nx-report-date-help nx-depreciation-period-help" role={depreciation.invalidRange ? "alert" : undefined}>{depreciation.periodHint}</p>}
     </div>
     <section className="nx-report-results" aria-label="Sonuçlar" aria-busy={state === "loading"}>

@@ -2,7 +2,7 @@
   "screenKey": "manufacturing-cost-variance", "title": "Maliyet analizi",
   "description": "Plan tarihi aralığındaki üretim emirlerinin planlanan ve fiilî malzeme, dönüşüm (işçilik, genel gider, enerji) maliyetleri ve farkları.",
   "module": "Üretim",
-  "version": 3, "stage": "preview",
+  "version": 4, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:liste", "query:rapor"]},
     "component:parametreler": {"since": 1, "label": "Rapor parametreleri (plan tarihi aralığı)", "requires": ["component:baslangic", "component:bitis"]},
@@ -48,15 +48,17 @@
 
       { "id": "liste", "type": "dataTable", "name": "liste",
         "props": { "title": "Üretim emirleri", "query": "rapor", "paging": "server", "pageSize": 50,
-                   "columns": ["orderCode", "plannedDate", "status", "plannedQuantity", "actualMaterialBase", "conversionVarianceBase", "totalVarianceBase"],
+                   "columns": ["orderCode", "plannedDate", "status", "plannedQuantity", "actualMaterialBase", "conversionVarianceBase", "totalVarianceBase", "operationCount", "currencyCode"], "optionalColumnsRollout": ["operationCount", "currencyCode"], "optionalColumns": ["operationCount", "currencyCode"],
                    "columnLabels": ["orderCode=Üretim emri", "operationCount=Op.", "plannedDate=Plan tarihi", "status=Durum", "plannedQuantity=Miktar",
                                     "plannedMaterialBase=Plan. malzeme", "actualMaterialBase=Fiilî malzeme", "plannedConversionBase=Plan. dönüşüm",
                                     "actualConversionBase=Fiilî dönüşüm", "conversionVarianceBase=Dönüşüm farkı", "actualTotalCostBase=Fiilî toplam",
-                                    "totalVarianceBase=Toplam fark", "plannedLaborBase=Planlanan işçilik", "actualLaborBase=Fiilî işçilik"],
+                                    "totalVarianceBase=Toplam fark", "plannedLaborBase=Planlanan işçilik", "actualLaborBase=Fiilî işçilik",
+                                    "currencyCode=Döviz"],
                    "columnFormats": ["orderCode=code", "operationCount=number", "plannedDate=date", "status=status", "plannedQuantity=number",
                                      "plannedMaterialBase=money", "actualMaterialBase=money", "plannedConversionBase=money", "actualConversionBase=money",
                                      "conversionVarianceBase=money", "actualTotalCostBase=money", "totalVarianceBase=money", "plannedLaborBase=money",
-                                     "actualLaborBase=money"],
+                                     "actualLaborBase=money",
+                                     "currencyCode=code"],
                    "valueLabels": ["status:Planned=Planlandı", "status:Released=Serbest bırakıldı", "status:Completed=Tamamlandı", "status:Cancelled=İptal edildi"],
                    "toneMap": ["Planlandı=info", "Serbest bırakıldı=warning", "Tamamlandı=success"],
                    "emptyText": "Bu tarih aralığında üretim emri bulunamadı.", "slot": "list" } },
@@ -85,5 +87,8 @@
           { "name": "pageSize", "binding": "{{liste.sayfaBoyutu}}", "type": "int" } ] }
     ],
     "template": { "name": "list" }
-  }
+  },
+  "updates": [
+    {"id": "optional-cols", "label": "Listeye yeni, varsayılan gizli sütunlar", "below": 4, "append": [{"component": "liste", "prop": "columns", "values": ["operationCount", "currencyCode"]}, {"component": "liste", "prop": "columnLabels", "values": ["currencyCode=Döviz"]}, {"component": "liste", "prop": "optionalColumns", "values": ["operationCount", "currencyCode"]}, {"component": "liste", "prop": "optionalColumnsRollout", "values": ["operationCount", "currencyCode"]}, {"component": "liste", "prop": "columnFormats", "values": ["currencyCode=code"]}]}
+  ]
 }

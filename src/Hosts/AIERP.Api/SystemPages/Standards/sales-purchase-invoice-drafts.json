@@ -3,7 +3,7 @@
   "title": "Satınalma faturası taslakları",
   "description": "Satınalma faturası taslaklarını izleyin; düzenleme Belge sayfasında açılır.",
   "module": "Satın Alma",
-  "version": 3,
+  "version": 4,
   "stage": "preview",
   "items": {
     "component:komutlar": {
@@ -200,9 +200,11 @@
             "status",
             "grandTotal",
             "currencyCode",
-            "projectCode"
+            "projectCode",
+            "lineCount",
+            "createdAt"
           ],
-          "optionalColumns": ["projectCode"],
+          "optionalColumns": ["projectCode", "lineCount", "createdAt"], "optionalColumnsRollout": ["lineCount","createdAt"],
           "columnLabels": [
             "invoiceNumber=Fatura no",
             "supplierName=Tedarikçi",
@@ -210,7 +212,9 @@
             "dueDate=Vade",
             "status=Durum",
             "grandTotal=Toplam",
-            "projectCode=Proje"
+            "projectCode=Proje",
+            "lineCount=Satır",
+            "createdAt=Oluşturulma"
           ],
           "columnUnits": [
             "grandTotal=currencyCode"
@@ -220,7 +224,9 @@
             "invoiceDate=date",
             "dueDate=date",
             "grandTotal=money",
-            "status=status"
+            "status=status",
+            "lineCount=number",
+            "createdAt=date"
           ],
           "valueLabels": [
             "status:Draft=Taslak",
@@ -281,5 +287,7 @@
     }
   }
 ,
-  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":3,"set":[{"component":"liste","prop":"columns","from":[["invoiceNumber","supplierName","invoiceDate","dueDate","status","grandTotal","currencyCode"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["invoiceNumber=Fatura no","supplierName=Tedarikçi","invoiceDate=Tarih","dueDate=Vade","status=Durum","grandTotal=Toplam"]]}]}]
+  "updates": [{"id":"project-context","label":"Project reference is available on document rows","below":3,"set":[{"component":"liste","prop":"columns","from":[["invoiceNumber","supplierName","invoiceDate","dueDate","status","grandTotal","currencyCode"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["invoiceNumber=Fatura no","supplierName=Tedarikçi","invoiceDate=Tarih","dueDate=Vade","status=Durum","grandTotal=Toplam"]]},{"component":"liste","prop":"optionalColumnsRollout","from":[null]}]},
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":4,"append":[{"component":"liste","prop":"columns","values":["lineCount","createdAt"]},{"component":"liste","prop":"optionalColumns","values":["lineCount","createdAt"]},{"component":"liste","prop":"columnLabels","values":["lineCount=Satır","createdAt=Oluşturulma"]},{"component":"liste","prop":"columnFormats","values":["lineCount=number","createdAt=date"]},{"component":"liste","prop":"optionalColumnsRollout","values":["lineCount","createdAt"]}]}
+  ]
 }

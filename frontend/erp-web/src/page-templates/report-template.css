@@ -101,46 +101,100 @@
 .is-depreciation-report { --nx-depreciation-canvas: #f4f7f9; }
 html[data-theme="dark"] .is-depreciation-report { --nx-depreciation-canvas: var(--nx-canvas); }
 .is-depreciation-report .nx-report-filters {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) max-content max-content max-content;
-  align-items: end;
-  padding: 16px 18px;
-  background: var(--nx-depreciation-canvas);
+  --nx-report-control-height: 36px;
+  --nx-report-label-offset: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) max-content max-content;
+  align-items: start;
+  gap: 8px 12px;
+  padding: 11px 12px;
+  background: var(--nx-surface);
+  border-color: var(--nx-line);
+  border-radius: var(--nx-radius-control, 6px);
+  box-shadow: none;
 }
-.is-depreciation-report .nx-depreciation-month label,
-.is-depreciation-report .nx-depreciation-category label,
-.is-depreciation-report .nx-depreciation-book label {
-  display: block; margin-bottom: 6px; color: var(--nx-text); font-weight: 650;
+.is-depreciation-report .nx-report-filter :is(.tenant-page-input, .nx-depreciation-month-control) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: none;
+}
+.is-depreciation-report .nx-report-filter .tenant-page-input label {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--nx-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.is-depreciation-report .nx-report-filter .tenant-page-input :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  height: var(--nx-report-control-height);
+  min-height: var(--nx-report-control-height);
+  font-size: 13px;
 }
 .nx-depreciation-required { color: var(--nx-brand-accent); font-weight: 700; }
 .nx-depreciation-month-control { position: relative; min-width: 0; }
-.nx-depreciation-month-control input { display: block; padding-inline: 11px 9px; }
+.nx-depreciation-month-control input { display: block; padding-inline: 9px 7px; }
 .nx-depreciation-month-control input::-webkit-calendar-picker-indicator { opacity: .8; cursor: pointer; }
 .nx-depreciation-month-control input[data-empty="true"]:not(:focus-within)::-webkit-datetime-edit { color: transparent; }
 .nx-depreciation-month-placeholder {
-  position: absolute; inset-inline-start: 11px; inset-block-start: 50%; transform: translateY(-50%);
-  color: var(--nx-muted); pointer-events: none; line-height: 18px;
+  position: absolute; inset-inline-start: 9px; inset-block-start: 50%; transform: translateY(-50%);
+  color: var(--nx-muted); pointer-events: none; font-size: 13px; line-height: 18px;
 }
 .nx-depreciation-month-control:focus-within .nx-depreciation-month-placeholder { display: none; }
 .nx-depreciation-category input::-webkit-calendar-picker-indicator { opacity: .8; }
 .is-depreciation-report .nx-report-toggle {
-  grid-column: auto; align-self: end; padding-inline-start: 16px;
-  border-inline-start: 1px solid var(--nx-line);
+  grid-column: auto;
+  align-self: start;
+  margin-block-start: var(--nx-report-label-offset);
+  min-inline-size: 0;
 }
-.is-depreciation-report .nx-report-toggle .tenant-page-input label { min-height: 42px; white-space: nowrap; }
+.is-depreciation-report .nx-report-toggle .tenant-page-input label {
+  min-height: var(--nx-report-control-height);
+  margin: 0;
+  color: var(--nx-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+.is-depreciation-report .nx-depreciation-filter-actions {
+  display: grid;
+  grid-template-columns: max-content minmax(118px, 1fr);
+  align-items: start;
+  gap: 8px;
+  margin-block-start: var(--nx-report-label-offset);
+  min-inline-size: 0;
+}
 .is-depreciation-report .nx-report-run { grid-column: auto; grid-row: auto; padding: 0; justify-self: stretch; }
+.is-depreciation-report .nx-report-run .tenant-page-action { display: block; }
 .is-depreciation-report .nx-report-run .tenant-page-disabled-reason { display: none; }
-#root .is-depreciation-report .nx-report-run .tenant-page-action button { min-inline-size: 132px; }
+#root .is-depreciation-report .nx-depreciation-filter-actions .nx-report-run .tenant-page-action button,
+#root .is-depreciation-report .nx-depreciation-filter-actions .nx-depreciation-reset button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  height: var(--nx-report-control-height);
+  min-height: var(--nx-report-control-height);
+  padding: 0 10px;
+  border-radius: var(--nx-radius-control, 6px);
+  box-shadow: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
 #root .is-depreciation-report .nx-report-run .tenant-page-action button:disabled {
-  opacity: 1; color: var(--nx-muted); background: color-mix(in srgb, var(--nx-line) 58%, var(--nx-depreciation-canvas));
+  opacity: 1; color: var(--nx-muted); background: var(--nx-line-soft);
 }
 #root .is-depreciation-report .nx-report-export button:disabled { opacity: 1; color: var(--nx-muted); }
-
-.nx-depreciation-reset { display: flex; align-items: end; }
 #root .is-depreciation-report .nx-depreciation-reset button {
-  min-height: 42px; padding-inline: 4px; border: 0; border-radius: var(--nx-radius-control, 6px);
-  background: transparent; color: var(--nx-text); text-decoration: underline; text-underline-offset: 3px;
-  font: inherit; font-weight: 600; cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--nx-line);
+  color: var(--nx-text);
+  font-weight: 600;
+  cursor: pointer;
 }
+#root .is-depreciation-report .nx-depreciation-reset button:hover { background: var(--nx-line-soft); }
 .is-depreciation-report .nx-depreciation-period-help { grid-column: 1 / -1; }
 .is-depreciation-report .nx-depreciation-period-help[role="alert"] { color: var(--nx-danger, currentColor); }
 .is-depreciation-report .nx-report-results {
@@ -165,16 +219,23 @@ html[data-theme="dark"] .is-depreciation-report { --nx-depreciation-canvas: var(
 .nx-depreciation-result-count { margin-top: auto; padding: 10px 16px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; }
 @container nx-report (max-width: 1030px) {
   .is-depreciation-report .nx-report-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .is-depreciation-report .nx-report-toggle { grid-column: 1 / span 2; padding: 0; border: 0; }
-  .is-depreciation-report .nx-depreciation-reset { justify-self: end; }
-  .is-depreciation-report .nx-report-run { justify-self: end; }
+  .is-depreciation-report .nx-report-toggle { grid-column: 1 / span 2; margin-block-start: 0; }
+  .is-depreciation-report .nx-depreciation-filter-actions {
+    grid-column: 3 / -1;
+    justify-self: end;
+    margin-block-start: 0;
+  }
 }
 @container nx-report (max-width: 640px) {
-  .is-depreciation-report .nx-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; gap: 9px 10px; }
-  .is-depreciation-report .nx-report-toggle { grid-column: 1 / -1; }
-  .is-depreciation-report .nx-depreciation-reset { justify-self: start; }
-  .is-depreciation-report .nx-report-run { justify-self: stretch; }
-  .is-depreciation-report .nx-report-run .tenant-page-action button { width: 100%; }
+  .is-depreciation-report .nx-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  .is-depreciation-report :is(.nx-report-toggle, .nx-depreciation-filter-actions) { grid-column: 1 / -1; }
+  .is-depreciation-report .nx-depreciation-filter-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-self: stretch;
+  }
   .is-depreciation-report .nx-report-empty svg { width: 54px; height: 54px; }
   .is-depreciation-report .nx-report-results { margin-top: 14px; min-height: 320px; }
+}
+@container nx-report (max-width: 335px) {
+  .is-depreciation-report .nx-report-filters { grid-template-columns: minmax(0, 1fr); }
 }

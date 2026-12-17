@@ -8,7 +8,7 @@ const INVALID_CONTROL = [
   ".tenant-page-input [aria-invalid=true]:not(:disabled)",
 ].join(", ");
 
-export type PageTab = { label: string; ids: string[]; count?: string };
+export type PageTab = { label: string; ids: string[]; count?: string; displayLabel?: string; unavailable?: boolean };
 const TRAILING_BINDING = /^([^{}]*?)\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/;
 
 /**
@@ -45,18 +45,23 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
   requestedTab?: { tab: number; key: string } | null;
   renderOwned: (id: string) => ReactNode; renderActions?: (ids: string[]) => ReactNode; errorCounts: number[]; jumpTo: { tab: number; signal: number } | null; style: CSSProperties;
 }) {
-  const clamp = (index: number) => Math.max(0, Math.min(tabs.length - 1, Number.isInteger(index) ? index : 0));
+  const shown = tabs.flatMap((tab, index) => tab.unavailable ? [] : [index]);
+  const clamp = (index: number) => {
+    const target = Math.max(0, Math.min(tabs.length - 1, Number.isInteger(index) ? index : 0));
+    return tabs[target]?.unavailable ? (shown[0] ?? 0) : target;
+  };
   const canvasTab = useContext(CanvasTabsContext)?.get(id);
   const [active, setActive] = useState(() => clamp(canvasTab?.index ?? defaultTab));
   const current = clamp(activeIndex ?? active);
   const instanceId = useId();
   const strip = useRef<HTMLDivElement>(null);
-  useVisibleContentTab(strip, current);
+  useVisibleContentTab(strip, shown.indexOf(current));
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
   const pendingFocus = useRef<number | null>(null);
   const handledSignal = useRef(jumpTo?.signal);
-  const handledRequest = useRef(requestedTab?.key);
+  const requestedSignal = requestedTab ? JSON.stringify([requestedTab.key, requestedTab.tab]) : undefined;
+  const handledRequest = useRef(requestedSignal);
   const handledCanvasSignal = useRef(canvasTab?.signal);
   const reportedLabel = useRef("");
 
@@ -75,10 +80,10 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
   }, [current, tabs, onActiveChange]);
 
   useEffect(() => {
-    if (!requestedTab || requestedTab.key === handledRequest.current) return;
-    handledRequest.current = requestedTab.key;
+    if (!requestedTab || requestedSignal === handledRequest.current) return;
+    handledRequest.current = requestedSignal;
     setActive(clamp(requestedTab.tab));
-  }, [requestedTab?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [requestedSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!jumpTo || jumpTo.signal === handledSignal.current) return;
@@ -99,15 +104,16 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
     return () => cancelAnimationFrame(frame);
   }, [current, jumpTo?.signal]);
 
-  if (tabs.length === 0) return <section className="tenant-page-block tenant-page-tabs" style={style} />;
+  if (shown.length === 0) return <section className="tenant-page-block tenant-page-tabs" style={style} />;
 
   const choose = (index: number) => {
-    const next = (index + tabs.length) % tabs.length;
+    const next = shown[(index + shown.length) % shown.length];
     setActive(next);
     tabRefs.current[next]?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const keys: Record<string, number> = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: tabs.length - 1 };
+    const position = shown.indexOf(current);
+    const keys: Record<string, number> = { ArrowRight: position + 1, ArrowLeft: position - 1, Home: 0, End: shown.length - 1 };
     if (!(event.key in keys)) return;
     event.preventDefault();
     choose(keys[event.key]);
@@ -118,19 +124,20 @@ export function PageTabs({ id, tabs, defaultTab, requestedTab = null, renderOwne
   return <section className="tenant-page-block tenant-page-tabs" style={style}>
     <div className="tenant-page-tablist" role="tablist" ref={strip} onKeyDown={onKeyDown}>
       {tabs.map((tab, index) => {
+        if (tab.unavailable) return null;
         const errors = errorCounts[index] ?? 0;
         const selected = index === current;
         const button = <button key={index} ref={(element) => { tabRefs.current[index] = element; }} type="button" role="tab" id={tabId(index)}
           aria-selected={selected} aria-controls={panelId(index)} tabIndex={selected ? 0 : -1}
           className={`tenant-page-tab${selected ? " is-active" : ""}${errors > 0 ? " is-error" : ""}`} onClick={() => setActive(index)}>
-          <span>{tab.label}</span>
+          <span>{tab.displayLabel ?? tab.label}</span>
           {tab.count !== undefined && <>{" "}<span className="tenant-page-tab-count">{tab.count}</span></>}
           {errors > 0 && <span className="tenant-page-tab-badge" aria-label={`${errors} hata`}>{errors}</span>}
         </button>;
         return tabAnchor ? <Fragment key={index}>{tabAnchor(index)}{button}</Fragment> : button;
       })}
     </div>
-    {tabs.map((tab, index) => <div key={index} ref={(element) => { panelRefs.current[index] = element; }} role="tabpanel" id={panelId(index)}
+    {tabs.map((tab, index) => !tab.unavailable && <div key={index} ref={(element) => { panelRefs.current[index] = element; }} role="tabpanel" id={panelId(index)}
       aria-labelledby={tabId(index)} className="tenant-page-tabpanel" hidden={index !== current}>
       {renderActions?.(tab.ids)}
       {tab.ids.map((owned) => renderOwned(owned))}

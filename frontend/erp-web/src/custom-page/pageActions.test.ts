@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { actionBarOf, barCommandHidden, barCommandPlan, buildPageCommands, commandWhenOf, exportRows, movedButtonIds, parseBarLook, type PageActionDeps } from './pageActions';
+import { actionBarOf, barCommandHidden, barCommandPlan, buildPageCommands, commandWhenOf, exportRows, movedButtonIds, optionalListExportColumns, parseBarLook, type PageActionDeps } from './pageActions';
 
 const UNBOUND = 'Bu sayfada bağlanmadı';
 
@@ -447,4 +447,15 @@ describe('İşlem Çubuğu görünürlüğü (hiddenCommands, commandWhen, barLo
     expect(buildPageCommands({ barLook: ['density=compact'] }, deps).look).toEqual({ density: 'compact' });
     expect(buildPageCommands({}, deps).look).toBeUndefined();
   });
+});
+
+
+it('shell export for optional lists retains explicit default fields if no grid is mounted and never widens the operation projection', () => {
+  const source = ['code', 'name', 'barcode', 'private'].map((code) => ({ code, label: code }));
+  const configured = ['code', 'name', 'barcode'];
+  const optional = ['barcode'];
+  const select = (shown?: string[]) => optionalListExportColumns(source, configured, optional, shown, { barcode: 'Ana Barkod' });
+  expect(select().map((column) => column.code)).toEqual(['code', 'name']);
+  expect(select(['private', 'barcode', 'name'])).toEqual([{ code: 'barcode', label: 'Ana Barkod' }, { code: 'name', label: 'name' }]);
+  expect(select([])).toEqual([]);
 });

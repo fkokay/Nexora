@@ -1,7 +1,7 @@
 {
   "screenKey": "sales-orders", "title": "Satış Siparişleri",
   "description": "Bağımsız veya kabul edilen tekliflerden oluşan siparişleri ve sevkiyat süreçlerini yönetin.", "module": "Satış & cari",
-  "version": 12, "stage": "preview",
+  "version": 13, "stage": "preview",
   "items": {
     "component:komutlar": {"since": 1, "label": "İşlem çubuğu", "requires": ["component:acDugmesi", "component:duzenleDugmesi", "component:irsaliyeOlusturDugmesi", "component:liste", "component:suzgec", "component:yeniDugmesi", "query:siparisSil", "query:siparisler"]},
     "component:yeniDugmesi": {"since": 1, "label": "Yeni sipariş komutu (Belge sayfası)"},
@@ -67,9 +67,10 @@
         { "component": "liste", "prop": "toneMap", "from": [["Açık=warning", "Tamamlandı=success", "İptal=info"]] }] },
     { "id": "irsaliye-ac", "label": "Sipariş penceresinde İrsaliyeyi aç düğmesi", "below": 9, "children": [{ "parent": "siparisIslemleri", "ids": ["detayIrsaliyeAc"] }] }
   ,
-    {"id":"project-context","label":"Project reference is available on document rows","below":10,"set":[{"component":"liste","prop":"columns","from":[["code","quoteCode","customerName","orderDate","requestedDeliveryDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","quoteCode=Kaynak teklif","customerName=Müşteri","orderDate=Sipariş tarihi","requestedDeliveryDate=Teslim tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","currencyCode=Döviz","createdAt=Oluşturulma"]]}]},
+    {"id":"project-context","label":"Project reference is available on document rows","below":10,"set":[{"component":"liste","prop":"columns","from":[["code","quoteCode","customerName","orderDate","requestedDeliveryDate","lineCount","grandTotal","status"]]},{"component":"liste","prop":"optionalColumns","from":[null]},{"component":"liste","prop":"columnLabels","from":[["code=Sipariş no","quoteCode=Kaynak teklif","customerName=Müşteri","orderDate=Sipariş tarihi","requestedDeliveryDate=Teslim tarihi","lineCount=Satır","grandTotal=Genel toplam","status=Durum","currencyCode=Döviz","createdAt=Oluşturulma"]]},{"component":"liste","prop":"optionalColumnsRollout","from":[null]}]},
     {"id": "list-filters", "label": "Listeye belge filtreleri eklendi", "below": 11, "set": [{"component": "suzgec", "prop": "filters", "from": [null]}], "parameters": [{"query": "siparisler", "names": ["status", "dateFrom", "dateTo", "deliveryFrom", "deliveryTo", "currencyCode"]}]},
-    {"id": "detail-tabs", "label": "Belge ve ilgili kayıtlar ortak sekme düzenine alındı", "below": 12, "set": [{"component": "siparisSekmeleri", "prop": "tabs", "from": [["Sipariş Bilgileri=kalemTablosu,teslimBolumu,rezervasyonBolumu", "İrsaliye Geçmişi {{sevkler.satirSayisi}}=irsaliyeTablosu"]]}]}
+    {"id": "detail-tabs", "label": "Belge ve ilgili kayıtlar ortak sekme düzenine alındı", "below": 12, "set": [{"component": "siparisSekmeleri", "prop": "tabs", "from": [["Sipariş Bilgileri=kalemTablosu,teslimBolumu,rezervasyonBolumu", "İrsaliye Geçmişi {{sevkler.satirSayisi}}=irsaliyeTablosu"]]}]},
+    {"id":"opt-cols","label":"İkincil liste sütunları seçilebilir","below":13,"append":[{"component":"liste","prop":"columns","values":["currencyCode","createdAt"]},{"component":"liste","prop":"optionalColumns","values":["currencyCode","createdAt"]},{"component":"liste","prop":"optionalColumnsRollout","values":["currencyCode","createdAt"]}]}
   ],
   "definition": {
     "schemaVersion": 2,
@@ -96,9 +97,11 @@
             "lineCount",
             "grandTotal",
             "status",
-            "projectCode"
+            "projectCode",
+            "currencyCode",
+            "createdAt"
           ],
-          "optionalColumns": ["projectCode"], "columnLabels": [
+          "optionalColumns": ["projectCode", "currencyCode", "createdAt"], "optionalColumnsRollout": ["currencyCode","createdAt"], "columnLabels": [
             "code=Sipariş no",
             "quoteCode=Kaynak teklif",
             "customerName=Müşteri",

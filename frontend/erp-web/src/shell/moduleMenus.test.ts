@@ -6,12 +6,16 @@ import { workbenchRailItems } from './railItems'
 import { HR_EMPLOYEE_VIEW_TAB } from '../system-pages/systemPageKeys'
 import { requestCreatePages, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE } from '../request-create/requestCreateNavigation'
 
+import { settingsCategoryForRoute } from '../workspace-settings/settingsRoutes'
+
 const routerSource = readFileSync(resolve(__dirname, '../WorkspacePageRouter.tsx'), 'utf8')
 const readOnlyAliasRoutes = /key === HR_EMPLOYEE_VIEW_TAB\b/.test(routerSource) ? [HR_EMPLOYEE_VIEW_TAB] : []
 const fullPageRequestRoutes = /const createKind = requestCreateKind\(key\)/.test(routerSource) ? Object.values(requestCreatePages) : []
 const fullPageRequestRecordRoutes = /key === SALES_REQUEST_VIEW_PAGE \|\| key === SALES_REQUEST_EDIT_PAGE/.test(routerSource)
   ? [SALES_REQUEST_VIEW_PAGE, SALES_REQUEST_EDIT_PAGE] : []
-const routedPages = [...new Set([...routerSource.matchAll(/page === "([^"]+)"/g)].map((match) => match[1]).concat(readOnlyAliasRoutes, fullPageRequestRoutes, fullPageRequestRecordRoutes))]
+const settingsDeepLinks = /const settingsCategory = settingsCategoryForRoute\(page\)/.test(routerSource)
+  ? STANDALONE_PAGES.filter((page) => settingsCategoryForRoute(page) !== undefined) : []
+const routedPages = [...new Set([...routerSource.matchAll(/page === "([^"]+)"/g)].map((match) => match[1]).concat(readOnlyAliasRoutes, fullPageRequestRoutes, fullPageRequestRecordRoutes, settingsDeepLinks))]
 
 describe('module menus', () => {
   it('reads a non-trivial set of routed pages from the router', () => {

@@ -5,9 +5,9 @@ using System.Text.Json.Nodes;
 using Xunit;
 
 /// <summary>
-/// "Stok Kartları" standard (inventory-stock, Liste kalıbı, version 6): the embedded envelope, as loaded by
+/// "Stok Kartları" standard (inventory-stock, Liste kalıbı, version 11): the embedded envelope, as loaded by
 /// <see cref="SystemPageStandards"/>, pins the ids, bindings and workflow of the screen: four indicators, one filter bar, the list
-/// with its card group, the state commands, and the "Hareket gir" window (entry only; history and reversal live on
+/// with its card group, the state commands, and the manual stock entry / issue window (entry only; history and reversal live on
 /// inventory-stock-movements).
 /// </summary>
 public sealed class InventoryStockStandardTests
@@ -15,10 +15,10 @@ public sealed class InventoryStockStandardTests
     private const string Key = "inventory-stock";
 
     [Fact]
-    public void Header_is_preview_version_6_list_template()
+    public void Header_is_preview_version_11_list_template()
     {
         var standard = SystemPageStandards.All[Key];
-        Assert.Equal(9, standard.Version);
+        Assert.Equal(11, standard.Version);
         Assert.Equal("preview", standard.Stage);
         Assert.Equal("Stok Kartları", standard.Title);
         Assert.Equal("Stok & Depo", standard.Module);
@@ -46,7 +46,8 @@ public sealed class InventoryStockStandardTests
         var expected = new Dictionary<string, string>
         {
             ["warehouseId"] = "{{suzgec.warehouseId}}", ["q"] = "{{suzgec.q}}", ["belowMinimumOnly"] = "{{suzgec.belowMinimumOnly}}",
-            ["includeInactive"] = "{{suzgec.includeInactive}}", ["page"] = "{{liste.sayfa}}", ["pageSize"] = "{{liste.sayfaBoyutu}}"
+            ["includeInactive"] = "{{suzgec.includeInactive}}", ["category"] = "{{suzgec.category}}", ["trackingMode"] = "{{suzgec.trackingMode}}",
+            ["page"] = "{{liste.sayfa}}", ["pageSize"] = "{{liste.sayfaBoyutu}}"
         };
         Assert.Equal(expected.Count, Query("bakiye")["parameters"]!.AsArray().Count);
         foreach (var (parameter, binding) in expected) Assert.Equal(binding, Binding("bakiye", parameter));
@@ -62,9 +63,79 @@ public sealed class InventoryStockStandardTests
         Assert.True(TenantScreenViewEndpoints.TryGetCatalogFields(Key, out var fields));
         var mapped = fields.Where(x => view.Fields.ContainsKey(x.Key)).Select(x => view.Fields[x.Key]).ToArray();
         Assert.Equal(view.Fields.Count, mapped.Length);
-        Assert.Equal(mapped, Strings(Props("liste")["columns"]));
+        var props = Props("liste");
+        var optional = Strings(props["optionalColumns"]);
+        Assert.Equal(new[] { "balance.unitCode", "stockItem.barcode", "stockItem.trackingMode", "balance.reservedQuantity", "stockItem.maximumStock", "stockItem.safetyStock", "stockItem.reorderPoint", "stockItem.procurementLeadTimeDays" }, optional);
+        Assert.Equal(optional, Strings(props["optionalColumnsRollout"]));
+        Assert.Equal(mapped.Concat(optional), Strings(props["columns"]));
         // Rezerve, stok değeri ve maliyetsiz miktar detay kartında; listede yalnız sabit actions alanı da eşlenmez.
         Assert.Equal(new[] { "reservedQuantity", "valuationAmountBase", "unvaluedQuantity", "actions" }, fields.Where(x => !view.Fields.ContainsKey(x.Key)).Select(x => x.Key));
+    }
+
+    [Fact]
+    public void Optional_column_update_is_idempotent_and_leaves_custom_column_layouts_unchanged()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var current = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
+        var update = Assert.Single(standard.Updates, item => item.Id == "stock-opt-cols");
+        static JsonObject TableProps(JsonObject source) => source["components"]!.AsArray().OfType<JsonObject>()
+            .Single(component => (string)component["id"]! == "liste")["props"]!.AsObject();
+
+        var original = current.DeepClone().AsObject();
+        var props = TableProps(original);
+        props["columns"] = new JsonArray(Strings(props["columns"]).Take(7).Select(column => (JsonNode?)JsonValue.Create(column)).ToArray());
+        props.Remove("optionalColumnsRollout");
+        props.Remove("optionalColumns");
+        var customized = original.DeepClone().AsObject();
+        var customizedColumns = TableProps(customized)["columns"]!.AsArray();
+        customizedColumns.RemoveAt(2);
+
+        Assert.True(SystemPageUpdates.TryApply(update, current, original));
+        Assert.True(JsonNode.DeepEquals(TableProps(current), TableProps(original)));
+        Assert.True(TenantCustomPageSchema.Validate(original.ToJsonString(), out var error), error);
+        Assert.False(SystemPageUpdates.TryApply(update, current, original));
+        Assert.False(SystemPageUpdates.TryApply(update, current, customized));
+        Assert.Equal(6, customizedColumns.Count);
+    }
+
+    [Fact]
+    public void Older_layout_update_carries_optional_visibility_alongside_the_latest_columns()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var current = JsonNode.Parse(standard.DefinitionJson)!.AsObject();
+        var copy = current.DeepClone().AsObject();
+        var update = Assert.Single(standard.Updates, item => item.Id == "v5-stok-karti");
+        foreach (var set in update.Set)
+        {
+            var props = copy["components"]!.AsArray().OfType<JsonObject>()
+                .SelectMany(component => new[] { component }.Concat((component["children"] as JsonArray ?? []).OfType<JsonObject>()))
+                .Single(component => (string)component["id"]! == set.Component)["props"]!.AsObject();
+            if (set.From[0] is { } from) props[set.Prop] = from.DeepClone();
+            else props.Remove(set.Prop);
+        }
+        Assert.True(SystemPageUpdates.TryApply(update, current, copy));
+        var upgraded = copy["components"]!.AsArray().OfType<JsonObject>()
+            .Single(component => (string)component["id"]! == "liste")["props"]!;
+        Assert.Equal(Strings(Props("liste")["columns"]), Strings(upgraded["columns"]));
+        Assert.Equal(Strings(Props("liste")["optionalColumns"]), Strings(upgraded["optionalColumns"]));
+        Assert.Equal(Strings(Props("liste")["optionalColumnsRollout"]), Strings(upgraded["optionalColumnsRollout"]));
+        Assert.True(TenantCustomPageSchema.Validate(copy.ToJsonString(), out var error), error);
+    }
+
+    [Fact]
+    public void Imported_layout_cannot_promote_optional_fields_when_all_old_fields_were_hidden()
+    {
+        var standard = SystemPageStandards.All[Key];
+        var view = Assert.Single(standard.ScreenViews);
+        var legacyHidden = view.Fields.Keys.Select(key => new ScreenViewFieldState(key, key, false, true)).ToArray();
+        var imported = SystemPageMerge.ImportScreenViews(standard,
+            new Dictionary<string, IReadOnlyList<ScreenViewFieldState>> { [Key] = legacyHidden });
+        Assert.Contains(SystemPageMerge.AllHiddenNote, imported.Notes);
+        var table = JsonNode.Parse(imported.DefinitionJson)!["components"]!.AsArray().OfType<JsonObject>()
+            .Single(component => (string)component["id"]! == "liste")["props"]!;
+        Assert.Equal(Strings(Props("liste")["columns"]), Strings(table["columns"]));
+        Assert.Equal(Strings(Props("liste")["optionalColumns"]), Strings(table["optionalColumns"]));
+        Assert.Equal(Strings(Props("liste")["optionalColumnsRollout"]), Strings(table["optionalColumnsRollout"]));
     }
 
     [Fact]
@@ -78,18 +149,19 @@ public sealed class InventoryStockStandardTests
         // Rezerve/maliyetsiz/stok değeri biçimleri detay kartı için kalır.
         foreach (var column in new[] { "quantityOnHand", "reservedQuantity", "availableQuantity", "minimumStock", "unvaluedQuantity" })
             Assert.Contains($"balance.{column}=number", formats);
-        Assert.Equal(8, formats.Length);
+        Assert.Equal(14, formats.Length);
         Assert.Equal(new[]
         {
             "balance.code=Kod", "balance.name=Stok adı", "stockItem.category=Kategori", "balance.quantityOnHand=Depo bakiyesi",
-            "balance.availableQuantity=Kullanılabilir", "balance.minimumStock=Minimum", "status=Durum"
+            "balance.availableQuantity=Kullanılabilir", "balance.minimumStock=Minimum", "status=Durum",
+            "balance.unitCode=Ana Birim", "stockItem.barcode=Ana Barkod", "stockItem.trackingMode=Takip Türü", "balance.reservedQuantity=Rezerve Miktar", "stockItem.maximumStock=Maksimum Stok", "stockItem.safetyStock=Emniyet Stoku", "stockItem.reorderPoint=Yeniden Sipariş Noktası", "stockItem.procurementLeadTimeDays=Tedarik Süresi"
         }, Strings(props["columnLabels"]));
         Assert.Equal(new[] { "stockItem.trackingMode:None=Yok", "stockItem.trackingMode:Lot=Lot", "stockItem.trackingMode:Serial=Seri" },
             Strings(props["valueLabels"]));
     }
 
     [Fact]
-    public void One_filter_bar_carries_search_depot_inactive_and_below_minimum()
+    public void One_filter_bar_carries_search_depot_category_tracking_inactive_and_below_minimum()
     {
         var bar = Props("suzgec");
         Assert.Equal("filterBar", (string)Component("suzgec")["type"]!);
@@ -98,10 +170,13 @@ public sealed class InventoryStockStandardTests
         Assert.Null(bar["searchColumns"]);
         Assert.Equal(new[]
         {
-            "warehouseId|select|row|warehouseId|Depo|depolar:id:name", "includeInactive|toggle|row|includeInactive|Pasifler",
+            "warehouseId|select|row|warehouseId|Depo|depolar:id:name",
+            "category|select|row|category|Kategori|kategoriler:name:name|searchable", "stockItem.trackingMode|select|row|trackingMode|Takip türü",
+            "includeInactive|toggle|row|includeInactive|Pasifler",
             "belowMinimumOnly|toggle|row|belowMinimumOnly|Minimum altı"
         }, Strings(bar["filters"]));
         Assert.Equal("depo.listele", (string)Query("depolar")["operation"]!);
+        Assert.Equal("stok.kategoriler", (string)Query("kategoriler")["operation"]!);
         // The old side inputs (Görünüm card, Minimum altı checkbox, Detay paneli toggle) are gone.
         foreach (var id in new[] { "gorunumKarti", "minimumAlti", "detayPaneli" })
             Assert.DoesNotContain(AllComponents(), x => (string)x["id"]! == id);
@@ -201,10 +276,16 @@ public sealed class InventoryStockStandardTests
         var columns = Strings(props["columns"]);
         Assert.DoesNotContain("status", columns);
         Assert.DoesNotContain("stockItem.category", columns);
-        Assert.Equal(5, columns.Length);
+        var optional = Strings(props["optionalColumns"]);
+        Assert.Equal(Strings(Props("liste")["optionalColumns"]), optional);
+        Assert.Equal(optional, Strings(props["optionalColumnsRollout"]));
+        var expectedVisible = new[] { "balance.code", "balance.name", "balance.quantityOnHand", "balance.availableQuantity", "balance.minimumStock" };
+        Assert.Equal(expectedVisible, columns.Except(optional, StringComparer.Ordinal));
+        Assert.Equal(expectedVisible.Concat(optional), columns);
+        Assert.Equal(13, columns.Length);
         var formats = Strings(props["columnFormats"]);
         Assert.DoesNotContain(formats, x => x.StartsWith("status=", StringComparison.Ordinal) || x.StartsWith("stockItem.category=", StringComparison.Ordinal));
-        Assert.Equal(7, formats.Length);
+        Assert.Equal(Strings(Props("liste")["columnFormats"]).Where(x => !x.StartsWith("status=", StringComparison.Ordinal)), formats);
         Assert.True(TenantCustomPageSchema.Validate(result.DefinitionJson, out var error), error);
     }
 
@@ -317,7 +398,7 @@ public sealed class InventoryStockStandardTests
         Assert.Equal("dialog", (string)Component("hareketPenceresi")["type"]!);
         var props = Props("hareketPenceresi");
         Assert.Equal(("dialog", "md", "dialogs"), ((string)props["presentation"]!, (string)props["size"]!, (string)props["slot"]!));
-        Assert.Equal("Stok hareketi — {{liste.seciliSatir.balance.code}} · {{liste.seciliSatir.balance.name}}", (string)props["title"]!);
+        Assert.Equal("Manuel stok girişi / çıkışı — {{liste.seciliSatir.balance.code}} · {{liste.seciliSatir.balance.name}}", (string)props["title"]!);
         Assert.Equal(new[] { "hareketFormu", "hareketTakipIzgarasi" }, Strings(props["contains"]));
         Assert.Equal("hareketKaydet", (string)props["saveQuery"]!);
         Assert.True((bool)props["closeOnSave"]!);
@@ -409,7 +490,7 @@ public sealed class InventoryStockStandardTests
     {
         var enter = Props("hareketGirDugmesi");
         Assert.Equal("button", (string)Component("hareketGirDugmesi")["type"]!);
-        Assert.Equal(("Hareket gir", "openDialog", "hareketPenceresi"), ((string)enter["text"]!, (string)enter["actionType"]!, (string)enter["dialogId"]!));
+        Assert.Equal(("Manuel stok girişi / çıkışı", "openDialog", "hareketPenceresi"), ((string)enter["text"]!, (string)enter["actionType"]!, (string)enter["dialogId"]!));
         Assert.Equal("liste.seciliSatir.stockItem.id != null", (string)enter["visibleWhen"]!);
         // v8: Hareket gir is never disabled by the filter depot; the window asks for the depot.
         Assert.Null(enter["disabledWhen"]);

@@ -14,6 +14,8 @@ type ScreenProps = {
   /** The current row, read-only (the İK approval records have no PUT; a change is a new version). */
   record: ReactNode | null;
   emptyText: string;
+  /** Some list workspaces span both columns until a real record/form is shown. */
+  expandListWhenClosed?: boolean;
   /** Esc / close: closes the create form or the record (the form keeps its values in the page). */
   onClose: () => void;
 };
@@ -22,7 +24,7 @@ type ScreenProps = {
  * An İK definition screen (approved mockup 04 "Tanım ekranı"): the list on the left, the selected record or the create
  * form on the right; below 1280px the pane is a drawer. Approve / Reject are in İşlemler.
  */
-export function HrDefinitionScreen({ paneLabel, list, creating, createForm, record, emptyText, onClose }: ScreenProps) {
+export function HrDefinitionScreen({ paneLabel, list, creating, createForm, record, emptyText, onClose, expandListWhenClosed = false }: ScreenProps) {
   const open = creating || !!record;
   return (
     <div
@@ -34,6 +36,7 @@ export function HrDefinitionScreen({ paneLabel, list, creating, createForm, reco
       }}
     >
       <DefinitionLayout
+        className={expandListWhenClosed ? "hr-def--expand-list" : undefined}
         paneOpen={open}
         paneLabel={paneLabel}
         list={list}

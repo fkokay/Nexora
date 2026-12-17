@@ -55,6 +55,9 @@ describe('Puantaj standart tanımı', { timeout: 30000 }, () => {
   it('loads from the first of the month to today, first page of 50; minutes columns and approval labels', async () => {
     h.setup(respond);
     await h.cell('Ayşe Yılmaz');
+    const root = document.querySelector('[data-attendance-filters]');
+    expect(root?.querySelector('[data-component="tarihAraligi"] .tenant-page-form-card')).toBeTruthy();
+    expect(root?.querySelector('.tenant-page-filter-bar')).toBeTruthy();
     const first = query(lists()[0].url);
     expect([first.get('from'), first.get('to')]).toEqual([pageDateScope().ayBasi, today()]);
     expect(first.get('page')).toBe('1');

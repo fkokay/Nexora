@@ -130,7 +130,7 @@ export const moduleMenus: ModuleMenu[] = [
   { railId: "fixed-assets", title: ["Duran Varlıklar", "Fixed assets"], pages: ["fixed-assets", "fixed-asset-create", "fixed-asset-card", "fixed-asset-depreciation-run", "fixed-asset-assignments", "fixed-asset-depreciation-report", "fixed-asset-categories"] },
   { railId: "foreign-trade", title: ["Dış Ticaret", "Foreign trade"], pages: ["foreign-trade", "foreign-trade-case", "foreign-trade-reports"] },
   { railId: "reports", title: ["Raporlar", "Reports"], pages: ["reports", "ready-reports"] },
-  { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["address-definitions", "customer-groups", "customer-payment-terms", "inventory-categories", "inventory-units", "inventory-vat-rates", "fixed-asset-categories", "manufacturing-work-centers", "manufacturing-setup-families", "hr-workplace-calendar", "settings-series"] },
+  { railId: "modules", title: ["Tanımlar", "Definitions"], pages: ["address-definitions", "customer-groups", "customer-payment-terms", "inventory-categories", "inventory-units", "inventory-vat-rates", "fixed-asset-categories", "manufacturing-work-centers", "manufacturing-setup-families", "hr-workplace-calendar"] },
 ];
 
 /**
@@ -144,7 +144,7 @@ export function subNavRows(menu: ModuleMenu, hiddenPages?: ReadonlySet<string>):
 const menuByPage = new Map(moduleMenus.flatMap((menu) => menu.pages.map((page) => [page, menu] as const)));
 
 export type WorkCenterRail = "manufacturing" | "modules";
-export type SharedDefinitionRail = "customers" | "inventory" | "modules";
+export type SharedDefinitionRail = "customers" | "inventory" | "fixed-assets" | "modules";
 export type WorkspaceMenuRail = WorkCenterRail | SharedDefinitionRail;
 
 export function isWorkCenterPage(page: string): boolean {
@@ -155,12 +155,13 @@ export function workCenterRailForPage(page: string, rail?: string): WorkCenterRa
   return isWorkCenterPage(page) && (rail === "manufacturing" || rail === "modules") ? rail : undefined;
 }
 
-const sharedDefinitionSources = new Map<string, "customers" | "inventory">([
+const sharedDefinitionSources = new Map<string, Exclude<SharedDefinitionRail, "modules">>([
   ["customer-groups", "customers"],
   ["customer-payment-terms", "customers"],
   ["inventory-categories", "inventory"],
   ["inventory-units", "inventory"],
   ["inventory-vat-rates", "inventory"],
+  ["fixed-asset-categories", "fixed-assets"],
 ]);
 
 export function sharedDefinitionRailForPage(page: string, rail?: string): SharedDefinitionRail | undefined {

@@ -373,7 +373,7 @@ internal static partial class ErpOperationCatalog
         // warehouseId is optional: when it is set the per-warehouse route is used, otherwise all active warehouses.
         yield return Read(StockModule, "stok.bakiye.sayfa", "Stok bakiyeleri (sayfalı)", "/api/warehouses/balances/page",
             [new ErpOperationParameter("warehouseId", "route", "guid", false), Query("q", "text"), Query("belowMinimumOnly", "bool"),
-                Query("includeInactive", "bool"), .. paging],
+                Query("includeInactive", "bool"), Query("category", "text"), Query("trackingMode", "text"), .. paging],
             balanceResult) with { RouteVariants = balanceRoutes };
         // One stock card's balance (e.g. a step-by-step page's selected stock): the same routes filtered by the required
         // stockItemId, so the page never reads every card's balance through it.

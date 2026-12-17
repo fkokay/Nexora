@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import {
   Bell,
   Building2,
@@ -11,7 +11,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
+  Cpu,
   Users,
 } from "lucide-react";
 import type { Locale } from "./WorkspaceComponents";
@@ -42,6 +42,8 @@ import {
   type Preferences,
   type SettingsTab,
 } from "./workspace-settings/types";
+
+const AISettingsPage = lazy(() => import("./AISettingsPage"));
 
 const prefsKey = () =>
   `aierp.workspace-preferences.${encodeURIComponent((localStorage.getItem("aierp.user") || "user").trim().toLocaleLowerCase("tr-TR"))}`;
@@ -82,6 +84,7 @@ export function WorkspaceSettingsPage({
   const tabsId = useId();
   const [tab, setTab] = useState<SettingsTab>("application");
   const [category, setCategory] = useState(initialCategory);
+  const [aiVisited, setAiVisited] = useState(initialCategory === "ai-settings");
   const [timeoutDraft, setTimeoutDraft] = useState<string | null>(null);
   const [timeoutFocusRequest, setTimeoutFocusRequest] = useState(0);
   const timeoutInput = useRef<HTMLInputElement>(null);
@@ -168,6 +171,7 @@ export function WorkspaceSettingsPage({
       en: "Permission policies",
       icon: ShieldCheck,
     },
+    { id: "series", group: "operations", label: "Numara Serileri", en: "Number series", icon: Hash },
     {
       id: "custom-lists",
       group: "operations",
@@ -175,8 +179,6 @@ export function WorkspaceSettingsPage({
       en: "Dynamic lists",
       icon: SlidersHorizontal,
     },
-    { id: "license", group: "system", label: "Lisans ve kota", en: "License & quota", icon: KeyRound },
-    { id: "series", group: "operations", label: "Numara Serileri", en: "Number series", icon: Hash },
     {
       id: "e-transactions",
       group: "operations",
@@ -196,7 +198,7 @@ export function WorkspaceSettingsPage({
       group: "operations",
       label: "AI sağlayıcı ayarları",
       en: "AI provider settings",
-      icon: Sparkles,
+      icon: Cpu,
     },
     {
       id: "notifications",
@@ -205,6 +207,7 @@ export function WorkspaceSettingsPage({
       en: "Notification settings",
       icon: Bell,
     },
+    { id: "license", group: "system", label: "Lisans ve kota", en: "License & quota", icon: KeyRound },
     { id: "storage", group: "system", label: "Yedekleme", en: "Backup", icon: Database },
     {
       id: "system",
@@ -222,26 +225,33 @@ export function WorkspaceSettingsPage({
   return (
     <div className="workspace-settings nx-settings-layout">
       <SettingsPageHeader
-        title={title}
-        description={<>{category === "general"
-          ? english ? "Configure application preferences for" : "Uygulama tercihlerini yapılandırın ·"
-          : english ? "Manage settings for" : "Ayarları yönetin ·"}{" "}{tenant.name}</>}
+        title={english ? "Settings" : "Ayarlar"}
+        description={english ? "Application and company settings" : "Uygulama ve firma ayarları"}
         english={english}
-        dirty={hasPreferenceActions && dirty}
-        onSave={hasPreferenceActions ? save : undefined}
+        dirty={false}
       />
       <SettingsSidebar
         items={settingNav}
         category={category}
         english={english}
         onSelect={(item) => {
-          // Opens the AI provider settings screen in its own tab; the category stays where it was.
-          if (item.id === "ai-settings") { onNavigate("ai-settings"); return; }
+          if (item.id === "ai-settings") setAiVisited(true);
           setCategory(item.id);
         }}
       />
-      <main className="settings-main">
-        {category === "general" ? (
+      <div className="settings-main" role="region" aria-label={title}>
+        {category !== "ai-settings" && <SettingsPageHeader section title={title}
+          description={category === "system" ? (english ? "Application and company information." : "Uygulama ve firma çalışma bilgileri.")
+            : category === "general" ? (english ? "Configure application preferences." : "Uygulama tercihlerini yapılandırın.")
+              : (english ? `Manage settings for ${tenant.name}.` : `${tenant.name} ayarlarını yönetin.`)}
+          english={english} dirty={hasPreferenceActions && dirty} onSave={hasPreferenceActions ? save : undefined} />}
+        {aiVisited && <div hidden={category !== "ai-settings"} className="settings-ai-pane">
+          <Suspense fallback={<div role="status">{english ? "Loading settings…" : "Ayarlar yükleniyor…"}</div>}>
+            <AISettingsPage key={tenant.id} token={token} requestApi={requestApi} english={english}
+              title={english ? "AI provider settings" : "AI sağlayıcı ayarları"} />
+          </Suspense>
+        </div>}
+        {category === "ai-settings" ? null : category === "general" ? (
           <>
             <SettingsTabs
               id={tabsId}
@@ -299,20 +309,18 @@ export function WorkspaceSettingsPage({
         ) : category === "storage" ? (
           <SettingsContent tab="storage" values={values} english={english} onUpdate={update} onNavigate={onNavigate} />
         ) : (
-          <div className="settings-card-grid">
-            <SettingsCard icon={<Info size={20} />} title={english ? "System information" : "Sistem Bilgileri"}>
+          <div className="settings-system-facts">
               <SettingsRow label={english ? "Application" : "Uygulama"}>Nexora ERP</SettingsRow>
               <SettingsRow label={english ? "Company" : "Firma"}>{tenant.name}</SettingsRow>
               <SettingsRow label={english ? "Company code" : "Firma kodu"}>{tenant.slug}</SettingsRow>
               <SettingsRow label={english ? "Account role" : "Hesap rolü"}>{english ? tenant.role : tenant.role === "TenantAdmin" ? "Firma yöneticisi" : tenant.role === "TenantDeveloper" ? "Uyarlama geliştiricisi" : "Firma kullanıcısı"}</SettingsRow>
               <SettingsRow label={english ? "Platform status" : "Platform durumu"}>{english ? platformStatus : platformStatus === "ready" ? "Hazır" : platformStatus}</SettingsRow>
-            </SettingsCard>
           </div>
         )}
         {hasPreferenceActions && <div className="settings-restore">
           <button type="button" className="secondary" onClick={reset}>{english ? "Restore defaults" : "Varsayılanlara dön"}</button>
         </div>}
-        <footer className="settings-page-footer">
+        {hasPreferenceActions && <footer className="settings-page-footer">
           <span>
             <Building2 size={15} />
             {tenant.name}
@@ -324,8 +332,8 @@ export function WorkspaceSettingsPage({
                 ? "Değişiklikler kaydedildiğinde uygulanır"
                 : "Değişiklikler kaydedildikten sonra uygulanır"}
           </span>
-        </footer>
-      </main>
+        </footer>}
+      </div>
     </div>
   );
 }

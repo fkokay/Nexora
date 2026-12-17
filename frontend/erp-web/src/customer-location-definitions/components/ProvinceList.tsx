@@ -1,8 +1,8 @@
-import { ListSearchShortcutHint, LIST_SEARCH_SHORTCUT } from "../../list-page/ListSearchShortcut";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
+import { LocationFilters, type LocationStatusFilter } from "./LocationFilters";
 import type { CustomerLocationProvinceView } from "../../erp-types";
 
-export type ProvinceStatusFilter = "all" | "active" | "inactive";
+export type ProvinceStatusFilter = LocationStatusFilter;
 
 type Props = {
   provinces: CustomerLocationProvinceView[];
@@ -37,35 +37,13 @@ export function ProvinceList({
       <header className="cld-panel-head">
         <div className="cld-panel-title">
           <h2 id="cld-provinces-title">İller</h2>
-          <span className="cld-count">{totalCount}</span>
         </div>
         <button type="button" className="secondary small-button cld-head-action" onClick={onNew}>
-          <Plus size={14} aria-hidden="true" /> Yeni il
+          <Plus size={17} aria-hidden="true" /> Yeni il
         </button>
       </header>
-      <div className="cld-filters">
-        <label className="cld-search">
-          <Search size={14} aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="İl ara"
-            aria-label="İl ara"
-            aria-keyshortcuts={LIST_SEARCH_SHORTCUT}
-          />
-          <ListSearchShortcutHint />
-        </label>
-        <select
-          aria-label="Durum"
-          value={status}
-          onChange={(event) => onStatusChange(event.target.value as ProvinceStatusFilter)}
-        >
-          <option value="all">Tümü</option>
-          <option value="active">Aktif</option>
-          <option value="inactive">Pasif</option>
-        </select>
-      </div>
+      <LocationFilters query={query} status={status} searchLabel="İl ara" statusLabel="Durum" resetLabel="İl filtrelerini sıfırla"
+        onQueryChange={onQueryChange} onStatusChange={onStatusChange} />
       <ul className="cld-province-list" aria-label="İl listesi">
         {provinces.map((item) => {
           const selected = item.id === selectedProvinceId;

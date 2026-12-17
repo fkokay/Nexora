@@ -4,7 +4,7 @@ import "./list-workspace.css";
 import "../foreign-trade/foreign-trade-case-workspace.css";
 import "../list-page/report-grid-summary.css";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
-import { ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, useListMode } from "./listResponsive";
+import { ListGridExcelContext, ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, useListMode } from "./listResponsive";
 import { useFillHeight } from "./useFillHeight";
 import { WorkspaceFilterGlyph } from "../list-page/WorkspaceFilterGlyph";
 import { filterCountDescription } from "../list-page/FilterCountBadge";
@@ -13,6 +13,8 @@ import { workspaceLeadingLaneStyle } from "../list-page/listWorkspaceGeometry";
 import { useListWorkspaceHeight } from "./useListWorkspaceHeight";
 import { InlineListMetricContext } from "../custom-page/MetricCard";
 import { deliveryFilterChips, drawsSomething, hasSinglePurchaseReturnIndicator, isHiddenInput, templateLevel, type Component, type ListLayout } from "./listTemplateModel";
+
+const stockMenuCommands = new Set(["hareketGirDugmesi", "hareketlerDugmesi", "devreDisiBirak", "etkinlestir", "delete"]);
 
 const inputIds = (component: Component) => Array.isArray(component.props?.inputs)
   ? component.props.inputs.filter((id): id is string => typeof id === "string") : [];
@@ -26,7 +28,7 @@ const inputIds = (component: Component) => Array.isArray(component.props?.inputs
  * Detay yeri kart grubu da olabilir (aynı yerde çizilir). Yalnız gizli girişler taşıyan `above` / `below` sarmalayıcı çizmez (girişler yine
  * kapsamda kalsın diye çizicisinden geçer). Pencereler gövdenin sonunda çizilir; kapalı pencere bir şey çizmez.
  */
-export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, titleControls, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false }: {
+export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, titleControls, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false, dockGridExcel = false }: {
   layout: ListLayout<C>; render: (component: C, isDetail?: boolean) => ReactNode; title: string; count: number | null;
   actions: ShellAction[]; detailOpen: boolean; notices?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
@@ -43,11 +45,15 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   recordFacts?: ReactNode;
   /** A filter control at the leading edge does not move when its sidebar is opened. */
   fullWidthToolbar?: boolean;
+  /** Keep the shared table (including on narrow screens) and place its Excel beside Filter. */
+  dockGridExcel?: boolean;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const filterId = useId();
-  const mode = useListMode(listRef);
+  const responsiveMode = useListMode(listRef);
+  const mode = dockGridExcel ? "full" : responsiveMode;
+  const [excelHost, setExcelHost] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const stacked = useListMode(mainRef) !== "full";
   const draw = (component: C) => render(component);
@@ -114,7 +120,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   useFillHeight(listRef, !workspace && mode !== "cards" && !stacked);
   useListWorkspaceHeight(workspaceRef, workspace);
   const main = <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
-        <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}><ListWorkspaceRefreshContext.Provider value={footerRefresh}>{render(layout.list)}</ListWorkspaceRefreshContext.Provider></ListModeContext.Provider></ShellSearchContext.Provider></div>
+        <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}><ListWorkspaceRefreshContext.Provider value={footerRefresh}><ListGridExcelContext.Provider value={dockGridExcel ? excelHost : null}>{render(layout.list)}</ListGridExcelContext.Provider></ListWorkspaceRefreshContext.Provider></ListModeContext.Provider></ShellSearchContext.Provider></div>
         {showDetail && detail && <div className="list-template-detail">{render(detail, true)}</div>}
       </div>;
   const drawToolbar = (toolbar?: ReactNode) => <div className="list-workspace-commands">
@@ -122,6 +128,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       title="Filtre paneli" aria-expanded={filtersOpen} aria-controls={filterId} aria-description={filterCountDescription(reset?.count)} onClick={() => setFiltersOpen((open) => !open)}>
       <WorkspaceFilterGlyph count={reset?.count} />
     </button></span>}
+    {dockGridExcel && <div className="list-workspace-grid-excel" ref={setExcelHost} />}
     {toolbar}
   </div>;
   const spanToolbar = fullWidthToolbar && hasSidebarFilters;
@@ -168,16 +175,35 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   </>;
   const availableActions = actions.filter((action) =>
     action !== footerRefresh && (action.command !== "filter" || (!workspace && (hasSidebarFilters || hasInlineFilters))));
-  const workspaceActions = workspace ? availableActions.map((action) => {
+  // The existing command is relocated rather than recreated: it retains bound selection,
+  // operation permission, the confirmation prompt and its original keyboard shortcut.
+  const stockMenuOnly = workspace && workspaceKind === "inventory-stock" && commands && !commands.moreMenuHidden;
+  const stockMenuActions = stockMenuOnly
+    ? availableActions.filter(({ command }) => command && stockMenuCommands.has(command))
+    : [];
+  const shellCommands = commands && stockMenuOnly ? {
+    ...commands,
+    menu: [
+      ...commands.menu.filter(({ id }) => !stockMenuActions.some(({ command }) => command === id)),
+      ...stockMenuActions.map((action) => ({
+        id: action.command!, label: action.label, run: () => action.run(),
+        shortcut: action.shortcut,
+        danger: action.kind === "danger" || !!action.destructive,
+        disabledReason: action.disabled ? action.disabledReason ?? "Bu ekranda kullanılamaz" : undefined,
+      })),
+    ],
+  } : commands;
+  const inlineActions = stockMenuActions.length ? availableActions.filter((action) => action.command === "hareketlerDugmesi" || !stockMenuActions.includes(action)) : availableActions;
+  const workspaceActions = workspace ? inlineActions.map((action) => {
     const Icon = action.command === "view" ? Eye :
       action.command === "pasifeAlDugmesi" || action.command === "devreDisiBirak" ? Ban :
       action.command === "etkinlestirDugmesi" || action.command === "etkinlestir" ? CheckCircle2 :
       action.command === "hareketGirDugmesi" ? PlusCircle :
       action.command === "hareketlerDugmesi" ? History : null;
     return Icon ? { ...action, icon: <Icon size={15} className="page-shell-action-icon" aria-hidden="true" /> } : action;
-  }) : availableActions;
+  }) : inlineActions;
   return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={workspace || undefined} data-foreign-trade-case-list={tradeCases || undefined}>
-    <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleControls || titleBadges.length > 0 ? <>{titleBadges.length > 0 && <span className="list-template-title-badges">{titleBadges.map(draw)}</span>}{titleControls}</> : undefined} actions={workspaceActions} {...commands}
+    <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleControls || titleBadges.length > 0 ? <>{titleBadges.length > 0 && <span className="list-template-title-badges">{titleBadges.map(draw)}</span>}{titleControls}</> : undefined} actions={workspaceActions} {...shellCommands}
       headerContent={headerSearch} groupedWorkspaceMenu={workspaceKind === "standard-list" ? undefined : workspace ? workspaceKind : undefined} renderBody={workspace ? drawBody : undefined}>{!workspace && drawBody()}
     </PageShell>
   </div>;

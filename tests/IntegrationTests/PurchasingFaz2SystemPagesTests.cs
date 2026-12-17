@@ -19,7 +19,7 @@ public sealed class PurchasingFaz2SystemPagesTests
     private static readonly string[] Keys = ["sales-requests", "sales-purchasing"];
     private static readonly Dictionary<string, int> Versions = new(StringComparer.Ordinal)
     {
-        ["sales-requests"] = 6, ["sales-purchasing"] = 10,
+        ["sales-requests"] = 7, ["sales-purchasing"] = 11,
     };
 
     /// <summary>Every line grid of these pages: grid → (page, write query, fill query or null).</summary>

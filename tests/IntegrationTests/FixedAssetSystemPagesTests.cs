@@ -252,7 +252,7 @@ public sealed class FixedAssetSystemPagesTests
     }
 
     [Theory]
-    [InlineData("fixed-assets", "Duran Varlıklar", 2, "list")]
+    [InlineData("fixed-assets", "Duran Varlıklar", 3, "list")]
     [InlineData("fixed-asset-create", "Yeni edinim", 4, "record")]
     [InlineData("fixed-asset-card", "Kıymet kartı", 2, "record")]
     [InlineData("fixed-asset-assignments", "Zimmet listesi", 1, "list")]
@@ -321,8 +321,11 @@ public sealed class FixedAssetSystemPagesTests
         Assert.True(TenantScreenViewEndpoints.TryGetCatalogFields(key, out var fields));
         Assert.Equal(fields.Where(x => x.Key != "actions").Select(x => x.Key), view.Fields.Keys);
         var list = Props(key, "liste");
-        // G-V13: the legacy hidden-by-default columns are left out of the visible set.
-        Assert.Equal(new[] { "assetCode", "name", "inServiceDate", "acquisitionCostBase", "remainingBookValueBase", "status" }, Strings(list["columns"]));
+        // G-V13: the legacy visible set remains first; optional fields are appended for the chooser.
+        var optional = new[] { "category", "acquisitionDate", "usefulLifeMonths", "depreciatedMonths" };
+        Assert.Equal(new[] { "assetCode", "name", "inServiceDate", "acquisitionCostBase", "remainingBookValueBase", "status" }.Concat(optional), Strings(list["columns"]));
+        Assert.Equal(optional, Strings(list["optionalColumns"]));
+        Assert.Equal(optional, Strings(list["optionalColumnsRollout"]));
         Assert.Equal(("server", 25, "acDugmesi"), ((string)list["paging"]!, (int)list["pageSize"]!, (string)list["rowOpenAction"]!));
         Assert.Equal(new[] { "status:Active=Etkin", "status:Disposed=Elden çıkarıldı" }, Strings(list["valueLabels"]));
         var bar = Props(key, "komutlar");

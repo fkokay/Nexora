@@ -63,6 +63,57 @@ describe('Personel standart tanımı', { timeout: 30000 }, () => {
     expect(query(lists().at(-1)!.url).get('status')).toBe('Terminated');
   });
 
+  it('combines the personnel filters on the server, returns to the first page, and clears search and filters together', async () => {
+    const ordinary = Array.from({ length: 50 }, (_, n) => employee(
+      `generic-${n}`, `D-${String(n + 1).padStart(3, '0')}`, `Bakım Ekibi ${n + 1}`, { department: 'Bakım' },
+    ));
+    const filteredEmployee = employee(E1, 'U-051', 'Deniz Mermer', {
+      department: 'Talaşlı İmalat', jobTitle: 'CNC Operatörü', employmentCategory: 'Üretim',
+    });
+    const all = [...ordinary, filteredEmployee];
+    h.setup((path, method, url) => {
+      if (method !== 'GET' || path !== '/api/hr/employees') return undefined;
+      const params = query(url);
+      const matches = all.filter((row) => ['department', 'jobTitle', 'employmentCategory', 'status'].every((key) =>
+        !params.has(key) || String((row as Record<string, unknown>)[key] ?? '').includes(params.get(key)!))
+        && (!params.has('q') || [row.fullName, row.personnelCode, row.jobTitle].some((field) => String(field).includes(params.get('q')!))));
+      const page = Number(params.get('page') || 1);
+      const pageSize = Number(params.get('pageSize') || 50);
+      return { items: matches.slice((page - 1) * pageSize, page * pageSize), page, pageSize, totalCount: matches.length };
+    });
+    await h.cell('Bakım Ekibi 1');
+    const filters = screen.getByRole('region', { name: 'Süzgeçler' });
+    expect(filters.closest('[data-personnel-list-filters]')).not.toBeNull();
+    expect(screen.queryByText('Deniz Mermer')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sonraki' }));
+    await h.cell('Deniz Mermer');
+    expect(query(lists().at(-1)!.url).get('page')).toBe('2');
+
+    fireEvent.change(within(filters).getByLabelText('Görev'), { target: { value: 'CNC' } });
+    await waitFor(() => {
+      const params = query(lists().at(-1)!.url);
+      expect(params.get('jobTitle')).toBe('CNC');
+      expect(params.get('page')).toBe('1');
+    }, T);
+    fireEvent.change(within(filters).getByLabelText('Kategori'), { target: { value: 'Üretim' } });
+    fireEvent.change(within(filters).getByLabelText('Departman'), { target: { value: 'Talaşlı' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Deniz' } });
+    await chooseListFilter(filters, 'Durum', /^Aktif$/);
+    await waitFor(() => {
+      const params = query(lists().at(-1)!.url);
+      expect(Object.fromEntries(params)).toMatchObject({
+        page: '1', jobTitle: 'CNC', employmentCategory: 'Üretim', department: 'Talaşlı', q: 'Deniz', status: 'Active',
+      });
+    }, T);
+    await h.cell('Deniz Mermer');
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre paneli' })).getByRole('button', { name: 'Sıfırla' }));
+    await h.cell('Bakım Ekibi 1');
+    const cleared = query(lists().at(-1)!.url);
+    for (const key of ['jobTitle', 'employmentCategory', 'department', 'q', 'status']) expect(cleared.has(key)).toBe(false);
+    expect(cleared.get('page')).toBe('1');
+    expect(h.writes()).toEqual([]);
+  });
+
   it('Aç opens the card with employeeId; Yeni opens an empty card', async () => {
     h.setup(respond);
     await h.select('Ayşe Yılmaz');

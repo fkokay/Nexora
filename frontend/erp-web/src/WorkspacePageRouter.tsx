@@ -11,6 +11,7 @@ import { requestClosePage, setPageParams, usePageParams } from "./pageNavigation
 import { useEffect } from "react";
 import { LegacyScreenBar } from "./system-pages/LegacyScreenBar";
 import { systemPreviewFor } from "./workspace-storage";
+import { settingsCategoryForRoute } from "./workspace-settings/settingsRoutes";
 
 const PurchaseDeliveryNotesPage = lazy(
   () => import("./PurchaseDeliveryNotesPage"),
@@ -22,7 +23,6 @@ const CustomersPage = lazy(() =>
 );
 const CustomerLedgerPage = lazy(() => import("./CustomerLedgerPage"));
 const CustomerReportsPage = lazy(() => import("./CustomerReportsPage").then((module) => ({ default: module.CustomerReportsPage })));
-const AISettingsPage = lazy(() => import("./AISettingsPage"));
 const ModuleMarketplacePage = lazy(() => import("./ModuleMarketplacePage"));
 const TenantModuleScreen = lazy(() =>
   import("./ModuleMarketplacePage").then((module) => ({
@@ -720,9 +720,11 @@ function LegacyPageRouter({
         onBack={() => onNavigate("company-settings")}
       />
     );
-  if (page === "settings" || page === "settings-series" || page === "settings-members" || page === "settings-e-transactions" || page === "settings-notifications" || page === "settings-storage" || page === "settings-system")
+  const settingsCategory = settingsCategoryForRoute(page);
+  if (settingsCategory)
     return (
       <WorkspaceSettingsPage
+        key={tenant.id + ":" + page}
         token={token}
         tenant={tenant}
         requestApi={requestApi}
@@ -731,11 +733,9 @@ function LegacyPageRouter({
         onLocaleChange={onLocaleChange}
         onThemeChange={onThemeChange}
         onNavigate={onNavigate}
-        initialCategory={page === "settings" ? undefined : page === "settings-members" ? "access-members" : page.slice("settings-".length)}
+        initialCategory={settingsCategory}
       />
     );
-  if (page === "ai-settings")
-    return <AISettingsPage token={token} requestApi={requestApi} />;
   return (
     <>
       <div className="page-heading studio-heading">

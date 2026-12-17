@@ -742,7 +742,7 @@ public sealed class CustomerSystemPagesTests
 
     [Theory]
     // Satış & cari 1. dalga: customers v3 (Liste), customer-create v2 (Kayıt kartı), customer-ledger v3 (Liste) kalıplarına çizildi.
-    [InlineData("customers", "Cari Hesaplar", 10)]
+    [InlineData("customers", "Cari Hesaplar", 11)]
     [InlineData("customer-create", "Yeni Cari Kart", 8)]
     [InlineData("customer-ledger", "Cari Hesap Hareketleri", 4)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
@@ -766,10 +766,12 @@ public sealed class CustomerSystemPagesTests
         Assert.Equal("isActive", view.Fields["status"]);
         var props = Props("customers", "liste");
         string[] financeColumns = ["ledgerBalanceText", "ledgerDebitText", "ledgerCreditText"];
+        string[] added = ["parentCompanyName", "createdAt"];
         var columns = Strings(props["columns"]);
-        Assert.Equal(fields.Where(x => x.DefaultVisible && x.Key != "actions").Select(x => view.Fields[x.Key]),
-            columns.Where(x => !financeColumns.Contains(x, StringComparer.Ordinal)));
-        Assert.Equal(financeColumns, columns.Where(x => financeColumns.Contains(x, StringComparer.Ordinal)));
+        Assert.Equal(fields.Where(x => x.DefaultVisible && x.Key != "actions").Select(x => view.Fields[x.Key]).Concat(financeColumns).Concat(added),
+            columns);
+        Assert.Equal(added, Strings(props["optionalColumnsRollout"]));
+        Assert.All(added, field => Assert.Contains(field, Strings(props["optionalColumns"])));
         Assert.Equal(financeColumns, Strings(props["optionalColumns"]).Where(x => financeColumns.Contains(x, StringComparer.Ordinal)));
         Assert.All(fields.Where(x => financeColumns.Contains(x.Key, StringComparer.Ordinal)), x => Assert.False(x.DefaultVisible));
         var labels = Strings(props["columnLabels"]).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);

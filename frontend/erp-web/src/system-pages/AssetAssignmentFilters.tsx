@@ -3,6 +3,7 @@ import { api } from "../erpApi";
 import SearchableRecordPicker from "../SearchableRecordPicker";
 import { DateInput } from "../custom-page/DateInput";
 import { WorkspaceFilterSelect } from "../custom-page/WorkspaceFilterSelect";
+import "./asset-assignment-filters.css";
 
 type StaffRow = { id: string; fullName: string; personnelCode: string; employmentStatus: string };
 type StaffResult = { items: StaffRow[]; page: number; pageSize: number; totalCount: number };
@@ -30,7 +31,7 @@ export function AssignmentField({ field, id, label, token, value, onChange, opti
   field: string; id: string; label: string; token: string; value: string; onChange: (value?: string) => void; options?: FilterOptions;
 }) {
   if (field === "employeeId") return <AssignmentStaffFilter id={id} token={token} value={value} onChange={onChange} />;
-  if (field === "assignedFrom" || field === "assignedTo") return <div className="tenant-page-input">
+  if (field === "assignedFrom" || field === "assignedTo") return <div className="tenant-page-input assignment-date-filter">
     <label htmlFor={id}>{label}</label>
     <DateInput id={id} aria-label={label} placeholder="gg.aa.yyyy" value={value} onChange={(date) => onChange(date || undefined)} />
   </div>;
