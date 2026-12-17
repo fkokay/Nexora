@@ -395,8 +395,8 @@ describe('Alış faturası document', () => {
     // Geri and Yazdır stay in the header; transaction actions belong to İşlemler.
     const header = within(head);
     expect(header.getAllByRole('button')).toEqual([
-      header.getByRole('button', { name: 'Geri', exact: true }),
-      header.getByRole('button', { name: 'Yazdır', exact: true }),
+      header.getByRole('button', { name: /^Geri$/ }),
+      header.getByRole('button', { name: /^Yazdır$/ }),
     ]);
     expect(menu()).toEqual(['Ödeme ekle', 'İade oluştur', 'Faturayı iptal et (ters kayıt) (İptal için önce ödemeleri iptal edin.)']);
     expect(reason('delete')).toContain('İşlenmiş belge silinemez — İşlemler › Faturayı iptal et');

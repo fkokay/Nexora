@@ -207,7 +207,7 @@ const expectHeaderActions = (names: string[] = []) => {
   const buttons = Array.from(header.querySelectorAll('button')).filter(
     (button) => !button.matches('.doc-surface-back, .doc-surface-cancel, .dd-related-link') && !button.closest('.doc-surface-rnav'),
   );
-  expect(buttons).toEqual(names.map((name) => within(header).getByRole('button', { name, exact: true })));
+  expect(buttons).toEqual(names.map((name) => within(header).getByRole('button', { name })));
 };
 const expectNoHeaderActions = () => expectHeaderActions();
 const footer = () => surface().querySelector<HTMLElement>('.doc-surface-foot')!;

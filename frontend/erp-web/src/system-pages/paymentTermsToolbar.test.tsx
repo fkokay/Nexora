@@ -45,7 +45,7 @@ function mount({ role = "TenantAdmin", update = true, operationAllowed = true, o
   </KeepAliveViews></CommandProvider>);
 }
 
-function edit() { return screen.getByRole("button", { name: "Düzenle", exact: true }) as HTMLButtonElement; }
+function edit() { return screen.getByRole<HTMLButtonElement>("button", { name: /^Düzenle$/ }); }
 const disabled = (button: HTMLButtonElement) => button.disabled || button.getAttribute("aria-disabled") === "true";
 
 afterEach(() => { cleanup(); api.mockReset(); localStorage.clear(); });
@@ -54,7 +54,7 @@ describe("Ödeme vadeleri liste düzenleme komutu", { timeout: 20000 }, () => {
   it("sits immediately after Yeni and edits the single focused row", async () => {
     mount();
     const cell = await screen.findByRole("cell", { name: "V60" });
-    const newButton = screen.getByRole("button", { name: "Yeni", exact: true });
+    const newButton = screen.getByRole<HTMLButtonElement>("button", { name: /^Yeni$/ });
     const next = edit();
     expect(disabled(next)).toBe(true);
     const ordered = Array.from(newButton.closest('[role="toolbar"]')!.querySelectorAll("button"));
