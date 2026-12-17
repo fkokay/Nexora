@@ -43,6 +43,11 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("customer-card", { customerId: id, mode: "view" }, overview)).toBe(true);
   });
 
+  it("does not mount widgets on the redesigned work center list", () => {
+    expect(workspacePageUsesWidgets("manufacturing-work-centers", {})).toBe(false);
+    expect(workspacePageUsesWidgets("manufacturing-recipes", {})).toBe(true);
+  });
+
   it("hides the widget rail on standalone receipt and payment forms, not the customer list", () => {
     expect(workspacePageUsesWidgets("customer-free-receipt", { customerId: id })).toBe(false);
     expect(workspacePageUsesWidgets("supplier-free-payment", { supplierId: id })).toBe(false);

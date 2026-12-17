@@ -7,7 +7,7 @@ import type { RowAction } from "../TenantCustomPage";
  * Dar listede satır eylemleri tek "⋯" menüsünde toplanır. Menü yatay kayan tablonun kırpmasına takılmasın diye gövdeye
  * `position: fixed` olarak çizilir; Escape ve odak dışına çıkış kapatır, odak düğmeye döner, eyleme kalıcı düğme verilir.
  */
-export function RowActionsMenu({ actions, row, label = "Satır işlemleri" }: { actions: RowAction[]; row: Record<string, unknown>; label?: string }) {
+export function RowActionsMenu({ actions, row, label = "Satır işlemleri", menuClassName }: { actions: RowAction[]; row: Record<string, unknown>; label?: string; menuClassName?: string }) {
   const [open, changeOpen] = useState(false);
   const [submenu, setSubmenu] = useState<string | null>(null);
   const submenuId = useId();
@@ -112,7 +112,7 @@ export function RowActionsMenu({ actions, row, label = "Satır işlemleri" }: { 
   return <span className="list-row-menu" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onKeyDown={menuKeys}>
     <button ref={trigger} type="button" className="list-row-menu-trigger" aria-label={label} aria-haspopup="menu" aria-expanded={open}
       onClick={() => setOpen(!open)} onBlur={leaving}><Ellipsis size={16} aria-hidden="true" /></button>
-    {open && createPortal(<div ref={menu} className="list-row-menu-list" role="menu" style={place}
+    {open && createPortal(<div ref={menu} className={`list-row-menu-list${menuClassName ? ` ${menuClassName}` : ""}`} role="menu" aria-label={label} style={place}
       onClick={(event) => event.stopPropagation()} onKeyDown={menuKeys} onBlur={leaving}>
       {groups.map(({ section, items }) => section ? (
         <div key={items[0].id} className="list-row-menu-group" role="group" aria-label={section.title || (section.danger ? "Silme" : undefined)}

@@ -158,6 +158,9 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
   hidePivot?: boolean;
   /** Optional entry point when the toolbar is docked and the parent owns a pivot menu item. */
   pivotToggleRef?: MutableRefObject<(() => void) | null>;
+  /** Dock the existing panels into the host toolbar, with entry points in its own actions menu. */
+  pageToolsRef?: MutableRefObject<GridPageTools | null>;
+  focusPageTools?: () => void;
   /** Receives the grid's export functions while mounted, so the page can offer them (e.g. CSV in the actions menu). */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
   /**
@@ -165,6 +168,14 @@ type Props = TableHTMLAttributes<HTMLTableElement> & {
    * (also in full screen and when the other tools collapse into the view menu); `aria-pressed` reflects `pressed`.
    */
   toolbarToggles?: GridToolbarToggle[];
+};
+export type GridPageTools = {
+  openFilters: () => void;
+  openColumns: () => void;
+  togglePivot: () => void;
+  toggleFullscreen: () => void;
+  cycleDensity: () => void;
+  clearFilters: () => void;
 };
 export type GridToolbarToggle = { id: string; label: string; pressed: boolean; onToggle: () => void; icon?: ReactNode };
 export type GridExportActions = { exportExcel: () => Promise<void>; exportCsv: () => void;
@@ -638,6 +649,8 @@ export default function AdvancedDataGrid({
   hideColumnChooser: providedHideColumnChooser = false,
   hidePivot = false,
   pivotToggleRef,
+  pageToolsRef,
+  focusPageTools,
   exportActionsRef,
   toolbarToggles,
   ...tableProps
@@ -734,7 +747,7 @@ export default function AdvancedDataGrid({
   const [columnDropMarker, setColumnDropMarker] = useState<ColumnDropMarker | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const sizeColumnsToFrame = Boolean((workspaceSettings && selectable) || (embedded && (compactDetail || stretchDocumentColumns)));
+  const sizeColumnsToFrame = Boolean(((workspaceSettings || (pageToolsRef && fillColumns)) && selectable) || (embedded && (compactDetail || stretchDocumentColumns)));
   const [gridViewportWidth, setGridViewportWidth] = useState(0);
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
@@ -784,7 +797,8 @@ export default function AdvancedDataGrid({
       menu.open = false;
       event.stopPropagation();
       // Opened from the collapsed "Görünüm" menu: hand focus back to its trigger.
-      if (menu.classList.contains("list-workspace-settings-menu")) menu.querySelector("summary")?.focus();
+      if (pageToolsRef && !fullscreen && focusPageTools) focusPageTools();
+      else if (menu.classList.contains("list-workspace-settings-menu")) menu.querySelector("summary")?.focus();
       else if (toolbarRef.current?.classList.contains(collapsedToolsClass)) viewButtonRef.current?.focus();
     };
     document.addEventListener("pointerdown", closeMenusOnOutsidePointer, true);
@@ -793,7 +807,7 @@ export default function AdvancedDataGrid({
       document.removeEventListener("pointerdown", closeMenusOnOutsidePointer, true);
       document.removeEventListener("keydown", closeMenusOnEscape, true);
     };
-  }, [workspaceSettings]);
+  }, [workspaceSettings, pageToolsRef, focusPageTools, fullscreen]);
   const remoteQuery = (overrides: Partial<GridQuery>) =>
     serverData?.onQueryChange({
       search: query,
@@ -892,6 +906,7 @@ export default function AdvancedDataGrid({
   }));
   const utilityColumn = columns.find((column) => column.utility)?.index;
   const configurableColumns = columns.filter((column) => !column.dedicatedMenu);
+  const queryColumns = pageToolsRef ? configurableColumns : columns;
   const rows: Row[] = tbody
     ? Children.toArray(tbody.props.children).flatMap((node, sourceIndex) => {
         if (!asElement(node) || node.type !== "tr") return [];
@@ -1644,6 +1659,7 @@ export default function AdvancedDataGrid({
     replaceFilters(updated);
   }
   function focusFilterTool() {
+    if (pageToolsRef && !fullscreen && focusPageTools) { focusPageTools(); return; }
     toolbarRef.current?.querySelector<HTMLElement>(toolsCollapsed ? ".advanced-grid-view-trigger" : ".advanced-grid-filters-menu > summary")?.focus();
   }
   function goPage(next: number) {
@@ -1696,7 +1712,7 @@ export default function AdvancedDataGrid({
   useEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar) return;
-    if (wrapToolbarTools || (workspaceSettings && !fullscreen)) {
+    if ((pageToolsRef && !fullscreen) || wrapToolbarTools || (workspaceSettings && !fullscreen)) {
       toolbar.classList.remove(collapsedToolsClass);
       setToolsCollapsed(false);
       return;
@@ -1734,7 +1750,7 @@ export default function AdvancedDataGrid({
       resizeObserver.disconnect();
       mutationObserver.disconnect();
     };
-  }, [toolbarContainer, fullscreen, externalToolbar, hideExport, exportInHeader, locale, hasGridTable, wrapToolbarTools, workspaceSettings]);
+  }, [toolbarContainer, fullscreen, externalToolbar, hideExport, exportInHeader, locale, hasGridTable, wrapToolbarTools, workspaceSettings, pageToolsRef]);
   useEffect(() => {
     if (!toolsCollapsed) setViewMenuOpen(false);
   }, [toolsCollapsed]);
@@ -2274,6 +2290,16 @@ export default function AdvancedDataGrid({
   const placeToolbar = (toolbar: ReactElement) =>
     toolbarTarget ? createPortal(toolbar, toolbarTarget) : dockSettingsInFooter && !embedded ? null : toolbar;
   const pivotAllowed = !hidePivot && filteredRows.length > 0;
+  useImperativeHandle(pageToolsRef, () => ({
+    openFilters: () => openToolPanel(filtersMenuRef.current),
+    openColumns: () => openToolPanel(columnsMenuRef.current),
+    togglePivot: () => { if (pivotAllowed) setPivotOpen((value) => !value); },
+    toggleFullscreen: () => setFullscreen((value) => !value),
+    cycleDensity: () => setSettings((current) => ({
+      ...current, density: densityOrder[(densityOrder.indexOf(current.density) + 1) % densityOrder.length],
+    })),
+    clearFilters: () => replaceFilters({}, true),
+  }));
   useImperativeHandle(pivotToggleRef, () => () => { if (pivotAllowed) setPivotOpen((value) => !value); }, [pivotAllowed]);
   const workspaceView = settings.workspaceView ?? workspaceDefaults;
   const appearanceOptions = workspaceSettings && <div className="list-workspace-view-options">
@@ -2361,7 +2387,8 @@ export default function AdvancedDataGrid({
     setSettings((state) => ({ ...state, widths: { ...state.widths, ...changes } }));
     if (columnsMenuRef.current) {
       columnsMenuRef.current.open = false;
-      columnsMenuRef.current.querySelector("summary")?.focus();
+      if (pageToolsRef && !fullscreen && focusPageTools) focusPageTools();
+      else columnsMenuRef.current.querySelector("summary")?.focus();
     }
   };
   const columnSettings = hideColumnChooser ? null : (
@@ -2468,7 +2495,7 @@ export default function AdvancedDataGrid({
       {footerSettings && columnSettings && createPortal(columnSettings, footerSettings)}
       {!(compactDetail && hideSearch && hideFilters && hideExport && !toolbarLeading && !toolbarToggles?.length && !onImportRows && !onEditRows) && placeToolbar(
       <div
-        className={`advanced-grid-toolbar${toolbarTarget ? " is-external" : ""}${toolsCollapsed ? ` ${collapsedToolsClass}` : ""}`}
+        className={`advanced-grid-toolbar${toolbarTarget ? " is-external" : ""}${pageToolsRef && !fullscreen ? " is-page-tools" : ""}${toolsCollapsed ? ` ${collapsedToolsClass}` : ""}`}
         ref={toolbarRef}
       >
         {toolbarLeading}
@@ -2511,7 +2538,7 @@ export default function AdvancedDataGrid({
                   <option value="or">{labels.or}</option>
                 </select>
               </label>
-              {columns.map((column) => (
+              {queryColumns.map((column) => (
                 <label className="advanced-grid-filter" key={column.index}>
                   <span>{column.label}</span>
                   <select
@@ -3044,7 +3071,7 @@ export default function AdvancedDataGrid({
                 value={pivotRow}
                 onChange={(event) => setPivotRow(Number(event.target.value))}
               >
-                {columns.map((column) => (
+                {queryColumns.map((column) => (
                   <option value={column.index} key={column.index}>
                     {column.label}
                   </option>
@@ -3057,7 +3084,7 @@ export default function AdvancedDataGrid({
                 value={pivotColumn}
                 onChange={(event) => setPivotColumn(Number(event.target.value))}
               >
-                {columns.map((column) => (
+                {queryColumns.map((column) => (
                   <option value={column.index} key={column.index}>
                     {column.label}
                   </option>
@@ -3070,7 +3097,7 @@ export default function AdvancedDataGrid({
                 value={pivotValue}
                 onChange={(event) => setPivotValue(Number(event.target.value))}
               >
-                {columns.map((column) => (
+                {queryColumns.map((column) => (
                   <option value={column.index} key={column.index}>
                     {column.label}
                   </option>

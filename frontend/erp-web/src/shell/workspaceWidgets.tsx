@@ -62,7 +62,7 @@ export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string }
 
 export function workspacePageUsesWidgets(page: string, params: PageParams, signal?: WorkspaceWidgetSignal): boolean {
   // General Settings and the stock-card view own their whole workspace; do not mount the reference widget rail.
-  if (page === "settings" || page === "inventory-stock-card" || commerceDocumentRoutes.has(page) || signal?.kind === "commerce-document") return false;
+  if (page === "settings" || page === "inventory-stock-card" || page === "manufacturing-work-centers" || commerceDocumentRoutes.has(page) || signal?.kind === "commerce-document") return false;
   if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE

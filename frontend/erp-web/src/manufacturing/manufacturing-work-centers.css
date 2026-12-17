@@ -1,0 +1,227 @@
+.list-row-menu-list.work-centers-row-menu { box-shadow: none; }
+
+/* This definition screen uses a docked filter rail; the other Üretim lists keep their layout. */
+#root .manufacturing-page.work-centers-v3 {
+  --wc-paper: #f8f9fa;
+  --wc-ink: #0a192f;
+  --wc-accent: #f6c23e;
+  --wc-line: color-mix(in srgb, var(--wc-ink) 14%, var(--wc-paper));
+  --wc-table: var(--erp-surface, #fff);
+  --wc-min-body: clamp(295px, calc(100dvh - 184px), 1050px);
+  gap: 0;
+  min-width: 0;
+}
+html[data-theme="dark"] #root .manufacturing-page.work-centers-v3 {
+  --wc-paper: var(--erp-surface);
+  --wc-ink: var(--erp-text);
+  --wc-line: var(--erp-border);
+}
+#root .manufacturing-page.work-centers-v3 > .manufacturing-grid:empty { display: none; }
+#root .manufacturing-page.work-centers-v3 .work-centers-heading {
+  position: relative;
+  min-height: 76px;
+  margin: 0;
+  padding: 12px 14px;
+  color: var(--wc-ink);
+  background: var(--wc-paper);
+  border-bottom: 1px solid var(--wc-line);
+  box-shadow: none;
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-heading .nx-page-heading__title > h1 { color: var(--wc-ink); font-size: clamp(23px, 2vw, 31px) !important; line-height: 1.15; }
+#root .manufacturing-page.work-centers-v3 .work-centers-capacity {
+  display: inline-block;
+  padding-inline-start: 20px;
+  margin-inline-start: 9px;
+  border-inline-start: 1px solid var(--wc-line);
+  color: var(--wc-ink);
+  font-size: clamp(13px, 1.2vw, 17px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#root .manufacturing-page.work-centers-v3 .nx-action-bar__commands { gap: 7px; }
+#root .manufacturing-page.work-centers-v3 .nx-action-bar__button { min-height: 38px; box-shadow: none; }
+#root .manufacturing-page.work-centers-v3 .nx-action-bar__button:not([data-primary="true"]):not([aria-disabled="true"]) { border-color: var(--wc-ink); color: var(--wc-ink); }
+#root .manufacturing-page.work-centers-v3 .nx-action-bar__button:is([data-command="new"], [data-command="open"]) > svg { display: none; }
+#root .manufacturing-page.work-centers-v3 .nx-action-bar__button[data-primary="true"] {
+  background: var(--wc-accent);
+  color: #0a192f;
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-grid-tools {
+  position: absolute;
+  inset-inline-end: 12px;
+  inset-block-end: 0;
+  width: 0;
+  height: 0;
+}
+#root .manufacturing-page.work-centers-v3 .advanced-grid-toolbar.is-page-tools {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  overflow: visible;
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#root .manufacturing-page.work-centers-v3 .advanced-grid-toolbar.is-page-tools > :not(.advanced-grid-menu[open]),
+#root .manufacturing-page.work-centers-v3 .advanced-grid-toolbar.is-page-tools > details > summary { display: none; }
+#root .manufacturing-page.work-centers-v3 .advanced-grid-menu[open] > .advanced-grid-popover { box-shadow: none; }
+#root .manufacturing-page.work-centers-v3 .work-center-def > .nx-def-list { min-width: 0; border: 0; padding: 0; }
+#root .manufacturing-page.work-centers-v3 .work-centers-layout {
+  display: grid;
+  grid-template-columns: clamp(185px, 17vw, 258px) minmax(0, 1fr);
+  grid-template-rows: minmax(var(--wc-min-body), auto) auto;
+  min-width: 0;
+  border: 1px solid var(--wc-line);
+  border-top: 0;
+  border-radius: 0 0 7px 7px;
+  background: var(--wc-table);
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-filter {
+  min-width: 0;
+  padding: 16px;
+  border-inline-end: 1px solid var(--wc-line);
+  background: var(--wc-paper);
+  color: var(--wc-ink);
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 15px;
+  padding-block-end: 11px;
+  border-bottom: 1px solid var(--wc-line);
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-filter-heading h2 { margin: 0; color: inherit; font-size: 19px; }
+#root .manufacturing-page.work-centers-v3 .work-centers-filter-heading button {
+  min-height: 28px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline var(--wc-accent) 2px;
+  text-underline-offset: 4px;
+  box-shadow: none;
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-filter :is(.work-centers-search, .work-center-status-filter) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-search-control { position: relative; display: block; min-width: 0; }
+#root .manufacturing-page.work-centers-v3 .work-centers-search-control > svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  inset-block-start: 10px;
+  pointer-events: none;
+  opacity: .68;
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-filter :is(input[type="search"], select) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--wc-line);
+  border-radius: 5px;
+  background-color: var(--wc-table);
+  color: var(--wc-ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: none;
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-filter input[type="search"] { padding-inline-start: 34px; }
+#root .manufacturing-page.work-centers-v3 .work-centers-filter :is(input, select, button):focus-visible {
+  outline: 2px solid var(--wc-ink);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+#root .manufacturing-page.work-centers-v3 .work-center-list-card {
+  position: relative;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+#root .manufacturing-page.work-centers-v3 .work-center-list-table {
+  width: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#root .manufacturing-page.work-centers-v3 .work-center-list-table > .advanced-grid:not(.is-fullscreen) {
+  --grid-border: var(--wc-line);
+  min-width: 0;
+  border-radius: 5px;
+  box-shadow: none;
+}
+#root .manufacturing-page.work-centers-v3 .advanced-grid table th { color: var(--wc-ink); background: var(--wc-paper); font-size: 14px; }
+#root .manufacturing-page.work-centers-v3 .advanced-grid table td { font-size: 14px; }
+#root .manufacturing-page.work-centers-v3 .advanced-grid td { color: var(--wc-ink); }
+#root .manufacturing-page.work-centers-v3 .advanced-grid :is(th, td):not(:last-child) { border-inline-end: 1px solid var(--wc-line); }
+#root .manufacturing-page.work-centers-v3 .advanced-grid :is(th, td).nx-num { text-align: end; font-variant-numeric: tabular-nums; }
+#root .manufacturing-page.work-centers-v3 .work-centers-row-actions { text-align: center; }
+#root .manufacturing-page.work-centers-v3 .work-centers-row-actions .list-row-menu-trigger { color: var(--wc-ink); border-color: transparent; }
+#root .manufacturing-page.work-centers-v3 .work-centers-layout > .nx-list-footer {
+  grid-column: 1 / -1;
+  min-height: 36px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 0;
+  border-top: 1px solid var(--wc-line);
+  border-radius: 0 0 6px 6px;
+  background: var(--wc-paper);
+  color: var(--wc-ink);
+  box-shadow: none;
+}
+#root .manufacturing-page.work-centers-v3 .work-centers-layout > .nx-list-footer .nx-list-footer-hints:empty { display: none; }
+#root .manufacturing-page.work-centers-v3 .work-centers-layout > .nx-list-footer .nx-list-footer-end { margin-inline-start: 0; }
+#root .manufacturing-page.work-centers-v3 .work-center-empty { inset: 44px 6px 4px; }
+@media (max-width: 1180px) {
+  #root .manufacturing-page.work-centers-v3 .work-centers-capacity { padding-inline-start: 12px; margin-inline-start: 0; }
+}
+@media (max-width: 760px) {
+  #root .manufacturing-page.work-centers-v3 { --wc-min-body: clamp(260px, calc(100dvh - 410px), 720px); }
+  #root .manufacturing-page.work-centers-v3 .work-centers-heading { padding: 9px; }
+  #root .manufacturing-page.work-centers-v3 .nx-action-bar__commands { gap: 4px; }
+  #root .manufacturing-page.work-centers-v3 .nx-action-bar[data-compact="icons"] .nx-action-bar__button:is([data-command="new"], [data-command="open"]) > svg {
+    display: inline-block;
+  }
+  #root .manufacturing-page.work-centers-v3 .work-centers-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(var(--wc-min-body), auto) auto;
+  }
+  #root .manufacturing-page.work-centers-v3 .work-centers-filter {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(94px, 2fr);
+    column-gap: 10px;
+    padding: 10px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--wc-line);
+  }
+  #root .manufacturing-page.work-centers-v3 .work-centers-filter-heading {
+    grid-column: 1 / -1;
+    margin-block-end: 6px;
+    padding-block-end: 3px;
+  }
+  #root .manufacturing-page.work-centers-v3 .work-centers-filter :is(.work-centers-search, .work-center-status-filter) { margin: 0; }
+  #root .manufacturing-page.work-centers-v3 .work-center-list-card { padding: 4px; }
+}
+@media print {
+  #root .manufacturing-page.work-centers-v3 .work-centers-filter { display: none; }
+  #root .manufacturing-page.work-centers-v3 .work-centers-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
