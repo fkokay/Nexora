@@ -74,8 +74,27 @@ public sealed class PurchasingDocumentSystemPagesTests
         // Within the schema limits the standards are designed to.
         var definition = Definition(key);
         Assert.InRange(Queries(definition).Count(), 1, 30);
-        Assert.All(Components(definition).Where(x => (string?)x["type"] == "dataTable"),
-            table => Assert.InRange(Strings(table["props"]!["columns"]).Length, 1, 12));
+        Assert.All(Components(definition).Where(x => (string?)x["type"] == "dataTable"), table =>
+        {
+            var props = table["props"]!;
+            var columns = Strings(props["columns"]);
+            if (key == "sales-purchase-invoices" && (string?)table["id"] == "liste")
+            {
+                // Only these three trailing opt-in fields are outside the prior width budget.
+                var rollout = Strings(props["optionalColumnsRollout"]);
+                var optional = Strings(props["optionalColumns"]);
+                Assert.Equal(["purchaseOrderCode", "currencyCode", "lineCount"], rollout);
+                Assert.Equal(rollout, columns.TakeLast(rollout.Length));
+                Assert.All(rollout, column => Assert.Contains(column, optional));
+                Assert.Equal(["code", "invoiceDate", "supplierName", "dueDate", "grandTotal", "displayOutstanding", "paymentState"],
+                    columns.Where(column => !optional.Contains(column)));
+                Assert.InRange(columns.Length - rollout.Length, 1, 12);
+            }
+            else
+            {
+                Assert.InRange(columns.Length, 1, 12);
+            }
+        });
         Assert.All(Components(definition).Where(x => (string?)x["type"] == "contextPanel"),
             panel => Assert.InRange(Strings(panel["props"]!["fields"]).Length, 1, 12));
     }

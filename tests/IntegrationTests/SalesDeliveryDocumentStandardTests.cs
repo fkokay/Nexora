@@ -47,7 +47,7 @@ public sealed class SalesDeliveryDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-deliveries"];
 
-        Assert.Equal(7, standard.Version);
+        Assert.Equal(8, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-deliveries.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)
@@ -62,7 +62,14 @@ public sealed class SalesDeliveryDocumentStandardTests
         Assert.Contains("faturaAlanlari", ids);
         Assert.Equal("dialog", (string)Props("sales-deliveries", "faturaAlanlari")["slot"]!);
         Assert.Contains("faturaAlanlari", (string)Props("sales-deliveries", "irsaliyeSekmeleri")["tabs"]!.AsArray()[1]!);
-        var listColumns = Props("sales-deliveries", "liste")["columns"]!.AsArray().Select(x => (string)x!).ToArray();
-        Assert.Contains("customerName", listColumns);
+        var list = Props("sales-deliveries", "liste");
+        var listColumns = list["columns"]!.AsArray().Select(x => (string)x!).ToArray();
+        var optional = list["optionalColumns"]!.AsArray().Select(x => (string)x!).ToArray();
+        var rollout = list["optionalColumnsRollout"]!.AsArray().Select(x => (string)x!).ToArray();
+        Assert.Equal(["currencyCode", "freeLineCount", "unpricedLineCount"], rollout);
+        Assert.Equal(rollout, listColumns.TakeLast(rollout.Length));
+        Assert.All(rollout, column => Assert.Contains(column, optional));
+        Assert.Equal(["code", "customerName", "deliveryDate", "pricedGrandTotal", "status", "invoiceCode"],
+            listColumns.Where(column => !optional.Contains(column)));
     }
 }
