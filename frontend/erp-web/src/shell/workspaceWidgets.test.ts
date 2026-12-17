@@ -4,6 +4,11 @@ import { commerceDocumentDialogOpen, workspacePageUsesWidgets } from "./workspac
 const id = "22222222-0000-0000-0000-000000000001";
 
 describe("workspace widgets", () => {
+  it("hides the shell rail only on the general ledger overview", () => {
+    expect(workspacePageUsesWidgets("finance-ledger", {})).toBe(false);
+    expect(workspacePageUsesWidgets("finance-ledger-chart", {})).toBe(true);
+    expect(workspacePageUsesWidgets("finance-ledger-mappings", {})).toBe(true);
+  });
   it.each([
     "customer-create", "customer-edit", "inventory-stock-create", "crm-opportunity-create",
     "fixed-asset-create", "foreign-trade-case", "hr-employee-create", "finance-account-create",
