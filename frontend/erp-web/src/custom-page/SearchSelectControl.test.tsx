@@ -132,7 +132,9 @@ describe("shared dropdown search selection", () => {
       render(<SearchMultiSelect mode={mode} label="Merkezler" values={["EA"]} choices={choices} onChange={onChange} />);
       const primary = screen.getByRole("button", { name: /^Merkezler:/ });
       const button = mode === "popup" ? primary : screen.getByRole("button", { name: "Merkezler seçim penceresi" });
+      expect(button.querySelector("svg.lucide-ellipsis")).not.toBeNull();
       if (mode === "both") {
+        expect(primary.querySelector("svg.lucide-chevron-down")).not.toBeNull();
         fireEvent.click(primary);
         expect(within(screen.getByRole("listbox")).getByRole("option", { name: "Adet" }).getAttribute("aria-selected")).toBe("true");
       }
