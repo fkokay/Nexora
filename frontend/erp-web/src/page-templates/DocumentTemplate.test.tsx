@@ -173,6 +173,20 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect(onOpenDocument).toHaveBeenCalledWith("customer-create", CUSTOMER);
   });
 
+  it("keeps a draft sales order read-only from the view lane, including save and workflow commands", async () => {
+    const onOpenDocument = vi.fn();
+    show({ readOnly: true, onOpenDocument });
+    await screen.findByRole("table", { name: "Belge satırları" }, T);
+    expect(screen.getByRole("button", { name: "Satır ekle" })).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Onayla" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "İptal et" })).toBeNull();
+    expect(screen.getByLabelText("Sipariş tarihi")).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Akdeniz Gıda" }));
+    expect(onOpenDocument).toHaveBeenCalledWith("customer-create", CUSTOMER);
+    expect(calls.filter((call) => call.method !== "GET")).toHaveLength(0);
+  });
+
   it("var olan siparişin satırlarını Taslak'ta düzenlenebilir yükler (G-S7)", async () => {
     show();
     await screen.findByText(/SO-7/, undefined, T);

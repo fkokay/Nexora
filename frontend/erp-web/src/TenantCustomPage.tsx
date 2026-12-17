@@ -142,6 +142,8 @@ type DynamicField = {
   minDate?: string | null; maxDate?: string | null;
 };
 type EmbeddedForm = { id: string; code: string; name: string; description?: string | null; version: number; fields: DynamicField[] };
+const salesOrderFullPageList = Symbol("salesOrderFullPageList");
+const salesOrderLegacyDeliveryParam = "legacyDelivery";
 type ComponentDefinition = {
   id: string; type: string; name?: string; props?: Record<string, unknown>; children?: ComponentDefinition[];
   [movementGridLayout]?: true;
@@ -150,8 +152,32 @@ type ComponentDefinition = {
   [salesRequestCustomerFilter]?: true;
   [receiptListFilter]?: true;
   [receiptDocumentRoute]?: true;
+  [salesOrderFullPageList]?: true;
   [paymentTermRowActionsMenu]?: true;
 };
+function adaptSalesOrderList(components: ComponentDefinition[], queries: PageQueryDefinition[]): ComponentDefinition[] {
+  const list = components.find((item) => item.id === "liste" && item.type === "dataTable");
+  const view = components.find((item) => item.id === "acDugmesi" && item.type === "button");
+  const edit = components.find((item) => item.id === "duzenleDugmesi" && item.type === "button");
+  if (list?.props?.query !== "siparisler" || list.props.rowOpenAction !== "acDugmesi"
+    || view?.props?.actionType !== "openDialog" || view.props.dialogId !== "siparisPenceresi"
+    || edit?.props?.actionType !== "erpPage" || edit.props.pageKey !== "sales-order-document"
+    || !queries.some((query) => query.id === "siparisler" && query.operation === "satis.siparis.listele")
+    || !queries.some((query) => query.id === "siparis" && query.operation === "satis.siparis.getir")) return components;
+  return components.map((item) => {
+    if (item === list) return { ...item, [salesOrderFullPageList]: true as const,
+      props: { ...list.props, rowActions: [...new Set(["acDugmesi", "duzenleDugmesi", ...idList(list.props?.rowActions)])] } };
+    if (item.id === "irsaliyeOlusturDugmesi" && item.props?.pageKey === "sales-orders" && item.props.legacyScreen === true) {
+      // This existing action hands the orderId to the legacy delivery flow, not the modern order viewer.
+      return { ...item, props: { ...item.props, params: [...idList(item.props.params), salesOrderLegacyDeliveryParam + "=1"] } };
+    }
+    if (item !== view) return item;
+    const { dialogId: _dialog, ...other } = view.props!;
+    return { ...view, props: { ...other, text: "Görüntüle", actionType: "erpPage", pageKey: "sales-order-document",
+      target: "newTab", params: ["id={{liste.seciliSatir.id}}", VIEW_MODE_PARAM + "=" + VIEW_MODE_VALUE] } };
+  });
+}
+
 type PublishedPage = {
   id: string; code: string; name: string; description?: string | null; revision: number;
   definitionJson: string; forms: EmbeddedForm[];
@@ -2083,6 +2109,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         // Satır işlemleri satır bindirmesiyle (`<tablo>.seciliSatir = satır`) değerlendirilir; tablo adsızsa çizilmez.
         const workspaceKind = component.id === runtime.workspaceListId ? runtime.standardListWorkspace : undefined;
         const stockWorkspace = workspaceKind === "inventory-stock";
+        const salesOrderList = component[salesOrderFullPageList] === true;
+        const canViewOrder = !salesOrderList || runtime.operationAllowed("satis.siparis.getir");
+        const canEditOrder = canViewOrder && runtime.rights.update === true && !runtime.readOnly
+          && runtime.operationAllowed("satis.siparis.guncelle");
         const rowActionKeys = idList(props.rowActions, 6);
         // These commands were reachable only from the former side preview on some standard lists.
         if (workspaceKind === "standard-list") {
@@ -2098,6 +2128,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const rowActions: RowAction[] = tableName ? rowActionKeys.flatMap((id) => {
           const button = runtime.buttonById[id];
           if (!button || !actionAllowed(runtime.buttonAction(button), runtime.rights)) return [];
+          if (salesOrderList && (id === "acDugmesi" && !canViewOrder || id === "duzenleDugmesi" && !canEditOrder)) return [];
           if (runtime.inventoryCategoryView && id === "ustKategoriDugmesi" &&
             (runtime.rights.update !== true || !runtime.queryAllowed("ustKategoriKaydet"))) return [];
           const raw = button.props ?? {};
@@ -2107,7 +2138,10 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           const locked = viewModeLocked(button, runtime);
           return [{
             id, label: stockWorkspace && id === "detayKartiAc" ? "Görüntüle"
+              : salesOrderList && id === "duzenleDugmesi" ? "Düzenle"
               : textValue(buttonProps.text ?? buttonProps.label) || textValue(buttonProps.title) || "Eylem",
+            ...(salesOrderList && (id === "acDugmesi" || id === "duzenleDugmesi")
+              ? { icon: id === "acDugmesi" ? Eye : SquarePen } : {}),
             visible: (row) => conditionHolds(raw.visibleWhen, rowScope(row), true),
             disabled: (row) => blocked ? NO_OPERATION_RIGHT : locked ? VIEW_MODE_REASON : conditionHolds(raw.disabledWhen, rowScope(row), false)
               ? interpolate(textValue(raw.disabledReason), rowScope(row)).trim() || BUTTON_UNAVAILABLE : null,
@@ -2157,7 +2191,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         // `rowOpenAction`: satıra çift tıklama / Enter o düğmeyi satır işlemi olarak çalıştırır (İşlem Çubuğu Aç'ın önüne geçer).
         const openButton = tableName && typeof props.rowOpenAction === "string" ? runtime.buttonById[props.rowOpenAction.trim()] : undefined;
         const openAction = openButton ? runtime.buttonAction(openButton) : null;
-        const openByAction = openButton && openAction && ROW_OPEN_ACTIONS.has(openAction.type) && actionAllowed(openAction, runtime.rights)
+        const openByAction = canViewOrder && openButton && openAction && ROW_OPEN_ACTIONS.has(openAction.type) && actionAllowed(openAction, runtime.rights)
           ? (row: Record<string, unknown>) => runtime.runRowAction(component, openButton, row, null) : undefined;
         const measureUnitList = runtime.standardMeasureUnits && component.id === "liste" && tableName === "liste";
         if (measureUnitList && openButton && openByAction && !runtime.inlineMeasureUnits?.canUpdate
@@ -3004,6 +3038,32 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       if (next.table && next.button && next.row) current.runRowAction(next.table, next.button, next.row,
         document.activeElement instanceof HTMLElement ? document.activeElement : null);
     } };
+  }
+  if (shell && runtime.tableById.liste?.[salesOrderFullPageList] && barProps.openButton === "acDugmesi") {
+    const orderCommand = (edit: boolean) => {
+      const key = edit ? "open" : "view";
+      const label = edit ? "Düzenle" : "Görüntüle";
+      if (barCommandHidden(barProps, key, barCommandVisible(barProps, runtime.scope))) return { hidden: true };
+      const availability = (current: PageRuntime) => {
+        if (!current.rights.view || !current.operationAllowed("satis.siparis.getir")
+          || (edit && (!current.rights.update || current.readOnly || !current.operationAllowed("satis.siparis.guncelle")))) return NO_OPERATION_RIGHT;
+        const row = current.selections.liste;
+        if (!row?.id) return "Önce bir sipariş seçin.";
+        if (edit && row.status !== "Draft") return "Yalnızca taslak siparişler düzenlenebilir.";
+        return busy ? BUTTON_UNAVAILABLE : undefined;
+      };
+      const disabledReason = availability(runtime);
+      return { label, disabledReason, run: disabledReason ? undefined : () => {
+        const current = latest.current;
+        const table = current.tableById.liste;
+        const button = current.buttonById[edit ? "duzenleDugmesi" : "acDugmesi"];
+        const row = current.selections.liste;
+        if (!availability(current) && table && button && row) current.runRowAction(table, button, row,
+          document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      } };
+    };
+    commands.open = orderCommand(true);
+    commands.view = orderCommand(false);
   }
   const salesRequestToolbar = shell && !runtime.isPreview && !runtime.readOnly && page.source === "standard"
     && page.code === "@sales-customer-requests" && barProps.openButton === "acDugmesi";
@@ -4715,6 +4775,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const tableName = table.name;
     const action = buttonActionOf(button.props ?? {}, queryById, dialogIds, inputIds);
     if (!tableName || !actionAllowed(action, rights) || !action || operationBlocked(action, { queryAllowed: runtimeQueryAllowed })) return;
+    if (table[salesOrderFullPageList] && (button.id === "acDugmesi" || button.id === "duzenleDugmesi")) {
+      if (erpOperations.operations?.get("satis.siparis.getir")?.allowed !== true) return;
+      if (button.id === "duzenleDugmesi" && (readOnly || rights.update !== true
+        || erpOperations.operations?.get("satis.siparis.guncelle")?.allowed !== true)) return;
+    }
     const overlay = { [tableName]: { seciliSatir: row } };
     // Koşullar satırın bindirmesiyle yeniden denetlenir (çizimden sonra değişmiş olabilir).
     const rowScope = mergeOverlay(currentScope(), overlay);
@@ -5122,7 +5187,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   }, [openSignal]);
   // dataTable `openParam`: sayfa parametresiyle gelen kaydın satır açma düğmesi, liste sorgusu yanıt verdikten sonra bir kez
   // çalışır. Sekmeye aynı parametrelerle yeniden gelinirse (gövde yeniden kurulmaz) gezinme olayı kaydı yeniden açar.
-  const paramOpens = useMemo(() => (isV2 ? openParamTargets(flat, pageParams) : []), [isV2, flat, pageParams]);
+  const paramOpens = useMemo(() => isV2
+    ? openParamTargets(flat, pageParams).filter(({ table }) => !table[salesOrderFullPageList] || pageParams[salesOrderLegacyDeliveryParam] !== "1")
+    : [], [isV2, flat, pageParams]);
   const [paramOpenRound, setParamOpenRound] = useState(() => (paramOpens.length > 0 ? 1 : 0));
   const paramOpenDone = useRef(0);
   useEffect(() => {
@@ -6186,6 +6253,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     }
     isV2 = definition.schemaVersion === 2;
     if (isV2) queryDefinitions = readPageQueries(definition);
+    if (systemScreenKey === "sales-orders" && page.source === "standard" && !previewId && isV2 && pageTemplate?.name === "list") {
+      components = adaptSalesOrderList(components, queryDefinitions);
+    }
     if (systemScreenKey === "sales-customer-requests" && page.source === "standard" && !previewId && isV2 && pageTemplate?.name === "list") {
       ({ components, queryDefinitions } = adaptSalesRequestCustomerFilter(components, queryDefinitions));
     }
@@ -6241,6 +6311,8 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
       {previewId && !belgePreviewState && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
       <DocumentTemplate key={`${page.id}:${page.revision}`} document={pageTemplate.document} layout={belgeLayout} token={token} orderId={orderId}
         isPreview={!!previewId} previewState={belgePreviewState} title={page.name}
+        readOnly={!previewId && systemScreenKey === "sales-order-document" && pageTemplate.document === "satis.siparis"
+          && pageParams[VIEW_MODE_PARAM] === VIEW_MODE_VALUE}
         salesRequestId={orderId ? null : pageParams.salesRequestId || null}
         counterPurchaseSourceId={!orderId && !previewId && page.source === "standard" && page.rights?.insert === true ? pageParams[COUNTER_PURCHASE_SOURCE_PARAM] : undefined}
         counterPurchaseTab={tabKey && !previewId && page.source === "standard" ? tabKey : undefined}

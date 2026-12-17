@@ -165,10 +165,10 @@ function Mark({ id }: { id: string | null }) {
  * KDV dökümü ve işlem günlüğü. Veri sayfa sorgularından değil, belge modelinin uçlarından gelir; tasarımcı ayarı yoktur.
  * `previewState` verilirse (Studio tuvali) modelden örnek belge çizilir. `isPreview`: kayıt ve geçişler gönderilmez.
  */
-export function DocumentTemplate<C extends BelgeComponent>({ document: documentCode, layout, token, orderId, isPreview, previewState, title,
+export function DocumentTemplate<C extends BelgeComponent>({ document: documentCode, layout, token, orderId, isPreview, previewState, title, readOnly = false,
   salesRequestId, createSupplierId, createCustomerId, counterPurchaseSourceId, counterPurchaseTab, onSaved, onOpenDocument, renderExtra, onRecordTitle }: {
   document: string; layout: BelgeLayout<C>; token?: string; orderId: string | null; isPreview: boolean; previewState?: string | null;
-  title: string; onSaved?: (id: string) => void;
+  title: string; readOnly?: boolean; onSaved?: (id: string) => void;
   /** Yeni satış teklifinin doldurulacağı satış talebi (`salesRequestId` sayfa parametresi). */
   salesRequestId?: string | null;
   /** Supplier from Cari Hesaplar; only for a new purchase order or invoice. */
@@ -336,7 +336,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       setMessage({ tone: "info", text: counterPurchaseMessage(seed) });
     } });
   const status = doc?.doc.status ?? "Draft";
-  const documentCanEdit = binding.kind === "inventory-transfer" ? !doc : isEditable(status);
+  const documentCanEdit = !readOnly && (binding.kind === "inventory-transfer" ? !doc : isEditable(status));
   const editable = documentCanEdit && !loading && !busy && !invoiceLocked && !supplierPending;
   const commerceDocument = documentCode.startsWith("satis.") || documentCode.startsWith("satinalma.");
   useCommerceDocumentWidgetsHidden(!isPreview && commerceDocument);
@@ -524,6 +524,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   };
 
   const save = async () => {
+    if (readOnly) return;
     if (isPreview) { setMessage({ tone: "info", text: PREVIEW_WRITE_BLOCKED }); return; }
     if (supplierPending) return;
     const sent = lines.filter((x): x is PreviewLineRequest => !!x);
@@ -573,6 +574,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   };
 
   const transition = async (code: string) => {
+    if (readOnly) return;
     if (isPreview) { setMessage({ tone: "info", text: PREVIEW_WRITE_BLOCKED }); return; }
     const definition = model?.transitions.find((t) => t.code === code);
     if (!doc || !definition) return;
@@ -601,6 +603,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
 
   /** Belgeden belge: modelin eylemi var olan ERP işlemini çağırır, yaratılan belgeyi hedef belgenin sayfasında açar. */
   const create = async (code: string) => {
+    if (readOnly) return;
     if (isPreview) { setMessage({ tone: "info", text: PREVIEW_WRITE_BLOCKED }); return; }
     const definition = model?.creations?.find((c) => c.code === code);
     if (!doc || !definition) return;
@@ -626,6 +629,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
 
   /** Onay bekleyen siparişte kuraldaki kişinin kararı: Onayla ya da gerekçeyle Reddet. */
   const decide = async (decision: "Approved" | "Rejected") => {
+    if (readOnly) return;
     if (isPreview) { setMessage({ tone: "info", text: PREVIEW_WRITE_BLOCKED }); return; }
     const approval = doc?.approval;
     if (!doc || !approval) return;
@@ -648,23 +652,25 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
 
   const stateLabel = (code: string) => binding.kind === "inventory-transfer" && code === "Draft" ? "Taslak" : model.states.find((s) => s.code === code)?.label ?? code;
   const actions: ShellAction[] = [];
-  if (pendingInvoice) actions.push({ id: "onceki-kaydi-yeniden-dene", label: INVOICE_RECOVERY_ACTION, kind: "primary", disabled: invoicePosting.busy,
-    run: () => void postInvoice(null) });
-  else if ((!invoiceLocked || invoicePosting.busy) && (binding.kind === "inventory-transfer" ? !doc : isEditable(status))) actions.push({ id: "kaydet", label: !doc && binding.saveLabel ? binding.saveLabel : "Kaydet", kind: "primary", disabled: busy || invoicePosting.busy, run: () => void save() });
-  if (doc?.approval?.canDecide) {
-    actions.push({ id: "karar-onayla", label: "Onayla", kind: "primary", disabled: busy, run: () => void decide("Approved") });
-    actions.push({ id: "karar-reddet", label: "Reddet", kind: "normal", disabled: busy, run: () => void decide("Rejected") });
-  }
-  for (const code of doc ? doc.allowedTransitions : []) {
-    const definition = model.transitions.find((t) => t.code === code);
-    if (!definition) continue;
-    actions.push({ id: code, label: definition.label, kind: definition.requiresReason ? "danger" : isEditable(status) ? "normal" : "primary",
-      disabled: busy, run: () => void transition(code) });
-  }
-  for (const code of doc ? doc.allowedCreations : []) {
-    const definition = model.creations?.find((c) => c.code === code);
-    if (!definition) continue;
-    actions.push({ id: `olustur-${code}`, label: definition.label, kind: "primary", disabled: busy, run: () => void create(code) });
+  if (!readOnly) {
+    if (pendingInvoice) actions.push({ id: "onceki-kaydi-yeniden-dene", label: INVOICE_RECOVERY_ACTION, kind: "primary", disabled: invoicePosting.busy,
+      run: () => void postInvoice(null) });
+    else if ((!invoiceLocked || invoicePosting.busy) && (binding.kind === "inventory-transfer" ? !doc : isEditable(status))) actions.push({ id: "kaydet", label: !doc && binding.saveLabel ? binding.saveLabel : "Kaydet", kind: "primary", disabled: busy || invoicePosting.busy, run: () => void save() });
+    if (doc?.approval?.canDecide) {
+      actions.push({ id: "karar-onayla", label: "Onayla", kind: "primary", disabled: busy, run: () => void decide("Approved") });
+      actions.push({ id: "karar-reddet", label: "Reddet", kind: "normal", disabled: busy, run: () => void decide("Rejected") });
+    }
+    for (const code of doc ? doc.allowedTransitions : []) {
+      const definition = model.transitions.find((t) => t.code === code);
+      if (!definition) continue;
+      actions.push({ id: code, label: definition.label, kind: definition.requiresReason ? "danger" : isEditable(status) ? "normal" : "primary",
+        disabled: busy, run: () => void transition(code) });
+    }
+    for (const code of doc ? doc.allowedCreations : []) {
+      const definition = model.creations?.find((c) => c.code === code);
+      if (!definition) continue;
+      actions.push({ id: `olustur-${code}`, label: definition.label, kind: "primary", disabled: busy, run: () => void create(code) });
+    }
   }
   const chain = model.states.filter((s) => !s.terminal);
   const at = chain.findIndex((s) => s.code === status);
@@ -687,14 +693,14 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     </ol>}
     {doc?.approval && <p className="belge-approval" role="status" data-testid="belge-onay">
       Onay bekliyor · karar: {doc.approval.approvers.join(" veya ") || "—"}{doc.approval.canDecide ? " · sıra sizde" : ""}</p>}
-    {renderExtra && layout.actions.length > 0 && <div className="belge-extra-actions">{renderExtra(layout.actions)}</div>}
+    {!readOnly && renderExtra && layout.actions.length > 0 && <div className="belge-extra-actions">{renderExtra(layout.actions)}</div>}
   </div>;
 
   const field = (code: string) => {
     const definition = model.fields.find((f) => f.code === code);
     if (!definition) return null;
     const label = layout.fieldLabels[code] ?? definition.label;
-    const canEdit = fieldEditable(model, code, status) && !busy && !invoiceLocked;
+    const canEdit = !readOnly && fieldEditable(model, code, status) && !busy && !invoiceLocked;
     const id = `belge-alan-${code}-${fieldIdPrefix}`;
     const set = (patch: Partial<Header>) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, ...patch })); };
     let control: ReactNode;
@@ -763,8 +769,8 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
             {(() => {
               const change = (value: string) => { setDirty(true); requestId.current = crypto.randomUUID(); setHeader((h) => ({ ...h, customFields: { ...h.customFields, [d.code]: value } })); };
               return d.dataType === "Date"
-                ? <DateInput id={id} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy || invoiceLocked} required={d.isRequired} onChange={change} />
-                : <input id={id} maxLength={d.maxLength || undefined} value={header.customFields[d.code] ?? ""} disabled={!isEditable(status) || busy || invoiceLocked}
+                ? <DateInput id={id} value={header.customFields[d.code] ?? ""} disabled={readOnly || !isEditable(status) || busy || invoiceLocked} required={d.isRequired} onChange={change} />
+                : <input id={id} maxLength={d.maxLength || undefined} value={header.customFields[d.code] ?? ""} disabled={readOnly || !isEditable(status) || busy || invoiceLocked}
                   type={d.dataType === "Number" || d.dataType === "Decimal" ? "number" : "text"} onChange={(e) => change(e.target.value)} />;
             })()}</div>;
         })}
@@ -775,7 +781,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       {commerceSaved && !documentCanEdit ? (
         <section className="tenant-page-grid nx-record-grid-frame" data-grid="belge-satirlar">
           <DocumentLinesHeader title="Satırlar" addLabel="Satır ekle" disabled onAdd={() => {}} />
-          <p className="tenant-page-disabled-reason">{stateLabel(status)} belgenin satırları değişmez.</p>
+          <p className="tenant-page-disabled-reason">{readOnly ? "Görüntüleme kipi" : `${stateLabel(status)} belgenin satırları değişmez.`}</p>
           <div className="tenant-page-embedded-grid">
             <AdvancedDataGrid gridId={documentCode + (binding.invoiceDraft ? "-saved-lines-v2" : "-saved-lines")} aria-label="Belge satırları" hideSearch hideFilters embedded workspaceSettings
               initialColumnWidths={lineWidths} minimumColumnWidths={lineWidths}
