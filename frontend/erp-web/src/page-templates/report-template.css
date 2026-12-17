@@ -98,11 +98,13 @@
 #root .is-depreciation-report-page .nx-page-heading .nx-page-heading__title h1 {
   font-size: clamp(24px, 2.05vw, 33px) !important; line-height: 1.18; color: var(--nx-text);
 }
+.is-depreciation-report { --nx-depreciation-canvas: #f4f7f9; }
+html[data-theme="dark"] .is-depreciation-report { --nx-depreciation-canvas: var(--nx-canvas); }
 .is-depreciation-report .nx-report-filters {
   grid-template-columns: repeat(4, minmax(0, 1fr)) max-content max-content max-content;
   align-items: end;
   padding: 16px 18px;
-  background: var(--nx-canvas, var(--nx-surface));
+  background: var(--nx-depreciation-canvas);
 }
 .is-depreciation-report .nx-depreciation-month label,
 .is-depreciation-report .nx-depreciation-category label,
@@ -127,6 +129,12 @@
 .is-depreciation-report .nx-report-toggle .tenant-page-input label { min-height: 42px; white-space: nowrap; }
 .is-depreciation-report .nx-report-run { grid-column: auto; grid-row: auto; padding: 0; justify-self: stretch; }
 .is-depreciation-report .nx-report-run .tenant-page-disabled-reason { display: none; }
+#root .is-depreciation-report .nx-report-run .tenant-page-action button { min-inline-size: 132px; }
+#root .is-depreciation-report .nx-report-run .tenant-page-action button:disabled {
+  opacity: 1; color: var(--nx-muted); background: color-mix(in srgb, var(--nx-line) 58%, var(--nx-depreciation-canvas));
+}
+#root .is-depreciation-report .nx-report-export button:disabled { opacity: 1; color: var(--nx-muted); }
+
 .nx-depreciation-reset { display: flex; align-items: end; }
 #root .is-depreciation-report .nx-depreciation-reset button {
   min-height: 42px; padding-inline: 4px; border: 0; border-radius: var(--nx-radius-control, 6px);
@@ -137,14 +145,14 @@
 .is-depreciation-report .nx-depreciation-period-help[role="alert"] { color: var(--nx-danger, currentColor); }
 .is-depreciation-report .nx-report-results {
   display: flex; flex-direction: column; min-height: clamp(340px, calc(100dvh - 325px), 760px);
-  margin-top: 22px; background: var(--nx-canvas, var(--nx-surface)); border: 1px solid var(--nx-line);
+  margin-top: 22px; background: var(--nx-depreciation-canvas); border: 1px solid var(--nx-line);
   border-radius: var(--nx-radius-card, 10px);
 }
 .is-depreciation-report .nx-report-results-heading { margin: 0; padding: 11px 16px; border-bottom: 1px solid var(--nx-line); }
 .is-depreciation-report .nx-report-results-heading h2 { font-size: clamp(18px, 1.6vw, 24px); }
 .is-depreciation-report .nx-report-empty {
   flex: 1 0 245px; flex-direction: column; justify-content: center; padding: 28px 16px;
-  border: 0; border-radius: 0; text-align: center; gap: 11px;
+  border: 0; border-radius: 0; text-align: center; gap: 11px; background: transparent;
 }
 .is-depreciation-report .nx-report-empty svg { color: var(--nx-muted); opacity: .62; }
 .is-depreciation-report .nx-report-empty strong { font-size: clamp(18px, 1.7vw, 24px); }
