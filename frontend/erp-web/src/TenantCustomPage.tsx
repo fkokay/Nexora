@@ -5852,7 +5852,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const pageButtons = shellActionsFor(withoutBarButtons(freeLayout.actions, runtime), runtime);
     const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, runtime);
     const free = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
-      <FreeTemplate layout={freeLayout} render={renderSlot} title={pageTitle || page.name} crumbs={[]} actions={shellActions} commands={commands} count={templateTitleCount}
+      <FreeTemplate layout={freeLayout} render={renderSlot} title={pageTitle || page.name} crumbs={[]} actions={shellActions} commands={commands} count={templateTitleCount} listTitle={workplaceCalendarStandard}
         notices={<>
           {viewModeStrip}
           {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
@@ -6109,7 +6109,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   }
   return <div className="tenant-custom-page-content" ref={contentRef}>
     {showTitle && <div className="list-v2 tenant-custom-page-title">
-      <ListPageHeader title={pageTitle || page.name} description={page.description || undefined} count={titleCount}>{legacyLink}</ListPageHeader>
+      <ListPageHeader listTitle={!recordTitle && components.some((component) => component.type === "dataTable")
+        && !components.some((component) => component.type === "formCard" || component.type === "recordHeader")}
+        title={pageTitle || page.name} description={page.description || undefined} count={titleCount}>{legacyLink}</ListPageHeader>
     </div>}
     {runtime && bar && conditionHolds(bar.props.visibleWhen, scope, true) && <PageActionCommands barProps={bar.props} runtime={runtime} page={page} token={token} flat={flat}
       loadIds={loadIds} onStatus={setActionStatus} onBusy={setActionBusy} busy={actionBusy} rootRef={contentRef} />}

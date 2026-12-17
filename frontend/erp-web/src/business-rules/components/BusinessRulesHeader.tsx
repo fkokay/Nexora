@@ -24,7 +24,7 @@ export function BusinessRulesHeader({
     <>
       <PageHeadingFrame
         identity={<>
-          <PageHeadingIdentity title="İş kuralları" />
+          <PageHeadingIdentity listTitle title="İş kuralları" />
           <p className="nx-page-heading__description">Desteklenen ERP olaylarını koşullara göre onay akışlarına yönlendirin.</p>
         </>}
         actions={canCreate ? (

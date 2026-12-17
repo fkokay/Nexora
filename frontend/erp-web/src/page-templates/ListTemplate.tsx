@@ -213,7 +213,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     return Icon ? { ...action, icon: <Icon size={15} className="page-shell-action-icon" aria-hidden="true" /> } : action;
   }) : inlineActions;
   return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={(workspace && !treeView) || undefined} data-foreign-trade-case-list={tradeCases || undefined}>
-    <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleControls || titleBadges.length > 0 ? <>{titleBadges.length > 0 && <span className="list-template-title-badges">{titleBadges.map(draw)}</span>}{titleControls}</> : undefined} actions={workspaceActions} {...shellCommands}
+    <PageShell listTitle title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleControls || titleBadges.length > 0 ? <>{titleBadges.length > 0 && <span className="list-template-title-badges">{titleBadges.map(draw)}</span>}{titleControls}</> : undefined} actions={workspaceActions} {...shellCommands}
       headerContent={headerSearch} groupedWorkspaceMenu={workspaceKind === "standard-list" ? undefined : workspace ? workspaceKind : undefined} toolbarLayoutKey={treeView ? "tree" : "list"} renderBody={workspace || treeView ? drawBody : undefined}>{!workspace && !treeView && drawBody()}
     </PageShell>
   </div>;

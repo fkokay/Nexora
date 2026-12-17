@@ -112,7 +112,7 @@ export default function ManufacturingCapacityPage({ token, onNavigate }: Props) 
   const utilizationClass = (percent: number | null) => percent == null ? "is-closed" : percent >= 100 ? "is-danger" : percent >= 70 ? "is-warning" : "is-neutral";
   return <div className="manufacturing-page manufacturing-workbench list-v2 manufacturing-capacity">
     <PageCommandsSlot commands={{ refresh: loading ? { disabledReason: "Yükleniyor" } : { run: () => void load() } }} />
-    <ListPageHeader title="Kapasite yükleme" count={displayed?.workCenters.length ?? null} countLabel={`iş merkezi · ${dates.length || rangeDays} gün`} />
+    <ListPageHeader listTitle={false} title="Kapasite yükleme" count={displayed?.workCenters.length ?? null} countLabel={`iş merkezi · ${dates.length || rangeDays} gün`} />
     <ListSummaryCards cards={cards}/>
     <div className="mcap-toolbar nx-filter-panel" role="group" aria-label="Kapasite süzgeçleri">
       <label className="mcap-filter">Aralık <select aria-label="Tarih aralığı" value={mode} onChange={(e) => {

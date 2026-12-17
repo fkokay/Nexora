@@ -34,6 +34,19 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+/* Opt in at the top-level list heading, never at document titles or internal section headings. */
+#root .nx-list-screen-title,
+#root .app-shell .main-area h1.nx-list-screen-title,
+#root .app-shell .nx-page-heading .nx-page-heading__title > .nx-list-screen-title {
+  font-family: var(--nx-font) !important;
+  font-size: var(--nx-list-heading-size) !important;
+  font-weight: var(--nx-list-heading-weight) !important;
+  line-height: var(--nx-list-heading-line-height);
+  letter-spacing: normal;
+  color: var(--nx-list-heading-ink) !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 #root .nx-page-heading__actions {
   display: flex;
   flex-wrap: wrap;

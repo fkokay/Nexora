@@ -301,7 +301,7 @@ function RetailQuickSaleSession({token,identity}:{token:string;identity:string|n
     <button type="button" aria-label={x.item.code+" sepetten çıkar"} className="secondary nx-pos-remove" disabled={busy}
       onClick={()=>{id.current=null;setBasket(rows=>rows.filter(row=>row.item.id!==x.item.id));}}><X size={17}/></button></span>;
   return <div className="nx-pos list-v2" aria-busy={busy}>
-    <ListPageHeader title="Hızlı Satış" description="Tek mağaza için iç satış ve nakit tahsilatı">
+    <ListPageHeader listTitle={false} title="Hızlı Satış" description="Tek mağaza için iç satış ve nakit tahsilatı">
       {canConfigure&&<button className="secondary" type="button" onClick={setup} disabled={busy||!!intent&&!intent.invoice}>Mağaza ataması</button>}
       {intent&&(intent.invoice||canReplace||!invoiceAttempted)&&<button className="secondary" type="button" disabled={busy} onClick={reset}><Plus size={16}/> Yeni satış</button>}
     </ListPageHeader>

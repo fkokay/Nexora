@@ -309,7 +309,7 @@ export default function DirectCashBudgetPage({
 
   return (
     <div className="finance-page direct-cash-budget-page list-v2 fin-cash-budget-page">
-      {editorOpen && <ListPageHeader
+      {editorOpen && <ListPageHeader listTitle={false}
         title="Doğrudan nakit bütçesi"
         description={pageDescription}
         count={loading && plans.length === 0 ? null : plans.length}

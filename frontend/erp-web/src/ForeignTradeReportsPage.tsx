@@ -68,7 +68,7 @@ export default function ForeignTradeReportsPage({ token, onNavigate }: { token: 
   return (
     <main className="list-v2 foreign-trade-reports-page">
       <PageCommandsSlot commands={{ export: { run: () => void exportExcel(), disabledReason: !activeReport || error ? (en ? "Report is not ready" : "Rapor hazır değil") : undefined } }} />
-      <ListPageHeader
+      <ListPageHeader listTitle={false}
         title={title}
         description={en ? "Review tenant foreign trade status and imported expense lines." : "Firma dış ticaret dosyalarını ve ithalat masraf satırlarını inceleyin."}
         count={rows.length}

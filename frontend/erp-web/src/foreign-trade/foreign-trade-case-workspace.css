@@ -17,9 +17,6 @@ html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
 #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filter-header h2 {
   color: var(--trade-ink) !important;
 }
-#root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .nx-page-heading__title h1 {
-  font-size: clamp(20px, 1.8vw, 29px) !important;
-}
 #root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filters :is(.workspace-filter-select-trigger, .searchable-record-trigger--ellipsis) {
   box-sizing: border-box;
   height: var(--trade-control-height) !important;

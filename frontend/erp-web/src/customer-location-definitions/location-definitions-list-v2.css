@@ -22,7 +22,6 @@
   border-bottom: 1px solid var(--nx-line);
   background: transparent !important;
 }
-#root .app-shell .cld-v2 .cld-workspace .cld-heading h1 { font-size: clamp(22px, 2.1vw, 32px) !important; font-weight: 740 !important; }
 #root .cld-v2 .cld-heading .list-v2-export-slot,
 #root .cld-v2 .cld-heading .heading-actions:has(> .list-v2-export-slot:only-child) { display: none; }
 #root .app-shell .cld-v2 .cld-heading .nx-action-bar {

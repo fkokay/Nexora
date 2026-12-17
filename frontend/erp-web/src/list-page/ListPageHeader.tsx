@@ -5,6 +5,8 @@ import "./list-page-v2.css";
 
 type Props = {
   title: string;
+  /** Reused by some forms for action placement; only true lists use the shared list title style. */
+  listTitle?: boolean;
   /** Shown as the title's tooltip; the header itself stays one line. */
   description?: string;
   /** @deprecated Counts belong in the list footer; retained for existing callers. */
@@ -25,6 +27,7 @@ type Props = {
 /** Title row of a list page: title, status and page actions. See README.md. */
 export function ListPageHeader({
   title,
+  listTitle = true,
   description,
   titleAside,
   className,
@@ -39,7 +42,7 @@ export function ListPageHeader({
     <PageHeadingFrame
       className={`list-v2-heading${className ? ` ${className}` : ""}`}
       crumbs={hidePageBreadcrumbs ? undefined : breadcrumb ?? fallbackCrumbs}
-      identity={<PageHeadingIdentity className="list-v2-title" title={title} description={description} aside={titleAside} />}
+      identity={<PageHeadingIdentity className="list-v2-title" listTitle={listTitle} title={title} description={description} aside={titleAside} />}
       actions={<>
         {!shellSlotBelow && !renderBelowHeading && <ActionBarSlot slotRef={slotRef} />}
         <div className="heading-actions">

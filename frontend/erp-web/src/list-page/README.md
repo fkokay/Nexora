@@ -14,7 +14,7 @@ Aşağıdaki eski yapı, henüz taşınmamış yerel ekranlar ve tasarlanmış f
 
 Sayfanın kök öğesine `list-v2` sınıfı verilir; stiller yalnızca bu kökün altında geçerlidir.
 
-1. **Başlık satırı** – `ListPageHeader`: başlık (19px/650), sağda
+1. **Başlık satırı** – `ListPageHeader`: başlık (ortak liste başlığı: 20px/650, temaya göre renk), sağda
    sayfa işlemleri. Açıklama metni başlığın ipucudur, ayrı satır olmaz. Birincil işlem
    (`className="primary"`) en sonda, diğerleri `secondary`. İşlem Çubuğu başlığın hemen
    altındaki yuvaya yerleşir; başlık → çubuk → araç satırı arasını sayfa yığınının
