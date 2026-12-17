@@ -1,3 +1,9 @@
+.credit-facility-setup .rf-actions [data-nx-action-bar] {
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
 .credit-facility-setup .credit-facility-setup-groups {
   min-inline-size: 0;
   border: 1px solid var(--rf-border);

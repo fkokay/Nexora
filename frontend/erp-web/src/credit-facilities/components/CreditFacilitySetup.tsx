@@ -69,6 +69,7 @@ export function CreditFacilitySetup(props: Props) {
             title="Yeni kredi / limit"
             subtitle="Finansman sözleşmesini ve onaylı limiti tanımlayın."
             className="credit-facility-setup"
+            dockActionBarInHeader
             mode="create"
             busy={busy}
             saveLabel="Krediyi oluştur"

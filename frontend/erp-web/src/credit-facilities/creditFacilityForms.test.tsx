@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
+import { ActionBarSlotProvider } from '../action-bar/ActionBarSlot';
 import { CommandProvider } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import { ConfirmDialogHost } from '../confirmDialog';
@@ -65,8 +66,10 @@ afterEach(() => {
 function renderScreen(node: ReactNode) {
   return render(
     <CommandProvider>
-      <ActionBar locale="tr" />
-      <KeepAliveViews activeKey="v" openKeys={['v']}>{node}</KeepAliveViews>
+      <ActionBarSlotProvider>
+        <ActionBar locale="tr" />
+        <KeepAliveViews activeKey="v" openKeys={['v']}>{node}</KeepAliveViews>
+      </ActionBarSlotProvider>
       <ConfirmDialogHost />
     </CommandProvider>,
   );
@@ -127,6 +130,8 @@ describe('Krediler & Finansman: create screens (characterization)', () => {
     }
     expect(screen.getAllByRole('button', { name: /^Kaydet$/ })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /^Vazgeç$/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Kaydet$/ }).closest('header'))
+      .toBe(screen.getByRole('button', { name: /^Vazgeç$/ }).closest('header'));
     fill('Kod', 'KRD-010');
     fill('Banka / finansman kurumu', 'Halkbank');
     fill('Ürün türü', 'Revolving');

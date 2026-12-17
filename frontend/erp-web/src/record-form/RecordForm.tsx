@@ -119,6 +119,8 @@ export type RecordFormPageProps = {
    * and registers nothing on the action bar, so the bar's Kaydet (Ctrl+S) never saves it. Default false.
    */
   ownSave?: boolean;
+  /** Keep the shared commands beside the form's header actions on a compact page. */
+  dockActionBarInHeader?: boolean;
   className?: string;
   children: ReactNode;
 };
@@ -157,6 +159,7 @@ export function RecordFormPage({
   document: documentChrome,
   commandsActive = true,
   ownSave = false,
+  dockActionBarInHeader = false,
   className,
   children,
 }: RecordFormPageProps) {
@@ -180,6 +183,7 @@ export function RecordFormPage({
   const { slotRef, breadcrumb } = useSlotBreadcrumb();
   const isPage = variant === "page";
   const showSlot = isPage && !inDialog;
+  const dockedSlot = showSlot && dockActionBarInHeader && !documentChrome;
   // Without an action bar (platform admin, launcher, outside the shell) the form keeps its own buttons as well.
   const barMounted = useActionBarMounted();
   const ownButtons = (inDialog || !barMounted || ownSave) && !viewOnly;
@@ -451,6 +455,7 @@ export function RecordFormPage({
         <X size={16} aria-hidden="true" />
         Vazgeç
       </button>
+      {dockedSlot && <ActionBarSlot slotRef={slotRef} />}
     </div>
   );
 
@@ -512,7 +517,7 @@ export function RecordFormPage({
             {headerSide("rf-actions")}
           </header>
         )}
-        {showSlot && <ActionBarSlot slotRef={slotRef} />}
+        {showSlot && !dockedSlot && <ActionBarSlot slotRef={slotRef} />}
         {error && (
           <div className="alert inline-alert rf-error" role="alert">
             {error}
