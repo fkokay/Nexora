@@ -23,12 +23,13 @@ html[data-theme="dark"] .hr-profile {
 .hr-profile-crumb { display: flex; align-items: center; gap: 8px; color: var(--profile-muted); font-size: 12px; }
 .hr-profile-crumb strong { color: var(--profile-ink); }
 .hr-profile-hero { padding: 20px 0 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.hr-profile .hr-profile-hero, .hr-profile .hr-profile-leave-heading, .hr-profile .hr-profile-card-title { background: transparent !important; border-radius: 0 !important; }
 .hr-profile-identity { display: flex; align-items: center; gap: 15px; min-width: 0; }
 .hr-profile-avatar {
   display: grid; place-items: center; flex: 0 0 51px; height: 51px; border-radius: 4px;
   background: var(--profile-ink); color: var(--profile-paper); font-size: 19px; font-weight: 700;
 }
-.hr-profile-hero h1 { font-size: 33px; line-height: 1.12; letter-spacing: -.045em; font-weight: 700; overflow-wrap: anywhere; }
+.hr-profile .hr-profile-hero h1 { font-size: 33px !important; line-height: 1.12; letter-spacing: -.045em; font-weight: 700 !important; overflow-wrap: anywhere; }
 .hr-profile-identity p { margin-top: 3px; color: var(--profile-muted); font-size: 13px; overflow-wrap: anywhere; }
 .hr-profile-identity p b { color: var(--profile-ink); }
 .hr-profile-actions { display: flex; align-items: center; gap: 8px; }
@@ -56,7 +57,7 @@ html[data-theme="dark"] .hr-profile {
 .hr-profile-summary { margin: 23px 0; min-width: 0; }
 .hr-profile-summary.with-debt { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr); gap: 24px; }
 .hr-profile-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.hr-profile-card { min-width: 0; border: 1px solid var(--profile-line); border-radius: 5px; overflow: hidden; }
+.hr-profile .hr-profile-card { background: transparent !important; min-width: 0; border: 1px solid var(--profile-line); border-radius: 5px; overflow: hidden; }
 .hr-profile-card-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px 11px; border-bottom: 1px solid var(--profile-line); }
 .hr-profile h2 { font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -.015em; }
 .hr-profile-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 22px; padding: 14px 16px 16px; }
@@ -72,6 +73,7 @@ html[data-theme="dark"] .hr-profile {
 .hr-profile-table small { display: block; margin-top: 3px; color: var(--profile-muted); font-size: 11px; }
 .hr-profile-state { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 650; white-space: nowrap; }
 .hr-profile-amount { display: block; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hr-profile-date { display: inline-block; white-space: nowrap; }
 .hr-profile-note { color: var(--profile-muted); font-size: 12px; padding: 9px 16px; border-top: 1px solid var(--profile-line); }
 .hr-profile-fetch-note { margin-top: 12px !important; color: var(--profile-muted); }
 .hr-profile-callout {
@@ -94,11 +96,11 @@ html[data-theme="dark"] .hr-profile {
   .hr-profile-summary.with-debt, .hr-profile-pair { gap: 15px; }
 }
 @media (max-width: 710px) {
-  .hr-profile { padding: 15px 14px 22px; }
+  .hr-profile { padding: 15px 9px 22px; }
   .hr-profile-hero { padding: 15px 0 13px; gap: 7px; }
   .hr-profile-identity { gap: 9px; }
   .hr-profile-avatar { flex-basis: 36px; height: 36px; font-size: 14px; }
-  .hr-profile-hero h1 { font-size: 25px; }
+  .hr-profile .hr-profile-hero h1 { font-size: 25px !important; }
   .hr-profile-identity p { font-size: 11px; }
   .hr-profile-button { min-height: 32px; font-size: 12px; padding: 5px 7px; }
   .hr-profile-refresh { width: 32px; overflow: hidden; font-size: 0; gap: 0; }
@@ -120,6 +122,9 @@ html[data-theme="dark"] .hr-profile {
   .hr-profile-table th, .hr-profile-table td { padding: 8px 6px; }
   .hr-profile-table th:first-child, .hr-profile-table td:first-child { padding-inline-start: 11px; }
   .hr-profile-table th:last-child, .hr-profile-table td:last-child { padding-inline-end: 11px; }
+  .hr-profile-card[data-profile-card="leave"] th:first-child { width: 25%; }
+  .hr-profile-card[data-profile-card="leave"] th:nth-child(2) { width: 30%; }
+  .hr-profile-card[data-profile-card="leave"] td:first-child { word-break: normal; overflow-wrap: normal; }
   .hr-profile-table th, .hr-profile-table small, .hr-profile-state { font-size: 10px; }
   .hr-profile-note { font-size: 11px; padding: 7px 11px; }
   .hr-profile-leave-heading { margin-top: 19px; gap: 8px; }

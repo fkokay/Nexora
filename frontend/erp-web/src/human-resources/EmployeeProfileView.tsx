@@ -28,10 +28,10 @@ const leaveLabels: Record<string, [string, string]> = {
   Excuse: ["Mazeret izni", "Excuse leave"], Other: ["Diğer izin", "Other leave"],
 };
 
-function TableCard({ title, columns, rows, empty, action, footer }: {
-  title: string; columns: string[]; rows: { key: string; cells: ReactNode[] }[]; empty: string; action?: ReactNode; footer?: ReactNode;
+function TableCard({ title, columns, rows, empty, action, footer, kind }: {
+  title: string; columns: string[]; rows: { key: string; cells: ReactNode[] }[]; empty: string; action?: ReactNode; footer?: ReactNode; kind?: "leave";
 }) {
-  return <section className="hr-profile-card">
+  return <section className="hr-profile-card" data-profile-card={kind}>
     <div className="hr-profile-card-title"><h2>{title}</h2>{action}</div>
     <table className="hr-profile-table" aria-label={title}>
       <thead><tr>{columns.map(column => <th scope="col" key={column}>{column}</th>)}</tr></thead>
@@ -212,7 +212,7 @@ export default function EmployeeProfileView({ employeeId, token, locale, leavePa
         <section className="hr-profile-callout hr-profile-leave-balance"><div><h2>{t("Kalan yıllık izin", "Remaining annual leave")}</h2>
           {!leaveBalance && <p>{t("Doğrulanmış bakiye bulunamadı. Bu, izin hakkının sıfır olduğu anlamına gelmez.", "No verified balance was found. This does not mean the entitlement is zero.")}</p>}</div><b>{leaveBalance ?? "—"}</b>
         </section>
-        <TableCard title={t("İzin Geçmişi", "Leave History")} columns={[t("İzin türü", "Type"), t("Tarih aralığı", "Dates"), t("Talep edilen", "Requested"), t("Durum", "Status")]} rows={leaveRows}
+        <TableCard kind="leave" title={t("İzin Geçmişi", "Leave History")} columns={[t("İzin türü", "Type"), t("Tarih aralığı", "Dates"), t("Talep edilen", "Requested"), t("Durum", "Status")]} rows={leaveRows}
           empty={!canReadLeave ? t("İzin geçmişi görüntülenemiyor.", "Leave history is unavailable.") : leaveStatus === "loading" ? t("İzin geçmişi yükleniyor…", "Loading leave history…")
             : leaveStatus === "failed" ? t("İzin geçmişi alınamadı.", "Could not load leave history.") : t("İzin kaydı bulunamadı.", "No leave requests.")}
           footer={leaveResult && leaveResult.totalCount > EMPLOYEE_LEAVE_PAGE_SIZE ? <nav className="hr-profile-page-controls" aria-label={t("İzin geçmişi sayfaları", "Leave history pages")}>
