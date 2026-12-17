@@ -80,7 +80,7 @@ export default function ReadyReportsPage({ token, tenantId, locale = "tr", onNav
       <AdvancedDataGrid className="ready-reports-grid" gridId="ready-reports-catalog" aria-label={heading}
         embedded workspaceSettings enableRowSelection={false} fixedPageSize={Math.max(25, items.length)}
         hideFilters hideSearch hidePivot hideColumnChooser hideFooter hideExport hideExportCommand>
-        <thead><tr><th>{tr("Rapor adı", "Report name")}</th><th>{tr("Modül", "Module")}</th><th>{tr("İşlem", "Action")}</th></tr></thead>
+        <thead><tr><th>{tr("Rapor adı", "Report name")}</th><th>{tr("Modül", "Module")}</th><th data-grid-utility={true}>{tr("İşlem", "Action")}</th></tr></thead>
         <tbody>
           {shown.map((item) => <tr key={item.id}>
             <td><span className="ready-reports-name"><FileChartColumn size={20} aria-hidden="true" />{reportLabel(item, locale)}</span></td>

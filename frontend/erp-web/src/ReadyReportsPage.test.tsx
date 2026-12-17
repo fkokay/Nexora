@@ -5,6 +5,7 @@ import { pageParamsOf, setPageParams } from "./pageNavigation";
 import ReadyReportsPage from "./ReadyReportsPage";
 import { CustomerReportsPage } from "./CustomerReportsPage";
 import { useWorkspaceSearch } from "./useWorkspaceSearch";
+import { CommandProvider } from "./commands/CommandProvider";
 
 vi.mock("./erpApi", () => ({ api: vi.fn() }));
 const read = vi.mocked(api);
@@ -69,10 +70,10 @@ describe("approved ready reports", () => {
   it("applies the exact customer to both live report query shapes and can clear it", async () => {
     setPageParams(balance.page, { customerId, customerTenant: tenant.id, customerLabel: "Kuzey Rulman" });
     setPageParams(aging.page, { customerId, customerTenant: tenant.id, customerLabel: "Kuzey Rulman", direction: "payables" });
-    const { unmount } = render(<CustomerReportsPage {...options} report="balances" />);
+    const { unmount } = render(<CommandProvider><CustomerReportsPage {...options} report="balances" /></CommandProvider>);
     await waitFor(() => expect(read.mock.calls.some(([url]) => url.includes("/balances?") && url.includes("customerId=" + customerId))).toBe(true));
     unmount();
-    render(<CustomerReportsPage {...options} report="aging" />);
+    render(<CommandProvider><CustomerReportsPage {...options} report="aging" /></CommandProvider>);
     await waitFor(() => expect(read.mock.calls.some(([url]) => url.includes("/aging?") && url.includes("customerId=" + customerId) && url.includes("direction=payables"))).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "Cari filtresini kaldır" }));
     await waitFor(() => expect(read.mock.calls.at(-1)?.[0]).not.toContain("customerId"));
