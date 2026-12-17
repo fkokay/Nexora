@@ -207,8 +207,11 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     if (draft.lines.some((line) => priceRequired && !priceAt(line))) {
       setError(tr("Her kalem için tahmini birim fiyatı girin.", "Enter the estimated unit price for each line.")); return;
     }
-    if (draft.lines.some((line) => priceAt(line) && !/^\d{0,14}(?:\.\d{1,4})?$/.test(priceAt(line)) || !Number.isFinite(Number(priceAt(line))))) {
-      setError(tr("Tahmini birim fiyat 0 veya daha büyük olmalı ve en fazla dört ondalık basamak içermelidir.", "Enter a non-negative estimated unit price with up to four decimal places.")); return;
+    if (draft.lines.some((line) => {
+      const value = priceAt(line);
+      return value !== "" && !/^(?:\d{1,14}(?:\.\d{1,4})?|\.\d{1,4})$/.test(value);
+    })) {
+      setError(tr("Tahmini birim fiyat negatif olamaz; en fazla 14 tam ve 4 ondalık basamak girin.", "Enter a non-negative estimated unit price with up to 14 whole and four fractional digits.")); return;
     }
     locked.current = true;
     setBusy(true);

@@ -63,7 +63,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   // The row the user chose (click, ↑/↓); never an implicit first row.
   const current = items.find((item) => item.id === selectedId);
   const listActive = !detail;
-  useCommerceDocumentWidgetsHidden(!listActive || !!editingRequest);
+  useCommerceDocumentWidgetsHidden(!listActive);
   const panel = useSalesListPanel<SalesRequestDetail>({
     active: listActive,
     token,
