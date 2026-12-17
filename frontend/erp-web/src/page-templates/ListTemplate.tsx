@@ -46,7 +46,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   /** A filter control at the leading edge does not move when its sidebar is opened. */
   fullWidthToolbar?: boolean;
   /** Keep the shared table (including on narrow screens) and place its Excel beside Filter. */
-  dockGridExcel?: boolean;
+  dockGridExcel?: boolean | "end";
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -128,8 +128,9 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       title="Filtre paneli" aria-expanded={filtersOpen} aria-controls={filterId} aria-description={filterCountDescription(reset?.count)} onClick={() => setFiltersOpen((open) => !open)}>
       <WorkspaceFilterGlyph count={reset?.count} />
     </button></span>}
-    {dockGridExcel && <div className="list-workspace-grid-excel" ref={setExcelHost} />}
+    {dockGridExcel === true && <div className="list-workspace-grid-excel" ref={setExcelHost} />}
     {toolbar}
+    {dockGridExcel === "end" && <div className="list-workspace-grid-excel" ref={setExcelHost} />}
   </div>;
   const spanToolbar = fullWidthToolbar && hasSidebarFilters;
   const drawBody = (toolbar?: ReactNode) => <>

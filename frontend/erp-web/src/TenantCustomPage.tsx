@@ -353,7 +353,7 @@ type PageRuntime = {
   inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void };
   depreciationRunPreview?: boolean;
   depreciationRunWorkspace?: boolean;
-  assignmentWorkspace?: boolean;
+  dockGridExcel?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
   states: Record<string, QueryState>;
@@ -2302,11 +2302,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           || component.id === "kayitliTablo" && depreciationQuery === "duranVarlik.amortisman.topluKayitli"
           || component.id === "gecmisTablosu" && depreciationQuery === "duranVarlik.amortisman.topluGecmis"
         );
-        const assignmentQuery = runtime.assignmentWorkspace && component.id === runtime.workspaceListId && typeof props.query === "string"
-          ? runtime.queryById[props.query] : undefined;
-        const assignmentExcel = assignmentQuery?.operation === "duranVarlik.zimmet.liste" ? {
-          allowed: runtime.rights.view === true && runtime.queryAllowed(assignmentQuery.id),
-          pending: !queried.ranWith || Object.entries(resolveQueryParameters(assignmentQuery, runtime.scope))
+        const dockedListQuery = runtime.dockGridExcel && component.id === runtime.workspaceListId
+          ? runtime.queryById[queryName] : undefined;
+        const dockedListExcel = dockedListQuery ? {
+          allowed: runtime.rights.view === true && runtime.queryAllowed(dockedListQuery.id),
+          pending: !queried.ranWith || Object.entries(resolveQueryParameters(dockedListQuery, runtime.scope))
             .some(([key, value]) => queried.ranWith?.[key] !== value),
         } : undefined;
         const salesRequestList = pageCode === "@sales-customer-requests" && component.id === "liste"
@@ -2359,7 +2359,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           hideFooter={!depreciationGrid && runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
           hideExportCommand={runtime.depreciationRunWorkspace}
-          dockWorkspaceExcel={assignmentExcel}
+          dockWorkspaceExcel={dockedListExcel}
           viewportEmptyMessage={depreciationGrid}
           rowActions={presentedRowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           registerVisibleColumns={workbench && idList(props.optionalColumns, 20).length > 0
@@ -3250,7 +3250,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const assignmentWorkspace = !previewId && !onCanvas && systemScreenKey === "fixed-asset-assignments"
     && (page.source === "standard" || page.source === "override") && !!listedComponent
     && queryDefinitions.some((query) => query.id === listedComponent.props?.query && query.operation === "duranVarlik.zimmet.liste");
-  const workspaceList = !previewId && !onCanvas && (page.source === "standard" || adaptDeliveryOverride || assignmentWorkspace)
+  const fixedAssetCategoryWorkspace = !previewId && !onCanvas && systemScreenKey === "fixed-asset-categories"
+    && (page.source === "standard" || page.source === "override") && listedComponent?.id === "liste"
+    && queryDefinitions.some((query) => query.id === listedComponent.props?.query && query.operation === "duranVarlik.kategori.listele");
+  const dockGridExcel = assignmentWorkspace || fixedAssetCategoryWorkspace;
+  const workspaceList = !previewId && !onCanvas && (page.source === "standard" || adaptDeliveryOverride || dockGridExcel)
     ? listedComponent : undefined;
   const standardWorkspace = workspaceList
     ? page.code === "@customers" ? "customers" : page.code === "@inventory-stock" ? "inventory-stock" : "standard-list"
@@ -5409,7 +5413,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       ? (row, opener) => userSelect(workspaceList.name!, row, () => setFactsSelection({ row, opener })) : undefined,
     depreciationRunPreview: !!freeLayout && !previewId && !onCanvas && tabKey === "fixed-asset-depreciation-run",
     depreciationRunWorkspace,
-    assignmentWorkspace,
+    dockGridExcel,
     filterBarFor: (filterBar) => {
       const model = filterBarModel(filterBar, states);
       if (!model) return null;
@@ -5543,10 +5547,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       const conditionDisabled = componentDisabled(button, runtime);
       const disabled = !action || blocked || !!gateReason || conditionDisabled || actionBusy;
       const reason = blocked ? NO_OPERATION_RIGHT : gateReason ?? (conditionDisabled ? disabledReasonOf(button, props, runtime) : "");
+      const categoryAdd = fixedAssetCategoryWorkspace && button.id === "yeni" && props.slot === "actions"
+        && props.actionType === "openDialog" && props.dialogId === "yeniDialog";
+      const Icon = BUTTON_ICONS[textValue(props.icon)] ?? (categoryAdd && !props.icon ? Plus : undefined);
       return {
         id: button.id, label: text || (workflowId ? "İş akışını başlat" : "Eylem"),
         kind,
-        icon: BUTTON_ICONS[textValue(props.icon)] ? createElement(BUTTON_ICONS[textValue(props.icon)], { size: 14, "aria-hidden": true }) : undefined,
+        icon: Icon && createElement(Icon, { size: 14, "aria-hidden": true }),
         disabled, disabledReason: reason || undefined, anchor: <AnchorMark id={button.id} />,
         run: (opener) => {
           if (disabled || !action) return;
@@ -6022,7 +6029,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
         titleControls={runtime.inventoryCategoryView && <InventoryCategoryViews tree={runtime.inventoryCategoryView.tree} onChange={runtime.inventoryCategoryView.change} />}
-        workspaceKind={standardWorkspace} dockGridExcel={runtime.assignmentWorkspace} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
+        workspaceKind={standardWorkspace} dockGridExcel={fixedAssetCategoryWorkspace ? "end" : runtime.dockGridExcel} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
         reportTotals={reportTotals} recordFacts={recordFacts} filterReset={(inputIds, metricTargets) => {
           const ids = [...new Set([...inputIds, ...metricTargets]
             .filter((id) => inputById[id]).map((id) => {
@@ -6082,7 +6089,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       {templateBar ? <>
         {templateCommands(runtime, {
           hide: runtime.inventoryCategoryView?.tree ? ["export", "print", "open", "delete"] : runtime.standardMeasureUnits ? ["open"]
-            : runtime.assignmentWorkspace && templateBar.props?.exportTable === list.id ? ["export"] : [],
+            : runtime.dockGridExcel && templateBar.props?.exportTable === list.id ? ["export"] : [],
           exportRequiresRows: listLayout.list[movementGridLayout] === true,
         })}
         <TemplateShellCommands barId={templateBar.id} pageButtons={pageButtons}>{listView}</TemplateShellCommands>
