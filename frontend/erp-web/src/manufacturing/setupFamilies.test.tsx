@@ -21,9 +21,14 @@ afterEach(() => { cleanup(); calls.length = 0; rows = []; });
 const renderPage = () => render(<CommandProvider><SetupFamiliesPage token="token" /></CommandProvider>);
 
 describe("manufacturing setup family definition", () => {
-  it("shows an in-list empty action and creates with the API body shape", async () => {
+  it("uses the sole grid-toolbar action on an empty list and creates with the API body shape", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Kurulum ailesi ekle" }));
+    const toolbar = within(await screen.findByRole("toolbar", { name: "Kurulum aileleri işlemleri" }));
+    expect(await screen.findByText("Henüz kurulum ailesi yok.")).toBeTruthy();
+    const create = toolbar.getByRole<HTMLButtonElement>("button", { name: "Yeni" });
+    await waitFor(() => expect(create.disabled).toBe(false));
+    expect(screen.getAllByRole("button", { name: "Yeni" })).toHaveLength(1);
+    fireEvent.click(create);
     const dialog = await screen.findByRole("dialog", { name: "Yeni kurulum ailesi" });
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Kod" }), { target: { value: "BOYA" } });
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Ad" }), { target: { value: "Boya grubu" } });
