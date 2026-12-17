@@ -1,4 +1,4 @@
-.manufacturing-capacity { min-inline-size: 0; color: var(--nx-text); }
+.manufacturing-capacity { --mcap-control-size: 40px; min-inline-size: 0; color: var(--nx-text); }
 
 .manufacturing-capacity .mcap-toolbar,
 .mcap-summary,
@@ -21,8 +21,8 @@
 .manufacturing-capacity .mcap-filter > :is(input, select, .searchable-record-trigger),
 .manufacturing-capacity .mcap-reset {
   box-sizing: border-box;
-  block-size: 36px;
-  min-block-size: 36px;
+  block-size: var(--mcap-control-size);
+  min-block-size: var(--mcap-control-size);
   min-inline-size: 0;
   max-inline-size: 100%;
   padding: 4px 9px;
@@ -119,6 +119,7 @@
 .mcap-loading { display: block; padding: 8px; color: var(--nx-muted); }
 
 @media (max-width: 670px) {
+  .manufacturing-capacity { --mcap-control-size: 44px; }
   .manufacturing-capacity .mcap-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .mcap-summary > div { flex-basis: 130px; padding-inline: 9px; }
   .mcap-summary dd { font-size: 18px; }
