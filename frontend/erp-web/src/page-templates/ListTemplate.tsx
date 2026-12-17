@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Ban, CheckCircle2, Eye, History, PlusCircle } from "lucide-react";
 import "./list-workspace.css";
+import "../foreign-trade/foreign-trade-case-workspace.css";
 import "../list-page/report-grid-summary.css";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, useListMode } from "./listResponsive";
@@ -175,7 +176,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       action.command === "hareketlerDugmesi" ? History : null;
     return Icon ? { ...action, icon: <Icon size={15} className="page-shell-action-icon" aria-hidden="true" /> } : action;
   }) : availableActions;
-  return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={workspace || undefined}>
+  return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={workspace || undefined} data-foreign-trade-case-list={tradeCases || undefined}>
     <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleControls || titleBadges.length > 0 ? <>{titleBadges.length > 0 && <span className="list-template-title-badges">{titleBadges.map(draw)}</span>}{titleControls}</> : undefined} actions={workspaceActions} {...commands}
       headerContent={headerSearch} groupedWorkspaceMenu={workspaceKind === "standard-list" ? undefined : workspace ? workspaceKind : undefined} renderBody={workspace ? drawBody : undefined}>{!workspace && drawBody()}
     </PageShell>

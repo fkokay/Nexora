@@ -1,0 +1,55 @@
+/* The approved standard case list keeps the shared grid and ERP chrome. */
+#root .app-shell [data-foreign-trade-case-list] {
+  --trade-control-height: 38px;
+  --trade-ink: #0a192f;
+  --trade-paper: #f8f9fa;
+  --trade-accent: #f6c23e;
+  --workspace-filter-ink: var(--trade-ink);
+}
+html[data-theme="dark"] #root .app-shell [data-foreign-trade-case-list] {
+  --trade-ink: var(--nx-text);
+  --trade-paper: var(--erp-surface);
+}
+#root .app-shell [data-foreign-trade-case-list] :is(.list-workspace-filters, .list-workspace-commands) {
+  background: var(--trade-paper);
+  box-shadow: none;
+}
+#root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filter-header h2 {
+  color: var(--trade-ink) !important;
+}
+#root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .nx-page-heading__title h1 {
+  font-size: clamp(20px, 1.8vw, 29px) !important;
+}
+#root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-filters :is(.workspace-filter-select-trigger, .searchable-record-trigger--ellipsis) {
+  box-sizing: border-box;
+  height: var(--trade-control-height) !important;
+  min-height: var(--trade-control-height) !important;
+}
+#root .app-shell [data-foreign-trade-case-list] .tenant-page-filter-hint {
+  display: block;
+  color: var(--nx-muted);
+  font-size: 11px !important;
+}
+#root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-commands :is(.page-shell-action, .page-shell-more > button) {
+  height: var(--trade-control-height) !important;
+  min-height: var(--trade-control-height) !important;
+  border-color: var(--nx-line) !important;
+  box-shadow: none !important;
+}
+#root .app-shell .tenant-custom-page[data-flat-standard-list] [data-foreign-trade-case-list] .list-workspace-commands .page-shell-action[data-command="new"]:not([aria-disabled="true"]) {
+  background: var(--trade-accent) !important;
+  border-color: var(--trade-accent) !important;
+  color: #0a192f !important;
+}
+@media (min-width: 1050px) {
+  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands {
+    justify-content: flex-end;
+    gap: 8px;
+    padding-inline: 8px;
+  }
+  #root .app-shell [data-foreign-trade-case-list] .list-workspace-commands .page-shell-bar {
+    flex: 0 1 auto;
+    width: auto;
+    column-gap: 8px;
+  }
+}
