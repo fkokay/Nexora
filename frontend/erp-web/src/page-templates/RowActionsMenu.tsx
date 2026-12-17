@@ -2,6 +2,7 @@ import { ChevronRight, Ellipsis, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { RowAction } from "../TenantCustomPage";
+import "./row-actions-menu.css";
 
 /**
  * Dar listede satır eylemleri tek "⋯" menüsünde toplanır. Menü yatay kayan tablonun kırpmasına takılmasın diye gövdeye
@@ -17,7 +18,7 @@ export function RowActionsMenu({ actions, row, label = "Satır işlemleri", menu
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const focusedSubmenu = useRef<string | null>(null);
-  const close = (refocus: boolean) => { setOpen(false); if (refocus) trigger.current?.focus(); };
+  const close = (refocus: boolean) => { setOpen(false); if (refocus) trigger.current?.focus({ preventScroll: true }); };
   useLayoutEffect(() => {
     if (!open || !trigger.current) return;
     const rect = trigger.current.getBoundingClientRect();
@@ -61,7 +62,7 @@ export function RowActionsMenu({ actions, row, label = "Satır işlemleri", menu
   }, [open, submenu]);
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    menu.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
     const outside = (event: MouseEvent) => {
       const target = event.target as Node;
       if (!menu.current?.contains(target) && !trigger.current?.contains(target)) setOpen(false);

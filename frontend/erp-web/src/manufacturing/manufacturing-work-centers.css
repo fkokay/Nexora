@@ -224,4 +224,3 @@ html[data-theme="dark"] #root .manufacturing-page.work-centers-v3 {
   #root .manufacturing-page.work-centers-v3 .work-centers-filter { display: none; }
   #root .manufacturing-page.work-centers-v3 .work-centers-layout { grid-template-columns: minmax(0, 1fr); }
 }
-
