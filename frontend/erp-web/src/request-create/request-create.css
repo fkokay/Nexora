@@ -68,15 +68,17 @@
 #root .nx-create-lines > .nx-document-lines-header { padding: 8px 14px; border-radius: var(--nx-radius-card) var(--nx-radius-card) 0 0; background: var(--create-band); }
 #root .nx-create-document h2 { margin: 0; color: var(--nx-text); font-size: 19px; line-height: 1.25; font-weight: 690; }
 #root .nx-create-document .nx-create-grid-scroll { min-width: 0; overflow-x: auto; }
-#root .nx-create-document .nx-create-grid { width: 100%; min-width: 565px; table-layout: fixed; border-collapse: collapse; }
+#root .nx-create-document .nx-create-grid { width: 100%; min-width: 670px; table-layout: fixed; border-collapse: collapse; }
 #root .nx-create-grid :is(th, td) { text-align: left; padding: 6px 10px; border: 1px solid var(--create-panel-line); }
 #root .nx-create-grid thead th { color: var(--nx-text); font-size: 14px; background: var(--create-band); }
 #root .nx-create-grid :is(th, td):first-child { border-left: 0; }
 #root .nx-create-grid :is(th, td):last-child { border-right: 0; }
 #root .nx-create-grid tbody tr:last-child td { border-bottom: 0; }
 #root .nx-create-grid .dd-ix { width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
-#root .nx-create-grid th:nth-child(2) { width: 54%; }
-#root .nx-create-grid .dd-num { width: 19%; text-align: right; font-variant-numeric: tabular-nums; }
+#root .nx-create-grid th:nth-child(2) { width: 40%; }
+#root .nx-create-grid .dd-num { width: 15%; text-align: right; font-variant-numeric: tabular-nums; }
+#root .nx-create-grid .dd-request-price { width: 22%; }
+#root .nx-create-grid :is(input:not(.searchable-record-validity), select, .searchable-record-trigger) { box-sizing: border-box; height: 38px; }
 #root .nx-create-grid .dd-num input { text-align: right; }
 #root .nx-create-grid .dd-menu { width: 44px; text-align: center; }
 #root .nx-create-grid tr td.dd-menu button { display: inline-flex; align-items: center; justify-content: center; color: var(--nx-muted); padding: 3px; }

@@ -174,7 +174,7 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
         <DetailContext title="Belge zinciri">
           <DetailChain items={[{ key: "self", code: editing.code, label: "Bu talep", kind: "Satış talebi", current: true }]} />
         </DetailContext>
-        <DetailContext title="Cari"><DetailKeyValues items={[{ label: "Unvan", value: editing.customerName }]} /></DetailContext>
+        <DetailContext title="Cari"><DetailKeyValues items={[{ label: "Unvan", value: editing.customerName || "—" }]} /></DetailContext>
       </> : undefined}
       mode={editing ? "edit" : "create"}
       busy={busy}

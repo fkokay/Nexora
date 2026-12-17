@@ -105,7 +105,8 @@ export default function SalesRequestRecordPage({ mode, token, tenantId, locale, 
       {canUpdate && <button type="button" className="secondary" disabled={!editable || busy}
         title={editable ? undefined : "Yalnızca henüz teklif hazırlanmamış açık talepler düzenlenebilir."}
         onClick={() => openSalesRequestRecord(id, "edit", page)}>Düzenle</button>}
-      {allowed("satis.teklif.olustur") && detail.status !== "Cancelled" && <button type="button" className="primary" disabled={busy}
+      {allowed("satis.teklif.olustur") && detail.status !== "Cancelled" && <button type="button" className="primary" disabled={busy || !detail.customerId}
+        title={!detail.customerId ? "Teklif hazırlamak için önce talebe müşteri seçin." : undefined}
         onClick={() => openWorkspacePage({ page: "sales-quote-document", params: { salesRequestId: id }, from: page, replace: false })}>Teklif hazırla</button>}
       {allowed("satis.talep.iptalEt") && editable && <button type="button" className="secondary danger" disabled={busy} onClick={() => void cancel()}>Talebi iptal et</button>}
     </>} />;

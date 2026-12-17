@@ -26,6 +26,7 @@ beforeEach(() => {
   window.addEventListener(OPEN_PAGE_EVENT, onOpen); window.addEventListener(CLOSE_PAGE_EVENT, onClose);
   api.mockImplementation(async (url: string, _token: string, init?: RequestInit) => {
     if (url === "/api/custom-pages/erp-operations") return { operations: ["satis.talep.olustur", "satinalma.talep.olustur"].map(name => ({ name, allowed: true })) };
+    if (url === "/api/settings/request-entry-policy") return { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false };
     if (init?.method === "POST") return { id: "saved", code: "ST-0001" };
     if (url === "/api/customers/c1") return { ...client, type: "Customer", isActive: true };
     if (url.startsWith("/api/customers/")) return { items: url.includes("type=Both") ? [] : [client] };
@@ -192,6 +193,8 @@ describe("full-page entry workflows", () => {
   it("purchase uses server numbering, project, alternate units and required custom fields; sends exactly once", async () => {
     render(getRequest("purchase"));
     await canSubmit();
+    expect(screen.getByRole("button", { name: /^Proje$/ }).classList.contains("searchable-record-trigger--ellipsis")).toBe(true);
+    expect(screen.getByRole("combobox", { name: "Satır 1: Birim" }).tagName).toBe("SELECT");
     await choose(/^Proje$/, /Montaj hattı/);
     await choose(/Satır 1: Stok/, /Dolum makinesi/);
     await screen.findByRole("option", { name: "PAK (×5)" });
@@ -205,6 +208,55 @@ describe("full-page entry workflows", () => {
     expect(posts()[0][0]).toBe("/api/purchasing/requests/");
     expect(body()).not.toHaveProperty("code");
     expect(body()).toMatchObject({ projectId: "p1", description: "Montaj planı", lines: [{ stockItemId: "s1", quantity: 3, unitCode: "PAK" }], customFields: { acil: "true" } });
+  });
+
+  it("allows a sales request without a customer or price only when its company allows it", async () => {
+    const respond = api.getMockImplementation()!;
+    api.mockImplementation((url, ...args) => url === "/api/settings/request-entry-policy"
+      ? Promise.resolve({ ...{ salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false }, salesCustomerRequired: false }) : respond(url, ...args));
+    render(getRequest("sales"));
+    await canSubmit();
+    await choose(/Satır 1: Stok/, /Dolum makinesi/);
+    fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(body().customerId).toBeNull();
+    expect(body().lines[0]).not.toHaveProperty("estimatedUnitPrice");
+  });
+
+  it("enforces supplier and estimated price independently from sales and sends explicit zero", async () => {
+    const respond = api.getMockImplementation()!;
+    api.mockImplementation((url, ...args) => url === "/api/settings/request-entry-policy"
+      ? Promise.resolve({ ...{ salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false }, purchaseSupplierRequired: true, purchaseEstimatedUnitPriceRequired: true }) : respond(url, ...args));
+    render(getRequest("purchase"));
+    await canSubmit();
+    const purchase = screen.getByRole("form", { name: "Yeni satınalma talebi" });
+    await choose(/Satır 1: Stok/, /Dolum makinesi/);
+    fireEvent.submit(purchase);
+    expect(await screen.findByText("Tedarikçi seçilmelidir.")).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+    await choose(/^Tedarikçi/, /Rota Makine/);
+    fireEvent.submit(purchase);
+    expect(await screen.findByText("Her kalem için tahmini birim fiyatı girin.")).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+    expect(input(/Satır 1: Tahmini birim fiyat/).hasAttribute("required")).toBe(true);
+    fireEvent.change(input(/Satır 1: Tahmini birim fiyat/), { target: { value: "0" } });
+    fireEvent.change(input(/Açıklama/), { target: { value: "Montaj planı" } });
+    fireEvent.change(input(/Acil/), { target: { value: "true" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(body()).toMatchObject({ preferredSupplierId: "c1", lines: [{ estimatedUnitPrice: 0 }] });
+    expect(api.mock.calls.some(([url]) => url.startsWith("/api/customers/?type=Supplier"))).toBe(true);
+  });
+
+  it("blocks writes rather than guessing when the company's request policy is unavailable", async () => {
+    const respond = api.getMockImplementation()!;
+    api.mockImplementation((url, ...args) => url === "/api/settings/request-entry-policy"
+      ? Promise.reject(new Error("Unavailable")) : respond(url, ...args));
+    render(getRequest("sales"));
+    await screen.findByText("Firma talep ayarları yüklenemedi.");
+    expect((screen.getByRole("button", { name: "Gönder" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(screen.getByRole("form", { name: "Yeni satış talebi" }));
+    expect(posts()).toHaveLength(0);
   });
 
   it("contract creates a draft with the tenant lookup and currency-matched optional source, never a stock grid", async () => {

@@ -8498,6 +8498,7 @@ function PurchasingPanel({
                   { label: "Talep tarihi", value: formatDate(requestDetail.requestDate) },
                   { label: "İhtiyaç tarihi", value: requestDetail.neededByDate ? formatDate(requestDetail.neededByDate) : "İhtiyaç tarihi belirtilmedi" },
                   { label: "Talep sahibi", value: requestDetail.requestedByName || "—" },
+                  { label: "Tedarikçi", value: requestDetail.preferredSupplierName || "—" },
                   requestDetail.reviewedByName && requestDetail.status !== "Submitted"
                     ? { label: requestDetail.status === "Rejected" ? "Reddeden" : "Onaylayan", value: requestDetail.reviewedByName }
                     : { label: "Kalem", value: requestDetail.lines.length },
@@ -8507,12 +8508,13 @@ function PurchasingPanel({
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={requestDetail.lines.length} />} />
               <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
-                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 108]} minimumColumnWidths={[44, 176, 94]} gridId="purchase-request-detail-lines" key={requestDetail.id} hideSearch hideFilters aria-label="Talep satırları">
+                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 108, 156]} minimumColumnWidths={[44, 176, 94, 132]} gridId="purchase-request-detail-lines" key={requestDetail.id} hideSearch hideFilters aria-label="Talep satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
                       <th>Stok</th>
                       <th className="dd-num">Miktar</th>
+                      <th className="dd-num">Tahmini birim fiyat</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -8526,6 +8528,7 @@ function PurchasingPanel({
                         <td className="dd-num">
                           <span>{formatQuantity(line.quantity)}</span> <span>{line.unitCode}</span>
                         </td>
+                        <td className="dd-num">{line.estimatedUnitPrice == null ? "—" : <>{formatQuantity(line.estimatedUnitPrice)} / {line.estimatedPriceUnitCode || line.unitCode}</>}</td>
                       </tr>
                     ))}
                   </tbody>

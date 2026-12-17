@@ -52,7 +52,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
       variant="detail"
       title="Satış talebi"
       code={detail.code}
-      subtitle={detail.customerName}
+      subtitle={detail.customerName || "Müşteri belirtilmedi"}
       status={salesRequestStatus(detail.status)}
       meta={<span>{formatRequestDate(detail.requestDate)}</span>}
       statusFlow={<SalesRequestFlow status={detail.status} />}
@@ -99,7 +99,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
         <DetailInfoGrid
           label="Talep bilgileri"
           items={[
-            { label: "Para birimi", value: detail.currencyCode },
+            { label: "Para birimi", value: detail.currencyCode || "—" },
             { label: "İhtiyaç tarihi", value: formatRequestDate(detail.neededByDate) },
             { label: "Teklif", value: detail.quotes.length },
             { label: "Oluşturma", value: formatRequestDate(detail.createdAt.slice(0, 10)) },
@@ -115,18 +115,19 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
       <div className="dd-box">
         <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={detail.lines.length} />} />
         <div className="dd-lines-wrap nx-record-grid-frame tenant-page-embedded-grid">
-          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 108, 136]} minimumColumnWidths={[44, 176, 94, 110]} gridId="customer-request-detail-lines" key={detail.id} hideSearch hideFilters aria-label="Talep satırları">
+          <AdvancedDataGrid className="dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 108, 156, 136]} minimumColumnWidths={[44, 176, 94, 132, 110]} gridId="customer-request-detail-lines" key={detail.id} hideSearch hideFilters aria-label="Talep satırları">
             <thead>
               <tr>
                 <th className="dd-ix">#</th>
                 <th>Stok</th>
                 <th className="dd-num">Miktar</th>
+                <th className="dd-num">Tahmini birim fiyat</th>
                 <th>Teklif</th>
               </tr>
             </thead>
             <tbody>
               {detail.lines.length === 0 && (
-                <tr><td colSpan={4} className="dd-empty">Satır yok.</td></tr>
+                <tr><td colSpan={5} className="dd-empty">Satır yok.</td></tr>
               )}
               {detail.lines.map((line) => (
                 <tr key={line.lineNumber}>
@@ -141,6 +142,7 @@ export function SalesRequestDetailSurface({ detail, error, notice, onDismissErro
                       <small><span>{formatRequestQuantity(line.enteredQuantity)}</span> <span>{line.enteredUnitCode}</span></small>
                     )}
                   </td>
+                  <td className="dd-num">{line.estimatedUnitPrice == null ? "—" : <>{formatRequestQuantity(line.estimatedUnitPrice)} / {line.enteredUnitCode || line.unitCode}</>}</td>
                   <td>
                     {line.quoteCodes?.length
                       ? line.quoteCodes.map((code, index) => <span key={code}>{index > 0 && ", "}{quoteLink(code)}</span>)

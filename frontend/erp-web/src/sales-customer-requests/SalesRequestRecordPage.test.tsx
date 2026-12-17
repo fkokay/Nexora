@@ -33,6 +33,7 @@ beforeEach(() => {
   opened.length = 0;
   window.addEventListener(OPEN_PAGE_EVENT, onOpen);
   vi.mocked(api).mockImplementation(async (url, _token, init) => {
+    if (url === "/api/settings/request-entry-policy") return { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false } as never;
     if (init?.method && init.method !== "GET") {
       writes.push({ url, method: init.method, body: JSON.parse(String(init.body)) });
       return record as never;
