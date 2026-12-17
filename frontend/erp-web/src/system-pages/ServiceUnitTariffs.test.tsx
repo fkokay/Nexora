@@ -154,7 +154,7 @@ describe("service tariff placement", () => {
     expect(await screen.findByRole("region", { name: "Hizmet tarifeleri" }, T)).toBeTruthy();
     await screen.findByRole("textbox", { name: "Saat alış fiyatı" }, T);
     change("Saat alış fiyatı", "13,42");
-    fireEvent.click(screen.getByRole("tab", { name: "Lojistik ve muhasebe" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Muhasebe" }));
     expect(screen.queryByRole("region", { name: "Hizmet tarifeleri" })).toBeNull();
     fireEvent.click(pricing);
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Saat alış fiyatı" }).value).toBe("13,42");
