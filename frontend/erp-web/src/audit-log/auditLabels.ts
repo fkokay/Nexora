@@ -338,6 +338,7 @@ const actionVerbs: Record<string, string> = {
   "created-from-quote": "tekliften oluşturuldu",
   "created-from-request": "talepten oluşturuldu",
   deactivated: "devre dışı bırakıldı",
+  "default-changed": "varsayılanı değiştirildi",
   decided: "karara bağlandı",
   deleted: "silindi",
   "delivery-date-updated": "teslim tarihi güncellendi",
