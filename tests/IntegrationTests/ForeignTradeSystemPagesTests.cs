@@ -376,6 +376,8 @@ public sealed class ForeignTradeSystemPagesTests
         var menu = components.OfType<JsonObject>().Single(item => (string)item["id"]! == "komutlar")["props"]!["moreButtons"]!.AsArray();
         menu.RemoveAt(menu.Count - 1);
         menu.RemoveAt(menu.Count - 1);
+        var plan = Assert.Single(menu, item => (string?)item == "planlaDugmesi");
+        menu.Remove(plan);
         menu.Add("planlaDugmesi");
 
         Assert.True(SystemPageUpdates.TryApply(update, definition, copy));
@@ -427,7 +429,10 @@ public sealed class ForeignTradeSystemPagesTests
         var live = (await client.GetFromJsonAsync<JsonElement>("/api/custom-pages/erp-operations")).GetProperty("operations")
             .EnumerateArray().ToDictionary(x => x.GetProperty("name").GetString()!, x => JsonNode.Parse(x.GetRawText())!);
         var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "frontend", "erp-web", "src", "system-pages", fixtureFile)))!["operations"]!.AsArray();
-        var used = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).Distinct().Order(StringComparer.Ordinal);
+        var queries = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!);
+        // The v6 list gates the programmatic Cari popup and the embedded create/edit dialogs against these catalog entries.
+        var runtime = key == "foreign-trade" ? new[] { "cari.listele", "disTicaret.dosya.olustur", "disTicaret.dosya.guncelle" } : [];
+        var used = queries.Concat(runtime).Distinct().Order(StringComparer.Ordinal);
         Assert.Equal(used, fixture.Select(x => (string)x!["name"]!).Order(StringComparer.Ordinal));
         foreach (var operation in fixture)
             Assert.True(JsonNode.DeepEquals(live[(string)operation!["name"]!], operation), (string)operation["name"]!);

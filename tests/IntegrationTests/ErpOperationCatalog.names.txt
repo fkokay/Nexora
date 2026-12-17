@@ -12,6 +12,7 @@ cari.dovizler
 cari.ekstre
 cari.fiyatListeleri
 cari.getir
+cari.grup.guncelle
 cari.gruplar
 cari.guncelle
 cari.ilceler
