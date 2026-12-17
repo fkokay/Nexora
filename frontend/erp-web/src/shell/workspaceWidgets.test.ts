@@ -33,6 +33,11 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("settings", { id, mode: "view" }, { kind: "published-page" })).toBe(false);
   });
 
+  it("keeps period depreciation full width without stripping widgets from the custody list", () => {
+    expect(workspacePageUsesWidgets("fixed-asset-depreciation-run", {}, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("fixed-asset-assignments", {}, { kind: "published-page" })).toBe(true);
+  });
+
   it("hides widgets only for the matching standard customer overview in read-only mode", () => {
     const overview = { kind: "customer-overview", id } as const;
     expect(workspacePageUsesWidgets("customer-create", { customerId: id, mode: "view" }, overview)).toBe(false);

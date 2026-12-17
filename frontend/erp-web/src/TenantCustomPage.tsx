@@ -9,6 +9,7 @@ import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid
 import { BooleanCell } from "./list-page/BooleanCell";
 import { SalesRequestCustomerFilterField, adaptSalesRequestCustomerFilter, salesRequestCustomerFilter } from "./system-pages/salesRequestCustomerFilter";
 import { AssignmentField, useAssignmentFilterOptions } from "./system-pages/AssetAssignmentFilters";
+import "./system-pages/depreciation-run-workspace.css";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
 import { SalesRequestRecordFacts, type FactsQuery } from "./sales-customer-requests/components/SalesRequestRecordFacts";
@@ -302,6 +303,7 @@ type PageRuntime = {
   inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void };
   compactPurchaseReceipt?: boolean;
   depreciationRunPreview?: boolean;
+  depreciationRunWorkspace?: boolean;
   scope: PageScope;
   setActiveTabLabel: (label: string) => void;
   states: Record<string, QueryState>;
@@ -2202,6 +2204,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
         const compactDocumentLines = runtime.compactCommerceDetail && commerceDetailLines.has(component.id);
+        const depreciationGrid = runtime.depreciationRunWorkspace && ["kaydedilecekTablo", "atlananTablo", "kayitliTablo", "gecmisTablosu"].includes(component.id);
         const salesRequestList = pageCode === "@sales-customer-requests" && component.id === "liste"
           && runtime.queryById[queryName]?.operation === "satis.talep.listele";
         // Decorate existing actions after evaluating their catalog, row and permission rules.
@@ -2213,7 +2216,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery) } : embeddedGridRefresh ? { refresh: embeddedGridRefresh, keepExport: !addressGridRefresh, leading: addressGridAction, hideHeading: !!addressGridRefresh, fillViewport: !!addressGridRefresh } : undefined}
-          recordGridFrame={!workbench && runtime.recordGridFrame}
+          recordGridFrame={!workbench && (runtime.recordGridFrame || depreciationGrid)}
           countInHeading={compactReceiptLines} wrapToolbarTools={compactReceiptLines}
           cellLeading={stockWorkspace && runtime.rights.view === true ? (code, row) => code === "balance.name"
             ? <StockListThumbnail token={token} itemId={textValue(row["stockItem.id"] ?? resolvePath(row, "stockItem.id") ?? row["balance.stockItemId"])} />
@@ -2236,10 +2239,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             runtime.selectMany(tableName, selectedRows);
           } : undefined}
           onBulkSelectionChange={workspaceKind && bulkDelete ? runtime.setWorkspaceBulkSelection : undefined} paging={paging}
-          hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
+          hideFooter={!depreciationGrid && runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
+          hideExportCommand={runtime.depreciationRunWorkspace}
           rowActions={presentedRowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
-          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
+          valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
@@ -4992,9 +4996,15 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     return slot === "dialog" ? [component.id, ...children] : children;
   })) : undefined;
   const freeMembers = freeLayout ? new Map(freeLayout.blocks.map((entry) => [entry.block.id, entry.members])) : null;
+  const depreciationRunWorkspace = !!freeLayout?.tabsComponent && !previewId && !onCanvas
+    && page.source === "standard" && page.code === "@fixed-asset-depreciation-run"
+    && queryById.onizleme?.operation === "duranVarlik.amortisman.topluOnizleme";
   const freeBlocks: PageRuntime["free"] = freeMembers ? {
     blockIds: new Set(freeMembers.keys()),
-    block: (component, title, renderMember) => <FreeSection block={component} title={title} members={freeMembers.get(component.id) ?? []} render={renderMember} />,
+    block: (component, title, renderMember) => depreciationRunWorkspace && ["kaydedilecekBlok", "atlananBlok", "kayitliBlok", "gecmisBlok"].includes(component.id)
+      ? <div className="depreciation-run-grid" key={component.id}>{(freeMembers.get(component.id) ?? []).map((member) =>
+        renderMember(member.id === "kaydedilecekTablo" ? { ...member, props: { ...member.props, emptyText: "Kaydedilecek amortisman satırı bulunmuyor." } } : member))}</div>
+      : <FreeSection block={component} title={title} members={freeMembers.get(component.id) ?? []} render={renderMember} />,
   } : undefined;
   const isNewRecord = !recordParam || (pageParams[recordParam] ?? "").trim() === "";
   const recordBlocks = recordLayout ? recordBlockRuntime(recordLayout, isNewRecord, queryDefinitions, (id) => states[queryNames[id]], page.name) : undefined;
@@ -5087,6 +5097,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     openWorkspaceRecordFacts: factsAvailable && workspaceList?.name && rights.view === true
       ? (row, opener) => userSelect(workspaceList.name!, row, () => setFactsSelection({ row, opener })) : undefined,
     depreciationRunPreview: !!freeLayout && !previewId && !onCanvas && tabKey === "fixed-asset-depreciation-run",
+    depreciationRunWorkspace,
     filterBarFor: (filterBar) => {
       const model = filterBarModel(filterBar, states);
       if (!model) return null;
@@ -5346,6 +5357,60 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     </div>;
   }
   if (freeLayout && runtime) {
+    if (depreciationRunWorkspace && freeLayout.tabsComponent) {
+      const tab = freeLayout.tabsComponent;
+      const renderSlot = (component: ComponentDefinition) => renderComponent(component, page.forms ?? [], token, page.code, runtime);
+      const metrics: [string, unknown, ColumnFormat][] = [
+        ["Kaydedilecek", resolvePath(runtime.scope, "onizleme.rowCount"), "number"],
+        ["Atlanacak", resolvePath(runtime.scope, "atlanan.rowCount"), "number"],
+        ["Zaten kayıtlı", resolvePath(runtime.scope, "kayitli.rowCount"), "number"],
+        ["Toplam tutar", resolvePath(runtime.scope, "onizleme.meta.totals.amountBase"), "money"],
+      ];
+      const tableId = activeTabLabel === "Atlanacak" ? "atlananTablo" : activeTabLabel === "Zaten kayıtlı" ? "kayitliTablo"
+        : activeTabLabel === "Çalıştırma geçmişi" ? "gecmisTablosu" : "kaydedilecekTablo";
+      const table = runtime.tableById[tableId];
+      const query = table && typeof table.props?.query === "string" ? runtime.queryById[table.props.query] : undefined;
+      const state = query ? runtime.states[query.name] : undefined;
+      const parametersMatch = query && state?.ranWith && Object.entries(resolveQueryParameters(query, runtime.scope))
+        .every(([key, value]) => Object.is(value, state.ranWith?.[key]));
+      const mayExport = !!parametersMatch && !!state?.ran && !state.loading && !state.error && state.rows.length > 0;
+      const exportVisible: ShellAction = { id: "depreciation-excel", command: "export", label: "Excel", kind: "normal",
+        disabled: !mayExport, disabledReason: "Aktarılacak satır yok.",
+        run: () => {
+          if (!mayExport || !state || !table) return;
+          const columns = stringList(table.props?.columns);
+          const labels = pairMap(table.props?.columnLabels);
+          const exportColumns = state.columns.map((column) => ({ ...column, label: labels[column.code] || column.label }));
+          const title = textValue(table.props?.title).trim() || "Dönem amortismanı";
+          void downloadXlsx("donem-amortismani.xlsx", title, exportRows(exportColumns, state.rows, columns))
+            .then(() => { if (table.props?.paging === "server") setActionStatus({ tone: "warning", text: `Yalnız görünen sayfa aktarıldı (${state.rows.length} satır).` }); })
+            .catch(() => setActionStatus({ tone: "error", text: "Excel dosyası oluşturulamadı." }));
+        } };
+      const pageButtons = shellActionsFor(withoutBarButtons(freeLayout.actions, runtime), runtime, (button) => button.id === "amortismanKaydet",
+        undefined, undefined, (button) => button.id !== "amortismanKaydet");
+      const parameters = pageButtons.find((button) => button.id === "parametreleriAc");
+      const buttons = pageButtons.filter((button) => button.id !== "parametreleriAc");
+      const blockingReason = textValue(resolvePath(runtime.scope, "onizleme.meta.blockingReason"));
+      const noEligibleRows = blockingReason === "Bu döneme kadar kaydedilecek amortisman yok.";
+      const blockingComponent = runtime.topLevelById.engeller;
+      const tabs = { ...tab, props: { ...tab.props, tabs: stringList(tab.props?.tabs).map((entry) => entry.replace("=ozetBlok,", "=")) } };
+      const body = <>
+        <dl className="depreciation-run-summary" aria-label="Amortisman özeti">{metrics.map(([label, value, format]) =>
+          <div key={label}><dt>{label}</dt><dd>{value == null ? "—" : formatCell(value, format)}</dd></div>)}</dl>
+        {noEligibleRows ? <p className="depreciation-run-notice" role="status"><Info size={16} aria-hidden="true" />{blockingReason}</p> : blockingComponent ? renderSlot(blockingComponent) : null}
+        {renderSlot(tabs)}
+        {freeLayout.dialogs.map(renderSlot)}
+      </>;
+      return <div className="free-template-page depreciation-run-workspace" ref={contentRef}>
+        <FreeTemplate layout={freeLayout} render={renderSlot} title={pageTitle || page.name} crumbs={[]} actions={[...buttons, exportVisible]}
+          commands={parameters ? { menu: [{ ...parameters, run: () => parameters.run() }], moreMenuHidden: false } : undefined}
+          reportBody={body} notices={<>
+            {viewModeStrip}
+            {actionStatus && <div className={`tenant-page-action-status is-${actionStatus.tone}`} role={actionStatus.tone === "error" ? "alert" : "status"}>{actionStatus.text}</div>}
+            {usesOperations && erpOperations.error && <QueryError message={`ERP işlem kataloğu yüklenemedi: ${erpOperations.error}`} />}
+          </>} />
+      </div>;
+    }
     const inlineReport = templateBar && !previewId && !onCanvas && page.source === "standard"
       ? inlineReportOf(freeLayout, components, queryDefinitions, templateBar)
       : null;

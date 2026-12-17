@@ -21,12 +21,13 @@ const standard = JSON.parse(readFileSync(resolve(process.cwd(), '../../src/Hosts
 const harness = createHarness(KEY, catalog);
 const runId = '77777777-0000-0000-0000-000000000001';
 const assetId = '77777777-0000-0000-0000-000000000002';
-const blockedReason = 'Önizleme: işlenecek amortisman yok.';
+const blockedReason = 'Önizleme: dönem muhasebe kaydına kapalı.';
 const emptyText = 'Bu döneme kadar kaydedilecek amortisman yok.';
-const respond = (populated: boolean) => (path: string, method: string, url: string) => {
+const emptyGridText = 'Kaydedilecek amortisman satırı bulunmuyor.';
+const respond = (populated: boolean, block = blockedReason) => (path: string, method: string, url: string) => {
   if (method !== 'GET') return undefined;
   if (path === '/api/fixed-assets/depreciation-runs/preview') return {
-    canPost: populated, blockingReason: populated ? null : blockedReason,
+    canPost: populated, blockingReason: populated ? null : block,
     toPost: populated ? [{ assetId, assetCode: 'DV-01', name: 'Montaj masası', category: 'Makineler',
       periods: ['2026-11-01'], months: 1, amountBase: 125, netBookAfterBase: 1000 }] : [],
     skipped: [{ assetId, assetCode: 'DV-02', name: 'El aleti', reason: 'FullyDepreciated', detail: 'Atlama gerekçesi korunuyor.' }],
@@ -67,19 +68,28 @@ describe('Toplu dönem amortismanı standart tanımı', () => {
     });
     expect(components.get('engeller')?.props).toMatchObject({ variant: 'danger' });
   });
-  it('omits only the empty preview pager and keeps the reason, the skipped detail and server history paging', async () => {
-    harness.setup(respond(false));
-    const empty = await screen.findByText(emptyText, {}, T);
+  it('uses a full-width empty grid and an informational notice, with skipped detail and server history paging intact', async () => {
+    harness.setup(respond(false, emptyText));
+    const empty = await screen.findByText(emptyGridText, {}, T);
     const grid = empty.closest('.advanced-grid')!;
-    expect(grid.querySelector('.advanced-grid-footer')).toBeNull();
-    expect(within(grid as HTMLElement).queryByRole('button', { name: 'Sonraki' })).toBeNull();
-    expect(await screen.findByText(blockedReason, {}, T)).toBeTruthy();
+    expect(grid.querySelector('.advanced-grid-footer')).toBeTruthy();
+    expect(screen.getByText(emptyText).getAttribute('role')).toBe('status');
+    expect((screen.getByRole('button', { name: /^Amortismanı kaydet/ }) as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Kaydedilecek 0', 'Atlanacak 1', 'Zaten kayıtlı 0', 'Çalıştırma geçmişi 41',
+    ]), T);
     fireEvent.click(screen.getByRole('tab', { name: /^Atlanacak/ }));
     expect(await screen.findByText('Atlama gerekçesi korunuyor.', {}, T)).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: /^Çalıştırma geçmişi/ }));
     expect(await screen.findByText(/Sayfa 1 \/ 2/, {}, T)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sonraki' }));
     await waitFor(() => expect(harness.gets('/api/fixed-assets/depreciation-runs').some(x => x.url.includes('page=2'))).toBe(true), T);
+    expect(harness.writes()).toEqual([]);
+  });
+
+  it('still presents a real posting block as an error from the standard definition', async () => {
+    harness.setup(respond(false));
+    expect((await screen.findByText(blockedReason, {}, T)).closest('.is-danger, [role="alert"]')).toBeTruthy();
     expect(harness.writes()).toEqual([]);
   });
 
