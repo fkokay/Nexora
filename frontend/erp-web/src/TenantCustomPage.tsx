@@ -69,6 +69,7 @@ import { activeStepIndex, stepLabels, StepsIndicator } from "./custom-page/Steps
 import { RecordHeader, recordHeaderFields, templateText } from "./custom-page/RecordHeader";
 import { assignmentsValid, resolveAssignments } from "./custom-page/setInputAction";
 import { toIsoDateTime, toLocalInputText } from "./custom-page/dateTimeInput";
+import { EmployeeFilterPicker } from "./system-pages/EmployeeFilterPicker";
 import { LookupInput, lookupCandidates, lookupOptions, lookupOptionsWithValue, staticLookupOptions, type LookupOption } from "./custom-page/LookupInput";
 import { PagedTableFooter } from "./custom-page/PagedTableFooter";
 import { blockedInPreview, PREVIEW_ERP_WRITE_BLOCKED, PREVIEW_WRITE_WARNING, runWriteAction } from "./custom-page/writeAction";
@@ -514,6 +515,7 @@ type PageRuntime = {
   /** Sorgunun bağlı ERP işlemine katalog izni var mı (`allowed`); SQL sorgusu ve katalog yüklenmeden önce true. */
   paymentTermEditAllowed?: boolean;
   queryAllowed: (queryId: string) => boolean;
+  hrLeaveEmployeeFilter?: boolean;
   operationAllowed: (operation: string) => boolean;
   /** İşlem Çubuğu `formDialog` (kayıt penceresi); yoksa null. */
   formDialog: {
@@ -1600,6 +1602,13 @@ function renderPageInput(component: ComponentDefinition, boundProps: Record<stri
   // An unmodified primary country means the real Türkiye default; only the district needs a province first.
   const addressPrerequisite = runtime?.customerCardStandard && component.id === "ilce" && !textValue(runtime.inputValues.il).trim()
     ? "Önce il seçin." : undefined;
+  if (runtime?.hrLeaveEmployeeFilter && component.id === "personelSecimi"
+    && props.inputType === "lookup" && props.optionsQuery === "suzgecPersonelleri") {
+    return <EmployeeFilterPicker key={component.id} inputId={`page-input-${component.id}`} label={textValue(props.label)}
+      value={textValue(runtime.inputValues[component.id])} placeholder={textValue(props.placeholder)}
+      disabled={componentDisabled(component, runtime) || !runtime.queryAllowed("suzgecPersonelleri")}
+      lookup={runtime.lookupFor(component, props)} />;
+  }
   if (runtime?.stockLedgerChart && props.inputType === "text" && isStockLedgerCode(component.id)) {
     const chart = runtime.stockLedgerChart;
     const disabled = componentDisabled(component, runtime) || !chart.editable;
@@ -1743,13 +1752,14 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
     case "label": return <p key={component.id} className="tenant-page-text tenant-page-label" style={style}>{text}</p>;
     case "input": return runtime?.ownedInputs.has(component.id) ? null : renderPageInput(component, props, style, runtime);
     case "formCard": {
-      const columns = props.columns === 1 || props.columns === 3 ? props.columns : 2;
+      const leaveFilterForm = runtime?.hrLeaveEmployeeFilter && component.id === "suzgecSecimleri";
+      const columns = leaveFilterForm ? 1 : props.columns === 1 || props.columns === 3 ? props.columns : 2;
       const customerBank = component.id === "muhasebeKarti" ? runtime?.customerBank : undefined;
       const bank = customerBank?.access.state.phase !== "legacy" ? customerBank : undefined;
       const owned = runtime ? idList(props.inputs).filter((id) => !bank || !["bankaAdi", "subeKodu", "iban"].includes(id))
         .map((id) => runtime.inputById[id]).filter((input): input is ComponentDefinition => Boolean(input)) : [];
       const changes = runtime && props.trackChanges === true ? runtime.cardChanges(component) : 0;
-      const inline = props.layout === "inline";
+      const inline = !leaveFilterForm && props.layout === "inline";
       const stockEditorFields = runtime?.stockEditorStandard === true && !inline
         && ["fiyatKarti", "vergiKarti", "lojistikKarti"].includes(component.id);
       const currency = runtime?.inputValues.fiyatParaBirimi;
@@ -1758,7 +1768,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
       const wideCells = runtime?.record ? owned.map((input) => input.props?.multiline === true && textValue(input.props?.inputType, "text") === "text") : undefined;
       // Bütün alanları salt okunur kart (görüntüleme ekranı): alanlar kutu değil düz değer olarak çizilir.
       const readOnlyCard = owned.length > 0 && owned.every((input) => input.props?.readOnly === true);
-      const card = <FormCard key={component.id} title={bank ? "Muhasebe" : title} columns={bank ? 2 : columns} style={style} meta={changes > 0 && !runtime?.customerCardStandard ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
+      const card = <FormCard key={component.id} title={leaveFilterForm ? "" : bank ? "Muhasebe" : title} columns={bank ? 2 : columns} style={style} meta={changes > 0 && !runtime?.customerCardStandard ? `${changes} değişiklik` : undefined} inline={inline} wideCells={wideCells} readOnly={readOnlyCard} fieldStyle={runtime?.standardFormFields && !inline && !readOnlyCard && props.slot !== "above" ? "standard" : undefined}>
         {owned.map((input) => {
           const bound = bindProps(input.props ?? {}, runtime!.scope);
           if (!runtime?.record) return renderPageInput(input, bound, {}, runtime, inline);
@@ -4196,6 +4206,8 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const currentValue = textValue(inputValues[component.id]);
     return filterOptionRows(state, component.props?.optionsWhen, scope, (row) => currentValue !== "" && displayText(row[valueColumn]) === currentValue);
   };
+  const hrLeaveEmployeeFilter = !previewId && !onCanvas && page.source === "standard" && page.code === "@hr-leave-requests"
+    && queryById.suzgecPersonelleri?.operation === "ik.personel.listele";
   const lookupFor = (component: ComponentDefinition, props: Record<string, unknown>): LookupBinding => {
     const optionsId = typeof props.optionsQuery === "string" ? props.optionsQuery : "";
     const optionsState = optionsId ? states[queryNames[optionsId]] : undefined;
@@ -4214,8 +4226,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const search = lookupState[id]?.search ?? "";
     // Keep stale choices from being selected during a popup search or the reset on reopening.
     const isCustomerParentPicker = customerCardStandard && id === "anaFirma";
-    const isPickerSearchPending = (component[customerLedgerPresentation] === "picker" || isCustomerParentPicker) && serverSearch && !optionsState?.error
-      && (!optionsState?.ran || textValue(optionsState.ranWith?.q).trim() !== search.trim());
+    const isHrLeavePicker = hrLeaveEmployeeFilter && id === "personelSecimi" && optionsId === "suzgecPersonelleri";
+    const isPickerSearchPending = (component[customerLedgerPresentation] === "picker" || isCustomerParentPicker || isHrLeavePicker)
+      && serverSearch && !optionsState?.error && (!optionsState?.ran || textValue(optionsState.ranWith?.q).trim() !== search.trim());
     const customerCard = customerCardStandard && (isCustomerParentPicker || id === "cariGrubu") ? states[queryNames.kart]?.rows[0] : undefined;
     const cardRelationId = textValue(isCustomerParentPicker ? customerCard?.parentCompanyId : customerCard?.groupId);
     const cardRelationName = textValue(isCustomerParentPicker ? customerCard?.parentCompanyName : customerCard?.groupName);
@@ -5455,6 +5468,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     gridFor, blockFor, cardChanges, componentErrorIds, requestCloseDialog, isDirty, startNew,
     paymentTermEditAllowed: erpOperations.operations?.get("tanim.vade.guncelle")?.allowed === true,
     queryAllowed: runtimeQueryAllowed,
+    hrLeaveEmployeeFilter,
     operationAllowed: (operation) => erpOperations.operations?.get(operation)?.allowed === true,
     formDialog: formDialogId ? {
       id: formDialogId, hasRecord: formDialogHasRecord, recordLoading: formDialogRecordLoading, recordFailed: formDialogRecordFailed,
@@ -6448,6 +6462,7 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
   const adaptDeliveryOverride = !previewId && isV2 && pageTemplate?.name === "list" && systemScreenKey === "sales-deliveries"
     && page.source === "override" && page.code === "@sales-deliveries" && compatibleDeliveryListOverride(components);
   return <main className={`tenant-custom-page${previewId ? " is-preview" : ""}`} data-system-screen={systemScreenKey === "customer-ledger" || systemScreenKey === "crm-opportunities" ? systemScreenKey : undefined} data-ledger-standard={standardLedger ? "" : undefined}
+    data-hr-leave-filters={systemScreenKey === "hr-leave-requests" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-attendance-filters={systemScreenKey === "hr-attendance" && !previewId && isV2 && pageTemplate?.name === "list" ? "" : undefined}
     data-personnel-list-filters={systemScreenKey === "hr-employees" && page.source === "standard" && !previewId && pageTemplate?.name === "list" ? "" : undefined}
     data-payment-terms-standard={standardPaymentTerms && pageTemplate?.name === "list" ? "" : undefined}
