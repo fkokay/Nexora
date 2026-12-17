@@ -72,6 +72,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'sales-customer-request-view': { tr: 'Satış talebi', en: 'Sales request' },
   'sales-customer-request-edit': { tr: 'Satış talebi düzenleme', en: 'Edit sales request' },
   'sales-invoice-view': { tr: 'Satış Faturası', en: 'Sales invoice' },
+  'purchase-receipt-view': { tr: 'Mal kabul belgesi', en: 'Goods receipt' },
   'purchase-invoice-view': { tr: 'Satınalma Faturası', en: 'Purchase invoice' },
   'customer-account-closing': { tr: 'Hesap Kapatma', en: 'Account matching' },
   'supplier-free-payment': { tr: 'Serbest Ödeme', en: 'Standalone payment' },

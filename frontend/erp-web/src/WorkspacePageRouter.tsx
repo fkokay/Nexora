@@ -104,6 +104,7 @@ const SalesDeliveriesScreenPage = lazy(
 const SupplierOrdersPage = lazy(() => import("./SupplierOrdersPage"));
 const PurchaseInvoicesPage = lazy(() => import("./PurchaseInvoicesPage"));
 const PurchaseInvoiceViewPage = lazy(() => import("./purchasing/PurchaseInvoiceViewPage"));
+const PurchaseReceiptViewPage = lazy(() => import("./purchasing/PurchaseReceiptViewPage"));
 const SalesInvoiceViewPage = lazy(() => import("./sales/SalesInvoiceViewPage"));
 const PurchaseReceiptsPage = lazy(() => import("./PurchaseReceiptsPage"));
 const SalesReturnsPage = lazy(() => import("./SalesReturnsPage"));
@@ -205,6 +206,7 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
     return <SalesRequestRecordPage key={props.tenant.id + ":" + key} mode={key === SALES_REQUEST_EDIT_PAGE ? "edit" : "view"}
       token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
   if (key === "supplier-payment-view") return <SupplierPaymentViewPage key={props.tenant.id} token={props.token} />;
+  if (key === "purchase-receipt-view") return <PurchaseReceiptViewPage key={props.tenant.id} token={props.token} />;
   if (key === "purchase-invoice-view") return <PurchaseInvoiceViewPage token={props.token} />;
   if (key === "sales-invoice-view") return <SalesInvoiceViewPage token={props.token} role={props.tenant.role} />;
   if (key === "customer-account-closing") return <AccountClosingPage key={props.tenant.id} token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;

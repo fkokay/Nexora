@@ -1,151 +1,24 @@
-/* Approved Mal Kabulleri standard detail only. The shared grid owns its own single frame. */
-:is(#root .app-shell, body) .tenant-page-dialog.tenant-page-dialog--purchase-receipt {
-  --receipt-ink: var(--nx-brand-ink);
-  --receipt-surface: var(--nx-filter-panel);
-  --receipt-muted: color-mix(in srgb, var(--receipt-ink) 75%, var(--receipt-surface));
-  --receipt-line: color-mix(in srgb, var(--receipt-ink) 15%, var(--receipt-surface));
-  width: min(1312px, 100%);
-  max-height: calc(100dvh - 40px);
-  color: var(--receipt-ink);
-  background: var(--receipt-surface) !important;
-  border: 1px solid var(--receipt-line);
-  border-radius: 12px !important;
-  box-shadow: none !important;
-}
-html[data-theme="dark"] :is(#root .app-shell, body) .tenant-page-dialog.tenant-page-dialog--purchase-receipt {
-  --receipt-ink: var(--nx-text);
-  --receipt-surface: var(--nx-surface);
-  --receipt-muted: var(--nx-muted);
-  --receipt-line: var(--nx-line);
-}
-/* The shell applies a generic surface to dialog-named children; keep the approved gray unbroken. */
-:is(#root .app-shell, body) .tenant-page-dialog--purchase-receipt > :is(.tenant-page-dialog-header, .tenant-page-dialog-body, .tenant-page-dialog-footer) {
-  background: var(--receipt-surface) !important;
-  border-radius: 0 !important;
-}
-.tenant-page-dialog--purchase-receipt .tenant-page-dialog-header {
-  flex: 0 0 auto;
-  justify-content: flex-start;
-  padding: 20px 28px;
-  min-height: 76px;
-  border-color: var(--receipt-line);
-}
-:is(#root .app-shell, body) .tenant-page-dialog--purchase-receipt .tenant-page-dialog-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  background: transparent !important;
-  color: var(--receipt-ink);
-  font-size: 26px !important;
-  line-height: 1.22;
-  letter-spacing: -.02em;
-  font-weight: 700 !important;
-  overflow-wrap: anywhere;
-}
-.tenant-page-dialog--purchase-receipt .receipt-detail-status {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 5px;
-  color: var(--nx-brand-ink);
-  background: color-mix(in srgb, var(--nx-brand-accent) 30%, #f8f9fa);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.tenant-page-dialog--purchase-receipt .receipt-detail-status[data-voided] {
-  color: var(--receipt-ink);
-  background: color-mix(in srgb, var(--receipt-ink) 10%, var(--receipt-surface));
-}
-.tenant-page-dialog--purchase-receipt .tenant-page-dialog-close {
-  border-color: transparent;
-  background: transparent !important;
-  color: var(--receipt-ink);
-}
-.tenant-page-dialog--purchase-receipt .tenant-page-dialog-close svg { width: 19px; height: 19px; }
-.tenant-page-dialog--purchase-receipt .tenant-page-dialog-close:focus-visible { outline-color: var(--receipt-ink); }
-.tenant-page-dialog--purchase-receipt .tenant-page-dialog-body {
-  gap: 21px;
-  min-height: 0;
-  padding: 23px 28px 18px;
-}
-.tenant-page-dialog--purchase-receipt .receipt-detail-facts {
+/* The receipt document shares the workspace header and its compact line grid. */
+.purchase-receipt-page .receipt-detail-facts {
   display: grid;
-  grid-template-columns: 1.07fr 1.18fr .79fr;
-  gap: 15px 24px;
-  margin: 0;
-  padding-bottom: 22px;
-  border-bottom: 1px solid var(--receipt-line);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0 0 16px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--nx-line);
 }
-.tenant-page-dialog--purchase-receipt .receipt-detail-facts > div { min-width: 0; }
-.tenant-page-dialog--purchase-receipt .receipt-detail-facts dt { color: var(--receipt-muted); font-size: 12px; }
-.tenant-page-dialog--purchase-receipt .receipt-detail-facts dd {
-  margin: 3px 0 0;
-  color: var(--receipt-ink);
+.purchase-receipt-page .receipt-detail-facts > div { min-width: 0; }
+.purchase-receipt-page .receipt-detail-facts dt { color: var(--nx-muted); font-size: 12px; }
+.purchase-receipt-page .receipt-detail-facts dd {
+  margin: 4px 0 0;
   font-size: 14px;
   font-weight: 650;
-  line-height: 1.4;
   overflow-wrap: anywhere;
 }
-.tenant-page-dialog--purchase-receipt .receipt-detail-facts .receipt-detail-muted { color: var(--receipt-muted); font-weight: 400; }
-.tenant-page-dialog--purchase-receipt .receipt-detail-amount dd { font-size: 17px; font-variant-numeric: tabular-nums; }
-.tenant-page-dialog--purchase-receipt .receipt-detail-message { margin: 0; color: var(--receipt-muted); }
-:is(#root .app-shell, body) .tenant-page-dialog--purchase-receipt .tenant-page-data-grid {
-  border: 0 !important;
-  padding: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-:is(#root .app-shell, body) .tenant-page-dialog--purchase-receipt .tenant-page-data-grid > h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  margin: 0 0 10px;
-  font-size: 19px !important;
-  font-weight: 700 !important;
-  color: var(--receipt-ink);
-}
-.tenant-page-dialog--purchase-receipt .tenant-page-grid-heading-count > .advanced-grid-count {
-  margin: 0;
-  color: var(--receipt-muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-.tenant-page-dialog--purchase-receipt .advanced-grid-count-spacer { flex: 1 1 auto; }
-.tenant-page-dialog--purchase-receipt .tenant-page-data-grid .advanced-grid {
-  --grid-frame: var(--receipt-line);
-  --grid-frame-radius: 7px;
-  --erp-surface: var(--receipt-surface);
-}
-@media (min-width: 561px) {
-  .tenant-page-dialog--purchase-receipt .advanced-grid.normal { --nx-row-h-dense: 37px; }
-}
-.tenant-page-dialog--purchase-receipt .tenant-page-dialog-footer {
-  flex: 0 0 auto;
-  padding: 12px 28px;
-  border-color: var(--receipt-line);
-}
-.tenant-page-dialog--purchase-receipt .tenant-page-dialog-footer > button { padding-inline: 16px; }
-@media (max-width: 560px) {
-  :is(#root .app-shell, body) .tenant-page-dialog-backdrop:has(> .tenant-page-dialog--purchase-receipt) { padding: 9px; place-items: center; }
-  :is(#root .app-shell, body) .tenant-page-dialog.tenant-page-dialog--purchase-receipt { max-height: calc(100dvh - 18px); border-radius: 9px !important; }
-  .tenant-page-dialog--purchase-receipt .tenant-page-dialog-header { padding: 12px 13px; min-height: auto; gap: 5px; align-items: flex-start; }
-  :is(#root .app-shell, body) .tenant-page-dialog--purchase-receipt .tenant-page-dialog-title { font-size: 20px !important; }
-  .tenant-page-dialog--purchase-receipt .receipt-detail-title-separator { display: none; }
-  .tenant-page-dialog--purchase-receipt .receipt-detail-code { display: block; margin-top: 3px; font-size: 12px; }
-  .tenant-page-dialog--purchase-receipt .receipt-detail-status { margin-top: 2px; padding: 4px 6px; font-size: 11px; }
-  .tenant-page-dialog--purchase-receipt .tenant-page-dialog-body { padding: 14px 13px; gap: 14px; }
-  .tenant-page-dialog--purchase-receipt .receipt-detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; padding-bottom: 13px; }
-  .tenant-page-dialog--purchase-receipt .receipt-detail-facts dt { font-size: 11px; }
-  .tenant-page-dialog--purchase-receipt .receipt-detail-facts dd { font-size: 12px; }
-  .tenant-page-dialog--purchase-receipt .receipt-detail-amount dd { font-size: 13px; }
-  :is(#root .app-shell, body) .tenant-page-dialog--purchase-receipt .tenant-page-data-grid > h3 { font-size: 16px !important; margin-bottom: 7px; }
-  .tenant-page-dialog--purchase-receipt .advanced-grid-count-spacer { flex: 1 1 100%; height: 0; }
-  .tenant-page-dialog--purchase-receipt .advanced-grid-scroll { max-width: 100%; }
-  .tenant-page-dialog--purchase-receipt .advanced-grid-footer { align-items: center; gap: 5px; font-size: 10px; }
-  .tenant-page-dialog--purchase-receipt .advanced-grid-footer .advanced-grid-page-size select { min-width: 60px; width: 60px; padding-inline-start: 7px; padding-inline-end: 22px; }
-  .tenant-page-dialog--purchase-receipt .advanced-grid-footer .advanced-grid-pagination { gap: 3px; }
-  .tenant-page-dialog--purchase-receipt .advanced-grid-footer .advanced-grid-pagination button { min-width: 24px; width: 24px; padding: 0; }
-  .tenant-page-dialog--purchase-receipt .tenant-page-dialog-footer { padding: 8px 13px; }
+.purchase-receipt-page .receipt-detail-facts .receipt-detail-muted { color: var(--nx-muted); font-weight: 400; }
+.purchase-receipt-page .receipt-detail-facts .link-button { font: inherit; padding: 0; }
+.purchase-receipt-page .receipt-detail-amount dd { font-variant-numeric: tabular-nums; }
+.purchase-receipt-page .receipt-detail-message { margin: 0; color: var(--nx-muted); }
+@media (max-width: 640px) {
+  .purchase-receipt-page .receipt-detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 }

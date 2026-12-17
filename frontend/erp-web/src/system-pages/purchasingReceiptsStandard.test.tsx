@@ -1,7 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalog from './purchasingReceiptsOperations.fixture.json';
-import { T, page, query, salesHarness } from './salesStandardHarness';
+import { T, jwt, page, query, salesHarness } from './salesStandardHarness';
+import { setPageParams } from '../pageNavigation';
+import PurchaseReceiptViewPage from '../purchasing/PurchaseReceiptViewPage';
+import { CommandProvider } from '../commands/CommandProvider';
 
 // "Mal kabulleri" standart tanımı (sales-purchase-receipts.json, Liste kalıbı): liste, detay, siparişsiz kabul ve izlemeli kabul.
 
@@ -9,6 +12,8 @@ const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../erpApi', () => ({ api }));
 
 const KEY = 'sales-purchase-receipts';
+const SUPPLIER_ID = '77777777-0000-0000-0000-000000000002';
+const WAREHOUSE_ID = '77777777-0000-0000-0000-000000000003';
 const R1 = '66666666-0000-0000-0000-000000000001';
 const R2 = '66666666-0000-0000-0000-000000000002';
 const receipt = (id: string, code: string, status: string) => ({
@@ -27,7 +32,8 @@ function respond(url: string, method: string): unknown {
   const [path] = url.split('?');
   if (method === 'GET') {
     if (path === '/api/purchasing/standalone-invoices/suppliers') return page([{ id: 'supplier-1', code: 'SUP-1', name: 'Tedarikçi' }]);
-    if (path === '/api/warehouses') return [{ id: 'warehouse-1', code: 'WH-1', name: 'Ana depo' }];
+    if (path === '/api/warehouses') return [{ id: WAREHOUSE_ID, code: 'WH-1', name: 'Ana depo' }];
+    if (path === '/api/purchasing/receipts/suppliers') return page([{ id: SUPPLIER_ID, code: 'SUP-1', name: 'Ege Ambalaj' }]);
     if (path === '/api/stock/items') return page([{ id: 'stock-1', code: 'MAT-1', name: 'Malzeme', unitCode: 'EA' }]);
     if (path === '/api/purchasing/receipts') return page(rows());
     const one = /^\/api\/purchasing\/receipts\/([^/]+)$/.exec(path);
@@ -52,7 +58,7 @@ function respond(url: string, method: string): unknown {
 
 const h = salesHarness(KEY, api, catalog, respond);
 beforeEach(() => { api.mockReset(); localStorage.clear(); voidFailure = null; detailPatch = {}; h.listen(); });
-afterEach(() => { h.reset(); cleanup(); });
+afterEach(() => { h.reset(); cleanup(); setPageParams('purchase-receipt-view', {}); });
 
 describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
   it('is a v8 preview Liste standard that uses only operations from the catalog fixture', () => {
@@ -117,77 +123,91 @@ describe('Mal kabulleri standart tanımı', { timeout: 30000 }, () => {
     await waitFor(() => expect(h.gets(`/api/purchasing/receipts/${R1}`).length).toBeGreaterThan(0), T);
   });
 
-  it('Aç opens the receipt window with its lines', async () => {
+  it('Opening a record opens a new receipt tab instead of a dialog, without writing', async () => {
     h.setup();
     await h.selectRow('MK-0001');
-    await waitFor(() => expect(h.command('open').getAttribute('aria-disabled')).not.toBe('true'), T);
-    h.command('open').focus();
     fireEvent.click(h.command('open'));
-    const opened = await h.dialog(/Mal kabul · MK-0001/);
-    await waitFor(() => expect(opened.textContent).toContain('AMB-1'), T);
-    const dialog = within(opened);
-    expect(opened.classList.contains('tenant-page-dialog--purchase-receipt')).toBe(true);
-    expect(opened.querySelector('header')?.textContent).toContain('Kabul edildi');
-    expect(dialog.getByText('Ege Ambalaj')).toBeTruthy();
-    expect(dialog.getByText('SA-0001')).toBeTruthy();
-    expect(dialog.getByText('Henüz faturalanmadı.')).toBeTruthy();
-    expect(dialog.queryByRole('tab')).toBeNull();
-    expect(dialog.queryByText('Belge zinciri')).toBeNull();
-    expect(dialog.queryByRole('button', { name: 'Kaydet' })).toBeNull();
-    expect(dialog.getByRole('heading', { name: /^Satırlar/ }).textContent).toMatch(/1 kayıt/);
-    const grid = dialog.getByRole('table', { name: 'Satırlar' });
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({
+      page: 'purchase-receipt-view', params: { id: R1 }, replace: false,
+    }), T);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(h.writes()).toHaveLength(0);
+  });
+
+  it('renders receipt data in a compact read-only grid on the new document page', async () => {
+    detailPatch = { purchaseOrderId: null, purchaseOrderCode: '', invoice: { id: 'fi-1', code: 'AF-0042', grandTotal: 1123680, currencyCode: 'TRY' },
+      lines: Array.from({ length: 28 }, (_, index) => ({
+        orderLineNumber: index + 1, stockCode: 'AMB-' + (index + 1), stockName: 'Koli 40x30',
+        unitCode: 'ADET', quantity: 4, enteredQuantity: 4, enteredUnitCode: 'ADET',
+      })) };
+    h.setup();
+    setPageParams('purchase-receipt-view', { id: R1 });
+    render(<CommandProvider><PurchaseReceiptViewPage token={jwt('TenantAdmin')} /></CommandProvider>);
+    const grid = await screen.findByRole('table', { name: 'Mal kabul satırları' }, T);
     expect(grid.closest('.nx-record-grid-frame')).toBeTruthy();
+    expect(within(grid).getByText('AMB-1')).toBeTruthy();
+    expect(within(grid).getByText('AMB-28')).toBeTruthy();
+    expect(within(grid).getAllByText('4 ADET')[0]).toBeTruthy();
     expect(within(grid).getByRole('columnheader', { name: /Girilen miktar/ })).toBeTruthy();
-    expect(dialog.getByRole('button', { name: 'XLSX' })).toBeTruthy();
-    expect(dialog.getByRole('button', { name: 'CSV' })).toBeTruthy();
-    expect(dialog.getByRole('button', { name: 'Yazdır / PDF' })).toBeTruthy();
-    expect(dialog.getByRole('button', { name: 'Tam ekran' })).toBeTruthy();
-    const search = dialog.getByRole('searchbox', { name: 'Tüm sütunlarda ara' });
-    Object.defineProperty(opened.querySelector('.advanced-grid-scroll')!, 'scrollTo', { value: vi.fn() });
-    fireEvent.change(search, { target: { value: 'not a receipt line' } });
-    await waitFor(() => expect(dialog.getByRole('heading', { name: /^Satırlar/ }).textContent).toMatch(/0 kayıt/), T);
-    fireEvent.keyDown(search, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T);
-    expect(document.activeElement).toBe(h.command('open'));
+    const documentPage = within(grid.closest('.doc-surface')! as HTMLElement);
+    expect(documentPage.getByText('Bağlı sipariş yok')).toBeTruthy();
+    expect(documentPage.getByText('Ege Ambalaj')).toBeTruthy();
+    expect(documentPage.getByText('1.123.680,00 TRY')).toBeTruthy();
+    expect(documentPage.queryByRole('searchbox')).toBeNull();
+    expect(documentPage.queryByText(/sayfa başına/i)).toBeNull();
+    expect(documentPage.queryByRole('button', { name: /XLSX|CSV|Sütun filtreleri|Tam ekran|Kaydet/ })).toBeNull();
+    fireEvent.click(documentPage.getByRole('button', { name: 'AF-0042' }));
+    expect(h.state.navigations.at(-1)).toMatchObject({ page: 'purchase-invoice-view', params: { id: 'fi-1' } });
     expect(h.writes()).toHaveLength(0);
   });
 
-  it('shows an explicit orderless state and linked invoice once, and preserves the existing invoice action', async () => {
-    detailPatch = { purchaseOrderId: null, purchaseOrderCode: '', invoice: { id: 'fi-1', code: 'AF-0042', grandTotal: 1123680, currencyCode: 'TRY' } };
-    h.setup();
+  it('opens the full page for an otherwise unchanged published copy, without persisting a definition', async () => {
+    const copy = structuredClone(h.standard.definition);
+    copy.components.find((item) => item.id === 'liste')!.props!.optionalColumns = [];
+    h.setup('TenantAdmin', copy);
     await h.selectRow('MK-0001');
-    h.command('open').focus();
     fireEvent.click(h.command('open'));
-    const dialog = within(await h.dialog(/Mal kabul · MK-0001/));
-    expect(await dialog.findByText('Bağlı sipariş yok', {}, T)).toBeTruthy();
-    expect(dialog.getAllByText('AF-0042')).toHaveLength(1);
-    expect(dialog.getByText('1.123.680,00 TRY')).toBeTruthy();
-    expect(dialog.queryByText('SA-0001')).toBeNull();
-    expect(dialog.getAllByRole('button', { name: 'Kapat' })).toHaveLength(2);
-    fireEvent.click(dialog.getAllByRole('button', { name: 'Kapat' }).at(-1)!);
-    fireEvent.click(await h.menuItem(/^Alış faturasını aç$/));
-    await waitFor(() => expect(h.state.navigations).toHaveLength(1), T);
-    expect(h.state.navigations[0]).toMatchObject({ page: 'purchase-invoice-view', params: { id: 'fi-1' } });
+    await waitFor(() => expect(h.state.navigations.at(-1)).toMatchObject({ page: 'purchase-receipt-view', params: { id: R1 } }), T);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tedarikçi' })).toBeTruthy();
     expect(h.writes()).toHaveLength(0);
   });
 
-  it('states cancellation and keeps the firm published override on its own dialog layout', async () => {
-    h.setup();
-    await h.selectRow('MK-0002');
-    fireEvent.click(h.command('open'));
-    const standard = await h.dialog(/Mal kabul · MK-0002/);
-    await waitFor(() => expect(standard.querySelector('.receipt-detail-status')?.textContent).toBe('İptal'), T);
-    fireEvent.click(within(standard).getAllByRole('button', { name: 'Kapat' }).at(-1)!);
-    cleanup();
+  it('keeps an explicitly published firm override on its own dialog layout', async () => {
     const override = structuredClone(h.standard.definition);
     override.components.find((item) => item.id === 'belgeBasligi')!.props!.subtitle = 'Firma özeti';
     h.setup('TenantAdmin', override);
     await h.selectRow('MK-0001');
     fireEvent.click(h.command('open'));
     const custom = await h.dialog(/Mal kabul · MK-0001/);
-    expect(custom.classList.contains('tenant-page-dialog--purchase-receipt')).toBe(false);
     expect(within(custom).getByText('Firma özeti')).toBeTruthy();
     expect(within(custom).getByRole('tab', { name: /Satırlar/ })).toBeTruthy();
+    expect(h.state.navigations).toHaveLength(0);
+  });
+
+  it('puts exact supplier, status, dates and warehouse in the server query and clears them together', async () => {
+    h.setup();
+    await h.selectRow('MK-0001');
+    const supplier = screen.getByRole('button', { name: 'Tedarikçi' });
+    fireEvent.click(supplier);
+    const picker = await screen.findByRole('dialog', { name: 'Tedarikçi seç' }, T);
+    fireEvent.click(await within(picker).findByText(/Ege Ambalaj/, {}, T));
+    await waitFor(() => expect(query(h.lastGet('/api/purchasing/receipts').url).get('supplierId')).toBe(SUPPLIER_ID), T);
+    const sidebar = within(screen.getByRole('complementary', { name: 'Filtre paneli' }));
+    const warehouse = sidebar.getByRole('button', { name: 'Depo', exact: true });
+    fireEvent.click(warehouse);
+    fireEvent.click(await screen.findByRole('option', { name: /WH-1.*Ana depo/ }, T));
+    fireEvent.click(sidebar.getByRole('combobox', { name: 'Durum' }));
+    fireEvent.click(screen.getByRole('option', { name: 'İptal' }));
+    fireEvent.change(screen.getByLabelText('Kabul tarihi başlangıç'), { target: { value: '01.11.2026' } });
+    fireEvent.change(screen.getByLabelText('Kabul tarihi bitiş'), { target: { value: '30.11.2026' } });
+    await waitFor(() => expect(Object.fromEntries(query(h.lastGet('/api/purchasing/receipts').url))).toMatchObject({
+      page: '1', pageSize: '25', supplierId: SUPPLIER_ID, warehouseId: WAREHOUSE_ID, status: 'Voided',
+      dateFrom: '2026-11-01', dateTo: '2026-11-30',
+    }), T);
+    fireEvent.click(sidebar.getByRole('button', { name: 'Sıfırla' }));
+    await waitFor(() => expect(Object.fromEntries(query(h.lastGet('/api/purchasing/receipts').url))).toEqual({ page: '1', pageSize: '25' }), T);
+    expect(h.writes()).toHaveLength(0);
   });
 
   it('İptal et asks first and posts the void of the selected receipt', async () => {

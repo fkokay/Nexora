@@ -113,8 +113,11 @@ internal static partial class ErpOperationCatalog
             List(Columns<PurchaseDeliveryNoteLineView>(), "lines"));
 
         // ---- Mal kabulleri (satinalma.malKabul.listele stays as inventory-cost uses it; this is its paged twin) ----
-        yield return Read(PurchasingModule, "satinalma.malKabul.sayfaliListe", "Mal kabulleri listele (sayfalı)", receipts, paging,
-            Paged(Columns<PurchaseReceiptSummary>()));
+        yield return Read(PurchasingModule, "satinalma.malKabul.sayfaliListe", "Mal kabulleri listele (sayfalı)", receipts,
+            [Query("q", "text"), Query("supplierId", "guid"), Query("warehouseId", "guid"), Query("status", "text"),
+                Query("dateFrom", "date"), Query("dateTo", "date"), .. paging], Paged(Columns<PurchaseReceiptSummary>()));
+        yield return Read(PurchasingModule, "satinalma.malKabul.tedarikciler", "Mal kabul tedarikçileri", receipts + "/suppliers",
+            [Query("q", "text"), Query("includeId", "guid"), .. paging], Paged([new("id", "Kimlik", "guid"), new("code", "Kod", "text"), new("name", "Tedarikçi", "text")]));
         yield return Read(PurchasingModule, "satinalma.malKabul.getir", "Mal kabul getir", receipt, [id],
             Record([.. Columns<PurchaseReceiptDetail>(), .. flattenedInvoice]) with { Flatten = ["invoice"] });
         yield return Read(PurchasingModule, "satinalma.malKabul.satirlari", "Mal kabulün satırları", receipt, [id],
