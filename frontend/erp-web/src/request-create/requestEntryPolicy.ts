@@ -8,6 +8,7 @@ export type RequestEntryPolicy = {
   salesCustomerRequired: boolean;
   salesEstimatedUnitPriceRequired: boolean;
   purchaseSupplierRequired: boolean;
+  purchaseProjectRequired: boolean;
   purchaseEstimatedUnitPriceRequired: boolean;
 };
 
@@ -16,6 +17,7 @@ export async function readRequestEntryPolicy(token: string, signal: AbortSignal)
   if (!policy || typeof policy.salesCustomerRequired !== "boolean"
     || typeof policy.salesEstimatedUnitPriceRequired !== "boolean"
     || typeof policy.purchaseSupplierRequired !== "boolean"
+    || typeof policy.purchaseProjectRequired !== "boolean"
     || typeof policy.purchaseEstimatedUnitPriceRequired !== "boolean") {
     throw new Error("Invalid request entry policy");
   }

@@ -303,7 +303,7 @@ export default function TenantOperationalSettingsPage({
       value: "Şablonlar",
       icon: Hash,
     },
-    ...(isAdmin ? [{ id: "request-entry" as const, title: "Talep giriş kuralları", description: "Cari ve tahmini birim fiyat", value: "Satış / Satınalma", icon: ClipboardList }] : []),
+    ...(isAdmin ? [{ id: "request-entry" as const, title: "Talep giriş kuralları", description: "Cari, fiyat ve proje kodu", value: "Satış / Satınalma", icon: ClipboardList }] : []),
   ];
   return (
     <div className="page-content company-settings-page tenant-operational-settings-page">

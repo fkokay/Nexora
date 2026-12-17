@@ -5,7 +5,7 @@ import { readRequestEntryPolicy, requestEntryPolicyChanged, requestEntryPolicyPa
 
 const groups = [
   { title: "Satış Talebi", fields: [{ key: "salesCustomerRequired", label: "Müşteri (cari)" }, { key: "salesEstimatedUnitPriceRequired", label: "Tahmini birim fiyat" }] },
-  { title: "Satınalma Talebi", fields: [{ key: "purchaseSupplierRequired", label: "Tedarikçi (cari)" }, { key: "purchaseEstimatedUnitPriceRequired", label: "Tahmini birim fiyat" }] },
+  { title: "Satınalma Talebi", fields: [{ key: "purchaseSupplierRequired", label: "Tedarikçi (cari)" }, { key: "purchaseProjectRequired", label: "Proje kodu" }, { key: "purchaseEstimatedUnitPriceRequired", label: "Tahmini birim fiyat" }] },
 ] as const;
 
 export function RequestEntryPolicyPanel({ token }: { token: string }) {
@@ -49,7 +49,7 @@ export function RequestEntryPolicyPanel({ token }: { token: string }) {
 
   return <section className="panel company-setting-card">
     <div className="panel-heading"><div><h3><ClipboardList size={17} aria-hidden="true" /> Talep giriş kuralları</h3>
-      <p>Cari ve tahmini birim fiyatın zorunlu olup olmadığını belge türüne göre seçin.</p></div></div>
+      <p>Cari ile tahmini birim fiyatın zorunlu olup olmadığını belge türüne göre seçin. Satınalma talebi için proje kodunu da zorunlu yapabilirsiniz.</p></div></div>
     {error && <div className="alert inline-alert" role="alert">{error}{!draft && <button type="button" className="secondary" onClick={() => setRevision((current) => current + 1)}>Yeniden dene</button>}</div>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {!draft && !error && <p role="status">Talep ayarları yükleniyor…</p>}

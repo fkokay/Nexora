@@ -59,6 +59,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
   const allowed = operations.operations?.get(editing ? "satis.talep.guncelle" : sales ? "satis.talep.olustur" : "satinalma.talep.olustur")?.allowed === true;
   const { policy, failed: policyFailed, loading: policyLoading, reload: reloadPolicy } = useRequestEntryPolicy(token, tenantId, allowed);
   const partyRequired = sales ? policy?.salesCustomerRequired : policy?.purchaseSupplierRequired;
+  const projectRequired = !sales && policy?.purchaseProjectRequired === true;
   const priceRequired = sales ? policy?.salesEstimatedUnitPriceRequired : policy?.purchaseEstimatedUnitPriceRequired;
   const actionCustomerId = usePageParams(sales && !editing ? requestCreatePages.sales : undefined).customerId;
   const [draft, setDraft] = useState(() => editing ? fromRequest(editing) : readDraft(storageKey));
@@ -200,6 +201,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     if (locked.current || lookupLoading || !allowed || !policy) return;
     if (editing && !draft.code.trim()) { setError(tr("Talep numarası gereklidir.", "Enter the request number.")); return; }
     if (partyRequired && !draft.party) { setError(sales ? tr("Müşteri seçilmelidir.", "Select a customer.") : tr("Tedarikçi seçilmelidir.", "Select a supplier.")); return; }
+    if (projectRequired && !draft.project) { setError(tr("Proje seçilmelidir.", "Select a project.")); return; }
     if (draft.lines.some((line) => !line.stockItemId || !Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0)) {
       setError(tr("Her kalem için stok veya hizmet ve sıfırdan büyük miktar girin.", "Select stock or a service and enter a positive quantity for each line.")); return;
     }
@@ -260,9 +262,9 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
           onSearchChange={(value) => search("customer", value, getParties, (found) => setCustomers((items) => merge(items, found)))} />
       </div>
       {!sales && <div className="nx-create-party">
-        <label htmlFor="new-purchase-request-project">{tr("Proje", "Project")}</label>
+        <label htmlFor="new-purchase-request-project"><span>{tr("Proje", "Project")}{projectRequired && <span aria-hidden="true"> *</span>}</span></label>
         <SearchableRecordPicker locale={locale} id="new-purchase-request-project" triggerVariant="ellipsis" modalKeyboard options={projects.map(lookupOption)} selectedId={draft.project?.id ?? ""} selectedLabel={draft.project ? lookupOption(draft.project).label : undefined}
-          disabled={busy} title={tr("Proje seçin", "Select project")} placeholder={tr("Proje yok", "No project")} searchPlaceholder={tr("Proje kodu veya adıyla ara", "Search project code or name")} emptyMessage={tr("Eşleşen proje bulunamadı.", "No matching project.")}
+          required={projectRequired} disabled={busy} title={tr("Proje seçin", "Select project")} placeholder={projectRequired ? tr("Proje seçin", "Select project") : tr("Proje yok", "No project")} searchPlaceholder={tr("Proje kodu veya adıyla ara", "Search project code or name")} emptyMessage={tr("Eşleşen proje bulunamadı.", "No matching project.")}
           onSelect={(id) => set({ project: projects.find((item) => item.id === id) ?? null })} clearable clearLabel={tr("Proje seçimini kaldır", "Clear project")}
           onSearchChange={(value) => search("project", value, getProjects, (found) => setProjects((items) => merge(items, found)))} />
       </div>}

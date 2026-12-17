@@ -34,7 +34,7 @@ const stockItems = [stockItem('s1', 'STK-1', 'Koli 40x30', 100, 20), stockItem('
 function respond(url: string, init?: { method?: string }): unknown {
   const path = url.split('?')[0];
   if (path === '/api/custom-pages/erp-operations') return { operations: [{ name: 'satis.talep.olustur', allowed: true }] };
-  if (url === '/api/settings/request-entry-policy') return { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false };
+  if (url === '/api/settings/request-entry-policy') return { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false, purchaseProjectRequired: false };
   if (init?.method === 'POST' || init?.method === 'PUT') return { id: 'new1', code: 'NEW-1' };
   if (path === '/api/warehouses/') return warehouses;
   if (path.startsWith('/api/screen-views/')) return { fields: [] };

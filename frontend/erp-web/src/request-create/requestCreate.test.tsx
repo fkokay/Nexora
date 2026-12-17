@@ -26,7 +26,7 @@ beforeEach(() => {
   window.addEventListener(OPEN_PAGE_EVENT, onOpen); window.addEventListener(CLOSE_PAGE_EVENT, onClose);
   api.mockImplementation(async (url: string, _token: string, init?: RequestInit) => {
     if (url === "/api/custom-pages/erp-operations") return { operations: ["satis.talep.olustur", "satinalma.talep.olustur"].map(name => ({ name, allowed: true })) };
-    if (url === "/api/settings/request-entry-policy") return { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false };
+    if (url === "/api/settings/request-entry-policy") return { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false, purchaseProjectRequired: false };
     if (init?.method === "POST") return { id: "saved", code: "ST-0001" };
     if (url === "/api/customers/c1") return { ...client, type: "Customer", isActive: true };
     if (url.startsWith("/api/customers/")) return { items: url.includes("type=Both") ? [] : [client] };
@@ -213,7 +213,7 @@ describe("full-page entry workflows", () => {
   it("allows a sales request without a customer or price only when its company allows it", async () => {
     const respond = api.getMockImplementation()!;
     api.mockImplementation((url, ...args) => url === "/api/settings/request-entry-policy"
-      ? Promise.resolve({ ...{ salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false }, salesCustomerRequired: false }) : respond(url, ...args));
+      ? Promise.resolve({ ...{ salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false, purchaseProjectRequired: false }, salesCustomerRequired: false }) : respond(url, ...args));
     render(getRequest("sales"));
     await canSubmit();
     await choose(/Satır 1: Stok/, /Dolum makinesi/);
@@ -226,7 +226,7 @@ describe("full-page entry workflows", () => {
   it("enforces supplier and estimated price independently from sales and sends explicit zero", async () => {
     const respond = api.getMockImplementation()!;
     api.mockImplementation((url, ...args) => url === "/api/settings/request-entry-policy"
-      ? Promise.resolve({ ...{ salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false }, purchaseSupplierRequired: true, purchaseEstimatedUnitPriceRequired: true }) : respond(url, ...args));
+      ? Promise.resolve({ ...{ salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false, purchaseProjectRequired: false }, purchaseSupplierRequired: true, purchaseEstimatedUnitPriceRequired: true }) : respond(url, ...args));
     render(getRequest("purchase"));
     await canSubmit();
     const purchase = screen.getByRole("form", { name: "Yeni satınalma talebi" });
@@ -246,6 +246,27 @@ describe("full-page entry workflows", () => {
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(body()).toMatchObject({ preferredSupplierId: "c1", lines: [{ estimatedUnitPrice: 0 }] });
     expect(api.mock.calls.some(([url]) => url.startsWith("/api/customers/?type=Supplier"))).toBe(true);
+  });
+
+  it("requires a project only for purchase when the firm enables it", async () => {
+    const respond = api.getMockImplementation()!;
+    api.mockImplementation((url, ...args) => url === "/api/settings/request-entry-policy"
+      ? Promise.resolve({ salesCustomerRequired: false, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false, purchaseProjectRequired: true })
+      : respond(url, ...args));
+    render(getRequest("purchase"));
+    await canSubmit();
+    await choose(/Satır 1: Stok/, /Dolum makinesi/);
+    const purchase = screen.getByRole("form", { name: "Yeni satınalma talebi" });
+    fireEvent.submit(purchase);
+    expect(await screen.findByText("Proje seçilmelidir.")).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+    await choose(/^Proje/, /Montaj hattı/);
+    fireEvent.change(input(/Açıklama/), { target: { value: "Montaj planı" } });
+    fireEvent.change(input(/Acil/), { target: { value: "true" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(body().projectId).toBe("p1");
+    expect(body()).not.toHaveProperty("preferredSupplierId");
   });
 
   it("blocks writes rather than guessing when the company's request policy is unavailable", async () => {

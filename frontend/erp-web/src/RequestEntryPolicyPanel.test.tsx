@@ -5,7 +5,7 @@ import { requestEntryPolicyChanged, requestEntryPolicyPath } from "./request-cre
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("./erpApi", () => ({ api }));
-const defaults = { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false };
+const defaults = { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false, purchaseProjectRequired: false };
 
 beforeEach(() => {
   api.mockReset();
@@ -24,13 +24,14 @@ describe("talep giriş kuralları", () => {
       expect((sales.getByLabelText("Müşteri (cari)") as HTMLSelectElement).value).toBe("required");
       const save = screen.getByRole("button", { name: "Kaydet" });
       expect((save as HTMLButtonElement).disabled).toBe(true);
-      fireEvent.change(purchase.getByLabelText("Tahmini birim fiyat"), { target: { value: "required" } });
+      expect((purchase.getByLabelText("Proje kodu") as HTMLSelectElement).value).toBe("optional");
+      fireEvent.change(purchase.getByLabelText("Proje kodu"), { target: { value: "required" } });
       fireEvent.click(save);
       await screen.findByText("Talep giriş ayarları kaydedildi.");
       const writes = api.mock.calls.filter(([, , init]) => init.method === "PUT");
       expect(writes).toHaveLength(1);
       expect(writes[0].slice(0, 2)).toEqual([requestEntryPolicyPath, "firm-A"]);
-      expect(JSON.parse(writes[0][2].body)).toEqual({ ...defaults, purchaseEstimatedUnitPriceRequired: true });
+      expect(JSON.parse(writes[0][2].body)).toEqual({ ...defaults, purchaseProjectRequired: true });
       expect(changed).toHaveBeenCalledTimes(1);
     } finally {
       window.removeEventListener(requestEntryPolicyChanged, changed);
