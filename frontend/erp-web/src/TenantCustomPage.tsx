@@ -20,6 +20,7 @@ import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
 import { CustomerParentCompanyPicker } from "./system-pages/customerCardFields";
 import { STOCK_LEDGER_CHART, StockLedgerAccountField, isStockLedgerCode } from "./system-pages/StockLedgerAccountField";
+import { ServiceUnitTariffs, serviceUnitTariffsEnabled } from "./system-pages/ServiceUnitTariffs";
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
 import { DocumentTemplate } from "./page-templates/DocumentTemplate";
 import { ManufacturingRecipeDocument } from "./page-templates/ManufacturingRecipeDocument";
@@ -1738,6 +1739,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
             : body}</Anchored>;
         })}
       </FormCard>;
+      const savedService = component.id === "fiyatKarti" && runtime?.stockEditorStandard && runtime.rights.view === true && serviceUnitTariffsEnabled()
+        && resolvePath(runtime.scope, "kart.rows[0].itemKind") === "Service" ? textValue(resolvePath(runtime.scope, "kart.rows[0].id")) : "";
+      if (savedService && runtime) return <Fragment key={component.id}>{card}
+        <ServiceUnitTariffs key={savedService} stockId={savedService} token={token}
+          canEdit={runtime.rights.update === true && !runtime.readOnly && resolvePath(runtime.scope, "kullanici.rol") === "TenantAdmin"}
+          cardDirty={runtime.writeLock.current || runtime.isDirty()} stockCurrency={textValue(runtime.inputValues.fiyatParaBirimi)} />
+      </Fragment>;
       return bank && runtime ? <div className="cari-bank-edit-stack">{card}
         <CustomerBankEditor access={bank.access} editable={runtime.rights.update === true && !runtime.readOnly}
           blockedByCard={() => runtime.writeLock.current || runtime.isDirty()} onAfterWrite={bank.onAfterWrite} />

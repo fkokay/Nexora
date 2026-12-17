@@ -1,0 +1,23 @@
+.service-unit-tariffs {
+  margin-block-start: 12px;
+  min-inline-size: 0;
+}
+.service-unit-tariffs-base, .service-unit-tariffs-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.service-unit-tariffs-base { margin: 0 0 12px; }
+.service-unit-tariffs-base dt { color: var(--nx-muted); }
+.service-unit-tariffs-base dd { margin: 2px 0 0; font-weight: 600; }
+.service-unit-tariffs-fields { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.service-unit-tariffs-row > strong { align-self: center; }
+.service-unit-tariffs-row label { display: grid; gap: 4px; min-width: 0; }
+.service-unit-tariffs-row input { box-sizing: border-box; min-width: 0; width: 100%; min-height: 40px; padding-inline: 10px; }
+.service-unit-tariffs-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
+.service-unit-tariffs-actions:empty { display: none; }
+@media (max-width: 600px) {
+  .service-unit-tariffs-base, .service-unit-tariffs-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .service-unit-tariffs-base > :first-child, .service-unit-tariffs-row > strong { grid-column: 1 / -1; }
+}
