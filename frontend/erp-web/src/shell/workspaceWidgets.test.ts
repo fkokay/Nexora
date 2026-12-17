@@ -15,10 +15,17 @@ describe("workspace widgets", () => {
   });
 
   it.each([
-    "customers", "customer-card", "customer-balance-report", "hr-employee-view", "inventory-stock-card",
+    "customers", "customer-card", "customer-balance-report", "hr-employee-view", "inventory-stock", "inventory-stock-movements",
     "fixed-asset-card", "sales-orders", "sales-purchase-invoice-entry", "finance-journal-ledger", "projects",
   ])("keeps widgets in the %s workspace", (route) => {
     expect(workspacePageUsesWidgets(route, {})).toBe(true);
+  });
+
+  it("does not mount widgets on the stock detail without removing them from stock lists", () => {
+    expect(workspacePageUsesWidgets("inventory-stock-card", {})).toBe(false);
+    expect(workspacePageUsesWidgets("inventory-stock-card", { id }, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("inventory-stock", {}, { kind: "published-page" })).toBe(true);
+    expect(workspacePageUsesWidgets("inventory-stock-movements", { id })).toBe(true);
   });
 
   it("does not mount reference widgets on General Settings in any mode", () => {
