@@ -3,7 +3,7 @@ export type PrintKind = typeof printKinds[number];
 export type PrintLayout = "classic" | "modern" | "compact";
 export type PrintTemplate = { id: string; name: string; title: string; subtitle: string; footer: string; accentColor: string; layout: PrintLayout; showLogo: boolean; showNotes: boolean };
 export type TemplateCollection = { kind: PrintKind; defaultTemplateId: string | null; templates: PrintTemplate[] };
-type Line = { item: string; description: string; quantity: string; unit: string; price: string; total: string };
+type Line = { item: string; description: string; quantity: string; unit: string; price: string; priceUnit: string; total: string };
 export type PrintableDocument = { kind: PrintKind; code: string; date: string; due: string; party: string; company: string; project: string; currency: string; notes: string; status: string; lines: Line[]; totals: [string, string][] };
 
 export const printLabels: Record<PrintKind, string> = {
@@ -49,11 +49,17 @@ export function preparePrintableDocument(kind: PrintKind, data: unknown, company
     status: text(record.status),
     lines: record.lines.map((value) => {
       const line = raw(value), stock = raw(line.stockItem);
+      const enteredQuantity = numeric(line.enteredQuantity);
+      const enteredPrice = numeric(line.enteredUnitPrice);
+      const unit = text(line.unitCode, line.unit);
+      const enteredUnit = text(line.enteredUnitCode);
+      const useEnteredUnit = !!(enteredQuantity && enteredUnit && (request || delivery || enteredPrice));
       return {
         item: text(line.stockCode, line.itemCode, stock.code), description: text(line.stockName, line.itemName, line.description, stock.name),
-        quantity: numeric(line.enteredQuantity, line.quantity, line.deliveredQuantity, line.receivedQuantity, line.orderedQuantity),
-        unit: text(line.enteredUnitCode, line.unitCode, line.unit),
-        price: delivery ? "" : numeric(request ? line.estimatedUnitPrice : line.unitPrice),
+        quantity: useEnteredUnit ? enteredQuantity : numeric(line.quantity, line.deliveredQuantity, line.receivedQuantity, line.orderedQuantity),
+        unit: useEnteredUnit ? enteredUnit : unit,
+        price: delivery ? "" : request ? numeric(line.estimatedUnitPrice) : useEnteredUnit ? enteredPrice : numeric(line.unitPrice),
+        priceUnit: request ? text(line.estimatedPriceUnitCode, useEnteredUnit ? enteredUnit : unit) : "",
         total: request || delivery ? "" : numeric(line.lineTotal, line.grossTotal, line.totalAmount, line.total, line.netLineTotal),
       };
     }),
@@ -82,7 +88,7 @@ export function buildCommercePrintHtml(record: PrintableDocument, template: Prin
   const modern = template.layout === "modern";
   const priced = !record.kind.endsWith("-delivery");
   const amount = !record.kind.endsWith("-request") && priced;
-  const cells = (line: Line, index: number) => `<tr><td>${index + 1}</td><td><b>${esc(line.item)}</b>${line.item && line.description ? "<br>" : ""}${esc(line.description)}</td><td class="num">${esc(line.quantity || "—")} ${esc(line.unit)}</td>${priced ? `<td class="num">${esc(line.price || "—")}</td>` : ""}${amount ? `<td class="num">${esc(line.total || "—")}</td>` : ""}</tr>`;
+  const cells = (line: Line, index: number) => `<tr><td>${index + 1}</td><td><b>${esc(line.item)}</b>${line.item && line.description ? "<br>" : ""}${esc(line.description)}</td><td class="num">${esc(line.quantity || "—")} ${esc(line.unit)}</td>${priced ? `<td class="num">${esc(line.price || "—")}${line.price && line.priceUnit ? ` <small>/ ${esc(line.priceUnit)}</small>` : ""}</td>` : ""}${amount ? `<td class="num">${esc(line.total || "—")}</td>` : ""}</tr>`;
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${esc(record.code)} · ${esc(printLabels[record.kind])}</title><style>
   :root{--accent:${accent};font: ${compact ? 11 : 13}px/1.42 Arial,sans-serif;color:#0A192F}*{box-sizing:border-box}body{margin:0;background:#F8F9FA}main{margin:auto;max-width:210mm;min-height:285mm;background:white;padding:12mm}header{border-${modern ? "left" : "top"}:3px solid var(--accent);padding:12px 10px;display:flex;justify-content:space-between;gap:20px}h1{margin:0;color:var(--accent);font-size:24px}p{margin:.4em 0;white-space:pre-wrap;overflow-wrap:anywhere}small{font-size:.88em}header div:last-child{text-align:right}.identity{border-block:1px solid #c9d1db;padding:8px 0;margin:12px 0 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.flag{font-weight:700}.num{text-align:right;font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;margin-top:10px;font-size:inherit}th,td{padding:${compact ? 4 : 7}px;border-bottom:1px solid #ccd3dc;text-align:left;vertical-align:top;overflow-wrap:anywhere}thead th{color:var(--accent);border-bottom:2px solid var(--accent)}tr{break-inside:avoid}thead{display:table-header-group}.totals{margin:12px 0 12px auto;max-width:320px;break-inside:avoid}.totals div{display:flex;justify-content:space-between;gap:12px;padding:4px 2px;border-bottom:1px solid #ccd3dc}.totals div:last-child{font-weight:700}footer{padding-top:8px;margin-top:14px;border-top:1px solid #ccd3dc;white-space:pre-wrap;overflow-wrap:anywhere}@page{size:A4;margin:12mm}@media print{body{background:white}main{padding:0;min-height:0;max-width:initial}}@media(max-width:650px){main{padding:12px;min-height:0}.identity{gap:5px}h1{font-size:20px}}
   </style></head><body><main><header><div>${template.showLogo && record.company ? `<small>${esc(record.company)}</small>` : ""}<h1>${esc(template.title)}</h1>${template.subtitle ? `<p>${esc(template.subtitle)}</p>` : ""}</div><div><strong>${esc(record.code)}</strong><p>${esc(record.date)}</p></div></header><p class="flag">${esc(printStatus(record.kind, record.status))}</p><section class="identity"><div><small>${record.kind.startsWith("sales-") ? "Müşteri" : "Tedarikçi"}</small><p>${esc(record.party || "—")}</p></div>${record.due ? `<div><small>${record.kind.endsWith("-request") ? "İhtiyaç tarihi" : "Teslim / vade tarihi"}</small><p>${esc(record.due)}</p></div>` : ""}${record.project ? `<div><small>Proje</small><p>${esc(record.project)}</p></div>` : ""}${record.currency && priced ? `<div><small>Para birimi</small><p>${esc(record.currency)}</p></div>` : ""}</section><table><thead><tr><th>#</th><th>Stok / Hizmet</th><th class="num">Miktar / Birim</th>${priced ? `<th class="num">${record.kind.endsWith("-request") ? "Tahmini birim fiyat" : "Birim fiyat"}</th>` : ""}${amount ? '<th class="num">Tutar</th>' : ""}</tr></thead><tbody>${record.lines.map(cells).join("")}</tbody></table>${record.totals.length ? `<section class="totals">${record.totals.map(([label, value]) => `<div><span>${esc(label)}</span><span>${esc(value)} ${esc(record.currency)}</span></div>`).join("")}</section>` : ""}${template.showNotes && record.notes ? `<section><b>Açıklama</b><p>${esc(record.notes)}</p></section>` : ""}${template.footer ? `<footer>${esc(template.footer)}</footer>` : ""}</main></body></html>`;

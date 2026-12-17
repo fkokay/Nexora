@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CommercePrintButton } from "./CommercePrintButton";
+import { CommercePrintButton, CommercePrintByIdButton } from "./CommercePrintButton";
 import { buildCommercePrintHtml, preparePrintableDocument, printKinds, printLabels, printStatus, standardPrintTemplate } from "./commercePrint";
 
 const api = vi.hoisted(() => vi.fn());
@@ -26,7 +26,7 @@ describe("commercial print", () => {
   });
 
   it("uses alternate document numbering, entered unit, gross totals and draft markings", () => {
-    const doc = preparePrintableDocument("purchase-invoice", { documentNumber: "F-04", supplierName: "Anadolu Rulman", values: { invoiceDate: "2027-01-01" }, status: "Draft", lines: [{ quantity: 36, enteredQuantity: 3, unitCode: "ADET", enteredUnitCode: "PAK", stockName: "Bilye" }], totals: {grandTotal: 120} })!;
+    const doc = preparePrintableDocument("purchase-invoice", { documentNumber: "F-04", supplierName: "Anadolu Rulman", values: { invoiceDate: "2027-01-01" }, status: "Draft", lines: [{ quantity: 36, enteredQuantity: 3, unitCode: "ADET", enteredUnitCode: "PAK", enteredUnitPrice: 120, unitPrice: 10, stockName: "Bilye" }], totals: {grandTotal: 120} })!;
     expect(doc.code).toBe("F-04");
     expect(doc.party).toBe("Anadolu Rulman");
     expect(doc.date).toBe("01.01.2027");
@@ -45,6 +45,18 @@ describe("commercial print", () => {
     expect(within(dialog).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Şirkete özel çıktı");
     expect(within(dialog).queryByText("Firma tasarımı oluştur")).toBeNull();
     expect(api.mock.calls.every((call) => !call[2]?.method)).toBe(true);
+  });
+
+  it("loads standalone sales deliveries from the unified read and rejects an unexpected record ID", async () => {
+    api.mockImplementation(async (path: string) => {
+      if (path.endsWith("/document")) return { delivery: { ...sample, id: "other", code: "UNEXPECTED" } };
+      return { kind: "sales-delivery", defaultTemplateId: null, templates: [] };
+    });
+    render(<CommercePrintByIdButton token="fixture" kind="sales-delivery" recordId="expected" />);
+    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    await screen.findByText("Belge baskı bilgileri okunamadı.");
+    expect(api.mock.calls[0][0]).toBe("/api/sales/deliveries/expected/document");
+    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   });
 
   it("creates a company copy without mutating the shared standard", async () => {
