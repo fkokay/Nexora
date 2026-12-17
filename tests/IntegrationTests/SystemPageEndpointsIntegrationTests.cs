@@ -197,8 +197,12 @@ public sealed class SystemPageEndpointsIntegrationTests
         Assert.All(rollout, column => Assert.Contains(column, optionalInStandard));
 
         var custom = JsonNode.Parse(SystemPageStandards.Restrict(standard, 3))!;
-        var columns = Component(custom, "liste")["props"]!;
+        var columns = Component(custom, "liste")["props"]!.AsObject();
+        // Restrict changes component versions, not their column metadata. Model a valid, pre-rollout company
+        // layout with its own optional choice rather than keeping standard markers for fields it does not render.
         columns["columns"] = JsonNode.Parse("""["supplierName","code","status"]""");
+        columns["optionalColumns"] = JsonNode.Parse("""["status"]""");
+        columns.Remove("optionalColumnsRollout");
         Component(custom, "suzgec")["props"]!["searchPlaceholder"] = "Firmaya özel arama";
         var save = Component(custom, "yeniTeklifPenceresi")["props"]!.AsObject();
         Assert.True(save.Remove("saveSequence"));
