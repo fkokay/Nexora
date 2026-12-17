@@ -15,12 +15,13 @@ public static class CustomerReportEndpoints
     }
 
     private static async Task<IResult> BalanceList(DateOnly? asOfDate, string? type, string? currencyCode, bool? hideZero,
-        int? page, int? pageSize, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct)
+        int? page, int? pageSize, Guid? customerId, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct)
     {
         if (!TryScope(principal, out var tenantId, out var userId, out var role)) return Results.Forbid();
         var asOf = asOfDate ?? BusinessDate.Today;
         var accounts = db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId);
         accounts = await CustomerCollectionPermissionFilter.ApplyAsync(platformDb, tenantId, userId, role, accounts, ct);
+        if (customerId is { } selectedId) accounts = accounts.Where(x => x.Id == selectedId);
         if (type?.ToLowerInvariant() is "customer" or "müşteri") accounts = accounts.Where(x => x.Type == CounterpartyType.Customer);
         else if (type?.ToLowerInvariant() is "supplier" or "tedarikçi") accounts = accounts.Where(x => x.Type == CounterpartyType.Supplier);
         else if (type?.ToLowerInvariant() is "both" or "her-ikisi") accounts = accounts.Where(x => x.Type == CounterpartyType.Both);
@@ -53,12 +54,13 @@ public static class CustomerReportEndpoints
     }
 
     private static async Task<IResult> AgingList(DateOnly? asOfDate, string? direction, string? currencyCode, string? q,
-        int? page, int? pageSize, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct)
+        int? page, int? pageSize, Guid? customerId, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platformDb, CancellationToken ct)
     {
         if (!TryScope(principal, out var tenantId, out var userId, out var role)) return Results.Forbid();
         var asOf = asOfDate ?? BusinessDate.Today;
         var accounts = db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId);
         accounts = await CustomerCollectionPermissionFilter.ApplyAsync(platformDb, tenantId, userId, role, accounts, ct);
+        if (customerId is { } selectedId) accounts = accounts.Where(x => x.Id == selectedId);
         var wanted = direction?.Equals("Borçlar", StringComparison.OrdinalIgnoreCase) == true || direction?.Equals("payables", StringComparison.OrdinalIgnoreCase) == true;
         accounts = wanted
             ? accounts.Where(x => x.Type == CounterpartyType.Supplier || x.Type == CounterpartyType.Both)

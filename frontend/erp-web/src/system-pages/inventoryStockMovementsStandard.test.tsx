@@ -270,7 +270,15 @@ describe('Stok Hareketleri standart tanımı', { timeout: 30000 }, () => {
     ];
     setup({ stockItemId: S1 });
     await screen.findByText('Hareket 1', CELL, T);
-    fireEvent.click(screen.getByRole('button', { name: 'Excel' }));
+    // The grid can keep rows visible while its paged read settles. Excel must be
+    // enabled by the page command before clicking, not just present in the DOM.
+    await waitFor(() => {
+      const excel = screen.getByRole<HTMLButtonElement>('button', { name: /^Excel$/ });
+      expect(excel.getAttribute('data-command')).toBe('export');
+      expect(excel.disabled).toBe(false);
+      expect(excel.getAttribute('aria-disabled')).not.toBe('true');
+    }, T);
+    fireEvent.click(screen.getByRole('button', { name: /^Excel$/ }));
     await waitFor(() => expect(downloadXlsx).toHaveBeenCalledTimes(1), T);
     const exported = downloadXlsx.mock.calls[0][2] as unknown[][];
     expect(exported[0].slice(0, 2)).toEqual(['Tarih', 'Fiş numarası']);

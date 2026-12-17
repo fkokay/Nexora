@@ -82,6 +82,8 @@ export type DataTableGridProps = {
   paging?: TablePaging;
   /** Hide only the grid's built-in footer; a server-paged table keeps its own controls. */
   hideFooter?: boolean;
+  hideExportCommand?: boolean;
+  viewportEmptyMessage?: boolean;
   rowActions?: RowAction[];
   /** Opt-in to one compact menu instead of inline row buttons, including wide layouts. */
   rowActionsMenuOnly?: boolean;
@@ -131,7 +133,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, hideExportCommand, viewportEmptyMessage, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, dedicatedRowMenuColumn = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const panelRef = useRecordPanelHeight(embedded?.fillViewport);
   const preferredMode = useContext(ListModeContext);
@@ -371,7 +373,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                 initialPinned={listWorkspace && actionsShown ? { [visible.length]: "right" } : undefined}
                 externalPagination={!!paging} hideFooter={hideFooter} rowsSummary={rowsSummary} fixedPageSize={pageSize ?? undefined} enableRowSelection={false} selectable
                 hideSearch={!tools.search || shellSearch} hideFilters={!tools.filters} hideColumnChooser={!tools.columns} hideExport={!tools.export} hideCsv={!tools.csv} hidePivot={!!embedded || !tools.pivot}
-                embedded={!!embedded} toolbarLeading={embedded?.leading} hideExportCommand={!!embedded && !embedded.keepExport} workspaceSettings={!!embedded || listWorkspace} settingsContainer={settingsHost}
+                embedded={!!embedded} toolbarLeading={embedded?.leading} hideExportCommand={hideExportCommand || !!embedded && !embedded.keepExport} workspaceSettings={!!embedded || listWorkspace} settingsContainer={settingsHost}
                 clientWorkspaceFooter={!paging && (listWorkspace || embedded) ? {
                   refresh: embedded ? { id: "refresh", kind: "normal", label: "Yenile", run: embedded.refresh, disabled: state.loading } : workspaceRefresh,
                   loading: embedded ? state.loading : workspaceBusy,
@@ -402,7 +404,7 @@ export function DataTableGrid({ optionalColumns = [], positiveToneColumns = [], 
                     : <th className="tenant-page-row-actions">İşlemler</th>)}
                 </tr></thead>
                 <tbody>
-                  {drawn.length === 0 ? <tr aria-hidden={workspaceBusy || undefined}><td colSpan={Math.max(2, colCount)} className="table-empty tenant-report-state">{!workspaceBusy && (embedded ? <span className="embedded-grid-empty-text">{emptyText || "Gösterilecek kayıt bulunamadı."}</span> : emptyText || (listWorkspace ? "Veri yok" : "Gösterilecek kayıt bulunamadı."))}</td></tr>
+                  {drawn.length === 0 ? <tr aria-hidden={workspaceBusy || undefined}><td colSpan={Math.max(2, colCount)} className="table-empty tenant-report-state">{!workspaceBusy && (embedded || viewportEmptyMessage ? <span className="embedded-grid-empty-text">{emptyText || "Gösterilecek kayıt bulunamadı."}</span> : emptyText || (listWorkspace ? "Veri yok" : "Gösterilecek kayıt bulunamadı."))}</td></tr>
                     : drawn.map((row, index) => <tr key={rowKey(index)} className={onSelect ? `tenant-page-row-selectable${selected === row ? " is-selected" : ""}` : undefined}
                       onClick={onSelect ? () => { clickRef.current = true; queueMicrotask(() => { clickRef.current = false; }); toggle(row); } : undefined}
                       tabIndex={onSelect || openRow ? 0 : undefined}

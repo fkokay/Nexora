@@ -1,4 +1,19 @@
-import { openWorkspacePage, openerOf, requestClosePage } from "../pageNavigation";
+import { openWorkspacePage, openerOf, pageParamsOf, requestClosePage } from "../pageNavigation";
+import { confirmDialog } from "../confirmDialog";
+
+export const SALES_REQUEST_VIEW_PAGE = "sales-customer-request-view";
+export const SALES_REQUEST_EDIT_PAGE = "sales-customer-request-edit";
+
+let salesRequestUpdate = 0;
+let dirtySalesRequestEdit = false;
+export function setSalesRequestEditDirty(dirty: boolean) { dirtySalesRequestEdit = dirty; }
+export async function openSalesRequestRecord(id: string, mode: "view" | "edit" = "view", from = "sales-customer-requests", notice?: string) {
+  if (!id) return;
+  if (mode === "edit" && dirtySalesRequestEdit && pageParamsOf(SALES_REQUEST_EDIT_PAGE).id !== id
+    && !(await confirmDialog({ title: "Açık talep değiştirilsin mi?", message: "Kaydedilmemiş değişiklikler silinecek.", confirmLabel: "Devam" }))) return;
+  openWorkspacePage({ page: mode === "view" ? SALES_REQUEST_VIEW_PAGE : SALES_REQUEST_EDIT_PAGE,
+    from, params: { id, ...(notice ? { updated: String(++salesRequestUpdate) } : {}) }, replace: false, notice, refresh: !!notice });
+}
 
 export const requestCreatePages = {
   sales: "sales-customer-request-create",
@@ -33,7 +48,8 @@ export function finishRequestCreate(kind: RequestCreateKind, notice?: string, re
   // Close first: if the originating list has been closed, reopening it must work at the tab limit.
   requestClosePage(from);
   openWorkspacePage({ page, from, params: {}, replace: false, keepParams: true, refresh: !!notice, notice });
-  if (notice) notifyRequestCreated(kind, recordId);
+  if (notice) notifyRequestCreated(kind, kind === "sales" ? undefined : recordId);
+  if (kind === "sales" && recordId) openSalesRequestRecord(recordId, "view", page, notice);
 }
 
 export const REQUEST_CREATED_EVENT = "nexora:request-form-created";

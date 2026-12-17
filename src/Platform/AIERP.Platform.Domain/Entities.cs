@@ -112,6 +112,16 @@ public sealed class Tenant
 }
 
 /// <summary>Legal identity details for one tenant, kept in the platform catalog rather than operational tenant databases.</summary>
+public sealed class TenantRequestEntryPolicy
+{
+    public Guid TenantId { get; set; }
+    public bool SalesCustomerRequired { get; set; } = true;
+    public bool SalesEstimatedUnitPriceRequired { get; set; }
+    public bool PurchaseSupplierRequired { get; set; }
+    public bool PurchaseEstimatedUnitPriceRequired { get; set; }
+    public bool PurchaseProjectRequired { get; set; }
+}
+
 public sealed class TenantCompanyProfile
 {
     public Guid TenantId { get; set; }
@@ -1596,6 +1606,8 @@ public enum PurchaseSupplierQuoteStatus { Submitted = 1, Selected = 2, NotSelect
 
 public sealed class PurchaseRequest
 {
+    public Guid? PreferredSupplierId { get; set; }
+    public CustomerAccount? PreferredSupplier { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
     public Guid? ProjectId { get; set; }
@@ -1683,6 +1695,8 @@ public sealed class PurchaseRequestCustomFieldValueRevision
 
 public sealed class PurchaseRequestLine
 {
+    public decimal? EstimatedUnitPrice { get; set; }
+    public string? EstimatedPriceUnitCode { get; set; }
     public Guid TenantId { get; set; }
     public Guid PurchaseRequestId { get; set; }
     public PurchaseRequest PurchaseRequest { get; set; } = null!;
@@ -4048,8 +4062,8 @@ public sealed class SalesRequest
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
-    public Guid CustomerId { get; set; }
-    public CustomerAccount Customer { get; set; } = null!;
+    public Guid? CustomerId { get; set; }
+    public CustomerAccount? Customer { get; set; }
     public string Code { get; set; } = "";
     public DateOnly RequestDate { get; set; }
     public DateOnly? NeededByDate { get; set; }
@@ -4064,6 +4078,7 @@ public sealed class SalesRequest
 
 public sealed class SalesRequestLine
 {
+    public decimal? EstimatedUnitPrice { get; set; }
     public Guid TenantId { get; set; }
     public Guid SalesRequestId { get; set; }
     public SalesRequest SalesRequest { get; set; } = null!;

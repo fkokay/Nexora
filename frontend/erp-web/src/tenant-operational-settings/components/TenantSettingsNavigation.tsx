@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { ShieldCheck } from "lucide-react";
 
-export type SettingId = "profile" | "stock" | "currency" | "audit" | "documents";
+export type SettingId = "profile" | "stock" | "currency" | "audit" | "documents" | "request-entry";
 export type SettingNavItem = {
   id: SettingId;
   title: string;

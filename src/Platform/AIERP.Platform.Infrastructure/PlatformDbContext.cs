@@ -305,6 +305,7 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
     {
         // Company operation policies live with the isolated tenant database, not the platform catalog.
         modelBuilder.Ignore<TenantOperationalSettings>();
+        modelBuilder.Ignore<TenantRequestEntryPolicy>();
         modelBuilder.Ignore<TenantBudgetPlan>();
         modelBuilder.Ignore<TenantBudgetLine>();
         modelBuilder.Ignore<CustomerLocationProvince>();
@@ -1741,6 +1742,8 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.StockName).HasMaxLength(200);
             e.Property(x => x.UnitCode).HasMaxLength(8);
             e.Property(x => x.EnteredUnitCode).HasMaxLength(8);
+            e.Property(x => x.EstimatedUnitPrice).HasPrecision(18, 4);
+            e.ToTable(t => t.HasCheckConstraint("CK_SalesRequestLines_EstimatedUnitPrice", "[EstimatedUnitPrice] >= 0"));
             e.Property(x => x.Quantity).HasPrecision(18, 4);
             e.Property(x => x.EnteredQuantity).HasPrecision(18, 4);
             e.ToTable(t => t.HasCheckConstraint("CK_SalesRequestLines_QuantityPositive", "[Quantity] > 0"));
@@ -2127,6 +2130,8 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.Description).HasMaxLength(1000);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.ReviewNote).HasMaxLength(1000);
+            e.HasOne(x => x.PreferredSupplier).WithMany().HasForeignKey(x => new { x.TenantId, x.PreferredSupplierId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Tenant).WithMany(x => x.PurchaseRequests).HasForeignKey(x => x.TenantId);
             e.HasOne(x => x.RequestedBy).WithMany().HasForeignKey(x => new { x.RequestedByUserId, x.TenantId })
                 .HasPrincipalKey(x => new { x.UserId, x.TenantId }).OnDelete(DeleteBehavior.Restrict);
@@ -2184,6 +2189,9 @@ public abstract class PlatformDbContextBase<TContext> : DbContext where TContext
             e.Property(x => x.StockCode).HasMaxLength(64);
             e.Property(x => x.StockName).HasMaxLength(200);
             e.Property(x => x.UnitCode).HasMaxLength(8);
+            e.Property(x => x.EstimatedUnitPrice).HasPrecision(18, 4);
+            e.Property(x => x.EstimatedPriceUnitCode).HasMaxLength(8);
+            e.ToTable(t => t.HasCheckConstraint("CK_PurchaseRequestLines_EstimatedUnitPrice", "[EstimatedUnitPrice] >= 0"));
             e.Property(x => x.Quantity).HasPrecision(18, 4);
             e.ToTable(t => t.HasCheckConstraint("CK_PurchaseRequestLines_QuantityPositive", "[Quantity] > 0"));
             e.HasOne(x => x.PurchaseRequest).WithMany(x => x.Lines).HasForeignKey(x => new { x.TenantId, x.PurchaseRequestId })

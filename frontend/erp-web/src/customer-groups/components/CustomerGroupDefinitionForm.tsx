@@ -5,12 +5,13 @@ import { StatusTag } from "../../list-page/StatusTag";
 import { RecordFieldChange, RequiredMark } from "../../record-form/RecordForm";
 import { isTextEntry } from "../../record-form/recordFormKeys";
 
-export type CustomerGroupDraft = { code: string; name: string };
+export type CustomerGroupDraft = { code: string; name: string; isActive: boolean };
 export type CustomerGroupDraftKey = keyof CustomerGroupDraft;
 
 /** Whether a draft field differs from the baseline (the code compares upper-cased, as the server stores it). */
 export function customerGroupFieldChanged(key: CustomerGroupDraftKey, draft: CustomerGroupDraft, base: CustomerGroupDraft) {
   if (key === "code") return draft.code.trim().toUpperCase() !== base.code.trim().toUpperCase();
+  if (key === "isActive") return draft.isActive !== base.isActive;
   return draft.name.trim() !== base.name.trim();
 }
 
@@ -41,7 +42,7 @@ export function CustomerGroupDefinitionForm(p: Props) {
   const set = (patch: Partial<CustomerGroupDraft>) => p.onChange({ ...p.draft, ...patch });
   const field = (key: CustomerGroupDraftKey, control: ReactNode) =>
     p.baseline ? (
-      <RecordFieldChange changed={customerGroupFieldChanged(key, p.draft, p.baseline)} previous={p.baseline[key]}>
+      <RecordFieldChange changed={customerGroupFieldChanged(key, p.draft, p.baseline)} previous={key === "isActive" ? (p.baseline.isActive ? "Aktif" : "Pasif") : p.baseline[key]}>
         {control}
       </RecordFieldChange>
     ) : control;
@@ -92,6 +93,13 @@ export function CustomerGroupDefinitionForm(p: Props) {
               <span>Ad <RequiredMark /></span>
               <input value={p.draft.name} onChange={(event) => set({ name: event.target.value })}
                 maxLength={120} required readOnly={p.busy} placeholder="Örn. Kurumsal müşteriler" />
+            </label>)}
+            {p.mode === "edit" && field("isActive", <label>
+              <span>Durum</span>
+              <select value={p.draft.isActive ? "active" : "inactive"} disabled={p.busy}
+                onChange={(event) => set({ isActive: event.target.value === "active" })}>
+                <option value="active">Aktif</option><option value="inactive">Pasif</option>
+              </select>
             </label>)}
             <p className="cgr-record-hint">Yalnızca bu firmada kullanılır.
               {p.changedCount > 0 && <> · {p.changedCount} alan değişti.</>}

@@ -1,5 +1,5 @@
 import { useCommerceDocumentWidgetsHidden } from "../shell/workspaceWidgets";
-import { openRequestCreate, REQUEST_CREATED_EVENT } from "../request-create/requestCreateNavigation";
+import { openRequestCreate, openSalesRequestRecord, REQUEST_CREATED_EVENT } from "../request-create/requestCreateNavigation";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type * as AppTypes from "../erp-types";
@@ -21,7 +21,6 @@ import type { GridExportActions } from "../AdvancedDataGrid";
 import { PageCommandsSlot, documentOpenCommands } from "../commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "../commands/gridCommands";
 import type { MenuCommand, PageCommands } from "../commands/types";
-import { SalesRequestCreateForm } from "./components/SalesRequestCreateForm";
 import { SalesRequestDetailSurface } from "./components/SalesRequestDetailSurface";
 import { formatRequestDate, quoteFromRequestStorageKey, type SalesRequestDetail, type SalesRequestSummary } from "./types";
 import "../sales/sales-list-v2.css";
@@ -54,7 +53,6 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
-  const [editingRequest, setEditingRequest] = useState<SalesRequestDetail | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<SalesRequestDetail | null>(null);
   const [detailBusy, setDetailBusy] = useState(false);
@@ -65,7 +63,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   // The row the user chose (click, ↑/↓); never an implicit first row.
   const current = items.find((item) => item.id === selectedId);
   const listActive = !detail;
-  useCommerceDocumentWidgetsHidden(!listActive || !!editingRequest);
+  useCommerceDocumentWidgetsHidden(!listActive);
   const panel = useSalesListPanel<SalesRequestDetail>({
     active: listActive,
     token,
@@ -112,7 +110,6 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
   useEffect(() => {
     if (!paramRequestId) return;
     setPageParams("sales-customer-requests", {});
-    setEditingRequest(null);
     void openDetail(paramRequestId);
   }, [paramRequestId]);
 
@@ -222,22 +219,6 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
     return () => window.removeEventListener(REQUEST_CREATED_EVENT, created);
   }, [token, page, filter]);
 
-  if (editingRequest) {
-    return (
-      <SalesRequestCreateForm
-        key={editingRequest.id}
-        token={token}
-        editing={editingRequest}
-        onCancel={() => setEditingRequest(null)}
-        onSaved={(saved) => {
-          setEditingRequest(null);
-          void load();
-          void openDetail(saved.id, "Talep güncellendi.");
-        }}
-      />
-    );
-  }
-
   const renderCell = (field: AppTypes.BuiltInScreenLayoutField, item: SalesRequestSummary) => {
     switch (field.key) {
       case "code":
@@ -247,7 +228,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
           </button>
         );
       case "requestDate": return formatRequestDate(item.requestDate);
-      case "customerName": return item.customerName;
+      case "customerName": return item.customerName || "—";
       case "neededByDate": return formatRequestDate(item.neededByDate);
       case "lineCount": return item.lineCount;
       case "quoteCount": return item.quoteCount;
@@ -266,9 +247,9 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
       disabledReason: detailBusy ? "İşleniyor…" : deleteLockedReason(detail),
       run: () => deleteRequests([{ id: detail.id, code: detail.code }]),
     };
-    more.push({ id: "request-edit", label: "Düzenle", disabledReason: detailBusy ? "İşleniyor…" : editLockedReason(detail), run: () => setEditingRequest(detail) });
+    more.push({ id: "request-edit", label: "Düzenle", disabledReason: detailBusy ? "İşleniyor…" : editLockedReason(detail), run: () => openSalesRequestRecord(detail.id, "edit", "sales-customer-requests") });
     if (detail.status !== "Cancelled")
-      more.push({ id: "request-quote", label: "Teklif hazırla", disabledReason: detailBusy ? "İşleniyor…" : undefined, run: () => createQuote(detail.id) });
+      more.push({ id: "request-quote", label: "Teklif hazırla", disabledReason: detailBusy ? "İşleniyor…" : !detail.customerId ? "Teklif hazırlamak için önce talebe müşteri seçin." : undefined, run: () => createQuote(detail.id) });
     if (detail.status === "Open" && !hasQuotes(detail))
       more.push({ id: "request-cancel", label: "Talebi iptal et", disabledReason: detailBusy ? "İptal ediliyor…" : undefined, run: () => cancelRequest() });
   } else {
@@ -399,6 +380,7 @@ export default function SalesCustomerRequestsPage({ token, onNavigate }: Props) 
         <SalesRequestDetailSurface
           key={detail.id}
           detail={detail}
+          token={token}
           error={detailError}
           notice={detailNotice}
           onDismissError={() => setDetailError("")}

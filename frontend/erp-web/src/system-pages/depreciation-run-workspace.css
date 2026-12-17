@@ -1,0 +1,106 @@
+.depreciation-run-workspace .free-template-body {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.depreciation-run-workspace .depreciation-run-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--dg-border-color, var(--nx-line));
+  border-radius: 4px;
+}
+.depreciation-run-summary > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.depreciation-run-summary > div + div { border-inline-start: 1px solid var(--dg-border-color, var(--nx-line)); }
+.depreciation-run-summary dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.depreciation-run-workspace .depreciation-run-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dg-border-color, var(--nx-line));
+  border-radius: 4px;
+  background: var(--dg-toolbar-bg, var(--nx-filter-panel));
+}
+.depreciation-run-notice > svg { flex: none; }
+#root .app-shell .depreciation-run-workspace .tenant-page-tabs {
+  display: block;
+  padding: 0 !important;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+}
+.depreciation-run-workspace .tenant-page-tablist {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+}
+#root .app-shell .depreciation-run-workspace .tenant-page-tab { flex: none; white-space: nowrap; }
+#root .app-shell .depreciation-run-workspace .tenant-page-tab.is-active {
+  border-block-end-color: var(--nx-brand-accent) !important;
+  background: transparent !important;
+  color: inherit;
+}
+#root .app-shell .depreciation-run-workspace .page-shell-action:disabled,
+#root .app-shell .depreciation-run-workspace .page-shell-action[aria-disabled="true"] {
+  background: var(--dg-toolbar-bg, var(--nx-filter-panel)) !important;
+  color: var(--nx-muted) !important;
+  border-color: var(--dg-border-color, var(--nx-line)) !important;
+  opacity: .85;
+}
+#root .app-shell .depreciation-run-workspace .tenant-page-tabpanel { padding: 12px 0 0 !important; min-width: 0; }
+#root .app-shell .depreciation-run-workspace .depreciation-run-grid .tenant-page-data-grid {
+  padding: 0;
+  overflow: hidden;
+  min-block-size: max(320px, calc(100dvh - 292px));
+  display: flex;
+  flex-direction: column;
+}
+.depreciation-run-grid .tenant-page-data-grid > h3,
+.depreciation-run-grid .advanced-grid-toolbar { display: none; }
+#root .app-shell .depreciation-run-workspace .depreciation-run-grid :is(.tenant-page-data-grid-wrap, .advanced-grid) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+#root .app-shell .depreciation-run-workspace .depreciation-run-grid .advanced-grid > .advanced-grid-scroll {
+  flex: 1 1 auto;
+  min-block-size: max(260px, calc(100dvh - 345px));
+  max-block-size: none !important;
+}
+#root .app-shell .depreciation-run-workspace .depreciation-run-grid .tenant-page-data-grid .table-empty {
+  block-size: max(235px, calc(100dvh - 395px)) !important;
+  text-align: center;
+}
+@media (max-width: 650px) {
+  .depreciation-run-workspace .depreciation-run-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .depreciation-run-summary > div { justify-content: space-between; padding: 8px; }
+  .depreciation-run-summary > div:nth-child(3) { border-inline-start: 0; }
+  .depreciation-run-summary > div:nth-child(n + 3) { border-block-start: 1px solid var(--dg-border-color, var(--nx-line)); }
+  #root .app-shell .depreciation-run-workspace .tenant-page-tablist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #root .app-shell .depreciation-run-workspace .tenant-page-tab { white-space: normal; }
+  #root .app-shell .depreciation-run-workspace .depreciation-run-grid .tenant-page-data-grid { min-block-size: 325px; }
+  #root .app-shell .depreciation-run-workspace .depreciation-run-grid .advanced-grid > .advanced-grid-scroll { min-block-size: 275px; }
+  #root .app-shell .depreciation-run-workspace .depreciation-run-grid .tenant-page-data-grid .table-empty {
+    block-size: 220px !important;
+    text-align: start !important;
+  }
+  .depreciation-run-grid .embedded-grid-empty-text {
+    position: sticky;
+    inset-inline-start: 12px;
+    display: inline-block;
+    width: min(20rem, calc(100vw - 84px));
+    text-align: center;
+    white-space: normal;
+  }
+}

@@ -18,6 +18,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   CircleDollarSign,
+  Eye,
+  Pencil,
+  Power,
+  Search,
   Clock3,
   Factory,
   Info,
@@ -52,12 +56,14 @@ import {
   type RecordFormTab,
 } from "./record-form/RecordForm";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
+import { ListPageHeader } from "./list-page/ListPageHeader";
+import { RowActionsMenu } from "./page-templates/RowActionsMenu";
 import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
 import { activeBooleanCell } from "./list-page/BooleanCell";
 import { StatusTag } from "./list-page/StatusTag";
 import { RecordDetailPanel } from "./list-page/RecordDetailPanel";
-import type { GridExportActions } from "./AdvancedDataGrid";
+import type { GridExportActions, GridPageTools } from "./AdvancedDataGrid";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
 import { csvExportCommand, focusedRecordId } from "./commands/gridCommands";
 import { ListFooter } from "./list-page/ListFooter";
@@ -89,6 +95,7 @@ import "./document-page/document-page.css";
 import "./manufacturing.css";
 import "./manufacturing-record-forms.css";
 import "./manufacturing/manufacturing-list-v2.css";
+import "./manufacturing/manufacturing-work-centers.css";
 
 export type { ManufacturingPageKey } from "./manufacturing/types";
 import { confirmDialog } from "./confirmDialog";
@@ -226,6 +233,10 @@ const defaultWorkCenterFields: ScreenViewField[] = [
   { key: "status", label: "Durum", visible: true, position: 5 },
   { key: "shift", label: "Vardiya", visible: false, position: 6 },
 ];
+const WORK_CENTER_COLUMN_WIDTHS: Readonly<Record<string, number>> = {
+  code: 120, name: 200, capacityMinutesPerDay: 144, laborCostPerHourBase: 116,
+  overheadCostPerHourBase: 150, status: 90, shift: 118,
+};
 const WORK_CENTER_NUMBER_FIELDS: ReadonlySet<string> = new Set([
   "capacityMinutesPerDay",
   "laborCostPerHourBase",
@@ -2081,6 +2092,14 @@ export default function ManufacturingPage({
   const [selectedRecipeId, setSelectedRecipeId] = useState("");
   const recipeGridExportRef = useRef<GridExportActions | null>(null);
   const workCenterGridExportRef = useRef<GridExportActions | null>(null);
+  const workCenterGridToolsRef = useRef<GridPageTools | null>(null);
+  const workCenterHeaderToolsRef = useRef<HTMLDivElement>(null);
+  const [workCenterCheckedKeys, setWorkCenterCheckedKeys] = useState<string[]>([]);
+  const [workCenterRenderedKeys, setWorkCenterRenderedKeys] = useState<string[] | null>(null);
+  const focusWorkCenterTools = useCallback(() => {
+    workCenterHeaderToolsRef.current?.closest(".list-v2-heading")
+      ?.querySelector<HTMLButtonElement>('button[data-command="more"]')?.focus();
+  }, []);
   const orderPanel = useStockDetailPanelOpen(ordersListActive, orderListBodyRef);
   const orderRecipe = (order: Order) =>
     boms.find((bom) => bom.id === order.billOfMaterialId);
@@ -3672,7 +3691,6 @@ export default function ManufacturingPage({
   const refreshList = () => {
     if (!busy) void refresh();
   };
-  const activeWorkCenterCount = workCenters.filter((x) => x.isActive).length;
   const workCenterQuery = workCenterSearch.trim().toLocaleLowerCase("tr-TR");
   const visibleWorkCenters = workCenters.filter(
     (center) =>
@@ -3684,9 +3702,38 @@ export default function ManufacturingPage({
   );
   const selectedWorkCenter =
     workCenters.find((center) => center.id === calendarCenterId) ?? null;
-  const activeWorkCenterCapacity = workCenters
-    .filter((x) => x.isActive)
-    .reduce((sum, x) => sum + x.capacityMinutesPerDay, 0);
+  const renderedWorkCenterKeys = workCenterRenderedKeys ? new Set(workCenterRenderedKeys) : null;
+  const matchingWorkCenters = renderedWorkCenterKeys
+    ? visibleWorkCenters.filter((center) => renderedWorkCenterKeys.has(center.id))
+    : visibleWorkCenters;
+  const matchingActiveWorkCenters = matchingWorkCenters.filter((center) => center.isActive);
+  const activeWorkCenterCapacity = matchingActiveWorkCenters
+    .reduce((sum, center) => sum + center.capacityMinutesPerDay, 0);
+  const checkedWorkCenter = workCenterCheckedKeys.length === 1
+    ? matchingWorkCenters.find((center) => center.id === workCenterCheckedKeys[0])
+    : undefined;
+  const commandWorkCenter = workCenterCheckedKeys.length ? checkedWorkCenter
+    : matchingWorkCenters.find((center) => center.id === selectedWorkCenter?.id);
+  const editWorkCenterFromList = async (center: WorkCenter) => {
+    if (busy) return;
+    if (wcEditingId === center.id && !wcCreating) {
+      document.getElementById("mfg-wc-create")?.querySelector<HTMLInputElement>("input:not([disabled])")?.focus();
+      return;
+    }
+    if (!(await confirmWorkCenterDiscard())) return;
+    changeCalendarCenter(center.id);
+    beginEditWorkCenter(center);
+  };
+  const resetWorkCenterFilters = () => {
+    void (async () => {
+      if (!(await confirmWorkCenterDiscard())) return;
+      setWorkCenterSearch("");
+      setWorkCenterStatus("");
+      workCenterGridToolsRef.current?.clearFilters();
+      workCenterGridExportRef.current?.clearSelection?.();
+      clearWorkCenterPane();
+    })();
+  };
   const mrpSection = section === "manufacturing-mrp";
   const mrpLatestPlanAt =
     mrpPlan?.plannedAt ??
@@ -3751,6 +3798,7 @@ export default function ManufacturingPage({
       csvExportCommand(recipeGridExportRef),
     ],
   };
+  const workCenterColumnLayout = screenViewGridDefaults(visibleWorkCenterFields, (field) => WORK_CENTER_COLUMN_WIDTHS[field.key]);
   const workCenterCommands: PageCommands = {
     // Yeni (F2) opens the empty form in the right pane (the menu's "İş merkezi tanımla" page stays).
     new: {
@@ -3764,15 +3812,28 @@ export default function ManufacturingPage({
         void confirmWorkCenterDiscard().then((ok) => ok && startWorkCenterCreate());
       },
     },
+    look: { density: "compact", size: "md", style: "outline", separators: false, accent: "#F6C23E" },
     open: {
-      disabledReason: selectedWorkCenter ? undefined : "Önce bir kayıt seçin",
-      run: () => { if (selectedWorkCenter) beginEditWorkCenter(selectedWorkCenter); },
+      label: "Düzenle",
+      disabledReason: commandWorkCenter ? busyReason : "Önce bir kayıt seçin",
+      run: () => {
+        const focused = focusedRecordId();
+        const center = matchingWorkCenters.find((row) => row.id === focused) ?? commandWorkCenter;
+        if (center) void editWorkCenterFromList(center);
+      },
     },
     more: [
-      ...(selectedWorkCenter ? [{ id: "work-center-edit", label: "Düzenle", disabledReason: busyReason, run: () => beginEditWorkCenter(selectedWorkCenter) },
-        { id: "work-center-state", label: selectedWorkCenter.isActive ? "Pasife al" : "Etkinleştir", disabledReason: busyReason, run: () => void changeWorkCenterState(selectedWorkCenter) }] : []),
+      ...(commandWorkCenter ? [{ id: "work-center-state", label: commandWorkCenter.isActive ? "Pasife al" : "Etkinleştir", disabledReason: busyReason, run: () => void changeWorkCenterState(commandWorkCenter) }] : []),
+      { id: "work-center-column-filters", label: "Sütun filtreleri", run: () => workCenterGridToolsRef.current?.openFilters() },
+      { id: "work-center-columns", label: "Sütun görünürlüğü", run: () => workCenterGridToolsRef.current?.openColumns() },
+      { id: "work-center-pivot", label: "Pivot görünümü", disabledReason: matchingWorkCenters.length ? undefined : "Listelenecek kayıt yok", run: () => workCenterGridToolsRef.current?.togglePivot() },
+      { id: "work-center-density", label: "Satır yoğunluğunu değiştir", run: () => workCenterGridToolsRef.current?.cycleDensity() },
+      { id: "work-center-fullscreen", label: "Tam ekran", run: () => workCenterGridToolsRef.current?.toggleFullscreen() },
+      { id: "work-center-print", label: "Yazdır", run: () => window.print() },
       csvExportCommand(workCenterGridExportRef),
     ],
+    filter: { hidden: true },
+    print: { hidden: true },
     view: { hidden: true },
     delete: { hidden: true },
     refresh: { disabledReason: busyReason, run: () => void refresh() },
@@ -3805,15 +3866,23 @@ export default function ManufacturingPage({
             : null;
   return (
     <div
-      className={`manufacturing-page manufacturing-workbench${listSection || mrpSection ? " list-v2" : ""}${mrpSection ? " mrp-v2" : ""}`}
+      className={`manufacturing-page manufacturing-workbench${listSection || mrpSection ? " list-v2" : ""}${mrpSection ? " mrp-v2" : ""}${section === "manufacturing-work-centers" ? " work-centers-v3" : ""}`}
     >
       {sectionCommands && <PageCommandsSlot commands={sectionCommands} />}
-      <ManufacturingPageHeader
+      {section === "manufacturing-work-centers" ? (
+        <ListPageHeader
+          className="work-centers-heading"
+          title={manufacturingSections[section].title}
+          description={manufacturingSections[section].description}
+          titleAside={!loading && <span className="work-centers-capacity">Günlük kapasite: {activeWorkCenterCapacity.toLocaleString("tr-TR")} dk</span>}
+        >
+          <div className="work-centers-grid-tools" ref={workCenterHeaderToolsRef}>
+            <div ref={setWorkCenterToolsSlot} />
+          </div>
+        </ListPageHeader>
+      ) : <ManufacturingPageHeader
         title={manufacturingSections[section].title}
         description={manufacturingSections[section].description}
-        titleAside={section === "manufacturing-work-centers" && !loading
-          ? `Günlük kapasite ${activeWorkCenterCapacity.toLocaleString("tr-TR")} dk`
-          : undefined}
         meta={
           mrpSection ? (
             <>
@@ -3823,7 +3892,7 @@ export default function ManufacturingPage({
             </>
           ) : undefined
         }
-      />
+      />}
       {error && !trackingOrder && !(section === "manufacturing-work-centers" && wcCreating) && (
         <div className="alert inline-alert" role="alert">
           {error}
@@ -3862,49 +3931,46 @@ export default function ManufacturingPage({
           paneLabel="İş merkezi kaydı"
           list={
             <>
-        <ListToolbar
-          filterReset={{ enabled: !busy && Boolean(workCenterSearch || workCenterStatus), run: () => {
-            void (async () => {
-              if (!(await confirmWorkCenterDiscard())) return;
-              setWorkCenterSearch("");
-              setWorkCenterStatus("");
-              clearWorkCenterPane();
-            })();
-          } }}
-          search={workCenterSearch}
-          onSearchChange={setWorkCenterSearch}
-          searchLabel="İş merkezlerinde ara"
-          searchPlaceholder="Kod veya ad ara"
-          onRefresh={refreshList}
-          toolsSlotRef={setWorkCenterToolsSlot}
-        >
-          <label className="work-center-status-filter">
-            <span>Durum</span>
-            <select
-              aria-label="Durum"
-              value={workCenterStatus}
-              onChange={(event) => setWorkCenterStatus(event.target.value)}
-            >
-              <option value="">Tümü</option>
-              <option value="Active">Aktif</option>
-              <option value="Inactive">Pasif</option>
-            </select>
-          </label>
-        </ListToolbar>
-          <section
-            className="work-center-card work-center-list-card"
-            aria-label="Tanımlı iş merkezleri"
-          >
+        <div className="work-centers-layout">
+          <aside className="work-centers-filter" aria-label="Filtreler">
+            <div className="work-centers-filter-heading">
+              <h2>Filtreler</h2>
+              <button type="button" onClick={resetWorkCenterFilters} disabled={busy}>Sıfırla</button>
+            </div>
+            <label className="work-centers-search">
+              <span>İş merkezi ara</span>
+              <span className="work-centers-search-control">
+                <Search size={16} aria-hidden="true" />
+                <input type="search" value={workCenterSearch} placeholder="Kod veya ad"
+                  onChange={(event) => setWorkCenterSearch(event.target.value)} />
+              </span>
+            </label>
+            <label className="work-center-status-filter">
+              <span>Durum</span>
+              <select value={workCenterStatus} onChange={(event) => setWorkCenterStatus(event.target.value)}>
+                <option value="">Tümü</option>
+                <option value="Active">Aktif</option>
+                <option value="Inactive">Pasif</option>
+              </select>
+            </label>
+          </aside>
+          <section className="work-center-card work-center-list-card" aria-label="Tanımlı iş merkezleri">
             <div className="manufacturing-table-wrap work-center-list-table list-v2-list">
                 <AdvancedDataGrid
                   gridId="manufacturing-work-centers"
-                  {...screenViewGridDefaults(visibleWorkCenterFields)}
+                  {...workCenterColumnLayout}
+                  initialColumnWidths={[...workCenterColumnLayout.initialColumnWidths, 44]}
+                  fillColumns
                   externalPagination
                   hideSearch
-                  enableRowSelection={false}
+                  hideFooter
                   toolbarContainer={workCenterToolsSlot}
+                  pageToolsRef={workCenterGridToolsRef}
+                  focusPageTools={focusWorkCenterTools}
                   hideExport
                   exportActionsRef={workCenterGridExportRef}
+                  onSelectionChange={setWorkCenterCheckedKeys}
+                  onVisibleRowsChange={setWorkCenterRenderedKeys}
                   aria-label="İş merkezi kayıtları"
                   selectable
                   currentRowKey={calendarCenterId || null}
@@ -3922,6 +3988,7 @@ export default function ManufacturingPage({
                           {field.label}
                         </th>
                       ))}
+                      <th data-grid-utility="menu" aria-label="İşlemler" />
                     </tr>
                   </thead>
                   <tbody>
@@ -3941,12 +4008,19 @@ export default function ManufacturingPage({
                             {renderWorkCenterCell(center, field.key)}
                           </td>
                         ))}
+                        <td className="work-centers-row-actions">
+                          <RowActionsMenu menuClassName="work-centers-row-menu" label={`${center.code} satır işlemleri`} row={{}} actions={[
+                            { id: "open", label: "Aç", icon: Eye, visible: () => true, disabled: () => null, run: () => void openWorkCenter(center.id) },
+                            { id: "edit", label: "Düzenle", icon: Pencil, visible: () => true, disabled: () => busyReason ?? null, run: () => void editWorkCenterFromList(center) },
+                            { id: "state", label: center.isActive ? "Pasife al" : "Etkinleştir", icon: Power, visible: () => true, disabled: () => busyReason ?? null, run: () => void changeWorkCenterState(center) },
+                          ]} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </AdvancedDataGrid>
             </div>
-            {visibleWorkCenters.length === 0 && (
+            {!loading && matchingWorkCenters.length === 0 && (
               <div className="work-center-empty" role="status">
                 <Factory size={22} aria-hidden="true" />
                 <div className="work-center-empty-copy">
@@ -3969,10 +4043,11 @@ export default function ManufacturingPage({
                 )}
               </div>
             )}
-            <ListFooter>
-              <span><span>{workCenters.length.toLocaleString("tr-TR")}</span> <span>iş merkezi</span> · <span>{activeWorkCenterCount.toLocaleString("tr-TR")}</span> <span>aktif</span></span>
-            </ListFooter>
           </section>
+          <ListFooter>
+            <span><span>{matchingWorkCenters.length.toLocaleString("tr-TR")}</span> <span>iş merkezi</span> · <span>{matchingActiveWorkCenters.length.toLocaleString("tr-TR")}</span> <span>aktif</span></span>
+          </ListFooter>
+        </div>
             </>
           }
           pane={

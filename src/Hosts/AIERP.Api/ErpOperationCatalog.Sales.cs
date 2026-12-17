@@ -214,9 +214,10 @@ internal static partial class ErpOperationCatalog
             .Concat([Added("stockText", "text"), Added("inputQuantity", "decimal"), Added("inputUnitCode", "text"), Added("quoteText", "text")]).ToArray();
         yield return Read(SalesModule, "satis.talep.listele", "Satış taleplerini listele", requestsRoute,
             [Query("q", "text"), Query("status", "text"), Query("dateFrom", "date"), Query("dateTo", "date"),
-                Query("neededByFrom", "date"), Query("neededByTo", "date"), .. paging],
+                Query("neededByFrom", "date"), Query("neededByTo", "date"), Query("customerId", "guid"), .. paging],
             List(requestSummary, "items") with { MetaPaths = pageMeta });
-        yield return Read(SalesModule, "satis.talep.getir", "Satış talebi getir", requestRoute, [id], Record(requestColumns));
+        yield return Read(SalesModule, "satis.talep.getir", "Satış talebi getir", requestRoute, [id],
+            Record([.. requestColumns, new ErpOperationColumn("createdByDisplayName", "Kaydeden", "text")]));
         yield return Read(SalesModule, "satis.talep.satirlari", "Satış talebinin satırları", requestRoute, [id], List(requestLineColumns, "lines"));
         yield return Read(SalesModule, "satis.talep.teklifleri", "Satış talebinden hazırlanan teklifler", requestRoute, [id],
             List(Columns<SalesRequestQuoteLink>(), "quotes"));

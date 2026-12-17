@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using AIERP.Api;
 using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
@@ -32,6 +33,28 @@ internal sealed class PermissionAuthorizationHandler(IPlatformPermissionAuthoriz
             || !Guid.TryParse(context.User.FindFirstValue("sub"), out var userId)) return;
         var role = context.User.FindFirstValue("role");
         if (string.IsNullOrWhiteSpace(role)) return;
+        var printTemplates = http.GetEndpoint()?.Metadata.GetMetadata<DocumentPrintTemplateEndpoints.CompanyAccess>() is not null;
+        if (printTemplates || string.Equals(http.Request.Path.Value?.TrimEnd('/'), RequestEntryPolicyEndpoints.Route, StringComparison.OrdinalIgnoreCase))
+        {
+            // Signed-in members can read company settings; changes are deliberately not delegable.
+            if (HttpMethods.IsGet(http.Request.Method))
+            {
+                var platformDb = http.RequestServices.GetRequiredService<PlatformDbContext>();
+                if (await platformDb.TenantMemberships.AsNoTracking().AnyAsync(x => x.TenantId == tenantId
+                    && x.UserId == userId && x.Role == role && x.Tenant.IsActive && x.User.IsActive, http.RequestAborted))
+                    context.Succeed(requirement);
+            }
+            else if ((HttpMethods.IsPut(http.Request.Method) || printTemplates && HttpMethods.IsPost(http.Request.Method))
+                && role == "TenantAdmin"
+                && await authorizer.IsAllowedAsync(tenantId, userId, role,
+                    new ResolvedPlatformPermission(
+                        printTemplates
+                            ? new PlatformPermissionDefinition(DocumentPrintTemplateEndpoints.Permission, "erp.document-print-templates", "manage", "Document print templates")
+                            : new PlatformPermissionDefinition("erp.request-entry-policy.manage", "erp.request-entry-policy", "manage", "Request entry policy"),
+                        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)), http.RequestAborted))
+                context.Succeed(requirement);
+            return;
+        }
         if (http.Request.Path.StartsWithSegments("/api/tenant-license"))
         {
             // Company license routes are intentionally restricted to the current tenant admin.
@@ -67,7 +90,9 @@ internal sealed class PermissionAuthorizationHandler(IPlatformPermissionAuthoriz
             // Resolve the tenant database only for resource-level checks. Authentication
             // and tenant selection run before a tenant database has been selected.
             var tenantDb = http.RequestServices.GetRequiredService<TenantDbContext>();
-            var resourceAttributes = await ResolveResourceAttributesAsync(tenantDb, tenantId, resolved.Permission.ResourceType, resourceId, http.RequestAborted);
+            var resourceAttributes = resolved.Permission.Code == "erp.supplier-payments.read"
+                ? await ResolveSupplierPaymentAttributesAsync(tenantDb, tenantId, resourceId, http.RequestAborted)
+                : await ResolveResourceAttributesAsync(tenantDb, tenantId, resolved.Permission.ResourceType, resourceId, http.RequestAborted);
             if (resourceAttributes is not null)
             {
                 var attributes = new Dictionary<string, string>(resolved.Attributes, StringComparer.OrdinalIgnoreCase);
@@ -113,6 +138,14 @@ internal sealed class PermissionAuthorizationHandler(IPlatformPermissionAuthoriz
         "erp.sales-quotes", "erp.sales-orders", "erp.purchase-requests", "erp.purchase-orders", "erp.sales-invoices",
         "erp.sales-deliveries", "erp.purchase-receipts", "erp.purchase-invoices", "erp.customers"
     };
+
+    private static async Task<Dictionary<string, string>?> ResolveSupplierPaymentAttributesAsync(TenantDbContext db, Guid tenantId, Guid id, CancellationToken ct)
+    {
+        var row = await db.SupplierPayments.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == id
+            && x.PurchaseInvoiceId == null && !x.IsCounterpartyRefund)
+            .Select(x => new { x.Status, x.SupplierId }).SingleOrDefaultAsync(ct);
+        return row is null ? null : ResourceAttributes(row.Status.ToString(), supplierId: row.SupplierId);
+    }
 
     private static async Task<Dictionary<string, string>?> ResolveResourceAttributesAsync(TenantDbContext db, Guid tenantId, string resourceType, Guid id,
         CancellationToken cancellationToken)

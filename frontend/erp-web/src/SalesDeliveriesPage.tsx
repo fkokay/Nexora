@@ -34,6 +34,7 @@ import {
 } from "./record-form/RecordForm";
 import "./sales/sales-record-forms.css";
 import { DocumentSurface } from "./document-page/DocumentSurface";
+import { CommercePrintButton } from "./commerce-print/CommercePrintButton";
 import { salesDeliveryStatus, salesInvoiceStatus } from "./document-page/documentStatus";
 import {
   DetailChain,
@@ -769,6 +770,7 @@ export function SalesDeliveriesScreen({
             code={detail.code}
             subtitle={detail.customerName || undefined}
             status={salesDeliveryStatus(detail.status)}
+            headerActions={<CommercePrintButton token={token} kind="sales-delivery" data={detail} />}
             meta={<span>{formatDate(detail.deliveryDate)}</span>}
             statusFlow={<SalesDeliveryFlow status={detail.status} invoiced={detail.hasSalesInvoice && detail.invoiceStatus === "Posted"} />}
             onClose={() => setDetail(null)}

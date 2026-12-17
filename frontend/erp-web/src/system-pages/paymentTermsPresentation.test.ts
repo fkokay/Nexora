@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadStandard } from "./purchasingStandardHarness";
-import { restoreStandardPaymentTermRowActions } from "./paymentTermsPresentation";
+import { paymentTermEditRow, restoreStandardPaymentTermRowActions } from "./paymentTermsPresentation";
 
 describe("deployed payment term standard compatibility", () => {
   const original = loadStandard("customer-payment-terms").definition;
@@ -23,8 +23,21 @@ describe("deployed payment term standard compatibility", () => {
       ? { ...c, props: { ...c.props, rowActions: ["silDugmesi"] } } : c);
     const next = restoreStandardPaymentTermRowActions(explicit, original.queries);
     expect(next.find(c => c.id === "liste")).toBe(explicit.find(c => c.id === "liste"));
-    expect(next.find(c => c.id === "komutlar")?.props?.hiddenCommands).toContain("open");
+    expect(next.find(c => c.id === "komutlar")?.props?.hiddenCommands).not.toContain("open");
+    expect(next.find(c => c.id === "komutlar")?.props?.openLabel).toBe("Düzenle");
+    const olderBar = explicit.map(c => c.id === "komutlar" ? { ...c, props: { ...c.props, hiddenCommands: ["save", "open", "print"] } } : c);
+    expect(restoreStandardPaymentTermRowActions(olderBar, original.queries).find(c => c.id === "komutlar")?.props?.hiddenCommands).toEqual(["save", "print"]);
     expect(next.find(c => c.id === "liste")?.props?.rowOpenAction).toBe("duzenleDugmesi");
+  });
+
+  it("uses one visible checked row, or the visible focused row when none are checked", () => {
+    const a = { id: "a" }, b = { id: "b" };
+    expect(paymentTermEditRow([], null, [a, b])).toBeUndefined();
+    expect(paymentTermEditRow([], a, [a, b])).toBe(a);
+    expect(paymentTermEditRow([b], a, [a, b])).toBe(b);
+    expect(paymentTermEditRow([a, b], b, [a, b])).toBeUndefined();
+    expect(paymentTermEditRow([b], a, [a])).toBeUndefined();
+    expect(paymentTermEditRow([], a, [b])).toBeUndefined();
   });
 
   it("does not manufacture actions when a binding or confirmation is missing", () => {

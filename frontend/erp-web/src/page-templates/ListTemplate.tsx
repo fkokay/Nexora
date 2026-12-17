@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Ban, CheckCircle2, Eye, History, PlusCircle } from "lucide-react";
 import "./list-workspace.css";
+import "../foreign-trade/foreign-trade-case-workspace.css";
 import "../list-page/report-grid-summary.css";
 import { PageShell, type ShellAction, type ShellCommandsProps } from "./PageShell";
 import { ListModeContext, ListWorkspaceRefreshContext, ShellSearchContext, useListMode } from "./listResponsive";
@@ -88,13 +89,14 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       return !!input && !isHiddenInput(input) && filterControlVisible(input);
     })));
   const visibleMetrics = indicators.filter(filterControlVisible);
+  const tradeCases = workspaceKind === "standard-list" && screenKey === "foreign-trade";
   const explicitReport = screenKey === "customer-ledger" || screenKey === "finance-trial-balance";
   const metricFilters = workspaceKind === "standard-list" && !explicitReport && screenKey !== "sales-deliveries"
     ? visibleMetrics.filter((item) => typeof item.props?.filterInput === "string" && typeof item.props.filterValue === "string" && item.props.filterValue !== "") : [];
   // Keep report- and workflow-relevant information without reinstating summary cards.
   // The reference screens already have their intended lean presentation.
   const metricTotals = workspaceKind === "standard-list" && !explicitReport && !reportTotals
-    && screenKey !== "inventory-stock-movements" && screenKey !== "crm-opportunities" && screenKey !== "sales-deliveries"
+    && !tradeCases && screenKey !== "inventory-stock-movements" && screenKey !== "crm-opportunities" && screenKey !== "sales-deliveries"
     ? visibleMetrics.filter((item) => !metricFilters.includes(item)) : [];
   const hasSidebarFilters = hasSidebarFields || (useStandardWorkspace && hasInlineFilters) || metricFilters.length > 0;
   const sidebarInputIds = useStandardWorkspace ? aboveControls.flatMap((control) =>
@@ -108,7 +110,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 880px)").matches);
   const showDetail = !workspace && !!detail && detailOpen;
   const drawAboveControl = (item: C) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>;
-  const footerRefresh = workspace ? actions.find((action) => action.command === "refresh") : undefined;
+  const footerRefresh = workspace && !tradeCases ? actions.find((action) => action.command === "refresh") : undefined;
   useFillHeight(listRef, !workspace && mode !== "cards" && !stacked);
   useListWorkspaceHeight(workspaceRef, workspace);
   const main = <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
@@ -141,7 +143,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
         {spanToolbar && drawToolbar(toolbar)}
         {hasSidebarFilters && <aside className="list-workspace-filters" id={filterId} aria-label="Filtre paneli" hidden={!filtersOpen}>
           <div className="list-workspace-filter-header">
-            <h2>Filtre</h2>
+            <h2>{tradeCases ? "Filtreler" : "Filtre"}</h2>
             {reset && <FilterResetButton {...reset} />}
           </div>
           {useStandardWorkspace && hasInlineFilters && <div className="list-workspace-extra-filters">
@@ -174,7 +176,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       action.command === "hareketlerDugmesi" ? History : null;
     return Icon ? { ...action, icon: <Icon size={15} className="page-shell-action-icon" aria-hidden="true" /> } : action;
   }) : availableActions;
-  return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={workspace || undefined}>
+  return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={workspace || undefined} data-foreign-trade-case-list={tradeCases || undefined}>
     <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleControls || titleBadges.length > 0 ? <>{titleBadges.length > 0 && <span className="list-template-title-badges">{titleBadges.map(draw)}</span>}{titleControls}</> : undefined} actions={workspaceActions} {...commands}
       headerContent={headerSearch} groupedWorkspaceMenu={workspaceKind === "standard-list" ? undefined : workspace ? workspaceKind : undefined} renderBody={workspace ? drawBody : undefined}>{!workspace && drawBody()}
     </PageShell>

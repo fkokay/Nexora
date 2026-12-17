@@ -11,8 +11,30 @@ internal static class StandaloneSupplierPaymentEndpoints
     internal const string Route = "/api/purchasing/payments/standalone";
     internal sealed class RequiresSupplierScope { }
 
-    internal static void MapStandaloneSupplierPayment(this RouteGroupBuilder group) =>
+    internal static void MapStandaloneSupplierPayment(this RouteGroupBuilder group)
+    {
         group.MapPost("/standalone", CreateAsync).WithMetadata(new RequiresSupplierScope());
+        group.MapGet("/{id:guid}", ReadAsync);
+    }
+
+    internal static async Task<IResult> ReadAsync(Guid id, HttpContext http, TenantDbContext db,
+        IPlatformPermissionAuthorizer authorizer, CancellationToken ct)
+    {
+        if (!TryScope(http.User, out var tenantId, out _, out _)) return Results.Forbid();
+        var row = await db.SupplierPayments.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id
+            && x.PurchaseInvoiceId == null && !x.IsCounterpartyRefund, ct);
+        if (row is null) return Results.NotFound();
+        var supplier = await db.CustomerAccounts.AsNoTracking().Where(x => x.TenantId == tenantId && x.Id == row.SupplierId)
+            .Select(x => x.Name).SingleOrDefaultAsync(ct);
+        if (supplier is null) return Results.NotFound();
+
+        var account = row.FinancialAccountId is { } accountId
+            ? await db.FinancialAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == accountId, ct)
+            : null;
+        var canReadAccount = account is not null && await CanReadAccountAsync(http, authorizer, account, ct);
+        var view = ToView(row, supplier, canReadAccount ? account!.Name : "");
+        return Results.Ok(canReadAccount ? view : view with { FinancialAccountId = null });
+    }
 
     internal static async Task<IResult> CreateAsync(StandaloneSupplierPaymentWriteRequest request, HttpContext http,
         TenantDbContext db, PlatformDbContext platformDb, IPlatformPermissionAuthorizer authorizer, CancellationToken ct)

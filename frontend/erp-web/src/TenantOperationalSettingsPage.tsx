@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarClock,
   CircleDollarSign,
+  ClipboardList,
   Hash,
   Save,
   ShieldCheck,
@@ -12,6 +13,7 @@ import {
 import "./tenant-operational-settings.css";
 import { TenantSettingsHeader } from "./tenant-operational-settings/components/TenantSettingsHeader";
 import { DocumentNumberTemplatesPanel } from "./DocumentNumberTemplatesPanel";
+import { RequestEntryPolicyPanel } from "./RequestEntryPolicyPanel";
 import {
   TenantSettingsNavigation,
   type SettingId,
@@ -301,6 +303,7 @@ export default function TenantOperationalSettingsPage({
       value: "Şablonlar",
       icon: Hash,
     },
+    ...(isAdmin ? [{ id: "request-entry" as const, title: "Talep giriş kuralları", description: "Cari, fiyat ve proje kodu", value: "Satış / Satınalma", icon: ClipboardList }] : []),
   ];
   return (
     <div className="page-content company-settings-page tenant-operational-settings-page">
@@ -771,6 +774,8 @@ export default function TenantOperationalSettingsPage({
               )}
             </section>
           )}
+
+          {activeSetting === "request-entry" && isAdmin && <RequestEntryPolicyPanel key={tenant.id + ":" + token} token={token} />}
 
           {activeSetting === "documents" && (
             <DocumentNumberTemplatesPanel token={token} isAdmin={isAdmin} />

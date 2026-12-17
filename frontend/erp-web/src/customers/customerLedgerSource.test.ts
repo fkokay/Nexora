@@ -8,6 +8,7 @@ describe('ledgerSourceTarget', () => {
     ['SalesReturn', 'sales-returns', { returnId: 'x' }],
     ['PurchaseInvoice', 'sales-purchase-invoices', { invoiceId: 'x' }],
     ['SupplierPayment', 'sales-purchase-invoices', { invoiceId: 'x' }],
+    ['StandaloneSupplierPayment', 'supplier-payment-view', { id: 'x' }],
     ['PurchaseInvoiceDraft', 'sales-purchase-invoice-drafts', { draftId: 'x' }],
     ['SupplierReturn', 'sales-purchase-returns', { returnId: 'x' }],
   ])('%s opens %s', (sourceType, page, params) => {

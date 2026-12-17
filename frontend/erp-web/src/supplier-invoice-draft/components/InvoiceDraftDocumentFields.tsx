@@ -33,6 +33,7 @@ export function InvoiceDraftDocumentFields({
           selectedId={draft.supplierId}
           onSelect={onSelectSupplier}
           onSearchChange={onSearchSuppliers}
+          triggerVariant="ellipsis" modalKeyboard
           title="Tedarikçi seçin"
           placeholder="Tedarikçi seçin"
           searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"

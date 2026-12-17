@@ -1028,6 +1028,7 @@ export default function SalesInvoiceFromDeliveryDialog({
                     }))}
                   selectedId={standaloneCustomerId}
                   onSelect={(id) => setStandaloneCustomerId(id)}
+                  triggerVariant="ellipsis" modalKeyboard
                   title="Müşteri seçin"
                   placeholder="Müşteri seçin"
                   searchPlaceholder="Müşteri kodu veya unvanıyla ara"

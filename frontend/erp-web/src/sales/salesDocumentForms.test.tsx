@@ -1,3 +1,4 @@
+import '../request-create/RequestCreatePage';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Suspense, useEffect, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -34,6 +35,7 @@ const stockItems = [stockItem('s1', 'STK-1', 'Koli 40x30', 100, 20), stockItem('
 function respond(url: string, init?: { method?: string }): unknown {
   const path = url.split('?')[0];
   if (path === '/api/custom-pages/erp-operations') return { operations: [{ name: 'satis.talep.olustur', allowed: true }] };
+  if (url === '/api/settings/request-entry-policy') return { salesCustomerRequired: true, salesEstimatedUnitPriceRequired: false, purchaseSupplierRequired: false, purchaseEstimatedUnitPriceRequired: false, purchaseProjectRequired: false };
   if (init?.method === 'POST' || init?.method === 'PUT') return { id: 'new1', code: 'NEW-1' };
   if (path === '/api/warehouses/') return warehouses;
   if (path.startsWith('/api/screen-views/')) return { fields: [] };
@@ -122,7 +124,7 @@ async function openSalesRequestForm() {
   render(<CommandProvider><SalesRequestWorkspace /></CommandProvider>);
   await waitFor(() => expect(enabled('new')).toBe(true));
   fireEvent.keyDown(window, { key: 'F2' });
-  const input = await screen.findByPlaceholderText<HTMLInputElement>('ST-2026-0001');
+  const input = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Talep no' }, { timeout: 6000 });
   await waitFor(() => expect((screen.getByRole('button', { name: 'Gönder' }) as HTMLButtonElement).disabled).toBe(false));
   return input;
 }
@@ -582,14 +584,15 @@ describe('Belge ekranı görünümü', () => {
     ]);
   });
 
-  it('request create is full-page and starts with unpriced compact lines, no totals or current step', async () => {
+  it('request create is full-page and starts with a blank estimated price, no totals or current step', async () => {
     await openSalesRequestForm();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(requestForm()).getByRole('heading', { level: 1, name: 'Yeni satış talebi' })).toBeTruthy();
     const grid = within(requestForm()).getByRole('table', { name: 'Talep kalemleri' });
     expect(within(grid).getAllByRole('columnheader').map((header) => header.getAttribute('aria-label') || header.textContent))
-      .toEqual(['Satır', 'Stok / Hizmet', 'Birim', 'Miktar', 'Satır işlemleri']);
+      .toEqual(['Satır', 'Stok / Hizmet', 'Birim', 'Miktar', 'Tahmini birim fiyat', 'Satır işlemleri']);
     expect(within(grid).getAllByRole('row')).toHaveLength(2);
+    expect(within(grid).getByRole<HTMLInputElement>('spinbutton', { name: 'Satır 1: Tahmini birim fiyat' }).value).toBe('');
     expect(within(requestForm()).queryByText(/KDV|Genel toplam/)).toBeNull();
     expect(requestForm().querySelector('[aria-current="step"]')).toBeNull();
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true });

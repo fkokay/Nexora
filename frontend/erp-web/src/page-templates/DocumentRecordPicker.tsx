@@ -4,9 +4,11 @@ import { DOCUMENT_LOOKUP_PAGE_SIZE, lookupLabel, searchOptionsPage, type LookupR
 
 type Results = { query: string; page: number; rows: LookupRow[]; totalCount?: number; loading: boolean; error?: string };
 
-export function DocumentRecordPicker({ id, label, kind, operation, token, value, selectedLabel, required, disabled, onChange }: {
+export function DocumentRecordPicker({ id, label, kind, operation, token, value, selectedLabel, required, disabled, onChange, placeholder, describedBy }: {
   id: string; label: string; kind: "stock" | "customer" | "supplier"; operation: string; token?: string;
   value: string; selectedLabel: string; required: boolean; disabled: boolean;
+  placeholder?: string;
+  describedBy?: string;
   onChange: (value: string, row: Record<string, unknown> | null, label: string) => void;
 }) {
   const [results, setResults] = useState<Results>({ query: "", page: 1, rows: [], loading: false });
@@ -32,7 +34,7 @@ export function DocumentRecordPicker({ id, label, kind, operation, token, value,
   const lastPage = results.totalCount === undefined ? undefined : Math.max(1, Math.ceil(results.totalCount / DOCUMENT_LOOKUP_PAGE_SIZE));
   const showPaging = !results.error && (results.page > 1 || (lastPage ?? 1) > 1);
   return <SearchableRecordPicker id={id} title={copy.title} triggerLabel={label}
-    triggerVariant="ellipsis" placeholder={copy.title} searchPlaceholder={copy.search} emptyMessage="Sonuç bulunamadı."
+    triggerVariant="ellipsis" describedBy={describedBy} placeholder={placeholder ?? copy.title} searchPlaceholder={copy.search} emptyMessage="Sonuç bulunamadı."
     options={results.rows.map((row) => ({ id: row.id, label: lookupLabel(row) }))}
     onSelect={(next) => {
       if (!next) { onChange("", null, ""); return; }

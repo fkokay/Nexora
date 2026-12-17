@@ -4,7 +4,7 @@ import { Home, X } from "lucide-react";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 export type Locale = "tr" | "en";
 export type GlobalSearchResult = {
-  kind?: "page" | "customer" | "custom-menu";
+  kind?: "page" | "customer" | "custom-menu" | "report";
   label: string;
   description: string;
   /** Original names that remain searchable after a company rename. */

@@ -344,6 +344,9 @@ export const SALES_INVOICE_CUSTOMERS_OPERATION = "satis.fatura.aktifMusteriler";
 /** Seçim alanlarının liste uçları (modelin `optionsOperation` kodları). */
 export const OPTION_ROUTES: Record<string, string> = {
   "cari.listele": "/api/customers",
+  "disTicaret.cariFiltresi": "/api/customers?type=Customer%2CSupplier%2CBoth%2CDealer",
+  // Request history can belong to an inactive customer; filtering does not assign them to a new record.
+  "satis.talep.musteriFiltresi": "/api/customers?type=Customer%2CBoth",
   [SALES_INVOICE_CUSTOMERS_OPERATION]: "/api/customers?status=Active&type=Customer%2CBoth%2CDealer",
   "stok.kart.listele": "/api/stock/items",
   "ik.personel.listele": "/api/hr/employees",

@@ -453,7 +453,7 @@ public sealed class PurchasingErpOperationCatalogTests
     public static TheoryData<string, string, string, string, string, string?> Faz2Shapes => new()
     {
         { "satinalma.talep.olustur", "POST", "/api/purchasing/requests",
-            "code:body:text,requestDate:body:date*,neededByDate:body:date,description:body:text*,projectId:body:guid,lines:body:list[stockItemId:guid*|quantity:decimal*|unitCode:text],customFields:body:map", "record", null },
+            "code:body:text,requestDate:body:date*,neededByDate:body:date,description:body:text*,projectId:body:guid,preferredSupplierId:body:guid,lines:body:list[stockItemId:guid*|quantity:decimal*|unitCode:text|estimatedUnitPrice:decimal],customFields:body:map", "record", null },
         { "satinalma.talep.teklifKaydet", "POST", "/api/purchasing/requests/{id}/supplier-quotes",
             "id:route:guid*,code:body:text*,supplierId:body:guid*,quoteDate:body:date*,validUntil:body:date,notes:body:text,lines:body:list[requestLineNumber:int*|unitPrice:decimal*|discountPercent:decimal*|vatPercent:decimal],customFields:body:map", "record", null },
         { "satinalma.talep.siparisOlustur", "POST", "/api/purchasing/requests/{id}/order",

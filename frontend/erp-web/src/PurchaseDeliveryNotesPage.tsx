@@ -780,6 +780,7 @@ export default function PurchaseDeliveryNotesPage({
       )}
       {selectedNote && (
         <DeliveryNoteDocument
+          token={token}
           key={selectedNote.id}
           note={selectedNote}
           loading={noteDetailLoading}

@@ -8,6 +8,7 @@ import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWor
 import { CUSTOMER_GROUPS_CHANGED_EVENT } from "./customer-groups/customerGroupsEvents";
 import type { CustomerGroupDraft } from "./customer-groups/components/CustomerGroupDefinitionForm";
 import { useCustomerGroupDefinitionScreen } from "./customer-groups/useCustomerGroupDefinitionScreen";
+import { useErpOperations } from "./custom-page/useErpOperations";
 import "./list-page/list-page-v2.css";
 import "./tenant-custom-page.css";
 import "./customer-groups/customer-groups.css";
@@ -25,6 +26,10 @@ export function CustomerGroupsPage({ token }: { token: string }) {
 }
 
 function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: string | null }) {
+  const { operations, error: permissionError } = useErpOperations(token, true);
+  const updateReason = operations?.get("cari.grup.guncelle")?.allowed === true ? undefined
+    : operations ? "Cari grubunu güncelleme yetkiniz yok."
+    : permissionError ? "Düzenleme yetkisi doğrulanamadı." : "Düzenleme yetkisi kontrol ediliyor…";
   const [groups, setGroups] = useState<CustomerGroupItem[]>([]),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
@@ -51,14 +56,14 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
 
   const changed = () => window.dispatchEvent(new CustomEvent(CUSTOMER_GROUPS_CHANGED_EVENT));
 
-  async function save(draft: CustomerGroupDraft, editing: CustomerGroupItem | null) {
+  async function save(draft: CustomerGroupDraft, editing: CustomerGroupItem | null, statusChanged: boolean) {
     setBusy(true);
     setFormError("");
     setNotice("");
     try {
       const group = await api<CustomerGroupItem>(editing ? `/api/customer-groups/${editing.id}` : "/api/customer-groups/", token, {
         method: editing ? "PUT" : "POST",
-        body: JSON.stringify({ code: draft.code.trim(), name: draft.name.trim() }),
+        body: JSON.stringify({ code: draft.code.trim(), name: draft.name.trim(), ...(editing && statusChanged ? { isActive: draft.isActive } : {}) }),
       });
       setGroups((rows) => sortByName(editing ? rows.map((row) => (row.id === group.id ? group : row)) : [...rows, group]));
       setNotice(editing ? "Cari grubu güncellendi." : "Cari grubu oluşturuldu.");
@@ -70,6 +75,20 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
     } finally {
       setBusy(false);
     }
+  }
+  async function setStatus(group: CustomerGroupItem, isActive: boolean) {
+    setBusy(true);
+    setFormError("");
+    setNotice("");
+    try {
+      const updated = await api<CustomerGroupItem>(`/api/customer-groups/${encodeURIComponent(group.id)}/status`, token, {
+        method: "PATCH", body: JSON.stringify({ isActive }),
+      });
+      setGroups((rows) => sortByName(rows.map((row) => row.id === updated.id ? updated : row)));
+      setNotice(updated.isActive ? "Cari grubu etkinleştirildi." : "Cari grubu pasife alındı.");
+      changed();
+    } catch (e) { setFormError((e as Error).message); }
+    finally { setBusy(false); }
   }
   async function remove(targets: readonly CustomerGroupItem[]) {
     setBusy(true);
@@ -106,13 +125,15 @@ function CustomerGroupsWorkspace({ token, owner }: { token: string; owner: strin
     loaded,
     settingsOwner: owner,
     busy,
+    updateReason,
     error: formError,
     setError: setFormError,
     save,
+    setStatus,
     remove,
     onRefresh: () => void load(),
   });
-  // The list bar handles new and delete; editing and saving stay in the dialog.
+  // List actions open the same editor; saving stays in the dialog.
   const commands: PageCommands = { ...definition.commands };
 
   return (

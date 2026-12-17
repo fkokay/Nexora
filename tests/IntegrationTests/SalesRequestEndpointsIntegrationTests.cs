@@ -26,6 +26,71 @@ public sealed class SalesRequestEndpointsIntegrationTests
     private static readonly Guid OtherTenantRequestId = Guid.Parse("c1000000-0000-0000-0000-000000000002");
 
     [Fact]
+    public async Task Sales_request_detail_resolves_creator_only_through_current_tenant_membership()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        var creator = new AppUser { Email = "ayse.yilmaz@example.test", DisplayName = "Ayşe Yılmaz" };
+        var member = new TenantMembership { TenantId = TenantId, User = creator };
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var tenantDb = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var request = await tenantDb.SalesRequests.SingleAsync(row => row.Id == QuotedRequestId);
+            request.CreatedByUserId = creator.Id;
+            await tenantDb.SaveChangesAsync();
+            var platformDb = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            platformDb.Tenants.AddRange(new Tenant { Id = TenantId, Name = "Rota Endüstri", Slug = "rota" },
+                new Tenant { Id = OtherTenantId, Name = "Başka şirket", Slug = "another" });
+            platformDb.TenantMemberships.AddRange(member, new TenantMembership { TenantId = OtherTenantId, User = creator });
+            await platformDb.SaveChangesAsync();
+        }
+        var detailUrl = $"/api/sales/requests/{QuotedRequestId:D}";
+        using var detail = await GetJsonAsync(client, detailUrl);
+        Assert.Equal("Ayşe Yılmaz", detail.RootElement.GetProperty("createdByDisplayName").GetString());
+        Assert.False(detail.RootElement.TryGetProperty("createdByUserId", out _));
+        using var list = await GetJsonAsync(client, "/api/sales/requests/");
+        Assert.False(Assert.Single(list.RootElement.GetProperty("items").EnumerateArray()).TryGetProperty("createdByDisplayName", out _));
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var platformDb = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            platformDb.TenantMemberships.Remove(await platformDb.TenantMemberships.SingleAsync(x => x.TenantId == TenantId));
+            await platformDb.SaveChangesAsync();
+        }
+        using var privateDetail = await GetJsonAsync(client, detailUrl);
+        Assert.Equal(JsonValueKind.Null, privateDetail.RootElement.GetProperty("createdByDisplayName").ValueKind);
+    }
+
+    [Fact]
+    public async Task List_filters_exact_customer_before_count_and_page_and_combines_existing_filters()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        var sameNameId = Guid.NewGuid();
+        var selectedRequestId = Guid.NewGuid();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var customer = await db.CustomerAccounts.SingleAsync(account => account.Id == CustomerId);
+            db.CustomerAccounts.Add(new CustomerAccount { Id = sameNameId, TenantId = TenantId, Code = "C-QA", Name = customer.Name, Type = CounterpartyType.Customer });
+            db.SalesRequests.AddRange(
+                new SalesRequest { Id = selectedRequestId, TenantId = TenantId, CustomerId = CustomerId, Code = "MATCH-SELECTED", RequestDate = new(2026, 12, 2), NeededByDate = new(2026, 12, 10) },
+                new SalesRequest { TenantId = TenantId, CustomerId = sameNameId, Code = "MATCH-DISTINCT-ID", RequestDate = new(2026, 12, 3), NeededByDate = new(2026, 12, 10) });
+            await db.SaveChangesAsync();
+        }
+
+        const string filters = "q=MATCH&status=Open&dateFrom=2026-12-01&neededByTo=2026-12-10&pageSize=1";
+        using var all = await GetJsonAsync(client, "/api/sales/requests/?" + filters);
+        Assert.Equal(2, all.RootElement.GetProperty("totalCount").GetInt32());
+        using var exact = await GetJsonAsync(client, $"/api/sales/requests/?customerId={CustomerId:D}&" + filters);
+        Assert.Equal(1, exact.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(selectedRequestId, Assert.Single(exact.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        using var next = await GetJsonAsync(client, $"/api/sales/requests/?customerId={CustomerId:D}&page=2&" + filters);
+        Assert.Equal(1, next.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Empty(next.RootElement.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Create_stores_base_quantities_and_lists_only_own_tenant_requests()
     {
         await using var app = await StartAsync();
@@ -66,6 +131,116 @@ public sealed class SalesRequestEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Company_policy_preserves_defaults_and_changes_sale_validation_only_in_the_selected_tenant()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        using var other = app.GetTestClient();
+        other.DefaultRequestHeaders.Add("X-Test-Tenant", OtherTenantId.ToString());
+        const string route = "/api/sales/requests/";
+        const string policyRoute = "/api/settings/request-entry-policy";
+        var policy = new { salesCustomerRequired = false, salesEstimatedUnitPriceRequired = true,
+            purchaseSupplierRequired = true, purchaseEstimatedUnitPriceRequired = true, purchaseProjectRequired = false };
+        object Body(decimal? estimatedUnitPrice, Guid? customerId = null) => new
+        {
+            code = "POLICY-1", customerId, requestDate = "2026-11-10",
+            lines = new[] { new { stockItemId = StockId, quantity = 2m, unitCode = "PAL", estimatedUnitPrice } }
+        };
+
+        using (var defaultPolicy = await GetJsonAsync(client, policyRoute))
+        {
+            Assert.True(defaultPolicy.RootElement.GetProperty("salesCustomerRequired").GetBoolean());
+            Assert.False(defaultPolicy.RootElement.GetProperty("salesEstimatedUnitPriceRequired").GetBoolean());
+            Assert.False(defaultPolicy.RootElement.GetProperty("purchaseSupplierRequired").GetBoolean());
+            Assert.False(defaultPolicy.RootElement.GetProperty("purchaseEstimatedUnitPriceRequired").GetBoolean());
+            Assert.False(defaultPolicy.RootElement.GetProperty("purchaseProjectRequired").GetBoolean());
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(policyRoute, new { salesCustomerRequired = false })).StatusCode);
+
+        using (var nonAdmin = Client(app))
+        {
+            nonAdmin.DefaultRequestHeaders.Add("X-Test-Role", "TenantDeveloper");
+            Assert.Equal(HttpStatusCode.Forbidden, (await nonAdmin.PutAsJsonAsync(policyRoute, policy)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(policyRoute, policy)).StatusCode);
+        using (var otherDefaults = await GetJsonAsync(other, policyRoute))
+            Assert.True(otherDefaults.RootElement.GetProperty("salesCustomerRequired").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(-1))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(1.00001m))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route, Body(1, SupplierId))).StatusCode);
+        var response = await client.PostAsJsonAsync(route, Body(0));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var id = created.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.Null, created.RootElement.GetProperty("customerId").ValueKind);
+        using var detail = await GetJsonAsync(client, route + id);
+        Assert.Equal("", detail.RootElement.GetProperty("currencyCode").GetString());
+        Assert.Equal(0m, Assert.Single(detail.RootElement.GetProperty("lines").EnumerateArray()).GetProperty("estimatedUnitPrice").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(route + id, Body(null))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(route + id, Body(150.1234m, CustomerId))).StatusCode);
+        using var updated = await GetJsonAsync(client, route + id);
+        Assert.Equal(CustomerId, updated.RootElement.GetProperty("customerId").GetGuid());
+        Assert.Equal(150.1234m, Assert.Single(updated.RootElement.GetProperty("lines").EnumerateArray()).GetProperty("estimatedUnitPrice").GetDecimal());
+        using var otherList = await GetJsonAsync(other, route + "?q=POLICY-1");
+        Assert.Empty(otherList.RootElement.GetProperty("items").EnumerateArray());
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Single(await db.AuditEvents.Where(x => x.Action == "request-entry-policy.updated").ToListAsync());
+    }
+
+    [Fact]
+    public async Task Create_allocates_blank_numbers_at_save_and_skips_manually_taken_codes()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        const string route = "/api/sales/requests/";
+        var lines = new[] { new { stockItemId = StockId, quantity = 1m } };
+        var first = await client.PostAsJsonAsync(route,
+            new { code = "st-2026-0001", customerId = CustomerId, requestDate = "2026-11-10", lines });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var rejected = await client.PostAsJsonAsync(route,
+            new { customerId = CustomerId, requestDate = "2026-11-10", lines = new[] { new { stockItemId = InactiveStockId, quantity = 1m } } });
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        var missing = await client.PostAsJsonAsync(route, new { customerId = CustomerId, requestDate = "2026-11-10", lines });
+        var blank = await client.PostAsJsonAsync(route, new { code = "  ", customerId = CustomerId, requestDate = "2026-11-11", lines });
+        var newYear = await client.PostAsJsonAsync(route, new { code = (string?)null, customerId = CustomerId, requestDate = "2027-01-01", lines });
+        await MatchAsync(missing, "ST-2026-0002");
+        await MatchAsync(blank, "ST-2026-0003");
+        await MatchAsync(newYear, "ST-2027-0001");
+
+        async Task MatchAsync(HttpResponseMessage response, string expected)
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(expected, json.RootElement.GetProperty("code").GetString());
+            using var record = await GetJsonAsync(client, route + json.RootElement.GetProperty("id").GetGuid());
+            Assert.Equal(expected, record.RootElement.GetProperty("code").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Exact_request_code_lookup_is_normalized_and_tenant_scoped()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        using var exact = await GetJsonAsync(client, "/api/sales/requests/?requestCode=%20quoted-1%20&pageSize=2");
+        Assert.Equal(1, exact.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(QuotedRequestId, Assert.Single(exact.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        using var partial = await GetJsonAsync(client, "/api/sales/requests/?requestCode=QUOTED");
+        Assert.Equal(0, partial.RootElement.GetProperty("totalCount").GetInt32());
+        using var other = await GetJsonAsync(client, "/api/sales/requests/?requestCode=OTHER-1");
+        Assert.Equal(0, other.RootElement.GetProperty("totalCount").GetInt32());
+
+        using var ordinary = await GetJsonAsync(client, "/api/sales/requests/?q=QUOTED");
+        Assert.Equal(1, ordinary.RootElement.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
     public async Task Create_rejects_invalid_input_without_writing_anything()
     {
         await using var app = await StartAsync();
@@ -76,7 +251,7 @@ public sealed class SalesRequestEndpointsIntegrationTests
             lines = lines ?? [new { stockItemId = StockId, quantity = 1m }]
         };
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(code: " "))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(code: new string('S', 41)))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(neededBy: "2026-11-09"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(lines: []))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(lines: [new { stockItemId = StockId, quantity = 0m }]))).StatusCode);
@@ -250,6 +425,7 @@ public sealed class SalesRequestEndpointsIntegrationTests
         builder.WebHost.UseTestServer();
         var databaseName = $"sales-requests-{Guid.NewGuid():N}";
         builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(databaseName));
+        builder.Services.AddDbContext<PlatformDbContext>(options => options.UseInMemoryDatabase(databaseName + "-platform"));
         builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
         builder.Services.AddAuthentication("report-test")
             .AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("report-test", _ => { });
@@ -259,6 +435,7 @@ public sealed class SalesRequestEndpointsIntegrationTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapSalesRequestEndpoints();
+        app.MapRequestEntryPolicyEndpoints();
         await app.StartAsync();
 
         await using var scope = app.Services.CreateAsyncScope();

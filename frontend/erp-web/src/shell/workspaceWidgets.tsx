@@ -31,6 +31,7 @@ const documentRoutes = new Set(["inventory-transfer-document", "finance-journal-
 const commerceDocumentRoutes = new Set([
   "sales-order-document", "sales-quote-document", "sales-delivery-document", "sales-invoice-document",
   "purchase-order-document", "purchase-invoice-document", "purchase-invoice-view", "sales-invoice-view",
+  "sales-customer-request-view", "sales-customer-request-edit",
 ]);
 
 // These built-in list dialogs open the whole record, not a row preview or an auxiliary command.
@@ -60,10 +61,12 @@ export type WorkspaceWidgetSignal = { kind: "read-only-document"; id: string }
   | { kind: "commerce-document" };
 
 export function workspacePageUsesWidgets(page: string, params: PageParams, signal?: WorkspaceWidgetSignal): boolean {
-  // General Settings owns its whole workspace; it must not mount the reference widget rail.
-  if (page === "settings" || commerceDocumentRoutes.has(page) || signal?.kind === "commerce-document") return false;
+  // General Settings and the stock-card view own their whole workspace; do not mount the reference widget rail.
+  if (page === "settings" || page === "inventory-stock-card" || page === "manufacturing-work-centers" || commerceDocumentRoutes.has(page) || signal?.kind === "commerce-document") return false;
+  if (page === "fixed-asset-depreciation-run" || page === "foreign-trade") return false;
   if (page === "sales-purchase-invoices" && signal?.kind === "purchase-invoice-detail") return false;
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
+  if (page === "fixed-asset-depreciation-report") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
     && signal?.kind === "customer-overview" && params.customerId === signal.id) return false;
   if (recordEditors.has(page)) return params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE;

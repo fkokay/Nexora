@@ -1,3 +1,4 @@
+import { CommercePrintButton } from "./commerce-print/CommercePrintButton";
 import { DocumentInputGrid } from "./AdvancedDataGrid";
 import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { openRequestCreate, REQUEST_CREATED_EVENT } from "./request-create/requestCreateNavigation";
@@ -22,7 +23,7 @@ import { AllFreeButton, FreeLineHint, FreeTag, PriceEditCells, PriceEditStrip, P
 import {
   Ban,
   Check,
-  ChevronDown,
+  Ellipsis,
   ExternalLink,
   Eye,
   PackageCheck,
@@ -4097,6 +4098,7 @@ function PurchaseOrderCreatePage({
               }))}
               selectedId={supplierId}
               onSelect={setSupplierId}
+              triggerVariant="ellipsis" modalKeyboard
               title="Tedarikçi seçin"
               placeholder="Tedarikçi seçin"
               searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"
@@ -7898,6 +7900,7 @@ function PurchasingPanel({
             code={detail.code}
             subtitle={detail.supplierName}
             status={purchaseOrderStatus(detail.status)}
+            headerActions={<CommercePrintButton token={token} kind="purchase-order" data={detail} />}
             meta={<span>{formatDate(detail.orderDate)}</span>}
             statusFlow={<PurchaseOrderFlow status={detail.status} />}
             onClose={() => setDetail(null)}
@@ -8436,6 +8439,7 @@ function PurchasingPanel({
             code={requestDetail.code}
             subtitle={requestDetail.requestedByName}
             status={purchaseRequestStatus(requestDetail.status)}
+            headerActions={<CommercePrintButton token={token} kind="purchase-request" data={requestDetail} />}
             meta={<span>{formatDate(requestDetail.requestDate)}</span>}
             statusFlow={<PurchaseRequestFlow status={requestDetail.status} />}
             onClose={() => setRequestDetail(null)}
@@ -8497,6 +8501,7 @@ function PurchasingPanel({
                   { label: "Talep tarihi", value: formatDate(requestDetail.requestDate) },
                   { label: "İhtiyaç tarihi", value: requestDetail.neededByDate ? formatDate(requestDetail.neededByDate) : "İhtiyaç tarihi belirtilmedi" },
                   { label: "Talep sahibi", value: requestDetail.requestedByName || "—" },
+                  { label: "Tedarikçi", value: requestDetail.preferredSupplierName || "—" },
                   requestDetail.reviewedByName && requestDetail.status !== "Submitted"
                     ? { label: requestDetail.status === "Rejected" ? "Reddeden" : "Onaylayan", value: requestDetail.reviewedByName }
                     : { label: "Kalem", value: requestDetail.lines.length },
@@ -8506,12 +8511,13 @@ function PurchasingPanel({
             <div className="dd-box">
               <DetailLinesHead title="Satırlar" meta={<SalesLinesMeta lines={requestDetail.lines.length} />} />
               <div className="nx-record-grid-frame dd-lines-wrap tenant-page-embedded-grid">
-                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 108]} minimumColumnWidths={[44, 176, 94]} gridId="purchase-request-detail-lines" key={requestDetail.id} hideSearch hideFilters aria-label="Talep satırları">
+                <AdvancedDataGrid className="nx-record-grid-frame dd-lines" embedded workspaceSettings clientWorkspaceFooter={{}} hideExport hideExportCommand hidePivot enableRowSelection={false} initialColumnWidths={[48, 272, 108, 156]} minimumColumnWidths={[44, 176, 94, 132]} gridId="purchase-request-detail-lines" key={requestDetail.id} hideSearch hideFilters aria-label="Talep satırları">
                   <thead>
                     <tr>
                       <th className="dd-ix">#</th>
                       <th>Stok</th>
                       <th className="dd-num">Miktar</th>
+                      <th className="dd-num">Tahmini birim fiyat</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -8525,6 +8531,7 @@ function PurchasingPanel({
                         <td className="dd-num">
                           <span>{formatQuantity(line.quantity)}</span> <span>{line.unitCode}</span>
                         </td>
+                        <td className="dd-num">{line.estimatedUnitPrice == null ? "—" : <>{formatQuantity(line.estimatedUnitPrice)} / {line.estimatedPriceUnitCode || line.unitCode}</>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -8898,6 +8905,7 @@ function PurchasingPanel({
                           }))}
                           selectedId={quoteSupplierId}
                           onSelect={setQuoteSupplierId}
+                          triggerVariant="ellipsis" modalKeyboard
                           title="Tedarikçi seçin"
                           placeholder="Tedarikçi seçin"
                           searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"
@@ -9157,6 +9165,7 @@ function PurchasingPanel({
                             }))}
                             selectedId={conversionSupplierId}
                             onSelect={setConversionSupplierId}
+                            triggerVariant="ellipsis" modalKeyboard
                             title="Tedarikçi seçin"
                             placeholder="Tedarikçi seçin"
                             searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"
@@ -9998,6 +10007,7 @@ function SalesOrderModal({
       code={order.code}
       subtitle={<button type="button" className="dd-related-link" onClick={() => { setPageParams("customer-create", { customerId: order.customerId }); onNavigate("customer-create" as AppTypes.SalesPageKey); }}>{order.customerName}</button>}
       status={salesOrderStatus(order.status)}
+      headerActions={<CommercePrintButton token={token} kind="sales-order" data={order} />}
       meta={<span>{formatDate(order.orderDate)}{orderApproval ? ` · Onay bekliyor · karar: ${orderApproval.approvers.join(" veya ") || "—"}` : ""}</span>}
       statusFlow={<SalesOrderFlow status={order.status} />}
       onClose={onClose}
@@ -11006,7 +11016,7 @@ function SalesCustomerPopupSelect({
             ? `${selected.code} · ${selected.name} (${selected.currencyCode})`
             : "Müşteri seçin"}
         </span>
-        <ChevronDown size={16} />
+        <Ellipsis size={16} aria-hidden="true" />
       </button>
       {open &&
         createPortal(

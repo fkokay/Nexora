@@ -134,6 +134,28 @@ describe("Satınalma belge modeli", () => {
     expect(container.querySelector('.belge-fields--typed [data-field-size="short"] input')).toBe(screen.getByLabelText("Para birimi"));
   });
 
+  it("opens the canonical posted purchase invoice print preview with persisted totals only", async () => {
+    const original = mockedApi.getMockImplementation()!;
+    mockedApi.mockImplementation((async (url: string, token?: string, init?: RequestInit) => {
+      if (url === `/api/purchasing/standalone-invoices/${DRAFT}/document`)
+        throw Object.assign(new Error("not a standalone draft"), { status: 404 });
+      if (url === `/api/purchasing/invoices/${DRAFT}/document`) return { ...doc, invoice: { ...doc.invoice, status: "Posted" } };
+      if (url === "/api/settings/document-print-templates/purchase-invoice") return { kind: "purchase-invoice", defaultTemplateId: null, templates: [] };
+      if (url === "/api/tenant-company-profile/") return { legalName: "Anadolu Rulman" };
+      return original(url, token, init);
+    }) as never);
+    render(<DocumentTemplate document="satinalma.fatura" layout={layoutDocumentTemplate(components)}
+      orderId={DRAFT} token="fixture" isPreview={false} title="Satınalma faturası" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Yazdır$/ }));
+    await waitFor(() => expect(screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Anadolu Rulman"));
+    const output = screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc");
+    expect(output).toContain("GF-77");
+    expect(output).toContain("Genel toplam");
+    expect(output).toContain("240 TRY");
+    expect(output).toContain("e-Fatura / e-Arşiv belgesi değildir");
+    expect(mockedApi.mock.calls.some(([, , init]) => init?.method && init.method !== "GET")).toBe(false);
+  });
+
   it("selects a supplier receipt by stock, preserves its link and sends reconciled invoice totals", async () => {
     const original = mockedApi.getMockImplementation()!;
     mockedApi.mockImplementation(((url: string, token?: string, init?: RequestInit) => {

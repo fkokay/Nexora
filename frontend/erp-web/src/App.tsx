@@ -991,8 +991,8 @@ function AppContent() {
         locale={locale}
         query={globalSearchQuery}
         results={globalSearchResults}
-        allItems={globalSearchPages}
-        quickLinks={globalQuickLinks}
+        allItems={workspaceSearch.authorizedPages}
+        quickLinks={workspaceSearch.authorizedQuickLinks}
         activeIndex={globalSearchActiveIndex}
         inputRef={globalSearchInputRef}
         onMoveActiveIndex={moveActiveIndex}
@@ -1040,9 +1040,9 @@ function AppContent() {
       globalSearchOpen={globalSearchOpen}
       globalSearchQuery={globalSearchQuery}
       globalSearchResults={globalSearchResults}
-      globalSearchPages={globalSearchPages}
+      globalSearchPages={workspaceSearch.authorizedPages}
       hiddenMenuPages={hiddenMenuPages}
-      globalQuickLinks={globalQuickLinks}
+      globalQuickLinks={workspaceSearch.authorizedQuickLinks}
       globalSearchActiveIndex={globalSearchActiveIndex}
       globalSearchInputRef={globalSearchInputRef}
       globalQuickMenuEditMode={globalQuickMenuEditMode}

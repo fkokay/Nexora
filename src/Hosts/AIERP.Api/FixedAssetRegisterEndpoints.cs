@@ -11,20 +11,67 @@ public static class FixedAssetRegisterEndpoints
     public static void MapFixedAssetRegisterEndpoints(this WebApplication app)
     {
         var g = app.MapGroup("/api/fixed-assets").RequireAuthorization();
-        g.MapGet("/assignments", async (string? status, string? q, string? department, int? page, int? pageSize, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        g.MapGet("/assignments", async (string? status, string? q, string? department, Guid? employeeId, string? category,
+            string? employmentStatus, DateOnly? assignedFrom, DateOnly? assignedTo, int? page, int? pageSize,
+            ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {
             if (!Tenant(user, out var tid)) return Results.Forbid();
+            if (assignedFrom > assignedTo) return Results.BadRequest(new { error = "Teslim başlangıcı bitişten sonra olamaz." });
             var query = from x in db.FixedAssetAssignments.AsNoTracking()
                         join a in db.FixedAssets.AsNoTracking() on new { x.TenantId, Id = x.AssetId } equals new { a.TenantId, a.Id }
                         join e in db.EmployeeRecords.AsNoTracking() on new { x.TenantId, Id = x.EmployeeId } equals new { e.TenantId, e.Id }
                         where x.TenantId == tid select new { x, a, e };
             query = status switch { "open" => query.Where(z => z.x.ReturnedDate == null), "returned" => query.Where(z => z.x.ReturnedDate != null), "terminatedEmployee" => query.Where(z => z.x.ReturnedDate == null && z.e.Status == EmployeeEmploymentStatus.Terminated), _ => query };
             if (!string.IsNullOrWhiteSpace(department)) query = query.Where(z => z.e.Department == department);
+            if (employeeId is { } employee) query = query.Where(z => z.e.Id == employee);
+            if (!string.IsNullOrWhiteSpace(category)) query = query.Where(z => z.a.Category == category);
+            if (!string.IsNullOrWhiteSpace(employmentStatus))
+            {
+                if (!Enum.TryParse<EmployeeEmploymentStatus>(employmentStatus, out var employment) || !Enum.IsDefined(employment))
+                    return Results.BadRequest(new { error = "İstihdam durumu geçersiz." });
+                query = query.Where(z => z.e.Status == employment);
+            }
+            if (assignedFrom is { } firstDay) query = query.Where(z => z.x.AssignedDate >= firstDay);
+            if (assignedTo is { } lastDay) query = query.Where(z => z.x.AssignedDate <= lastDay);
             if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(z => z.e.PersonnelCode.Contains(term) || z.e.FullName.Contains(term) || z.a.AssetCode.Contains(term) || z.a.Name.Contains(term) || (z.x.Location != null && z.x.Location.Contains(term))); }
-            var p = Math.Max(1, page ?? 1); var size = Math.Clamp(pageSize ?? 25, 1, 100); var total = await query.CountAsync(ct);
-            var rows = await query.OrderByDescending(z => z.x.ReturnedDate == null).ThenBy(z => z.e.PersonnelCode).ThenBy(z => z.a.AssetCode).Skip((p - 1) * size).Take(size)
+            var size = Math.Clamp(pageSize ?? 25, 1, 100); var p = Math.Clamp(page ?? 1, 1, int.MaxValue / size);
+            var total = await query.CountAsync(ct);
+            var rows = await query.OrderByDescending(z => z.x.ReturnedDate == null).ThenBy(z => z.e.PersonnelCode).ThenBy(z => z.a.AssetCode).ThenBy(z => z.x.Id).Skip((p - 1) * size).Take(size)
                 .Select(z => new { assignmentId = z.x.Id, assetId = z.a.Id, employeeId = z.e.Id, personnelCode = z.e.PersonnelCode, employeeName = z.e.FullName, department = z.e.Department, employmentStatus = z.e.Status.ToString(), assetCode = z.a.AssetCode, assetName = z.a.Name, category = z.a.Category, assignedDate = z.x.AssignedDate, returnedDate = z.x.ReturnedDate, location = z.x.Location, netBookValueBase = z.a.AcquisitionCostBase - z.a.AccumulatedDepreciationBase, rowVersion = Convert.ToBase64String(z.x.RowVersion) }).ToListAsync(ct);
             return Results.Ok(new { items = rows, page = p, pageSize = size, totalCount = total });
+        });
+        g.MapGet("/assignments/employees", async (string? q, Guid? employeeId, int? page, ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!Tenant(user, out var tid)) return Results.Forbid();
+            // Only staff with a visible assignment are exposed; terminated staff are still needed for historical rows.
+            var employees = db.EmployeeRecords.AsNoTracking().Where(e => e.TenantId == tid
+                && db.FixedAssetAssignments.Any(x => x.TenantId == tid && x.EmployeeId == e.Id
+                    && db.FixedAssets.Any(a => a.TenantId == tid && a.Id == x.AssetId)));
+            if (employeeId is { } id) employees = employees.Where(e => e.Id == id);
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var term = q.Trim();
+                employees = employees.Where(e => e.PersonnelCode.Contains(term) || e.FullName.Contains(term));
+            }
+            const int size = 25;
+            var p = Math.Clamp(page ?? 1, 1, int.MaxValue / size);
+            var total = await employees.CountAsync(ct);
+            var items = await employees.OrderBy(e => e.PersonnelCode).ThenBy(e => e.Id).Skip((p - 1) * size).Take(size)
+                .Select(e => new { e.Id, e.PersonnelCode, e.FullName, employmentStatus = e.Status.ToString() }).ToListAsync(ct);
+            return Results.Ok(new { items, page = p, pageSize = size, totalCount = total });
+        });
+        g.MapGet("/assignments/filter-options", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!Tenant(user, out var tid)) return Results.Forbid();
+            var assigned = from x in db.FixedAssetAssignments.AsNoTracking()
+                           join a in db.FixedAssets.AsNoTracking() on new { x.TenantId, Id = x.AssetId } equals new { a.TenantId, a.Id }
+                           join e in db.EmployeeRecords.AsNoTracking() on new { x.TenantId, Id = x.EmployeeId } equals new { e.TenantId, e.Id }
+                           where x.TenantId == tid select new { a.Category, e.Department };
+            var categories = await assigned.Where(row => row.Category != null && row.Category != "")
+                .Select(row => row.Category).Distinct().OrderBy(value => value).ToArrayAsync(ct);
+            var departments = await assigned.Where(row => row.Department != null && row.Department != "")
+                .Select(row => row.Department).Distinct().OrderBy(value => value).ToArrayAsync(ct);
+            return Results.Ok(new { categories, departments });
         });
         g.MapGet("/assignments/summary", async (ClaimsPrincipal user, TenantDbContext db, CancellationToken ct) =>
         {

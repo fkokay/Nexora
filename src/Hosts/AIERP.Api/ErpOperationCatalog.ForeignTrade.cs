@@ -30,10 +30,10 @@ internal static partial class ErpOperationCatalog
             [id, .. BodyParameters<ForeignTradeTransitionRequest>(sourceBacked: false).Where(x => body.Contains(x.Name, StringComparer.Ordinal))];
 
         yield return Read(ForeignTradeModule, "disTicaret.dosya.listele", "Dış ticaret dosyalarını listele", casesRoute,
-            [Query("q", "text"), Query("direction", "text"), Query("status", "text"), .. paging],
+            [Query("q", "text"), Query("direction", "text"), Query("status", "text"), Query("counterpartyId", "guid"), .. paging],
             List(columns, "items") with { MetaPaths = ["page", "pageSize", "totalCount"] });
         yield return Read(ForeignTradeModule, caseRead, "Dış ticaret dosyası getir", caseRoute, [id], Record(columns));
-        yield return Read(ForeignTradeModule, "disTicaret.dosya.ozet", "Dış ticaret dosyası özeti", casesRoute + "/summary", [Query("q", "text")],
+        yield return Read(ForeignTradeModule, "disTicaret.dosya.ozet", "Dış ticaret dosyası özeti", casesRoute + "/summary", [Query("q", "text"), Query("counterpartyId", "guid")],
             Record(summaryColumns));
         // declaredValue may be left empty: the API then writes the linked order's grand total. The HS code may contain dots.
         yield return Write(ForeignTradeModule, "disTicaret.dosya.olustur", "Dış ticaret dosyası oluştur", "insert", "POST", casesRoute,

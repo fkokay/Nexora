@@ -1,3 +1,4 @@
+import { CommercePrintButton } from "./commerce-print/CommercePrintButton";
 import AdvancedDataGrid, { DocumentInputGrid } from "./AdvancedDataGrid";
 import React, { useEffect, useId, useRef, useState } from "react";
 import type * as AppTypes from "./erp-types";
@@ -505,6 +506,7 @@ export function PurchaseInvoiceModal({
   usePurchaseInvoiceDetailWidgetsHidden(invoiceId);
   return (
     <DocumentSurface
+      headerActions={invoice && <CommercePrintButton token={token} kind="purchase-invoice" data={invoice} />}
       variant="detail"
       className="purchase-invoice-record"
       compactHeading

@@ -392,8 +392,12 @@ describe('Alış faturası document', () => {
   it('moves the header buttons to İşlemler and owns the bar while it is open', async () => {
     await openInvoice('pi2');
     const head = document.querySelector('.doc-surface h1')!.closest('header')!;
-    // Only the back button stays in the header.
-    expect(within(head).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Geri']);
+    // Geri and Yazdır stay in the header; transaction actions belong to İşlemler.
+    const header = within(head);
+    expect(header.getAllByRole('button')).toEqual([
+      header.getByRole('button', { name: /^Geri$/ }),
+      header.getByRole('button', { name: /^Yazdır$/ }),
+    ]);
     expect(menu()).toEqual(['Ödeme ekle', 'İade oluştur', 'Faturayı iptal et (ters kayıt) (İptal için önce ödemeleri iptal edin.)']);
     expect(reason('delete')).toContain('İşlenmiş belge silinemez — İşlemler › Faturayı iptal et');
     expect(reason('export')).toContain('Belge açıkken kullanılamaz');

@@ -4,8 +4,8 @@ export type SalesRequestStatus = "Open" | "PartiallyQuoted" | "Quoted" | "Cancel
 export type SalesRequestSummary = {
   id: string;
   code: string;
-  customerId: string;
-  customerName: string;
+  customerId: string | null;
+  customerName: string | null;
   requestDate: string;
   neededByDate: string | null;
   description: string | null;
@@ -24,6 +24,7 @@ export type SalesRequestLine = {
   quantity: number;
   enteredQuantity?: number | null;
   enteredUnitCode?: string | null;
+  estimatedUnitPrice?: number | null;
   /** Bu talep satırına teklif veren tekliflerin numaraları. */
   quoteCodes?: string[] | null;
 };
@@ -40,9 +41,9 @@ export type SalesRequestQuoteLink = {
 export type SalesRequestDetail = {
   id: string;
   code: string;
-  customerId: string;
-  customerName: string;
-  currencyCode: string;
+  customerId: string | null;
+  customerName: string | null;
+  currencyCode: string | null;
   requestDate: string;
   neededByDate: string | null;
   description: string | null;

@@ -92,6 +92,7 @@ internal static partial class ErpOperationCatalog
     private static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["salesRequestLineNumber"] = "Talep satır no",
+        ["estimatedUnitPrice"] = "Tahmini birim fiyat",
         // İrsaliye / mal kabul satır fiyatı ve bedelsiz satır
         ["isFreeOfCharge"] = "Bedelsiz", ["lineNetAmount"] = "Tutar", ["lineVatAmount"] = "Satır KDV tutarı",
         ["orderUnitPrice"] = "Sipariş birim fiyatı", ["receiptUnitPrice"] = "Mal kabul birim fiyatı", ["requiresAmount"] = "Tutar girilmeli",
@@ -642,6 +643,8 @@ internal static partial class ErpOperationCatalog
         yield return Read(CustomerModule, "cari.anaFirmaSecenekleri", "Ana firma seçenekleri", customersRoute + "/company-options",
             [Query("q", "text"), Query("excludeId", "guid")], List(Columns<CustomerCompanyOption>(), null));
         yield return Read(CustomerModule, "cari.gruplar", "Cari grupları", "/api/customer-groups", [], List(Columns<CustomerGroupView>(), null));
+        yield return Write(CustomerModule, "cari.grup.guncelle", "Cari grubunu güncelle", "update", "PUT", "/api/customer-groups/{id}",
+            [id, .. BodyParameters<CustomerGroupWriteRequest>(sourceBacked: false)], Record(Columns<CustomerGroupView>()), null, null);
         yield return Read(CustomerModule, "cari.ozelAlanTanimlari", "Cari özel alan tanımları", customersRoute + "/custom-fields", [],
             List(Columns<CustomerCustomFieldDefinitionView>(), null));
         yield return Read(CustomerModule, "cari.ozelAlanDegerleri", "Cari özel alan değerleri", customerRoute + "/custom-fields", [id],

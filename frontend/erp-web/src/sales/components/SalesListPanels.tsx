@@ -161,7 +161,7 @@ export function RequestListPanel({
       {...controls}
       label="Satış talebi özeti"
       code={row.code}
-      title={row.customerName}
+      title={row.customerName ?? "Cari seçilmedi"}
       tags={<Tag kind="request" status={row.status} />}
       tabs={SUMMARY_TABS}
       render={(tab, detail) => {

@@ -216,6 +216,7 @@ export default function SupplierQuoteCreateForm({ token, initialSupplierId = "",
               }))}
               selectedId={supplierId}
               onSelect={changeSupplier}
+              triggerVariant="ellipsis" modalKeyboard
               title="Tedarikçi seçin"
               placeholder="Tedarikçi seçin"
               searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"

@@ -1,5 +1,5 @@
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
-import { requestCreateKind } from "./request-create/requestCreateNavigation";
+import { requestCreateKind, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE } from "./request-create/requestCreateNavigation";
 import { lazy } from "react";
 import type { Locale } from "./WorkspaceComponents";
 import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
@@ -112,6 +112,7 @@ const AccountClosingPage = lazy(() => import("./customers/components/AccountClos
 const CustomerFreeReceiptPage = lazy(() => import("./customers/components/CustomerFreeReceiptPage"));
 const ContractCreatePage = lazy(() => import("./request-create/ContractCreatePage"));
 const SalesCustomerRequestsPage = lazy(() => import("./sales-customer-requests/SalesCustomerRequestsPage"));
+const SalesRequestRecordPage = lazy(() => import("./sales-customer-requests/SalesRequestRecordPage"));
 const PurchaseReturnsPage = lazy(() => import("./PurchaseReturnsPage"));
 const SupplierInvoiceDraftsPage = lazy(
   () => import("./SupplierInvoiceDraftsPage"),
@@ -191,6 +192,8 @@ type RouterProps = Props & {
 const nonBuiltInPrefixes = ["custom-page:", "custom-page-preview:", "module:"];
 const isBuiltInPageKey = (key: string) => !nonBuiltInPrefixes.some((prefix) => key.startsWith(prefix));
 
+const SupplierPaymentViewPage = lazy(() => import("./customers/components/SupplierPaymentViewPage"));
+
 export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   const key = props.page;
   const createKind = requestCreateKind(key);
@@ -198,6 +201,10 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   // with the alias tab's page params. Without the required param (a tab restored after reload) it stays on the legacy screen.
   const aliasMap = systemPages && canBeSystemPageAlias(key) ? systemPages : undefined;
   const aliasParams = usePageParams(aliasMap ? key : undefined);
+  if (key === SALES_REQUEST_VIEW_PAGE || key === SALES_REQUEST_EDIT_PAGE)
+    return <SalesRequestRecordPage key={props.tenant.id + ":" + key} mode={key === SALES_REQUEST_EDIT_PAGE ? "edit" : "view"}
+      token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
+  if (key === "supplier-payment-view") return <SupplierPaymentViewPage key={props.tenant.id} token={props.token} />;
   if (key === "purchase-invoice-view") return <PurchaseInvoiceViewPage token={props.token} />;
   if (key === "sales-invoice-view") return <SalesInvoiceViewPage token={props.token} role={props.tenant.role} />;
   if (key === "customer-account-closing") return <AccountClosingPage key={props.tenant.id} token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
@@ -342,7 +349,7 @@ function LegacyPageRouter({
     return (
       <ReportsPage token={token} role={tenant.role} onNavigate={onNavigate} />
     );
-  if (page === "ready-reports") return <ReadyReportsPage token={token} onNavigate={onNavigate} />;
+  if (page === "ready-reports") return <ReadyReportsPage token={token} tenantId={tenant.id} locale={locale} onNavigate={onNavigate} />;
   if (page === "workflows")
     return <WorkflowPage token={token} role={tenant.role} />;
   if (page === "custom-forms")
@@ -369,7 +376,7 @@ function LegacyPageRouter({
   if (page === "customer-ledger")
     return <CustomerLedgerPage token={token} />;
   if (page === "customer-balance-report" || page === "customer-aging-report")
-    return <CustomerReportsPage token={token} report={page === "customer-aging-report" ? "aging" : "balances"} />;
+    return <CustomerReportsPage token={token} tenantId={tenant.id} report={page === "customer-aging-report" ? "aging" : "balances"} />;
   // Cari kart standardı kapalıysa eski cari formu aynı kayıt kimliğiyle açılır.
   if (page === "customer-card")
     return <LegacyDocumentCard onNavigate={onNavigate} documentKey="customer-card" noun="Cari kartı" openKey="customer-create" openParam="customerId" createKey="customer-create" />;

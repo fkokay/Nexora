@@ -49,9 +49,29 @@ public static class CustomerGroupEndpoints
             if (await db.CustomerGroups.AnyAsync(x => x.TenantId == tenantId && x.Id != id && x.Code == code))
                 return Results.Conflict(new { error = "Bu grup kodu bu firmada zaten kullanılıyor." });
             group.Code = code; group.Name = name;
+            if (request.IsActive is { } active && group.IsActive != active)
+            {
+                group.IsActive = active;
+                db.AuditEvents.Add(StatusAudit(group, GetUserId(principal)));
+            }
             db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "customer-group.updated", Resource = code });
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException ex) when (IsUniqueViolation(ex)) { return Results.Conflict(new { error = "Bu grup kodu bu firmada zaten kullanılıyor." }); }
+            return Results.Ok(new CustomerGroupView(group.Id, group.Code, group.Name, group.IsActive));
+        });
+        customerGroups.MapPatch("/{id:guid}/status", async (Guid id, CustomerGroupStatusRequest request, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
+        {
+            if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
+            if (request.IsActive is not { } active)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["isActive"] = ["Aktif veya pasif durumu belirtilmelidir."] });
+            var group = await db.CustomerGroups.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
+            if (group is null) return Results.NotFound();
+            if (group.IsActive != active)
+            {
+                group.IsActive = active;
+                db.AuditEvents.Add(StatusAudit(group, GetUserId(principal)));
+                await db.SaveChangesAsync(ct);
+            }
             return Results.Ok(new CustomerGroupView(group.Id, group.Code, group.Name, group.IsActive));
         });
         customerGroups.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db) =>
@@ -68,6 +88,11 @@ public static class CustomerGroupEndpoints
         });
     }
 
+    private static AuditEvent StatusAudit(CustomerGroup group, Guid? userId) => new()
+    {
+        TenantId = group.TenantId, UserId = userId,
+        Action = group.IsActive ? "customer-group.activated" : "customer-group.deactivated", Resource = group.Code
+    };
     private static bool TryGetTenantId(ClaimsPrincipal principal, out Guid tenantId) => Guid.TryParse(principal.FindFirstValue("tenant_id"), out tenantId);
     private static Guid? GetUserId(ClaimsPrincipal principal) => Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null;
     private static bool IsUniqueViolation(DbUpdateException exception) => exception.InnerException is SqlException { Number: 2601 or 2627 };

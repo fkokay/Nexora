@@ -1,0 +1,65 @@
+.list-row-menu { position: relative; display: inline-block; }
+.list-row-menu-trigger { background: transparent; border: 0; padding: 2px 8px; font-size: 18px; line-height: 1; border-radius: 6px; cursor: pointer; }
+/* The row ellipsis stays flat at rest. Reserve its border so highlighting never resizes the row. */
+.list-row-menu > .list-row-menu-trigger {
+  --nx-row-menu-size: 28px;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--nx-row-menu-size);
+  block-size: var(--nx-row-menu-size);
+  min-inline-size: var(--nx-row-menu-size);
+  min-block-size: var(--nx-row-menu-size);
+  vertical-align: middle;
+  border: 1px solid transparent;
+  padding: 0;
+  border-radius: var(--nx-radius-control);
+}
+#root .workspace-content.standard-list-screen .workspace-page-main .list-row-menu > .list-row-menu-trigger {
+  border-radius: var(--nx-radius-control);
+}
+.list-row-menu > .list-row-menu-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--nx-text) 13%, transparent);
+  background: color-mix(in srgb, var(--nx-text) 8%, transparent);
+}
+.list-row-menu > .list-row-menu-trigger:focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: -2px;
+}
+html[data-theme="dark"] .list-row-menu > .list-row-menu-trigger:focus-visible {
+  outline-color: var(--nx-brand-on-dark);
+}
+@media (forced-colors: active) {
+  .list-row-menu > .list-row-menu-trigger:is(:hover, [aria-expanded="true"]) { border-color: ButtonText; }
+  .list-row-menu > .list-row-menu-trigger:focus-visible { outline-color: Highlight; }
+}
+.list-row-menu-list { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 150px; padding: 4px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
+/* Explicit row action groups only; ungrouped menus keep their previous presentation. */
+.list-row-menu-list:has(.list-row-menu-group) { min-width: 176px; max-height: calc(100dvh - 16px); overflow-y: auto; }
+.list-row-menu-group { display: grid; }
+.list-row-menu-group + .list-row-menu-group { border-top: 1px solid var(--nx-line); padding-top: 4px; margin-top: 4px; }
+.list-row-menu-submenu-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.list-row-menu-submenu-trigger > svg { flex: none; transition: transform 120ms; }
+.list-row-menu-submenu-trigger[data-side="inline"] > svg { transform: rotate(90deg); }
+.list-row-menu-submenu-trigger[data-side="left"] > svg { transform: rotate(180deg); }
+.list-row-menu-submenu { position: fixed; z-index: 1001; display: grid; min-width: 176px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 4px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
+.list-row-menu-group-label { padding: 4px 10px 2px; color: var(--nx-muted); font-size: 11px; font-weight: 600; }
+.list-row-menu-group[data-danger="true"] .list-row-menu-item { color: var(--nx-bad); }
+html[data-theme="dark"] .list-row-menu-group[data-danger="true"] .list-row-menu-item { color: var(--nx-bad); }
+.list-row-menu-submenu .list-row-menu-item { text-transform: capitalize; }
+.list-row-menu-icon-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.list-row-menu-icon-label > svg { flex: 0 0 auto; }
+.list-row-menu-icon-label > span { min-width: 0; }
+.list-row-menu-item { text-align: left; background: transparent; border: 0; padding: 6px 10px; border-radius: 6px; }
+.list-row-menu-item:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background-color: color-mix(in srgb, var(--nx-text) 11%, var(--nx-surface));
+}
+.list-row-menu-item:not(:disabled):focus-visible {
+  outline: 2px solid var(--nx-brand-focus);
+  outline-offset: -2px;
+}
+html[data-theme="dark"] .list-row-menu-item:not(:disabled):focus-visible { outline-color: var(--nx-brand-on-dark); }
+@media (forced-colors: active) {
+  .list-row-menu-item:not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) { background: Highlight; color: HighlightText; }
+  .list-row-menu-item:not(:disabled):focus-visible { outline-color: Highlight; }
+}

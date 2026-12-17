@@ -15,15 +15,38 @@ describe("workspace widgets", () => {
   });
 
   it.each([
-    "customers", "customer-card", "customer-balance-report", "hr-employee-view", "inventory-stock-card",
+    "customers", "customer-card", "customer-balance-report", "hr-employee-view", "inventory-stock", "inventory-stock-movements",
     "fixed-asset-card", "sales-orders", "sales-purchase-invoice-entry", "finance-journal-ledger", "projects",
   ])("keeps widgets in the %s workspace", (route) => {
     expect(workspacePageUsesWidgets(route, {})).toBe(true);
   });
 
+  it("keeps the foreign trade cases full width without changing the reports rail", () => {
+    expect(workspacePageUsesWidgets("foreign-trade", {})).toBe(false);
+    expect(workspacePageUsesWidgets("foreign-trade-reports", {})).toBe(true);
+  });
+
+  it("gives the depreciation report the full workspace without changing the fixed-asset list", () => {
+    expect(workspacePageUsesWidgets("fixed-asset-depreciation-report", {})).toBe(false);
+    expect(workspacePageUsesWidgets("fixed-asset-depreciation-report", { id }, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("fixed-assets", {})).toBe(true);
+  });
+
+  it("does not mount widgets on the stock detail without removing them from stock lists", () => {
+    expect(workspacePageUsesWidgets("inventory-stock-card", {})).toBe(false);
+    expect(workspacePageUsesWidgets("inventory-stock-card", { id }, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("inventory-stock", {}, { kind: "published-page" })).toBe(true);
+    expect(workspacePageUsesWidgets("inventory-stock-movements", { id })).toBe(true);
+  });
+
   it("does not mount reference widgets on General Settings in any mode", () => {
     expect(workspacePageUsesWidgets("settings", {})).toBe(false);
     expect(workspacePageUsesWidgets("settings", { id, mode: "view" }, { kind: "published-page" })).toBe(false);
+  });
+
+  it("keeps period depreciation full width without stripping widgets from the custody list", () => {
+    expect(workspacePageUsesWidgets("fixed-asset-depreciation-run", {}, { kind: "published-page" })).toBe(false);
+    expect(workspacePageUsesWidgets("fixed-asset-assignments", {}, { kind: "published-page" })).toBe(true);
   });
 
   it("hides widgets only for the matching standard customer overview in read-only mode", () => {
@@ -34,6 +57,11 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets("customer-create", { customerId: id }, overview)).toBe(false);
     expect(workspacePageUsesWidgets("customers", {}, overview)).toBe(true);
     expect(workspacePageUsesWidgets("customer-card", { customerId: id, mode: "view" }, overview)).toBe(true);
+  });
+
+  it("does not mount widgets on the redesigned work center list", () => {
+    expect(workspacePageUsesWidgets("manufacturing-work-centers", {})).toBe(false);
+    expect(workspacePageUsesWidgets("manufacturing-recipes", {})).toBe(true);
   });
 
   it("hides the widget rail on standalone receipt and payment forms, not the customer list", () => {

@@ -201,13 +201,15 @@ const VAT_ROWS = [
   ['KDV %20 · matrah 100,00 TRY', '20,00 TRY', 'is-sub'],
   ['KDV %10 · matrah 50,00 TRY', '5,00 TRY', 'is-sub'],
 ];
-/** Every Sales detail leaves its workflow buttons to İşlemler: the header has only Geri, the PgUp / PgDn pair and Vazgeç. */
-const expectNoHeaderActions = () =>
-  expect(
-    Array.from(surface().querySelectorAll<HTMLElement>('header.doc-surface-head button')).filter(
-      (button) => !button.matches('.doc-surface-back, .doc-surface-cancel, .dd-related-link') && !button.closest('.doc-surface-rnav'),
-    ),
-  ).toEqual([]);
+/** Workflow commands stay in İşlemler; navigation and related links are not document actions. */
+const expectHeaderActions = (names: string[] = []) => {
+  const header = surface().querySelector<HTMLElement>('header.doc-surface-head')!;
+  const buttons = Array.from(header.querySelectorAll('button')).filter(
+    (button) => !button.matches('.doc-surface-back, .doc-surface-cancel, .dd-related-link') && !button.closest('.doc-surface-rnav'),
+  );
+  expect(buttons).toEqual(names.map((name) => within(header).getByRole('button', { name })));
+};
+const expectNoHeaderActions = () => expectHeaderActions();
 const footer = () => surface().querySelector<HTMLElement>('.doc-surface-foot')!;
 
 describe('vatByRate', () => {
@@ -298,7 +300,7 @@ describe('Satış siparişi detayı', () => {
       { label: 'Sevk edildi', state: 'todo' },
       { label: 'Faturalandı', state: 'todo' },
     ]);
-    expectNoHeaderActions();
+    expectHeaderActions(['Yazdır']);
     expect(openMenu()).toEqual(['Stok ayır', 'İrsaliye oluştur']);
     expect(surface().classList.contains('doc-detail')).toBe(true);
     const info = surface().querySelector('.dd-info')!;
@@ -351,7 +353,7 @@ describe('Satış faturası detayı', () => {
     await openRow('F-i1');
     expect(flowSteps()).toEqual([]);
     expect(within(surface().querySelector('header')!).getAllByText('Kesildi', { exact: true })).toHaveLength(1);
-    expectNoHeaderActions();
+    expectHeaderActions(['Yazdır']);
     expect(openMenu()).toEqual(['Faturayı iptal et']);
     // The old body button is gone; the reason stays on the İşlemler item.
     expect(within(surface()).queryByRole('button', { name: /Faturayı iptal et|Önce tahsilat ve iadeleri iptal edin/ })).toBeNull();
@@ -409,7 +411,7 @@ describe('Satış irsaliyesi detayı', () => {
       { label: 'Sevk edildi', state: 'done' },
       { label: 'Faturalandı', state: 'current' },
     ]);
-    expectNoHeaderActions();
+    expectHeaderActions(['Yazdır']);
     expect(within(surface()).getByRole('table', { name: 'İrsaliye satırları' }).classList.contains('advanced-grid-table')).toBe(true);
     expect(surface().textContent).toContain('I-d3');
     expect(surface().textContent).toContain('Acme');
@@ -598,7 +600,7 @@ describe('İrsaliye fiyatı ve bedelsiz satır (taslak 20)', () => {
 });
 
 describe('Satış talebi detayı', () => {
-  it('shows the flow, no header buttons (Teklif hazırla is in İşlemler) and the quotes in the chain', async () => {
+  it('shows the flow, Yazdır as the only header action (Teklif hazırla is in İşlemler) and the quotes in the chain', async () => {
     renderScreen(<SalesCustomerRequestsPage token="t" onNavigate={vi.fn()} />);
     await openRow('TLP-r1');
     expect(flowSteps()).toEqual([
@@ -606,7 +608,7 @@ describe('Satış talebi detayı', () => {
       { label: 'Kısmen teklif verildi', state: 'done' },
       { label: 'Teklif verildi', state: 'current' },
     ]);
-    expectNoHeaderActions();
+    expectHeaderActions(['Yazdır']);
     expect(openMenu()).toEqual(['Düzenle', 'Teklif hazırla']);
     expect(surface().querySelector('.dd-tiles')).toBeNull();
     expect(surface().querySelector('.dd-info')!.textContent).toContain('İhtiyaç tarihi');

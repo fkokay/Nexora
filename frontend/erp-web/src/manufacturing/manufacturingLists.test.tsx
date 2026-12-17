@@ -271,7 +271,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     renderScreen(<ManufacturingWorkCentersPage token='t' onNavigate={vi.fn()} />);
     const title = await screen.findByRole('heading', { name: 'İş merkezleri' });
     const header = title.closest('.nx-page-heading') as HTMLElement;
-    expect(await within(header).findByText('Günlük kapasite 960 dk')).toBeTruthy();
+    expect(await within(header).findByText('Günlük kapasite: 960 dk')).toBeTruthy();
     expect(header.querySelector('.list-v2-count')).toBeNull();
   });
 
@@ -355,6 +355,32 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     expect(await screen.findByText('Filtreyle eşleşen iş merkezi yok')).toBeTruthy();
     fireEvent.change(document.querySelector<HTMLSelectElement>('.work-center-status-filter select')!, { target: { value: 'Active' } });
     expect(await screen.findByText('Dolum hattı')).toBeTruthy();
+  });
+
+  it("docks the filters and advanced grid tools, and exposes the current row actions", async () => {
+    renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
+    const title = await screen.findByRole("heading", { name: "İş merkezleri" });
+    const rail = screen.getByRole("complementary", { name: "Filtreler" });
+    const search = within(rail).getByRole("searchbox", { name: "İş merkezi ara" });
+    expect(await screen.findByText("Dolum hattı")).toBeTruthy();
+    expect(command("export")?.textContent).toContain("Excel");
+    expect(command("filter")).toBeNull();
+    expect(command("print")).toBeNull();
+    fireEvent.change(search, { target: { value: "wc-01" } });
+    await waitFor(() => expect(within(title.closest("header") ?? document.body).getByText("Günlük kapasite: 480 dk")).toBeTruthy());
+    expect(screen.getByText("Dolum hattı")).toBeTruthy();
+    fireEvent.change(within(rail).getByRole("combobox", { name: "Durum" }), { target: { value: "Inactive" } });
+    expect(await screen.findByText("Filtreyle eşleşen iş merkezi yok")).toBeTruthy();
+    fireEvent.click(within(rail).getByRole("button", { name: "Sıfırla" }));
+    await waitFor(() => expect((search as HTMLInputElement).value).toBe(""));
+    expect(await screen.findByText("Günlük kapasite: 960 dk")).toBeTruthy();
+    const trigger = screen.getByRole("button", { name: "WC-01 satır işlemleri" });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole("menu", { name: "WC-01 satır işlemleri" });
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Aç", "Düzenle", "Pasife al"]);
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(document.activeElement).toBe(trigger);
+    expect(openMenu()).toEqual(expect.arrayContaining(["Sütun filtreleri", "Sütun görünürlüğü", "Pivot görünümü", "Yazdır"]));
   });
 
   it('İş merkezleri: Yeni (F2) opens the form in the pane with the same POST body; a draft asks before a row opens', async () => {

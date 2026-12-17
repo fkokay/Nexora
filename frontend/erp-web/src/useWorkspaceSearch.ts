@@ -6,6 +6,7 @@ import { CUSTOMER_SEARCH_REQUEST_EVENT } from './customers/customerLabels'
 import { setPageParams } from './pageNavigation'
 import type { Tenant } from './erp-types'
 import type { ModuleMenuSelection } from './ModuleMarketplacePage'
+import { authorizedReportQuickLinks, customerReportPage, mergeReportSearchPages, normalizeReportSearch, useReadyReportCatalog } from './ready-reports/readyReportCatalog'
 
 const emptyCustomers: CustomerItem[] = []
 
@@ -29,18 +30,20 @@ export function useWorkspaceSearch({ pages, quickLinks, locale, token, tenant, p
   const inputRef = useRef<HTMLInputElement>(null)
   const customers = customerMatches && customerMatches.tenantId === tenant?.id && customerMatches.token === token && customerMatches.query === query
     ? customerMatches.items : emptyCustomers
-  const normalizedQuery = query.trim().toLocaleLowerCase(locale === 'tr' ? 'tr-TR' : 'en-US')
+  const normalizedQuery = normalizeReportSearch(query)
+  const { items: reports } = useReadyReportCatalog(token, !!tenant && (open || page === 'launcher'), tenant?.id)
+  const authorizedPages = useMemo(() => mergeReportSearchPages(pages, reports, locale), [pages, reports, locale])
+  const authorizedQuickLinks = useMemo(() => authorizedReportQuickLinks(quickLinks, authorizedPages), [quickLinks, authorizedPages])
 
   const results = useMemo<GlobalSearchResult[]>(() => {
-    if (!normalizedQuery) return quickLinks
-    const normalize = (value: string) => value.toLocaleLowerCase(locale === 'tr' ? 'tr-TR' : 'en-US')
-    const matchingPages = pages.flatMap(result => {
-      const label = normalize(result.label)
-      const terms = (result.searchTerms ?? []).map(normalize)
+    if (!normalizedQuery) return authorizedQuickLinks
+    const matchingPages = authorizedPages.flatMap(result => {
+      const label = normalizeReportSearch(result.label)
+      const terms = (result.searchTerms ?? []).map(normalizeReportSearch)
       const rank = label === normalizedQuery || terms.includes(normalizedQuery) ? 0 :
         label.startsWith(normalizedQuery) || terms.some(term => term.startsWith(normalizedQuery)) ? 1 :
           label.includes(normalizedQuery) || terms.some(term => term.includes(normalizedQuery)) ? 2 :
-            normalize(result.description).includes(normalizedQuery) ? 3 : -1
+            normalizeReportSearch(result.description).includes(normalizedQuery) ? 3 : -1
       return rank < 0 ? [] : [{ result, rank }]
     }).sort((a, b) => a.rank - b.rank).map(({ result }) => result)
     const matchingCustomers = customers.map(customer => ({
@@ -50,7 +53,7 @@ export function useWorkspaceSearch({ pages, quickLinks, locale, token, tenant, p
       query: customer.code
     }))
     return [...matchingCustomers, ...matchingPages]
-  }, [pages, quickLinks, customers, normalizedQuery, locale])
+  }, [authorizedPages, authorizedQuickLinks, customers, normalizedQuery])
 
   useEffect(() => {
     // Only typed searches preselect: without a query the dialog moves the index over all modules, not over `results`.
@@ -96,6 +99,9 @@ export function useWorkspaceSearch({ pages, quickLinks, locale, token, tenant, p
       setPage('customers')
       // A Cari Hesaplar list that is already open applies the search again, even when the text is unchanged.
       window.dispatchEvent(new CustomEvent(CUSTOMER_SEARCH_REQUEST_EVENT, { detail: result.query || result.label }))
+    } else if (result.kind === 'report' && result.page) {
+      if (customerReportPage(result.page)) setPageParams(result.page, {})
+      setPage(result.page)
     } else if (result.kind === 'custom-menu' && result.page) {
       setPage(result.page, result.label)
     } else if (result.selection && result.page) {
@@ -121,7 +127,7 @@ export function useWorkspaceSearch({ pages, quickLinks, locale, token, tenant, p
 
   return {
     activeIndex, setActiveIndex, open, setOpen, query, customers, customerSearch,
-    inputRef, normalizedQuery, results, clearQuery, changeQuery, openSearch,
+    inputRef, normalizedQuery, results, authorizedPages, authorizedQuickLinks, clearQuery, changeQuery, openSearch,
     toggleSearch, moveActiveIndex, openResult
   }
 }

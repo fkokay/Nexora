@@ -29,6 +29,8 @@ export type DocumentSurfaceProps = {
   status?: DocumentStatus;
   /** Künye satırında durum etiketinin ardından gelen kısa bilgiler ("5 satır", "Oluşturan …"). */
   meta?: ReactNode;
+  /** Additional actions for this saved record. */
+  headerActions?: ReactNode;
   /** Başlığın ortasındaki durum akış şeridi (`DocumentStatusFlow`). */
   statusFlow?: ReactNode;
   /** Kaydedilmemiş değişiklik: sayı "N değişiklik kaydedilmedi", `true` genel bir not gösterir. */
@@ -86,6 +88,7 @@ export function DocumentSurface({
   subtitle,
   status,
   meta,
+  headerActions,
   statusFlow,
   dirty,
   recordNav,
@@ -218,9 +221,10 @@ export function DocumentSurface({
             </div>}
           </div>
         </div>}
-        actions={statusFlow || dirtyText || recordNav || onCancel ? <>
+        actions={statusFlow || dirtyText || recordNav || onCancel || headerActions ? <>
           {statusFlow && <div className="doc-surface-flow">{statusFlow}</div>}
           <div className="doc-surface-side">
+            {headerActions}
             {dirtyText && (
               <span className="doc-surface-dirty">
                 <i aria-hidden="true" />

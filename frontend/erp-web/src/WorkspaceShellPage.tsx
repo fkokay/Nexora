@@ -1,5 +1,5 @@
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
-import { requestCreateKind } from "./request-create/requestCreateNavigation";
+import { requestCreateKind, SALES_REQUEST_EDIT_PAGE } from "./request-create/requestCreateNavigation";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ChevronDown,
@@ -609,7 +609,7 @@ export function WorkspaceShellPage(props: Props) {
           onChangeCapture={(event) => {
             const target = event.target as HTMLElement;
             if (
-              !requestCreateKind(page) && target.closest("form") &&
+              !requestCreateKind(page) && page !== SALES_REQUEST_EDIT_PAGE && target.closest("form") &&
               !target.closest(".advanced-grid-search, input[type='search'], .tenant-page-filter") &&
               !target.closest(
                 ".customer-search, .customer-toolbar, .global-search-dialog",
@@ -634,7 +634,7 @@ export function WorkspaceShellPage(props: Props) {
             tabs={moduleTabs.filter((tab) => tab.id !== page).map((tab) => ({ id: tab.id, label: tab.label, dirty: dirtyTabs.has(tab.id), lastUsed: tabLastUsed[tab.id] ?? 0 }))}
             onCloseTab={onCloseTabForOpen} openTabCount={moduleTabs.length} />
           {/* Standalone forms can own the visible actions while keeping their scoped shortcuts. */}
-          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && page !== "customer-free-receipt" && page !== "supplier-free-payment" && page !== "customer-account-closing" && !requestCreateKind(page) && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
+          {!standaloneStudio && page !== "launcher" && page !== "dashboard" && page !== "customer-free-receipt" && page !== "supplier-free-payment" && page !== "customer-account-closing" && !requestCreateKind(page) && page !== SALES_REQUEST_EDIT_PAGE && <ActionBar locale={locale} hideSave={["access", "ai-settings", "audit", "integrations"].includes(page)} />}
           <WorkspaceWidgetSignalContext.Provider value={registerWidgetSignal}>
           <KeepAliveViews
             activeKey={page}
