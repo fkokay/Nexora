@@ -1,11 +1,16 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ShieldCheck, X } from "lucide-react";
 import { api, localDateString } from "./erpApi";
 import { FinanceStudioGrid } from "./FinanceStudioGrid";
 import { financeGridDefaults, ledgerStatementLabels } from "./financeCatalog";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
 import { StatusTag } from "./list-page/StatusTag";
-import { LedgerReportFrame, ReportParam } from "./general-ledger/components/LedgerReportFrame";
+import { ListPageHeader } from "./list-page/ListPageHeader";
+import { PageCommandsSlot } from "./commands/PageCommandsSlot";
+import { isInPopup, openDialogs, useWindowKeyDown } from "./record-form/recordFormKeys";
+import type { GridPageTools } from "./AdvancedDataGrid";
+import "./general-ledger/ledger-reports.css";
+import "./finance/cash-flow-native.css";
 import { downloadCsv, downloadXlsx, type ExportCell } from "./general-ledger/ledgerReportUtils";
 import "./list-page/list-page-v2.css";
 import "./finance-hub.css";
@@ -66,6 +71,9 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
   const [reportError, setReportError] = useState("");
   const [currencyPick, setCurrencyPick] = useState("");
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+  const [paramsOpen, setParamsOpen] = useState(true);
+  const workbench = useRef<HTMLDivElement | null>(null);
+  const gridTools = useRef<GridPageTools | null>(null);
 
   const [tms7, setTms7] = useState<Tms7Report | null>(null);
   const [classes, setClasses] = useState<Tms7Account[]>([]);
@@ -186,7 +194,6 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
     : [];
   const inflow = flows.reduce((sum, part) => sum + Math.max(0, part.value), 0);
   const outflow = flows.reduce((sum, part) => sum + Math.min(0, part.value), 0);
-  const magnitude = flows.reduce((sum, part) => sum + Math.abs(part.value), 0);
 
   // TMS 7: missing P&L mappings + balance-sheet accounts without a class.
   const missingPnl = tms7?.pAndLUnclassifiedAccountCount ?? 0;
@@ -267,7 +274,10 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
       ]),
     ];
   }
-  const exportReady = tab === "summary" ? Boolean(report) : tab === "tms7" ? Boolean(tms7) : classes.length > 0;
+  const displayedReport = tab === "summary" ? report : tab === "tms7" ? tms7 : null;
+  const currentRangeShown = Boolean(displayedReport && displayedReport.from === from && displayedReport.to === to);
+  const exportReady = tab === "classification" ? classes.length > 0 : currentRangeShown && !(tab === "summary" ? reportLoading : tms7Busy);
+  const exportDisabledReason = exportReady ? undefined : "Seçilen dönem için rapor henüz hazır değil";
   const fileBase = `nakit-akisi-${tab === "summary" ? "ozet" : tab === "tms7" ? "tms7" : "siniflandirma"}-${from}-${to}`;
   const sheetName = tab === "summary" ? "Nakit akışı" : tab === "tms7" ? "TMS 7" : "Sınıflandırma";
 
@@ -284,54 +294,59 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
     : [];
   const busy = tab === "summary" ? reportLoading : tms7Busy;
 
+  const validPeriod = Boolean(from && to && from <= to);
+  const periodHiddenLabel = paramsOpen ? "Parametreleri gizle" : "Parametreleri göster";
+  useWindowKeyDown(true, event => {
+    if (event.defaultPrevented || event.altKey || event.metaKey || isInPopup(event.target)
+      || !workbench.current || workbench.current.closest("[hidden]") || openDialogs().length) return;
+    if (event.key === "F9" && !event.ctrlKey && !event.shiftKey) {
+      event.preventDefault();
+      if (validPeriod && !busy) run();
+    } else if (event.key === "." && event.ctrlKey && !event.shiftKey) {
+      event.preventDefault();
+      setParamsOpen(open => !open);
+    }
+  });
+  const runDisabled = !validPeriod ? "Geçerli bir tarih aralığı seçin" : busy ? "Rapor yükleniyor" : undefined;
+
   return (
-    <div className="finance-page cash-flow-page fh-page list-v2 ledger-report-host">
-      <LedgerReportFrame
-        className="cf-report"
-        title="Nakit akışı"
-        description="Kasa ve banka hareketlerini faaliyet sınıfı ve para birimine göre inceleyin."
-        count={null}
-        countLabel=""
-        onRun={run}
-        onExportXlsx={() => void downloadXlsx(`${fileBase}.xlsx`, sheetName, exportRows())}
-        onExportCsv={() => downloadCsv(`${fileBase}.csv`, exportRows())}
-        exportDisabledReason={exportReady ? undefined : "Rapor henüz hazır değil"}
-        summary={[
-          <>
-            <span>Dönem:</span> <b>{displayDate(from)} – {displayDate(to)}</b>
-          </>,
-          <>
-            <span>Baz para:</span> <b>{baseCurrency || "—"}</b>
-          </>,
-          ...(busy ? [<span className="glrp-loading">Yükleniyor…</span>] : []),
-        ]}
-        params={
-          <ReportParam label="Dönem">
-            <ListChipGroup
-              label="Dönem"
-              value={period}
-              onChange={choosePeriod}
-              options={[
-                { value: "year", label: "Bu yıl" },
-                { value: "month", label: "Bu ay" },
-                { value: "custom", label: "Özel" },
-              ]}
-            />
-            {period === "custom" && (
-              <div className="glrp-param-dates">
-                <label className="list-v2-filter">
-                  <span>Başlangıç</span>
-                  <input type="date" aria-label="Başlangıç" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
-                </label>
-                <label className="list-v2-filter">
-                  <span>Bitiş</span>
-                  <input type="date" aria-label="Bitiş" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
-                </label>
-              </div>
-            )}
-          </ReportParam>
-        }
-      >
+    <div ref={workbench} className="finance-page cash-flow-page fh-page list-v2 ledger-report-host cf-native">
+      <PageCommandsSlot commands={{
+        refresh: { run, disabledReason: runDisabled },
+        export: { run: () => void downloadXlsx(`${fileBase}.xlsx`, sheetName, exportRows()), disabledReason: exportDisabledReason },
+        more: [
+          { id: "report-csv", label: "CSV", run: () => downloadCsv(`${fileBase}.csv`, exportRows()), disabledReason: exportDisabledReason },
+          ...(tab === "summary" ? [
+            { id: "cf-print", label: "Yazdır / PDF", run: () => window.print() },
+            { id: "cf-fullscreen", label: "Tam ekran", run: () => gridTools.current?.toggleFullscreen() },
+          ] : []),
+          { id: "report-params", label: periodHiddenLabel, shortcut: "Ctrl+.", run: () => setParamsOpen(open => !open) },
+        ],
+      }} />
+      <ListPageHeader title="Nakit Akışı" renderBelowHeading={actionSlot => <>
+        <p className="cf-page-description">Kasa ve banka hareketlerini dönem ve para birimi bazında inceleyin.</p>
+        <div className="cf-period-toolbar" role="group" aria-label="Rapor dönemi">
+          {paramsOpen ? <>
+            <label className="cf-period-field"><span>Dönem</span>
+              <select value={period} onChange={event => choosePeriod(event.target.value)}>
+                <option value="year">Bu yıl</option><option value="month">Bu ay</option><option value="custom">Özel</option>
+              </select>
+            </label>
+            {period === "custom" && <>
+              <label className="cf-period-field"><span>Başlangıç</span>
+                <input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} />
+              </label>
+              <label className="cf-period-field"><span>Bitiş</span>
+                <input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} />
+              </label>
+            </>}
+            <button type="button" className="cf-run-report" disabled={!!runDisabled} onClick={run}>Raporu çalıştır</button>
+          </> : <button type="button" className="secondary" onClick={() => setParamsOpen(true)}>Parametreleri göster</button>}
+          <span className="cf-period-note">{displayDate(from)} – {displayDate(to)} · Baz para: {baseCurrency || "—"}</span>
+          {busy && <span className="glrp-loading" role="status">Yükleniyor…</span>}
+          {displayedReport && !currentRangeShown && <span className="cf-period-note" role="status">Gösterilen rapor: {displayDate(displayedReport.from)} – {displayDate(displayedReport.to)}</span>}
+          {!validPeriod && <span className="cf-period-invalid" role="status">Geçerli bir tarih aralığı seçin.</span>}
+        </div>
         <div className="list-v2-tabs fh-tabs" role="tablist" aria-label="Nakit akışı bölümleri">
           <button type="button" role="tab" aria-selected={tab === "summary"} className={tab === "summary" ? "is-active" : undefined} onClick={() => setTab("summary")}>
             Kasa ve banka özeti
@@ -349,23 +364,9 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
           </button>
         </div>
 
+        {tab !== "summary" && <div className="cf-aux-actions">{actionSlot}</div>}
         {tab === "summary" && (
           <div className="cf-tabbody" role="tabpanel" aria-label="Kasa ve banka özeti">
-            <ListToolbar>
-              {currencies.length > 1 && (
-                <ListChipGroup
-                  label="Para birimi"
-                  value={currency}
-                  onChange={(value) => value && setCurrencyPick(value)}
-                  options={currencies.map((row) => ({ value: row.currencyCode, label: row.currencyCode }))}
-                />
-              )}
-              {report && (
-                <StatusTag tone={report.isComplete ? "ok" : "warn"}>
-                  {report.isComplete ? "Kontrol edildi" : "Sınıflandırma bekliyor"}
-                </StatusTag>
-              )}
-            </ListToolbar>
             {reportError && (
               <div className="alert inline-alert">
                 {reportError}
@@ -387,70 +388,45 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
             <section className="glrp-card cf-flow" aria-label="Faaliyete göre net akış">
               <div className="cf-card-head">
                 <h2>Faaliyete göre net akış</h2>
-                {selected && (
-                  <span className="cf-card-sub">
-                    {selected.currencyCode} ·{" "}
-                    <StatusTag tone={selected.reconciles ? "ok" : "warn"}>
-                      {selected.reconciles ? "Mutabık" : "Kontrol gerekli"}
-                    </StatusTag>
-                  </span>
-                )}
+                <div className="cf-card-sub">
+                  {currencies.length > 1 && (
+                    <select aria-label="Para birimi" value={currency} onChange={event => setCurrencyPick(event.target.value)}>
+                      {currencies.map(row => <option key={row.currencyCode} value={row.currencyCode}>{row.currencyCode}</option>)}
+                    </select>
+                  )}
+                  {selected && <span className={selected.reconciles ? "cf-match-tag is-matched" : "cf-match-tag"}>{selected.currencyCode} · {selected.reconciles ? "Mutabık" : "Kontrol gerekli"}</span>}
+                </div>
               </div>
-              <dl className="cf-figures">
-                <Figure label="Dönem başı" hint={displayDate(from)} value={selected?.openingBalance} loading={reportLoading && !report} />
+              <dl className="cf-figures" tabIndex={0} aria-label="Faaliyet özeti tutarları">
+                <Figure label="Dönem başı" hint={displayDate(report?.from)} value={selected?.openingBalance} loading={reportLoading && !report} />
                 <Figure label="Giriş" hint="Pozitif net akışlar" value={selected ? inflow : undefined} loading={reportLoading && !report} />
                 <Figure label="Çıkış" hint="Negatif net akışlar" value={selected ? outflow : undefined} loading={reportLoading && !report} />
                 <Figure label="Net değişim" value={selected?.netChange} loading={reportLoading && !report} />
-                <Figure label="Dönem sonu" hint={displayDate(to)} value={selected?.closingBalance} loading={reportLoading && !report} />
+                <Figure label="Dönem sonu" hint={displayDate(report?.to)} value={selected?.closingBalance} loading={reportLoading && !report} />
               </dl>
-              {selected && magnitude > 0 ? (
-                <div className="cf-flow-body">
-                  <div className="fh-flowbar" aria-hidden="true">
-                    {flows
-                      .filter((part) => part.value !== 0)
-                      .map((part) => (
-                        <i
-                          key={part.key}
-                          className={part.color}
-                          style={{ width: `${(Math.abs(part.value) / magnitude) * 100}%` }}
-                          title={`${part.label}: ${amount(part.value)}`}
-                        />
-                      ))}
-                  </div>
-                  <ul className="fh-legend">
-                    {flows.map((part) => (
-                      <li key={part.key} className={part.value < 0 ? "is-negative" : undefined}>
-                        <i className={part.color} aria-hidden="true" />
-                        <span>{part.label}</span>
-                        <b>{amount(part.value)}</b>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="glrp-empty">
-                  {reportLoading ? "Nakit akışı yükleniyor…" : "Seçilen dönemde kasa/banka hareketi yok."}
-                </p>
-              )}
+              {!selected && <p className="glrp-empty">{reportLoading ? "Nakit akışı yükleniyor…" : "Seçilen dönemde kasa/banka hareketi yok."}</p>}
             </section>
 
             <section className="glrp-card cf-grid" aria-label="Para birimine göre nakit akışı">
               <div className="cf-card-head">
                 <h2>Para birimine göre</h2>
-                <div className="cf-card-tools" ref={setToolsSlot} />
+                <div className="cf-currency-actions">
+                  {actionSlot}<div className="cf-column-settings list-workspace-settings" ref={setToolsSlot} />
+                </div>
               </div>
               <div className="ledger-list cash-flow-table-wrap">
                 <FinanceStudioGrid
                   token={token}
                   screenKey="finance-cash-flow-report"
                   defaults={financeGridDefaults["finance-cash-flow-report"]}
-                  toolbarContainer={toolsSlot}
+                  workspaceSettingsContainer={toolsSlot}
+                  pageToolsRef={gridTools}
                   enableRowSelection={false}
                   externalPagination
                   hideSearch
                   hideExport
                 >
-                  <table className="customer-table">
+                  <table className="customer-table" aria-label="Para birimine göre nakit akışı">
                     <thead>
                       <tr>
                         <th>Döviz</th>
@@ -504,8 +480,8 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
                   </table>
                 </FinanceStudioGrid>
               </div>
+              <p className="glrp-note cf-currency-disclaimer">Bu görünüm kasa ve banka hareketlerinden hazırlanır; yasal nakit akış tablosu değildir.</p>
             </section>
-            <p className="glrp-note">Bu görünüm kasa/banka hareketlerinden hazırlanır; yasal nakit akış tablosu değildir.</p>
             <Suspense fallback={null}>
               <CashForecastPanel token={token} />
             </Suspense>
@@ -685,7 +661,7 @@ export default function CashFlowPage({ token, role }: { token: string; role: str
             </section>
           </div>
         )}
-      </LedgerReportFrame>
+      </>} />
     </div>
   );
 }

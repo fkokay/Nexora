@@ -17,7 +17,9 @@ const monthStart = `${today.slice(0, 8)}01`;
 const cashFlow = {
   from: yearStart, to: today, basis: 'Cash', statutory: false, unclassifiedMovementCount: 0, isComplete: true,
   currencies: [{ currencyCode: 'TRY', openingBalance: 100, operating: 50, investing: -20, financing: 0, internalTransfers: 0,
-    unclassified: 0, openingAdjustments: 0, netChange: 30, closingBalance: 130, reconciles: true }],
+    unclassified: 0, openingAdjustments: 0, netChange: 30, closingBalance: 130, reconciles: true },
+  { currencyCode: 'USD', openingBalance: 20, operating: 4, investing: -11, financing: 0, internalTransfers: 0,
+    unclassified: 0, openingAdjustments: 0, netChange: -7, closingBalance: 13, reconciles: true }],
 };
 const tms7 = {
   standard: 'TMS 7', method: 'Indirect', from: yearStart, to: today, baseCurrencyCode: 'TRY',
@@ -167,10 +169,12 @@ describe('Nakit Akışı (characterization)', () => {
   it('follows the period: this month, a custom range, and nothing for a reversed range', async () => {
     renderScreen(<CashFlowPage token="t" role="TenantAdmin" />);
     await settle();
-    await click('Bu ay');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Dönem' }), { target: { value: 'month' } });
+    await settle();
     expect(queries(CF).at(-1)).toEqual({ from: monthStart, to: today });
     expect(queries(TMS7).at(-1)).toEqual({ from: monthStart, to: today });
-    await click('Özel');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Dönem' }), { target: { value: 'custom' } });
+    await settle();
     await setDate('Başlangıç', '2026-03-01');
     await setDate('Bitiş', '2026-03-31');
     expect(queries(CF).at(-1)).toEqual({ from: '2026-03-01', to: '2026-03-31' });
@@ -179,12 +183,14 @@ describe('Nakit Akışı (characterization)', () => {
     await setDate('Başlangıç', '2026-04-15');
     expect(queries(CF).length).toBe(before);
     expect(queries(TMS7).at(-1)).toEqual({ from: '2026-03-01', to: '2026-03-31' });
+    expect((screen.getByRole('button', { name: 'Raporu çalıştır' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Excel' }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('refresh reloads both reports on the summary and only TMS 7 on the other tabs', async () => {
     renderScreen(<CashFlowPage token="t" role="TenantAdmin" />);
     await settle();
-    await actionBarRefresh();
+    await click('Raporu çalıştır');
     expect(queries(CF).length).toBe(2);
     expect(queries(TMS7).length).toBe(2);
     await openTab(/TMS 7 raporu/);
@@ -196,6 +202,29 @@ describe('Nakit Akışı (characterization)', () => {
     await actionBarRefresh();
     expect(queries(CF).length).toBe(2);
     expect(queries(TMS7).length).toBe(4);
+  });
+
+  it('shows a five-metric strip, separates currencies and leaves forecast controls independent', async () => {
+    const { container } = renderScreen(<CashFlowPage token="t" role="TenantAdmin" />);
+    await settle();
+    const summary = screen.getByRole('region', { name: 'Faaliyete göre net akış' });
+    expect(summary.querySelectorAll('.cf-figure')).toHaveLength(5);
+    expect(within(summary).getByText('TRY · Mutabık')).toBeTruthy();
+    expect(within(summary).getByText('50,00')).toBeTruthy();
+    const table = container.querySelector('.cf-grid .advanced-grid');
+    expect(table).toBeTruthy();
+    expect(container.querySelectorAll('.cf-grid .advanced-grid')).toHaveLength(1);
+    fireEvent.change(within(summary).getByLabelText('Para birimi'), { target: { value: 'USD' } });
+    expect(within(summary).getByText('USD · Mutabık')).toBeTruthy();
+    expect(within(summary).getByText('13,00')).toBeTruthy();
+    expect(within(summary).getByText('-7,00')).toBeTruthy();
+    expect(queries(CF)).toHaveLength(1);
+    expect(screen.getByText(/yasal nakit akış tablosu değildir/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tahmin süresi'), { target: { value: '6' } });
+    expect(queries(FORECAST)).toHaveLength(1);
+    await click('Tahmini yenile');
+    expect(queries(FORECAST).at(-1)).toEqual({ from: today, months: '6' });
+    expect(queries(CF)).toHaveLength(1);
   });
 
   it('a class change is saved at once with PUT { classification } and TMS 7 reloads', async () => {

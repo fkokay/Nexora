@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
-import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
+import AdvancedDataGrid, { type GridExportActions, type GridPageTools } from "./AdvancedDataGrid";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
 import { api } from "./erpApi";
 import type { BuiltInScreenLayoutField, FinanceGridColumn } from "./erp-types";
@@ -41,6 +41,7 @@ export function FinanceStudioGrid({
   fixedPageSize,
   hideColumnChooser = false,
   exportActionsRef,
+  pageToolsRef,
   children,
 }: {
   token: string;
@@ -61,6 +62,7 @@ export function FinanceStudioGrid({
   hideColumnChooser?: boolean;
   /** Receives the grid's export actions (XLSX / CSV of the shown rows) for the page's own commands. */
   exportActionsRef?: MutableRefObject<GridExportActions | null>;
+  pageToolsRef?: MutableRefObject<GridPageTools | null>;
   children: ReactNode;
 }) {
   const [fields, setFields] = useState<BuiltInScreenLayoutField[]>(
@@ -129,6 +131,7 @@ export function FinanceStudioGrid({
         onSelectionChange={onSelectionChange}
         toolbarContainer={embedded ? undefined : toolbarContainer}
         {...workspaceProps}
+        pageToolsRef={pageToolsRef}
         hideExport={hideExport}
       >
         {children}
@@ -258,6 +261,7 @@ export function FinanceStudioGrid({
       onSelectionChange={onSelectionChange}
       toolbarContainer={embedded ? undefined : toolbarContainer}
       {...workspaceProps}
+      pageToolsRef={pageToolsRef}
       hideExport={hideExport}
       exportActionsRef={exportActionsRef}
     >

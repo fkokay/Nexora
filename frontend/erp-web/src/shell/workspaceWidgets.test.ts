@@ -26,6 +26,12 @@ describe("workspace widgets", () => {
     expect(workspacePageUsesWidgets(route, {})).toBe(true);
   });
 
+  it("gives the approved cash flow report the full workspace without changing other finance reports", () => {
+    expect(workspacePageUsesWidgets("finance-cash-flow", {})).toBe(false);
+    expect(workspacePageUsesWidgets("finance-exposure", {})).toBe(true);
+    expect(workspacePageUsesWidgets("finance-maturities", {})).toBe(true);
+  });
+
   it("keeps the foreign trade cases full width without changing the reports rail", () => {
     expect(workspacePageUsesWidgets("foreign-trade", {})).toBe(false);
     expect(workspacePageUsesWidgets("foreign-trade-reports", {})).toBe(true);

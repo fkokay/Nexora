@@ -71,6 +71,7 @@ export function workspacePageUsesWidgets(page: string, params: PageParams, signa
   if (page === "sales-invoices" && signal?.kind === "sales-invoice-detail") return false;
   if (page === "fixed-asset-depreciation-report") return false;
   if (page === "finance-ledger") return false;
+  if (page === "finance-cash-flow") return false;
   if (page === "customer-create" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
     && signal?.kind === "customer-overview" && params.customerId === signal.id) return false;
   if (page === "hr-employee-view" && params[VIEW_MODE_PARAM] === VIEW_MODE_VALUE
