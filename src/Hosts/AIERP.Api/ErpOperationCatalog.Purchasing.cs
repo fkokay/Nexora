@@ -338,6 +338,8 @@ internal static partial class ErpOperationCatalog
     private static string? PurchasingLabel(string code) => code switch
     {
         // Talep
+        "preferredSupplierId" => "Tercih edilen tedarikçi kimliği", "preferredSupplierName" => "Tercih edilen tedarikçi",
+        "estimatedPriceUnitCode" => "Tahmini fiyat birimi",
         "requestDate" => "Talep tarihi", "neededByDate" => "İhtiyaç tarihi", "neededByDays" => "İhtiyaca kalan gün",
         "requestedByUserId" => "Talep eden kimliği", "requestedByName" => "Talep eden", "reviewedByUserId" => "Karar veren kimliği",
         "reviewedByName" => "Karar veren", "reviewNote" => "Karar notu", "reviewedAt" => "Karar zamanı", "quoteCount" => "Teklif sayısı",

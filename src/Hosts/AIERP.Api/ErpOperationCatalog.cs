@@ -92,6 +92,7 @@ internal static partial class ErpOperationCatalog
     private static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["salesRequestLineNumber"] = "Talep satır no",
+        ["estimatedUnitPrice"] = "Tahmini birim fiyat",
         // İrsaliye / mal kabul satır fiyatı ve bedelsiz satır
         ["isFreeOfCharge"] = "Bedelsiz", ["lineNetAmount"] = "Tutar", ["lineVatAmount"] = "Satır KDV tutarı",
         ["orderUnitPrice"] = "Sipariş birim fiyatı", ["receiptUnitPrice"] = "Mal kabul birim fiyatı", ["requiresAmount"] = "Tutar girilmeli",
