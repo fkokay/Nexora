@@ -534,6 +534,7 @@ function toolbarWraps(toolbar: HTMLElement, row: HTMLElement) {
 type DocumentInputGridProps = TableHTMLAttributes<HTMLTableElement> & {
   columnWidths?: readonly number[];
   minimumColumnWidths?: readonly number[];
+  fillDocumentWidth?: boolean;
 };
 
 /**
@@ -542,7 +543,7 @@ type DocumentInputGridProps = TableHTMLAttributes<HTMLTableElement> & {
  * flatten the supplied DOM tree as the read-only grid does.
  */
 export function DocumentInputGrid({
-  children, columnWidths, minimumColumnWidths, className, style, ...tableProps
+  children, columnWidths, minimumColumnWidths, fillDocumentWidth = false, className, style, ...tableProps
 }: DocumentInputGridProps) {
   const widths = Array.from({ length: Math.max(columnWidths?.length ?? 0, minimumColumnWidths?.length ?? 0) },
     (_, col) => Math.max(columnWidths?.[col] ?? 0, minimumColumnWidths?.[col] ?? 0));
@@ -564,15 +565,27 @@ export function DocumentInputGrid({
   // Only descriptive/picker columns absorb spare space, not line numbers, dates, totals or actions.
   const growable = widths.filter(value => value >= 160).length;
   let growableSoFar = 0;
-  const painted = widths.map(value => value >= 160
+  let painted = widths.map(value => value >= 160
     ? Math.min(Math.max(480, value), value + Math.floor(spare * ++growableSoFar / growable) - Math.floor(spare * (growableSoFar - 1) / growable))
     : value);
   const paintedWidth = painted.reduce((sum, value) => sum + value, 0);
+  const remaining = fillDocumentWidth ? Math.max(0, scrollWidth - paintedWidth) : 0;
+  if (remaining > 0) {
+    // Keep compact controls (e.g. the row action) fixed; spread the remaining room across data columns.
+    const weight = painted.reduce((sum, value) => value >= 80 ? sum + value : sum, 0);
+    let used = 0;
+    if (weight > 0) painted = painted.map(value => {
+      if (value < 80) return value;
+      const previous = used;
+      used += value;
+      return value + Math.floor(remaining * used / weight) - Math.floor(remaining * previous / weight);
+    });
+  }
   return <div className="advanced-grid compact advanced-grid-document-editor" data-commerce-detail="true">
     <div className="advanced-grid-scroll" ref={scrollRef} tabIndex={0} role="region"
       aria-label={tableProps["aria-label"] || "Belge satırları"}>
       <table {...tableProps} className={`advanced-grid-table ${className ?? ""}`.trim()}
-        style={{ ...style, ...(width ? { minWidth: width, width: paintedWidth } : {}) }}>
+        style={{ ...style, ...(width ? { minWidth: width, width: paintedWidth + remaining } : {}) }}>
         {painted.length > 0 && <colgroup>{painted.map((value, index) =>
           <col key={index} style={value ? { width: value } : undefined} />)}</colgroup>}
         {children}

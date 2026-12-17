@@ -767,7 +767,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
           </div>
         </section>
       ) : (
-      <EditableGrid recordGridFrame={commerceSaved} documentGridWidths={commerceDocument ? lineWidths : undefined} documentReadOnlyText={binding.invoiceDraft}
+      <EditableGrid recordGridFrame={commerceSaved} documentGridWidths={commerceDocument ? lineWidths : undefined} fillDocumentWidth={binding.pageKey === "sales-invoice-document"} documentReadOnlyText={binding.invoiceDraft}
         id="belge-satirlar" title="Satırlar" addPlacement="header"
         description={binding.invoiceDraft ? "Stoklu satırlar için mal kabulden stok seçin. Stoksuz masraf satırında gider hesabı seçin." : explainSalesCurrency
           ? `${orderEstimate ? "Ön hesap" : documentCode === "satis.siparis" ? "Sipariş" : "Teklif"} para birimi: ${documentCurrency || "henüz belirlenmedi"}. Birim fiyatı satırın para biriminde girin.`

@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentInputGrid } from "../AdvancedDataGrid";
 
 function Example() {
@@ -40,6 +40,34 @@ describe("DocumentInputGrid", () => {
     expect(input.validity.valueMissing).toBe(true);
     expect(document.activeElement).toBe(input);
     expect(table.contains(input)).toBe(true);
+  });
+
+  it("fills a wide invoice grid without growing its action column and preserves mobile minimums", () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
+    const widths = [390, 92, 72, 110, 84, 84, 110, 138, 64];
+    const grid = (fill: boolean) => <DocumentInputGrid aria-label="Satırlar"
+      columnWidths={widths} fillDocumentWidth={fill}><tbody /></DocumentInputGrid>;
+    const columnWidths = () => [...screen.getByRole("table").querySelectorAll("col")].map(col => parseInt(col.style.width, 10));
+    try {
+      clientWidth.mockReturnValue(1734);
+      const optedIn = render(grid(true));
+      expect(screen.getByRole("table").style.width).toBe("1734px");
+      expect(columnWidths().reduce((sum, value) => sum + value, 0)).toBe(1734);
+      expect(columnWidths().at(-1)).toBe(64);
+      optedIn.unmount();
+
+      const defaultLayout = render(grid(false));
+      expect(columnWidths()[0]).toBe(480);
+      expect(parseInt(screen.getByRole("table").style.width, 10)).toBeLessThan(1734);
+      defaultLayout.unmount();
+
+      clientWidth.mockReturnValue(360);
+      render(grid(true));
+      expect(columnWidths()).toEqual(widths);
+      expect(screen.getByRole("table").style.minWidth).toBe("1144px");
+    } finally {
+      clientWidth.mockRestore();
+    }
   });
 
   it("uses width floors per column without exposing list controls", () => {

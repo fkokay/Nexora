@@ -30,7 +30,7 @@ function sourceCell(row: Record<string, unknown>, code: string): string {
  * üzere işaretlenir, "Geri al" ile geri alınır), yeni satırlar düzenlenir; `list`/`matrix` kiplerinde tüm satırlar düzenlenir.
  */
 export function EditableGrid({ id, title, description, mode, columns, state, sourceRows, rowKey, dispatch, errors, fixedRowLabel, addLabel, maxRows,
-  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor, addPlacement = "footer", recordGridFrame = false, documentGridWidths, documentReadOnlyText = false }: {
+  disabled, disabledReason, loading, error, matrixPreviewCount, style, pickerFor, renderPicker, pickerLabel, totals = {}, calcText, hintFor, lockedFor, addPlacement = "footer", recordGridFrame = false, documentGridWidths, fillDocumentWidth, documentReadOnlyText = false }: {
   id: string; title: string; /** Başlığın altındaki açıklama (kalıplı pencerede satır tablosu); boşsa çizilmez. */ description?: string; mode: "stage" | "list" | "matrix"; columns: GridColumn[];
   state: GridState; sourceRows: Record<string, unknown>[]; rowKey: string; dispatch: (action: GridAction) => void;
   errors: Record<string, Record<string, string>>; fixedRowLabel: string; addLabel: string; maxRows: number;
@@ -38,6 +38,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
   addPlacement?: "header" | "footer";
   recordGridFrame?: boolean;
   documentGridWidths?: readonly number[];
+  fillDocumentWidth?: boolean;
   documentReadOnlyText?: boolean;
   disabled: boolean; disabledReason: string; loading: boolean; error?: string; matrixPreviewCount?: number; style: CSSProperties;
   /** Seçim sütununun düzenlenebilir hücresi (yoksa hücre metin girişi gibi çizilir). */
@@ -112,6 +113,7 @@ export function EditableGrid({ id, title, description, mode, columns, state, sou
   const Grid = documentGridWidths ? DocumentInputGrid : "table";
   const gridProps = documentGridWidths ? {
     columnWidths: [...documentGridWidths, ...(statusColumn ? [108] : []), 64],
+    fillDocumentWidth,
     "aria-label": title,
   } : {};
   return <section className={`tenant-page-block tenant-page-grid${recordGridFrame ? " nx-record-grid-frame" : ""}${disabled ? " is-disabled" : ""}`} style={style} data-grid={id}>
