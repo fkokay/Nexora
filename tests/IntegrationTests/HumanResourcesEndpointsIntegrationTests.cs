@@ -39,6 +39,117 @@ public sealed class HumanResourcesEndpointsIntegrationTests
     private static readonly Guid AttendanceAOtherDay = Guid.Parse("16161616-1616-1616-1616-161616161616");
     private static readonly Guid EmploymentWindowEmployee = Guid.Parse("17171717-1717-1717-1717-171717171717");
 
+
+    [Fact]
+    public async Task Employee_profile_preserves_ownership_and_uses_authoritative_assignment_rows()
+    {
+        await using var app = await StartApplicationAsync(profilePermission: permission =>
+            permission.Permission.ResourceType != "erp.payroll-compensation");
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var laptop = new FixedAsset { TenantId = TenantA, AssetCode = "ZM-QA-01", Name = "Dizüstü bilgisayar" };
+            var outsider = new FixedAsset { TenantId = TenantB, AssetCode = "ZM-OUT", Name = "Other tenant asset" };
+            db.FixedAssets.AddRange(laptop, outsider);
+            db.FixedAssetAssignments.AddRange(
+                new FixedAssetAssignment { TenantId = TenantA, EmployeeId = EmployeeA, AssetId = laptop.Id, AssignedDate = new(2026, 10, 25) },
+                new FixedAssetAssignment { TenantId = TenantB, EmployeeId = EmployeeB, AssetId = outsider.Id, AssignedDate = new(2026, 10, 25) });
+            db.PayrollEmployeeWorkplaceAssignments.Add(new PayrollEmployeeWorkplaceAssignment { TenantId = TenantA,
+                EmployeeId = EmployeeA, WorkplaceCode = "TR-TEST-DEPOT", EffectiveFrom = new(2026, 1, 1), Status = "Approved" });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.GetTestClient();
+        SetIdentity(client, TenantA, Admin, "TenantAdmin");
+        var path = $"/api/hr/employees/{EmployeeA:D}/profile-overview";
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var profile = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var grants = profile.GetProperty("access");
+        Assert.True(grants.GetProperty("attendance").GetBoolean());
+        Assert.True(grants.GetProperty("leaveHistory").GetBoolean());
+        Assert.True(grants.GetProperty("createLeaveDraft").GetBoolean());
+        Assert.True(grants.GetProperty("editEmployee").GetBoolean());
+        Assert.True(grants.GetProperty("workplaceAssignments").GetBoolean());
+        Assert.False(grants.GetProperty("finalizedPayroll").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, profile.GetProperty("annualLeave").GetProperty("remainingDays").ValueKind);
+        Assert.Equal(JsonValueKind.Null, profile.GetProperty("employeeDebt").GetProperty("amount").ValueKind);
+        var asset = Assert.Single(profile.GetProperty("assetAssignments").EnumerateArray());
+        Assert.Equal("ZM-QA-01", asset.GetProperty("assetCode").GetString());
+        Assert.Equal("Assigned", asset.GetProperty("status").GetString());
+        Assert.False(asset.TryGetProperty("netBookValueBase", out _));
+        Assert.Equal("TR-TEST-DEPOT", Assert.Single(profile.GetProperty("workplaceAssignments").EnumerateArray()).GetProperty("workplaceCode").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/hr/employees/{EmployeeB:D}/profile-overview")).StatusCode);
+
+        SetIdentity(client, TenantA, EmployeeUserA, "Employee");
+        var own = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.False(own.GetProperty("access").GetProperty("editEmployee").GetBoolean());
+        Assert.False(own.GetProperty("access").GetProperty("workplaceAssignments").GetBoolean());
+        Assert.Empty(own.GetProperty("workplaceAssignments").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/hr/employees/15151515-1515-1515-1515-151515151515/profile-overview")).StatusCode);
+        SetIdentity(client, TenantB, Admin, "TenantAdmin");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Employee_profile_returns_only_its_employee_finalized_net_and_enforces_each_existing_permission()
+    {
+        await using var app = await StartApplicationAsync(profilePermission: permission =>
+            permission.Permission.ResourceType != "erp.fixed-assets"
+            && permission.Attributes.GetValueOrDefault("request.method") != "POST"
+            && (permission.Permission.ResourceType != "erp.payroll-compensation" ||
+                permission.Attributes.GetValueOrDefault("subject.userId") == EmployeeUserA.ToString("D")));
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+            void AddRun(Guid tenant, int month, decimal net, string status = "Finalized", bool tamper = false)
+            {
+                var run = new PayrollRunSnapshot { TenantId = tenant, PeriodStart = new(2026, month, 1),
+                    PeriodEnd = new(2026, month, DateTime.DaysInMonth(2026, month)), SnapshotJson = "{}", SnapshotSha256 = Hash("{}") };
+                var resultJson = JsonSerializer.Serialize(new { RunId = run.Id, RunSnapshotSha256 = run.SnapshotSha256,
+                    Stage = "FormulaTargetPreviewOnly", IsOfficialPayrollResult = false, Employees = new[] {
+                        new { EmployeeId = EmployeeB, NetPay = 9876543m, FullName = "Other employee" },
+                        new { EmployeeId = EmployeeA, NetPay = net, FullName = "Fixture private payroll name" } } });
+                db.PayrollRunSnapshots.Add(run);
+                db.PayrollRunCalculations.Add(new PayrollRunCalculation { TenantId = tenant, RunId = run.Id,
+                    RunSnapshotSha256 = run.SnapshotSha256, ResultJson = resultJson, ResultSha256 = tamper ? Hash("invalid") : Hash(resultJson),
+                    Status = status, CreatedByUserId = Admin, ApprovedByUserId = HrApprover, ApprovedAt = DateTimeOffset.UnixEpoch,
+                    FinalizedByUserId = EmployeeUserB, FinalizedAt = DateTimeOffset.UnixEpoch.AddDays(1) });
+            }
+            AddRun(TenantA, 7, 18000m);
+            AddRun(TenantA, 8, 999999m, "Approved");
+            AddRun(TenantA, 9, 999998m, tamper: true);
+            AddRun(TenantB, 10, 999997m);
+            await db.SaveChangesAsync();
+        }
+        using var client = app.GetTestClient();
+        var path = $"/api/hr/employees/{EmployeeA:D}/profile-overview";
+        SetIdentity(client, TenantA, Admin, "TenantAdmin");
+        var denied = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.False(denied.GetProperty("access").GetProperty("finalizedPayroll").GetBoolean());
+        Assert.Empty(denied.GetProperty("finalizedPayroll").EnumerateArray());
+        Assert.False(denied.GetProperty("access").GetProperty("assetAssignments").GetBoolean());
+        Assert.False(denied.GetProperty("access").GetProperty("createLeaveDraft").GetBoolean());
+
+        SetIdentity(client, TenantA, EmployeeUserA, "Employee");
+        var allowed = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.True(allowed.GetProperty("access").GetProperty("finalizedPayroll").GetBoolean());
+        var result = Assert.Single(allowed.GetProperty("finalizedPayroll").EnumerateArray());
+        Assert.Equal(18000m, result.GetProperty("netPay").GetDecimal());
+        Assert.Equal("TRY", result.GetProperty("currencyCode").GetString());
+        Assert.Equal("2026-07-31", result.GetProperty("periodEnd").GetString());
+        Assert.Equal(4, result.EnumerateObject().Count());
+        Assert.DoesNotContain("Other employee", allowed.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("9876543", allowed.GetRawText(), StringComparison.Ordinal);
+        await using var finalScope = app.Services.CreateAsyncScope();
+        var finalDb = finalScope.ServiceProvider.GetRequiredService<TenantDbContext>();
+        Assert.Equal(2, await finalDb.EmployeeLeaveRequests.CountAsync());
+        Assert.Equal(4, await finalDb.PayrollRunCalculations.CountAsync());
+        Assert.Single(await finalDb.AuditEvents.Where(row => row.Action == "hr.employee-profile.finalized-payroll-viewed").ToListAsync());
+    }
+
     [Fact]
     public async Task Personnel_filters_compose_before_paging_and_keep_company_and_self_service_scope()
     {
@@ -968,13 +1079,14 @@ public sealed class HumanResourcesEndpointsIntegrationTests
         client.DefaultRequestHeaders.Add("X-Test-Role", role);
     }
 
-    internal static async Task<WebApplication> StartApplicationAsync(bool denyPayrollPermissions = false)
+    internal static async Task<WebApplication> StartApplicationAsync(bool denyPayrollPermissions = false, Func<ResolvedPlatformPermission, bool>? profilePermission = null)
     {
         var databaseName = $"hr-{Guid.NewGuid():N}";
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(databaseName));
-        builder.Services.AddSingleton<IPlatformPermissionAuthorizer>(denyPayrollPermissions
+        builder.Services.AddSingleton<IPlatformPermissionAuthorizer>(profilePermission is not null
+            ? new ProfileHrPermissionAuthorizer(profilePermission) : denyPayrollPermissions
             ? new DenyHrPermissionAuthorizer()
             : new AllowHrPermissionAuthorizer());
         builder.Services.AddAuthentication("hr-test").AddScheme<AuthenticationSchemeOptions, HrTestAuthenticationHandler>("hr-test", _ => { });
@@ -1012,6 +1124,12 @@ public sealed class HumanResourcesEndpointsIntegrationTests
     {
         public Task<bool> IsAllowedAsync(Guid tenantId, Guid userId, string role,
             ResolvedPlatformPermission permission, CancellationToken cancellationToken = default) => Task.FromResult(true);
+    }
+
+    private sealed class ProfileHrPermissionAuthorizer(Func<ResolvedPlatformPermission, bool> allowed) : IPlatformPermissionAuthorizer
+    {
+        public Task<bool> IsAllowedAsync(Guid tenantId, Guid userId, string role,
+            ResolvedPlatformPermission permission, CancellationToken cancellationToken = default) => Task.FromResult(allowed(permission));
     }
 
     private sealed class DenyHrPermissionAuthorizer : IPlatformPermissionAuthorizer
