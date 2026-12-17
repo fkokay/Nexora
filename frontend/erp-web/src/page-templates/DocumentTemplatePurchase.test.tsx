@@ -136,7 +136,7 @@ describe("Satınalma belge modeli", () => {
 
   it("opens the canonical posted purchase invoice print preview with persisted totals only", async () => {
     const original = mockedApi.getMockImplementation()!;
-    mockedApi.mockImplementation(((url: string, token?: string, init?: RequestInit) => {
+    mockedApi.mockImplementation((async (url: string, token?: string, init?: RequestInit) => {
       if (url === `/api/purchasing/standalone-invoices/${DRAFT}/document`)
         throw Object.assign(new Error("not a standalone draft"), { status: 404 });
       if (url === `/api/purchasing/invoices/${DRAFT}/document`) return { ...doc, invoice: { ...doc.invoice, status: "Posted" } };
