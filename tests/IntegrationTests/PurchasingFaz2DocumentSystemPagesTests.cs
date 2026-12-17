@@ -69,8 +69,23 @@ public sealed class PurchasingFaz2DocumentSystemPagesTests
         Assert.Contains(key, StandardMenuEndpoints.PageKeys);
         var definition = Definition(key);
         Assert.InRange(Queries(definition).Count(), 1, 30);
-        Assert.All(Components(definition).Where(x => (string?)x["type"] == "dataTable"),
-            table => Assert.InRange(Strings(table["props"]!["columns"]).Length, 1, 12));
+        Assert.All(Components(definition).Where(x => (string?)x["type"] == "dataTable"), table =>
+        {
+            var props = table["props"]!;
+            var columns = Strings(props["columns"]);
+            if (key == "sales-purchase-invoices" && (string?)table["id"] == "liste")
+            {
+                var rollout = Strings(props["optionalColumnsRollout"]);
+                Assert.Equal(["purchaseOrderCode", "currencyCode", "lineCount"], rollout);
+                Assert.Equal(rollout, columns.TakeLast(rollout.Length));
+                Assert.All(rollout, column => Assert.Contains(column, Strings(props["optionalColumns"])));
+                Assert.InRange(columns.Length - rollout.Length, 1, 12);
+            }
+            else
+            {
+                Assert.InRange(columns.Length, 1, 12);
+            }
+        });
         Assert.All(Components(definition).Where(x => (string?)x["type"] == "editableGrid"),
             grid => Assert.InRange(Strings(grid["props"]!["gridColumns"]).Length, 1, 12));
         Assert.All(Components(definition), component => Assert.InRange(component["props"]?.AsObject().Count ?? 0, 0, 30));
@@ -293,7 +308,15 @@ public sealed class PurchasingFaz2DocumentSystemPagesTests
         Assert.Equal("list", (string)definition["template"]!["name"]!);
         Assert.DoesNotContain(Components(definition), x => (string?)x["type"] == "editableGrid");
         var table = Props(key, "liste");
-        Assert.InRange(Strings(table["columns"]).Length, 1, 8);
+        var columns = Strings(table["columns"]);
+        var optional = Strings(table["optionalColumns"]);
+        var rollout = Strings(table["optionalColumnsRollout"]);
+        Assert.Equal(["lineCount", "createdAt"], rollout);
+        Assert.Equal(rollout, columns.TakeLast(rollout.Length));
+        Assert.All(rollout, column => Assert.Contains(column, optional));
+        Assert.InRange(columns.Length - rollout.Length, 1, 8);
+        Assert.Equal(["invoiceNumber", "supplierName", "invoiceDate", "dueDate", "status", "grandTotal", "currencyCode"],
+            columns.Where(column => !optional.Contains(column)));
         Assert.Null(table["width"]);
         Assert.Null(table["widthWhen"]);
         Assert.Equal(("erpPage", "purchase-invoice-document"), ((string)Props(key, "duzenleDugmesi")["actionType"]!, (string)Props(key, "duzenleDugmesi")["pageKey"]!));

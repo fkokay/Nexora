@@ -185,8 +185,16 @@ public sealed class SystemPageEndpointsIntegrationTests
 
         var clean = await client.GetFromJsonAsync<JsonElement>(published);
         Assert.Equal("standard", clean.GetProperty("source").GetString());
-        Assert.Equal(5, clean.GetProperty("standardVersion").GetInt32());
-        Assert.Equal(indicators, IndicatorIds(Definition(clean)));
+        Assert.Equal(6, clean.GetProperty("standardVersion").GetInt32());
+        var standardDefinition = Definition(clean);
+        Assert.Equal(indicators, IndicatorIds(standardDefinition));
+        var standardTable = Component(standardDefinition, "liste")["props"]!;
+        var columnsInStandard = standardTable["columns"]!.AsArray().Select(x => (string)x!).ToArray();
+        var optionalInStandard = standardTable["optionalColumns"]!.AsArray().Select(x => (string)x!).ToArray();
+        var rollout = standardTable["optionalColumnsRollout"]!.AsArray().Select(x => (string)x!).ToArray();
+        Assert.Equal(["currencyCode", "lineCount"], rollout);
+        Assert.Equal(rollout, columnsInStandard.TakeLast(rollout.Length));
+        Assert.All(rollout, column => Assert.Contains(column, optionalInStandard));
 
         var custom = JsonNode.Parse(SystemPageStandards.Restrict(standard, 3))!;
         var columns = Component(custom, "liste")["props"]!;
@@ -214,7 +222,7 @@ public sealed class SystemPageEndpointsIntegrationTests
         Assert.True(JsonNode.DeepEquals(save, Component(Definition(copy), "yeniTeklifPenceresi")["props"]));
 
         var preview = await client.GetFromJsonAsync<JsonElement>($"/api/system-pages/{quotes}/new-items");
-        Assert.Equal(5, preview.GetProperty("standardVersion").GetInt32());
+        Assert.Equal(6, preview.GetProperty("standardVersion").GetInt32());
         Assert.Equal(3, preview.GetProperty("baseVersion").GetInt32());
         var keys = preview.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("key").GetString()).ToArray();
         Assert.Equal(13, keys.Length);

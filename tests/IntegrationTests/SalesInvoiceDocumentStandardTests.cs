@@ -48,11 +48,19 @@ public sealed class SalesInvoiceDocumentStandardTests
     {
         var standard = SystemPageStandards.All["sales-invoices"];
 
-        Assert.Equal(7, standard.Version);
+        Assert.Equal(8, standard.Version);
         Assert.Empty(SystemPageStandards.Validate(SystemPageStandards.EmbeddedFiles().Where(x => x.FileName == "sales-invoices.json")));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         for (var k = 1; k <= standard.Version; k++)
             Assert.True(TenantCustomPageSchema.Validate(SystemPageStandards.Restrict(standard, k), out var restricted), $"v{k}: {restricted}");
+        var table = Props("sales-invoices", "liste");
+        var columns = table["columns"]!.AsArray().Select(x => (string)x!).ToArray();
+        var optional = table["optionalColumns"]!.AsArray().Select(x => (string)x!).ToArray();
+        var rollout = table["optionalColumnsRollout"]!.AsArray().Select(x => (string)x!).ToArray();
+        Assert.Equal(["currencyCode", "invoiceType"], rollout);
+        Assert.Equal(rollout, columns.TakeLast(rollout.Length));
+        Assert.All(rollout, column => Assert.Contains(column, optional));
+        Assert.Equal(["code", "deliveryCode", "customerName", "invoiceDate", "grandTotal", "status"], columns.Where(column => !optional.Contains(column)));
         var bar = Props("sales-invoices", "komutlar");
         Assert.Equal(("page", "@sales-invoice-document", "page", "@sales-invoice-document"),
             ((string)bar["newAction"]!, (string)bar["newPageCode"]!, (string)bar["openAction"]!, (string)bar["openPageCode"]!));

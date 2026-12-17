@@ -320,7 +320,13 @@ public sealed class ForeignTradeSystemPagesTests
         Assert.Equal(fields.Where(x => x.Key != "actions").Select(x => x.Key), view.Fields.Keys);
         var table = Props(key, "liste");
         Assert.Equal(("server", 50, "id", "goruntuleDugmesi"), ((string)table["paging"]!, (int)table["pageSize"]!, (string)table["openParam"]!, (string)table["rowOpenAction"]!));
-        Assert.Equal(new[] { "referenceCode", "direction", "orderCode", "counterpartyName", "route", "incotermsCode", "shipDate", "arrivalDate", "status" }, Strings(table["columns"]));
+        string[] legacyColumns = ["referenceCode", "direction", "orderCode", "counterpartyName", "route", "incotermsCode", "shipDate", "arrivalDate", "status"];
+        string[] rollout = ["transportMode", "plannedShipDate", "actualShipDate", "plannedArrivalDate", "actualArrivalDate"];
+        Assert.Equal(legacyColumns.Concat(rollout), Strings(table["columns"]));
+        Assert.Equal(rollout, Strings(table["optionalColumnsRollout"]));
+        Assert.All(rollout, column => Assert.Contains(column, Strings(table["optionalColumns"])));
+        Assert.Equal(["referenceCode", "orderCode", "counterpartyName", "shipDate", "status"],
+            Strings(table["columns"]).Where(column => !Strings(table["optionalColumns"]).Contains(column)));
         var bar = Props(key, "komutlar");
         Assert.Equal("{{dosyalar.meta.totalCount}}", (string)bar["titleCount"]!);
         Assert.Contains("delete", Strings(bar["hiddenCommands"]));
