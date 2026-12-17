@@ -246,7 +246,9 @@ describe("manufacturing workbench pages",()=>{
     const decemberEnd = await screen.findByRole("button", { name: /WC-1 2026-12-31/ });
     fireEvent.click(decemberEnd);
     expect(decemberEnd.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.change(screen.getByLabelText("İş merkezi"), { target: { value: "wc2" } });
+    const centerPicker = screen.getByRole("button", { name: "İş merkezi" });
+    fireEvent.click(centerPicker);
+    fireEvent.click(await screen.findByRole("option", { name: /WC-2/ }));
     expect(lastQuery().get("workCenterId")).toBe("wc2");
     const month = screen.getByLabelText("Takvim ayı");
     fireEvent.change(month, { target: { value: "2027-02" } });
@@ -269,6 +271,14 @@ describe("manufacturing workbench pages",()=>{
     expect(lastQuery().get("from")).toBe("2026-12-21");
     expect(lastQuery().get("to")).toBe("2026-12-27");
     await screen.findByRole("button", { name: /WC-2 2026-12-27/ });
+    fireEvent.click(centerPicker);
+    // The filtered payload contains only WC-2, but the last authorized catalog still allows WC-1.
+    fireEvent.click(await screen.findByRole("option", { name: /WC-1/ }));
+    expect(lastQuery().get("workCenterId")).toBe("wc1");
+    await screen.findByRole("button", { name: /WC-1 2026-12-27/ });
+    fireEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    expect(lastQuery().has("workCenterId")).toBe(false);
+    expect((screen.getByLabelText("Tarih aralığı") as HTMLSelectElement).value).toBe("14");
     expect(calls.every(({ method }) => method === "GET")).toBe(true);
   });
 });
