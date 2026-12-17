@@ -1,0 +1,75 @@
+.tenant-page-dialog.sales-record-dialog[role="dialog"] {
+  --record-inset: 20px;
+  --record-rule: color-mix(in srgb, #0a192f 32%, var(--record-background));
+  --record-background: #f8f9fa;
+  --record-ink: #0a192f;
+  width: min(1080px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--record-ink);
+  border-radius: 0;
+  background: var(--record-background);
+  color: var(--record-ink);
+  box-shadow: none;
+}
+.sales-record-dialog .tenant-page-dialog-header,
+.sales-record-dialog .tenant-page-dialog-footer {
+  border-color: var(--record-rule);
+  padding-inline: var(--record-inset);
+  background: var(--record-background);
+  color: var(--record-ink);
+}
+.sales-record-dialog .tenant-page-dialog-title { color: inherit; font-size: 1.35rem; font-weight: 750; }
+.sales-record-dialog .tenant-page-dialog-close { color: inherit; }
+.sales-record-dialog .tenant-page-dialog-body { display: block; padding: 0; color: inherit; overflow: auto; }
+.sales-record-dialog .tenant-page-dialog-footer .tenant-page-button {
+  min-width: 102px;
+  background: var(--record-background);
+  color: var(--record-ink);
+  border-color: var(--record-ink);
+  font-weight: 700;
+}
+.sales-record-facts__summary,
+.sales-record-facts__meta,
+.sales-record-facts__tabs { margin-inline: var(--record-inset); border-bottom: 1px solid var(--record-rule); }
+.sales-record-facts__summary { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding-block: .8rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.sales-record-facts__summary strong { font-size: 1.4rem; font-weight: 750; }
+.sales-record-facts__summary > span:nth-child(2) { border-inline-start: 1px solid var(--record-rule); padding-inline-start: .75rem; }
+.sales-record-facts__status { border: 1px solid var(--record-ink); border-radius: 4px; padding: 3px 10px; font-size: .88rem; font-weight: 700; }
+.sales-record-facts__meta { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, .6fr) minmax(0, .65fr); margin-block: 0; padding-block: .65rem; }
+.sales-record-facts__meta--audit { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, 1.25fr); }
+.sales-record-facts__meta > div { display: flex; flex-wrap: wrap; gap: .25rem .75rem; padding-inline: 12px; }
+.sales-record-facts__meta > div:first-child { padding-inline-start: 0; }
+.sales-record-facts__meta > div + div { border-inline-start: 1px solid var(--record-rule); }
+.sales-record-facts__meta dt { font-weight: 700; }
+.sales-record-facts__meta dd { margin: 0; overflow-wrap: anywhere; }
+.sales-record-facts__tabs { display: flex; align-items: center; gap: .75rem; margin-block-end: 12px; }
+.sales-record-facts__tabs button { border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; padding: .7rem .35rem .55rem; white-space: nowrap; }
+.sales-record-facts__tabs button[aria-selected="true"] { border-bottom-color: #f6c23e; font-weight: 750; }
+.sales-record-facts__tabs button + button { position: relative; margin-inline-start: .35rem; }
+.sales-record-facts__tabs button + button::before {
+  position: absolute; inset-inline-start: -.55rem; top: .7rem; height: 1em;
+  border-inline-start: 1px solid var(--record-rule); content: "";
+}
+.sales-record-facts__table-scroll { overflow: auto; }
+.sales-record-facts table { width: 100%; border-collapse: collapse; text-align: start; }
+.sales-record-facts th, .sales-record-facts td { padding: .55rem 12px; text-align: start; border-block: 1px solid var(--record-rule); overflow-wrap: anywhere; }
+.sales-record-facts :is(th, td):first-child { padding-inline-start: var(--record-inset); }
+.sales-record-facts :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--record-rule); }
+.sales-record-facts th { background: color-mix(in srgb, var(--record-ink) 4%, var(--record-background)); }
+.sales-record-facts :is(th, td):nth-child(3) { text-align: center; font-variant-numeric: tabular-nums; }
+.sales-record-facts [role="tabpanel"]:not([hidden]) { padding-bottom: 12px; }
+.sales-record-facts__message { margin: 4px var(--record-inset) 12px; }
+.sales-record-dialog :focus-visible { outline: 2px solid var(--record-ink); outline-offset: -2px; }
+@media (max-width: 650px) {
+  .tenant-page-dialog.sales-record-dialog[role="dialog"] { --record-inset: 10px; width: calc(100vw - 16px); max-width: calc(100vw - 16px); }
+  .sales-record-facts__summary { gap: .35rem .55rem; font-size: .95rem; }
+  .sales-record-facts__summary strong { font-size: 1.1rem; }
+  .sales-record-facts__meta { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: .65rem; }
+  .sales-record-facts__meta > div { padding-inline: 0 5px; flex-direction: column; gap: .1rem; }
+  .sales-record-facts__meta > div:nth-child(odd) { border-inline-start: 0; }
+  .sales-record-facts__meta > div:nth-child(even) { padding-inline-start: 8px; }
+  .sales-record-facts__meta--audit > div:last-child { grid-column: 1 / -1; }
+  .sales-record-facts th, .sales-record-facts td { padding-inline: 4px; font-size: .78rem; }
+  .sales-record-facts__tabs { gap: .45rem; }
+  .sales-record-facts__tabs button { font-size: .88rem; }
+}

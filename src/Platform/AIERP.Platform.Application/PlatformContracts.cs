@@ -1961,6 +1961,7 @@ public sealed record SalesRequestView(Guid Id, string Code, Guid? CustomerId, st
     IReadOnlyList<SalesRequestLineView> Lines, IReadOnlyList<SalesRequestQuoteLink> Quotes,
     string? CustomerCode = null, string? CustomerPhone = null, string? CustomerEmail = null)
 {
+    public string? CreatedByDisplayName { get; init; }
     public int LineCount => Lines.Count;
     public int QuoteCount => Quotes.Count;
     public string StatusText => Status switch

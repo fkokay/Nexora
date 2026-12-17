@@ -10,6 +10,7 @@ import { BooleanCell } from "./list-page/BooleanCell";
 import { SalesRequestCustomerFilterField, adaptSalesRequestCustomerFilter, salesRequestCustomerFilter } from "./system-pages/salesRequestCustomerFilter";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
+import { SalesRequestRecordFacts, type FactsQuery } from "./sales-customer-requests/components/SalesRequestRecordFacts";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DateInput } from "./custom-page/DateInput";
 import { CustomerLedgerEmptyList, CustomerLedgerEmptyState, CustomerLedgerPicker, customerLedgerPresentation } from "./system-pages/customerLedgerPresentation";
@@ -5513,18 +5514,29 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const selectedFacts = factsAvailable && factsSelection && list.name && runtime.selections[list.name] === factsSelection.row ? factsSelection : null;
     const detailQueries = selectedFacts ? queryDefinitions.filter((query) => query.kind === "read" && query.runOn === "load"
       && query.parameters.some((parameter) => bindingPath(parameter.binding)?.startsWith(list.name + ".seciliSatir."))) : [];
-    const detailResponses = detailQueries.map((query) => {
+    const detailResponse = (query: PageQueryDefinition) => {
       const state = runtime.states[query.name];
       const args = resolveQueryParameters(query, runtime.scope);
       const matches = !!state?.ran && !!state.ranWith && Object.entries(args).every(([key, value]) => value === state.ranWith?.[key]);
-      return { pending: !matches || !!state?.loading, error: matches ? state.error : "" };
-    });
+      return { pending: !matches || !!state?.loading, error: matches ? state.error : "", rows: matches ? state.rows : [] };
+    };
+    const detailResponses = detailQueries.map(detailResponse);
     const detailPending = detailResponses.some((response) => response.pending);
     const detailError = detailResponses.some((response) => response.error);
+    const standardSalesRequestFacts = standardWorkspace === "standard-list" && !runtime.isPreview
+      && page.source === "standard" && page.code === "@sales-customer-requests";
+    const factsQuery = (name: string): FactsQuery => {
+      const query = detailQueries.find((item) => item.name === name);
+      if (!query || !runtime.queryAllowed(name)) return { rows: [], state: "forbidden" };
+      const response = detailResponse(query);
+      return { rows: response.rows, state: response.pending ? "loading" : response.error ? "error" : "ready" };
+    };
     const recordFacts = listLayout.detail && selectedFacts ? <PageDialog id={factsDialogId} title="Kayıt bilgileri"
-      open presentation="dialog" size="lg" trapFocus hideCloseFooter status={null} returnFocus={selectedFacts.opener}
+      open presentation="dialog" size="lg" trapFocus hideCloseFooter={!standardSalesRequestFacts} status={null} returnFocus={selectedFacts.opener}
+      className={standardSalesRequestFacts ? "sales-record-dialog" : undefined}
       onClose={() => setFactsSelection(null)} ids={[listLayout.detail.id]} renderOwned={() =>
-        detailPending ? <p role="status">Kayıt bilgileri yükleniyor…</p> : detailError ? <p role="alert">Kayıt bilgileri yüklenemedi.</p>
+        standardSalesRequestFacts ? <SalesRequestRecordFacts header={factsQuery("talep")} lines={factsQuery("satirlar")} quotes={factsQuery("teklifler")} />
+          : detailPending ? <p role="status">Kayıt bilgileri yükleniyor…</p> : detailError ? <p role="alert">Kayıt bilgileri yüklenemedi.</p>
           : renderComponent(listLayout.detail!, page.forms ?? [], token, page.code, runtime, undefined, components.filter((item) => item.type === "button"))} /> : null;
     const listView = (shellActions: ShellAction[], commands?: ShellCommandsProps) =>
       <ListTemplate layout={listLayout} render={renderSlot} title={pageTitle || page.name} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}

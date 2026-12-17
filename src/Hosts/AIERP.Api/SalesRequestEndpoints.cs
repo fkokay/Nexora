@@ -55,12 +55,20 @@ public static class SalesRequestEndpoints
             return Results.Ok(new SalesRequestPage(rows, page, pageSize, total));
         });
 
-        requests.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
+        requests.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, TenantDbContext db, PlatformDbContext platform, CancellationToken ct) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
             var request = await db.SalesRequests.AsNoTracking().Include(x => x.Customer).Include(x => x.Lines).Include(x => x.Quotes).ThenInclude(x => x.Lines)
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == id, ct);
-            return request is null ? Results.NotFound() : Results.Ok(ToView(request));
+            if (request is null) return Results.NotFound();
+            string? creator = null;
+            if (request.CreatedByUserId is { } creatorId && creatorId != Guid.Empty)
+                creator = await platform.TenantMemberships.AsNoTracking()
+                    .Where(x => x.TenantId == tenantId && x.UserId == creatorId)
+                    .Join(platform.Users.AsNoTracking(), membership => membership.UserId, account => account.Id,
+                        (_, account) => account.DisplayName)
+                    .FirstOrDefaultAsync(ct);
+            return Results.Ok(ToView(request) with { CreatedByDisplayName = creator });
         });
 
         requests.MapPost("/", async (SalesRequestWriteRequest input, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>

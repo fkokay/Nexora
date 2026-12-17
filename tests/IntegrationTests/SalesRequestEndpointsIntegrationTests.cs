@@ -26,6 +26,42 @@ public sealed class SalesRequestEndpointsIntegrationTests
     private static readonly Guid OtherTenantRequestId = Guid.Parse("c1000000-0000-0000-0000-000000000002");
 
     [Fact]
+    public async Task Sales_request_detail_resolves_creator_only_through_current_tenant_membership()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        var creator = new AppUser { Email = "ayse.yilmaz@example.test", DisplayName = "Ayşe Yılmaz" };
+        var member = new TenantMembership { TenantId = TenantId, User = creator };
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var tenantDb = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var request = await tenantDb.SalesRequests.SingleAsync(row => row.Id == QuotedRequestId);
+            request.CreatedByUserId = creator.Id;
+            await tenantDb.SaveChangesAsync();
+            var platformDb = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            platformDb.Tenants.AddRange(new Tenant { Id = TenantId, Name = "Rota Endüstri", Slug = "rota" },
+                new Tenant { Id = OtherTenantId, Name = "Başka şirket", Slug = "another" });
+            platformDb.TenantMemberships.AddRange(member, new TenantMembership { TenantId = OtherTenantId, User = creator });
+            await platformDb.SaveChangesAsync();
+        }
+        var detailUrl = $"/api/sales/requests/{QuotedRequestId:D}";
+        using var detail = await GetJsonAsync(client, detailUrl);
+        Assert.Equal("Ayşe Yılmaz", detail.RootElement.GetProperty("createdByDisplayName").GetString());
+        Assert.False(detail.RootElement.TryGetProperty("createdByUserId", out _));
+        using var list = await GetJsonAsync(client, "/api/sales/requests/");
+        Assert.False(Assert.Single(list.RootElement.GetProperty("items").EnumerateArray()).TryGetProperty("createdByDisplayName", out _));
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var platformDb = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+            platformDb.TenantMemberships.Remove(await platformDb.TenantMemberships.SingleAsync(x => x.TenantId == TenantId));
+            await platformDb.SaveChangesAsync();
+        }
+        using var privateDetail = await GetJsonAsync(client, detailUrl);
+        Assert.Equal(JsonValueKind.Null, privateDetail.RootElement.GetProperty("createdByDisplayName").ValueKind);
+    }
+
+    [Fact]
     public async Task List_filters_exact_customer_before_count_and_page_and_combines_existing_filters()
     {
         await using var app = await StartAsync();
@@ -389,6 +425,7 @@ public sealed class SalesRequestEndpointsIntegrationTests
         builder.WebHost.UseTestServer();
         var databaseName = $"sales-requests-{Guid.NewGuid():N}";
         builder.Services.AddDbContext<TenantDbContext>(options => options.UseInMemoryDatabase(databaseName));
+        builder.Services.AddDbContext<PlatformDbContext>(options => options.UseInMemoryDatabase(databaseName + "-platform"));
         builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
         builder.Services.AddAuthentication("report-test")
             .AddScheme<AuthenticationSchemeOptions, ReportTestAuthenticationHandler>("report-test", _ => { });

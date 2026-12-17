@@ -22,7 +22,11 @@ function respond(path: string, method: string): unknown {
   if (method === 'GET') {
     if (path === '/api/sales/requests') return page([open, quoted]);
     const one = [open, quoted].find((x) => path === `/api/sales/requests/${x.id}`);
-    if (one) return { ...one, currencyCode: 'TRY', cancelReason: null, statusText: 'Açık', lines: [line], quotes: [] };
+    if (one) return { ...one, currencyCode: 'TRY', cancelReason: null, statusText: 'Açık',
+      createdByDisplayName: one === open ? 'Ayşe Yılmaz' : null,
+      lines: [one === open ? line : { ...line, quoteCodes: ['STK-0002'] }],
+      quotes: one === open ? [] : [{ id: 'aaaaaaaa-4444-0000-0000-000000000004', code: 'STK-0002',
+        quoteDate: '2026-12-01', grandTotal: 1400, currencyCode: 'TRY', status: 'Draft' }] };
     if (path === '/api/customers') return page([{ id: CUSTOMER, code: 'C-1', name: 'Deneme Gıda', isActive: true }]);
     if (path === '/api/stock/items') return page([{ id: STOCK, code: 'KMS-001', name: 'Kumaş', unitCode: 'M', isActive: true }]);
   }
@@ -79,13 +83,44 @@ describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
     expect(h.writes()).toEqual([]);
   });
 
-  it('explicit record information shows each line with its quantity and unit', async () => {
+  it('shows the approved record information with distinct audit details and keyboard-accessible tabs', async () => {
     h.setup(respond);
     await h.select('ST-0011');
     expect(screen.queryByRole('dialog', { name: 'Kayıt bilgileri' })).toBeNull();
     fireEvent.click(await rowAction('ST-0011', /^Kayıt bilgileri$/));
     const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
-    await waitFor(() => expect([...details.querySelectorAll('.tenant-page-compact li')].map((item) => item.textContent).join('|')).toContain('5 TOP'), T);
+    const body = within(details);
+    const stock = await body.findByRole('table', { name: 'Talep satırları' }, T);
+    expect(within(stock).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Stok kodu', 'Stok / Hizmet', 'Miktar', 'Birim', 'Durum']);
+    expect(within(stock).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['KMS-001', 'Kumaş', '5', 'TOP', 'Açık']);
+    expect(body.getByText('28.11.2026')).toBeTruthy();
+    expect(body.getByText('28.11.2026 11:00')).toBeTruthy();
+    expect(body.getByText('Ayşe Yılmaz')).toBeTruthy();
+    expect(body.getByText('Numune')).toBeTruthy();
+    expect(body.queryByRole('searchbox')).toBeNull();
+    const tab = body.getByRole('tab', { name: 'Talep satırları' });
+    fireEvent.keyDown(tab, { key: 'ArrowRight' });
+    const related = body.getByRole('tab', { name: 'İlgili teklifler (0)' });
+    expect(document.activeElement).toBe(related);
+    expect(related.getAttribute('aria-selected')).toBe('true');
+    expect(body.getByText('İlgili teklif yok.')).toBeTruthy();
+    expect(body.queryByRole('table', { name: 'Talep satırları' })).toBeNull();
+    fireEvent.keyDown(related, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Kayıt bilgileri' })).toBeNull();
+    expect(document.activeElement).toBe(within(await h.row('ST-0011')).getByRole('button', { name: 'Satır işlemleri' }));
+    expect(h.writes()).toEqual([]);
+  });
+
+  it('shows only real linked offers and does not invent a creator when missing', async () => {
+    h.setup(respond);
+    fireEvent.click(await rowAction('ST-0010', /^Kayıt bilgileri$/));
+    const details = await screen.findByRole('dialog', { name: 'Kayıt bilgileri' }, T);
+    const body = within(details);
+    expect((await body.findByText('Kaydeden', {}, T)).nextElementSibling?.textContent).toBe('—');
+    fireEvent.click(await body.findByRole('tab', { name: 'İlgili teklifler (1)' }, T));
+    const offers = await body.findByRole('table', { name: 'İlgili teklifler' }, T);
+    expect(within(offers).getByText('STK-0002')).toBeTruthy();
+    expect(h.writes()).toEqual([]);
   });
 
   it('a quoted request cannot be edited, cancelled or deleted', async () => {
