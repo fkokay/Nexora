@@ -160,6 +160,50 @@ function openMenu() {
 const row = (text: string) => screen.getByText(text).closest('tr')!;
 
 describe('Üretim emirleri list', () => {
+  it('keeps the native actions column last and opens the exact row with the keyboard', async () => {
+    renderScreen(<ManufacturingOrdersPage token="t" onNavigate={() => {}} />);
+    await screen.findByText('UE-o1');
+    const table = screen.getByRole('table', { name: 'Üretim emri kayıtları' });
+    expect(within(table).getAllByRole('columnheader').at(-1)?.getAttribute('aria-label')).toBe('İşlemler');
+    fireEvent.click(row('UE-o1'));
+    const other = within(row('UE-o3')).getByRole('button', { name: 'UE-o3 satır işlemleri' });
+    other.focus();
+    fireEvent.click(other, { detail: 0 });
+    const menu = screen.getByRole('menu', { name: 'UE-o3 satır işlemleri' });
+    const view = within(menu).getByRole('menuitem', { name: 'Görüntüle' });
+    expect(document.activeElement).toBe(view);
+    expect(within(menu).queryByRole('menuitem', { name: 'İptal et' })).toBeNull();
+    fireEvent.keyDown(view, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: 'UE-o3 satır işlemleri' })).toBeNull();
+    expect(document.activeElement).toBe(other);
+    fireEvent.click(other, { detail: 0 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Görüntüle' }));
+    await waitFor(() => expect(document.querySelector('.mfg-ld')?.textContent).toContain('UE-o3'));
+    expect(writes).toEqual([]);
+  });
+
+  it('reuses the eligible row cancellation after explicit confirmation, never the previously selected ID', async () => {
+    renderScreen(<ManufacturingOrdersPage token="t" onNavigate={() => {}} />);
+    await screen.findByText('UE-o1');
+    fireEvent.click(row('UE-o1'));
+    const trigger = within(row('UE-o2')).getByRole('button', { name: 'UE-o2 satır işlemleri' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu', { name: 'UE-o2 satır işlemleri' });
+    expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Görüntüle', 'İptal et']);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'İptal et' }));
+    let dialog = await screen.findByRole('alertdialog', { name: 'Üretim emri iptal edilsin mi?' });
+    expect(dialog.textContent).toContain('UE-o2');
+    expect(writes).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(writes).toEqual([]);
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'İptal et' }));
+    dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'İptal et' }));
+    await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: '/api/manufacturing/orders/o2/cancel', body: {} }]));
+  });
+
   it('shows status tags, summary cards and no current row until the user picks one', async () => {
     const onNavigate = vi.fn();
     renderScreen(<ManufacturingOrdersPage token="t" onNavigate={onNavigate} />);

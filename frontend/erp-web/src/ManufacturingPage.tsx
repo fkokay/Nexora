@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   CircleDollarSign,
+  CircleX,
   Eye,
   Pencil,
   Power,
@@ -2087,6 +2088,7 @@ export default function ManufacturingPage({
     section === "manufacturing-orders" && !createOrderPage && !trackingOrder;
   const orderListBodyRef = useRef<HTMLDivElement>(null);
   const orderPanelRef = useRef<ManufacturingOrderPanelHandle>(null);
+  const pendingRowCancel = useRef(false);
   const orderGridExportRef = useRef<GridExportActions | null>(null);
   const [orderTicked, setOrderTicked] = useState<string[]>([]);
   const [orderGridReset, setOrderGridReset] = useState(0);
@@ -2464,6 +2466,31 @@ export default function ManufacturingPage({
       )
     ) : null;
   const busyReason = busy ? "İşlem sürüyor…" : undefined;
+  const confirmOrderRowCancel = async (order: Order) => {
+    if (busy || pendingRowCancel.current || !orderCanCancel(order)) return;
+    const captured = captureMutationEpoch();
+    pendingRowCancel.current = true;
+    try {
+      const confirmed = await confirmDialog({
+        title: "Üretim emri iptal edilsin mi?",
+        message: order.code + " iptal edilir ve varsa kapasite rezervasyonları kaldırılır.",
+        tone: "warning",
+        confirmLabel: "İptal et",
+      });
+      if (confirmed && mutationIsCurrent(captured)) await transition(order, "cancel");
+    } finally {
+      pendingRowCancel.current = false;
+    }
+  };
+  const renderOrderRowActions = (order: Order) => <RowActionsMenu
+    label={order.code + " satır işlemleri"} row={{}} actions={[
+      { id: "view", label: "Görüntüle", icon: Eye, visible: () => true, disabled: () => null, run: () => openOrderPanel(order.id) },
+      ...(orderCanCancel(order) ? [{
+        id: "cancel", label: "İptal et", icon: CircleX, visible: () => true,
+        menuGroup: { id: "cancel", danger: true, title: "İptal" },
+        disabled: () => busyReason ?? null, run: () => void confirmOrderRowCancel(order),
+      }] : []),
+    ]} />;
   const orderCommands: PageCommands = (() => {
     const current = selectedOrder;
     const more: MenuCommand[] = [];
@@ -4962,6 +4989,7 @@ export default function ManufacturingPage({
                 searchEmptyMessage="Filtreyle eşleşen üretim emri yok"
                 toolbarContainer={orderToolsSlot}
                 renderCell={(field, order) => renderOrderCell(field.key, order)}
+                renderRowActions={renderOrderRowActions}
                 selection={orderGridSelection}
                 footer={
                   <SalesListFooter
