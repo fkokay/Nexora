@@ -6,6 +6,7 @@ import type { ModuleMenuSelection } from "./ModuleMarketplacePage";
 import type * as AppTypes from "./erp-types";
 import type { SystemPageMap } from "./system-pages/useSystemPageMap";
 import { canBeSystemPage, canBeSystemPageAlias, HR_EMPLOYEE_VIEW_TAB } from "./system-pages/systemPageKeys";
+import { manufacturingSalesDraftId } from "./manufacturing/manufacturingSalesDraft";
 import { projectIdFromPage } from "./operational-projects/projectWorkspace";
 import { requestClosePage, setPageParams, usePageParams } from "./pageNavigation";
 import { useEffect } from "react";
@@ -51,6 +52,7 @@ const ManufacturingWorkCenterCreatePage = lazy(
 );
 const ManufacturingOrdersPage = lazy(() => import("./ManufacturingOrdersPage"));
 const ManufacturingOrderCreatePage = lazy(() => import("./ManufacturingOrderCreatePage"));
+const ManufacturingSalesDraftPage = lazy(() => import("./manufacturing/ManufacturingSalesDraftPage"));
 const ManufacturingMrpPage = lazy(() => import("./ManufacturingMrpPage"));
 const ManufacturingCapacityPage = lazy(() => import("./ManufacturingCapacityPage"));
 const ManufacturingOperationsPage = lazy(() => import("./ManufacturingOperationsPage"));
@@ -155,6 +157,7 @@ const AuditLogPage = lazy(() =>
   import("./AuditLogPage").then((module) => ({ default: module.AuditLogPage })),
 );
 
+
 type ApiRequest = typeof import("./erpApi").api;
 type Props = {
   page: string;
@@ -202,6 +205,8 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   // with the alias tab's page params. Without the required param (a tab restored after reload) it stays on the legacy screen.
   const aliasMap = systemPages && canBeSystemPageAlias(key) ? systemPages : undefined;
   const aliasParams = usePageParams(aliasMap ? key : undefined);
+  const manufacturingSalesOrder = manufacturingSalesDraftId(key);
+  if (manufacturingSalesOrder) return <ManufacturingSalesDraftPage key={props.tenant.id + ":" + key} token={props.token} orderId={manufacturingSalesOrder} tabKey={key} />;
   if (key === SALES_REQUEST_VIEW_PAGE || key === SALES_REQUEST_EDIT_PAGE)
     return <SalesRequestRecordPage key={props.tenant.id + ":" + key} mode={key === SALES_REQUEST_EDIT_PAGE ? "edit" : "view"}
       token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;

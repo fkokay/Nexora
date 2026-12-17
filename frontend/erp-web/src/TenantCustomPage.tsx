@@ -25,6 +25,7 @@ import { ServiceUnitTariffs, serviceUnitTariffsEnabled } from "./system-pages/Se
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
 import { DocumentTemplate } from "./page-templates/DocumentTemplate";
 import { COUNTER_PURCHASE_SOURCE_PARAM } from "./page-templates/counterPurchaseDraft";
+import { assertManufacturingSalesDraft, manufacturingSalesDraftId, PRODUCTION_CREATE_OPERATION, type ProductionDraft } from "./manufacturing/manufacturingSalesDraft";
 import { ManufacturingRecipeDocument } from "./page-templates/ManufacturingRecipeDocument";
 import { JournalVoucherTemplate } from "./page-templates/JournalVoucherTemplate";
 import { BELGE_PARTS, layoutDocumentTemplate } from "./page-templates/documentTemplateModel";
@@ -3206,11 +3207,12 @@ function TemplateShellCommands({ barId, pageButtons, keepPagePrimary, children }
 }
 
 /** Sayfa içeriği: v2 tanımlarda sorguları çalıştırır, girişleri ve ızgara seçimini tutar, bağlama kapsamını kurar. v1'de bağlama yoktur. */
-function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, systemScreenKey, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false, onInlineGridDirty }: {
+function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = null, token, previewId, systemScreenKey, tabKey, pageParams, legacyLink = null, onTitle, initialStatus = null, onRestart, adaptDeliveryOverride = false, onInlineGridDirty, manufacturingSalesDraft }: {
   page: PublishedPage; components: ComponentDefinition[]; queryDefinitions: ReturnType<typeof readPageQueries>; isV2: boolean;
   /** Sayfa tanımındaki kalıp (yoksa null: eski çizim). Liste yerinde tablo yoksa da eski çizim kullanılır. */
   pageTemplate?: PageTemplate | null; token: string; previewId?: string; systemScreenKey?: string;
   adaptDeliveryOverride?: boolean;
+  manufacturingSalesDraft?: ProductionDraft;
   onInlineGridDirty?: (dirty: boolean) => void;
   /** Sayfanın çalışma sekmesi anahtarı ve "Sayfa aç" eyleminin verdiği parametreler (`{{sayfa.parametre.<ad>}}`). */
   tabKey?: string; pageParams: PageParams;
@@ -3799,6 +3801,11 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   // Başarılı yazma `{{<tablo>.satirlar}}` bağlıyorsa o list/matrix tablosunun satırları sıfırlanır (her yazma yolu buradan geçer).
   const trackedWrite = async (query: PageQueryDefinition, resolved: Record<string, unknown>, confirmWrite: boolean, options?: WriteOptions) => {
     const values = editMapValues(query, resolved);
+    if (manufacturingSalesDraft) {
+      if (query.operation !== PRODUCTION_CREATE_OPERATION || erpOperations.operations?.get(PRODUCTION_CREATE_OPERATION)?.allowed !== true)
+        throw new Error("Siparişe bağlı üretim kaydetme yetkisi doğrulanamadı.");
+      await assertManufacturingSalesDraft(token, manufacturingSalesDraft, values);
+    }
     // A hidden field is not an instruction to erase a barcode on an existing card.
     // For a new service, also ignore any value typed before switching from Mal.
     if (stockCardEditorHeader && (query.operation === "stok.kart.olustur" || query.operation === "stok.kart.guncelle")) {
@@ -6155,9 +6162,10 @@ type TenantCustomPageProps = {
   /** Called on a 404 in system mode (stale runtime map) instead of showing an error. */
   onSystemPageMissing?: () => void;
   onInlineGridDirty?: (dirty: boolean) => void;
+  manufacturingSalesDraft?: ProductionDraft;
 };
 
-export default function TenantCustomPage({ code, previewId, token, systemScreenKey, tabKey: aliasTabKey, onOpenLegacy, onSystemPageMissing, onInlineGridDirty, belgePreviewState = null }: TenantCustomPageProps) {
+export default function TenantCustomPage({ code, previewId, token, systemScreenKey, tabKey: aliasTabKey, onOpenLegacy, onSystemPageMissing, onInlineGridDirty, manufacturingSalesDraft, belgePreviewState = null }: TenantCustomPageProps) {
   const [page, setPage] = useState<PublishedPage | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -6174,9 +6182,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
   // (ör. yeni kartta "Yeni cari kart"), başlık yokken ya da sayfa kapanınca sekme sabit adında kalır ("Yeni Cari Kart").
   useEffect(() => {
     if (!tabKey) return;
-    setWorkspacePageTitle(tabKey, recordTitle);
+    setWorkspacePageTitle(tabKey, recordTitle ?? (manufacturingSalesDraft ? "Siparişe üretim emri" : null));
     return () => setWorkspacePageTitle(tabKey, null);
-  }, [tabKey, recordTitle]);
+  }, [tabKey, recordTitle, manufacturingSalesDraft]);
   const onPageTitle = useCallback((title: string | null, fromRecord: boolean) => {
     setTitleOverride(title);
     setRecordTitle(fromRecord ? title : null);
@@ -6292,6 +6300,34 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
         } : item);
   } catch { return <div className="tenant-custom-page-state tenant-custom-page-error" role="alert">Sayfa tanımı okunamadı.{legacyLink}</div>; }
 
+  if (manufacturingSalesDraft) {
+    const save = queryDefinitions.find(query => query.id === "olustur" && query.kind === "insert" && query.operation === PRODUCTION_CREATE_OPERATION);
+    const bound = new Map(save?.parameters.map(parameter => [parameter.name, parameter.binding]));
+    const lockedValues = new Map<string, string>([
+      ["uretimTuru", "SalesOrder"],
+      ["siparis", manufacturingSalesDraft.orderId],
+      ["siparisSatiri", String(manufacturingSalesDraft.line.lineNumber)],
+      ["recete", manufacturingSalesDraft.recipe.id],
+    ]);
+    if (systemScreenKey !== "manufacturing-order-create" || !tabKey || manufacturingSalesDraftId(tabKey) !== manufacturingSalesDraft.orderId
+      || page.source !== "standard" || previewId || !isV2 || pageTemplate?.name !== "record" || page.rights?.view !== true || page.rights?.insert !== true
+      || bound.get("sourceSalesOrderId") !== "{{siparis.value}}" || bound.get("sourceSalesOrderLineNumber") !== "{{siparisSatiri.value}}"
+      || bound.get("billOfMaterialId") !== "{{recete.value}}" || bound.get("plannedQuantity") !== "{{miktar.value}}"
+      || ![...lockedValues.keys(), "miktar"].every(id => components.some(item => item.id === id && item.name === id && item.type === "input")))
+      return <div role="alert" className="tenant-custom-page-state">Siparişe bağlı üretim taslağı için standart üretim emri formu ve kayıt yetkisi gerekli.</div>;
+    queryDefinitions = queryDefinitions.filter(query => !["receteler", "siparisler", "siparisSatirlari"].includes(query.id));
+    // Populate the native form's original bindings; the verified source and recipe remain immutable for this handoff.
+    components = components.filter(item => item.id !== "siparisKarti").map(item => {
+      const value = lockedValues.get(item.id);
+      if (value !== undefined) return { ...item, props: { inputType: item.id === "siparisSatiri" ? "number" : "text", hidden: true, defaultValue: value, slot: "field" } };
+      if (item.id === "miktar") return { ...item, props: { ...item.props, defaultValue: "" } };
+      if (item.id === "sekme") return { ...item, props: { ...item.props, tabs: stringList(item.props?.tabs).filter(tab => !tab.endsWith("=siparisKarti")) } };
+      if (item.id === "komutlar") return { ...item, props: { ...item.props, saveAndNew: false, newAction: undefined, newPageCode: undefined,
+        hiddenCommands: [...new Set([...stringList(item.props?.hiddenCommands), "new"])] } };
+      return item;
+    });
+  }
+
   if (isV2 && pageTemplate?.name === "belge") {
     // Belge kalıbı: veri modelin uçlarından gelir; ek eylemler ve üst/alt bileşenler sayfanın kendi sorgularıyla çizilir.
     const belgeLayout = layoutDocumentTemplate(components);
@@ -6343,6 +6379,6 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     {allowPublishedPageWidgets && <WorkspaceCustomPageWidgets />}
     {previewId && <div className="tenant-custom-page-preview-banner" role="status"><strong>Studio taslak önizlemesi</strong><span>Bu taslak henüz yayımlanmadı; ERP kullanıcılarının aktif sayfasını değiştirmez.</span></div>}
     {!(isV2 && (hasActionBar(components) || (pageTemplate?.name === "list" && hasListSlot(components)) || (pageTemplate?.name === "record" && hasRecordSlot(components)) || (pageTemplate?.name === "free" && hasFreeSlot(components)))) && <header className="tenant-custom-page-header"><span className="tenant-custom-page-icon"><LayoutTemplate size={20} /></span><div><h1>{titleOverride || page.name}</h1>{page.description && <p>{page.description}</p>}</div>{legacyLink}</header>}
-    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && (systemScreenKey === PURCHASE_QUOTE_SCREEN || systemScreenKey === PURCHASE_DELIVERY_SCREEN) ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM && name !== PURCHASE_DELIVERY_PARTY_PARAM)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} />
+    <PageBody key={`${page.id}:${page.revision}:${page.source === "standard" && (systemScreenKey === PURCHASE_QUOTE_SCREEN || systemScreenKey === PURCHASE_DELIVERY_SCREEN) ? JSON.stringify(Object.entries(pageParams).filter(([name]) => name !== PURCHASE_QUOTE_PARTY_PARAM && name !== PURCHASE_DELIVERY_PARTY_PARAM)) : paramKey}:${restart.count}`} initialStatus={restart.status} onRestart={onRestart} page={page} components={components} queryDefinitions={queryDefinitions} isV2={isV2} pageTemplate={pageTemplate} token={token} previewId={previewId} systemScreenKey={systemScreenKey} tabKey={tabKey} pageParams={pageParams} legacyLink={legacyLink} onTitle={onPageTitle} adaptDeliveryOverride={adaptDeliveryOverride} onInlineGridDirty={onInlineGridDirty} manufacturingSalesDraft={manufacturingSalesDraft} />
   </main>;
 }

@@ -1,0 +1,9 @@
+.nx-manufacturing-sales-draft { display:grid;gap:var(--nx-section-gap,12px);min-width:0 }
+.nx-manufacturing-sales-draft > :is(h1,p) { margin:0 }
+.nx-manufacturing-sales-choices,.nx-manufacturing-sales-source { display:flex;align-items:end;flex-wrap:wrap;gap:var(--nx-section-gap,12px) }
+.nx-manufacturing-sales-choices > label,.nx-manufacturing-sales-source > div { display:grid;gap:4px;flex:1 1 220px;min-width:0 }
+.nx-manufacturing-sales-choices select { width:100%;min-width:0 }
+.nx-manufacturing-sales-choices :is(select,button) { min-height:40px }
+.nx-manufacturing-sales-source { margin:0;padding:10px 12px;border:1px solid var(--nx-line);border-radius:var(--nx-radius-card);background:var(--nx-surface) }
+.nx-manufacturing-sales-source :is(dt,dd) { margin:0;overflow-wrap:anywhere }
+.nx-manufacturing-sales-source dt { color:var(--nx-muted) }
