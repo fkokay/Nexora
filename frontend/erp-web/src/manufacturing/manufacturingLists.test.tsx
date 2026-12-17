@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
+import { ActionBarSlotProvider } from '../action-bar/ActionBarSlot';
 import { CommandProvider } from '../commands/CommandProvider';
 import { KeepAliveViews } from '../WorkspaceComponents';
 import { ConfirmDialogHost } from '../confirmDialog';
@@ -275,6 +276,30 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     expect(header.querySelector('.list-v2-count')).toBeNull();
   });
 
+  it('uses one workspace toolbar and keeps the applied work-center filters when the shared rail is closed', async () => {
+    render(<CommandProvider><ActionBarSlotProvider><ActionBar locale="tr" /><KeepAliveViews activeKey="v" openKeys={['v']}>
+      <ManufacturingWorkCentersPage token="token" onNavigate={vi.fn()} />
+    </KeepAliveViews><ConfirmDialogHost /></ActionBarSlotProvider></CommandProvider>);
+    const table = await screen.findByRole('table', { name: 'İş merkezi kayıtları' });
+    await within(table).findByText('Dolum hattı');
+    const rail = screen.getByRole('complementary', { name: 'Filtreler' });
+    const toggle = screen.getByRole('button', { name: 'Filtre paneli' });
+    const workspaceCommands = toggle.closest<HTMLElement>('.list-workspace-commands')!;
+    expect(workspaceCommands).toBeTruthy();
+    expect(within(workspaceCommands).getByRole('toolbar', { name: 'İşlemler çubuğu' })).toBe(bar());
+    expect(document.querySelectorAll('.work-center-workspace .advanced-grid')).toHaveLength(1);
+    const search = within(workspaceCommands).getByRole('searchbox', { name: 'İş merkezi ara' }) as HTMLInputElement;
+    expect(within(rail).queryByRole('searchbox')).toBeNull();
+    fireEvent.change(search, { target: { value: 'WC-01' } });
+    await waitFor(() => expect(within(table).queryByText('Yedek dolum')).toBeNull());
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(rail.hidden).toBe(true);
+    expect(within(table).getByText('Dolum hattı')).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(search.value).toBe('WC-01');
+  });
+
   it('İş merkezleri (definition screen): no pane while unselected; a row opens its record', async () => {
     const onNavigate = vi.fn();
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={onNavigate} />);
@@ -361,7 +386,7 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     renderScreen(<ManufacturingWorkCentersPage token="t" onNavigate={vi.fn()} />);
     const title = await screen.findByRole("heading", { name: "İş merkezleri" });
     const rail = screen.getByRole("complementary", { name: "Filtreler" });
-    const search = within(rail).getByRole("searchbox", { name: "İş merkezi ara" });
+    const search = screen.getByRole("searchbox", { name: "İş merkezi ara" });
     expect(await screen.findByText("Dolum hattı")).toBeTruthy();
     expect(command("export")?.textContent).toContain("Excel");
     expect(command("filter")).toBeNull();

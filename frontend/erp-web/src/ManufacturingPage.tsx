@@ -21,7 +21,6 @@ import {
   Eye,
   Pencil,
   Power,
-  Search,
   Clock3,
   Factory,
   Info,
@@ -57,6 +56,7 @@ import {
 } from "./record-form/RecordForm";
 import { ListChipGroup, ListToolbar } from "./list-page/ListToolbar";
 import { ListPageHeader } from "./list-page/ListPageHeader";
+import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { RowActionsMenu } from "./page-templates/RowActionsMenu";
 import { DefinitionLayout } from "./list-page/DefinitionLayout";
 import { ListSummaryCards, type SummaryCard } from "./list-page/ListSummaryCards";
@@ -476,6 +476,7 @@ export default function ManufacturingPage({
     [recipePage, setRecipePage] = useState(1);
   const [workCenterToolsSlot, setWorkCenterToolsSlot] =
     useState<HTMLDivElement | null>(null);
+  const [workCenterFiltersOpen, setWorkCenterFiltersOpen] = useState(true);
   const [orderToolsSlot, setOrderToolsSlot] = useState<HTMLDivElement | null>(
     null,
   );
@@ -2097,7 +2098,7 @@ export default function ManufacturingPage({
   const [workCenterCheckedKeys, setWorkCenterCheckedKeys] = useState<string[]>([]);
   const [workCenterRenderedKeys, setWorkCenterRenderedKeys] = useState<string[] | null>(null);
   const focusWorkCenterTools = useCallback(() => {
-    workCenterHeaderToolsRef.current?.closest(".list-v2-heading")
+    workCenterHeaderToolsRef.current?.closest(".list-workspace-commands")
       ?.querySelector<HTMLButtonElement>('button[data-command="more"]')?.focus();
   }, []);
   const orderPanel = useStockDetailPanelOpen(ordersListActive, orderListBodyRef);
@@ -3812,7 +3813,6 @@ export default function ManufacturingPage({
         void confirmWorkCenterDiscard().then((ok) => ok && startWorkCenterCreate());
       },
     },
-    look: { density: "compact", size: "md", style: "outline", separators: false, accent: "#F6C23E" },
     open: {
       label: "Düzenle",
       disabledReason: commandWorkCenter ? busyReason : "Önce bir kayıt seçin",
@@ -3869,18 +3869,7 @@ export default function ManufacturingPage({
       className={`manufacturing-page manufacturing-workbench${listSection || mrpSection ? " list-v2" : ""}${mrpSection ? " mrp-v2" : ""}${section === "manufacturing-work-centers" ? " work-centers-v3" : ""}`}
     >
       {sectionCommands && <PageCommandsSlot commands={sectionCommands} />}
-      {section === "manufacturing-work-centers" ? (
-        <ListPageHeader
-          className="work-centers-heading"
-          title={manufacturingSections[section].title}
-          description={manufacturingSections[section].description}
-          titleAside={!loading && <span className="work-centers-capacity">Günlük kapasite: {activeWorkCenterCapacity.toLocaleString("tr-TR")} dk</span>}
-        >
-          <div className="work-centers-grid-tools" ref={workCenterHeaderToolsRef}>
-            <div ref={setWorkCenterToolsSlot} />
-          </div>
-        </ListPageHeader>
-      ) : <ManufacturingPageHeader
+      {section !== "manufacturing-work-centers" && <ManufacturingPageHeader
         title={manufacturingSections[section].title}
         description={manufacturingSections[section].description}
         meta={
@@ -3893,13 +3882,13 @@ export default function ManufacturingPage({
           ) : undefined
         }
       />}
-      {error && !trackingOrder && !(section === "manufacturing-work-centers" && wcCreating) && (
+      {section !== "manufacturing-work-centers" && error && !trackingOrder && (
         <div className="alert inline-alert" role="alert">
           {error}
           <button onClick={() => setError("")}>×</button>
         </div>
       )}
-      {notice && <div className="notice">{notice}</div>}
+      {section !== "manufacturing-work-centers" && notice && <div className="notice">{notice}</div>}
       <div className="manufacturing-grid">
         {section === "manufacturing-recipes" && (
           <ManufacturingRecipeList
@@ -3924,36 +3913,45 @@ export default function ManufacturingPage({
         )}
       </div>
       {section === "manufacturing-work-centers" && (
+        <ListPageHeader
+          className="work-centers-heading"
+          title={manufacturingSections[section].title}
+          description={manufacturingSections[section].description}
+          titleAside={!loading && <span className="work-centers-capacity">Günlük kapasite: {activeWorkCenterCapacity.toLocaleString("tr-TR")} dk</span>}
+          renderBelowHeading={commandBar => (
+            <NativeListWorkspace embedded className="work-center-workspace" title={manufacturingSections[section].title}
+              commands={<>{commandBar}
+                <div className="work-center-toolbar-search">
+                  <NativeListSearch label="İş merkezi ara" placeholder="Kod veya ad" value={workCenterSearch} onChange={setWorkCenterSearch} />
+                </div>
+                <div className="work-centers-grid-tools" ref={workCenterHeaderToolsRef}><div ref={setWorkCenterToolsSlot} /></div>
+              </>}
+              notices={<>
+                {error && !trackingOrder && !wcCreating && <div className="alert inline-alert" role="alert">{error}<button onClick={() => setError("")}>×</button></div>}
+                {notice && <div className="notice">{notice}</div>}
+              </>}
+              filters={{
+                id: "work-center-filters", label: "Filtreler", open: workCenterFiltersOpen,
+                leadingToggle: () => setWorkCenterFiltersOpen(open => !open),
+                count: Number(Boolean(workCenterSearch.trim())) + Number(Boolean(workCenterStatus)),
+                reset: { label: "Sıfırla", enabled: !busy, run: resetWorkCenterFilters },
+                content: <label className="work-center-status-filter list-template-above-control">
+                    <span>Durum</span>
+                    <select value={workCenterStatus} onChange={(event) => setWorkCenterStatus(event.target.value)}>
+                      <option value="">Tümü</option>
+                      <option value="Active">Aktif</option>
+                      <option value="Inactive">Pasif</option>
+                    </select>
+                  </label>,
+              }}
+              footer={<ListFooter><span><span>{matchingWorkCenters.length.toLocaleString("tr-TR")}</span> <span>iş merkezi</span> · <span>{matchingActiveWorkCenters.length.toLocaleString("tr-TR")}</span> <span>aktif</span></span></ListFooter>}
+            >
         <DefinitionLayout
           rootRef={workCenterDefRef}
           className="work-center-def"
           paneOpen={wcCreating || !!wcEditingId || !!selectedWorkCenter}
           paneLabel="İş merkezi kaydı"
           list={
-            <>
-        <div className="work-centers-layout">
-          <aside className="work-centers-filter" aria-label="Filtreler">
-            <div className="work-centers-filter-heading">
-              <h2>Filtreler</h2>
-              <button type="button" onClick={resetWorkCenterFilters} disabled={busy}>Sıfırla</button>
-            </div>
-            <label className="work-centers-search">
-              <span>İş merkezi ara</span>
-              <span className="work-centers-search-control">
-                <Search size={16} aria-hidden="true" />
-                <input type="search" value={workCenterSearch} placeholder="Kod veya ad"
-                  onChange={(event) => setWorkCenterSearch(event.target.value)} />
-              </span>
-            </label>
-            <label className="work-center-status-filter">
-              <span>Durum</span>
-              <select value={workCenterStatus} onChange={(event) => setWorkCenterStatus(event.target.value)}>
-                <option value="">Tümü</option>
-                <option value="Active">Aktif</option>
-                <option value="Inactive">Pasif</option>
-              </select>
-            </label>
-          </aside>
           <section className="work-center-card work-center-list-card" aria-label="Tanımlı iş merkezleri">
             <div className="manufacturing-table-wrap work-center-list-table list-v2-list">
                 <AdvancedDataGrid
@@ -4044,11 +4042,6 @@ export default function ManufacturingPage({
               </div>
             )}
           </section>
-          <ListFooter>
-            <span><span>{matchingWorkCenters.length.toLocaleString("tr-TR")}</span> <span>iş merkezi</span> · <span>{matchingActiveWorkCenters.length.toLocaleString("tr-TR")}</span> <span>aktif</span></span>
-          </ListFooter>
-        </div>
-            </>
           }
           pane={
             wcCreating || wcEditingId ? (
@@ -4903,6 +4896,9 @@ export default function ManufacturingPage({
           </RecordDetailPanel>
             ) : null
           }
+        />
+            </NativeListWorkspace>
+          )}
         />
       )}
       {section === "manufacturing-orders" && !createOrderPage && (
