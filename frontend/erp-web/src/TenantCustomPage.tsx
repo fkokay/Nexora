@@ -1,3 +1,4 @@
+import { ForeignTradeCounterpartyFilter } from "./foreign-trade/components/ForeignTradeCounterpartyFilter";
 import { CommerceDetailGridContext } from "./document-detail/CommerceDetailGridContext";
 import { documentLineWidth } from "./document-detail/documentLineWidths";
 import { CustomerRecordOverview } from "./customers/components/CustomerRecordOverview";
@@ -441,6 +442,7 @@ type PageRuntime = {
   startNew: () => void;
   /** Sorgunun bağlı ERP işlemine katalog izni var mı (`allowed`); SQL sorgusu ve katalog yüklenmeden önce true. */
   queryAllowed: (queryId: string) => boolean;
+  operationAllowed: (operation: string) => boolean;
   /** İşlem Çubuğu `formDialog` (kayıt penceresi); yoksa null. */
   formDialog: {
     id: string; hasRecord: boolean; recordLoading: boolean; recordFailed: boolean; open: (opener: HTMLElement | null) => void;
@@ -2760,6 +2762,8 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
     && !!(runtime.workspaceListId && runtime.tableById[runtime.workspaceListId]?.[paymentTermRowActionsMenu]);
   const categoryToolbar = deleteId === "sil" && runtime.queryById[deleteId]?.operation === "stok.kategori.sil";
   const checkedDelete = workspaceBulkDelete(runtime, deleteId);
+  const foreignTradeToolbar = shell && !runtime.isPreview && page.source === "standard" && page.code === "@foreign-trade"
+    && barProps.openButton === "acDugmesi" && runtime.queryById.dosyalar?.operation === "disTicaret.dosya.listele";
   const commands = buildPageCommands(barProps, {
     rights: runtime.rights, busy,
     queryKind: (id) => runtime.queryById[id]?.kind,
@@ -2773,7 +2777,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       return state ? { loading: state.loading || neverRan(state), error: state.error || (noRows ? "Aktarılacak rapor satırı yok." : undefined), rowCount: state.rowCount } : undefined;
     },
     buttonLabel,
-    inlineButtonIds: !shell ? undefined : new Set(flat.filter((component) => component.type === "button"
+    inlineButtonIds: !shell || foreignTradeToolbar ? undefined : new Set(flat.filter((component) => component.type === "button"
       && Array.isArray(barProps.moreButtons) && (barProps.moreButtons as unknown[]).includes(component.id)
       && typeof component.props?.visibleWhen === "string" && /\b[A-Za-z_]\w*\.seciliSatir(?:\.|\b)/.test(component.props.visibleWhen))
       .map((component) => component.id)),
@@ -2878,6 +2882,32 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
   });
   const salesRequestToolbar = shell && !runtime.isPreview && !runtime.readOnly && page.source === "standard"
     && page.code === "@sales-customer-requests" && barProps.openButton === "acDugmesi";
+  if (foreignTradeToolbar && !runtime.readOnly) {
+    const availability = (current: PageRuntime, edit: boolean) => {
+      if (!current.rights.view || !current.operationAllowed("disTicaret.dosya.getir")
+        || (edit && (!current.rights.update || !current.operationAllowed("disTicaret.dosya.guncelle")))) return NO_OPERATION_RIGHT;
+      const record = current.selections.liste;
+      if (!record?.id) return "Önce bir dosya seçin.";
+      if (edit && record.status !== "Draft" && record.status !== "Booked") return "Yalnız Taslak ve Planlandı dosyalar düzenlenebilir";
+      return busy ? BUTTON_UNAVAILABLE : undefined;
+    };
+    const canCreate = runtime.rights.insert === true && runtime.operationAllowed("disTicaret.dosya.olustur");
+    if (!canCreate) {
+      if (commands.new && !commands.new.hidden) commands.new = { label: "İthalat dosyası", disabledReason: NO_OPERATION_RIGHT };
+      commands.more = commands.more?.filter((item) => item.id !== "ihracatDugmesi");
+    }
+    const tradeCommand = (edit: boolean) => {
+      if (barCommandHidden(barProps, edit ? "open" : "view", barCommandVisible(barProps, runtime.scope))) return { hidden: true };
+      const disabledReason = availability(runtime, edit);
+      return { label: edit ? "Düzenle" : "Görüntüle", disabledReason, run: disabledReason ? undefined : () => {
+        if (availability(latest.current, edit)) return;
+        navigateBar({ actionType: "page", pageCode: "@foreign-trade-case", target: "newTab",
+          params: ["id={{liste.seciliSatir.id}}", ...(edit ? [] : [VIEW_MODE_PARAM + "=" + VIEW_MODE_VALUE])] });
+      } };
+    };
+    commands.open = tradeCommand(true);
+    commands.view = tradeCommand(false);
+  }
   if (salesRequestToolbar) {
     const recordCommand = (mode: "edit" | "view") => {
       const edit = mode === "edit";
@@ -3236,9 +3266,16 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const requestCustomerFilter = filterBar[salesRequestCustomerFilter] === true;
     const canFilterCustomer = listOperation?.allowed === true && customerLookup?.allowed === true
       && listOperation.parameters.some((item) => item.name === "customerId" && item.in === "query" && item.type === "guid");
+    const isTradeFilter = page.source === "standard" && page.code === "@foreign-trade" && !previewId && filterBar.id === "suzgec"
+      && query.operation === "disTicaret.dosya.listele";
+    const tradeListOperation = erpOperations.operations?.get("disTicaret.dosya.listele");
+    const canFilterTradeParty = tradeListOperation?.allowed === true
+      && erpOperations.operations?.get("cari.listele")?.allowed === true
+      && tradeListOperation.parameters.some((parameter) => parameter.name === "counterpartyId" && parameter.in === "query" && parameter.type === "guid");
     const assignmentListOperation = query.operation === "duranVarlik.zimmet.liste"
       ? erpOperations.operations?.get(query.operation) : undefined;
     const filters: ResolvedFilter[] = parseFilterEntries(props.filters)
+      .filter((spec) => !isTradeFilter || spec.key !== "counterpartyId" || canFilterTradeParty)
       .filter((spec) => !requestCustomerFilter || spec.key !== "customerId" || canFilterCustomer)
       .filter((spec) => query.operation !== "duranVarlik.zimmet.liste" || !spec.param
         || ["status", "department"].includes(spec.param)
@@ -5090,6 +5127,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     runRowAction, bulkDelete, tableStatus, tabKey,
     gridFor, blockFor, cardChanges, componentErrorIds, requestCloseDialog, isDirty, startNew,
     queryAllowed: runtimeQueryAllowed,
+    operationAllowed: (operation) => erpOperations.operations?.get(operation)?.allowed === true,
     formDialog: formDialogId ? {
       id: formDialogId, hasRecord: formDialogHasRecord, recordLoading: formDialogRecordLoading, recordFailed: formDialogRecordFailed,
       open: (opener) => openDialog(formDialogId, opener),
@@ -5111,6 +5149,10 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
         renderField: assignmentStandards && filterBar.id === "suzgec" ? (field, id, value, change) =>
           ["status", "department", "category", "employmentStatus", "employeeId", "assignedFrom", "assignedTo"].includes(field.key)
             ? <AssignmentField field={field.key} id={id} label={field.label} token={token} value={value} onChange={change} options={assignmentFilterOptions} />
+            : undefined
+          : page.source === "standard" && page.code === "@foreign-trade" && !previewId && filterBar.id === "suzgec"
+          ? (field, id, value, change) => field.key === "counterpartyId"
+            ? <ForeignTradeCounterpartyFilter id={id} label={field.label} token={token} value={value} onChange={change} />
             : undefined
           : filterBar[salesRequestCustomerFilter] === true ? (field, id, value, change) => field.key === "customerId"
           ? <SalesRequestCustomerFilterField id={id} label={field.label} token={token} customerId={value} onChange={change} />
@@ -5225,7 +5267,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   };
   // Görüntüleme kipi şeridi: kayıt salt okunur; Düzenle aynı kaydı (mode parametresi olmadan) düzenleme kipinde yeniden açar.
   const movementCustomerId = customerOverview && states.kart?.rows[0]?.id === pageParams.customerId ? pageParams.customerId : null;
-  const enterRecordEdit = tabKey && runtime?.rights.update === true
+  const viewTradeEditable = page.source !== "standard" || page.code !== "@foreign-trade-case"
+    || (runtime?.operationAllowed("disTicaret.dosya.guncelle") === true && ["Draft", "Booked"].includes(String(states.kart?.rows[0]?.status)));
+  const enterRecordEdit = tabKey && runtime?.rights.update === true && viewTradeEditable
     ? () => setPageParams(tabKey, Object.fromEntries(Object.entries(pageParams).filter(([key]) => key !== VIEW_MODE_PARAM))) : undefined;
   const customerOverviewEdit: ShellAction | undefined = customerOverview && enterRecordEdit
     ? { id: "customer-overview-edit", label: "Düzenle", kind: "primary", run: enterRecordEdit } : undefined;

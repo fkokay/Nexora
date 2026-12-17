@@ -58,12 +58,12 @@ internal static partial class ForeignTradeEndpoints
                     x.OrderDate, x.CurrencyCode, x.GrandTotal, x.Status.ToString())).ToListAsync(ct));
         });
 
-        group.MapGet("/cases", async (string? q, string? direction, string? status, ClaimsPrincipal user, TenantDbContext db,
+        group.MapGet("/cases", async (string? q, string? direction, string? status, Guid? counterpartyId, ClaimsPrincipal user, TenantDbContext db,
             IPlatformPermissionAuthorizer authorizer, int page = 1, int pageSize = 50, CancellationToken ct = default) =>
         {
             if (!TryTenant(user, out var tenantId) || !await IsAllowedAsync(user, tenantId, "erp.foreign-trade.read", authorizer, ct)) return Results.Forbid();
             if (page < 1 || pageSize is < 1 or > 100) return Results.BadRequest(new { error = "Sayfa 1’den, sayfa boyutu 1–100 arasında olmalıdır." });
-            var query = Search(db.Set<ForeignTradeCase>().AsNoTracking().Where(x => x.TenantId == tenantId), q);
+            var query = WithCounterparty(Search(db.Set<ForeignTradeCase>().AsNoTracking().Where(x => x.TenantId == tenantId), q), db, tenantId, counterpartyId);
             if (!string.IsNullOrWhiteSpace(direction))
             {
                 if (!TryDirection(direction, out var parsedDirection)) return Results.BadRequest(new { error = "Dış ticaret yönü geçersiz." });
@@ -83,11 +83,11 @@ internal static partial class ForeignTradeEndpoints
 
         // Counts over every matching case (not one page): same q as the list; direction and status filters are not applied,
         // so the filter selections can show how many cases each choice holds. "/summary" never matches "/{id:guid}".
-        group.MapGet("/cases/summary", async (string? q, ClaimsPrincipal user, TenantDbContext db, IPlatformPermissionAuthorizer authorizer,
+        group.MapGet("/cases/summary", async (string? q, Guid? counterpartyId, ClaimsPrincipal user, TenantDbContext db, IPlatformPermissionAuthorizer authorizer,
             CancellationToken ct) =>
         {
             if (!TryTenant(user, out var tenantId) || !await IsAllowedAsync(user, tenantId, "erp.foreign-trade.read", authorizer, ct)) return Results.Forbid();
-            var groups = await Search(db.Set<ForeignTradeCase>().AsNoTracking().Where(x => x.TenantId == tenantId), q)
+            var groups = await WithCounterparty(Search(db.Set<ForeignTradeCase>().AsNoTracking().Where(x => x.TenantId == tenantId), q), db, tenantId, counterpartyId)
                 .GroupBy(x => new { x.Direction, x.Status }).Select(g => new { g.Key.Direction, g.Key.Status, Count = g.Count() }).ToListAsync(ct);
             int Direction(ForeignTradeDirection direction) => groups.Where(x => x.Direction == direction).Sum(x => x.Count);
             int Status(ForeignTradeStatus status) => groups.Where(x => x.Status == status).Sum(x => x.Count);
@@ -346,6 +346,18 @@ internal static partial class ForeignTradeEndpoints
     };
 
     /// <summary>The list and summary search: reference, customs reference or carrier reference.</summary>
+    // Bind by the linked order's exact company-scoped account ID, never by its display name.
+    private static IQueryable<ForeignTradeCase> WithCounterparty(IQueryable<ForeignTradeCase> query, TenantDbContext db,
+        Guid tenantId, Guid? counterpartyId)
+    {
+        if (counterpartyId is not { } partyId) return query;
+        return query.Where(item =>
+            (item.Direction == ForeignTradeDirection.Import && db.PurchaseOrders.Any(order =>
+                order.Id == item.PurchaseOrderId && order.TenantId == tenantId && order.SupplierId == partyId)) ||
+            (item.Direction == ForeignTradeDirection.Export && db.SalesOrders.Any(order =>
+                order.Id == item.SalesOrderId && order.TenantId == tenantId && order.CustomerId == partyId)));
+    }
+
     private static IQueryable<ForeignTradeCase> Search(IQueryable<ForeignTradeCase> query, string? q)
     {
         if (string.IsNullOrWhiteSpace(q)) return query;

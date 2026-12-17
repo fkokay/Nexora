@@ -51,7 +51,7 @@ public sealed class ForeignTradeSystemPagesTests
 
         var list = Op("disTicaret.dosya.listele");
         Assert.Equal(("GET", "/api/foreign-trade/cases", "list", "items"), (list.Method, list.Route, list.Result.Shape, list.Result.RowsPath));
-        Assert.Equal(new[] { "q:text", "direction:text", "status:text", "page:int", "pageSize:int" }, list.Parameters.Select(x => $"{x.Name}:{x.Type}"));
+        Assert.Equal(new[] { "q:text", "direction:text", "status:text", "counterpartyId:guid", "page:int", "pageSize:int" }, list.Parameters.Select(x => $"{x.Name}:{x.Type}"));
         Assert.Equal(new[] { "page", "pageSize", "totalCount" }, list.Result.MetaPaths);
         var codes = list.Result.Columns.Select(x => x.Code).ToArray();
         foreach (var code in new[] { "id", "referenceCode", "direction", "status", "incotermsCode", "declaredValue", "salesDeliveryId", "purchaseReceiptId",
@@ -63,7 +63,7 @@ public sealed class ForeignTradeSystemPagesTests
 
         var summary = Op("disTicaret.dosya.ozet");
         Assert.Equal(("GET", "/api/foreign-trade/cases/summary", "record"), (summary.Method, summary.Route, summary.Result.Shape));
-        Assert.Equal(new[] { "q" }, summary.Parameters.Select(x => x.Name));
+        Assert.Equal(new[] { "q", "counterpartyId" }, summary.Parameters.Select(x => x.Name));
         Assert.Equal(new[] { "totalCount", "importCount", "exportCount", "draftCount", "bookedCount", "shippedCount", "customsClearanceCount",
             "arrivedCount", "closedCount", "cancelledCount" }, summary.Result.Columns.Select(x => x.Code));
         Assert.Equal("Dosya", summary.Result.Columns[0].Label);
@@ -206,6 +206,15 @@ public sealed class ForeignTradeSystemPagesTests
         Assert.Empty(await Refs("q=IMP-B"));
         Assert.Equal(new[] { "EXP-2" }, await Refs("q=EXP&status=Shipped"));
         Assert.Equal(new[] { "IMP-1" }, await Refs("direction=Import"));
+        var selectedSupplier = await client.GetFromJsonAsync<JsonElement>($"/api/foreign-trade/cases?counterpartyId={Supplier}&pageSize=1");
+        Assert.Equal(1, Int(selectedSupplier, "totalCount"));
+        Assert.Equal("IMP-1", Str(Assert.Single(selectedSupplier.GetProperty("items").EnumerateArray()), "referenceCode"));
+        Assert.Empty(await Refs($"counterpartyId={Supplier}&pageSize=1&page=2"));
+        Assert.Equal(new[] { "EXP-2" }, await Refs($"q=LOJ&direction=Export&status=Shipped&counterpartyId={Customer}"));
+        Assert.Empty(await Refs($"counterpartyId={Supplier}&direction=Export"));
+        Assert.Empty(await Refs($"counterpartyId={Guid.NewGuid()}"));
+        var selectedSummary = await client.GetFromJsonAsync<JsonElement>($"/api/foreign-trade/cases/summary?counterpartyId={Customer}");
+        Assert.Equal((2, 0, 2), (Int(selectedSummary, "totalCount"), Int(selectedSummary, "importCount"), Int(selectedSummary, "exportCount")));
 
         var row = (await client.GetFromJsonAsync<JsonElement>("/api/foreign-trade/cases?q=IMP-1")).GetProperty("items")[0];
         Assert.Equal(("PO-OLD", "Tedarik GmbH", "DE → TR", "2026-11-03", "2026-11-20"),
@@ -293,7 +302,7 @@ public sealed class ForeignTradeSystemPagesTests
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title)
     {
         var standard = SystemPageStandards.All[key];
-        Assert.Equal((key == "foreign-trade" ? 5 : 4, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
+        Assert.Equal((key == "foreign-trade" ? 6 : 4, "preview", title, "Dış Ticaret"), (standard.Version, standard.Stage, standard.Title, standard.Module));
         Assert.True(TenantCustomPageSchema.Validate(standard.DefinitionJson, out var error), error);
         Assert.All(standard.Items, x => Assert.True(x.Since <= standard.Version && x.Since >= 1 && x.Label.Length is > 0 and <= 80, x.Key));
         var operations = Definition(key)["queries"]!.AsArray().OfType<JsonObject>().Select(x => (string)x["operation"]!).ToArray();
@@ -310,7 +319,7 @@ public sealed class ForeignTradeSystemPagesTests
         Assert.True(TenantScreenViewEndpoints.TryGetCatalogFields("foreign-trade-files", out var fields));
         Assert.Equal(fields.Where(x => x.Key != "actions").Select(x => x.Key), view.Fields.Keys);
         var table = Props(key, "liste");
-        Assert.Equal(("server", 50, "id", "acDugmesi"), ((string)table["paging"]!, (int)table["pageSize"]!, (string)table["openParam"]!, (string)table["rowOpenAction"]!));
+        Assert.Equal(("server", 50, "id", "goruntuleDugmesi"), ((string)table["paging"]!, (int)table["pageSize"]!, (string)table["openParam"]!, (string)table["rowOpenAction"]!));
         Assert.Equal(new[] { "referenceCode", "direction", "orderCode", "counterpartyName", "route", "incotermsCode", "shipDate", "arrivalDate", "status" }, Strings(table["columns"]));
         var bar = Props(key, "komutlar");
         Assert.Equal("{{dosyalar.meta.totalCount}}", (string)bar["titleCount"]!);
@@ -324,6 +333,9 @@ public sealed class ForeignTradeSystemPagesTests
             ((string)Props(key, "acDugmesi")["pageCode"]!, (string)Props(key, "acDugmesi")["disabledReason"]!));
         Assert.Equal(("{{suzgec.q}}", "{{suzgec.direction}}", "{{suzgec.status}}"), (Binding(key, "dosyalar", "q"), Binding(key, "dosyalar", "direction"), Binding(key, "dosyalar", "status")));
         Assert.Equal("{{suzgec.q}}", Binding(key, "ozet", "q"));
+        Assert.Equal("{{suzgec.counterpartyId}}", Binding(key, "dosyalar", "counterpartyId"));
+        Assert.Equal("{{suzgec.counterpartyId}}", Binding(key, "ozet", "counterpartyId"));
+        Assert.Equal(new[] { "id={{liste.seciliSatir.id}}", "mode=view" }, Strings(Props(key, "goruntuleDugmesi")["params"]));
         Assert.Equal(new[] { "{{ozet.rows[0].totalCount}}", "{{ozet.rows[0].shippedCount}}", "{{ozet.rows[0].arrivedCount}}", "{{ozet.rows[0].closedCount}}" },
             new[] { "toplamGostergesi", "sevktekiGostergesi", "ulastiGostergesi", "kapandiGostergesi" }.Select(x => (string)Props(key, x)["value"]!));
         Assert.Equal("Önce dosyayı açıp planlanan sevk tarihi, beyan değeri ve Incoterms girin", (string)Props(key, "sevkDugmesi")["disabledReason"]!);

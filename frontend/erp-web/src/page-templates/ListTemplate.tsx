@@ -88,13 +88,14 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       return !!input && !isHiddenInput(input) && filterControlVisible(input);
     })));
   const visibleMetrics = indicators.filter(filterControlVisible);
+  const tradeCases = workspaceKind === "standard-list" && screenKey === "foreign-trade";
   const explicitReport = screenKey === "customer-ledger" || screenKey === "finance-trial-balance";
   const metricFilters = workspaceKind === "standard-list" && !explicitReport && screenKey !== "sales-deliveries"
     ? visibleMetrics.filter((item) => typeof item.props?.filterInput === "string" && typeof item.props.filterValue === "string" && item.props.filterValue !== "") : [];
   // Keep report- and workflow-relevant information without reinstating summary cards.
   // The reference screens already have their intended lean presentation.
   const metricTotals = workspaceKind === "standard-list" && !explicitReport && !reportTotals
-    && screenKey !== "inventory-stock-movements" && screenKey !== "crm-opportunities" && screenKey !== "sales-deliveries"
+    && !tradeCases && screenKey !== "inventory-stock-movements" && screenKey !== "crm-opportunities" && screenKey !== "sales-deliveries"
     ? visibleMetrics.filter((item) => !metricFilters.includes(item)) : [];
   const hasSidebarFilters = hasSidebarFields || (useStandardWorkspace && hasInlineFilters) || metricFilters.length > 0;
   const sidebarInputIds = useStandardWorkspace ? aboveControls.flatMap((control) =>
@@ -108,7 +109,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 880px)").matches);
   const showDetail = !workspace && !!detail && detailOpen;
   const drawAboveControl = (item: C) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>;
-  const footerRefresh = workspace ? actions.find((action) => action.command === "refresh") : undefined;
+  const footerRefresh = workspace && !tradeCases ? actions.find((action) => action.command === "refresh") : undefined;
   useFillHeight(listRef, !workspace && mode !== "cards" && !stacked);
   useListWorkspaceHeight(workspaceRef, workspace);
   const main = <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
@@ -141,7 +142,7 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
         {spanToolbar && drawToolbar(toolbar)}
         {hasSidebarFilters && <aside className="list-workspace-filters" id={filterId} aria-label="Filtre paneli" hidden={!filtersOpen}>
           <div className="list-workspace-filter-header">
-            <h2>Filtre</h2>
+            <h2>{tradeCases ? "Filtreler" : "Filtre"}</h2>
             {reset && <FilterResetButton {...reset} />}
           </div>
           {useStandardWorkspace && hasInlineFilters && <div className="list-workspace-extra-filters">

@@ -66,7 +66,11 @@ function respond(url: string, method: string, body?: string): unknown {
   const [path] = url.split('?');
   const byId = (value: string) => rows().find((row) => row.id === value);
   if (method === 'GET') {
-    if (path === '/api/foreign-trade/cases') return { items: rows(), page: 1, pageSize: 50, total: 9, totalCount: 9 };
+    if (path === '/api/customers') return { items: [{ id: id(81), code: 'C-81', name: 'Renova Ambalaj A.Ş.' }], totalCount: 1 };
+    if (path === '/api/foreign-trade/cases') {
+      const items = query(url).get('counterpartyId') === id(81) ? rows().slice(0, 1) : rows();
+      return { items, page: 1, pageSize: 50, total: items.length, totalCount: items.length };
+    }
     if (path === '/api/foreign-trade/cases/summary') return summary;
     const docs = /^\/api\/foreign-trade\/cases\/([^/]+)\/inventory-documents$/.exec(path);
     if (docs) return documents;
@@ -228,6 +232,23 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     await waitFor(() => expect(gets('/api/foreign-trade/cases/summary').some((call) => query(call.url).get('q') === 'MSKU')).toBe(true), T);
   });
 
+  it('uses the exact Cari ID in server list requests and clears it with reset', async () => {
+    setup();
+    await cell("EXP-001");
+    const filters = screen.getByRole("complementary", { name: "Filtre paneli" });
+    fireEvent.click(await within(filters).findByRole("button", { name: "Cari" }, T));
+    const dialog = await screen.findByRole("dialog", { name: "Cari seç" }, T);
+    const pickerSearch = within(dialog).getByRole("searchbox");
+    fireEvent.change(pickerSearch, { target: { value: "C-81" } });
+    fireEvent.click(await within(dialog).findByRole("option", { name: /C-81.*Renova/ }, T));
+    await waitFor(() => expect(query(gets("/api/foreign-trade/cases").at(-1)!.url).get("counterpartyId")).toBe(id(81)), T);
+    await waitFor(() => expect(screen.queryByText("IMP-003")).toBeNull(), T);
+    fireEvent.click(within(filters).getByRole("button", { name: /sıfırla/i }));
+    await cell("IMP-003");
+    expect(query(gets("/api/foreign-trade/cases").at(-1)!.url).has("counterpartyId")).toBe(false);
+    expect(writes()).toHaveLength(0);
+  });
+
   it('İthalat dosyası and İhracat dosyası open the case card with a fixed direction', async () => {
     setup();
     await cell('EXP-001');
@@ -240,7 +261,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     expect(navigations[1]).toMatchObject({ page: 'foreign-trade-case', params: { direction: 'Export' } });
   });
 
-  it('Aç and a row double click open the card with id; a shipped case cannot be opened', async () => {
+  it('Düzenle opens editable cases and Görüntüle opens every stage read-only', async () => {
     setup();
     await select('EXP-001', 1);
     await ready('open');
@@ -250,19 +271,22 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     pickRow(rowOf('IMP-003'));
     fireEvent.doubleClick(rowOf('IMP-003'));
     await waitFor(() => expect(navigations).toHaveLength(2), T);
-    expect(navigations[1]).toMatchObject({ page: 'foreign-trade-case', params: { id: id(3) } });
+    expect(navigations[1]).toMatchObject({ page: 'foreign-trade-case', params: { id: id(3), mode: 'view' } });
 
     await select('EXP-004', 4);
     await waitFor(() => expect(command('open').getAttribute('aria-disabled')).toBe('true'), T);
     fireEvent.mouseEnter(command('open'));
     await screen.findByText(/Yalnız Taslak ve Planlandı dosyalar düzenlenebilir/, {}, T);
+    await ready('view');
+    fireEvent.click(command('view'));
+    await waitFor(() => expect(navigations[2]).toMatchObject({ page: 'foreign-trade-case', params: { id: id(4), mode: 'view' } }), T);
     expect(screen.getByRole('toolbar', { name: /^İşlemler/ }).querySelector('[data-command="delete"]')).toBeNull();
   });
 
-  it('shows the next stage step directly and keeps later stages in İşlemler', async () => {
+  it('keeps the next stage and later workflow actions in İşlemler', async () => {
     setup();
     await select('EXP-001', 1);
-    expect(await screen.findByRole('button', { name: /Planlandı aşamasına geçir/ }, T)).toBeTruthy();
+    expect(await enabledItem(/Planlandı aşamasına geçir/)).toBeTruthy();
     closeMenu();
     await namesWhen((names) => {
       expect(names.some((name) => name.includes('İptal et'))).toBe(true);
@@ -289,7 +313,7 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     await waitFor(() => expect(gets('/api/foreign-trade/cases/summary')).toHaveLength(1), T);
     const lists = gets('/api/foreign-trade/cases').length;
     const records = gets(`/api/foreign-trade/cases/${id(1)}`).length;
-    fireEvent.click(screen.getByRole('button', { name: /Planlandı aşamasına geçir/ }));
+    fireEvent.click(await enabledItem(/Planlandı aşamasına geçir/));
     await waitFor(() => expect(writes()).toHaveLength(1), T);
     expect(writes()[0]).toMatchObject({ method: 'POST', url: `/api/foreign-trade/cases/${id(1)}/transition` });
     expect(JSON.parse(writes()[0].body!)).toEqual({ status: 'Booked' });
