@@ -29,3 +29,20 @@
 .mwb-operation-dialog::backdrop { background: color-mix(in srgb, var(--nx-text) 35%, transparent); }
 .mwb-operation-dialog .mwb-dialog { box-sizing: border-box; width: 100%; box-shadow: none; }
 .mwb-operation-dialog .mwb-dialog-actions { flex-wrap: wrap; }
+
+/* Operation queue is a native workspace; its existing range controls sit in the common filter lane. */
+.operation-queue-filters { display: grid; min-width: 0; gap: 10px; }
+.operation-queue-filters label { display: grid; min-width: 0; gap: 4px; color: var(--nx-muted); font-size: 12px; font-weight: 600; }
+.operation-queue-filters :is(input, select) { inline-size: 100%; min-inline-size: 0; min-height: 36px; border: 1px solid var(--nx-border); border-radius: 7px; background: var(--nx-surface); color: var(--nx-text); padding: 0 8px; font: inherit; }
+
+.manufacturing-operations .list-workspace { --list-workspace-filter-width: 224px; }
+#root .app-shell .manufacturing-operations .nx-page-heading .list-workspace-search > input[type="search"] {
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  padding-inline: 0;
+}
+@media (max-width: 600px) {
+  #root .manufacturing-operations .nx-summary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #root .manufacturing-operations .nx-summary-item { min-width: 0; }
+}

@@ -48,11 +48,39 @@ describe("manufacturing workbench pages",()=>{
     const grid=screen.getByRole("table",{name:"Operasyon kuyruğu kayıtları"}).closest(".advanced-grid") as HTMLElement;
     const filters=screen.getByRole("group",{name:"Operasyon kuyruğu süzgeçleri"});
     expect(grid.classList.contains("advanced-grid")).toBe(true);
-    expect(filters.classList.contains("nx-filter-panel")).toBe(true);
+    expect(filters.closest(".list-workspace-filters")).not.toBeNull();
+    const workspace = grid.closest(".native-list-page");
+    expect(workspace).not.toBeNull();
+    expect(workspace?.querySelectorAll(".advanced-grid")).toHaveLength(1);
     expect(container.querySelector(".nx-summary-row")!.compareDocumentPosition(filters)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(grid).getByRole("button",{name:"Başlat"}));
     await waitFor(()=>expect(calls.filter(x=>x.url.startsWith("/api/manufacturing/operations")).length).toBeGreaterThanOrEqual(2));
     expect(calls.some(x=>x.method==="POST"&&x.url==="/api/manufacturing/orders/order1/operations/op1/start")).toBe(true);
+  });
+  it("uses a single searchable shared grid without changing the default queue order or blocked actions", async () => {
+    operationRows = [
+      row("Planned", { id: "op-locked", orderCode: "UE-LOCK", productName: "İmalat seti", canStart: false, startBlockedReason: "Önceki operasyon bitmedi." }),
+      row("InProgress", { id: "op-progress", orderCode: "UE-PROGRESS", productName: "Kesim seti", canComplete: false }),
+      row("Completed", { id: "op-completed", orderCode: "UE-DONE" }),
+    ];
+    render(<OperationsPage token="token" onNavigate={() => {}} />);
+    const table = await screen.findByRole("table", { name: "Operasyon kuyruğu kayıtları" });
+    await within(table).findByText("UE-LOCK");
+    expect(within(table).getAllByRole("button", { name: /UE-/ }).map(button => button.textContent)).toEqual(["UE-LOCK", "UE-PROGRESS", "UE-DONE"]);
+    const start = within(table).getByRole("button", { name: "Başlat" }) as HTMLButtonElement;
+    const complete = within(table).getByRole("button", { name: "Tamamla" }) as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    expect(start.title).toBe("Önceki operasyon bitmedi.");
+    expect(complete.disabled).toBe(true);
+    fireEvent.click(start); fireEvent.click(complete);
+    const search = screen.getByRole("searchbox", { name: "Kuyrukta ara" }) as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "İMALAT ue-lock" } });
+    expect(within(table).queryByText("UE-PROGRESS")).toBeNull();
+    expect(within(table).getByText("UE-LOCK")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Filtreler" })).getByRole("button", { name: "Sıfırla" }));
+    expect(search.value).toBe("");
+    expect(within(table).getByText("UE-DONE")).toBeTruthy();
+    expect(calls.filter(call => call.method !== "GET")).toEqual([]);
   });
   it("submits the completion dialog fields in the existing request shape",async()=>{
     operationRows=[row("InProgress")]; render(<OperationsPage token="token" onNavigate={()=>{}}/>);
