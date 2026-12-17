@@ -48,6 +48,29 @@ async function choose(name: string, option: string) {
 }
 
 describe("Inventory report workspaces", () => {
+  it("shows both stock lines of a transfer and searches by stock code without duplicating receipts", async () => {
+    const common = { id: "transfer-1", code: "TRF-2026-001", transferDate: "2026-12-18", sourceWarehouseName: "Merkez", targetWarehouseName: "Sevkiyat" };
+    const lines = [
+      { ...common, lineId: "out-1", stockCode: "HM-061", stockName: "Paslanmaz Nozul", quantity: 12, unitCode: "EA", enteredQuantity: 1, enteredUnitCode: "KOLI" },
+      { ...common, lineId: "out-2", stockCode: "HM-072", stockName: "Montaj Rondelası", quantity: 2.125, unitCode: "KG" },
+    ];
+    installApi(path => {
+      const q = new URL(path, "https://fixture.invalid").searchParams.get("q");
+      const rows = lines.filter(line => !q || line.stockCode.includes(q));
+      return { rows, total: rows.length };
+    });
+    render(<InventoryReportsPage token="token" kind="transfer" />, { wrapper: CommandProvider });
+    const nozzle = await screen.findByText("Paslanmaz Nozul");
+    expect(within(nozzle.closest("tr")!).getByText("EA")).toBeTruthy();
+    expect(within(nozzle.closest("tr")!).getByText("KOLI")).toBeTruthy();
+    expect(screen.getAllByText("TRF-2026-001")).toHaveLength(2);
+    expect(screen.getByText("2,125")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Stok veya transfer ara" }), { target: { value: "HM-072" } });
+    await waitFor(() => expect(screen.queryByText("Paslanmaz Nozul")).toBeNull());
+    expect(await screen.findByText("Montaj Rondelası")).toBeTruthy();
+    expect(latestReport()?.[0]).toMatch(/q=HM-072$/);
+  });
+
   it.each([
     ["balance", "Depo Bazlı Stok Bakiyesi", 7],
     ["movement", "Stok Hareket Özeti", 6],
