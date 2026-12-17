@@ -139,7 +139,12 @@ describe('Kur ve değerleme (characterization)', () => {
     const reset = within(filters).getByRole<HTMLButtonElement>('button', { name: 'Sıfırla' });
     expect(reset.disabled).toBe(true);
     expect(screen.queryByText('Arşiv banka kuru')).toBeNull();
-    fireEvent.click(within(filters).getByRole('button', { name: /^Tüm geçmiş/ }));
+    const filter = within(filters).getByRole<HTMLSelectElement>('combobox', { name: 'Kur geçmişi' });
+    expect(Array.from(filter.options, option => option.textContent)).toEqual(['Son kurlar (2)', 'Tüm geçmiş (3)', 'Elle girilen (2)']);
+    fireEvent.change(filter, { target: { value: 'manual' } });
+    expect(screen.getByText('Arşiv banka kuru')).toBeTruthy();
+    expect(screen.queryByText('TCMB satış')).toBeNull();
+    fireEvent.change(filter, { target: { value: 'all' } });
     const rateSearch = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Kur ara' });
     fireEvent.change(rateSearch, { target: { value: 'Arşiv' } });
     expect(screen.getByText('Arşiv banka kuru')).toBeTruthy();
@@ -153,6 +158,7 @@ describe('Kur ve değerleme (characterization)', () => {
     expect(screen.getByText('Arşiv banka kuru')).toBeTruthy();
     fireEvent.click(within(screen.getByRole('complementary', { name: 'Filtre' })).getByRole('button', { name: 'Sıfırla' }));
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Kur ara' }).value).toBe('');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Kur geçmişi' }).value).toBe('latest');
     expect(screen.queryByText('Arşiv banka kuru')).toBeNull();
     await showTab('Değerleme fişleri');
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Değerleme fişi ara' }).value).toBe('bulunamaz');

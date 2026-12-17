@@ -62,6 +62,7 @@
 #root .fx-settings-page .fx-workspace-exposure { flex-wrap: wrap; }
 #root .fx-settings-page .fx-rate-filter-group { display: grid; gap: 6px; }
 #root .fx-settings-page .fx-rate-filter-group > span { font-weight: 600; }
+#root .fx-settings-page .fx-rate-filter-group select { width: 100%; min-width: 0; height: var(--nx-control-h); }
 #root .fx-settings-page .fx-workspace-footer .fx-workspace-tcmb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #root .fx-settings-page .fx-workspace-tabpanel .nx-def.fh-def { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
 #root .fx-settings-page .fx-workspace-tabpanel .nx-def-list { align-self: stretch; padding: 0; gap: 0; }

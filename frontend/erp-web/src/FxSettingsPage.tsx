@@ -4,7 +4,6 @@ import { api, localDateString } from "./erpApi";
 import AdvancedDataGrid, { type GridExportActions } from "./AdvancedDataGrid";
 import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
 import { screenViewGridDefaults } from "./screenViewGridLayout";
-import { ListChipGroup } from "./list-page/ListToolbar";
 import { DefinitionEmptyPane, DefinitionLayout } from "./list-page/DefinitionLayout";
 import { NativeListSearch, NativeListWorkspace } from "./list-page/NativeListWorkspace";
 import { PageCommandsSlot } from "./commands/PageCommandsSlot";
@@ -658,19 +657,14 @@ export default function FxSettingsPage({ token, role }: { token: string; role: s
           open: rateFiltersOpen,
           leadingToggle: () => setRateFiltersOpen((open) => !open),
           reset: { label: "Sıfırla", enabled: filter !== "latest" || !!query, run: () => { setFilter("latest"); setQuery(""); } },
-          content: <div className="fx-rate-filter-group">
+          content: <label className="fx-rate-filter-group">
             <span>Kur geçmişi</span>
-            <ListChipGroup
-              label="Kur filtresi"
-              value={filter}
-              onChange={(value) => value && setFilter(value as RateFilter)}
-              options={[
-                { value: "latest", label: "Son kurlar", count: latestRates.length },
-                { value: "all", label: "Tüm geçmiş", count: rates.length },
-                { value: "manual", label: "Elle girilen", count: manualRates.length },
-              ]}
-            />
-          </div>,
+            <select value={filter} onChange={(event) => setFilter(event.target.value as RateFilter)}>
+              <option value="latest">Son kurlar ({latestRates.length.toLocaleString("tr-TR")})</option>
+              <option value="all">Tüm geçmiş ({rates.length.toLocaleString("tr-TR")})</option>
+              <option value="manual">Elle girilen ({manualRates.length.toLocaleString("tr-TR")})</option>
+            </select>
+          </label>,
         } : undefined}
         notices={<>
           <div className="fx-workspace-base">
