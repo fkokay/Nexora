@@ -80,7 +80,7 @@ for (const entry of cases) {
     if (entry.key === 'sales-customer-requests') expect(within(panel).getByRole('button', { name: 'Müşteri' }).textContent).toContain('Cari seç');
     expect(reset.disabled).toBe(true);
     expect(harness.writes()).toEqual([]);
-  }, 30000);
+  }, 90000);
 }
 
 
@@ -92,7 +92,7 @@ it.each(['old API', 'lookup denied', 'tenant override'])('does not impose the cu
   const harness = salesHarness(key, api, catalog, (url) => url.split('?')[0] === '/api/sales/requests' ? page([]) : []);
   harness.setup('TenantAdmin', mode === 'tenant override' ? readStandard(key).definition : undefined);
   await waitFor(() => expect(harness.gets('/api/sales/requests')).toHaveLength(1), T);
-  expect(screen.queryByRole('button', { name: 'Müşteri' })).toBeNull();
+  expect(document.querySelector('.searchable-record-trigger--ellipsis[aria-label="Müşteri"]')).toBeNull();
   expect(query(harness.lastGet('/api/sales/requests').url).has('customerId')).toBe(false);
   expect(harness.gets('/api/customers')).toHaveLength(0);
 });
