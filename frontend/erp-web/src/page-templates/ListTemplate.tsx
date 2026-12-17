@@ -28,7 +28,7 @@ const inputIds = (component: Component) => Array.isArray(component.props?.inputs
  * Detay yeri kart grubu da olabilir (aynı yerde çizilir). Yalnız gizli girişler taşıyan `above` / `below` sarmalayıcı çizmez (girişler yine
  * kapsamda kalsın diye çizicisinden geçer). Pencereler gövdenin sonunda çizilir; kapalı pencere bir şey çizmez.
  */
-export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, titleControls, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false, dockGridExcel = false }: {
+export function ListTemplate<C extends Component>({ layout, render, title, count, actions, detailOpen, notices, commands, screenKey, headerSearch, titleControls, workspaceKind, filtersRequired = false, hasFilterFields, isFilterControlVisible, filterReset, reportTotals, recordFacts, fullWidthToolbar = false, dockGridExcel = false, treeView = false }: {
   layout: ListLayout<C>; render: (component: C, isDetail?: boolean) => ReactNode; title: string; count: number | null;
   actions: ShellAction[]; detailOpen: boolean; notices?: ReactNode;
   /** Sayfanın komut çubuğu varken kabuğun "⋯" menüsü (bkz. `ShellCommandsProps`). */
@@ -47,15 +47,17 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   fullWidthToolbar?: boolean;
   /** Keep the shared table (including on narrow screens) and place its Excel beside Filter. */
   dockGridExcel?: boolean | "end";
+  /** Render an independent tree surface rather than the list/grid frame. */
+  treeView?: boolean;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const filterId = useId();
-  const responsiveMode = useListMode(listRef);
+  const responsiveMode = useListMode(listRef, !treeView);
   const mode = dockGridExcel ? "full" : responsiveMode;
   const [excelHost, setExcelHost] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
-  const stacked = useListMode(mainRef) !== "full";
+  const stacked = useListMode(mainRef, !treeView) !== "full";
   const draw = (component: C) => render(component);
   const striped = layout.list.props?.striped === true;
   // `hideOnMobile`: kart kipinde (dar kutu) bileşen çizilmez.
@@ -118,12 +120,12 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
   const drawAboveControl = (item: C) => <div key={item.id} data-component={item.id} className={`list-template-above-control${item.type === "formCard" ? " is-form-card" : ""}`}>{draw(item)}</div>;
   const footerRefresh = workspace && !tradeCases ? actions.find((action) => action.command === "refresh") : undefined;
   useFillHeight(listRef, !workspace && mode !== "cards" && !stacked);
-  useListWorkspaceHeight(workspaceRef, workspace);
-  const main = <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
+  useListWorkspaceHeight(workspaceRef, workspace && !treeView);
+  const drawMain = () => <div ref={mainRef} className={`list-template-main${showDetail && detail ? " has-detail" : ""}${stacked ? " is-stacked" : ""}`}>
         <div ref={listRef} data-list-mode={mode} className={`list-template-list${!showDetail || !detail ? " is-full-width" : ""}${striped ? " is-striped" : ""}`}><ShellSearchContext.Provider value={layout.filters?.props?.search === true}><ListModeContext.Provider value={mode}><ListWorkspaceRefreshContext.Provider value={footerRefresh}><ListGridExcelContext.Provider value={dockGridExcel ? excelHost : null}>{render(layout.list)}</ListGridExcelContext.Provider></ListWorkspaceRefreshContext.Provider></ListModeContext.Provider></ShellSearchContext.Provider></div>
         {showDetail && detail && <div className="list-template-detail">{render(detail, true)}</div>}
       </div>;
-  const drawToolbar = (toolbar?: ReactNode) => <div className="list-workspace-commands">
+  const drawToolbar = (toolbar?: ReactNode) => <div className={treeView ? "nx-category-tree-tools" : "list-workspace-commands"}>
     {hasSidebarFilters && <span className="list-workspace-filter-lane" role="group" aria-label="Filtre"><button className="list-workspace-filter-toggle" type="button" aria-label="Filtre paneli"
       title="Filtre paneli" aria-expanded={filtersOpen} aria-controls={filterId} aria-description={filterCountDescription(reset?.count)} onClick={() => setFiltersOpen((open) => !open)}>
       <WorkspaceFilterGlyph count={reset?.count} />
@@ -133,6 +135,19 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
     {dockGridExcel === "end" && <div className="list-workspace-grid-excel" ref={setExcelHost} />}
   </div>;
   const spanToolbar = fullWidthToolbar && hasSidebarFilters;
+  const drawSidebar = () => hasSidebarFilters ? <aside className={treeView ? "list-workspace-filters nx-category-tree-filters" : "list-workspace-filters"} id={filterId} aria-label="Filtre paneli" hidden={!filtersOpen}>
+    <div className="list-workspace-filter-header">
+      <h2>{tradeCases ? "Filtreler" : "Filtre"}</h2>
+      {reset && <FilterResetButton {...reset} />}
+    </div>
+    {useStandardWorkspace && hasInlineFilters && <div className="list-workspace-extra-filters">
+      {aboveControls.map(drawAboveControl)}
+    </div>}
+    {hasSidebarFields && filters && <div className="list-template-filters">{draw(filters)}</div>}
+    {metricFilters.length > 0 && <div className="list-workspace-metric-filters" role="group" aria-label="Hızlı filtreler">
+      <InlineListMetricContext.Provider value>{metricFilters.map(draw)}</InlineListMetricContext.Provider>
+    </div>}
+  </aside> : null;
   const drawBody = (toolbar?: ReactNode) => <>
       {notices}
       {drawsSomething(remainingAbove) ? <div className="list-template-above">{remainingAbove.map(draw)}</div> : remainingAbove.map(draw)}
@@ -147,29 +162,23 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       </div>}
       {afterControlAlerts.length > 0 && <div className="list-template-above list-template-after-controls">{afterControlAlerts.map(draw)}</div>}
       {filters && !workspace && !aboveControlsWithFilters && <div className="list-template-filters">{draw(filters)}</div>}
-      {workspace ? <div className="list-workspace" ref={workspaceRef} style={workspaceLeadingLaneStyle} data-filters-open={hasSidebarFilters && filtersOpen} data-full-width-toolbar={spanToolbar || undefined}>
+      {treeView ? <div className="nx-category-tree-workspace">
+        {drawToolbar(toolbar)}
+        <div className="nx-category-tree-body">
+          {drawSidebar()}
+          {render(layout.list)}
+        </div>
+      </div> : workspace ? <div className="list-workspace" ref={workspaceRef} style={workspaceLeadingLaneStyle} data-filters-open={hasSidebarFilters && filtersOpen} data-full-width-toolbar={spanToolbar || undefined}>
         {spanToolbar && drawToolbar(toolbar)}
-        {hasSidebarFilters && <aside className="list-workspace-filters" id={filterId} aria-label="Filtre paneli" hidden={!filtersOpen}>
-          <div className="list-workspace-filter-header">
-            <h2>{tradeCases ? "Filtreler" : "Filtre"}</h2>
-            {reset && <FilterResetButton {...reset} />}
-          </div>
-          {useStandardWorkspace && hasInlineFilters && <div className="list-workspace-extra-filters">
-            {aboveControls.map(drawAboveControl)}
-          </div>}
-          {hasSidebarFields && filters && <div className="list-template-filters">{draw(filters)}</div>}
-          {metricFilters.length > 0 && <div className="list-workspace-metric-filters" role="group" aria-label="Hızlı filtreler">
-            <InlineListMetricContext.Provider value>{metricFilters.map(draw)}</InlineListMetricContext.Provider>
-          </div>}
-        </aside>}
+        {drawSidebar()}
         <div className="list-workspace-results">
           {!spanToolbar && drawToolbar(toolbar)}
-          {main}
+          {drawMain()}
           {reportTotals ?? (metricTotals.length > 0 && <div className="list-workspace-metric-totals" role="group" aria-label="Liste özeti">
             <InlineListMetricContext.Provider value>{metricTotals.map(draw)}</InlineListMetricContext.Provider>
           </div>)}
         </div>
-      </div> : main}
+      </div> : drawMain()}
       {drawsSomething(below) ? <div className="list-template-below">{below.map(draw)}</div> : below.map(draw)}
       {recordFacts}
       {layout.dialogs.map(draw)}
@@ -203,9 +212,9 @@ export function ListTemplate<C extends Component>({ layout, render, title, count
       action.command === "hareketlerDugmesi" ? History : null;
     return Icon ? { ...action, icon: <Icon size={15} className="page-shell-action-icon" aria-hidden="true" /> } : action;
   }) : inlineActions;
-  return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={workspace || undefined} data-foreign-trade-case-list={tradeCases || undefined}>
+  return <div className="list-template" data-level={templateLevel(layout)} data-list-workspace={(workspace && !treeView) || undefined} data-foreign-trade-case-list={tradeCases || undefined}>
     <PageShell title={title} crumbs={[]} count={workspace ? null : count} titleAside={titleControls || titleBadges.length > 0 ? <>{titleBadges.length > 0 && <span className="list-template-title-badges">{titleBadges.map(draw)}</span>}{titleControls}</> : undefined} actions={workspaceActions} {...shellCommands}
-      headerContent={headerSearch} groupedWorkspaceMenu={workspaceKind === "standard-list" ? undefined : workspace ? workspaceKind : undefined} renderBody={workspace ? drawBody : undefined}>{!workspace && drawBody()}
+      headerContent={headerSearch} groupedWorkspaceMenu={workspaceKind === "standard-list" ? undefined : workspace ? workspaceKind : undefined} toolbarLayoutKey={treeView ? "tree" : "list"} renderBody={workspace || treeView ? drawBody : undefined}>{!workspace && !treeView && drawBody()}
     </PageShell>
   </div>;
 }

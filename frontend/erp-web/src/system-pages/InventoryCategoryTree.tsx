@@ -47,14 +47,21 @@ function visibleForest(rows: readonly Row[], matches: readonly Row[]) {
   return { nodes, roots, exact };
 }
 
-export function InventoryCategoryTree({ source, filtered, selection, select, actions, status }: {
-  source: QueryState; filtered: QueryState; selection?: Row | null; select: (row: Row) => void;
-  actions: RowAction[]; status?: { tone: string; text: string } | null;
-}) {
-  const refs = useRef(new Map<string, HTMLDivElement>());
-  const [active, setActive] = useState<string | null>(asId(selection?.id));
+export function useInventoryCategoryTreeState() {
+  const [active, setActive] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [filteredClosed, setFilteredClosed] = useState<{ matches: readonly Row[]; ids: ReadonlySet<string> }>();
+  return { active, setActive, expanded, setExpanded, filteredClosed, setFilteredClosed };
+}
+
+export type InventoryCategoryTreeState = ReturnType<typeof useInventoryCategoryTreeState>;
+
+export function InventoryCategoryTree({ source, filtered, selection, select, actions, status, state }: {
+  source: QueryState; filtered: QueryState; selection?: Row | null; select: (row: Row) => void;
+  actions: RowAction[]; status?: { tone: string; text: string } | null; state: InventoryCategoryTreeState;
+}) {
+  const refs = useRef(new Map<string, HTMLDivElement>());
+  const { active, setActive, expanded, setExpanded, filteredClosed, setFilteredClosed } = state;
   const { nodes, roots, exact } = useMemo(() => visibleForest(source.rows, filtered.rows), [source.rows, filtered.rows]);
   const searching = source.rows !== filtered.rows;
   const isOpen = (id: string) => searching ? !(filteredClosed?.matches === filtered.rows && filteredClosed.ids.has(id)) : expanded.has(id);
@@ -80,7 +87,8 @@ export function InventoryCategoryTree({ source, filtered, selection, select, act
     if (isOpen(node.id)) for (let i = node.childIds.length - 1; i >= 0; i--)
       stack.push({ id: node.childIds[i], depth: next.depth + 1, pos: i + 1, size: node.childIds.length });
   }
-  const activeId = visible.some(({ node }) => node.id === active) ? active : visible[0]?.node.id;
+  const activeId = visible.some(({ node }) => node.id === active) ? active
+    : visible.find(({ node }) => node.id === selection?.id)?.node.id ?? visible[0]?.node.id;
   const picked = visible.find(({ node }) => node.id === selection?.id)?.node;
   const pickedActions = picked && actions.filter((action) => action.visible(picked.row));
   const move = (id: string | undefined) => { if (id) { setActive(id); refs.current.get(id)?.focus(); } };

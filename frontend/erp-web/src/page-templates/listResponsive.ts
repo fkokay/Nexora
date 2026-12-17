@@ -46,11 +46,11 @@ export function visibleColumns(columns: string[], mode: ListMode): string[] {
   return mode === "narrow" ? columns.slice(0, NARROW_COLUMN_LIMIT) : columns;
 }
 
-export function useListMode(ref: RefObject<HTMLElement | null>): ListMode {
+export function useListMode(ref: RefObject<HTMLElement | null>, enabled = true): ListMode {
   const [mode, setMode] = useState<ListMode>("full");
   useLayoutEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!enabled || !element) return;
     // İlk boyamadan önce ölç: dar ekran önce tam tabloyu çizip sıçramasın. Yerleşimi olmayan (0 genişlik) öğede "full" kalır.
     const initial = element.getBoundingClientRect().width;
     if (initial > 0) setMode(listMode(initial));
@@ -62,6 +62,6 @@ export function useListMode(ref: RefObject<HTMLElement | null>): ListMode {
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, enabled]);
   return mode;
 }

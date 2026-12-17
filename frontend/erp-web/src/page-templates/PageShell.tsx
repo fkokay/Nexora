@@ -169,9 +169,9 @@ function RecordTitle({ title, crumbs, summary, toolbar }: { title: string; crumb
  * başlığıyla bu öğeleri gösterir; `moreMenuHidden` `Diğer` kısmını kaldırır, taşanlar kalır. `menu` verilmişken ve "⋯"
  * çiziliyken kabuk kendi görünümünün Alt+İ'sini üstlenir (`claimMoreMenu`); arka plandaki görünümün kabuğu yanıt vermez.
  */
-export function PageShell({ title, crumbs, count, titleAside, actions, search, head, summary, footer, children, variant = "list", menu, moreMenuHidden = false, groupedWorkspaceMenu, barAnchor, headerContent, renderBody }: {
+export function PageShell({ title, crumbs, count, titleAside, actions, search, head, summary, footer, children, variant = "list", menu, moreMenuHidden = false, groupedWorkspaceMenu, barAnchor, headerContent, renderBody, toolbarLayoutKey }: {
   title: string; crumbs: string[]; count?: number | null; titleAside?: ReactNode; actions: ShellAction[]; search?: ReactNode; head?: ReactNode; summary?: ReactNode; footer?: ReactNode; children?: ReactNode;
-  headerContent?: ReactNode; renderBody?: (toolbar: ReactNode) => ReactNode;
+  headerContent?: ReactNode; renderBody?: (toolbar: ReactNode) => ReactNode; toolbarLayoutKey?: string;
   variant?: "list" | "record"; menu?: ShellMenuItem[]; moreMenuHidden?: boolean; groupedWorkspaceMenu?: "customers" | "inventory-stock";
   /** Çubuğun hemen önüne konan görünmez işaret (Studio tuvali: sayfanın komut çubuğu bileşeni; işaret sonraki öğeyi seçer). */
   barAnchor?: ReactNode;
@@ -188,7 +188,7 @@ export function PageShell({ title, crumbs, count, titleAside, actions, search, h
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [toolbarLayoutKey]);
   const others = moreMenuHidden ? [] : menu ?? [];
   const menuGroups = groupedWorkspaceMenu === "inventory-stock" ? stockMenuGroups : customerMenuGroups;
   const { shownLeft, shownRight, overflow } = splitByWidth(actions, width, search != null, others.length > 0);

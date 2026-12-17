@@ -196,7 +196,11 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ağaç görünümü' }));
     const tree = await screen.findByRole('tree', { name: 'Kategori ağacı' });
     expect(screen.queryByRole('button', { name: 'Excel' })).toBeNull();
-    expect(document.querySelector('[role="grid"], table')).toBeNull();
+    expect(document.querySelector('[role="grid"], table, .list-workspace, .list-template-list, .advanced-grid')).toBeNull();
+    expect(tree.closest('.nx-category-tree-workspace')).not.toBeNull();
+    const actions = screen.getByRole('toolbar', { name: 'İşlemler' });
+    expect(actions.closest('.nx-category-tree-tools')).not.toBeNull();
+    expect(within(actions).getByRole('button', { name: 'Yeni kategori' })).toBeTruthy();
     const parent = within(tree).getByRole('treeitem', { name: /^Hammadde/ });
     expect(parent.getAttribute('aria-expanded')).toBe('false');
     expect(within(tree).queryByRole('treeitem', { name: 'Yarı mamul' })).toBeNull();
@@ -214,8 +218,15 @@ describe('Kategoriler standart tanımı', { timeout: 30000 }, () => {
     expect(within(tree).getByRole('treeitem', { name: /^Hammadde/ }).classList.contains('is-filter-context')).toBe(true);
     expect(within(tree).queryByRole('treeitem', { name: 'Ambalaj' })).toBeNull();
     fireEvent.change(search, { target: { value: '' } });
+    fireEvent.keyDown(child, { key: ' ' });
     fireEvent.click(screen.getByRole('button', { name: 'Liste görünümü' }));
     expect(cell('Hammadde')).toBeTruthy();
+    expect(document.querySelector('.list-workspace table')).not.toBeNull();
+    expect(screen.queryByRole('tree')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ağaç görünümü' }));
+    const restored = screen.getByRole('tree');
+    expect(within(restored).getByRole('treeitem', { name: /^Hammadde/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(within(restored).getByRole('treeitem', { name: 'Yarı mamul' }).getAttribute('aria-selected')).toBe('true');
     expect(gets()).toHaveLength(1);
     expect(writes()).toEqual([]);
   });

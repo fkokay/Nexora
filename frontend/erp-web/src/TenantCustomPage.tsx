@@ -128,7 +128,7 @@ import { ANCHOR_ATTRIBUTE } from "./designer-canvas/canvasProtocol";
 import "./tenant-custom-page.css";
 import "./custom-page/form-fields.css";
 import "./system-pages/system-pages.css";
-import { InventoryCategoryTree, InventoryCategoryViews } from "./system-pages/InventoryCategoryTree";
+import { InventoryCategoryTree, InventoryCategoryViews, useInventoryCategoryTreeState, type InventoryCategoryTreeState } from "./system-pages/InventoryCategoryTree";
 import { isPaymentTermsList, paymentTermEditRow, paymentTermRowActionsMenu, restoreStandardPaymentTermRowActions } from "./system-pages/paymentTermsPresentation";
 import "./custom-page/detail-panel.css";
 
@@ -350,7 +350,7 @@ type PageRuntime = {
   customerCardStandard?: boolean;
   customerBank?: { access: CustomerBankAccess; onAfterWrite: () => Promise<void> };
   customerCardSummary?: boolean;
-  inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void };
+  inventoryCategoryView?: { tree: boolean; change: (tree: boolean) => void; state: InventoryCategoryTreeState };
   depreciationRunPreview?: boolean;
   depreciationRunWorkspace?: boolean;
   dockGridExcel?: boolean;
@@ -2324,6 +2324,11 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const selectedUnit = typeof selectedUnitId === "string" && stockUnitTools ? state.rows.find((row) => row.id === selectedUnitId) : undefined;
         const logicalUnit = selectedUnit && typeof selectedUnit.unitCode === "string" && typeof selectedUnit.factorToBase === "number"
           ? selectedUnit as ConversionRow : undefined;
+        if (runtime.inventoryCategoryView?.tree && component.id === "liste" && tableName) {
+          return <InventoryCategoryTree key={component.id} source={queried} filtered={state}
+            selection={runtime.selections[tableName]} select={(row) => runtime.select(tableName, row)}
+            actions={rowActions} status={runtime.tableStatus[component.id]} state={runtime.inventoryCategoryView.state} />;
+        }
         const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
           inlineDefinition={component.id === "liste" && tableName === "liste" && props.query === "kayitlar" ? runtime.inlineMeasureUnits : undefined}
           embedded={stockGridRefresh && stockGridQuery ? { refresh: () => stockGridRefresh(stockGridQuery),
@@ -2370,11 +2375,6 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
           onCellLink={(row) => { const target = stockDocumentPage(row.documentType); if (target && typeof row.documentId === "string") openWorkspacePage({ page: target, params: { id: row.documentId }, replace: false, from: pageCode }); }} />;
-        if (runtime.inventoryCategoryView?.tree && component.id === "liste" && tableName) {
-          return <InventoryCategoryTree key={component.id} source={queried} filtered={state}
-            selection={runtime.selections[tableName]} select={(row) => runtime.select(tableName, row)}
-            actions={rowActions} status={runtime.tableStatus[component.id]} />;
-        }
         return grid;
       }
       return <TenantReportWidget key={component.id} kind="dataTable" source={props.source} columns={columns} title={title || "Kayıtlar"} description={description} style={style} token={token} rowActionsEnabled={props.rowActionsEnabled === true} rowActionWorkflowId={textValue(props.rowActionWorkflowId) || undefined} rowActionLabel={textValue(props.rowActionLabel, "İşlemi başlat")} pageCode={pageCode} componentId={component.id} columnFormats={props.columnFormats} toneMap={props.toneMap} density={props.density} />;
@@ -3283,6 +3283,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
   const contentRef = useRef<HTMLDivElement>(null);
   const [pageWidth, setPageWidth] = useState(0);
   const [categoryTree, setCategoryTree] = useState(false);
+  const categoryTreeState = useInventoryCategoryTreeState();
   useLayoutEffect(() => {
     const element = contentRef.current;
     if (!element) return;
@@ -5334,7 +5335,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     customerCardSummary: recordLayout?.summary?.id === "kartOzeti" && (customerCardStandard || (!previewId && !onCanvas
       && systemScreenKey === "customer-create" && page.source === "override")),
     inventoryCategoryView: !previewId && !onCanvas && page.source === "standard" && page.code === "@inventory-categories" && queryById.ustKategoriKaydet?.operation === "stok.kategori.ustDegistir"
-      ? { tree: categoryTree, change: setCategoryTree } : undefined,
+      ? { tree: categoryTree, change: setCategoryTree, state: categoryTreeState } : undefined,
     requestCreateStandard: !previewId && page.source === "standard",
     stockEditorStandard,
     stockLedgerChart: stockEditorStandard ? {
@@ -6039,7 +6040,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       <ListTemplate layout={listLayout} render={renderSlot} title={listTitle} count={titleCountOff ? null : templateTitleCount !== undefined ? templateTitleCount : count}
         actions={shellActions} detailOpen={detailOpen} commands={commands} screenKey={previewId ? undefined : tabKey} headerSearch={headingSearch}
         titleControls={runtime.inventoryCategoryView && <InventoryCategoryViews tree={runtime.inventoryCategoryView.tree} onChange={runtime.inventoryCategoryView.change} />}
-        workspaceKind={standardWorkspace} dockGridExcel={fixedAssetCategoryWorkspace ? "end" : runtime.dockGridExcel} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
+        workspaceKind={standardWorkspace} treeView={runtime.inventoryCategoryView?.tree} dockGridExcel={fixedAssetCategoryWorkspace ? "end" : runtime.dockGridExcel} filtersRequired={filtersRequired} hasFilterFields={!!listFilterView?.filters.length} isFilterControlVisible={(component) => componentVisible(component, runtime)}
         reportTotals={reportTotals} recordFacts={recordFacts} filterReset={(inputIds, metricTargets) => {
           const ids = [...new Set([...inputIds, ...metricTargets]
             .filter((id) => inputById[id]).map((id) => {
