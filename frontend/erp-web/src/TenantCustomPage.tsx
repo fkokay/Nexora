@@ -31,7 +31,7 @@ import { FreeSection, FreeTemplate } from "./page-templates/FreeTemplate";
 import { ReportTemplate } from "./page-templates/ReportTemplate";
 import { inlineReportOf } from "./page-templates/inlineReportModel";
 import { orderDialogParts, orderGroupChildren } from "./page-templates/templateSkeleton";
-import { AlertCircle, AlertTriangle, Archive, CheckCircle2, ClipboardList, Eye, FileText, Filter, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
+import { AlertCircle, AlertTriangle, Archive, Ban, CheckCircle2, ClipboardList, Eye, FileText, Filter, FolderOpen, Hash, Info, LayoutTemplate, ListOrdered, MapPin, Maximize2, PanelRight, Play, Plus, ReceiptText, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen, Tag, Trash2, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "./erpApi";
 import { sessionPreferenceOwner } from "./authApi";
 import TenantReportWidget from "./TenantReportWidget";
@@ -180,6 +180,20 @@ const customerMenuGroups = {
   collections: { id: "collections", title: "Tahsilat", icon: Wallet, nested: true },
   payments: { id: "payments", title: "Ödeme", icon: Wallet, nested: true },
   danger: { id: "danger", danger: true },
+};
+const salesRequestMenuGroups = {
+  record: { id: "request-record", title: "Talep" },
+  quote: { id: "request-quote", title: "Teklif" },
+  danger: { id: "request-danger", title: "İptal ve silme", danger: true },
+  info: { id: "request-info", title: "Bilgi" },
+};
+const salesRequestMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" | "menuGroup">>> = {
+  acDugmesi: { icon: FolderOpen, menuGroup: salesRequestMenuGroups.record },
+  duzenleDugmesi: { icon: SquarePen, menuGroup: salesRequestMenuGroups.record },
+  teklifDugmesi: { icon: FileText, menuGroup: salesRequestMenuGroups.quote },
+  iptalDugmesi: { icon: Ban, menuGroup: salesRequestMenuGroups.danger },
+  silDugmesi: { icon: Trash2, menuGroup: salesRequestMenuGroups.danger },
+  "workspace-record-facts": { icon: Info, menuGroup: salesRequestMenuGroups.info },
 };
 const isSalesParty = (type: unknown) => type === "Customer" || type === "Both" || type === "Dealer";
 const isPurchaseParty = (type: unknown) => type === "Supplier" || type === "Both";
@@ -2166,6 +2180,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onToggle: () => runtime.changeInput(toggleInput.id, runtime.inputValues[toggleInput.id] !== true),
         }] : undefined;
         const compactDocumentLines = runtime.compactCommerceDetail && commerceDetailLines.has(component.id);
+        const salesRequestList = pageCode === "@sales-customer-requests" && component.id === "liste"
+          && runtime.queryById[queryName]?.operation === "satis.talep.listele";
+        // Decorate existing actions after evaluating their catalog, row and permission rules.
+        const presentedRowActions = salesRequestList
+          ? rowActions.map((action) => ({ ...action, ...(Object.hasOwn(salesRequestMenuAppearance, action.id) ? salesRequestMenuAppearance[action.id] : undefined) }))
+          : rowActions;
         const documentWidths = compactDocumentLines ? Object.fromEntries(state.columns.map(column => [column.code,
           /^(?:lineNumber|orderLineNumber)$/.test(column.code) ? 48 : documentLineWidth(column.code, isRightAligned(undefined, column.dataType) ? "number" : "text")])) : undefined;
         const grid = <DataTableGrid key={component.id} gridId={movementGrid ? MOVEMENT_GRID_ID + ".voucher" : `custom-page.${pageCode}.${component.id}`} state={state} columns={columns} title={embeddedStockTitle || title || "Kayıtlar"} description={description} style={style}
@@ -2196,7 +2216,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           onBulkSelectionChange={workspaceKind && bulkDelete ? runtime.setWorkspaceBulkSelection : undefined} paging={paging}
           hideFooter={runtime.depreciationRunPreview === true && !pager && !state.loading && state.rows.length === 0
             && isDepreciationRunPreview(component, runtime.queryById[queryName])}
-          rowActions={rowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
+          rowActions={presentedRowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
           onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}

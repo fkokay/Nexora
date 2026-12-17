@@ -39,6 +39,27 @@ afterEach(() => h.after(['sales-quote-document']));
 describe('Satış Talepleri standart tanımı', { timeout: 60000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
+  it('groups and icons the existing row actions and returns keyboard focus on Escape', async () => {
+    h.setup(respond);
+    const row = await h.row('ST-0011');
+    const toggle = within(row).getByRole('button', { name: 'Satır işlemleri' });
+    fireEvent.click(toggle);
+    const menu = screen.getByRole('menu');
+    const groups = within(menu).getAllByRole('group');
+    expect(groups.map(group => group.getAttribute('aria-label'))).toEqual(['Talep', 'Teklif', 'İptal ve silme', 'Bilgi']);
+    expect(groups.map(group => within(group).getAllByRole('menuitem').map(item => item.textContent))).toEqual([
+      ['Aç', 'Düzenle'], ['Teklif hazırla'], ['Talebi iptal et', 'Sil'], ['Kayıt bilgileri'],
+    ]);
+    expect(within(menu).getAllByRole('menuitem').every(item => item.querySelector('svg[aria-hidden="true"]'))).toBe(true);
+    expect(groups[2].getAttribute('data-danger')).toBe('true');
+    const first = within(groups[0]).getByRole('menuitem', { name: 'Aç' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+    expect(h.writes()).toEqual([]);
+  });
+
   it('Yeni opens the sales request form in a separate workspace tab without a modal or POST', async () => {
     h.setup(respond);
     await h.cell('ST-0011');
