@@ -16,6 +16,7 @@ import "../../finance-record-forms.css";
 type Props = {
   draft: Draft;
   busy: boolean;
+  dirty: boolean;
   error?: string;
   onDismissError?: () => void;
   onDraftChange: (draft: Draft) => void;
@@ -34,6 +35,7 @@ type Props = {
 export function PaymentInstrumentCreateForm({
   draft,
   busy,
+  dirty,
   error,
   onDismissError,
   onDraftChange,
@@ -80,7 +82,6 @@ export function PaymentInstrumentCreateForm({
 
   return (
     <RecordFormPage
-      variant="dialog"
       className="fin-rf-host pi-create-form"
       title="Portföye ekle"
       subtitle={<span className="rf-code">{[draft.instrumentNumber, draft.counterpartyName, receivable ? "Alınan" : "Verilen"].filter(Boolean).join(" · ")}</span>}
@@ -89,6 +90,8 @@ export function PaymentInstrumentCreateForm({
       saveLabel="Portföye ekle"
       onSubmit={onSubmit}
       onCancel={onCancel}
+      confirmCancel
+      dirty={dirty}
       error={error}
       onDismissError={onDismissError}
       status={
@@ -129,15 +132,17 @@ export function PaymentInstrumentCreateForm({
           Yön
           <select
             value={draft.direction}
-            onChange={(event) =>
+            onChange={(event) => {
+              setOptions([]);
+              setQuery("");
               // The picked account belongs to the old direction's list: clear it.
               onDraftChange({
                 ...draft,
                 direction: event.target.value as Direction,
                 counterpartyAccountId: null,
                 counterpartyName: manual ? draft.counterpartyName : "",
-              })
-            }
+              });
+            }}
           >
             <option value="Receivable">Alacak · alınan</option>
             <option value="Payable">Borç · verilen</option>

@@ -39,6 +39,7 @@ export const SUBROUTE_PARENTS: Record<string, string> = {
   "sales-invoice-document": "sales-invoices",
   "sales-delivery-document": "sales-deliveries",
   "sales-delivery-create": "sales-deliveries",
+  "finance-instrument-create": "finance-instruments",
   "finance-account-create": "finance-accounts",
   "finance-credit-facility-create": "finance-credit-facilities",
   "finance-credit-schedule-create": "finance-credit-facilities",

@@ -1,3 +1,4 @@
+import { PAYMENT_INSTRUMENT_CREATE } from "./payment-instruments/paymentInstrumentCreateNavigation";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import { requestCreateKind, SALES_REQUEST_EDIT_PAGE, SALES_REQUEST_VIEW_PAGE } from "./request-create/requestCreateNavigation";
 import { lazy } from "react";
@@ -70,6 +71,7 @@ const TenantOperationalSettingsPage = lazy(
 );
 const TenantLicensePage = lazy(() => import("./TenantLicensePage"));
 const PaymentInstrumentsPage = lazy(() => import("./PaymentInstrumentsPage"));
+const PaymentInstrumentCreatePage = lazy(() => import("./payment-instruments/PaymentInstrumentCreatePage"));
 const ForeignTradePage = lazy(() => import("./ForeignTradePage"));
 const ForeignTradeReportsPage = lazy(() => import("./ForeignTradeReportsPage"));
 const WarehouseLocationsPage = lazy(() => import("./WarehouseLocationsPage"));
@@ -212,6 +214,8 @@ export function WorkspacePageRouter({ systemPages, ...props }: RouterProps) {
   if (key === SALES_REQUEST_VIEW_PAGE || key === SALES_REQUEST_EDIT_PAGE)
     return <SalesRequestRecordPage key={props.tenant.id + ":" + key} mode={key === SALES_REQUEST_EDIT_PAGE ? "edit" : "view"}
       token={props.token} tenantId={props.tenant.id} locale={props.locale} onDirty={(dirty) => props.onFormDirty?.(key, dirty)} />;
+  if (key === PAYMENT_INSTRUMENT_CREATE) return <PaymentInstrumentCreatePage token={props.token} tenantId={props.tenant.id}
+    role={props.tenant.role} onDirty={dirty => props.onFormDirty?.(key, dirty)} />;
   if (key === "supplier-payment-view") return <SupplierPaymentViewPage key={props.tenant.id} token={props.token} />;
   if (key === "purchase-receipt-view") return <PurchaseReceiptViewPage key={props.tenant.id} token={props.token} />;
   if (key === "purchase-invoice-view") return <PurchaseInvoiceViewPage token={props.token} />;
@@ -587,7 +591,7 @@ function LegacyPageRouter({
   if (page === "finance-instruments")
     return (
       <div className="finance-embedded-workbench">
-        <PaymentInstrumentsPage token={token} role={tenant.role} />
+        <PaymentInstrumentsPage token={token} role={tenant.role} tenantId={tenant.id} />
       </div>
     );
   if (page === "finance-budget")

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
 import { CommandProvider } from '../commands/CommandProvider';
@@ -7,6 +7,9 @@ import { KeepAliveViews } from '../WorkspaceComponents';
 import { ConfirmDialogHost } from '../confirmDialog';
 import { localDateString } from '../dateUtils';
 import PaymentInstrumentsPage from '../PaymentInstrumentsPage';
+import PaymentInstrumentCreatePage from './PaymentInstrumentCreatePage';
+import { PAYMENT_INSTRUMENT_CREATE, PAYMENT_INSTRUMENT_LIST } from './paymentInstrumentCreateNavigation';
+import { CLOSE_PAGE_EVENT, OPEN_PAGE_EVENT, setPageParams, forgetOpener, type WorkspaceOpenRequest } from '../pageNavigation';
 
 const item = (id: string, code: string, type: string, direction: string, status: string, instrumentNumber: string) => ({
   id, code, type, direction, status, instrumentNumber, counterpartyName: 'Akdeniz Market Ltd.', counterpartyAccountId: null, bankName: 'Ziraat',
@@ -74,6 +77,8 @@ afterEach(() => {
   leftList = new Set();
   actionResult = null;
   events = {};
+  setPageParams(PAYMENT_INSTRUMENT_CREATE, {});
+  forgetOpener(PAYMENT_INSTRUMENT_CREATE);
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -86,6 +91,30 @@ function renderScreen(node: ReactNode) {
     </CommandProvider>,
   );
 }
+function CreateFlow() {
+  const [active, setActive] = useState(PAYMENT_INSTRUMENT_LIST);
+  const [draftOpen, setDraftOpen] = useState(false);
+  useEffect(() => {
+    const open = (event: Event) => {
+      const request = (event as CustomEvent<WorkspaceOpenRequest>).detail;
+      if (request.page === PAYMENT_INSTRUMENT_CREATE) setDraftOpen(true);
+      setActive(request.page);
+    };
+    const close = () => { setDraftOpen(false); setPageParams(PAYMENT_INSTRUMENT_CREATE, {}); forgetOpener(PAYMENT_INSTRUMENT_CREATE); };
+    window.addEventListener(OPEN_PAGE_EVENT, open);
+    window.addEventListener(CLOSE_PAGE_EVENT, close);
+    return () => { window.removeEventListener(OPEN_PAGE_EVENT, open); window.removeEventListener(CLOSE_PAGE_EVENT, close); };
+  }, []);
+  return <CommandProvider>
+    <ActionBar locale="tr" />
+    <KeepAliveViews activeKey={active} openKeys={draftOpen ? [PAYMENT_INSTRUMENT_LIST, PAYMENT_INSTRUMENT_CREATE] : [PAYMENT_INSTRUMENT_LIST]}>
+      {active === PAYMENT_INSTRUMENT_CREATE ? <PaymentInstrumentCreatePage token="t" tenantId="t1" role="TenantAdmin" /> :
+        <PaymentInstrumentsPage token="t" role="TenantAdmin" tenantId="t1" />}
+    </KeepAliveViews>
+    <ConfirmDialogHost />
+  </CommandProvider>;
+}
+
 async function settle(ms = 400) {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, ms));
@@ -241,10 +270,16 @@ describe('Çek ve Senet (characterization)', () => {
     expect(posts()).toEqual([]);
   });
 
-  it('a new instrument POSTs the draft (free-text counterparty) with a request id, then the list reloads', async () => {
-    renderScreen(<PaymentInstrumentsPage token="t" role="TenantAdmin" />);
+  it('opens a separate native draft without writing, posts the unchanged fields on explicit Save, and refreshes the original list', async () => {
+    render(<CreateFlow />);
     await settle(900);
+    await directionTab(/Verilen/);
     await startCreate();
+    const create = screen.getByRole('heading', { name: 'Portföye ekle' });
+    expect(create.closest('[data-nx-view]')?.getAttribute('data-nx-view')).toBe(PAYMENT_INSTRUMENT_CREATE);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((within(create.closest('[data-nx-view]') as HTMLElement).getByLabelText('Yön') as HTMLSelectElement).value).toBe('Payable');
+    expect(posts()).toEqual([]);
     fireEvent.change(screen.getByLabelText(/Çek\/senet numarası/), { target: { value: 'CK-9001' } });
     fireEvent.click(screen.getByLabelText('Kayıtlı olmayan cari'));
     fireEvent.change(screen.getByLabelText(/Cari unvanı/), { target: { value: 'Yeni Cari Ltd.' } });
@@ -253,11 +288,33 @@ describe('Çek ve Senet (characterization)', () => {
     const before = mainListUrls().length;
     await submitCreate();
     expect(posts()).toEqual([{ url: LIST, body: {
-      type: 'Check', direction: 'Receivable', instrumentNumber: 'CK-9001', counterpartyName: 'Yeni Cari Ltd.', bankName: 'Garanti',
+      type: 'Check', direction: 'Payable', instrumentNumber: 'CK-9001', counterpartyName: 'Yeni Cari Ltd.', bankName: 'Garanti',
       currencyCode: 'TRY', amount: 1500, issueDate: today, dueDate: today, portfolioDate: today, notes: '',
       counterpartyAccountId: null, requestId: expect.any(String),
     } }]);
     expect(mainListUrls().length).toBe(before + 1);
+    expect(mainListUrls().at(-1)).toContain('direction=Payable');
+  });
+
+  it('keeps the read-only record open after returning from a separate new draft', async () => {
+    render(<CreateFlow />);
+    await settle(900);
+    await openWithAc('CK-1001');
+    expect(surface()).toBeTruthy();
+    await startCreate();
+    expect(screen.getByRole('heading', { name: 'Portföye ekle' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Vazgeç' }));
+    await settle(100);
+    expect(surface()).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Portföye ekle' })).toBeNull();
+    expect(posts()).toEqual([]);
+  });
+
+  it('denies a direct new route for a company user without even loading the picker', async () => {
+    renderScreen(<PaymentInstrumentCreatePage token="t" role="TenantUser" tenantId="t1" />);
+    expect(screen.getByRole('status').textContent).toContain('yalnız firma yöneticisi');
+    await settle();
+    expect(fetchCalls).toEqual([]);
   });
 
   it('collect needs an account (no request without one), then POSTs the account and the event date', async () => {

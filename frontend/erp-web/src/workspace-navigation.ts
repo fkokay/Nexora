@@ -64,6 +64,7 @@ const standalonePageTitles: Record<string, Record<Locale, string>> = {
   'foreign-trade-reports': { tr: 'Dış ticaret raporları', en: 'Foreign trade reports' },
   'customer-balance-report': { tr: 'Cari Bakiye Listesi', en: 'Customer balance list' },
   'customer-aging-report': { tr: 'Vade Yaşlandırma', en: 'Receivables and payables aging' },
+  'finance-instrument-create': { tr: 'Yeni Çek / Senet', en: 'New check / promissory note' },
   'finance-journal-voucher-document': { tr: 'Yevmiye Fişi Belgesi', en: 'Journal voucher document' },
   modules: { tr: 'Modül pazaryeri', en: 'Module marketplace' },
   'address-definitions': { tr: 'Adres tanımları', en: 'Address definitions' },

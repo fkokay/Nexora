@@ -1,7 +1,7 @@
 /*
  * Çek ve senet (PaymentInstrumentsPage), redesigned after the module tests (Taslak 20).
  * Builds on finance-hub.css (.fh-page title row, .fh-tile summary tiles, .fh-box) and the
- * underline tabs / drawer of document-detail. Selectors start with #root because the shared
+ * underline tabs of document-detail. Selectors start with #root because the shared
  * .app-shell rules use !important. Class names avoid "-panel", "-card", "-badge", "-chip" and
  * "-dialog": global-components.css forces a background and radius on every class containing them.
  */
@@ -177,43 +177,6 @@
   min-height: 36px;
 }
 #root .app-shell .pi-page .pi-side-actions .pi-danger-button { color: var(--fh-danger) !important; }
-
-/* Side drawer for "Portföye ekle" (document-detail scopes its drawer rules to belge detayı). */
-#root .pi-page .dd-drawer-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: rgba(10, 25, 47, 0.28);
-}
-#root .pi-page .dd-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 61;
-  display: flex;
-  flex-direction: column;
-  width: min(640px, 100vw);
-  overflow-y: auto;
-  border-left: 1px solid var(--fh-line);
-  background: var(--fh-paper);
-  animation: pi-drawer-in 160ms ease-out;
-}
-#root .pi-page .dd-drawer:focus { outline: none; }
-#root .pi-page .dd-drawer > .record-form { flex: 1 0 auto; margin: 0; border: 0; border-radius: 0; }
-/* .rf-check (record-form.css) lays the checkbox out; it only needs to stay compact here. */
-#root .pi-page .pi-manual-toggle { width: fit-content; min-height: 32px; font-size: 13px; }
-@keyframes pi-drawer-in {
-  from { transform: translateX(24px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #root .pi-page .dd-drawer { animation: none; }
-}
-@media print {
-  #root .pi-page .dd-drawer,
-  #root .pi-page .dd-drawer-scrim { display: none; }
-}
 
 /* Çek / senet kaydı (DocumentSurface, portalled out of .pi-page): info and history cards side by side, one column when narrow. */
 #root .pi-surface .pi-surface-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
