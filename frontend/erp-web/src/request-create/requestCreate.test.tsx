@@ -55,6 +55,54 @@ async function canSubmit() {
 }
 
 describe("full-page entry workflows", () => {
+  it("totals purchase estimates in the selected price unit, updates live and keeps empty distinct from zero", async () => {
+    render(getRequest("purchase"));
+    const totals = () => screen.getByRole("status", { name: "Tahmini toplam" });
+    const line = (index: number) => within(screen.getByRole("table", { name: "İstenen kalemler" })).getAllByRole("row")[index];
+    expect(totals().textContent).toBe("—");
+    await choose(/Satır 1: Stok/, /MM-01/);
+    const unit = input(/Satır 1: Birim/);
+    await within(unit).findByRole("option", { name: "PAK (×5)" });
+    fireEvent.change(unit, { target: { value: "PAK" } });
+    fireEvent.change(input(/Satır 1: Miktar/), { target: { value: "2.5" } });
+    fireEvent.change(input(/Satır 1: Tahmini birim fiyat/), { target: { value: "12.5" } });
+    expect(within(line(1)).getByText("31,25")).toBeTruthy();
+    expect(totals().textContent).toBe("31,25");
+
+    fireEvent.click(screen.getByRole("button", { name: "Satır ekle" }));
+    await choose(/Satır 2: Stok/, /MM-01/);
+    expect(within(line(2)).getByText("—")).toBeTruthy();
+    expect(screen.getByText(/1\/2 kalem toplamda/)).toBeTruthy();
+    fireEvent.change(input(/Satır 2: Tahmini birim fiyat/), { target: { value: "0" } });
+    expect(within(line(2)).getByText("0,00")).toBeTruthy();
+    expect(totals().textContent).toBe("31,25");
+
+    await choose(/Satır 1: Stok/, /MM-01/);
+    expect((unit as HTMLSelectElement).value).toBe("PAK");
+    expect(totals().textContent).toBe("31,25");
+    fireEvent.change(unit, { target: { value: "ADET" } });
+    expect((input(/Satır 1: Tahmini birim fiyat/) as HTMLInputElement).value).toBe("");
+    expect(totals().textContent).toBe("0,00");
+    fireEvent.click(screen.getByRole("button", { name: "Satır 2 sil" }));
+    expect(totals().textContent).toBe("—");
+    expect(posts()).toEqual([]);
+  });
+
+  it("does not assign a currency or combine earlier prices in a local draft", async () => {
+    sessionStorage.setItem("nexora.request-create.v1:company1:user1:purchase", JSON.stringify({
+      code: "", date: "2026-12-17", due: "", description: "", party: null, project: null, custom: {},
+      lines: [{ key: "old-1", stockItemId: "s1", stockLabel: "MM-01 · Dolum makinesi", baseUnit: "ADET", unitCode: "ADET", quantity: "2", estimatedUnitPrice: "10" }],
+    }));
+    render(getRequest("purchase"));
+    expect(within(screen.getByRole("row", { name: /MM-01/ })).getByText("20,00")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Tahmini toplam" }).textContent).toBe("—");
+    expect(screen.getByText(/önceki fiyatların para birimi bilinmediği için/)).toBeTruthy();
+    fireEvent.change(input(/Satır 1: Tahmini birim fiyat/), { target: { value: "" } });
+    fireEvent.change(input(/Satır 1: Tahmini birim fiyat/), { target: { value: "9" } });
+    expect(screen.getByRole("status", { name: "Tahmini toplam" }).textContent).toBe("18,00");
+    expect(posts()).toEqual([]);
+  });
+
   it("prefills the exact customer from the accounts shortcut and does not submit", async () => {
     setPageParams(requestCreatePages.sales, { customerId: "c1" });
     render(getRequest("sales"));

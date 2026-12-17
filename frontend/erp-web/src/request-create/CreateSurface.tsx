@@ -110,22 +110,25 @@ export function CreateSurface({ title, subtitle, titleIcon, locale, busy, blocke
   );
 }
 
-export function RequestLinesGrid({ title, locale, busy, priceRequired, lines, onAdd, onRemove, cells }: {
+export function RequestLinesGrid({ title, locale, busy, priceRequired, lines, onAdd, onRemove, cells, estimateSummary }: {
   title: string; locale: Locale; busy: boolean; priceRequired?: boolean; lines: readonly { key: string }[]; onAdd: () => void; onRemove: (index: number) => void;
   cells: (index: number) => ReactNode;
+  estimateSummary?: ReactNode;
 }) {
   const en = locale === "en";
   return <section className="dd-box nx-create-lines" aria-label={title}>
     <DocumentLinesHeader title={title} heading="h2" addLabel={en ? "Add line" : "Satır ekle"}
       disabled={busy || lines.length >= 100} onAdd={onAdd} shortcut />
     <div className="dd-lines-wrap nx-create-grid-scroll">
-      <DocumentInputGrid className="dd-lines nx-create-grid" aria-label={title} columnWidths={[48, 250, 97, 105, 156, 52]}>
-        <thead><tr><th scope="col" className="dd-ix" aria-label={en ? "Line" : "Satır"}>#</th><th scope="col">{en ? "Stock / Service" : "Stok / Hizmet"}</th><th scope="col">{en ? "Unit" : "Birim"}</th><th scope="col" className="dd-num">{en ? "Quantity" : "Miktar"}</th><th scope="col" className="dd-num dd-request-price">{en ? "Estimated unit price" : "Tahmini birim fiyat"}{priceRequired && <span aria-hidden="true"> *</span>}</th><th scope="col" className="dd-menu" aria-label={en ? "Line actions" : "Satır işlemleri"} /></tr></thead>
+      <DocumentInputGrid className={`dd-lines nx-create-grid${estimateSummary ? " nx-create-estimates-grid" : ""}`} aria-label={title}
+        columnWidths={estimateSummary ? [48, 250, 97, 105, 156, 156, 52] : [48, 250, 97, 105, 156, 52]}>
+        <thead><tr><th scope="col" className="dd-ix" aria-label={en ? "Line" : "Satır"}>#</th><th scope="col">{en ? "Stock / Service" : "Stok / Hizmet"}</th><th scope="col">{en ? "Unit" : "Birim"}</th><th scope="col" className="dd-num">{en ? "Quantity" : "Miktar"}</th><th scope="col" className="dd-num dd-request-price">{en ? "Estimated unit price" : "Tahmini birim fiyat"}{priceRequired && <span aria-hidden="true"> *</span>}</th>{estimateSummary && <th scope="col" className="dd-num dd-request-amount">{en ? "Estimated line amount" : "Tahmini satır tutarı"}</th>}<th scope="col" className="dd-menu" aria-label={en ? "Line actions" : "Satır işlemleri"} /></tr></thead>
         <tbody>{lines.map((line, index) => <tr key={line.key}>
           <td className="dd-ix">{index + 1}</td>{cells(index)}
           <td className="dd-menu"><button type="button" className="dd-line-remove" aria-label={en ? `Remove line ${index + 1}` : `Satır ${index + 1} sil`} disabled={busy || lines.length < 2} onClick={() => onRemove(index)}><Trash2 size={15} aria-hidden="true" /></button></td>
         </tr>)}</tbody>
       </DocumentInputGrid>
     </div>
+    {estimateSummary}
   </section>;
 }
