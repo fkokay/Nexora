@@ -631,6 +631,16 @@ html[data-theme="dark"] .app-shell:not(.standalone-studio) :is(.advanced-grid, .
 #root .advanced-grid-document-editor > .advanced-grid-scroll { min-height: 0; max-height: min(22rem, 60vh); box-sizing: border-box; }
 #root .advanced-grid-document-editor > .advanced-grid-scroll > table.advanced-grid-table { width: 100%; }
 #root .advanced-grid-document-editor .advanced-grid-table td[colspan] { white-space: normal; }
+/* Commercial document editors: picker, unit and number controls share one line height. */
+#root .app-shell .advanced-grid.advanced-grid-document-editor > .advanced-grid-scroll > table.advanced-grid-table > tbody > tr > td {
+  vertical-align: middle;
+}
+#root .app-shell .advanced-grid.advanced-grid-document-editor > .advanced-grid-scroll > table.advanced-grid-table > tbody > tr > td
+  :is(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="search"], .searchable-record-validity), select, .searchable-record-trigger) {
+  box-sizing: border-box;
+  height: 38px !important;
+  min-height: 38px !important;
+}
 
 /* An existing section frame should not create a second scroll container or outline. */
 #root .app-shell :is(.ledger-list, .customer-table-wrap):has(> .advanced-grid-document-editor) { overflow: hidden; max-height: none; }

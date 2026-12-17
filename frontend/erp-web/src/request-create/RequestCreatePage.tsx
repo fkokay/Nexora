@@ -220,7 +220,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
       <label><span>{sales ? tr("Teslim tarihi", "Delivery date") : tr("İhtiyaç tarihi", "Needed by")}</span><input type="date" min={draft.date || undefined} disabled={busy} value={draft.due} onChange={(e) => set({ due: e.target.value })} /></label>
       {sales ? <div className="nx-create-customer">
         <label htmlFor="new-sales-request-customer"><span>{tr("Müşteri", "Customer")} <span aria-hidden="true">*</span></span></label>
-        <SearchableRecordPicker locale={locale} id="new-sales-request-customer" options={customers.map(lookupOption)} selectedId={draft.party?.id ?? ""} selectedLabel={draft.party ? lookupOption(draft.party).label : undefined}
+        <SearchableRecordPicker locale={locale} id="new-sales-request-customer" triggerVariant="ellipsis" modalKeyboard options={customers.map(lookupOption)} selectedId={draft.party?.id ?? ""} selectedLabel={draft.party ? lookupOption(draft.party).label : undefined}
           required disabled={busy} title={tr("Müşteri seçin", "Select customer")} placeholder={tr("Müşteri seçin", "Select customer")} searchPlaceholder={tr("Cari kodu veya adıyla ara", "Search by customer code or name")} emptyMessage={tr("Eşleşen müşteri bulunamadı.", "No matching customer.")}
           onSelect={(id) => set({ party: customers.find((item) => item.id === id) ?? null })} clearable clearLabel={tr("Müşteri seçimini kaldır", "Clear customer")}
           onSearchChange={(value) => search("customer", value, getCustomers, (found) => setCustomers((items) => merge(items, found)))} />
@@ -240,7 +240,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
         const lineName = tr(`Satır ${index + 1}`, `Line ${index + 1}`);
         const conversions = units[line.stockItemId] ?? [];
         return <>
-          <td className="dd-stock-cell"><SearchableRecordPicker locale={locale} triggerVariant={sales ? "ellipsis" : undefined} options={stocks.map(stockOption)} selectedId={line.stockItemId} selectedLabel={line.stockLabel || undefined} triggerLabel={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`}
+          <td className="dd-stock-cell"><SearchableRecordPicker locale={locale} triggerVariant="ellipsis" options={stocks.map(stockOption)} selectedId={line.stockItemId} selectedLabel={line.stockLabel || undefined} triggerLabel={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`}
             required disabled={busy} title={`${lineName}: ${tr("Stok / Hizmet", "Stock / Service")}`} placeholder={tr("Stok veya hizmet seçin", "Select stock or service")} searchPlaceholder={tr("Stok kodu veya adıyla ara", "Search stock code or name")} emptyMessage={tr("Eşleşen aktif kart bulunamadı.", "No matching active item.")}
             onSelect={(id) => {
               const item = stocks.find((entry) => entry.id === id);

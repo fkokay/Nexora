@@ -109,7 +109,7 @@ export default function ContractCreatePage({ token, role, locale, onDirty }: { t
       <label><span>{tr("Sözleşme kodu", "Contract code")}</span><input required disabled={busy} maxLength={40} value={form.code} onChange={(e) => update({ code: e.target.value.toUpperCase() })} /></label>
       <div className="nx-create-party">
         <label htmlFor="new-contract-party">{tr("Cari hesap", "Counterparty")}</label>
-        <SearchableRecordPicker locale={locale} id="new-contract-party" required disabled={busy}
+        <SearchableRecordPicker locale={locale} id="new-contract-party" triggerVariant="ellipsis" modalKeyboard required disabled={busy}
           serverFiltered options={(partyLoading ? [] : parties?.items ?? []).map((item) => ({ id: item.id, label: partyLabel(item), description: item.currencyCode }))} selectedId={party?.id ?? ""} selectedLabel={party ? partyLabel(party) : undefined}
           title={tr("Cari hesap seçin", "Select counterparty")} placeholder={tr("Cari seçin", "Select account")}
           searchPlaceholder={tr("Kod, unvan veya vergi no ara", "Search by code, name or tax number")} emptyMessage={partyLoading ? tr("Cari hesaplar yükleniyor…", "Loading accounts…") : tr("Uygun cari hesap yok", "No eligible accounts")}

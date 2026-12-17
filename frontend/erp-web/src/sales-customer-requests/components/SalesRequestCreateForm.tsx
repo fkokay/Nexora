@@ -209,6 +209,7 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
               const found = await loadCustomers(token, value);
               setCustomers((current) => mergeById(current, found));
             })}
+            triggerVariant="ellipsis" modalKeyboard
             title="Müşteri seçin"
             placeholder="Müşteri seçin"
             searchPlaceholder="Cari kodu veya adıyla ara"

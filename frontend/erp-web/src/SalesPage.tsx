@@ -22,7 +22,7 @@ import { AllFreeButton, FreeLineHint, FreeTag, PriceEditCells, PriceEditStrip, P
 import {
   Ban,
   Check,
-  ChevronDown,
+  Ellipsis,
   ExternalLink,
   Eye,
   PackageCheck,
@@ -4097,6 +4097,7 @@ function PurchaseOrderCreatePage({
               }))}
               selectedId={supplierId}
               onSelect={setSupplierId}
+              triggerVariant="ellipsis" modalKeyboard
               title="Tedarikçi seçin"
               placeholder="Tedarikçi seçin"
               searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"
@@ -8898,6 +8899,7 @@ function PurchasingPanel({
                           }))}
                           selectedId={quoteSupplierId}
                           onSelect={setQuoteSupplierId}
+                          triggerVariant="ellipsis" modalKeyboard
                           title="Tedarikçi seçin"
                           placeholder="Tedarikçi seçin"
                           searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"
@@ -9157,6 +9159,7 @@ function PurchasingPanel({
                             }))}
                             selectedId={conversionSupplierId}
                             onSelect={setConversionSupplierId}
+                            triggerVariant="ellipsis" modalKeyboard
                             title="Tedarikçi seçin"
                             placeholder="Tedarikçi seçin"
                             searchPlaceholder="Tedarikçi kodu veya unvanıyla ara"
@@ -11006,7 +11009,7 @@ function SalesCustomerPopupSelect({
             ? `${selected.code} · ${selected.name} (${selected.currencyCode})`
             : "Müşteri seçin"}
         </span>
-        <ChevronDown size={16} />
+        <Ellipsis size={16} aria-hidden="true" />
       </button>
       {open &&
         createPortal(

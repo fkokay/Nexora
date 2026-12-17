@@ -627,6 +627,7 @@ export function StandaloneFulfillmentPanel({
               }))}
               selectedId={customerId}
               onSelect={setCustomerId}
+              triggerVariant="ellipsis" modalKeyboard
               title={sales ? "Müşteri seçin" : "Tedarikçi seçin"}
               placeholder="Cari seçin"
               searchPlaceholder="Cari kodu veya unvanıyla ara"
