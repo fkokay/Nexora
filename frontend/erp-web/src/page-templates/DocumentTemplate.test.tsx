@@ -187,6 +187,23 @@ describe("Belge kalıbı (G-S7/8/9)", () => {
     expect(calls.filter((call) => call.method !== "GET")).toHaveLength(0);
   });
 
+  it("the native sales-order-document route honors the view parameter for a Draft record", async () => {
+    const route = "sales-order-document";
+    setPageParams(route, { id: ORDER, mode: "view" });
+    const rendered = render(<TenantCustomPage systemScreenKey={route} token="t" />, { wrapper: CommandProvider });
+    try {
+      await screen.findByRole("table", { name: "Belge satırları" }, { timeout: 10000 });
+      expect(calls.some((call) => call.url === `/api/sales/orders/${ORDER}/document`)).toBe(true);
+      expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Onayla" })).toBeNull();
+      expect(screen.getByLabelText("Sipariş tarihi")).toHaveProperty("disabled", true);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      rendered.unmount();
+      setPageParams(route, {});
+    }
+  });
+
   it("var olan siparişin satırlarını Taslak'ta düzenlenebilir yükler (G-S7)", async () => {
     show();
     await screen.findByText(/SO-7/, undefined, T);
