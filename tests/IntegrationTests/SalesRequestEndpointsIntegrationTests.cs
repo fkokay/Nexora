@@ -26,6 +26,35 @@ public sealed class SalesRequestEndpointsIntegrationTests
     private static readonly Guid OtherTenantRequestId = Guid.Parse("c1000000-0000-0000-0000-000000000002");
 
     [Fact]
+    public async Task List_filters_exact_customer_before_count_and_page_and_combines_existing_filters()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        var sameNameId = Guid.NewGuid();
+        var selectedRequestId = Guid.NewGuid();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var customer = await db.CustomerAccounts.SingleAsync(account => account.Id == CustomerId);
+            db.CustomerAccounts.Add(new CustomerAccount { Id = sameNameId, TenantId = TenantId, Code = "C-QA", Name = customer.Name, Type = CounterpartyType.Customer });
+            db.SalesRequests.AddRange(
+                new SalesRequest { Id = selectedRequestId, TenantId = TenantId, CustomerId = CustomerId, Code = "MATCH-SELECTED", RequestDate = new(2026, 12, 2), NeededByDate = new(2026, 12, 10) },
+                new SalesRequest { TenantId = TenantId, CustomerId = sameNameId, Code = "MATCH-DISTINCT-ID", RequestDate = new(2026, 12, 3), NeededByDate = new(2026, 12, 10) });
+            await db.SaveChangesAsync();
+        }
+
+        const string filters = "q=MATCH&status=Open&dateFrom=2026-12-01&neededByTo=2026-12-10&pageSize=1";
+        using var all = await GetJsonAsync(client, "/api/sales/requests/?" + filters);
+        Assert.Equal(2, all.RootElement.GetProperty("totalCount").GetInt32());
+        using var exact = await GetJsonAsync(client, $"/api/sales/requests/?customerId={CustomerId:D}&" + filters);
+        Assert.Equal(1, exact.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(selectedRequestId, Assert.Single(exact.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        using var next = await GetJsonAsync(client, $"/api/sales/requests/?customerId={CustomerId:D}&page=2&" + filters);
+        Assert.Equal(1, next.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Empty(next.RootElement.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Create_stores_base_quantities_and_lists_only_own_tenant_requests()
     {
         await using var app = await StartAsync();

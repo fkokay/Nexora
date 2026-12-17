@@ -20,6 +20,7 @@ public static class SalesRequestEndpoints
         var requests = app.MapGroup("/api/sales/requests").WithTags("Satış Talepleri").RequireAuthorization();
 
         requests.MapGet("/", async (ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct, string? q = null,
+            Guid? customerId = null,
             SalesRequestStatus? status = null, DateOnly? dateFrom = null, DateOnly? dateTo = null,
             DateOnly? neededByFrom = null, DateOnly? neededByTo = null, int page = 1, int pageSize = 25, string? requestCode = null) =>
         {
@@ -30,6 +31,7 @@ public static class SalesRequestEndpoints
             if (dateFrom > dateTo || neededByFrom > neededByTo)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["dateFrom"] = ["Başlangıç tarihi bitiş tarihinden sonra olamaz."] });
             var query = db.SalesRequests.AsNoTracking().Where(x => x.TenantId == tenantId);
+            if (customerId is { } selectedCustomerId) query = query.Where(x => x.CustomerId == selectedCustomerId);
             if (status is { } selectedStatus) query = query.Where(x => x.Status == selectedStatus);
             if (dateFrom is { } start) query = query.Where(x => x.RequestDate >= start);
             if (dateTo is { } end) query = query.Where(x => x.RequestDate <= end);

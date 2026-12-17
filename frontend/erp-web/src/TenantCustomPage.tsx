@@ -7,6 +7,7 @@ import { NativeSelectEmptyOption } from "./design/NativeSelectEmptyOption";
 import { WorkspacePageLoading } from "./shell/WorkspacePageLoading";
 import type { InlineDefinitionGrid } from "./custom-page/useInlineDefinitionGrid";
 import { BooleanCell } from "./list-page/BooleanCell";
+import { SalesRequestCustomerFilterField, adaptSalesRequestCustomerFilter, salesRequestCustomerFilter } from "./system-pages/salesRequestCustomerFilter";
 import { openRequestCreate, openSalesRequestRecord, standardRequestCreateKind } from "./request-create/requestCreateNavigation";
 import { SalesRequestExactSearch } from "./sales-customer-requests/SalesRequestExactSearch";
 import { createElement, Fragment, useCallback, useContext, useId, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -131,6 +132,7 @@ type ComponentDefinition = {
   id: string; type: string; name?: string; props?: Record<string, unknown>; children?: ComponentDefinition[];
   [movementGridLayout]?: true;
   [customerLedgerPresentation]?: "picker" | "empty" | "document-links";
+  [salesRequestCustomerFilter]?: true;
   [paymentTermRowActionsMenu]?: true;
 };
 type PublishedPage = {
@@ -457,6 +459,7 @@ type PageRuntime = {
   visibleRows: (table: ComponentDefinition, state: QueryState) => QueryState;
 };
 type FilterBarView = {
+  renderField?: ComponentProps<typeof FilterBar>["renderField"];
   search: { placeholder: string; hint: string } | null; values: FilterBarValues; filters: ResolvedFilter[];
   /** Arama kutusunun kimliği (`page-input-<bileşen>`): İşlem Çubuğu'nun Filtre komutu (focusInput) buna odaklanır. */
   searchInputId: string;
@@ -3199,7 +3202,13 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     const headings = pairMap(table.props?.columnLabels);
     const columns = tableState?.columns ?? [];
     const headingOf = (code: string) => headings[code] || columns.find((column) => column.code === code)?.label || code;
-    const filters: ResolvedFilter[] = parseFilterEntries(props.filters).map((spec) => {
+    const listOperation = erpOperations.operations?.get("satis.talep.listele");
+    const customerLookup = erpOperations.operations?.get("satis.talep.musteriler");
+    const requestCustomerFilter = filterBar[salesRequestCustomerFilter] === true;
+    const canFilterCustomer = listOperation?.allowed === true && customerLookup?.allowed === true
+      && listOperation.parameters.some((item) => item.name === "customerId" && item.in === "query" && item.type === "guid");
+    const filters: ResolvedFilter[] = parseFilterEntries(props.filters)
+      .filter((spec) => !requestCustomerFilter || spec.key !== "customerId" || canFilterCustomer).map((spec) => {
       const column = columns.find((item) => item.code === spec.key);
       const paramType = spec.param ? query.parameters.find((parameter) => parameter.name === spec.param)?.type : undefined;
       const kind = resolveKind(spec, { format: formats[spec.key], hasValueLabels: !!labels[spec.key], dataType: column?.dataType, paramType });
@@ -5054,6 +5063,9 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
       return {
         search: model.search ? { placeholder: textValue(filterBar.props?.searchPlaceholder) || "Ara", hint: model.hint } : null,
         values: model.values, filters: model.filters, searchInputId: `page-input-${filterBar.id}`,
+        renderField: filterBar[salesRequestCustomerFilter] === true ? (field, id, value, change) => field.key === "customerId"
+          ? <SalesRequestCustomerFilterField id={id} label={field.label} token={token} customerId={value} onChange={change} />
+          : undefined : undefined,
         onSearch: (text) => update((current) => ({ ...current, search: text })),
         // İlk seçenek varsayılanlı süzgeçte "Tümü" boş metin olarak tutulur: varsayılan (yeniden açılışta da) onu ezmez.
         onChange: (key, value) => update((current) => {
@@ -5753,6 +5765,9 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
     }
     isV2 = definition.schemaVersion === 2;
     if (isV2) queryDefinitions = readPageQueries(definition);
+    if (systemScreenKey === "sales-customer-requests" && page.source === "standard" && !previewId && isV2 && pageTemplate?.name === "list") {
+      ({ components, queryDefinitions } = adaptSalesRequestCustomerFilter(components, queryDefinitions));
+    }
     if (systemScreenKey === "inventory-stock-movements" && page.source === "standard" && !previewId && isV2 && pageTemplate?.name === "list"
       && queryDefinitions.some((query) => query.id === "gecmis" && query.operation === "stok.hareket.gecmisi")) {
       // Local previews can receive the older published standard from the live API. Leave tenant overrides intact.

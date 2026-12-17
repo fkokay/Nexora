@@ -1,5 +1,5 @@
 import { NativeSelectEmptyOption } from "../design/NativeSelectEmptyOption";
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DateInput } from "./DateInput";
 import { Search } from "lucide-react";
 import "../list-page/list-page-v2.css";
@@ -15,12 +15,13 @@ const TOGGLE_CHOICES = [{ value: "yes", label: "Evet" }, { value: "no", label: "
  * "＋ Daha fazla süzgeç (n)" açılır panelinde; etkin değerler satırdaki Temizle düğmesiyle sıfırlanır. Form kartının tek satır
  * diziliminin sınıflarını (`list-v2-*`) kullanır, böylece aynı görünür.
  */
-export function FilterBar({ search, values, filters, style, searchInputId, onSearch, onChange, onClearAll, placement = "bar", toggleAsSelect = false }: {
+export function FilterBar({ search, values, filters, style, searchInputId, onSearch, onChange, onClearAll, placement = "bar", toggleAsSelect = false, renderField }: {
   search: { placeholder: string; hint: string } | null;
   /** Arama kutusunun sabit kimliği (İşlem Çubuğu'nun Filtre komutu odaklanır); verilmezse üretilir. */
   searchInputId?: string;
   placement?: "bar" | "sidebar";
   toggleAsSelect?: boolean;
+  renderField?: (filter: ResolvedFilter, id: string, value: string, change: (value?: string) => void) => ReactNode;
   values: FilterBarValues; filters: ResolvedFilter[]; style: CSSProperties;
   onSearch: (text: string) => void;
   onChange: (key: string, value: FilterValue | undefined) => void;
@@ -79,6 +80,8 @@ export function FilterBar({ search, values, filters, style, searchInputId, onSea
     const id = `${baseId}-${filter.key}`;
     const value = values.values[filter.key];
     const text = typeof value === "string" ? value : "";
+    const custom = renderField?.(filter, id, text, (next) => onChange(filter.key, next));
+    if (custom !== undefined) return custom;
     if (filter.kind === "toggle") {
       const active = value === true;
       if (sidebar && toggleAsSelect) {
