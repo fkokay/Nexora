@@ -52,6 +52,16 @@ const seedWorkCenters = [
   { id: 'wc2', code: 'WC-02', name: 'Yedek dolum', capacityMinutesPerDay: 480, laborCostPerHourBase: 90, overheadCostPerHourBase: 40, workingDaysMask: 31, isActive: true, shiftStartMinuteOfDay: 480, shiftEndMinuteOfDay: 960 },
 ];
 let workCenters = [...seedWorkCenters];
+const mrpId = 'm1';
+const mrpDate = '2026-12-18';
+const mrpLine = { stockItemId: 'st1', stockCode: 'MAM-01', stockName: 'Domates salçası 830 g', unitCode: 'AD', level: 0,
+  grossRequirement: 12, onHand: 2, reserved: 0, fromOnHand: 2, fromOpenPurchaseOrders: 4, fromOpenManufacturingOrders: 0,
+  netRequirement: 6, recommendation: 'Satın al', issue: null, sources: [], requiredByDate: mrpDate, recommendedOrderDate: '2026-12-17' };
+const mockMrpPlan = () => ({ planId: mrpId, warehouseId: 'w1', plannedAt: `${mrpDate}T10:24:00+03:00`, includesOpenSalesOrders: true,
+  supplyCaveat: 'Hedef depo ve ihtiyaç tarihi dikkate alınır.', convertedLineIndexes: [] as number[],
+  lines: [mrpLine, ...Array.from({ length: 26 }, (_, i) => ({ ...mrpLine, stockItemId: `component-${i}`, stockCode: `HMD-${i + 20}`, stockName: 'Sentetik bileşen', recommendation: 'Karşılandı' }))] });
+let mrpPlanWritten = false;
+let mrpPlanConverted = false;
 
 function respond(url: string): unknown {
   const path = url.split('?')[0];
@@ -97,7 +107,10 @@ function respond(url: string): unknown {
   if (path === '/api/warehouses/') return [{ id: 'w1', code: 'D03', name: 'Üretim Deposu', isActive: true }];
   if (path === '/api/hr/employees/') return [];
   if (path.startsWith('/api/screen-views/')) return { fields: [] };
-  if (path === '/api/manufacturing/mrp/plans') return [];
+  if (path === '/api/manufacturing/mrp/plans') return mrpPlanWritten ? [{ id: mrpId, warehouseId: 'w1', planDate: mrpDate,
+    createdAt: `${mrpDate}T10:24:00+03:00`, includesOpenSalesOrders: true }] : [];
+  if (path === '/api/manufacturing/mrp/plan' || path === `/api/manufacturing/mrp/plans/${mrpId}`) return { ...mockMrpPlan(), convertedLineIndexes: mrpPlanConverted ? [0] : [] };
+  if (path === `/api/manufacturing/mrp/plans/${mrpId}/convert`) return { created: [{ resourceType: 'PurchaseRequest', code: 'QA-001' }] };
   if (path.startsWith('/api/stock/items'))
     return {
       items: [
@@ -117,6 +130,8 @@ vi.mock('../authApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../authApi')>()),
   authenticatedFetch: vi.fn(async (url: string, _token: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
+    if (method === 'POST' && url === '/api/manufacturing/mrp/plan') mrpPlanWritten = true;
+    if (method === 'POST' && url.endsWith('/convert')) mrpPlanConverted = true;
     if (method === 'POST' && url.includes('/work-centers/')) {
       const inactive = url.endsWith('/deactivate'); const active = url.endsWith('/activate');
       const id = url.split('/').at(-2);
@@ -140,6 +155,8 @@ afterEach(() => {
   cleanup();
   writes.length = 0;
   workCenters = [...seedWorkCenters];
+  mrpPlanWritten = false;
+  mrpPlanConverted = false;
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -583,10 +600,45 @@ describe('İş merkezleri and Malzeme planlama frames', () => {
     });
   });
 
-  it('Malzeme planlama: plan history is in İşlemler', async () => {
+  it('Malzeme planlama: plan history is in the result toolbar, not the page actions', async () => {
     renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Malzeme planlama' });
-    await waitFor(() => expect(openMenu()).toEqual(['Plan geçmişi']));
+    const toolbar = document.querySelector('.mrp-grid-controls')! as HTMLElement;
+    fireEvent.click(within(toolbar).getByText('İşlemler', { selector: 'summary' }));
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Plan geçmişi' }));
+    expect(writes).toEqual([]);
+    expect(command('refresh')).toBeTruthy();
+  }, 30000);
+
+  it('Malzeme planlama keeps the plan payload, all grid rows, history and separated conversion', async () => {
+    renderScreen(<ManufacturingMrpPage token="t" onNavigate={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Planlama deposu' }));
+    fireEvent.click(await screen.findByRole('option', { name: /D03.*Üretim Deposu/ }));
+    const stock = await screen.findByRole('button', { name: 'Stok kartı' });
+    fireEvent.click(stock);
+    const item = await screen.findByRole('option', { name: /MAM-01.*Domates salçası/ });
+    fireEvent.click(item);
+    const qty = screen.getByRole('spinbutton', { name: 'Miktar' });
+    fireEvent.change(qty, { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Plan tarihi'), { target: { value: mrpDate } });
+    fireEvent.change(screen.getByLabelText('İhtiyaç tarihi'), { target: { value: mrpDate } });
+    const compute = screen.getByRole('button', { name: 'Planı hesapla ve kaydet' });
+    await waitFor(() => expect(compute.hasAttribute('disabled')).toBe(false));
+    fireEvent.submit(compute.closest('form')!);
+    const table = await screen.findByRole('table', { name: 'Malzeme ihtiyaçları' });
+    expect(within(table).getByText('HMD-45')).toBeTruthy();
+    expect(writes).toEqual([{ method: 'POST', path: '/api/manufacturing/mrp/plan', body: {
+      warehouseId: 'w1', planDate: mrpDate, demand: [{ stockItemId: 'st1', quantity: 12, requiredByDate: mrpDate }], includeOpenSalesOrders: true,
+    } }]);
+    expect((screen.getByRole('combobox', { name: 'Kaydedilmiş planlar' }) as HTMLSelectElement).value).toBe(mrpId);
+    const convert = screen.getByRole('button', { name: 'Seçili önerileri dönüştür' });
+    expect(convert.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Önerileri uygulamaya hazırla' }));
+    await waitFor(() => expect(convert.hasAttribute('disabled')).toBe(false));
+    expect(writes).toHaveLength(1);
+    fireEvent.click(convert);
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toMatchObject({ method: 'POST', path: `/api/manufacturing/mrp/plans/${mrpId}/convert`, body: { confirm: true, lines: [{ lineIndex: 0, billOfMaterialId: null }] } });
   }, 30000);
 });
 

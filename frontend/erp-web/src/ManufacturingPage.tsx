@@ -27,6 +27,8 @@ import {
   Info,
   Plus,
   Trash2,
+  ChevronDown,
+  X,
 } from "lucide-react";
 import { DetailLinesHead } from "./document-detail/DocumentDetailLayout";
 import { DocumentStatusFlow } from "./document-page/DocumentStatusFlow";
@@ -34,6 +36,7 @@ import ScreenViewGroupHeader from "./ScreenViewGroupHeader";
 import { SearchMultiSelect } from "./custom-page/SearchSelectControl";
 import SearchableRecordPicker from "./SearchableRecordPicker";
 import ManufacturingPageHeader from "./manufacturing/components/ManufacturingPageHeader";
+import { MrpResultToolbar } from "./manufacturing/components/MrpResultToolbar";
 import {
   StickyFormBar,
   ToolbarMoreMenu,
@@ -95,6 +98,7 @@ import {
 import "./document-page/document-page.css";
 import "./manufacturing.css";
 import "./manufacturing-record-forms.css";
+import "./manufacturing/manufacturing-mrp.css";
 import "./manufacturing/manufacturing-list-v2.css";
 import "./manufacturing/manufacturing-work-centers.css";
 
@@ -654,6 +658,7 @@ export default function ManufacturingPage({
       { stockItemId: "", quantity: "1", requiredByDate: localDateInputValue() },
     ]),
     [mrpPlan, setMrpPlan] = useState<MrpPlan | null>(null),
+    [mrpReviewOpen, setMrpReviewOpen] = useState(false),
     [mrpHistory, setMrpHistory] = useState<MrpPlanHistory[]>([]),
     [mrpSelected, setMrpSelected] = useState<number[]>([]),
     [mrpBomSelections, setMrpBomSelections] = useState<Record<number, string>>(
@@ -667,6 +672,10 @@ export default function ManufacturingPage({
     [purchaseRequestFieldValues, setPurchaseRequestFieldValues] = useState<
       Record<string, string>
     >({});
+  const mrpGridTools = useRef<GridPageTools | null>(null);
+  const mrpGridExports = useRef<GridExportActions | null>(null);
+  const [mrpVisibleCount, setMrpVisibleCount] = useState<number | null>(null);
+  const countMrpRows = useCallback((keys: string[]) => setMrpVisibleCount(keys.length), []);
   const filledMrpDemands = mrpDemands.filter(
     (x) => x.stockItemId && x.requiredByDate,
   );
@@ -1933,6 +1942,7 @@ export default function ManufacturingPage({
       });
       if (!mrpRequestIsCurrent(captured)) return;
       setMrpPlan(plan);
+      setMrpReviewOpen(false);
       setMrpSelected(
         plan.lines
           .map((x, i) =>
@@ -1980,6 +1990,7 @@ export default function ManufacturingPage({
       const plan = await request<MrpPlan>(`/api/manufacturing/mrp/plans/${id}`);
       if (!mrpRequestIsCurrent(captured)) return;
       setMrpPlan(plan);
+      setMrpReviewOpen(false);
       setMrpSelected(
         plan.lines
           .map((x, i) =>
@@ -3867,14 +3878,6 @@ export default function ManufacturingPage({
   };
   const mrpCommands: PageCommands = {
     refresh: { disabledReason: busyReason, run: () => void refresh() },
-    more: [
-      {
-        id: "mrp-history",
-        label: "Plan geçmişi",
-        disabledReason: busyReason,
-        run: () => void loadMrpHistory(),
-      },
-    ],
   };
   const sectionCommands: PageCommands | null =
     section === "manufacturing-orders"
@@ -3894,15 +3897,6 @@ export default function ManufacturingPage({
       {section !== "manufacturing-work-centers" && <ManufacturingPageHeader
         title={manufacturingSections[section].title}
         description={manufacturingSections[section].description}
-        meta={
-          mrpSection ? (
-            <>
-              <span>{boms.length.toLocaleString("tr-TR")}</span> <span>reçete</span> ·{" "}
-              <span>{workCenters.length.toLocaleString("tr-TR")}</span> <span>iş merkezi</span> ·{" "}
-              <span>{warehouses.length.toLocaleString("tr-TR")}</span> <span>depo</span>
-            </>
-          ) : undefined
-        }
       />}
       {section !== "manufacturing-work-centers" && error && !trackingOrder && (
         <div className="alert inline-alert" role="alert">
@@ -5022,12 +5016,15 @@ export default function ManufacturingPage({
       )}
       {section === "manufacturing-mrp" && (
         <div className="mrp-layout">
-          <section className="mrp-card mrp-inputs" aria-labelledby="mrp-inputs-title">
-            <h2 id="mrp-inputs-title">Plan girdileri</h2>
+          <section className="mrp-inputs" aria-labelledby="mrp-inputs-title">
+            <header className="mrp-inputs-head">
+              <h2 id="mrp-inputs-title">Plan girdileri</h2>
+              <small>Kapsam: açık satış siparişleri + ek talepler</small>
+            </header>
             <form className="mrp-input-form" onSubmit={runMrp}>
               <div className="mrp-input-row">
-                <label>
-                  Planlama deposu
+                <div className="mrp-picker-field">
+                  <span>Planlama deposu</span>
                   <SearchableRecordPicker
                     options={warehouses.map((x) => ({
                       id: x.id,
@@ -5039,11 +5036,13 @@ export default function ManufacturingPage({
                     placeholder="Depo seçin"
                     searchPlaceholder="Depo kodu veya adıyla ara"
                     emptyMessage="Aramanızla eşleşen depo bulunamadı."
+                    triggerLabel="Planlama deposu"
+                    modalKeyboard
                     required
                   />
-                </label>
+                </div>
                 <label>
-                  Plan tarihi
+                  <span>Plan tarihi</span>
                   <input
                     type="date"
                     value={mrpPlanDate}
@@ -5051,19 +5050,15 @@ export default function ManufacturingPage({
                     required
                   />
                 </label>
+                <button className="primary mrp-run-button" disabled={mrpRunDisabled}>Planı hesapla ve kaydet</button>
               </div>
-              <small className="mrp-muted">
-                Kapsam: açık satış siparişleri + ek talepler
-              </small>
-              <div className="mrp-demand-table" role="table" aria-label="Ek talepler">
-                <div className="mrp-demand-head" role="row">
-                  <span role="columnheader">Ek talep · stok kartı</span>
-                  <span role="columnheader">Miktar</span>
-                  <span role="columnheader">İhtiyaç</span>
-                  <span role="columnheader" aria-label="Kaldır" />
-                </div>
+              <div className="mrp-demand-band" role="group" aria-labelledby="mrp-demands-title">
+                <h3 id="mrp-demands-title">Ek talepler</h3>
+                <div className="mrp-demand-table">
                 {mrpDemands.map((demand, index) => (
-                  <div className="mrp-demand-line" role="row" key={index}>
+                  <div className="mrp-demand-line" key={index}>
+                    <div className="mrp-picker-field">
+                    <span>Stok kartı</span>
                     <SearchableRecordPicker
                       options={items.map((x) => ({
                         id: x.id,
@@ -5084,8 +5079,13 @@ export default function ManufacturingPage({
                       placeholder="Stok kartı seçin"
                       searchPlaceholder="Stok kodu veya adıyla ara"
                       emptyMessage="Aramanızla eşleşen stok kartı bulunamadı."
+                      triggerLabel="Stok kartı"
+                      modalKeyboard
                       required
                     />
+                    </div>
+                    <label>
+                    <span>Miktar</span>
                     <input
                       type="number"
                       min="0.0001"
@@ -5103,6 +5103,9 @@ export default function ManufacturingPage({
                       }
                       required
                     />
+                    </label>
+                    <label>
+                    <span>İhtiyaç tarihi</span>
                     <input
                       type="date"
                       aria-label="İhtiyaç tarihi"
@@ -5118,6 +5121,7 @@ export default function ManufacturingPage({
                       }
                       required
                     />
+                    </label>
                     <button
                       type="button"
                       className="manufacturing-remove"
@@ -5129,10 +5133,11 @@ export default function ManufacturingPage({
                         )
                       }
                     >
-                      ×
+                      <X size={15} aria-hidden="true" />
                     </button>
                   </div>
                 ))}
+                </div>
                 <div className="mrp-demand-foot">
                   <button
                     type="button"
@@ -5158,9 +5163,6 @@ export default function ManufacturingPage({
                   Aynı stok kartı ve ihtiyaç tarihi bir kez eklenebilir.
                 </small>
               )}
-              <button className="primary mrp-run-button" disabled={mrpRunDisabled}>
-                Planı hesapla ve kaydet
-              </button>
               {mrpRunDisabled && !busy && !hasDuplicateMrpDemand && (
                 <small className="mrp-muted">
                   Depo ve en az bir talep seçildiğinde etkin olur.
@@ -5168,15 +5170,18 @@ export default function ManufacturingPage({
               )}
             </form>
           </section>
-          <section className="mrp-card mrp-results" aria-labelledby="mrp-results-title">
+          <section className="mrp-results" aria-labelledby="mrp-results-title">
             <div className="mrp-results-head">
               <h2 id="mrp-results-title">Plan sonucu</h2>
-              <small className="mrp-muted">
-                Son plan:{" "}
-                {mrpLatestPlanAt
-                  ? new Date(mrpLatestPlanAt).toLocaleString("tr-TR")
-                  : "—"}
-              </small>
+              <label className="mrp-history-select">
+                <span>Kaydedilmiş planlar</span>
+                <select aria-label="Kaydedilmiş planlar" disabled={busy || mrpHistory.length === 0}
+                  value={mrpHistory.some(x => x.id === mrpPlan?.planId) ? mrpPlan?.planId ?? "" : ""}
+                  onChange={event => { if (event.target.value) void openMrpPlan(event.target.value); }}>
+                  <option value="" disabled>{mrpLatestPlanAt ? `Son plan: ${new Date(mrpLatestPlanAt).toLocaleString("tr-TR")}` : "Kayıtlı plan yok"}</option>
+                  {mrpHistory.map(x => <option key={x.id} value={x.id}>{x.planDate} · {new Date(x.createdAt).toLocaleString("tr-TR")}</option>)}
+                </select>
+              </label>
             </div>
             {mrpCounts && (
               <div className="mrp-stat-tiles">
@@ -5194,24 +5199,6 @@ export default function ManufacturingPage({
                 </div>
               </div>
             )}
-            {mrpHistory.length > 0 && (
-              <div
-                className="work-center-chips"
-                aria-label="Kaydedilmiş MRP planları"
-              >
-                {mrpHistory.map((x) => (
-                  <button
-                    className="secondary small-button"
-                    type="button"
-                    key={x.id}
-                    disabled={busy}
-                    onClick={() => void openMrpPlan(x.id)}
-                  >
-                    {x.planDate} · {new Date(x.createdAt).toLocaleString("tr-TR")}
-                  </button>
-                ))}
-              </div>
-            )}
             {mrpPlan && (
               <>
                 <p className="mrp-caveat">
@@ -5219,15 +5206,27 @@ export default function ManufacturingPage({
                   siparişleri dahil. {mrpPlan.supplyCaveat}
                 </p>
                 {mrpPlan.lines.length === 0 ? (
-                  <div className="manufacturing-empty">
-                    Karşılanmamış malzeme ihtiyacı bulunamadı.
+                  <div className="mrp-result-frame">
+                    <MrpResultToolbar tools={mrpGridTools} exports={mrpGridExports} loadHistory={() => void loadMrpHistory()} busy={busy} hasRows={false} />
+                    <p className="mrp-empty-state">Karşılanmamış malzeme ihtiyacı bulunamadı.</p>
                   </div>
                 ) : (
-                  <div className="manufacturing-table-wrap">
+                  <div className="mrp-result-frame">
                     <AdvancedDataGrid
                       hideSearch
+                      hideExport
+                      hideExportCommand
+                      hideFooter
+                      externalPagination
+                      enableRowSelection={false}
+                      fillColumns
+                      onVisibleRowsChange={countMrpRows}
                       gridId="manufacturing-mrp-lines"
-                      {...screenViewGridDefaults(visibleMrpFields)}
+                      aria-label="Malzeme ihtiyaçları"
+                      pageToolsRef={mrpGridTools}
+                      exportActionsRef={mrpGridExports}
+                      toolbarLeading={<MrpResultToolbar tools={mrpGridTools} exports={mrpGridExports} loadHistory={() => void loadMrpHistory()} busy={busy} hasRows />}
+                      {...screenViewGridDefaults(visibleMrpFields, field => field.key === "stockItem" ? 218 : field.key === "level" ? 68 : 116)}
                     >
                       <thead>
                         <ScreenViewGroupHeader fields={visibleMrpFields} />
@@ -5293,6 +5292,7 @@ export default function ManufacturingPage({
                         ))}
                       </tbody>
                     </AdvancedDataGrid>
+                    <div className="mrp-result-count">{(mrpVisibleCount ?? mrpPlan.lines.length).toLocaleString("tr-TR")} kayıt</div>
                   </div>
                 )}
                 {mrpPlan.lines.some(
@@ -5302,11 +5302,21 @@ export default function ManufacturingPage({
                     !mrpPlan.convertedLineIndexes?.includes(i),
                 ) && (
                   <div className="mrp-conversion">
-                    <h3>Önerileri uygulamaya hazırla</h3>
-                    <p>
-                      Üretim önerileri taslak emir, satın alma önerileri onaya
-                      gönderilen talep oluşturur. Her satır ayrı seçilebilir.
-                    </p>
+                    <div className="mrp-conversion-header">
+                      <div>
+                        <button type="button" className="mrp-review-toggle" aria-expanded={mrpReviewOpen} aria-controls="mrp-review-lines"
+                          onClick={() => setMrpReviewOpen(open => !open)}><ChevronDown size={16} aria-hidden="true" /> Önerileri uygulamaya hazırla</button>
+                        <small>Üretim: taslak emir · Satın alma: onaya gönderilen talep</small>
+                      </div>
+                      <button
+                        className="primary"
+                        type="button"
+                        disabled={ !mrpReviewOpen || busy || mrpSelected.length === 0 || mrpSelected.some(i =>
+                          mrpPlan.lines[i]?.recommendation === "Üret" && !mrpBomSelections[i]) }
+                        onClick={() => void convertMrpPlan()}
+                      >Seçili önerileri dönüştür</button>
+                    </div>
+                    <div id="mrp-review-lines" className="mrp-review-lines" hidden={!mrpReviewOpen}>
                     {mrpPlan.lines.map((line, i) => {
                       if (
                         line.issue !== null ||
@@ -5411,30 +5421,15 @@ export default function ManufacturingPage({
                             />
                           </label>
                         ))}
-                    <button
-                      className="primary"
-                      type="button"
-                      disabled={
-                        busy ||
-                        mrpSelected.length === 0 ||
-                        mrpSelected.some(
-                          (i) =>
-                            mrpPlan.lines[i]?.recommendation === "Üret" &&
-                            !mrpBomSelections[i],
-                        )
-                      }
-                      onClick={() => void convertMrpPlan()}
-                    >
-                      Seçili önerileri dönüştür
-                    </button>
+                    </div>
                   </div>
                 )}
               </>
             )}
             {!mrpPlan && (
-              <div className="mrp-empty-state">
-                Planı hesapladığınızda öneriler ve MRP satırları burada
-                listelenir.
+              <div className="mrp-result-frame">
+                <MrpResultToolbar tools={mrpGridTools} exports={mrpGridExports} loadHistory={() => void loadMrpHistory()} busy={busy} hasRows={false} />
+                <p className="mrp-empty-state">Planı hesapladığınızda öneriler ve MRP satırları burada listelenir.</p>
               </div>
             )}
           </section>
