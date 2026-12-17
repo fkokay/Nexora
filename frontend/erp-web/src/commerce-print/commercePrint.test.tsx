@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommercePrintButton, CommercePrintByIdButton } from "./CommercePrintButton";
 import { buildCommercePrintHtml, preparePrintableDocument, printKinds, printLabels, printStatus, standardPrintTemplate } from "./commercePrint";
@@ -35,6 +35,20 @@ describe("commercial print", () => {
     expect(printStatus(doc.kind, doc.status)).toContain("TASLAK");
   });
 
+  it("matches purchase order, posted invoice, and supplier delivery endpoint DTOs", () => {
+    const line = { stockCode: "RM.12", stockName: "Paslanmaz nozul", quantity: 4, unitCode: "ADET", unitPrice: 25, lineTotal: 120 };
+    const order = preparePrintableDocument("purchase-order", { code: "AS-01", supplierName: "Rota Makine", orderDate: "2026-12-17", expectedReceiptDate: "2026-12-20", currencyCode: "TRY", subtotal: 100, taxTotal: 20, grandTotal: 120, lines: [line] })!;
+    expect(order).toMatchObject({ code: "AS-01", party: "Rota Makine", date: "17.12.2026", due: "20.12.2026", lines: [{ quantity: "4", unit: "ADET", total: "120" }] });
+    expect(order.totals).toContainEqual(["Genel toplam", "120"]);
+    const invoice = preparePrintableDocument("purchase-invoice", { code: "AF-02", supplierName: "Rota Makine", invoiceDate: "2026-12-17", dueDate: "2026-12-27", currencyCode: "TRY", subtotal: 100, taxTotal: 20, grandTotal: 120, lines: [line] })!;
+    expect(invoice.due).toBe("27.12.2026");
+    expect(invoice.totals).toContainEqual(["Genel toplam", "120"]);
+    const note = preparePrintableDocument("purchase-delivery", { documentNumber: "AI-03", documentDate: "2026-12-17", supplierName: "Rota Makine", purchaseOrderCode: "AS-01", currencyCode: "TRY", pricedNetTotal: 100, pricedVatTotal: 20, pricedGrandTotal: 120,
+      lines: [{ orderLineNumber: 7, unitCode: "ADET", quantity: 4, unitPrice: 25, lineTotal: 120 }, { orderLineNumber: 8, quantity: 1, unitCode: "ADET", unitPrice: null, lineTotal: 0 }] })!;
+    expect(note).toMatchObject({ code: "AI-03", date: "17.12.2026", orderCode: "AS-01", lines: [{ description: "Sipariş satırı 7", quantity: "4", price: "25", total: "120" }, { description: "Sipariş satırı 8", price: "", total: "" }] });
+    expect(note.totals).toContainEqual(["Fiyatlı toplam", "120"]);
+  });
+
   it("uses the selected firm default, restricts design controls and never changes a document", async () => {
     const template = { ...standardPrintTemplate("sales-invoice"), id: "company-1", name: "Firma özel tasarım", title: "Şirkete özel çıktı" };
     api.mockResolvedValue({ kind: "sales-invoice", defaultTemplateId: template.id, templates: [template] });
@@ -57,6 +71,52 @@ describe("commercial print", () => {
     await screen.findByText("Belge baskı bilgileri okunamadı.");
     expect(api.mock.calls[0][0]).toBe("/api/sales/deliveries/expected/document");
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+  });
+
+  it("never retains old content, pending state or errors across a record and token change", async () => {
+    let resolveOld: (value: unknown) => void = () => undefined;
+    let oldSignal: AbortSignal | undefined;
+    api.mockImplementation(async (path: string, token: string, options?: RequestInit) => {
+      if (path === "/api/sales/requests/old") {
+        oldSignal = options?.signal ?? undefined;
+        return new Promise((resolve) => { resolveOld = resolve; });
+      }
+      if (path === "/api/sales/requests/new" && token === "firm-new") return { ...sample, id: "new", code: "YENİ-KAYIT" };
+      if (path === "/api/tenant-company-profile/") return {};
+      return { kind: "sales-request", defaultTemplateId: null, templates: [] };
+    });
+    const view = render(<CommercePrintByIdButton kind="sales-request" recordId="old" token="firm-old" />);
+    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    expect((screen.getByText("Belge yükleniyor…") as HTMLButtonElement).disabled).toBe(true);
+    view.rerender(<CommercePrintByIdButton kind="sales-request" recordId="new" token="firm-new" />);
+    expect(oldSignal?.aborted).toBe(true);
+    const next = screen.getByRole("button", { name: "Yazdır", exact: true }) as HTMLButtonElement;
+    expect(next.disabled).toBe(false);
+    fireEvent.click(next);
+    await waitFor(() => expect(screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("YENİ-KAYIT"));
+    await act(async () => { resolveOld({ ...sample, id: "old", code: "ESKİ-GİZLİ" }); });
+    expect(screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).not.toContain("ESKİ-GİZLİ");
+    view.rerender(<CommercePrintByIdButton kind="sales-request" recordId="new" token="firm-third" />);
+    expect(screen.queryByTitle("Belge baskı önizlemesi")).toBeNull();
+  });
+
+  it("requires the current iframe to finish loading before invoking print", async () => {
+    api.mockImplementation(async (path: string) => path.includes("document-print-templates")
+      ? { kind: "sales-request", defaultTemplateId: null, templates: [{ ...standardPrintTemplate("sales-request"), id: "company", name: "Firma tasarımı", title: "Yeni başlık" }] }
+      : {});
+    render(<CommercePrintButton token="fixture" kind="sales-request" data={sample} />);
+    fireEvent.click(screen.getByRole("button", { name: "Yazdır", exact: true }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    const selector = within(dialog).getByLabelText("Tasarım") as HTMLSelectElement;
+    await waitFor(() => expect(selector.disabled).toBe(false));
+    const print = within(dialog).getByText("Yazdır / PDF kaydet") as HTMLButtonElement;
+    fireEvent.load(within(dialog).getByTitle("Belge baskı önizlemesi"));
+    expect(print.disabled).toBe(false);
+    fireEvent.change(selector, { target: { value: "company" } });
+    expect(print.disabled).toBe(true);
+    expect(within(dialog).getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Yeni başlık");
+    fireEvent.load(within(dialog).getByTitle("Belge baskı önizlemesi"));
+    expect(print.disabled).toBe(false);
   });
 
   it("creates a company copy without mutating the shared standard", async () => {

@@ -31,17 +31,24 @@ const printRecordPaths: Record<PrintKind, string> = {
 };
 
 export function CommercePrintByIdButton({ token, kind, recordId }: { token: string; kind: PrintKind; recordId: string }) {
-  const [printable, setPrintable] = useState<PrintableDocument | null>(null);
-  const [error, setError] = useState("");
-  const pending = useRef<AbortController | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => () => pending.current?.abort(), [kind, recordId, token]);
+  type Identity = { token: string; kind: PrintKind; recordId: string };
+  type PrintState = { identity: Identity; record?: PrintableDocument; error?: string; busy?: boolean };
+  const identity = useMemo((): Identity => ({ token, kind, recordId }), [token, kind, recordId]);
+  const [state, setState] = useState<PrintState | null>(null);
+  const current = state?.identity === identity ? state : null;
+  const pending = useRef<{ identity: Identity; controller: AbortController } | null>(null);
+  useEffect(() => () => {
+    if (pending.current?.identity !== identity) return;
+    pending.current.controller.abort();
+    pending.current = null;
+  }, [identity]);
 
   async function open() {
-    if (pending.current || !recordId) return;
+    if (pending.current?.identity === identity || !recordId) return;
+    pending.current?.controller.abort();
     const controller = new AbortController();
-    pending.current = controller;
-    setBusy(true); setError("");
+    pending.current = { identity, controller };
+    setState({ identity, busy: true });
     try {
       // The unified document read supports standalone as well as order-based sales deliveries.
       const endpoint = printRecordPaths[kind] + "/" + encodeURIComponent(recordId);
@@ -50,19 +57,18 @@ export function CommercePrintByIdButton({ token, kind, recordId }: { token: stri
       if (controller.signal.aborted) return;
       const doc = value?.id?.toLowerCase() === recordId.toLowerCase() ? preparePrintableDocument(kind, value) : null;
       if (!doc) throw new Error("Belge baskı bilgileri okunamadı.");
-      setPrintable(doc);
+      if (pending.current?.controller === controller) setState({ identity, record: doc });
     } catch (cause) {
-      if (!controller.signal.aborted) setError((cause as Error).message);
+      if (!controller.signal.aborted && pending.current?.controller === controller) setState({ identity, error: (cause as Error).message });
     } finally {
-      pending.current = null;
-      if (!controller.signal.aborted) setBusy(false);
+      if (pending.current?.controller === controller) pending.current = null;
     }
   }
 
   return <>
-    <button type="button" className="secondary nx-commerce-print-trigger" disabled={busy} onClick={() => void open()}><Printer size={15} aria-hidden="true" />{busy ? " Belge yükleniyor…" : " Yazdır"}</button>
-    {error && <p role="alert">{error}</p>}
-    {printable && <PrintDialog token={token} document={printable} admin={companyAdmin(token)} onClose={() => setPrintable(null)} />}
+    <button type="button" className="secondary nx-commerce-print-trigger" disabled={current?.busy} onClick={() => void open()}><Printer size={15} aria-hidden="true" />{current?.busy ? " Belge yükleniyor…" : " Yazdır"}</button>
+    {current?.error && <p role="alert">{current.error}</p>}
+    {current?.record && <PrintDialog token={token} document={current.record} admin={companyAdmin(token)} onClose={() => setState(null)} />}
   </>;
 }
 
@@ -82,6 +88,10 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
   const standard = standardPrintTemplate(record.kind);
   const chosen = templates?.templates.find(({ id }) => id === selected) ?? standard;
   const html = buildCommercePrintHtml({ ...record, company: companyName }, draft ?? chosen);
+  // A new template/record preview replaces the old frame; never print an in-flight or stale document.
+  const frameKey = useMemo(() => crypto.randomUUID(), [html]);
+  const [loadedFrame, setLoadedFrame] = useState("");
+  const canPrint = loaded && !draft && !busy && loadedFrame === frameKey;
 
   useEffect(() => {
     const node = dialog.current;
@@ -152,7 +162,7 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
         {selected && <button type="button" className="secondary" disabled={busy} onClick={() => { setError(""); setNotice(""); setDraft(chosen); }}>Tasarımı düzenle</button>}
         {(templates.defaultTemplateId ?? "") !== selected && <button type="button" className="secondary" disabled={busy} onClick={() => void changeDefault()}>Varsayılan yap</button>}
       </>}
-      <button type="button" className="primary" disabled={!loaded || !!draft || busy} onClick={() => iframe.current?.contentWindow?.print()}><Printer size={15} aria-hidden="true" /> Yazdır / PDF kaydet</button>
+      <button type="button" className="primary" disabled={!canPrint} onClick={() => { if (canPrint) iframe.current?.contentWindow?.print(); }}><Printer size={15} aria-hidden="true" /> Yazdır / PDF kaydet</button>
     </div>
     {!loaded && <p role="status">Firma tasarımları yükleniyor…</p>}
     {error && <p className="alert inline-alert" role="alert">{error}{!templates && " Standart tasarımı kullanabilirsiniz."}</p>}
@@ -169,7 +179,7 @@ function PrintDialog({ token, document: record, admin, onClose }: { token: strin
         <label className="nx-commerce-print-check"><input type="checkbox" checked={draft.showNotes} disabled={busy} onChange={(event) => patch({ showNotes: event.target.checked })} /> Açıklamayı göster</label>
         <div><button type="button" className="secondary" disabled={busy} onClick={() => setDraft(null)}>Vazgeç</button> <button type="submit" className="primary" disabled={busy}>Tasarımı kaydet</button></div>
       </form>}
-      <iframe ref={iframe} title="Belge baskı önizlemesi" sandbox="allow-same-origin allow-modals" srcDoc={html} />
+      <iframe key={frameKey} ref={iframe} title="Belge baskı önizlemesi" sandbox="allow-same-origin allow-modals" srcDoc={html} onLoad={() => setLoadedFrame(frameKey)} />
     </div>
   </dialog>;
 }
