@@ -66,6 +66,36 @@ public sealed class SalesRequestEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Create_allocates_blank_numbers_at_save_and_skips_manually_taken_codes()
+    {
+        await using var app = await StartAsync();
+        using var client = Client(app);
+        const string route = "/api/sales/requests/";
+        var lines = new[] { new { stockItemId = StockId, quantity = 1m } };
+        var first = await client.PostAsJsonAsync(route,
+            new { code = "st-2026-0001", customerId = CustomerId, requestDate = "2026-11-10", lines });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var rejected = await client.PostAsJsonAsync(route,
+            new { customerId = CustomerId, requestDate = "2026-11-10", lines = new[] { new { stockItemId = InactiveStockId, quantity = 1m } } });
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        var missing = await client.PostAsJsonAsync(route, new { customerId = CustomerId, requestDate = "2026-11-10", lines });
+        var blank = await client.PostAsJsonAsync(route, new { code = "  ", customerId = CustomerId, requestDate = "2026-11-11", lines });
+        var newYear = await client.PostAsJsonAsync(route, new { code = (string?)null, customerId = CustomerId, requestDate = "2027-01-01", lines });
+        await MatchAsync(missing, "ST-2026-0002");
+        await MatchAsync(blank, "ST-2026-0003");
+        await MatchAsync(newYear, "ST-2027-0001");
+
+        async Task MatchAsync(HttpResponseMessage response, string expected)
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(expected, json.RootElement.GetProperty("code").GetString());
+            using var record = await GetJsonAsync(client, route + json.RootElement.GetProperty("id").GetGuid());
+            Assert.Equal(expected, record.RootElement.GetProperty("code").GetString());
+        }
+    }
+
+    [Fact]
     public async Task Create_rejects_invalid_input_without_writing_anything()
     {
         await using var app = await StartAsync();
@@ -76,7 +106,7 @@ public sealed class SalesRequestEndpointsIntegrationTests
             lines = lines ?? [new { stockItemId = StockId, quantity = 1m }]
         };
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(code: " "))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(code: new string('S', 41)))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(neededBy: "2026-11-09"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(lines: []))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sales/requests/", Body(lines: [new { stockItemId = StockId, quantity = 0m }]))).StatusCode);

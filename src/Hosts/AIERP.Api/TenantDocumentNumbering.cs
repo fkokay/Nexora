@@ -9,8 +9,8 @@ namespace AIERP.Api;
 public static class TenantDocumentNumbering
 {
     public const string PurchaseOrder = "PurchaseOrder";
-    private const int PurchaseOrderCodeLength = 40;
-    private const int PurchaseOrderCandidateLimit = 100;
+    private const int TransactionalCodeLength = 40;
+    private const int TransactionalCandidateLimit = 100;
     private static readonly string[] Types = ["SalesQuote", "PurchaseRequest", PurchaseOrder, "SalesOrder", "SalesDelivery", "SalesInvoice", "EInvoice", "EDelivery", "EArchive"];
     private static readonly Regex Tokens = new(@"\{(YYYY|YY|SEQ:[1-9][0-9]?)\}", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
@@ -64,6 +64,7 @@ public static class TenantDocumentNumbering
     /// </summary>
     public static class Internal
     {
+        public const string SalesRequest = "SalesRequest";
         public const string PurchaseReceipt = "PurchaseReceipt";
         public const string SalesReturn = "SalesReturn";
         public const string SupplierReturn = "SupplierReturn";
@@ -90,7 +91,7 @@ public static class TenantDocumentNumbering
     /// </summary>
     public static async Task<string> NextAsync(TenantDbContext db, Guid tenantId, string type, string? scenario, DateOnly date, CancellationToken ct)
     {
-        if (type == PurchaseOrder) throw new ArgumentException("Purchase order numbers must be reserved with their document.", nameof(type));
+        if (type is PurchaseOrder or Internal.SalesRequest) throw new ArgumentException("This number must be reserved with its document.", nameof(type));
         return (await ReserveAsync(db, tenantId, type, scenario, date, ct))!;
     }
 
@@ -98,6 +99,13 @@ public static class TenantDocumentNumbering
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Purchase order numbering requires the document transaction.");
         return ReserveAsync(db, tenantId, PurchaseOrder, null, date, ct);
+    }
+
+    internal static Task<string?> NextSalesRequestAsync(TenantDbContext db, Guid tenantId, DateOnly date, CancellationToken ct)
+    {
+        if (db.Database.IsRelational() && db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Sales request numbering requires the document transaction.");
+        return ReserveAsync(db, tenantId, Internal.SalesRequest, null, date, ct);
     }
 
     private static async Task<string?> ReserveAsync(TenantDbContext db, Guid tenantId, string type, string? scenario, DateOnly date, CancellationToken ct)
@@ -114,19 +122,23 @@ public static class TenantDocumentNumbering
         var value = counter?.LastValue ?? 0L;
         var documentDate = date.ToDateTime(TimeOnly.MinValue);
         string result;
-        if (type == PurchaseOrder)
+        if (type is PurchaseOrder or Internal.SalesRequest)
         {
-            // Under the tenant/series lock, skip codes already used by older or manual orders.
+            // Under the tenant/series lock, skip codes already used by older or manual documents.
             // Persist only the selected counter; a bad series or failed document consumes nothing.
             var found = false;
             result = "";
-            for (var attempt = 0; attempt < PurchaseOrderCandidateLimit && value < long.MaxValue; attempt++)
+            for (var attempt = 0; attempt < TransactionalCandidateLimit && value < long.MaxValue; attempt++)
             {
                 var candidate = Render(pattern.Trim(), documentDate, ++value);
-                if (candidate.Length > PurchaseOrderCodeLength) return null;
+                if (candidate.Length > TransactionalCodeLength) return null;
                 // Lock the order-code key too: a simultaneous manual write (including from another
                 // purchase flow) cannot claim a free candidate between this read and insertion.
-                var occupied = db.Database.IsSqlServer()
+                var occupied = type == Internal.SalesRequest
+                    ? db.Database.IsSqlServer()
+                        ? await db.SalesRequests.FromSqlInterpolated($"SELECT * FROM [dbo].[SalesRequests] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Code] = {candidate}").AnyAsync(ct)
+                        : await db.SalesRequests.AnyAsync(x => x.TenantId == tenantId && x.Code == candidate, ct)
+                    : db.Database.IsSqlServer()
                     ? await db.PurchaseOrders.FromSqlInterpolated($"SELECT * FROM [dbo].[PurchaseOrders] WITH (UPDLOCK, HOLDLOCK) WHERE [TenantId] = {tenantId} AND [Code] = {candidate}").AnyAsync(ct)
                     : await db.PurchaseOrders.AnyAsync(x => x.TenantId == tenantId && x.Code == candidate, ct);
                 if (occupied) continue;
@@ -172,6 +184,7 @@ public static class TenantDocumentNumbering
         "EArchive" => "NXA{YYYY}{SEQ:9}", "EDelivery" => "NXD{YYYY}{SEQ:9}",
         "EInvoice" => "NXR{YYYY}{SEQ:9}",
         PurchaseOrder => "SA-{YYYY}-{SEQ:4}",
+        Internal.SalesRequest => "ST-{YYYY}-{SEQ:4}",
         Internal.PurchaseReceipt => "GR-{YYYY}-{SEQ:6}", Internal.SalesReturn => "RET-{YYYY}-{SEQ:6}",
         Internal.SupplierReturn => "SRT-{YYYY}-{SEQ:6}", Internal.JournalEntry => "YV-{YYYY}-{SEQ:6}",
         Internal.CustomerCollection => "RCPT-{YYYY}-{SEQ:6}", Internal.SupplierPayment => "PAY-{YYYY}-{SEQ:6}",
@@ -189,7 +202,7 @@ public static class TenantDocumentNumbering
     {
         if (string.IsNullOrWhiteSpace(pattern) || pattern.Length > 80) return false;
         if (IsElectronic(type)) return Regex.IsMatch(pattern, @"^[A-Za-z0-9]{3}\{YYYY\}\{SEQ:9\}$", RegexOptions.CultureInvariant);
-        if (type == PurchaseOrder && Render(pattern.Trim(), new DateTime(2000, 1, 1), 1).Length > PurchaseOrderCodeLength) return false;
+        if (type == PurchaseOrder && Render(pattern.Trim(), new DateTime(2000, 1, 1), 1).Length > TransactionalCodeLength) return false;
         return Tokens.Matches(pattern).Count(m => m.Groups[1].Value.StartsWith("SEQ:", StringComparison.Ordinal)) == 1 && Regex.Replace(pattern, @"\{(YYYY|YY|SEQ:[1-9][0-9]?)\}", "", RegexOptions.CultureInvariant).IndexOfAny(['{', '}']) < 0;
     }
     private static string Render(string pattern, DateTime date, long value) => Tokens.Replace(pattern, m => m.Groups[1].Value switch

@@ -120,7 +120,7 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
       const created = await api<SalesRequestSummary>(editing ? `/api/sales/requests/${editing.id}` : "/api/sales/requests/", token, {
         method: editing ? "PUT" : "POST",
         body: JSON.stringify({
-          code: code.trim(),
+          code: code.trim() || undefined,
           customerId,
           requestDate,
           neededByDate: neededByDate || null,
@@ -195,8 +195,8 @@ export function SalesRequestCreateForm({ token, onCancel, onSaved, editing }: Pr
     >
       <RecordFormGroup title="Belge bilgileri" hint="* zorunlu alan" bodyClassName="rf-identity doc-form-fields">
         <label>
-          <span>Talep no <RequiredMark /></span>
-          <input className="rf-must rf-mono" value={code} onChange={(event) => setCode(event.target.value)} required maxLength={40} placeholder="ST-2026-0001" />
+          <span>Talep no {editing && <RequiredMark />}</span>
+          <input className="rf-must rf-mono" value={code} onChange={(event) => setCode(event.target.value)} required={!!editing} maxLength={40} placeholder="Boşsa otomatik verilir" />
         </label>
         <label>
           <span>Müşteri <RequiredMark /></span>

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using AIERP.Api;
 using AIERP.Platform.Application;
 using AIERP.Platform.Domain;
 using AIERP.Platform.Infrastructure;
@@ -58,10 +59,10 @@ public static class SalesRequestEndpoints
         requests.MapPost("/", async (SalesRequestWriteRequest input, ClaimsPrincipal principal, TenantDbContext db, CancellationToken ct) =>
         {
             if (!TryGetTenantId(principal, out var tenantId)) return Results.Forbid();
-            var errors = Validate(input);
+            var errors = Validate(input, codeRequired: false);
             if (errors.Count > 0) return Results.ValidationProblem(errors);
-            var code = input.Code!.Trim().ToUpperInvariant();
-            if (await db.SalesRequests.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct))
+            var code = input.Code?.Trim().ToUpperInvariant();
+            if (!string.IsNullOrEmpty(code) && await db.SalesRequests.AnyAsync(x => x.TenantId == tenantId && x.Code == code, ct))
                 return Results.Conflict(new { error = "Bu talep numarası bu firmada zaten kullanılıyor." });
             var customer = await db.CustomerAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Id == input.CustomerId && x.IsActive, ct);
             if (customer is null || customer.Type is not (CounterpartyType.Customer or CounterpartyType.Both))
@@ -69,20 +70,30 @@ public static class SalesRequestEndpoints
 
             var request = new SalesRequest
             {
-                TenantId = tenantId, CustomerId = customer.Id, Code = code, RequestDate = input.RequestDate, NeededByDate = input.NeededByDate,
+                TenantId = tenantId, CustomerId = customer.Id, Code = code ?? "", RequestDate = input.RequestDate, NeededByDate = input.NeededByDate,
                 Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim(), CreatedByUserId = GetUserId(principal)
             };
             var lineErrors = await BuildLinesAsync(db, tenantId, input.Lines!, request.Lines, ct);
             if (lineErrors is not null) return Results.ValidationProblem(lineErrors);
+            var automatic = string.IsNullOrEmpty(code);
+            await using var transaction = automatic && db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+            if (automatic)
+            {
+                code = await TenantDocumentNumbering.NextSalesRequestAsync(db, tenantId, input.RequestDate, ct);
+                if (code is null)
+                    return Results.Conflict(new { error = "Satış talebi numarası üretilemedi. Bir talep numarası girin." });
+                request.Code = code;
+            }
             db.SalesRequests.Add(request);
-            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-request.created", Resource = code });
+            db.AuditEvents.Add(new AuditEvent { TenantId = tenantId, UserId = GetUserId(principal), Action = "sales-request.created", Resource = request.Code });
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException)
             {
                 // Aynı numarayla eşzamanlı kayıt: benzersiz dizin ihlali çakışma olarak döner, diğer hatalar yükseltilir.
-                if (!await db.SalesRequests.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Code == code && x.Id != request.Id, ct)) throw;
+                if (!await db.SalesRequests.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.Code == request.Code && x.Id != request.Id, ct)) throw;
                 return Results.Conflict(new { error = "Bu talep numarası bu firmada zaten kullanılıyor." });
             }
+            if (transaction is not null) await transaction.CommitAsync(ct);
             return Results.Created($"/api/sales/requests/{request.Id}", new SalesRequestSummary(request.Id, request.Code, customer.Id, customer.Name,
                 request.RequestDate, request.NeededByDate, request.Description, request.Status, request.Lines.Count, 0, request.CreatedAt));
         });
@@ -213,11 +224,11 @@ public static class SalesRequestEndpoints
         return null;
     }
 
-    private static Dictionary<string, string[]> Validate(SalesRequestWriteRequest input)
+    private static Dictionary<string, string[]> Validate(SalesRequestWriteRequest input, bool codeRequired = true)
     {
         var errors = new Dictionary<string, string[]>();
         var code = input.Code?.Trim();
-        if (string.IsNullOrEmpty(code) || code.Length > 40) errors["code"] = ["Talep numarası zorunludur ve en fazla 40 karakter olabilir."];
+        if ((codeRequired && string.IsNullOrEmpty(code)) || code is { Length: > 40 }) errors["code"] = ["Talep numarası zorunludur ve en fazla 40 karakter olabilir."];
         if (input.CustomerId == Guid.Empty) errors["customerId"] = ["Müşteri seçilmelidir."];
         if (input.RequestDate == default) errors["requestDate"] = ["Talep tarihi zorunludur."];
         if (input.NeededByDate is { } neededBy && neededBy < input.RequestDate) errors["neededByDate"] = ["İhtiyaç tarihi talep tarihinden önce olamaz."];

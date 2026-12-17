@@ -122,7 +122,7 @@ async function openSalesRequestForm() {
   render(<CommandProvider><SalesRequestWorkspace /></CommandProvider>);
   await waitFor(() => expect(enabled('new')).toBe(true));
   fireEvent.keyDown(window, { key: 'F2' });
-  const input = await screen.findByPlaceholderText<HTMLInputElement>('ST-2026-0001');
+  const input = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Talep no' });
   await waitFor(() => expect((screen.getByRole('button', { name: 'Gönder' }) as HTMLButtonElement).disabled).toBe(false));
   return input;
 }

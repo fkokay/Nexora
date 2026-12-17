@@ -189,7 +189,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     try {
       const saved = await api<{ id: string; code: string }>(sales ? "/api/sales/requests/" : "/api/purchasing/requests/", token, {
         method: "POST", body: JSON.stringify({
-          ...(sales || draft.code.trim() ? { code: draft.code.trim() } : {}),
+          ...(draft.code.trim() ? { code: draft.code.trim() } : {}),
           requestDate: draft.date,
           neededByDate: draft.due || null,
           description: sales ? draft.description.trim() || null : draft.description,
@@ -215,7 +215,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     locale={locale} busy={busy} blocked={lookupLoading || !allowed} dirty={dirty} error={error || operations.error || (operations.operations && !allowed ? tr("Bu talebi oluşturma yetkiniz yok.", "You do not have permission to create this request.") : "")} clearError={() => setError("")}
     notice={notice} primary={tr("Gönder", "Submit")} onSubmit={submit} onCancel={() => finishRequestCreate(kind)} onDraft={allowed ? saveDraft : undefined} onClear={allowed ? () => reset() : undefined}>
     <div className={`nx-create-fields nx-create-identity ${sales ? "nx-create-sales" : "nx-create-purchase"}`}>
-      <label><span>{tr("Talep no", "Request no.")}{sales && <span aria-hidden="true"> *</span>}</span><input value={draft.code} maxLength={40} autoComplete="off" placeholder={sales ? "ST-2026-0001" : tr("Kayıtta verilir", "Assigned on submit")} required={sales} disabled={busy} onChange={(e) => set({ code: e.target.value })} /></label>
+      <label><span>{tr("Talep no", "Request no.")}</span><input value={draft.code} maxLength={40} autoComplete="off" placeholder={tr("Boşsa otomatik verilir", "Assigned if left blank")} disabled={busy} onChange={(e) => set({ code: e.target.value })} /></label>
       <label><span>{tr("Talep tarihi", "Request date")} <span aria-hidden="true">*</span></span><input type="date" required value={draft.date} disabled={busy} onChange={(e) => set({ date: e.target.value })} /></label>
       <label><span>{sales ? tr("Teslim tarihi", "Delivery date") : tr("İhtiyaç tarihi", "Needed by")}</span><input type="date" min={draft.date || undefined} disabled={busy} value={draft.due} onChange={(e) => set({ due: e.target.value })} /></label>
       {sales ? <div className="nx-create-customer">

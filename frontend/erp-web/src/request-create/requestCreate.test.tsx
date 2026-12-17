@@ -147,7 +147,7 @@ describe("full-page entry workflows", () => {
     const trigger = screen.getByRole("button", { name: "Satır 1: Stok / Hizmet" });
     expect(trigger.classList.contains("searchable-record-trigger--ellipsis")).toBe(true);
     expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
-    expect(screen.getByRole("button", { name: /^Müşteri/ }).classList.contains("searchable-record-trigger--ellipsis")).toBe(false);
+    expect(screen.getByRole("button", { name: /^Müşteri/ }).classList.contains("searchable-record-trigger--ellipsis")).toBe(true);
     expect(screen.getByRole("combobox", { name: "Satır 1: Birim" }).tagName).toBe("SELECT");
     fireEvent.click(trigger);
     const dialog = await screen.findByRole("dialog", { name: "Satır 1: Stok / Hizmet" });
@@ -159,7 +159,7 @@ describe("full-page entry workflows", () => {
     expect(posts()).toHaveLength(0);
   });
 
-  it("sales submits a customer, required existing code, delivery date and stock using the current API", async () => {
+  it("sales submits a customer, manual code, delivery date and stock using the current API", async () => {
     render(getRequest("sales"));
     await canSubmit();
     fireEvent.change(input(/Talep no/), { target: { value: "ST-QA-01" } });
@@ -172,6 +172,20 @@ describe("full-page entry workflows", () => {
     expect(posts()[0][0]).toBe("/api/sales/requests/");
     expect(body()).toMatchObject({ code: "ST-QA-01", customerId: "c1", neededByDate: "2099-01-02", lines: [{ stockItemId: "s1", quantity: 2 }] });
     expect(navigation.at(-1)).toMatchObject({ page: "sales-customer-requests", refresh: true, keepParams: true });
+  });
+
+  it("submits a blank sales request code for server numbering", async () => {
+    render(getRequest("sales"));
+    await canSubmit();
+    expect(input(/Talep no/).hasAttribute("required")).toBe(false);
+    fireEvent.change(input(/Talep no/), { target: { value: "   " } });
+    await choose(/^Müşteri/, /Rota Makine/);
+    await choose(/Satır 1: Stok/, /Dolum makinesi/);
+    fireEvent.click(screen.getByRole("button", { name: "Gönder" }));
+    await waitFor(() => expect(closed).toContain(requestCreatePages.sales));
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0][0]).toBe("/api/sales/requests/");
+    expect(body()).not.toHaveProperty("code");
   });
 
   it("purchase uses server numbering, project, alternate units and required custom fields; sends exactly once", async () => {
