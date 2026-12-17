@@ -263,14 +263,14 @@ describe("Inventory report workspaces", () => {
     const { container } = render(<InventoryReportsPage token="token" kind={kind} />, { wrapper: CommandProvider });
     await screen.findByText("TR-1");
     expect(latestReport()?.[0]).toContain("/api/warehouses/reports/" + (kind === "transfer" ? "transfers" : "locations") + "?");
-    expect(container.querySelectorAll("table thead tr > th")).toHaveLength(kind === "transfer" ? 4 : 8);
+    expect(container.querySelectorAll("table thead tr > th")).toHaveLength(kind === "transfer" ? 10 : 8);
     expect(container.querySelector(".inventory-report-filters")).toBeNull();
     expect(screen.getByRole("complementary", { name: "Filtre" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Sayfalama" })).toBeTruthy();
     if (kind === "transfer") {
       await choose("Çıkış deposu", "MRK · Merkez");
       await choose("Varış deposu", "MRK · Merkez");
-      fireEvent.change(screen.getByRole("searchbox", { name: "Transfer ara" }), { target: { value: "TR-1" } });
+      fireEvent.change(screen.getByRole("searchbox", { name: "Stok veya transfer ara" }), { target: { value: "TR-1" } });
       await waitFor(() => expect(latestReport()?.[0]).toMatch(/sourceWarehouseId=wh1&targetWarehouseId=wh1&q=TR-1$/));
       expect(screen.queryByRole("combobox", { name: "Kategori" })).toBeNull();
     } else {
