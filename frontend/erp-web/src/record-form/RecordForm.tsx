@@ -104,6 +104,8 @@ export type RecordFormPageProps = {
   asideMode?: "responsive" | "always";
   /** "dialog" fits the same structure inside an existing modal: tighter padding, no full-height stretch. */
   variant?: "page" | "dialog";
+  /** Opt-in modal layout: close in the header, form actions after the fields. */
+  dialogActions?: "footer";
   /** Optional shortcuts for embedded definition forms that keep dialog chrome but need their host's footer keys. */
   footerHints?: string[];
   /** Document chrome (page variant): the document screen's header instead of the record header. */
@@ -138,6 +140,7 @@ export function RecordFormPage({
   title,
   mode,
   busy,
+  saveLabel,
   onSubmit,
   onCancel,
   confirmCancel = false,
@@ -155,6 +158,7 @@ export function RecordFormPage({
   aside,
   asideMode = "responsive",
   variant = "page",
+  dialogActions,
   footerHints,
   document: documentChrome,
   commandsActive = true,
@@ -182,6 +186,7 @@ export function RecordFormPage({
 
   const { slotRef, breadcrumb } = useSlotBreadcrumb();
   const isPage = variant === "page";
+  const bottomActions = variant === "dialog" && !documentChrome && dialogActions === "footer";
   const showSlot = isPage && !inDialog;
   const dockedSlot = showSlot && dockActionBarInHeader && !documentChrome;
   // Without an action bar (platform admin, launcher, outside the shell) the form keeps its own buttons as well.
@@ -377,7 +382,12 @@ export function RecordFormPage({
 
   const modeBadge = viewOnly ? "GÖRÜNTÜLEME" : mode === "edit" ? "DÜZENLEME" : "YENİ KAYIT";
   // Right side of the header: change note, record navigation, the form's own buttons (no bar), Vazgeç.
-  const headerSide = (className: string) => (
+  const cancel = (withIcon: boolean) => <button type="button" className="rf-btn" disabled={bottomActions && busy}
+    onClick={confirmCancel ? cancelAfterConfirm : onCancel}>
+    {withIcon && <X size={16} aria-hidden="true" />}
+    Vazgeç
+  </button>;
+  const actionSide = (className: string) => (
     <div className={className}>
       {dirtyText && (
         <span className="rf-dirty">
@@ -408,6 +418,7 @@ export function RecordFormPage({
           </button>
         </div>
       )}
+      {bottomActions && cancel(false)}
       {ownButtons && (
         <>
           <button
@@ -418,10 +429,10 @@ export function RecordFormPage({
             title={saveDisabledReason}
             onClick={() => onSaveIntent?.(false)}
           >
-            <Save size={16} aria-hidden="true" />
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {!bottomActions && <Save size={16} aria-hidden="true" />}
+            {busy ? "Kaydediliyor…" : bottomActions ? saveLabel : "Kaydet"}
             {/* With a bar mounted, Ctrl+S is the bar's Kaydet, which does not save an own-save sub-form. */}
-            {!(ownSave && barMounted) && <kbd>Ctrl+S</kbd>}
+            {!(ownSave && barMounted) && <kbd aria-hidden={bottomActions || undefined}>Ctrl+S</kbd>}
           </button>
           {canSaveAndNew && (
             <button
@@ -451,10 +462,7 @@ export function RecordFormPage({
           Düzenle
         </button>
       )}
-      <button type="button" className="rf-btn" onClick={confirmCancel ? cancelAfterConfirm : onCancel}>
-        <X size={16} aria-hidden="true" />
-        Vazgeç
-      </button>
+      {!bottomActions && cancel(true)}
       {dockedSlot && <ActionBarSlot slotRef={slotRef} />}
     </div>
   );
@@ -497,7 +505,7 @@ export function RecordFormPage({
               </div>
             </div>
             {documentChrome.statusFlow && <div className="doc-surface-flow">{documentChrome.statusFlow}</div>}
-            {headerSide("doc-surface-side")}
+            {actionSide("doc-surface-side")}
           </header>
         ) : (
           <header className="rf-toolbar">
@@ -509,12 +517,13 @@ export function RecordFormPage({
                   <h1>{title.replace(/^Yeni\s+Yeni\s+/i, "Yeni ")}</h1>
                 </div>
                 <div className="rf-meta">
-                  <span className="rf-badge">{modeBadge}</span>
+                  {!bottomActions && <span className="rf-badge">{modeBadge}</span>}
                   {subtitle}
                 </div>
               </div>
             </div>
-            {headerSide("rf-actions")}
+            {bottomActions ? <button className="rf-btn rf-modal-close" type="button" aria-label="Kapat" disabled={busy}
+              onClick={confirmCancel ? cancelAfterConfirm : onCancel}><X size={20} aria-hidden="true" /></button> : actionSide("rf-actions")}
           </header>
         )}
         {showSlot && !dockedSlot && <ActionBarSlot slotRef={slotRef} />}
@@ -559,6 +568,7 @@ export function RecordFormPage({
             children
           )}
         </form>
+        {bottomActions && actionSide("rf-modal-footer-actions")}
         {hasAside && (
           <aside className="rf-aside" aria-label="Bağlam paneli" hidden={!asideOpen}>
             {aside}
