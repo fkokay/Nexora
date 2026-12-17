@@ -172,3 +172,4 @@
 #root .general-ledger-panel.list-v2 .ledger-native-transfer .ledger-transfer-layout > .ledger-list { border: 0; border-radius: 0; min-width: 0; }
 .ledger-native-transfer .ledger-transfer-filter-list { display: grid; gap: 6px; }
 .ledger-native-transfer .ledger-transfer-filter-list > span { font-weight: 600; }
+.ledger-native-transfer .ledger-transfer-filter-list select { inline-size: 100%; min-inline-size: 0; min-block-size: var(--nx-record-field-h); }

@@ -149,7 +149,14 @@ describe('Aktarılabilir Kaynaklar (characterization)', () => {
     expect(reset.disabled).toBe(true);
     expect(document.querySelector('.ledger-native-transfer .native-list-page .list-workspace-results')).not.toBeNull();
     expect(document.querySelector('.nx-summary-item')).toBeNull();
-    fireEvent.click(within(filter).getByRole('button', { name: /Eşleştirme eksik/ }));
+    const sourceType = within(filter).getByRole<HTMLSelectElement>('combobox', { name: 'Kaynak türü' });
+    expect(within(sourceType).getByRole('option', { name: /^Tümü \(\d+\)$/ })).toBeTruthy();
+    expect(within(sourceType).getByRole('option', { name: /^Satış faturası \(\d+\)$/ })).toBeTruthy();
+    expect(within(sourceType).getByRole('option', { name: /^Eşleştirme eksik \(\d+\)$/ })).toBeTruthy();
+    fireEvent.change(sourceType, { target: { value: 'SalesInvoice' } });
+    expect(screen.getByText('SF-1 açıklama')).toBeTruthy();
+    expect(screen.queryByText('AF-1 açıklama')).toBeNull();
+    fireEvent.change(sourceType, { target: { value: 'missing' } });
     await settle();
     expect(within(transferPreview).getByText('Hesap eşleştirmesi eksik.')).toBeTruthy();
     expect(screen.queryByText('SF-1 açıklama')).toBeNull();
