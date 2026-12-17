@@ -24,6 +24,7 @@ import { STOCK_LEDGER_CHART, StockLedgerAccountField, isStockLedgerCode } from "
 import { ServiceUnitTariffs, serviceUnitTariffsEnabled } from "./system-pages/ServiceUnitTariffs";
 import { readPageTemplate, type PageTemplate } from "./page-templates/pageTemplate";
 import { DocumentTemplate } from "./page-templates/DocumentTemplate";
+import { COUNTER_PURCHASE_SOURCE_PARAM } from "./page-templates/counterPurchaseDraft";
 import { ManufacturingRecipeDocument } from "./page-templates/ManufacturingRecipeDocument";
 import { JournalVoucherTemplate } from "./page-templates/JournalVoucherTemplate";
 import { BELGE_PARTS, layoutDocumentTemplate } from "./page-templates/documentTemplateModel";
@@ -6241,6 +6242,8 @@ export default function TenantCustomPage({ code, previewId, token, systemScreenK
       <DocumentTemplate key={`${page.id}:${page.revision}`} document={pageTemplate.document} layout={belgeLayout} token={token} orderId={orderId}
         isPreview={!!previewId} previewState={belgePreviewState} title={page.name}
         salesRequestId={orderId ? null : pageParams.salesRequestId || null}
+        counterPurchaseSourceId={!orderId && !previewId && page.source === "standard" && page.rights?.insert === true ? pageParams[COUNTER_PURCHASE_SOURCE_PARAM] : undefined}
+        counterPurchaseTab={tabKey && !previewId && page.source === "standard" ? tabKey : undefined}
         createSupplierId={!orderId && !previewId && page.source === "standard" && page.rights?.insert === true ? pageParams.createSupplierId || null : null}
         createCustomerId={!orderId && !previewId && page.source === "standard" && page.rights?.insert === true ? pageParams.customerId || null : null}
         onRecordTitle={(code) => onPageTitle(code, code !== null)}

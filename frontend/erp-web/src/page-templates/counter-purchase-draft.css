@@ -1,0 +1,3 @@
+/* The sales record stays read-only; these buttons only open purchase draft tabs. */
+.belge-counter-purchase { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.belge-counter-purchase .page-shell-action { display: inline-flex; align-items: center; gap: 6px; }

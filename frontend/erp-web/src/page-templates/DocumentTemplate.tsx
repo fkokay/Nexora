@@ -36,6 +36,10 @@ import {
   type PreviewLineRequest,
 } from "./documentApi";
 import { loadQuotePrefill } from "./quoteFromRequest";
+import { CounterPurchaseActions } from "./CounterPurchaseActions";
+import { counterPurchaseMessage } from "./counterPurchaseDraft";
+import { useCounterPurchasePrefill } from "./useCounterPurchasePrefill";
+import "./counter-purchase-draft.css";
 import { fieldEditable, isEditable, visibleColumns, type BelgeComponent, type BelgeLayout } from "./documentTemplateModel";
 import { useDocumentCalculation } from "./useDocumentCalculation";
 import { estimateOrderBeforeCustomer } from "./orderDraftEstimate";
@@ -162,13 +166,15 @@ function Mark({ id }: { id: string | null }) {
  * `previewState` verilirse (Studio tuvali) modelden örnek belge çizilir. `isPreview`: kayıt ve geçişler gönderilmez.
  */
 export function DocumentTemplate<C extends BelgeComponent>({ document: documentCode, layout, token, orderId, isPreview, previewState, title,
-  salesRequestId, createSupplierId, createCustomerId, onSaved, onOpenDocument, renderExtra, onRecordTitle }: {
+  salesRequestId, createSupplierId, createCustomerId, counterPurchaseSourceId, counterPurchaseTab, onSaved, onOpenDocument, renderExtra, onRecordTitle }: {
   document: string; layout: BelgeLayout<C>; token?: string; orderId: string | null; isPreview: boolean; previewState?: string | null;
   title: string; onSaved?: (id: string) => void;
   /** Yeni satış teklifinin doldurulacağı satış talebi (`salesRequestId` sayfa parametresi). */
   salesRequestId?: string | null;
   /** Supplier from Cari Hesaplar; only for a new purchase order or invoice. */
   createSupplierId?: string | null;
+  counterPurchaseSourceId?: string;
+  counterPurchaseTab?: string;
   createCustomerId?: string | null;
   /** Belgeden belge yeni belgeyi açar: belgeyi gösteren sayfanın anahtarı ve yeni belgenin kimliği. */
   onOpenDocument?: (pageKey: string, id: string) => void; renderExtra?: (components: C[]) => ReactNode;
@@ -317,6 +323,18 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     return () => ctrl.abort();
   }, [supplierShortcut, handledSupplier, loading, loadError, dirty, token, purchaseShortcut]);
 
+  const counterTarget = documentCode === "satinalma.siparis" && !isPreview && !sample && !orderId && !doc;
+  useCounterPurchasePrefill({ sourceId: counterPurchaseSourceId, token, page: counterPurchaseTab, allowed: counterTarget,
+    ready: !loading && !loadError && !definitionsFailed, occupied: dirty || busy || !!createSupplierId || !!header.customerId || grid.rows.length > 0,
+    maxLines, onNotice: (text, error) => setMessage({ tone: error ? "error" : "info", text }), onApply: (seed) => {
+      const rows: GridDraft[] = seed.lines.map((line, i) => ({ key: "counter-purchase-" + (i + 1),
+        cells: { stockItemId: line.stockItemId, stockCode: line.stockCode, stockName: line.stockName, unitCode: line.unitCode,
+          quantity: String(line.quantity), unitPrice: "", vatPercent: String(line.purchaseVatPercent ?? "") }, labels: { stockItemId: [line.stockCode, line.stockName].filter(Boolean).join(" · ") } }));
+      setGrid({ ...emptyGridState(), rows, nextKey: rows.length + 1 });
+      setHeader(current => ({ ...current, values: { ...current.values, notes: seed.note } }));
+      setDirty(true);
+      setMessage({ tone: "info", text: counterPurchaseMessage(seed) });
+    } });
   const status = doc?.doc.status ?? "Draft";
   const documentCanEdit = binding.kind === "inventory-transfer" ? !doc : isEditable(status);
   const editable = documentCanEdit && !loading && !busy && !invoiceLocked && !supplierPending;
@@ -655,6 +673,10 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
   const printKind = printKindByModel[documentCode];
   const savedPrint = printKind && token && doc && orderId && doc.doc.id === orderId && !loading && !isPreview ?
     <CommercePrintButton token={token} kind={printKind} data={{ ...doc.doc, totals: doc.amounts }} /> : null;
+  const counterActions = documentCode === "satis.siparis" && status === "Open" && token && counterPurchaseTab
+    && !loading && !isPreview && !sample && orderId && doc?.doc.id === orderId
+    && doc.doc.lines.some(line => typeof line.remainingQuantity === "number" && line.remainingQuantity > 0)
+    ? <CounterPurchaseActions sourceId={orderId} sourcePage={counterPurchaseTab} token={token} disabled={dirty || busy} /> : null;
   const heading = doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle;
   const hidePostedPurchaseStatus = binding.invoiceDraft && status === "Posted";
   const statusBadge = hidePostedPurchaseStatus ? null : <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span>;
@@ -867,7 +889,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       {renderExtra && layout.below.length > 0 && renderExtra(layout.below)}
   </>;
   return <CommerceDetailGridContext.Provider value={commerceSaved}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={commerceSaved || undefined}>
-    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={<>{statusBadge}{savedPrint}</>} crumbs={[]} actions={actions}>
+    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={<>{statusBadge}{savedPrint}{counterActions}</>} crumbs={[]} actions={actions}>
       {head}
       {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">
       {INVOICE_RECOVERY_HELP}

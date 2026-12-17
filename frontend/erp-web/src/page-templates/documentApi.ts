@@ -54,7 +54,7 @@ export type RawDocument = {
 export type DocLine = {
   lineNumber: number; stockItemId: string; stockCode: string; stockName: string; unitCode: string; quantity: number; unitPrice: number;
   discountPercent: number | null; vatPercent: number | null; lineSubtotal: number; discountAmount: number; taxAmount: number; lineTotal: number;
-  deliveredQuantity?: number; enteredCurrencyCode?: string | null; enteredUnitPrice?: number | null; enteredUnitCode?: string | null;
+  deliveredQuantity?: number; remainingQuantity?: number; enteredCurrencyCode?: string | null; enteredUnitPrice?: number | null; enteredUnitCode?: string | null;
   isVatIncluded?: boolean; exchangeRate?: number; salesRequestLineNumber?: number | null;
   description?: string; expenseAccountId?: string | null; vatRate?: number | null; standalonePurchaseReceiptLineId?: string | null;
   /** Delivery line metadata is retained on read and sent back on save. */

@@ -11,6 +11,8 @@ import { dropPageParam, usePageParams } from "../pageNavigation";
 import type { SalesRequestDetail } from "../sales-customer-requests/types";
 import { useRequestEntryPolicy } from "./requestEntryPolicy";
 import { estimatedLineAmount, formatEstimateAmount } from "./estimateAmounts";
+import { COUNTER_PURCHASE_SOURCE_PARAM, counterPurchaseMessage } from "../page-templates/counterPurchaseDraft";
+import { useCounterPurchasePrefill } from "../page-templates/useCounterPurchasePrefill";
 
 type Choice = { id: string; code: string; name: string; currencyCode?: string };
 type Page<T> = { items: T[]; totalCount?: number };
@@ -64,6 +66,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
   const projectRequired = !sales && policy?.purchaseProjectRequired === true;
   const priceRequired = sales ? policy?.salesEstimatedUnitPriceRequired : policy?.purchaseEstimatedUnitPriceRequired;
   const actionCustomerId = usePageParams(sales && !editing ? requestCreatePages.sales : undefined).customerId;
+  const counterSourceId = usePageParams(!sales && !editing ? requestCreatePages.purchase : undefined)[COUNTER_PURCHASE_SOURCE_PARAM];
   const [draft, setDraft] = useState(() => editing ? fromRequest(editing) : readDraft(storageKey));
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(draft));
   const [customers, setCustomers] = useState<Choice[]>(() => editing && draft.party ? [draft.party] : []);
@@ -111,6 +114,16 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
     }).catch(unavailable);
     return () => controller.abort();
   }, [actionCustomerId, allowed, draftOccupied, draft.party?.id, en, token]);
+
+  useCounterPurchasePrefill({ sourceId: counterSourceId, token, page: requestCreatePages.purchase, allowed: !sales && !editing && allowed,
+    ready: !lookupLoading, occupied: draftOccupied || !!draft.project, maxLines: 100,
+    onNotice: (text, failed) => failed ? setError(text) : setNotice(text), onApply: (seed) => {
+      setDraft(current => ({ ...current, description: seed.note, lines: seed.lines.map(line => ({ key: crypto.randomUUID(),
+        stockItemId: line.stockItemId, stockLabel: [line.stockCode, line.stockName].filter(Boolean).join(" · "),
+        baseUnit: line.unitCode, unitCode: line.unitCode, quantity: String(line.quantity), estimatedUnitPrice: "",
+      })) }));
+      setNotice(counterPurchaseMessage(seed));
+    } });
 
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
   const patchLine = (index: number, patch: Partial<Line>) => setDraft((current) => {
