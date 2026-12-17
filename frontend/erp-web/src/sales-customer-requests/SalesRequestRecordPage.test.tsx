@@ -38,6 +38,8 @@ beforeEach(() => {
       writes.push({ url, method: init.method, body: JSON.parse(String(init.body)) });
       return record as never;
     }
+    if (url === "/api/settings/document-print-templates/sales-request") return { kind: "sales-request", defaultTemplateId: null, templates: [] } as never;
+    if (url === "/api/tenant-company-profile/") return { legalName: "Rota Makine Sanayi" } as never;
     if (url === "/api/custom-pages/erp-operations") return { operations } as never;
     if (url.startsWith("/api/sales/requests/")) return record as never;
     if (url.startsWith("/api/customers/")) return { items: [customer] } as never;
@@ -63,6 +65,18 @@ describe("sales request workspace pages", () => {
     expect(await screen.findByText("Bu talep için henüz teklif hazırlanmadı.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Düzenle" }));
     expect(opened.at(-1)).toMatchObject({ page: SALES_REQUEST_EDIT_PAGE, params: { id }, from: SALES_REQUEST_VIEW_PAGE });
+    expect(writes).toEqual([]);
+  });
+
+  it("prints the saved request from its normal workspace detail without writes", async () => {
+    show("view");
+    fireEvent.click(await screen.findByRole("button", { name: "Yazdır", exact: true }));
+    const preview = screen.getByTitle("Belge baskı önizlemesi");
+    await waitFor(() => expect(preview.getAttribute("srcdoc") ?? screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("ST-01"));
+    await waitFor(() => expect(screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc")).toContain("Rota Makine Sanayi"));
+    const output = screen.getByTitle("Belge baskı önizlemesi").getAttribute("srcdoc");
+    expect(output).toContain("Satış talebi");
+    expect(output).toContain("5 TOP");
     expect(writes).toEqual([]);
   });
 
