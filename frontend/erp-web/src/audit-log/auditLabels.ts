@@ -11,6 +11,8 @@ const actionFamilies: Record<string, string> = {
   "studio.workspace.manual-code": "Studio elle kod değişikliği",
   "manufacturing.quality-inspection": "Kalite kontrol",
   "document-rule": "Belge kuralı",
+  "document-print-template": "Belge yazdırma tasarımı",
+  "request-entry-policy": "Talep giriş ayarları",
   "erp.ai": "Yapay zekâ yardımcısı",
   "hr.payroll-compensation": "Ücret bilgisi",
   "studio.ai-developer": "Studio yapay zekâ geliştirici",

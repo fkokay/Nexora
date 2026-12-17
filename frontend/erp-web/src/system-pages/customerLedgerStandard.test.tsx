@@ -143,7 +143,7 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
     const emptyTable = screen.getByRole('table', { name: 'Hesap hareketleri' });
     expect(emptyTable.querySelectorAll('tbody tr')).toHaveLength(0);
     expect(within(emptyTable).getAllByRole('columnheader').map((head) => head.getAttribute("aria-label") ?? head.textContent)).toEqual([
-      'Tarih', 'Belge türü', 'Belge no', 'Açıklama', 'Yön', 'Borç', 'Alacak', 'Bakiye', 'Ters kayıt', 'Ters çevrildi', 'İşlemler',
+      'Tarih', 'Belge türü', 'Belge no', 'Açıklama', 'Yön', 'Borç', 'Alacak', 'Bakiye', 'İşlemler',
     ]);
     expect(controls.hasAttribute('hidden')).toBe(false);
     const toggle = screen.getByRole('button', { name: 'Filtre paneli' });
@@ -233,13 +233,16 @@ describe('Cari Hesap Hareketleri standart tanımı', { timeout: 30000 }, () => {
     expect(statements()).toEqual([]);
   });
 
-  it('customerId page param shows the statement directly with the header, B/A columns and reversal status columns', async () => {
+  it('shows the B/A columns and keeps reversal movements without dedicated status columns', async () => {
     setup(C1);
     await waitFor(() => expect(statements()).toHaveLength(1), T);
     await screen.findByText('Satış faturası SF-2026-0012', {}, T);
     expect(document.querySelector('.list-template-indicators')).toBeNull();
     const table = grid();
-    for (const label of ['Borç', 'Alacak', 'Bakiye', 'Ters kayıt', 'Ters çevrildi']) expect(within(table).getAllByText(label).length).toBeGreaterThan(0);
+    for (const label of ['Borç', 'Alacak', 'Bakiye']) expect(within(table).getAllByText(label).length).toBeGreaterThan(0);
+    expect(within(table).queryByRole('columnheader', { name: 'Ters kayıt' })).toBeNull();
+    expect(within(table).queryByRole('columnheader', { name: 'Ters çevrildi' })).toBeNull();
+    expect(within(table).getByText('Ters kayıt')).toBeTruthy();
     const summary = screen.getByRole('region', { name: 'Dönem toplamları' });
     expect(summary.previousElementSibling).toBe(grid().querySelector('table'));
     expect([...summary.querySelectorAll('dd')].map((node) => node.textContent)).toEqual(['210.000,00 TRY', '35.758,00 TRY', '186.242,00 B TRY']);

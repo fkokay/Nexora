@@ -744,7 +744,7 @@ public sealed class CustomerSystemPagesTests
     // Satış & cari 1. dalga: customers v3 (Liste), customer-create v2 (Kayıt kartı), customer-ledger v3 (Liste) kalıplarına çizildi.
     [InlineData("customers", "Cari Hesaplar", 10)]
     [InlineData("customer-create", "Yeni Cari Kart", 8)]
-    [InlineData("customer-ledger", "Cari Hesap Hareketleri", 3)]
+    [InlineData("customer-ledger", "Cari Hesap Hareketleri", 4)]
     public void Standard_is_preview_and_uses_catalog_operations(string key, string title, int version)
     {
         var standard = SystemPageStandards.All[key];
