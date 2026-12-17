@@ -65,7 +65,14 @@
 .sales-record-facts__message { margin: 4px var(--record-inset) 12px; }
 .sales-record-dialog :focus-visible { outline: 2px solid var(--record-ink); outline-offset: -2px; }
 @media (max-width: 650px) {
-  .tenant-page-dialog.sales-record-dialog[role="dialog"] { --record-inset: 10px; width: calc(100vw - 16px); max-width: calc(100vw - 16px); font-size: .9rem; }
+  .tenant-page-dialog.sales-record-dialog[role="dialog"] {
+    --record-inset: 10px;
+    place-self: center;
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    font-size: .9rem;
+  }
   .sales-record-dialog .tenant-page-dialog-title { font-size: 1.3rem; }
   .sales-record-facts__summary { gap: .35rem .55rem; font-size: .95rem; }
   .sales-record-facts__summary strong { font-size: 1.1rem; }
