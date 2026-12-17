@@ -30,27 +30,38 @@ afterEach(() => h.after());
 describe('İşyeri ve takvim standardı', { timeout: 30000 }, () => {
   it('uses only operations from the catalog fixture', () => h.usesOnlyCatalog());
 
-  it('renders the standard calendar grid flush without flattening another tab', async () => {
+  it('uses the tab as the only displayed heading and keeps one named grid in each panel', async () => {
     h.setup(respond);
     await waitForCalendars();
-    const panel = screen.getByRole('tabpanel');
-    const gridCell = (await h.cell('IST')).closest('.free-cell')!;
-    expect(panel.querySelector('.free-section--flush-table')).not.toBeNull();
-    expect(gridCell.classList.contains('free-cell--flush-table')).toBe(true);
-    expect(gridCell.classList.contains('free-cell--shared-table-heading')).toBe(true);
-    expect(panel.querySelectorAll('.advanced-grid')).toHaveLength(1);
-    expect(panel.querySelectorAll('.free-cell--flush-table')).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Personel atamaları' }));
-    await h.cell('Ayşe Yılmaz');
-    expect(screen.getByRole('tabpanel').querySelector('.free-section--flush-table')).toBeNull();
-    expect(screen.getByRole('tabpanel').querySelectorAll('.advanced-grid')).toHaveLength(1);
+    for (const name of ['Çalışma takvimleri', 'Personel atamaları', 'Kişisel istisnalar']) {
+      const tab = screen.getByRole('tab', { name });
+      fireEvent.click(tab);
+      const panel = screen.getByRole('tabpanel', { name });
+      const grid = await within(panel).findByRole('table', { name }, T);
+      const gridCell = grid.closest('.free-cell')!;
+      expect(panel.querySelector('.free-section--flush-table > h3')).toBeNull();
+      expect(gridCell.classList.contains('free-cell--flush-table')).toBe(true);
+      expect(gridCell.classList.contains('free-cell--shared-table-heading')).toBe(true);
+      expect(panel.querySelectorAll('.advanced-grid')).toHaveLength(1);
+      expect(panel.querySelectorAll('.free-cell--flush-table')).toHaveLength(1);
+      const summary = within(panel).queryByRole('region', { name: 'Özet kartları' });
+      if (name === 'Çalışma takvimleri') {
+        expect(summary?.querySelectorAll('.tenant-page-metric')).toHaveLength(3);
+        expect(summary?.getAttribute('tabindex')).toBe('0');
+        expect(summary?.textContent).toContain('IZM');
+      } else {
+        expect(summary).toBeNull();
+      }
+    }
   });
 
   it('does not apply the standard calendar layout to a published override', async () => {
     h.setup(respond, { publishedOverride: h.standard.definition });
     await h.cell('IST');
-    expect(screen.getByRole('tabpanel').querySelector('.free-cell--flush-table')).toBeNull();
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.querySelector('.free-cell--flush-table')).toBeNull();
+    expect(within(panel).getAllByRole('heading', { name: 'Çalışma takvimleri' }).length).toBeGreaterThan(0);
+    expect(within(panel).queryByRole('region', { name: 'Özet kartları' })).toBeNull();
   });
 
   it('shows the three tabs, calendar rows, approval state and weekly visual', async () => {

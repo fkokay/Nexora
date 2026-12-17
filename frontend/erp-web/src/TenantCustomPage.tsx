@@ -5298,13 +5298,20 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     && queryById.onizleme?.operation === "duranVarlik.amortisman.topluOnizleme";
   const workplaceCalendarStandard = !previewId && !onCanvas && page.source === "standard"
     && page.code === "@hr-workplace-calendar";
+  const workplaceTableByBlock: Readonly<Record<string, string>> = {
+    calendarBlock: "calendarList", assignmentBlock: "assignmentList", overrideBlock: "overrideList",
+  };
   const freeBlocks: PageRuntime["free"] = freeMembers ? {
     blockIds: new Set(freeMembers.keys()),
     block: (component, title, renderMember) => depreciationRunWorkspace && ["kaydedilecekBlok", "atlananBlok", "kayitliBlok", "gecmisBlok"].includes(component.id)
       ? <div className="depreciation-run-grid" key={component.id}>{(freeMembers.get(component.id) ?? []).map((member) =>
         renderMember(member.id === "kaydedilecekTablo" ? { ...member, props: { ...member.props, emptyText: "Kaydedilecek amortisman satırı bulunmuyor." } } : member))}</div>
       : <FreeSection block={component} title={title} members={freeMembers.get(component.id) ?? []} render={renderMember}
-        flushTableId={workplaceCalendarStandard && component.id === "calendarBlock" ? "calendarList" : undefined} />,
+        flushTableId={workplaceCalendarStandard && Object.hasOwn(workplaceTableByBlock, component.id) ? workplaceTableByBlock[component.id] : undefined}
+        tabOwnsTitle={workplaceCalendarStandard
+          && freeLayout?.tabs?.some((tab) => tab.label.trim() === title.trim() && tab.blocks.some(({ block }) => block.id === component.id))}
+        summaryMetricIds={workplaceCalendarStandard && component.id === "calendarBlock"
+          ? ["activeMetric", "pendingMetric", "missingMetric"] : undefined} />,
   } : undefined;
   const isNewRecord = !recordParam || (pageParams[recordParam] ?? "").trim() === "";
   const stockChart = stockEditorStandard ? erpOperations.operations?.get(STOCK_LEDGER_CHART) : undefined;
