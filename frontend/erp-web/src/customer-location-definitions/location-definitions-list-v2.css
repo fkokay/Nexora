@@ -3,7 +3,7 @@
   --cld-bg: #f6f7f9;
   --cld-line: color-mix(in srgb, var(--nx-text) 18%, var(--cld-bg));
   --cld-control-line: color-mix(in srgb, var(--nx-text) 32%, var(--cld-bg));
-  --cld-accent: var(--nx-brand-accent, #f6c23e);
+  --cld-accent: var(--nx-brand-accent);
   --cld-control: clamp(40px, 3vw, 50px);
   --cld-row: clamp(39px, 3.4vw, 57px);
   display: block;
@@ -108,7 +108,7 @@ html[data-theme="dark"] #root .customer-location-definitions-page.cld-v2 { --cld
   border-color: var(--cld-accent) !important;
   border-radius: 4px;
   background: var(--cld-accent) !important;
-  color: var(--nx-brand-ink, #0a192f) !important;
+  color: var(--nx-brand-ink) !important;
   font-weight: 690;
 }
 #root .app-shell .cld-v2 .cld-head-action:hover { background: var(--nx-line-soft) !important; }
