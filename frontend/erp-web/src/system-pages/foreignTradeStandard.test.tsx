@@ -90,13 +90,14 @@ function respond(url: string, method: string, body?: string): unknown {
   throw new Error(`unexpected ${method} ${url}`);
 }
 
-function setup(role = 'TenantAdmin') {
+function setup(role = 'TenantAdmin', options: { source?: 'standard' | 'override'; deny?: readonly string[]; viewOnly?: boolean } = {}) {
   api.mockImplementation(async (endpoint: string, _token: string, init?: RequestInit) => {
     if (endpoint === `/api/system-pages/${KEY}/published`) {
-      return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: true, update: true, delete: true },
-        screenKey: KEY, source: 'standard', standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
+      return { id: 'sp', code: `@${KEY}`, name: standard.title, description: null, revision: 1, forms: [], rights: { view: true, insert: !options.viewOnly, update: !options.viewOnly, delete: !options.viewOnly },
+        screenKey: KEY, source: options.source ?? 'standard', standardVersion: 1, definitionJson: JSON.stringify(standard.definition) };
     }
-    if (endpoint === '/api/custom-pages/erp-operations') return catalog;
+    if (endpoint === '/api/custom-pages/erp-operations') return { ...catalog,
+      operations: catalog.operations.map(op => ({ ...op, allowed: op.allowed && !options.deny?.includes(op.name) })) };
     const method = init?.method ?? 'GET';
     calls.push({ url: endpoint, method, body: typeof init?.body === 'string' ? init.body : undefined });
     return respond(endpoint, method, typeof init?.body === "string" ? init.body : undefined);
@@ -281,6 +282,69 @@ describe('Dış Ticaret Dosyaları standart tanımı', { timeout: 30000 }, () =>
     fireEvent.click(command('view'));
     await waitFor(() => expect(navigations[2]).toMatchObject({ page: 'foreign-trade-case', params: { id: id(4), mode: 'view' } }), T);
     expect(screen.getByRole('toolbar', { name: /^İşlemler/ }).querySelector('[data-command="delete"]')).toBeNull();
+  });
+
+  it('shows a dedicated named row menu and opens the exact unselected file', async () => {
+    setup();
+    await cell('EXP-001');
+    const column = screen.getByRole('columnheader', { name: 'İşlemler', exact: true });
+    expect(column.textContent).toBe('İşlemler');
+    expect(column.getAttribute('data-grid-utility')).toBe('menu');
+    pickRow(rowOf('EXP-001'));
+    const booked = within(rowOf('IMP-003')).getByRole('button', { name: 'Satır işlemleri' });
+    expect(booked.querySelector('svg')).not.toBeNull();
+    fireEvent.click(booked);
+    let menu = screen.getByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Görüntüle' })).toBeTruthy();
+    expect(within(menu).getByRole('menuitem', { name: 'Düzenle' })).toBeTruthy();
+    expect(within(menu).queryByRole('menuitem', { name: 'Taslağı sil' })).toBeNull();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Görüntüle' }));
+    await waitFor(() => expect(navigations[0]).toMatchObject({ page: 'foreign-trade-case', params: { id: id(3), mode: 'view' }, replace: false }), T);
+    const shipped = within(rowOf('EXP-004')).getByRole('button', { name: 'Satır işlemleri' });
+    fireEvent.click(shipped);
+    menu = screen.getByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Düzenle' }).hasAttribute('disabled')).toBe(true);
+    expect(within(menu).getByRole('menuitem', { name: /Gümrükte aşamasına/ }).hasAttribute('disabled')).toBe(true);
+    expect(within(menu).getByRole('menuitem', { name: /Stok belgesi bağla/ })).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it('uses the same exact-row confirmation and cancel path, never bulk from the row menu', async () => {
+    setup();
+    await cell('IMP-011');
+    pickRow(rowOf('EXP-001'));
+    fireEvent.click(within(rowOf('IMP-011')).getByRole('button', { name: 'Satır işlemleri' }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: /Seçilen taslakları sil/ })).toBeNull();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Taslağı sil' }));
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm.textContent).toContain('IMP-011');
+    expect(confirm.textContent).not.toContain('EXP-001');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Vazgeç' }));
+    expect(writes()).toEqual([]);
+  });
+
+  it('keeps read-only and operation-denied rows safe without changing an override', async () => {
+    const first = setup('TenantAdmin', { viewOnly: true });
+    await cell('EXP-001');
+    fireEvent.click(within(rowOf('EXP-001')).getByRole('button', { name: 'Satır işlemleri' }));
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map(button => button.textContent)).toEqual(['Görüntüle']);
+    first.unmount();
+    const second = setup('TenantAdmin', { deny: ['disTicaret.dosya.guncelle', 'disTicaret.dosya.sevkEt'] });
+    await cell('IMP-003');
+    fireEvent.click(within(rowOf('IMP-003')).getByRole('button', { name: 'Satır işlemleri' }));
+    expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: 'Düzenle' })).toBeNull();
+    expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: /Sevkte aşamasına/ })).toBeNull();
+    second.unmount();
+    const deniedRead = setup('TenantAdmin', { deny: ['disTicaret.dosya.getir'] });
+    await cell('EXP-001');
+    expect(within(rowOf('EXP-001')).queryByRole('button', { name: 'Satır işlemleri' })).toBeNull();
+    expect(within(rowOf('EXP-001')).queryByRole('button', { name: 'EXP-001' })).toBeNull();
+    deniedRead.unmount();
+    setup('TenantAdmin', { source: 'override' });
+    await cell('EXP-001');
+    expect(screen.queryByRole('columnheader', { name: 'İşlemler', exact: true })).toBeNull();
+    expect(writes()).toEqual([]);
   });
 
   it('keeps the next stage and later workflow actions in İşlemler', async () => {

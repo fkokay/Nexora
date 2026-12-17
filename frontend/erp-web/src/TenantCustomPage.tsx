@@ -244,6 +244,24 @@ const salesRequestMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" 
   silDugmesi: { icon: Trash2, menuGroup: salesRequestMenuGroups.danger },
   "workspace-record-facts": { icon: Info, menuGroup: salesRequestMenuGroups.info },
 };
+const foreignTradeRowMenuGroups = {
+  record: { id: "trade-record", title: "Dosya" },
+  stages: { id: "trade-stage", title: "Aşama ve belgeler" },
+  danger: { id: "trade-danger", title: "İptal ve silme" },
+};
+// Reuse only the existing canonical buttons; creation and bulk delete remain in the toolbar.
+const foreignTradeRowMenu = [
+  { id: "goruntuleDugmesi", icon: Eye, group: "record", access: "view" },
+  { id: "acDugmesi", icon: SquarePen, group: "record", access: "edit" },
+  { id: "planlaDugmesi", icon: ClipboardList, group: "stages", query: "planla" },
+  { id: "sevkDugmesi", icon: Truck, group: "stages", query: "sevkEt" },
+  { id: "gumrukDugmesi", icon: ShieldCheck, group: "stages", query: "gumrugeGecir" },
+  { id: "varisDugmesi", icon: MapPin, group: "stages", query: "varisKaydet" },
+  { id: "kapatDugmesi", icon: CheckCircle2, group: "stages", query: "kapat" },
+  { id: "belgeBaglaDugmesi", icon: FileText, group: "stages", query: "bagla" },
+  { id: "iptalDugmesi", icon: Ban, group: "danger", query: "iptalEt" },
+  { id: "taslakSilDugmesi", icon: Trash2, group: "danger", access: "delete", query: "taslakSil" },
+] as const;
 const stockRowMenuAppearance: Partial<Record<string, Pick<RowAction, "icon" | "menuGroup">>> = {
   detayKartiAc: { icon: Eye, menuGroup: { id: "stock-record", title: "Stok kartı" } },
   "workspace-edit": { icon: SquarePen, menuGroup: { id: "stock-record", title: "Stok kartı" } },
@@ -2119,9 +2137,12 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const canViewOrder = !salesOrderList || runtime.operationAllowed("satis.siparis.getir");
         const canEditOrder = canViewOrder && runtime.rights.update === true && !runtime.readOnly
           && runtime.operationAllowed("satis.siparis.guncelle");
-        const rowActionKeys = idList(props.rowActions, 6);
+        const foreignTradeList = workspaceKind === "standard-list" && !runtime.isPreview && pageCode === "@foreign-trade"
+          && component.id === "liste" && tableName === "liste" && props.rowOpenAction === "goruntuleDugmesi"
+          && runtime.queryById[queryName]?.operation === "disTicaret.dosya.listele";
+        const rowActionKeys: string[] = foreignTradeList ? foreignTradeRowMenu.map(action => action.id) : idList(props.rowActions, 6);
         // These commands were reachable only from the former side preview on some standard lists.
-        if (workspaceKind === "standard-list") {
+        if (workspaceKind === "standard-list" && !foreignTradeList) {
           for (const id of runtime.workspaceDetailActionIds ?? []) {
             if (!rowActionKeys.includes(id)) rowActionKeys.push(id);
           }
@@ -2137,7 +2158,15 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           if (salesOrderList && (id === "acDugmesi" && !canViewOrder || id === "duzenleDugmesi" && !canEditOrder)) return [];
           if (runtime.inventoryCategoryView && id === "ustKategoriDugmesi" &&
             (runtime.rights.update !== true || !runtime.queryAllowed("ustKategoriKaydet"))) return [];
+          const trade = foreignTradeList ? foreignTradeRowMenu.find(action => action.id === id) : undefined;
           const raw = button.props ?? {};
+          if (trade) {
+            const access = "access" in trade ? trade.access : undefined;
+            if (!runtime.rights.view || !runtime.operationAllowed("disTicaret.dosya.getir") ||
+              (access !== "view" && runtime.readOnly) ||
+              (access === "edit" && (!runtime.rights.update || !runtime.operationAllowed("disTicaret.dosya.guncelle"))) ||
+              ("query" in trade && (!runtime.queryAllowed(trade.query) || !(access === "delete" ? runtime.rights.delete : runtime.rights.update)))) return [];
+          }
           const rowScope = (row: Record<string, unknown>) => mergeOverlay(runtime.scope, { [tableName]: { seciliSatir: row } });
           const buttonProps = bindProps(raw, runtime.scope);
           const blocked = operationBlocked(runtime.buttonAction(button), runtime);
@@ -2148,7 +2177,8 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
               : textValue(buttonProps.text ?? buttonProps.label) || textValue(buttonProps.title) || "Eylem",
             ...(salesOrderList && (id === "acDugmesi" || id === "duzenleDugmesi")
               ? { icon: id === "acDugmesi" ? Eye : SquarePen } : {}),
-            visible: (row) => conditionHolds(raw.visibleWhen, rowScope(row), true),
+            ...(trade ? { icon: trade.icon, menuGroup: foreignTradeRowMenuGroups[trade.group] } : {}),
+            visible: (row) => (!trade || (typeof row.id === "string" && !!row.id)) && conditionHolds(raw.visibleWhen, rowScope(row), true),
             disabled: (row) => blocked ? NO_OPERATION_RIGHT : locked ? VIEW_MODE_REASON : conditionHolds(raw.disabledWhen, rowScope(row), false)
               ? interpolate(textValue(raw.disabledReason), rowScope(row)).trim() || BUTTON_UNAVAILABLE : null,
             run: (row, opener) => runtime.runRowAction(component, button, row, opener),
@@ -2198,6 +2228,7 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
         const openButton = tableName && typeof props.rowOpenAction === "string" ? runtime.buttonById[props.rowOpenAction.trim()] : undefined;
         const openAction = openButton ? runtime.buttonAction(openButton) : null;
         const openByAction = canViewOrder && openButton && openAction && ROW_OPEN_ACTIONS.has(openAction.type) && actionAllowed(openAction, runtime.rights)
+          && (!foreignTradeList || runtime.operationAllowed("disTicaret.dosya.getir"))
           ? (row: Record<string, unknown>) => runtime.runRowAction(component, openButton, row, null) : undefined;
         const measureUnitList = runtime.standardMeasureUnits && component.id === "liste" && tableName === "liste";
         if (measureUnitList && openButton && openByAction && !runtime.inlineMeasureUnits?.canUpdate
@@ -2366,13 +2397,13 @@ function renderComponentBody(component: ComponentDefinition, forms: EmbeddedForm
           hideExportCommand={runtime.depreciationRunWorkspace}
           dockWorkspaceExcel={dockedListExcel}
           viewportEmptyMessage={depreciationGrid}
-          rowActions={presentedRowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
+          rowActions={presentedRowActions} listWorkspace={workbench} dedicatedRowMenuColumn={workbench} showRowActionsHeading={foreignTradeList} rowActionsMenuOnly={workbench || component[paymentTermRowActionsMenu]} hideOpenCodeLink={measureUnitList || component[paymentTermRowActionsMenu]} cellAction={cellAction} bulkDelete={bulkDelete} emptyText={stockRequired ? MOVEMENT_STOCK_HINT : textValue(props.emptyText).trim()} idleText={textValue(props.idleText).trim()} limit={limit} status={runtime.tableStatus[component.id] ?? null}
           registerVisibleColumns={workbench && idList(props.optionalColumns, 20).length > 0
             ? (read) => runtime.registerVisibleGridColumns(component.id, read) : undefined}
           optionalColumnsRollout={idList(props.optionalColumnsRollout, 20)}
           valueLabels={parseValueLabels(props.valueLabels)} columnLabels={pairMap(props.columnLabels)} columnUnits={pairMap(props.columnUnits)} columnSubtexts={pairMap(props.columnSubtexts)} optionalColumns={Array.isArray(props.optionalColumns) ? props.optionalColumns.filter((code): code is string => typeof code === "string") : undefined} tools={stockUnitTools ? { ...NO_GRID_TOOLS, columns: gridToolsOf(props).columns } : compactDocumentLines ? { ...gridToolsOf(props), search: false, filters: false, columns: false, export: false, csv: false, pivot: false } : depreciationGrid || runtime.free && props.slot === "item" ? NO_GRID_TOOLS : addressGridRefresh ? { ...gridToolsOf(props), export: false, csv: false } : gridToolsOf(props)} toolbarToggles={toolbarToggles}
           clientPageSize={pager ? undefined : typeof props.pageSize === "number" && CLIENT_PAGE_SIZES.includes(props.pageSize) ? props.pageSize : DEFAULT_CLIENT_PAGE_SIZE}
-          onOpenRow={openByAction ?? (tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
+          onOpenRow={openByAction ?? (!foreignTradeList && tableName && runtime.openTables.has(tableName) ? (row) => runtime.openRow(tableName, row) : undefined)}
           cellLinks={stringList(props.cellLinks).map((item) => item.split("=", 2)[0])}
           onCellLink={(row) => { const target = stockDocumentPage(row.documentType); if (target && typeof row.documentId === "string") openWorkspacePage({ page: target, params: { id: row.documentId }, replace: false, from: pageCode }); }} />;
         return grid;

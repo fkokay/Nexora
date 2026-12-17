@@ -96,6 +96,8 @@ export type DataTableGridProps = {
   singleOuterFrame?: boolean;
   /** A dedicated row-menu column is not a user-configurable data column; its header scrolls vertically. */
   dedicatedRowMenuColumn?: boolean;
+  /** Opt in to a visible heading on the fixed row-menu column. */
+  showRowActionsHeading?: boolean;
   /** `bulkDeleteQuery` bağlıysa İşlemler çubuğunda "Seçilenleri sil". */
   bulkDelete?: BulkDelete;
   onBulkSelectionChange?: (selection: BulkGridSelection | null) => void;
@@ -137,7 +139,7 @@ const labeledCell = (labels: Record<string, Record<string, string>>, code: strin
 const rowKey = (index: number) => `r${index}`;
 const keyIndex = (key: string | null) => key && /^r\d+$/.test(key) ? Number(key.slice(1)) : -1;
 
-export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [], registerVisibleColumns, positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, hideExportCommand, dockWorkspaceExcel, viewportEmptyMessage, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, singleOuterFrame = false, dedicatedRowMenuColumn = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
+export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [], registerVisibleColumns, positiveToneColumns = [], gridId, gridSettingsOwner, state, inlineDefinition, columns, title, countInHeading, initialWidthsByCode, wrapToolbarTools, description, style, selected, onSelect, onSelectedRowsChange, onOpenRow, formats = parseColumnFormats(undefined), toneMap = [], totals = [], rowsSummary, density = "dense", paging, hideFooter, hideExportCommand, dockWorkspaceExcel, viewportEmptyMessage, rowActions = [], rowActionsMenuOnly = false, listWorkspace = false, embedded, recordGridFrame = false, singleOuterFrame = false, dedicatedRowMenuColumn = false, showRowActionsHeading = false, bulkDelete, onBulkSelectionChange, hideOpenCodeLink = false, emptyText = "", idleText = "", limit, status = null, valueLabels = {}, columnLabels = {}, columnUnits = {}, columnSubtexts = {}, cellLinks = [], onCellLink, cellAction, cellLeading, expiryCue, tools = ALL_GRID_TOOLS, toolbarToggles, clientPageSize }: DataTableGridProps) {
   // Liste kalıbının kutu genişliği kipi; kalıp dışında null: ızgara eskisi gibi çizilir.
   const panelRef = useRecordPanelHeight(embedded?.fillViewport);
   const preferredMode = useContext(ListModeContext);
@@ -427,7 +429,7 @@ export function DataTableGrid({ optionalColumns = [], optionalColumnsRollout = [
                     ? <span title="Fişleşmiş cari hareketler, döviz bazında">{column.label || column.code}</span>
                     : column.label || column.code}</th>)}
                   {actionsShown && (listWorkspace
-                    ? <th className="tenant-page-row-actions" data-grid-utility={dedicatedRowMenuColumn ? "menu" : true} aria-label="İşlemler" />
+                    ? <th className="tenant-page-row-actions" data-grid-utility={dedicatedRowMenuColumn ? "menu" : true} aria-label="İşlemler">{showRowActionsHeading ? "İşlemler" : null}</th>
                     : <th className="tenant-page-row-actions">İşlemler</th>)}
                 </tr></thead>
                 <tbody>
