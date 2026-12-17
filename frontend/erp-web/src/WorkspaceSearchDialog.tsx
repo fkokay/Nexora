@@ -135,7 +135,9 @@ export function WorkspaceSearchDialog({
       ? allItems
       : quickLinks;
   const activate = () => {
-    const result = visibleResults[activeIndex];
+    // The permission-filtered report catalog can arrive between keyboard events.
+    // A typed search can use the first result before its active-index effect runs.
+    const result = visibleResults[activeIndex] ?? (query.trim() ? visibleResults[0] : undefined);
     if (result) onOpenResult(result);
   };
   const renderResult = (result: GlobalSearchResult, index: number) => (

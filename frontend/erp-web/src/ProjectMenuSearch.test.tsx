@@ -36,7 +36,8 @@ async function setup({
   label = null,
   launch = false,
   withModule = false,
-}: { launch?: boolean; withModule?: boolean; locale?: "tr" | "en"; role?: string; hidden?: boolean; revision?: number; label?: string | null } = {}) {
+  withReports = true,
+}: { launch?: boolean; withModule?: boolean; withReports?: boolean; locale?: "tr" | "en"; role?: string; hidden?: boolean; revision?: number; label?: string | null } = {}) {
   window.history.replaceState(null, "", launch ? "/" : "/?page=customers");
   const tenant = { id: "project-menu-demo", slug: "project-menu-demo", name: "Örnek Firma", role };
   localStorage.setItem(activeTenantKey, JSON.stringify(tenant));
@@ -50,6 +51,10 @@ async function setup({
     if (path === "/api/user-preferences/workspace-rail") return { revision: 0, orderedPageIds: [], hiddenPageIds: [] };
     if (path === "/api/auth/tenants") return [tenant];
     if (path.startsWith("/api/customers/?")) return { items: [], totalCount: 0 };
+    if (path === "/api/reports/ready-catalog") return withReports ? [
+      { id: "warehouse-location", group: "Stok ve Depo", page: "warehouse-location-report",
+        label: "Raf ve konum bazında stok", englishLabel: "Stock by shelf and location" },
+    ] : [];
     if (path === "/api/system-pages/runtime") return { screens: {} };
     if (path.startsWith("/api/finance/credit-facilities/securities/alerts")) return { items: [], expiredCount: 0, expiringCount: 0 };
     if (path === "/api/dashboard") return {};
@@ -156,9 +161,16 @@ describe("Complete workspace menu search", () => {
       expect(within(dialog).queryByRole("option")).toBeNull();
       return;
     }
-    expect(within(dialog).getAllByRole("option").length).toBeGreaterThan(0);
+    expect((await within(dialog).findAllByRole("option")).length).toBeGreaterThan(0);
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(activeRoute()).toBe(route);
+    await waitFor(() => expect(activeRoute()).toBe(route));
+  });
+
+  it("does not leak a report from the built-in menu index when the authorized catalog excludes it", async () => {
+    const { rail } = await setup({ withReports: false });
+    const { dialog } = searchFromWorkspace(rail!, "Raf ve konum bazinda stok");
+    await waitFor(() => expect(api).toHaveBeenCalledWith("/api/reports/ready-catalog", expect.any(String), expect.any(Object)));
+    expect(within(dialog).queryByRole("option")).toBeNull();
   });
 
   it("keeps restricted admin tools and record-only editor routes out of a normal user's list", async () => {

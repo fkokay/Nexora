@@ -54,7 +54,12 @@
 @media (max-width: 440px) {
   .ready-reports-page .ready-reports-toolbar { grid-template-columns: minmax(0, 1fr); }
   .ready-reports-page .ready-reports-reset { justify-self: end; height: 28px; }
-  .ready-reports-page .ready-reports-open { white-space: normal; }
+  .ready-reports-page .ready-reports-grid th:nth-child(1) { width: 56% !important; }
+  .ready-reports-page .ready-reports-grid th:nth-child(2) { width: 28% !important; }
+  .ready-reports-page .ready-reports-grid th:nth-child(3) { width: 16% !important; }
+  .ready-reports-page .ready-reports-grid :is(th, td):last-child { padding-inline: 4px; text-align: center; }
+  .ready-reports-page .ready-reports-open { min-width: 36px; min-height: 36px; justify-content: center; }
+  .ready-reports-page .ready-reports-open span { display: none; }
   .ready-reports-name { gap: 6px; }
   .ready-reports-name svg { width: 15px; }
 }
