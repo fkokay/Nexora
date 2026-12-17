@@ -23,6 +23,7 @@ import { DocumentRecordPicker } from "./DocumentRecordPicker";
 import { DocumentStockUnitPicker } from "./DocumentStockUnitPicker";
 import { PageShell, type ShellAction } from "./PageShell";
 import { CommercePrintButton } from "../commerce-print/CommercePrintButton";
+import { ManufacturingSalesOrderAction } from "../manufacturing/ManufacturingSalesOrderAction";
 import type { PrintKind } from "../commerce-print/commercePrint";
 
 const printKindByModel: Partial<Record<string, PrintKind>> = {
@@ -683,6 +684,9 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
     && !loading && !isPreview && !sample && orderId && doc?.doc.id === orderId
     && doc.doc.lines.some(line => typeof line.remainingQuantity === "number" && line.remainingQuantity > 0)
     ? <CounterPurchaseActions sourceId={orderId} sourcePage={counterPurchaseTab} token={token} disabled={dirty || busy} /> : null;
+  const manufacturingAction = documentCode === "satis.siparis" && status === "Open" && !dirty && !busy && !sample && savedPrint && doc && token
+    && doc.doc.lines.some(line => typeof line.remainingQuantity === "number" && line.remainingQuantity > 0)
+    ? <ManufacturingSalesOrderAction token={token} id={doc.doc.id} onOpen={onOpenDocument} /> : null;
   const heading = doc ? `${doc.doc.code}${doc.doc.customerName ? ` · ${doc.doc.customerName}` : ""}` : binding.newTitle;
   const hidePostedPurchaseStatus = binding.invoiceDraft && status === "Posted";
   const statusBadge = hidePostedPurchaseStatus ? null : <span className={`belge-badge is-${status}`} data-testid="belge-durum">{stateLabel(status)}</span>;
@@ -895,7 +899,7 @@ export function DocumentTemplate<C extends BelgeComponent>({ document: documentC
       {renderExtra && layout.below.length > 0 && renderExtra(layout.below)}
   </>;
   return <CommerceDetailGridContext.Provider value={commerceSaved}><div className={`belge-template-page is-${layout.density}`} data-belge-status={status} data-commerce-saved={commerceSaved || undefined}>
-    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={<>{statusBadge}{savedPrint}{counterActions}</>} crumbs={[]} actions={actions}>
+    <PageShell title={heading || title.replace(/\s*\(belge\)\s*$/i, "")} titleAside={<>{statusBadge}{savedPrint}{counterActions}{manufacturingAction}</>} crumbs={[]} actions={actions}>
       {head}
       {pendingInvoice && !invoicePosting.busy && <div className="belge-message is-error" role="alert">
       {INVOICE_RECOVERY_HELP}
