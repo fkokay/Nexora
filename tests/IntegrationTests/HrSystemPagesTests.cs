@@ -72,7 +72,9 @@ public sealed class HrSystemPagesTests
 
         var employees = Op("ik.personel.listele");
         Assert.Equal(("GET", "/api/hr/employees", "list", "items"), (employees.Method, employees.Route, employees.Result.Shape, employees.Result.RowsPath));
-        Assert.Equal(new[] { "q:text", "status:text", "department:text", "page:int", "pageSize:int" }, employees.Parameters.Select(x => $"{x.Name}:{x.Type}"));
+        Assert.Equal(new[] { "q:text", "status:text", "department:text", "jobTitle:text", "employmentCategory:text", "page:int", "pageSize:int" },
+            employees.Parameters.Select(x => $"{x.Name}:{x.Type}"));
+        Assert.All(employees.Parameters, parameter => { Assert.Equal("query", parameter.In); Assert.False(parameter.Required); });
         Assert.Equal(new[] { "page", "pageSize", "totalCount" }, employees.Result.MetaPaths);
         Assert.Equal("Personel kodu", employees.Result.Columns.Single(x => x.Code == "personnelCode").Label);
 
@@ -165,6 +167,11 @@ public sealed class HrSystemPagesTests
         Assert.Equal(new[] { "P-003" }, await Codes(client, "/api/hr/employees/?pageSize=50&status=Terminated", "personnelCode"));
         Assert.Equal(new[] { "P-002" }, await Codes(client, "/api/hr/employees/?pageSize=50&department=Depo", "personnelCode"));
         Assert.Equal(new[] { "P-002" }, await Codes(client, "/api/hr/employees/?pageSize=50&q=Forklift", "personnelCode"));
+        var filteredPage = await client.GetFromJsonAsync<JsonElement>("/api/hr/employees/?page=1&pageSize=1&jobTitle=Forklift&employmentCategory=Saatlik&status=Active");
+        Assert.Equal(1, Int(filteredPage, "totalCount"));
+        Assert.Equal("P-002", Assert.Single(filteredPage.GetProperty("items").EnumerateArray()).GetProperty("personnelCode").GetString());
+        Assert.Equal(new[] { "P-002" }, await Codes(client, "/api/hr/employees/?pageSize=1&employmentCategory=Saatlik", "personnelCode"));
+        Assert.Empty(await Codes(client, "/api/hr/employees/?pageSize=50&jobTitle=Forklift&employmentCategory=Kadrolu", "personnelCode"));
         Assert.Equal(new[] { "P-001" }, await Codes(client, "/api/hr/employees/?pageSize=50&q=Deniz", "personnelCode"));
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/hr/employees/?status=OnLeave")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/hr/employees/?pageSize=101")).StatusCode);
@@ -172,6 +179,7 @@ public sealed class HrSystemPagesTests
         // Non-admin: only the linked personnel record, in the list and by id.
         ErpOperationCatalogTests.SetIdentity(client, SelfUser, "TenantUser");
         Assert.Equal(new[] { "P-001" }, await Codes(client, "/api/hr/employees/?pageSize=50", "personnelCode"));
+        Assert.Empty(await Codes(client, "/api/hr/employees/?pageSize=50&employmentCategory=Saatlik", "personnelCode"));
         Assert.Single((await client.GetFromJsonAsync<JsonElement>("/api/hr/employees/")).EnumerateArray());
         Assert.Equal("P-001", (await client.GetFromJsonAsync<JsonElement>($"/api/hr/employees/{EmployeeSelf}")).GetProperty("personnelCode").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/hr/employees/{EmployeeOther}")).StatusCode);
@@ -574,10 +582,10 @@ public sealed class HrSystemPagesTests
         });
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         await SeedTenantAsync(factory, db => db.EmployeeRecords.AddRange(
-            Employee(EmployeeSelf, "P-001", "Deniz Arslan", "Üretim", "Vardiya amiri", null, SelfUser),
-            Employee(EmployeeOther, "P-002", "Mert Yıldız", "Depo", "Forklift operatörü", null, null),
+            Employee(EmployeeSelf, "P-001", "Deniz Arslan", "Üretim", "Vardiya amiri", null, SelfUser, employmentCategory: "Kadrolu"),
+            Employee(EmployeeOther, "P-002", "Mert Yıldız", "Depo", "Forklift operatörü", null, null, employmentCategory: "Saatlik"),
             Employee(EmployeeLeft, "P-003", "Selin Demir", "Satış", "Temsilci", today.AddDays(-10), null),
-            Employee(EmployeeForeignTenant, "P-004", "Başka Firma", "Depo", null, null, null, ErpOperationCatalogTests.TenantB)));
+            Employee(EmployeeForeignTenant, "P-004", "Başka Firma", "Depo", "Forklift operatörü", null, null, ErpOperationCatalogTests.TenantB, "Saatlik")));
         return factory;
     }
 
@@ -590,10 +598,10 @@ public sealed class HrSystemPagesTests
     }
 
     private static EmployeeRecord Employee(Guid id, string code, string name, string? department, string? jobTitle, DateOnly? terminated,
-        Guid? userId, Guid? tenantId = null) => new()
+        Guid? userId, Guid? tenantId = null, string? employmentCategory = null) => new()
     {
         Id = id, TenantId = tenantId ?? ErpOperationCatalogTests.TenantA, PersonnelCode = code, FullName = name, Department = department,
-        JobTitle = jobTitle, HireDate = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-2), TerminationDate = terminated, UserId = userId,
+        JobTitle = jobTitle, EmploymentCategory = employmentCategory, HireDate = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-2), TerminationDate = terminated, UserId = userId,
         RowVersion = Version
     };
 
