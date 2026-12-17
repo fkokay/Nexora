@@ -441,6 +441,7 @@ type PageRuntime = {
   /** İşlem Çubuğu Yeni: tablolar, bloklar, kayıt tablolarının seçimi ve kayıt yolunun yazma sonuçları sıfırlanır. */
   startNew: () => void;
   /** Sorgunun bağlı ERP işlemine katalog izni var mı (`allowed`); SQL sorgusu ve katalog yüklenmeden önce true. */
+  paymentTermEditAllowed?: boolean;
   queryAllowed: (queryId: string) => boolean;
   operationAllowed: (operation: string) => boolean;
   /** İşlem Çubuğu `formDialog` (kayıt penceresi); yoksa null. */
@@ -2894,7 +2895,7 @@ function PageActionCommands({ barProps, runtime, page, token, flat, loadIds, onS
       const button = current.buttonById.duzenleDugmesi;
       if (!table?.name || !table[paymentTermRowActionsMenu] || button?.props?.dialogId !== "duzenlePenceresi"
         || current.queryById.guncelle?.operation !== "tanim.vade.guncelle") return { reason: BUTTON_UNAVAILABLE };
-      if (!current.rights.view || !current.rights.update || !current.queryAllowed("guncelle") || current.readOnly
+      if (!current.rights.view || !current.rights.update || current.paymentTermEditAllowed !== true || current.readOnly
         || resolvePath(current.scope, "kullanici.rol") !== "TenantAdmin") return { reason: NO_OPERATION_RIGHT };
       const state = current.states[current.queryNames[textValue(table.props?.query)]];
       const visible = state && !state.loading && !state.error ? current.visibleRows(table, state).rows : [];
@@ -5160,6 +5161,7 @@ function PageBody({ page, components, queryDefinitions, isV2, pageTemplate = nul
     },
     runRowAction, bulkDelete, tableStatus, tabKey,
     gridFor, blockFor, cardChanges, componentErrorIds, requestCloseDialog, isDirty, startNew,
+    paymentTermEditAllowed: erpOperations.operations?.get("tanim.vade.guncelle")?.allowed === true,
     queryAllowed: runtimeQueryAllowed,
     operationAllowed: (operation) => erpOperations.operations?.get(operation)?.allowed === true,
     formDialog: formDialogId ? {

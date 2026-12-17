@@ -16,7 +16,7 @@ const rows = [
 ];
 const readRoute = "/api/customer-payment-terms";
 
-function mount({ role = "TenantAdmin", update = true, operationAllowed = true }: { role?: string; update?: boolean; operationAllowed?: boolean } = {}) {
+function mount({ role = "TenantAdmin", update = true, operationAllowed = true, omitOperation = false }: { role?: string; update?: boolean; operationAllowed?: boolean; omitOperation?: boolean } = {}) {
   const token = "x." + btoa(JSON.stringify({ sub: "u1", role })).replace(/=+$/, "") + ".y";
   api.mockImplementation(async (url: string) => {
     if (url === "/api/system-pages/" + key + "/published") return {
@@ -33,8 +33,8 @@ function mount({ role = "TenantAdmin", update = true, operationAllowed = true }:
       operations: [
         { name: "tanim.vade.listele", kind: "read", method: "GET", route: readRoute, allowed: true, parameters: [],
           result: { shape: "list", rowsPath: "items", columns: ["id", "code", "name", "days", "usageCount", "isActive"].map(code => ({ code, label: code, dataType: "text" })) } },
-        { name: "tanim.vade.guncelle", kind: "update", method: "PUT", route: readRoute + "/{id}", allowed: operationAllowed,
-          parameters: [{ name: "id", in: "route", type: "guid", required: true }] },
+        ...(omitOperation ? [] : [{ name: "tanim.vade.guncelle", kind: "update", method: "PUT", route: readRoute + "/{id}", allowed: operationAllowed,
+          parameters: [{ name: "id", in: "route", type: "guid", required: true }] }]),
       ],
     };
     if (url === readRoute) return { items: rows };
@@ -46,6 +46,7 @@ function mount({ role = "TenantAdmin", update = true, operationAllowed = true }:
 }
 
 function edit() { return screen.getByRole("button", { name: "Düzenle", exact: true }) as HTMLButtonElement; }
+const disabled = (button: HTMLButtonElement) => button.disabled || button.getAttribute("aria-disabled") === "true";
 
 afterEach(() => { cleanup(); api.mockReset(); localStorage.clear(); });
 
@@ -55,11 +56,11 @@ describe("Ödeme vadeleri liste düzenleme komutu", { timeout: 20000 }, () => {
     const cell = await screen.findByRole("cell", { name: "V60" });
     const newButton = screen.getByRole("button", { name: "Yeni", exact: true });
     const next = edit();
-    expect(next.disabled).toBe(true);
+    expect(disabled(next)).toBe(true);
     const ordered = Array.from(newButton.closest('[role="toolbar"]')!.querySelectorAll("button"));
     expect(ordered[ordered.indexOf(newButton) + 1]).toBe(next);
     fireEvent.click(cell);
-    await waitFor(() => expect(edit().disabled).toBe(false));
+    await waitFor(() => expect(disabled(edit())).toBe(false));
     fireEvent.click(edit());
     const dialog = await screen.findByRole("dialog", { name: /Ödeme vadesi.*V60/ });
     expect((within(dialog).getByLabelText("Vade adı") as HTMLInputElement).value).toBe("60 gün");
@@ -75,18 +76,18 @@ describe("Ödeme vadeleri liste düzenleme komutu", { timeout: 20000 }, () => {
     const second = within(v60).getByRole("checkbox");
     fireEvent.click(first);
     fireEvent.click(second);
-    await waitFor(() => expect(edit().disabled).toBe(true));
+    await waitFor(() => expect(disabled(edit())).toBe(true));
     fireEvent.click(first);
-    await waitFor(() => expect(edit().disabled).toBe(false));
+    await waitFor(() => expect(disabled(edit())).toBe(false));
     fireEvent.click(edit());
     expect(await screen.findByRole("dialog", { name: /Ödeme vadesi.*V60/ })).toBeTruthy();
   });
 
-  it.each([{ role: "TenantDeveloper" }, { update: false }, { operationAllowed: false }])(
+  it.each([{ role: "TenantDeveloper" }, { update: false }, { operationAllowed: false }, { omitOperation: true }])(
     "does not open an edit dialog when role, page right or API operation is denied: %j", async (access) => {
       mount(access);
       fireEvent.click(await screen.findByRole("cell", { name: "V30" }));
-      expect(edit().disabled).toBe(true);
+      expect(disabled(edit())).toBe(true);
       fireEvent.click(edit());
       expect(screen.queryByRole("dialog")).toBeNull();
     });
