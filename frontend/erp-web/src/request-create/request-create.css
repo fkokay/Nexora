@@ -95,6 +95,24 @@
 #root .nx-create-grid .dd-num input { text-align: right; }
 #root .nx-create-grid .dd-menu { width: 44px; text-align: center; }
 #root .nx-create-grid tr td.dd-menu button { display: inline-flex; align-items: center; justify-content: center; color: var(--nx-muted); padding: 3px; }
+#root .nx-create-document .nx-sales-request-edit-lines {
+  border-color: var(--create-stroke); padding-block-end: 2px;
+}
+#root .nx-sales-request-edit-lines .nx-create-grid-scroll,
+#root .nx-sales-request-edit-lines .advanced-grid-document-editor > .advanced-grid-scroll {
+  border-end-start-radius: calc(var(--nx-radius-card) - 1px);
+  border-end-end-radius: calc(var(--nx-radius-card) - 1px);
+}
+#root .nx-create-grid tr td.nx-sales-request-remove-cell { padding-inline: 6px; }
+#root .app-shell .nx-create-document .nx-sales-request-edit-lines .advanced-grid-document-editor .advanced-grid-table .nx-sales-request-remove-cell > .dd-line-remove {
+  box-sizing: border-box; width: 38px; height: 38px; margin: 0; padding: 0; vertical-align: middle;
+  border: 1px solid transparent; border-radius: var(--nx-radius-control); background: transparent;
+  color: var(--nx-muted); box-shadow: none; cursor: pointer;
+}
+#root .app-shell .nx-create-document .nx-sales-request-edit-lines .advanced-grid-document-editor .advanced-grid-table .nx-sales-request-remove-cell > .dd-line-remove:hover:not(:disabled) {
+  border-color: var(--nx-line); background: var(--nx-bad-bg); color: var(--nx-bad);
+}
+#root .app-shell .nx-create-document .nx-sales-request-edit-lines .advanced-grid-document-editor .advanced-grid-table .nx-sales-request-remove-cell > .dd-line-remove:disabled { opacity: .5; cursor: not-allowed; }
 #root .nx-create-document .nx-create-source { padding-top: 21px; border-top: 1px solid var(--create-panel-line); }
 #root .nx-create-document :is(.nx-create-source, .nx-create-custom) h2 { margin-bottom: 18px; }
 #root .nx-create-document .nx-create-note { margin: 0; color: var(--nx-muted); font-size: 14px; }

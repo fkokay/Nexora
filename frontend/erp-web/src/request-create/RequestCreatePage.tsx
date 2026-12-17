@@ -283,6 +283,7 @@ export default function RequestCreatePage({ kind, token, tenantId, locale, onDir
       </div>}
     </div>
     <RequestLinesGrid title={sales ? tr("Talep kalemleri", "Request lines") : tr("İstenen kalemler", "Requested lines")} locale={locale} busy={busy} priceRequired={priceRequired} lines={draft.lines}
+      salesEdit={sales && !!editing}
       estimateSummary={!sales && <div className="nx-request-estimate-summary">
         <div className="nx-request-estimate-note" id="purchase-request-estimate-basis">
           {priorEstimates

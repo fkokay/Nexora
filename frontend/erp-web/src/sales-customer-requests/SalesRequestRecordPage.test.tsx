@@ -95,6 +95,25 @@ describe("sales request workspace pages", () => {
     expect(opened.at(-1)).toMatchObject({ page: SALES_REQUEST_VIEW_PAGE, params: { id }, notice: "Talep güncellendi." });
   });
 
+  it("keeps the icon-only edit action accessible and does not remove the last line or write immediately", async () => {
+    record = { ...detail, lines: [...detail.lines, { ...detail.lines[0], lineNumber: 2, enteredQuantity: 7 }] };
+    show("edit");
+    const remove = await screen.findByRole<HTMLButtonElement>("button", { name: "Satır 1 sil" });
+    expect(remove.parentElement?.classList.contains("nx-sales-request-remove-cell")).toBe(true);
+    expect(remove.title).toBe("Satır 1 sil");
+    expect(remove.type).toBe("button");
+    expect(remove.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(remove.textContent).toBe("");
+    fireEvent.click(remove);
+    expect(screen.queryByRole("button", { name: "Satır 2 sil" })).toBeNull();
+    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Satır 1: Miktar" }).value).toBe("7");
+    const remaining = screen.getByRole<HTMLButtonElement>("button", { name: "Satır 1 sil" });
+    expect(remaining.disabled).toBe(true);
+    fireEvent.click(remaining);
+    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Satır 1: Miktar" }).value).toBe("7");
+    expect(writes).toEqual([]);
+  });
+
   it("does not render edit controls when a request already has a quote", async () => {
     record = { ...detail, status: "Quoted", quotes: [quote] };
     show("edit");
