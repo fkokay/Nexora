@@ -94,5 +94,6 @@ it.each(['old API', 'lookup denied', 'tenant override'])('does not impose the cu
   await waitFor(() => expect(harness.gets('/api/sales/requests')).toHaveLength(1), T);
   expect(document.querySelector('.searchable-record-trigger--ellipsis[aria-label="Müşteri"]')).toBeNull();
   expect(query(harness.lastGet('/api/sales/requests').url).has('customerId')).toBe(false);
-  expect(harness.gets('/api/customers')).toHaveLength(0);
+  // Existing create/edit lookups still run; do not request this filter's picker pages.
+  expect(harness.gets('/api/customers').some(({ url }) => ['1', '20'].includes(query(url).get('pageSize') ?? ''))).toBe(false);
 });
