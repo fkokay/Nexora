@@ -147,7 +147,8 @@ describe('Satış Siparişleri standart tanımı', { timeout: 30000 }, () => {
   });
 
   it('does not expose editing for finalized orders or when the update operation is denied', async () => {
-    const denied = salesHarness(KEY, api, { operations: [...catalog.operations, { name: 'satis.siparis.guncelle', allowed: false }] }, respond);
+    const deniedCatalog = { operations: [...catalog.operations, { name: 'satis.siparis.guncelle', allowed: false }] };
+    const denied = salesHarness(KEY, api, deniedCatalog, respond);
     denied.setup();
     denied.listen();
     try {
