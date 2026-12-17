@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActionBar } from '../action-bar/ActionBar';
@@ -71,17 +71,20 @@ async function openMappings(role = 'TenantAdmin') {
 }
 const bar = () => screen.getByRole('toolbar', { name: 'İşlemler çubuğu' });
 const barCommand = (id: string) => bar().querySelector<HTMLElement>(`[data-command="${id}"]`)!;
-/** Opens the mapping (by its label) in the card, picks the account and saves it (Kaydet). */
+/** Opens the selected mapping's edit popup, picks the account by exact code, and saves. */
 async function assign(label: string, code: string) {
-  const row = [...document.querySelectorAll<HTMLElement>('tr[data-mapping-key]')].find((tr) => tr.textContent?.includes(label))!;
-  fireEvent.click(row);
-  await settle(50);
-  const input = screen.getByRole('combobox', { name: `${label} için hesap ara` });
+  let dialog = screen.queryByRole('dialog', { name: `Hesap eşleştirmesi · ${label}` });
+  if (!dialog) {
+    const row = [...document.querySelectorAll<HTMLElement>('tr[data-mapping-key]')].find((tr) => tr.textContent?.includes(label))!;
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByRole('button', { name: 'Eşleştirmeyi düzenle' }));
+    dialog = await screen.findByRole('dialog', { name: `Hesap eşleştirmesi · ${label}` });
+  }
+  const input = within(dialog).getByRole('combobox', { name: `${label} için hesap ara` });
   fireEvent.focus(input);
   fireEvent.change(input, { target: { value: code } });
   fireEvent.blur(input);
-  await settle(50);
-  fireEvent.click(barCommand('save'));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
   await settle(50);
 }
 const pickerFor = (label: string) => screen.queryByRole('combobox', { name: `${label} için hesap ara` });
@@ -103,7 +106,7 @@ describe('Hesap eşleştirmeleri (characterization)', () => {
     await settle(50);
     await assign('Müşteri alacakları', '601');
     expect(screen.getByText('Hesap eşleştirmesi değiştirilsin mi?')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: /^Vazgeç/ }).at(-1)!);
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Vazgeç/ }));
     await settle();
     expect(puts()).toHaveLength(0);
     await assign('Müşteri alacakları', '601');
@@ -111,6 +114,26 @@ describe('Hesap eşleştirmeleri (characterization)', () => {
     await settle();
     expect(puts()).toHaveLength(1);
     expect(bodyOf(puts()[0])).toEqual({ mappingKey: 'sales.receivable', accountId: 'a601' });
+  });
+
+  it('keeps the read view and returns keyboard focus to the edit trigger without sending anything', async () => {
+    await openMappings();
+    const row = document.querySelector<HTMLElement>('tr[data-mapping-key="sales.revenue"]')!;
+    fireEvent.click(row);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(pickerFor('Satış gelirleri')).toBeNull();
+    const trigger = screen.getByRole('button', { name: 'Eşleştirmeyi düzenle' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const popup = screen.getByRole('dialog', { name: 'Hesap eşleştirmesi · Satış gelirleri' });
+    const input = within(popup).getByRole('combobox');
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    if (screen.queryByRole('dialog')) fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(row.getAttribute('aria-current')).toBe('true');
+    expect(puts()).toHaveLength(0);
   });
 
   it('lets a tenant user see but not change the mappings', async () => {

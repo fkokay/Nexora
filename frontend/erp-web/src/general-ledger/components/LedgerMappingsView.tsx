@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useId, useRef, useState, type KeyboardEvent } from "react";
+import { SquarePen } from "lucide-react";
 import { api } from "../../erpApi";
 import type { LedgerAccount, LedgerMapping } from "../../erp-types";
 import { PageCommandsSlot } from "../../commands/PageCommandsSlot";
@@ -10,7 +11,7 @@ import { ListPageHeader } from "../../list-page/ListPageHeader";
 import { RecordDetailPanel } from "../../list-page/RecordDetailPanel";
 import { ListChipGroup, ListToolbar } from "../../list-page/ListToolbar";
 import { StatusTag } from "../../list-page/StatusTag";
-import { RecordFormGroup, RecordFormPage } from "../../record-form/RecordForm";
+import { PageDialog } from "../../custom-page/PageDialog";
 import { isInPopup, openDialogs, useWindowKeyDown } from "../../record-form/recordFormKeys";
 import { downloadCsv, downloadXlsx } from "../ledgerReportUtils";
 import { mappingInfo, mappingModuleLabels, mappingModuleOrder, type MappingModule } from "../mappingCatalog";
@@ -18,6 +19,7 @@ import { LedgerAccountCombobox } from "./LedgerAccountCombobox";
 import "../../list-page/list-page-v2.css";
 import "../ledger-reports.css";
 import "../ledger-chart.css";
+import "./ledger-mapping-dialog.css";
 
 type Status = "mapped" | "missing" | "inactive";
 
@@ -25,7 +27,6 @@ const statusLabels: Record<Status, string> = { mapped: "Eşleşti", missing: "Ek
 const statusTones: Record<Status, "ok" | "warn"> = { mapped: "ok", missing: "warn", inactive: "warn" };
 const ADMIN_ONLY = "Hesap eşleştirmelerini firma yöneticisi düzenler";
 const DISCARD = "Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?";
-const FORM_ID = "ledger-mapping-form";
 
 /**
  * Hesap eşleştirmeleri (finance-ledger-mappings) as a definition screen (mockup 04 "Tanım ekranı", mapping in mockup
@@ -58,12 +59,15 @@ export function LedgerMappingsView({
     [moduleFilter, setModuleFilter] = useState(""),
     [selectedKey, setSelectedKey] = useState<string | null>(null),
     [draft, setDraft] = useState(""),
+    [editing, setEditing] = useState(false),
     [saving, setSaving] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     // Rows saved while the "Eksik" filter is on stay in it until the filter changes.
     [keptKeys, setKeptKeys] = useState<Set<string>>(() => new Set());
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const editorId = useId();
+  const editorOpener = useRef<HTMLElement | null>(null);
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const activeAccounts = accounts.filter((account) => account.isActive);
   const statusOf = (mapping: LedgerMapping): Status => {
@@ -98,72 +102,81 @@ export function LedgerMappingsView({
   const selectedStatus = selected ? statusOf(selected) : null;
   const baseline = selected && selectedStatus === "mapped" ? selected.accountId || "" : "";
   const dirty = Boolean(selected) && draft !== baseline;
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  const savingRef = useRef(saving);
-  savingRef.current = saving;
+  const savingRef = useRef(false);
 
-  // The card follows the reloaded mapping while it has no unsaved choice.
-  useEffect(() => {
-    if (!dirtyRef.current) setDraft(baseline);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedKey, baseline]);
-
-  const confirmDiscard = async (title: string) =>
-    !dirtyRef.current || (await confirmDialog({ title, message: DISCARD, confirmLabel: "Devam" }));
-  /** Shows the mapping `key` in the card; resolves false when the user kept the unsaved card instead. */
-  async function requestRow(key: string): Promise<boolean> {
-    if (key === selectedKey || savingRef.current) return true;
-    if (!(await confirmDiscard("Vazgeç"))) return false;
-    const mapping = mappings.find((row) => row.mappingKey === key);
+  const openEditor = (opener?: HTMLElement) => {
+    if (!isAdmin || !selected || editing || savingRef.current) return;
+    editorOpener.current = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setDraft(baseline);
+    setError("");
+    setNotice("");
+    setEditing(true);
+  };
+  function requestRow(key: string) {
+    if (editing || savingRef.current || key === selectedKey) return;
     setSelectedKey(key);
-    setDraft(mapping && statusOf(mapping) === "mapped" ? mapping.accountId || "" : "");
-    setError("");
     setNotice("");
-    return true;
   }
-  async function close() {
-    if (!selected || savingRef.current || !(await confirmDiscard("Vazgeç"))) return;
+  function closeDetails() {
+    if (!selected || editing) return;
+    const row = Array.from(rootRef.current?.querySelectorAll<HTMLElement>(".nx-def-list tr[data-mapping-key]") ?? [])
+      .find(element => element.dataset.mappingKey === selectedKey);
     setSelectedKey(null);
-    setDraft("");
-    setError("");
     setNotice("");
-    window.setTimeout(() => rootRef.current?.querySelector<HTMLElement>(".nx-def-list tr[data-mapping-key]")?.focus(), 0);
+    window.requestAnimationFrame(() => row?.focus());
   }
-  // Today's save: the same confirmation when an account is replaced, the same PUT.
-  async function save(mapping: LedgerMapping, accountId: string) {
-    if (!accountId || accountId === mapping.accountId) return;
-    if (
-      mapping.accountId &&
-      !(await confirmDialog({
-        title: "Hesap eşleştirmesi değiştirilsin mi?",
-        message: "Bu eşleştirme sonraki aktarımlarda kullanılacak. Daha önce oluşturulmuş yevmiye fişleri değişmez.",
-        tone: "warning",
-        confirmLabel: "Eşleştirmeyi değiştir",
-      }))
-    )
-      return;
+  function focusEditor() {
+    window.requestAnimationFrame(() => document.getElementById(editorId + "-account")?.focus());
+  }
+  async function closeEditor() {
+    if (!editing || savingRef.current) return;
+    savingRef.current = true;
+    try {
+      if (dirty && !(await confirmDialog({ title: "Vazgeç", message: DISCARD, confirmLabel: "Devam" }))) {
+        focusEditor();
+        return;
+      }
+      setEditing(false);
+      setError("");
+    } finally {
+      savingRef.current = false;
+    }
+  }
+  async function submit() {
+    if (!isAdmin || !editing || !selected || !dirty || !activeAccounts.some(account => account.id === draft) || savingRef.current) return;
+    const mapping = selected;
+    const accountId = draft;
+    savingRef.current = true;
     setSaving(true);
     setError("");
     setNotice("");
     try {
+      if (
+        mapping.accountId &&
+        !(await confirmDialog({
+          title: "Hesap eşleştirmesi değiştirilsin mi?",
+          message: "Bu eşleştirme sonraki aktarımlarda kullanılacak. Daha önce oluşturulmuş yevmiye fişleri değişmez.",
+          tone: "warning",
+          confirmLabel: "Eşleştirmeyi değiştir",
+        }))
+      ) {
+        focusEditor();
+        return;
+      }
       await api(`/api/finance/general-ledger/mappings/${encodeURIComponent(mapping.mappingKey)}`, token, {
         method: "PUT",
         body: JSON.stringify({ mappingKey: mapping.mappingKey, accountId }),
       });
-      if (activeStatus === "missing") setKeptKeys((keys) => new Set(keys).add(mapping.mappingKey));
-      await onSaved();
+      if (activeStatus === "missing") setKeptKeys(keys => new Set(keys).add(mapping.mappingKey));
+      setEditing(false);
       setNotice("Kaydedildi");
-    } catch (e) {
-      setError((e as Error).message);
+      await onSaved();
+    } catch (cause) {
+      setError((cause as Error).message);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
-  }
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!isAdmin || !selected || !dirty || savingRef.current) return;
-    void save(selected, draft);
   }
   function exportRows() {
     return [
@@ -179,40 +192,36 @@ export function LedgerMappingsView({
     ];
   }
 
-  useWindowKeyDown(Boolean(selected), (event) => {
+  useWindowKeyDown(Boolean(selected) && !editing, (event) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (isInPopup(event.target) || !rootRef.current || rootRef.current.closest("[hidden]")) return;
     if (openDialogs().length) return;
     event.preventDefault();
-    void close();
+    closeDetails();
   });
   const rowKeyHandler = (key: string) => (event: KeyboardEvent<HTMLTableRowElement>) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      void requestRow(key);
+      if (selectedKey === key && isAdmin) openEditor(event.currentTarget);
+      else requestRow(key);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       const all = [...(rootRef.current?.querySelectorAll<HTMLElement>(".nx-def-list tr[data-mapping-key]") ?? [])];
       const next = all[all.indexOf(event.currentTarget) + (event.key === "ArrowDown" ? 1 : -1)];
       if (!next) return;
       event.preventDefault();
-      const from = event.currentTarget;
       next.focus();
-      // Kept the unsaved card: the focus goes back to the row the card shows (or the row it left), so they agree.
-      void requestRow(next.dataset.mappingKey!).then((moved) => {
-        if (!moved) (all.find((row) => row.dataset.mappingKey === selectedKey) ?? from).focus();
-      });
+      requestRow(next.dataset.mappingKey!);
     }
   };
 
   const commands: PageCommands = {
     new: { disabledReason: "Eşleştirme anahtarları sistemde tanımlıdır; yeni eşleştirme eklenmez" },
     open: {
-      disabledReason: !selected ? "Önce bir kayıt seçin" : undefined,
-      run: () => {
-        window.setTimeout(() => rootRef.current?.querySelector<HTMLElement>(".nx-def-pane form input:not([disabled])")?.focus(), 0);
-      },
+      disabledReason: !isAdmin ? ADMIN_ONLY : !selected ? "Önce bir kayıt seçin" : undefined,
+      run: () => openEditor(),
     },
+    save: { disabledReason: isAdmin ? "Kaydetmek için eşleştirme penceresini açın" : ADMIN_ONLY },
     delete: { disabledReason: "Eşleştirmeler silinmez; başka bir hesap seçin" },
     export: {
       disabledReason: !mappings.length ? "Dışa aktarılacak eşleştirme yok" : undefined,
@@ -235,97 +244,52 @@ export function LedgerMappingsView({
   };
 
   const info = selected ? mappingInfo(selected.mappingKey) : null;
-  const pane =
-    !selected || !info || !selectedStatus ? (
-      <DefinitionEmptyPane>Hesabını görmek ya da değiştirmek için bir eşleştirme seçin.</DefinitionEmptyPane>
-    ) : (
-      <div className="inv-rf-embedded glmp-form">
-        <RecordFormPage
-          variant="dialog"
-          title={selected.label}
-          mode="edit"
-          busy={saving}
-          saveLabel="Kaydet"
-          formId={FORM_ID}
-          onSubmit={submit}
-          onCancel={() => void close()}
-          saveDisabledReason={
-            !isAdmin ? ADMIN_ONLY : !draft ? "Bir hesap seçin" : !dirty ? "Kaydedilecek değişiklik yok" : undefined
-          }
-          dirty={dirty}
-          asideMode="always"
-          aside={<RecordDetailPanel
-            ariaLabel="Hesap eşleştirmesi özeti"
-            title={selected.label}
-            kind="Muhasebe eşleştirmesi"
-            metrics={[{ label: "Hesap durumu", value: statusLabels[selectedStatus] }]}
-            facts={[
-              { label: "Etkilenen kayıt türü", value: mappingModuleLabels[info.module] },
-              { label: "Kullanım alanı", value: info.description || "—" },
-              { label: "Eşleştirme anahtarı", value: selected.mappingKey },
-              { label: "Muhasebe hesabı", value: selected.accountId ? `${selected.accountCode} · ${selected.accountName}` : "—" },
-            ]}
-            related={onNavigate ? [{ label: "Hesap planı", code: selected.accountCode || undefined, onClick: () => onNavigate("finance-ledger-chart") }] : []}
-            onClose={() => void close()}
-            showClose={false}
-          />}
-          error={error}
-          onDismissError={() => setError("")}
-          subtitle={
-            <>
-              <span>{mappingModuleLabels[info.module]}</span> <StatusTag tone={statusTones[selectedStatus]}>{statusLabels[selectedStatus]}</StatusTag>
-            </>
-          }
-          status={notice ? <span className="rf-status-notice" role="status">{notice}</span> : undefined}
-        >
-          <RecordFormGroup title="Kullanım">
-            <dl className="glch-summary glmp-facts">
-              <div>
-                <dt>Modül</dt>
-                <dd>{mappingModuleLabels[info.module]}</dd>
-              </div>
-              <div className="glmp-wide">
-                <dt>Nerede kullanılır</dt>
-                <dd>{info.description || "—"}</dd>
-              </div>
-              <div className="glmp-wide">
-                <dt>Eşleştirme anahtarı</dt>
-                <dd className="nx-code">{selected.mappingKey}</dd>
-              </div>
-            </dl>
-          </RecordFormGroup>
-          <RecordFormGroup title="Muhasebe hesabı">
-            <div className="rf-span-2 glmp-account">
-              <span className="glmp-account-label">Hesap</span>
-              {isAdmin ? (
-                <LedgerAccountCombobox
-                  accounts={activeAccounts}
-                  value={draft}
-                  onChange={(accountId) => {
-                    setDraft(accountId);
-                    setNotice("");
-                  }}
-                  ariaLabel={`${selected.label} için hesap ara`}
-                  disabled={saving}
-                  preferredPrefixes={info.prefixes}
-                />
-              ) : selected.accountId ? (
-                <span>{`${selected.accountCode} · ${selected.accountName}`}</span>
-              ) : (
-                <span className="glmp-unset">Eşleştirilmedi</span>
-              )}
-              {selectedStatus === "inactive" && (
-                <small className="glmp-hint">{`Önceki hesap pasif: ${selected.accountCode} · ${selected.accountName}`}</small>
-              )}
-            </div>
-            <p className="fin-rf-hint">
-              Bu eşleştirme sonraki aktarımlarda kullanılacak. Daha önce oluşturulmuş yevmiye fişleri değişmez. Eksik eşleştirme
-              aktarımı engeller.
-            </p>
-          </RecordFormGroup>
-        </RecordFormPage>
+  const pane = !selected || !info || !selectedStatus
+    ? <DefinitionEmptyPane>Hesabını görmek ya da değiştirmek için bir eşleştirme seçin.</DefinitionEmptyPane>
+    : <RecordDetailPanel
+        ariaLabel="Hesap eşleştirmesi özeti"
+        title={selected.label}
+        kind="Muhasebe eşleştirmesi"
+        metrics={[{ label: "Hesap durumu", value: statusLabels[selectedStatus] }]}
+        facts={[
+          { label: "Etkilenen kayıt türü", value: mappingModuleLabels[info.module] },
+          { label: "Kullanım alanı", value: info.description || "—" },
+          { label: "Eşleştirme anahtarı", value: selected.mappingKey },
+          { label: "Muhasebe hesabı", value: selected.accountId ? `${selected.accountCode} · ${selected.accountName}` : "—" },
+        ]}
+        related={onNavigate ? [{ label: "Hesap planı", code: selected.accountCode || undefined, onClick: () => onNavigate("finance-ledger-chart") }] : []}
+        actions={isAdmin && <button type="button" className="secondary glmp-edit-button" onClick={event => openEditor(event.currentTarget)}>
+          <SquarePen size={15} aria-hidden="true" /> Eşleştirmeyi düzenle
+        </button>}
+        note={notice ? <span role="status">{notice}</span> : undefined}
+        error={!editing && error ? error : undefined}
+        onClose={closeDetails}
+      />;
+
+  const editor = selected && info && selectedStatus && isAdmin && <PageDialog
+    id={editorId} title={`Hesap eşleştirmesi · ${selected.label}`} open={editing}
+    presentation="dialog" trapFocus saveInDialogOnly className="glmp-edit-dialog"
+    onClose={() => void closeEditor()} returnFocus={editorOpener.current}
+    ids={["mapping"]} status={error ? { tone: "error", text: error } : null}
+    save={{ label: "Kaydet", busy: saving, disabledReason: !draft ? "Bir hesap seçin" : !dirty ? "Kaydedilecek değişiklik yok" : undefined, run: () => void submit() }}
+    renderOwned={() => <>
+      <dl className="glmp-edit-context">
+        <div><dt>Modül</dt><dd>{mappingModuleLabels[info.module]}</dd></div>
+        <div><dt>Eşleştirme durumu</dt><dd><StatusTag tone={statusTones[selectedStatus]}>{statusLabels[selectedStatus]}</StatusTag></dd></div>
+        {info.description && <div><dt>Kullanım alanı</dt><dd>{info.description}</dd></div>}
+      </dl>
+      <div className="glmp-account">
+        <label htmlFor={editorId + "-account"} className="glmp-account-label">Muhasebe hesabı</label>
+        <LedgerAccountCombobox
+          accounts={activeAccounts} value={draft} onChange={accountId => { setDraft(accountId); setError(""); }}
+          inputId={editorId + "-account"} ariaLabel={`${selected.label} için hesap ara`} disabled={saving}
+          preferredPrefixes={info.prefixes}
+        />
+        {selectedStatus === "inactive" && <small className="glmp-hint">{`Önceki hesap pasif: ${selected.accountCode} · ${selected.accountName}`}</small>}
       </div>
-    );
+      <p className="glmp-edit-note">Bu eşleştirme sonraki aktarımlarda kullanılır. Daha önce oluşturulan yevmiye fişleri değişmez.</p>
+    </>}
+  />;
 
   const list = (
     <>
@@ -387,7 +351,7 @@ export function LedgerMappingsView({
                           tabIndex={0}
                           aria-current={isSelected || undefined}
                           title={rowInfo.description || undefined}
-                          onClick={() => void requestRow(mapping.mappingKey)}
+                          onClick={() => requestRow(mapping.mappingKey)}
                           onKeyDown={rowKeyHandler(mapping.mappingKey)}
                         >
                           <td className="glch-name">{mapping.label}</td>
@@ -417,7 +381,7 @@ export function LedgerMappingsView({
             </tbody>
           </table>
         </div>
-        <ListFooter hints="↑↓ listede gez · Tab forma geç · Ctrl+S kaydet · Esc listeye dön">
+        <ListFooter hints="↑↓ listede gez · Enter seç veya düzenle · Esc listeye dön">
           <span>
             <span>{mappings.length.toLocaleString("tr-TR")}</span> <span>eşleştirme</span> · <span>{doneCount.toLocaleString("tr-TR")}</span>{" "}
             <span>tamam</span> · <span>{totalMissing.toLocaleString("tr-TR")}</span> <span>eksik</span>
@@ -430,6 +394,7 @@ export function LedgerMappingsView({
   return (
     <>
       <PageCommandsSlot commands={commands} />
+      <div className="glmp-workspace" inert={editing || undefined}>
       <ListPageHeader
         title="Hesap eşleştirmeleri"
         description="Alt defter kaynaklarını muhasebe hesaplarıyla eşleştirin. Eksik eşleştirme aktarımı engeller."
@@ -444,6 +409,8 @@ export function LedgerMappingsView({
         list={list}
         pane={pane}
       />
+      </div>
+      {editor}
     </>
   );
 }
